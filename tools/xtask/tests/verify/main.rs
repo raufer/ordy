@@ -21,27 +21,41 @@
 //! - a lint of the map (`MAP-001` to `MAP-007`, `MAP-012`): a stand-in
 //!   workspace recorded under `cases/map/`, or `cases/deny/` for `MAP-006`,
 //!   and its finding in `map.rs` or `dependencies.rs`; which crate a section
-//!   or a dependency names, in `map_places.rs`; what the stage does around
-//!   its judgments, in `map_stage.rs`;
+//!   or a dependency names, in `map/places.rs`; what the stage does around
+//!   its judgments, in `map/stage.rs`;
+//! - `UPSTREAM-001`: a stand-in `upstream/` in a scratch repository,
+//!   recorded under `cases/upstream/` and replayed in `upstream.rs`; what no
+//!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`;
+//! - a pinned tool that CI installs: the row it lacks, or a row that is not
+//!   as its pin, planted in the tests of `src/ci/archives.rs`; `ci/` holds
+//!   the committed table and the workflow to the same judgment;
+//! - a lint of the sizes, the names and the inheritance (`STRUCT-001`,
+//!   `STRUCT-006`, `STRUCT-009`, `NAME-004`, `LINTS-001`) and the time
+//!   allowance (`TEST-027`): a stand-in workspace recorded under
+//!   `cases/rules/`, and its finding in `rules/`;
+//! - a stage of the Python member: a change that real runs judged, recorded
+//!   under `cases/python/` and replayed in `python.rs`; a test file kept out
+//!   of a run, in `python/hidden.rs`; a tool taken off the member's
+//!   configuration or its lock, in `python/pinned.rs`;
 //! - a lint on the hubs (`GUIDE-001` to `GUIDE-003`): a stand-in workspace
 //!   with its hubs and one plant, recorded under `cases/guides/`, and its
-//!   finding in `guides.rs`; what the stage does around its judgments, in
-//!   `guides_stage.rs`, and what it reads of the tree, in `guides_tree.rs`.
+//!   finding in `guides/`; what the stage does around its judgments, in
+//!   `guides/stage.rs`, and what it reads of the tree, in `guides/tree.rs`.
 //!   Every recorded stand-in workspace of this binary holds its hubs too, as
 //!   `cargo xtask gen` wrote them there; the hubs of the fake tree are `HUBS`
 //!   of `fake.rs`, written by hand in a hub's form.
 
 mod changes;
+mod ci;
 mod contract;
 mod dependencies;
 mod fake;
 mod r#gen;
 mod guides;
-mod guides_stage;
-mod guides_tree;
 mod lints;
 mod map;
-mod map_places;
-mod map_stage;
+mod python;
 mod rewrite;
+mod rules;
 mod selection;
+mod upstream;

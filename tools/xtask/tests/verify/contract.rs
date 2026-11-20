@@ -11,8 +11,19 @@ use xtask::stage::{Kind, Scope, Stage};
 use xtask::stages::graph::Graph;
 use xtask::system::System;
 
+use crate::changes::stage_names;
 use crate::fake::{Answer, Fake, MANIFEST, exits, heads, manifest, metadata, run, tool_lines};
 
+/// `verify` on a clean tree exits zero, prints no finding, and runs every
+/// stage of the list.
+///
+/// Scenario: the clean machine, outside a git repository, so that every
+/// stage runs. The count of stages is the length of the list itself.
+///
+/// Expected behavior:
+/// - it exits clean and prints nothing on standard output;
+/// - every line on standard error is a note;
+/// - one note counts as many stages that ran as the list holds, of as many.
 #[test]
 fn verify_on_a_clean_tree_exits_zero_and_prints_no_finding() {
     let fake = Fake::clean();
@@ -22,10 +33,12 @@ fn verify_on_a_clean_tree_exits_zero_and_prints_no_finding() {
     assert_eq!(run.exit, Exit::Clean);
     assert_eq!(run.out, Vec::<String>::new());
     assert!(run.err.iter().all(|line| line.starts_with("note: ")));
-    assert!(
-        run.err
-            .contains(&"note: `verify` ran 9 of 9 stage(s) in 0.00 s.".to_owned())
-    );
+    let count = stage_names()
+        .expect("the clean machine answers cargo")
+        .len();
+    assert!(run.err.contains(&format!(
+        "note: `verify` ran {count} of {count} stage(s) in 0.00 s."
+    )));
 }
 
 const CLIPPY: &str = r#"{"reason":"compiler-message","target":{"src_path":"/r/tools/xtask/src/lib.rs"},"message":{"level":"error","code":{"code":"clippy::map_identity"},"message":"unnecessary map of the identity function","spans":[{"file_name":"tools/xtask/src/lib.rs","line_start":11,"is_primary":true}],"children":[{"level":"help","message":"remove the call to `map`","spans":[]}]}}"#;

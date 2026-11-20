@@ -126,6 +126,12 @@ mod tests {
         line.split_whitespace().map(str::to_owned).collect()
     }
 
+    /// `verify` alone asks for every stage, in the text format.
+    ///
+    /// Scenario: the command line `verify` is read.
+    ///
+    /// Expected behavior:
+    /// - it reads as `verify` with every stage as its scope, the text format, the default base, and `--all` not asked.
     #[test]
     fn verify_alone_runs_every_stage_in_text() {
         assert_eq!(
@@ -139,6 +145,14 @@ mod tests {
         );
     }
 
+    /// The flags choose the scope and the format.
+    ///
+    /// Scenario: three command lines are read: `verify --fast --format json`, `verify --tests --base origin/main --format github`, and `doctor`.
+    ///
+    /// Expected behavior:
+    /// - the first reads as `verify` with the lints as its scope, the JSON format, the default base, and `--all` not asked;
+    /// - the second reads as `verify` with the tests as its scope, the GitHub format, the base `origin/main`, and `--all` not asked;
+    /// - the third reads as `doctor` in the text format.
     #[test]
     fn the_flags_choose_the_scope_and_the_format() {
         assert_eq!(
@@ -167,6 +181,13 @@ mod tests {
         );
     }
 
+    /// `gen` is read as the mode that writes, and `gen --check` as the mode that writes nothing.
+    ///
+    /// Scenario: the command lines `gen` and `gen --check --format json` are read.
+    ///
+    /// Expected behavior:
+    /// - `gen` reads as `gen` in the mode that writes, in the text format;
+    /// - `gen --check --format json` reads as `gen` in the mode that checks, in the JSON format.
     #[test]
     fn gen_writes_and_gen_check_writes_nothing() {
         assert_eq!(
@@ -209,6 +230,13 @@ mod tests {
         assert!(parse(&words("doctor --all")).is_err());
     }
 
+    /// A command line that cannot be read is refused, and the refusal of `--fast` with `--tests` carries the usage.
+    ///
+    /// Scenario: thirteen command lines are read: `verify --fast --tests`; a flag given to a command that does not take it (`doctor --fast`, `doctor --check`, `verify --check`, `gen --fast`, `gen --base main`, `doctor --base main`); a flag with no value after it (`verify --format`, `verify --base`, `verify --base --fast`); a format that is none (`verify --format yaml`); a command that is none (`frob`); and no word at all.
+    ///
+    /// Expected behavior:
+    /// - `verify --fast --tests` is refused with the message `` `--fast` and `--tests` exclude each other. ``, and its fix opens with the usage, ``Run `cargo xtask verify``;
+    /// - each of the other twelve is refused.
     #[test]
     fn a_line_that_cannot_be_read_is_refused_with_the_usage() {
         let refused = parse(&words("verify --fast --tests")).expect_err("they exclude each other");

@@ -13,6 +13,9 @@ use std::path::Path;
 use crate::finding::ToolFailure;
 use crate::system::{Invocation, Output, RunError, System};
 
+/// What this file reads from git, as a failure of git names it.
+const READING: &str = "the changed set";
+
 /// The bases tried in order when `--base` is not given.
 const DEFAULT_BASES: [&str; 2] = ["origin/main", "main"];
 
@@ -104,7 +107,7 @@ pub fn read(system: &dyn System, root: &Path, base: &Base) -> Result<Change, Too
     }
     let Some((name, sha)) = named(system, root, base)? else {
         // A repository with no commit: every file it would track is new.
-        let all = run_git(
+        let all = git(
             system,
             root,
             &[
@@ -114,6 +117,7 @@ pub fn read(system: &dyn System, root: &Path, base: &Base) -> Result<Change, Too
                 "--others",
                 "--exclude-standard",
             ],
+            READING,
         )?;
         let paths = untracked(&all.stdout);
         return Ok(Change::Known {
@@ -129,7 +133,7 @@ pub fn read(system: &dyn System, root: &Path, base: &Base) -> Result<Change, Too
         // what the change is measured from.
         Ok(_) | Err(_) => sha,
     };
-    let tracked = run_git(
+    let tracked = git(
         system,
         root,
         &[
@@ -140,11 +144,13 @@ pub fn read(system: &dyn System, root: &Path, base: &Base) -> Result<Change, Too
             "--relative",
             &from,
         ],
+        READING,
     )?;
-    let others = run_git(
+    let others = git(
         system,
         root,
         &["ls-files", "-z", "--others", "--exclude-standard"],
+        READING,
     )?;
     let mut paths = name_status(&tracked.stdout);
     paths.extend(untracked(&others.stdout));
@@ -221,31 +227,74 @@ fn commit(system: &dyn System, root: &Path, name: &str) -> Result<Option<String>
             &["rev-parse", "--verify", "--quiet", &asked],
             root,
         ))
-        .map_err(|_| git_failed("rev-parse", None))?;
+        .map_err(|error| git_failed("rev-parse", READING, &not_started(&error)))?;
     Ok(output.succeeded().then(|| output.stdout.trim().to_owned()))
 }
 
-fn run_git(system: &dyn System, root: &Path, args: &[&str]) -> Result<Output, ToolFailure> {
+/// Runs git at `root` and returns what it printed when it succeeded.
+/// `reading` says what was being read, for the failure's text.
+///
+/// # Errors
+///
+/// Returns a failure of `git` that says what was being read and why git gave
+/// no answer: that it could not start, or its own reason.
+pub fn git(
+    system: &dyn System,
+    root: &Path,
+    args: &[&str],
+    reading: &str,
+) -> Result<Output, ToolFailure> {
     let command = args.first().copied().unwrap_or_default();
-    let output = system
-        .run(&Invocation::new("git", args, root))
-        .map_err(|_| git_failed(command, None))?;
-    if output.succeeded() {
-        Ok(output)
-    } else {
-        Err(git_failed(command, Some(&output)))
+    match system.run(&Invocation::new("git", args, root)) {
+        Ok(output) if output.succeeded() => Ok(output),
+        Ok(output) => Err(git_failed(
+            command,
+            reading,
+            &format!("It printed: {}", reason(&output)),
+        )),
+        Err(error) => Err(git_failed(command, reading, &not_started(&error))),
     }
 }
 
-fn git_failed(command: &str, output: Option<&Output>) -> ToolFailure {
-    let said = output.map_or_else(String::new, |output| {
-        format!(" It printed: {}", output.last_words())
-    });
+/// Why git did not start, as a sentence.
+fn not_started(error: &RunError) -> String {
+    match error {
+        RunError::NotFound => "The program `git` was not found on `PATH`.".to_owned(),
+        RunError::Refused(why) => format!("The program could not start: {why}"),
+    }
+}
+
+/// What git said of its failure: the line that opens with `fatal:`, which
+/// its hints on usage follow, else its last words.
+fn reason(output: &Output) -> String {
+    output
+        .stderr
+        .lines()
+        .find(|line| line.starts_with("fatal:"))
+        .map_or_else(|| output.last_words(), str::to_owned)
+}
+
+/// The failure of `git <command>` while `reading` was read. The fix names a
+/// shallow history only when git's own words are of a commit it does not hold.
+fn git_failed(command: &str, reading: &str, said: &str) -> ToolFailure {
+    let cut = [
+        "unknown revision",
+        "bad revision",
+        "bad object",
+        "Not a valid object name",
+    ]
+    .iter()
+    .any(|sign| said.contains(sign));
+    let deepen = if cut {
+        "; a shallow history needs `git fetch --deepen`"
+    } else {
+        ""
+    };
     ToolFailure::new(
         "git",
-        &format!("`git {command}` failed while the changed set was read.{said}"),
+        &format!("`git {command}` failed while {reading} was read. {said}"),
         &format!(
-            "Run `git {command}` in the repository to read its error, and correct what stops it."
+            "Run `git {command}` in the repository to read its error, and correct what stops it{deepen}."
         ),
     )
 }

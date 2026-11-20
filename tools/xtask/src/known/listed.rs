@@ -6,10 +6,11 @@
 //! An entry is judged inside the run of the stage that produces its lint, and
 //! only there: a run that did not run that stage cannot call it stale. Inside
 //! that run it is judged when its path lies in what the stage covered
-//! ([`Covers`]), and when the stage reported no failed tool and no fault of
-//! its own inputs, a finding under its own name. A change to the list itself
-//! runs each such stage over the whole workspace, so that every entry is
-//! judged, and a removed one shows its finding again.
+//! ([`Covers`]): the crates that the change affects, or every path on a run
+//! over the whole workspace; and when the stage reported no failed tool and
+//! no fault of its own inputs, a finding under its own name. A change to the
+//! list itself runs each such stage over the whole workspace, so that every
+//! entry is judged, and a removed one shows its finding again.
 //!
 //! The wrapper judges no change against a base: it reads the changed set to
 //! choose what its stage covers, as `crate::affected` does. Under
@@ -106,29 +107,28 @@ fn widened(context: &Context) -> Option<Context> {
 }
 
 /// The folder of each crate that the change affects, from the root, in the
-/// order of the workspace's members.
-fn crate_folders(context: &Context) -> Vec<String> {
+/// order of the workspace's members; none when it affects the whole
+/// workspace, where a stage covers every path, in a crate or in none.
+fn crate_folders(context: &Context) -> Option<Vec<String>> {
     let chosen: Vec<String> = match affected::scope(context) {
         Scope::Nothing => Vec::new(),
-        Scope::Workspace => context
-            .packages
-            .iter()
-            .map(|package| package.name.clone())
-            .collect(),
+        Scope::Workspace => return None,
         Scope::Crates(crates) => crates,
     };
-    context
-        .packages
-        .iter()
-        .filter(|package| chosen.contains(&package.name))
-        .map(|package| {
-            package
-                .manifest
-                .trim_end_matches("Cargo.toml")
-                .trim_end_matches('/')
-                .to_owned()
-        })
-        .collect()
+    Some(
+        context
+            .packages
+            .iter()
+            .filter(|package| chosen.contains(&package.name))
+            .map(|package| {
+                package
+                    .manifest
+                    .trim_end_matches("Cargo.toml")
+                    .trim_end_matches('/')
+                    .to_owned()
+            })
+            .collect(),
+    )
 }
 
 /// Removes from `outcome` each finding that an entry of `list` admits, and
@@ -155,7 +155,7 @@ pub fn judge(
             .iter()
             .any(|found| found.lint == producer.stage);
     let folders = match producer.covers {
-        Covers::Crates => Some(crate_folders(context)),
+        Covers::Crates => crate_folders(context),
         Covers::Workspace => None,
     };
     let covered = |path: &str| {

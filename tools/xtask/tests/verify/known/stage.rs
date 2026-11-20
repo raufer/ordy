@@ -31,7 +31,9 @@ const BY_CRATE: Producer = Producer {
 ///
 /// Expected behavior:
 /// - with the tool's crate affected, its entry alone is stale;
-/// - with no crate affected, no entry is judged.
+/// - with no crate affected, no entry is judged;
+/// - on a run over the whole workspace, where the changed set is unknown,
+///   every entry is judged, in a crate or in none.
 #[test]
 fn an_entry_outside_the_crates_that_its_stage_covered_is_not_judged_stale() {
     let list = read(
@@ -57,6 +59,79 @@ fn an_entry_outside_the_crates_that_its_stage_covered_is_not_judged_stale() {
         ["[known] known.toml:2"]
     );
     assert_eq!(stale("M\0README.md\0"), NONE);
+    let context = Context::load(&Fake::clean()).expect("the fake answers cargo metadata");
+    assert_eq!(
+        heads(
+            &judge(
+                Outcome::default(),
+                &list,
+                &BY_CRATE,
+                &context,
+                &Fake::clean()
+            )
+            .findings
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<String>>()
+        ),
+        [
+            "[known] known.toml:2",
+            "[known] known.toml:3",
+            "[known] known.toml:4"
+        ]
+    );
+}
+
+/// A finding is admitted by an entry of its own lint, and by no entry of
+/// another lint with the same key.
+///
+/// Scenario: a stage produces two lints whose rows have one form. The list
+/// holds a key under the first lint, and another key under the second; the
+/// stage reports one finding, of the second lint, whose key is the first
+/// entry's.
+///
+/// Expected behavior:
+/// - the finding is reported: the entry of the other lint does not admit it;
+/// - both entries are stale.
+#[test]
+fn a_finding_is_admitted_by_an_entry_of_its_own_lint_alone() {
+    let producer = Producer {
+        stage: "stand-in",
+        lints: &["STRUCT-009", "TEST-017"],
+        sized: &[],
+        covers: Covers::Workspace,
+    };
+    let list = read(
+        "[TEST-017]\n\"planted/a.rs: fn kept() {}\" = \"kept\"\n\n[STRUCT-009]\n\"planted/b.rs: fn other() {}\" = \"kept\"\n",
+        &[producer],
+    );
+    let fake = Fake::clean().with_file("/r/planted/a.rs", "fn kept() {}\n");
+    let context = Context::load(&fake).expect("the fake answers cargo metadata");
+    let found = Outcome::found(vec![Finding::new(
+        "STRUCT-009",
+        "planted/a.rs",
+        1,
+        "the function is not placed",
+        "place it",
+    )]);
+
+    let mut judged = judge(found, &list, &producer, &context, &fake);
+    judged.settle();
+
+    assert_eq!(
+        heads(
+            &judged
+                .findings
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<String>>()
+        ),
+        [
+            "[known] known.toml:2",
+            "[known] known.toml:5",
+            "[STRUCT-009] planted/a.rs:1",
+        ]
+    );
 }
 
 /// Outside a git repository the list's form alone is judged, and the note
@@ -111,27 +186,6 @@ fn a_branch_whose_commits_git_cannot_read_is_git_s_failure_and_never_a_pass() {
             "tool `git` failed: `git log` failed while the branch was read. It printed: fatal: ambiguous argument '0123456789ab..HEAD': unknown revision or path not in the working tree. — fix: Run `git log` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`."
         ]
     );
-}
-
-/// A missing ast-grep is its failure, and no test is taken for kept.
-///
-/// Scenario: the change touches a Rust file that the base holds, and
-/// `ast-grep` is not on `PATH`.
-///
-/// Expected behavior:
-/// - the run exits 2;
-/// - one line names `ast-grep` and how to install it at its pin.
-#[test]
-fn a_missing_ast_grep_is_its_failure_and_no_test_is_taken_for_kept() {
-    let fake = Fake::clean()
-        .in_git("M\0tools/xtask/src/finding.rs\0", "")
-        .answering("git ls-tree", exits(0, "tools/xtask/src/finding.rs\0"))
-        .answering("ast-grep scan", Answer::Missing);
-
-    let run = run("verify --fast", &fake);
-
-    assert_eq!(run.exit, Exit::ToolFailed);
-    assert!(tool_lines(&run.err).contains(&"tool `ast-grep` failed: The program `ast-grep` was not found on `PATH`. — fix: Install it with `cargo install --locked ast-grep --version 0.51.3`."));
 }
 
 /// A stage whose tool failed, or whose own inputs are at fault, judges no
@@ -207,140 +261,6 @@ fn the_trailers_are_read_by_git_s_own_parser_over_the_commits_of_the_branch_alon
             "git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) 0123456789ab..HEAD"
         ]
     );
-}
-
-/// One match of the facts' rule for a test, as ast-grep prints it, cut to
-/// what the tool reads.
-fn a_test_at(file: &str, name: &str) -> String {
-    format!(
-        r#"{{"file":"{file}","metaVariables":{{"single":{{"NAME":{{"text":"{name}"}}}}}},"range":{{"byteOffset":{{"end":40,"start":10}},"start":{{"line":2}}}},"ruleId":"rust-test"}}"#
-    )
-}
-
-/// Only the Rust files that the change touches are read, each in the base
-/// when the base holds it, and a deleted file is every test in it removed.
-///
-/// Scenario: the change edits one Rust file, adds one, deletes one whose
-/// base holds a test, and edits a file that is not Rust.
-///
-/// Expected behavior:
-/// - git is asked for the three Rust files alone, and shows the two that the
-///   base holds;
-/// - ast-grep reads the base's copy of those two, and the change's copy of
-///   the two files that still exist;
-/// - the test of the deleted file is one `TEST-016` finding.
-#[test]
-fn only_the_rust_files_the_change_touches_are_read_and_a_deleted_file_loses_its_tests() {
-    let gone = "/r/target/xtask/known/base/tools/xtask/src/gone.rs";
-    let fake = Fake::clean()
-        .in_git(
-            "M\0README.md\0A\0tools/xtask/src/added.rs\0M\0tools/xtask/src/finding.rs\0D\0tools/xtask/src/gone.rs\0",
-            "",
-        )
-        .answering(
-            "git ls-tree",
-            exits(
-                0,
-                "tools/xtask/src/finding.rs\0tools/xtask/src/gone.rs\0",
-            ),
-        )
-        .answering("ast-grep scan", exits(0, &a_test_at(gone, "works")));
-
-    let run = run("verify --fast", &fake);
-
-    assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/gone.rs:1"]);
-    assert_eq!(
-        fake.lines("git ls-tree"),
-        [
-            "git ls-tree -z --name-only 0123456789ab -- tools/xtask/src/added.rs tools/xtask/src/finding.rs tools/xtask/src/gone.rs"
-        ]
-    );
-    assert_eq!(
-        fake.lines("git show"),
-        [
-            "git show 0123456789ab:./tools/xtask/src/finding.rs",
-            "git show 0123456789ab:./tools/xtask/src/gone.rs",
-        ]
-    );
-    let scans = fake.lines("ast-grep scan");
-    assert_eq!(scans.len(), 1);
-    assert!(scans[0].ends_with(
-        "--json=stream /r/target/xtask/known/base/tools/xtask/src/finding.rs /r/target/xtask/known/base/tools/xtask/src/gone.rs tools/xtask/src/added.rs tools/xtask/src/finding.rs"
-    ));
-}
-
-/// A test moved to another file is a removal where it was.
-///
-/// Scenario: the change edits two Rust files that the base holds; the base's
-/// copy of the first holds a test named `works`, and in the change the second
-/// holds a test of that name and the first holds none.
-///
-/// Expected behavior:
-/// - one `TEST-016` finding, at the first file.
-#[test]
-fn a_test_moved_to_another_file_is_a_removal_where_it_was() {
-    let scan = format!(
-        "{}\n{}\n",
-        a_test_at("/r/target/xtask/known/base/tools/xtask/src/a.rs", "works"),
-        a_test_at("tools/xtask/src/b.rs", "works")
-    );
-    let fake = Fake::clean()
-        .in_git("M\0tools/xtask/src/a.rs\0M\0tools/xtask/src/b.rs\0", "")
-        .answering(
-            "git ls-tree",
-            exits(0, "tools/xtask/src/a.rs\0tools/xtask/src/b.rs\0"),
-        )
-        .answering("ast-grep scan", exits(0, &scan));
-
-    let run = run("verify --fast", &fake);
-
-    assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/a.rs:1"]);
-}
-
-/// A change that adds files alone reads no test.
-///
-/// Scenario: the change adds one Rust file, which the base does not hold.
-///
-/// Expected behavior:
-/// - the run is clean;
-/// - no file is shown at the base, and ast-grep does not run.
-#[test]
-fn a_change_that_adds_files_alone_reads_no_test() {
-    let fake = Fake::clean()
-        .in_git("A\0tools/xtask/src/added.rs\0", "")
-        .answering("git ls-tree", exits(0, ""));
-
-    let run = run("verify --fast", &fake);
-
-    assert_eq!((run.exit, run.out), (Exit::Clean, Vec::<String>::new()));
-    assert!(!fake.ran("git show") && !fake.ran("ast-grep scan"));
-}
-
-/// An ast-grep that fails is its failure, and no test is taken for kept.
-///
-/// Scenario: the change touches a Rust file that the base holds, and
-/// ast-grep's scan exits 2 with an error on standard error.
-///
-/// Expected behavior:
-/// - the run exits 2;
-/// - one line names `ast-grep`, its exit and what it printed.
-#[test]
-fn an_ast_grep_that_fails_is_its_failure_and_no_test_is_taken_for_kept() {
-    let fake = Fake::clean()
-        .in_git("M\0tools/xtask/src/finding.rs\0", "")
-        .answering("git ls-tree", exits(0, "tools/xtask/src/finding.rs\0"))
-        .answering(
-            "ast-grep scan",
-            Answer::Exits(2, String::new(), "Error: Cannot parse rule\n".to_owned()),
-        );
-
-    let run = run("verify --fast", &fake);
-
-    assert_eq!(run.exit, Exit::ToolFailed);
-    assert_eq!(tool_lines(&run.err).len(), 1);
-    assert!(tool_lines(&run.err)[0].starts_with(
-        "tool `ast-grep` failed: `ast-grep scan` ended with code 2 and reported no finding. It printed: Error: Cannot parse rule"
-    ));
 }
 
 /// The stand-in's list with one row, and the planted file it lists.

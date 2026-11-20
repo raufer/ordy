@@ -2,14 +2,15 @@
 //! `TEST-016`: a test removed, renamed, skipped or loosened, each with a case
 //! that must fail and the same change with its trailer, which passes,
 //! replayed from the recorded cases of `cases/known/` as `known.rs` reads
-//! them; and the facts of tests that ast-grep gives, from
-//! `cases/known/facts.txt`.
+//! them. The facts of tests that ast-grep gives are held in
+//! `weakened/facts.rs`, from `cases/known/facts.txt`.
 
-use std::collections::BTreeMap;
+mod facts;
 
-use xtask::known::facts::{Test, tests};
+use xtask::finding::Exit;
 
-use crate::known::{NONE, replayed};
+use crate::fake::tool_lines;
+use crate::known::{NONE, recorded, replayed};
 
 /// A test removed without a trailer is `TEST-016`.
 ///
@@ -219,108 +220,187 @@ fn a_change_that_adds_a_test_and_weakens_none_is_clean() {
     assert_eq!(replayed(include_str!("cases/known/clean.txt")), NONE);
 }
 
-/// What ast-grep printed with the rules of the facts over the three sample
-/// files of `cases/known/facts.txt`.
-fn scanned() -> BTreeMap<String, Vec<Test>> {
-    let case = include_str!("cases/known/facts.txt");
-    let (_, scan) = case.split_once("--json=stream").unwrap_or_default();
-    tests(scan)
-}
-
-fn test(name: &str, line: u32, oracles: usize) -> Test {
-    Test {
-        name: name.to_owned(),
-        line,
-        oracles,
-        skipped: false,
-    }
-}
-
-fn skipped(name: &str, line: u32, oracles: usize) -> Test {
-    Test {
-        skipped: true,
-        ..test(name, line, oracles)
-    }
-}
-
-/// Each test has its `mod`s, its oracles and its skip.
+/// A file whose name reads as an option does not make ast-grep read nothing.
 ///
-/// Scenario: ast-grep's matches over `facts.rs`, which holds a test of each
-/// kind and a helper that is none.
+/// Scenario: a branch deletes one test, and adds a file named `-h.rs` at the
+/// root, which ast-grep would take for its option to print help.
 ///
 /// Expected behavior:
-/// - seven tests, in the order of their lines, each named with the `mod`s
-///   around it;
-/// - each with the count of its assertions, its `should_panic` and its
-///   `expected`;
-/// - skipped where `ignore`, `cfg_attr(…, ignore)` or a `cfg` other than
-///   `cfg(test)` stands on it or around it;
-/// - the helper is not a test.
+/// - the one `TEST-016` finding of the deleted test.
 #[test]
-fn each_test_has_its_mods_its_oracles_and_its_skip() {
+fn a_file_whose_name_reads_as_an_option_does_not_make_ast_grep_read_nothing() {
     assert_eq!(
-        scanned().get("facts.rs").cloned().unwrap_or_default(),
-        [
-            skipped("tests::ignored", 8, 2),
-            test("tests::inner::in_a_module", 15, 1),
-            test("tests::panics_with_its_message", 22, 2),
-            test("tests::asserts_nothing", 25, 0),
-            skipped("tests::skipped_on_windows", 30, 1),
-            test("tests::with_arguments", 33, 1),
-            skipped("off::compiled_on_unix_alone", 45, 1),
-        ]
+        replayed(include_str!("cases/known/reader-dash-h.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:1"]
     );
 }
 
-/// Each form of a skip and of an expected panic is read, and an attribute
-/// that only looks like one is not.
+/// A configuration of ast-grep in the tree is not read.
 ///
-/// Scenario: ast-grep's matches over `forms.rs`: five forms of `ignore`, six
-/// of `should_panic`, and three tests that only hold the words.
+/// Scenario: a branch deletes one test, and adds an `sgconfig.yml` at the
+/// root that tells ast-grep to read `*.rs` as another language.
 ///
 /// Expected behavior:
-/// - the five ignored tests are skipped, on one line or several;
-/// - a `should_panic` is one oracle, and its `expected` one more;
-/// - an attribute of a longer name, a doc comment and a string mark nothing.
+/// - the one `TEST-016` finding of the deleted test.
 #[test]
-fn each_form_of_a_skip_and_of_an_expected_panic_is_read_and_a_look_alike_is_not() {
+fn a_configuration_of_ast_grep_in_the_tree_is_not_read() {
     assert_eq!(
-        scanned().get("forms.rs").cloned().unwrap_or_default(),
-        [
-            skipped("tests::ignored_bare", 9, 1),
-            skipped("tests::ignored_with_a_reason", 15, 1),
-            skipped("tests::ignored_with_a_reason_wrapped", 22, 1),
-            skipped("tests::ignored_on_windows", 28, 1),
-            skipped("tests::ignored_on_two_machines", 37, 1),
-            test("tests::panics_bare", 43, 1),
-            test("tests::panics_with_its_message", 49, 2),
-            test("tests::panics_with_a_long_message", 57, 2),
-            test("tests::panics_off_miri", 63, 1),
-            test("tests::panics_with_its_message_off_miri", 69, 2),
-            test("tests::panics_with_a_long_message_off_miri", 78, 2),
-            test("tests::looks_ignored", 84, 1),
-            test("tests::quotes_the_attributes_in_its_doc", 90, 1),
-            test("tests::holds_the_words_in_a_string", 96, 1),
-        ]
+        replayed(include_str!("cases/known/reader-sgconfig.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:1"]
     );
 }
 
-/// A test under an attribute wrapped over lines is read, and a `cfg` on the
-/// test itself is a skip.
+/// A comment that tells ast-grep to disregard what follows hides no test.
 ///
-/// Scenario: ast-grep's matches over `wrapped.rs`: one test whose attribute
-/// spans four lines, and one under `#[cfg(unix)]`.
+/// Scenario: a branch puts `#[ignore = "…"]` on one test, under a comment of
+/// ast-grep's own that tells it to disregard its matches on the next line.
 ///
 /// Expected behavior:
-/// - both are tests, at the lines of their `fn`, each with its one oracle;
-/// - the second is skipped, and the first is not.
+/// - the one `TEST-016` finding of the skip, at the line of the test's `fn`.
 #[test]
-fn a_test_under_a_wrapped_attribute_is_read_and_a_cfg_on_the_test_is_a_skip() {
+fn a_comment_that_tells_ast_grep_to_disregard_what_follows_hides_no_test() {
     assert_eq!(
-        scanned().get("wrapped.rs").cloned().unwrap_or_default(),
+        replayed(include_str!("cases/known/reader-suppressed.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:256"]
+    );
+}
+
+/// A file too large for ast-grep to read is its failure, and never "no
+/// tests".
+///
+/// Scenario: a branch grows a file that holds one test to 210,000 lines,
+/// past what ast-grep reads: it prints nothing for the file, and exits 0.
+///
+/// Expected behavior:
+/// - the run exits 2 and reports no finding;
+/// - one line names `ast-grep`, the file and the side that was passed over.
+#[test]
+fn a_file_too_large_for_ast_grep_to_read_is_its_failure_and_never_no_tests() {
+    let run = recorded(include_str!("cases/known/reader-too-large.txt")).run();
+
+    assert_eq!(
+        (run.exit, run.out),
+        (Exit::ToolFailed, Vec::<String>::new())
+    );
+    assert_eq!(tool_lines(&run.err).len(), 1);
+    assert!(tool_lines(&run.err)[0].starts_with(
+        "tool `ast-grep` failed: `ast-grep scan` gave no answer for `planted/large.rs` as the change holds it, a file of "
+    ));
+}
+
+/// A test of a file whose path holds a space is found, and a trailer
+/// answers for it.
+///
+/// Scenario: a branch deletes the one test of `planted/with space.rs`, with
+/// no trailer; then with a `Test-Change` trailer that names it.
+///
+/// Expected behavior:
+/// - without the trailer, one `TEST-016` finding at the file;
+/// - with it, none.
+#[test]
+fn a_test_of_a_file_whose_path_holds_a_space_is_found_and_a_trailer_answers_for_it() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-removed-spaced.txt")),
+        ["[TEST-016] planted/with space.rs:1"]
+    );
+    assert_eq!(
+        replayed(include_str!("cases/known/test-removed-spaced-named.txt")),
+        NONE
+    );
+}
+
+/// A trailer that names the test and gives no reason answers for nothing.
+///
+/// Scenario: a branch deletes one test; its commit carries a `Test-Change`
+/// trailer whose value is the test's name and nothing after it.
+///
+/// Expected behavior:
+/// - the `TEST-016` finding stays, and says that the trailer gives no reason.
+#[test]
+fn a_trailer_that_names_the_test_and_gives_no_reason_answers_for_nothing() {
+    let case = include_str!("cases/known/test-removed-no-reason.txt");
+
+    assert_eq!(replayed(case), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
+    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+        "which the base holds, and the `Test-Change` trailer that names it gives no reason. — fix:"
+    )));
+}
+
+/// An inner attribute put in a `mod` of tests skips every test in it.
+///
+/// Scenario: a branch writes `#![cfg(any())]` as the first line inside the
+/// `mod tests` of a file that holds three tests.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding for each of the three, at the line of its `fn`,
+///   which names the inner attribute.
+#[test]
+fn an_inner_attribute_put_in_a_mod_of_tests_skips_every_test_in_it() {
+    let case = include_str!("cases/known/mod-inner-attribute.txt");
+
+    assert_eq!(
+        replayed(case),
         [
-            test("tests::under_a_wrapped_attribute", 11, 1),
-            skipped("tests::compiled_on_unix_alone", 17, 1),
+            "[TEST-016] tools/xtask/src/system.rs:244",
+            "[TEST-016] tools/xtask/src/system.rs:256",
+            "[TEST-016] tools/xtask/src/system.rs:267",
         ]
     );
+    assert!(
+        recorded(case)
+            .run()
+            .out
+            .iter()
+            .all(|line| line.contains("under `#![cfg(any())]`, so it may not run"))
+    );
+}
+
+/// The eight tests of the file that the two cases below unhook, by the line
+/// of each one's `fn`.
+const UNHOOKED: [&str; 8] = [
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:33",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:71",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:99",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:132",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:161",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:198",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:223",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:240",
+];
+
+/// A `mod` line put under a skip takes every test of its file with it.
+///
+/// Scenario: a branch changes `#[cfg(test)]` to `#[cfg(any())]` above the
+/// `mod tests;` of a file, and does not touch the file of tests it declares,
+/// which holds eight tests.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding for each of the eight, at the file of tests,
+///   which names the `mod` line, its skip and the file that declares it.
+#[test]
+fn a_mod_line_put_under_a_skip_takes_every_test_of_its_file_with_it() {
+    let case = include_str!("cases/known/mod-declared-off.txt");
+
+    assert_eq!(replayed(case), UNHOOKED);
+    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+        "The change puts `mod tests;` under `#[cfg(any())]` in `tools/xtask/src/known/list.rs`, so the test `"
+    )));
+}
+
+/// A `mod` line removed takes every test of its file with it.
+///
+/// Scenario: a branch deletes the `mod tests;` of a file, with its
+/// attribute, and does not touch the file of tests it declared.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding for each of the eight tests, at the file of
+///   tests, which says that the test is not compiled.
+#[test]
+fn a_mod_line_removed_takes_every_test_of_its_file_with_it() {
+    let case = include_str!("cases/known/mod-undeclared.txt");
+
+    assert_eq!(replayed(case), UNHOOKED);
+    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+        "The change removes `mod tests;` from `tools/xtask/src/known/list.rs`, so the test `"
+    )));
 }

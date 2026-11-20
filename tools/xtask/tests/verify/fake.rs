@@ -31,6 +31,7 @@ pub(crate) struct Fake {
     pub(crate) files: Vec<(PathBuf, String)>,
     ran: Mutex<Vec<String>>,
     clock: Instant,
+    unwritable: Vec<PathBuf>,
 }
 
 pub(crate) const MANIFEST: &str = "/r/tools/xtask/Cargo.toml";
@@ -107,6 +108,7 @@ impl Fake {
             .collect(),
             ran: Mutex::new(Vec::new()),
             clock: fixed_instant(),
+            unwritable: Vec::new(),
         }
     }
 
@@ -131,6 +133,12 @@ impl Fake {
             .answering("git merge-base", exits(0, "0123456789abcdef0123\n"))
             .answering("git diff --name-status", exits(0, tracked))
             .answering("git ls-files", exits(0, untracked))
+    }
+
+    /// The same machine, on which nothing under `folder` can be written.
+    pub(crate) fn unwritable(mut self, folder: &str) -> Self {
+        self.unwritable.push(PathBuf::from(folder));
+        self
     }
 
     pub(crate) fn ran(&self, key: &str) -> bool {
@@ -185,7 +193,14 @@ impl System for Fake {
         Ok(())
     }
 
-    fn write(&self, _path: &Path, _text: &str) -> Result<(), String> {
+    fn write(&self, path: &Path, _text: &str) -> Result<(), String> {
+        if self
+            .unwritable
+            .iter()
+            .any(|folder| path.starts_with(folder))
+        {
+            return Err("Permission denied".to_owned());
+        }
         Ok(())
     }
 

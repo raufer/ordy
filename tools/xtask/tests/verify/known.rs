@@ -15,9 +15,12 @@
 //! What no recorded run reaches is in `known/stage.rs`, on the fake machine
 //! alone: a tool that fails, a repository with no commit, what git and
 //! ast-grep are asked.
-//! `known/all.rs` holds the stage under `verify --all`.
+//! `known/all.rs` holds the stage under `verify --all`, and `known/reader.rs`
+//! the reading of both sides of a change.
 
 mod all;
+mod declared;
+mod reader;
 mod stage;
 mod stand_in;
 
@@ -158,6 +161,44 @@ fn an_entry_the_base_lacks_is_known_001_without_a_trailer_and_its_finding_is_not
 fn a_trailer_that_names_each_added_entry_admits_it() {
     assert_eq!(
         replayed(include_str!("cases/known/known-new-named.txt")),
+        NONE
+    );
+}
+
+/// A trailer that names an entry and gives no reason admits nothing.
+///
+/// Scenario: the same branch, whose commit carries a `Known-Finding` trailer
+/// for each of the two rows, each with the entry's name and nothing after it.
+///
+/// Expected behavior:
+/// - one `KNOWN-001` finding at each row, which says that the trailer gives
+///   no reason.
+#[test]
+fn a_trailer_that_names_an_entry_and_gives_no_reason_admits_nothing() {
+    let case = include_str!("cases/known/known-new-no-reason.txt");
+
+    assert_eq!(
+        replayed(case),
+        ["[KNOWN-001] known.toml:10", "[KNOWN-001] known.toml:13"]
+    );
+    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+        "to `known.toml`, and the `Known-Finding` trailer that names it gives no reason. — fix:"
+    )));
+}
+
+/// The trailer that a fix prints admits its entry, though the key holds two
+/// spaces in a row.
+///
+/// Scenario: a branch adds two rows; the key of one holds two spaces in a
+/// row, as the line of its finding does; the commit's trailers are the ones
+/// that the findings' fixes print, where a run of spaces is one.
+///
+/// Expected behavior:
+/// - no finding.
+#[test]
+fn the_trailer_that_a_fix_prints_admits_its_entry_though_the_key_holds_two_spaces() {
+    assert_eq!(
+        replayed(include_str!("cases/known/known-new-spaced.txt")),
         NONE
     );
 }

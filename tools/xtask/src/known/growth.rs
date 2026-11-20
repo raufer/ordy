@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! `KNOWN-001`: the list only shrinks. An entry that the base does not hold,
 //! or a size raised above the base's, is a finding, unless a commit of the
-//! branch carries a `Known-Finding` trailer that names that entry.
+//! branch carries a `Known-Finding` trailer that names that entry and says
+//! why.
 //!
 //! A trailer names an entry when its value opens with the entry's name: the
 //! lint, a space, and the key in TOML's quotes ([`Entry::name`]). The closing
 //! quote ends the key, so a name never names two entries; what follows it is
-//! the reason.
+//! the reason, and a trailer with none admits nothing.
 
 use crate::finding::Finding;
-use crate::known::branch::{KNOWN_FINDING, Trailer};
+use crate::known::branch::{self, KNOWN_FINDING, Named, Trailer};
 use crate::known::list::{Entry, List, PATH};
 
 /// The id of an entry that the list gains without a trailer that names it.
@@ -35,18 +36,18 @@ pub fn findings(head: &List, base: &List, trailers: &[Trailer]) -> Vec<Finding> 
                 ),
                 (Some(_), _) => return None,
             };
-            (!named(entry, trailers)).then(|| finding(entry, &grown))
+            let unanswered = match branch::named(trailers, KNOWN_FINDING, &entry.name()) {
+                Named::WithReason => return None,
+                Named::WithoutReason => {
+                    format!("the `{KNOWN_FINDING}` trailer that names it gives no reason")
+                }
+                Named::No => format!(
+                    "no commit of the branch carries a `{KNOWN_FINDING}` trailer that names it"
+                ),
+            };
+            Some(finding(entry, &format!("{grown}, and {unanswered}.")))
         })
         .collect()
-}
-
-/// Returns whether a `Known-Finding` trailer names `entry`.
-#[must_use]
-pub fn named(entry: &Entry, trailers: &[Trailer]) -> bool {
-    let name = entry.name();
-    trailers
-        .iter()
-        .any(|trailer| trailer.is(KNOWN_FINDING) && trailer.value.starts_with(&name))
 }
 
 fn finding(entry: &Entry, grown: &str) -> Finding {
@@ -54,9 +55,7 @@ fn finding(entry: &Entry, grown: &str) -> Finding {
         LINT,
         PATH,
         entry.line,
-        &format!(
-            "{grown}, and no commit of the branch carries a `{KNOWN_FINDING}` trailer that names it."
-        ),
+        grown,
         &format!(
             "Fix the finding and drop the entry, or add the trailer `{KNOWN_FINDING}: {} <reason>` to a commit of the branch.",
             entry.name()
@@ -73,7 +72,7 @@ mod tests {
     /// A stage that stands in for those whose findings the list may hold.
     const ROSTER: [Producer; 1] = [Producer {
         stage: "stand-in",
-        lints: &["STRUCT-001", "TEST-017"],
+        lints: &["STRUCT-001", "STRUCT-009", "TEST-017"],
         sized: &["STRUCT-001"],
         covers: Covers::Workspace,
     }];
@@ -169,6 +168,83 @@ mod tests {
             .collect();
 
         assert_eq!(lines, [2]);
+    }
+
+    /// A trailer that names the entry and gives no reason admits nothing,
+    /// and the finding says so.
+    ///
+    /// Scenario: the change adds one entry; a trailer's value is the
+    /// entry's name and nothing after it.
+    ///
+    /// Expected behavior:
+    /// - the entry is a finding, which says that the trailer gives no reason.
+    #[test]
+    fn a_trailer_that_gives_no_reason_admits_nothing_and_the_finding_says_so() {
+        let head = "[TEST-017]\n\"c.rs: fn f() {\" = \"kept\"\n";
+        let trailers = [trailer("TEST-017 \"c.rs: fn f() {\"")];
+
+        let found: Vec<String> = findings(&list(head), &list(""), &trailers)
+            .iter()
+            .map(|found| found.message.clone())
+            .collect();
+
+        assert_eq!(
+            found,
+            [
+                "The change adds the entry `TEST-017 \"c.rs: fn f() {\"` to `known.toml`, and the `Known-Finding` trailer that names it gives no reason."
+            ]
+        );
+    }
+
+    /// The trailer that the fix prints admits its entry, when it is given a
+    /// reason, though the key holds two spaces in a row.
+    ///
+    /// Scenario: the change adds an entry whose key holds two spaces in a
+    /// row; the trailer is taken from the finding's own fix, to the letter,
+    /// with a reason in the place the fix leaves for one.
+    ///
+    /// Expected behavior:
+    /// - with no trailer, one finding;
+    /// - with the fix's trailer, none.
+    #[test]
+    fn the_trailer_that_the_fix_prints_admits_its_entry_whatever_the_key_s_spaces() {
+        let head = "[TEST-017]\n\"c.rs: let  x = 1;\" = \"kept\"\n";
+        let unanswered = findings(&list(head), &list(""), &[]);
+        let printed = unanswered
+            .first()
+            .and_then(|found| found.fix.split('`').nth(1))
+            .and_then(|trailer| trailer.strip_prefix("Known-Finding: "))
+            .map_or_else(String::new, |value| {
+                value.replace("<reason>", "kept until its own change")
+            });
+
+        assert_eq!(unanswered.len(), 1);
+        assert_eq!(
+            printed,
+            "TEST-017 \"c.rs: let x = 1;\" kept until its own change"
+        );
+        assert_eq!(findings(&list(head), &list(""), &[trailer(&printed)]), []);
+    }
+
+    /// An entry of one lint is not the base's entry of another lint with the
+    /// same key.
+    ///
+    /// Scenario: the base holds a key under `STRUCT-009`; the change adds
+    /// the same key under `TEST-017`.
+    ///
+    /// Expected behavior:
+    /// - the entry under `TEST-017` is added, and is a finding at its row.
+    #[test]
+    fn an_entry_of_one_lint_is_not_the_base_s_entry_of_another_with_the_same_key() {
+        let base = "[STRUCT-009]\n\"c.rs: fn f() {\" = \"kept\"\n";
+        let head = "[STRUCT-009]\n\"c.rs: fn f() {\" = \"kept\"\n\n[TEST-017]\n\"c.rs: fn f() {\" = \"kept\"\n";
+
+        let lines: Vec<u32> = findings(&list(head), &list(base), &[])
+            .iter()
+            .map(|found| found.line)
+            .collect();
+
+        assert_eq!(lines, [5]);
     }
 
     /// An entry that the base holds at the same size, or at a higher one, is

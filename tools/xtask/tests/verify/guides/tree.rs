@@ -123,14 +123,14 @@ fn a_link_may_lead_to_a_file_or_a_folder_that_the_walk_does_not_enter() {
     );
 }
 
-/// A crate's own line comes from `src/lib.rs`, or else from `src/main.rs`, and a crate with neither, or with no doc text, is a finding at the file.
+/// A crate's own line comes from `src/lib.rs`, or else from `src/main.rs`, and a crate with neither, or with no doc text, gives its hub no line.
 ///
 /// Scenario: the tool's hub opens with "The tool.". The tool's `src/lib.rs` gives that line; then it is gone and `src/main.rs` gives it; then both give a line, and only `src/main.rs` gives the hub's; then neither file is there; then `src/lib.rs` holds no doc text; last, a file `tools/xtask.rs` with a doc line of its own stands beside the crate's folder.
 ///
 /// Expected behavior:
 /// - from `src/lib.rs`, and from `src/main.rs` alone, the hub's line is current: nothing;
 /// - with both, `src/lib.rs` is read: the hub's first line is a finding that names it;
-/// - with neither, and with no doc text, one finding at `src/lib.rs`, line 1, which names the hub that takes its line from it;
+/// - with neither, and with no doc text, nothing: the hub's first line is then written by hand, and the map above takes it from the hub;
 /// - a file beside the crate's folder that bears its name gives it no line: that is where a folder inside a crate takes its own.
 #[test]
 fn a_crate_s_own_line_comes_from_its_library_or_else_its_program() {
@@ -141,17 +141,11 @@ fn a_crate_s_own_line_comes_from_its_library_or_else_its_program() {
         fake.files.retain(|(path, _)| path != Path::new(library));
         fake
     };
-    let no_line = "[GUIDE-003] tools/xtask/src/lib.rs:1: The file has no first `//!` paragraph, and the hub of `tools/xtask/` and the map above it take their line from it. — fix: Open the file's documentation with a `//!` line that says in one sentence what the part is.";
+    let none = Vec::<String>::new();
 
-    assert_eq!(
-        run("verify --fast", &Fake::clean()).out,
-        Vec::<String>::new()
-    );
+    assert_eq!(run("verify --fast", &Fake::clean()).out, none);
     let from_program = without().with_file(program, "//! The tool.\n");
-    assert_eq!(
-        run("verify --fast", &from_program).out,
-        Vec::<String>::new()
-    );
+    assert_eq!(run("verify --fast", &from_program).out, none);
     let both = Fake::clean()
         .with_file(library, "//! The library.\n")
         .with_file(program, "//! The tool.\n");
@@ -161,11 +155,11 @@ fn a_crate_s_own_line_comes_from_its_library_or_else_its_program() {
             "[GUIDE-003] tools/xtask/AGENTS.md:1: The hub's first line is not its part's own line, the first `//!` paragraph of `tools/xtask/src/lib.rs`, which reads: The library. — fix: Run `cargo xtask gen`, and commit what it writes."
         ]
     );
-    assert_eq!(about(&without(), "tools/xtask/src/lib.rs"), [no_line]);
+    assert_eq!(run("verify --fast", &without()).out, none);
     let undocumented = Fake::clean().with_file(library, "pub mod stage;\n");
-    assert_eq!(about(&undocumented, "tools/xtask/src/lib.rs"), [no_line]);
+    assert_eq!(run("verify --fast", &undocumented).out, none);
     let beside = Fake::clean().with_file("/r/tools/xtask.rs", "//! Something else.\n");
-    assert_eq!(run("verify --fast", &beside).out, Vec::<String>::new());
+    assert_eq!(run("verify --fast", &beside).out, none);
 }
 
 /// The own line of a folder inside a crate comes from its `mod.rs`, or else from the file beside it of its name; with neither, its hub's first line is written by hand.

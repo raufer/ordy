@@ -197,16 +197,17 @@ fn a_hub_stands_only_where_one_is_owed_or_admitted() {
     }
 }
 
-/// A part whose file has no first doc paragraph is a finding at the file.
+/// A part whose file has no first doc paragraph gives its hub no line, and the hub's first line is then written by hand.
 ///
-/// Scenario: the program's `src/main.rs` holds no `//!` paragraph, so the program has a source and no line.
+/// Scenario: the program's `src/main.rs` holds no `//!` paragraph, so the program has a source and no line; its hub opens with a sentence of its own.
 ///
 /// Expected behavior:
-/// - one finding at the file, which names the hub that takes its line from it;
-/// - the hub's first line is not judged against a line that does not exist.
+/// - nothing is found: neither at the file, whose missing documentation is the compiler's to report, nor at the hub's first line, which is judged against no line.
 #[test]
-fn a_part_whose_file_has_no_doc_paragraph_is_a_finding_at_the_file() {
-    let mut tree = clean();
+fn a_part_whose_file_has_no_doc_paragraph_gives_its_hub_no_line() {
+    let mut tree = with("crates/hosts/importa", |text| {
+        text.replace("The program.\n", "A program, said by hand.\n")
+    });
     tree.sources.insert(
         "crates/hosts/importa".to_owned(),
         Source::Doc {
@@ -214,17 +215,14 @@ fn a_part_whose_file_has_no_doc_paragraph_is_a_finding_at_the_file() {
             line: None,
         },
     );
+    let row = "- [`importa/`](importa/AGENTS.md): a program, said by hand.";
+    let hosts = tree
+        .hubs
+        .get("crates/hosts")
+        .map(|text| text.replace("- [`importa/`](importa/AGENTS.md): the program.", row));
+    if let Some(hosts) = hosts {
+        tree.hubs.insert("crates/hosts".to_owned(), hosts);
+    }
 
-    let found = printed(&tree);
-
-    assert!(
-        found.contains(&"[GUIDE-003] crates/hosts/importa/src/main.rs:1: The file has no first `//!` paragraph, and the hub of `crates/hosts/importa/` and the map above it take their line from it. — fix: Open the file's documentation with a `//!` line that says in one sentence what the part is.".to_owned()),
-        "{found:?}"
-    );
-    assert!(
-        found
-            .iter()
-            .all(|line| !line.starts_with("[GUIDE-003] crates/hosts/importa/AGENTS.md")),
-        "{found:?}"
-    );
+    assert_eq!(printed(&tree), Vec::<String>::new());
 }

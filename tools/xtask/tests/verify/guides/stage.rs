@@ -103,7 +103,7 @@ fn a_change_that_touches_nothing_the_stage_watches_leaves_it_asleep() {
     assert_eq!(
         note(&run.err),
         Some(
-            "note: `guides` did not run. The change touches no hub, not `crates/map.toml`, no manifest, no file that gives a part its own line, no file that holds a lint and not the tool's sources, and deletes nothing."
+            "note: `guides` did not run. The change touches no hub, not `crates/map.toml`, no manifest, no Rust file, no file that holds a lint and not the tool's sources, and deletes nothing."
         )
     );
 }
@@ -137,19 +137,18 @@ fn a_change_judges_the_hubs_above_its_paths_and_no_other() {
     assert_eq!(heads(&there.out), [NO_LANGUAGE_FOUND]);
 }
 
-/// A change judges nothing of a hub outside the hubs above its paths: not what it names, not a hub that is missing, not a file with no doc text, not a hub that no link reaches.
+/// A change judges nothing of a hub outside the hubs above its paths: not what it names, not a hub that is missing, not a hub that no link reaches.
 ///
-/// Scenario: the tool's hub is gone, so that the map of `tools` links nothing; the tool's `src/lib.rs` holds no doc text; and a hub that nothing links stands in `src/map`, a folder of the tool. In git, the one changed path is the hub of `crates`, which is in its form. Then the same tree is judged outside git.
+/// Scenario: the tool's hub is gone, so that the map of `tools` links nothing; and a hub that nothing links stands in `src/map`, a folder of the tool. In git, the one changed path is the hub of `crates`, which is in its form. Then the same tree is judged outside git.
 ///
 /// Expected behavior:
 /// - for the change to the hub of `crates`, the stage runs and finds nothing;
-/// - outside git, where every hub is judged, the same tree gives five findings: the dead link and the stale map of `tools`, the tool's missing hub, the file with no doc text, and the hub that no link reaches.
+/// - outside git, where every hub is judged, the same tree gives four findings: the dead link and the stale map of `tools`, the tool's missing hub, and the hub that no link reaches.
 #[test]
 fn a_change_judges_nothing_of_a_hub_outside_the_hubs_above_its_paths() {
     let faulty = || {
-        let mut fake = Fake::clean()
-            .with_file("/r/tools/xtask/src/lib.rs", "pub mod stage;\n")
-            .with_file("/r/tools/xtask/src/map/AGENTS.md", "The map lint.\n");
+        let mut fake =
+            Fake::clean().with_file("/r/tools/xtask/src/map/AGENTS.md", "The map lint.\n");
         fake.files
             .retain(|(path, _)| path != Path::new("/r/tools/xtask/AGENTS.md"));
         fake
@@ -169,7 +168,6 @@ fn a_change_judges_nothing_of_a_hub_outside_the_hubs_above_its_paths() {
             "[GUIDE-001] tools/AGENTS.md:6",
             "[GUIDE-003] tools/AGENTS.md:6",
             "[GUIDE-003] tools/xtask/AGENTS.md:1",
-            "[GUIDE-003] tools/xtask/src/lib.rs:1",
             "[GUIDE-001] tools/xtask/src/map/AGENTS.md:1",
         ]
     );

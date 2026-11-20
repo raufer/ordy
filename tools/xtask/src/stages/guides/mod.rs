@@ -10,22 +10,17 @@
 //! | Id | What it holds |
 //! |---|---|
 //! | `GUIDE-001` | every link, path, code name and lint id that a hub names resolves, and every hub is reached from the root hub by links ([`claims`]) |
-//! | `GUIDE-002` | each hub inside its class's lines and tokens, at least 2% under them when the change grew it, and the allowances along every chain inside 7,800 tokens ([`budget`]) |
+//! | `GUIDE-002` | each hub inside its class's lines and tokens, at least 2% under them when the change grew it, the allowances along every chain inside 7,800 tokens, and a chain's hubs inside 32 KiB of real bytes ([`budget`]) |
 //! | `GUIDE-003` | every part that owes a hub has one, and every hub has a class; the header, and the fixed sections in their order; `## Language` where the class requires it alone; the first line and the map as `cargo xtask gen` writes them ([`shape`]) |
 //!
 //! The stage runs for a change that touches a hub, `crates/map.toml`, a
-//! manifest, which adds or moves a crate, a crate's `src/lib.rs` or
-//! `src/main.rs` or a `mod.rs`, which give a part its own line, a file that
-//! holds a lint, or the tool's sources, and for a change that deletes a file,
-//! which a hub may name. It judges the hubs that own a changed path, those of
-//! its folder and of each folder above it, and the hubs owed there
+//! manifest, which adds or moves a crate, a Rust file, whose first doc
+//! paragraph may be a hub's first line and whose items a hub may name, a file
+//! that holds a lint, or the tool's sources, and for a change that deletes a
+//! file, which a hub may name. It judges the hubs that own a changed path,
+//! those of its folder and of each folder above it, and the hubs owed there
 //! ([`Scope`]); every hub when the changed set is unknown, as under `--all`,
 //! where the hubs that the change grew are still read against its base.
-//!
-//! Not woken: a change to any other source file, which can rename an item
-//! that a hub names, or reword the line that a folder inside a crate takes
-//! from the file beside it. The run that judges every hub, `verify --all`,
-//! finds what such a change left stale.
 
 pub mod base;
 pub mod budget;
@@ -74,7 +69,7 @@ impl Stage for Guides {
                 Decision::Run
             }
             Change::Known { .. } => Decision::Skip(context.change.untouched(
-                "no hub, not `crates/map.toml`, no manifest, no file that gives a part its own line, no file that holds a lint and not the tool's sources, and deletes nothing",
+                "no hub, not `crates/map.toml`, no manifest, no Rust file, no file that holds a lint and not the tool's sources, and deletes nothing",
             )),
         }
     }
@@ -162,7 +157,8 @@ impl Scope {
 
 /// Returns whether a changed path can change the stage's verdict; `home`
 /// is the tool's folder. The root manifest is one of the files that hold a
-/// lint.
+/// lint, and a Rust file anywhere may give a part its own line or define an
+/// item that a hub names.
 #[must_use]
 pub fn watched(changed: &Changed, home: &str) -> bool {
     let path = changed.path.as_str();
@@ -172,9 +168,7 @@ pub fn watched(changed: &Changed, home: &str) -> bool {
         || path == table::PATH
         || claims::LINT_FILES.contains(&path)
         || path.starts_with(&format!("{home}/src/"))
-        || ["/src/lib.rs", "/src/main.rs", "/mod.rs"]
-            .iter()
-            .any(|own| path.ends_with(own))
+        || path.ends_with(".rs")
 }
 
 /// The folders of the hubs that the change grew: more characters than at
@@ -290,14 +284,14 @@ mod tests {
         watched(&changed, "tools/xtask")
     }
 
-    /// A hub, the map, a manifest, a file that gives a part its line, a file that holds a lint, a source of the tool or a deletion wakes the stage.
+    /// A hub, the map, a manifest, a Rust file, a file that holds a lint, a source of the tool or a deletion wakes the stage.
     ///
-    /// Scenario: the root hub, a hub below, the map, the root manifest, a crate's manifest, `clippy.toml`, a crate's `src/lib.rs` and `src/main.rs`, a `mod.rs`, a source of the tool, and a deleted page are each the one changed path.
+    /// Scenario: the root hub, a hub below, the map, the root manifest, a crate's manifest, `clippy.toml`, a crate's root, a source file that is no root, a test file, an example, a file of the tool's sources that is no Rust file, and a deleted page are each the one changed path.
     ///
     /// Expected behavior:
     /// - each wakes the stage.
     #[test]
-    fn a_hub_the_map_a_manifest_a_part_s_line_a_lint_s_file_or_a_deletion_wakes_the_stage() {
+    fn a_hub_the_map_a_manifest_a_rust_file_a_lint_s_file_or_a_deletion_wakes_the_stage() {
         for (path, deleted) in [
             ("AGENTS.md", false),
             ("crates/formats/AGENTS.md", false),
@@ -306,9 +300,10 @@ mod tests {
             ("crates/faces/cli/Cargo.toml", false),
             ("clippy.toml", false),
             ("crates/formats/src/lib.rs", false),
-            ("crates/hosts/importa/src/main.rs", false),
-            ("crates/formats/src/output/mod.rs", false),
-            ("tools/xtask/src/stages/guides/class.rs", false),
+            ("crates/formats/src/output/line.rs", false),
+            ("tools/xtask/tests/verify/map.rs", false),
+            ("crates/formats/examples/schemas.rs", false),
+            ("tools/xtask/src/rules/sgconfig.yml", false),
             ("docs/spec/old.md", true),
         ] {
             assert!(wakes((path, deleted)), "{path}");
@@ -317,21 +312,21 @@ mod tests {
 
     /// Any other file leaves the stage asleep.
     ///
-    /// Scenario: a source file of a crate that is not its root, a page, the lockfile, a test of the tool, a file whose name only ends like a hub's, a manifest's namesake, and a file named for a crate's root outside `src/` are each the one changed path, none deleted.
+    /// Scenario: a page, the lockfile, a file whose name only ends like a hub's, a manifest's namesake, a file whose name only ends like a Rust file's, a file of a folder whose name only begins like the tool's sources, and a file of a crate's sources that is no Rust file are each the one changed path, none deleted.
     ///
     /// Expected behavior:
     /// - none wakes the stage.
     #[test]
     fn another_file_leaves_the_stage_asleep() {
         for path in [
-            "crates/formats/src/output/line.rs",
             "docs/spec/output.md",
             "Cargo.lock",
-            "tools/xtask/tests/verify/map.rs",
             "docs/NOT-AGENTS.md",
             "crates/formats/NotCargo.toml",
-            "crates/formats/examples/lib.rs",
+            "crates/formats/src/lib.rst",
+            "crates/formats/src/notes-rs",
             "tools/xtask/srcs/lib.md",
+            "crates/formats/src/output/schema.json",
         ] {
             assert!(!wakes((path, false)), "{path}");
         }

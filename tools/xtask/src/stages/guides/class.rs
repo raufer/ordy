@@ -13,6 +13,10 @@ use std::collections::BTreeSet;
 /// The most tokens that the allowances of the hubs along one chain add up to.
 pub const CHAIN_TOKENS: usize = 7_800;
 
+/// The most bytes that the hubs along one chain may hold: 32 KiB, where a
+/// reader that adds hubs up stops adding them.
+pub const CHAIN_BYTES: usize = 32 * 1024;
+
 /// Names a class of hub.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Class {

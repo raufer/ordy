@@ -3,14 +3,16 @@
 //! class; a hub's header holds no heading; its sections are the fixed ones,
 //! each once, in the fixed order; `## Language` is where its class requires
 //! it and nowhere else; and its first line and its map are what `cargo xtask
-//! gen` writes ([`generated`]).
+//! gen` writes ([`generated`]). A part whose file has no `//!` paragraph gives
+//! its hub no line, and the hub's first line is then written by hand: a
+//! crate's root with no documentation is the compiler's `missing_docs`.
 
 use crate::finding::Finding;
 use crate::stages::guides::Scope;
 use crate::stages::guides::class::{Class, MEMBERS};
 use crate::stages::guides::generated;
 use crate::stages::guides::markdown::{self, BEGIN, END, Heading};
-use crate::stages::guides::tree::{Source, Tree, hub_path};
+use crate::stages::guides::tree::{Tree, hub_path};
 
 /// The lint's id.
 pub const ID: &str = "GUIDE-003";
@@ -41,21 +43,6 @@ pub fn findings(tree: &Tree, scope: &Scope) -> Vec<Finding> {
                 "No hub is owed here, and none may stand here: the folder is no crate and lies in none, is no folder between a crate and the repository's top, and is no member",
                 "Move each of its rules to the hub of the folder above, and remove this hub",
             )),
-        }
-    }
-    for (folder, source) in tree
-        .sources
-        .iter()
-        .filter(|(folder, _)| scope.covers(folder))
-    {
-        if let Source::Doc { file, line: None } = source {
-            found.push(Finding::new(
-                ID,
-                file,
-                1,
-                &format!("The file has no first `//!` paragraph, and the hub of `{folder}/` and the map above it take their line from it"),
-                "Open the file's documentation with a `//!` line that says in one sentence what the part is",
-            ));
         }
     }
     found

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! `GUIDE-002`: each hub inside the allowance of its class, in lines and in
-//! tokens; a hub that the change grew at least 2% under it; and the
-//! allowances along every chain inside 7,800 tokens.
+//! tokens; a hub that the change grew at least 2% under it; the allowances
+//! along every chain inside 7,800 tokens; and the hubs of a chain inside
+//! 32 KiB of real bytes.
 //!
 //! A token is four characters, rounded up. A chain is what an agent reads
 //! on its way to a file: the root, each hub above, and the hub itself; its
@@ -12,7 +13,7 @@ use std::collections::BTreeSet;
 
 use crate::finding::Finding;
 use crate::stages::guides::Scope;
-use crate::stages::guides::class::CHAIN_TOKENS;
+use crate::stages::guides::class::{CHAIN_BYTES, CHAIN_TOKENS};
 use crate::stages::guides::tree::{Tree, hub_path};
 
 /// The lint's id.
@@ -102,11 +103,14 @@ pub fn findings(tree: &Tree, scope: &Scope, grown: &BTreeSet<String>) -> Vec<Fin
     found
 }
 
-/// The finding of the chain that ends at the hub in `folder`, when its
-/// allowances add up to more than a chain holds.
-fn chain(tree: &Tree, folder: &str) -> Option<Finding> {
-    let parts: Vec<(String, usize)> = tree
-        .chain(folder)
+/// The findings of the chain that ends at the hub in `folder`: its
+/// allowances add up to more than a chain holds, or its hubs hold more bytes
+/// than a reader adds up.
+fn chain(tree: &Tree, folder: &str) -> Vec<Finding> {
+    let mut found = Vec::new();
+    let path = hub_path(folder);
+    let links = tree.chain(folder);
+    let parts: Vec<(String, usize)> = links
         .iter()
         .filter_map(|link| {
             tree.class(link)
@@ -114,28 +118,46 @@ fn chain(tree: &Tree, folder: &str) -> Option<Finding> {
         })
         .collect();
     let allowed: usize = parts.iter().map(|(_, tokens)| tokens).sum();
-    if allowed <= CHAIN_TOKENS {
-        return None;
+    if allowed > CHAIN_TOKENS {
+        let shown: Vec<String> = parts
+            .iter()
+            .map(|(hub, tokens)| format!("`{hub}` {}", thousands(*tokens)))
+            .collect();
+        found.push(Finding::new(
+            ID,
+            &path,
+            1,
+            &format!(
+                "The allowances of the hubs read on the way to this hub add up to {} tokens ({}), over the {} that a chain holds",
+                thousands(allowed),
+                shown.join(", "),
+                thousands(CHAIN_TOKENS)
+            ),
+            &format!(
+                "Move this hub's rules into the hub of the folder above, and remove this hub, so that the chain's allowances add up to {} at most",
+                thousands(CHAIN_TOKENS)
+            ),
+        ));
     }
-    let shown: Vec<String> = parts
+    let bytes: usize = links
         .iter()
-        .map(|(hub, tokens)| format!("`{hub}` {}", thousands(*tokens)))
-        .collect();
-    Some(Finding::new(
-        ID,
-        &hub_path(folder),
-        1,
-        &format!(
-            "The allowances of the hubs read on the way to this hub add up to {} tokens ({}), over the {} that a chain holds",
-            thousands(allowed),
-            shown.join(", "),
-            thousands(CHAIN_TOKENS)
-        ),
-        &format!(
-            "Move this hub's rules into the hub of the folder above, and remove this hub, so that the chain's allowances add up to {} at most",
-            thousands(CHAIN_TOKENS)
-        ),
-    ))
+        .filter_map(|link| tree.hubs.get(link))
+        .map(String::len)
+        .sum();
+    if bytes > CHAIN_BYTES {
+        found.push(Finding::new(
+            ID,
+            &path,
+            1,
+            &format!(
+                "The hubs read on the way to this hub hold {} bytes together, over the {} at which a reader stops adding hubs",
+                thousands(bytes),
+                thousands(CHAIN_BYTES)
+            ),
+            "Write the hubs of this chain in fewer bytes: a character past ASCII, such as `—`, costs two bytes or more",
+        ));
+    }
+    found
 }
 
 /// `number` with a comma between each three digits.
@@ -317,6 +339,33 @@ mod tests {
         let over = hosts(&"a\n".repeat(61));
         let scope = Scope::Owners(BTreeSet::from(["tools".to_owned()]));
         assert_eq!(findings(&over, &scope, &BTreeSet::new()), Vec::new());
+    }
+
+    /// The hubs of a chain hold 32 KiB of real bytes at most, whatever their tokens.
+    ///
+    /// Scenario: three hubs on one chain, the root, `crates` and the row `faces`, each inside its tokens and written in a character of three bytes: 1,000, 400 and 9,522 characters, which are 32,766 bytes; then the row's hub gains one character, which makes 32,769.
+    ///
+    /// Expected behavior:
+    /// - 32,766 bytes give nothing: a token counts characters, and the bytes are under 32,768;
+    /// - 32,769 give one finding at the last hub of the chain, which names the bytes and the 32,768;
+    /// - the chains that end at the root and at `crates`, which hold fewer bytes, give none.
+    #[test]
+    fn the_hubs_of_a_chain_hold_32_kib_of_real_bytes_at_most() {
+        let chain = |row: usize| {
+            let mut tree = Tree::default();
+            for (folder, characters) in [("", 1_000), ("crates", 400), ("crates/faces", row)] {
+                tree.hubs.insert(folder.to_owned(), "—".repeat(characters));
+            }
+            printed(&tree, &[])
+        };
+
+        assert_eq!(chain(9_522), Vec::<String>::new());
+        assert_eq!(
+            chain(9_523),
+            [
+                "[GUIDE-002] crates/faces/AGENTS.md:1: The hubs read on the way to this hub hold 32,769 bytes together, over the 32,768 at which a reader stops adding hubs. — fix: Write the hubs of this chain in fewer bytes: a character past ASCII, such as `—`, costs two bytes or more."
+            ]
+        );
     }
 
     /// Numbers are written with a comma between each three digits.

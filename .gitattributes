@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A copy under `upstream/` is another project's files at a pinned commit: git
+# changes no byte of them on any machine, and they count in no language of
+# this repository.
+upstream/*/tests/** -text linguist-vendored

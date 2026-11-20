@@ -3,7 +3,7 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 
 ## Rules
 
-- **Every file states its licence:** an SPDX line where a file can carry a comment, `REUSE.toml` for the rest; all `MIT OR Apache-2.0`; so that the licence travels with each file. Held by the stage `reuse`.
+- **Every file states its licence:** an SPDX line where a file can carry a comment, `REUSE.toml` for the rest; all `MIT OR Apache-2.0`, save the copies under `upstream/`, which keep their projects' own; so that the licence travels with each file. Held by the stage `reuse`.
 - **Cite only what is in this repository.** Code, hubs and pull requests cite the repository's own files, so that every citation resolves.
 - **A suppression names its lint and its reason, in place:** `#[expect(lint, reason = "…")]`, so that it is judged where it sits and fails once stale. Held by `allow_attributes`, `allow_attributes_without_reason` and `unfulfilled_lint_expectations`.
 - **A closed sum is matched in full, with no wildcard arm,** so that a case added later fails where it is not handled. Held by `wildcard_enum_match_arm` and `match_wildcard_for_single_variants`.
@@ -24,6 +24,7 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 - [`crates/`](crates/AGENTS.md): the Rust workspace: every crate of the product, in the folder of its row.
 - [`docs/`](docs/AGENTS.md): the one copy of the public prose: the specification.
 - [`tools/`](tools/AGENTS.md): the repository's own tool: `xtask` judges a change, writes the generated files and checks the pinned tools.
+- [`upstream/`](upstream/AGENTS.md): the published tests of grimp and import-linter at a pinned commit, and the ledger that accounts for each of their test functions.
 <!-- end generated map -->
 
 ## Commands
@@ -43,3 +44,4 @@ uvx --from 'reuse[charset-normalizer]' reuse lint  # every file's licence
 - [What a review reports](REVIEW.md)
 - [How to send a change](CONTRIBUTING.md)
 - [What every command prints](docs/spec/output.md)
+- [The upstream tests and their ledger](upstream/AGENTS.md)

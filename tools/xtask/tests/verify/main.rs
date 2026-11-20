@@ -33,9 +33,9 @@
 //!   as its pin, planted in `src/ci/archives/tests.rs`; a run's list of
 //!   jobs for each way it must not be green, in `ci/verdict.rs`; each way
 //!   of weakening the workflow, planted in a copy of it, in `ci/shape.rs`,
-//!   `ci/shell.rs` and `ci/secrets.rs`; `ci/` holds the committed table of
-//!   archives to the same judgment, and the committed workflow whole to the
-//!   tables of `ci/table.rs`;
+//!   `ci/shell.rs`, `ci/secrets.rs` and `ci/cache.rs`; `ci/` holds the
+//!   committed table of archives to the same judgment, and the committed
+//!   workflow whole to the tables of `ci/table.rs`;
 //! - a lint of the sizes, the names and the inheritance (`STRUCT-001`,
 //!   `STRUCT-006`, `STRUCT-009`, `NAME-004`, `LINTS-001`) and the time
 //!   allowance (`TEST-027`): a stand-in workspace recorded under

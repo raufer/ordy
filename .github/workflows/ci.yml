@@ -92,10 +92,13 @@ jobs:
       # that the change edited. Every tracked file is given the present time,
       # so that cargo builds the workspace's own crates again, and takes from
       # the restored build only the dependencies, which it does not date.
+      # `--` ends the options, so that a tracked file's name is never read as
+      # one; `-h` dates a link itself and creates no file, so that a link to
+      # nothing neither fails the step nor makes a file.
       - name: Make every tracked file newer than the restored build
         run: |
           set -euo pipefail
-          git ls-files -z | xargs -0 touch
+          git ls-files -z | xargs -0 touch -h --
 
       # On a pull request, the base is checked out beside the change, its
       # planner is built, and it is asked about the change from the change's
@@ -204,10 +207,13 @@ jobs:
       # that the change edited. Every tracked file is given the present time,
       # so that cargo builds the workspace's own crates again, and takes from
       # the restored build only the dependencies, which it does not date.
+      # `--` ends the options, so that a tracked file's name is never read as
+      # one; `-h` dates a link itself and creates no file, so that a link to
+      # nothing neither fails the step nor makes a file.
       - name: Make every tracked file newer than the restored build
         run: |
           set -euo pipefail
-          git ls-files -z | xargs -0 touch
+          git ls-files -z | xargs -0 touch -h --
 
       # One loop over the rows of `[package.metadata.archives]`, which cargo
       # reads from the manifest of `tools/xtask`: each row gives the archive's

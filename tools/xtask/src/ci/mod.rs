@@ -18,6 +18,8 @@
 //!   also hold the committed workflow whole, by equality with a table.
 //! - [`archives`] holds the table that the workflow installs the pinned
 //!   tools from to the pins.
+//! - [`LISTED`] names every workflow of the repository; the tool's tests
+//!   hold the folder of workflows to it.
 
 pub mod archives;
 pub mod plan;
@@ -36,6 +38,15 @@ use self::plan::On;
 
 /// The workflow whose jobs these commands serve, from the repository's root.
 pub const WORKFLOW: &str = ".github/workflows/ci.yml";
+
+/// The folder that GitHub reads workflows from, from the repository's root.
+pub const WORKFLOWS: &str = ".github/workflows";
+
+/// Every workflow of the repository, by its file's name in [`WORKFLOWS`]. A
+/// workflow enters this list in the change that adds its file, with what
+/// holds it: a file that is not listed could report `ci-ok` from a job that
+/// judges nothing.
+pub const LISTED: [&str; 1] = ["ci.yml"];
 
 /// The one job that a required status asks for, which answers for the run.
 pub const REQUIRED: &str = "ci-ok";

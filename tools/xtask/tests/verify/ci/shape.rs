@@ -50,9 +50,6 @@ const DUE: &str = "    if: ${{ contains(format(' {0} ', needs.plan.outputs.due),
 /// The step that holds every tool to its pin, by its first line.
 const DOCTOR: &str = "      - name: Hold every tool to its pin\n";
 
-/// The step that saves the cache.
-const SAVE: &str = "      - name: Keep the build for later runs\n        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}\n        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n        with:\n          path: |\n            ~/.cargo/registry/index\n            ~/.cargo/registry/cache\n            target\n          key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}\n";
-
 /// The committed workflow keeps its structure.
 ///
 /// Scenario: the workflow, as committed, is parsed and judged against the
@@ -76,6 +73,8 @@ fn the_committed_workflow_keeps_its_structure() {
 /// steps it held are in no job; and `on` is a number.
 ///
 /// Expected behavior:
+/// - each line that the scenario replaces stands once in the committed
+///   workflow;
 /// - the key spelled otherwise is two findings: that the workflow holds no
 ///   jobs, and that the run's token, which the step that lists the jobs
 ///   holds, is then read at a place that is no step of a job;
@@ -137,6 +136,8 @@ fn the_findings_come_in_the_workflow_s_order() {
 /// time limit.
 ///
 /// Expected behavior:
+/// - each line that the scenario replaces stands once in the committed
+///   workflow;
 /// - each is one finding, which names the job and what it holds or lacks.
 #[test]
 fn a_workflow_or_a_job_that_holds_more_than_it_uses_is_found() {
@@ -191,6 +192,8 @@ fn a_workflow_or_a_job_that_holds_more_than_it_uses_is_found() {
 /// workflow also runs on `pull_request_target`.
 ///
 /// Expected behavior:
+/// - each line that the scenario replaces stands once in the committed
+///   workflow;
 /// - each is one finding, which names the event and its filter.
 #[test]
 fn a_trigger_that_filters_the_workflow_is_found_however_it_is_spelled() {
@@ -242,6 +245,8 @@ fn a_trigger_that_filters_the_workflow_is_found_however_it_is_spelled() {
 /// job `verify` is renamed, so that the plan names a job that is not there.
 ///
 /// Expected behavior:
+/// - each line that the scenario replaces stands once in the committed
+///   workflow;
 /// - each of the first five is one finding about `ci-ok`;
 /// - the renamed job is found four ways: the plan's job is missing, the
 ///   job is none that a plan can owe, `ci-ok` does not need it, and its
@@ -297,6 +302,8 @@ fn ci_ok_answers_whatever_happened_for_every_job_a_plan_can_owe() {
 /// step, and then its job, lets a failure pass.
 ///
 /// Expected behavior:
+/// - each line that the scenario replaces stands once in the committed
+///   workflow;
 /// - each is one finding, which names the job and the condition.
 #[test]
 fn a_job_or_a_step_that_is_switched_off_is_found_however_it_is_spelled() {
@@ -347,6 +354,8 @@ fn a_job_or_a_step_that_is_switched_off_is_found_however_it_is_spelled() {
 /// holds an expression.
 ///
 /// Expected behavior:
+/// - each line that the scenario replaces stands once in the committed
+///   workflow;
 /// - each is one finding.
 #[test]
 fn an_action_is_pinned_a_checkout_leaves_no_token_and_a_script_is_strict() {
@@ -381,101 +390,6 @@ fn an_action_is_pinned_a_checkout_leaves_no_token_and_a_script_is_strict() {
             "          cargo xtask verify --all --base \"$AGAINST\"\n",
             "          cargo xtask verify --all --base \"${{ needs.plan.outputs.against }}\"\n",
             &["An expression is written inside a `run` script."],
-        ),
-    ]);
-}
-
-/// `main` alone writes the cache, under the one key.
-///
-/// Scenario: in turn, the step that saves the cache loses its condition,
-/// runs always, and runs on any push; it uses the action that also saves at
-/// the job's end; its key leaves out the lock file; and it falls back on
-/// another key.
-///
-/// Expected behavior:
-/// - each is found: a save on another condition by its condition, the
-///   action that does both by what it does and by the condition it keeps,
-///   a key by what it lacks, and a fallback by what it lets a run read.
-#[test]
-fn main_alone_writes_the_cache_under_the_one_key() {
-    let condition = "        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}\n        uses: actions/cache/save@";
-    let key = "          key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}\n";
-    each_is_found(&[
-        (
-            condition,
-            "        uses: actions/cache/save@",
-            &["A step of `verify` runs on the condition `none`."],
-        ),
-        (
-            condition,
-            "        if: ${{ always() }}\n        uses: actions/cache/save@",
-            &["A step of `verify` runs on the condition `${{ always() }}`."],
-        ),
-        (
-            condition,
-            "        if: ${{ github.event_name == 'push' }}\n        uses: actions/cache/save@",
-            &["A step of `verify` runs on the condition `${{ github.event_name == 'push' }}`."],
-        ),
-        (
-            "        uses: actions/cache/save@",
-            "        uses: actions/cache@",
-            &[
-                "A step of `verify` runs on the condition `${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}`.",
-                "The job `verify` uses the action that restores the cache and saves it at the job's end, on any run.",
-            ],
-        ),
-        (
-            SAVE,
-            &SAVE.replace(
-                key,
-                "          key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml') }}\n",
-            ),
-            &[
-                "A cache of `verify` is not keyed by the runner's system, the toolchain file and the lock file.",
-            ],
-        ),
-        (
-            SAVE,
-            &format!("{SAVE}          restore-keys: build-\n"),
-            &[
-                "A cache of `verify` falls back on another key, so a run can read a build made for another lock file.",
-            ],
-        ),
-    ]);
-}
-
-/// The tool that judges is the one that `plan` built: kept for a day, and
-/// fetched by its id alone.
-///
-/// Scenario: in turn, the artefact is kept for ninety days, and for no
-/// stated time; it is fetched with no id, by its id and a name, and by its
-/// id and a pattern.
-///
-/// Expected behavior:
-/// - each is one finding, which names the job.
-#[test]
-fn the_tool_that_judges_is_kept_a_day_and_fetched_by_its_id_alone() {
-    let kept = "The job `plan` keeps an artefact for longer than one day.";
-    let ids = "          artifact-ids: ${{ needs.plan.outputs.artifact }}\n";
-    let named =
-        "The job `ci-ok` fetches an artefact by name, which a job of the run could have written.";
-    each_is_found(&[
-        (
-            "          retention-days: 1\n",
-            "          retention-days: 90\n",
-            &[kept],
-        ),
-        ("          retention-days: 1\n", "", &[kept]),
-        (ids, "", &[named]),
-        (
-            ids,
-            "          artifact-ids: ${{ needs.plan.outputs.artifact }}\n          name: xtask\n",
-            &[named],
-        ),
-        (
-            ids,
-            "          artifact-ids: ${{ needs.plan.outputs.artifact }}\n          pattern: x*\n",
-            &[named],
         ),
     ]);
 }

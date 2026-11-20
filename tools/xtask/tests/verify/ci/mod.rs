@@ -6,7 +6,9 @@
 //! and `scripts.rs`.
 
 mod archives;
+mod cache;
 mod plan;
+mod refused;
 mod scripts;
 mod secrets;
 mod shape;

@@ -10,7 +10,7 @@ rustup toolchain install
 
 /// The script of the step "Make every tracked file newer than the restored build".
 pub(super) const MAKE_EVERY_TRACKED_FILE_NEWER_THAN_THE_RESTORED_BUILD: &str = r"set -euo pipefail
-git ls-files -z | xargs -0 touch
+git ls-files -z | xargs -0 touch -h --
 ";
 
 /// The script of the step "Ask the planner of the base".

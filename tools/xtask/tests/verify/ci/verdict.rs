@@ -22,7 +22,7 @@ fn finding(name: &str, line: u32, said: &str) -> String {
 
 /// The API's answer for a run whose jobs ended as `ended` says, `ci-ok`
 /// still running beside them.
-fn listed(ended: &[(&str, &str)]) -> String {
+pub(super) fn listed(ended: &[(&str, &str)]) -> String {
     let mut jobs: Vec<String> = ended
         .iter()
         .map(|(name, conclusion)| {
@@ -58,6 +58,8 @@ fn judged(due: &str, list: &str) -> (Exit, Vec<String>) {
 /// which the plan does not name, was skipped; `ci-ok` is still running.
 ///
 /// Expected behavior:
+/// - the tool starts no program, as in the job that judges, which holds
+///   no toolchain;
 /// - the verdict is clean and prints nothing.
 #[test]
 fn every_due_job_that_succeeded_is_green_and_a_job_not_due_may_be_skipped() {
@@ -76,6 +78,8 @@ fn every_due_job_that_succeeded_is_green_and_a_job_not_due_may_be_skipped() {
 /// `verify` was skipped.
 ///
 /// Expected behavior:
+/// - the tool starts no program, as in the job that judges, which holds
+///   no toolchain;
 /// - one finding of `ci-ok`, at the line of `verify`, which says that it was
 ///   skipped; the exit is that of findings.
 #[test]
@@ -101,6 +105,8 @@ fn a_due_job_that_was_skipped_is_red() {
 /// alone, as when the workflow drops the job.
 ///
 /// Expected behavior:
+/// - the tool starts no program, as in the job that judges, which holds
+///   no toolchain;
 /// - one finding, at the line of `verify`, which says that it never started.
 #[test]
 fn a_due_job_that_is_missing_from_the_list_is_red() {
@@ -127,6 +133,8 @@ fn a_due_job_that_is_missing_from_the_list_is_red() {
 /// verdict has no words of its own for.
 ///
 /// Expected behavior:
+/// - the tool starts no program, as in the job that judges, which holds
+///   no toolchain;
 /// - each is one finding at the line of `verify`, which says how it ended.
 #[test]
 fn a_due_job_that_failed_timed_out_or_was_cancelled_is_red() {
@@ -161,6 +169,8 @@ fn a_due_job_that_failed_timed_out_or_was_cancelled_is_red() {
 /// with no conclusion, beside `ci-ok` with none.
 ///
 /// Expected behavior:
+/// - the tool starts no program, as in the job that judges, which holds
+///   no toolchain;
 /// - one finding, about `verify` alone.
 #[test]
 fn a_due_job_that_has_not_ended_is_red_and_ci_ok_itself_is_not_judged() {
@@ -182,6 +192,8 @@ fn a_due_job_that_has_not_ended_is_red_and_ci_ok_itself_is_not_judged() {
 /// round.
 ///
 /// Expected behavior:
+/// - the tool starts no program, as in the job that judges, which holds
+///   no toolchain;
 /// - each order is one finding, that `verify` failed: neither the first of
 ///   the two nor the last stands for both.
 #[test]
@@ -207,6 +219,8 @@ fn a_job_that_the_list_holds_twice_is_judged_each_time() {
 /// `Verify`, each of which succeeded.
 ///
 /// Expected behavior:
+/// - the tool starts no program, as in the job that judges, which holds
+///   no toolchain;
 /// - each is one finding, that `verify` never started: neither job stands
 ///   for it, and neither, which succeeded, is a finding of its own.
 #[test]
@@ -236,6 +250,8 @@ fn a_due_job_is_found_by_its_whole_name_in_its_own_case() {
 /// job that `ci-ok` did not wait for.
 ///
 /// Expected behavior:
+/// - the tool starts no program, as in the job that judges, which holds
+///   no toolchain;
 /// - one finding, at the line of `listed`, which says that it was not due,
 ///   ran and has not ended.
 #[test]
@@ -261,6 +277,8 @@ fn a_job_that_was_not_due_and_has_not_ended_is_red() {
 /// which both succeeded.
 ///
 /// Expected behavior:
+/// - the tool starts no program, as in the job that judges, which holds
+///   no toolchain;
 /// - one finding, at the line of `plan`, which says that there is no plan;
 ///   the exit is that of findings.
 #[test]
@@ -289,6 +307,8 @@ fn a_run_with_no_plan_is_red() {
 /// succeeded, and then `plan` as well, skipped.
 ///
 /// Expected behavior:
+/// - the tool starts no program, as in the job that judges, which holds
+///   no toolchain;
 /// - with no `plan` in the list, one finding that it never started;
 /// - with `plan` skipped, one finding that it was skipped.
 #[test]
@@ -327,6 +347,8 @@ fn the_job_that_plans_is_due_on_every_run() {
 /// which the plan does not name, failed.
 ///
 /// Expected behavior:
+/// - the tool starts no program, as in the job that judges, which holds
+///   no toolchain;
 /// - one finding, at the line of `listed`, which says that it was not due,
 ///   ran and failed.
 #[test]
@@ -358,6 +380,8 @@ fn a_job_that_ran_and_failed_is_red_though_the_run_was_not_due_it() {
 /// the plan does not name, timed out.
 ///
 /// Expected behavior:
+/// - the tool starts no program, as in the job that judges, which holds
+///   no toolchain;
 /// - three findings: the job that the workflow does not hold at line 1,
 ///   then `verify` and `listed` at their lines.
 #[test]
@@ -392,6 +416,8 @@ fn each_job_that_keeps_the_run_from_green_has_its_finding() {
 /// an answer whose job has no name; then the file is not there.
 ///
 /// Expected behavior:
+/// - the tool starts no program, as in the job that judges, which holds
+///   no toolchain;
 /// - each ends as a failed tool, with nothing on standard output.
 #[test]
 fn a_list_of_jobs_that_cannot_be_read_is_a_failed_tool_and_never_green() {
@@ -417,58 +443,4 @@ fn a_list_of_jobs_that_cannot_be_read_is_a_failed_tool_and_never_green() {
             "tool `xtask` failed: The file `jobs.json`, the run's list of jobs, cannot be read: No such file or directory. — fix: Write the run's list of jobs from GitHub's API to that file first, as `.github/workflows/ci.yml` does."
         ]
     );
-}
-
-/// A command line of `verdict` that cannot be read is refused.
-///
-/// Scenario: `verdict` with no `--due`, with no `--jobs`, with an argument
-/// it does not take, with one that `plan` takes, with `--due` given twice,
-/// and with `--jobs` given no value; the list holds `plan`, which succeeded.
-///
-/// Expected behavior:
-/// - each ends as a failed tool, and prints nothing on standard output.
-#[test]
-fn a_command_line_of_verdict_that_cannot_be_read_is_refused() {
-    for args in [
-        &["verdict", "--jobs", "jobs.json"][..],
-        &["verdict", "--due", "plan"],
-        &[
-            "verdict",
-            "--due",
-            "plan",
-            "--jobs",
-            "jobs.json",
-            "--all",
-            "x",
-        ],
-        &[
-            "verdict",
-            "--due",
-            "plan",
-            "--jobs",
-            "jobs.json",
-            "--stage",
-            "pr",
-        ],
-        &[
-            "verdict",
-            "--due",
-            "plan",
-            "--due",
-            "verify",
-            "--jobs",
-            "jobs.json",
-        ],
-        &["verdict", "--due", "plan", "--jobs"],
-    ] {
-        let fake = Fake::clean().with_file("jobs.json", &listed(&[("plan", "success")]));
-
-        let run = ask(args, &fake);
-
-        assert_eq!(
-            (run.exit, run.out),
-            (Exit::ToolFailed, Vec::new()),
-            "{args:?}"
-        );
-    }
 }

@@ -11,7 +11,7 @@
 //! | no `pull_request_target`; no `paths` or `paths-ignore` under any event; no `branches` or `branches-ignore` under `pull_request` | no job runs a stranger's code with a secret, and `ci-ok` reports on every pull request |
 //! | no `continue-on-error`, at any level | a failure is never read as a pass |
 //! | no `shell` and no `defaults`, at any level | a script runs under the runner's own bash, and no other program stands in for it |
-//! | no value reads `secrets`, and `github.token` is given to one step alone, the step of `ci-ok` that lists the run's jobs | no job holds a secret, and the tool that judges holds no token |
+//! | no expression reads `secrets`, or of `github` more than the properties that the workflow uses; `github.token` is given to one step alone, the step of `ci-ok` that lists the run's jobs | no job holds a secret, and the tool that judges holds no token |
 //! | every `uses` names an action by a full commit, and a checkout states `persist-credentials: false` | an action cannot change under the workflow, and no later step finds the token |
 //! | no job states a `name` | the verdict finds each job of the run by its id |
 //! | `ci-ok` runs `if: always()` and needs every other job; each job that a plan can owe is a job of the workflow, and each other job is one that a plan can owe | `ci-ok` answers whatever happened, for every job a plan can owe |

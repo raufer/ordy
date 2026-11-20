@@ -12,6 +12,8 @@ use super::shape::each_is_found;
 /// its own default.
 ///
 /// Expected behavior:
+/// - each line that the scenario replaces stands once in the committed
+///   workflow;
 /// - the step's shell is one finding;
 /// - a default at the top is two findings, of `defaults` and of the `shell`
 ///   under it;

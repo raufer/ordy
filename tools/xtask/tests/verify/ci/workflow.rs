@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The committed workflow, held whole by equality with the tables of
 //! `table.rs`: every step of every job, with its script and each key it
-//! states, and every other key and value. And the committed manifest: the
-//! tool links no YAML parser.
+//! states, and every other key and value. The folder of workflows, held to
+//! the tool's list: one test here reads the tree's folder from the disk,
+//! since no file that is not there can be read at build time. And the
+//! committed manifest: the tool links no YAML parser.
+
+use std::path::Path;
 
 use serde_json::Value;
+use xtask::ci::{LISTED, WORKFLOWS};
 
 use super::WORKFLOW;
 use super::shape::parse;
@@ -152,6 +157,36 @@ fn every_other_key_of_the_workflow_is_the_table_s() {
     tabled.sort();
 
     assert_eq!(stated, tabled);
+}
+
+/// The folder of workflows holds the listed workflow, and no other file.
+///
+/// Scenario: the folder `.github/workflows` of the tree that this test was
+/// built in is read from the disk, every entry of it, whatever its name and
+/// whether it is a file or a folder.
+///
+/// Expected behavior:
+/// - the folder's entries, by name, are the tool's list: `ci.yml` alone;
+/// - the one listed workflow is the workflow that these tests hold, at its
+///   path from the root.
+#[test]
+fn the_folder_of_workflows_holds_the_listed_workflow_and_no_other() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(WORKFLOWS);
+
+    let mut names: Vec<String> = std::fs::read_dir(&folder)
+        .expect("the folder of workflows is there")
+        .map(|entry| {
+            let entry = entry.expect("an entry of the folder is read");
+            entry.file_name().to_string_lossy().into_owned()
+        })
+        .collect();
+    names.sort();
+
+    assert_eq!(names, LISTED);
+    assert_eq!(LISTED, ["ci.yml"]);
+    assert_eq!(format!("{WORKFLOWS}/{}", LISTED[0]), WORKFLOW.0);
 }
 
 /// The tool links no YAML parser: the parser of these tests is a dependency

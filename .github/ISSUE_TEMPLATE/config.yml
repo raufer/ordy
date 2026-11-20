@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Every issue arrives through a form, and a vulnerability never arrives as an
+# issue: its link opens GitHub's private report, as `SECURITY.md` says.
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/reveal-hub/importa/security/advisories/new
+    about: Report it in private, as SECURITY.md says. Never open a public issue for one.

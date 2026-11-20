@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The form for a bug: what was run, what was expected, what happened, and the
+# version. Each answer is required, so that a report can be repeated.
+name: A bug
+description: A command of this repository gave a wrong answer, crashed or broke a promise.
+body:
+  - type: textarea
+    id: ran
+    attributes:
+      label: What you ran
+      description: The command as you typed it, and the smallest input that shows the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: The output or the exit code you expected, and what told you to expect it.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: The output in full, and the exit code.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: The version
+      description: The commit you built, as `git rev-parse HEAD` prints it.
+    validations:
+      required: true

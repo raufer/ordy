@@ -25,7 +25,7 @@
 //!   its judgments, in `map_stage.rs`;
 //! - `UPSTREAM-001`: a stand-in `upstream/` in a scratch repository,
 //!   recorded under `cases/upstream/` and replayed in `upstream.rs`; what no
-//!   recorded run reaches, in `upstream/stage.rs`.
+//!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`.
 
 mod changes;
 mod contract;

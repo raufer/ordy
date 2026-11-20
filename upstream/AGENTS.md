@@ -4,16 +4,18 @@ A member outside the workspace: no file of a copy is importa's code, none is run
 ## Rules
 
 - **A copy is never edited:** its files are another project's, byte for byte as the commit of its pin holds them, so that what importa is measured against is what upstream published. `UPSTREAM-001` refuses a change to a file of a copy in a change that does not move its pin.
-- **A copy keeps its project's licence and its authors' notice:** the project's `LICENSE` beside its `tests/`, and in `REUSE.toml` the licence `BSD-2-Clause` under the project's own copyright line, with no line added to a copied file, so that nothing is relicensed. Held by the stage `reuse`, and by `UPSTREAM-001` for the files themselves.
+- **A copy keeps its project's licence and its authors' notice:** the project's `LICENSE` beside its `tests/`, and in `REUSE.toml` the licence `BSD-2-Clause` under the project's own copyright line, with no line added to a copied file, so that nothing is relicensed. The stage `reuse` refuses a file with no licence, and `UPSTREAM-001` a change to a copied file.
 - **A pin moves in a change of its own, which brings the copy to the pin's commit and adds a row for each test that the commit brings,** so that the copy and the ledger never part. `PIN.toml` states the `repository`, the `tag` and the `commit`, and under `omitted` each file of the commit's `tests/` that the copy leaves out, with its `bytes` and its `sha256`, so that anyone can complete the copy and check it. `UPSTREAM-001` refuses a pin that does not read so, and a copy that holds a file its pin leaves out.
 - **Every test function of a copy has one row, and every row names a test function that its copy holds,** so that no upstream test goes unaccounted for. A test function is a function whose name opens with `test`, in a file named `test_*.py` or `*_test.py`, at the top of the file or in a class, and in no other function; its name is pytest's without parameters, after its classes. Held by `UPSTREAM-001`.
 - **A row leaves "not yet covered" once:** in the change that adds the test of importa that covers the upstream test, which the row names by its file and its name, or that gives the reason the upstream test does not apply. It never goes back, and it is removed only once its copy no longer holds its test; the rows of a copy that are not yet covered grow only in the change that moves its pin. Held by `UPSTREAM-001`, which refuses a covered row that names no test of this repository.
 
 ## Map
 
+<!-- begin generated map -->
 - `grimp/`: grimp's `tests/`, `LICENSE` and `AUTHORS.rst`, at the commit of [`grimp/PIN.toml`](grimp/PIN.toml).
 - `import-linter/`: import-linter's `tests/` and `LICENSE`, at the commit of [`import-linter/PIN.toml`](import-linter/PIN.toml).
 - [`ledger.toml`](ledger.toml): the ledger; its first lines say what a row is.
+<!-- end generated map -->
 
 ## Language
 

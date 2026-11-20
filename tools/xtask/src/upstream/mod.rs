@@ -17,8 +17,11 @@
 //!   out;
 //! - against the base, no row goes back to `not yet covered`, no row is
 //!   removed while its copy holds its test, the rows of a copy that are not
-//!   yet covered rise only in a change that moves its pin, and no file of a
-//!   copy changes in a change that does not ([`base`]).
+//!   yet covered rise only in a change that moves the copy, and no file of a
+//!   copy changes in a change that does not ([`base`]). A copy moves when
+//!   the `commit` of its pin differs from the base's; a pin that is touched
+//!   and whose `commit` stands moves nothing, and admits one file in or out
+//!   for each entry that its `omitted` loses or gains ([`moved`]).
 //!
 //! The base is the one that `verify` measures the change from, read through
 //! [`Context::against`], so that the lint judges the same under `--all`.
@@ -26,25 +29,30 @@
 //! is not judged, and the stage's note says so.
 //!
 //! Not judged: that a copy's files are byte for byte those of its pin's
-//! commit, which only the upstream repository can say; a row's `reason`,
-//! which a person reads; and whether a test that covers a row holds what the
-//! upstream test holds.
+//! commit, and that the `commit` is the one its `tag` names, which only the
+//! upstream repository can say; a row's `reason`, which a person reads; and
+//! whether a test that covers a row holds what the upstream test holds.
 
 pub mod base;
 pub mod judge;
 pub mod ledger;
+pub mod moved;
 pub mod pin;
 pub mod reader;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::changed::Change;
+use crate::changed::{Change, Changed};
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::stage::{Decision, Kind, Stage};
 use crate::system::System;
+use crate::upstream::base::Was;
 use crate::upstream::judge::Held;
 use crate::upstream::ledger::LINT;
+use crate::upstream::moved::Leave;
+use crate::upstream::pin::Pin;
 
 /// The folder that holds the copies and the ledger, from the root.
 pub const FOLDER: &str = "upstream";
@@ -86,12 +94,25 @@ impl Stage for Upstream {
         for copy in &copies {
             outcome.findings.extend(copy.faults.iter().cloned());
         }
-        let (base, paths) = match context.against() {
-            Change::Unknown(_) => (None, [].as_slice()),
-            Change::Known { base, from, paths } => (Some((base, from)), paths.as_slice()),
+        let against = match context.against() {
+            Change::Unknown(_) => None,
+            Change::Known { base, from, paths } => Some((base.as_str(), from.as_str(), paths)),
         };
-        if let Some((base, _)) = base {
-            outcome.findings.extend(base::unpinned(base, paths));
+        let (mut was, mut moved) = (Was::default(), Vec::new());
+        if let Some((base, from, paths)) = against {
+            match Based::read(context, system, &copies, from) {
+                Ok(based) => {
+                    outcome
+                        .findings
+                        .extend(based.findings(base, &copies, paths));
+                    moved = based.moved();
+                    was = based.was;
+                }
+                Err(failed) => {
+                    outcome.failures.push(failed);
+                    return outcome;
+                }
+            }
         }
         let read = system.read(&context.root.join(ledger::PATH));
         let rows = match read
@@ -111,29 +132,20 @@ impl Stage for Upstream {
                 return outcome;
             }
         };
-        let was = match base.map(|(_, from)| base::rows_at(system, &context.root, from)) {
-            None => Vec::new(),
-            Some(Ok(was)) => was,
-            Some(Err(failed)) => {
-                outcome.failures.push(failed);
-                return outcome;
-            }
-        };
         let names: Vec<String> = copies.iter().map(|copy| copy.name.clone()).collect();
         outcome
             .findings
-            .extend(judge::accounted(&rows, &names, &held, &was));
+            .extend(judge::accounted(&rows, &names, &held, &was.rows));
         let (files, misnamed) = judge::covering(&rows);
         outcome.findings.extend(misnamed);
         match reader::tests_of(context, system, &files) {
             Ok(ours) => outcome.findings.extend(judge::covered(&rows, &ours)),
             Err(failed) => outcome.absorb(failed),
         }
-        if let Some((base, _)) = base {
-            let moved = base::moved(paths);
+        if let Some((base, _, _)) = against {
             outcome
                 .findings
-                .extend(base::regressions(base, &was, &rows, &moved));
+                .extend(base::regressions(base, &was.rows, &rows, &moved));
         }
         outcome
     }
@@ -175,12 +187,74 @@ fn unread() -> Finding {
     )
 }
 
+/// Holds what the base of a change says of the copies: what it holds of
+/// `upstream/`, and what the change may do to each copy.
+struct Based {
+    /// What the base holds of `upstream/`.
+    was: Was,
+    /// What the change may do to each copy of the tree, by its name. A copy
+    /// that the tree no longer holds is not here, and may not change.
+    leaves: BTreeMap<String, Leave>,
+}
+
+impl Based {
+    /// Reads the base at the commit `from`, and settles what the change may
+    /// do to each copy from its pin there and its pin in the tree.
+    fn read(
+        context: &Context,
+        system: &dyn System,
+        copies: &[Copy],
+        from: &str,
+    ) -> Result<Self, ToolFailure> {
+        let names: Vec<String> = copies.iter().map(|copy| copy.name.clone()).collect();
+        let was = base::read_at(system, &context.root, from, &names)?;
+        let leaves = names
+            .into_iter()
+            .map(|name| {
+                let now = copies
+                    .iter()
+                    .find(|copy| copy.name == name)
+                    .and_then(|copy| copy.pin.as_ref());
+                let leave = moved::leave(was.pins.get(&name), now);
+                (name, leave)
+            })
+            .collect();
+        Ok(Self { was, leaves })
+    }
+
+    /// Returns the copies that the change moves.
+    fn moved(&self) -> Vec<String> {
+        self.leaves
+            .iter()
+            .filter(|(_, leave)| **leave == Leave::Moved)
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
+    /// Returns a finding for each thing that the change against `base` does
+    /// to a pin and that its `commit` does not admit, and for each file of a
+    /// copy that it touches and that the copy's leave does not admit.
+    fn findings(&self, base: &str, copies: &[Copy], paths: &[Changed]) -> Vec<Finding> {
+        let mut findings = Vec::new();
+        for copy in copies {
+            if let (Some(was), Some(now)) = (self.was.pins.get(&copy.name), &copy.pin) {
+                let path = base::pin_of(&copy.name);
+                findings.extend(moved::held(base, &path, was, now));
+            }
+        }
+        findings.extend(base::unpinned(base, paths, &self.leaves));
+        findings
+    }
+}
+
 /// Holds one copy as the tree has it.
 struct Copy {
     /// The name of its folder.
     name: String,
     /// Its files, each from the copy's folder, sorted.
     files: Vec<String>,
+    /// Its pin, when it has one that reads.
+    pin: Option<Pin>,
     /// The faults of its pin, and each file it holds that its pin leaves out.
     faults: Vec<Finding>,
 }
@@ -209,10 +283,11 @@ impl Copy {
                 .map(|file| file.to_string_lossy().replace('\\', "/"))
                 .collect();
             files.sort_unstable();
-            let faults = pinned(context, system, &name, &files);
+            let (pin, faults) = pinned(context, system, &name, &files);
             copies.push(Self {
                 name,
                 files,
+                pin,
                 faults,
             });
         }
@@ -235,12 +310,17 @@ fn walk(system: &dyn System, folder: &Path, depth: usize, into: &mut Vec<PathBuf
     }
 }
 
-/// The faults of the pin of the copy `name`, and a finding for each of the
-/// copy's `files` that its pin leaves out.
-fn pinned(context: &Context, system: &dyn System, name: &str, files: &[String]) -> Vec<Finding> {
-    let path = format!("{FOLDER}/{name}/{}", pin::FILE);
+/// The pin of the copy `name`, when it reads, with its faults when it does
+/// not, and a finding for each of the copy's `files` that its pin leaves out.
+fn pinned(
+    context: &Context,
+    system: &dyn System,
+    name: &str,
+    files: &[String],
+) -> (Option<Pin>, Vec<Finding>) {
+    let path = base::pin_of(name);
     let Ok(text) = system.read(&context.root.join(&path)) else {
-        return vec![Finding::new(
+        let missing = Finding::new(
             LINT,
             &path,
             1,
@@ -248,13 +328,15 @@ fn pinned(context: &Context, system: &dyn System, name: &str, files: &[String]) 
             &format!(
                 "Add `{path}`, which states the `repository`, the `tag` and the `commit` that the copy is taken at."
             ),
-        )];
+        );
+        return (None, vec![missing]);
     };
     let pin = match pin::read(&path, &text) {
         Ok(pin) => pin,
-        Err(faults) => return faults,
+        Err(faults) => return (None, faults),
     };
-    pin.omitted
+    let held = pin
+        .omitted
         .iter()
         .filter(|omitted| files.contains(&omitted.path))
         .map(|omitted| {
@@ -266,10 +348,11 @@ fn pinned(context: &Context, system: &dyn System, name: &str, files: &[String]) 
                     "The pin leaves out `{}`, and the copy holds a file of that name.",
                     omitted.path
                 ),
-                "Remove the file from the copy, or its entry from `omitted`, in the change that moves the pin.",
+                "Remove the file from the copy, or remove its entry from `omitted`.",
             )
         })
-        .collect()
+        .collect();
+    (Some(pin), held)
 }
 
 /// Reads the test functions of every copy, by the copy and the file.

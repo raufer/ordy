@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-use super::{Omitted, Pin, hexadecimal, inside, read};
+use super::{Lines, Omitted, Pin, hexadecimal, inside, read};
 
 /// Where the pin under test lies.
 const PATH: &str = "upstream/grimp/PIN.toml";
@@ -53,7 +53,7 @@ const BYTES: &str = "Give `bytes` the file's size at the commit, as a whole numb
 /// out, the second with its size written with an underscore.
 ///
 /// Expected behavior:
-/// - the three values are read as written;
+/// - the three values are read as written, each with its line;
 /// - each file left out carries its path, its bytes, its SHA-256 and the
 ///   line of its entry.
 #[test]
@@ -84,6 +84,37 @@ fn a_pin_states_what_the_copy_is_taken_at_and_each_file_it_leaves_out() {
                     line: 10,
                 },
             ],
+            lines: Lines {
+                repository: 1,
+                tag: 2,
+                commit: 3,
+            },
+        }
+    );
+}
+
+/// Each of a pin's three values is found at its own line, in any order.
+///
+/// Scenario: a pin that opens with a comment, then states its `commit`, a
+/// blank line, its `tag` and its `repository`.
+///
+/// Expected behavior:
+/// - the pin reads;
+/// - `commit` is at line 2, `tag` at line 4 and `repository` at line 5.
+#[test]
+fn each_of_a_pin_s_three_values_is_found_at_its_own_line() {
+    let text = format!(
+        "# A pin.\ncommit = \"{COMMIT}\"\n\ntag = \"v1.0\"\nrepository = \"https://example.org/grimp\"\n"
+    );
+
+    let pin = read(PATH, &text).expect("the pin reads");
+
+    assert_eq!(
+        pin.lines,
+        Lines {
+            repository: 5,
+            tag: 4,
+            commit: 2,
         }
     );
 }

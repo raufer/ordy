@@ -38,6 +38,17 @@ pub struct Omitted {
     pub line: u32,
 }
 
+/// Holds the line of each of a pin's three values, counted from 1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lines {
+    /// The line of `repository`.
+    pub repository: u32,
+    /// The line of `tag`.
+    pub tag: u32,
+    /// The line of `commit`.
+    pub commit: u32,
+}
+
 /// Holds what a copy is taken at.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pin {
@@ -49,6 +60,8 @@ pub struct Pin {
     pub commit: String,
     /// The files of the commit that the copy leaves out.
     pub omitted: Vec<Omitted>,
+    /// Where the pin states its three values.
+    pub lines: Lines,
 }
 
 /// Returns whether `text` is `length` characters of lowercase hexadecimal.
@@ -124,12 +137,19 @@ pub fn read(path: &str, text: &str) -> Result<Pin, Vec<Finding>> {
         |text| hexadecimal(text, 40),
     );
     let omitted = reader.omitted(table);
+    let line = |key: &str| entry(table, key).map_or(1, |(at, _)| line_of(text, at));
+    let lines = Lines {
+        repository: line("repository"),
+        tag: line("tag"),
+        commit: line("commit"),
+    };
     match (repository, tag, commit) {
         (Some(repository), Some(tag), Some(commit)) if reader.faults.is_empty() => Ok(Pin {
             repository,
             tag,
             commit,
             omitted,
+            lines,
         }),
         (Some(_) | None, Some(_) | None, Some(_) | None) => Err(reader.faults),
     }

@@ -114,8 +114,9 @@ fn a_change_that_the_lint_admits_prints_nothing() {
 
 /// A pin that moves may bring a test, whose row is added not yet covered.
 ///
-/// Scenario: the pin of `grimp` moves to another commit, the copy gains one
-/// test function, and the ledger gains its row, not yet covered.
+/// Scenario: the pin of `grimp` moves to another release, its `tag` and its
+/// `commit`; the copy gains one test function, and the ledger gains its row,
+/// not yet covered.
 ///
 /// Expected behavior:
 /// - the run prints nothing and exits clean, as the real one did.
@@ -225,7 +226,7 @@ fn a_row_removed_while_its_copy_holds_its_test_is_a_finding_at_the_test() {
 /// A file of a copy changed without its pin is a finding at the file.
 ///
 /// Scenario: a file of data of `grimp` is edited and the test file of
-/// `import-linter` is removed; neither pin moves.
+/// `import-linter` is removed; the change touches no pin.
 ///
 /// Expected behavior:
 /// - one `UPSTREAM-001` finding at each of the two files;
@@ -295,6 +296,120 @@ fn a_row_added_as_not_yet_covered_without_its_pin_is_a_finding_at_the_row() {
         replayed(include_str!("cases/upstream/row-added.txt")),
         ["[UPSTREAM-001] upstream/ledger.toml:5"]
     );
+}
+
+/// A pin that is touched and not moved unlocks nothing of its copy.
+///
+/// Scenario: the pin of `grimp` gains one comment line, its `commit` as it
+/// was, and an assertion of one upstream test is weakened in the copy.
+///
+/// Expected behavior:
+/// - one `UPSTREAM-001` finding, at the edited file, which says that the
+///   change does not move the pin to another commit.
+#[test]
+fn a_pin_that_is_touched_and_not_moved_unlocks_nothing_of_its_copy() {
+    let case = include_str!("cases/upstream/pin-touched.txt");
+
+    assert_eq!(
+        replayed(case),
+        ["[UPSTREAM-001] upstream/grimp/tests/test_graph.py:1"]
+    );
+    assert!(
+        recorded(case).printed[0].contains(
+            "does not move the copy's pin, `upstream/grimp/PIN.toml`, to another commit."
+        )
+    );
+}
+
+/// A pin that is touched and not moved lets no row arrive not yet covered.
+///
+/// Scenario: the base holds no row for one test of `grimp`; the change adds
+/// it at line 5, not yet covered, and the pin of `grimp` gains one comment
+/// line, its `commit` as it was.
+///
+/// Expected behavior:
+/// - one `UPSTREAM-001` finding, at line 5 of the ledger.
+#[test]
+fn a_pin_that_is_touched_and_not_moved_lets_no_row_arrive_not_yet_covered() {
+    assert_eq!(
+        replayed(include_str!("cases/upstream/pin-touched-row-added.txt")),
+        ["[UPSTREAM-001] upstream/ledger.toml:5"]
+    );
+}
+
+/// An entry that `omitted` gains lets its one file leave the copy.
+///
+/// Scenario: the pin of `grimp`, its `commit` as it was, gains an entry of
+/// `omitted` for one file of data, and that file is deleted from the copy.
+///
+/// Expected behavior:
+/// - the run prints nothing and exits clean, as the real one did.
+#[test]
+fn an_entry_that_omitted_gains_lets_its_one_file_leave_the_copy() {
+    assert_eq!(
+        replayed(include_str!("cases/upstream/omitted-added.txt")),
+        NONE
+    );
+}
+
+/// An entry that `omitted` gains lets no other file leave.
+///
+/// Scenario: the same change, which also deletes `tests/__init__.py`, a
+/// file that no entry names.
+///
+/// Expected behavior:
+/// - one `UPSTREAM-001` finding, at the other file;
+/// - none at the file that the entry names.
+#[test]
+fn an_entry_that_omitted_gains_lets_no_other_file_leave() {
+    assert_eq!(
+        replayed(include_str!("cases/upstream/omitted-added-and-more.txt")),
+        ["[UPSTREAM-001] upstream/grimp/tests/__init__.py:1"]
+    );
+}
+
+/// An entry that `omitted` loses lets its one file come to the copy.
+///
+/// Scenario: the pin of `grimp`, its `commit` as it was, loses its one entry
+/// of `omitted`, and the file that the entry named is added to the copy.
+///
+/// Expected behavior:
+/// - the run prints nothing and exits clean, as the real one did.
+#[test]
+fn an_entry_that_omitted_loses_lets_its_one_file_come_to_the_copy() {
+    assert_eq!(
+        replayed(include_str!("cases/upstream/omitted-removed.txt")),
+        NONE
+    );
+}
+
+/// A pin changed in what its `commit` does not admit is a finding at the
+/// key.
+///
+/// Scenario: the pin of `grimp` names another `repository`, at line 3, and
+/// another `tag`, at line 4, its `commit` as it was; the pin of
+/// `import-linter` moves its `commit`, at line 5, and leaves its `tag`.
+///
+/// Expected behavior:
+/// - one `UPSTREAM-001` finding at each of the three lines;
+/// - the first names `repository`, the second `tag`, and the third says
+///   that the `commit` moved under a `tag` that stands.
+#[test]
+fn a_pin_changed_in_what_its_commit_does_not_admit_is_a_finding_at_the_key() {
+    let case = include_str!("cases/upstream/pin-keys-changed.txt");
+
+    assert_eq!(
+        replayed(case),
+        [
+            "[UPSTREAM-001] upstream/grimp/PIN.toml:3",
+            "[UPSTREAM-001] upstream/grimp/PIN.toml:4",
+            "[UPSTREAM-001] upstream/import-linter/PIN.toml:5",
+        ]
+    );
+    let printed = recorded(case).printed;
+    assert!(printed[0].contains("changes the pin's `repository` from"));
+    assert!(printed[1].contains("changes the pin's `tag` from `v1.0` to `v1.1`"));
+    assert!(printed[2].contains("moves the pin's `commit` and leaves its `tag` at `v2.0`"));
 }
 
 /// The tests that the reader gives for the recorded scan of a file; none

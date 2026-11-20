@@ -85,49 +85,107 @@ fn under_all_the_change_is_still_held_to_its_base() {
     );
 }
 
-/// A base that names no commit, or that holds no ledger, holds no row.
+/// A base that names no commit holds nothing, and every copy arrives whole.
 ///
-/// Scenario: the recorded case of two rows gone back to `not yet covered`.
-/// First the commit that the change is measured from names no commit, as in
-/// a repository without one; then it does, and holds no ledger.
+/// Scenario: the recorded case of two rows gone back to `not yet covered`,
+/// where the commit that the change is measured from names no commit, as in
+/// a repository without one.
 ///
 /// Expected behavior:
-/// - in the first, git is asked for nothing more, and the run prints the
-///   same as with a base that holds no ledger;
-/// - in both, the ledger at the base is not shown, and each of the seven
-///   rows not yet covered, at lines 5 to 9, 12 and 13, is a row that the
-///   change adds without its pin: no row went back, since the base held
-///   none.
+/// - git is asked for nothing of that commit;
+/// - the run prints nothing: no row went back, since the base held none,
+///   and each copy moved, since the base held no pin for it, so its rows
+///   may arrive not yet covered.
 #[test]
-fn a_base_that_names_no_commit_or_holds_no_ledger_holds_no_row() {
+fn a_base_that_names_no_commit_holds_nothing_and_every_copy_arrives_whole() {
     let case = include_str!("../cases/upstream/row-went-back.txt");
-    let added =
-        [5, 6, 7, 8, 9, 12, 13].map(|line| format!("[UPSTREAM-001] upstream/ledger.toml:{line}"));
-
     let fake = recorded(case)
         .fake
         .answering(&format!("--quiet {}^{{commit}}", from(case)), exits(1, ""));
-    let no_commit = run("verify --fast --base main", &fake);
 
-    assert_eq!(heads(&no_commit.out), added);
+    let run = run("verify --fast --base main", &fake);
+
+    assert_eq!((run.exit, run.out), (Exit::Clean, Vec::new()));
     assert!(!fake.ran("git ls-tree") && !fake.ran("git show"));
+}
+
+/// A base that holds the pins and no ledger holds no row, and no copy
+/// moved.
+///
+/// Scenario: the same recorded case, where the base holds the pin of each
+/// copy, with the commit that the change's pin states, and no ledger.
+///
+/// Expected behavior:
+/// - the ledger at the base is not shown, and each pin is;
+/// - each of the seven rows not yet covered, at lines 5 to 9, 12 and 13, is
+///   a row that the change adds while its copy did not move: no row went
+///   back, since the base held none.
+#[test]
+fn a_base_that_holds_the_pins_and_no_ledger_holds_no_row_and_no_copy_moved() {
+    let case = include_str!("../cases/upstream/row-went-back.txt");
+    let pins = "upstream/grimp/PIN.toml\0upstream/import-linter/PIN.toml\0";
+    let fake = recorded(case).fake.answering("git ls-tree", exits(0, pins));
+
+    let run = run("verify --fast --base main", &fake);
+
+    assert_eq!(
+        heads(&run.out),
+        [5, 6, 7, 8, 9, 12, 13].map(|line| format!("[UPSTREAM-001] upstream/ledger.toml:{line}"))
+    );
     assert!(
-        no_commit.out[0]
-            .contains("adds the row `test_finds_the_shortest_chain` as `not yet covered`")
+        run.out[0].contains("adds the row `test_finds_the_shortest_chain` as `not yet covered`")
+    );
+    assert!(!fake.ran("./upstream/ledger.toml"));
+    assert_eq!(fake.lines("git show").len(), 2);
+}
+
+/// A copy for which the base holds no pin, or one that does not read,
+/// arrives whole, and the other copy stays held.
+///
+/// Scenario: the recorded case where a file of data of `grimp` is edited and
+/// the test file of `import-linter` is removed. First the base holds no pin
+/// for `import-linter`; then it holds one that is not TOML.
+///
+/// Expected behavior:
+/// - in both, the removed file of `import-linter` is no finding, since that
+///   copy moved;
+/// - the edited file of `grimp`, whose pin stands, is still one, and so are
+///   the two rows that name tests the copy no longer holds.
+#[test]
+fn a_copy_for_which_the_base_holds_no_pin_that_reads_arrives_whole() {
+    let case = include_str!("../cases/upstream/copy-changed.txt");
+    let expected = [
+        "[UPSTREAM-001] upstream/grimp/tests/assets/graph.json:1",
+        "[UPSTREAM-001] upstream/ledger.toml:12",
+        "[UPSTREAM-001] upstream/ledger.toml:13",
+    ];
+    let listed = "upstream/ledger.toml\0upstream/grimp/PIN.toml\0";
+    let absent = recorded(case)
+        .fake
+        .answering("git ls-tree", exits(0, listed));
+
+    assert_eq!(
+        heads(&run("verify --fast --base main", &absent).out),
+        expected
     );
 
-    let fake = recorded(case).fake.answering("git ls-tree", exits(0, ""));
-    let no_ledger = run("verify --fast --base main", &fake);
+    let shown = format!("git show {}:./upstream/import-linter/PIN.toml", from(case));
+    let unread = recorded(case)
+        .fake
+        .answering(&shown, exits(0, "commit = [\n"));
 
-    assert_eq!(heads(&no_ledger.out), added);
-    assert!(fake.ran("git ls-tree") && !fake.ran("git show"));
+    assert_eq!(
+        heads(&run("verify --fast --base main", &unread).out),
+        expected
+    );
+    assert!(unread.ran(&shown));
 }
 
 /// A base that git cannot read is git's failure.
 ///
-/// Scenario: the recorded control, where `git ls-tree` then exits 128 with
-/// a line on standard error; then `git ls-tree` answers and `git show`
-/// fails so.
+/// Scenario: the recorded control, where in turn `git ls-tree` exits 128
+/// with a line on standard error; `git show` does, for the ledger; and
+/// `git show` does for the pin of one copy alone.
 ///
 /// Expected behavior:
 /// - each run exits with a failed tool and no finding;
@@ -137,19 +195,22 @@ fn a_base_that_names_no_commit_or_holds_no_ledger_holds_no_row() {
 fn a_base_that_git_cannot_read_is_git_s_failure() {
     let case = include_str!("../cases/upstream/control.txt");
     let broken = || Answer::Exits(128, String::new(), "fatal: not a tree object\n".to_owned());
-    for command in ["ls-tree", "show"] {
-        let fake = recorded(case)
-            .fake
-            .answering(&format!("git {command}"), broken());
+    let pin = format!("git show {}:./upstream/grimp/PIN.toml", from(case));
+    for (key, command) in [
+        ("git ls-tree", "ls-tree"),
+        ("git show", "show"),
+        (pin.as_str(), "show"),
+    ] {
+        let fake = recorded(case).fake.answering(key, broken());
 
         let run = run("verify --fast --base main", &fake);
 
-        assert_eq!(run.exit, Exit::ToolFailed, "{command}");
+        assert_eq!(run.exit, Exit::ToolFailed, "{key}");
         assert_eq!(run.out, Vec::<String>::new());
         assert_eq!(
             tool_lines(&run.err),
             [format!(
-                "tool `git` failed: `git {command}` failed while the ledger at the base was read. It printed: fatal: not a tree object. — fix: Run `git {command}` in the repository to read its error, and correct what stops it."
+                "tool `git` failed: `git {command}` failed while the base of the change was read. It printed: fatal: not a tree object. — fix: Run `git {command}` in the repository to read its error, and correct what stops it."
             )]
         );
     }

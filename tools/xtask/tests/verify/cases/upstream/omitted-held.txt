@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# A copy that holds a file its pin leaves out: the pin of `grimp` moves, and the copy gains `tests/assets/large.json`.
+# A copy that holds a file its pin leaves out: the pin of `grimp` moves to another release, and the copy gains `tests/assets/large.json`.
 === case omitted-held: `cargo xtask verify --fast --base main` exited 1
 
 === verify
-[UPSTREAM-001] upstream/grimp/PIN.toml:7: The pin leaves out `tests/assets/large.json`, and the copy holds a file of that name. — fix: Remove the file from the copy, or its entry from `omitted`, in the change that moves the pin.
+[UPSTREAM-001] upstream/grimp/PIN.toml:7: The pin leaves out `tests/assets/large.json`, and the copy holds a file of that name. — fix: Remove the file from the copy, or remove its entry from `omitted`.
 
 === $ git rev-parse --show-toplevel
 exit 0
@@ -11,18 +11,62 @@ exit 0
 
 === $ git rev-parse --verify --quiet main^{commit}
 exit 0
-be8bcbf81b1d96580e704a7b5929f8a4355c7dde
+8c758cbe77a904ef5b190dcd83d16175ae0907fe
 
-=== $ git merge-base be8bcbf81b1d96580e704a7b5929f8a4355c7dde HEAD
+=== $ git merge-base 8c758cbe77a904ef5b190dcd83d16175ae0907fe HEAD
 exit 0
-be8bcbf81b1d96580e704a7b5929f8a4355c7dde
+8c758cbe77a904ef5b190dcd83d16175ae0907fe
 
-=== $ git diff --name-status -z --no-renames --relative be8bcbf81b1d96580e704a7b5929f8a4355c7dde
+=== $ git diff --name-status -z --no-renames --relative 8c758cbe77a904ef5b190dcd83d16175ae0907fe
 exit 0
 M\0upstream/grimp/PIN.toml\0
 === $ git ls-files -z --others --exclude-standard
 exit 0
 upstream/grimp/tests/assets/large.json\0
+=== $ git rev-parse --verify --quiet 8c758cbe77a9^{commit}
+exit 0
+8c758cbe77a904ef5b190dcd83d16175ae0907fe
+
+=== $ git ls-tree -z --name-only 8c758cbe77a9 -- upstream/ledger.toml upstream/grimp/PIN.toml upstream/import-linter/PIN.toml
+exit 0
+upstream/grimp/PIN.toml\0upstream/import-linter/PIN.toml\0upstream/ledger.toml\0
+=== $ git show 8c758cbe77a9:./upstream/ledger.toml
+exit 0
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A stand-in ledger.
+
+[grimp."tests/test_graph.py"]
+test_finds_the_shortest_chain = { state = "covered", path = "tools/xtask/src/finding.rs", test = "tests::a_finding_exits_one" }
+test_finds_descendants = { state = "not yet covered" }
+"TestLayers::test_layers_are_kept" = { state = "does not apply", reason = "It measures upstream's speed." }
+"TestLayers::test_layers_are_broken" = { state = "not yet covered" }
+"_Base::test_reads_a_file" = { state = "not yet covered" }
+
+[import-linter."tests/unit/test_contracts.py"]
+test_a_forbidden_import_is_reported = { state = "not yet covered" }
+test_an_independent_package_is_kept = { state = "not yet covered" }
+
+=== $ git show 8c758cbe77a9:./upstream/grimp/PIN.toml
+exit 0
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A stand-in pin.
+repository = "https://example.org/grimp"
+tag = "v1.0"
+commit = "0123456789abcdef0123456789abcdef01234567"
+
+[[omitted]]
+path = "tests/assets/large.json"
+bytes = 7
+sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+=== $ git show 8c758cbe77a9:./upstream/import-linter/PIN.toml
+exit 0
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A stand-in pin.
+repository = "https://example.org/import-linter"
+tag = "v2.0"
+commit = "0123456789abcdef0123456789abcdef01234567"
+
 === $ ast-grep scan --config /r/target/xtask/upstream/sgconfig.yml --inline-rules id: python-file\nlanguage: Python\nrule:\n  kind: module\n---\nid: python-def\nlanguage: Python\nrule:\n  kind: function_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-class\nlanguage: Python\nrule:\n  kind: class_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: rust-file\nlanguage: Rust\nrule:\n  kind: source_file\n---\nid: rust-test\nlanguage: Rust\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    regex: ^#\[([A-Za-z0-9_]+::)*test(\((?s:.*)\))?\]$\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: body\n    kind: declaration_list\n  all:\n    - has:\n        field: name\n        pattern: $NAME\n --json=stream -- /r/target/xtask/upstream/upstream/grimp/tests/test_graph.py /r/target/xtask/upstream/upstream/import-linter/tests/unit/test_contracts.py
 exit 0
 {"file":"/r/target/xtask/upstream/upstream/grimp/tests/test_graph.py","metaVariables":{"single":{"NAME":{"text":"TestLayers"}}},"range":{"byteOffset":{"end":495,"start":239},"start":{"line":15}},"ruleId":"python-class"}
@@ -39,29 +83,6 @@ exit 0
 {"file":"/r/target/xtask/upstream/upstream/import-linter/tests/unit/test_contracts.py","metaVariables":{"single":{"NAME":{"text":"test_a_forbidden_import_is_reported"}}},"range":{"byteOffset":{"end":58,"start":0},"start":{"line":0}},"ruleId":"python-def"}
 {"file":"/r/target/xtask/upstream/upstream/import-linter/tests/unit/test_contracts.py","metaVariables":{"single":{"NAME":{"text":"test_an_independent_package_is_kept"}}},"range":{"byteOffset":{"end":119,"start":61},"start":{"line":4}},"ruleId":"python-def"}
 {"file":"/r/target/xtask/upstream/upstream/import-linter/tests/unit/test_contracts.py","range":{"byteOffset":{"end":120,"start":0},"start":{"line":0}},"ruleId":"python-file"}
-
-=== $ git rev-parse --verify --quiet be8bcbf81b1d^{commit}
-exit 0
-be8bcbf81b1d96580e704a7b5929f8a4355c7dde
-
-=== $ git ls-tree -z --name-only be8bcbf81b1d -- upstream/ledger.toml
-exit 0
-upstream/ledger.toml\0
-=== $ git show be8bcbf81b1d:./upstream/ledger.toml
-exit 0
-# SPDX-License-Identifier: MIT OR Apache-2.0
-# A stand-in ledger.
-
-[grimp."tests/test_graph.py"]
-test_finds_the_shortest_chain = { state = "covered", path = "tools/xtask/src/finding.rs", test = "tests::a_finding_exits_one" }
-test_finds_descendants = { state = "not yet covered" }
-"TestLayers::test_layers_are_kept" = { state = "does not apply", reason = "It measures upstream's speed." }
-"TestLayers::test_layers_are_broken" = { state = "not yet covered" }
-"_Base::test_reads_a_file" = { state = "not yet covered" }
-
-[import-linter."tests/unit/test_contracts.py"]
-test_a_forbidden_import_is_reported = { state = "not yet covered" }
-test_an_independent_package_is_kept = { state = "not yet covered" }
 
 === $ ast-grep scan --config /r/target/xtask/upstream/sgconfig.yml --inline-rules id: python-file\nlanguage: Python\nrule:\n  kind: module\n---\nid: python-def\nlanguage: Python\nrule:\n  kind: function_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-class\nlanguage: Python\nrule:\n  kind: class_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: rust-file\nlanguage: Rust\nrule:\n  kind: source_file\n---\nid: rust-test\nlanguage: Rust\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    regex: ^#\[([A-Za-z0-9_]+::)*test(\((?s:.*)\))?\]$\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: body\n    kind: declaration_list\n  all:\n    - has:\n        field: name\n        pattern: $NAME\n --json=stream -- /r/target/xtask/upstream/tools/xtask/src/finding.rs
 exit 0
@@ -82,7 +103,7 @@ exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # A stand-in pin.
 repository = "https://example.org/grimp"
-tag = "v1.0"
+tag = "v1.1"
 commit = "89abcdef0123456789abcdef0123456789abcdef"
 
 [[omitted]]

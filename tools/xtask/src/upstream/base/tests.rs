@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-use super::{moved, of_copy, regressions, unpinned};
+use std::collections::BTreeMap;
+
+use super::{of_copy, pin_of, regressions, unpinned};
 use crate::changed::Changed;
 use crate::upstream::ledger::{Row, State};
+use crate::upstream::moved::Leave;
 
 fn kept(path: &str) -> Changed {
     Changed {
@@ -41,6 +44,28 @@ fn does_not_apply() -> State {
     }
 }
 
+/// What a change may do to each of the copies named, by name.
+fn leaves(named: &[(&str, Leave)]) -> BTreeMap<String, Leave> {
+    named
+        .iter()
+        .map(|(copy, leave)| ((*copy).to_owned(), leave.clone()))
+        .collect()
+}
+
+/// The leave of a copy whose pin's `commit` stands and whose `omitted`
+/// gained `may_leave` and lost `may_come`.
+fn stands(may_leave: &[&str], may_come: &[&str]) -> Leave {
+    let owned = |paths: &[&str]| paths.iter().map(|path| (*path).to_owned()).collect();
+    Leave::Stands {
+        may_leave: owned(may_leave),
+        may_come: owned(may_come),
+    }
+}
+
+/// The one message and the one fix of a file that a change may not touch.
+const UNMOVED: &str = "The change against `main` touches this file of the copy `grimp`, and does not move the copy's pin, `upstream/grimp/PIN.toml`, to another commit.";
+const RESTORE: &str = "Restore the file as the commit of the pin holds it; a copy changes only in the change that moves its pin to another commit, but for a file that the pin's `omitted` gains or loses.";
+
 /// Each finding, as it prints.
 fn printed(findings: &[crate::finding::Finding]) -> Vec<String> {
     findings.iter().map(ToString::to_string).collect()
@@ -76,83 +101,165 @@ fn a_file_of_a_copy_is_a_path_under_a_folder_of_upstream() {
     }
 }
 
-/// A pin moves when its file is among the changed paths and is still there.
+/// The pin of a copy is `PIN.toml` in the copy's folder.
 ///
-/// Scenario: the changed set holds the pin of `grimp`, the pin of
-/// `import-linter` as deleted, a file named `PIN.toml` deeper in a third
-/// copy, and a test file.
+/// Scenario: the copy `grimp`.
 ///
 /// Expected behavior:
-/// - `grimp` alone has a pin that moved.
+/// - its pin is `upstream/grimp/PIN.toml`.
 #[test]
-fn a_pin_moves_when_its_file_changed_and_is_still_there() {
-    let paths = [
-        kept("upstream/grimp/PIN.toml"),
-        deleted("upstream/import-linter/PIN.toml"),
-        kept("upstream/other/tests/PIN.toml"),
-        kept("upstream/other/tests/test_a.py"),
-    ];
-
-    assert_eq!(moved(&paths), ["grimp"]);
+fn the_pin_of_a_copy_is_in_the_copy_s_folder() {
+    assert_eq!(pin_of("grimp"), "upstream/grimp/PIN.toml");
 }
 
-/// A file of a copy that changes without its pin is a finding at the file.
+/// A file of a copy that did not move is a finding at the file, whether or
+/// not the change touches the copy's pin.
 ///
-/// Scenario: against `main`, a file of data of `grimp` changed and a test file of
-/// `grimp` was deleted; the pin of `import-linter` moved, with one of its
-/// files; the ledger and a file outside `upstream/` changed too.
+/// Scenario: against `main`, the pin of `grimp` is among the changed paths
+/// and its `commit` stands; a file of data of `grimp` changed and a test
+/// file of `grimp` was deleted. `import-linter` moved, with one of its
+/// files. The ledger and a file outside `upstream/` changed too.
 ///
 /// Expected behavior:
 /// - one finding for each of the two files of `grimp`, at its first line,
-///   which names the base, the copy and the pin that did not move;
-/// - none for the files of `import-linter`, whose pin moved, for a pin
+///   which names the base, the copy and the pin that did not move to
+///   another commit;
+/// - none for the file of `import-linter`, which moved, for either pin
 ///   itself, for the ledger, or for the file outside `upstream/`.
 #[test]
-fn a_file_of_a_copy_that_changes_without_its_pin_is_a_finding_at_the_file() {
+fn a_file_of_a_copy_that_did_not_move_is_a_finding_at_the_file() {
     let paths = [
         kept("tools/xtask/src/lib.rs"),
+        kept("upstream/grimp/PIN.toml"),
         kept("upstream/grimp/tests/assets/graph.json"),
         deleted("upstream/grimp/tests/test_graph.py"),
         kept("upstream/import-linter/PIN.toml"),
         kept("upstream/import-linter/tests/test_contracts.py"),
         kept("upstream/ledger.toml"),
     ];
+    let leaves = leaves(&[("grimp", Leave::none()), ("import-linter", Leave::Moved)]);
 
-    let fix = "Restore the file as the commit of the pin holds it; a copy changes only in the change that moves its pin.";
-    let said = "The change against `main` touches this file of the copy `grimp`, and does not move the copy's pin, `upstream/grimp/PIN.toml`.";
     assert_eq!(
-        printed(&unpinned("main", &paths)),
+        printed(&unpinned("main", &paths, &leaves)),
         [
-            format!("[UPSTREAM-001] upstream/grimp/tests/assets/graph.json:1: {said} — fix: {fix}"),
-            format!("[UPSTREAM-001] upstream/grimp/tests/test_graph.py:1: {said} — fix: {fix}"),
+            format!(
+                "[UPSTREAM-001] upstream/grimp/tests/assets/graph.json:1: {UNMOVED} — fix: {RESTORE}"
+            ),
+            format!(
+                "[UPSTREAM-001] upstream/grimp/tests/test_graph.py:1: {UNMOVED} — fix: {RESTORE}"
+            ),
         ]
     );
 }
 
-/// A pin that is deleted has not moved, and a pin alone is no finding.
+/// A copy of which nothing is known may not change, and a pin alone is no
+/// finding.
 ///
-/// Scenario: the pin of `grimp` is deleted with one of its files; then the
-/// pin of `grimp` is the one changed path.
+/// Scenario: a file of `grimp` is deleted and a file of it is added, and no
+/// leave is known for `grimp`; then the pin of `grimp` is the one changed
+/// path, changed and then deleted.
 ///
 /// Expected behavior:
-/// - the first is one finding, for the file;
-/// - the second is none.
+/// - the first is one finding for each of the two files;
+/// - the pin alone is none, changed or deleted.
 #[test]
-fn a_deleted_pin_has_not_moved_and_a_pin_alone_is_no_finding() {
-    let gone = [
-        deleted("upstream/grimp/PIN.toml"),
+fn a_copy_of_which_nothing_is_known_may_not_change_and_a_pin_alone_is_no_finding() {
+    let touched = [
+        kept("upstream/grimp/tests/test_added.py"),
         deleted("upstream/grimp/tests/test_graph.py"),
     ];
 
-    let paths: Vec<String> = unpinned("main", &gone)
+    let paths: Vec<String> = unpinned("main", &touched, &BTreeMap::new())
         .into_iter()
         .map(|finding| finding.path)
         .collect();
 
-    assert_eq!(paths, ["upstream/grimp/tests/test_graph.py"]);
     assert_eq!(
-        unpinned("main", &[kept("upstream/grimp/PIN.toml")]),
-        Vec::new()
+        paths,
+        [
+            "upstream/grimp/tests/test_added.py",
+            "upstream/grimp/tests/test_graph.py"
+        ]
+    );
+    for pin in [
+        kept("upstream/grimp/PIN.toml"),
+        deleted("upstream/grimp/PIN.toml"),
+    ] {
+        assert_eq!(unpinned("main", &[pin], &BTreeMap::new()), Vec::new());
+    }
+}
+
+/// A file that the pin's `omitted` gained may leave the copy, and nothing
+/// else may.
+///
+/// Scenario: the `commit` of the pin of `grimp` stands, and its `omitted`
+/// gained `tests/assets/large.json`. In turn the change: deletes that file;
+/// edits that file; deletes that file and another; deletes a file of that
+/// name in `import-linter`, whose pin stands with nothing gained.
+///
+/// Expected behavior:
+/// - the deletion of the one file is no finding;
+/// - the edit of it is one, since an entry gained lets its file leave and
+///   not change;
+/// - the other file deleted beside it is one, and the one file is none;
+/// - the file of the same name in another copy is one.
+#[test]
+fn a_file_that_omitted_gained_may_leave_the_copy_and_nothing_else_may() {
+    let large = "upstream/grimp/tests/assets/large.json";
+    let leaves = leaves(&[
+        ("grimp", stands(&["tests/assets/large.json"], &[])),
+        ("import-linter", Leave::none()),
+    ]);
+    let found = |paths: &[Changed]| -> Vec<String> {
+        unpinned("main", paths, &leaves)
+            .into_iter()
+            .map(|finding| finding.path)
+            .collect()
+    };
+
+    assert_eq!(found(&[deleted(large)]), Vec::<String>::new());
+    assert_eq!(found(&[kept(large)]), [large]);
+    assert_eq!(
+        found(&[
+            deleted(large),
+            deleted("upstream/grimp/tests/assets/graph.json")
+        ]),
+        ["upstream/grimp/tests/assets/graph.json"]
+    );
+    assert_eq!(
+        found(&[deleted("upstream/import-linter/tests/assets/large.json")]),
+        ["upstream/import-linter/tests/assets/large.json"]
+    );
+}
+
+/// A file that the pin's `omitted` lost may come to the copy, and nothing
+/// else may.
+///
+/// Scenario: the `commit` of the pin of `grimp` stands, and its `omitted`
+/// lost `tests/assets/large.json`. In turn the change: adds that file;
+/// deletes a file of that name; adds that file and another.
+///
+/// Expected behavior:
+/// - the one file added is no finding;
+/// - a deletion of it is one, since an entry lost lets its file come and
+///   not leave;
+/// - the other file added beside it is one, and the one file is none.
+#[test]
+fn a_file_that_omitted_lost_may_come_to_the_copy_and_nothing_else_may() {
+    let large = "upstream/grimp/tests/assets/large.json";
+    let leaves = leaves(&[("grimp", stands(&[], &["tests/assets/large.json"]))]);
+    let found = |paths: &[Changed]| -> Vec<String> {
+        unpinned("main", paths, &leaves)
+            .into_iter()
+            .map(|finding| finding.path)
+            .collect()
+    };
+
+    assert_eq!(found(&[kept(large)]), Vec::<String>::new());
+    assert_eq!(found(&[deleted(large)]), [large]);
+    assert_eq!(
+        found(&[kept(large), kept("upstream/grimp/tests/test_added.py")]),
+        ["upstream/grimp/tests/test_added.py"]
     );
 }
 
@@ -222,17 +329,17 @@ fn a_row_moves_between_the_other_states_and_leaves_not_yet_covered_freely() {
 }
 
 /// The rows of a copy that are not yet covered rise only in the change that
-/// moves its pin.
+/// moves the copy.
 ///
 /// Scenario: the base holds one row of `grimp`. The change adds a row not
 /// yet covered to `grimp`, at line 4, a row not yet covered to
-/// `import-linter`, at line 7, and a covered row to `grimp`; it moves the
-/// pin of `import-linter` alone.
+/// `import-linter`, at line 7, and a covered row to `grimp`; it moves
+/// `import-linter` alone.
 ///
 /// Expected behavior:
 /// - one finding at line 4, for the row added to `grimp`, which names the
-///   pin that did not move;
-/// - none for the row of `import-linter`, whose pin moved;
+///   pin that did not move to another commit;
+/// - none for the row of `import-linter`, which moved;
 /// - none for the row that is added as covered.
 #[test]
 fn the_rows_not_yet_covered_rise_only_in_the_change_that_moves_the_pin() {
@@ -249,7 +356,7 @@ fn the_rows_not_yet_covered_rise_only_in_the_change_that_moves_the_pin() {
     assert_eq!(
         printed(&found),
         [
-            "[UPSTREAM-001] upstream/ledger.toml:4: The change against `main` adds the row `test_b` as `not yet covered`, and does not move `upstream/grimp/PIN.toml`. — fix: Add the row as `covered` or as `does not apply`; the rows of a copy that are not yet covered rise only in the change that moves its pin."
+            "[UPSTREAM-001] upstream/ledger.toml:4: The change against `main` adds the row `test_b` as `not yet covered`, and does not move `upstream/grimp/PIN.toml` to another commit. — fix: Add the row as `covered` or as `does not apply`; the rows of a copy that are not yet covered rise only in the change that moves its pin to another commit."
         ]
     );
 }

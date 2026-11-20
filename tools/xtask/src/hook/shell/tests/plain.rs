@@ -11,13 +11,13 @@ use crate::hook::shell::{Refusal, judge};
 /// each of them again as a JSON string inside the harness's input.
 ///
 /// Expected behavior:
-/// - the files list 83 lines;
+/// - the files list 108 lines;
 /// - each line is judged;
 /// - each is judged in its quoted form too, which is what the shim reads.
 #[test]
 fn every_refused_line_is_judged() {
     let lines = refused();
-    assert_eq!(lines.len(), 83);
+    assert_eq!(lines.len(), 108);
     for line in lines {
         assert!(judged(line), "{line}");
         let quoted = serde_json::json!({ "tool_input": { "command": line } }).to_string();
@@ -82,11 +82,15 @@ fn a_line_that_holds_less_than_one_refusal_needs_is_not_judged() {
 ///
 /// Scenario: a forced push whose program or command is written with empty
 /// quotes inside it, with a backslash inside it, and across a joined line;
-/// and `cargo test` with empty quotes inside its program.
+/// `cargo test` with empty quotes inside its program; then fourteen lines
+/// that the reader refuses and that hold a quote, a backslash or a joined
+/// line inside the word that decides: a piece of a word in `$'…'` or
+/// `$"…"`, and the hooks' key cut by a quote, a backslash or a joined line.
 ///
 /// Expected behavior:
 /// - each line is judged;
-/// - each push is refused as forced, and the run of tests as a whole run.
+/// - each push is refused as forced, and the run of tests as a whole run;
+/// - each of the fourteen is judged, and refused by the reader.
 #[test]
 fn quotes_and_backslashes_are_taken_off_before_the_test() {
     for line in [
@@ -104,6 +108,25 @@ fn quotes_and_backslashes_are_taken_off_before_the_test() {
         on_topic("c''argo test"),
         Some(Refusal::WholeTests("cargo test".to_owned()))
     );
+    for line in [
+        "git pu$'sh' --force",
+        "git pu$\"sh\" --force",
+        "git pu$'s'h --force origin b",
+        "g$'it' push -f",
+        "git commit -$'n' -m x",
+        "git commit --no-$'verify' -m x",
+        "car$'go' test",
+        "cargo te$'st'",
+        "cargo xtask verify --a$'ll'",
+        "git config core.hooks\"\"Path /dev/null",
+        "git -c core.hooks''Path=/dev/null commit -m x",
+        "git config core.hooks\\Path /dev/null",
+        "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooks''Path GIT_CONFIG_VALUE_0=/dev/null git commit -m x",
+        "git config core.hooks\\\nPath /dev/null",
+    ] {
+        assert!(judged(line), "{line}");
+        assert!(on_topic(line).is_some(), "{line}");
+    }
 }
 
 /// The text is cut into words at each blank and at each of the thirteen
@@ -172,21 +195,32 @@ fn a_program_is_named_alone_or_as_the_last_part_of_a_path() {
 /// A line is judged when its words hold all that one refusal needs, and
 /// not when they hold a part of it.
 ///
-/// Scenario: for each of the five refusals, a line that holds all of its
-/// words, in the order a person writes them and in another; then the same
-/// words with one left out, with one replaced by a word close to it, and
-/// with the program of another refusal.
+/// Scenario: for each of the refusals, a line that holds all of its words,
+/// in the order a person writes them and in another; then the same words
+/// with one left out, with one replaced by a word close to it, and with
+/// the program of another refusal.
 ///
 /// Expected behavior:
-/// - git with `push` is judged, and neither `pushed` nor cargo with `push`;
+/// - git with `push` or `send-pack` is judged, and so is `git-push` and
+///   `GIT-SEND-PACK` behind a path; not `pushed`, `git-pushed` or
+///   `gits-push`, nor cargo with `push` or `send-pack`;
 /// - git with `--no-v` or longer is judged, and not with `--no-` or
 ///   `--no-edit`;
-/// - git with `commit` and `-n`, `-an` or `-nm` is judged, and not with
-///   `-m`, with `--name`, with `n`, nor with `-n` and no `commit`;
-/// - cargo with `test`, `t` or `nextest` is judged, and not with `tests`
-///   or `--tests`, nor git or xtask with `test`;
+/// - git with `commit` or `am` and `-n`, `-an`, `-nm` or `-3n` is judged,
+///   and so are `git-commit -n` and `git-am -3n`; not with `-m`, with
+///   `--name`, with `n`, with `-n` and no `commit`, nor `git-amend -n` or
+///   cargo with `am -n`;
+/// - git with a word that holds `alias.`, `include.` or `includeIf.` is
+///   judged, in any case of letters, and neither cargo with one nor git
+///   with `alias` alone;
+/// - cargo with `test`, `t` or `nextest` is judged, and so is
+///   `cargo-nextest` with one of them, behind a path and in capitals; not
+///   with `tests` or `--tests`, nor git or xtask with `test`, nor
+///   `cargo-nextests`;
 /// - cargo or xtask with `verify` and `--all` is judged, in either order,
-///   and not with one of the two, nor git with both.
+///   and not with one of the two, nor git with both;
+/// - a word that holds `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM` is judged
+///   with no program, and not in small letters.
 #[test]
 fn a_line_is_judged_when_it_holds_all_that_one_refusal_needs() {
     for line in [
@@ -205,6 +239,19 @@ fn a_line_is_judged_when_it_holds_all_that_one_refusal_needs() {
         "cargo xtask --all verify",
         "xtask verify --all",
         "cargo run verify --all",
+        "git send-pack",
+        "git-push",
+        "/usr/lib/git-core/GIT-SEND-PACK",
+        "git am -n",
+        "git-am -3n",
+        "git-commit -n",
+        "git -c alias.p=push p",
+        "git -c Include.path=x status",
+        "git -c includeIf.x.path=y status",
+        "cargo-nextest nextest",
+        "/usr/local/bin/Cargo-Nextest t",
+        "echo GIT_CONFIG_GLOBAL",
+        "X=GIT_CONFIG_SYSTEM",
     ] {
         assert!(judged(line), "{line}");
     }
@@ -229,6 +276,16 @@ fn a_line_is_judged_when_it_holds_all_that_one_refusal_needs() {
         "cargo fmt --all",
         "git verify --all",
         "git commit --all",
+        "cargo send-pack",
+        "git-pushed",
+        "gits-push",
+        "cargo am -n",
+        "git-amend -n",
+        "cargo alias.p",
+        "cargo include.path",
+        "git alias",
+        "cargo-nextests t",
+        "echo git_config_global",
     ] {
         assert!(!judged(line), "{line}");
     }

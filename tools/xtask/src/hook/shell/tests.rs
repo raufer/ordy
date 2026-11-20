@@ -50,6 +50,8 @@ fn refused() -> Vec<&'static str> {
     lines.extend(cargo::WHOLE_TESTS);
     lines.extend(git::SKIPPED.iter().map(|(line, _)| *line));
     lines.extend(git::MOVED);
+    lines.extend(git::ALIASED.iter().map(|(line, _)| *line));
+    lines.extend(git::CONFIGURED.iter().map(|(line, _)| *line));
     lines.extend(push::TO_MAIN);
     lines.extend(push::FORCED.iter().map(|(line, _)| *line));
     lines
@@ -57,7 +59,7 @@ fn refused() -> Vec<&'static str> {
 
 /// Each refusal says what happened and what to run instead.
 ///
-/// Scenario: each of the eight refusals.
+/// Scenario: each of the ten refusals.
 ///
 /// Expected behavior:
 /// - a whole `verify` names `cargo xtask verify`;
@@ -67,7 +69,10 @@ fn refused() -> Vec<&'static str> {
 /// - a push to `main` names a push of the branch;
 /// - a push that names no branch says to name it;
 /// - a forced push names a commit on top;
-/// - a line that is not read says to run its commands one at a time.
+/// - a line that is not read says to run its commands one at a time;
+/// - an alias made on the line says to run the command by its own name;
+/// - a configuration that the guard does not read says to run git without
+///   it.
 #[test]
 fn each_refusal_says_what_to_run_instead() {
     assert_eq!(
@@ -101,5 +106,13 @@ fn each_refusal_says_what_to_run_instead() {
     assert_eq!(
         Refusal::Unread.says(),
         "The command nests `$(…)`, backticks or shells deeper than the guard reads, so it is refused unread. Run its inner commands one at a time."
+    );
+    assert_eq!(
+        Refusal::Aliased("alias.p=push".to_owned()).says(),
+        "`alias.p=push` makes an alias of git on the line, which hides the command that it runs from the guard. Run the command by its own name."
+    );
+    assert_eq!(
+        Refusal::OwnConfig("GIT_CONFIG_GLOBAL".to_owned()).says(),
+        "`GIT_CONFIG_GLOBAL` gives git a configuration that the guard does not read, and it may move `core.hooksPath`. Run the git command without it."
     );
 }

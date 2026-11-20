@@ -263,23 +263,49 @@ impl Scratch {
     }
 }
 
+impl Scratch {
+    /// Waits until the build that a shim started behind itself has let go
+    /// of `lock`, and returns whether it has. The wait is for a `sh` to
+    /// end, which looks at the lock every twentieth of a second and gives
+    /// up after ten seconds: no descriptor reaches a build that outlives
+    /// its shim, so no event of its end reaches a test.
+    ///
+    /// # Errors
+    ///
+    /// Returns the machine's error when `/bin/sh` cannot start.
+    pub(crate) fn settled(lock: &Path) -> io::Result<bool> {
+        let waits = "n=0; while [ -d \"$1\" ] && [ \"$n\" -lt 200 ]; do sleep 0.05; n=$((n + 1)); done; [ ! -d \"$1\" ]";
+        let status = Command::new("/bin/sh")
+            .args(["-c", waits, "sh"])
+            .arg(lock)
+            .env_clear()
+            .env("PATH", MACHINE)
+            .status()?;
+        Ok(status.success())
+    }
+
+    /// The lock of a build in the cache's folder.
+    pub(crate) fn lock(&self) -> PathBuf {
+        self.built().join(format!("{KEY}.lock"))
+    }
+
+    /// The checkout's own build folder, where a program is built when no
+    /// cache folder can be had.
+    pub(crate) fn own(&self) -> PathBuf {
+        self.path("checkout/target/xtask/hook")
+    }
+}
+
 impl Drop for Scratch {
     /// Removes the folder, once a build that a shim started behind itself
     /// has let go of it.
     fn drop(&mut self) {
-        let lock = self.built().join(format!("{KEY}.lock"));
-        for _ in 0..2_000_000 {
-            if !lock.exists() {
-                break;
+        for lock in [self.lock(), self.own().join(format!("{KEY}.lock"))] {
+            if lock.exists() {
+                let _settled = Self::settled(&lock);
             }
-            std::thread::yield_now();
         }
-        for _ in 0..1_000 {
-            if fs::remove_dir_all(&self.root).is_ok() {
-                break;
-            }
-            std::thread::yield_now();
-        }
+        let _removed = fs::remove_dir_all(&self.root);
     }
 }
 

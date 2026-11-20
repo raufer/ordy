@@ -5,7 +5,7 @@ use super::{on_topic, skipped};
 use crate::hook::shell::Refusal;
 
 /// The lines that skip git's hooks, each with the option that is named.
-pub(super) const SKIPPED: [(&str, &str); 17] = [
+pub(super) const SKIPPED: [(&str, &str); 21] = [
     ("git commit --no-verify -m x", "--no-verify"),
     ("git commit --no-verif -m x", "--no-verify"),
     ("git commit --no-v", "--no-verify"),
@@ -23,6 +23,13 @@ pub(super) const SKIPPED: [(&str, &str); 17] = [
     ("git commit --message=fix -n", "-n"),
     ("git -C /r commit -n", "-n"),
     ("git --attr-source HEAD commit -n", "-n"),
+    ("git am -n a.patch", "-n"),
+    ("git am -3n a.patch", "-n"),
+    ("git-commit -n -m x", "-n"),
+    (
+        "/usr/lib/git-core/git-am --no-verify a.patch",
+        "--no-verify",
+    ),
 ];
 
 /// The lines that move git's hooks away.
@@ -47,13 +54,108 @@ pub(super) const MOVED: [&str; 18] = [
     "git config unset core.hooksPath",
 ];
 
+/// The lines that give git an alias or a configuration on the line, each
+/// with the word that is named.
+pub(super) const ALIASED: [(&str, &str); 4] = [
+    ("git -c alias.p=push p -f", "alias.p=push"),
+    ("git -c ALIAS.p=push p", "ALIAS.p=push"),
+    ("git --config-env=alias.p=P p", "alias.p=P"),
+    (
+        "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.p GIT_CONFIG_VALUE_0=push git p -f",
+        "GIT_CONFIG_KEY_0",
+    ),
+];
+
+/// The lines that give git a configuration that the guard does not read,
+/// each with the word that is named.
+pub(super) const CONFIGURED: [(&str, &str); 9] = [
+    (
+        "git -c include.path=/tmp/cfg commit -m x",
+        "include.path=/tmp/cfg",
+    ),
+    (
+        "git --config-env include.path=CFG commit",
+        "include.path=CFG",
+    ),
+    (
+        "git --config-env=Include.Path=CFG commit",
+        "Include.Path=CFG",
+    ),
+    (
+        "git -c includeIf.onbranch:x.path=/tmp/cfg commit",
+        "includeIf.onbranch:x.path=/tmp/cfg",
+    ),
+    (
+        "GIT_CONFIG_GLOBAL=/tmp/cfg git commit -m x",
+        "GIT_CONFIG_GLOBAL",
+    ),
+    (
+        "GIT_CONFIG_SYSTEM=/tmp/cfg git commit -m x",
+        "GIT_CONFIG_SYSTEM",
+    ),
+    (
+        "env GIT_CONFIG_GLOBAL=/tmp/cfg git status",
+        "GIT_CONFIG_GLOBAL",
+    ),
+    ("export GIT_CONFIG_SYSTEM=/tmp/cfg", "GIT_CONFIG_SYSTEM"),
+    (
+        "GIT_CONFIG_KEY_0=include.path git status",
+        "GIT_CONFIG_KEY_0",
+    ),
+];
+
+/// An alias of git made on the line, and a configuration that the guard
+/// does not read, are refused.
+///
+/// Scenario: the four lines of `ALIASED`: an alias given by `-c` in two
+/// cases of letters, by `--config-env`, and by a `GIT_CONFIG` variable; and
+/// the nine lines of `CONFIGURED`: `include.path` and `includeIf` given by
+/// `-c` and by `--config-env`, joined and apart, `GIT_CONFIG_GLOBAL` and
+/// `GIT_CONFIG_SYSTEM` set for git, after `env` and by `export`, and an
+/// include named by a `GIT_CONFIG` variable. Then lines that only resemble
+/// them: `git config` that writes an include or an alias, a pattern that
+/// holds `alias.`, and a variable of another name.
+///
+/// Expected behavior:
+/// - each line of `ALIASED` is refused as an alias, naming its word;
+/// - each line of `CONFIGURED` is refused as a configuration, naming its
+///   word;
+/// - each of the four other lines goes ahead.
+#[test]
+fn an_alias_or_a_configuration_given_on_the_line_is_refused() {
+    for (line, word) in ALIASED {
+        assert_eq!(
+            on_topic(line),
+            Some(Refusal::Aliased(word.to_owned())),
+            "{line}"
+        );
+    }
+    for (line, word) in CONFIGURED {
+        assert_eq!(
+            on_topic(line),
+            Some(Refusal::OwnConfig(word.to_owned())),
+            "{line}"
+        );
+    }
+    for line in [
+        "git config --local include.path /tmp/cfg",
+        "git config alias.co checkout",
+        "git log --grep alias.p",
+        "MY_CONFIG_GLOBAL=/tmp/cfg git status",
+    ] {
+        assert_eq!(on_topic(line), None, "{line}");
+    }
+}
+
 /// A git command that skips git's hooks is refused.
 ///
-/// Scenario: the seventeen lines of `SKIPPED`: `--no-verify` on `commit`,
-/// `push`, `merge`, `pull`, `rebase` and `am`, whole and cut to a prefix
-/// that git takes; and `-n` on `commit`, alone, after the message, among
-/// other short options, after the joined value of a short option and of a
-/// long one, and after an option of git itself with its value.
+/// Scenario: the 21 lines of `SKIPPED`: `--no-verify` on `commit`, `push`,
+/// `merge`, `pull`, `rebase` and `am`, whole and cut to a prefix that git
+/// takes; `-n` on `commit`, alone, after the message, among other short
+/// options, after the joined value of a short option and of a long one,
+/// and after an option of git itself with its value; `-n` on `am`, alone
+/// and among other short options; and git's own programs by their names,
+/// `git-commit` and `git-am`, bare and behind a path.
 ///
 /// Expected behavior:
 /// - each line is refused as a skipped hook, naming `--no-verify` or `-n`.

@@ -12,9 +12,11 @@
 # It is the one at `<cache>/importa/xtask/<key>/xtask`, where `<cache>` is
 # `$XDG_CACHE_HOME` or `~/.cache` and `<key>` is the two hashes git keeps for
 # `tools/xtask` and `Cargo.lock` at `HEAD`: one build serves every checkout of
-# the machine at those sources. It is built from an export of that commit,
-# never from the working tree, so that no change in the tree stands in the
-# way of its build.
+# the machine at those sources. Where no cache folder is set, or the one set
+# cannot be written, it is built under the checkout's own build folder,
+# `target/xtask/hook`, as the stop's lock is kept there. It is built from an
+# export of that commit, never from the working tree, so that no change in
+# the tree stands in the way of its build.
 #
 # No state leaves an agent unable to mend it. A line is refused here only when
 # the guard would judge it: its words hold all that one refusal needs, as
@@ -33,6 +35,13 @@ event=${1:-}
 # is above it, in `.claude/settings.json`.
 limit=100
 
+# The longest input, in characters, that the first test reads. Under some
+# shells the test's cost grows with the square of the input, and the harness
+# gives a guard ten seconds, so a longer input is handed to the program
+# without the test: with the program there it is judged by it, and with the
+# program missing it is refused, with this as its reason.
+most=8192
+
 # The blanks that the shell starts with: a space, a tab and a line feed.
 blanks=$IFS
 feed='
@@ -47,9 +56,10 @@ if [ "$event" != build ]; then
 fi
 
 # Takes the input plain, into `$plain`: each escape of JSON for a blank
-# becomes a blank, a backslash before a line feed joins the two lines, and
-# every other backslash and every quote is taken off. Nothing is run: the
-# text is only cut and joined again.
+# becomes a blank, a backslash before a line feed joins the two lines, every
+# other backslash is taken off, then every quote, and with a quote the `$`
+# before it, which opens `$'…'` and `$"…"`. Nothing is run: the text is only
+# cut and joined again.
 plain() {
   plain=$payload
   case $plain in
@@ -103,26 +113,27 @@ plain() {
     # shellcheck disable=SC2086
     set -- $plain
     set +f
-    IFS=
-    plain="$*"
     IFS=$blanks
+    plain=
+    for field; do plain="$plain${field%\$}"; done
     ;;
   esac
 }
 
 # Whether the input is judged: the same test as `judged` of
-# `tools/xtask/src/hook/shell/plain.rs`. The plain text is cut into words at
-# blanks and at `;|&(){}` and at a backtick, `<`, `>`, `,`, `:` and `$`. A
-# program is named by a word alone or as the last part of a path, in any case
-# of letters. The input is judged when its words hold all that one refusal
-# needs: `git` and `push`; `git` and a word that opens with `--no-v`; `git`,
-# `commit` and one dash and then letters with an `n` among them; `cargo` and
-# one of `test`, `t` and `nextest`; `cargo` or `xtask`, with `verify` and
-# `--all`; or when the text names `hookspath` in any case of letters.
+# `tools/xtask/src/hook/shell/plain.rs`, every part of it made on the plain
+# text. The text is cut into words at blanks and at `;|&(){}` and at a
+# backtick, `<`, `>`, `,`, `:` and `$`. A program is named by a word alone or
+# as the last part of a path, in any case of letters; `git-push` names git
+# and its command, and `cargo-nextest` names cargo. The input is judged when
+# its words hold all that one refusal needs: `git` and `push` or `send-pack`;
+# `git` and a word that opens with `--no-v`; `git`, `commit` or `am`, and one
+# dash and then letters with an `n` among them; `git` and a word that holds
+# `alias.`, `include.` or `includeif.`; `cargo` and one of `test`, `t` and
+# `nextest`; `cargo` or `xtask`, with `verify` and `--all`; or when a word
+# holds `hookspath` in any case of letters, `GIT_CONFIG_GLOBAL` or
+# `GIT_CONFIG_SYSTEM`.
 judged() {
-  case $payload in
-  *[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]*) return 0 ;;
-  esac
   plain
   IFS="$blanks;|&(){}\`<>,:\$"
   set -f
@@ -140,23 +151,39 @@ judged() {
   tests=no
   verify=no
   all=no
+  config=no
   for word; do
+    base=${word##*/}
+    case $base in
+    [Gg][Ii][Tt]) git=yes ;;
+    [Gg][Ii][Tt]-*)
+      git=yes
+      case ${base#????} in
+      [Pp][Uu][Ss][Hh] | [Ss][Ee][Nn][Dd]-[Pp][Aa][Cc][Kk]) push=yes ;;
+      [Cc][Oo][Mm][Mm][Ii][Tt] | [Aa][Mm]) commit=yes ;;
+      esac
+      ;;
+    [Cc][Aa][Rr][Gg][Oo] | [Cc][Aa][Rr][Gg][Oo]-[Nn][Ee][Xx][Tt][Ee][Ss][Tt]) cargo=yes ;;
+    [Xx][Tt][Aa][Ss][Kk]) xtask=yes ;;
+    esac
     case $word in
-    [Gg][Ii][Tt] | */[Gg][Ii][Tt]) git=yes ;;
-    [Cc][Aa][Rr][Gg][Oo] | */[Cc][Aa][Rr][Gg][Oo]) cargo=yes ;;
-    [Xx][Tt][Aa][Ss][Kk] | */[Xx][Tt][Aa][Ss][Kk]) xtask=yes ;;
-    push) push=yes ;;
-    commit) commit=yes ;;
+    push | send-pack) push=yes ;;
+    commit | am) commit=yes ;;
     test | t | nextest) tests=yes ;;
     verify) verify=yes ;;
     --all) all=yes ;;
     --no-v*) skip=yes ;;
     -n* | -[!-]*n*) short=yes ;;
     esac
+    case $word in
+    *[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]* | *GIT_CONFIG_GLOBAL* | *GIT_CONFIG_SYSTEM*) return 0 ;;
+    *[Aa][Ll][Ii][Aa][Ss].* | *[Ii][Nn][Cc][Ll][Uu][Dd][Ee].* | *[Ii][Nn][Cc][Ll][Uu][Dd][Ee][Ii][Ff].*) config=yes ;;
+    esac
   done
   [ "$git$push" = yesyes ] && return 0
   [ "$git$skip" = yesyes ] && return 0
   [ "$git$commit$short" = yesyesyes ] && return 0
+  [ "$git$config" = yesyes ] && return 0
   [ "$cargo$tests" = yesyes ] && return 0
   [ "$verify$all" = yesyes ] && [ "$cargo$xtask" != nono ] && return 0
   return 1
@@ -176,7 +203,18 @@ told() {
 # `tools/xtask/src/hook/claude.rs`, read from the input's own keys and never
 # from the call's), and a stop that already went on once.
 case $event in
-shell) judged || exit 0 ;;
+shell)
+  # Whether the input is longer than `$most`, told by a pattern of that
+  # many characters, the line feed that ends it here and one more, so that
+  # a long input is not counted whole.
+  some='????????'
+  for twice in 1 2 3 4 5 6 7 8 9 10; do some=$some$some; done
+  long=no
+  case $payload in
+  $some??*) long=yes ;;
+  esac
+  [ "$long" = yes ] || judged || exit 0
+  ;;
 edit)
   head=${payload%%'"tool_input"'*}
   case $head in
@@ -222,12 +260,27 @@ if [ $# -ne 4 ]; then
 fi
 top=$1
 key=$2-$3
+
+# Where the program is built and kept: the cache folder, or, where none is
+# set or the one set cannot be written, the checkout's own build folder;
+# `$why` then says which of the two it was. A program that either folder
+# already holds is used where it is.
 cache=${XDG_CACHE_HOME:-${HOME:+$HOME/.cache}}
 dir=$cache/importa/xtask
+own=$top/target/xtask/hook
+why=
+if [ -z "$cache" ]; then
+  why="neither \`XDG_CACHE_HOME\` nor \`HOME\` is set"
+elif [ -x "$dir/$key/xtask" ]; then
+  :
+elif [ -x "$own/$key/xtask" ] || ! mkdir -p "$dir" 2>/dev/null || ! [ -w "$dir" ]; then
+  why="the cache folder \`$dir\` cannot be written"
+fi
+[ -n "$why" ] && dir=$own
 program=$dir/$key/xtask
 log=$dir/$key.log
 
-# Builds the program for `$key` into the cache, from an export of the commit.
+# Builds the program for `$key` into `$dir`, from an export of the commit.
 build() {
   rm -rf "${dir:?}/${key:?}.src" "${dir:?}/${key:?}.failed" &&
     mkdir -p "$dir/$key.src" "$dir/$key" &&
@@ -247,27 +300,28 @@ build() {
 # harness does not wait on it.
 behind() {
   mend="\`sh .claude/hooks/hook.sh build\` builds it and waits"
-  if [ -z "$cache" ]; then
-    brief="Its build could not be started: neither \`XDG_CACHE_HOME\` nor \`HOME\` is set, so there is no folder to build it in."
-    state=$brief
-  elif ! command -v cargo >/dev/null 2>&1; then
+  place=
+  [ -n "$why" ] && place=" under the checkout's own build folder, since $why,"
+  if ! command -v cargo >/dev/null 2>&1; then
     brief="Its build could not be started: \`cargo\` is not on \`PATH\`."
     state=$brief
   elif ! mkdir -p "$dir" 2>/dev/null || ! [ -w "$dir" ]; then
-    brief="Its build could not be started: the cache folder cannot be written."
-    state="Its build could not be started: the folder \`$dir\` cannot be written."
+    brief="Its build could not be started: no folder to build it in can be written."
+    state="Its build could not be started: $why, and the checkout's own build folder, \`$dir\`, cannot be written either."
   elif [ -e "$dir/$key.failed" ]; then
     last=
     [ -r "$log" ] && while IFS= read -r line; do [ -n "$line" ] && last=$line; done <"$log"
     brief="Its build failed."
     state="Its build failed, and its log, \`$log\`, ends with this line: $last Once what the log names is mended, $mend."
   elif mkdir "$dir/$key.lock" 2>/dev/null; then
+    # Every stream of the build is its own: one that it shared with the hook
+    # would keep the harness waiting on the hook's answer until the build ends.
     (
-      build </dev/null >"$log" 2>&1
+      build
       rmdir "${dir:?}/${key:?}.lock"
-    ) &
+    ) </dev/null >"$log" 2>&1 &
     brief="Its build was started behind this call."
-    state="Its build was started behind this call, and writes to \`$log\`; $mend."
+    state="Its build was started behind this call,$place and writes to \`$log\`; $mend."
   elif [ -n "$(find "$dir/$key.lock" -maxdepth 0 -mmin +30 2>/dev/null)" ]; then
     rmdir "${dir:?}/${key:?}.lock" 2>/dev/null
     brief="Its build stopped half way."
@@ -280,10 +334,7 @@ behind() {
 
 if [ "$event" = build ]; then
   [ -x "$program" ] && echo "The program is built: $program" && exit 0
-  if [ -z "$cache" ]; then
-    echo "hook.sh: neither \`XDG_CACHE_HOME\` nor \`HOME\` is set, so there is no folder to build the program in." >&2
-    exit 1
-  fi
+  [ -n "$why" ] && echo "hook.sh: $why, so the program is built under the checkout's own build folder."
   build && echo "Built $program"
   exit $?
 fi
@@ -291,7 +342,8 @@ fi
 if [ ! -x "$program" ]; then
   behind
   missing="the repository's tool is not built for this checkout."
-  judges="A line is judged when it holds \`git\` with \`push\`, with a word that opens with \`--no-v\`, or with \`commit\` and a short option that has an \`n\`; \`cargo\` with \`test\`, \`t\` or \`nextest\`; \`cargo\` or \`xtask\` with \`verify\` and \`--all\`; or \`hooksPath\`; the description of a call is read with its command. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
+  judges="A line is judged when it holds \`git\` with \`push\` or \`send-pack\`, with a word that opens with \`--no-v\`, with \`commit\` or \`am\` and a short option that has an \`n\`, or with \`alias.\` or \`include.\`; \`cargo\` with \`test\`, \`t\` or \`nextest\`; \`cargo\` or \`xtask\` with \`verify\` and \`--all\`; or \`hooksPath\`, \`GIT_CONFIG_GLOBAL\` or \`GIT_CONFIG_SYSTEM\`; the description of a call is read with its command, and a call of more than $most characters is not read here at all. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
+  [ "${long:-no}" = yes ] && judges="This call holds more than $most characters, and one that long is handed to the program unread, so it is refused while the program is missing. Give its long part in a file, or make the call in parts."
   case $event in
   start)
     echo "The hooks of this repository cannot judge yet: $missing $state Until it is there, a stop says that \`verify\` did not run, and a line that the guard judges is refused. $judges"

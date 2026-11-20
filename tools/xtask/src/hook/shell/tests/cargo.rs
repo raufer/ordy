@@ -19,7 +19,7 @@ pub(super) const WHOLE_VERIFY: [&str; 10] = [
 ];
 
 /// The lines that run every test of the workspace.
-pub(super) const WHOLE_TESTS: [&str; 10] = [
+pub(super) const WHOLE_TESTS: [&str; 12] = [
     "cargo test",
     "cargo t",
     "cargo +stable test --workspace",
@@ -30,6 +30,8 @@ pub(super) const WHOLE_TESTS: [&str; 10] = [
     "cargo --locked nextest run --workspace",
     "cargo nextest run --workspace -p xtask",
     "cargo nextest run -E 'test(/^lints::/)'",
+    "cargo-nextest nextest run --workspace",
+    "/usr/local/bin/cargo-nextest nextest run",
 ];
 
 /// `verify --all` is refused however the tool is started.
@@ -49,9 +51,10 @@ fn verify_over_the_whole_workspace_is_refused() {
 /// A run of tests that asks for the workspace, or names no crate, is
 /// refused.
 ///
-/// Scenario: the ten lines of `WHOLE_TESTS`: `cargo test`, its alias `t` and
+/// Scenario: the twelve lines of `WHOLE_TESTS`: `cargo test`, its alias `t` and
 /// `cargo nextest run`, its alias `r`, bare, with `--workspace` or `--all`
-/// beside a crate, and with a crate named only after `--`.
+/// beside a crate, and with a crate named only after `--`; and the
+/// program `cargo-nextest`, bare and behind a path.
 ///
 /// Expected behavior:
 /// - each line is refused as a whole run of tests, named `cargo test` or

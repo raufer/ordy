@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The git commands that skip git's hooks, move them away, write to `main`
-//! or force a push.
+//! The git commands that skip git's hooks, move them away, give git a
+//! configuration or an alias on the line, write to `main` or force a push.
 //!
 //! A long option is read as git reads it: by its name, or by a prefix of it.
 //! Where a prefix could be two options git refuses the command itself, so
 //! reading it as either one refuses nothing that would have run otherwise.
 
-use crate::hook::shell::{HOOKS, Refusal, abbreviates};
+use crate::hook::shell::{HOOKS, Refusal, abbreviates, includes};
 
 /// The options before git's command that take the next word as their value.
 const BEFORE: [&str; 6] = [
@@ -40,8 +40,8 @@ pub(super) fn judge(rest: &[&str], branch: Option<&str>) -> Option<Refusal> {
     while let Some(word) = words.next() {
         match word {
             "-c" | "--config-env" => {
-                if words.next().is_some_and(names_hooks) {
-                    return Some(Refusal::MovedHooks);
+                if let Some(refusal) = words.next().and_then(configured) {
+                    return Some(refusal);
                 }
             }
             option if BEFORE.contains(&option) => {
@@ -49,8 +49,8 @@ pub(super) fn judge(rest: &[&str], branch: Option<&str>) -> Option<Refusal> {
             }
             option if option.starts_with('-') => {
                 let given = option.strip_prefix("--config-env=");
-                if given.is_some_and(names_hooks) {
-                    return Some(Refusal::MovedHooks);
+                if let Some(refusal) = given.and_then(configured) {
+                    return Some(refusal);
                 }
             }
             other => {
@@ -62,13 +62,40 @@ pub(super) fn judge(rest: &[&str], branch: Option<&str>) -> Option<Refusal> {
     let rest: Vec<&str> = words.collect();
     match command? {
         "commit" => commit(&rest),
-        "push" => push(&rest, branch),
+        "push" | "send-pack" => push(&rest, branch),
         "config" => config(&rest),
-        other if VERIFIED.contains(&other) => options(&rest, &MERGE_VALUES)
-            .into_iter()
-            .any(skips)
-            .then(|| Refusal::SkippedHook("--no-verify".to_owned())),
+        other if VERIFIED.contains(&other) => {
+            let options = options(&rest, &MERGE_VALUES);
+            if options.iter().copied().any(skips) {
+                Some(Refusal::SkippedHook("--no-verify".to_owned()))
+            } else if other == "am"
+                && options
+                    .iter()
+                    .any(|word| short(word).is_some_and(|cluster| cluster.contains('n')))
+            {
+                Some(Refusal::SkippedHook("-n".to_owned()))
+            } else {
+                None
+            }
+        }
         _ => None,
+    }
+}
+
+/// Returns the refusal that a key given to git on the line earns, alone or
+/// before `=`: `core.hooksPath`, a file of configuration that git includes,
+/// or an alias.
+fn configured(given: &str) -> Option<Refusal> {
+    let key = given.split_once('=').map_or(given, |(key, _)| key);
+    let key = key.to_ascii_lowercase();
+    if names_hooks(given) {
+        Some(Refusal::MovedHooks)
+    } else if includes(&key) {
+        Some(Refusal::OwnConfig(given.to_owned()))
+    } else if key.starts_with("alias.") {
+        Some(Refusal::Aliased(given.to_owned()))
+    } else {
+        None
     }
 }
 

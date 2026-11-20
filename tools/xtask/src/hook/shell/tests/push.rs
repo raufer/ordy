@@ -5,7 +5,7 @@ use super::{forced, on, on_topic};
 use crate::hook::shell::Refusal;
 
 /// The lines that push to `main`, with the branch `topic` checked out.
-pub(super) const TO_MAIN: [&str; 17] = [
+pub(super) const TO_MAIN: [&str; 20] = [
     "git push origin main",
     "git push origin HEAD:main",
     "git push origin topic:refs/heads/main",
@@ -23,10 +23,13 @@ pub(super) const TO_MAIN: [&str; 17] = [
     "git push --branches",
     "git push --br",
     "git  push origin main",
+    "git send-pack . HEAD:refs/heads/main",
+    "git-push origin main",
+    "/usr/lib/git-core/git-send-pack origin main",
 ];
 
 /// The lines that force a push, each with the word that is named.
-pub(super) const FORCED: [(&str, &str); 11] = [
+pub(super) const FORCED: [(&str, &str); 14] = [
     ("git push --force origin topic", "--force"),
     ("git push -f", "-f"),
     ("git push -uf origin topic", "-f"),
@@ -44,15 +47,19 @@ pub(super) const FORCED: [(&str, &str); 11] = [
     ("git push --mirr origin", "--mirr"),
     ("git push origin +topic", "+topic"),
     ("git push -- origin +topic", "+topic"),
+    ("git send-pack --force origin topic", "--force"),
+    ("git-push -f origin topic", "-f"),
+    ("/usr/lib/git-core/GIT-PUSH --force", "--force"),
 ];
 
 /// A push whose destination is `main` is refused.
 ///
-/// Scenario: the seventeen lines of `TO_MAIN`, with `topic` checked out:
+/// Scenario: the twenty lines of `TO_MAIN`, with `topic` checked out:
 /// `main` named alone, after a colon, as a full name and behind `heads/`,
 /// among other branches, to delete, and after `--`; a pattern with `*` that
-/// holds `main`, in four forms; and every branch asked for by `--all` or
-/// `--branches`, whole or cut to a prefix.
+/// holds `main`, in four forms; every branch asked for by `--all` or
+/// `--branches`, whole or cut to a prefix; and `git send-pack` and git's
+/// own programs `git-push` and `git-send-pack`, by their names.
 ///
 /// Expected behavior:
 /// - each line is refused as a push to `main`.
@@ -65,9 +72,11 @@ fn a_push_whose_destination_is_main_is_refused() {
 
 /// A forced push is refused, and names the word that forces it.
 ///
-/// Scenario: the eleven lines of `FORCED`: `-f` alone and among other short
+/// Scenario: the fourteen lines of `FORCED`: `-f` alone and among other short
 /// options, each long option that forces, whole, with a value, or cut to a
-/// prefix that git takes, and `+` before a branch, also after `--`.
+/// prefix that git takes, `+` before a branch, also after `--`; and
+/// `git send-pack` and git's own program `git-push`, bare, and behind a
+/// path in capitals.
 ///
 /// Expected behavior:
 /// - each line is refused as a forced push, naming the word as written,

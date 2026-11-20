@@ -3,75 +3,182 @@
 //! what the line substitutes, and in what it gives a shell.
 
 use super::{forced, on_topic};
-use crate::hook::shell::{Refusal, SHELLS, WRAPPERS, judge};
+use crate::hook::shell::wrap::WRAPPERS;
+use crate::hook::shell::{Refusal, SHELLS, judge};
 
-/// The command is found after a wrapping word, whatever stands between.
+/// The wrapping words with their shapes, as this test states them: the
+/// name, the options that take a value, the options whose value is a
+/// command line, and the words of its own that stand before the command.
+const SHAPES: [(&str, &[&str], &[&str], &str); 36] = [
+    ("!", &[], &[], ""),
+    ("arch", &["-arch", "-d", "-e"], &[], ""),
+    ("builtin", &[], &[], ""),
+    ("caffeinate", &["-t", "-w"], &[], ""),
+    ("chrt", &["-T", "-P", "-D"], &[], "10"),
+    ("command", &[], &[], ""),
+    ("direnv", &[], &[], "exec ."),
+    ("do", &[], &[], ""),
+    ("doas", &["-u", "-C"], &[], ""),
+    ("elif", &[], &[], ""),
+    ("else", &[], &[], ""),
+    (
+        "env",
+        &["-u", "--unset", "-C", "--chdir", "-P"],
+        &["-S", "--split-string"],
+        "",
+    ),
+    ("exec", &["-a"], &[], ""),
+    ("find", &[], &[], ". -name x -exec"),
+    (
+        "flock",
+        &["-w", "--wait", "--timeout", "-E", "--conflict-exit-code"],
+        &["-c", "--command"],
+        "/tmp/lock",
+    ),
+    ("function", &[], &[], "f {"),
+    (
+        "gtimeout",
+        &["-s", "--signal", "-k", "--kill-after"],
+        &[],
+        "600",
+    ),
+    ("if", &[], &[], ""),
+    (
+        "ionice",
+        &["-c", "--class", "-n", "--classdata", "-p", "--pid"],
+        &[],
+        "",
+    ),
+    ("nice", &["-n", "--adjustment"], &[], ""),
+    ("nohup", &[], &[], ""),
+    ("rustup", &[], &[], "run stable"),
+    ("script", &["-t", "-T"], &["-c", "--command"], "/dev/null"),
+    ("setsid", &[], &[], ""),
+    (
+        "stdbuf",
+        &["-i", "--input", "-o", "--output", "-e", "--error"],
+        &[],
+        "",
+    ),
+    (
+        "sudo",
+        &[
+            "-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C", "-D",
+            "--chdir", "-R", "--chroot", "-T", "-r", "--role", "-t", "--type", "-U",
+        ],
+        &[],
+        "",
+    ),
+    ("taskset", &[], &[], "0x3"),
+    ("then", &[], &[], ""),
+    ("time", &["-o", "--output", "-f", "--format"], &[], ""),
+    (
+        "timeout",
+        &["-s", "--signal", "-k", "--kill-after"],
+        &[],
+        "600",
+    ),
+    ("unbuffer", &[], &[], ""),
+    ("until", &[], &[], ""),
+    ("watch", &["-n", "--interval"], &[], ""),
+    ("while", &[], &[], ""),
+    (
+        "xcrun",
+        &["--sdk", "-sdk", "--toolchain", "-toolchain"],
+        &[],
+        "",
+    ),
+    ("{", &[], &[], ""),
+];
+
+/// After a wrapping word the program is the first word that is neither its
+/// option, an option's value, nor one of its own words.
 ///
-/// Scenario: a forced push after each of the 29 wrapping words; then after
-/// a wrapper with an option, with an option and its value, and with a
-/// number; after a function's name and brace, in both ways of writing one;
-/// and after a variable set for a wrapper.
+/// Scenario: the members are the 36 wrapping words of `SHAPES`, written out
+/// in this file. For each: a forced push after the word, a flag `-x` and its
+/// own words; the same with `echo` before the push; the push after each of
+/// its options that take a value, with the value `v`; and the push as the
+/// one quoted word after each of its options whose value is a command line.
 ///
 /// Expected behavior:
-/// - the list of wrapping words holds the 29 written here;
-/// - each line is refused as a forced push.
+/// - the tool's table holds the 36 names, each with the options that this
+///   file gives it;
+/// - behind each word in its shape, the push is refused as forced;
+/// - with `echo` first, the line goes ahead: the program is `echo`;
+/// - after each option that takes a value, the value is no program, and the
+///   push is refused;
+/// - a command line given by an option is judged, and the push refused.
 #[test]
-fn the_command_is_found_after_a_wrapping_word() {
-    let wrappers = [
-        "!",
-        "{",
-        "builtin",
-        "caffeinate",
-        "chrt",
-        "command",
-        "do",
-        "doas",
-        "elif",
-        "else",
-        "env",
-        "exec",
-        "function",
-        "gtimeout",
-        "if",
-        "ionice",
-        "nice",
-        "nohup",
-        "setsid",
-        "stdbuf",
-        "sudo",
-        "taskset",
-        "then",
-        "time",
-        "timeout",
-        "unbuffer",
-        "until",
-        "while",
-        "xcrun",
-    ];
-    assert_eq!(WRAPPERS, wrappers);
-    let mut lines: Vec<String> = wrappers
+fn after_a_wrapping_word_the_program_is_the_first_word_that_is_not_its_own() {
+    let table: Vec<(&str, &[&str], &[&str])> = WRAPPERS
         .iter()
-        .map(|wrapper| format!("{wrapper} git push -f"))
+        .map(|wrapper| (wrapper.name, wrapper.valued, wrapper.lines))
         .collect();
-    lines.extend(
-        [
-            "env -i git push -f",
-            "env -u GIT_DIR git push -f",
-            "sudo -u root git push -f",
-            "nice -n 10 git push -f",
-            "timeout 600 git push -f",
-            "stdbuf -oL git push -f",
-            "caffeinate -i git push -f",
-            "/usr/bin/env git push -f",
-            "function f { git push -f; }; f",
-            "f() { git push -f; }; f",
-            "A=1 timeout 5 git push -f",
-        ]
-        .map(str::to_owned),
-    );
+    let stated: Vec<(&str, &[&str], &[&str])> = SHAPES
+        .iter()
+        .map(|(name, valued, lines, _)| (*name, *valued, *lines))
+        .collect();
+    assert_eq!(table, stated);
 
-    for line in lines {
-        assert_eq!(on_topic(&line), Some(forced("-f")), "{line}");
+    for (name, valued, lines, own) in SHAPES {
+        let refused = format!("{name} -x {own} git push -f");
+        assert_eq!(on_topic(&refused), Some(forced("-f")), "{refused}");
+        let passed = format!("{name} -x {own} echo git push -f");
+        assert_eq!(on_topic(&passed), None, "{passed}");
+        for option in valued {
+            let line = format!("{name} {option} v {own} git push -f");
+            assert_eq!(on_topic(&line), Some(forced("-f")), "{line}");
+        }
+        for option in lines {
+            let line = format!("{name} {option} 'git push -f' {own}");
+            assert_eq!(on_topic(&line), Some(forced("-f")), "{line}");
+        }
+    }
+}
+
+/// A wrapping word is read in the forms a person writes it, and one that
+/// runs nothing hides nothing and refuses nothing.
+///
+/// Scenario: a forced push behind `env` by a path and with a variable set
+/// for the command; behind a function in both ways of writing one; behind a
+/// variable set for a wrapper; behind three wrapping words in a row; behind
+/// each of the four words of `find` that run a command; with a second
+/// program's name among its own words; and as the one quoted word that
+/// `watch` gives a shell. Then lines whose wrapping word runs another
+/// program or none: `time echo`, `rustup` and `direnv` with another first
+/// word, `find` with no word that runs a command, and `command -v`.
+///
+/// Expected behavior:
+/// - each line of the first kind is refused as a forced push;
+/// - each line of the second kind goes ahead.
+#[test]
+fn a_wrapping_word_is_read_as_a_person_writes_it() {
+    for line in [
+        "/usr/bin/env git push -f",
+        "env -i A=1 git push -f",
+        "function f { git push -f; }; f",
+        "f() { git push -f; }; f",
+        "A=1 timeout 5 git push -f",
+        "sudo -u root env A=1 nice -n 5 git push -f",
+        "find . -name x -exec git push -f ;",
+        "find . -execdir git push -f ;",
+        "find . -ok git push -f ;",
+        "find . -okdir git push -f ;",
+        "nice git push -f cargo",
+        "watch -n 2 'git push -f'",
+    ] {
+        assert_eq!(on_topic(line), Some(forced("-f")), "{line}");
+    }
+    for line in [
+        "time echo git push --force",
+        "timeout 5 echo git push -f",
+        "rustup show git push -f",
+        "rustup which cargo",
+        "direnv allow git push -f",
+        "find . -name git -print push -f",
+        "command -v git",
+    ] {
+        assert_eq!(on_topic(line), None, "{line}");
     }
 }
 

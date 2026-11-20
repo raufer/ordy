@@ -22,9 +22,13 @@
 //!   workspace recorded under `cases/map/`, or `cases/deny/` for `MAP-006`,
 //!   and its finding in `map.rs` or `dependencies.rs`; which crate a section
 //!   or a dependency names, in `map_places.rs`; what the stage does around
-//!   its judgments, in `map_stage.rs`.
+//!   its judgments, in `map_stage.rs`;
+//! - a pinned tool that CI installs: the row it lacks, or a row that is not
+//!   as its pin, planted in the tests of `src/ci/archives.rs`; `ci/` holds
+//!   the committed table and the workflow to the same judgment.
 
 mod changes;
+mod ci;
 mod contract;
 mod dependencies;
 mod fake;

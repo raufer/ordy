@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The fake machine that every test of this binary runs on: it answers each
+//! program from a table, and reads files from a list.
+
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Instant;
+
+use xtask::finding::Exit;
+use xtask::system::{Invocation, Output, RunError, System};
+
+/// What the fake machine answers to one program.
+#[derive(Clone)]
+pub(crate) enum Answer {
+    Exits(i32, String, String),
+    Missing,
+}
+
+/// What git prints outside a repository.
+pub(crate) const NOT_A_REPOSITORY: &str =
+    "fatal: not a git repository (or any of the parent directories): .git\n";
+
+pub(crate) fn exits(code: i32, stdout: &str) -> Answer {
+    Answer::Exits(code, stdout.to_owned(), String::new())
+}
+
+/// A machine that answers each program from a table, the first key that the
+/// command line contains winning, and records every command line it was given.
+pub(crate) struct Fake {
+    pub(crate) answers: Vec<(String, Answer)>,
+    pub(crate) files: Vec<(PathBuf, String)>,
+    ran: Mutex<Vec<String>>,
+    clock: Instant,
+}
+
+pub(crate) const MANIFEST: &str = "/r/tools/xtask/Cargo.toml";
+
+/// What `cargo metadata --no-deps` prints of the tree: `xtask` alone, with
+/// its library, its binary and its test binary, and `uv_pin` as `uv`'s pin
+/// beside the others.
+pub(crate) fn metadata(uv_pin: &str) -> String {
+    format!(
+        r#"{{"packages":[{{"name":"xtask","manifest_path":"{MANIFEST}","dependencies":[],"targets":[{{"name":"xtask","kind":["lib"]}},{{"name":"xtask","kind":["bin"]}},{{"name":"verify","kind":["test"]}}],"metadata":{{"pins":{{"cargo-nextest":"0.9.152","uv":"{uv_pin}","reuse":"6.3.0"}}}}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}}"#
+    )
+}
+
+pub(crate) fn manifest(uv_pin: &str) -> String {
+    format!(
+        "[package]\nname = \"xtask\"\n\n[package.metadata.pins]\ncargo-nextest = \"0.9.152\"\nuv = \"{uv_pin}\"\nreuse = \"6.3.0\"\n"
+    )
+}
+
+/// The toolchain file, the compiler's one pin.
+pub(crate) const TOOLCHAIN: &str = "/r/rust-toolchain.toml";
+
+pub(crate) fn toolchain(channel: &str) -> String {
+    format!("# The compiler's pin.\n[toolchain]\nchannel = \"{channel}\"\n")
+}
+
+/// The instant at which the fake's clock stands still. `Instant` has no other
+/// constructor, and the value is never compared with the real time.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "read once, and the fake's clock never moves from it"
+)]
+fn fixed_instant() -> Instant {
+    Instant::now()
+}
+
+impl Fake {
+    /// A machine on which every tool is as pinned and finds nothing.
+    pub(crate) fn clean() -> Self {
+        let answers = [
+            ("cargo metadata", exits(0, &metadata("0.13.6"))),
+            // Outside a git repository: every stage runs.
+            (
+                "git rev-parse --show-toplevel",
+                Answer::Exits(128, String::new(), NOT_A_REPOSITORY.to_owned()),
+            ),
+            (
+                "rustc --version",
+                exits(0, "rustc 1.100.0 (0ef1bc386 2026-11-09)\n"),
+            ),
+            (
+                "nextest --version",
+                exits(0, "cargo-nextest 0.9.152 (26ebeda79 2026-11-13)\n"),
+            ),
+            (
+                "uv --version",
+                exits(0, "uv 0.13.6 (329bf9448 2026-10-26)\n"),
+            ),
+            ("reuse --version", exits(0, "reuse, version 6.3.0\n")),
+            ("", exits(0, "")),
+        ];
+        Self {
+            answers: answers
+                .into_iter()
+                .map(|(key, answer)| (key.to_owned(), answer))
+                .collect(),
+            files: [
+                (PathBuf::from(MANIFEST), manifest("0.13.6")),
+                (PathBuf::from(TOOLCHAIN), toolchain("1.100.0")),
+            ]
+            .into_iter()
+            .collect(),
+            ran: Mutex::new(Vec::new()),
+            clock: fixed_instant(),
+        }
+    }
+
+    /// The same machine, answering `answer` to every command line holding `key`.
+    pub(crate) fn answering(mut self, key: &str, answer: Answer) -> Self {
+        self.answers.insert(0, (key.to_owned(), answer));
+        self
+    }
+
+    pub(crate) fn with_file(mut self, path: &str, text: &str) -> Self {
+        self.files.insert(0, (PathBuf::from(path), text.to_owned()));
+        self
+    }
+
+    /// The same machine inside a git repository on `main`, whose change
+    /// against `main` is `tracked` (`git diff --name-status -z`) and whose
+    /// untracked files are `untracked` (`git ls-files -z`).
+    pub(crate) fn in_git(self, tracked: &str, untracked: &str) -> Self {
+        self.answering("git rev-parse --show-toplevel", exits(0, "/r\n"))
+            .answering("quiet origin/main", exits(1, ""))
+            .answering("quiet main", exits(0, "0123456789abcdef0123\n"))
+            .answering("git merge-base", exits(0, "0123456789abcdef0123\n"))
+            .answering("git diff --name-status", exits(0, tracked))
+            .answering("git ls-files", exits(0, untracked))
+    }
+
+    pub(crate) fn ran(&self, key: &str) -> bool {
+        self.ran
+            .lock()
+            .is_ok_and(|ran| ran.iter().any(|line| line.contains(key)))
+    }
+
+    /// Every command line it was given that holds `key`.
+    pub(crate) fn lines(&self, key: &str) -> Vec<String> {
+        self.ran.lock().map_or_else(
+            |_| Vec::new(),
+            |ran| {
+                ran.iter()
+                    .filter(|line| line.contains(key))
+                    .cloned()
+                    .collect()
+            },
+        )
+    }
+}
+
+impl System for Fake {
+    fn run(&self, invocation: &Invocation) -> Result<Output, RunError> {
+        let line = invocation.shown();
+        if let Ok(mut ran) = self.ran.lock() {
+            ran.push(line.clone());
+        }
+        let answer = self
+            .answers
+            .iter()
+            .find(|(key, _)| line.contains(key.as_str()));
+        match answer.map(|(_, answer)| answer.clone()) {
+            Some(Answer::Exits(code, stdout, stderr)) => Ok(Output {
+                code: Some(code),
+                stdout,
+                stderr,
+            }),
+            Some(Answer::Missing) | None => Err(RunError::NotFound),
+        }
+    }
+
+    fn read(&self, path: &Path) -> Result<String, String> {
+        self.files
+            .iter()
+            .find(|(file, _)| file == path)
+            .map(|(_, text)| text.clone())
+            .ok_or_else(|| "No such file or directory".to_owned())
+    }
+
+    fn remove(&self, _path: &Path) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn write(&self, _path: &Path, _text: &str) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn list(&self, directory: &Path) -> Vec<PathBuf> {
+        let mut entries: Vec<PathBuf> = self
+            .files
+            .iter()
+            .filter_map(|(file, _)| {
+                let rest = file.strip_prefix(directory).ok()?;
+                let first = rest.components().next()?;
+                Some(directory.join(first))
+            })
+            .collect();
+        entries.sort();
+        entries.dedup();
+        entries
+    }
+
+    fn var(&self, _name: &str) -> Option<String> {
+        None
+    }
+
+    fn now(&self) -> Instant {
+        self.clock
+    }
+}
+
+/// What one run printed, and how it ended.
+pub(crate) struct Run {
+    pub(crate) exit: Exit,
+    pub(crate) out: Vec<String>,
+    pub(crate) err: Vec<String>,
+}
+
+pub(crate) fn run(line: &str, fake: &Fake) -> Run {
+    let args: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let exit = xtask::run(&args, fake, &mut out, &mut err);
+    let lines = |bytes: Vec<u8>| {
+        String::from_utf8_lossy(&bytes)
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    };
+    Run {
+        exit,
+        out: lines(out),
+        err: lines(err),
+    }
+}
+
+/// The start of a finding's line, up to the line number: `[ID] path:line`.
+pub(crate) fn heads(lines: &[String]) -> Vec<String> {
+    lines
+        .iter()
+        .filter_map(|line| line.split_once(": ").map(|(head, _)| head.to_owned()))
+        .collect()
+}
+
+pub(crate) fn tool_lines(lines: &[String]) -> Vec<&str> {
+    lines
+        .iter()
+        .map(String::as_str)
+        .filter(|line| line.starts_with("tool `"))
+        .collect()
+}

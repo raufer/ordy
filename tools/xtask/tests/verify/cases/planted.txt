@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// One planted fault for each lint; the crate has no crate-level documentation.
+
+use std::io::Write;
+use std::time::{Duration, Instant, SystemTime};
+
+/// Three colours.
+#[derive(Clone, Copy)]
+pub enum Colour {
+    /// Red.
+    Red,
+    /// Green.
+    Green,
+    /// Blue.
+    Blue,
+}
+
+/// Reads the first byte.
+#[must_use]
+pub fn raw(bytes: &[u8]) -> u8 {
+    unsafe { *bytes.as_ptr() }
+}
+
+pub fn undocumented() {}
+
+/// Expects a lint that does not fire.
+#[must_use]
+#[expect(clippy::unwrap_used, reason = "planted")]
+pub fn nothing_to_expect() -> u8 {
+    1
+}
+
+/// Takes a string it only reads.
+#[must_use]
+pub fn length(text: String) -> usize {
+    text.len()
+}
+
+#[allow(dead_code, reason = "planted")]
+fn unused() {}
+
+/// Stops.
+///
+/// # Panics
+///
+/// Always.
+#[expect(clippy::panic)]
+pub fn stop() {
+    panic!("planted")
+}
+
+/// Matches two colours with a wildcard.
+#[must_use]
+pub fn red(colour: Colour) -> u8 {
+    match colour {
+        Colour::Red => 1,
+        _ => 0,
+    }
+}
+
+/// Matches one colour with a wildcard.
+#[must_use]
+pub fn warm(colour: Colour) -> u8 {
+    match colour {
+        Colour::Red | Colour::Green => 1,
+        _ => 0,
+    }
+}
+
+/// Unwraps.
+///
+/// # Panics
+///
+/// When `value` is `None`.
+#[must_use]
+pub fn unwrapped(value: Option<u8>) -> u8 {
+    value.unwrap()
+}
+
+/// Expects.
+///
+/// # Panics
+///
+/// When `value` is `None`.
+#[must_use]
+pub fn expected(value: Option<u8>) -> u8 {
+    value.expect("planted")
+}
+
+/// Panics.
+///
+/// # Panics
+///
+/// Always.
+pub fn panics() {
+    panic!("planted")
+}
+
+/// Is not written.
+///
+/// # Panics
+///
+/// Always.
+pub fn later() {
+    todo!()
+}
+
+/// Is not implemented.
+///
+/// # Panics
+///
+/// Always.
+pub fn missing() {
+    unimplemented!()
+}
+
+/// Cannot be reached.
+///
+/// # Panics
+///
+/// Always.
+pub fn never() {
+    unreachable!()
+}
+
+/// Indexes.
+///
+/// # Panics
+///
+/// When `values` is empty.
+#[must_use]
+pub fn first(values: &[u8]) -> u8 {
+    values[0]
+}
+
+/// Slices a string.
+///
+/// # Panics
+///
+/// When `text` is empty.
+#[must_use]
+pub fn tail(text: &str) -> &str {
+    &text[1..]
+}
+
+/// Takes a positional boolean.
+#[must_use]
+pub fn shout(loud: bool) -> u8 {
+    u8::from(loud)
+}
+
+/// Reads the clock.
+#[must_use]
+pub fn now() -> Instant {
+    Instant::now()
+}
+
+/// Reads the wall clock.
+#[must_use]
+pub fn wall() -> SystemTime {
+    SystemTime::now()
+}
+
+/// Sleeps.
+pub fn nap() {
+    std::thread::sleep(Duration::ZERO);
+}
+
+/// Writes to standard output.
+pub fn out() {
+    let _ = std::io::stdout().write_all(b"planted\n");
+}
+
+/// Writes to standard error.
+pub fn err() {
+    let _ = std::io::stderr().write_all(b"planted\n");
+}
+
+/// Prints.
+pub fn prints() {
+    println!("planted");
+}
+
+/// Prints to standard error.
+pub fn prints_error() {
+    eprintln!("planted");
+}
+
+/// Prints a value for debugging.
+#[must_use]
+pub fn debugged() -> u8 {
+    dbg!(1)
+}
+
+/// Links to [`Nope`].
+pub fn broken() {}
+
+/// Links to [`hidden`], which is private.
+pub fn private_link() {
+    hidden();
+}
+
+fn hidden() {}
+
+/// Names an address bare: https://example.org.
+pub fn bare() {}
+
+/// Links to [`Colour`](Colour) twice over.
+pub fn redundant() {}
+
+/// Counts past 80 lines.
+#[must_use]
+pub fn long() -> u32 {
+    let mut total = 0;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total += 1;
+    total
+}
+
+/// Calls a function that is public in a private place.
+pub fn calls_private_place() {
+    private_place::quiet();
+}
+
+mod private_place {
+    /// Does nothing.
+    pub fn quiet() {}
+}
+
+/// Sums a hash set in the order it happens to hold.
+#[must_use]
+pub fn unordered() -> u32 {
+    let set: std::collections::HashSet<u32> = [1, 2].into_iter().collect();
+    let mut total = 0;
+    for value in &set {
+        total += value;
+    }
+    total
+}
+
+/// Reads two bytes in one block.
+#[must_use]
+pub fn two(bytes: &[u8]) -> u8 {
+    // SAFETY: planted, and nothing makes it sound.
+    unsafe { *bytes.as_ptr() + *bytes.as_ptr().add(1) }
+}
+
+/// Ends the process.
+pub fn ends() {
+    std::process::exit(1);
+}
+
+/// Clones a shared pointer as if it were its value.
+#[must_use]
+pub fn shared(value: &std::sync::Arc<u8>) -> std::sync::Arc<u8> {
+    value.clone()
+}

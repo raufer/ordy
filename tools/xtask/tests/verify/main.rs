@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The contract of `cargo xtask verify`, `cargo xtask gen` and `cargo xtask
+//! doctor`, end to end, over a fake machine: no program starts, no file is
+//! touched, no clock runs. It holds each lint of the workspace and each stage
+//! of `verify` with a case that must fail.
+//!
+//! Where each kind of lint keeps its case:
+//!
+//! - a lint of the table or a method of `clippy.toml`: a line of
+//!   `cases/planted.txt` and its finding in `lints.rs`, which fails while one
+//!   has none;
+//! - any other stage: its tool's failing output, in `contract.rs` and in the
+//!   stage's own tests.
+
+mod changes;
+mod contract;
+mod fake;
+mod r#gen;
+mod lints;
+mod selection;

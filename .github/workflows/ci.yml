@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The one workflow, with its one job, `ci-ok`: the name that a required status
+# asks for. It holds every tool to its pin with `cargo xtask doctor`, then
+# judges with `cargo xtask verify`: a pull request against its base, and
+# `main` in full.
+#
+# The job holds no secret and never runs on `pull_request_target`. No path is
+# filtered out, so every run reports `ci-ok`, and `verify` decides inside it
+# which stages a change is due. The one action is pinned by the commit of its
+# release tag. Each tool is installed from its release's archive at the
+# version the repository pins, and the archive is held to a SHA-256.
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# One run for each pull request: a later push stops the run before it. Runs
+# on `main` each have a group of their own, and none is stopped.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: never
+  # The SHA-256 of each tool's archive for `x86_64-unknown-linux-gnu`, at the
+  # version that `[package.metadata.pins]` of `tools/xtask/Cargo.toml` pins.
+  # Each moves with its pin: an archive that does not match stops the job.
+  NEXTEST_SHA256: d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a
+  UV_SHA256: f29c3e94ffabd7e6f3ba521dba169a9b7ec12100bf3257087f0f24f6123f3645
+
+jobs:
+  ci-ok:
+    name: ci-ok
+    runs-on: ubuntu-latest
+    # A toolchain, two archives and a build from nothing: minutes, not hours.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # Every commit is fetched, so that a pull request's base is at hand.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Keep the build and the tools outside the checkout
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          echo "CARGO_TARGET_DIR=$RUNNER_TEMP/target" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install
+
+      - name: Read the tools' pins from the manifest
+        id: pins
+        run: |
+          set -euo pipefail
+          pins=$(cargo metadata --no-deps --format-version 1 --locked \
+            | jq -c '.packages[] | select(.name == "xtask") | .metadata.pins')
+          echo "nextest=$(jq -r '."cargo-nextest"' <<< "$pins")" >> "$GITHUB_OUTPUT"
+          echo "uv=$(jq -r '.uv' <<< "$pins")" >> "$GITHUB_OUTPUT"
+
+      - name: Install cargo-nextest and uv at their pins
+        env:
+          NEXTEST: ${{ steps.pins.outputs.nextest }}
+          UV: ${{ steps.pins.outputs.uv }}
+        run: |
+          set -euo pipefail
+          # install_from <name> <address> <sha256> <program>...
+          install_from() {
+            name=$1 address=$2 sha256=$3
+            shift 3
+            folder="$RUNNER_TEMP/tools/$name"
+            archive="$folder.tar.gz"
+            mkdir -p "$folder"
+            curl --fail --silent --show-error --location --retry 3 --output "$archive" "$address"
+            echo "$sha256  $archive" | sha256sum --check --strict --quiet
+            tar -xzf "$archive" -C "$folder"
+            for program in "$@"; do
+              found=$(find "$folder" -type f -name "$program" | head -n 1)
+              test -n "$found"
+              install -m 0755 "$found" "$RUNNER_TEMP/bin/$program"
+            done
+          }
+          install_from cargo-nextest \
+            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-$NEXTEST/cargo-nextest-$NEXTEST-x86_64-unknown-linux-gnu.tar.gz" \
+            "$NEXTEST_SHA256" cargo-nextest
+          install_from uv \
+            "https://github.com/astral-sh/uv/releases/download/$UV/uv-x86_64-unknown-linux-gnu.tar.gz" \
+            "$UV_SHA256" uv uvx
+
+      - name: Download what the lockfile names
+        run: |
+          set -euo pipefail
+          cargo fetch --locked
+
+      - name: Hold every tool to its pin
+        run: |
+          set -euo pipefail
+          cargo xtask doctor
+
+      - name: Judge a pull request against its base
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          base=$(git merge-base "$BASE" HEAD)
+          cargo xtask verify --base "$base"
+
+      # `main` is due every stage. `verify` runs them all where it finds no
+      # git repository, so the commit is exported and judged there. The build
+      # folder already stands outside it: with no git to say what is ignored,
+      # the licence stage reads every file under the folder it runs in.
+      - name: Judge main in full, on an export of the commit
+        if: ${{ github.event_name == 'push' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/export"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/export"
+          cd "$RUNNER_TEMP/export"
+          cargo xtask verify

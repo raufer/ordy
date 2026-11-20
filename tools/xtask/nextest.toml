@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The profile that `cargo xtask verify` runs the tests under, passed to
+# nextest as a tool's configuration, so that a configuration of the
+# repository's own still wins. Every test runs, and the report is what
+# `verify` reads.
+#
+# nextest marks a test slow at 2 s and ends one that hangs at a minute
+# (30 periods of 2 s).
+[profile.verify]
+fail-fast = false
+slow-timeout = { period = "2s", terminate-after = 30 }
+
+[profile.verify.junit]
+path = "junit.xml"

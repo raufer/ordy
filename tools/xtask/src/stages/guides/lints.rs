@@ -12,7 +12,7 @@ use crate::doctor;
 use crate::r#gen;
 use crate::known::{growth, weakened};
 use crate::map::{gives, hosts, judge, place};
-use crate::rules::{inherit, lone, name, size, time};
+use crate::rules::{inherit, lone, name, size, time, tracked};
 use crate::stages::dependencies::deny;
 use crate::stages::guides::{allowance, beside, claims, shape};
 use crate::upstream::ledger;
@@ -21,7 +21,7 @@ use crate::upstream::ledger;
 pub const PATH: &str = "src/stages/guides/lints.rs";
 
 /// The id of every lint that the tool holds.
-pub const LINTS: [&str; 24] = [
+pub const LINTS: [&str; 26] = [
     claims::ID,
     allowance::ID,
     shape::ID,
@@ -45,6 +45,8 @@ pub const LINTS: [&str; 24] = [
     lone::LINT,
     weakened::LINT,
     time::LINT,
+    tracked::IGNORED_LINT,
+    tracked::OPTION_LINT,
     ledger::LINT,
 ];
 
@@ -71,7 +73,7 @@ mod tests {
     /// Scenario: the table is read whole.
     ///
     /// Expected behavior:
-    /// - it holds these twenty-four ids, in this order, and no other.
+    /// - it holds these twenty-six ids, in this order, and no other.
     #[test]
     fn the_table_holds_the_id_of_each_lint_that_the_tool_reports() {
         assert_eq!(
@@ -100,6 +102,8 @@ mod tests {
                 "STRUCT-009",
                 "TEST-016",
                 "TEST-027",
+                "TREE-001",
+                "TREE-002",
                 "UPSTREAM-001",
             ]
         );

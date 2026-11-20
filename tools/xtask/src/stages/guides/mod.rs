@@ -34,6 +34,7 @@ mod stub;
 pub mod tree;
 
 use std::collections::BTreeSet;
+use std::path::Path;
 
 use crate::changed::{Change, Changed};
 use crate::context::Context;
@@ -168,7 +169,9 @@ pub fn watched(changed: &Changed, home: &str) -> bool {
         || path == table::PATH
         || claims::LINT_FILES.contains(&path)
         || path.starts_with(&format!("{home}/src/"))
-        || path.ends_with(".rs")
+        || Path::new(path)
+            .extension()
+            .is_some_and(|extension| extension == "rs")
 }
 
 /// The folders of the hubs that the change grew: more characters than at

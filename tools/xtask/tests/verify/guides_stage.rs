@@ -240,6 +240,69 @@ fn a_base_that_git_cannot_read_is_git_s_failure() {
     );
 }
 
+/// A `git` that cannot start, and a `git show` that fails for a hub the base holds, are git's failure too.
+///
+/// Scenario: the same grown hub of `tools`. First no program answers `git ls-tree`; then git lists the hub at the base, and `git show` ends with 128 and a line that opens with `fatal:`.
+///
+/// Expected behavior:
+/// - each run exits `2` with nothing found;
+/// - the first line names `git ls-tree` and gives no words of git's, since it said none;
+/// - the second names `git show`, with git's reason, and its fix gives the command whole: the commit the change is measured from, and the hub's path.
+#[test]
+fn a_git_that_cannot_start_or_cannot_show_a_hub_is_git_s_failure() {
+    let missing = grown(593, "", "").answering("git ls-tree", Answer::Missing);
+    let refused = Answer::Exits(128, String::new(), "fatal: bad object\n".to_owned());
+    let unshown = grown(593, "tools/AGENTS.md\0", "").answering("git show", refused);
+
+    let missing = run("verify --fast", &missing);
+    let unshown = run("verify --fast", &unshown);
+
+    assert_eq!(
+        (missing.exit, unshown.exit),
+        (Exit::ToolFailed, Exit::ToolFailed)
+    );
+    assert_eq!(
+        tool_lines(&missing.err),
+        [
+            "tool `git` failed: `git ls-tree` failed while the hubs at the base were read, so no hub was held to the 2% that a grown hub keeps free. — fix: Run `git ls-tree` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`."
+        ]
+    );
+    assert_eq!(
+        tool_lines(&unshown.err),
+        [
+            "tool `git` failed: `git show` failed while the hubs at the base were read, so no hub was held to the 2% that a grown hub keeps free. It printed: fatal: bad object. — fix: Run `git show 0123456789ab:./tools/AGENTS.md` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`."
+        ]
+    );
+}
+
+/// In a repository with no commit, a hub that git would track counts as grown, and no base is asked for.
+///
+/// Scenario: a repository with no commit, where the hub of `tools` holds 593 tokens. Git lists that hub among the files it would track; then it lists the root hub alone.
+///
+/// Expected behavior:
+/// - listed, the hub is held to the 588 tokens of a grown one: one finding;
+/// - not listed, it is not part of the change, and its 593 tokens are inside its allowance;
+/// - git is asked for no tree and no file of a base.
+#[test]
+fn with_no_commit_a_hub_that_git_would_track_counts_as_grown() {
+    let first = |listed: &str| {
+        Fake::clean()
+            .with_file(TOOLS, &tools_hub(593))
+            .in_git("", "")
+            .answering("quiet main", exits(1, ""))
+            .answering("quiet HEAD", exits(1, ""))
+            .answering("git ls-files", exits(0, listed))
+    };
+    let (listed, unlisted) = (first("tools/AGENTS.md\0"), first("AGENTS.md\0"));
+
+    let grown = run("verify --fast", &listed);
+    let kept = run("verify --fast", &unlisted);
+
+    assert_eq!(grown.out, [GROWN]);
+    assert_eq!(kept.out, Vec::<String>::new());
+    assert!(!listed.ran("git ls-tree") && !listed.ran("git show"));
+}
+
 /// A map with a fault, or one that cannot be read, is the tool's failure here, and no hub is judged.
 ///
 /// Scenario: the hub of `crates` has a fault. The map is first text that is no TOML, then missing.

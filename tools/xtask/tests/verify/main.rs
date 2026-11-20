@@ -26,8 +26,9 @@
 //! - a lint on the hubs (`GUIDE-001` to `GUIDE-003`): a stand-in workspace
 //!   with its hubs and one plant, recorded under `cases/guides/`, and its
 //!   finding in `guides.rs`; what the stage does around its judgments, in
-//!   `guides_stage.rs`. Every other stand-in workspace of this binary holds
-//!   its hubs too, as `cargo xtask gen` wrote them there.
+//!   `guides_stage.rs`, and what it reads of the tree, in `guides_tree.rs`.
+//!   Every other stand-in workspace of this binary holds its hubs too, as
+//!   `cargo xtask gen` wrote them there.
 
 mod changes;
 mod contract;
@@ -36,6 +37,7 @@ mod fake;
 mod r#gen;
 mod guides;
 mod guides_stage;
+mod guides_tree;
 mod lints;
 mod map;
 mod map_places;

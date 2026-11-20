@@ -12,8 +12,62 @@
 //! where it opens a word of small letters. Text written by hand stands
 //! outside the markers.
 
+use crate::context::Context;
 use crate::stages::guides::markdown;
-use crate::stages::guides::tree::{HUB, Source, Tree};
+use crate::stages::guides::tree::{HUB, Source, Tree, hub_path};
+use crate::system::System;
+
+/// Names what the hubs' generator is asked to do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    /// Write each stale hub.
+    Write,
+    /// Write nothing, and name each stale hub.
+    Check,
+}
+
+/// Holds what the hubs' generator reports: one line for each stale hub, and
+/// the exit that the lines earn.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Report {
+    /// `wrote <path>` or `stale <path>` for each stale hub, each path from
+    /// the top, in the order of the hubs' folders.
+    pub lines: Vec<String>,
+    /// `1` when a hub was found stale and not written, else `0`.
+    pub exit: u8,
+}
+
+/// Writes each stale hub of `tree`, or under [`Mode::Check`] writes nothing,
+/// and returns what the generator reports to `cargo xtask gen`.
+///
+/// # Errors
+///
+/// Returns what happened, as a sentence's body, when a hub cannot be written.
+pub fn report(
+    tree: &Tree,
+    context: &Context,
+    system: &dyn System,
+    mode: Mode,
+) -> Result<Report, String> {
+    let mut lines = Vec::new();
+    for (folder, text) in stale(tree) {
+        let path = hub_path(&folder);
+        match mode {
+            Mode::Write => {
+                system
+                    .write(&context.root.join(&path), &text)
+                    .map_err(|why| format!("the hub `{path}` cannot be written: {why}"))?;
+                lines.push(format!("wrote {path}"));
+            }
+            Mode::Check => lines.push(format!("stale {path}")),
+        }
+    }
+    let exit = match mode {
+        Mode::Check if !lines.is_empty() => 1,
+        Mode::Check | Mode::Write => 0,
+    };
+    Ok(Report { lines, exit })
+}
 
 /// Returns the first line of the hub in `folder` as its part gives it;
 /// `None` when the part has no line of its own, and the line is written by
@@ -113,7 +167,8 @@ fn small(line: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{first_line, map, regenerated, small, stale};
+    use super::{Mode, Report, first_line, map, regenerated, report, small, stale};
+    use crate::stages::guides::stub::{Stub, context};
     use crate::stages::guides::tree::{Source, Tree};
 
     fn tree() -> Tree {
@@ -261,6 +316,60 @@ mod tests {
         let folders: Vec<String> = stale(&tree).into_iter().map(|(folder, _)| folder).collect();
 
         assert_eq!(folders, ["", "crates/faces"]);
+    }
+
+    /// The generator names each stale hub under `--check`, and writes each with no mode, and its exit says whether a stale one stands.
+    ///
+    /// Scenario: a tree where the root's map and the row's first line are stale; then a tree where nothing is; then the stale tree on a machine that refuses every write.
+    ///
+    /// Expected behavior:
+    /// - asked to check, it names both hubs as stale, in the order of their folders, and its exit is `1`;
+    /// - asked to write, it reports both as written, and its exit is `0`;
+    /// - with nothing stale it reports no line, and its exit is `0` either way;
+    /// - a hub that cannot be written is an error that names the hub and the system's reason.
+    #[test]
+    fn the_generator_names_each_stale_hub_or_writes_it() {
+        let stale_tree = tree();
+        let mut fresh = Tree::default();
+        fresh.hubs.insert(String::new(), "Root.\n".to_owned());
+        let asked = |tree: &Tree, mode: Mode| report(tree, &context(), &Stub::default(), mode);
+        let lines = |lines: &[&str]| lines.iter().map(|line| (*line).to_owned()).collect();
+
+        assert_eq!(
+            asked(&stale_tree, Mode::Check),
+            Ok(Report {
+                lines: lines(&["stale AGENTS.md", "stale crates/faces/AGENTS.md"]),
+                exit: 1
+            })
+        );
+        assert_eq!(
+            asked(&stale_tree, Mode::Write),
+            Ok(Report {
+                lines: lines(&["wrote AGENTS.md", "wrote crates/faces/AGENTS.md"]),
+                exit: 0
+            })
+        );
+        for mode in [Mode::Check, Mode::Write] {
+            assert_eq!(
+                asked(&fresh, mode),
+                Ok(Report {
+                    lines: Vec::new(),
+                    exit: 0
+                })
+            );
+        }
+        let read_only = Stub {
+            read_only: true,
+            ..Stub::default()
+        };
+        assert_eq!(
+            report(&stale_tree, &context(), &read_only, Mode::Write),
+            Err("the hub `AGENTS.md` cannot be written: Read-only file system".to_owned())
+        );
+        assert_eq!(
+            report(&stale_tree, &context(), &read_only, Mode::Check).map(|report| report.exit),
+            Ok(1)
+        );
     }
 
     /// A first letter is made small only where it opens a word of small letters.

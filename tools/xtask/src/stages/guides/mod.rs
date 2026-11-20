@@ -29,6 +29,8 @@ pub mod class;
 pub mod generated;
 pub mod markdown;
 pub mod shape;
+#[cfg(test)]
+mod stub;
 pub mod tree;
 
 use std::collections::BTreeSet;

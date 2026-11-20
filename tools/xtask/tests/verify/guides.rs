@@ -6,7 +6,8 @@
 //! plant, and each crate's source cut to its first doc line; `grown.txt`
 //! holds what git printed too. The fake machine answers with them, and the
 //! run must print what the real one printed. What the stage does around its
-//! judgments is in `guides_stage.rs`.
+//! judgments is in `guides_stage.rs`, and what it reads of the tree in
+//! `guides_tree.rs`.
 
 use xtask::finding::Exit;
 

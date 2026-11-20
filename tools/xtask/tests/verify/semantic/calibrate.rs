@@ -313,3 +313,29 @@ fn a_case_whose_target_is_planted_is_asked_of_the_planted_text() {
     );
     assert_eq!((run.exit, run.out.len()), (Exit::Clean, 0));
 }
+
+/// A measurement asks afresh even of a file whose answer a run has kept.
+///
+/// Scenario: a change edits the sample file under the stand-in rule with a
+/// floor of 90, so that both of its tests are quiet, and a run of the
+/// command keeps the rule's answer for the file; the two labelled cases,
+/// which are of that same file, are then measured on the same machine.
+///
+/// Expected behavior:
+/// - the change's run starts one scan;
+/// - the measurement starts one more, of the same file.
+#[test]
+fn a_measurement_asks_afresh_even_of_a_file_whose_answer_a_run_has_kept() {
+    let far = measuring(RULE, TWO)
+        .later(|fake| fake.in_git("M\0crates/a/src/lib.rs\0", ""))
+        .scanning("The sample.", sampled(0.12, 0.86));
+    let quiet = RULE.replace("min: 70", "min: 90");
+    let far = far.later(|fake| fake.with_file(RULES, &quiet));
+
+    ran("semantic", &far);
+    let first = far.scans();
+    ran("semantic --calibrate", &far);
+
+    assert_eq!(first, 1);
+    assert_eq!(far.scans(), 2);
+}

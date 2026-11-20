@@ -16,6 +16,9 @@ use super::shape::parse;
 /// Expected behavior:
 /// - the job `plan` gives the plan's two lines as its outputs;
 /// - its script hands this planner what the planner of the base printed;
+/// - the planner of the base is built into a folder of its own, never into
+///   the change's: in one folder cargo takes the two checkouts for one
+///   crate, and runs the base's program as the change's;
 /// - one script of the workflow, in the job `verify`, runs `verify`: every
 ///   stage, against the plan's base; a script before it runs `doctor`;
 /// - one script of `ci-ok` runs `verdict`, on the plan's jobs, with no token
@@ -52,6 +55,15 @@ fn the_workflow_judges_once_against_the_base_that_the_plan_gives() {
         .collect();
     assert_eq!(planned.len(), 1);
     assert!(planned[0].contains("xtask plan --stage main"));
+    let asks = "planner-of-the-base\" plan --stage pr --base \"$BASE\"";
+    let asked: Vec<String> = scripts("plan")
+        .into_iter()
+        .map(|(script, _)| script)
+        .filter(|script| script.contains(asks))
+        .collect();
+    assert_eq!(asked.len(), 1);
+    assert!(asked[0].contains("--target-dir \"$RUNNER_TEMP/base-target\""));
+    assert!(!asked[0].contains("$GITHUB_WORKSPACE/target"));
 
     let judging: Vec<(String, String, Value)> = ["plan", "verify", "ci-ok"]
         .into_iter()

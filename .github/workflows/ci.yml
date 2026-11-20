@@ -53,8 +53,8 @@ jobs:
   # no toolchain.
   plan:
     runs-on: ubuntu-latest
-    # A toolchain and a build of the tool, and on a pull request a second
-    # build of it, from the base.
+    # A toolchain and a build of the tool, and on a pull request a build of
+    # the base's, in a folder of its own.
     timeout-minutes: 15
     permissions:
       contents: read
@@ -86,10 +86,13 @@ jobs:
           key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
 
       # On a pull request, the base is checked out beside the change, its
-      # planner is built into the same build folder, so that the two share
-      # what they both depend on, and it is asked about the change from the
-      # change's own checkout. A planner of the base that does not build, or
-      # does not answer, leaves an empty answer, which owes everything.
+      # planner is built, and it is asked about the change from the change's
+      # own checkout. It is built into a folder of its own: cargo names a
+      # crate's build by its place inside the workspace, so in one folder the
+      # two checkouts are one crate to it, and the build of the change that
+      # follows is taken for done and leaves the base's program in its place.
+      # A planner of the base that does not build, or does not answer, leaves
+      # an empty answer, which owes everything.
       - name: Ask the planner of the base
         env:
           EVENT: ${{ github.event_name }}
@@ -100,8 +103,8 @@ jobs:
           : > "$answer"
           if [ "$EVENT" = pull_request ]; then
             git worktree add --quiet --detach "$RUNNER_TEMP/base" "$BASE"
-            if (cd "$RUNNER_TEMP/base" && cargo build --locked --quiet --package xtask --target-dir "$GITHUB_WORKSPACE/target"); then
-              install -m 0755 target/debug/xtask "$RUNNER_TEMP/planner-of-the-base"
+            if (cd "$RUNNER_TEMP/base" && cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/base-target"); then
+              install -m 0755 "$RUNNER_TEMP/base-target/debug/xtask" "$RUNNER_TEMP/planner-of-the-base"
               "$RUNNER_TEMP/planner-of-the-base" plan --stage pr --base "$BASE" > "$answer" || : > "$answer"
             fi
             git worktree remove --force "$RUNNER_TEMP/base"

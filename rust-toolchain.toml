@@ -6,3 +6,4 @@
 channel = "1.100.0"
 components = ["clippy", "rustfmt"]
 profile = "minimal"
+# The smoke of the check changed this line.

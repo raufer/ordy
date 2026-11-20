@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Every test has an oracle (`TEST-017`): a test function that asserts
+//! nothing cannot fail for what it checks, and is a finding at its line.
+//!
+//! Which functions are tests is said in [`crate::syntax::test`]. **An
+//! oracle** is what a test asserts with, anywhere in the function:
+//!
+//! - in Rust, an `assert!`, `assert_eq!`, `assert_ne!` or `assert_matches!`
+//!   (or its `debug_` form), named alone or by its path;
+//!   `#[should_panic]`; and its `expected`, when that is not the empty text
+//!   ([`crate::syntax::rust::ORACLE`], [`crate::syntax::rust::EXPECTED`]);
+//! - in Python, an `assert` statement, and a call of `raises`, of `warns` or
+//!   of a name that opens with `assert`, named alone or as an attribute,
+//!   such as `pytest.raises` and `self.assertEqual`
+//!   ([`crate::syntax::python::ORACLE`]).
+//!
+//! **What a reader of syntax does not see,** and this lint therefore does
+//! not hold: an assertion that a function called by the test makes, so a
+//! test that asserts only through a helper of another name is a finding
+//! until the helper's name opens with `assert` (Python) or the test holds
+//! an assertion of its own; an assertion written among another macro's
+//! arguments, which are not parsed; a test that fails by a panic alone, as
+//! by `unwrap` or `?`; whether an assertion can fail, or checks what the
+//! test is named for; and a test that a macro makes.
+//!
+//! A finding of this lint is mended and never listed in `known.toml`.
+
+use crate::finding::Finding;
+use crate::syntax::found::Match;
+use crate::syntax::test;
+
+/// The id of a test that asserts nothing.
+pub const LINT: &str = "TEST-017";
+
+/// Returns a finding for each test of the file at `path` that holds no
+/// oracle, from the matches of the file.
+#[must_use]
+pub fn findings(path: &str, matches: &[Match]) -> Vec<Finding> {
+    test::tests(matches)
+        .iter()
+        .filter(|test| {
+            !matches.iter().any(|oracle| {
+                (oracle.is("oracle") || oracle.is("expected"))
+                    && test.found.holds(oracle.start, oracle.end)
+            })
+        })
+        .map(|test| {
+            Finding::new(
+                LINT,
+                path,
+                test.found.line,
+                &format!(
+                    "The test `{}` asserts nothing: it holds no oracle.",
+                    test.name
+                ),
+                "Give the test an assertion of what it expects, or remove the test.",
+            )
+        })
+        .collect()
+}

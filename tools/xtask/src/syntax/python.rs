@@ -36,3 +36,42 @@ rule:
     field: name
     pattern: $NAME
 ";
+
+/// Matches what a test asserts with: an `assert` statement, and a call of
+/// `raises`, of `warns` or of a name that opens with `assert`, named alone
+/// or as an attribute, such as `pytest.raises` and `self.assertEqual`.
+pub const ORACLE: &str = r"id: python-oracle
+language: Python
+rule:
+  any:
+    - kind: assert_statement
+    - kind: call
+      has:
+        field: function
+        any:
+          - kind: identifier
+            regex: ^(assert|raises$|warns$)
+          - kind: attribute
+            has:
+              field: attribute
+              regex: ^(assert|raises$|warns$)
+";
+
+/// Matches a function's docstring, the string that is the first statement
+/// of its body, with the function: `$ITEM` is the function.
+pub const DOC: &str = r"id: python-doc
+language: Python
+rule:
+  kind: string
+  inside:
+    kind: expression_statement
+    nthChild:
+      position: 1
+      ofRule:
+        not: { kind: comment }
+    inside:
+      kind: block
+      inside:
+        kind: function_definition
+        pattern: $ITEM
+";

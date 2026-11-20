@@ -8,7 +8,7 @@ use xtask::finding::Exit;
 use xtask::syntax::scan::{LINE, batches};
 
 use super::NONE;
-use super::reader::{LISTS, base, declared_at, head, machine, read_at, test_at};
+use super::reader::{LISTS, SCANS, base, declared_at, head, machine, read_at, test_at};
 use crate::fake::{Fake, exits, heads, run, tool_lines};
 
 const FINDING: &str = "tools/xtask/src/finding.rs";
@@ -162,7 +162,7 @@ fn a_change_of_many_rust_files_is_given_to_ast_grep_in_batches_whose_answers_are
 
     let run = run("verify --fast", &fake);
 
-    let scans = fake.lines("ast-grep scan");
+    let scans = fake.lines(SCANS);
     assert_eq!(tool_lines(&run.err), NONE);
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::<String>::new()));
     assert!(scans.len() > 1);

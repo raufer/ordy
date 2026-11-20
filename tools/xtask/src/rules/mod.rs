@@ -19,10 +19,14 @@
 //! crate's manifest. The time allowance is no stage of its own: the test
 //! stage applies it to the report it reads. A function's 80 lines are
 //! Clippy's `too_many_lines`, with its threshold in `clippy.toml`.
+//!
+//! The lints that read the syntax of the source are a folder of their own,
+//! [`source`], with their own stage and their own hub.
 
 pub mod inherit;
 pub mod listing;
 pub mod lone;
 pub mod name;
 pub mod size;
+pub mod source;
 pub mod time;

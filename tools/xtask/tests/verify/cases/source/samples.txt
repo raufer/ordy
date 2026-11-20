@@ -1,0 +1,331 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== tests.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A sample for the lints of tests: what a test asserts with, and the three
+//! parts of its doc.
+
+/// A whole test.
+///
+/// Scenario: a sum is made.
+///
+/// Expected behavior:
+/// - the sum is two.
+#[test]
+fn whole() {
+    assert_eq!(1 + 1, 2);
+}
+
+#[test]
+fn no_doc() {
+    assert!(true);
+}
+
+///
+/// Scenario: the first line is empty.
+///
+/// Expected behavior:
+/// - it is found.
+#[test]
+fn no_first_line() {
+    assert!(true);
+}
+
+/// It lacks its scenario.
+///
+/// Expected behavior:
+/// - it is found.
+#[test]
+fn no_scenario() {
+    assert!(true);
+}
+
+/// It lacks what is expected.
+///
+/// Scenario: nothing follows.
+#[test]
+fn no_expected() {
+    assert!(true);
+}
+
+/// It lists no outcome.
+///
+/// Scenario: the label stands alone.
+///
+/// Expected behavior:
+#[test]
+fn no_item() {
+    assert!(true);
+}
+
+/// Its labels are out of order.
+///
+/// Expected behavior:
+/// - it is found.
+///
+/// Scenario: the scenario comes last.
+#[test]
+fn out_of_order() {
+    assert!(true);
+}
+
+/// It holds a first line and nothing else.
+#[test]
+fn only_a_first_line() {
+    assert!(true);
+}
+
+#[test]
+/// Its doc stands between the attribute and the function.
+///
+/// Scenario: the attribute comes first.
+///
+/// Expected behavior:
+/// - the doc is read.
+fn doc_after_the_attribute() {
+    assert!(true);
+}
+
+/// It asserts nothing.
+///
+/// Scenario: a value is made and dropped.
+///
+/// Expected behavior:
+/// - nothing is checked.
+#[test]
+fn asserts_nothing() {
+    let _unused = 1 + 1;
+}
+
+/// It panics as it must.
+///
+/// Scenario: the body panics with the text that the attribute expects.
+///
+/// Expected behavior:
+/// - the panic is the oracle.
+#[test]
+#[should_panic(expected = "as it must")]
+fn panics() {
+    panic!("as it must");
+}
+
+mod inner {
+    /// It asserts nothing, in a `mod` with a body.
+    ///
+    /// Scenario: the test stands one `mod` deep.
+    ///
+    /// Expected behavior:
+    /// - it is named with its `mod`.
+    #[test]
+    fn asserts_nothing() {}
+}
+
+fn holder() {
+    #[test]
+    fn in_a_function_s_body() {}
+}
+
+/// A helper is no test.
+fn helper() {}
+=== test_sample.py
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""A sample for the lints of tests: what a test asserts with, and its doc."""
+
+import pytest
+
+
+def test_whole():
+    """A whole test.
+
+    Scenario: a sum is made.
+
+    Expected behavior:
+    - the sum is two.
+    """
+    assert 1 + 1 == 2
+
+
+def test_no_doc():
+    assert True
+
+
+def test_no_scenario():
+    """It lacks its scenario.
+
+    Expected behavior:
+    - it is found.
+    """
+    assert True
+
+
+def test_no_item():
+    """It lists no outcome.
+
+    Scenario: the label stands alone.
+
+    Expected behavior:
+    """
+    assert True
+
+
+def test_only_a_first_line():
+    """It holds a first line and nothing else."""
+    assert True
+
+
+def test_asserts_nothing():
+    """It asserts nothing.
+
+    Scenario: a value is made and dropped.
+
+    Expected behavior:
+    - nothing is checked.
+    """
+    compute()
+
+
+def test_raises():
+    """It expects an exception.
+
+    Scenario: a text that is no number is read as one.
+
+    Expected behavior:
+    - a `ValueError` is raised.
+    """
+    with pytest.raises(ValueError):
+        int("x")
+
+
+class TestInAClass:
+    def test_with_a_helper(self):
+        """It asserts through a method whose name says so.
+
+        Scenario: two equal values are compared.
+
+        Expected behavior:
+        - they are equal.
+        """
+        self.assertEqual(1, 1)
+
+    def test_asserts_nothing(self):
+        # A comment stands before the docstring.
+        """It asserts nothing, in a class.
+
+        Scenario: the test stands in a class.
+
+        Expected behavior:
+        - it is named with its class.
+        """
+        compute()
+
+
+def helper():
+    """A helper is no test."""
+=== $ ast-grep scan --config <the tool's own> --inline-rules <RULES> --json=stream -- tests.rs test_sample.py
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"TestInAClass"}}},"range":{"byteOffset":{"end":1612,"start":1081},"start":{"line":68}},"ruleId":"python-class"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":284,"start":140}}}}},"range":{"byteOffset":{"end":262,"start":162},"start":{"line":7}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":444,"start":324}}}}},"range":{"byteOffset":{"end":428,"start":352},"start":{"line":22}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":581,"start":447}}}}},"range":{"byteOffset":{"end":565,"start":471},"start":{"line":31}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":679,"start":584}}}}},"range":{"byteOffset":{"end":663,"start":618},"start":{"line":41}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":852,"start":682}}}}},"range":{"byteOffset":{"end":838,"start":714},"start":{"line":46}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1078,"start":855}}}}},"range":{"byteOffset":{"end":1025,"start":878},"start":{"line":57}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1340,"start":1105}}}}},"range":{"byteOffset":{"end":1309,"start":1143},"start":{"line":70}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1612,"start":1346}}}}},"range":{"byteOffset":{"end":1594,"start":1435},"start":{"line":81}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1659,"start":1615}}}}},"range":{"byteOffset":{"end":1659,"start":1633},"start":{"line":92}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_whole"}}},"range":{"byteOffset":{"end":284,"start":140},"start":{"line":6}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_no_doc"}}},"range":{"byteOffset":{"end":321,"start":287},"start":{"line":17}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_no_scenario"}}},"range":{"byteOffset":{"end":444,"start":324},"start":{"line":21}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_no_item"}}},"range":{"byteOffset":{"end":581,"start":447},"start":{"line":30}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_only_a_first_line"}}},"range":{"byteOffset":{"end":679,"start":584},"start":{"line":40}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_asserts_nothing"}}},"range":{"byteOffset":{"end":852,"start":682},"start":{"line":45}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_raises"}}},"range":{"byteOffset":{"end":1078,"start":855},"start":{"line":56}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_with_a_helper"}}},"range":{"byteOffset":{"end":1340,"start":1105},"start":{"line":69}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_asserts_nothing"}}},"range":{"byteOffset":{"end":1612,"start":1346},"start":{"line":79}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"helper"}}},"range":{"byteOffset":{"end":1659,"start":1615},"start":{"line":91}},"ruleId":"python-def"}
+{"file":"test_sample.py","range":{"byteOffset":{"end":1660,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"test_sample.py","range":{"byteOffset":{"end":284,"start":267},"start":{"line":14}},"ruleId":"python-oracle"}
+{"file":"test_sample.py","range":{"byteOffset":{"end":321,"start":310},"start":{"line":18}},"ruleId":"python-oracle"}
+{"file":"test_sample.py","range":{"byteOffset":{"end":444,"start":433},"start":{"line":27}},"ruleId":"python-oracle"}
+{"file":"test_sample.py","range":{"byteOffset":{"end":581,"start":570},"start":{"line":37}},"ruleId":"python-oracle"}
+{"file":"test_sample.py","range":{"byteOffset":{"end":679,"start":668},"start":{"line":42}},"ruleId":"python-oracle"}
+{"file":"test_sample.py","range":{"byteOffset":{"end":1060,"start":1035},"start":{"line":64}},"ruleId":"python-oracle"}
+{"file":"test_sample.py","range":{"byteOffset":{"end":1340,"start":1318},"start":{"line":77}},"ruleId":"python-oracle"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":294,"start":254}}}}},"range":{"byteOffset":{"end":164,"start":146},"start":{"line":4}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":294,"start":254}}}}},"range":{"byteOffset":{"end":168,"start":164},"start":{"line":5}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":294,"start":254}}}}},"range":{"byteOffset":{"end":197,"start":168},"start":{"line":6}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":294,"start":254}}}}},"range":{"byteOffset":{"end":201,"start":197},"start":{"line":7}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":294,"start":254}}}}},"range":{"byteOffset":{"end":224,"start":201},"start":{"line":8}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":294,"start":254}}}}},"range":{"byteOffset":{"end":246,"start":224},"start":{"line":9}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":478,"start":437}}}}},"range":{"byteOffset":{"end":344,"start":340},"start":{"line":20}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":478,"start":437}}}}},"range":{"byteOffset":{"end":383,"start":344},"start":{"line":21}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":478,"start":437}}}}},"range":{"byteOffset":{"end":387,"start":383},"start":{"line":22}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":478,"start":437}}}}},"range":{"byteOffset":{"end":410,"start":387},"start":{"line":23}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":478,"start":437}}}}},"range":{"byteOffset":{"end":429,"start":410},"start":{"line":24}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":600,"start":561}}}}},"range":{"byteOffset":{"end":507,"start":480},"start":{"line":30}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":600,"start":561}}}}},"range":{"byteOffset":{"end":511,"start":507},"start":{"line":31}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":600,"start":561}}}}},"range":{"byteOffset":{"end":534,"start":511},"start":{"line":32}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":600,"start":561}}}}},"range":{"byteOffset":{"end":553,"start":534},"start":{"line":33}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":715,"start":676}}}}},"range":{"byteOffset":{"end":633,"start":602},"start":{"line":39}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":715,"start":676}}}}},"range":{"byteOffset":{"end":637,"start":633},"start":{"line":40}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":715,"start":676}}}}},"range":{"byteOffset":{"end":668,"start":637},"start":{"line":41}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":854,"start":819}}}}},"range":{"byteOffset":{"end":742,"start":717},"start":{"line":47}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":854,"start":819}}}}},"range":{"byteOffset":{"end":746,"start":742},"start":{"line":48}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":854,"start":819}}}}},"range":{"byteOffset":{"end":784,"start":746},"start":{"line":49}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":854,"start":819}}}}},"range":{"byteOffset":{"end":788,"start":784},"start":{"line":50}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":854,"start":819}}}}},"range":{"byteOffset":{"end":811,"start":788},"start":{"line":51}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1026,"start":986}}}}},"range":{"byteOffset":{"end":889,"start":856},"start":{"line":57}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1026,"start":986}}}}},"range":{"byteOffset":{"end":893,"start":889},"start":{"line":58}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1026,"start":986}}}}},"range":{"byteOffset":{"end":916,"start":893},"start":{"line":59}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1026,"start":986}}}}},"range":{"byteOffset":{"end":935,"start":916},"start":{"line":60}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1026,"start":986}}}}},"range":{"byteOffset":{"end":939,"start":935},"start":{"line":61}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1026,"start":986}}}}},"range":{"byteOffset":{"end":978,"start":939},"start":{"line":62}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1125,"start":1080}}}}},"range":{"byteOffset":{"end":1072,"start":1028},"start":{"line":68}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1340,"start":1289}}}}},"range":{"byteOffset":{"end":1194,"start":1135},"start":{"line":75}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1340,"start":1289}}}}},"range":{"byteOffset":{"end":1198,"start":1194},"start":{"line":76}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1340,"start":1289}}}}},"range":{"byteOffset":{"end":1239,"start":1198},"start":{"line":77}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1340,"start":1289}}}}},"range":{"byteOffset":{"end":1243,"start":1239},"start":{"line":78}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1340,"start":1289}}}}},"range":{"byteOffset":{"end":1266,"start":1243},"start":{"line":79}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1340,"start":1289}}}}},"range":{"byteOffset":{"end":1289,"start":1266},"start":{"line":80}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1523,"start":1474}}}}},"range":{"byteOffset":{"end":1366,"start":1342},"start":{"line":85}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1523,"start":1474}}}}},"range":{"byteOffset":{"end":1370,"start":1366},"start":{"line":86}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1523,"start":1474}}}}},"range":{"byteOffset":{"end":1413,"start":1370},"start":{"line":87}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1523,"start":1474}}}}},"range":{"byteOffset":{"end":1417,"start":1413},"start":{"line":88}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1523,"start":1474}}}}},"range":{"byteOffset":{"end":1440,"start":1417},"start":{"line":89}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1523,"start":1474}}}}},"range":{"byteOffset":{"end":1466,"start":1440},"start":{"line":90}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1775,"start":1734}}}}},"range":{"byteOffset":{"end":1551,"start":1525},"start":{"line":96}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1775,"start":1734}}}}},"range":{"byteOffset":{"end":1555,"start":1551},"start":{"line":97}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1775,"start":1734}}}}},"range":{"byteOffset":{"end":1627,"start":1555},"start":{"line":98}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1775,"start":1734}}}}},"range":{"byteOffset":{"end":1631,"start":1627},"start":{"line":99}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1775,"start":1734}}}}},"range":{"byteOffset":{"end":1654,"start":1631},"start":{"line":100}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1775,"start":1734}}}}},"range":{"byteOffset":{"end":1685,"start":1654},"start":{"line":101}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":2011,"start":1988}}}}},"range":{"byteOffset":{"end":1841,"start":1793},"start":{"line":109}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":2011,"start":1988}}}}},"range":{"byteOffset":{"end":1849,"start":1845},"start":{"line":110}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":2011,"start":1988}}}}},"range":{"byteOffset":{"end":1899,"start":1853},"start":{"line":111}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":2011,"start":1988}}}}},"range":{"byteOffset":{"end":1907,"start":1903},"start":{"line":112}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":2011,"start":1988}}}}},"range":{"byteOffset":{"end":1934,"start":1911},"start":{"line":113}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":2011,"start":1988}}}}},"range":{"byteOffset":{"end":1972,"start":1938},"start":{"line":114}},"ruleId":"rust-doc"}
+{"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":2116,"start":2102}}}}},"range":{"byteOffset":{"end":2102,"start":2077},"start":{"line":124}},"ruleId":"rust-doc"}
+{"file":"tests.rs","range":{"byteOffset":{"end":1775,"start":1734},"start":{"line":104}},"ruleId":"rust-expected"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"inner"}}},"range":{"byteOffset":{"end":2013,"start":1777},"start":{"line":108}},"ruleId":"rust-scope"}
+{"file":"tests.rs","range":{"byteOffset":{"end":291,"start":271},"start":{"line":12}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":335,"start":322},"start":{"line":17}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":475,"start":462},"start":{"line":27}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":597,"start":584},"start":{"line":36}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":712,"start":699},"start":{"line":44}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":851,"start":838},"start":{"line":54}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":1023,"start":1010},"start":{"line":65}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":1122,"start":1109},"start":{"line":71}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":1337,"start":1324},"start":{"line":82}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":1775,"start":1734},"start":{"line":104}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":2117,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"whole"}}},"range":{"byteOffset":{"end":294,"start":254},"start":{"line":11}},"ruleId":"rust-test"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"no_doc"}}},"range":{"byteOffset":{"end":338,"start":304},"start":{"line":16}},"ruleId":"rust-test"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"no_first_line"}}},"range":{"byteOffset":{"end":478,"start":437},"start":{"line":26}},"ruleId":"rust-test"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"no_scenario"}}},"range":{"byteOffset":{"end":600,"start":561},"start":{"line":35}},"ruleId":"rust-test"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"no_expected"}}},"range":{"byteOffset":{"end":715,"start":676},"start":{"line":43}},"ruleId":"rust-test"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"no_item"}}},"range":{"byteOffset":{"end":854,"start":819},"start":{"line":53}},"ruleId":"rust-test"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"out_of_order"}}},"range":{"byteOffset":{"end":1026,"start":986},"start":{"line":64}},"ruleId":"rust-test"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"only_a_first_line"}}},"range":{"byteOffset":{"end":1125,"start":1080},"start":{"line":70}},"ruleId":"rust-test"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"doc_after_the_attribute"}}},"range":{"byteOffset":{"end":1340,"start":1289},"start":{"line":81}},"ruleId":"rust-test"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"asserts_nothing"}}},"range":{"byteOffset":{"end":1523,"start":1474},"start":{"line":92}},"ruleId":"rust-test"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"panics"}}},"range":{"byteOffset":{"end":1775,"start":1734},"start":{"line":104}},"ruleId":"rust-test"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"asserts_nothing"}}},"range":{"byteOffset":{"end":2011,"start":1988},"start":{"line":116}},"ruleId":"rust-test"}

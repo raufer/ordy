@@ -43,6 +43,9 @@ pub(super) fn declared_at(copy: &str, name: &str) -> String {
 
 /// What the stage asks git of the tool's own files at the base: the start
 /// of its command to list them, and of its command to show one.
+/// The start of each command line by which this stage, and no other,
+/// starts ast-grep.
+pub(super) const SCANS: &str = "ast-grep scan --config /r/target/xtask/known/";
 pub(super) const LISTS: &str = "git ls-tree -z --name-only 0123456789ab -- tools/";
 const SHOWS: &str = "git show 0123456789ab:./tools/";
 
@@ -111,7 +114,7 @@ fn only_the_rust_files_the_change_touches_are_read_and_a_deleted_file_loses_its_
             "git show 0123456789ab:./tools/xtask/src/gone.rs",
         ]
     );
-    let scans = fake.lines("ast-grep scan");
+    let scans = fake.lines(SCANS);
     assert_eq!(scans.len(), 1);
     assert!(scans[0].starts_with(
         "ast-grep scan --config /r/target/xtask/known/sgconfig.yml --inline-rules id: rust-file"
@@ -170,7 +173,7 @@ fn a_change_that_adds_files_alone_reads_no_test() {
     let run = run("verify --fast", &fake);
 
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::<String>::new()));
-    assert!(!fake.ran("git show") && !fake.ran("ast-grep scan"));
+    assert!(!fake.ran("git show") && !fake.ran(SCANS));
 }
 
 /// A file that ast-grep gives no answer for is its failure, and never "no
@@ -360,7 +363,7 @@ fn a_git_that_cannot_list_or_show_the_base_s_files_is_its_failure_and_never_no_t
                 "tool `git` failed: `git {name}` failed while the branch was read. It printed: fatal: Not a valid object name 0123456789ab. — fix: Run `git {name}` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`."
             )]
         );
-        assert!(!fake.ran("ast-grep scan"));
+        assert!(!fake.ran(SCANS));
     }
 }
 
@@ -412,7 +415,7 @@ fn a_copy_that_cannot_be_written_is_the_tool_s_failure() {
             "tool `xtask` failed: `/r/target/xtask/known/base/tools/xtask/src/finding.rs` cannot be written: Permission denied. — fix: Make `/r/target/xtask/known` writable, and run `cargo xtask verify` again."
         ]
     );
-    assert!(!fake.ran("ast-grep scan"));
+    assert!(!fake.ran(SCANS));
 }
 
 /// A changed file that cannot be read is the tool's failure.

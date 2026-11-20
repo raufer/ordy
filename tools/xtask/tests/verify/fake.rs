@@ -261,6 +261,29 @@ impl Fake {
     }
 }
 
+/// What marks a command line of ast-grep as the stage `source`'s: its own
+/// folder of copies under the target directory.
+pub(crate) const SOURCE: &str = "/xtask/source/";
+
+/// What ast-grep prints when it reads each copy after the two dashes of
+/// `line` and no rule but that of a file matches.
+fn read_and_found_nothing(line: &str) -> String {
+    let (_, copies) = line.split_once(" --json=stream -- ").unwrap_or_default();
+    copies
+        .split(' ')
+        .map(|copy| {
+            let python = Path::new(copy)
+                .extension()
+                .is_some_and(|extension| extension == "py");
+            let language = if python { "python" } else { "rust" };
+            format!(
+                r#"{{"file":"{copy}","range":{{"byteOffset":{{"end":0,"start":0}},"start":{{"line":0}}}},"ruleId":"{language}-file"}}"#
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 impl System for Fake {
     fn run(&self, invocation: &Invocation) -> Result<Output, RunError> {
         let line = invocation.shown();
@@ -274,6 +297,16 @@ impl System for Fake {
             .answers
             .iter()
             .find(|(key, _)| line.contains(key.as_str()));
+        // The stage `source` reads every file of a crate. On this machine
+        // ast-grep reads each copy it is given for that stage and finds
+        // nothing in it, unless a test answers for the stage itself.
+        if line.contains(SOURCE) && !answer.is_some_and(|(key, _)| key.contains(SOURCE)) {
+            return Ok(Output {
+                code: Some(0),
+                stdout: read_and_found_nothing(&line),
+                stderr: String::new(),
+            });
+        }
         match answer.map(|(_, answer)| answer.clone()) {
             Some(Answer::Exits(code, stdout, stderr)) => Ok(Output {
                 code: Some(code),

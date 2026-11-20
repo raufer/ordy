@@ -7,14 +7,9 @@
 //! directory, and owes an answer for each: a copy with no answer was passed
 //! over, which is ast-grep's failure, never "no tests".
 //!
-//! - **A Python test function** is a function whose name opens with `test`,
-//!   at the top of its file or in a class, and in no other function. Its name
-//!   is pytest's without parameters: the classes around it and its own name,
-//!   joined with `::`. A name defined twice in one place is one test, at its
-//!   last line.
-//! - **A Rust test** is a function under an attribute `#[test]` or
-//!   `#[<path>::test]`. Its name is the `mod`s around it and its own name,
-//!   joined with `::`.
+//! Which functions are tests is said once, in [`crate::syntax::test`]. A
+//! Python test's name is pytest's without parameters, and a name defined
+//! twice in one place is one test, at its last line.
 //!
 //! **What a reader of syntax does not see:** which classes pytest collects,
 //! since that follows a class's name, what it inherits and its `__init__`, so
@@ -112,16 +107,6 @@ pub fn tests_of(
     Ok(found)
 }
 
-/// Whether `outer` is a class, a function or a `mod` that holds `inner` and
-/// is not `inner` itself.
-fn around(outer: &Match, inner: &Match) -> bool {
-    matches!(
-        outer.rule.as_str(),
-        "python-def" | "python-class" | "rust-scope"
-    ) && outer.holds(inner.start, inner.end)
-        && (outer.start, outer.end) != (inner.start, inner.end)
-}
-
 /// Returns the tests of each file that `ast-grep scan --json=stream` answered
 /// for, by the file as ast-grep printed it. A file that is not here was not
 /// read: none of its text matched `python-file` or `rust-file`.
@@ -133,30 +118,13 @@ pub fn read(stdout: &str) -> BTreeMap<String, Vec<Test>> {
         .collect()
 }
 
-/// The tests of one file, from its matches, in the order of their lines.
+/// The tests of one file, from its matches, in the order of their lines. A
+/// name defined twice in one place is one test, at its last line.
 fn of_file(matches: &[Match]) -> Vec<Test> {
     let mut lines: BTreeMap<String, u32> = BTreeMap::new();
-    for found in matches {
-        let test = match found.rule.as_str() {
-            "python-def" => found.name.starts_with("test"),
-            "rust-test" => true,
-            _ => false,
-        };
-        if !test {
-            continue;
-        }
-        let mut outer: Vec<&Match> = matches
-            .iter()
-            .filter(|outer| around(outer, found))
-            .collect();
-        if outer.iter().any(|outer| outer.rule == "python-def") {
-            continue;
-        }
-        outer.sort_by_key(|outer| outer.start);
-        let mut names: Vec<&str> = outer.iter().map(|outer| outer.name.as_str()).collect();
-        names.push(&found.name);
-        let line = lines.entry(names.join("::")).or_insert(found.line);
-        *line = (*line).max(found.line);
+    for test in crate::syntax::test::tests(matches) {
+        let line = lines.entry(test.name).or_insert(test.found.line);
+        *line = (*line).max(test.found.line);
     }
     let mut tests: Vec<Test> = lines
         .into_iter()

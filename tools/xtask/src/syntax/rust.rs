@@ -208,3 +208,19 @@ rule:
                   follows: { kind: identifier, regex: ^should_panic$ }
                   has: { kind: identifier, regex: ^expected$ }
 "#;
+
+/// Matches each `///` line that stands above a function, with the function
+/// it documents: `$ITEM` is the function, past any attribute or comment
+/// between the two.
+pub const DOC: &str = r"id: rust-doc
+language: Rust
+rule:
+  kind: line_comment
+  regex: ^///([^/]|$)
+  precedes:
+    stopBy:
+      not:
+        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]
+    kind: function_item
+    pattern: $ITEM
+";

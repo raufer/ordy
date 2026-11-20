@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! `TEST-017` and `TEST-005` over the two samples of
+//! `cases/source/samples.txt`, a Rust file and a Python file: what the real
+//! ast-grep printed for them, with the stage's rules, is read here and held
+//! to what each lint says.
+
+use std::collections::BTreeMap;
+
+use xtask::finding::Finding;
+use xtask::rules::source::scenario::Language;
+use xtask::rules::source::{oracle, scenario};
+use xtask::syntax::found::read;
+
+/// The findings of both lints for one sample, as `(lint, line, message)`,
+/// in the order of the lines, with the fix of the first finding of
+/// `TEST-005`.
+fn found(sample: &str, language: Language) -> (Vec<(String, u32, String)>, String) {
+    let case = include_str!("../cases/source/samples.txt");
+    let (samples, scan) = case.split_once("=== $ ast-grep scan").unwrap_or_default();
+    let sources: BTreeMap<&str, &str> = samples
+        .split("=== ")
+        .skip(1)
+        .filter_map(|section| section.split_once('\n'))
+        .collect();
+    let (_, printed) = scan.split_once('\n').unwrap_or_default();
+    let matches = read(printed).remove(sample).unwrap_or_default();
+    let source = sources.get(sample).copied().unwrap_or_default();
+    let mut findings: Vec<Finding> = oracle::findings(sample, &matches);
+    findings.extend(scenario::findings(sample, &matches, source, language));
+    findings.sort_by(|left, right| (left.line, &left.lint).cmp(&(right.line, &right.lint)));
+    let fix = findings
+        .iter()
+        .find(|finding| finding.lint == "TEST-005")
+        .map_or_else(String::new, |finding| finding.fix.clone());
+    let shown = findings
+        .into_iter()
+        .map(|finding| (finding.lint, finding.line, finding.message))
+        .collect();
+    (shown, fix)
+}
+
+fn doc(line: u32, message: &str) -> (String, u32, String) {
+    ("TEST-005".to_owned(), line, message.to_owned())
+}
+
+fn oracle_at(line: u32, name: &str) -> (String, u32, String) {
+    (
+        "TEST-017".to_owned(),
+        line,
+        format!("The test `{name}` asserts nothing: it holds no oracle."),
+    )
+}
+
+/// Each Rust test that asserts nothing, and each whose doc lacks a part, is
+/// one finding at its line, and no other function is.
+///
+/// Scenario: ast-grep's matches over `tests.rs`: a whole test; a test with
+/// no doc; tests whose docs lack, in turn, the first line, the scenario,
+/// what is expected, an item, and the order; a test whose doc is one line; a
+/// test whose doc stands after its attribute; a test that asserts nothing,
+/// at the top and in a `mod`; a test whose oracle is the panic it expects;
+/// a function under `#[test]` in a function's body; and a helper.
+///
+/// Expected behavior:
+/// - seven findings of `TEST-005`, each of which says what its doc lacks,
+///   the doc of one line lacking two parts in one finding;
+/// - two findings of `TEST-017`, the second named with its `mod`;
+/// - the whole test, the doc after the attribute, the expected panic, the
+///   function in a body and the helper are no finding;
+/// - the fix gives the three parts in their order and the skeleton as `///`
+///   lines.
+#[test]
+fn each_rust_test_that_asserts_nothing_or_whose_doc_lacks_a_part_is_one_finding() {
+    let (findings, fix) = found("tests.rs", Language::Rust);
+
+    assert_eq!(
+        findings,
+        [
+            doc(
+                17,
+                "The test `no_doc` has no doc, so nothing states its scenario or what it expects."
+            ),
+            doc(
+                27,
+                "The doc of the test `no_first_line` holds no first line that says what the test holds."
+            ),
+            doc(
+                36,
+                "The doc of the test `no_scenario` holds no paragraph that opens with `Scenario:`."
+            ),
+            doc(
+                44,
+                "The doc of the test `no_expected` holds no `Expected behavior:` list."
+            ),
+            doc(
+                54,
+                "The doc of the test `no_item` holds no item under `Expected behavior:`."
+            ),
+            doc(
+                65,
+                "The doc of the test `out_of_order` states `Expected behavior:` before `Scenario:`."
+            ),
+            doc(
+                71,
+                "The doc of the test `only_a_first_line` holds no paragraph that opens with `Scenario:` and no `Expected behavior:` list."
+            ),
+            oracle_at(93, "asserts_nothing"),
+            oracle_at(117, "inner::asserts_nothing"),
+        ]
+    );
+    assert_eq!(
+        fix,
+        "Write the doc in three parts, in this order: a first line that says what the test holds, a paragraph that opens with `Scenario:`, and `Expected behavior:` followed by a list of what must come of it, each item on a line that opens with `- `. As `///` lines above the test: `/// <what the test holds>`, `///`, `/// Scenario: <what is set up>`, `///`, `/// Expected behavior:`, `/// - <an outcome>`."
+    );
+}
+
+/// Each Python test that asserts nothing, and each whose docstring lacks a
+/// part, is one finding at its line.
+///
+/// Scenario: ast-grep's matches over `test_sample.py`: a whole test; a test
+/// with no docstring; tests whose docstrings lack the scenario, an item,
+/// and all but the first line; a test that asserts nothing, at the top and
+/// in a class under a comment; a test whose oracle is `pytest.raises`; a
+/// test that asserts through a method whose name opens with `assert`; and a
+/// helper.
+///
+/// Expected behavior:
+/// - four findings of `TEST-005`, each of which says what its docstring
+///   lacks;
+/// - two findings of `TEST-017`, the second named with its class;
+/// - the whole test, the two other oracles and the helper are no finding;
+/// - the fix gives the skeleton as a docstring.
+#[test]
+fn each_python_test_that_asserts_nothing_or_whose_docstring_lacks_a_part_is_one_finding() {
+    let (findings, fix) = found("test_sample.py", Language::Python);
+
+    assert_eq!(
+        findings,
+        [
+            doc(
+                18,
+                "The test `test_no_doc` has no doc, so nothing states its scenario or what it expects."
+            ),
+            doc(
+                22,
+                "The doc of the test `test_no_scenario` holds no paragraph that opens with `Scenario:`."
+            ),
+            doc(
+                31,
+                "The doc of the test `test_no_item` holds no item under `Expected behavior:`."
+            ),
+            doc(
+                41,
+                "The doc of the test `test_only_a_first_line` holds no paragraph that opens with `Scenario:` and no `Expected behavior:` list."
+            ),
+            oracle_at(46, "test_asserts_nothing"),
+            oracle_at(80, "TestInAClass::test_asserts_nothing"),
+        ]
+    );
+    assert_eq!(
+        fix,
+        "Write the doc in three parts, in this order: a first line that says what the test holds, a paragraph that opens with `Scenario:`, and `Expected behavior:` followed by a list of what must come of it, each item on a line that opens with `- `. As the function's docstring: `<what the test holds>`, an empty line, `Scenario: <what is set up>`, an empty line, `Expected behavior:`, `- <an outcome>`."
+    );
+}

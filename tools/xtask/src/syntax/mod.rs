@@ -16,13 +16,15 @@
 //!
 //! A rule's text has one home, [`rust`] or [`python`]; a part names the
 //! rules it needs and reads the matches ([`found`]). What a match means for
-//! a lint is that lint's to say, beside its judgment.
+//! a lint is that lint's to say, beside its judgment; which functions are
+//! tests is said once, for every lint of tests ([`test`]).
 
 pub mod copy;
 pub mod found;
 pub mod python;
 pub mod rust;
 pub mod scan;
+pub mod test;
 
 /// Returns `rules` as the one text that ast-grep takes: each rule after a
 /// line of three dashes, in the order given.

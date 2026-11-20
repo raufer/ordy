@@ -41,7 +41,11 @@
 //!   of a run, in `python/hidden.rs`; a tool taken off the member's
 //!   configuration or its lock, in `python/pinned.rs`;
 //! - the reader of syntax: what it writes, starts and answers, on the fake
-//!   machine in `syntax/`; the parts that read through it hold their lints.
+//!   machine in `syntax/`; the parts that read through it hold their lints;
+//! - a lint that reads the source's syntax (`TEST-005`, `TEST-017`): two
+//!   samples that the real ast-grep read, recorded under `cases/source/`,
+//!   and their findings in `source/samples.rs`; what the stage reads and
+//!   starts, in `source/stage.rs`.
 
 mod changes;
 mod ci;
@@ -56,6 +60,7 @@ mod python;
 mod rewrite;
 mod rules;
 mod selection;
+mod source;
 mod syntax;
 mod upstream;
 mod weakened;

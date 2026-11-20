@@ -11,8 +11,9 @@
 //! `target` at the crate's root, and every test file of the Python member
 //! when the change touches the member, as the member's own stages list them
 //! ([`crate::stages::python::held::files`]), through the tree's one reader
-//! of syntax ([`crate::syntax`]): one run of ast-grep for both languages. Each lint says beside its judgment what it reads and what a
-//! reader of syntax does not see.
+//! of syntax ([`crate::syntax`]): one run of ast-grep for both languages.
+//! Each lint says beside its judgment what it reads and what a reader of
+//! syntax does not see.
 //!
 //! No finding of this folder may be listed in `known.toml`: each is mended.
 
@@ -146,6 +147,7 @@ fn holds_python(name: &str) -> bool {
 }
 
 /// Returns every Rust file of the crate in `own`, from the root: each file
+/// that holds tests by its name ([`crate::known::weakened::holds_tests`]),
 /// in each folder of the crate, a hidden one and one named `target` among
 /// them, but for cargo's own `target` at the crate's root.
 fn sources(context: &Context, system: &dyn System, own: &str) -> Vec<String> {
@@ -159,7 +161,7 @@ fn sources(context: &Context, system: &dyn System, own: &str) -> Vec<String> {
                 continue;
             }
             let shown = crate::finding::relative(&entry.to_string_lossy(), &context.root);
-            if name.is_some_and(holds_rust) {
+            if name.is_some_and(crate::known::weakened::holds_tests) {
                 found.push(shown);
             } else if depth < DEPTH && !system.list(&entry).is_empty() {
                 pending.push((entry, depth + 1));
@@ -167,11 +169,4 @@ fn sources(context: &Context, system: &dyn System, own: &str) -> Vec<String> {
         }
     }
     found
-}
-
-/// Whether a file of this name is a Rust source.
-fn holds_rust(name: &str) -> bool {
-    std::path::Path::new(name)
-        .extension()
-        .is_some_and(|extension| extension == "rs")
 }

@@ -2,7 +2,7 @@
 # The one workflow, with its one job, `ci-ok`: the name that a required status
 # asks for. It holds every tool to its pin with `cargo xtask doctor`, then
 # judges with `cargo xtask verify`: a pull request against its base, and
-# `main` in full.
+# every commit in full.
 #
 # The job holds no secret and never runs on `pull_request_target`. No path is
 # filtered out, so every run reports `ci-ok`, and `verify` decides inside it
@@ -117,12 +117,15 @@ jobs:
           base=$(git merge-base "$BASE" HEAD)
           cargo xtask verify --base "$base"
 
-      # `main` is due every stage. `verify` runs them all where it finds no
-      # git repository, so the commit is exported and judged there. The build
-      # folder already stands outside it: with no git to say what is ignored,
-      # the licence stage reads every file under the folder it runs in.
-      - name: Judge main in full, on an export of the commit
-        if: ${{ github.event_name == 'push' }}
+      # Every commit is due every stage, a pull request's as `main`'s. Against
+      # a base, `verify` runs the tests that it maps to the changed files, and
+      # a test that it does not map would pass without running; a green
+      # `ci-ok` must not rest on that map. `verify` runs every stage where it
+      # finds no git repository, so the commit is exported and judged there:
+      # on a pull request, its merge into the base. The build folder already
+      # stands outside it: with no git to say what is ignored, the licence
+      # stage reads every file under the folder it runs in.
+      - name: Judge the commit in full, on an export of it
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/export"

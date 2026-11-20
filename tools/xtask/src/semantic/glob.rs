@@ -3,12 +3,15 @@
 //!
 //! A glob is matched against a path from the repository's root, part by part:
 //! `**` stands for any number of parts, none among them; within a part `*`
-//! stands for any run of characters and `?` for one. `{a,b}` stands for
-//! each of its alternatives in turn, and holds no braces of its own.
+//! stands for any run of characters and `?` for one, by the map's own
+//! matcher of a part ([`place::matches`]). `{a,b}` stands for each of its
+//! alternatives in turn, and holds no braces of its own.
 //! Nothing else is a pattern: a glob that holds `[`, `!` or `\`, or braces
 //! that do not pair, is one this reader does not read ([`reads`]), and its
 //! rule is a finding, so that the tool never decides what a rule covers by
 //! a form it would read otherwise than perch.
+
+use crate::map::place;
 
 /// Returns whether this reader reads `glob`: it holds a part, its braces
 /// pair and hold no braces, and it holds none of the characters of a form
@@ -66,25 +69,8 @@ fn parts_match(pattern: &[&str], parts: &[&str]) -> bool {
             (0..=parts.len()).any(|skipped| parts_match(rest, parts.get(skipped..).unwrap_or(&[])))
         }
         Some((first, rest)) => parts.split_first().is_some_and(|(part, others)| {
-            part_matches(first.as_bytes(), part.as_bytes()) && parts_match(rest, others)
+            place::matches(first.as_bytes(), part.as_bytes()) && parts_match(rest, others)
         }),
-    }
-}
-
-/// Whether one part of a glob matches one part of a path, byte for byte, `*`
-/// standing for any run of bytes and `?` for one.
-fn part_matches(pattern: &[u8], part: &[u8]) -> bool {
-    match pattern.split_first() {
-        None => part.is_empty(),
-        Some((b'*', rest)) => {
-            (0..=part.len()).any(|taken| part_matches(rest, part.get(taken..).unwrap_or(&[])))
-        }
-        Some((b'?', rest)) => part
-            .split_first()
-            .is_some_and(|(_, others)| part_matches(rest, others)),
-        Some((byte, rest)) => part
-            .split_first()
-            .is_some_and(|(first, others)| first == byte && part_matches(rest, others)),
     }
 }
 

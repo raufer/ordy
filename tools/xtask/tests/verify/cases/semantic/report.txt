@@ -1,29 +1,16 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # What perch 0.5.2 printed for a view of one file under two rules: a rule of
 # tests, which the first test keeps and the second breaks, and a rule of whole
-# files that sends a document. Recorded from a real run of the command below
-# in the view, a repository of its own that holds the three files as its one
-# commit; the view's folder is written /v, and the folder that perch was
-# installed into from its lock, /p.
+# files that sends a document. Recorded from a real run of `cargo xtask
+# semantic` on a change that adds the file: the view as the tool wrote it, a
+# repository of its own that holds the four files as its one commit, the
+# command that the tool started in it, after the launcher's time limit, and
+# what that command printed. The view's folder is written /v, and the folder
+# that perch was installed into from its lock, /p.
 === file .perch/rules/asked.yaml
-- name: TEST-005.outcomes
-  where: "sample/totals.rs"
-  each: test
-  gate: false
-  ensure: >-
-    The comment or docstring of this test has an "Expected behavior"
-    list, and every outcome that the list names is checked by an
-    assertion in the test's body. The test breaks this rule when the
-    list names an outcome that no assertion in the body checks, or when
-    the test has no "Expected behavior" list at all.
-- name: LANG-X
-  where: "sample/totals.rs"
-  each: file
-  context: "sample/AGENTS.md"
-  gate: false
-  ensure: >-
-    Every name in this file uses the words that the document says its part owns.
-    A name that the document says never to use breaks this rule.
+[{"each":"test","ensure":"The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all.","gate":false,"name":"TEST-005.outcomes","where":"sample/totals.rs"},{"context":"sample/AGENTS.md","each":"file","ensure":"Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule.","gate":false,"name":"LANG-X","where":"sample/totals.rs"}]
+=== file .gitattributes
+* -linguist-generated -linguist-vendored
 === file sample/totals.rs
 //! A sample of two tests.
 
@@ -80,20 +67,20 @@ Never says: sum, for a total.
 === /p/node_modules/.bin/perch scan sample/totals.rs --filter type=lint --min 0 --all --json: exit 0
 {
   "run": {
-    "id": "b563feb859210570",
+    "id": "f669b3921c19fc12",
     "status": "complete",
     "target": "/v",
     "github": null,
     "root": "/v",
-    "revision": "e0b60117bdc16f82998dd4b4c965898594329601",
+    "revision": "5096cf9af83781223e4c76c901ffd4921d305126",
     "model": "jev-latest",
     "paths": [
       "sample/totals.rs"
     ],
     "parallel": 32,
-    "scan_id": "3c4da30c85a3f966",
-    "out": "/v/.perch/runs/b563feb859210570",
-    "created_at": "2026-11-20T22:25:22.088Z",
+    "scan_id": "3fb102c8e098aa02",
+    "out": "/v/.perch/runs/f669b3921c19fc12",
+    "created_at": "2026-11-20T23:25:51.328Z",
     "methods": 1,
     "to_read": 1,
     "excluded": 0,
@@ -112,7 +99,7 @@ Never says: sum, for a total.
     "broken": [
       {
         "type": "checked",
-        "at": "2026-11-20T22:25:22.356Z",
+        "at": "2026-11-20T23:25:51.968Z",
         "id": "cbe96310",
         "rule": "LANG-X",
         "rule_hash": "de6178e8984fb6c38e4a42f465ef00cf03864440fed6a6bc9e26810d0731cf63",
@@ -124,9 +111,9 @@ Never says: sum, for a total.
         "end_line": null,
         "text": "//! A sample of two tests.",
         "hash": "41fbe24396cc33858aa5a7382824b9b0c3640911",
-        "revision": "e0b60117bdc16f82998dd4b4c965898594329601",
+        "revision": "5096cf9af83781223e4c76c901ffd4921d305126",
         "said": "Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule.",
-        "broken": 0.74,
+        "broken": 0.78,
         "model": "jev-1.14.0",
         "context": {
           "path": "sample/AGENTS.md",
@@ -134,14 +121,14 @@ Never says: sum, for a total.
         },
         "lint": {
           "rule": "LANG-X",
-          "broken": 0.74,
+          "broken": 0.78,
           "text": "Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule.",
           "said": "Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule."
         }
       },
       {
         "type": "checked",
-        "at": "2026-11-20T22:25:22.506Z",
+        "at": "2026-11-20T23:25:52.110Z",
         "id": "4ecca257",
         "rule": "TEST-005.outcomes",
         "rule_hash": "a8b214a56da12ca63d6798449cb9037436672910d57917275acb97bfa01665d7",
@@ -153,7 +140,7 @@ Never says: sum, for a total.
         "end_line": 24,
         "text": null,
         "hash": "5c5c36ebbaeb59fc081e869d04fb0351397ce559807914097ca556b75ee411ac",
-        "revision": "e0b60117bdc16f82998dd4b4c965898594329601",
+        "revision": "5096cf9af83781223e4c76c901ffd4921d305126",
         "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all.",
         "broken": 0.14,
         "model": "jev-1.14.0",
@@ -166,7 +153,7 @@ Never says: sum, for a total.
       },
       {
         "type": "checked",
-        "at": "2026-11-20T22:25:22.505Z",
+        "at": "2026-11-20T23:25:52.111Z",
         "id": "1e237be8",
         "rule": "TEST-005.outcomes",
         "rule_hash": "a8b214a56da12ca63d6798449cb9037436672910d57917275acb97bfa01665d7",
@@ -178,13 +165,13 @@ Never says: sum, for a total.
         "end_line": 41,
         "text": null,
         "hash": "65a6edbe6e8af37e9205ef09adf58b115b23f3cfa3893e932a40fbd93679f863",
-        "revision": "e0b60117bdc16f82998dd4b4c965898594329601",
+        "revision": "5096cf9af83781223e4c76c901ffd4921d305126",
         "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all.",
-        "broken": 0.87,
+        "broken": 0.83,
         "model": "jev-1.14.0",
         "lint": {
           "rule": "TEST-005.outcomes",
-          "broken": 0.87,
+          "broken": 0.83,
           "text": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all.",
           "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all."
         }
@@ -465,12 +452,12 @@ Never says: sum, for a total.
       }
     ],
     "remaining": 0,
-    "completed_at": "2026-11-20T22:25:22.511Z"
+    "completed_at": "2026-11-20T23:25:52.125Z"
   },
   "issues": [
     {
       "type": "checked",
-      "at": "2026-11-20T22:25:22.505Z",
+      "at": "2026-11-20T23:25:52.111Z",
       "id": "1e237be8",
       "rule": "TEST-005.outcomes",
       "rule_hash": "a8b214a56da12ca63d6798449cb9037436672910d57917275acb97bfa01665d7",
@@ -482,20 +469,20 @@ Never says: sum, for a total.
       "end_line": 41,
       "text": null,
       "hash": "65a6edbe6e8af37e9205ef09adf58b115b23f3cfa3893e932a40fbd93679f863",
-      "revision": "e0b60117bdc16f82998dd4b4c965898594329601",
+      "revision": "5096cf9af83781223e4c76c901ffd4921d305126",
       "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all.",
-      "broken": 0.87,
+      "broken": 0.83,
       "model": "jev-1.14.0",
       "lint": {
         "rule": "TEST-005.outcomes",
-        "broken": 0.87,
+        "broken": 0.83,
         "text": null,
         "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all."
       }
     },
     {
       "type": "checked",
-      "at": "2026-11-20T22:25:22.356Z",
+      "at": "2026-11-20T23:25:51.968Z",
       "id": "cbe96310",
       "rule": "LANG-X",
       "rule_hash": "de6178e8984fb6c38e4a42f465ef00cf03864440fed6a6bc9e26810d0731cf63",
@@ -507,9 +494,9 @@ Never says: sum, for a total.
       "end_line": null,
       "text": "//! A sample of two tests.",
       "hash": "41fbe24396cc33858aa5a7382824b9b0c3640911",
-      "revision": "e0b60117bdc16f82998dd4b4c965898594329601",
+      "revision": "5096cf9af83781223e4c76c901ffd4921d305126",
       "said": "Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule.",
-      "broken": 0.74,
+      "broken": 0.78,
       "model": "jev-1.14.0",
       "context": {
         "path": "sample/AGENTS.md",
@@ -517,14 +504,14 @@ Never says: sum, for a total.
       },
       "lint": {
         "rule": "LANG-X",
-        "broken": 0.74,
+        "broken": 0.78,
         "text": "//! A sample of two tests.",
         "said": "Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule."
       }
     },
     {
       "type": "checked",
-      "at": "2026-11-20T22:25:22.506Z",
+      "at": "2026-11-20T23:25:52.110Z",
       "id": "4ecca257",
       "rule": "TEST-005.outcomes",
       "rule_hash": "a8b214a56da12ca63d6798449cb9037436672910d57917275acb97bfa01665d7",
@@ -536,7 +523,7 @@ Never says: sum, for a total.
       "end_line": 24,
       "text": null,
       "hash": "5c5c36ebbaeb59fc081e869d04fb0351397ce559807914097ca556b75ee411ac",
-      "revision": "e0b60117bdc16f82998dd4b4c965898594329601",
+      "revision": "5096cf9af83781223e4c76c901ffd4921d305126",
       "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all.",
       "broken": 0.14,
       "model": "jev-1.14.0",

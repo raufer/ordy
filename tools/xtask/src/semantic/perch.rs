@@ -13,16 +13,24 @@
 //!
 //! What is no answer ([`Asked::Unanswered`]): the scan ran past the limit;
 //! perch could not connect (`fetch failed`); the endpoint answered `429` or
-//! a `5xx` four times. Anything else that is not a whole report is a failed
-//! tool: a refused key, a request the endpoint rejects, a report this reader
-//! cannot read.
+//! a `5xx` four times. Each is known by perch's own message, at its place
+//! in perch's line, and never by words that the far side's answer holds
+//! ([`outage`]). Anything else that is not a whole report is a failed tool:
+//! a refused key, a request the endpoint rejects, a report that
+//! [`report`] cannot read.
+//!
+//! perch reads no file under a folder of certain names, and says nothing of
+//! it; [`skips`] holds those names for the pinned version, and
+//! [`super::view`] lifts what a view can lift.
+
+pub mod report;
+pub mod skips;
 
 use std::path::Path;
 
-use serde_json::Value;
-
 use crate::finding::ToolFailure;
 use crate::semantic::install::Installed;
+use crate::semantic::perch::report::Unread;
 use crate::system::{Invocation, Output, RunError, System};
 
 /// The tool's name, as its pin spells it.
@@ -84,8 +92,13 @@ pub struct Scan {
 pub enum Asked {
     /// perch answered every unit.
     Answered(Scan),
-    /// The far side did not answer; the text says how, as a sentence.
-    Unanswered(String),
+    /// The far side did not answer.
+    Unanswered {
+        /// How, as a sentence.
+        why: String,
+        /// What it had answered before it stopped, for each rule.
+        partial: Vec<Ruled>,
+    },
     /// perch could not do its work.
     Failed(ToolFailure),
 }
@@ -138,15 +151,21 @@ pub fn scan(system: &dyn System, view: &Path, installed: &Installed, path: &str)
 /// What a scan that ran gave: its report, or how it failed.
 fn judged(output: &Output, path: &str) -> Asked {
     if output.code == Some(TIMED_OUT) {
-        return Asked::Unanswered(format!(
-            "The scan of `{path}` was ended after {} s without an answer.",
-            LIMIT_MS / 1000
-        ));
+        return Asked::Unanswered {
+            why: format!(
+                "The scan of `{path}` was ended after {} s without an answer.",
+                LIMIT_MS / 1000
+            ),
+            partial: Vec::new(),
+        };
     }
     let said = output.last_words();
     if !output.succeeded() {
         if outage(&said) {
-            return Asked::Unanswered(format!("perch said of `{path}`: {said}"));
+            return Asked::Unanswered {
+                why: format!("perch said of `{path}`: {said}"),
+                partial: Vec::new(),
+            };
         }
         return Asked::Failed(failure(&format!(
             "The scan of `{path}` ended with exit {}. It printed: {said}",
@@ -155,20 +174,22 @@ fn judged(output: &Output, path: &str) -> Asked {
                 .map_or_else(|| "by a signal".to_owned(), |code| code.to_string())
         )));
     }
-    match read(&output.stdout, path) {
+    match report::read(&output.stdout, path) {
         Ok(scan) => Asked::Answered(scan),
-        Err(Unread::Unanswered(errors)) if errors.iter().all(|error| outage(error)) => {
-            Asked::Unanswered(format!(
-                "perch left {} unit(s) of `{path}` unread: {}",
+        Err(Unread::Unanswered { errors, partial }) => {
+            let why = format!(
+                "The scan of `{path}` left {} unit(s) unread: {}",
                 errors.len(),
                 errors.last().map_or("", String::as_str)
-            ))
+            );
+            // One error that is no silence of the far side makes the whole
+            // a failure: an outage never hides a refused key beside it.
+            if errors.iter().all(|error| silent(error)) {
+                Asked::Unanswered { why, partial }
+            } else {
+                Asked::Failed(failure(&why))
+            }
         }
-        Err(Unread::Unanswered(errors)) => Asked::Failed(failure(&format!(
-            "perch left {} unit(s) of `{path}` unread: {}",
-            errors.len(),
-            errors.last().map_or("", String::as_str)
-        ))),
         Err(Unread::Unreadable(why)) => Asked::Failed(failure(&format!(
             "The report of the scan of `{path}` cannot be read: {why}"
         ))),
@@ -184,138 +205,49 @@ fn failure(message: &str) -> ToolFailure {
     )
 }
 
-/// Returns whether perch's own words say that the far side did not answer:
-/// no connection, or a `429` or a `5xx` after its four attempts.
+/// What perch puts before the error of the last unit it could not read.
+const LAST: &str = "; last error: ";
+
+/// Returns whether perch's own last line says that the far side did not
+/// answer. The line is `perch: ` and an error, or `perch: `, how many units
+/// could not be read, and the last one's error; the error is read at that
+/// place, so that words in what the far side sent back never count.
 #[must_use]
 pub fn outage(said: &str) -> bool {
-    if said.contains("fetch failed") {
+    let message = said.strip_prefix("perch: ").unwrap_or(said);
+    let counted = |head: &str| {
+        let digits = head.trim_start_matches(|c: char| c.is_ascii_digit());
+        digits.len() < head.len()
+            && [" failed", " methods in a row could not be read"].contains(&digits)
+    };
+    let error = match message.split_once(LAST) {
+        Some((head, error))
+            if counted(head.strip_prefix("nothing could be read: ").unwrap_or(head)) =>
+        {
+            error
+        }
+        Some(_) | None => message,
+    };
+    silent(error)
+}
+
+/// Returns whether one error of perch, whole, is the far side's silence:
+/// no connection, or a `429` or a `5xx` after its four attempts.
+#[must_use]
+pub fn silent(error: &str) -> bool {
+    if error == "fetch failed" {
         return true;
     }
-    said.split("request failed with HTTP ").skip(1).any(|rest| {
-        let status: String = rest.chars().take_while(char::is_ascii_digit).collect();
-        let after = rest.get(status.len()..).unwrap_or_default();
-        (status == "429" || (status.len() == 3 && status.starts_with('5')))
-            && after.starts_with(" after four attempts")
-    })
-}
-
-/// Names why a report gives no scan.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Unread {
-    /// perch left units unread; each text is its error for one.
-    Unanswered(Vec<String>),
-    /// The report is not one this reader reads; the text says what is wrong.
-    Unreadable(String),
-}
-
-/// Reads the report that `perch scan --json` printed, keeping the answers
-/// for the file at `path`.
-///
-/// # Errors
-///
-/// Returns [`Unread`] when the report is not a whole one.
-pub fn read(stdout: &str, path: &str) -> Result<Scan, Unread> {
-    let unreadable = |why: &str| Unread::Unreadable(why.to_owned());
-    let report: Value =
-        serde_json::from_str(stdout).map_err(|error| unreadable(&format!("no JSON: {error}")))?;
-    let run = report.get("run").ok_or_else(|| unreadable("no `run`"))?;
-    let unread: Vec<String> = listed(run, "failed")?
-        .iter()
-        .chain(listed(run, "incomplete")?)
-        .map(|entry| {
-            let error = entry.get("error").and_then(Value::as_str);
-            error.unwrap_or("no error given").to_owned()
-        })
-        .collect();
-    if !unread.is_empty() {
-        return Err(Unread::Unanswered(unread));
-    }
-    if run.get("status").and_then(Value::as_str) != Some("complete") {
-        return Err(unreadable("`run.status` is not `complete`"));
-    }
-    let mut rules: Vec<Ruled> = Vec::new();
-    for entry in listed(run, "coverage")? {
-        let (Some(rule), Some(read)) = (
-            entry.get("name").and_then(Value::as_str),
-            entry.get("units").and_then(Value::as_u64),
-        ) else {
-            return Err(unreadable(
-                "an entry of `run.coverage` has no `name` or no `units`",
-            ));
-        };
-        if entry.get("from").and_then(Value::as_str) != Some("builtin") {
-            rules.push(Ruled {
-                rule: rule.to_owned(),
-                read: u32::try_from(read).unwrap_or(u32::MAX),
-                answers: Vec::new(),
-            });
-        }
-    }
-    for entry in listed(run, "broken")? {
-        let (rule, at, answer) = answered(entry).ok_or_else(|| {
-            unreadable("an entry of `run.broken` has no `rule`, `path`, `name`, `line` or `broken`")
-        })?;
-        let Some(held) = rules.iter_mut().find(|held| held.rule == rule) else {
-            return Err(unreadable(&format!(
-                "`run.broken` names `{rule}`, which `run.coverage` does not"
-            )));
-        };
-        if at == path {
-            held.answers.push(answer);
-        }
-    }
-    for held in &mut rules {
-        held.answers.sort();
-    }
-    let (requests, cost) = usage(&report);
-    Ok(Scan {
-        rules,
-        requests,
-        cost,
-    })
-}
-
-/// The list at `key` of a report's `run`.
-fn listed<'r>(run: &'r Value, key: &str) -> Result<&'r Vec<Value>, Unread> {
-    run.get(key)
-        .and_then(Value::as_array)
-        .ok_or_else(|| Unread::Unreadable(format!("no list `run.{key}`")))
-}
-
-/// The rule, the file and the answer that one entry of `run.broken` states.
-fn answered(entry: &Value) -> Option<(&str, &str, Answer)> {
-    let text = |key: &str| entry.get(key).and_then(Value::as_str);
-    let line = entry.get("line").and_then(Value::as_u64)?;
-    let sure = entry.get("broken").and_then(Value::as_f64)?;
-    let answer = Answer {
-        unit: text("name")?.to_owned(),
-        line: u32::try_from(line).unwrap_or(u32::MAX),
-        sure: hundredths(sure)?,
+    let Some((_, rest)) = error.split_once(" request failed with HTTP ") else {
+        return false;
     };
-    Some((text("rule")?, text("path")?, answer))
-}
-
-/// The requests and the cost that a report states, over every model.
-fn usage(report: &Value) -> (u64, f64) {
-    let models = report.get("usage").and_then(Value::as_object);
-    let number = |model: &Value, key: &str| model.get(key).cloned().unwrap_or(Value::Null);
-    models
-        .into_iter()
-        .flatten()
-        .fold((0, 0.0), |(sent, cost), (_, model)| {
-            (
-                sent + number(model, "requests").as_u64().unwrap_or(0),
-                cost + number(model, "cost").as_f64().unwrap_or(0.0),
-            )
-        })
-}
-
-/// A probability from 0 to 1 as hundredths of a percent; none outside it.
-fn hundredths(probability: f64) -> Option<u32> {
-    if !(0.0..=1.0).contains(&probability) {
-        return None;
-    }
-    format!("{:.0}", probability * 10_000.0).parse().ok()
+    let Some(status) = rest.strip_suffix(" after four attempts") else {
+        return false;
+    };
+    status == "429"
+        || (status.len() == 3
+            && status.starts_with('5')
+            && status.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// Returns hundredths of a percent as a whole percentage, rounded.

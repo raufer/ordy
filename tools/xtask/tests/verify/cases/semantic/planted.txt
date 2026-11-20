@@ -250,34 +250,34 @@ def test_a_total_of_no_lines_is_zero() -> None:
     """
     assert total([]) == 0
 === semantic: exit 0
-[TEST-005.outcomes] sample/outcomes.rs:50: The model is 85% sure that `a_total_of_one_line_is_that_line` breaks the rule, whose floor is 70%: Every outcome that the "Expected behavior" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. — fix: Change `a_total_of_one_line_is_that_line` so that the rule holds. Where the model is wrong, write `// perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own above it, with no blank line between.
-[TEST-005.outcomes] sample/test_outcomes.py:32: The model is 87% sure that `test_a_total_of_one_line_is_that_line` breaks the rule, whose floor is 70%: Every outcome that the "Expected behavior" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. — fix: Change `test_a_total_of_one_line_is_that_line` so that the rule holds. Where the model is wrong, write `# perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own above it, with no blank line between.
+[TEST-005.outcomes] sample/outcomes.rs:50: The model is 86% sure that `a_total_of_one_line_is_that_line` breaks the rule, whose floor is 70%: Every outcome that the "Expected behavior" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. — fix: Change `a_total_of_one_line_is_that_line` so that the rule holds. Where the model is wrong, write `// perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own directly above it, with nothing between the two but comment lines and attributes.
+[TEST-005.outcomes] sample/test_outcomes.py:32: The model is 86% sure that `test_a_total_of_one_line_is_that_line` breaks the rule, whose floor is 70%: Every outcome that the "Expected behavior" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. — fix: Change `test_a_total_of_one_line_is_that_line` so that the rule holds. Where the model is wrong, write `# perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own directly above it, with nothing between the two but comment lines and attributes.
 === notes
 note: the change against `main`, from `635c35e98668`, holds 2 path(s), and puts 2 file(s) to a rule.
-note: dismissed, since "the second assertion guards the scenario, and the list says so in its first item": [TEST-005.outcomes] sample/outcomes.rs:84: The model is 86% sure that `a_total_of_two_equal_lines_is_twice_the_line` breaks the rule, whose floor is 70%: Every outcome that the "Expected behavior" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. — fix: Change `a_total_of_two_equal_lines_is_twice_the_line` so that the rule holds. Where the model is wrong, write `// perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own above it, with no blank line between.
+note: dismissed, since "the second assertion guards the scenario, and the list says so in its first item": [TEST-005.outcomes] sample/outcomes.rs:84: The model is 87% sure that `a_total_of_two_equal_lines_is_twice_the_line` breaks the rule, whose floor is 70%: Every outcome that the "Expected behavior" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. — fix: Change `a_total_of_two_equal_lines_is_twice_the_line` so that the rule holds. Where the model is wrong, write `// perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own directly above it, with nothing between the two but comment lines and attributes.
 note: perch answered 2 scan(s), with 9 request(s) for $0.000234; 0 answer(s) were kept from an earlier run.
 note: at the base, perch answered 2 scan(s), with 4 request(s) for $0.000100; 0 answer(s) were kept from an earlier run.
-note: inherited from `main`: [TEST-005.outcomes] sample/outcomes.rs:35: The model is 87% sure that `a_total_of_no_lines_is_zero` breaks the rule, whose floor is 70%: Every outcome that the "Expected behavior" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. — fix: Change `a_total_of_no_lines_is_zero` so that the rule holds. Where the model is wrong, write `// perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own above it, with no blank line between.
-note: inherited from `main`: [TEST-005.outcomes] sample/test_outcomes.py:19: The model is 89% sure that `test_a_total_of_no_lines_is_zero` breaks the rule, whose floor is 70%: Every outcome that the "Expected behavior" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. — fix: Change `test_a_total_of_no_lines_is_zero` so that the rule holds. Where the model is wrong, write `# perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own above it, with no blank line between.
+note: inherited from `main`: [TEST-005.outcomes] sample/outcomes.rs:35: The model is 90% sure that `a_total_of_no_lines_is_zero` breaks the rule, whose floor is 70%: Every outcome that the "Expected behavior" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. — fix: Change `a_total_of_no_lines_is_zero` so that the rule holds. Where the model is wrong, write `// perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own directly above it, with nothing between the two but comment lines and attributes.
+note: inherited from `main`: [TEST-005.outcomes] sample/test_outcomes.py:19: The model is 87% sure that `test_a_total_of_no_lines_is_zero` breaks the rule, whose floor is 70%: Every outcome that the "Expected behavior" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. — fix: Change `test_a_total_of_no_lines_is_zero` so that the rule holds. Where the model is wrong, write `# perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own directly above it, with nothing between the two but comment lines and attributes.
 note: `TEST-005.outcomes`: asked 9, broken 2, dismissed 1, inherited 2.
 note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does not fail the run.
 === base: /p/node_modules/.bin/perch scan sample/outcomes.rs --filter type=lint --min 0 --all --json: exit 0
 {
   "run": {
-    "id": "5e675b977be7fe87",
+    "id": "d09410e7759dbe9c",
     "status": "complete",
     "target": "/v",
     "github": null,
     "root": "/v",
-    "revision": "a3735a2d00c7c7425f2d544cb9f4197db8feecb8",
+    "revision": "3c39ff884d436f89a3d1651fc3200945618d51a1",
     "model": "jev-latest",
     "paths": [
       "sample/outcomes.rs"
     ],
     "parallel": 32,
-    "scan_id": "bfda319c0be7c19b",
-    "out": "/v/.perch/runs/5e675b977be7fe87",
-    "created_at": "2026-11-20T22:25:08.095Z",
+    "scan_id": "f26c04551bd80abf",
+    "out": "/v/.perch/runs/d09410e7759dbe9c",
+    "created_at": "2026-11-20T23:24:18.800Z",
     "methods": 1,
     "to_read": 1,
     "excluded": 0,
@@ -296,7 +296,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
     "broken": [
       {
         "type": "checked",
-        "at": "2026-11-20T22:25:08.341Z",
+        "at": "2026-11-20T23:24:19.273Z",
         "id": "bd102201",
         "rule": "TEST-005.outcomes",
         "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
@@ -308,7 +308,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
         "end_line": 24,
         "text": null,
         "hash": "5c5c36ebbaeb59fc081e869d04fb0351397ce559807914097ca556b75ee411ac",
-        "revision": "a3735a2d00c7c7425f2d544cb9f4197db8feecb8",
+        "revision": "3c39ff884d436f89a3d1651fc3200945618d51a1",
         "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
         "broken": 0.08999999999999997,
         "model": "jev-1.14.0",
@@ -321,7 +321,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       },
       {
         "type": "checked",
-        "at": "2026-11-20T22:25:08.465Z",
+        "at": "2026-11-20T23:24:19.443Z",
         "id": "7e4f0ceb",
         "rule": "TEST-005.outcomes",
         "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
@@ -333,7 +333,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
         "end_line": 41,
         "text": null,
         "hash": "65a6edbe6e8af37e9205ef09adf58b115b23f3cfa3893e932a40fbd93679f863",
-        "revision": "a3735a2d00c7c7425f2d544cb9f4197db8feecb8",
+        "revision": "3c39ff884d436f89a3d1651fc3200945618d51a1",
         "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
         "broken": 0.88,
         "model": "jev-1.14.0",
@@ -613,12 +613,12 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       }
     ],
     "remaining": 0,
-    "completed_at": "2026-11-20T22:25:08.467Z"
+    "completed_at": "2026-11-20T23:24:19.449Z"
   },
   "issues": [
     {
       "type": "checked",
-      "at": "2026-11-20T22:25:08.465Z",
+      "at": "2026-11-20T23:24:19.443Z",
       "id": "7e4f0ceb",
       "rule": "TEST-005.outcomes",
       "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
@@ -630,7 +630,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       "end_line": 41,
       "text": null,
       "hash": "65a6edbe6e8af37e9205ef09adf58b115b23f3cfa3893e932a40fbd93679f863",
-      "revision": "a3735a2d00c7c7425f2d544cb9f4197db8feecb8",
+      "revision": "3c39ff884d436f89a3d1651fc3200945618d51a1",
       "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
       "broken": 0.88,
       "model": "jev-1.14.0",
@@ -643,7 +643,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
     },
     {
       "type": "checked",
-      "at": "2026-11-20T22:25:08.341Z",
+      "at": "2026-11-20T23:24:19.273Z",
       "id": "bd102201",
       "rule": "TEST-005.outcomes",
       "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
@@ -655,7 +655,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       "end_line": 24,
       "text": null,
       "hash": "5c5c36ebbaeb59fc081e869d04fb0351397ce559807914097ca556b75ee411ac",
-      "revision": "a3735a2d00c7c7425f2d544cb9f4197db8feecb8",
+      "revision": "3c39ff884d436f89a3d1651fc3200945618d51a1",
       "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
       "broken": 0.08999999999999997,
       "model": "jev-1.14.0",
@@ -679,20 +679,20 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
 === base: /p/node_modules/.bin/perch scan sample/test_outcomes.py --filter type=lint --min 0 --all --json: exit 0
 {
   "run": {
-    "id": "002b100aea3d3927",
+    "id": "f0fa223e1008e749",
     "status": "complete",
     "target": "/v",
     "github": null,
     "root": "/v",
-    "revision": "741fa03c15fda157ac62817d74fea61fdf0bc50a",
+    "revision": "8dc35566eb8cfb8cefabd05f4f8189344b2b8278",
     "model": "jev-latest",
     "paths": [
       "sample/test_outcomes.py"
     ],
     "parallel": 32,
-    "scan_id": "546f6116b78b37bc",
-    "out": "/v/.perch/runs/002b100aea3d3927",
-    "created_at": "2026-11-20T22:25:08.095Z",
+    "scan_id": "1177a05a4fa9a6f1",
+    "out": "/v/.perch/runs/f0fa223e1008e749",
+    "created_at": "2026-11-20T23:24:18.776Z",
     "methods": 0,
     "to_read": 0,
     "excluded": 0,
@@ -711,7 +711,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
     "broken": [
       {
         "type": "checked",
-        "at": "2026-11-20T22:25:08.324Z",
+        "at": "2026-11-20T23:24:19.250Z",
         "id": "bfb7f1f2",
         "rule": "TEST-005.outcomes",
         "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
@@ -723,7 +723,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
         "end_line": 16,
         "text": null,
         "hash": "4a22ec687b39f2ed47f7f7218e5f9f1e2c10b2dd7b79a0acfc74ecc6bc579b81",
-        "revision": "741fa03c15fda157ac62817d74fea61fdf0bc50a",
+        "revision": "8dc35566eb8cfb8cefabd05f4f8189344b2b8278",
         "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
         "broken": 0.06999999999999995,
         "model": "jev-1.14.0",
@@ -736,7 +736,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       },
       {
         "type": "checked",
-        "at": "2026-11-20T22:25:08.446Z",
+        "at": "2026-11-20T23:24:19.373Z",
         "id": "27da2908",
         "rule": "TEST-005.outcomes",
         "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
@@ -748,13 +748,13 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
         "end_line": 29,
         "text": null,
         "hash": "65dd400c6f461d8c33e1fcbc81ebd139e711efa67996040fd43d118845924fbe",
-        "revision": "741fa03c15fda157ac62817d74fea61fdf0bc50a",
+        "revision": "8dc35566eb8cfb8cefabd05f4f8189344b2b8278",
         "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-        "broken": 0.86,
+        "broken": 0.87,
         "model": "jev-1.14.0",
         "lint": {
           "rule": "TEST-005.outcomes",
-          "broken": 0.86,
+          "broken": 0.87,
           "text": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
           "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
         }
@@ -1028,12 +1028,12 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       }
     ],
     "remaining": 0,
-    "completed_at": "2026-11-20T22:25:08.448Z"
+    "completed_at": "2026-11-20T23:24:19.385Z"
   },
   "issues": [
     {
       "type": "checked",
-      "at": "2026-11-20T22:25:08.446Z",
+      "at": "2026-11-20T23:24:19.373Z",
       "id": "27da2908",
       "rule": "TEST-005.outcomes",
       "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
@@ -1045,20 +1045,20 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       "end_line": 29,
       "text": null,
       "hash": "65dd400c6f461d8c33e1fcbc81ebd139e711efa67996040fd43d118845924fbe",
-      "revision": "741fa03c15fda157ac62817d74fea61fdf0bc50a",
+      "revision": "8dc35566eb8cfb8cefabd05f4f8189344b2b8278",
       "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-      "broken": 0.86,
+      "broken": 0.87,
       "model": "jev-1.14.0",
       "lint": {
         "rule": "TEST-005.outcomes",
-        "broken": 0.86,
+        "broken": 0.87,
         "text": null,
         "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
       }
     },
     {
       "type": "checked",
-      "at": "2026-11-20T22:25:08.324Z",
+      "at": "2026-11-20T23:24:19.250Z",
       "id": "bfb7f1f2",
       "rule": "TEST-005.outcomes",
       "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
@@ -1070,7 +1070,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       "end_line": 16,
       "text": null,
       "hash": "4a22ec687b39f2ed47f7f7218e5f9f1e2c10b2dd7b79a0acfc74ecc6bc579b81",
-      "revision": "741fa03c15fda157ac62817d74fea61fdf0bc50a",
+      "revision": "8dc35566eb8cfb8cefabd05f4f8189344b2b8278",
       "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
       "broken": 0.06999999999999995,
       "model": "jev-1.14.0",
@@ -1094,20 +1094,20 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
 === head: /p/node_modules/.bin/perch scan sample/outcomes.rs --filter type=lint --min 0 --all --json: exit 0
 {
   "run": {
-    "id": "8bf59bb0bc8a5080",
+    "id": "485fc26c9539a616",
     "status": "complete",
     "target": "/v",
     "github": null,
     "root": "/v",
-    "revision": "c14c9f8facc0de02a7190f9a344076747e04fa91",
+    "revision": "4e75969250ec478c5923f636465331b7d0d25f1d",
     "model": "jev-latest",
     "paths": [
       "sample/outcomes.rs"
     ],
     "parallel": 32,
-    "scan_id": "824f41f04ca336d9",
-    "out": "/v/.perch/runs/8bf59bb0bc8a5080",
-    "created_at": "2026-11-20T22:25:06.763Z",
+    "scan_id": "81abbaeb650b76b4",
+    "out": "/v/.perch/runs/485fc26c9539a616",
+    "created_at": "2026-11-20T23:24:16.784Z",
     "methods": 1,
     "to_read": 1,
     "excluded": 0,
@@ -1126,7 +1126,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
     "broken": [
       {
         "type": "checked",
-        "at": "2026-11-20T22:25:07.082Z",
+        "at": "2026-11-20T23:24:17.147Z",
         "id": "bd102201",
         "rule": "TEST-005.outcomes",
         "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
@@ -1138,7 +1138,82 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
         "end_line": 24,
         "text": null,
         "hash": "5c5c36ebbaeb59fc081e869d04fb0351397ce559807914097ca556b75ee411ac",
-        "revision": "c14c9f8facc0de02a7190f9a344076747e04fa91",
+        "revision": "4e75969250ec478c5923f636465331b7d0d25f1d",
+        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
+        "broken": 0.09999999999999998,
+        "model": "jev-1.14.0",
+        "lint": {
+          "rule": "TEST-005.outcomes",
+          "broken": 0.09999999999999998,
+          "text": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
+          "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
+        }
+      },
+      {
+        "type": "checked",
+        "at": "2026-11-20T23:24:17.309Z",
+        "id": "7e4f0ceb",
+        "rule": "TEST-005.outcomes",
+        "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
+        "unit": "sample/outcomes.rs::a_total_of_no_lines_is_zero",
+        "method": null,
+        "path": "sample/outcomes.rs",
+        "name": "a_total_of_no_lines_is_zero",
+        "line": 35,
+        "end_line": 41,
+        "text": null,
+        "hash": "65a6edbe6e8af37e9205ef09adf58b115b23f3cfa3893e932a40fbd93679f863",
+        "revision": "4e75969250ec478c5923f636465331b7d0d25f1d",
+        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
+        "broken": 0.9,
+        "model": "jev-1.14.0",
+        "lint": {
+          "rule": "TEST-005.outcomes",
+          "broken": 0.9,
+          "text": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
+          "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
+        }
+      },
+      {
+        "type": "checked",
+        "at": "2026-11-20T23:24:17.367Z",
+        "id": "bd8944c0",
+        "rule": "TEST-005.outcomes",
+        "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
+        "unit": "sample/outcomes.rs::a_total_of_one_line_is_that_line",
+        "method": null,
+        "path": "sample/outcomes.rs",
+        "name": "a_total_of_one_line_is_that_line",
+        "line": 50,
+        "end_line": 58,
+        "text": null,
+        "hash": "a68688264b70f36d3f8868a85febd510a5280d0827272c0f546e97ea952083e6",
+        "revision": "4e75969250ec478c5923f636465331b7d0d25f1d",
+        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
+        "broken": 0.86,
+        "model": "jev-1.14.0",
+        "lint": {
+          "rule": "TEST-005.outcomes",
+          "broken": 0.86,
+          "text": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
+          "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
+        }
+      },
+      {
+        "type": "checked",
+        "at": "2026-11-20T23:24:17.314Z",
+        "id": "6ada6351",
+        "rule": "TEST-005.outcomes",
+        "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
+        "unit": "sample/outcomes.rs::a_total_does_not_depend_on_the_order_of_the_lines",
+        "method": null,
+        "path": "sample/outcomes.rs",
+        "name": "a_total_does_not_depend_on_the_order_of_the_lines",
+        "line": 68,
+        "end_line": 74,
+        "text": null,
+        "hash": "fcb5de2cebfeb0163f107317ec71837c49c576181a5e9f3753b1bb7754ccf9a3",
+        "revision": "4e75969250ec478c5923f636465331b7d0d25f1d",
         "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
         "broken": 0.07999999999999996,
         "model": "jev-1.14.0",
@@ -1151,82 +1226,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       },
       {
         "type": "checked",
-        "at": "2026-11-20T22:25:07.269Z",
-        "id": "7e4f0ceb",
-        "rule": "TEST-005.outcomes",
-        "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
-        "unit": "sample/outcomes.rs::a_total_of_no_lines_is_zero",
-        "method": null,
-        "path": "sample/outcomes.rs",
-        "name": "a_total_of_no_lines_is_zero",
-        "line": 35,
-        "end_line": 41,
-        "text": null,
-        "hash": "65a6edbe6e8af37e9205ef09adf58b115b23f3cfa3893e932a40fbd93679f863",
-        "revision": "c14c9f8facc0de02a7190f9a344076747e04fa91",
-        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-        "broken": 0.87,
-        "model": "jev-1.14.0",
-        "lint": {
-          "rule": "TEST-005.outcomes",
-          "broken": 0.87,
-          "text": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-          "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
-        }
-      },
-      {
-        "type": "checked",
-        "at": "2026-11-20T22:25:07.264Z",
-        "id": "bd8944c0",
-        "rule": "TEST-005.outcomes",
-        "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
-        "unit": "sample/outcomes.rs::a_total_of_one_line_is_that_line",
-        "method": null,
-        "path": "sample/outcomes.rs",
-        "name": "a_total_of_one_line_is_that_line",
-        "line": 50,
-        "end_line": 58,
-        "text": null,
-        "hash": "a68688264b70f36d3f8868a85febd510a5280d0827272c0f546e97ea952083e6",
-        "revision": "c14c9f8facc0de02a7190f9a344076747e04fa91",
-        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-        "broken": 0.85,
-        "model": "jev-1.14.0",
-        "lint": {
-          "rule": "TEST-005.outcomes",
-          "broken": 0.85,
-          "text": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-          "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
-        }
-      },
-      {
-        "type": "checked",
-        "at": "2026-11-20T22:25:07.270Z",
-        "id": "6ada6351",
-        "rule": "TEST-005.outcomes",
-        "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
-        "unit": "sample/outcomes.rs::a_total_does_not_depend_on_the_order_of_the_lines",
-        "method": null,
-        "path": "sample/outcomes.rs",
-        "name": "a_total_does_not_depend_on_the_order_of_the_lines",
-        "line": 68,
-        "end_line": 74,
-        "text": null,
-        "hash": "fcb5de2cebfeb0163f107317ec71837c49c576181a5e9f3753b1bb7754ccf9a3",
-        "revision": "c14c9f8facc0de02a7190f9a344076747e04fa91",
-        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-        "broken": 0.08999999999999997,
-        "model": "jev-1.14.0",
-        "lint": {
-          "rule": "TEST-005.outcomes",
-          "broken": 0.08999999999999997,
-          "text": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-          "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
-        }
-      },
-      {
-        "type": "checked",
-        "at": "2026-11-20T22:25:07.264Z",
+        "at": "2026-11-20T23:24:17.308Z",
         "id": "eebd3d43",
         "rule": "TEST-005.outcomes",
         "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
@@ -1238,13 +1238,13 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
         "end_line": 90,
         "text": null,
         "hash": "887484052bea9ecf7f84ee4aee6ce05b9e5f12ddf077407e8067158e83eca4e3",
-        "revision": "c14c9f8facc0de02a7190f9a344076747e04fa91",
+        "revision": "4e75969250ec478c5923f636465331b7d0d25f1d",
         "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-        "broken": 0.86,
+        "broken": 0.87,
         "model": "jev-1.14.0",
         "lint": {
           "rule": "TEST-005.outcomes",
-          "broken": 0.86,
+          "broken": 0.87,
           "text": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
           "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
         }
@@ -1518,12 +1518,12 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       }
     ],
     "remaining": 0,
-    "completed_at": "2026-11-20T22:25:07.326Z"
+    "completed_at": "2026-11-20T23:24:17.373Z"
   },
   "issues": [
     {
       "type": "checked",
-      "at": "2026-11-20T22:25:07.269Z",
+      "at": "2026-11-20T23:24:17.309Z",
       "id": "7e4f0ceb",
       "rule": "TEST-005.outcomes",
       "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
@@ -1535,7 +1535,32 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       "end_line": 41,
       "text": null,
       "hash": "65a6edbe6e8af37e9205ef09adf58b115b23f3cfa3893e932a40fbd93679f863",
-      "revision": "c14c9f8facc0de02a7190f9a344076747e04fa91",
+      "revision": "4e75969250ec478c5923f636465331b7d0d25f1d",
+      "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
+      "broken": 0.9,
+      "model": "jev-1.14.0",
+      "lint": {
+        "rule": "TEST-005.outcomes",
+        "broken": 0.9,
+        "text": null,
+        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
+      }
+    },
+    {
+      "type": "checked",
+      "at": "2026-11-20T23:24:17.308Z",
+      "id": "eebd3d43",
+      "rule": "TEST-005.outcomes",
+      "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
+      "unit": "sample/outcomes.rs::a_total_of_two_equal_lines_is_twice_the_line",
+      "method": null,
+      "path": "sample/outcomes.rs",
+      "name": "a_total_of_two_equal_lines_is_twice_the_line",
+      "line": 84,
+      "end_line": 90,
+      "text": null,
+      "hash": "887484052bea9ecf7f84ee4aee6ce05b9e5f12ddf077407e8067158e83eca4e3",
+      "revision": "4e75969250ec478c5923f636465331b7d0d25f1d",
       "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
       "broken": 0.87,
       "model": "jev-1.14.0",
@@ -1548,19 +1573,19 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
     },
     {
       "type": "checked",
-      "at": "2026-11-20T22:25:07.264Z",
-      "id": "eebd3d43",
+      "at": "2026-11-20T23:24:17.367Z",
+      "id": "bd8944c0",
       "rule": "TEST-005.outcomes",
       "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
-      "unit": "sample/outcomes.rs::a_total_of_two_equal_lines_is_twice_the_line",
+      "unit": "sample/outcomes.rs::a_total_of_one_line_is_that_line",
       "method": null,
       "path": "sample/outcomes.rs",
-      "name": "a_total_of_two_equal_lines_is_twice_the_line",
-      "line": 84,
-      "end_line": 90,
+      "name": "a_total_of_one_line_is_that_line",
+      "line": 50,
+      "end_line": 58,
       "text": null,
-      "hash": "887484052bea9ecf7f84ee4aee6ce05b9e5f12ddf077407e8067158e83eca4e3",
-      "revision": "c14c9f8facc0de02a7190f9a344076747e04fa91",
+      "hash": "a68688264b70f36d3f8868a85febd510a5280d0827272c0f546e97ea952083e6",
+      "revision": "4e75969250ec478c5923f636465331b7d0d25f1d",
       "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
       "broken": 0.86,
       "model": "jev-1.14.0",
@@ -1573,57 +1598,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
     },
     {
       "type": "checked",
-      "at": "2026-11-20T22:25:07.264Z",
-      "id": "bd8944c0",
-      "rule": "TEST-005.outcomes",
-      "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
-      "unit": "sample/outcomes.rs::a_total_of_one_line_is_that_line",
-      "method": null,
-      "path": "sample/outcomes.rs",
-      "name": "a_total_of_one_line_is_that_line",
-      "line": 50,
-      "end_line": 58,
-      "text": null,
-      "hash": "a68688264b70f36d3f8868a85febd510a5280d0827272c0f546e97ea952083e6",
-      "revision": "c14c9f8facc0de02a7190f9a344076747e04fa91",
-      "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-      "broken": 0.85,
-      "model": "jev-1.14.0",
-      "lint": {
-        "rule": "TEST-005.outcomes",
-        "broken": 0.85,
-        "text": null,
-        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
-      }
-    },
-    {
-      "type": "checked",
-      "at": "2026-11-20T22:25:07.270Z",
-      "id": "6ada6351",
-      "rule": "TEST-005.outcomes",
-      "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
-      "unit": "sample/outcomes.rs::a_total_does_not_depend_on_the_order_of_the_lines",
-      "method": null,
-      "path": "sample/outcomes.rs",
-      "name": "a_total_does_not_depend_on_the_order_of_the_lines",
-      "line": 68,
-      "end_line": 74,
-      "text": null,
-      "hash": "fcb5de2cebfeb0163f107317ec71837c49c576181a5e9f3753b1bb7754ccf9a3",
-      "revision": "c14c9f8facc0de02a7190f9a344076747e04fa91",
-      "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-      "broken": 0.08999999999999997,
-      "model": "jev-1.14.0",
-      "lint": {
-        "rule": "TEST-005.outcomes",
-        "broken": 0.08999999999999997,
-        "text": null,
-        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
-      }
-    },
-    {
-      "type": "checked",
-      "at": "2026-11-20T22:25:07.082Z",
+      "at": "2026-11-20T23:24:17.147Z",
       "id": "bd102201",
       "rule": "TEST-005.outcomes",
       "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
@@ -1635,7 +1610,32 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       "end_line": 24,
       "text": null,
       "hash": "5c5c36ebbaeb59fc081e869d04fb0351397ce559807914097ca556b75ee411ac",
-      "revision": "c14c9f8facc0de02a7190f9a344076747e04fa91",
+      "revision": "4e75969250ec478c5923f636465331b7d0d25f1d",
+      "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
+      "broken": 0.09999999999999998,
+      "model": "jev-1.14.0",
+      "lint": {
+        "rule": "TEST-005.outcomes",
+        "broken": 0.09999999999999998,
+        "text": null,
+        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
+      }
+    },
+    {
+      "type": "checked",
+      "at": "2026-11-20T23:24:17.314Z",
+      "id": "6ada6351",
+      "rule": "TEST-005.outcomes",
+      "rule_hash": "eeebc850682c9e3fb87fd1a571db630dacd38d9999ce3e10123541670c84df0a",
+      "unit": "sample/outcomes.rs::a_total_does_not_depend_on_the_order_of_the_lines",
+      "method": null,
+      "path": "sample/outcomes.rs",
+      "name": "a_total_does_not_depend_on_the_order_of_the_lines",
+      "line": 68,
+      "end_line": 74,
+      "text": null,
+      "hash": "fcb5de2cebfeb0163f107317ec71837c49c576181a5e9f3753b1bb7754ccf9a3",
+      "revision": "4e75969250ec478c5923f636465331b7d0d25f1d",
       "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
       "broken": 0.07999999999999996,
       "model": "jev-1.14.0",
@@ -1659,20 +1659,20 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
 === head: /p/node_modules/.bin/perch scan sample/test_outcomes.py --filter type=lint --min 0 --all --json: exit 0
 {
   "run": {
-    "id": "5965039f8761e6ca",
+    "id": "3152192013570829",
     "status": "complete",
     "target": "/v",
     "github": null,
     "root": "/v",
-    "revision": "da524392f72fd97b2f824185be5479fd62eb6089",
+    "revision": "aa2bb470a023581e6fa6658fdd13b972f032ef78",
     "model": "jev-latest",
     "paths": [
       "sample/test_outcomes.py"
     ],
     "parallel": 32,
-    "scan_id": "508c1beacfbdc474",
-    "out": "/v/.perch/runs/5965039f8761e6ca",
-    "created_at": "2026-11-20T22:25:06.771Z",
+    "scan_id": "2534b141b10dda53",
+    "out": "/v/.perch/runs/3152192013570829",
+    "created_at": "2026-11-20T23:24:16.786Z",
     "methods": 0,
     "to_read": 0,
     "excluded": 0,
@@ -1691,7 +1691,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
     "broken": [
       {
         "type": "checked",
-        "at": "2026-11-20T22:25:07.059Z",
+        "at": "2026-11-20T23:24:17.138Z",
         "id": "bfb7f1f2",
         "rule": "TEST-005.outcomes",
         "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
@@ -1703,20 +1703,20 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
         "end_line": 16,
         "text": null,
         "hash": "4a22ec687b39f2ed47f7f7218e5f9f1e2c10b2dd7b79a0acfc74ecc6bc579b81",
-        "revision": "da524392f72fd97b2f824185be5479fd62eb6089",
+        "revision": "aa2bb470a023581e6fa6658fdd13b972f032ef78",
         "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-        "broken": 0.10999999999999999,
+        "broken": 0.08999999999999997,
         "model": "jev-1.14.0",
         "lint": {
           "rule": "TEST-005.outcomes",
-          "broken": 0.10999999999999999,
+          "broken": 0.08999999999999997,
           "text": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
           "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
         }
       },
       {
         "type": "checked",
-        "at": "2026-11-20T22:25:07.246Z",
+        "at": "2026-11-20T23:24:17.278Z",
         "id": "27da2908",
         "rule": "TEST-005.outcomes",
         "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
@@ -1728,32 +1728,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
         "end_line": 29,
         "text": null,
         "hash": "65dd400c6f461d8c33e1fcbc81ebd139e711efa67996040fd43d118845924fbe",
-        "revision": "da524392f72fd97b2f824185be5479fd62eb6089",
-        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-        "broken": 0.89,
-        "model": "jev-1.14.0",
-        "lint": {
-          "rule": "TEST-005.outcomes",
-          "broken": 0.89,
-          "text": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-          "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
-        }
-      },
-      {
-        "type": "checked",
-        "at": "2026-11-20T22:25:07.255Z",
-        "id": "5a06585d",
-        "rule": "TEST-005.outcomes",
-        "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
-        "unit": "sample/test_outcomes.py::test_a_total_of_one_line_is_that_line",
-        "method": null,
-        "path": "sample/test_outcomes.py",
-        "name": "test_a_total_of_one_line_is_that_line",
-        "line": 32,
-        "end_line": 44,
-        "text": null,
-        "hash": "06741d2a81678796ffa54182d6a29456d0cd2d4aa617cfe9ad2a6c5a0561ad39",
-        "revision": "da524392f72fd97b2f824185be5479fd62eb6089",
+        "revision": "aa2bb470a023581e6fa6658fdd13b972f032ef78",
         "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
         "broken": 0.87,
         "model": "jev-1.14.0",
@@ -1766,7 +1741,32 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       },
       {
         "type": "checked",
-        "at": "2026-11-20T22:25:07.264Z",
+        "at": "2026-11-20T23:24:17.308Z",
+        "id": "5a06585d",
+        "rule": "TEST-005.outcomes",
+        "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
+        "unit": "sample/test_outcomes.py::test_a_total_of_one_line_is_that_line",
+        "method": null,
+        "path": "sample/test_outcomes.py",
+        "name": "test_a_total_of_one_line_is_that_line",
+        "line": 32,
+        "end_line": 44,
+        "text": null,
+        "hash": "06741d2a81678796ffa54182d6a29456d0cd2d4aa617cfe9ad2a6c5a0561ad39",
+        "revision": "aa2bb470a023581e6fa6658fdd13b972f032ef78",
+        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
+        "broken": 0.86,
+        "model": "jev-1.14.0",
+        "lint": {
+          "rule": "TEST-005.outcomes",
+          "broken": 0.86,
+          "text": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
+          "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
+        }
+      },
+      {
+        "type": "checked",
+        "at": "2026-11-20T23:24:17.306Z",
         "id": "18b969ae",
         "rule": "TEST-005.outcomes",
         "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
@@ -1778,13 +1778,13 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
         "end_line": 57,
         "text": null,
         "hash": "27c3f3ee6fe49c950d41667cb73a98b2b6a1cc82684cebb264922d1bd6fab935",
-        "revision": "da524392f72fd97b2f824185be5479fd62eb6089",
+        "revision": "aa2bb470a023581e6fa6658fdd13b972f032ef78",
         "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-        "broken": 0.06999999999999995,
+        "broken": 0.07999999999999996,
         "model": "jev-1.14.0",
         "lint": {
           "rule": "TEST-005.outcomes",
-          "broken": 0.06999999999999995,
+          "broken": 0.07999999999999996,
           "text": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
           "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
         }
@@ -2058,12 +2058,12 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       }
     ],
     "remaining": 0,
-    "completed_at": "2026-11-20T22:25:07.325Z"
+    "completed_at": "2026-11-20T23:24:17.326Z"
   },
   "issues": [
     {
       "type": "checked",
-      "at": "2026-11-20T22:25:07.246Z",
+      "at": "2026-11-20T23:24:17.278Z",
       "id": "27da2908",
       "rule": "TEST-005.outcomes",
       "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
@@ -2075,32 +2075,7 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       "end_line": 29,
       "text": null,
       "hash": "65dd400c6f461d8c33e1fcbc81ebd139e711efa67996040fd43d118845924fbe",
-      "revision": "da524392f72fd97b2f824185be5479fd62eb6089",
-      "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-      "broken": 0.89,
-      "model": "jev-1.14.0",
-      "lint": {
-        "rule": "TEST-005.outcomes",
-        "broken": 0.89,
-        "text": null,
-        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
-      }
-    },
-    {
-      "type": "checked",
-      "at": "2026-11-20T22:25:07.255Z",
-      "id": "5a06585d",
-      "rule": "TEST-005.outcomes",
-      "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
-      "unit": "sample/test_outcomes.py::test_a_total_of_one_line_is_that_line",
-      "method": null,
-      "path": "sample/test_outcomes.py",
-      "name": "test_a_total_of_one_line_is_that_line",
-      "line": 32,
-      "end_line": 44,
-      "text": null,
-      "hash": "06741d2a81678796ffa54182d6a29456d0cd2d4aa617cfe9ad2a6c5a0561ad39",
-      "revision": "da524392f72fd97b2f824185be5479fd62eb6089",
+      "revision": "aa2bb470a023581e6fa6658fdd13b972f032ef78",
       "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
       "broken": 0.87,
       "model": "jev-1.14.0",
@@ -2113,7 +2088,32 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
     },
     {
       "type": "checked",
-      "at": "2026-11-20T22:25:07.059Z",
+      "at": "2026-11-20T23:24:17.308Z",
+      "id": "5a06585d",
+      "rule": "TEST-005.outcomes",
+      "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
+      "unit": "sample/test_outcomes.py::test_a_total_of_one_line_is_that_line",
+      "method": null,
+      "path": "sample/test_outcomes.py",
+      "name": "test_a_total_of_one_line_is_that_line",
+      "line": 32,
+      "end_line": 44,
+      "text": null,
+      "hash": "06741d2a81678796ffa54182d6a29456d0cd2d4aa617cfe9ad2a6c5a0561ad39",
+      "revision": "aa2bb470a023581e6fa6658fdd13b972f032ef78",
+      "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
+      "broken": 0.86,
+      "model": "jev-1.14.0",
+      "lint": {
+        "rule": "TEST-005.outcomes",
+        "broken": 0.86,
+        "text": null,
+        "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
+      }
+    },
+    {
+      "type": "checked",
+      "at": "2026-11-20T23:24:17.138Z",
       "id": "bfb7f1f2",
       "rule": "TEST-005.outcomes",
       "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
@@ -2125,20 +2125,20 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       "end_line": 16,
       "text": null,
       "hash": "4a22ec687b39f2ed47f7f7218e5f9f1e2c10b2dd7b79a0acfc74ecc6bc579b81",
-      "revision": "da524392f72fd97b2f824185be5479fd62eb6089",
+      "revision": "aa2bb470a023581e6fa6658fdd13b972f032ef78",
       "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-      "broken": 0.10999999999999999,
+      "broken": 0.08999999999999997,
       "model": "jev-1.14.0",
       "lint": {
         "rule": "TEST-005.outcomes",
-        "broken": 0.10999999999999999,
+        "broken": 0.08999999999999997,
         "text": null,
         "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
       }
     },
     {
       "type": "checked",
-      "at": "2026-11-20T22:25:07.264Z",
+      "at": "2026-11-20T23:24:17.306Z",
       "id": "18b969ae",
       "rule": "TEST-005.outcomes",
       "rule_hash": "da255c7c21349b959fa33e0a53f655f8fba60a4a3b1cea452af00ce00446ea62",
@@ -2150,13 +2150,13 @@ note: `IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does 
       "end_line": 57,
       "text": null,
       "hash": "27c3f3ee6fe49c950d41667cb73a98b2b6a1cc82684cebb264922d1bd6fab935",
-      "revision": "da524392f72fd97b2f824185be5479fd62eb6089",
+      "revision": "aa2bb470a023581e6fa6658fdd13b972f032ef78",
       "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule.",
-      "broken": 0.06999999999999995,
+      "broken": 0.07999999999999996,
       "model": "jev-1.14.0",
       "lint": {
         "rule": "TEST-005.outcomes",
-        "broken": 0.06999999999999995,
+        "broken": 0.07999999999999996,
         "text": null,
         "said": "Every outcome that the \"Expected behavior\" list in this test's doc comment or docstring names is checked by an assertion in the test's body, and every assertion in the body checks an outcome that the list names. The test breaks this rule when the list names an outcome that no assertion checks, or when the body asserts something that no item of the list names. A test whose doc has no \"Expected behavior\" list keeps this rule."
       }

@@ -446,6 +446,10 @@ impl System for Fake {
     fn is_link(&self, path: &Path) -> bool {
         self.links.iter().any(|link| link == path)
     }
+
+    fn remove_folder(&self, path: &Path) -> Result<(), String> {
+        self.remove(path)
+    }
 }
 
 /// What one run printed, and how it ended.

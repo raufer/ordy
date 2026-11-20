@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A case that the measurement could not measure is a finding, and never
+//! a pass.
+
+use xtask::finding::Exit;
+
+use super::{TWO, measuring, sampled};
+use crate::fake::exits;
+use crate::semantic::far::{RULE, ran, report};
+
+/// What every finding of a case that cannot be asked tells the reader.
+const MEND: &str =
+    "— fix: Correct the case's `rule` or its `target`, so that the rule reads the target.";
+
+/// The first stand-in case, with `from` in it made `to`.
+fn case(from: &str, to: &str) -> String {
+    let first = TWO.split("\n\n").next().unwrap_or_default();
+    format!("{}\n", first.replace(from, to))
+}
+
+/// A quiet case whose unit was given no answer is not measured.
+///
+/// Scenario: a case expects the rule to stay quiet on a test named
+/// `absent`, and the scan of the case's file lists two tests of other
+/// names.
+///
+/// Expected behavior:
+/// - one finding of `semantic` is printed at the case's line: the rule
+///   gave no answer for the target, so the case is not measured, with how
+///   many units perch read and listed;
+/// - the exit is 1: a case that was not measured does not pass as quiet.
+#[test]
+fn a_quiet_case_whose_unit_was_given_no_answer_is_not_measured() {
+    let quiet = case("::hollow", "::absent").replace("\"fire\"", "\"quiet\"");
+    let far = measuring(RULE, &quiet).scanning("The sample.", sampled(0.12, 0.86));
+
+    let run = ran("semantic --calibrate", &far);
+
+    assert_eq!(
+        run.out,
+        [format!(
+            "[semantic] .perch/rules/cases.toml:1: The rule `TEST-005.outcomes` gave no answer for `crates/a/src/lib.rs::absent`, so the case is not measured: perch read 2 unit(s) of `crates/a/src/lib.rs`, and listed 2. {MEND}"
+        )]
+    );
+    assert_eq!(run.exit, Exit::Findings);
+}
+
+/// A case whose target does not fit its rule is a finding.
+///
+/// Scenario: the members are two cases. The first, of the stand-in rule,
+/// which is asked of each test, names a file and no unit. The second, of a
+/// rule of whole files, names a unit in the file. Each file is scanned and
+/// answered.
+///
+/// Expected behavior:
+/// - the first prints one finding at the case's line, that the target
+///   names no unit and the rule is asked of each test;
+/// - the second prints one, that the target names a unit and the rule is
+///   asked of whole files;
+/// - each exits 1.
+#[test]
+fn a_case_whose_target_does_not_fit_its_rule_is_a_finding() {
+    let whole = "- name: LAYER-API\n  each: file\n  min: 70\n  gate: false\n  ensure: A face adapts and never decides.\n";
+    let of_a_file = exits(
+        0,
+        &report(
+            "crates/a/src/lib.rs",
+            &[("LAYER-API", 1, &[("crates/a/src/lib.rs", 1, 0.2)])],
+        ),
+    );
+    let no_unit =
+        measuring(RULE, &case("::hollow", "")).scanning("The sample.", sampled(0.12, 0.86));
+    let a_unit = measuring(whole, &case("TEST-005.outcomes", "LAYER-API"))
+        .scanning("The sample.", of_a_file);
+
+    let (first, second) = (
+        ran("semantic --calibrate", &no_unit),
+        ran("semantic --calibrate", &a_unit),
+    );
+
+    assert_eq!(
+        first.out,
+        [format!(
+            "[semantic] .perch/rules/cases.toml:1: The case's target names no unit, and the rule `TEST-005.outcomes` is asked of each test: the target is `<file>::<unit>`. {MEND}"
+        )]
+    );
+    assert_eq!(
+        second.out,
+        [format!(
+            "[semantic] .perch/rules/cases.toml:1: The case's target names a unit, and the rule `LAYER-API` is asked of whole files. {MEND}"
+        )]
+    );
+    assert_eq!((first.exit, second.exit), (Exit::Findings, Exit::Findings));
+}
+
+/// A case of a rule that cannot be put to its target is a finding.
+///
+/// Scenario: two rules of tests have a case each on the same file: the
+/// stand-in rule, and `DOC-RULE`, which sends the nearest `NOTES.md`, of
+/// which no folder above the file holds one. The file is scanned under the
+/// stand-in rule, and its test answers as its case expects.
+///
+/// Expected behavior:
+/// - one finding of `semantic` is printed, at the line of the case of
+///   `DOC-RULE`, line 7: the rule has no document for the file, so the case
+///   cannot be asked;
+/// - the exit is 1: the case is not dropped in silence.
+#[test]
+fn a_case_of_a_rule_that_cannot_be_put_to_its_target_is_a_finding() {
+    let documented = RULE
+        .replace("TEST-005.outcomes", "DOC-RULE")
+        .replace("  each: test\n", "  each: test\n  context: NOTES.md\n");
+    let cases = format!(
+        "{}\n{}",
+        case("", ""),
+        case("TEST-005.outcomes", "DOC-RULE")
+    );
+    let far = measuring(&format!("{RULE}{documented}"), &cases)
+        .scanning("The sample.", sampled(0.12, 0.86));
+
+    let run = ran("semantic --calibrate", &far);
+
+    assert_eq!(
+        run.out,
+        [format!(
+            "[semantic] .perch/rules/cases.toml:7: The rule `DOC-RULE` has no document for `crates/a/src/lib.rs`, so the case cannot be asked. {MEND}"
+        )]
+    );
+    assert_eq!(run.exit, Exit::Findings);
+}

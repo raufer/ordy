@@ -37,11 +37,11 @@ pub fn finding(question: &Question<'_>, rule: &Rule, answer: &Answer) -> Finding
     let (subject, place) = match rule.each {
         Each::File => (
             "this file".to_owned(),
-            "among the file's opening lines, before its first blank line",
+            "among the comment lines that open the file",
         ),
         Each::Method | Each::Test => (
             format!("`{}`", answer.unit),
-            "above it, with no blank line between",
+            "directly above it, with nothing between the two but comment lines and attributes",
         ),
     };
     Finding::new(

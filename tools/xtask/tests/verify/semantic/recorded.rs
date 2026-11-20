@@ -37,12 +37,12 @@ fn section(case: &str, title: &str) -> String {
 ///
 /// Expected behavior:
 /// - the rules that the tool writes into its view are the recorded view's,
-///   byte for byte, and so are the file and the document;
+///   byte for byte, and so are the attributes, the file and the document;
 /// - the command that the tool starts ends with the recorded command, the
 ///   install's folder in the place of `/p`;
 /// - two findings are printed: the file, on line 1, under the rule of
-///   files, which the model gave 74%; and the second test, on line 35,
-///   under the rule of tests, at 87%;
+///   files, which the model gave 78%; and the second test, on line 35,
+///   under the rule of tests, at 83%;
 /// - the first test, at 14%, is no finding;
 /// - the exit is 1.
 #[test]
@@ -72,6 +72,10 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
         far.wrote(".perch/rules/asked.yaml").as_deref(),
         Some(section(case, "file .perch/rules/asked.yaml").as_str())
     );
+    assert_eq!(
+        far.wrote(".gitattributes").as_deref(),
+        Some(section(case, "file .gitattributes").as_str())
+    );
     assert_eq!(far.wrote("sample/totals.rs"), Some(code));
     assert_eq!(far.wrote("sample/AGENTS.md"), Some(hub));
     let started = far.fake.lines(" scan ");
@@ -86,10 +90,10 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
             "[TEST-005.outcomes] sample/totals.rs:35",
         ]
     );
-    assert!(run.out[0].contains("The model is 74% sure that this file breaks the rule"));
+    assert!(run.out[0].contains("The model is 78% sure that this file breaks the rule"));
     assert!(
         run.out[1]
-            .contains("The model is 87% sure that `a_total_of_no_lines_is_zero` breaks the rule")
+            .contains("The model is 83% sure that `a_total_of_no_lines_is_zero` breaks the rule")
     );
     assert_eq!(run.exit, Exit::Findings);
 }
@@ -107,13 +111,13 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
 ///
 /// Expected behavior:
 /// - standard output holds the two lines that the real run printed: the
-///   test that the change added to each file, in Rust at 85% and in Python
-///   at 87%;
+///   test that the change added to each file, in Rust at 86% and in Python
+///   at 86%;
 /// - the exit is 0, the real run's;
 /// - every note after the first, which names the commit, is the real
-///   run's: the test under the dismissal, at 86%; what the scans of the
+///   run's: the test under the dismissal, at 87%; what the scans of the
 ///   head and of the base cost; the two tests inherited from the base, at
-///   87% and at 89%; the rule's counts, asked 9, broken 2, dismissed 1,
+///   90% and at 87%; the rule's counts, asked 9, broken 2, dismissed 1,
 ///   inherited 2; and that the run reports what the model found.
 #[test]
 fn a_real_run_on_a_planted_change_is_replayed_and_prints_what_it_printed() {

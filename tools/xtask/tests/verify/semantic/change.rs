@@ -7,6 +7,11 @@ use xtask::finding::Exit;
 use crate::fake::{Fake, exits, heads};
 use crate::semantic::far::{FINDING, Far, HEAD, PATH, RULE, RULES, notes, planted, ran, report};
 
+mod dismissals;
+mod edited;
+mod inherited;
+mod unasked;
+
 /// The head with a line above its test: `planted` is then on line 5.
 fn marked(line: &str) -> String {
     HEAD.replace("#[test]", &format!("{line}\n#[test]"))
@@ -140,7 +145,7 @@ fn a_dismissal_with_a_reason_takes_its_unit_away_and_is_counted() {
 /// - the second prints one finding on line 3, that the dismissal stands
 ///   where the rule does not fire;
 /// - the third prints one finding on line 3, that the dismissal names no
-///   rule that is asked there;
+///   rule that the file is put to;
 /// - each exits 1.
 #[test]
 fn a_dismissal_that_dismisses_nothing_is_a_finding_of_the_command_s_own() {
@@ -167,7 +172,7 @@ fn a_dismissal_that_dismisses_nothing_is_a_finding_of_the_command_s_own() {
         (
             "// perch: ignore[NO-SUCH-RULE] -- a rule that was renamed",
             0.20,
-            vec!["[semantic] crates/a/src/lib.rs:3: The dismissal names `NO-SUCH-RULE`, which is no rule that is asked there. — fix: Name a rule of `.perch/rules/` that covers what the line stands above, or remove the line.".to_owned()],
+            vec!["[semantic] crates/a/src/lib.rs:3: The dismissal names `NO-SUCH-RULE`, which is no rule that the file is put to. — fix: Name a rule of `.perch/rules/` that covers the file, or remove the line.".to_owned()],
         ),
     ];
     for (line, sure, printed) in members {
@@ -253,7 +258,7 @@ fn a_rule_put_to_more_than_400_units_in_one_run_is_a_finding() {
 ///
 /// Expected behavior:
 /// - the exit is 0, and nothing is printed;
-/// - the note counts 4 paths, and 1 file put to a rule: the document,
+/// - a note counts 4 paths, and 1 file put to a rule: the document,
 ///   which the second rule covers;
 /// - one scan is started, of the document.
 #[test]
@@ -276,11 +281,12 @@ fn a_deleted_path_an_uncovered_path_and_a_spared_folder_are_put_to_no_rule() {
     let run = ran("semantic", &far);
 
     assert_eq!((run.exit, run.out.len()), (Exit::Clean, 0));
-    assert_eq!(
-        notes(&run).first().copied(),
-        Some(
-            "the change against `main`, from `0123456789ab`, holds 4 path(s), and puts 1 file(s) to a rule."
-        )
+    let notes = notes(&run);
+    assert!(
+        notes.contains(
+            &"the change against `main`, from `0123456789ab`, holds 4 path(s), and puts 1 file(s) to a rule."
+        ),
+        "{notes:?}"
     );
     assert_eq!(
         far.fake.lines(" scan "),
@@ -361,7 +367,7 @@ fn a_rule_stated_in_two_files_is_a_finding() {
 ///
 /// Scenario: the members are two rules over a change's one file: one
 /// sends `docs/guide.md`, a path from the root where no file is; the other
-/// sends `AGENTS.md`, a file's name, and no folder above the file holds
+/// sends `NOTES.md`, a file's name, and no folder above the file holds
 /// one. The run enforces.
 ///
 /// Expected behavior:
@@ -372,11 +378,11 @@ fn a_rule_stated_in_two_files_is_a_finding() {
 #[test]
 fn a_named_document_that_is_not_there_is_a_finding() {
     let named = RULE.replace("  each: test\n", "  each: test\n  context: docs/guide.md\n");
-    let nearest = RULE.replace("  each: test\n", "  each: test\n  context: AGENTS.md\n");
+    let nearest = RULE.replace("  each: test\n", "  each: test\n  context: NOTES.md\n");
     let members = [
         (
             named,
-            vec!["[semantic] .perch/rules/tests.yaml:1: The rule `TEST-005.outcomes` sends the document `docs/guide.md` with each unit, and no such file is in the tree. — fix: Set the rule's `context` to a path from the root that is there, or to a file's name.".to_owned()],
+            vec!["[semantic] .perch/rules/tests.yaml:1: The rule `TEST-005.outcomes` sends the document `docs/guide.md` with each unit, and no such file is in the tree. — fix: Set the rule's `context` to a path from the root that is a file of the tree, or to a file's name.".to_owned()],
             Exit::Findings,
         ),
         (nearest, Vec::new(), Exit::Clean),

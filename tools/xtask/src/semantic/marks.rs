@@ -3,14 +3,20 @@
 //! same after `#` in Python.
 //!
 //! A dismissal is a comment line of its own, read from the file's text. It
-//! stands above its unit with no blank line between: in the unbroken run of
-//! lines that ends on the line before the unit's, its doc comment and its
-//! attributes among them. A dismissal of a rule that is asked of whole
-//! files stands in the file's opening run of lines, before its first blank
-//! line.
+//! stands directly above its unit: nothing is between the two but comment
+//! lines and attributes, each on one line ([`above`]). So a dismissal
+//! reaches one unit alone, and never past a blank line, a line of code or
+//! the body of the unit before. A dismissal of a rule that is asked of
+//! whole files stands among the comment lines that open the file
+//! ([`opening`]).
 //!
 //! The reason is what follows ` -- `. A dismissal without one dismisses
-//! nothing; [`super::dismiss`] says what each becomes.
+//! nothing; [`super::dismiss`] says what each becomes, and reads every one
+//! that a file holds ([`all`]).
+//!
+//! The lines are read as text: a line of a string that reads as a comment
+//! line is taken for one, until the reader of syntax says which lines are
+//! comments.
 
 /// What opens a dismissal, after the comment's own sign.
 const OPENS: &str = "perch: ignore[";
@@ -46,31 +52,56 @@ fn mark(line: &str, number: u32) -> Option<Mark> {
     })
 }
 
-/// Returns the dismissals above the unit at `line` of `text`: those of the
-/// unbroken run of lines that ends on the line before it.
+/// Whether `line` may stand between a dismissal and its unit: a comment
+/// line, or an attribute or a decorator that opens the line.
+fn heads(line: &str) -> bool {
+    let line = line.trim_start();
+    line.starts_with("//") || line.starts_with('#') || line.starts_with('@')
+}
+
+/// Returns the dismissals that stand directly above the unit at `line` of
+/// `text`: those of the unbroken run of comment lines and attributes that
+/// ends on the line before the unit's own. A unit that is placed at its
+/// first attribute is read alike: the run is followed down to the unit's
+/// own line first.
 #[must_use]
 pub fn above(text: &str, line: u32) -> Vec<Mark> {
     let lines: Vec<&str> = text.lines().collect();
-    let before = usize::try_from(line.saturating_sub(1)).unwrap_or(usize::MAX);
+    let at = usize::try_from(line.saturating_sub(1)).unwrap_or(usize::MAX);
+    let own = lines
+        .iter()
+        .enumerate()
+        .skip(at)
+        .find(|(_, line)| !heads(line))
+        .map_or(lines.len(), |(index, _)| index);
     let mut marks: Vec<Mark> = lines
         .iter()
         .enumerate()
-        .take(before)
+        .take(own)
         .rev()
-        .take_while(|(_, line)| !line.trim().is_empty())
+        .take_while(|(_, line)| heads(line))
         .filter_map(|(index, line)| mark(line, numbered(index)))
         .collect();
     marks.reverse();
     marks
 }
 
-/// Returns the dismissals of the opening run of lines of `text`: those
-/// before its first blank line.
+/// Returns the dismissals among the comment lines that open `text`: those
+/// before its first line that is no comment.
 #[must_use]
 pub fn opening(text: &str) -> Vec<Mark> {
     text.lines()
         .enumerate()
-        .take_while(|(_, line)| !line.trim().is_empty())
+        .take_while(|(_, line)| heads(line))
+        .filter_map(|(index, line)| mark(line, numbered(index)))
+        .collect()
+}
+
+/// Returns every dismissal of `text`, wherever it stands.
+#[must_use]
+pub fn all(text: &str) -> Vec<Mark> {
+    text.lines()
+        .enumerate()
         .filter_map(|(index, line)| mark(line, numbered(index)))
         .collect()
 }
@@ -95,113 +126,4 @@ pub fn sign(path: &str) -> &'static str {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Mark, above, opening, sign};
-
-    const RUST: &str = "use a::b;\n\n// perch: ignore[TEST-005.outcomes] -- the list names the guard on the count\n/// One sentence.\n///\n/// Scenario: given.\n#[test]\nfn first() {}\n\n// perch: ignore[TEST-005.outcomes]\n#[test]\nfn second() {}\n\n// perch: ignore[LAYER-API] -- far above\n\n#[test]\nfn third() {}\n";
-
-    const PYTHON: &str = "# The licence line of a file.\n# perch: ignore[LANG-001.python] -- a word of the upstream library\n\"\"\"A file.\"\"\"\n\n# perch: ignore[TEST-005.outcomes] --   the body asserts through a helper  \n@decorated\ndef test_one() -> None:\n    pass\n";
-
-    /// A dismissal above a unit is read with its rule and its reason.
-    ///
-    /// Scenario: a Rust text holds a dismissal with a reason on line 3,
-    /// above the doc comment and the attribute of the unit on line 8; a
-    /// Python text holds one on line 5, above a decorator and the unit on
-    /// line 7, with spaces around its reason.
-    ///
-    /// Expected behavior:
-    /// - the Rust unit has one dismissal, of `TEST-005.outcomes`, on line 3,
-    ///   with its reason;
-    /// - the Python unit has one, on line 5, its reason without the spaces
-    ///   around it.
-    #[test]
-    fn a_dismissal_above_a_unit_is_read_with_its_rule_and_its_reason() {
-        assert_eq!(
-            above(RUST, 8),
-            [Mark {
-                rule: "TEST-005.outcomes".to_owned(),
-                reason: Some("the list names the guard on the count".to_owned()),
-                line: 3,
-            }]
-        );
-        assert_eq!(
-            above(PYTHON, 7),
-            [Mark {
-                rule: "TEST-005.outcomes".to_owned(),
-                reason: Some("the body asserts through a helper".to_owned()),
-                line: 5,
-            }]
-        );
-    }
-
-    /// A dismissal with no reason is read as one that gives none.
-    ///
-    /// Scenario: the Rust text holds `// perch: ignore[TEST-005.outcomes]`
-    /// alone on line 10, above the unit on line 12.
-    ///
-    /// Expected behavior:
-    /// - the unit has one dismissal, on line 10, with no reason.
-    #[test]
-    fn a_dismissal_with_no_reason_is_read_as_one_that_gives_none() {
-        assert_eq!(
-            above(RUST, 12),
-            [Mark {
-                rule: "TEST-005.outcomes".to_owned(),
-                reason: None,
-                line: 10,
-            }]
-        );
-    }
-
-    /// A blank line ends what stands above a unit.
-    ///
-    /// Scenario: the Rust text holds a dismissal on line 14, a blank line,
-    /// and then the unit on line 17 under its attribute; the unit on line 1
-    /// has no line above it.
-    ///
-    /// Expected behavior:
-    /// - the unit on line 17 has no dismissal;
-    /// - the unit on line 1 has none.
-    #[test]
-    fn a_blank_line_ends_what_stands_above_a_unit() {
-        assert_eq!(above(RUST, 17), []);
-        assert_eq!(above(RUST, 1), []);
-    }
-
-    /// A file's dismissals are those of its opening run of lines.
-    ///
-    /// Scenario: the Python text opens with its licence line and a
-    /// dismissal on line 2, and holds another after its first blank line;
-    /// the Rust text opens with a line of code, and a blank line after it.
-    ///
-    /// Expected behavior:
-    /// - the Python file has one dismissal, of `LANG-001.python`, on line 2;
-    /// - the Rust file has none.
-    #[test]
-    fn a_file_s_dismissals_are_those_of_its_opening_run_of_lines() {
-        assert_eq!(
-            opening(PYTHON),
-            [Mark {
-                rule: "LANG-001.python".to_owned(),
-                reason: Some("a word of the upstream library".to_owned()),
-                line: 2,
-            }]
-        );
-        assert_eq!(opening(RUST), []);
-    }
-
-    /// The comment sign is `#` in Python and `//` in any other file.
-    ///
-    /// Scenario: the sign is asked for a Python path, a Rust path and a
-    /// path with no extension.
-    ///
-    /// Expected behavior:
-    /// - `python/tests/test_version.py` gives `#`;
-    /// - `src/lib.rs` and `Makefile` give `//`.
-    #[test]
-    fn the_comment_sign_is_a_hash_in_python_and_two_slashes_elsewhere() {
-        assert_eq!(sign("python/tests/test_version.py"), "#");
-        assert_eq!(sign("src/lib.rs"), "//");
-        assert_eq!(sign("Makefile"), "//");
-    }
-}
+mod tests;

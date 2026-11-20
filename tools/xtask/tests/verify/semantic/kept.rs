@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use xtask::finding::Exit;
 use xtask::system::System;
 
-use crate::fake::{Answer, Fake, PERCH};
+use crate::fake::{Answer, Fake, PERCH, metadata};
 use crate::semantic::far::{FINDING, Far, HEAD, PATH, RULE, RULES, notes, planted, ran};
 
 /// One change to the machine between two runs.
@@ -199,4 +199,60 @@ fn what_the_far_side_did_not_answer_is_not_kept() {
 
     assert_eq!((first.exit, kept), (Exit::Unanswered, 0));
     assert_eq!((far.scans(), second.exit), (2, Exit::Clean));
+}
+
+/// An answer kept under one pin is asked again under another.
+///
+/// Scenario: a change's one test is quiet, and a first run keeps its
+/// answer with perch pinned and installed at 0.5.2. The pin then moves to
+/// 0.5.3, with the three files of the lock as they were, and the install
+/// holds perch at 0.5.3; the command is run again.
+///
+/// Expected behavior:
+/// - the first run starts one scan;
+/// - the second starts one more: the answer of the other pin is not
+///   recalled.
+#[test]
+fn an_answer_kept_under_one_pin_is_asked_again_under_another() {
+    let far = Far::changed(RULE, HEAD);
+
+    ran("semantic", &far);
+    let first = far.scans();
+    let moved = metadata("0.13.6").replace("\"perch\":\"0.5.2\"", "\"perch\":\"0.5.3\"");
+    let far = far
+        .later(|fake| fake.answering("cargo metadata", Answer::Exits(0, moved, String::new())))
+        .installing("0.5.3");
+    let second = ran("semantic", &far);
+
+    assert_eq!(first, 1);
+    assert_eq!(second.exit, Exit::Clean);
+    assert_eq!(far.scans(), 2);
+}
+
+/// An answer kept for one file is not recalled for another of the same
+/// text.
+///
+/// Scenario: a change's one test is quiet, and a first run keeps its
+/// answer. The change then edits a second file too, `crates/a/src/other.rs`,
+/// whose text is the first file's, byte for byte; the command is run again.
+///
+/// Expected behavior:
+/// - the first run starts one scan;
+/// - the second starts one more, of the second file: the first file's
+///   answer is recalled, and is not taken for the second's.
+#[test]
+fn an_answer_kept_for_one_file_is_not_recalled_for_another_of_the_same_text() {
+    let far = Far::changed(RULE, HEAD);
+
+    ran("semantic", &far);
+    let first = far.scans();
+    let far = far.later(|fake| {
+        fake.in_git(&format!("M\0{PATH}\0M\0crates/a/src/other.rs\0"), "")
+            .with_file("/r/crates/a/src/other.rs", HEAD)
+    });
+    ran("semantic", &far);
+
+    assert_eq!(first, 1);
+    assert_eq!(far.scans(), 2);
+    assert_eq!(far.fake.lines(" scan crates/a/src/other.rs ").len(), 1);
 }

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-use super::{Each, Rule, parse};
+use serde_json::json;
+
+use super::{Each, Rule, open, parse};
+
+mod yaml;
 
 /// The file that the stand-in rules are read from.
 const PATH: &str = ".perch/rules/tests.yaml";
@@ -24,6 +28,12 @@ fn faults(text: &str) -> Vec<(u32, String)> {
         .collect()
 }
 
+/// The ids of the rules that `text` gives.
+fn ids(text: &str) -> Vec<String> {
+    let (rules, _) = parse(PATH, text);
+    rules.into_iter().map(|rule| rule.id).collect()
+}
+
 /// A rule with only the keys it must state, and then `keys`.
 fn with(keys: &str) -> String {
     format!("- name: R-1\n  min: 70\n  gate: false\n  ensure: It holds.\n{keys}")
@@ -33,14 +43,14 @@ fn with(keys: &str) -> String {
 ///
 /// Scenario: a file holds two rules under comments: the first states every
 /// key, its globs in double and in single quotes and its sentence as a
-/// block of two lines; the second states `name`, `min`, `gate` and a
+/// folded block of two lines; the second states `name`, `min`, `gate` and a
 /// sentence on the key's own line.
 ///
 /// Expected behavior:
 /// - nothing is at fault;
 /// - the first rule is `TEST-005.outcomes`, on line 2, of tests, with its
 ///   two globs without their quotes, its whole file sent, its document, a
-///   floor of 70, no gate and the two lines of its sentence;
+///   floor of 70, no gate and its sentence folded to one line;
 /// - the second is `LAYER-API`, on line 15, of files, with no glob, no
 ///   document, a floor of 80, a gate and its one line.
 #[test]
@@ -62,10 +72,8 @@ fn a_rule_is_read_with_each_of_its_keys() {
                 context: Some("AGENTS.md".to_owned()),
                 floor: 70,
                 gates: false,
-                ensure: vec![
-                    "Every outcome that the list names".to_owned(),
-                    "is asserted. A second sentence.".to_owned(),
-                ],
+                ensure: "Every outcome that the list names is asserted. A second sentence."
+                    .to_owned(),
             },
             Rule {
                 id: "LAYER-API".to_owned(),
@@ -78,7 +86,7 @@ fn a_rule_is_read_with_each_of_its_keys() {
                 context: None,
                 floor: 80,
                 gates: true,
-                ensure: vec!["A face adapts and never decides.".to_owned()],
+                ensure: "A face adapts and never decides.".to_owned(),
             },
         ]
     );
@@ -98,7 +106,7 @@ fn a_rule_is_read_with_each_of_its_keys() {
 fn a_key_that_the_tool_does_not_read_is_a_finding() {
     let text = with("  disabled: true\n");
 
-    assert_eq!(parse(PATH, &text).0, []);
+    assert_eq!(ids(&text), [""; 0]);
     assert_eq!(
         faults(&text),
         [(
@@ -108,54 +116,137 @@ fn a_key_that_the_tool_does_not_read_is_a_finding() {
     );
 }
 
+/// A fault in one rule leaves the rules beside it in force.
+///
+/// Scenario: a file holds three rules: `R-1`, sound; `R-2`, whose floor on
+/// line 6 is 49; and `R-3`, sound.
+///
+/// Expected behavior:
+/// - `R-1` and `R-3` are read, and `R-2` is not;
+/// - one finding, on line 6, is about the floor of `R-2`.
+#[test]
+fn a_fault_in_one_rule_leaves_the_rules_beside_it_in_force() {
+    let rule = |id: &str, floor: u32| {
+        format!("- name: {id}\n  min: {floor}\n  gate: false\n  ensure: It holds.\n")
+    };
+    let text = format!("{}{}{}", rule("R-1", 70), rule("R-2", 49), rule("R-3", 70));
+
+    let found = faults(&text);
+
+    assert_eq!(ids(&text), ["R-1", "R-3"]);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, 6);
+    assert!(
+        found[0]
+            .1
+            .starts_with("The rule `R-2` states `min` as `49`"),
+        "{}",
+        found[0].1
+    );
+}
+
 /// Each value out of its range is a finding at its key's line.
 ///
 /// Scenario: the members are one rule for each value that the reader
-/// refuses: a `where` in a form the tool does not match, an `except` with a
-/// set of characters, an `each` that is no unit, a `sees` that reaches past
-/// the file, a `context` that leaves the tree, a floor under 50, a floor of
-/// 100, a floor that is no number, and a gate that is neither word. Each
-/// rule states its other keys first, and the member's key last.
+/// refuses, with the value as the finding shows it: a `where` in a form of
+/// perch's that the tool does not match, an `except` with a set of
+/// characters, an `each` that is no unit, a `sees` that reaches past the
+/// file, a floor under 50, a floor of 100, a floor that is a word, a floor
+/// with a fraction, a floor in quotes, a gate that is YAML 1.1's word for
+/// true, a gate in quotes, and a sentence that is a list. Each rule states
+/// its other keys first, and the member's key last.
 ///
 /// Expected behavior:
 /// - each member gives no rule;
 /// - each gives one finding, on its key's line, the last;
-/// - the finding opens by naming the rule, the key and the value as stated.
+/// - the finding opens by naming the rule, the key and the value: a text
+///   where a number or a truth is wanted is shown in its quotes.
 #[test]
 fn each_value_out_of_its_range_is_a_finding_at_its_key_s_line() {
     let members = [
-        ("where", "callers of issues"),
-        ("except", "src/[ab].rs"),
-        ("each", "class"),
-        ("sees", "calls"),
-        ("context", "../AGENTS.md"),
-        ("min", "49"),
-        ("min", "100"),
-        ("min", "high"),
-        ("gate", "yes"),
+        ("where", "callers of issues", "callers of issues"),
+        ("except", "src/[ab].rs", "src/[ab].rs"),
+        ("each", "class", "class"),
+        ("sees", "calls", "calls"),
+        ("min", "49", "49"),
+        ("min", "100", "100"),
+        ("min", "high", "\"high\""),
+        ("min", "70.5", "70.5"),
+        ("min", "\"70\"", "\"70\""),
+        ("gate", "yes", "\"yes\""),
+        ("gate", "\"false\"", "\"false\""),
+        ("ensure", "[a, b]", "[\"a\",\"b\"]"),
     ];
-    for (key, value) in members {
-        let base = with("");
-        let kept: Vec<&str> = base
-            .lines()
-            .filter(|line| !line.trim_start().starts_with(&format!("{key}:")))
+    for (key, value, shown) in members {
+        let stated = ["name: R-1", "min: 70", "gate: false", "ensure: It holds."];
+        let mut kept: Vec<String> = stated
+            .iter()
+            .filter(|line| !line.starts_with(&format!("{key}:")))
+            .map(|line| (*line).to_owned())
             .collect();
-        let text = format!("{}\n  {key}: {value}\n", kept.join("\n"));
-        let line = u32::try_from(kept.len() + 1).unwrap();
+        kept.push(format!("{key}: {value}"));
+        let text = format!("- {}\n", kept.join("\n  "));
+        let line = u32::try_from(kept.len()).unwrap();
 
         let found = faults(&text);
 
-        assert_eq!(parse(PATH, &text).0, [], "{key}: {value}");
+        assert_eq!(ids(&text), [""; 0], "{key}: {value}");
         assert_eq!(found.len(), 1, "{key}: {value}: {found:?}");
         assert_eq!(found[0].0, line, "{key}: {value}");
         assert!(
             found[0].1.starts_with(&format!(
-                "The rule `R-1` states `{key}` as `{value}`, which is not "
+                "The rule `R-1` states `{key}` as `{shown}`, which is not "
             )),
             "{key}: {value}: {}",
             found[0].1
         );
     }
+}
+
+/// A document is never a file that git or perch reads as its own.
+///
+/// Scenario: the members are paths that a rule may name as its `context`,
+/// and paths that it may not: under `.git/` at the root and deeper, under
+/// `.perch/`, named `perch.yaml` or `.gitattributes` at the root and
+/// deeper, leaving the tree, from the machine's root, with an empty part,
+/// and empty. One rule names `.git/config`.
+///
+/// Expected behavior:
+/// - `AGENTS.md`, `tools/xtask/AGENTS.md` and `docs/.perch/notes.md` may be
+///   sent;
+/// - none of the others may;
+/// - the rule that names `.git/config` gives no rule and one finding on its
+///   key's line, which says what a `context` is.
+#[test]
+fn a_document_is_never_a_file_that_git_or_perch_reads_as_its_own() {
+    for path in ["AGENTS.md", "tools/xtask/AGENTS.md", "docs/.perch/notes.md"] {
+        assert!(open(path), "{path}");
+    }
+    for path in [
+        ".git/config",
+        "crates/a/.git/config",
+        ".perch/closures.json",
+        "perch.yaml",
+        "docs/perch.yaml",
+        ".gitattributes",
+        "docs/.gitattributes",
+        "../AGENTS.md",
+        "docs/../../AGENTS.md",
+        "/etc/hosts",
+        "docs//notes.md",
+        "",
+    ] {
+        assert!(!open(path), "{path}");
+    }
+    let text = with("  context: .git/config\n");
+    assert_eq!(ids(&text), [""; 0]);
+    assert_eq!(
+        faults(&text),
+        [(
+            5,
+            "The rule `R-1` states `context` as `.git/config`, which is not a path or a file's name, in the tree, outside `.git/` and `.perch/`, and no `perch.yaml` or `.gitattributes`.".to_owned()
+        )]
+    );
 }
 
 /// A rule named for the command's own id is a finding.
@@ -171,7 +262,7 @@ fn each_value_out_of_its_range_is_a_finding_at_its_key_s_line() {
 fn a_rule_named_for_the_command_s_own_id_is_a_finding() {
     let text = "- name: semantic\n  min: 70\n  gate: false\n  ensure: It holds.\n";
 
-    assert_eq!(parse(PATH, text).0, []);
+    assert_eq!(ids(text), [""; 0]);
     assert_eq!(
         faults(text),
         [(
@@ -236,52 +327,13 @@ fn a_rule_that_states_no_name_min_gate_or_ensure_is_a_finding() {
         ("ensure", "- name: R-1\n  min: 70\n  gate: false\n", "R-1"),
     ];
     for (key, text, named) in members {
-        assert_eq!(parse(PATH, text).0, [], "{key}");
+        assert_eq!(ids(text), [""; 0], "{key}");
         assert_eq!(
             faults(text),
             [(1, format!("The rule `{named}` states no `{key}`."))],
             "{key}"
         );
     }
-}
-
-/// A key stated twice, a value given as a block, and a line of no form are
-/// each a finding.
-///
-/// Scenario: three files: one states `min` a second time on line 5; one
-/// gives `where` as a block on line 5, its text on line 6; one holds a line
-/// that is no key, three spaces in, on line 5.
-///
-/// Expected behavior:
-/// - the first gives no rule and one finding on line 5, that `min` is
-///   stated a second time;
-/// - the second gives no rule and one finding on line 5, that `where` is
-///   stated as a block;
-/// - the third gives one finding on line 5, that the line is in no form
-///   that the tool reads of a rule file.
-#[test]
-fn a_second_key_a_block_and_a_line_of_no_form_are_each_a_finding() {
-    let twice = with("  min: 80\n");
-    assert_eq!(parse(PATH, &twice).0, []);
-    assert_eq!(
-        faults(&twice),
-        [(5, "The rule `R-1` states `min` a second time.".to_owned())]
-    );
-
-    let block = with("  where: >-\n    src/**\n");
-    assert_eq!(parse(PATH, &block).0, []);
-    assert_eq!(
-        faults(&block),
-        [(5, "The rule `R-1` states `where` as a block.".to_owned())]
-    );
-
-    assert_eq!(
-        faults(&with("   each test\n")),
-        [(
-            5,
-            "The line is in no form that the tool reads of a rule file.".to_owned()
-        )]
-    );
 }
 
 /// A rule covers a path inside its `where` and outside its `except`.
@@ -305,28 +357,49 @@ fn a_rule_covers_a_path_inside_its_where_and_outside_its_except() {
 
 /// perch is shown a rule for one file alone, with no floor and no gate.
 ///
-/// Scenario: the first stand-in rule, with every key, is written for a file
+/// Scenario: the first stand-in rule, with every key, is shown for a file
 /// whose name holds a double quote, `crates/a/src/it"s.rs`, and the second,
 /// with the keys it must state, for `crates/faces/cli/src/lib.rs`.
 ///
 /// Expected behavior:
-/// - the first is exactly the text below: its `where` is the file's path in
-///   double quotes, the quote in it escaped; it keeps `each`, `sees`, its
-///   document and the lines of its sentence; it states no `min` and no
-///   `except`, and its gate is `false`;
-/// - the second is exactly the text below: of files, with a gate of
-///   `false` though the rule gates.
+/// - the first is a map of seven keys: its `where` is the file's path; it
+///   keeps `each`, `sees`, its document and its sentence; it states no
+///   `min` and no `except`, and its gate is `false`;
+/// - the second is a map of five keys: of files, with a gate of `false`
+///   though the rule gates;
+/// - written out, the first is one line of JSON, the quote in the path
+///   escaped by the writer.
 #[test]
 fn perch_is_shown_a_rule_for_one_file_alone_with_no_floor_and_no_gate() {
     let (rules, _) = parse(PATH, TWO);
 
+    let first = rules[0].shown("crates/a/src/it\"s.rs");
+
     assert_eq!(
-        rules[0].shown("crates/a/src/it\"s.rs"),
-        "- name: TEST-005.outcomes\n  where: \"crates/a/src/it\\\"s.rs\"\n  each: test\n  sees: file\n  context: \"AGENTS.md\"\n  gate: false\n  ensure: >-\n    Every outcome that the list names\n    is asserted. A second sentence.\n"
+        first,
+        json!({
+            "context": "AGENTS.md",
+            "each": "test",
+            "ensure": "Every outcome that the list names is asserted. A second sentence.",
+            "gate": false,
+            "name": "TEST-005.outcomes",
+            "sees": "file",
+            "where": "crates/a/src/it\"s.rs",
+        })
     );
     assert_eq!(
         rules[1].shown("crates/faces/cli/src/lib.rs"),
-        "- name: LAYER-API\n  where: \"crates/faces/cli/src/lib.rs\"\n  each: file\n  gate: false\n  ensure: >-\n    A face adapts and never decides.\n"
+        json!({
+            "each": "file",
+            "ensure": "A face adapts and never decides.",
+            "gate": false,
+            "name": "LAYER-API",
+            "where": "crates/faces/cli/src/lib.rs",
+        })
+    );
+    assert_eq!(
+        first.to_string(),
+        "{\"context\":\"AGENTS.md\",\"each\":\"test\",\"ensure\":\"Every outcome that the list names is asserted. A second sentence.\",\"gate\":false,\"name\":\"TEST-005.outcomes\",\"sees\":\"file\",\"where\":\"crates/a/src/it\\\"s.rs\"}"
     );
 }
 

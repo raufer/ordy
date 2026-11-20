@@ -6,6 +6,8 @@ use xtask::finding::Exit;
 use crate::fake::{Answer, Fake, exits, tool_lines};
 use crate::semantic::far::{FINDING, Far, HEAD, PATH, RULE, RULES, notes, planted, ran};
 
+mod silence;
+
 /// What perch 0.5.2 printed last, as recorded against a local stand-in for
 /// the far side, for each way that the far side did not answer.
 const SILENT: [&str; 3] = [
@@ -15,10 +17,13 @@ const SILENT: [&str; 3] = [
 ];
 
 /// What it printed last for a key that the endpoint refuses, and for a
-/// request that the endpoint rejects.
-const REFUSED: [&str; 2] = [
+/// request that the endpoint rejects; and the same two with perch's words
+/// for an outage inside what the far side sent back.
+const REFUSED: [&str; 4] = [
     "perch: System One request failed with HTTP 401: {\"error\":{\"message\":\"stand-in\",\"type\":\"server_error\"}}\n",
     "perch: nothing could be read: 4 failed; last error: System One request failed with HTTP 400: {\"error\":{\"message\":\"stand-in\",\"type\":\"server_error\"}}\n",
+    "perch: System One request failed with HTTP 401: {\"error\":{\"message\":\"fetch failed\"}}\n",
+    "perch: nothing could be read: 4 failed; last error: System One request failed with HTTP 400: {\"error\":{\"message\":\"upstream: System One request failed with HTTP 503 after four attempts\"}}\n",
 ];
 
 /// A scan that ended with exit 1 after printing `stderr`.
@@ -233,7 +238,9 @@ fn each_silence_of_the_far_side_is_exit_3_while_nothing_has_fired() {
 /// failed tool and no silence.
 ///
 /// Scenario: the members are perch's recorded words for a `401` and for a
-/// `400`, each ending the scan of a change's one file with exit 1.
+/// `400`, and the same two where the far side's own answer holds the words
+/// `fetch failed`, or quotes a `503` after four attempts; each ends the
+/// scan of a change's one file with exit 1.
 ///
 /// Expected behavior:
 /// - each exits 2;

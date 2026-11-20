@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use xtask::finding::Exit;
+use xtask::system::System;
 
 use crate::fake::{Answer, exits, tool_lines};
 use crate::semantic::far::{Far, HEAD, PATH, RULE, planted, ran};
@@ -26,9 +27,11 @@ fn with_document() -> String {
 /// file's test is quiet.
 ///
 /// Expected behavior:
-/// - the view's rule is exactly the text below: its `where` is the file's
-///   path, it states no `min`, and its gate is `false` though the rule
-///   gates;
+/// - the view's rules are exactly the text below, a list in YAML's flow
+///   form, which is JSON: the rule's `where` is the file's path, it states
+///   no `min`, and its gate is `false` though the rule gates;
+/// - the view's attributes declare every file of it neither generated nor
+///   vendored;
 /// - the view holds the file's text at the file's path;
 /// - it holds the document at the document's path;
 /// - every path that the tool wrote lies under `/r/target/xtask/semantic`.
@@ -43,8 +46,12 @@ fn the_view_holds_the_file_its_rule_and_the_rule_s_document() {
     assert_eq!(
         far.wrote(".perch/rules/asked.yaml").as_deref(),
         Some(
-            "- name: TEST-005.outcomes\n  where: \"crates/a/src/lib.rs\"\n  each: test\n  context: \"AGENTS.md\"\n  gate: false\n  ensure: >-\n    Every outcome that the list names is asserted.\n"
+            "[{\"context\":\"AGENTS.md\",\"each\":\"test\",\"ensure\":\"Every outcome that the list names is asserted.\",\"gate\":false,\"name\":\"TEST-005.outcomes\",\"where\":\"crates/a/src/lib.rs\"}]\n"
         )
+    );
+    assert_eq!(
+        far.wrote(".gitattributes").as_deref(),
+        Some("* -linguist-generated -linguist-vendored\n")
     );
     assert_eq!(far.wrote(PATH).as_deref(), Some(HEAD));
     assert_eq!(
@@ -86,7 +93,7 @@ fn every_program_started_for_a_view_is_confined_to_it() {
     assert_eq!(run.exit, Exit::Clean);
     for command in [
         "git init --quiet",
-        "git add --force -- .perch/rules/asked.yaml crates/a/src/lib.rs",
+        "git add --force -- .perch/rules/asked.yaml .gitattributes crates/a/src/lib.rs",
         "git write-tree",
         "git commit-tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904 -m view",
         "git update-ref HEAD 1111111111111111111111111111111111111111",
@@ -205,4 +212,61 @@ fn a_git_that_fails_in_the_view_is_a_failed_tool() {
             assert!(found.is_some(), "{command}");
         }
     }
+}
+
+/// A view is removed when its scan has ended, however it ended.
+///
+/// Scenario: the members are three ends of the scan of a change's one
+/// file: perch answers; perch ends with its words for a refused
+/// connection; and perch ends with its words for a refused key.
+///
+/// Expected behavior:
+/// - each removes one folder, the one that the scan was started in,
+///   directly under the folder of the views;
+/// - the file that the view held no longer reads there.
+#[test]
+fn a_view_is_removed_when_its_scan_has_ended_however_it_ended() {
+    let ended = |stderr: &str| Answer::Exits(1, String::new(), format!("{stderr}\n"));
+    let members = [
+        planted(0.2),
+        ended("perch: nothing could be read: 4 failed; last error: fetch failed"),
+        ended("perch: System One request failed with HTTP 401: {}"),
+    ];
+    for (member, answer) in members.into_iter().enumerate() {
+        let far = Far::changed(RULE, HEAD).scanning("The head.", answer);
+
+        ran("semantic", &far);
+
+        let scanned = far.fake.folders(" scan ");
+        assert_eq!(scanned.len(), 1, "{member}");
+        assert_eq!(far.removed(), scanned, "{member}");
+        assert_eq!(scanned[0].parent(), Some(Path::new(VIEWS)), "{member}");
+        assert!(far.read(&scanned[0].join(PATH)).is_err(), "{member}");
+    }
+}
+
+/// A view that cannot be removed is a failed tool.
+///
+/// Scenario: a change's one test is quiet, and the machine refuses to
+/// remove the folder of the view after the scan.
+///
+/// Expected behavior:
+/// - the exit is 2, and nothing is printed on standard output;
+/// - the one failure is of `xtask`: the view cannot be removed after its
+///   scan, with the machine's reason.
+#[test]
+fn a_view_that_cannot_be_removed_is_a_failed_tool() {
+    let far = Far::changed(RULE, HEAD).keeping_folders();
+
+    let run = ran("semantic", &far);
+
+    assert_eq!((run.exit, run.out.len()), (Exit::ToolFailed, 0));
+    let failed = tool_lines(&run.err);
+    assert_eq!(failed.len(), 1, "{failed:?}");
+    assert!(
+        failed[0].starts_with("tool `xtask` failed: The view `/r/target/xtask/semantic/views/")
+            && failed[0].contains("` cannot be removed after its scan: Directory not empty."),
+        "{}",
+        failed[0]
+    );
 }

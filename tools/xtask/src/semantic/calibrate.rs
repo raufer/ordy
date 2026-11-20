@@ -9,6 +9,11 @@
 //! measurement, and a case is never dropped for it. A case is asked of its
 //! target wherever the rule's `where` reaches.
 //!
+//! A case that the run could not measure is a finding of [`LINT`] at the
+//! case's line, and never a pass: a case of a rule that could not be put
+//! to the target, and a case whose target names no unit that the rule gave
+//! an answer for.
+//!
 //! A rule of whole files that sends a document and has no case, such as
 //! one over a hub's language, is asked three times of every tracked file
 //! and every planted text it covers, and a file is judged to fire when two
@@ -20,14 +25,14 @@ use std::collections::BTreeMap;
 
 use crate::changed::git;
 use crate::context::Context;
-use crate::finding::Finding;
+use crate::finding::{Exit, Finding};
 use crate::semantic::ask::{Answers, Asker, Put, Question, Recall, document};
 use crate::semantic::cases::{self, Case, Expect, Planted};
 use crate::semantic::change::SPARED;
 use crate::semantic::perch::{Ruled, percent};
 use crate::semantic::report::{self, fires};
 use crate::semantic::rules::{self, Each, FOLDER, Rule};
-use crate::semantic::{Judged, LINT};
+use crate::semantic::{Judged, LINT, Mode};
 use crate::system::System;
 
 /// How many times a rule with no case is asked of each file.
@@ -78,8 +83,14 @@ pub fn run(context: &Context, system: &dyn System) -> Judged {
     judged.findings.sort();
     judged.findings.dedup();
     if let Some(why) = &judged.unanswered {
+        // The note states an exit only where the run gives it.
+        let open = if judged.exit(Mode::Report) == Exit::Unanswered {
+            ", and the run ends with exit 3"
+        } else {
+            ""
+        };
         judged.notes.push(format!(
-            "the far side did not answer: the measurement is not whole, and the run ends with exit 3. {why}"
+            "the far side did not answer: the measurement is not whole{open}. {why}"
         ));
     }
     judged
@@ -175,8 +186,14 @@ impl<'a> Measure<'a> {
                 continue;
             };
             let put = question.puts.iter().position(|put| put.rule.id == rule.id);
-            if let Some(Some(ruled)) = put.and_then(|put| ruled.get(put)) {
-                measured(case, rule, &question.text, ruled, judged);
+            match put.map(|put| ruled.get(put)) {
+                Some(Some(Some(ruled))) => measured(case, rule, ruled, judged),
+                // A scan that gave no answer has said so: the run is not whole.
+                Some(_) => {}
+                None => judged.findings.push(case.fault(&format!(
+                    "The rule `{}` has no document for `{}`, so the case cannot be asked.",
+                    case.rule, case.path
+                ))),
             }
         }
     }
@@ -243,23 +260,43 @@ impl<'a> Measure<'a> {
 }
 
 /// Says how one labelled case answered: a note where it is as expected, a
-/// finding where it is not, or where the rule read no such unit.
-fn measured(case: &Case, rule: &Rule, text: &str, ruled: &Ruled, judged: &mut Judged) {
-    let named = case.unit.as_deref().unwrap_or(&case.path);
-    let last = named.rsplit('.').next().unwrap_or(named);
-    if ruled.read == 0 || (case.unit.is_some() && !text.contains(last)) {
+/// finding where it is not, or where the rule gave no answer for the case's
+/// target, which is then not measured.
+fn measured(case: &Case, rule: &Rule, ruled: &Ruled, judged: &mut Judged) {
+    let answer = match (rule.each, &case.unit) {
+        (Each::File, None) => ruled.answers.first(),
+        (Each::Method | Each::Test, Some(unit)) => {
+            ruled.answers.iter().find(|answer| answer.unit == *unit)
+        }
+        (Each::File, Some(_)) => {
+            judged.findings.push(case.fault(&format!(
+                "The case's target names a unit, and the rule `{}` is asked of whole files.",
+                case.rule
+            )));
+            return;
+        }
+        (Each::Method | Each::Test, None) => {
+            judged.findings.push(case.fault(&format!(
+                "The case's target names no unit, and the rule `{}` is asked of each {}: the target is `<file>::<unit>`.",
+                case.rule,
+                rule.each.word()
+            )));
+            return;
+        }
+    };
+    let Some(answer) = answer else {
         judged.findings.push(case.fault(&format!(
-            "The rule `{}` read no unit named `{named}` in `{}`.",
-            case.rule, case.path
+            "The rule `{}` gave no answer for `{}`, so the case is not measured: perch read {} unit(s) of `{}`, and listed {}.",
+            case.rule,
+            case.target(),
+            ruled.read,
+            case.path,
+            ruled.answers.len()
         )));
         return;
-    }
-    let answer = ruled
-        .answers
-        .iter()
-        .find(|answer| rule.each == Each::File || Some(&answer.unit) == case.unit.as_ref());
-    let got = percent(answer.map_or(0, |answer| answer.sure));
-    let fired = answer.is_some_and(|answer| fires(rule, answer));
+    };
+    let got = percent(answer.sure);
+    let fired = fires(rule, answer);
     let wanted = case.expect.verb();
     if fired == (case.expect == Expect::Fire) {
         judged.notes.push(format!(

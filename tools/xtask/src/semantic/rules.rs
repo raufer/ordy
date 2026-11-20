@@ -1,25 +1,49 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Reads the rules: each item of each file under `.perch/rules/`.
+//! Reads the rules: each item of each `.yaml` file directly under
+//! `.perch/rules/`.
 //!
-//! A rule file is a list. An item opens at the margin with `- name: <id>`,
-//! and each further key stands two spaces in: `where` and `except` (globs
-//! that [`glob`] reads), `each` (`file`, `method` or `test`), `sees`
-//! (`file`), `context` (a document sent with each unit: a path from the
-//! root, or a file's name, for the nearest file of that name above the
-//! unit), `min` (the floor, in percent), `gate` and `ensure` (the sentence,
-//! on its line or as a block four spaces in).
+//! A rule file is YAML, a list of rules, and a parser of YAML reads it, so
+//! that a value is what perch itself reads: a comment after a value is no
+//! part of it, a quoted or a folded text is its text. What is this
+//! repository's own is read here, from the parsed items:
 //!
-//! The reader refuses what it does not read, so that a mistyped key never
-//! passes as no key: an unknown key, a second key of one name, a value out
-//! of its range, a line of another form. Each is a finding of
-//! [`LINT`] at its line, and its rule is put to nothing.
+//! - the keys: `name`, `where` and `except` (globs that [`glob`] reads),
+//!   `each` (`file`, `method` or `test`), `sees` (`file`), `context` (a
+//!   document sent with each unit: a path from the root, or a file's name,
+//!   for the nearest file of that name above the unit), `min` (the floor,
+//!   in percent), `gate` and `ensure` (the sentence);
+//! - what must be stated: `name`, `min`, `gate` and `ensure`, so that
+//!   nothing gates, and nothing takes perch's own floor, by leaving a key
+//!   out;
+//! - a rule file is flat: a rule or a value taken from an anchor, and a
+//!   merge key, are refused;
+//! - a document is never a file that git or perch reads as its own in a
+//!   view ([`open`]).
+//!
+//! Each fault is a finding of [`LINT`] at its line. A fault anywhere in an
+//! item makes the item unsound, and a file that is not YAML holds no item:
+//! an unsound rule is put to nothing. [`files`] says which files of the
+//! tree hold rules, and which hold rules that perch would read and this
+//! reader does not.
+//!
+//! A rule of methods or of tests covers Rust and Python files alone: perch
+//! is installed with the parsers of those two
+//! ([`LANGUAGES`](super::package::LANGUAGES)), and reads no unit of a file
+//! in another language, in silence.
 
+pub mod files;
+
+pub use files::read;
+
+use std::collections::BTreeMap;
 use std::path::Path;
+
+use serde_json::{Value, json};
+use serde_saphyr::{MergeKeyPolicy, Spanned};
 
 use crate::finding::Finding;
 use crate::semantic::{LINT, glob};
 use crate::stages::quoted;
-use crate::system::System;
 
 /// The folder of the rule files, from the repository's root.
 pub const FOLDER: &str = ".perch/rules";
@@ -30,7 +54,11 @@ pub const KEYS: [&str; 9] = [
 ];
 
 /// The floors that a rule may state: perch gives no answer under the first.
-const FLOORS: std::ops::RangeInclusive<u32> = 50..=99;
+const FLOORS: std::ops::RangeInclusive<u64> = 50..=99;
+
+/// The names that no document has: the files that perch and git read as
+/// their own settings wherever a view holds them.
+const OWN: [&str; 2] = ["perch.yaml", ".gitattributes"];
 
 /// Names what a rule is asked of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,7 +90,7 @@ pub struct Rule {
     pub id: String,
     /// The file that holds it, from the repository's root.
     pub file: String,
-    /// The line of its `name`.
+    /// The line of its item.
     pub line: u32,
     /// The glob of the paths it covers; every path when it states none.
     pub covers: Option<String>,
@@ -78,62 +106,56 @@ pub struct Rule {
     pub floor: u32,
     /// Whether its finding fails a run that enforces.
     pub gates: bool,
-    /// The lines of its sentence.
-    pub ensure: Vec<String>,
+    /// Its sentence, as the parser read it.
+    pub ensure: String,
 }
 
 impl Rule {
-    /// Returns whether the rule covers `path`, a path from the root.
+    /// Returns whether the rule covers `path`, a path from the root: the
+    /// path is inside its `where` and outside its `except`, and, for a rule
+    /// of methods or of tests, is a Rust or a Python file.
     #[must_use]
     pub fn covers(&self, path: &str) -> bool {
         let inside = |glob: Option<&str>| glob.is_some_and(|glob| glob::matches(glob, path));
-        (self.covers.is_none() || inside(self.covers.as_deref())) && !inside(self.spares.as_deref())
+        let read = self.each == Each::File
+            || Path::new(path)
+                .extension()
+                .is_some_and(|extension| extension == "rs" || extension == "py");
+        read && (self.covers.is_none() || inside(self.covers.as_deref()))
+            && !inside(self.spares.as_deref())
     }
 
     /// Returns the rule as perch is shown it for the one file at `path`: its
     /// `where` is that path alone, it states no floor, so that perch gives
     /// every answer, and it never gates, so that perch's exit says only
-    /// whether it answered.
+    /// whether it answered. The keys are given in the order of their names,
+    /// so that the text written is one whichever map the build gives.
     #[must_use]
-    pub fn shown(&self, path: &str) -> String {
-        let mut text = format!(
-            "- name: {}\n  where: {}\n  each: {}\n",
-            self.id,
-            scalar(path),
-            self.each.word()
-        );
-        if self.sees_file {
-            text.push_str("  sees: file\n");
-        }
+    pub fn shown(&self, path: &str) -> Value {
+        let mut shown = serde_json::Map::new();
         if let Some(context) = &self.context {
-            text.push_str("  context: ");
-            text.push_str(&scalar(context));
-            text.push('\n');
+            shown.insert("context".to_owned(), json!(context));
         }
-        text.push_str("  gate: false\n  ensure: >-\n");
-        for line in &self.ensure {
-            text.push_str("    ");
-            text.push_str(line);
-            text.push('\n');
+        shown.insert("each".to_owned(), json!(self.each.word()));
+        shown.insert("ensure".to_owned(), json!(self.ensure));
+        shown.insert("gate".to_owned(), json!(false));
+        shown.insert("name".to_owned(), json!(self.id));
+        if self.sees_file {
+            shown.insert("sees".to_owned(), json!("file"));
         }
-        text
+        shown.insert("where".to_owned(), json!(path));
+        Value::Object(shown)
     }
 
     /// Returns the first sentence of the rule's `ensure`, on one line.
     #[must_use]
     pub fn sentence(&self) -> String {
-        let flat = self.ensure.join(" ");
-        let flat = flat.split_whitespace().collect::<Vec<_>>().join(" ");
+        let flat = self.ensure.split_whitespace().collect::<Vec<_>>().join(" ");
         match flat.split_once(". ") {
             Some((first, _)) => format!("{first}."),
             None => flat,
         }
     }
-}
-
-/// A value as a YAML scalar in double quotes.
-fn scalar(value: &str) -> String {
-    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
 /// Holds what the rule files gave: the rules that read, and a finding for
@@ -146,83 +168,55 @@ pub struct Read {
     pub faults: Vec<Finding>,
 }
 
-/// Reads every rule file of the repository at `root`: each `.yaml` file
-/// directly under [`FOLDER`]. A second rule of one id is a fault, since
-/// perch would keep the one it read last in silence.
-#[must_use]
-pub fn read(system: &dyn System, root: &Path) -> Read {
-    let mut read = Read::default();
-    for file in system.list(&root.join(FOLDER)) {
-        let Some(name) = file.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if Path::new(name)
-            .extension()
-            .is_none_or(|extension| extension != "yaml")
-        {
-            continue;
-        }
-        let path = format!("{FOLDER}/{name}");
-        let Ok(text) = system.read(&file) else {
-            read.faults.push(Finding::new(
-                LINT,
-                &path,
-                1,
-                "The rule file cannot be read as text.",
-                "Write it as UTF-8 text, a list of rules.",
-            ));
-            continue;
-        };
-        let (rules, faults) = parse(&path, &text);
-        read.faults.extend(faults);
-        for rule in rules {
-            if let Some(first) = read.rules.iter().find(|other| other.id == rule.id) {
-                read.faults.push(Finding::new(
-                    LINT,
-                    &rule.file,
-                    rule.line,
-                    &format!(
-                        "The rule `{}` is stated a second time: `{}` states it at line {}.",
-                        rule.id, first.file, first.line
-                    ),
-                    "Give the rule an id of its own, or remove one of the two.",
-                ));
-            } else {
-                read.rules.push(rule);
-            }
-        }
-    }
-    read
-}
+/// One item of a rule file, as the parser gives it: each key with its
+/// value and where the value stands.
+type Item = BTreeMap<String, Spanned<Value>>;
 
-/// Holds one key of an item as it is read.
-struct Key {
-    name: String,
-    /// The value: one line, or the lines of a block.
-    lines: Vec<String>,
-    line: u32,
-    block: bool,
+/// The line of a place that the parser names.
+fn line(at: u64) -> u32 {
+    u32::try_from(at).unwrap_or(u32::MAX).max(1)
 }
-
-/// Holds one item of a rule file as it is read: its line, and its keys.
-struct Item {
-    line: u32,
-    keys: Vec<Key>,
-}
-
-/// What a fault of a rule file is made from: its line, what happened and
-/// what to do.
-type Fault<'a> = &'a mut dyn FnMut(u32, &str, &str);
 
 /// Reads the rules of one file's `text`; `path` is the file, from the root.
 /// Returns the rules that read, and a finding for each fault.
 #[must_use]
 pub fn parse(path: &str, text: &str) -> (Vec<Rule>, Vec<Finding>) {
-    let mut faults = Vec::new();
-    let mut fault = |line: u32, message: &str, fix: &str| {
-        faults.push(Finding::new(LINT, path, line, message, fix));
+    let options = serde_saphyr::options! {
+        strict_booleans: true,
+        merge_keys: MergeKeyPolicy::AsOrdinary,
+        with_snippet: false,
     };
-    let items = items(text, &mut fault);
+    let items = match serde_saphyr::from_str_with_options::<Option<Vec<Spanned<Item>>>>(
+        text, options,
+    ) {
+        Ok(items) => items.unwrap_or_default(),
+        Err(error) => {
+            let at = error.location().map_or(1, |place| line(place.line()));
+            // The parser's own sentence, without the place, which the
+            // finding carries, and without its advice to a caller.
+            let said = error.to_string();
+            let said = said.lines().next().unwrap_or_default();
+            let why = said.rsplit_once(" at line ").map_or(said, |(why, _)| why);
+            let why = why.split_once(", set ").map_or(why, |(why, _)| why);
+            let why = why.split_once("; use ").map_or(why, |(why, _)| why);
+            return (
+                Vec::new(),
+                vec![Finding::new(
+                    LINT,
+                    path,
+                    at,
+                    &format!(
+                        "The file is not YAML that reads as a list of rules, so it holds none: {why}."
+                    ),
+                    "Write a list of rules, each key of a rule stated once; `cargo xtask semantic` reads the file as perch does.",
+                )],
+            );
+        }
+    };
+    let mut faults = Vec::new();
+    let mut fault = |at: u32, message: &str, fix: &str| {
+        faults.push(Finding::new(LINT, path, at, message, fix));
+    };
     let rules = items
         .iter()
         .filter_map(|item| Stated::of(item, &mut fault).rule(path))
@@ -230,75 +224,13 @@ pub fn parse(path: &str, text: &str) -> (Vec<Rule>, Vec<Finding>) {
     (rules, faults)
 }
 
-/// Reads the items of a rule file's `text`, each with its keys as stated.
-fn items(text: &str, fault: Fault<'_>) -> Vec<Item> {
-    let mut items: Vec<Item> = Vec::new();
-    let mut block = false;
-    for (index, line) in text.lines().enumerate() {
-        let number = u32::try_from(index + 1).unwrap_or(u32::MAX);
-        let last = items.last_mut().and_then(|item| item.keys.last_mut());
-        if let (true, Some(key)) = (block, last) {
-            if line.trim().is_empty() {
-                key.lines.push(String::new());
-                continue;
-            }
-            if let Some(inner) = line.strip_prefix("    ") {
-                key.lines.push(inner.trim_end().to_owned());
-                continue;
-            }
-            block = false;
-        }
-        if line.trim().is_empty() || line.trim_start().starts_with('#') {
-            continue;
-        }
-        let entry = match (line.strip_prefix("- "), line.strip_prefix("  ")) {
-            (Some(entry), _) => {
-                items.push(Item {
-                    line: number,
-                    keys: Vec::new(),
-                });
-                Some(entry)
-            }
-            (None, Some(entry)) if !entry.starts_with(' ') && !items.is_empty() => Some(entry),
-            (None, Some(_) | None) => None,
-        };
-        let pair = entry.and_then(|entry| entry.split_once(':'));
-        let (Some((name, value)), Some(item)) = (pair, items.last_mut()) else {
-            fault(
-                number,
-                "The line is in no form that the tool reads of a rule file.",
-                "Write a rule as `- name: <id>` at the margin, and each other key two spaces in, as `<key>: <value>`.",
-            );
-            continue;
-        };
-        let value = value.trim();
-        block = matches!(value, ">" | ">-" | "|" | "|-");
-        let lines = if block {
-            Vec::new()
-        } else {
-            vec![unquoted(value).to_owned()]
-        };
-        item.keys.push(Key {
-            name: name.trim().to_owned(),
-            lines,
-            line: number,
-            block,
-        });
-    }
-    items
-}
-
-/// A value without the quotes around it.
-fn unquoted(value: &str) -> &str {
-    ['"', '\'']
-        .iter()
-        .find_map(|quote| value.strip_prefix(*quote)?.strip_suffix(*quote))
-        .unwrap_or(value)
-}
+/// What a fault of a rule file is made from: its line, what happened and
+/// what to do.
+type Fault<'a> = &'a mut dyn FnMut(u32, &str, &str);
 
 /// Holds one item while its keys are judged: whether each read so far.
 struct Stated<'a, 'f> {
-    item: &'a Item,
+    item: &'a Spanned<Item>,
     /// The rule's name for a message.
     named: String,
     fault: Fault<'f>,
@@ -306,118 +238,112 @@ struct Stated<'a, 'f> {
 }
 
 impl<'a, 'f> Stated<'a, 'f> {
-    /// Returns the item, with a fault for each key that is not read, is
-    /// stated a second time, or is a block where it must be one line.
-    fn of(item: &'a Item, fault: Fault<'f>) -> Self {
+    /// Returns the item, with a fault for each key that is not read, and
+    /// for each value that is taken from an anchor.
+    fn of(item: &'a Spanned<Item>, fault: Fault<'f>) -> Self {
         let named = item
-            .keys
-            .iter()
-            .find(|key| key.name == "name")
-            .and_then(|key| key.lines.first().cloned())
-            .unwrap_or_else(|| "<no name>".to_owned());
+            .value
+            .get("name")
+            .and_then(|name| name.value.as_str())
+            .map_or_else(|| "<no name>".to_owned(), str::to_owned);
         let mut stated = Self {
             item,
             named,
             fault,
             sound: true,
         };
-        for (index, key) in item.keys.iter().enumerate() {
-            let name = &key.name;
-            let again = item
-                .keys
-                .iter()
-                .take(index)
-                .any(|other| other.name == *name);
-            if !KEYS.contains(&name.as_str()) {
-                let message = format!("has a key `{name}`, which the tool does not read");
+        let flat = "Write each key and its value where the rule stands.";
+        if item.referenced != item.defined {
+            let at = line(item.referenced.line());
+            stated.refuse(at, "is taken from an anchor, and a rule file is flat", flat);
+            return stated;
+        }
+        for (key, value) in &item.value {
+            let at = line(value.referenced.line());
+            if key == "<<" {
+                let said = "merges another map with `<<`, and a rule file is flat";
+                stated.refuse(at, said, flat);
+            } else if !KEYS.contains(&key.as_str()) {
+                let said = format!("has a key `{key}`, which the tool does not read");
                 let fix = format!("Remove it, or spell it as one of {}.", quoted(&KEYS));
-                stated.refuse(key.line, &message, &fix);
-            } else if again {
-                let message = format!("states `{name}` a second time");
-                stated.refuse(key.line, &message, "Remove one of the two.");
-            } else if name != "ensure" && key.block {
-                let message = format!("states `{name}` as a block");
-                stated.refuse(key.line, &message, "Write its value on the key's own line.");
+                stated.refuse(at, &said, &fix);
+            } else if value.referenced != value.defined {
+                let said = format!("takes `{key}` from an anchor, and a rule file is flat");
+                stated.refuse(at, &said, flat);
             }
         }
         stated
     }
 
     /// Makes a fault of this item: `said` follows the rule's name.
-    fn refuse(&mut self, line: u32, said: &str, fix: &str) {
+    fn refuse(&mut self, at: u32, said: &str, fix: &str) {
         self.sound = false;
-        (self.fault)(line, &format!("The rule `{}` {said}.", self.named), fix);
+        (self.fault)(at, &format!("The rule `{}` {said}.", self.named), fix);
     }
 
-    /// The key `name` of the item, as first stated.
-    fn key(&self, name: &str) -> Option<&'a Key> {
-        self.item.keys.iter().find(|key| key.name == name)
-    }
-
-    /// The one line of the key `name`, when it `fits`; a value that does
-    /// not is a fault that says what is `wanted`.
-    fn one(&mut self, name: &str, wanted: &str, fits: &dyn Fn(&str) -> bool) -> Option<String> {
-        let key = self.key(name)?;
-        let text = key.lines.first()?;
-        if fits(text) {
-            return Some(text.clone());
+    /// The value of the key `name`, when it `fits`, as its text; a value
+    /// that does not is a fault that says what is `wanted`. A text is given
+    /// as it is, and any other value as YAML's flow form writes it; in a
+    /// fault, a text where a number or a truth is wanted is shown in its
+    /// quotes, so that `"70"` is not read as `70`.
+    fn one(&mut self, name: &str, wanted: &str, fits: &dyn Fn(&Value) -> bool) -> Option<String> {
+        let stated = self.item.value.get(name)?;
+        let flow = stated.value.to_string();
+        let text = stated.value.as_str().map(str::to_owned);
+        if fits(&stated.value) {
+            return Some(text.unwrap_or(flow));
         }
-        let said = format!("states `{name}` as `{text}`, which is not {wanted}");
-        self.refuse(key.line, &said, &format!("Set `{name}` to {wanted}."));
+        let shown = match text {
+            Some(text) if !["min", "gate"].contains(&name) => text,
+            Some(_) | None => flow,
+        };
+        let said = format!("states `{name}` as `{shown}`, which is not {wanted}");
+        let at = line(stated.referenced.line());
+        self.refuse(at, &said, &format!("Set `{name}` to {wanted}."));
         None
+    }
+
+    /// The text of the key `name`, when it is a text that `fits`; any other
+    /// value is a fault that says what is `wanted`.
+    fn text(&mut self, name: &str, wanted: &str, fits: &dyn Fn(&str) -> bool) -> Option<String> {
+        self.one(name, wanted, &|value| value.as_str().is_some_and(fits))
     }
 
     /// The rule that the item states, when every key of it reads.
     fn rule(mut self, path: &str) -> Option<Rule> {
-        let word = |text: &str| {
-            !text.is_empty()
-                && text
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || ['-', '.', '_'].contains(&c))
-        };
-        let among = |words: &'static [&str]| move |text: &str| words.contains(&text);
         let a_glob = "a glob of `*`, `**`, `?` and `{a,b}`, the forms that the tool reads";
-        let id = self.one(
+        let id = self.text(
             "name",
             "an id of letters, digits, `-`, `.` and `_`, and other than `semantic`, the id of the command's own findings",
             &|text| word(text) && text != LINT,
         );
-        let covers = self.one("where", a_glob, &|text| {
-            glob::reads(text) && !text.starts_with("callers of ") && !text.starts_with("mentions ")
+        let covers = self.text("where", a_glob, &covering);
+        let spares = self.text("except", a_glob, &glob::reads);
+        let each = self.text("each", "`file`, `method` or `test`", &|text| {
+            ["file", "method", "test"].contains(&text)
         });
-        let spares = self.one("except", a_glob, &glob::reads);
-        let each = self.one(
-            "each",
-            "`file`, `method` or `test`",
-            &among(&["file", "method", "test"]),
-        );
-        let sees = self.one(
+        let sees = self.text(
             "sees",
             "`file`: the tool shows perch one file at a time, so a rule sees nothing past its unit's file",
-            &among(&["file"]),
+            &|text| text == "file",
         );
-        let context = self.one("context", "a path or a file's name", &|text| {
-            !text.is_empty() && !text.starts_with('/') && !text.contains("..")
+        let context = self.text(
+            "context",
+            "a path or a file's name, in the tree, outside `.git/` and `.perch/`, and no `perch.yaml` or `.gitattributes`",
+            &open,
+        );
+        let floor = self.one("min", "a whole number from 50 to 99", &|value| {
+            value.as_u64().is_some_and(|floor| FLOORS.contains(&floor))
         });
-        let floor = self.one("min", "a whole number from 50 to 99", &|text| {
-            text.parse().is_ok_and(|floor: u32| FLOORS.contains(&floor))
-        });
-        let gates = self.one("gate", "`true` or `false`", &among(&["true", "false"]));
-        let ensure: Vec<String> = self.key("ensure").map_or_else(Vec::new, |key| {
-            let kept = key.lines.iter().rev().skip_while(|line| line.is_empty());
-            key.lines.iter().take(kept.count()).cloned().collect()
-        });
-        for (name, missing) in [
-            ("name", self.key("name").is_none()),
-            ("min", self.key("min").is_none()),
-            ("gate", self.key("gate").is_none()),
-            ("ensure", ensure.iter().all(String::is_empty)),
-        ] {
-            if missing {
+        let gates = self.one("gate", "`true` or `false`", &Value::is_boolean);
+        let ensure = self.text("ensure", "a sentence", &|text| !text.trim().is_empty());
+        for name in ["name", "min", "gate", "ensure"] {
+            if !self.item.value.contains_key(name) {
                 let fix = format!(
                     "Add `{name}` to the rule: a rule states `name`, `min`, `gate` and `ensure`."
                 );
-                self.refuse(self.item.line, &format!("states no `{name}`"), &fix);
+                let at = line(self.item.referenced.line());
+                self.refuse(at, &format!("states no `{name}`"), &fix);
             }
         }
         let each = match each.as_deref() {
@@ -431,7 +357,7 @@ impl<'a, 'f> Stated<'a, 'f> {
         Some(Rule {
             id: id?,
             file: path.to_owned(),
-            line: self.item.line,
+            line: line(self.item.referenced.line()),
             covers,
             spares,
             each,
@@ -439,9 +365,37 @@ impl<'a, 'f> Stated<'a, 'f> {
             context,
             floor: floor?.parse().ok()?,
             gates: gates? == "true",
-            ensure,
+            ensure: ensure?.trim().to_owned(),
         })
     }
+}
+
+/// Whether `text` reads as a rule's id.
+fn word(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || ['-', '.', '_'].contains(&c))
+}
+
+/// Whether `text` reads as a `where`: a glob, and neither of perch's two
+/// forms that choose by the call graph.
+fn covering(text: &str) -> bool {
+    glob::reads(text) && !text.starts_with("callers of ") && !text.starts_with("mentions ")
+}
+
+/// Returns whether `text` names a document that may be sent: a path that
+/// stays in the tree, with no part `.git`, outside `.perch/`, and not named
+/// as one of [`OWN`]. A view is a repository that perch reads, so a document
+/// at such a place would be read as the view's own settings.
+#[must_use]
+pub fn open(text: &str) -> bool {
+    let parts: Vec<&str> = text.split('/').collect();
+    !text.is_empty()
+        && !text.starts_with('/')
+        && !parts.iter().any(|part| [".git", "..", ""].contains(part))
+        && parts.first() != Some(&".perch")
+        && !parts.last().is_some_and(|name| OWN.contains(name))
 }
 
 #[cfg(test)]

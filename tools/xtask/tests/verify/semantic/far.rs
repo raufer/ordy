@@ -3,7 +3,8 @@
 //! text of the file that the scan's view holds, and reads back what the
 //! tool wrote, so that a second run finds the answers that the first kept.
 //! An `npm ci` that succeeds leaves perch in its folder, at the version
-//! that the machine is told, as a real install does.
+//! that the machine is told, as a real install does. A folder that the
+//! tool removes is gone: nothing written in it before reads any longer.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -34,12 +35,16 @@ pub(crate) const HEAD: &str = "// The head.\n\n#[test]\nfn planted() {}\n";
 pub(crate) const BASE: &str = "// The base.\n\n#[test]\nfn planted() {}\n";
 
 /// The finding of `planted` when it fires at 86% under [`RULE`].
-pub(crate) const FINDING: &str = "[TEST-005.outcomes] crates/a/src/lib.rs:4: The model is 86% sure that `planted` breaks the rule, whose floor is 70%: Every outcome that the list names is asserted. — fix: Change `planted` so that the rule holds. Where the model is wrong, write `// perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own above it, with no blank line between.";
+pub(crate) const FINDING: &str = "[TEST-005.outcomes] crates/a/src/lib.rs:4: The model is 86% sure that `planted` breaks the rule, whose floor is 70%: Every outcome that the list names is asserted. — fix: Change `planted` so that the rule holds. Where the model is wrong, write `// perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own directly above it, with nothing between the two but comment lines and attributes.";
 
 /// The fake machine, with a far side.
 pub(crate) struct Far {
     pub(crate) fake: Fake,
+    /// Every file that the tool wrote, in order: the record of a run.
     written: Mutex<Vec<(PathBuf, String)>>,
+    /// Each folder that the tool removed, with how many files had been
+    /// written by then.
+    removed: Mutex<Vec<(PathBuf, usize)>>,
     /// For each text sought in a scanned file, the answers given in turn,
     /// the last one from then on, and how many were given.
     scans: Vec<(String, Vec<Answer>, Mutex<usize>)>,
@@ -47,6 +52,8 @@ pub(crate) struct Far {
     version: String,
     /// The folders in which `npm ci` succeeded.
     installs: Mutex<Vec<PathBuf>>,
+    /// Whether the machine refuses to remove a folder.
+    keeps: bool,
 }
 
 /// Where an install holds perch's own description, from its folder.
@@ -68,7 +75,9 @@ pub(crate) type Read<'a> = (&'a str, u32, &'a [Unit<'a>]);
 pub(crate) fn report(path: &str, rules: &[Read<'_>]) -> String {
     let coverage: Vec<_> = rules
         .iter()
-        .map(|(rule, read, _)| json!({"name": rule, "from": "perch.yaml", "units": read}))
+        .map(|(rule, read, units)| {
+            json!({"name": rule, "from": "perch.yaml", "units": read, "broken": units.len()})
+        })
         .collect();
     let broken: Vec<_> = rules
         .iter()
@@ -109,10 +118,18 @@ impl Far {
         Self {
             fake,
             written: Mutex::new(Vec::new()),
+            removed: Mutex::new(Vec::new()),
             scans: Vec::new(),
             version: "0.5.2".to_owned(),
             installs: Mutex::new(Vec::new()),
+            keeps: false,
         }
+    }
+
+    /// The same machine, which refuses to remove any folder.
+    pub(crate) fn keeping_folders(mut self) -> Self {
+        self.keeps = true;
+        self
     }
 
     /// The same machine, on which an install leaves perch at `version`.
@@ -125,8 +142,8 @@ impl Far {
     /// wrote under their folder, and what npm left there. The answers that
     /// a run kept stay.
     pub(crate) fn uninstalled(self) -> Self {
-        if let Ok(mut written) = self.written.lock() {
-            written.retain(|(path, _)| !path.starts_with(INSTALLS));
+        if let (Ok(written), Ok(mut removed)) = (self.written.lock(), self.removed.lock()) {
+            removed.push((PathBuf::from(INSTALLS), written.len()));
         }
         if let Ok(mut installs) = self.installs.lock() {
             installs.clear();
@@ -193,6 +210,14 @@ impl Far {
         )
     }
 
+    /// The folders that the tool removed, in order.
+    pub(crate) fn removed(&self) -> Vec<PathBuf> {
+        self.removed.lock().map_or_else(
+            |_| Vec::new(),
+            |removed| removed.iter().map(|(folder, _)| folder.clone()).collect(),
+        )
+    }
+
     /// How many scans of perch were started.
     pub(crate) fn scans(&self) -> usize {
         self.fake.lines(" scan ").len()
@@ -242,9 +267,10 @@ impl System for Far {
             // A scan that no test answers reads one unit under each rule of
             // its view, and lists none: every answer is quiet.
             None => {
-                let quiet: Vec<Read<'_>> = rules
-                    .lines()
-                    .filter_map(|line| line.strip_prefix("- name: "))
+                let shown: serde_json::Value = serde_json::from_str(&rules).unwrap_or_default();
+                let named = shown.as_array().into_iter().flatten();
+                let quiet: Vec<Read<'_>> = named
+                    .filter_map(|rule| rule.get("name")?.as_str())
                     .map(|rule| (rule, 1, &[][..]))
                     .collect();
                 Ok(Output {
@@ -262,8 +288,18 @@ impl System for Far {
             return Ok(json!({"name": "@lakeday/perch", "version": self.version}).to_string());
         }
         let written = self.written.lock().map_err(|_| "poisoned".to_owned())?;
-        match written.iter().rev().find(|(file, _)| file == path) {
-            Some((_, text)) => Ok(text.clone()),
+        let removed = self.removed.lock().map_err(|_| "poisoned".to_owned())?;
+        match written.iter().rposition(|(file, _)| file == path) {
+            Some(at)
+                if removed
+                    .iter()
+                    .any(|(folder, by)| path.starts_with(folder) && *by > at) =>
+            {
+                Err("No such file or directory".to_owned())
+            }
+            Some(at) => Ok(written
+                .get(at)
+                .map_or_else(String::new, |(_, text)| text.clone())),
             None => self.fake.read(path),
         }
     }
@@ -282,6 +318,20 @@ impl System for Far {
 
     fn list(&self, directory: &Path) -> Vec<PathBuf> {
         self.fake.list(directory)
+    }
+
+    fn is_link(&self, path: &Path) -> bool {
+        self.fake.is_link(path)
+    }
+
+    fn remove_folder(&self, path: &Path) -> Result<(), String> {
+        if self.keeps {
+            return Err("Directory not empty".to_owned());
+        }
+        let written = self.written.lock().map_err(|_| "poisoned".to_owned())?;
+        let mut removed = self.removed.lock().map_err(|_| "poisoned".to_owned())?;
+        removed.push((path.to_path_buf(), written.len()));
+        Ok(())
     }
 
     fn var(&self, name: &str) -> Option<String> {

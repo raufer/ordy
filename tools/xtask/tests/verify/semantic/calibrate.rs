@@ -7,6 +7,8 @@ use xtask::finding::Exit;
 use crate::fake::{Answer, Fake, exits};
 use crate::semantic::far::{ENDPOINT, Far, RULE, RULES, Unit, notes, ran, report};
 
+mod measured;
+
 /// The file of the labelled cases.
 const CASES: &str = "/r/.perch/rules/cases.toml";
 
@@ -125,8 +127,8 @@ fn a_case_that_the_model_answers_otherwise_is_a_finding_at_its_line() {
 /// - the first prints a finding of `semantic` at the case's line, that
 ///   the case names a rule which `.perch/rules/` does not hold, and one at
 ///   the rule's line, that the rule has no labelled case;
-/// - the second prints one at the case's line, that the rule read no unit
-///   of that name;
+/// - the second prints one at the case's line, that the rule gave no
+///   answer for the target, so the case is not measured;
 /// - the third prints one at the rule's line, that the rule has no
 ///   labelled case;
 /// - each exits 1.
@@ -154,7 +156,7 @@ fn a_case_that_cannot_be_asked_and_a_rule_with_no_case_are_findings() {
                 .unwrap()
                 .replace("::hollow", "::absent"),
             vec![format!(
-                "[semantic] .perch/rules/cases.toml:1: The rule `TEST-005.outcomes` read no unit named `absent` in `crates/a/src/lib.rs`. {mend}"
+                "[semantic] .perch/rules/cases.toml:1: The rule `TEST-005.outcomes` gave no answer for `crates/a/src/lib.rs::absent`, so the case is not measured: perch read 2 unit(s) of `crates/a/src/lib.rs`, and listed 2. {mend}"
             )],
         ),
         (String::new(), vec![uncased.to_owned()]),

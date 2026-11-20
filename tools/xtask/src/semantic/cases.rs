@@ -17,6 +17,7 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use crate::finding::Finding;
+use crate::map::table::line_of;
 use crate::semantic::LINT;
 use crate::stages::quoted;
 
@@ -115,10 +116,7 @@ pub struct Cases {
 /// file holds none.
 #[must_use]
 pub fn parse(text: &str) -> Cases {
-    let line = |start: usize| {
-        let before = text.bytes().take(start).filter(|byte| *byte == b'\n');
-        u32::try_from(1 + before.count()).unwrap_or(u32::MAX)
-    };
+    let line = |start: usize| line_of(text, start);
     let form = format!(
         "Write each case as `[[case]]` with {}, and each planted text as `[[planted]]` with {}, each a string.",
         quoted(&KEYS),

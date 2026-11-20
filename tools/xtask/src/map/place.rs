@@ -259,7 +259,7 @@ fn names(entry: &str, crate_folder: &str) -> bool {
 /// Whether one part of a path matches one part of a pattern: `*` stands for
 /// any run of characters, `?` for one, and a part with a `[` for any part,
 /// since cargo reads a class there that this lint does not.
-fn matches(pattern: &[u8], part: &[u8]) -> bool {
+pub(crate) fn matches(pattern: &[u8], part: &[u8]) -> bool {
     if pattern.contains(&b'[') {
         return true;
     }

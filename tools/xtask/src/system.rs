@@ -292,6 +292,13 @@ mod tests {
         );
     }
 
+    /// An invocation is shown as a person would type it, with the program's name alone.
+    ///
+    /// Scenario: an invocation of `/t/bin/cargo` with the arguments `nextest`, `run` and `--workspace` is shown whole, and then by its command's name.
+    ///
+    /// Expected behavior:
+    /// - shown whole, it is `cargo nextest run --workspace`, the program without its folder;
+    /// - its command's name is `cargo nextest run`, the words before its first option.
     #[test]
     fn an_invocation_is_shown_as_typed_with_the_program_s_name() {
         let invocation = Invocation::new(
@@ -304,6 +311,12 @@ mod tests {
         assert_eq!(invocation.short(), "cargo nextest run");
     }
 
+    /// The last words of a tool are the last line of its standard error that opens with `error`.
+    ///
+    /// Scenario: the last words are asked of a program that ended with code 101; its standard error holds `first`, then `` error: no such command: `nextest` ``, a blank line and `help: find a package`, and its standard output holds `out`.
+    ///
+    /// Expected behavior:
+    /// - the last words are `` error: no such command: `nextest` ``: neither the line of help after it, which is the last line with text, nor the line of standard output.
     #[test]
     fn the_last_words_are_the_last_line_with_text() {
         let output = Output {
@@ -315,6 +328,12 @@ mod tests {
         assert_eq!(output.last_words(), "error: no such command: `nextest`");
     }
 
+    /// With no standard error, the last words come from standard output.
+    ///
+    /// Scenario: the last words are asked of a program that ended with code 1; its standard error is empty, and its standard output holds the one line `only here`.
+    ///
+    /// Expected behavior:
+    /// - the last words are `only here`.
     #[test]
     fn with_no_standard_error_the_last_words_come_from_standard_output() {
         let output = Output {

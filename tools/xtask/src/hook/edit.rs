@@ -3,9 +3,9 @@
 //! that asks nobody does not write one ([`decide`]).
 //!
 //! The list is the one that `GOVERNANCE.md` gives for what its maintainer
-//! approves: the workflows, this tool, and the lint and dependency settings.
-//! The workspace's lints are a table of the root `Cargo.toml`, so the whole
-//! file is held.
+//! approves: the workflows, this tool, and the lint, build and dependency
+//! settings. The workspace's lints are a table of the root `Cargo.toml`, so
+//! the whole file is held.
 
 use crate::hook::event::Session;
 
@@ -13,7 +13,12 @@ use crate::hook::event::Session;
 pub const FOLDERS: [&str; 2] = [".github/workflows/", "tools/xtask/"];
 
 /// The files that judge a change, each from the root.
-pub const FILES: [&str; 3] = ["clippy.toml", "rust-toolchain.toml", "Cargo.toml"];
+pub const FILES: [&str; 4] = [
+    "clippy.toml",
+    "rust-toolchain.toml",
+    ".cargo/config.toml",
+    "Cargo.toml",
+];
 
 /// Returns the entry of the list that holds `path`, a path from the root,
 /// or `None` when the file judges no change.
@@ -45,27 +50,34 @@ mod tests {
     use super::{FILES, FOLDERS, decide, judging};
     use crate::hook::event::Session;
 
-    /// The list is the one that the governance page gives.
+    /// The list is the one that the governance page gives, whole.
     ///
-    /// Scenario: the page's own text, as the repository holds it.
+    /// Scenario: the page's own text, as the repository holds it: the first
+    /// sentence of its paragraph on the files that judge a change.
     ///
     /// Expected behavior:
-    /// - each folder and each file of the list is named on the page, in
-    ///   backticks, in the paragraph on the files that judge a change.
+    /// - what the sentence names in backticks is the folders of the list,
+    ///   then its files, in the page's order, with the table
+    ///   `[workspace.lints]` before the file that holds it;
+    /// - so a file that the page gains or drops fails here.
     #[test]
     fn the_list_is_the_one_that_the_governance_page_gives() {
         let page = include_str!("../../../../GOVERNANCE.md");
         let held = page
             .lines()
-            .find(|line| line.starts_with("- **Every change to the files that judge a change:**"))
+            .find_map(|line| {
+                line.strip_prefix("- **Every change to the files that judge a change:**")
+            })
+            .and_then(|rest| rest.split_once(")."))
+            .map(|(sentence, _)| sentence)
             .expect("the page lists the files that judge a change");
+        let named: Vec<&str> = held.split('`').skip(1).step_by(2).collect();
 
-        for entry in FOLDERS.iter().chain(&FILES) {
-            assert!(
-                held.contains(&format!("`{entry}`")),
-                "`{entry}` is not on the page"
-            );
-        }
+        let mut listed: Vec<&str> = FOLDERS.to_vec();
+        listed.extend(&FILES[..3]);
+        listed.push("[workspace.lints]");
+        listed.extend(&FILES[3..]);
+        assert_eq!(named, listed);
     }
 
     /// A file is held by the folder it lies in, or by its own name at the
@@ -76,7 +88,7 @@ mod tests {
     /// a folder of the list, and a document.
     ///
     /// Expected behavior:
-    /// - the first five are held, each by its entry;
+    /// - the first six are held, each by its entry;
     /// - `crates/formats/Cargo.toml`, `tools/xtask.md` and `README.md` are
     ///   not held.
     #[test]
@@ -88,6 +100,7 @@ mod tests {
         assert_eq!(judging("tools/xtask/src/lib.rs"), Some("tools/xtask/"));
         assert_eq!(judging("clippy.toml"), Some("clippy.toml"));
         assert_eq!(judging("rust-toolchain.toml"), Some("rust-toolchain.toml"));
+        assert_eq!(judging(".cargo/config.toml"), Some(".cargo/config.toml"));
         assert_eq!(judging("Cargo.toml"), Some("Cargo.toml"));
         assert_eq!(judging("crates/formats/Cargo.toml"), None);
         assert_eq!(judging("tools/xtask.md"), None);

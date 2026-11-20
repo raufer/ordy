@@ -167,6 +167,13 @@ mod tests {
     use super::failures;
     use std::path::Path;
 
+    /// A failed doc test is found at its example.
+    ///
+    /// Scenario: findings are read, for the root `/r`, from what the test harness prints for two failed doc tests: its two headings name the example of `add` at line 5 of `a/src/lib.rs`, and that of `x::Y::new` at line 40 of `/r/b/src/x.rs`.
+    ///
+    /// Expected behavior:
+    /// - the findings are exactly the two lines below, one for each heading, and no other line of the harness gives one;
+    /// - each is `[doctest]` at its example's line, the second shown from the root, names its item, and gives the fix to run `cargo test --doc --workspace`.
     #[test]
     fn a_failed_doc_test_is_found_at_its_example() {
         let stdout = "running 2 tests\ntest a/src/lib.rs - add (line 5) ... FAILED\n\nfailures:\n\n---- a/src/lib.rs - add (line 5) stdout ----\nTest executable failed (exit status: 101).\n\n---- /r/b/src/x.rs - x::Y::new (line 40) stdout ----\n";
@@ -185,6 +192,12 @@ mod tests {
         );
     }
 
+    /// A passing run has no finding.
+    ///
+    /// Scenario: findings are read from what the test harness prints for one doc test that passes.
+    ///
+    /// Expected behavior:
+    /// - there is no finding.
     #[test]
     fn a_passing_run_has_no_finding() {
         let stdout = "running 1 test\ntest a/src/lib.rs - add (line 5) ... ok\n";

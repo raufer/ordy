@@ -103,6 +103,14 @@ mod tests {
     use super::{COPYRIGHT_FIX, LICENCE_FIX, findings, package};
     use std::path::Path;
 
+    /// Each line of the report is a finding.
+    ///
+    /// Scenario: findings are read, for the root `/r`, from two lines of `reuse lint --lines`: `/r/crates/a.rs` with no licence identifier, and `/r/x.md` with no copyright notice.
+    ///
+    /// Expected behavior:
+    /// - the findings are two, each `[reuse]` at line 1 of its file, shown from the root, with what `reuse lint` reports as its message;
+    /// - the first carries the stage's fix for a file with no licence, and the second its fix for a file with no copyright, each as the stage's own constant holds it;
+    /// - the fix for a file with no licence holds the licence tag in backticks, with `MIT OR Apache-2.0`.
     #[test]
     fn each_line_of_the_report_is_a_finding() {
         let stdout = "/r/crates/a.rs: no license identifier\n/r/x.md: no copyright notice\n";
@@ -126,6 +134,12 @@ mod tests {
         assert!(LICENCE_FIX.contains(concat!("`SPDX-", "License-Identifier: MIT OR Apache-2.0`")));
     }
 
+    /// The requirement names the pinned version.
+    ///
+    /// Scenario: the requirement that `uvx` runs `reuse` from is asked at the version `6.3.0`.
+    ///
+    /// Expected behavior:
+    /// - it is `reuse[charset-normalizer]==6.3.0`.
     #[test]
     fn the_requirement_names_the_pinned_version() {
         assert_eq!(package("6.3.0"), "reuse[charset-normalizer]==6.3.0");

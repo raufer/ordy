@@ -1,0 +1,211 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== facts.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Each kind of Rust test that `TEST-016` reads.
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore = "slow"]
+    fn ignored() {
+        assert_eq!(1, 1);
+        assert!(true);
+    }
+
+    mod inner {
+        #[tokio::test]
+        async fn in_a_module() {
+            debug_assert!(true);
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "boom")]
+    fn panics_with_its_message() { panic!("boom") }
+
+    #[test]
+    fn asserts_nothing() {}
+
+    // A skip on one platform.
+    #[cfg_attr(windows, ignore)]
+    #[test]
+    fn skipped_on_windows() { assert!(true, "a { brace"); }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn with_arguments() {
+        assert_ne!(1, 2);
+    }
+
+    fn a_helper() {
+        assert!(true);
+    }
+}
+
+#[cfg(all(test, unix))]
+mod off {
+    #[test]
+    fn compiled_on_unix_alone() {
+        assert_matches!(Some(1), Some(_));
+    }
+}
+=== forms.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Each form of a skip and of an expected panic that `TEST-016` reads, and
+//! the attributes that only look like one.
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore]
+    fn ignored_bare() {
+        assert!(true);
+    }
+
+    #[test]
+    #[ignore = "slow on a laptop"]
+    fn ignored_with_a_reason() {
+        assert!(true);
+    }
+
+    #[test]
+    #[ignore =
+        "a reason on a line of its own"]
+    fn ignored_with_a_reason_wrapped() {
+        assert!(true);
+    }
+
+    #[test]
+    #[cfg_attr(windows, ignore)]
+    fn ignored_on_windows() {
+        assert!(true);
+    }
+
+    #[test]
+    #[cfg_attr(
+        any(target_os = "windows", target_os = "macos"),
+        ignore = "the clock of these machines is coarse"
+    )]
+    fn ignored_on_two_machines() {
+        assert!(true);
+    }
+
+    #[test]
+    #[should_panic]
+    fn panics_bare() {
+        panic!("boom")
+    }
+
+    #[test]
+    #[should_panic(expected = "boom")]
+    fn panics_with_its_message() {
+        panic!("boom")
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "a message long enough that the formatter wraps the attribute over lines"
+    )]
+    fn panics_with_a_long_message() {
+        panic!("a message long enough that the formatter wraps the attribute over lines")
+    }
+
+    #[test]
+    #[cfg_attr(not(miri), should_panic)]
+    fn panics_off_miri() {
+        panic!("boom")
+    }
+
+    #[test]
+    #[cfg_attr(not(miri), should_panic(expected = "boom"))]
+    fn panics_with_its_message_off_miri() {
+        panic!("boom")
+    }
+
+    #[test]
+    #[cfg_attr(
+        not(miri),
+        should_panic(expected = "a message long enough that the formatter wraps it")
+    )]
+    fn panics_with_a_long_message_off_miri() {
+        panic!("a message long enough that the formatter wraps it")
+    }
+
+    #[test]
+    #[ignored_by_design]
+    fn looks_ignored() {
+        assert!(true);
+    }
+
+    #[test]
+    /// Marks nothing: it quotes `#[ignore]` and `#[should_panic(expected = "x")]`.
+    fn quotes_the_attributes_in_its_doc() {
+        assert!(true);
+    }
+
+    #[test]
+    #[cfg_attr(feature = "slow", doc = "ignore it, and should_panic(expected) too")]
+    fn holds_the_words_in_a_string() {
+        assert_eq!("should_panic", "should_panic");
+    }
+}
+=== $ ast-grep scan --inline-rules <RULES> --json=stream facts.rs forms.rs
+{"file":"forms.rs","range":{"byteOffset":{"end":263,"start":250},"start":{"line":9}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","range":{"byteOffset":{"end":373,"start":360},"start":{"line":15}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","range":{"byteOffset":{"end":512,"start":499},"start":{"line":22}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","range":{"byteOffset":{"end":617,"start":604},"start":{"line":28}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","range":{"byteOffset":{"end":831,"start":818},"start":{"line":37}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","range":{"byteOffset":{"end":923,"start":876},"start":{"line":42}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1039,"start":980},"start":{"line":48}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1306,"start":1177},"start":{"line":56}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1416,"start":1365},"start":{"line":62}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1562,"start":1494},"start":{"line":68}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1823,"start":1707},"start":{"line":77}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1908,"start":1895},"start":{"line":84}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","range":{"byteOffset":{"end":2078,"start":2065},"start":{"line":90}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","range":{"byteOffset":{"end":2273,"start":2231},"start":{"line":96}},"ruleId":"rust-oracle"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"ignored_bare"}}},"range":{"byteOffset":{"end":270,"start":222},"start":{"line":8}},"ruleId":"rust-test"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"ignored_with_a_reason"}}},"range":{"byteOffset":{"end":380,"start":323},"start":{"line":14}},"ruleId":"rust-test"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"ignored_with_a_reason_wrapped"}}},"range":{"byteOffset":{"end":519,"start":454},"start":{"line":21}},"ruleId":"rust-test"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"ignored_on_windows"}}},"range":{"byteOffset":{"end":624,"start":570},"start":{"line":27}},"ruleId":"rust-test"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"ignored_on_two_machines"}}},"range":{"byteOffset":{"end":838,"start":779},"start":{"line":36}},"ruleId":"rust-test"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"panics_bare"}}},"range":{"byteOffset":{"end":923,"start":876},"start":{"line":42}},"ruleId":"rust-test"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"panics_with_its_message"}}},"range":{"byteOffset":{"end":1039,"start":980},"start":{"line":48}},"ruleId":"rust-test"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"panics_with_a_long_message"}}},"range":{"byteOffset":{"end":1306,"start":1177},"start":{"line":56}},"ruleId":"rust-test"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"panics_off_miri"}}},"range":{"byteOffset":{"end":1416,"start":1365},"start":{"line":62}},"ruleId":"rust-test"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"panics_with_its_message_off_miri"}}},"range":{"byteOffset":{"end":1562,"start":1494},"start":{"line":68}},"ruleId":"rust-test"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"panics_with_a_long_message_off_miri"}}},"range":{"byteOffset":{"end":1823,"start":1707},"start":{"line":77}},"ruleId":"rust-test"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"looks_ignored"}}},"range":{"byteOffset":{"end":1915,"start":1866},"start":{"line":83}},"ruleId":"rust-test"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"quotes_the_attributes_in_its_doc"}}},"range":{"byteOffset":{"end":2085,"start":2017},"start":{"line":89}},"ruleId":"rust-test"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"holds_the_words_in_a_string"}}},"range":{"byteOffset":{"end":2280,"start":2188},"start":{"line":95}},"ruleId":"rust-test"}
+{"file":"forms.rs","range":{"byteOffset":{"end":270,"start":222},"start":{"line":8}},"ruleId":"rust-skip"}
+{"file":"forms.rs","range":{"byteOffset":{"end":380,"start":323},"start":{"line":14}},"ruleId":"rust-skip"}
+{"file":"forms.rs","range":{"byteOffset":{"end":519,"start":454},"start":{"line":21}},"ruleId":"rust-skip"}
+{"file":"forms.rs","range":{"byteOffset":{"end":624,"start":570},"start":{"line":27}},"ruleId":"rust-skip"}
+{"file":"forms.rs","range":{"byteOffset":{"end":838,"start":779},"start":{"line":36}},"ruleId":"rust-skip"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1039,"start":980},"start":{"line":48}},"ruleId":"rust-expected"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1306,"start":1177},"start":{"line":56}},"ruleId":"rust-expected"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1562,"start":1494},"start":{"line":68}},"ruleId":"rust-expected"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1823,"start":1707},"start":{"line":77}},"ruleId":"rust-expected"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"tests"}}},"range":{"byteOffset":{"end":2282,"start":180},"start":{"line":5}},"ruleId":"rust-scope"}
+{"file":"facts.rs","range":{"byteOffset":{"end":200,"start":184},"start":{"line":8}},"ruleId":"rust-oracle"}
+{"file":"facts.rs","range":{"byteOffset":{"end":223,"start":210},"start":{"line":9}},"ruleId":"rust-oracle"}
+{"file":"facts.rs","range":{"byteOffset":{"end":335,"start":316},"start":{"line":15}},"ruleId":"rust-oracle"}
+{"file":"facts.rs","range":{"byteOffset":{"end":456,"start":409},"start":{"line":21}},"ruleId":"rust-oracle"}
+{"file":"facts.rs","range":{"byteOffset":{"end":631,"start":605},"start":{"line":29}},"ruleId":"rust-oracle"}
+{"file":"facts.rs","range":{"byteOffset":{"end":736,"start":720},"start":{"line":33}},"ruleId":"rust-oracle"}
+{"file":"facts.rs","range":{"byteOffset":{"end":786,"start":773},"start":{"line":37}},"ruleId":"rust-oracle"}
+{"file":"facts.rs","range":{"byteOffset":{"end":918,"start":885},"start":{"line":45}},"ruleId":"rust-oracle"}
+{"file":"facts.rs","metaVariables":{"single":{"NAME":{"text":"tests"}}},"range":{"byteOffset":{"end":795,"start":110},"start":{"line":4}},"ruleId":"rust-scope"}
+{"file":"facts.rs","metaVariables":{"single":{"NAME":{"text":"inner"}}},"range":{"byteOffset":{"end":352,"start":236},"start":{"line":12}},"ruleId":"rust-scope"}
+{"file":"facts.rs","metaVariables":{"single":{"NAME":{"text":"off"}}},"range":{"byteOffset":{"end":927,"start":821},"start":{"line":42}},"ruleId":"rust-scope"}
+{"file":"facts.rs","metaVariables":{"single":{"NAME":{"text":"ignored"}}},"range":{"byteOffset":{"end":230,"start":161},"start":{"line":7}},"ruleId":"rust-test"}
+{"file":"facts.rs","metaVariables":{"single":{"NAME":{"text":"in_a_module"}}},"range":{"byteOffset":{"end":346,"start":279},"start":{"line":14}},"ruleId":"rust-test"}
+{"file":"facts.rs","metaVariables":{"single":{"NAME":{"text":"panics_with_its_message"}}},"range":{"byteOffset":{"end":456,"start":409},"start":{"line":21}},"ruleId":"rust-test"}
+{"file":"facts.rs","metaVariables":{"single":{"NAME":{"text":"asserts_nothing"}}},"range":{"byteOffset":{"end":497,"start":474},"start":{"line":24}},"ruleId":"rust-test"}
+{"file":"facts.rs","metaVariables":{"single":{"NAME":{"text":"skipped_on_windows"}}},"range":{"byteOffset":{"end":634,"start":579},"start":{"line":29}},"ruleId":"rust-test"}
+{"file":"facts.rs","metaVariables":{"single":{"NAME":{"text":"with_arguments"}}},"range":{"byteOffset":{"end":743,"start":684},"start":{"line":32}},"ruleId":"rust-test"}
+{"file":"facts.rs","metaVariables":{"single":{"NAME":{"text":"compiled_on_unix_alone"}}},"range":{"byteOffset":{"end":925,"start":847},"start":{"line":44}},"ruleId":"rust-test"}
+{"file":"facts.rs","range":{"byteOffset":{"end":230,"start":161},"start":{"line":7}},"ruleId":"rust-skip"}
+{"file":"facts.rs","range":{"byteOffset":{"end":634,"start":579},"start":{"line":29}},"ruleId":"rust-skip"}
+{"file":"facts.rs","range":{"byteOffset":{"end":927,"start":821},"start":{"line":42}},"ruleId":"rust-skip"}
+{"file":"facts.rs","range":{"byteOffset":{"end":456,"start":409},"start":{"line":21}},"ruleId":"rust-expected"}

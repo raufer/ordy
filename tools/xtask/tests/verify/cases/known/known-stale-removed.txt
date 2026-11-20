@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== case known-stale-removed: the stand-in's stages, as `cargo xtask verify --fast`, exited 0
+
+=== verify
+
+=== $ cargo metadata --format-version 1 --no-deps
+exit 0
+{"packages":[{"name":"importa","version":"0.1.0","id":"path+file:///r/crates/hosts/importa#0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The program `importa`: it composes the workspace's crates, and holds no logic.","source":null,"dependencies":[],"targets":[{"kind":["bin"],"crate_types":["bin"],"name":"importa","src_path":"/r/crates/hosts/importa/src/main.rs","edition":"2024","doc":true,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/crates/hosts/importa/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"xtask","version":"0.1.0","id":"path+file:///r/tools/xtask#0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The repository's own commands: `cargo xtask verify` judges a change, `cargo xtask gen` writes the generated files, `cargo xtask doctor` checks the pinned tools.","source":null,"dependencies":[{"name":"quick-xml","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^0.42.0","kind":null,"rename":null,"optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null},{"name":"serde_json","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.0.154","kind":null,"rename":null,"optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null},{"name":"toml","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.2.1","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["std","parse"],"target":null,"registry":null}],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"xtask","src_path":"/r/tools/xtask/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true},{"kind":["bin"],"crate_types":["bin"],"name":"xtask","src_path":"/r/tools/xtask/src/main.rs","edition":"2024","doc":true,"doctest":false,"test":true},{"kind":["test"],"crate_types":["bin"],"name":"verify","src_path":"/r/tools/xtask/tests/verify/main.rs","edition":"2024","doc":false,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/tools/xtask/Cargo.toml","metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","ast-grep":"0.51.3"}},"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":null,"homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"}],"workspace_members":["path+file:///r/crates/hosts/importa#0.1.0","path+file:///r/tools/xtask#0.1.0"],"workspace_default_members":["path+file:///r/crates/hosts/importa#0.1.0","path+file:///r/tools/xtask#0.1.0"],"resolve":null,"target_directory":"/r/target","build_directory":"/r/target","version":1,"workspace_root":"/r","metadata":null}
+
+=== $ git rev-parse --show-toplevel
+exit 0
+/r
+
+=== $ git rev-parse --verify --quiet origin/main^{commit}
+exit 1
+
+=== $ git rev-parse --verify --quiet main^{commit}
+exit 0
+d20b6160aceb73912c78fed182cc57c73681f1cf
+
+=== $ git merge-base d20b6160aceb73912c78fed182cc57c73681f1cf HEAD
+exit 0
+d20b6160aceb73912c78fed182cc57c73681f1cf
+
+=== $ git diff --name-status -z --no-renames --relative d20b6160aceb73912c78fed182cc57c73681f1cf
+exit 0
+M\0known.toml\0M\0planted/tests.rs\0
+=== $ git ls-files -z --others --exclude-standard
+exit 0
+
+=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) d20b6160aceb..HEAD
+exit 0
+
+
+=== $ git ls-tree -z --name-only d20b6160aceb -- known.toml
+exit 0
+known.toml\0
+=== $ git show d20b6160aceb:./known.toml
+exit 0
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The known findings, each a finding that `cargo xtask verify` does not report
+# while its row is here: a table for each lint, a row for each key, the reason
+# beside it. A row of a lint of sizes is
+# `"<path>" = { size = <n>, reason = "..." }`, any other
+# `"<path>: <the finding's line, trimmed>" = "<reason>"`. The list only
+# shrinks: `tools/AGENTS.md` says how a row is admitted.
+
+[STRUCT-001]
+"planted/big.rs" = { size = 12, reason = "a planted file of the case, split in its own change" }
+
+[TEST-017]
+"planted/tests.rs: fn a_test_that_asserts_nothing() {}" = "a planted test of the case, given its oracle in its own change"
+
+=== $ git ls-tree -z --name-only d20b6160aceb -- planted/tests.rs
+exit 0
+planted/tests.rs\0
+=== $ git show d20b6160aceb:./planted/tests.rs
+exit 0
+(cut by the recorder: the base's text, which the tool writes for ast-grep to read and reads no further)
+
+=== $ ast-grep scan --inline-rules id: rust-test\nlanguage: Rust\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    regex: ^#\[([A-Za-z0-9_]+::)*test(\((?s:.*)\))?\]$\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: name\n    pattern: $NAME\n---\nid: rust-skip\nlanguage: Rust\nrule:\n  any: [{ kind: function_item }, { kind: mod_item }]\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    has:\n      kind: attribute\n      any:\n        - has: { kind: identifier, regex: ^ignore$ }\n        - all:\n            - has: { kind: identifier, regex: ^cfg_attr$ }\n            - has: { field: arguments, has: { kind: identifier, regex: ^ignore$ } }\n        - all:\n            - has: { kind: identifier, regex: ^cfg$ }\n            - has: { field: arguments, kind: token_tree }\n    not:\n      regex: ^#\[cfg\(test\)\]$\n---\nid: rust-oracle\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      has:\n        field: macro\n        regex: ^(debug_)?assert(_eq|_ne|_matches)?$\n    - kind: function_item\n      follows:\n        stopBy:\n          not:\n            any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n        kind: attribute_item\n        has:\n          kind: attribute\n          any:\n            - has: { kind: identifier, regex: ^should_panic$ }\n            - all:\n                - has: { kind: identifier, regex: ^cfg_attr$ }\n                - has: { field: arguments, has: { kind: identifier, regex: ^should_panic$ } }\n---\nid: rust-expected\nlanguage: Rust\nrule:\n  kind: function_item\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    has:\n      kind: attribute\n      any:\n        - all:\n            - has: { kind: identifier, regex: ^should_panic$ }\n            - has: { field: arguments, has: { kind: identifier, regex: ^expected$ } }\n        - all:\n            - has: { kind: identifier, regex: ^cfg_attr$ }\n            - has:\n                field: arguments\n                has:\n                  kind: token_tree\n                  follows: { kind: identifier, regex: ^should_panic$ }\n                  has: { kind: identifier, regex: ^expected$ }\n --json=stream /r/target/xtask/known/base/planted/tests.rs planted/tests.rs
+exit 0
+{"file":"planted/tests.rs","range":{"byteOffset":{"end":211,"start":191},"start":{"line":7}},"ruleId":"rust-oracle"}
+{"file":"planted/tests.rs","metaVariables":{"single":{"NAME":{"text":"a_test_that_asserts_nothing"}}},"range":{"byteOffset":{"end":218,"start":148},"start":{"line":6}},"ruleId":"rust-test"}
+{"file":"planted/tests.rs","metaVariables":{"single":{"NAME":{"text":"tests"}}},"range":{"byteOffset":{"end":220,"start":120},"start":{"line":4}},"ruleId":"rust-scope"}
+{"file":"/r/target/xtask/known/base/planted/tests.rs","metaVariables":{"single":{"NAME":{"text":"a_test_that_asserts_nothing"}}},"range":{"byteOffset":{"end":183,"start":148},"start":{"line":6}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/planted/tests.rs","metaVariables":{"single":{"NAME":{"text":"tests"}}},"range":{"byteOffset":{"end":185,"start":120},"start":{"line":4}},"ruleId":"rust-scope"}
+
+=== /r/known.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The known findings, each a finding that `cargo xtask verify` does not report
+# while its row is here: a table for each lint, a row for each key, the reason
+# beside it. A row of a lint of sizes is
+# `"<path>" = { size = <n>, reason = "..." }`, any other
+# `"<path>: <the finding's line, trimmed>" = "<reason>"`. The list only
+# shrinks: `tools/AGENTS.md` says how a row is admitted.
+
+[STRUCT-001]
+"planted/big.rs" = { size = 12, reason = "a planted file of the case, split in its own change" }
+
+
+=== /r/planted/tests.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A planted file, not compiled: its test asserts nothing.
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_test_that_asserts_nothing() {
+        assert_eq!(1 + 1, 2);
+    }
+}
+
+=== /r/planted/big.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A planted file, not compiled: it holds more lines than the stand-in admits.
+// line 3
+// line 4
+// line 5
+// line 6
+// line 7
+// line 8
+// line 9
+// line 10
+// line 11
+// line 12
+
+=== end
+

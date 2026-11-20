@@ -10,11 +10,16 @@
 //!   `cases/planted.txt` and its finding in `lints.rs`, which fails while one
 //!   has none;
 //! - any other stage: its tool's failing output, in `contract.rs` and in the
-//!   stage's own tests.
+//!   stage's own tests;
+//! - the known findings and the trailers: a scratch repository's branch, in
+//!   `cases/known/`, beside a control, replayed by `known.rs` and
+//!   `weakened.rs`.
 
 mod changes;
 mod contract;
 mod fake;
 mod r#gen;
+mod known;
 mod lints;
 mod selection;
+mod weakened;

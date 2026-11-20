@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stage that stands in for those whose findings `known.toml` may hold,
+//! which a later change brings: the list and its wrapper are proved on it.
+//!
+//! It reads each file of the folder `planted/` at the repository's root, and
+//! reports two lints in the two forms a row may have. `STRUCT-001`, a lint of
+//! sizes: a file that holds more than ten lines. `TEST-017`, any other lint:
+//! a line that reads `fn <name>() {}` under a line `#[test]`. The wording of
+//! both findings is the stand-in's own.
+
+use std::io::Write;
+
+use xtask::changed::{self, Base};
+use xtask::context::Context;
+use xtask::finding::{Exit, Finding, Outcome, relative};
+use xtask::known::Known;
+use xtask::known::list::{Covers, Producer};
+use xtask::known::listed::listed;
+use xtask::render::Format;
+use xtask::stage::{Kind, Scope, Stage};
+use xtask::stages::graph::Graph;
+use xtask::system::System;
+
+/// The folder that the stand-in reads, from the repository's root.
+const FOLDER: &str = "planted";
+
+/// How many lines the stand-in admits in a file.
+const LINES: usize = 10;
+
+/// The roster that names the stand-in alone.
+pub(crate) const ROSTER: [Producer; 1] = [Producer {
+    stage: "stand-in",
+    lints: &["STRUCT-001", "TEST-017"],
+    sized: &["STRUCT-001"],
+    covers: Covers::Workspace,
+}];
+
+/// The stage that stands in.
+pub(crate) struct StandIn;
+
+impl Stage for StandIn {
+    fn name(&self) -> &'static str {
+        "stand-in"
+    }
+
+    fn kind(&self) -> Kind {
+        Kind::Lint
+    }
+
+    fn run(&self, context: &Context, system: &dyn System) -> Outcome {
+        let mut findings = Vec::new();
+        for path in system.list(&context.root.join(FOLDER)) {
+            let Ok(text) = system.read(&path) else {
+                continue;
+            };
+            let shown = relative(&path.to_string_lossy(), &context.root);
+            let lines: Vec<&str> = text.lines().collect();
+            if lines.len() > LINES {
+                findings.push(Finding::new(
+                    "STRUCT-001",
+                    &shown,
+                    u32::try_from(LINES + 1).unwrap_or(u32::MAX),
+                    &format!(
+                        "The file holds {} lines, and the stand-in admits {LINES}.",
+                        lines.len()
+                    ),
+                    "Split the file.",
+                ));
+            }
+            for (at, pair) in lines.windows(2).enumerate() {
+                if let [above, line] = pair
+                    && above.trim() == "#[test]"
+                    && line.trim_end().ends_with("() {}")
+                {
+                    findings.push(Finding::new(
+                        "TEST-017",
+                        &shown,
+                        u32::try_from(at + 2).unwrap_or(u32::MAX),
+                        "The test asserts nothing.",
+                        "Give the test an assertion.",
+                    ));
+                }
+            }
+        }
+        Outcome::found(findings)
+    }
+}
+
+/// Returns the stages of `verify`, with the stand-in wrapped by the list
+/// among them and the list read with the stand-in's roster.
+pub(crate) fn stages(graph: &Graph) -> Vec<Box<dyn Stage>> {
+    let mut stages: Vec<Box<dyn Stage>> = xtask::stages::standard(graph)
+        .into_iter()
+        .filter(|stage| stage.name() != "known")
+        .collect();
+    stages.push(listed(Box::new(StandIn), &ROSTER));
+    stages.push(Box::new(Known::new(&ROSTER)));
+    stages
+}
+
+/// Runs `verify --fast` over the stages of [`stages`], and returns its exit;
+/// none when the repository or its change cannot be read.
+pub(crate) fn verify(
+    system: &dyn System,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Option<Exit> {
+    let mut context = Context::load(system).ok()?;
+    context.change = changed::read(system, &context.root, &Base::Default).ok()?;
+    let graph = Graph::read(&context, system);
+    Some(xtask::verify(
+        &stages(&graph),
+        Scope::Lints,
+        Format::Text,
+        &context,
+        system,
+        out,
+        err,
+    ))
+}

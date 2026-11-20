@@ -1,0 +1,268 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A stand-in workspace, recorded from a real run: what cargo printed in it, what
+# `cargo xtask verify --fast` printed there, its manifests, and the policy it ran
+# under, which is the tree's less the licence that only the tree's own crates bring.
+=== cargo metadata --format-version 1 --no-deps
+{"packages":[{"name":"importa-compat","manifest_path":"/r/crates/contexts/engine/application/compat/Cargo.toml","dependencies":[],"targets":[{"name":"importa_compat","kind":["lib"]}]},{"name":"importa-runner","manifest_path":"/r/crates/contexts/engine/application/runner/Cargo.toml","dependencies":[{"name":"importa-compat","kind":null,"rename":"compat","path":"/r/crates/contexts/engine/application/compat","target":null}],"targets":[{"name":"importa_runner","kind":["lib"]}]},{"name":"importa-graph","manifest_path":"/r/crates/contexts/engine/domain/graph/Cargo.toml","dependencies":[],"targets":[{"name":"importa_graph","kind":["lib"]}]},{"name":"importa-ports","manifest_path":"/r/crates/contexts/engine/ports/ports/Cargo.toml","dependencies":[],"targets":[{"name":"importa_ports","kind":["lib"]}]},{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-compat","kind":null,"rename":"compat","path":"/r/crates/contexts/engine/application/compat","target":null},{"name":"importa-graph","kind":null,"rename":"graph","path":"/r/crates/contexts/engine/domain/graph","target":null},{"name":"importa-ports","kind":"dev","rename":"ports","path":"/r/crates/contexts/engine/ports/ports","target":null}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-compat","kind":null,"rename":"compat","path":"/r/crates/contexts/engine/application/compat","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+=== verify --fast
+[MAP-001] crates/contexts/engine/application/runner/Cargo.toml:16: `runner`, in layer `application` of context `engine`, depends on `compat`, in layer `application` of context `engine`, and only `engine.application.run` may depend on `compat`. — fix: Remove the dependency, and reach what `runner` needs of `compat` through `engine.application.run`.
+[MAP-003] crates/faces/cli/Cargo.toml:16: `cli`, in row `faces`, depends on `graph`, in layer `domain` of context `engine`, and of a context a crate of row `faces` depends only on a crate of layer `application`. — fix: Remove the dependency, and reach what `cli` needs of `graph` through a crate of layer `application`.
+[MAP-003] crates/faces/cli/Cargo.toml:17: `cli`, in row `faces`, depends on `compat`, in layer `application` of context `engine`, and only `engine.application.run` may depend on `compat`. — fix: Remove the dependency, and reach what `cli` needs of `compat` through `engine.application.run`.
+[MAP-003] crates/faces/cli/Cargo.toml:20: `cli`, in row `faces`, depends in its tests on `ports`, in layer `ports` of context `engine`, and of a context a crate of row `faces` depends only on a crate of layer `application`. — fix: Remove the dependency, and reach what `cli` needs of `ports` through a crate of layer `application`.
+[MAP-001] crates/hosts/importa/Cargo.toml:16: `importa`, in row `hosts`, depends on `compat`, in layer `application` of context `engine`, and only `engine.application.run` may depend on `compat`. — fix: Remove the dependency, and reach what `importa` needs of `compat` through `engine.application.run`.
+=== Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Rust workspace. A crate's folder under crates/ is its place, its row
+# first: `hosts` holds the programs, `faces` what a caller meets, `formats`
+# the published language. `members` names every crate. A member
+# outside crates/ is one of the repository's own tools: it stands outside the
+# rows, depends only on what `crates/map.toml` lists for it and states
+# `publish = false`.
+[workspace]
+resolver = "3"
+members = [
+    "crates/contexts/engine/application/compat",
+    "crates/contexts/engine/application/runner",
+    "crates/contexts/engine/domain/graph",
+    "crates/contexts/engine/ports/ports",
+    "crates/faces/cli",
+    "crates/hosts/importa",
+    "tools/xtask",
+]
+
+# Every crate inherits these. `version` is the one version of the workspace:
+# every crate is released at it, together.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/reveal-hub/importa"
+
+# The crates of the workspace that another one depends on, each by the word of
+# its folder: the package is `importa-<word>`.
+[workspace.dependencies]
+compat = { package = "importa-compat", path = "crates/contexts/engine/application/compat", version = "0.1.0" }
+
+# The workspace's lints, set once. A crate inherits them with
+# `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
+# crate which forgets fails (`cargo::missing_lints_inheritance`). Every lint is
+# denied, so that `cargo clippy` alone gives the verdict that `verify` gives.
+# A suppression is `#[expect(lint, reason = "…")]`, in place, and nothing else.
+# The thresholds and the disallowed methods are in `clippy.toml`. Each lint
+# named below has a case that must fail among the tests of `tools/xtask`.
+[workspace.lints.rust]
+# `unsafe` is denied and not forbidden: a crate that must map a file lifts the
+# lint in place, with its reason, and `forbid` cannot be lifted.
+unsafe_code = "deny"
+missing_docs = "deny"
+# An `expect` that no longer fires fails.
+unfulfilled_lint_expectations = "deny"
+# A crate publishes what its root names, and nothing is `pub` beside it.
+unreachable_pub = "deny"
+
+[workspace.lints.clippy]
+# The group sits below the single lints, so that a single lint overrides it.
+pedantic = { level = "deny", priority = -1 }
+# A suppression names its lint and its reason, and `allow` is refused.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# A closed sum is matched in full.
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+# No panic outside tests; `clippy.toml` admits them in tests.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+# A function holds 80 lines, and takes no positional boolean; the thresholds
+# are in `clippy.toml`.
+too_many_lines = "deny"
+fn_params_excessive_bools = "deny"
+# The clock and sleep are parameters, and only the one output is written;
+# `clippy.toml` lists the methods.
+disallowed_methods = "deny"
+# OUT-001: nothing prints but the one output, and only `main` ends the process.
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+exit = "deny"
+# No answer depends on order: a hash container is never iterated.
+iter_over_hash_type = "deny"
+# Where `unsafe` is lifted, each block states why it is sound and holds one
+# operation.
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+# A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.
+clone_on_ref_ptr = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+bare_urls = "deny"
+redundant_explicit_links = "deny"
+missing_crate_level_docs = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+=== deny.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The workspace's dependency policy, which cargo-deny holds. The stage `deny`
+# of `cargo xtask verify` runs `cargo deny --offline check licenses bans
+# sources`, which needs no network.
+
+[graph]
+# Every feature of every workspace crate, so that no optional dependency
+# escapes the policy.
+all-features = true
+
+[licenses]
+# The project is `MIT OR Apache-2.0`. A licence is allowed when a dependency
+# in fact carries it and it is permissive; nothing copyleft. An expression is
+# met when one of its choices is allowed. The crates that carry each, today:
+allow = [
+    # The workspace's own crates, and allocator-api2, equivalent, hashbrown,
+    # indexmap, itoa, serde_core, serde_json, serde_spanned, toml,
+    # toml_datetime and toml_parser, each as `MIT OR Apache-2.0`.
+    "Apache-2.0",
+    # Those, and memchr, quick-xml, winnow and zmij.
+    "MIT",
+    # memchr, as `Unlicense OR MIT`.
+    "Unlicense",
+]
+# A licence that no crate carries any longer is a finding, so that the list
+# stays the list of what is in fact carried.
+unused-allowed-license = "deny"
+# The crates that only tests use are not held, as no artefact holds them; a
+# build script's crates are, as they shape what is built.
+include-dev = false
+
+[bans]
+# MAP-006: each supplier's crate enters through exactly one crate, its
+# wrapper. A supplier's crate is one line; a direct dependency on it from any
+# crate that the line does not name as a wrapper is a finding:
+#     { crate = "<supplier's crate>", wrappers = ["<its one crate>"], reason = "MAP-006: <the foreign language it carries>" },
+# No supplier's crate is in the tree yet. Each line is declared ahead of the
+# crate that wraps it, and holds from the day that crate arrives.
+deny = [
+    # The Python parser, which `parse-ruff` wraps. Its syntax tree is a crate
+    # of its own, which the parser itself depends on.
+    { crate = "ruff_python_parser", wrappers = ["importa-parse-ruff"], reason = "MAP-006: the Python parser" },
+    { crate = "ruff_python_ast", wrappers = ["importa-parse-ruff", "ruff_python_parser"], reason = "MAP-006: the Python parser's syntax tree" },
+    # The git library, which `tree-git` wraps: whichever of the two it is.
+    { crate = "gix", wrappers = ["importa-tree-git"], reason = "MAP-006: git's objects" },
+    { crate = "git2", wrappers = ["importa-tree-git"], reason = "MAP-006: git's objects" },
+    # The memory-mapping crate, which `cache-disk` wraps.
+    { crate = "memmap2", wrappers = ["importa-cache-disk"], reason = "MAP-006: a file mapped into memory" },
+    # PyO3 enters through two: the face that wraps handles, and the host that
+    # is the extension.
+    { crate = "pyo3", wrappers = ["importa-python", "importa-pymodule"], reason = "MAP-006: Python's objects" },
+]
+
+[sources]
+# The crates.io registry alone, and no git dependency.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
+=== crates/contexts/engine/application/compat/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-compat"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+=== crates/contexts/engine/application/runner/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-runner"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+compat = { path = "../compat", package = "importa-compat" }
+=== crates/contexts/engine/domain/graph/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-graph"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+=== crates/contexts/engine/ports/ports/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-ports"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+=== crates/faces/cli/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-cli"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+graph = { path = "../../contexts/engine/domain/graph", package = "importa-graph" }
+compat.workspace = true
+
+[dev-dependencies]
+ports = { path = "../../contexts/engine/ports/ports", package = "importa-ports" }
+=== crates/hosts/importa/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+compat = { path = "../../contexts/engine/application/compat", package = "importa-compat" }

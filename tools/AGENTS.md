@@ -17,8 +17,11 @@ A member outside the rows: `xtask` depends on nothing of the workspace, and noth
 - **A lint enters with a case that must fail,** replayed from a real run by `xtask/tests/verify/`, so that it is known to bite; `xtask/tests/verify/main.rs` states where each kind keeps its case.
 - **Each tool that `verify` runs has one pin, in one home,** so that a laptop and CI run one version: the compiler's, `channel` of the root `rust-toolchain.toml`; the rest, `[package.metadata.pins]` of `xtask/Cargo.toml`. Held by `cargo xtask doctor` (`PIN-001`).
 - **`cargo xtask gen` alone writes the generated files,** so that one command mends a stale one: a stale file is `[gen]`, and a change that an older client could not read `OUT-003`. `xtask/src/gen/mod.rs` holds the list of generators and a generator's contract; no stage of `verify` runs them, and a crate's own test holds its committed files. Held by `xtask/tests/verify/gen.rs`.
-- **A member outside `crates/` states `publish = false` and depends on nothing of the workspace,** so that a tool is never published and a change to the product never rebuilds it.
+- **A member outside `crates/` states `publish = false`, and depends on a crate of the workspace only where `crates/map.toml` lists it,** so that a tool is never published; `xtask` is given none, so that no change to the product rebuilds the tool that judges it. Held by MAP-002.
 - **A message says what happened, and its fix what to do, each in full sentences with identifiers in backticks,** so that a finding needs nothing beside it. No "please", "sorry", "illegal", "bad", "soon", "new" or "currently".
+- **The map lint judges a crate by its folder and the dependencies its manifest declares, never by its source,** so that what may depend on what is a fact of the manifests. `xtask/src/map/mod.rs` states what it reads and each id, `MAP-001` to `MAP-005`, `MAP-007` and `MAP-012`. Held by `xtask/tests/verify/map.rs`.
+- **A map with a fault is a `[map]` finding, and no crate is judged by it,** so that a mistyped key never passes as no key. Held by the tests of `xtask/src/map/read.rs`, and by `xtask/tests/verify/map_stage.rs` for the crates left unjudged.
+- **The dependencies meet `deny.toml`,** so that a licence, a source or a second way to a supplier's crate never enters in silence: the stage `deny` runs cargo-deny's licences, sources and bans offline, where a supplier's crate is one line of `[bans] deny`, wrapped by its one crate (`MAP-006`). Held by `xtask/tests/verify/dependencies.rs`.
 - **The known findings only shrink,** so that a finding let stand is seen until it is fixed: a finding in `known.toml` is not reported; a stale entry is `[known]`, and an added entry or a raised `size` is `KNOWN-001` until a commit's trailer names that entry and says why. A lint is listed only when a stage of `PRODUCERS` in `xtask/src/known/list.rs` produces it, as only its entries can be found stale; a table of any other lint is `[known]`. Held by `xtask/tests/verify/known.rs`.
 - **A test removed, skipped or loosened is `TEST-016` until a commit's trailer names that test and says why,** so that coverage never falls in silence; a rename is a removal, and a `mod` line removed or put under a skip takes the tests of its file with it. `xtask/src/known/facts.rs` says what a test, an oracle and a skip are, and what a reader of syntax does not see. Held by `xtask/tests/verify/weakened.rs`.
 - **ast-grep reads a copy of each text and never a file of the tree, under the tool's own configuration, and every copy given owes an answer,** so that nothing a change puts in the tree makes the reader pass over a test; a file with no answer is a failed tool. Held by `xtask/tests/verify/known/reader.rs` and the `reader-` cases.
@@ -44,13 +47,14 @@ Owns:
 - **changed set**: every path that differs from the base, committed or not, and every untracked file that git does not ignore.
 - **generator**: a crate's example that writes files the repository commits, one entry of `GENERATORS`.
 - **generated file**: what a generator writes, never edited by hand.
+- **map**: `crates/map.toml`, which says what each row, context and layer of the workspace may depend on.
 - **known finding**: a finding that `known.toml` records with its reason; `verify` does not report it.
 - **entry**: one row of `known.toml`: a lint, a key and a reason.
 - **trailer**: a `Key: value` line in the last paragraph of a commit's message, as git reads it.
 - **oracle**: what a test asserts with: an assertion, an expected panic, or its message.
 - **skip**: an attribute that keeps a test from running or from being compiled, known by its text.
 
-Translates at: each file under `xtask/src/stages/`, and `xtask/src/gen/report.rs`, where a tool's own report becomes findings.
+Translates at: each file under `xtask/src/stages/`, and `xtask/src/gen/report.rs`, where a tool's own report becomes findings; `xtask/src/map/workspace.rs`, where cargo's description of the workspace becomes its members.
 
 Never says: door, for `verify`; rule, for a lint; check, for a stage; debt, for a finding that is let stand; budget, for an allowance; error, for a finding; gate, for a stage.
 
@@ -69,6 +73,7 @@ cargo xtask doctor  # every pinned tool against the version in use
 cargo nextest run -p xtask  # this crate's tests alone
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
 cargo xtask verify --all --base main  # every stage over the whole workspace, the change still measured against the commit
+cargo nextest run -p xtask -E 'test(/^(map|map_places|map_stage|dependencies)::/)'  # the recorded cases of the map and of the dependencies
 git commit -m '<subject>' -m 'Known-Finding: <LINT> "<key>" <reason>'  # admits one entry
 git commit -m '<subject>' -m 'Test-Change: <path>::<test> <reason>'  # answers for one test
 ```

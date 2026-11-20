@@ -8,6 +8,7 @@
 pub mod cargo_lints;
 pub mod cargo_messages;
 pub mod clippy;
+pub mod dependencies;
 pub mod doc;
 pub mod doctest;
 pub mod format;
@@ -31,9 +32,10 @@ pub const CARGO_INSTALL: &str =
 
 /// Returns every stage of `verify`, in the order their notes are shown: the
 /// lints, which are the format, the compiler's, Clippy's and cargo's own
-/// lints, the documentation, the licences, and the known findings with the
-/// trailers of [`crate::known`]; then the tests and the doc tests. `graph`
-/// is what the doc tests read of the workspace.
+/// lints, the documentation, the licences, the known findings with the
+/// trailers of [`crate::known`], the map and the dependencies' policy; then
+/// the tests and the doc tests. `graph` is what the doc tests read of the
+/// workspace.
 ///
 /// No stage compiles the crates that depend on a changed one: they are CI's,
 /// so that `verify` after a one-line edit stays within seconds.
@@ -45,6 +47,8 @@ pub fn standard(graph: &Graph) -> Vec<Box<dyn Stage>> {
         Box::new(doc::Doc),
         Box::new(reuse::Reuse),
         Box::new(crate::known::Known::new(&crate::known::list::PRODUCERS)),
+        Box::new(crate::map::Map),
+        Box::new(dependencies::deny::Deny),
         Box::new(nextest::Nextest),
         Box::new(doctest::Doctest::new(graph)),
     ]
@@ -202,7 +206,14 @@ pub fn quoted(names: &[impl AsRef<str>]) -> String {
         .iter()
         .map(|name| format!("`{}`", name.as_ref()))
         .collect();
-    match names.split_last() {
+    joined(&names)
+}
+
+/// Returns the items joined as a list in prose: `a`, `a and b`, `a, b and c`;
+/// "nothing" for none.
+#[must_use]
+pub fn joined(items: &[String]) -> String {
+    match items.split_last() {
         None => "nothing".to_owned(),
         Some((last, [])) => last.clone(),
         Some((last, rest)) => format!("{} and {last}", rest.join(", ")),

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! `cargo xtask hook <event> --host <host>`: the logic of every hook that a
-//! coding harness calls, as one command. It reads the harness's input on
+//! coding harness calls, as one command.
+//!
+//! It reads the harness's input on
 //! standard input, decides on the tool's own types ([`event`]), and prints
 //! the harness's own reply; what differs between harnesses is one file of
 //! translation each ([`claude`]).

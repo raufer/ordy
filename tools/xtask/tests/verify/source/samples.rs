@@ -61,17 +61,21 @@ fn oracle_at(line: u32, name: &str) -> (String, u32, String) {
 /// at the top and in a `mod`; a test whose oracle is the panic it expects;
 /// a function under `#[test]` in a function's body; a helper; and a string
 /// that holds a line `#[test]` above the text of a function; then a test
-/// under `#[cfg_attr(test, test)]` and one under `#[test ]`, with no doc.
+/// under `#[cfg_attr(test, test)]` and one under `#[test ]`, with no doc; a
+/// test that calls a helper whose name opens with `assert`; and a test that
+/// calls a helper of another name.
 ///
 /// Expected behavior:
 /// - nine findings of `TEST-005`, each of which says what its doc lacks,
 ///   the doc of one line lacking two parts in one finding, and the last two
 ///   for a test under `cfg_attr(test, test)` and one whose attribute holds
 ///   a space before its bracket, each read as a test;
-/// - two findings of `TEST-017`, the second named with its `mod`;
+/// - three findings of `TEST-017`, the second named with its `mod`, the
+///   third for the test that calls a helper of another name;
 /// - the whole test, the doc after the attribute, the expected panic, the
-///   function in a body, the helper and the text in the string are no
-///   finding: a reader of syntax takes no text for a test;
+///   call of a helper named for asserting, the function in a body, the
+///   helper and the text in the string are no finding: a reader of syntax
+///   takes no text for a test;
 /// - the fix gives the three parts in their order and the skeleton as `///`
 ///   lines.
 #[test]
@@ -119,6 +123,7 @@ fn each_rust_test_that_asserts_nothing_or_whose_doc_lacks_a_part_is_one_finding(
                 141,
                 "The test `under_a_spaced_bracket` has no doc, so nothing states its scenario or what it expects."
             ),
+            oracle_at(164, "calls_a_helper_of_another_name"),
         ]
     );
     assert_eq!(

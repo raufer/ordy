@@ -6,16 +6,20 @@
 //! [`RULES`] over a copy of the base's and of the change's text of each
 //! file.
 //!
-//! - **A test** is a Rust function under an attribute `#[test]` or
-//!   `#[<path>::test]`, with or without arguments, which may span lines,
-//!   that stands in the file itself or in a `mod` with a body: the compiler
-//!   collects no test from a function's body or from any other block, so one
-//!   moved there is removed. Its name is the `mod`s around it and its own
-//!   name, joined with `::`.
+//! - **A test** is a Rust function that [`crate::syntax::test`] says is
+//!   one, for every lint of tests: under an attribute whose path ends in
+//!   `test`, with or without arguments, which may span lines, or under a
+//!   `cfg_attr` that gives one, so that a test moved under `cfg_attr` is
+//!   still a test; in the file itself or in a `mod` with a body: the
+//!   compiler collects no test from a function's body or from any other
+//!   block, so one moved there is removed. Its name is the `mod`s around it
+//!   and its own name, joined with `::`.
 //! - **An oracle** is what a test asserts with: an `assert!`, `assert_eq!`,
 //!   `assert_ne!` or `assert_matches!` (or its `debug_` form), named alone or
-//!   by its path, with or without a leading `::`, in its body;
-//!   `#[should_panic]`; and its `expected`, when that is not the empty text.
+//!   by its path, with or without a leading `::`, in its body; a call of a
+//!   function whose name opens with `assert`, named alone, by its path or as
+//!   a method; `#[should_panic]`; and its `expected`, when that is not the
+//!   empty text.
 //! - **A skip** is an attribute `#[ignore]`, `#[cfg(…)]` other than
 //!   `#[cfg(test)]`, or `#[cfg_attr(…)]` that holds `ignore` or `cfg`. It
 //!   stands on what follows it, an item or a statement; as an inner
@@ -52,8 +56,10 @@
 //! - an assertion under a `cfg` on a match arm or on a closure, where
 //!   ast-grep gives nothing that holds the assertion as what the `cfg`
 //!   stands on;
-//! - a test under an attribute of another name, as `#[rstest]`, a test or a
-//!   `mod` that a macro writes, and a file that `include!` reads;
+//! - a test under an attribute of another name, which is the `test`
+//!   attribute imported under that name or an attribute macro that makes a
+//!   test, as `#[rstest]` and `#[test_case]`; a test or a `mod` that a macro
+//!   writes; and a file that `include!` reads;
 //! - a doc test;
 //! - a `cfg` whose condition is made false elsewhere, as by a feature;
 //! - what a manifest decides: a test target that it names or stops naming, a

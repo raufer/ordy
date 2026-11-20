@@ -168,7 +168,9 @@ rule:
 ";
 
 /// Matches what a test asserts with: an `assert` macro of the standard
-/// library, named alone or by its path, and a function under `should_panic`.
+/// library, named alone or by its path; a call of a function whose name
+/// opens with `assert`, named alone, by its path or as a method, with or
+/// without its types; and a function under `should_panic`.
 pub const ORACLE: &str = r"id: rust-oracle
 language: Rust
 rule:
@@ -177,6 +179,26 @@ rule:
       has:
         field: macro
         regex: ^(::)?([A-Za-z0-9_]+::)*(debug_)?assert(_eq|_ne|_matches)?$
+    - kind: call_expression
+      has:
+        field: function
+        any:
+          - kind: identifier
+            regex: ^assert
+          - kind: scoped_identifier
+            has: { field: name, regex: ^assert }
+          - kind: field_expression
+            has: { field: field, regex: ^assert }
+          - kind: generic_function
+            has:
+              field: function
+              any:
+                - kind: identifier
+                  regex: ^assert
+                - kind: scoped_identifier
+                  has: { field: name, regex: ^assert }
+                - kind: field_expression
+                  has: { field: field, regex: ^assert }
     - kind: function_item
       follows:
         stopBy:

@@ -21,7 +21,8 @@
 //!   nothing, so its removal is no finding; a test that the base runs and
 //!   the change ignores, or keeps out of the run by a filter of the runner's
 //!   configuration, is a finding, with the runner's reason;
-//! - a doc test is not listed by this runner, and is not compared.
+//! - a doc test and a Python test are not listed by this runner, and are
+//!   not compared: a test of either kind that goes is no finding here.
 //!
 //! The stage `known` reads the same from source, in a second, on a laptop
 //! (`crate::known::weakened`). A reader of source can be told that a file is

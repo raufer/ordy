@@ -12,8 +12,8 @@
 //! then runs `doctor`, so that a row at another version than its pin fails.
 //! `doctor` also holds the rows to the pins itself
 //! (`crate::ci::archives::judge`), on a laptop as in CI: a tool that CI
-//! installs and that has no row is named by its row, beside the failure of a
-//! program that CI then does not find.
+//! installs and that has no row is a finding at its pin, beside the failure
+//! of the program that CI then did not install.
 
 use crate::ci::archives;
 use crate::context::Context;

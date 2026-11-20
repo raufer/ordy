@@ -22,6 +22,7 @@ Owns:
 
 - **output**: the one JSON value that a command prints, as one line: `format_version`, `ok`, `command`, `args`, then `result`, or `error` and `fix`, then `next_actions`.
 - **format version**: the whole number that every line carries, and that a reader checks first.
+- **depth**: how many objects and lists a line nests, one inside the other, the line's own object counted.
 - **refusal**: what an output carries when the command is not answered with what was asked: its `error`, with the code, the reason, the message and the details, and its `fix`.
 - **code**: the closed class of a refusal, which sets its exit class.
 - **reason**: the refusal's own name, a member of the one registry.

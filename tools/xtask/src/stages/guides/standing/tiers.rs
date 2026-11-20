@@ -8,24 +8,25 @@
 //! command, which is how a rule forbids one, and is not judged: the lint
 //! tells the two apart by where the command stands, and reads no intent.
 //!
-//! A command is read as its words, parted by white space, each without the
-//! quotes and the round brackets around it, up to a word that opens with
-//! `#`; `&&`, `||`, `;` and `|` part one command from the next, with or
-//! without space around them. After the word `cargo`, wherever it
-//! stands in a command, and a toolchain such as `+stable`:
+//! Which command runs a whole tier is the guard's judgment, and no second
+//! reading: [`shell::judge`], which refuses the same command to an agent
+//! that would run it. So a guide may not teach what the guard would refuse:
+//! `cargo xtask verify` with `--all`, and `cargo test`, `cargo t` or `cargo
+//! nextest run` with `--workspace` or `--all`, or naming no crate, through a
+//! wrapping word, a shell's `-c` and a variable set before it as the guard
+//! reads them. A line of a code block that ends with a backslash is read
+//! with the line after it, as a shell reads it, and a prompt, `$ ` before a
+//! command, is taken off.
 //!
-//! - `xtask verify` with `--all` runs every stage over the whole workspace;
-//! - `test`, `t`, `nextest run` or `nextest r` runs the tests of the whole
-//!   workspace unless it names a crate with `-p` or `--package`, and with
-//!   `--workspace` or `--all` whatever it names.
-//!
-//! What follows a `--` is the program's own and is not read. Not held: a
-//! whole tier that a guide prescribes in the prose of another section, a run
-//! of every test of the Python member, the tool run otherwise than as `cargo
-//! xtask`, and a command that reaches cargo through a script.
+//! Not held: a whole tier that a guide prescribes in the prose of another
+//! section; a run of every test of the Python member; what the guard itself
+//! does not judge, a script and a word that the shell builds as it runs
+//! among it; and a line on which the guard first refuses something else,
+//! a forced push or a skipped hook, which is read no further.
 
 use crate::finding::Finding;
-use crate::stages::guides::markdown::blocks::{self, Kind};
+use crate::hook::shell::{self, Refusal};
+use crate::stages::guides::markdown::blocks::{self, Block, Kind};
 use crate::stages::guides::roster::Guide;
 
 /// The lint's id.
@@ -34,19 +35,20 @@ pub const ID: &str = "GUIDE-007";
 /// The section in which a code span is a command to run.
 const COMMANDS: &str = "Commands";
 
-/// The marks that part one command of a line from the next. `|` stands
-/// last, so that the two of `||` are parted as one mark first.
-const PARTS: [&str; 4] = ["&&", "||", ";", "|"];
+/// What a command of a guide is taken to be checked out on: no branch that
+/// the guard keeps from a push, since a guide's push is not this lint's.
+const BRANCH: &str = "a-branch-of-a-change";
+
+/// What stands before a command where a guide shows a prompt.
+const PROMPT: &str = "$ ";
 
 /// Names why a command runs a whole tier.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Whole {
-    /// `cargo xtask verify --all`.
+    /// `cargo xtask verify --all`: every stage over the whole workspace.
     EveryStage,
-    /// A run of tests that names no crate.
-    NoCrate,
-    /// A run of tests with `--workspace` or `--all`.
-    Workspace,
+    /// A run of tests that asks for the workspace, or names no crate.
+    EveryTest,
 }
 
 /// Returns `GUIDE-007`'s findings in one guide.
@@ -55,8 +57,8 @@ pub fn findings(guide: &Guide) -> Vec<Finding> {
     let mut found = Vec::new();
     for block in blocks::read(&guide.text, guide.options()) {
         if block.kind == Kind::Code {
-            for (line, command) in block.lines() {
-                found.extend(whole(command).map(|why| finding(&guide.path, line, command, why)));
+            for (line, command) in commands(&block) {
+                found.extend(whole(&command).map(|why| finding(&guide.path, line, &command, why)));
             }
         } else if block.section == COMMANDS {
             for (line, span) in &block.spans {
@@ -67,12 +69,33 @@ pub fn findings(guide: &Guide) -> Vec<Finding> {
     found
 }
 
+/// The commands of a code block: its lines, a line that ends with a
+/// backslash joined to the line after it, each with the number of its first
+/// line.
+fn commands(block: &Block) -> Vec<(u32, String)> {
+    let mut found: Vec<(u32, String)> = Vec::new();
+    let mut joins = false;
+    for (line, text) in block.lines() {
+        let (text, goes_on) = match text.strip_suffix('\\') {
+            Some(rest) => (rest, true),
+            None => (text, false),
+        };
+        match found.last_mut().filter(|_| joins) {
+            Some((_, command)) => command.push_str(text),
+            None => found.push((line, text.to_owned())),
+        }
+        joins = goes_on;
+    }
+    found
+}
+
 /// The finding of one prescribed command.
 fn finding(path: &str, line: u32, command: &str, why: Whole) -> Finding {
     let runs = match why {
         Whole::EveryStage => "runs every stage over the whole workspace",
-        Whole::NoCrate => "names no crate, and so runs the tests of the whole workspace",
-        Whole::Workspace => "asks for the tests of the whole workspace",
+        Whole::EveryTest => {
+            "runs every test of the workspace, since it asks for the workspace or names no crate"
+        }
     };
     Finding::new(
         ID,
@@ -80,86 +103,30 @@ fn finding(path: &str, line: u32, command: &str, why: Whole) -> Finding {
         line,
         &format!(
             "The guide prescribes `{}`, which {runs}, and no guide prescribes a run of a whole tier",
-            uncommented(command).join(" ")
+            command.trim()
         ),
         "Prescribe `cargo xtask verify`, which runs what a change affects, or one crate's tests with `-p <crate>`; a rule that forbids the command names it in a code span of its prose, outside `## Commands`",
     )
 }
 
-/// The words of a command line, up to a word that opens a comment.
-fn uncommented(line: &str) -> Vec<&str> {
-    line.split_whitespace()
-        .take_while(|word| !word.starts_with('#'))
-        .collect()
-}
-
-/// Returns why the command line `line` runs a whole tier, when it does.
+/// Returns why the command line `line` runs a whole tier, when the guard
+/// refuses it for that.
 #[must_use]
 pub fn whole(line: &str) -> Option<Whole> {
-    // A mark that parts two commands parts them with no space around it too.
-    let spaced = PARTS
-        .iter()
-        .fold(line.to_owned(), |text, part| text.replace(part, &format!(" {part} ")));
-    let words: Vec<&str> = uncommented(&spaced)
-        .into_iter()
-        .map(|word| word.trim_matches(['\'', '"', '`', '(', ')']))
-        .collect();
-    words
-        .split(|word| PARTS.contains(word))
-        .find_map(command)
-}
-
-/// Why one command, as its words, runs a whole tier.
-fn command(words: &[&str]) -> Option<Whole> {
-    words
-        .iter()
-        .enumerate()
-        .filter(|(_, word)| **word == "cargo")
-        .find_map(|(at, _)| {
-            let rest = words.get(at + 1..).unwrap_or_default();
-            let rest = match rest.split_first() {
-                Some((toolchain, after)) if toolchain.starts_with('+') => after,
-                Some(_) | None => rest,
-            };
-            cargo(rest)
-        })
-}
-
-/// Why what follows `cargo` runs a whole tier.
-fn cargo(rest: &[&str]) -> Option<Whole> {
-    // What follows `--` is the program's own, and no word of cargo's.
-    let rest = rest.split(|word| *word == "--").next().unwrap_or_default();
-    let has = |flag: &str| rest.contains(&flag);
-    match rest {
-        ["xtask", "verify", ..] => has("--all").then_some(Whole::EveryStage),
-        ["test" | "t", ..] | ["nextest", "run" | "r", ..] => {
-            if has("--workspace") || has("--all") {
-                Some(Whole::Workspace)
-            } else if names_a_crate(rest) {
-                None
-            } else {
-                Some(Whole::NoCrate)
-            }
-        }
-        _ => None,
+    let line = line.trim_start();
+    let line = line.strip_prefix(PROMPT).unwrap_or(line);
+    match shell::judge(line, Some(BRANCH))? {
+        Refusal::WholeVerify => Some(Whole::EveryStage),
+        Refusal::WholeTests(_) => Some(Whole::EveryTest),
+        Refusal::SkippedHook(_)
+        | Refusal::MovedHooks
+        | Refusal::PushToMain
+        | Refusal::PushUnnamed
+        | Refusal::ForcedPush(_)
+        | Refusal::Unread
+        | Refusal::Aliased(_)
+        | Refusal::OwnConfig(_) => None,
     }
-}
-
-/// Whether the words name a crate: `-p` or `--package` with a name after
-/// it, as the next word or after `=`, or `-p` with the name joined to it.
-fn names_a_crate(rest: &[&str]) -> bool {
-    rest.iter().enumerate().any(|(at, word)| {
-        let next = rest.get(at + 1).is_some_and(|name| !name.starts_with('-'));
-        match *word {
-            "-p" | "--package" => next,
-            joined => {
-                joined
-                    .strip_prefix("--package=")
-                    .is_some_and(|name| !name.is_empty())
-                    || (joined.starts_with("-p") && !joined.starts_with("--") && joined.len() > 2)
-            }
-        }
-    })
 }
 
 #[cfg(test)]

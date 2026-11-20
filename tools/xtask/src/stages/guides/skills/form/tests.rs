@@ -194,10 +194,10 @@ fn the_description_is_a_text_of_at_most_500_characters_with_its_cue() {
     let no_cue = format!(
         "[GUIDE-004] {INDEX}:1: The description holds no `Use when`, the cue that says when to open the skill. — fix: End the description with a sentence that opens `Use when` and says what the reader is about to do."
     );
-    assert_eq!(one("description: \"What it covers.\""), [no_cue.clone()]);
+    assert_eq!(one("description: \"What it covers.\""), [no_cue.as_str()]);
     assert_eq!(
         one("description: \"What it covers. use when y.\""),
-        [no_cue]
+        [no_cue.as_str()]
     );
 }
 
@@ -231,11 +231,12 @@ fn the_front_matter_holds_no_key_beside_its_two() {
 
 /// The front matter is read as YAML reads it, in each way of writing a text.
 ///
-/// Scenario: four front matters in their form: a description in single quotes; one with no quotes; one folded over two lines after `>-`; and one whose keys stand in the other order, with a comment between them. A fifth writes its cue only in a comment.
+/// Scenario: four front matters in their form: a description in single quotes; one with no quotes; one folded over two lines after `>-`; and one whose keys stand in the other order, with a comment between them. A fifth writes its cue only in a comment. A sixth is the index of a skill whose folder is named `on`, a word that an older YAML reads as a boolean.
 ///
 /// Expected behavior:
 /// - each of the four gives nothing;
-/// - the fifth holds no `Use when`, since a comment is no part of the description.
+/// - the fifth holds no `Use when`, since a comment is no part of the description;
+/// - the sixth gives nothing: its name is the text `on`.
 #[test]
 fn the_front_matter_is_read_as_yaml_reads_it() {
     for front in [
@@ -259,6 +260,11 @@ fn the_front_matter_is_read_as_yaml_reads_it() {
         )),
         ["The description holds no `Use when`, the cue that says when to open the skill."]
     );
+    let on = guide(
+        ".agents/skills/on/SKILL.md",
+        "---\nname: on\ndescription: \"Use when y.\"\n---\n",
+    );
+    assert_eq!(printed(&[on], &[]), Vec::<String>::new());
 }
 
 /// Each kind of guide holds its lines and its tokens, at both ends of each allowance.

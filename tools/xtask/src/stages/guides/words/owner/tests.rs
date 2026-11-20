@@ -10,11 +10,13 @@ use crate::stages::guides::tree::Tree;
 
 /// A hub whose `## Language` owns `words`.
 fn hub(words: &[&str]) -> String {
-    let items: String = words
-        .iter()
-        .map(|word| format!("- **{word}**: a word.\n"))
-        .collect();
-    format!("A part.\n\n## Language\n\nOwns:\n\n{items}")
+    let mut hub = "A part.\n\n## Language\n\nOwns:\n\n".to_owned();
+    for word in words {
+        hub.push_str("- **");
+        hub.push_str(word);
+        hub.push_str("**: a word.\n");
+    }
+    hub
 }
 
 /// A tree that holds each hub of `hubs`, by its folder.
@@ -59,7 +61,7 @@ fn a_word_that_two_hubs_own_is_a_finding_at_each_which_names_the_other() {
                 "[WORD-003] crates/AGENTS.md:8: The word `layer` is owned here and by `python/AGENTS.md`, line 8, and a word has one owner. — fix: {FIX}"
             ),
             format!(
-                "[WORD-003] python/AGENTS.md:8: The word `layer` is owned here and by `crates/AGENTS.md`, line 7, and a word has one owner. — fix: {FIX}"
+                "[WORD-003] python/AGENTS.md:8: The word `layer` is owned here and by `crates/AGENTS.md`, line 8, and a word has one owner. — fix: {FIX}"
             ),
         ]
     );

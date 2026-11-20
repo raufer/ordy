@@ -14,16 +14,12 @@ fn language(text: &str) -> Option<Language> {
 
 /// The owned words of the hub `text`, with their lines.
 fn owned(text: &str) -> Vec<(u32, String)> {
-    language(text)
-        .map(|language| language.owned)
-        .unwrap_or_default()
+    language(text).unwrap_or_default().owned
 }
 
 /// The forms of the hub `text` that cannot be read, with their lines.
 fn unread(text: &str) -> Vec<(u32, Unread)> {
-    language(text)
-        .map(|language| language.unread)
-        .unwrap_or_default()
+    language(text).unwrap_or_default().unread
 }
 
 /// A hub owns each word that an item of its `Owns` list opens with in bold, compared in small letters.
@@ -124,6 +120,21 @@ fn what_an_item_holds_beyond_its_first_paragraph_is_no_owned_word() {
     let hub = "A part.\n\n## Language\n\nOwns:\n\n- **row**: a folder.\n\n  **more**: of the same.\n  - **nested**: deeper.\n- **host**: a program.\n\n## Commands\n\nOwns:\n\n- **stray**: not a word of the language.\n";
 
     assert_eq!(owned(hub), [(7, "row".to_owned()), (11, "host".to_owned())]);
+    assert_eq!(unread(hub), []);
+}
+
+/// Only a paragraph that opens with the word `Owns` is a statement of what the part owns.
+///
+/// Scenario: a hub whose `## Language` holds a paragraph that opens with `Ownership`, a list item that opens with `Owns:`, and then `Owns:` with a list of one item.
+///
+/// Expected behavior:
+/// - the one item of the list is the one owned word;
+/// - neither the paragraph nor the list item is a statement, and nothing of the section is unread.
+#[test]
+fn only_a_paragraph_that_opens_with_owns_is_a_statement() {
+    let hub = "A part.\n\n## Language\n\nOwnership of a word is one hub's.\n\n- Owns: nothing, said in an item.\n\nOwns:\n\n- **row**: a folder.\n";
+
+    assert_eq!(owned(hub), [(11, "row".to_owned())]);
     assert_eq!(unread(hub), []);
 }
 

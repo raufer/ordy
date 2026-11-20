@@ -16,11 +16,11 @@ fn walked(entries: &[&str]) -> Tree {
 
 /// A file is a guide by its place: an index, a reference, a pattern or a rule card.
 ///
-/// Scenario: twelve paths: a skill's index; a reference under `references/`, one directly in the skill's folder and one two folders down; an index's name deeper in a skill; a pattern; a rule card; and five that are no guide: a Markdown file directly in the folder of the skills, a file of a skill that is no Markdown, a Markdown file in another folder of `.agents`, a rule card's name under another folder, and a hub.
+/// Scenario: fifteen paths: a skill's index; a reference under `references/`, one directly in the skill's folder and one two folders down; an index's name deeper in a skill; a pattern; a rule card; and eight that are no guide: a Markdown file directly in the folder of the skills, a file of a skill that is no Markdown, a Markdown file in another folder of `.agents`, a rule card's name under another folder, a hub, and a Markdown file in a folder whose name only opens like the skills', the patterns' or the cards'.
 ///
 /// Expected behavior:
 /// - the first is an index, the next four are references, then a pattern and a rule card;
-/// - the last five are no guide of the roster.
+/// - the last eight are no guide of the roster.
 #[test]
 fn a_file_is_a_guide_by_its_place() {
     for (path, wanted) in [
@@ -36,6 +36,9 @@ fn a_file_is_a_guide_by_its_place() {
         (".agents/other/page.md", None),
         ("docs/.claude/rules/landing.md", None),
         ("tools/AGENTS.md", None),
+        (".agents/skills-old/x/SKILL.md", None),
+        (".agents/patterns-old/one-value.md", None),
+        (".claude/rules-old/landing.md", None),
     ] {
         assert_eq!(kind(path), wanted, "{path}");
     }

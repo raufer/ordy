@@ -21,7 +21,7 @@ fn explain_prints_a_lint_s_row_and_exits_clean() {
         run.out,
         [
             "GUIDE-005: A guide's prose holds no calendar date, no `TODO`, `FIXME` or `XXX`, and no \"coming soon\", \"not yet implemented\" or \"will be added\".",
-            "Stated in: tools/xtask/src/stages/guides/AGENTS.md",
+            "Stated in: tools/xtask/src/stages/guides/standing/AGENTS.md",
             "Reported as: its own id, `[GUIDE-005]`.",
             "Mended by: Say what holds now: when a thing happened belongs to its commit's message, and what is owed to an issue.",
         ]

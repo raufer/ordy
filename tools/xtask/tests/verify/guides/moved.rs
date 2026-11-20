@@ -70,8 +70,8 @@ fn a_deleted_file_is_a_finding_at_the_hub_above_it_and_under_all_too() {
     let fast = run("verify --fast", &fake());
     let all = run("verify --fast --all", &fake());
 
-    assert_eq!(fast.out, [wanted.clone()]);
-    assert_eq!(all.out, [wanted]);
+    assert_eq!(fast.out, [wanted.as_str()]);
+    assert_eq!(all.out, [wanted.as_str()]);
     assert_eq!(fast.exit, Exit::Findings);
     assert_eq!(all.exit, Exit::Findings);
 }

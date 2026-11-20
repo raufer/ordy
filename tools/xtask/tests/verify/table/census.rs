@@ -23,9 +23,12 @@ fn files(folder: &Path) -> Vec<(String, String)> {
     let mut found = Vec::new();
     let mut folders = vec![folder.to_path_buf()];
     while let Some(next) = folders.pop() {
-        let entries = fs::read_dir(&next).unwrap_or_else(|why| panic!("{}: {why}", next.display()));
-        for entry in entries {
-            let path = entry.unwrap_or_else(|why| panic!("{why}")).path();
+        // A folder that cannot be listed gives no file, and the census then
+        // names what is left unproved.
+        let Ok(entries) = fs::read_dir(&next) else {
+            continue;
+        };
+        for path in entries.flatten().map(|entry| entry.path()) {
             if path.is_dir() {
                 folders.push(path);
             } else if let (Ok(text), Ok(inside)) =
@@ -84,7 +87,11 @@ fn unproved(
 fn sources(tool: &Path) -> Vec<(String, String)> {
     let mut found = files(&tool.join("src"));
     found.extend(files(&tool.join("tests")));
-    found.retain(|(path, _)| path.ends_with(".rs"));
+    found.retain(|(path, _)| {
+        Path::new(path)
+            .extension()
+            .is_some_and(|extension| extension == "rs")
+    });
     found
 }
 

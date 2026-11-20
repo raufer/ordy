@@ -161,6 +161,35 @@ fn a_moved_file_owes_the_hub_above_its_old_place_and_the_hub_above_its_new_one()
     );
 }
 
+/// A file moved into a folder of tests owes the hub above its old place alone.
+///
+/// Scenario: hubs in `crates/formats` and `crates/faces/cli`. The change moves a source of `formats` under the `tests` folder of `cli`, as git pairs it, and brings no hub.
+///
+/// Expected behavior:
+/// - the hub of `formats`, above the old place, is the one finding, which says where the file moved to;
+/// - the hub of `cli` gives none: the new place is a file of tests, which this lint does not hold.
+#[test]
+fn a_file_moved_into_a_folder_of_tests_owes_the_hub_above_its_old_place_alone() {
+    let tree = tree(&["", "crates/formats", "crates/faces/cli"]);
+    let context = context(&[
+        ("crates/formats/src/data.rs", true),
+        ("crates/faces/cli/tests/it/data.rs", false),
+    ]);
+    let listing = "R100\0crates/formats/src/data.rs\0crates/faces/cli/tests/it/data.rs\0";
+
+    let lines: Vec<String> = printed(&tree, &context, &machine(listing, ""))
+        .iter()
+        .filter_map(|line| line.split(", and this hub").next().map(str::to_owned))
+        .collect();
+
+    assert_eq!(
+        lines,
+        [
+            "[GUIDE-011] crates/formats/AGENTS.md:1: The change moves `crates/formats/src/data.rs` to `crates/faces/cli/tests/it/data.rs`"
+        ]
+    );
+}
+
 /// Git's listing gives each rename, and no other entry, as a move.
 ///
 /// Scenario: a listing with an added file, a rename, a copy, a deletion and a second rename, as `git diff --name-status -z -M` prints them; then an empty listing, and one cut off after a rename's first path.
@@ -240,7 +269,7 @@ fn a_guides_ack_trailer_answers_for_the_hub_it_names_when_it_gives_a_reason() {
         "Guides-Ack: AGENTS.md, the script was named by no rule\n",
         "Test-Change: tools/AGENTS.md, the script was named by no rule\n",
     ] {
-        assert_eq!(lines(trailers), [unanswered.clone()], "{trailers}");
+        assert_eq!(lines(trailers), [unanswered.as_str()], "{trailers}");
     }
 }
 

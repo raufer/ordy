@@ -29,8 +29,8 @@ use crate::map::{gives, hosts, judge, place};
 use crate::rules::{inherit, lone, name, size, time, tracked};
 use crate::stages::dependencies::deny;
 use crate::stages::guides::skills::form;
-use crate::stages::guides::words::{names, owner};
 use crate::stages::guides::standing::{moved, prose, tiers};
+use crate::stages::guides::words::{names, owner};
 use crate::stages::guides::{allowance, beside, claims, shape};
 use crate::upstream::ledger;
 

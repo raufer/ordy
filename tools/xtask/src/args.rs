@@ -71,18 +71,7 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
         return crate::ci::parse(command, rest).map(Command::Ci);
     }
     if command == "explain" {
-        return match rest {
-            [id] if !id.starts_with('-') => Ok(Command::Explain { id: id.clone() }),
-            [] => Err(refused("`explain` is given no lint id.", USAGE)),
-            [word] => Err(refused(
-                &format!("`explain` takes no argument `{word}`."),
-                USAGE,
-            )),
-            [_, more, ..] => Err(refused(
-                &format!("`explain` takes one lint id, and `{more}` follows it."),
-                USAGE,
-            )),
-        };
+        return explain(rest);
     }
     let mut scope = None;
     let mut format = Format::Text;
@@ -144,6 +133,22 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
         "doctor" => Ok(Command::Doctor { format }),
         other => Err(refused(
             &format!("`{other}` names no command of `cargo xtask`."),
+            USAGE,
+        )),
+    }
+}
+
+/// Reads the words after `explain`: one word, the lint's id.
+fn explain(rest: &[String]) -> Result<Command, ToolFailure> {
+    match rest {
+        [id] if !id.starts_with('-') => Ok(Command::Explain { id: id.clone() }),
+        [] => Err(refused("`explain` is given no lint id.", USAGE)),
+        [word] => Err(refused(
+            &format!("`explain` takes no argument `{word}`."),
+            USAGE,
+        )),
+        [_, more, ..] => Err(refused(
+            &format!("`explain` takes one lint id, and `{more}` follows it."),
             USAGE,
         )),
     }

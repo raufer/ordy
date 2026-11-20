@@ -45,7 +45,7 @@ fn a_date_in_digits_is_three_numbers_joined_by_one_mark() {
 
 /// A number that is no date is let stand: a version, a count, a range, a slug and a number joined to more.
 ///
-/// Scenario: eleven sentences with numbers: three versions; a count with a comma; a month past 12; a day past 31; a day of 0; two marks that differ; a date with a fourth number joined to it; a date inside a longer word; and a date that a `/` joins to what stands before it.
+/// Scenario: fifteen sentences with numbers: three versions; a count with a comma; a month past 12; a month of 0; a day past 31; a day of 0; two marks that differ; a date with a fourth number joined to it; a date inside a longer word; a date that a `/` joins to what stands before it; a year of five digits; a month of three digits; and a day of three digits.
 ///
 /// Expected behavior:
 /// - none holds a refused form.
@@ -57,12 +57,16 @@ fn a_number_that_is_no_date_is_let_stand() {
         "cargo-nextest 0.9.152 runs",
         "a chain holds 7,800 tokens and 32,768 bytes",
         "the form 2026-13-01 is no date",
+        "the form 2026-00-10 is no date",
         "the form 2026-11-32 is no date",
         "the form 2026-11-00 is no date",
         "the form 2026-11/20 mixes its marks",
         "the build 2026-11-20-4 is a name",
         "the tag v2026-11-20 is a name",
         "the folder notes/2026-11-20 is a path",
+        "the number 12026-11-20 is no date",
+        "the form 2026-011-20 is no date",
+        "the form 2026-11-020 is no date",
     ] {
         assert_eq!(forms(text), [], "{text}");
     }
@@ -101,9 +105,60 @@ fn a_date_with_a_month_s_name_is_a_month_beside_a_day_or_before_a_year() {
     );
 }
 
+/// Each of the twelve months is read, in full and as its first three letters, and each ordinal of a day.
+///
+/// Scenario: a day before each of the twelve months in full, and before each of the eleven that have a shorter form; then the four ordinals, `1st`, `2nd`, `3rd` and `20th`, each before a month.
+///
+/// Expected behavior:
+/// - each of the twenty-three is one date, written as the day and the month;
+/// - each of the four ordinals is one date, written with its ordinal.
+#[test]
+fn each_of_the_twelve_months_is_read_in_full_and_in_three_letters() {
+    for month in [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec",
+    ] {
+        let written = format!("5 {month}");
+        assert_eq!(
+            forms(&format!("it landed on {written} by hand")),
+            [(Form::Date, written)],
+            "{month}"
+        );
+    }
+    for day in ["1st", "2nd", "3rd", "20th"] {
+        let written = format!("{day} June");
+        assert_eq!(
+            forms(&format!("it landed on the {written} by hand")),
+            [(Form::Date, written)],
+            "{day}"
+        );
+    }
+}
+
 /// A month's name with no day and no year beside it, and a word that only looks like one, is let stand.
 ///
-/// Scenario: nine sentences: a month alone; the verb `may` in small letters before a number; a month before a number of three digits; a month before a day past 31; a number that a full stop joins to another before a month; a month before a number that a full stop joins to another; a month before a time; a year alone; and a word that only opens like a month.
+/// Scenario: eleven sentences: a month alone; the verb `may` in small letters before a number; a month before a number of three digits, and before one of five; a month before a day past 31; a number that a full stop joins to another before a month; a month before a number that a full stop joins to another; a month before a time; a year alone; a word that only opens like a month; and a month with a semicolon before its year.
 ///
 /// Expected behavior:
 /// - none holds a refused form.
@@ -113,12 +168,14 @@ fn a_month_with_no_day_and_no_year_beside_it_is_let_stand() {
         "it landed in November and holds",
         "a hub may 5 times be read",
         "March 100 steps forward",
+        "March 20261 steps forward",
         "in May 32 hubs were read",
         "version 3.5 May follow",
         "see May 2.5 for the form",
         "at March 10:30 nothing runs",
         "since 2026 it holds",
         "Decimal 12 is a number",
+        "in May; 2026 hubs were read",
     ] {
         assert_eq!(forms(text), [], "{text}");
     }

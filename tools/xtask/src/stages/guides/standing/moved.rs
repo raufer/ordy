@@ -137,7 +137,7 @@ pub fn findings(
 /// What the change did under one hub, as a finding says it: the first of
 /// `what`, and how many more.
 fn told(what: &BTreeSet<String>) -> String {
-    let first = what.first().map(String::as_str).unwrap_or_default();
+    let first = what.first().map_or("", String::as_str);
     match what.len().saturating_sub(1) {
         0 => first.to_owned(),
         more => format!("{first}, and removes or moves {more} more file(s) under this hub"),
@@ -163,7 +163,7 @@ fn hub_above(tree: &Tree, path: &str) -> Option<String> {
 /// git pairs with a new one, a rename, with its new path. A copy leaves its
 /// source where it was, and is none.
 fn moves(listing: &str) -> BTreeMap<String, String> {
-    let mut fields = listing.split('\0');
+    let mut fields = listing.split('\0').filter(|field| !field.is_empty());
     let mut found = BTreeMap::new();
     while let Some(status) = fields.next() {
         let paired = status.starts_with(['R', 'C']);

@@ -39,7 +39,7 @@ Owns:
 - **stage**: one part of `verify`, a lint or a run of tests.
 - **outcome**: what a stage or a run found, and which tools failed.
 - **note**: a line on standard error that moves no exit code.
-- **pin**: the version of a tool that `verify` runs, as its one home states it.
+- **pin**: the exact version of an outside thing that the tree fixes: a tool's release, as its one home states it, or a copy's repository, tag and commit.
 - **changed set**: every path that differs from the base, committed or not, and every untracked file that git does not ignore.
 - **generator**: a crate's example that writes files the repository commits, one entry of `GENERATORS`.
 - **generated file**: what a generator writes, never edited by hand.
@@ -55,7 +55,7 @@ Owns:
 - **oracle**: what a test asserts with: an assertion, an expected panic, or its message.
 - **skip**: an attribute that keeps a test from running or from being compiled, known by its text.
 
-Reads from [`../../upstream/AGENTS.md`](../../upstream/AGENTS.md): copy, ledger, row, and the pin of a copy.
+Reads from [`../../upstream/AGENTS.md`](../../upstream/AGENTS.md): copy and ledger.
 
 Translates at: each file under `src/stages/`, and `src/gen/report.rs`, where a tool's own report becomes findings; `src/map/workspace.rs`, where cargo's description of the workspace becomes its members.
 
@@ -73,9 +73,9 @@ cargo xtask verify --tests  # the tests alone
 cargo xtask verify --format json  # the same findings as JSON, one a line; or `github`
 cargo xtask gen  # every generated file; `--check` writes none
 cargo xtask doctor  # every pinned tool against the version in use
+cargo xtask explain MAP-001  # a lint's row: what it holds, how to mend
 cargo nextest run -p xtask  # this crate's tests alone
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
-cargo xtask verify --all --base main  # every stage over the whole workspace, the change still measured against the commit
 uvx --from 'reuse[charset-normalizer]' reuse lint  # every file's licence
 cargo xtask plan --stage pr --base main  # what a pull request's run is due in CI; `--stage main` for a push to `main`
 cargo xtask verdict --due 'plan verify' --jobs jobs.json  # the answer of `ci-ok` for a run's list of jobs

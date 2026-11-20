@@ -10,7 +10,7 @@ A member outside the workspace. It holds the package's version, and no logic tha
 - **Every file opens with its SPDX line,** so that the licence travels with it. Held by ruff's `CPY001` and the stage `reuse`.
 - **A suppression names its code, on the line it applies to:** `# noqa: CODE` for ruff and `# pyright: ignore[rule]` for pyright, so that it is judged where it sits and fails once stale. Held by ruff's `PGH003`, `PGH004` and `RUF100`, and by pyright's `reportUnnecessaryTypeIgnoreComment`.
 - **Every name is typed, and pyright passes in strict mode over `src/` and `tests/`,** so that a caller's editor and the package agree. Held by the stage `pyright`.
-- **A module of `importa` imports only the modules below it,** in the one order that the contract of `pyproject.toml` lists, and every module has its layer there, so that the package's layering is a fact. Held by the stage `import-linter`.
+- **A module of `importa` imports only the modules below it,** in the one order that the contract of `pyproject.toml` lists, and every module has its layer of the contract there, so that the package's layering is a fact. Held by the stage `import-linter`.
 - **The source file `src/importa/<folders>/<name>.py` is tested by its mirror, `tests/<folders>/test_<name>.py`,** so that a change finds its tests: `verify` runs the mirror of each source file a change touches and each test file it touches, and every test when any other file of the member changes; `verify --all` runs every test. `../tools/xtask/src/stages/python/selection.rs` states the choice.
 - **A test is a free function whose docstring gives one line, a `Scenario:` and an `Expected behavior:` list, and it names the exact value it expects,** so that a failure says what broke. Ruff's `D103` holds the docstring.
 - **A test has 4 seconds:** one that takes 2 is named in the run's list of durations, and one past 4 fails, so that the suite stays fast. Held by `timeout` and `addopts` of `pyproject.toml`, through the stage `pytest`.
@@ -22,9 +22,10 @@ Owns:
 
 - **mirror**: the test file of one source file, found by its path alone.
 - **contract**: one statement in `pyproject.toml` of which modules may import which, as import-linter reads it.
-- **layer**: a module's place in a contract's order, above the modules it may import.
 
 Reads from below: the words of the engine, each defined by the crate that holds it under `crates/`. This member coins none of them.
+
+Reads from import-linter: layer, its own word for a module's place in a contract's order, above the modules it may import; written here "a layer of the contract".
 
 Never says: crate, `mod` or "depends on", for Python. Here the words are a package, a module and an import.
 

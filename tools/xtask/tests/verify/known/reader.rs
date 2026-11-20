@@ -49,7 +49,9 @@ const SHOWS: &str = "git show 0123456789ab:./tools/";
 /// The fake machine in a git repository whose change is `tracked`, whose
 /// base holds `held`, each with some text there and in the change, and
 /// whose ast-grep prints `scan`. Its base holds no ledger of the upstream
-/// tests, which another stage asks git for.
+/// tests, which another stage asks git for, and a commit of its branch
+/// answers for the tool's hub, which a scenario that removes a file of the
+/// tool would else owe.
 pub(super) fn machine(tracked: &str, held: &[&str], scan: &[String]) -> Fake {
     let listed = held.join("\0");
     let mut fake = Fake::clean()
@@ -57,7 +59,14 @@ pub(super) fn machine(tracked: &str, held: &[&str], scan: &[String]) -> Fake {
         .answering("git ls-tree", exits(0, &listed))
         .answering("-- upstream/ledger.toml", exits(0, ""))
         .answering("git show", exits(0, "fn main() {}\n"))
-        .answering("ast-grep scan", exits(0, &scan.join("\n")));
+        .answering("ast-grep scan", exits(0, &scan.join("\n")))
+        .answering(
+            "trailers:key=Guides-Ack",
+            exits(
+                0,
+                "Guides-Ack: tools/xtask/AGENTS.md, no rule of the hub names the file\n",
+            ),
+        );
     for path in held {
         fake = fake.with_file(&format!("/r/{path}"), "fn main() {}\n");
     }

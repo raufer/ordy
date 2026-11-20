@@ -174,21 +174,27 @@ pub trait System: Sync {
     /// Returns the time now, for the notes that say how long a stage took.
     fn now(&self) -> Instant;
 
-    /// Returns everything this program was given on standard input.
+    /// Returns everything this program was given on standard input. A
+    /// machine that does not say how gives none.
     ///
     /// # Errors
     ///
     /// Returns the system's reason when it cannot be read.
-    fn input(&self) -> Result<String, String>;
+    fn input(&self) -> Result<String, String> {
+        Err("this machine gives no standard input".to_owned())
+    }
 
     /// Returns the exclusive lock on the file at `path`, held until the value
     /// is dropped, or `None` when another holder kept it for all of `wait`.
-    /// It never waits longer than `wait`.
+    /// It never waits longer than `wait`. A machine that does not say how
+    /// holds no lock, and says so: it never gives one that locks nothing.
     ///
     /// # Errors
     ///
     /// Returns the system's reason when the file cannot be made or locked.
-    fn lock(&self, path: &Path, wait: Duration) -> Result<Option<Box<dyn Send>>, String>;
+    fn lock(&self, _path: &Path, _wait: Duration) -> Result<Option<Box<dyn Send>>, String> {
+        Err("this machine holds no lock".to_owned())
+    }
 }
 
 /// The machine itself: programs, files, the environment and the clock.
@@ -308,9 +314,10 @@ fn command(invocation: &Invocation) -> Command {
 
 #[cfg(test)]
 mod tests {
-    use super::{Invocation, Output, command};
+    use super::{Invocation, OsSystem, Output, RunError, System, command};
     use std::ffi::OsStr;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
+    use std::time::{Duration, Instant};
 
     /// The machine starts a program without the variables that its invocation
     /// takes from the environment, and with those it sets.
@@ -341,6 +348,54 @@ mod tests {
                 (OsStr::new("GOLDENS"), None),
                 (OsStr::new("RUSTDOCFLAGS"), Some(OsStr::new("-D warnings"))),
             ]
+        );
+    }
+
+    /// A machine that states neither standard input nor a lock gives none,
+    /// and never a lock that locks nothing.
+    ///
+    /// Scenario: a machine that states only what every machine must, asked
+    /// for its standard input and for a lock.
+    ///
+    /// Expected behavior:
+    /// - the input is an error that says the machine gives none;
+    /// - the lock is an error that says the machine holds none, and neither
+    ///   a lock that was had nor one that another holder kept.
+    #[test]
+    fn a_machine_that_states_neither_gives_no_input_and_no_lock() {
+        struct Bare;
+        impl System for Bare {
+            fn run(&self, _invocation: &Invocation) -> Result<Output, RunError> {
+                Err(RunError::NotFound)
+            }
+            fn read(&self, _path: &Path) -> Result<String, String> {
+                Err(String::new())
+            }
+            fn remove(&self, _path: &Path) -> Result<(), String> {
+                Ok(())
+            }
+            fn write(&self, _path: &Path, _text: &str) -> Result<(), String> {
+                Ok(())
+            }
+            fn list(&self, _directory: &Path) -> Vec<PathBuf> {
+                Vec::new()
+            }
+            fn var(&self, _name: &str) -> Option<String> {
+                None
+            }
+            fn now(&self) -> Instant {
+                OsSystem.now()
+            }
+        }
+
+        assert_eq!(
+            Bare.input(),
+            Err("this machine gives no standard input".to_owned())
+        );
+        assert_eq!(
+            Bare.lock(Path::new("/l"), Duration::ZERO)
+                .map(|held| held.is_some()),
+            Err("this machine holds no lock".to_owned())
         );
     }
 

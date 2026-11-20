@@ -133,7 +133,7 @@ if [ ! -x "$program" ]; then
   missing="the repository's tool is not built for this checkout (\`$program\` is missing). Its build was started in the background and writes to \`$cache/build.log\`; \`sh .claude/hooks/hook.sh build\` builds it and waits."
   case $event in
   start)
-    echo "For this checkout, $missing Until it is there, a stop says that \`verify\` did not run, and the commands that the guard judges are refused."
+    echo "The hooks of this repository cannot judge yet: $missing Until it is there, a stop says that \`verify\` did not run, and the commands that the guard judges are refused."
     exit 0
     ;;
   stop)

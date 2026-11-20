@@ -6,7 +6,7 @@ importa makes a Python codebase's dependency graph a fact that tools and agents 
 
 ## State
 
-importa is at its bootstrap. The repository holds its own tool, [`tools/xtask`](tools/xtask), which judges every change, and one crate, the program `importa`, which does nothing. Nothing of the engine exists yet.
+importa is at its bootstrap. The repository holds its own tool, [`tools/xtask`](tools/xtask), which judges every change, and the three crates that make the program `importa`. The program has one command, `importa describe`, which prints its own command tree, and [`docs/spec/output.md`](docs/spec/output.md) says what every command prints. Nothing of the engine exists yet.
 
 ## Verify a change
 

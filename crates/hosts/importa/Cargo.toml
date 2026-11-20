@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
 name = "importa"
-description = "The program `importa`: it composes the workspace's crates, and holds no logic."
+description = "The program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,3 +12,9 @@ publish = false
 
 [lints]
 workspace = true
+
+[dependencies]
+cli.workspace = true
+
+[dev-dependencies]
+formats.workspace = true

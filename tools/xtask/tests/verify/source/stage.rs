@@ -84,7 +84,8 @@ fn the_stage_reads_the_rust_files_of_an_affected_crate_and_judges_each_test() {
 /// Expected behavior:
 /// - ast-grep is started once for the stage, with the copy of the test
 ///   file alone: the member's other file and the Rust file are not read;
-/// - the test is one finding of each lint, at its line 3.
+/// - the test is one finding of each lint, at its line 3, and the fix of
+///   its doc gives the skeleton of a docstring.
 #[test]
 fn the_stage_reads_the_member_s_test_files_when_the_change_touches_the_member() {
     let answer = [read_at(PY, "python"), test_at(PY, "python-def", "test_a")].join("\n");
@@ -107,6 +108,9 @@ fn the_stage_reads_the_member_s_test_files_when_the_change_touches_the_member() 
             "[TEST-017] python/tests/test_a.py:3"
         ]
     );
+    assert!(run.out.iter().any(
+        |line| line.starts_with("[TEST-005]") && line.contains("As the function's docstring:")
+    ));
 }
 
 /// A file that ast-grep gives no answer for is the stage's failed tool, and

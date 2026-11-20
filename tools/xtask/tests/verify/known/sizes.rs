@@ -3,6 +3,8 @@
 //! a file past its lines that the list holds is not reported, and its entry
 //! is stale once the file shrinks.
 
+use xtask::known::list::{PRODUCERS, read};
+
 use super::{NONE, recorded, replayed};
 
 /// A file past its lines is `STRUCT-001`, with no row for it.
@@ -63,4 +65,47 @@ fn an_entry_of_the_sizes_is_stale_once_its_file_shrinks() {
     assert!(recorded(case).run().out.iter().all(|line| line.contains(
         "The entry `STRUCT-001 \"crates/formats/src/long.rs\"` matches no finding of `sizes`, so the finding it records is gone."
     )));
+}
+
+/// The list may hold the two sizes, and no other lint of the rules.
+///
+/// Scenario: a list read with the roster of `verify`, with a table for
+/// each of `STRUCT-001`, `STRUCT-006`, `NAME-004`, `STRUCT-009`,
+/// `LINTS-001`, `TEST-027`, `TEST-017` and `TEST-005`, one row in each.
+///
+/// Expected behavior:
+/// - the rows of the two sizes are read, each with its size;
+/// - each of the six other tables is one fault, at its own line, and none
+///   of their rows is read.
+#[test]
+fn the_list_may_hold_the_two_sizes_and_no_other_lint_of_the_rules() {
+    let sized = "\"a.rs\" = { size = 501, reason = \"kept\" }\n";
+    let keyed = "\"a.rs: x\" = \"kept\"\n";
+    let refused = [
+        "NAME-004",
+        "STRUCT-009",
+        "LINTS-001",
+        "TEST-027",
+        "TEST-017",
+        "TEST-005",
+    ];
+    let tables: Vec<String> = refused
+        .iter()
+        .map(|lint| format!("[{lint}]\n{keyed}"))
+        .collect();
+    let text = format!("[STRUCT-001]\n{sized}[STRUCT-006]\n{sized}{}", tables.concat());
+
+    let list = read(&text, &PRODUCERS);
+
+    let entries: Vec<(&str, Option<u64>)> = list
+        .entries
+        .iter()
+        .map(|entry| (entry.lint.as_str(), entry.size))
+        .collect();
+    assert_eq!(
+        entries,
+        [("STRUCT-001", Some(501)), ("STRUCT-006", Some(501))]
+    );
+    let faults: Vec<u32> = list.faults.iter().map(|fault| fault.line).collect();
+    assert_eq!(faults, [5, 7, 9, 11, 13, 15]);
 }

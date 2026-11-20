@@ -35,12 +35,11 @@ use crate::system::System;
 pub const FOLDER: &str = "xtask/source";
 
 /// The rules that ast-grep runs, in the order given to it.
-pub const RULES: [&str; 11] = [
+pub const RULES: [&str; 10] = [
     rust::FILE,
     rust::TEST,
     rust::SCOPE,
     rust::ORACLE,
-    rust::EXPECTED,
     rust::DOC,
     python::FILE,
     python::DEF,

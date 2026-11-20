@@ -6,9 +6,8 @@
 //! oracle** is what a test asserts with, anywhere in the function:
 //!
 //! - in Rust, an `assert!`, `assert_eq!`, `assert_ne!` or `assert_matches!`
-//!   (or its `debug_` form), named alone or by its path;
-//!   `#[should_panic]`; and its `expected`, when that is not the empty text
-//!   ([`crate::syntax::rust::ORACLE`], [`crate::syntax::rust::EXPECTED`]);
+//!   (or its `debug_` form), named alone or by its path, and
+//!   `#[should_panic]` ([`crate::syntax::rust::ORACLE`]);
 //! - in Python, an `assert` statement, and a call of `raises`, of `warns` or
 //!   of a name that opens with `assert`, named alone or as an attribute,
 //!   such as `pytest.raises` and `self.assertEqual`
@@ -39,10 +38,9 @@ pub fn findings(path: &str, matches: &[Match]) -> Vec<Finding> {
     test::tests(matches)
         .iter()
         .filter(|test| {
-            !matches.iter().any(|oracle| {
-                (oracle.is("oracle") || oracle.is("expected"))
-                    && test.found.holds(oracle.start, oracle.end)
-            })
+            !matches
+                .iter()
+                .any(|oracle| oracle.is("oracle") && test.found.holds(oracle.start, oracle.end))
         })
         .map(|test| {
             Finding::new(

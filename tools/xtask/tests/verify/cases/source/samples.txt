@@ -172,6 +172,16 @@ def test_only_a_first_line():
     assert True
 
 
+def test_no_first_line():
+    """
+    Scenario: the docstring opens with an empty line.
+
+    Expected behavior:
+    - it is found.
+    """
+    assert True
+
+
 def test_asserts_nothing():
     """It asserts nothing.
 
@@ -220,35 +230,52 @@ class TestInAClass:
 
 def helper():
     """A helper is no test."""
-=== $ ast-grep scan --config <the tool's own> --inline-rules <RULES> --json=stream -- tests.rs test_sample.py
-{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"TestInAClass"}}},"range":{"byteOffset":{"end":1612,"start":1081},"start":{"line":68}},"ruleId":"python-class"}
-{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":284,"start":140}}}}},"range":{"byteOffset":{"end":262,"start":162},"start":{"line":7}},"ruleId":"python-doc"}
-{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":444,"start":324}}}}},"range":{"byteOffset":{"end":428,"start":352},"start":{"line":22}},"ruleId":"python-doc"}
-{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":581,"start":447}}}}},"range":{"byteOffset":{"end":565,"start":471},"start":{"line":31}},"ruleId":"python-doc"}
-{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":679,"start":584}}}}},"range":{"byteOffset":{"end":663,"start":618},"start":{"line":41}},"ruleId":"python-doc"}
-{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":852,"start":682}}}}},"range":{"byteOffset":{"end":838,"start":714},"start":{"line":46}},"ruleId":"python-doc"}
-{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1078,"start":855}}}}},"range":{"byteOffset":{"end":1025,"start":878},"start":{"line":57}},"ruleId":"python-doc"}
-{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1340,"start":1105}}}}},"range":{"byteOffset":{"end":1309,"start":1143},"start":{"line":70}},"ruleId":"python-doc"}
-{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1612,"start":1346}}}}},"range":{"byteOffset":{"end":1594,"start":1435},"start":{"line":81}},"ruleId":"python-doc"}
-{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1659,"start":1615}}}}},"range":{"byteOffset":{"end":1659,"start":1633},"start":{"line":92}},"ruleId":"python-doc"}
+=== test_open.py
+def test_a(
+=== $ ast-grep scan --config <the tool's own> --inline-rules <RULES> --json=stream -- tests.rs test_sample.py test_open.py
+{"file":"test_open.py","range":{"byteOffset":{"end":12,"start":0},"start":{"line":0}},"ruleId":"python-file"}
 {"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_whole"}}},"range":{"byteOffset":{"end":284,"start":140},"start":{"line":6}},"ruleId":"python-def"}
 {"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_no_doc"}}},"range":{"byteOffset":{"end":321,"start":287},"start":{"line":17}},"ruleId":"python-def"}
 {"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_no_scenario"}}},"range":{"byteOffset":{"end":444,"start":324},"start":{"line":21}},"ruleId":"python-def"}
 {"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_no_item"}}},"range":{"byteOffset":{"end":581,"start":447},"start":{"line":30}},"ruleId":"python-def"}
 {"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_only_a_first_line"}}},"range":{"byteOffset":{"end":679,"start":584},"start":{"line":40}},"ruleId":"python-def"}
-{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_asserts_nothing"}}},"range":{"byteOffset":{"end":852,"start":682},"start":{"line":45}},"ruleId":"python-def"}
-{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_raises"}}},"range":{"byteOffset":{"end":1078,"start":855},"start":{"line":56}},"ruleId":"python-def"}
-{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_with_a_helper"}}},"range":{"byteOffset":{"end":1340,"start":1105},"start":{"line":69}},"ruleId":"python-def"}
-{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_asserts_nothing"}}},"range":{"byteOffset":{"end":1612,"start":1346},"start":{"line":79}},"ruleId":"python-def"}
-{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"helper"}}},"range":{"byteOffset":{"end":1659,"start":1615},"start":{"line":91}},"ruleId":"python-def"}
-{"file":"test_sample.py","range":{"byteOffset":{"end":1660,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_no_first_line"}}},"range":{"byteOffset":{"end":836,"start":682},"start":{"line":45}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_asserts_nothing"}}},"range":{"byteOffset":{"end":1009,"start":839},"start":{"line":55}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_raises"}}},"range":{"byteOffset":{"end":1235,"start":1012},"start":{"line":66}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_with_a_helper"}}},"range":{"byteOffset":{"end":1497,"start":1262},"start":{"line":79}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_asserts_nothing"}}},"range":{"byteOffset":{"end":1769,"start":1503},"start":{"line":89}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"helper"}}},"range":{"byteOffset":{"end":1816,"start":1772},"start":{"line":101}},"ruleId":"python-def"}
 {"file":"test_sample.py","range":{"byteOffset":{"end":284,"start":267},"start":{"line":14}},"ruleId":"python-oracle"}
 {"file":"test_sample.py","range":{"byteOffset":{"end":321,"start":310},"start":{"line":18}},"ruleId":"python-oracle"}
 {"file":"test_sample.py","range":{"byteOffset":{"end":444,"start":433},"start":{"line":27}},"ruleId":"python-oracle"}
 {"file":"test_sample.py","range":{"byteOffset":{"end":581,"start":570},"start":{"line":37}},"ruleId":"python-oracle"}
 {"file":"test_sample.py","range":{"byteOffset":{"end":679,"start":668},"start":{"line":42}},"ruleId":"python-oracle"}
-{"file":"test_sample.py","range":{"byteOffset":{"end":1060,"start":1035},"start":{"line":64}},"ruleId":"python-oracle"}
-{"file":"test_sample.py","range":{"byteOffset":{"end":1340,"start":1318},"start":{"line":77}},"ruleId":"python-oracle"}
+{"file":"test_sample.py","range":{"byteOffset":{"end":836,"start":825},"start":{"line":52}},"ruleId":"python-oracle"}
+{"file":"test_sample.py","range":{"byteOffset":{"end":1217,"start":1192},"start":{"line":74}},"ruleId":"python-oracle"}
+{"file":"test_sample.py","range":{"byteOffset":{"end":1497,"start":1475},"start":{"line":87}},"ruleId":"python-oracle"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":284,"start":140}}}}},"range":{"byteOffset":{"end":262,"start":162},"start":{"line":7}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":444,"start":324}}}}},"range":{"byteOffset":{"end":428,"start":352},"start":{"line":22}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":581,"start":447}}}}},"range":{"byteOffset":{"end":565,"start":471},"start":{"line":31}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":679,"start":584}}}}},"range":{"byteOffset":{"end":663,"start":618},"start":{"line":41}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":836,"start":682}}}}},"range":{"byteOffset":{"end":820,"start":712},"start":{"line":46}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1009,"start":839}}}}},"range":{"byteOffset":{"end":995,"start":871},"start":{"line":56}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1235,"start":1012}}}}},"range":{"byteOffset":{"end":1182,"start":1035},"start":{"line":67}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1497,"start":1262}}}}},"range":{"byteOffset":{"end":1466,"start":1300},"start":{"line":80}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1769,"start":1503}}}}},"range":{"byteOffset":{"end":1751,"start":1592},"start":{"line":91}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1816,"start":1772}}}}},"range":{"byteOffset":{"end":1816,"start":1790},"start":{"line":102}},"ruleId":"python-doc"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"TestInAClass"}}},"range":{"byteOffset":{"end":1769,"start":1238},"start":{"line":78}},"ruleId":"python-class"}
+{"file":"test_sample.py","range":{"byteOffset":{"end":1817,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"tests.rs","range":{"byteOffset":{"end":1775,"start":1734},"start":{"line":104}},"ruleId":"rust-expected"}
+{"file":"tests.rs","range":{"byteOffset":{"end":291,"start":271},"start":{"line":12}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":335,"start":322},"start":{"line":17}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":475,"start":462},"start":{"line":27}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":597,"start":584},"start":{"line":36}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":712,"start":699},"start":{"line":44}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":851,"start":838},"start":{"line":54}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":1023,"start":1010},"start":{"line":65}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":1122,"start":1109},"start":{"line":71}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":1337,"start":1324},"start":{"line":82}},"ruleId":"rust-oracle"}
+{"file":"tests.rs","range":{"byteOffset":{"end":1775,"start":1734},"start":{"line":104}},"ruleId":"rust-oracle"}
 {"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":294,"start":254}}}}},"range":{"byteOffset":{"end":164,"start":146},"start":{"line":4}},"ruleId":"rust-doc"}
 {"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":294,"start":254}}}}},"range":{"byteOffset":{"end":168,"start":164},"start":{"line":5}},"ruleId":"rust-doc"}
 {"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":294,"start":254}}}}},"range":{"byteOffset":{"end":197,"start":168},"start":{"line":6}},"ruleId":"rust-doc"}
@@ -304,19 +331,6 @@ def helper():
 {"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":2011,"start":1988}}}}},"range":{"byteOffset":{"end":1934,"start":1911},"start":{"line":113}},"ruleId":"rust-doc"}
 {"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":2011,"start":1988}}}}},"range":{"byteOffset":{"end":1972,"start":1938},"start":{"line":114}},"ruleId":"rust-doc"}
 {"file":"tests.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":2116,"start":2102}}}}},"range":{"byteOffset":{"end":2102,"start":2077},"start":{"line":124}},"ruleId":"rust-doc"}
-{"file":"tests.rs","range":{"byteOffset":{"end":1775,"start":1734},"start":{"line":104}},"ruleId":"rust-expected"}
-{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"inner"}}},"range":{"byteOffset":{"end":2013,"start":1777},"start":{"line":108}},"ruleId":"rust-scope"}
-{"file":"tests.rs","range":{"byteOffset":{"end":291,"start":271},"start":{"line":12}},"ruleId":"rust-oracle"}
-{"file":"tests.rs","range":{"byteOffset":{"end":335,"start":322},"start":{"line":17}},"ruleId":"rust-oracle"}
-{"file":"tests.rs","range":{"byteOffset":{"end":475,"start":462},"start":{"line":27}},"ruleId":"rust-oracle"}
-{"file":"tests.rs","range":{"byteOffset":{"end":597,"start":584},"start":{"line":36}},"ruleId":"rust-oracle"}
-{"file":"tests.rs","range":{"byteOffset":{"end":712,"start":699},"start":{"line":44}},"ruleId":"rust-oracle"}
-{"file":"tests.rs","range":{"byteOffset":{"end":851,"start":838},"start":{"line":54}},"ruleId":"rust-oracle"}
-{"file":"tests.rs","range":{"byteOffset":{"end":1023,"start":1010},"start":{"line":65}},"ruleId":"rust-oracle"}
-{"file":"tests.rs","range":{"byteOffset":{"end":1122,"start":1109},"start":{"line":71}},"ruleId":"rust-oracle"}
-{"file":"tests.rs","range":{"byteOffset":{"end":1337,"start":1324},"start":{"line":82}},"ruleId":"rust-oracle"}
-{"file":"tests.rs","range":{"byteOffset":{"end":1775,"start":1734},"start":{"line":104}},"ruleId":"rust-oracle"}
-{"file":"tests.rs","range":{"byteOffset":{"end":2117,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
 {"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"whole"}}},"range":{"byteOffset":{"end":294,"start":254},"start":{"line":11}},"ruleId":"rust-test"}
 {"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"no_doc"}}},"range":{"byteOffset":{"end":338,"start":304},"start":{"line":16}},"ruleId":"rust-test"}
 {"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"no_first_line"}}},"range":{"byteOffset":{"end":478,"start":437},"start":{"line":26}},"ruleId":"rust-test"}
@@ -329,3 +343,5 @@ def helper():
 {"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"asserts_nothing"}}},"range":{"byteOffset":{"end":1523,"start":1474},"start":{"line":92}},"ruleId":"rust-test"}
 {"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"panics"}}},"range":{"byteOffset":{"end":1775,"start":1734},"start":{"line":104}},"ruleId":"rust-test"}
 {"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"asserts_nothing"}}},"range":{"byteOffset":{"end":2011,"start":1988},"start":{"line":116}},"ruleId":"rust-test"}
+{"file":"tests.rs","range":{"byteOffset":{"end":2117,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"tests.rs","metaVariables":{"single":{"NAME":{"text":"inner"}}},"range":{"byteOffset":{"end":2013,"start":1777},"start":{"line":108}},"ruleId":"rust-scope"}

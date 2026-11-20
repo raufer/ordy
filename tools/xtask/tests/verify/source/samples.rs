@@ -119,13 +119,13 @@ fn each_rust_test_that_asserts_nothing_or_whose_doc_lacks_a_part_is_one_finding(
 ///
 /// Scenario: ast-grep's matches over `test_sample.py`: a whole test; a test
 /// with no docstring; tests whose docstrings lack the scenario, an item,
-/// and all but the first line; a test that asserts nothing, at the top and
-/// in a class under a comment; a test whose oracle is `pytest.raises`; a
+/// all but the first line, and the first line; a test that asserts nothing,
+/// at the top and in a class under a comment; a test whose oracle is `pytest.raises`; a
 /// test that asserts through a method whose name opens with `assert`; and a
 /// helper.
 ///
 /// Expected behavior:
-/// - four findings of `TEST-005`, each of which says what its docstring
+/// - five findings of `TEST-005`, each of which says what its docstring
 ///   lacks;
 /// - two findings of `TEST-017`, the second named with its class;
 /// - the whole test, the two other oracles and the helper are no finding;
@@ -153,12 +153,33 @@ fn each_python_test_that_asserts_nothing_or_whose_docstring_lacks_a_part_is_one_
                 41,
                 "The doc of the test `test_only_a_first_line` holds no paragraph that opens with `Scenario:` and no `Expected behavior:` list."
             ),
-            oracle_at(46, "test_asserts_nothing"),
-            oracle_at(80, "TestInAClass::test_asserts_nothing"),
+            doc(
+                46,
+                "The doc of the test `test_no_first_line` holds no first line that says what the test holds."
+            ),
+            oracle_at(56, "test_asserts_nothing"),
+            oracle_at(90, "TestInAClass::test_asserts_nothing"),
         ]
     );
     assert_eq!(
         fix,
         "Write the doc in three parts, in this order: a first line that says what the test holds, a paragraph that opens with `Scenario:`, and `Expected behavior:` followed by a list of what must come of it, each item on a line that opens with `- `. As the function's docstring: `<what the test holds>`, an empty line, `Scenario: <what is set up>`, an empty line, `Expected behavior:`, `- <an outcome>`."
     );
+}
+
+/// A file that does not parse is answered for, in Python as in Rust.
+///
+/// Scenario: ast-grep's matches over `test_open.py`, whose one line opens a
+/// function and closes nothing.
+///
+/// Expected behavior:
+/// - the file is answered for: the rule of a Python file matched its root,
+///   so the reader does not take it for a file passed over.
+#[test]
+fn a_python_file_that_does_not_parse_is_answered_for() {
+    let case = include_str!("../cases/source/samples.txt");
+    let (_, scan) = case.split_once("=== $ ast-grep scan").unwrap_or_default();
+    let (_, printed) = scan.split_once('\n').unwrap_or_default();
+
+    assert!(read(printed).contains_key("test_open.py"));
 }

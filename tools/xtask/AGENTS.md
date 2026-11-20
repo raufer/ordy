@@ -24,8 +24,7 @@ A tool, outside the rows: it depends on nothing of the workspace, and nothing de
 - [`src/known/`](src/known/AGENTS.md): known findings, and the two trailers: a finding that already exists may be recorded in `known.toml`, so that the list only shrinks, and a change that adds to the list, or removes, skips or loosens a test, needs a trailer that names what it admits.
 - [`src/map/`](src/map/AGENTS.md): the map lint: holds every crate of the workspace to `crates/map.toml`, from what the manifests declare and never from a crate's source.
 - [`src/rules/`](src/rules/AGENTS.md): holds the sizes and the names of a crate's files and folders, each crate's inheritance of the workspace's lints, and a test's time allowance.
-- [`src/stages/guides/`](src/stages/guides/AGENTS.md): the lints on the hubs, the `AGENTS.md` files that an agent reads from the root down to where it works: the stage `guides` of `verify`.
-- [`src/stages/python/`](src/stages/python/AGENTS.md): the Python member, `python/`: the five stages that judge it, and what they share.
+- [`src/stages/`](src/stages/AGENTS.md): the stages that `verify` runs over this repository, and what they share: starting a tool, and telling a tool's findings from its failure.
 - [`src/upstream/`](src/upstream/AGENTS.md): the upstream lint, `UPSTREAM-001`: holds the ledger of `upstream/` to the copies beside it, each copy to its pin, and both to the base of a change.
 <!-- end generated map -->
 
@@ -77,6 +76,8 @@ cargo nextest run -p xtask  # this crate's tests alone
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
 cargo xtask verify --all --base main  # every stage over the whole workspace, the change still measured against the commit
 uvx --from 'reuse[charset-normalizer]' reuse lint  # every file's licence
+cargo xtask plan --stage pr --base main  # what a pull request's run is due in CI; `--stage main` for a push to `main`
+cargo xtask verdict --due 'plan verify' --jobs jobs.json  # the answer of `ci-ok` for a run's list of jobs
 ```
 
 ## Pointers

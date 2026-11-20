@@ -3,7 +3,7 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 
 ## Rules
 
-- **Every file states its licence:** an SPDX line where a file can carry a comment, `REUSE.toml` for the rest; all `MIT OR Apache-2.0`, save the copies under `upstream/`, which keep their projects' own; so that the licence travels with each file. Held by the stage `reuse`.
+- **Every file states its licence:** an SPDX line where a file can carry a comment, `REUSE.toml` for the rest; all `MIT OR Apache-2.0`, save the copies under `upstream/`, which keep their projects' own, and a file of ours that carries text or data taken from an upstream test, which keeps upstream's licence line and notice and is recorded in `REUSE.toml`; so that the licence travels with each file. Held by the stage `reuse`.
 - **Cite only what is in this repository.** Code, hubs and pull requests cite the repository's own files, so that every citation resolves.
 - **A suppression names its lint and its reason, in place:** `#[expect(lint, reason = "…")]`, so that it is judged where it sits and fails once stale; a finding let stand is a row of `known.toml`, a list that only shrinks. Held by `allow_attributes`, `allow_attributes_without_reason`, `unfulfilled_lint_expectations`, KNOWN-001 and `[known]`.
 - **A closed sum is matched in full, with no wildcard arm,** so that a case added later fails where it is not handled. Held by `wildcard_enum_match_arm` and `match_wildcard_for_single_variants`.
@@ -14,7 +14,7 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 - **A unit test does no input or output and is deterministic:** the clock is a parameter and nothing sleeps, so that a failure repeats. Held by `disallowed_methods`, whose list is in `clippy.toml`.
 - **No test is removed, skipped or loosened without a trailer, and every test asserts something,** so that coverage never falls in silence. TEST-016 holds the first.
 - **Nothing prints but the one output** (OUT-001), so that output parses. Held by `print_stdout`, `print_stderr`, `dbg_macro`, `exit` and `disallowed_methods`.
-- **Every crate, every folder between a crate and the top, and every member has a hub, an `AGENTS.md` in the fixed form, and no `CLAUDE.md` sits beside one,** because Claude Code then stops reading the hub. Held by GUIDE-001 to GUIDE-003.
+- **Every crate, every folder between a crate and the top, and every member has a hub, an `AGENTS.md`: a header, then `## Rules`, `## Map`, `## Language`, `## Commands`, `## Pointers`, each left out where it does not apply; and no `CLAUDE.md` sits beside one,** because Claude Code then stops reading the hub. Held by GUIDE-001 to GUIDE-003 and GUIDE-009.
 - **Change this file in the change that adds or drops a member, or an invariant that is true of every file.**
 - **Load the skill before you plan or write:** `architecture` to place code, `writing-tests` for a test, `coding-style` for Rust; so that a change starts from the rules as written, never from memory. The card `.claude/rules/skills.md` gives an agent this rule.
 
@@ -37,7 +37,6 @@ cargo xtask verify  # judges a change: exit 0 clean, 1 findings, 2 a tool failed
 ## Pointers
 
 - [The tool's contract](tools/xtask/AGENTS.md)
-- [The form of a hub](tools/xtask/src/stages/guides/AGENTS.md)
 - [What the project is, and how to run `verify`](README.md)
 - [What a review reports](REVIEW.md)
 - [How to send a change](CONTRIBUTING.md)

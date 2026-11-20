@@ -105,17 +105,27 @@ fn note<'a>(err: &'a [String], stage: &str) -> Option<&'a str> {
 ///
 /// Expected behavior:
 /// - each run exits clean;
-/// - for the change of some crates, `cargo metadata` is started 2 times: once for what every stage knows, and once for the graph;
-/// - for each of the other two, `cargo metadata` is started 1 time.
+/// - for the change of some crates, `cargo metadata` is started 2 times: in the folder that `verify` is started in, `.`, for what every stage knows, and then at the root, `/r`, for the graph;
+/// - for each of the other two, `cargo metadata` is started 1 time, in `.`, and never at the root.
 #[test]
 fn the_graph_is_read_once_for_a_change_of_some_crates_and_not_for_any_other() {
     let some = changed(&[FACTS]);
     let none = changed(&["README.md"]);
     let every = changed(&["Cargo.lock"]);
 
-    for (fake, reads) in [(&some, 2), (&none, 1), (&every, 1)] {
-        assert_eq!(run("verify --fast", fake).exit, Exit::Clean);
-        assert_eq!(fake.lines("cargo metadata").len(), reads);
+    for (change, fake, reads, folders) in [
+        ("some crates", &some, 2, vec![".", "/r"]),
+        ("no crate", &none, 1, vec!["."]),
+        ("every crate", &every, 1, vec!["."]),
+    ] {
+        assert_eq!(run("verify --fast", fake).exit, Exit::Clean, "{change}");
+        assert_eq!(fake.lines("cargo metadata").len(), reads, "{change}");
+        let started: Vec<String> = fake
+            .folders("cargo metadata")
+            .iter()
+            .map(|folder| folder.display().to_string())
+            .collect();
+        assert_eq!(started, folders, "{change}");
     }
 }
 

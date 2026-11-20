@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Every script of the committed workflow, whole, each under the name of
+//! its step. The table of the steps (`table.rs`) names each, and the tests
+//! hold the workflow's scripts equal to them, line for line.
+
+/// The script of the step "Install the pinned Rust toolchain".
+pub(super) const INSTALL_THE_PINNED_RUST_TOOLCHAIN: &str = r"set -euo pipefail
+rustup toolchain install
+";
+
+/// The script of the step "Make every tracked file newer than the restored build".
+pub(super) const MAKE_EVERY_TRACKED_FILE_NEWER_THAN_THE_RESTORED_BUILD: &str = r"set -euo pipefail
+git ls-files -z | xargs -0 touch -h --
+";
+
+/// The script of the step "Ask the planner of the base".
+pub(super) const ASK_THE_PLANNER_OF_THE_BASE: &str = r#"set -euo pipefail
+answer="$RUNNER_TEMP/planner-of-the-base.txt"
+: > "$answer"
+if [ "$EVENT" = pull_request ]; then
+  git worktree add --quiet --detach "$RUNNER_TEMP/base" "$BASE"
+  if (cd "$RUNNER_TEMP/base" && cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/base-target"); then
+    install -m 0755 "$RUNNER_TEMP/base-target/debug/xtask" "$RUNNER_TEMP/planner-of-the-base"
+    "$RUNNER_TEMP/planner-of-the-base" plan --stage pr --base "$BASE" > "$answer" || : > "$answer"
+  fi
+  git worktree remove --force "$RUNNER_TEMP/base"
+fi
+echo "The planner of the base answered:"
+cat "$answer"
+"#;
+
+/// The script of the step "Plan what the run is due".
+pub(super) const PLAN_WHAT_THE_RUN_IS_DUE: &str = r#"set -euo pipefail
+cargo build --locked --quiet --package xtask
+if [ "$EVENT" = pull_request ]; then
+  mains=$(cat "$RUNNER_TEMP/planner-of-the-base.txt")
+  target/debug/xtask plan --stage pr --base "$BASE" --main "$mains" | tee -a "$GITHUB_OUTPUT"
+else
+  target/debug/xtask plan --stage main | tee -a "$GITHUB_OUTPUT"
+fi
+"#;
+
+/// The script of the step "Take the tool's SHA-256".
+pub(super) const TAKE_THE_TOOL_S_SHA_256: &str = r#"set -euo pipefail
+echo "sha256=$(sha256sum target/debug/xtask | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+"#;
+
+/// The script of the step "Keep the tools outside the checkout".
+pub(super) const KEEP_THE_TOOLS_OUTSIDE_THE_CHECKOUT: &str = r#"set -euo pipefail
+mkdir -p "$RUNNER_TEMP/bin"
+echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+"#;
+
+/// The script of the step "Install each pinned tool from its release's archive".
+pub(super) const INSTALL_EACH_PINNED_TOOL_FROM_ITS_RELEASE_S_ARCHIVE: &str = r#"set -euo pipefail
+rows="$RUNNER_TEMP/archives.tsv"
+cargo metadata --no-deps --format-version 1 --locked \
+  | jq -r '.packages[] | select(.name == "xtask") | .metadata.archives
+      | to_entries | sort_by(.key)[]
+      | [.key, .value.address, .value.sha256, .value.kind, (.value.programs | join(" "))]
+      | @tsv' > "$rows"
+test -s "$rows"
+while IFS=$'\t' read -r -u 3 name address sha256 kind programs; do
+  folder="$RUNNER_TEMP/tools/$name"
+  archive="$folder.$kind"
+  mkdir -p "$folder"
+  curl --fail --silent --show-error --location --retry 3 --output "$archive" "$address"
+  echo "$sha256  $archive" | sha256sum --check --strict --quiet
+  case "$kind" in
+    tar.gz) tar -xzf "$archive" -C "$folder" ;;
+    zip) unzip -q "$archive" -d "$folder" ;;
+    *)
+      echo "::error::the archive of $name is of the kind $kind, and the workflow unpacks tar.gz and zip"
+      exit 1
+      ;;
+  esac
+  for program in $programs; do
+    found=$(find "$folder" -type f -name "$program" | head -n 1)
+    test -n "$found"
+    install -m 0755 "$found" "$RUNNER_TEMP/bin/$program"
+  done
+  echo "installed $name: $programs"
+done 3< "$rows"
+"#;
+
+/// The script of the step "Download what the lockfile names".
+pub(super) const DOWNLOAD_WHAT_THE_LOCKFILE_NAMES: &str = r"set -euo pipefail
+cargo fetch --locked
+";
+
+/// The script of the step "Hold every tool to its pin".
+pub(super) const HOLD_EVERY_TOOL_TO_ITS_PIN: &str = r"set -euo pipefail
+cargo xtask doctor
+";
+
+/// The script of the step "Judge every stage, a change against its base".
+pub(super) const JUDGE_EVERY_STAGE_A_CHANGE_AGAINST_ITS_BASE: &str = r#"set -euo pipefail
+cargo xtask verify --all --base "$AGAINST"
+"#;
+
+/// The script of the step "Clear what the stages wrote".
+pub(super) const CLEAR_WHAT_THE_STAGES_WROTE: &str = r"set -euo pipefail
+rm -rf target/xtask target/nextest target/doc
+";
+
+/// The script of the step "The plan answered".
+pub(super) const THE_PLAN_ANSWERED: &str = r#"set -euo pipefail
+if [ "$PLAN" != success ]; then
+  echo "::error title=ci-ok::the job plan ended ${PLAN:-with nothing}: with no plan nothing is known to be due, so nothing has passed"
+  exit 1
+fi
+"#;
+
+/// The script of the step "Check the tool against the hash that plan took".
+pub(super) const CHECK_THE_TOOL_AGAINST_THE_HASH_THAT_PLAN_TOOK: &str = r#"set -euo pipefail
+found=$(find "$RUNNER_TEMP/fetched" -type f -name xtask)
+test "$(printf '%s\n' "$found" | grep -c .)" = 1
+echo "$SHA256  $found" | sha256sum --check --strict --quiet
+install -m 0755 "$found" "$RUNNER_TEMP/judge"
+"#;
+
+/// The script of the step "Read this attempt's jobs".
+pub(super) const READ_THIS_ATTEMPT_S_JOBS: &str = r#"set -euo pipefail
+gh api --paginate \
+  "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+  --jq '.jobs[] | {name, conclusion}' | jq --slurp '{jobs: .}' > "$RUNNER_TEMP/jobs.json"
+"#;
+
+/// The script of the step "Judge the run".
+pub(super) const JUDGE_THE_RUN: &str = r#"set -euo pipefail
+"$RUNNER_TEMP/judge" verdict --due "$DUE" --jobs "$RUNNER_TEMP/jobs.json"
+"#;

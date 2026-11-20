@@ -54,7 +54,7 @@ A description is a promise, so it is held. The census, in [`crates/faces/cli/tes
 
 ## Building a leaf
 
-1. **The page first.** State what the leaf returns and each refusal it gives, in [`docs/spec/output.md`](../../docs/spec/output.md) or the page of its area. A reason that the registry lacks is added to `formats` first.
+1. **The page first.** State what the leaf returns and each refusal it gives, in [`docs/spec/output.md`](../../docs/spec/output.md) or the page of its area. A reason that the registry lacks is added to `formats` first. [`writing-the-specification`](../skills/writing-the-specification/SKILL.md) says how a statement enters a page.
 2. **One folder, and one entry.** A folder of `crates/faces/cli/src/` named for the leaf, with `leaf.rs`, `args.rs`, `run.rs` and `tests.rs`; and one entry of `tree()`, in [`crates/faces/cli/src/answer/leaves.rs`](../../crates/faces/cli/src/answer/leaves.rs).
 3. **`leaf.rs` declares.** The path, the description, the template, the two schemas, the examples, the effect and the refusals; and, with `Command::refusing`, a line that provokes each refusal it lists. Every leaf lists `unknown_option` and `invalid_setting`, which a line to any leaf can meet.
 4. **`args.rs` reads the leaf's own words** into arguments, by name. A text that the caller gave passes through `echo`, which carries at most `ECHO` characters of it.

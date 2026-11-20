@@ -71,11 +71,12 @@ A test that rewrites what it compares with when a variable is set passes on any 
 
 - such a variable is one entry of `VARIABLES`, in [`tools/xtask/src/rewrite.rs`](../../../../tools/xtask/src/rewrite.rs), and `cargo xtask verify` starts the tests without it;
 - the tree's cargo configuration sets none: an entry for one is the finding `[rewrite]`;
-- a test reads no other variable to decide what it asserts, how much it asserts, or whether it runs.
+- a test reads no other variable to decide what it asserts, how much it asserts, or whether it runs;
+- for the Python member, pytest starts without the caller's `PYTEST_ADDOPTS` and `PYTEST_PLUGINS`, and a `pytest.ini` or the like beside the project is a finding.
 
 Exemplar: `the_stages_that_run_tests_start_their_programs_without_the_variable` and `an_entry_for_the_variable_in_the_tree_s_cargo_configuration_is_a_finding_and_no_test_starts`, in [`tools/xtask/tests/verify/rewrite.rs`](../../../../tools/xtask/tests/verify/rewrite.rs).
 
-Held by `[rewrite]` and those tests, for the listed variables. [`tools/AGENTS.md`](../../../../tools/AGENTS.md) says what is not judged: a `runner` of the tree's cargo configuration, a test's own code, and the configuration that cargo reads outside the tree.
+Held by `[rewrite]` and those tests, for the listed variables; and by the stage `pytest`: `the_caller_s_pytest_addopts_hides_no_test` and `a_pytest_ini_beside_the_project_hides_no_test_and_is_refused`, in [`tools/xtask/tests/verify/python/hidden.rs`](../../../../tools/xtask/tests/verify/python/hidden.rs). [`tools/AGENTS.md`](../../../../tools/AGENTS.md) says what is not judged: a `runner` of the tree's cargo configuration, a test's own code, and the configuration that cargo reads outside the tree.
 
 ## Broken on purpose before it is handed over
 

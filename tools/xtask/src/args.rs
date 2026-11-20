@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Reads the command line: `verify [--fast | --tests] [--all] [--base REF] [--format F]`,
 //! `gen [--check] [--format F]` and `doctor [--format F]`, where `F` is
-//! `text`, `json` or `github`.
+//! `text`, `json` or `github`; and `plan` and `verdict`, which the workflow
+//! asks and `crate::ci` reads.
 
 use crate::changed::Base;
+use crate::ci::Ask;
 use crate::finding::ToolFailure;
 use crate::r#gen::command::Mode;
 use crate::render::Format;
@@ -36,10 +38,12 @@ pub enum Command {
         /// How to render the findings.
         format: Format,
     },
+    /// Answer the workflow: `plan` or `verdict`.
+    Ci(Ask),
 }
 
 /// The instruction that every refused command line gets.
-const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]` or `cargo xtask doctor [--format text|json|github]`.";
+const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]` or `cargo xtask doctor [--format text|json|github]`. The workflow runs `cargo xtask plan` and `cargo xtask verdict`.";
 
 /// Reads the arguments that follow `cargo xtask`.
 ///
@@ -48,8 +52,11 @@ const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base 
 /// Returns a [`ToolFailure`] of `xtask` that names the word it cannot read.
 pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
     let Some((command, rest)) = args.split_first() else {
-        return Err(refused("The command line names no command."));
+        return Err(refused("The command line names no command.", USAGE));
     };
+    if matches!(command.as_str(), "plan" | "verdict") {
+        return crate::ci::parse(command, rest).map(Command::Ci);
+    }
     let mut scope = None;
     let mut format = Format::Text;
     let mut base = Base::Default;
@@ -65,7 +72,7 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
                     Scope::Tests
                 };
                 if scope.is_some_and(|already| already != asked) {
-                    return Err(refused("`--fast` and `--tests` exclude each other."));
+                    return Err(refused("`--fast` and `--tests` exclude each other.", USAGE));
                 }
                 scope = Some(asked);
             }
@@ -74,7 +81,7 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
             "--base" if command == "verify" => {
                 base = match words.next() {
                     Some(name) if !name.starts_with('-') => Base::Given(name.clone()),
-                    Some(_) | None => return Err(refused("`--base` is given no commit.")),
+                    Some(_) | None => return Err(refused("`--base` is given no commit.", USAGE)),
                 };
             }
             "--format" => {
@@ -83,15 +90,19 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
                     Some("json") => Format::Json,
                     Some("github") => Format::Github,
                     Some(other) => {
-                        return Err(refused(&format!("`--format {other}` names no format.")));
+                        return Err(refused(
+                            &format!("`--format {other}` names no format."),
+                            USAGE,
+                        ));
                     }
-                    None => return Err(refused("`--format` is given no format.")),
+                    None => return Err(refused("`--format` is given no format.", USAGE)),
                 };
             }
             other => {
-                return Err(refused(&format!(
-                    "`{command}` takes no argument `{other}`."
-                )));
+                return Err(refused(
+                    &format!("`{command}` takes no argument `{other}`."),
+                    USAGE,
+                ));
             }
         }
     }
@@ -104,14 +115,18 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
         }),
         "gen" => Ok(Command::Gen { mode, format }),
         "doctor" => Ok(Command::Doctor { format }),
-        other => Err(refused(&format!(
-            "`{other}` names no command of `cargo xtask`."
-        ))),
+        other => Err(refused(
+            &format!("`{other}` names no command of `cargo xtask`."),
+            USAGE,
+        )),
     }
 }
 
-fn refused(message: &str) -> ToolFailure {
-    ToolFailure::new("xtask", message, USAGE)
+/// Returns the failure of `xtask` for a command line that it refuses: what
+/// is wrong with it, and `usage`, the instruction that the refused command
+/// gets.
+pub(crate) fn refused(message: &str, usage: &str) -> ToolFailure {
+    ToolFailure::new("xtask", message, usage)
 }
 
 #[cfg(test)]
@@ -181,7 +196,7 @@ mod tests {
         );
     }
 
-    /// `gen` is read as the mode that writes, and `gen --check` as the mode that writes nothing.
+    /// `gen` is read as the mode that writes, and `gen --check` as the mode that checks.
     ///
     /// Scenario: the command lines `gen` and `gen --check --format json` are read.
     ///
@@ -189,7 +204,7 @@ mod tests {
     /// - `gen` reads as `gen` in the mode that writes, in the text format;
     /// - `gen --check --format json` reads as `gen` in the mode that checks, in the JSON format.
     #[test]
-    fn gen_writes_and_gen_check_writes_nothing() {
+    fn gen_is_read_as_the_mode_that_writes_and_gen_check_as_the_mode_that_checks() {
         assert_eq!(
             parse(&words("gen")),
             Ok(Command::Gen {
@@ -230,33 +245,74 @@ mod tests {
         assert!(parse(&words("doctor --all")).is_err());
     }
 
-    /// A command line that cannot be read is refused, and the refusal of `--fast` with `--tests` carries the usage.
+    /// A command line that cannot be read is refused with the usage.
     ///
     /// Scenario: thirteen command lines are read: `verify --fast --tests`; a flag given to a command that does not take it (`doctor --fast`, `doctor --check`, `verify --check`, `gen --fast`, `gen --base main`, `doctor --base main`); a flag with no value after it (`verify --format`, `verify --base`, `verify --base --fast`); a format that is none (`verify --format yaml`); a command that is none (`frob`); and no word at all.
     ///
     /// Expected behavior:
-    /// - `verify --fast --tests` is refused with the message `` `--fast` and `--tests` exclude each other. ``, and its fix opens with the usage, ``Run `cargo xtask verify``;
-    /// - each of the other twelve is refused.
+    /// - `verify --fast --tests` is refused with the message `` `--fast` and `--tests` exclude each other. ``;
+    /// - a flag given to a command that does not take it is refused by the command and the flag, as in `` `doctor` takes no argument `--fast`. ``;
+    /// - `--format` with nothing after it is refused with `` `--format` is given no format. ``, and `--base` with nothing or with another flag after it with `` `--base` is given no commit. ``;
+    /// - `verify --format yaml` is refused with `` `--format yaml` names no format. ``, `frob` with `` `frob` names no command of `cargo xtask`. ``, and no word at all with `The command line names no command.`;
+    /// - the fix of each of the thirteen is the usage, whole: the three commands, each with its options, and the sentence that names the two commands the workflow runs, `plan` and `verdict`.
     #[test]
     fn a_line_that_cannot_be_read_is_refused_with_the_usage() {
+        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]` or `cargo xtask doctor [--format text|json|github]`. The workflow runs `cargo xtask plan` and `cargo xtask verdict`.";
+        let refusal =
+            |line: &str| parse(&words(line)).map_err(|refused| (refused.message, refused.fix));
+        let with = |message: &str| Err((message.to_owned(), usage.to_owned()));
+
         let refused = parse(&words("verify --fast --tests")).expect_err("they exclude each other");
         assert_eq!(
             refused.message,
             "`--fast` and `--tests` exclude each other."
         );
-        assert!(refused.fix.starts_with("Run `cargo xtask verify"));
+        assert_eq!(refused.fix, usage);
 
-        assert!(parse(&words("doctor --fast")).is_err());
-        assert!(parse(&words("doctor --check")).is_err());
-        assert!(parse(&words("verify --check")).is_err());
-        assert!(parse(&words("gen --fast")).is_err());
-        assert!(parse(&words("gen --base main")).is_err());
-        assert!(parse(&words("verify --format")).is_err());
-        assert!(parse(&words("verify --base")).is_err());
-        assert!(parse(&words("verify --base --fast")).is_err());
-        assert!(parse(&words("doctor --base main")).is_err());
-        assert!(parse(&words("verify --format yaml")).is_err());
-        assert!(parse(&words("frob")).is_err());
-        assert!(parse(&[]).is_err());
+        assert_eq!(
+            refusal("doctor --fast"),
+            with("`doctor` takes no argument `--fast`.")
+        );
+        assert_eq!(
+            refusal("doctor --check"),
+            with("`doctor` takes no argument `--check`.")
+        );
+        assert_eq!(
+            refusal("verify --check"),
+            with("`verify` takes no argument `--check`.")
+        );
+        assert_eq!(
+            refusal("gen --fast"),
+            with("`gen` takes no argument `--fast`.")
+        );
+        assert_eq!(
+            refusal("gen --base main"),
+            with("`gen` takes no argument `--base`.")
+        );
+        assert_eq!(
+            refusal("verify --format"),
+            with("`--format` is given no format.")
+        );
+        assert_eq!(
+            refusal("verify --base"),
+            with("`--base` is given no commit.")
+        );
+        assert_eq!(
+            refusal("verify --base --fast"),
+            with("`--base` is given no commit.")
+        );
+        assert_eq!(
+            refusal("doctor --base main"),
+            with("`doctor` takes no argument `--base`.")
+        );
+        assert_eq!(
+            refusal("verify --format yaml"),
+            with("`--format yaml` names no format.")
+        );
+        assert_eq!(
+            refusal("frob"),
+            with("`frob` names no command of `cargo xtask`.")
+        );
+        assert_eq!(refusal(""), with("The command line names no command."));
     }
 }

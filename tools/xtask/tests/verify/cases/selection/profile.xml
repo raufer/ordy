@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
-<!-- What nextest wrote as its report when `verify` ran every test of the same stand-in workspace, after `slow-timeout` became `{ period = "500ms", terminate-after = 1 }` in `tools/xtask/nextest.toml`, the one changed path: cut to the suite and the case that failed, a test of `facts` that runs for a second and a half, among 129 cases in 8 suites. Run on the tool's crate alone, with `-p xtask`, nextest ran no test of `facts` and exited 0. -->
+<!-- What nextest wrote as its report when `verify` ran every test of the same stand-in workspace, after `slow-timeout` became `{ period = "3s", terminate-after = 1 }` in `tools/xtask/nextest.toml`, the one changed path: cut to the suite and the case that failed, a test of `importa-facts` that runs for five seconds, among 213 cases in 12 suites. Run on the tool's crate alone, with `-p xtask`, nextest ran no test of `importa-facts` and exited 0. -->
 <testsuites name="nextest-run">
-    <testsuite name="facts::long">
-        <testcase name="a_long_count_ends" classname="facts::long">
+    <testsuite name="importa-facts::long">
+        <testcase name="a_long_count_ends" classname="importa-facts::long">
             <failure type="test timeout"/>
         </testcase>
     </testsuite>

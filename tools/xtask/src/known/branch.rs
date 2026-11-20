@@ -15,6 +15,8 @@
 
 use std::path::Path;
 
+use crate::base;
+pub use crate::base::{LINE, batches};
 use crate::changed::git;
 use crate::finding::ToolFailure;
 use crate::syntax::scan::{LINE, batches};
@@ -156,22 +158,7 @@ pub fn at_base(
     from: &str,
     paths: &[&str],
 ) -> Result<Vec<(String, String)>, ToolFailure> {
-    let mut texts = Vec::new();
-    for batch in batches(paths, LINE) {
-        let mut args = vec!["ls-tree", "-z", "--name-only", from, "--"];
-        args.extend_from_slice(batch);
-        let held = git(system, root, &args, READING)?;
-        for path in held.stdout.split('\0').filter(|path| !path.is_empty()) {
-            let shown = git(
-                system,
-                root,
-                &["show", &format!("{from}:./{path}")],
-                READING,
-            )?;
-            texts.push((path.to_owned(), shown.stdout));
-        }
-    }
-    Ok(texts)
+    base::texts(system, root, from, paths, READING)
 }
 
 #[cfg(test)]

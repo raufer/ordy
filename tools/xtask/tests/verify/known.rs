@@ -79,10 +79,11 @@ fn stand_in_run(fake: &Fake, asked: Asked) -> Run {
 /// The title `$ <command line>` holds what a program answered, its exit on
 /// the body's first line, with each NUL written `\0`; any other path is a
 /// file the run read. What stands before the first section is the case
-/// file's own licence line.
+/// file's own licence line. The hubs of the workspace that every case
+/// describes are those of `cases/known/hubs.txt`.
 pub(crate) fn recorded(case: &str) -> Recorded {
     let mut found = Recorded {
-        fake: Fake::clean(),
+        fake: Fake::clean().holding(include_str!("cases/known/hubs.txt")),
         args: String::new(),
         printed: Vec::new(),
         stand_in: false,

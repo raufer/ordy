@@ -167,6 +167,12 @@ pub trait System: Sync {
     /// Returns the entries of a directory, sorted; none when it cannot be read.
     fn list(&self, directory: &Path) -> Vec<PathBuf>;
 
+    /// Returns whether `path` is itself a symbolic link, whatever it leads
+    /// to. A machine that holds no link answers `false`.
+    fn is_link(&self, _path: &Path) -> bool {
+        false
+    }
+
     /// Returns a variable of the environment this program was started with.
     fn var(&self, name: &str) -> Option<String>;
 
@@ -224,6 +230,10 @@ impl System for OsSystem {
             .collect();
         paths.sort();
         paths
+    }
+
+    fn is_link(&self, path: &Path) -> bool {
+        std::fs::symlink_metadata(path).is_ok_and(|held| held.file_type().is_symlink())
     }
 
     fn var(&self, name: &str) -> Option<String> {

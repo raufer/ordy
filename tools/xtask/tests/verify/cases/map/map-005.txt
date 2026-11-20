@@ -2,6 +2,7 @@
 # A stand-in workspace, recorded from a real run: what cargo printed in it, what
 # `cargo xtask verify --fast` printed there, its manifests, and the policy it ran
 # under, which is the tree's less the licence that only the tree's own crates bring.
+# Its hubs follow, each as `cargo xtask gen` left it, and each crate's source cut to its first doc line.
 === cargo metadata --format-version 1 --no-deps
 {"packages":[{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":null}],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa-paths","manifest_path":"/r/crates/utils/paths/Cargo.toml","dependencies":[],"targets":[{"name":"importa_paths","kind":["lib"]}]},{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null},{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":null}],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"importa-clock","manifest_path":"/r/crates/utils/clock/Cargo.toml","dependencies":[{"name":"importa-paths","kind":"dev","rename":"paths","path":"/r/crates/utils/paths","target":null}],"targets":[{"name":"importa_clock","kind":["lib"]}]},{"name":"importa-stamp","manifest_path":"/r/crates/utils/stamp/Cargo.toml","dependencies":[{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":"cfg(unix)"},{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":"cfg(all(unix, not(target_os = \"macos\")))"},{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":"cfg(target_os = \"linux\")"}],"targets":[{"name":"importa_stamp","kind":["lib"]}]},{"name":"importa-timer","manifest_path":"/r/crates/utils/timer/Cargo.toml","dependencies":[{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":"cfg(unix)"},{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":"cfg(windows)"}],"targets":[{"name":"importa_timer","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
@@ -282,3 +283,107 @@ paths = { path = "../paths", package = "importa-paths" }
 
 [target.'cfg(windows)'.dependencies]
 paths = { path = "../paths", package = "importa-paths" }
+=== AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`crates/`](crates/AGENTS.md): a stand-in.
+- [`tools/`](tools/AGENTS.md): a stand-in.
+- [`upstream/`](upstream/AGENTS.md): a stand-in.
+<!-- end generated map -->
+=== crates/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`formats/`](formats/AGENTS.md): a stand-in for `formats`.
+- [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of importa.
+- [`utils/`](utils/AGENTS.md): plumbing with no policy that two crates use.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/formats/AGENTS.md
+A stand-in for `formats`.
+
+## Language
+
+Owns: no word.
+=== crates/mechanisms/AGENTS.md
+Closed formal machinery that knows no word of importa.
+
+## Map
+
+<!-- begin generated map -->
+- [`fold/`](fold/AGENTS.md): a stand-in for `fold`.
+<!-- end generated map -->
+=== crates/mechanisms/fold/AGENTS.md
+A stand-in for `fold`.
+
+## Language
+
+Owns: no word.
+=== crates/utils/AGENTS.md
+Plumbing with no policy that two crates use.
+
+## Map
+
+<!-- begin generated map -->
+- [`clock/`](clock/AGENTS.md): a stand-in for `clock`.
+- [`paths/`](paths/AGENTS.md): a stand-in for `paths`.
+- [`stamp/`](stamp/AGENTS.md): a stand-in for `stamp`.
+- [`timer/`](timer/AGENTS.md): a stand-in for `timer`.
+<!-- end generated map -->
+=== crates/utils/clock/AGENTS.md
+A stand-in for `clock`.
+=== crates/utils/paths/AGENTS.md
+A stand-in for `paths`.
+=== crates/utils/stamp/AGENTS.md
+A stand-in for `stamp`.
+=== crates/utils/timer/AGENTS.md
+A stand-in for `timer`.
+=== tools/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`xtask/`](xtask/AGENTS.md): judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+<!-- end generated map -->
+=== tools/xtask/AGENTS.md
+Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+
+## Language
+
+Owns: no word.
+=== upstream/AGENTS.md
+A stand-in.
+
+## Language
+
+Owns: no word.
+=== crates/formats/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `formats`.
+=== crates/mechanisms/fold/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `fold`.
+=== crates/utils/clock/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `clock`.
+=== crates/utils/paths/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `paths`.
+=== crates/utils/stamp/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `stamp`.
+=== crates/utils/timer/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `timer`.
+=== tools/xtask/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.

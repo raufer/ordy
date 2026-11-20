@@ -10,6 +10,9 @@ repository.workspace = true
 # A release alone publishes this crate, and no release exists.
 publish = false
 
+# The workspace's lints, with no exception: the `unsafe` that loading a module
+# needs is written by PyO3's macros, inside their own expansion, which the
+# lint `unsafe_code` does not read.
 [lints]
 workspace = true
 

@@ -10,7 +10,18 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "The importa Authors"
 
 [[annotations]]
-path = ["README.md", "NOTICE", "Cargo.lock", "AGENTS.md", "tools/**/*.md"]
+path = [
+    "README.md",
+    "NOTICE",
+    "Cargo.lock",
+    "AGENTS.md",
+    "tools/**/*.md",
+    "crates/**/*.md",
+    "docs/**/*.md",
+    "crates/formats/schemas/*.json",
+    "crates/formats/registry.v1.json",
+    "crates/faces/cli/tests/it/goldens/**",
+]
 precedence = "override"
 SPDX-FileCopyrightText = "The importa Authors"
 SPDX-License-Identifier = "MIT OR Apache-2.0"

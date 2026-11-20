@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The stage that holds the workspace's dependencies, `deny`: a licence that
 //! the policy does not allow, an allowed licence that no crate carries, a
-//! crate banned outright, a policy that cannot be read, and a supplier's
+//! crate banned outright, and a supplier's
 //! crate that a second crate depends on (`MAP-006`) beside its control. Each case under `cases/deny/`
 //! holds what cargo and cargo-deny printed in a stand-in workspace, what
 //! `verify --fast` printed there, its manifests and the policy it ran under;
 //! it is read and replayed as the map's cases are. `doctor` names cargo-deny when its pin and the
 //! version in use differ.
+//! What the stage does with the policy's own path, and with a `deny.toml`
+//! that is missing or is not read, is in `dependencies/policy.rs`.
+
+mod policy;
 
 use xtask::changed::{self, Base};
 use xtask::context::Context;
@@ -159,7 +163,7 @@ fn an_error_with_no_code_carries_the_stage_s_id() {
     assert_eq!(
         run.out,
         [
-            "[deny] deny.toml:3: `deny.toml` is not met: a setting is not understood: `all-features` (here). — fix: Run `cargo deny --offline check licenses bans sources` to read its whole report, and follow its advice."
+            "[deny] deny.toml:3: `deny.toml` is not met: a setting is not understood: `all-features` (here). — fix: Run `cargo deny --offline --config deny.toml check licenses bans sources` to read its whole report, and follow its advice."
         ]
     );
 }
@@ -182,30 +186,6 @@ fn an_allowed_licence_that_no_crate_carries_is_a_finding_on_the_policy_s_line() 
             "[license-not-encountered] deny.toml:24: `deny.toml` is not met: license was not encountered: `MIT-0` (unmatched license allowance). — fix: Remove the licence from `[licenses] allow` in `deny.toml`, since no crate carries it."
         ]
     );
-}
-
-/// A policy that cargo-deny cannot read is a failed tool, never a clean run.
-///
-/// Scenario: in a stand-in workspace, `deny.toml` is not TOML; cargo-deny printed one line of its log, no diagnostic, and exited 1.
-///
-/// Expected behavior:
-/// - `verify --fast` prints no finding, as the real run did, and exits 2;
-/// - its one failed tool is cargo-deny, with its exit and what it printed.
-#[test]
-fn a_policy_that_cargo_deny_cannot_read_is_a_failed_tool_and_never_a_clean_run() {
-    let (fake, printed) = planted(include_str!("cases/deny/deny-broken-policy.txt"));
-
-    let run = run("verify --fast", &fake);
-
-    assert_eq!(printed, Vec::<String>::new());
-    assert_eq!(run.out, printed);
-    assert_eq!(run.exit, Exit::ToolFailed);
-    let failed = crate::fake::tool_lines(&run.err);
-    assert_eq!(failed.len(), 1);
-    assert!(failed[0].starts_with(
-        "tool `cargo-deny` failed: `cargo deny` ended with code 1 and reported no finding. It printed: "
-    ));
-    assert!(failed[0].contains("failed to parse config from '/r/deny.toml'"));
 }
 
 /// What cargo-deny found decides, and its exit does not: findings with exit 0 are findings.
@@ -287,10 +267,10 @@ fn a_dependency_declared_in_two_sections_is_placed_in_the_one_asked_for() {
 
 /// The policy runs for a manifest, the lockfile or itself, and for nothing else.
 ///
-/// Scenario: in git, the one changed path is in turn `deny.toml`, `Cargo.lock`, a crate's manifest, and a crate's source file.
+/// Scenario: in git, the one changed path is in turn `deny.toml`, changed and then deleted, as a change that moves the policy away leaves it, `Cargo.lock`, a crate's manifest, and a crate's source file.
 ///
 /// Expected behavior:
-/// - the stage runs for each of the first three;
+/// - the stage runs for each of the first four;
 /// - for the source file it does not, and says what the change does not touch.
 #[test]
 fn the_policy_runs_for_a_manifest_the_lockfile_or_itself_and_for_nothing_else() {
@@ -304,6 +284,7 @@ fn the_policy_runs_for_a_manifest_the_lockfile_or_itself_and_for_nothing_else() 
 
     for path in [
         "M\0deny.toml\0",
+        "D\0deny.toml\0",
         "M\0Cargo.lock\0",
         "M\0crates/formats/Cargo.toml\0",
     ] {

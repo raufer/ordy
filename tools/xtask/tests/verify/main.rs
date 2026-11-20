@@ -46,7 +46,10 @@
 //!   configuration or its lock, in `python/pinned.rs`;
 //! - a hook: the harness's input and the reply it owes, recorded under
 //!   `cases/hook/` and replayed in `hook/`; the shim itself, run under `sh`
-//!   with stand-ins for git and for the program, in `hook/shim.rs`.
+//!   with stand-ins for git and for the program, in `hook/shim.rs`;
+//! - a lint of the tracked files (`TREE-001`, `TREE-002`): a branch of a
+//!   scratch repository, recorded under `cases/rules/` beside a control,
+//!   and replayed in `rules/tracked.rs`.
 
 mod changes;
 mod ci;

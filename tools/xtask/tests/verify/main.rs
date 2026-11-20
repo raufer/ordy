@@ -14,7 +14,9 @@
 //! - a pinned tool of the dependencies: its moved pin, in `dependencies.rs`;
 //! - what a change's tests are: nextest's report for each fault that a
 //!   narrower choice of tests misses, in `cases/selection/`, replayed in
-//!   `selection.rs`.
+//!   `selection.rs`;
+//! - a variable that tells a test to rewrite what it compares with: an
+//!   environment that sets it, in `rewrite.rs`.
 
 mod changes;
 mod contract;
@@ -22,4 +24,5 @@ mod dependencies;
 mod fake;
 mod r#gen;
 mod lints;
+mod rewrite;
 mod selection;

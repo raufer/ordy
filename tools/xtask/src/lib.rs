@@ -34,6 +34,7 @@ pub mod finding;
 pub mod r#gen;
 pub mod junit;
 pub mod render;
+pub mod rewrite;
 pub mod stage;
 pub mod stages;
 pub mod system;
@@ -122,6 +123,11 @@ pub fn verify(
     crate::stages::format::yield_to_compiler(&mut report);
     let took = system.now().saturating_duration_since(started);
     if render::notes(&report.notes, &context.change, took, err).is_err() {
+        return Exit::ToolFailed;
+    }
+    if let Some(note) = rewrite::note(stages, &report.notes, system)
+        && writeln!(err, "note: {note}").is_err()
+    {
         return Exit::ToolFailed;
     }
     finish(&report.outcome, format, out, err)

@@ -17,27 +17,27 @@ exit 1
 
 === $ git rev-parse --verify --quiet main^{commit}
 exit 0
-8395b60674c6dc5922a6c87ff5fe814194fe88b5
+8c5b2a16c65e2309420eecb1880cd2ba6b03c246
 
-=== $ git merge-base 8395b60674c6dc5922a6c87ff5fe814194fe88b5 HEAD
+=== $ git merge-base 8c5b2a16c65e2309420eecb1880cd2ba6b03c246 HEAD
 exit 0
-8395b60674c6dc5922a6c87ff5fe814194fe88b5
+8c5b2a16c65e2309420eecb1880cd2ba6b03c246
 
-=== $ git diff --name-status -z --no-renames --relative 8395b60674c6dc5922a6c87ff5fe814194fe88b5
+=== $ git diff --name-status -z --no-renames --relative 8c5b2a16c65e2309420eecb1880cd2ba6b03c246
 exit 0
 M\0known.toml\0
 === $ git ls-files -z --others --exclude-standard
 exit 0
 
-=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) 8395b60674c6..HEAD
+=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) 8c5b2a16c65e..HEAD
 exit 0
 Known-Finding: STRUCT-001 "planted/big.rs" planted for the case
 
 
-=== $ git ls-tree -z --name-only 8395b60674c6 -- known.toml
+=== $ git ls-tree -z --name-only 8c5b2a16c65e -- known.toml
 exit 0
 known.toml\0
-=== $ git show 8395b60674c6:./known.toml
+=== $ git show 8c5b2a16c65e:./known.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The known findings, each a finding that `cargo xtask verify` does not report

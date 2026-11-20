@@ -23,6 +23,16 @@
 //! the file of its folder's name does not. Every file left without a line
 //! takes the files it declares in turn.
 //!
+//! **Only a line in the file itself counts,** on both sides: a line of the
+//! base is matched with the lines of the change that stand in the file
+//! itself, so one moved into a `mod` with a body, or into a function's body,
+//! is taken away, and a nested line declares nothing here.
+//!
+//! **A file where cargo runs no test declares nothing of its own:**
+//! `build.rs`, and a file of `examples/` or `benches/`, whose tests cargo
+//! does not run unless a manifest says so. Such a file counts only when a
+//! file that counts declares it.
+//!
 //! **What this does not read** is a file that the change does not touch. A
 //! file left without a line here may still be declared by one, so a finding
 //! says that its tests "may not be compiled".
@@ -60,13 +70,10 @@ impl Roots {
         }
     }
 
-    /// Returns whether the file at `path` is a target's root by its place in
-    /// its crate: `src/lib.rs`, `src/main.rs`, `build.rs`, or `<name>.rs` or
-    /// `<name>/main.rs` in `tests/`, `benches/`, `examples/` or `src/bin/`.
-    #[must_use]
-    pub fn is_root(&self, path: &str) -> bool {
-        let inner = self
-            .folders
+    /// The place of the file at `path` in the crate nearest to it; none when
+    /// no crate holds it.
+    fn place<'a>(&self, path: &'a str) -> Option<&'a str> {
+        self.folders
             .iter()
             .filter_map(|folder| {
                 if folder.is_empty() {
@@ -75,8 +82,25 @@ impl Roots {
                     path.strip_prefix(folder.as_str())?.strip_prefix('/')
                 }
             })
-            .min_by_key(|inner| inner.len());
-        let Some(inner) = inner else {
+            .min_by_key(|inner| inner.len())
+    }
+
+    /// Returns whether cargo runs no test of the file at `path` by default,
+    /// by its place in its crate: `build.rs`, and a file of `examples/` or
+    /// `benches/`.
+    #[must_use]
+    pub fn untested(&self, path: &str) -> bool {
+        self.place(path).is_some_and(|inner| {
+            inner == "build.rs" || inner.starts_with("examples/") || inner.starts_with("benches/")
+        })
+    }
+
+    /// Returns whether the file at `path` is a target's root by its place in
+    /// its crate: `src/lib.rs`, `src/main.rs`, `build.rs`, or `<name>.rs` or
+    /// `<name>/main.rs` in `tests/`, `benches/`, `examples/` or `src/bin/`.
+    #[must_use]
+    pub fn is_root(&self, path: &str) -> bool {
+        let Some(inner) = self.place(path) else {
             return false;
         };
         if matches!(inner, "src/lib.rs" | "src/main.rs" | "build.rs") {
@@ -165,11 +189,16 @@ pub fn places(roots: &Roots, parent: &str, declared: &Declared) -> Vec<Vec<Strin
 
 /// Returns each `mod <name>;` of `base` that `head` removes or puts under a
 /// skip that the base does not hold. A `mod` is matched by its name and its
-/// `#[path]`, two of one name in their order; one that a `mod` with a body
-/// holds is not followed.
+/// `#[path]`, two of one name in their order, among the lines that stand in
+/// the file itself: a nested one is not followed, and matches none.
 #[must_use]
 pub fn unhooked(parent: &str, base: &Facts, head: &Facts) -> Vec<(Declared, Unhooked)> {
-    let mut left: Vec<&Declared> = head.declared.iter().rev().collect();
+    let mut left: Vec<&Declared> = head
+        .declared
+        .iter()
+        .filter(|now| !now.nested)
+        .rev()
+        .collect();
     let mut found = Vec::new();
     for was in base.declared.iter().filter(|was| !was.nested) {
         let at = left
@@ -265,7 +294,8 @@ fn twin(path: &str) -> Option<String> {
 /// are those of the files that the base holds, of the roots that the change
 /// adds, of the files that take a deleted file's place, and of the files
 /// added under one of these; none of `barred`, the files left without a
-/// line so far, counts, nor a file that takes the place of one.
+/// line so far, counts, nor a file that takes the place of one, nor of
+/// itself a file where cargo runs no test.
 fn kept(
     reader: &Reader<'_>,
     roots: &Roots,
@@ -278,7 +308,7 @@ fn kept(
     let mut alive: BTreeSet<String> = sides
         .heads
         .keys()
-        .filter(|path| !barred.contains(*path))
+        .filter(|path| !barred.contains(*path) && !roots.untested(path))
         .filter(|path| {
             sides.modified.contains(*path) || roots.is_root(path) || replaced(path).is_some()
         })
@@ -295,7 +325,9 @@ fn kept(
         for line in lines.iter().filter(|line| !line.nested) {
             let held = was
                 .and_then(|facts| {
-                    let same = |was: &&Declared| was.name == line.name && was.path == line.path;
+                    let same = |was: &&Declared| {
+                        !was.nested && was.name == line.name && was.path == line.path
+                    };
                     facts.declared.iter().find(same)
                 })
                 .map_or(&[][..], |before| &before.skips);

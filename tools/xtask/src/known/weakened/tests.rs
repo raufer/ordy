@@ -12,6 +12,14 @@ fn test(name: &str, line: u32, oracles: usize) -> Test {
         line,
         oracles,
         skips: Vec::new(),
+        guards: Vec::new(),
+    }
+}
+
+fn guarded(name: &str, oracles: usize, guards: &[&str]) -> Test {
+    Test {
+        guards: guards.iter().map(|guard| (*guard).to_owned()).collect(),
+        ..test(name, 3, oracles)
     }
 }
 
@@ -140,6 +148,59 @@ fn a_skip_whose_text_the_base_does_not_hold_is_found_and_one_taken_away_is_not()
     );
     assert_eq!(hows(both), [Weakening::Skipped("#[ignore]".to_owned())]);
     assert_eq!(hows(test("t", 3, 1)), []);
+}
+
+/// An oracle put under a guard is found, and one freed of its guard, or
+/// added under one, is not.
+///
+/// Scenario: a test of two oracles, compared with itself after each of
+/// these: one oracle put under `#[cfg(any())]`; one oracle removed and the
+/// other put under the guard; a third oracle added under a guard. Then a
+/// test whose one guarded oracle, of two, changes its guard, keeps it,
+/// loses it, and loses it while a third is added under another; and a test
+/// of three, two under one guard, of which one moves to another guard.
+///
+/// Expected behavior:
+/// - an oracle put under a guard is found, by the guard's text, and so is
+///   one whose guard changes, by its text in the change;
+/// - a removed oracle is told as fewer oracles, and not as a guard too;
+/// - an oracle added under a guard, one that keeps its guard and one that
+///   loses it are no finding, nor both of the last at once: the counts
+///   cannot tell that from a guard that changes beside an added oracle.
+#[test]
+fn an_oracle_put_under_a_guard_is_found_and_one_freed_or_added_under_one_is_not() {
+    let (any, unix, windows) = ("#[cfg(any())]", "#[cfg(unix)]", "#[cfg(windows)]");
+    let hows = |was: Test, now: Test| -> Vec<Weakening> {
+        compare(&[was], &[now])
+            .into_iter()
+            .map(|found| found.how)
+            .collect()
+    };
+    let put = |guard: &str| [Weakening::Guarded(guard.to_owned())];
+
+    assert_eq!(hows(test("t", 3, 2), guarded("t", 2, &[any])), put(any));
+    assert_eq!(
+        hows(test("t", 3, 2), guarded("t", 1, &[any])),
+        [Weakening::Loosened {
+            before: 2,
+            after: 1
+        }]
+    );
+    assert_eq!(hows(test("t", 3, 2), guarded("t", 3, &[unix])), []);
+    assert_eq!(
+        hows(guarded("t", 2, &[unix]), guarded("t", 2, &[any])),
+        put(any)
+    );
+    assert_eq!(hows(guarded("t", 2, &[unix]), guarded("t", 2, &[unix])), []);
+    assert_eq!(hows(guarded("t", 2, &[unix]), test("t", 3, 2)), []);
+    assert_eq!(hows(guarded("t", 2, &[unix]), guarded("t", 3, &[any])), []);
+    assert_eq!(
+        hows(
+            guarded("t", 3, &[unix, unix]),
+            guarded("t", 3, &[unix, windows])
+        ),
+        put(windows)
+    );
 }
 
 /// Two tests of one name are matched in their order.
@@ -276,7 +337,8 @@ fn a_trailer_answers_for_each_kind_when_it_names_the_test_with_a_reason() {
 /// A finding says how a test promises less, for each way.
 ///
 /// Scenario: one test of `a.rs`, in turn removed, put under a skip, left
-/// with fewer oracles, and left with a `mod` line that the change removes,
+/// with fewer oracles, left with an oracle under a guard, and left with a
+/// `mod` line that the change removes,
 /// that goes with its deleted file, and that the change puts under a skip;
 /// no trailer.
 ///
@@ -320,6 +382,12 @@ fn a_finding_says_how_a_test_promises_less_for_each_way() {
             after: 1
         }),
         format!("The test `one` holds 1 oracle(s) where the base holds 2{unnamed}")
+    );
+    assert_eq!(
+        said(Weakening::Guarded("#[cfg(any())]".to_owned())),
+        format!(
+            "The change puts an oracle of the test `one` under `#[cfg(any())]`, so it may not run{unnamed}"
+        )
     );
     assert_eq!(
         said(line(Taken::Removed)),

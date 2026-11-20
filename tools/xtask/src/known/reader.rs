@@ -27,6 +27,7 @@ use crate::context::Context;
 use crate::finding::{Outcome, ToolFailure};
 use crate::known::branch::{self, LINE};
 use crate::known::facts::{self, Facts};
+use crate::known::rules::RULES;
 use crate::stages::Tool;
 use crate::system::{Invocation, System};
 
@@ -325,7 +326,7 @@ impl<'a> Reader<'a> {
             "--config",
             config,
             "--inline-rules",
-            facts::RULES,
+            RULES,
             "--json=stream",
             "--",
         ];

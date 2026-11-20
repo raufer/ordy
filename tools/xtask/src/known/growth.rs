@@ -267,6 +267,69 @@ mod tests {
         assert_eq!(left("TEST-017 \"c.rs: let x \\u0020= 1;\" kept"), [2]);
     }
 
+    /// A trailer names an entry as the entry's name is spelt, and in no other
+    /// way.
+    ///
+    /// Scenario: the same two entries; a trailer spells the key with its two
+    /// spaces as they are, which is neither entry's name; then a trailer
+    /// holds two spaces between the lint and the key.
+    ///
+    /// Expected behavior:
+    /// - both entries stay findings under each trailer: a name is compared
+    ///   byte for byte, so a run of spaces is not taken for one.
+    #[test]
+    fn a_trailer_names_an_entry_as_its_name_is_spelt_and_in_no_other_way() {
+        let head =
+            "[TEST-017]\n\"c.rs: let x = 1;\" = \"kept\"\n\"c.rs: let x  = 1;\" = \"kept\"\n";
+        let left = |value: &str| -> Vec<u32> {
+            findings(&list(head), &list(""), &[trailer(value)])
+                .iter()
+                .map(|found| found.line)
+                .collect()
+        };
+
+        assert_eq!(left("TEST-017 \"c.rs: let x  = 1;\" kept"), [2, 3]);
+        assert_eq!(left("TEST-017  \"c.rs: let x = 1;\" kept"), [2, 3]);
+    }
+
+    /// The trailer that the fix prints admits its entry, whatever white
+    /// space the key holds.
+    ///
+    /// Scenario: the change adds three entries, whose keys hold a no-break
+    /// space, an ideographic space and a tab; each finding's message and fix
+    /// are printed as a finding prints them, with white space folded; the
+    /// trailer is taken from each fix, to the letter, with a reason.
+    ///
+    /// Expected behavior:
+    /// - each fix spells the character as its escape, so the trailer holds
+    ///   no white space but single plain spaces;
+    /// - the three trailers admit the three entries.
+    #[test]
+    fn the_trailer_that_the_fix_prints_admits_its_entry_whatever_white_space_the_key_holds() {
+        let head = "[TEST-017]\n\"c.rs: a\u{a0}b\" = \"kept\"\n\"c.rs: a\u{3000}b\" = \"kept\"\n\"c.rs: a\tb\" = \"kept\"\n";
+        let unanswered = findings(&list(head), &list(""), &[]);
+        let printed: Vec<Trailer> = unanswered
+            .iter()
+            .filter_map(|found| found.fix.split('`').nth(1))
+            .filter_map(|trailer| trailer.strip_prefix("Known-Finding: "))
+            .map(|value| trailer(&value.replace("<reason>", "kept until its own change")))
+            .collect();
+        let values: Vec<&str> = printed
+            .iter()
+            .map(|trailer| trailer.value.as_str())
+            .collect();
+
+        assert_eq!(
+            values,
+            [
+                "TEST-017 \"c.rs: a\\u00A0b\" kept until its own change",
+                "TEST-017 \"c.rs: a\\u3000b\" kept until its own change",
+                "TEST-017 \"c.rs: a\\tb\" kept until its own change",
+            ]
+        );
+        assert_eq!(findings(&list(head), &list(""), &printed), []);
+    }
+
     /// An entry of one lint is not the base's entry of another lint with the
     /// same key.
     ///

@@ -188,6 +188,7 @@ fn an_inner_attribute_is_a_skip_of_what_it_sits_in_and_the_oracles_are_counted_a
         line,
         oracles,
         skips: skips.iter().map(|skip| (*skip).to_owned()).collect(),
+        guards: Vec::new(),
     };
 
     assert_eq!(
@@ -279,6 +280,7 @@ fn the_inner_attribute_of_a_file_is_a_skip_of_every_test_in_it() {
             line: 6,
             oracles: 1,
             skips: vec!["#![cfg(unix)]".to_owned()],
+            guards: Vec::new(),
         }])
     );
 }
@@ -352,5 +354,76 @@ fn a_file_that_does_not_parse_is_answered_for_and_read_as_far_as_it_is() {
     assert_eq!(
         tests_of("broken.rs"),
         [test("kept_before", 5, 1), test("kept_after", 12, 2)]
+    );
+}
+
+/// A test stands in the file or in a `mod` with a body, an oracle is counted
+/// with its guards, and a `mod` line is nested wherever it stands but in the
+/// file.
+///
+/// Scenario: ast-grep's matches over `places.rs`: a test at the top, one in
+/// a `mod` with a body, one inside a `const` block under `#[cfg(any())]`
+/// and one inside a function's body; a test of six assertions, of which one
+/// stands under a `cfg` of its own, one under a `cfg` with comments between,
+/// one in a block under a `cfg`, one in a function under a `cfg`, one under
+/// `#[cfg(test)]` and one under nothing; a test under a skip whose one
+/// assertion is in a `let` under a `cfg`; and three `mod` lines, in a `mod`
+/// with a body, in a function's body, and in the file.
+///
+/// Expected behavior:
+/// - four tests: the two that stand in a block are none, as the compiler
+///   has it;
+/// - the test of six holds its six oracles and four guards, each by its
+///   text: `#[cfg(test)]` is none;
+/// - the skip of the last test is no guard of its oracle, and the `cfg` on
+///   its `let` is;
+/// - the `mod` line of the file alone is not nested.
+#[test]
+fn a_test_stands_in_the_file_or_a_mod_and_an_oracle_is_counted_with_its_guards() {
+    let scanned = scanned();
+    let facts = scanned.get("places.rs").cloned().unwrap_or_default();
+    let texts =
+        |texts: &[&str]| -> Vec<String> { texts.iter().map(|text| (*text).to_owned()).collect() };
+    let test = |name: &str, line: u32, oracles: usize, skips: &[&str], guards: &[&str]| Test {
+        name: name.to_owned(),
+        line,
+        oracles,
+        skips: texts(skips),
+        guards: texts(guards),
+    };
+    let guards = [
+        "#[cfg(any())]",
+        "#[cfg(target_os = \"linux\")]",
+        "#[cfg(unix)]",
+        "#[cfg(windows)]",
+    ];
+
+    assert_eq!(
+        facts.tests,
+        [
+            test("at_the_top", 5, 1, &[], &[]),
+            test("in_a_mod::in_a_mod_with_a_body", 11, 1, &[], &[]),
+            test("guarded", 39, 6, &[], &guards),
+            test(
+                "skipped_and_guarded",
+                61,
+                1,
+                &["#[cfg(unix)]"],
+                &["#[cfg(any())]"]
+            ),
+        ]
+    );
+    let lines: Vec<(&str, bool, Option<&str>)> = facts
+        .declared
+        .iter()
+        .map(|line| (line.name.as_str(), line.nested, line.path.as_deref()))
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            ("below", true, None),
+            ("in_a_body", true, Some("elsewhere.rs")),
+            ("beside", false, None),
+        ]
     );
 }

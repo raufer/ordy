@@ -126,16 +126,18 @@ fn the_file_of_a_declared_mod_is_looked_for_where_rust_looks_for_it() {
 /// one that it keeps or frees is not.
 ///
 /// Scenario: the base declares `kept`, `gone`, `off` under no skip, `freed`
-/// under `#[cfg(unix)]`, `moved` under a `#[path]`, and `deep` inside a
-/// `mod` with a body; the change keeps the first, drops the second, puts
-/// the third under `#[cfg(any())]`, takes the skip from the fourth, gives
-/// the fifth another path, and drops the sixth.
+/// under `#[cfg(unix)]`, `moved` under a `#[path]`, `wrapped` under no
+/// skip, and `deep` inside a `mod` with a body; the change keeps the first,
+/// drops the second, puts the third under `#[cfg(any())]`, takes the skip
+/// from the fourth, gives the fifth another path, moves the sixth into a
+/// `mod` with a body, and drops the seventh.
 ///
 /// Expected behavior:
 /// - `gone` is removed, and `off` is put under its skip, each with the
 ///   declaring file;
 /// - `moved` is removed: a `mod` of the same name with another path is
 ///   another line;
+/// - `wrapped` is removed: a nested line of its name is no line of the file;
 /// - `kept` and `freed` are not found, and `deep` is not followed.
 #[test]
 fn a_mod_line_removed_or_put_under_a_skip_is_found() {
@@ -155,8 +157,13 @@ fn a_mod_line_removed_or_put_under_a_skip_is_found() {
             declared("off", &[]),
             declared("freed", &["#[cfg(unix)]"]),
             moved("a.rs"),
+            declared("wrapped", &[]),
             deep,
         ],
+    };
+    let wrapped = Declared {
+        nested: true,
+        ..declared("wrapped", &[])
     };
     let head = Facts {
         tests: Vec::new(),
@@ -165,6 +172,7 @@ fn a_mod_line_removed_or_put_under_a_skip_is_found() {
             declared("off", &["#[cfg(any())]"]),
             declared("freed", &[]),
             moved("b.rs"),
+            wrapped,
         ],
     };
     let line = |name: &str, how: Taken| Unhooked {
@@ -184,6 +192,7 @@ fn a_mod_line_removed_or_put_under_a_skip_is_found() {
             line("gone", Taken::Removed),
             line("off", Taken::Skipped("#[cfg(any())]".to_owned())),
             line("moved", Taken::Removed),
+            line("wrapped", Taken::Removed),
         ]
     );
 }
@@ -227,4 +236,41 @@ fn the_two_files_that_one_mod_line_may_name_are_each_other_s_twin() {
     assert_eq!(twin("o/tests.rs").as_deref(), Some("o/tests/mod.rs"));
     assert_eq!(twin("o/tests/mod.rs").as_deref(), Some("o/tests.rs"));
     assert_eq!(twin("o/notes.md"), None);
+}
+
+/// Cargo runs no test of a build script, an example or a bench, by their
+/// place.
+///
+/// Scenario: files of a crate at `crates/a`, and one of no crate.
+///
+/// Expected behavior:
+/// - `build.rs`, and every file of `examples/` and of `benches/`, a root or
+///   not, is a file where cargo runs no test;
+/// - a file of `src/`, of `src/bin/` and of `tests/` is not, nor a file
+///   named for such a folder, nor a file of no crate.
+#[test]
+fn cargo_runs_no_test_of_a_build_script_an_example_or_a_bench() {
+    let roots = roots();
+
+    for untested in [
+        "crates/a/build.rs",
+        "crates/a/examples/show.rs",
+        "crates/a/examples/show/main.rs",
+        "crates/a/examples/show/part.rs",
+        "crates/a/benches/speed.rs",
+    ] {
+        assert!(roots.untested(untested), "{untested}");
+    }
+    for tested in [
+        "crates/a/src/lib.rs",
+        "crates/a/src/main.rs",
+        "crates/a/src/bin/tool.rs",
+        "crates/a/tests/it.rs",
+        "crates/a/tests/it/main.rs",
+        "crates/a/src/examples.rs",
+        "crates/a/src/build.rs",
+        "examples/show.rs",
+    ] {
+        assert!(!roots.untested(tested), "{tested}");
+    }
 }

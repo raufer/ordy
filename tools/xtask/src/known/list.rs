@@ -322,9 +322,10 @@ fn sized(value: &DeValue<'_>) -> Option<(Option<u64>, String)> {
     (row.len() == 2 && size > 0).then_some((Some(size), reason))
 }
 
-/// Returns `key` in TOML's basic quotes, as `known.toml` may spell it. A
-/// space that follows a space is written as its escape, so that the quoted
-/// key holds no run of spaces and is printed whole wherever runs are folded.
+/// Returns `key` in TOML's basic quotes, as `known.toml` may spell it.
+/// Every white-space character is written as its escape but a plain space
+/// that follows none, so that the quoted key holds no white space but single
+/// plain spaces, and is printed whole wherever white space is folded.
 #[must_use]
 pub fn quoted_key(key: &str) -> String {
     let mut out = String::from("\"");
@@ -334,7 +335,7 @@ pub fn quoted_key(key: &str) -> String {
             '\\' => out.push_str("\\\\"),
             '\t' => out.push_str("\\t"),
             ' ' if out.ends_with(' ') || out.ends_with("\\u0020") => out.push_str("\\u0020"),
-            other if other.is_control() => {
+            other if other != ' ' && (other.is_control() || other.is_whitespace()) => {
                 // Writing to a `String` cannot fail.
                 write!(out, "\\u{:04X}", u32::from(other)).ok();
             }

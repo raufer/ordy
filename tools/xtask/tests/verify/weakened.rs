@@ -367,7 +367,7 @@ const UNHOOKED: [&str; 8] = [
     "[TEST-016] tools/xtask/src/known/list/tests.rs:161",
     "[TEST-016] tools/xtask/src/known/list/tests.rs:198",
     "[TEST-016] tools/xtask/src/known/list/tests.rs:223",
-    "[TEST-016] tools/xtask/src/known/list/tests.rs:243",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:245",
 ];
 
 /// A `mod` line put under a skip takes every test of its file with it.

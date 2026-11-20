@@ -22,6 +22,8 @@ mod all;
 mod copies;
 mod declared;
 mod kept;
+mod names;
+mod nested;
 mod reader;
 mod stage;
 mod stand_in;

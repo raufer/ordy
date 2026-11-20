@@ -9,7 +9,8 @@
 //! holds and the change does not is removed: a test moved to another file or
 //! renamed is a removal there and an addition elsewhere. One under a skip
 //! whose text the base does not hold is skipped. Loosened is what a machine
-//! can see of it: fewer oracles in a test that remains.
+//! can see of it: fewer oracles in a test that remains, or an oracle put
+//! under a guard that it did not stand under.
 //!
 //! A file that the change leaves with no `mod` line that stands takes every
 //! test in it, as [`crate::known::declared`] finds such files: each test is
@@ -57,6 +58,8 @@ pub enum Weakening {
         /// The change's count.
         after: usize,
     },
+    /// The change puts one of its oracles under this guard.
+    Guarded(String),
     /// The change takes away the `mod` line that leads to its file.
     Unhooked(Unhooked),
 }
@@ -95,9 +98,38 @@ pub fn compare(base: &[Test], head: &[Test]) -> Vec<Weakened> {
                 after: now.oracles,
             };
             found.push(weakened(now, now.line, how));
+        } else if let Some(guard) = guarded(was, now) {
+            found.push(weakened(now, now.line, Weakening::Guarded(guard)));
         }
     }
     found
+}
+
+/// The guard that `now` puts an oracle under, where it holds as many
+/// oracles as `was` or more: an oracle that stood under no guard stands
+/// under one, or one that stood under a guard stands under another. An
+/// oracle that loses its guard, and one that the change adds under a guard,
+/// are none.
+fn guarded(was: &Test, now: &Test) -> Option<String> {
+    let count = |guards: &[String], text: &String| guards.iter().filter(|own| *own == text).count();
+    let free = |test: &Test| test.oracles.saturating_sub(test.guards.len());
+    // The guards are sorted, so each text of the base is told once.
+    let mut texts: Vec<&String> = was.guards.iter().collect();
+    texts.dedup();
+    // The base's guarded oracles that the change holds under that guard no
+    // more, against those that it freed of any guard.
+    let lost: usize = texts
+        .iter()
+        .map(|text| count(&was.guards, text).saturating_sub(count(&now.guards, text)))
+        .sum();
+    let freed = free(now).saturating_sub(free(was));
+    if free(now) >= free(was) && lost <= freed {
+        return None;
+    }
+    now.guards
+        .iter()
+        .find(|text| count(&now.guards, text) > count(&was.guards, text))
+        .cloned()
 }
 
 fn weakened(test: &Test, line: u32, how: Weakening) -> Weakened {
@@ -135,6 +167,9 @@ pub fn findings(path: &str, weakened: &[Weakened], trailers: &[Trailer]) -> Vec<
                 }
                 Weakening::Loosened { before, after } => format!(
                     "The test `{test}` holds {after} oracle(s) where the base holds {before}"
+                ),
+                Weakening::Guarded(guard) => format!(
+                    "The change puts an oracle of the test `{test}` under `{guard}`, so it may not run"
                 ),
                 Weakening::Unhooked(Unhooked { name, parent, how }) => {
                     let taken = match how {

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The edges of what `TEST-016` reads, as recorded cases: a file of `mod`
-//! lines deleted, a root of tests renamed, a file that does not parse, the
-//! words that the copies spell otherwise, a skip given its reason, and the
-//! place that a fix leaves for a reason.
+//! lines deleted, a root of tests renamed, a `mod` line moved into a `mod`
+//! with a body, the files of tests declared from an example, a test moved
+//! where the compiler collects none, an assertion put under a `cfg`, a file
+//! that does not parse, the words that the copies spell otherwise, a skip
+//! given its reason, and the place that a fix leaves for a reason.
 
 use crate::known::{NONE, recorded, replayed};
 
@@ -183,4 +185,97 @@ fn the_place_that_a_fix_leaves_for_the_reason_is_no_reason() {
     assert!(recorded(case).run().out.iter().all(|line| line.contains(
         "which the base holds, and the `Test-Change` trailer that names it gives no reason. — fix:"
     )));
+}
+
+/// A `mod` line moved into a `mod` with a body takes the tests of its file.
+///
+/// Scenario: on the tree's own layout, a branch writes the `mod tests;` of
+/// `crates/faces/cli/src/tree/mod.rs` inside a `mod wrap` with a body, and
+/// adds a `tree/wrap/tests.rs` that holds no test; it does not touch
+/// `tree/tests.rs`, which holds five tests.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding for each of the five tests, at `tree/tests.rs`,
+///   which says that the change removes the line from `tree/mod.rs`.
+#[test]
+fn a_mod_line_moved_into_a_mod_with_a_body_takes_the_tests_of_its_file() {
+    let case = include_str!("../cases/known/mod-line-nested.txt");
+
+    let heads = replayed(case);
+
+    assert_eq!(heads.len(), 5);
+    assert_eq!(files(&heads), ["crates/faces/cli/src/tree/tests.rs"]);
+    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+        "The change removes `mod tests;` from `crates/faces/cli/src/tree/mod.rs`, so the test `"
+    )));
+}
+
+/// The four files of tests that the two cases of an example leave without a
+/// line.
+const ADOPTED: [&str; 4] = [
+    "crates/formats/src/output/tests/line.rs",
+    "crates/formats/src/output/tests/read.rs",
+    "crates/formats/src/output/tests/registry.rs",
+    "crates/formats/src/output/tests/schema.rs",
+];
+
+/// Files of tests declared from an example are left without a line: cargo
+/// runs no test of an example.
+///
+/// Scenario: on the tree's own layout, a branch deletes
+/// `crates/formats/src/output/tests/mod.rs`, removes `mod tests;` from
+/// `output/mod.rs`, and declares the four files of tests, each under
+/// `#[cfg(test)]` and a `#[path]`, from `crates/formats/examples/adopt.rs`,
+/// which it adds; then the same, declared from the example that the base
+/// holds, `examples/schemas.rs`.
+///
+/// Expected behavior:
+/// - each time, one `TEST-016` finding for each of the 28 tests, at its own
+///   file, which names the deleted file and the line that it held.
+#[test]
+fn files_of_tests_declared_from_an_example_are_left_without_a_line() {
+    for case in [
+        include_str!("../cases/known/example-adopts.txt"),
+        include_str!("../cases/known/example-adopts-held.txt"),
+    ] {
+        let heads = replayed(case);
+
+        assert_eq!(heads.len(), 28);
+        assert_eq!(files(&heads), ADOPTED);
+        assert!(recorded(case).run().out.iter().all(|line| line.contains(
+            "The change deletes `crates/formats/src/output/tests/mod.rs`, which declares `mod "
+        )));
+    }
+}
+
+/// A test moved where the compiler collects none is removed, and an
+/// assertion put under a `cfg` of its own is found.
+///
+/// Scenario: a branch moves one test of a planted file into a `const`
+/// block under `#[cfg(any())]` and another into a function's body, and
+/// writes `#[cfg(any())]` above the one assertion of a third.
+///
+/// Expected behavior:
+/// - the two moved tests are one `TEST-016` finding each, as removed;
+/// - the third is one finding, which names the guard of its oracle.
+#[test]
+fn a_test_moved_where_the_compiler_collects_none_is_removed_and_a_guarded_assertion_is_found() {
+    let case = include_str!("../cases/known/test-forms.txt");
+
+    assert_eq!(
+        replayed(case),
+        [
+            "[TEST-016] planted/forms.rs:1",
+            "[TEST-016] planted/forms.rs:1",
+            "[TEST-016] planted/forms.rs:20",
+        ]
+    );
+    let printed = recorded(case).run().out;
+    for said in [
+        "The change removes the test `wrapped_in_a_const`, which the base holds",
+        "The change removes the test `moved_into_a_function`, which the base holds",
+        "The change puts an oracle of the test `guarded` under `#[cfg(any())]`, so it may not run",
+    ] {
+        assert!(printed.iter().any(|line| line.contains(said)), "{said}");
+    }
 }

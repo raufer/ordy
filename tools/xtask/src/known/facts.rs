@@ -2,27 +2,39 @@
 //! What `TEST-016` knows of the tests in a file: each test's name, its line,
 //! how many oracles it holds and the skips it stands under; and each `mod`
 //! that the file declares in another file. The facts come from ast-grep, the
-//! tree's one reader of syntax, run with the rules of [`RULES`] over a copy
-//! of the base's and of the change's text of each file.
+//! tree's one reader of syntax, run with the rules of
+//! [`crate::known::rules`] over a copy of the base's and of the change's
+//! text of each file.
 //!
 //! - **A test** is a Rust function under an attribute `#[test]` or
-//!   `#[<path>::test]`, with or without arguments, which may span lines. Its
-//!   name is the `mod`s around it and its own name, joined with `::`.
+//!   `#[<path>::test]`, with or without arguments, which may span lines,
+//!   that stands in the file itself or in a `mod` with a body: the compiler
+//!   collects no test from a function's body or from any other block, so one
+//!   moved there is removed. Its name is the `mod`s around it and its own
+//!   name, joined with `::`.
 //! - **An oracle** is what a test asserts with: an `assert!`, `assert_eq!`,
 //!   `assert_ne!` or `assert_matches!` (or its `debug_` form), named alone or
 //!   by its path, with or without a leading `::`, in its body;
 //!   `#[should_panic]`; and its `expected`, when that is not the empty text.
 //! - **A skip** is an attribute `#[ignore]`, `#[cfg(…)]` other than
-//!   `#[cfg(test)]`, or `#[cfg_attr(…)]` that holds `ignore` or `cfg`, on the
-//!   test or on a `mod` that holds it, or as an inner attribute (`#![…]`) of
-//!   the test, of such a `mod` or of the file. A test is skipped by each skip
-//!   whose item holds it, and each is known by its text, as the file itself
-//!   spells it, an `ignore` without its reason: a test under a skip whose
-//!   text the base does not hold is skipped by the change, and one that
-//!   loses a skip, or whose `ignore` gains a reason, is not.
-//! - **A declared `mod`** is `mod <name>;`: the tests of the file it names
-//!   are compiled only while it stands and under no skip.
-//!   `crate::known::declared` says which file that is.
+//!   `#[cfg(test)]`, or `#[cfg_attr(…)]` that holds `ignore` or `cfg`. It
+//!   stands on what follows it, an item or a statement; as an inner
+//!   attribute (`#![…]`), on the function, the `mod` or the file around it.
+//!   A test is skipped by each skip that stands on it or on a `mod` that
+//!   holds it, and each is known by its text, as the file itself spells it,
+//!   an `ignore` without its reason: a test under a skip whose text the base
+//!   does not hold is skipped by the change, and one that loses a skip, or
+//!   whose `ignore` gains a reason, is not.
+//! - **A guard** is a skip that stands inside a test, on an oracle's own
+//!   statement or on a block, a `let` or an item around the oracle: the
+//!   oracle is counted with the text of its guards. A test whose oracle the
+//!   change puts under a guard, or under another, promises less, as one
+//!   that loses the oracle does; one whose oracle loses its guard does not.
+//! - **A declared `mod`** is `mod <name>;` in the file itself: the tests of
+//!   the file it names are compiled only while it stands there and under no
+//!   skip. `crate::known::declared` says which file that is. One that stands
+//!   anywhere else, in a `mod` with a body or in a function's body, is
+//!   nested: it is not followed, and it stands for no line of the file.
 //! - **An attribute** is read by its syntax, not its text: its own name, or a
 //!   name among the arguments of `cfg_attr`, and `expected` among the
 //!   arguments of `should_panic`. So each is read on one line or several,
@@ -32,188 +44,32 @@
 //! **What a reader of syntax does not see,** and `TEST-016` therefore does
 //! not hold:
 //!
-//! - an assertion made weaker while their count stays, a `return` or a
-//!   condition before the assertions, and an assertion that a function
-//!   called by the test makes;
+//! - an assertion made weaker while their count stays; a `return`, a
+//!   condition or a loop that keeps an assertion from running, `cfg!` among
+//!   them; and an assertion that a function called by the test makes;
 //! - an assertion written among another macro's arguments, which are not
 //!   parsed;
+//! - an assertion under a `cfg` on a match arm or on a closure, where
+//!   ast-grep gives nothing that holds the assertion as what the `cfg`
+//!   stands on;
 //! - a test under an attribute of another name, as `#[rstest]`, a test or a
 //!   `mod` that a macro writes, and a file that `include!` reads;
 //! - a doc test;
 //! - a `cfg` whose condition is made false elsewhere, as by a feature;
 //! - what a manifest decides: a test target that it names or stops naming, a
-//!   root that it places elsewhere, a crate that the workspace stops naming;
-//! - a `mod` declared inside a `mod` that has a body, whose file lies
+//!   root that it places elsewhere, a target whose tests it turns on or off,
+//!   a crate that the workspace stops naming;
+//! - the tests of a file that a nested `mod` declares, whose file lies
 //!   deeper, and a `#[path]` that a `cfg_attr` gives;
 //! - a skip in a file that does not parse, where it stands on what ast-grep
 //!   could not read: such a file is compared as far as it is read;
 //! - a file that the change does not touch: `crate::known::declared` says
-//!   what follows where such a file declares another.
+//!   what follows where such a file declares another;
+//! - a test in a file that is not Rust.
 
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-
-/// The rules that ast-grep runs to read the facts, each `<language>-<fact>`.
-/// `rust-file` matches the root of every Rust file with text, whether or not
-/// the file parses, so that a file with no answer is known to have been
-/// passed over.
-pub const RULES: &str = r#"id: rust-file
-language: Rust
-rule:
-  any: [{ kind: source_file }, { kind: ERROR }]
-  not:
-    inside:
-      stopBy: end
-      any: [{ kind: source_file }, { kind: ERROR }]
----
-id: rust-test
-language: Rust
-rule:
-  kind: function_item
-  has:
-    field: name
-    pattern: $NAME
-  follows:
-    stopBy:
-      not:
-        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]
-    kind: attribute_item
-    regex: ^#\[(::)?([A-Za-z0-9_]+::)*test(\((?s:.*)\))?\]$
----
-id: rust-scope
-language: Rust
-rule:
-  kind: mod_item
-  has:
-    field: body
-    kind: declaration_list
-  all:
-    - has:
-        field: name
-        pattern: $NAME
----
-id: rust-declared
-language: Rust
-rule:
-  kind: mod_item
-  not:
-    has: { field: body, kind: declaration_list }
-  has:
-    field: name
-    pattern: $NAME
----
-id: rust-path
-language: Rust
-rule:
-  kind: attribute_item
-  has:
-    kind: attribute
-    all:
-      - has: { kind: identifier, regex: ^path$ }
-      - has: { field: value, pattern: $VALUE }
-  precedes:
-    stopBy:
-      not:
-        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]
-    kind: mod_item
-    pattern: $ITEM
----
-id: rust-skip
-language: Rust
-rule:
-  kind: attribute_item
-  has:
-    kind: attribute
-    any:
-      - has: { kind: identifier, regex: ^ignore$ }
-      - all:
-          - has: { kind: identifier, regex: ^cfg_attr$ }
-          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }
-      - all:
-          - has: { kind: identifier, regex: ^cfg$ }
-          - has: { field: arguments, kind: token_tree }
-  not:
-    regex: ^#\[cfg\(test\)\]$
-  precedes:
-    stopBy:
-      not:
-        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]
-    any: [{ kind: function_item }, { kind: mod_item }]
-    pattern: $ITEM
----
-id: rust-skip-inner
-language: Rust
-rule:
-  kind: inner_attribute_item
-  has:
-    kind: attribute
-    any:
-      - has: { kind: identifier, regex: ^ignore$ }
-      - all:
-          - has: { kind: identifier, regex: ^cfg_attr$ }
-          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }
-      - all:
-          - has: { kind: identifier, regex: ^cfg$ }
-          - has: { field: arguments, kind: token_tree }
-  not:
-    regex: ^#!\[cfg\(test\)\]$
-  inside:
-    stopBy:
-      any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]
-    any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]
-    pattern: $ITEM
----
-id: rust-oracle
-language: Rust
-rule:
-  any:
-    - kind: macro_invocation
-      has:
-        field: macro
-        regex: ^(::)?([A-Za-z0-9_]+::)*(debug_)?assert(_eq|_ne|_matches)?$
-    - kind: function_item
-      follows:
-        stopBy:
-          not:
-            any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]
-        kind: attribute_item
-        has:
-          kind: attribute
-          any:
-            - has: { kind: identifier, regex: ^should_panic$ }
-            - all:
-                - has: { kind: identifier, regex: ^cfg_attr$ }
-                - has: { field: arguments, has: { kind: identifier, regex: ^should_panic$ } }
----
-id: rust-expected
-language: Rust
-rule:
-  kind: function_item
-  follows:
-    stopBy:
-      not:
-        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]
-    kind: attribute_item
-    has:
-      kind: attribute
-      any:
-        - all:
-            - has: { kind: identifier, regex: ^should_panic$ }
-            - has:
-                field: arguments
-                regex: 'expected\s*=\s*r?#*"[^"]'
-                has: { kind: identifier, regex: ^expected$ }
-        - all:
-            - has: { kind: identifier, regex: ^cfg_attr$ }
-            - has:
-                field: arguments
-                has:
-                  kind: token_tree
-                  regex: 'expected\s*=\s*r?#*"[^"]'
-                  follows: { kind: identifier, regex: ^should_panic$ }
-                  has: { kind: identifier, regex: ^expected$ }
-"#;
 
 /// Holds what one test promises.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -227,6 +83,9 @@ pub struct Test {
     pub oracles: usize,
     /// The text of each skip it stands under, sorted, each once.
     pub skips: Vec<String>,
+    /// The guards of each oracle that stands under any, as one text, sorted:
+    /// one for each such oracle.
+    pub guards: Vec<String>,
 }
 
 /// Holds one `mod <name>;` of a file: a `mod` that lives in another file.
@@ -236,7 +95,8 @@ pub struct Declared {
     pub name: String,
     /// Its line, counted from 1.
     pub line: u32,
-    /// Whether a `mod` with a body holds it.
+    /// Whether it stands anywhere but in the file itself: in a `mod` with a
+    /// body, or in a function's body.
     pub nested: bool,
     /// What its `#[path]` names, when it has one.
     pub path: Option<String>,
@@ -382,21 +242,47 @@ fn after_literal(text: &str) -> Option<&str> {
     None
 }
 
+/// The text of each skip of `matches` whose item `holds`, sorted, each once.
+fn skips_where(matches: &[Match], source: &str, holds: impl Fn((u64, u64)) -> bool) -> Vec<String> {
+    let mut found: Vec<String> = matches
+        .iter()
+        .filter(|skip| skip.is("skip") || skip.is("skip-inner"))
+        .filter(|skip| skip.item.is_some_and(&holds))
+        .map(|skip| skip_text(slice(source, skip.start, skip.end)))
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
+/// The oracles of `test`, and the guards of each that stands under any: a
+/// skip is a guard when what it stands on holds the oracle and lies inside
+/// the test.
+fn oracles(matches: &[Match], source: &str, test: &Match) -> (usize, Vec<String>) {
+    let own: Vec<&Match> = matches
+        .iter()
+        .filter(|oracle| oracle.is("oracle") || oracle.is("expected"))
+        .filter(|oracle| test.holds(oracle.start, oracle.end))
+        .collect();
+    let mut guards: Vec<String> = own
+        .iter()
+        .map(|oracle| {
+            skips_where(matches, source, |(from, to)| {
+                let inside = test.holds(from, to) && (from, to) != (test.start, test.end);
+                inside && from <= oracle.start && oracle.end <= to
+            })
+            .join(" ")
+        })
+        .filter(|guards| !guards.is_empty())
+        .collect();
+    guards.sort();
+    (own.len(), guards)
+}
+
 /// The facts of one file, from its matches and its own text.
 fn of_file(matches: &[Match], source: &str) -> Facts {
     let skips = |start: u64, end: u64| {
-        let mut found: Vec<String> = matches
-            .iter()
-            .filter(|skip| skip.is("skip") || skip.is("skip-inner"))
-            .filter(|skip| {
-                skip.item
-                    .is_some_and(|(from, to)| from <= start && end <= to)
-            })
-            .map(|skip| skip_text(slice(source, skip.start, skip.end)))
-            .collect();
-        found.sort();
-        found.dedup();
-        found
+        skips_where(matches, source, |(from, to)| from <= start && end <= to)
     };
     let scopes = |inner: &Match| {
         let mut found: Vec<&Match> = matches
@@ -415,15 +301,13 @@ fn of_file(matches: &[Match], source: &str) -> Facts {
                 .map(|scope| scope.name.as_str())
                 .collect();
             names.push(&test.name);
+            let (oracles, guards) = oracles(matches, source, test);
             Test {
                 name: names.join("::"),
                 line: test.line,
-                oracles: matches
-                    .iter()
-                    .filter(|oracle| oracle.is("oracle") || oracle.is("expected"))
-                    .filter(|oracle| test.holds(oracle.start, oracle.end))
-                    .count(),
+                oracles,
                 skips: skips(test.start, test.end),
+                guards,
             }
         })
         .collect();
@@ -434,7 +318,9 @@ fn of_file(matches: &[Match], source: &str) -> Facts {
         .map(|found| Declared {
             name: found.name.clone(),
             line: found.line,
-            nested: !scopes(found).is_empty(),
+            nested: matches
+                .iter()
+                .any(|deep| deep.is("deep") && (deep.start, deep.end) == (found.start, found.end)),
             path: matches
                 .iter()
                 .filter(|path| path.is("path") && path.item == Some((found.start, found.end)))

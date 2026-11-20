@@ -23,6 +23,9 @@
 //!   and its finding in `map.rs` or `dependencies.rs`; which crate a section
 //!   or a dependency names, in `map/places.rs`; what the stage does around
 //!   its judgments, in `map/stage.rs`;
+//! - the known findings and the trailers: a scratch repository's branch, in
+//!   `cases/known/`, beside a control, replayed by `known.rs` and
+//!   `weakened.rs`;
 //! - `UPSTREAM-001`: a stand-in `upstream/` in a scratch repository,
 //!   recorded under `cases/upstream/` and replayed in `upstream.rs`; what no
 //!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`;
@@ -44,6 +47,7 @@ mod contract;
 mod dependencies;
 mod fake;
 mod r#gen;
+mod known;
 mod lints;
 mod map;
 mod python;
@@ -51,3 +55,4 @@ mod rewrite;
 mod rules;
 mod selection;
 mod upstream;
+mod weakened;

@@ -35,6 +35,10 @@ pub(crate) struct Fake {
     vars: Vec<(String, String)>,
     /// Every program it was asked to start, whole.
     started: Mutex<Vec<Invocation>>,
+    /// The folders under which nothing can be written.
+    unwritable: Vec<PathBuf>,
+    /// Every file it was asked to write, with its text.
+    written: Mutex<Vec<(PathBuf, String)>>,
     /// Every file it was asked to remove.
     removed: Mutex<Vec<PathBuf>>,
 }
@@ -139,6 +143,8 @@ impl Fake {
             clock: fixed_instant(),
             vars: Vec::new(),
             started: Mutex::new(Vec::new()),
+            unwritable: Vec::new(),
+            written: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
         }
     }
@@ -164,6 +170,22 @@ impl Fake {
             .answering("git merge-base", exits(0, "0123456789abcdef0123\n"))
             .answering("git diff --name-status", exits(0, tracked))
             .answering("git ls-files", exits(0, untracked))
+    }
+
+    /// The same machine, on which nothing under `folder` can be written.
+    pub(crate) fn unwritable(mut self, folder: &str) -> Self {
+        self.unwritable.push(PathBuf::from(folder));
+        self
+    }
+
+    /// The text last written to the file at `path`; none when it was not.
+    pub(crate) fn written(&self, path: &str) -> Option<String> {
+        let written = self.written.lock().ok()?;
+        let last = written
+            .iter()
+            .rev()
+            .find(|(file, _)| file == Path::new(path));
+        last.map(|(_, text)| text.clone())
     }
 
     pub(crate) fn ran(&self, key: &str) -> bool {
@@ -277,7 +299,17 @@ impl System for Fake {
         Ok(())
     }
 
-    fn write(&self, _path: &Path, _text: &str) -> Result<(), String> {
+    fn write(&self, path: &Path, text: &str) -> Result<(), String> {
+        if self
+            .unwritable
+            .iter()
+            .any(|folder| path.starts_with(folder))
+        {
+            return Err("Permission denied".to_owned());
+        }
+        if let Ok(mut written) = self.written.lock() {
+            written.push((path.to_path_buf(), text.to_owned()));
+        }
         Ok(())
     }
 

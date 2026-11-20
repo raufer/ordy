@@ -100,7 +100,7 @@ mod tests {
 
     const RUST: &str = "use a::b;\n\n// perch: ignore[TEST-005.outcomes] -- the list names the guard on the count\n/// One sentence.\n///\n/// Scenario: given.\n#[test]\nfn first() {}\n\n// perch: ignore[TEST-005.outcomes]\n#[test]\nfn second() {}\n\n// perch: ignore[LAYER-API] -- far above\n\n#[test]\nfn third() {}\n";
 
-    const PYTHON: &str = "# SPDX-License-Identifier: MIT OR Apache-2.0\n# perch: ignore[LANG-001.python] -- a word of the upstream library\n\"\"\"A file.\"\"\"\n\n# perch: ignore[TEST-005.outcomes] --   the body asserts through a helper  \n@decorated\ndef test_one() -> None:\n    pass\n";
+    const PYTHON: &str = "# The licence line of a file.\n# perch: ignore[LANG-001.python] -- a word of the upstream library\n\"\"\"A file.\"\"\"\n\n# perch: ignore[TEST-005.outcomes] --   the body asserts through a helper  \n@decorated\ndef test_one() -> None:\n    pass\n";
 
     /// A dismissal above a unit is read with its rule and its reason.
     ///

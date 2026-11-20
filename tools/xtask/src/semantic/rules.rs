@@ -12,7 +12,7 @@
 //! The reader refuses what it does not read, so that a mistyped key never
 //! passes as no key: an unknown key, a second key of one name, a value out
 //! of its range, a line of another form. Each is a finding of
-//! [`LINT`](super::LINT) at its line, and its rule is put to nothing.
+//! [`LINT`] at its line, and its rule is put to nothing.
 
 use std::path::Path;
 
@@ -86,11 +86,8 @@ impl Rule {
     /// Returns whether the rule covers `path`, a path from the root.
     #[must_use]
     pub fn covers(&self, path: &str) -> bool {
-        let inside = |glob: &Option<String>| {
-            glob.as_deref()
-                .is_some_and(|glob| glob::matches(glob, path))
-        };
-        (self.covers.is_none() || inside(&self.covers)) && !inside(&self.spares)
+        let inside = |glob: Option<&str>| glob.is_some_and(|glob| glob::matches(glob, path));
+        (self.covers.is_none() || inside(self.covers.as_deref())) && !inside(self.spares.as_deref())
     }
 
     /// Returns the rule as perch is shown it for the one file at `path`: its
@@ -99,21 +96,27 @@ impl Rule {
     /// whether it answered.
     #[must_use]
     pub fn shown(&self, path: &str) -> String {
-        let sees = if self.sees_file { "  sees: file\n" } else { "" };
-        let context = self.context.as_ref().map_or_else(String::new, |context| {
-            format!("  context: {}\n", scalar(context))
-        });
-        let ensure: String = self
-            .ensure
-            .iter()
-            .map(|line| format!("    {line}\n"))
-            .collect();
-        format!(
-            "- name: {}\n  where: {}\n  each: {}\n{sees}{context}  gate: false\n  ensure: >-\n{ensure}",
+        let mut text = format!(
+            "- name: {}\n  where: {}\n  each: {}\n",
             self.id,
             scalar(path),
             self.each.word()
-        )
+        );
+        if self.sees_file {
+            text.push_str("  sees: file\n");
+        }
+        if let Some(context) = &self.context {
+            text.push_str("  context: ");
+            text.push_str(&scalar(context));
+            text.push('\n');
+        }
+        text.push_str("  gate: false\n  ensure: >-\n");
+        for line in &self.ensure {
+            text.push_str("    ");
+            text.push_str(line);
+            text.push('\n');
+        }
+        text
     }
 
     /// Returns the first sentence of the rule's `ensure`, on one line.

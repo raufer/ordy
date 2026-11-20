@@ -129,7 +129,7 @@ fn node_in_use(context: &Context, system: &dyn System, oldest: &str, found: Foun
             ),
             &install,
         )]),
-        (_, None) => Outcome::found(vec![found(
+        (Some(_) | None, None) => Outcome::found(vec![found(
             &format!("The `node` of `{TOOL}` is `{oldest}`, which is no major version."),
             "Set `node` to a whole number, such as `node = \"22\"`.",
         )]),

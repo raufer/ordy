@@ -259,17 +259,17 @@ pub fn read(stdout: &str, path: &str) -> Result<Scan, Unread> {
         let (rule, at, answer) = answered(entry).ok_or_else(|| {
             unreadable("an entry of `run.broken` has no `rule`, `path`, `name`, `line` or `broken`")
         })?;
-        let Some(ruled) = rules.iter_mut().find(|ruled| ruled.rule == rule) else {
+        let Some(held) = rules.iter_mut().find(|held| held.rule == rule) else {
             return Err(unreadable(&format!(
                 "`run.broken` names `{rule}`, which `run.coverage` does not"
             )));
         };
         if at == path {
-            ruled.answers.push(answer);
+            held.answers.push(answer);
         }
     }
-    for ruled in &mut rules {
-        ruled.answers.sort();
+    for held in &mut rules {
+        held.answers.sort();
     }
     let (requests, cost) = usage(&report);
     Ok(Scan {

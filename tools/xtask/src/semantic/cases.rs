@@ -183,10 +183,10 @@ fn strings(item: &Spanned<DeValue<'_>>, what: &str, keys: &[&str]) -> Result<Vec
 /// The planted text that one item states, or what is wrong with it.
 fn planted(item: &Spanned<DeValue<'_>>) -> Result<Planted, String> {
     let mut stated = strings(item, "planted text", &PLANTED)?.into_iter();
-    match (stated.next(), stated.next()) {
-        (Some(path), Some(text)) => Ok(Planted { path, text }),
-        (_, _) => Err("A planted text states no `path` and `text`.".to_owned()),
-    }
+    let (Some(path), Some(text)) = (stated.next(), stated.next()) else {
+        return Err("A planted text states no `path` and `text`.".to_owned());
+    };
+    Ok(Planted { path, text })
 }
 
 /// The case that one item states, or what is wrong with it.

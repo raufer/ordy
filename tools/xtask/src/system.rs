@@ -318,7 +318,7 @@ mod tests {
     /// Expected behavior:
     /// - the last words are `` error: no such command: `nextest` ``: neither the line of help after it, which is the last line with text, nor the line of standard output.
     #[test]
-    fn the_last_words_are_the_last_line_with_text() {
+    fn the_last_words_are_the_last_line_of_standard_error_that_opens_with_error() {
         let output = Output {
             code: Some(101),
             stdout: "out\n".to_owned(),
@@ -326,6 +326,23 @@ mod tests {
         };
 
         assert_eq!(output.last_words(), "error: no such command: `nextest`");
+    }
+
+    /// With no line that opens with `error`, the last words are the last line of standard error with text.
+    ///
+    /// Scenario: the last words are asked of a program that ended with code 1; its standard error holds `warning: one`, a blank line, `note: two` and a blank line, none of which opens with `error`, and its standard output holds `out`.
+    ///
+    /// Expected behavior:
+    /// - the last words are `note: two`: neither the blank line after it, nor the line of standard output.
+    #[test]
+    fn without_an_error_line_the_last_words_are_the_last_line_of_standard_error_with_text() {
+        let output = Output {
+            code: Some(1),
+            stdout: "out\n".to_owned(),
+            stderr: "warning: one\n\nnote: two\n\n".to_owned(),
+        };
+
+        assert_eq!(output.last_words(), "note: two");
     }
 
     /// With no standard error, the last words come from standard output.

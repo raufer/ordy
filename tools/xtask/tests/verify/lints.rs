@@ -274,17 +274,25 @@ fn every_planted_fault_is_one_finding_with_its_fix_and_the_run_exits_one() {
 
 /// Each case's finding points at its planted line.
 ///
-/// Scenario: no command runs. The members are the cases of `CASES`, in this file; the place that each one's finding names is looked up in the planted crate, in `MANIFEST` for a finding on `Cargo.toml` and in `PLANTED` for any other.
+/// Scenario: `verify --fast` replays what the tools printed for the planted crate: Clippy answers with `CLIPPY` on standard output and `CARGO` on standard error, and the documentation build with `RUSTDOC`. The members are the findings that it prints, each beside the case of `CASES` at its place in their one order; the place that a finding names is looked up in the planted crate, in `MANIFEST` for a finding on `Cargo.toml` and in `PLANTED` for any other.
 ///
 /// Expected behavior:
-/// - for each case, the line of that text that the finding names holds the case's planted text.
+/// - it prints as many findings as `CASES` holds cases;
+/// - for each, the line of that text that the printed finding names holds its case's planted text.
 #[test]
 fn each_case_s_finding_points_at_its_planted_line() {
-    for case in CASES {
-        let (head, _) = case
-            .finding
-            .split_once(": ")
-            .expect("a finding has a place");
+    let fake = Fake::clean()
+        .answering(
+            "cargo clippy",
+            Answer::Exits(101, CLIPPY.to_owned(), CARGO.to_owned()),
+        )
+        .answering("cargo doc", exits(101, RUSTDOC));
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(run.out.len(), CASES.len());
+    for (finding, case) in run.out.iter().zip(CASES) {
+        let (head, _) = finding.split_once(": ").expect("a finding has a place");
         let (path, line) = head
             .split_once("] ")
             .and_then(|(_, place)| place.rsplit_once(':'))
@@ -296,11 +304,7 @@ fn each_case_s_finding_points_at_its_planted_line() {
         };
         let index: usize = line.parse().expect("a line is a number");
         let planted = text.lines().nth(index - 1).unwrap_or_default();
-        assert!(
-            planted.contains(case.planted),
-            "{}: {planted}",
-            case.finding
-        );
+        assert!(planted.contains(case.planted), "{finding}: {planted}");
     }
 }
 

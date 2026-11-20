@@ -377,7 +377,7 @@ mod tests {
 
     /// A version is read from each tool's first line.
     ///
-    /// Scenario: the version is read from what nine version commands print: those of `rustc`, cargo-nextest, reuse, ast-grep, `uv` and cargo-deny, a line that opens `Version:`, a version with a `v` before it, and a line that holds no version.
+    /// Scenario: the version is read from what nine version commands print: those of `rustc`, cargo-nextest, reuse, ast-grep, `uv` and cargo-deny, a line that opens `Version:`, a version with a `v` before it, and a line that holds no version; and from two answers of two lines, one with another version on its second line, and one with a version on its second line alone.
     ///
     /// Expected behavior:
     /// - `rustc 1.100.0 (0ef1bc386 2026-11-09)` gives `1.100.0`;
@@ -388,7 +388,9 @@ mod tests {
     /// - `Version: 1.14.0` gives `1.14.0`;
     /// - `cargo-deny 0.21.0` gives `0.21.0`;
     /// - `v26.11.1` gives `26.11.1`, without its `v`;
-    /// - `no version here` gives none.
+    /// - `no version here` gives none;
+    /// - `first 1.2.3` above `second 4.5.6` gives `1.2.3`, the first line's;
+    /// - `no version here` above `second 4.5.6` gives none: no line after the first is read.
     #[test]
     fn a_version_is_read_from_each_tool_s_first_line() {
         assert_eq!(
@@ -409,6 +411,11 @@ mod tests {
         assert_eq!(version("cargo-deny 0.21.0\n"), Some("0.21.0".to_owned()));
         assert_eq!(version("v26.11.1\n"), Some("26.11.1".to_owned()));
         assert_eq!(version("no version here"), None);
+        assert_eq!(
+            version("first 1.2.3\nsecond 4.5.6\n"),
+            Some("1.2.3".to_owned())
+        );
+        assert_eq!(version("no version here\nsecond 4.5.6\n"), None);
     }
 
     /// A pin is found on its own line, inside the table.

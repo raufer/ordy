@@ -10,10 +10,12 @@
 //!   `cases/planted.txt` and its finding in `lints.rs`, which fails while one
 //!   has none;
 //! - any other stage: its tool's failing output, in `contract.rs` and in the
-//!   stage's own tests.
+//!   stage's own tests;
+//! - a pinned tool of the dependencies: its moved pin, in `dependencies.rs`.
 
 mod changes;
 mod contract;
+mod dependencies;
 mod fake;
 mod r#gen;
 mod lints;

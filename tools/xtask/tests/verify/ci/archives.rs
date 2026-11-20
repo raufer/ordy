@@ -4,14 +4,13 @@
 
 use xtask::ci::archives::{judge, pinned};
 
+use super::WORKFLOW;
+
 /// This crate's manifest, as committed, and its path from the root.
 const MANIFEST: (&str, &str) = (
     "tools/xtask/Cargo.toml",
     include_str!("../../../Cargo.toml"),
 );
-
-/// The workflow, as committed.
-const WORKFLOW: &str = include_str!("../../../../../.github/workflows/ci.yml");
 
 /// Every pinned tool that CI installs has its row at its pin, and no other
 /// tool has one.
@@ -43,6 +42,7 @@ fn every_pinned_tool_that_ci_installs_has_its_row_at_its_pin() {
 #[test]
 fn the_workflow_names_no_pinned_tool() {
     let words: Vec<&str> = WORKFLOW
+        .1
         .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
         .collect();
 

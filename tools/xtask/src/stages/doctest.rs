@@ -12,6 +12,7 @@ use std::path::Path;
 use crate::affected::{self, Scope};
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, relative};
+use crate::rewrite;
 use crate::stage::{Decision, Kind, Stage};
 use crate::stages::cargo_messages::{Levels, compiler_findings};
 use crate::stages::graph::Graph;
@@ -113,7 +114,7 @@ impl Stage for Doctest {
         let mut args: Vec<&str> = vec!["test", "--doc"];
         args.extend(plan.args.iter().map(String::as_str));
         args.extend(["--message-format", "json"]);
-        let invocation = cargo(context, &args);
+        let invocation = rewrite::without(cargo(context, &args));
         match tool.launch(system, &invocation) {
             Ok(output) => {
                 let mut findings =

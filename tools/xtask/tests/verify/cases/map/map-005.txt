@@ -3,12 +3,15 @@
 # `cargo xtask verify --fast` printed there, its manifests, and the policy it ran
 # under, which is the tree's less the licence that only the tree's own crates bring.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":null}],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa-paths","manifest_path":"/r/crates/utils/paths/Cargo.toml","dependencies":[],"targets":[{"name":"importa_paths","kind":["lib"]}]},{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null},{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":null}],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"importa-clock","manifest_path":"/r/crates/utils/clock/Cargo.toml","dependencies":[{"name":"importa-paths","kind":"dev","rename":"paths","path":"/r/crates/utils/paths","target":null}],"targets":[{"name":"importa_clock","kind":["lib"]}]},{"name":"importa-timer","manifest_path":"/r/crates/utils/timer/Cargo.toml","dependencies":[{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":"cfg(unix)"},{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":"cfg(windows)"}],"targets":[{"name":"importa_timer","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":null}],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa-paths","manifest_path":"/r/crates/utils/paths/Cargo.toml","dependencies":[],"targets":[{"name":"importa_paths","kind":["lib"]}]},{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null},{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":null}],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"importa-clock","manifest_path":"/r/crates/utils/clock/Cargo.toml","dependencies":[{"name":"importa-paths","kind":"dev","rename":"paths","path":"/r/crates/utils/paths","target":null}],"targets":[{"name":"importa_clock","kind":["lib"]}]},{"name":"importa-stamp","manifest_path":"/r/crates/utils/stamp/Cargo.toml","dependencies":[{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":"cfg(unix)"},{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":"cfg(all(unix, not(target_os = \"macos\")))"},{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":"cfg(target_os = \"linux\")"}],"targets":[{"name":"importa_stamp","kind":["lib"]}]},{"name":"importa-timer","manifest_path":"/r/crates/utils/timer/Cargo.toml","dependencies":[{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":"cfg(unix)"},{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths","target":"cfg(windows)"}],"targets":[{"name":"importa_timer","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [MAP-005] crates/formats/Cargo.toml:16: `formats`, in row `formats`, depends on `paths`, a crate of the workspace, and a crate of row `formats` depends on no crate of the workspace, in its tests either. — fix: Remove the dependency, and write what `formats` needs from `paths` inside `formats`.
 [MAP-005] crates/mechanisms/fold/Cargo.toml:16: `fold`, in row `mechanisms`, depends on `paths`, a crate of the workspace, and a crate of row `mechanisms` depends on no crate of the workspace, in its tests either. — fix: Remove the dependency, and write what `fold` needs from `paths` inside `fold`.
 [MAP-005] crates/mechanisms/fold/Cargo.toml:17: `fold`, in row `mechanisms`, depends on `formats`, a crate of the workspace, and a crate of row `mechanisms` depends on no crate of the workspace, in its tests either. — fix: Remove the dependency, and write what `fold` needs from `formats` inside `fold`.
 [MAP-005] crates/utils/clock/Cargo.toml:16: `clock`, in row `utils`, depends in its tests on `paths`, a crate of the workspace, and a crate of row `utils` depends on no crate of the workspace, in its tests either. — fix: Remove the dependency, and write what `clock` needs from `paths` inside `clock`.
+[MAP-005] crates/utils/stamp/Cargo.toml:16: `stamp`, in row `utils`, depends on `paths`, a crate of the workspace, and a crate of row `utils` depends on no crate of the workspace, in its tests either. — fix: Remove the dependency, and write what `stamp` needs from `paths` inside `stamp`.
+[MAP-005] crates/utils/stamp/Cargo.toml:19: `stamp`, in row `utils`, depends on `paths`, a crate of the workspace, and a crate of row `utils` depends on no crate of the workspace, in its tests either. — fix: Remove the dependency, and write what `stamp` needs from `paths` inside `stamp`.
+[MAP-005] crates/utils/stamp/Cargo.toml:22: `stamp`, in row `utils`, depends on `paths`, a crate of the workspace, and a crate of row `utils` depends on no crate of the workspace, in its tests either. — fix: Remove the dependency, and write what `stamp` needs from `paths` inside `stamp`.
 [MAP-005] crates/utils/timer/Cargo.toml:16: `timer`, in row `utils`, depends on `paths`, a crate of the workspace, and a crate of row `utils` depends on no crate of the workspace, in its tests either. — fix: Remove the dependency, and write what `timer` needs from `paths` inside `timer`.
 [MAP-005] crates/utils/timer/Cargo.toml:19: `timer`, in row `utils`, depends on `paths`, a crate of the workspace, and a crate of row `utils` depends on no crate of the workspace, in its tests either. — fix: Remove the dependency, and write what `timer` needs from `paths` inside `timer`.
 === Cargo.toml
@@ -26,6 +29,7 @@ members = [
     "crates/mechanisms/fold",
     "crates/utils/clock",
     "crates/utils/paths",
+    "crates/utils/stamp",
     "crates/utils/timer",
     "tools/xtask",
 ]
@@ -235,6 +239,29 @@ publish = false
 
 [lints]
 workspace = true
+=== crates/utils/stamp/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-stamp"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os="linux")'.dependencies]
+paths = { path = "../paths", package = "importa-paths" }
+
+[target.'cfg(all(unix,not(target_os="macos")))'.dependencies]
+paths = { path = "../paths", package = "importa-paths" }
+
+[target.'cfg( unix )'.dependencies]
+paths = { path = "../paths", package = "importa-paths" }
 === crates/utils/timer/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]

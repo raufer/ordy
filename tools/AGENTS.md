@@ -64,7 +64,7 @@ cargo xtask doctor  # every pinned tool against the version in use
 cargo nextest run -p xtask  # this crate's tests alone
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
 cargo xtask verify --all --base main  # every stage over the whole workspace, the change still measured against the commit
-cargo nextest run -p xtask -E 'test(/^(map|map_stage|dependencies)::/)'  # the recorded cases of the map and of the dependencies
+cargo nextest run -p xtask -E 'test(/^(map|map_places|map_stage|dependencies)::/)'  # the recorded cases of the map and of the dependencies
 ```
 
 ## Pointers

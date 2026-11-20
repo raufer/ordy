@@ -3,8 +3,9 @@
 //! and one clean stand-in that holds every exception and must pass. Each case
 //! under `cases/map/` holds what cargo printed in that workspace, what
 //! `verify --fast` printed there, and its manifests; the fake machine answers
-//! with them, and the run must print what the real one printed. What the
-//! stage does around the judgments is in `map_stage.rs`.
+//! with them, and the run must print what the real one printed. Which crate
+//! a section of the map or a dependency names is in `map_places.rs`, and what
+//! the stage does around the judgments in `map_stage.rs`.
 
 use xtask::finding::Exit;
 
@@ -60,7 +61,7 @@ pub(crate) fn replayed(case: &str) -> Vec<String> {
 }
 
 /// The lines of a recorded manifest, from a case's text.
-fn manifest<'c>(case: &'c str, path: &str) -> Vec<&'c str> {
+pub(crate) fn manifest<'c>(case: &'c str, path: &str) -> Vec<&'c str> {
     case.split(&format!("=== {path}\n"))
         .nth(1)
         .and_then(|rest| rest.split("=== ").next())
@@ -322,11 +323,12 @@ fn map_004_facts_depends_on_no_crate_of_the_workspace_in_its_tests_either() {
 
 /// MAP-005: `formats`, and every crate of `mechanisms` and of `utils`, depends on no crate of the workspace.
 ///
-/// Scenario: `formats` and `fold` each depend on the crate `paths` of `utils`; `fold` also depends on `formats`, declared on line 17 as `formats.workspace = true`, through the root manifest's own table; `clock`, of `utils` too, depends on `paths` in its tests; and `timer` declares `paths` twice, for `cfg(unix)` on line 16 and for `cfg(windows)` on line 19.
+/// Scenario: `formats` and `fold` each depend on the crate `paths` of `utils`; `fold` also depends on `formats`, declared on line 17 as `formats.workspace = true`, through the root manifest's own table; `clock`, of `utils` too, depends on `paths` in its tests; `timer` declares `paths` twice, for `cfg(unix)` on line 16 and for `cfg(windows)` on line 19; and `stamp` declares it three times, on lines 16, 19 and 22, under targets that its manifest spells otherwise than cargo prints them: `cfg(target_os="linux")`, `cfg(all(unix,not(target_os="macos")))` and `cfg( unix )`.
 ///
 /// Expected behavior:
 /// - each is one `MAP-005` finding at the line that declares it: line 16, and line 17 for the one declared through the workspace's table;
-/// - the two declarations of `timer` are two findings, each on its own line.
+/// - the two declarations of `timer` are two findings, each on its own line;
+/// - the three of `stamp` are three findings, each on its own line, though no table of its manifest carries cargo's spelling of the target.
 #[test]
 fn map_005_formats_mechanisms_and_utils_depend_on_no_crate_of_the_workspace() {
     let case = include_str!("cases/map/map-005.txt");
@@ -338,6 +340,9 @@ fn map_005_formats_mechanisms_and_utils_depend_on_no_crate_of_the_workspace() {
             "[MAP-005] crates/mechanisms/fold/Cargo.toml:16",
             "[MAP-005] crates/mechanisms/fold/Cargo.toml:17",
             "[MAP-005] crates/utils/clock/Cargo.toml:16",
+            "[MAP-005] crates/utils/stamp/Cargo.toml:16",
+            "[MAP-005] crates/utils/stamp/Cargo.toml:19",
+            "[MAP-005] crates/utils/stamp/Cargo.toml:22",
             "[MAP-005] crates/utils/timer/Cargo.toml:16",
             "[MAP-005] crates/utils/timer/Cargo.toml:19",
         ]
@@ -345,6 +350,17 @@ fn map_005_formats_mechanisms_and_utils_depend_on_no_crate_of_the_workspace() {
     let timer = manifest(case, "crates/utils/timer/Cargo.toml");
     assert_eq!(timer.get(14), Some(&"[target.'cfg(unix)'.dependencies]"));
     assert_eq!(timer.get(17), Some(&"[target.'cfg(windows)'.dependencies]"));
+    let stamp = manifest(case, "crates/utils/stamp/Cargo.toml");
+    assert_eq!(
+        stamp.get(14),
+        Some(&"[target.'cfg(target_os=\"linux\")'.dependencies]")
+    );
+    assert_eq!(
+        stamp.get(17),
+        Some(&"[target.'cfg(all(unix,not(target_os=\"macos\")))'.dependencies]")
+    );
+    assert_eq!(stamp.get(20), Some(&"[target.'cfg( unix )'.dependencies]"));
+    assert!(case.contains(r#""target":"cfg(all(unix, not(target_os = \"macos\")))""#));
     assert_eq!(
         manifest(case, "crates/mechanisms/fold/Cargo.toml").get(16),
         Some(&"formats.workspace = true")
@@ -426,50 +442,5 @@ fn a_renamed_dependency_is_found_at_its_own_key() {
         Some(
             &"graph = { path = \"../../contexts/engine/domain/graph\", package = \"importa-graph\" }"
         )
-    );
-}
-
-/// A crate of the workspace that another declares by its version alone is judged as the crate it is.
-///
-/// Scenario: the face `cli` declares `importa-graph = "0.1.0"` on line 16, with no path, and the root manifest patches the registry's `importa-graph` to the workspace's own crate.
-///
-/// Expected behavior:
-/// - the dependency is one `MAP-003` finding at line 16, as it would be by its path.
-#[test]
-fn a_crate_of_the_workspace_declared_by_its_version_is_judged_as_that_crate() {
-    let case = include_str!("cases/map/map-003-version.txt");
-
-    assert_eq!(replayed(case), ["[MAP-003] crates/faces/cli/Cargo.toml:16"]);
-    assert_eq!(
-        manifest(case, "crates/faces/cli/Cargo.toml").get(15),
-        Some(&"importa-graph = \"0.1.0\"")
-    );
-}
-
-/// A crate's own section of the map applies at its one place, and to no crate of the same word elsewhere.
-///
-/// Scenario: in one stand-in, a face named `run` depends on `compat`, and a face named `parse-ruff` on `fold`; in another, a crate named `run` in the session's application depends on the engine's `compat`, the session's own `graph` on the session's own `facts`, and that `facts` on the engine's `measures`.
-///
-/// Expected behavior:
-/// - the face `run` is not the `run` that may depend on `compat`: `MAP-003`;
-/// - the face `parse-ruff` is not the adapter that may depend on `fold`: `MAP-001`, by its row's list;
-/// - the session's `run` is not the engine's: `MAP-001`;
-/// - the session's `graph` has no section, so the engine's order gives it nothing: `MAP-001`;
-/// - the session's `facts` is not the crate that depends on nothing of the workspace: its dependency on the engine's domain is allowed, and gives no finding.
-#[test]
-fn a_crate_s_own_section_applies_at_its_one_place() {
-    assert_eq!(
-        replayed(include_str!("cases/map/map-sections-faces.txt")),
-        [
-            "[MAP-001] crates/faces/parse-ruff/Cargo.toml:16",
-            "[MAP-003] crates/faces/run/Cargo.toml:16",
-        ]
-    );
-    assert_eq!(
-        replayed(include_str!("cases/map/map-sections-session.txt")),
-        [
-            "[MAP-001] crates/contexts/session/application/run/Cargo.toml:16",
-            "[MAP-001] crates/contexts/session/domain/graph/Cargo.toml:16",
-        ]
     );
 }

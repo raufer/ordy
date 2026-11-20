@@ -99,6 +99,25 @@ fn a_licence_is_never_placed_on_a_test_s_dependency() {
     assert!(case.contains("[dev-dependencies]\nunicode-ident = \"1.0.24\"\n"));
 }
 
+/// A licence is never traced through a test's dependency to the crate above it.
+///
+/// Scenario: in a stand-in workspace, `fold` depends on `unicode-ident` in its tests alone, the host depends on `fold`, and `text` depends on line 16 on `proc-macro2`, which brings `unicode-ident`.
+///
+/// Expected behavior:
+/// - the run prints what the real run printed: one `rejected` finding, on the line of `text` that brings the crate;
+/// - nothing is placed on the host's line for `fold`, whose removal would mend nothing.
+#[test]
+fn a_licence_is_never_traced_through_a_test_s_dependency() {
+    let case = include_str!("cases/deny/deny-licence-through-tests.txt");
+
+    assert_eq!(
+        replayed(case),
+        ["[rejected] crates/utils/text/Cargo.toml:16"]
+    );
+    assert!(case.contains("=== crates/hosts/importa/Cargo.toml\n"));
+    assert!(case.contains("\nproc-macro2 = \"1.0.100\"\n"));
+}
+
 /// A crate that the policy bans with no wrapper is a finding under cargo-deny's own code.
 ///
 /// Scenario: in a stand-in workspace, the policy bans `libc` with no wrapper, and `fold` depends on it on line 16 of its manifest.

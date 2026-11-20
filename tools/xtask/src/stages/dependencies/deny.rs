@@ -207,8 +207,9 @@ pub fn findings(diagnostics: &[Diagnostic], members: &Members) -> Vec<Finding> {
 
 /// Where a diagnostic is mended: the manifest line of the member that
 /// declares what it is about, the nearest such member in its graph, or else
-/// its first label in `deny.toml`. A licence is never traced through a test's
-/// dependency, which the policy does not hold.
+/// its first label in `deny.toml`. A licence is traced neither onto a test's
+/// dependency nor through one, since the policy does not hold what only
+/// tests use.
 fn place(diagnostic: &Diagnostic, members: &Members) -> (String, u32) {
     let at_policy = (POLICY.to_owned(), diagnostic.line);
     let (Some((name, _)), Some(graph)) = (&diagnostic.krate, &diagnostic.graph) else {
@@ -220,6 +221,10 @@ fn place(diagnostic: &Diagnostic, members: &Members) -> (String, u32) {
     let named = (diagnostic.code == UNMATCHED_WRAPPER)
         .then(|| parent_named(&diagnostic.message))
         .flatten();
+    // The policy leaves out what only tests use, so a licence is traced neither
+    // onto a test's dependency nor through one.
+    let untraced =
+        |up: &Value| LICENCES.contains(&diagnostic.code.as_str()) && kind_of(up) == Some("dev");
     let mut pending = VecDeque::from([graph]);
     while let Some(node) = pending.pop_front() {
         let child = node
@@ -240,22 +245,27 @@ fn place(diagnostic: &Diagnostic, members: &Members) -> (String, u32) {
             if named.is_some_and(|named| named != up_name) {
                 continue;
             }
-            let kind = krate
-                .and_then(|krate| krate.get("kind"))
-                .and_then(Value::as_str);
-            if kind == Some("dev") && LICENCES.contains(&diagnostic.code.as_str()) {
+            if untraced(up) {
                 continue;
             }
             if let Some(member) = members.named(up_name) {
                 return (
                     member.manifest.clone(),
-                    members.line(member, child, section(kind)),
+                    members.line(member, child, section(kind_of(up))),
                 );
             }
         }
-        pending.extend(parents);
+        pending.extend(parents.iter().filter(|up| !untraced(up)));
     }
     at_policy
+}
+
+/// The kind of the dependency that reaches a crate from a parent of its
+/// graph: `dev`, `build`, or none.
+fn kind_of(up: &Value) -> Option<&str> {
+    up.get("Krate")
+        .and_then(|krate| krate.get("kind"))
+        .and_then(Value::as_str)
 }
 
 /// The direct parent that cargo-deny's `unmatched-wrapper` names, from

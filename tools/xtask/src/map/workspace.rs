@@ -221,6 +221,8 @@ pub fn entries(manifest: &str) -> Result<Vec<(String, u32)>, String> {
 /// Returns the line of a manifest that declares `dependency`: its key in its
 /// section, under the `[target.<target>]` table that cargo names for it when
 /// it names one, and else at the top; 1 when the key is not found there.
+/// Cargo prints a target in its own spelling, so where no table carries it
+/// the table that differs from it in white space alone is the one meant.
 #[must_use]
 pub fn declared_at(manifest: &str, dependency: &Dependency) -> u32 {
     let Ok(document) = DeTable::parse(manifest) else {
@@ -228,9 +230,17 @@ pub fn declared_at(manifest: &str, dependency: &Dependency) -> u32 {
     };
     let top = document.get_ref();
     let under = dependency.target.as_ref().and_then(|wanted| {
-        top.get("target")
-            .and_then(|targets| targets.get_ref().as_table())
-            .and_then(|targets| targets.get(wanted.as_str()))
+        let targets = top
+            .get("target")
+            .and_then(|targets| targets.get_ref().as_table())?;
+        targets
+            .get(wanted.as_str())
+            .or_else(|| {
+                targets
+                    .iter()
+                    .find(|(key, _)| squeezed(key.get_ref()) == squeezed(wanted))
+                    .map(|(_, table)| table)
+            })
             .and_then(|target| target.get_ref().as_table())
     });
     let table = match (&dependency.target, under) {
@@ -247,6 +257,14 @@ pub fn declared_at(manifest: &str, dependency: &Dependency) -> u32 {
                 .find(|key| key.get_ref() == dependency.key.as_str())
         })
         .map_or(1, |key| line_of(manifest, key.span().start))
+}
+
+/// A target's spelling with its white space taken out.
+fn squeezed(target: &str) -> String {
+    target
+        .chars()
+        .filter(|letter| !letter.is_whitespace())
+        .collect()
 }
 
 /// Returns the folder, from the root, of every crate on disk under

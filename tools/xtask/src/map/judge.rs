@@ -59,7 +59,7 @@ pub fn judge(
     from: &Placed<'_>,
     dependency: &Dependency,
 ) -> Option<Broken> {
-    let to = target(placed, dependency)?;
+    let to = target(placed, from, dependency)?;
     let verb = verb(dependency.section);
     if let Some(broken) = alone(table, from, to, verb) {
         return Some(broken);
@@ -85,13 +85,21 @@ pub fn judge(
 
 /// The member that a dependency names: by its folder when its manifest gives
 /// a path, and else by its name, so that a crate of the workspace declared by
-/// a version is judged as the crate it is.
-fn target<'p, 'w>(placed: &'p [Placed<'w>], dependency: &Dependency) -> Option<&'p Placed<'w>> {
+/// a version is judged as the crate it is. By its name it is only ever a
+/// crate under `crates/`, since a tool is never published, and never the
+/// crate that declares it, whose own release is another crate.
+fn target<'p, 'w>(
+    placed: &'p [Placed<'w>],
+    from: &Placed<'_>,
+    dependency: &Dependency,
+) -> Option<&'p Placed<'w>> {
     match &dependency.folder {
         Some(folder) => placed.iter().find(|other| &other.member.folder == folder),
-        None => placed
-            .iter()
-            .find(|other| other.member.name == dependency.name),
+        None => placed.iter().find(|other| {
+            other.member.name == dependency.name
+                && !matches!(other.place, Place::Tool(_))
+                && other.member.folder != from.member.folder
+        }),
     }
 }
 

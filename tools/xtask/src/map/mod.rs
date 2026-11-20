@@ -24,7 +24,8 @@
 //! name its manifest states less `importa-`, which is its folder's name. In
 //! the map it is named by its place, so that a section applies to one crate.
 //! A dependency is matched to a member by its folder, and by its name where
-//! its manifest gives a version and no path.
+//! its manifest gives a version and no path: to a crate under `crates/` then,
+//! and never to the crate that declares it.
 //!
 //! A map with a fault is a `[map]` finding, and no crate is judged by it.
 

@@ -129,6 +129,36 @@ fn a_dependency_declared_as_a_table_or_under_a_target_is_found() {
     );
 }
 
+/// A target is found by cargo's spelling of it, and else by the one that differs in white space alone.
+///
+/// Scenario: a manifest declares `paths` under three targets, on lines 5, 8 and 11, each spelled otherwise than cargo prints it: `cfg(target_os="linux")`, `cfg(all(unix,not(target_os="macos")))` and `cfg( unix )`; cargo names them `cfg(target_os = "linux")`, `cfg(all(unix, not(target_os = "macos")))` and `cfg(unix)`.
+///
+/// Expected behavior:
+/// - each declaration is found on its own line by cargo's spelling;
+/// - a target that differs by more than white space, `cfg(windows)`, is not found: line 1.
+#[test]
+fn a_target_is_found_by_the_spelling_that_differs_in_white_space_alone() {
+    let manifest = "[package]\nname = \"stamp\"\n\n[target.'cfg(target_os=\"linux\")'.dependencies]\npaths = { path = \"p\" }\n\n[target.'cfg(all(unix,not(target_os=\"macos\")))'.dependencies]\npaths = { path = \"p\" }\n\n[target.'cfg( unix )'.dependencies]\npaths = { path = \"p\" }\n";
+    let under = |target: &str| Dependency {
+        target: Some(target.to_owned()),
+        ..dependency("paths", Section::Normal)
+    };
+
+    assert_eq!(
+        declared_at(manifest, &under("cfg(target_os = \"linux\")")),
+        5
+    );
+    assert_eq!(
+        declared_at(
+            manifest,
+            &under("cfg(all(unix, not(target_os = \"macos\")))")
+        ),
+        8
+    );
+    assert_eq!(declared_at(manifest, &under("cfg(unix)")), 11);
+    assert_eq!(declared_at(manifest, &under("cfg(windows)")), 1);
+}
+
 /// Each entry of `members` is read with its line.
 ///
 /// Scenario: a root manifest names `crates/formats` on line 3 and again on line 4; then a manifest of one crate, and a text that is not TOML, are read.

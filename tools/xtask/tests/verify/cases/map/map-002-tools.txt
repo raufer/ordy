@@ -8,8 +8,8 @@
 [MAP-002] crates/contexts/engine/domain/graph/Cargo.toml:16: `graph` depends on `model`, the tool in `tools/model`, and a crate depends on that tool in its tests alone. — fix: Move `model` from `[dependencies]` to `[dev-dependencies]`, or remove it.
 [MAP-002] crates/contexts/engine/domain/measures/Cargo.toml:16: `measures` depends in its tests on `model`, the tool in `tools/model`, and Cargo gives its example `demo` that dependency too, while a crate depends on that tool in its tests alone. — fix: Move the example `demo` to a crate whose tests do not depend on `model`, or remove it.
 [MAP-002] crates/hosts/importa/Cargo.toml:16: `importa` depends on `replay`, the tool in `tools/replay`, and nothing depends on that tool. — fix: Remove the dependency, and move what both need into a crate that `importa` may depend on.
-[MAP-002] tools/replay/Cargo.toml:16: The tool `replay` depends on `fold`, and the tool `replay` may depend only on `formats`. — fix: Remove the dependency: `[tool.replay]` in `crates/map.toml` lists what `replay` may depend on.
-[MAP-002] tools/replay/Cargo.toml:19: The tool `replay` depends in its tests on `model`, and the tool `replay` may depend only on `formats`. — fix: Remove the dependency: `[tool.replay]` in `crates/map.toml` lists what `replay` may depend on.
+[MAP-002] tools/replay/Cargo.toml:16: The tool `replay` depends on `fold`, in row `mechanisms`, and the tool `replay` may depend only on `formats`. — fix: Remove the dependency: `[tool.replay]` in `crates/map.toml` lists what `replay` may depend on.
+[MAP-002] tools/replay/Cargo.toml:19: The tool `replay` depends in its tests on `model`, in tool `model`, and the tool `replay` may depend only on `formats`. — fix: Remove the dependency: `[tool.replay]` in `crates/map.toml` lists what `replay` may depend on.
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row

@@ -5,7 +5,7 @@
 
 use crate::map::broken::{Broken, Verdict, moved, verb};
 use crate::map::place::{self, Place, Placed};
-use crate::map::table::{DependedOn, Table, words};
+use crate::map::table::{DependedOn, Table};
 use crate::map::workspace::{Dependency, Section};
 use crate::stages::quoted;
 
@@ -73,14 +73,18 @@ pub fn tools(
     if may_depend_on.contains(&to.spelled(table)) {
         return Verdict::Holds;
     }
+    // By its place, since a crate of the same word may sit elsewhere.
     let may = if may_depend_on.is_empty() {
         "depends on no crate of the workspace".to_owned()
     } else {
-        format!("may depend only on {}", quoted(&words(&may_depend_on)))
+        format!("may depend only on {}", quoted(&may_depend_on))
     };
     Verdict::Breaks(Broken {
         lint: place::LINT,
-        message: format!("The tool `{a}` {verb} `{b}`, and the tool `{a}` {may}."),
+        message: format!(
+            "The tool `{a}` {verb} `{b}`, in {}, and the tool `{a}` {may}.",
+            to.place.shown()
+        ),
         fix: format!(
             "Remove the dependency: `[tool.{tool}]` in `crates/map.toml` lists what `{a}` may depend on."
         ),

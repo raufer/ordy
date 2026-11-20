@@ -16,9 +16,8 @@
 # A row leaves "not yet covered" in the change that adds the test of importa
 # that covers the upstream test, or that says why the upstream test does not
 # apply to importa. A row never goes back to "not yet covered", and it is
-# removed only in a change that moves its copy's pin to a commit that no
-# longer holds its test. A change that moves a pin adds a row for each test
-# that the pin brings.
+# removed only once its copy no longer holds its test. A change that moves a
+# pin to another commit adds a row for each test that the commit brings.
 
 [grimp."tests/benchmarking/test_benchmarking.py"]
 test_build_django_uncached = { state = "not yet covered" }

@@ -4,13 +4,15 @@
 //! branch carries a `Known-Finding` trailer that names that entry and says
 //! why.
 //!
-//! A trailer names an entry when its value opens with the entry's name: the
-//! lint, a space, and the key in TOML's quotes ([`Entry::name`]). The closing
-//! quote ends the key, so a name never names two entries; what follows it is
-//! the reason, and a trailer with none admits nothing.
+//! A trailer names an entry when its value opens with the entry's name,
+//! byte for byte: the lint, a space, and the key in TOML's quotes
+//! ([`Entry::name`]). The closing quote ends the key, and a space that
+//! follows a space is written as its escape, so a name holds no run of
+//! spaces, a finding prints it whole, and it never names two entries. What
+//! follows the name is the reason, and a trailer with none admits nothing.
 
 use crate::finding::Finding;
-use crate::known::branch::{self, KNOWN_FINDING, Named, Trailer};
+use crate::known::branch::{self, KNOWN_FINDING, Named, Spelling, Trailer};
 use crate::known::list::{Entry, List, PATH};
 
 /// The id of an entry that the list gains without a trailer that names it.
@@ -36,7 +38,8 @@ pub fn findings(head: &List, base: &List, trailers: &[Trailer]) -> Vec<Finding> 
                 ),
                 (Some(_), _) => return None,
             };
-            let unanswered = match branch::named(trailers, KNOWN_FINDING, &entry.name()) {
+            let name = entry.name();
+            let unanswered = match branch::named(trailers, KNOWN_FINDING, &name, Spelling::Exact) {
                 Named::WithReason => return None,
                 Named::WithoutReason => {
                     format!("the `{KNOWN_FINDING}` trailer that names it gives no reason")
@@ -197,15 +200,20 @@ mod tests {
     }
 
     /// The trailer that the fix prints admits its entry, when it is given a
-    /// reason, though the key holds two spaces in a row.
+    /// reason, though the key holds two spaces in a row; left as the fix
+    /// prints it, it gives no reason.
     ///
     /// Scenario: the change adds an entry whose key holds two spaces in a
     /// row; the trailer is taken from the finding's own fix, to the letter,
-    /// with a reason in the place the fix leaves for one.
+    /// first as it is, then with a reason in the place the fix leaves for
+    /// one.
     ///
     /// Expected behavior:
     /// - with no trailer, one finding;
-    /// - with the fix's trailer, none.
+    /// - with the fix's trailer as it is, the finding stays, and says that
+    ///   the trailer gives no reason;
+    /// - with a reason in its place, none: the fix spells the second space
+    ///   as its escape, so the key is printed whole.
     #[test]
     fn the_trailer_that_the_fix_prints_admits_its_entry_whatever_the_key_s_spaces() {
         let head = "[TEST-017]\n\"c.rs: let  x = 1;\" = \"kept\"\n";
@@ -214,16 +222,49 @@ mod tests {
             .first()
             .and_then(|found| found.fix.split('`').nth(1))
             .and_then(|trailer| trailer.strip_prefix("Known-Finding: "))
-            .map_or_else(String::new, |value| {
-                value.replace("<reason>", "kept until its own change")
-            });
+            .unwrap_or_default();
+        let reasoned = printed.replace("<reason>", "kept until its own change");
 
         assert_eq!(unanswered.len(), 1);
         assert_eq!(
-            printed,
-            "TEST-017 \"c.rs: let x = 1;\" kept until its own change"
+            reasoned,
+            "TEST-017 \"c.rs: let \\u0020x = 1;\" kept until its own change"
         );
-        assert_eq!(findings(&list(head), &list(""), &[trailer(&printed)]), []);
+        assert!(
+            findings(&list(head), &list(""), &[trailer(printed)])
+                .iter()
+                .all(|found| found.message.ends_with("gives no reason."))
+        );
+        assert_eq!(
+            findings(&list(head), &list(""), &[trailer(printed)]).len(),
+            1
+        );
+        assert_eq!(findings(&list(head), &list(""), &[trailer(&reasoned)]), []);
+    }
+
+    /// One trailer names one entry, though two keys differ by a run of spaces
+    /// alone.
+    ///
+    /// Scenario: the change adds two entries, whose keys are the same but
+    /// for one space where the other holds two; a trailer names each in
+    /// turn, as the fix of each prints it.
+    ///
+    /// Expected behavior:
+    /// - the trailer of the first leaves the second a finding, and the
+    ///   trailer of the second leaves the first.
+    #[test]
+    fn one_trailer_names_one_entry_though_two_keys_differ_by_a_run_of_spaces() {
+        let head =
+            "[TEST-017]\n\"c.rs: let x = 1;\" = \"kept\"\n\"c.rs: let x  = 1;\" = \"kept\"\n";
+        let left = |value: &str| -> Vec<u32> {
+            findings(&list(head), &list(""), &[trailer(value)])
+                .iter()
+                .map(|found| found.line)
+                .collect()
+        };
+
+        assert_eq!(left("TEST-017 \"c.rs: let x = 1;\" kept"), [3]);
+        assert_eq!(left("TEST-017 \"c.rs: let x \\u0020= 1;\" kept"), [2]);
     }
 
     /// An entry of one lint is not the base's entry of another lint with the

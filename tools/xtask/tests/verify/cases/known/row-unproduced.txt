@@ -17,26 +17,26 @@ exit 1
 
 === $ git rev-parse --verify --quiet main^{commit}
 exit 0
-9569f94936a886b25c5c14218f08e6486a65125b
+dd28090f19a58a595915465fa10d6048d549e160
 
-=== $ git merge-base 9569f94936a886b25c5c14218f08e6486a65125b HEAD
+=== $ git merge-base dd28090f19a58a595915465fa10d6048d549e160 HEAD
 exit 0
-9569f94936a886b25c5c14218f08e6486a65125b
+dd28090f19a58a595915465fa10d6048d549e160
 
-=== $ git diff --name-status -z --no-renames --relative 9569f94936a886b25c5c14218f08e6486a65125b
+=== $ git diff --name-status -z --no-renames --relative dd28090f19a58a595915465fa10d6048d549e160
 exit 0
 M\0known.toml\0
 === $ git ls-files -z --others --exclude-standard
 exit 0
 
-=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) 9569f94936a8..HEAD
+=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) dd28090f19a5..HEAD
 exit 0
 
 
-=== $ git ls-tree -z --name-only 9569f94936a8 -- known.toml
+=== $ git ls-tree -z --name-only dd28090f19a5 -- known.toml
 exit 0
 known.toml\0
-=== $ git show 9569f94936a8:./known.toml
+=== $ git show dd28090f19a5:./known.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The known findings, each a finding that `cargo xtask verify` does not report

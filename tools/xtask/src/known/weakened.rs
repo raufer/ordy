@@ -11,23 +11,24 @@
 //! whose text the base does not hold is skipped. Loosened is what a machine
 //! can see of it: fewer oracles in a test that remains.
 //!
-//! A `mod <name>;` that the change removes, or puts under such a skip,
-//! takes every test of the file it declares with it, and of each file that
-//! one declares in turn: each is a finding at its own file, read at the base.
+//! A file that the change leaves with no `mod` line that stands takes every
+//! test in it, as [`crate::known::declared`] finds such files: each test is
+//! a finding at its own file, read at the base.
 //!
 //! A trailer names a test when its value is the test's path, `::`, and its
 //! name in the file, such as
 //! `tools/xtask/src/finding.rs::tests::a_finding_exits_one`, and then the
 //! reason.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::changed::Changed;
 use crate::context::Context;
 use crate::finding::{Finding, Outcome};
-use crate::known::branch::{self, Named, TEST_CHANGE, Trailer};
-use crate::known::facts::{Declared, Facts, Test};
+use crate::known::branch::{self, Named, Spelling, TEST_CHANGE, Trailer};
+use crate::known::declared::{self, Roots, Taken, Unhooked, gained};
+use crate::known::facts::Test;
 use crate::known::reader::Reader;
 use crate::system::System;
 
@@ -56,24 +57,8 @@ pub enum Weakening {
         /// The change's count.
         after: usize,
     },
-    /// The change removes the `mod` line that declares its file, from this
-    /// file.
-    Undeclared {
-        /// The `mod`'s name.
-        name: String,
-        /// The file that declared it.
-        parent: String,
-    },
-    /// The change puts the `mod` line that declares its file under this
-    /// skip, in this file.
-    DeclaredOff {
-        /// The `mod`'s name.
-        name: String,
-        /// The file that declares it.
-        parent: String,
-        /// The skip's text.
-        skip: String,
-    },
+    /// The change takes away the `mod` line that leads to its file.
+    Unhooked(Unhooked),
 }
 
 /// Holds one test that promises less, and how.
@@ -85,11 +70,6 @@ pub struct Weakened {
     pub line: u32,
     /// How it promises less.
     pub how: Weakening,
-}
-
-/// The first skip of `now` that `was` does not hold.
-fn gained(was: &[String], now: &[String]) -> Option<String> {
-    now.iter().find(|skip| !was.contains(skip)).cloned()
 }
 
 /// Returns each test of `base` that promises less in `head`, in the base's
@@ -128,71 +108,6 @@ fn weakened(test: &Test, line: u32, how: Weakening) -> Weakened {
     }
 }
 
-/// Returns each `mod <name>;` of `base` that the change removes or puts
-/// under a skip, with what that does to the tests of its file. A `mod` is
-/// matched by its name and its `#[path]`, two of one name in their order;
-/// one that a `mod` with a body holds is not followed.
-#[must_use]
-pub fn unhooked(parent: &str, base: &Facts, head: &Facts) -> Vec<(Declared, Weakening)> {
-    let mut left: Vec<&Declared> = head.declared.iter().rev().collect();
-    let mut found = Vec::new();
-    for was in base.declared.iter().filter(|was| !was.nested) {
-        let at = left
-            .iter()
-            .rposition(|now| now.name == was.name && now.path == was.path);
-        let how = match at.map(|at| left.remove(at)) {
-            None => Weakening::Undeclared {
-                name: was.name.clone(),
-                parent: parent.to_owned(),
-            },
-            Some(now) => match gained(&was.skips, &now.skips) {
-                None => continue,
-                Some(skip) => Weakening::DeclaredOff {
-                    name: was.name.clone(),
-                    parent: parent.to_owned(),
-                    skip,
-                },
-            },
-        };
-        found.push((was.clone(), how));
-    }
-    found
-}
-
-/// Returns the files that `declared` may name when `parent` declares it,
-/// the likeliest folder first: in each folder, `<name>.rs` and
-/// `<name>/mod.rs`; or the one file that its `#[path]` names.
-#[must_use]
-pub fn candidates(parent: &str, declared: &Declared) -> Vec<Vec<String>> {
-    let (folder, file) = parent.rsplit_once('/').unwrap_or(("", parent));
-    let under = |folder: &str, rest: &str| {
-        let mut parts: Vec<&str> = Vec::new();
-        for part in folder.split('/').chain(rest.split('/')) {
-            match part {
-                "" | "." => {}
-                ".." => drop(parts.pop()),
-                part => parts.push(part),
-            }
-        }
-        parts.join("/")
-    };
-    if let Some(path) = &declared.path {
-        return vec![vec![under(folder, path)]];
-    }
-    let name = &declared.name;
-    let pair = |folder: &str| {
-        vec![
-            under(folder, &format!("{name}.rs")),
-            under(folder, &format!("{name}/mod.rs")),
-        ]
-    };
-    if matches!(file, "mod.rs" | "lib.rs" | "main.rs") {
-        return vec![pair(folder)];
-    }
-    let own = under(folder, file.strip_suffix(".rs").unwrap_or(file));
-    vec![pair(&own), pair(folder)]
-}
-
 /// Returns the finding for each test of the file at `path` that promises
 /// less and that no `Test-Change` trailer names with its reason.
 #[must_use]
@@ -202,7 +117,7 @@ pub fn findings(path: &str, weakened: &[Weakened], trailers: &[Trailer]) -> Vec<
         .filter_map(|weakened| {
             let test = &weakened.test;
             let id = format!("{path}::{test}");
-            let unanswered = match branch::named(trailers, TEST_CHANGE, &id) {
+            let unanswered = match branch::named(trailers, TEST_CHANGE, &id, Spelling::Flat) {
                 Named::WithReason => return None,
                 Named::WithoutReason => {
                     format!("the `{TEST_CHANGE}` trailer that names it gives no reason")
@@ -221,12 +136,20 @@ pub fn findings(path: &str, weakened: &[Weakened], trailers: &[Trailer]) -> Vec<
                 Weakening::Loosened { before, after } => format!(
                     "The test `{test}` holds {after} oracle(s) where the base holds {before}"
                 ),
-                Weakening::Undeclared { name, parent } => format!(
-                    "The change removes `mod {name};` from `{parent}`, so the test `{test}` of this file is not compiled"
-                ),
-                Weakening::DeclaredOff { name, parent, skip } => format!(
-                    "The change puts `mod {name};` under `{skip}` in `{parent}`, so the test `{test}` of this file may not be compiled"
-                ),
+                Weakening::Unhooked(Unhooked { name, parent, how }) => {
+                    let taken = match how {
+                        Taken::Removed => format!("removes `mod {name};` from `{parent}`"),
+                        Taken::Deleted => {
+                            format!("deletes `{parent}`, which declares `mod {name};`")
+                        }
+                        Taken::Skipped(skip) => {
+                            format!("puts `mod {name};` under `{skip}` in `{parent}`")
+                        }
+                    };
+                    format!(
+                        "The change {taken}, so the test `{test}` of this file may not be compiled"
+                    )
+                }
             };
             Some(Finding::new(
                 LINT,
@@ -255,7 +178,7 @@ pub fn judge(
         return Outcome::default();
     };
     let mut reader = Reader::new(context, system, from);
-    match weakenings(&mut reader, changed) {
+    let mut outcome = match weakenings(&mut reader, &Roots::new(context), changed) {
         Ok(found) => Outcome::found(
             found
                 .iter()
@@ -263,13 +186,17 @@ pub fn judge(
                 .collect(),
         ),
         Err(failed) => failed,
-    }
+    };
+    // A file that could not be read is a failure beside what the rest gave.
+    outcome.failures.extend(reader.failures);
+    outcome
 }
 
 /// Every test that promises less, by its file: those of the changed files,
-/// then those of the files whose `mod` line the change removes or skips.
+/// then those of the files that the change leaves with no `mod` line.
 fn weakenings(
     reader: &mut Reader<'_>,
+    roots: &Roots,
     changed: &[&Changed],
 ) -> Result<BTreeMap<String, Vec<Weakened>>, Outcome> {
     let paths: Vec<&str> = changed.iter().map(|file| file.path.as_str()).collect();
@@ -280,35 +207,18 @@ fn weakenings(
         .collect();
     let head = reader.changed(&paths, &deleted)?;
     let mut found: BTreeMap<String, Vec<Weakened>> = BTreeMap::new();
-    let mut work = Vec::new();
     for (path, base) in &reader.base {
-        let now = head.get(path).cloned().unwrap_or_default();
-        found.insert(path.clone(), compare(&base.tests, &now.tests));
-        if !deleted.contains(&path.as_str()) {
-            work.extend(
-                unhooked(path, base, &now)
-                    .into_iter()
-                    .map(|(declared, how)| (path.clone(), declared, how)),
-            );
-        }
+        let now = head.get(path).map_or(&[][..], |facts| &facts.tests);
+        found.insert(path.clone(), compare(&base.tests, now));
     }
-    let mut seen: BTreeSet<String> = deleted.iter().map(|path| (*path).to_owned()).collect();
-    while let Some((parent, declared, how)) = work.pop() {
-        for group in candidates(&parent, &declared) {
-            let files = reader.at_base(&group)?;
-            for file in files.iter().filter(|file| seen.insert((*file).clone())) {
-                let facts = reader.base.get(file).cloned().unwrap_or_default();
-                let known = found.entry(file.clone()).or_default();
-                for test in &facts.tests {
-                    if !known.iter().any(|weakened| weakened.test == test.name) {
-                        known.push(weakened(test, test.line, how.clone()));
-                    }
-                }
-                let inner = facts.declared.into_iter().filter(|inner| !inner.nested);
-                work.extend(inner.map(|inner| (file.clone(), inner, how.clone())));
-            }
-            if !files.is_empty() {
-                break;
+    for (file, line) in declared::orphaned(reader, roots, &head, &deleted)? {
+        let tests = reader.base.get(&file).map_or(&[][..], |facts| &facts.tests);
+        let known = found.entry(file).or_default();
+        for test in tests {
+            // A test that the change also removes is told once, as removed.
+            if !known.iter().any(|weakened| weakened.test == test.name) {
+                let how = Weakening::Unhooked(line.clone());
+                known.push(weakened(test, test.line, how));
             }
         }
     }

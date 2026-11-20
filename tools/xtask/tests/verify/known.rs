@@ -19,7 +19,9 @@
 //! the reading of both sides of a change.
 
 mod all;
+mod copies;
 mod declared;
+mod kept;
 mod reader;
 mod stage;
 mod stand_in;
@@ -191,16 +193,58 @@ fn a_trailer_that_names_an_entry_and_gives_no_reason_admits_nothing() {
 ///
 /// Scenario: a branch adds two rows; the key of one holds two spaces in a
 /// row, as the line of its finding does; the commit's trailers are the ones
-/// that the findings' fixes print, where a run of spaces is one.
+/// that the findings' fixes print, to the letter, where the second space is
+/// its escape, each with a reason.
 ///
 /// Expected behavior:
-/// - no finding.
+/// - no finding: git's own parser hands the name back whole.
 #[test]
 fn the_trailer_that_a_fix_prints_admits_its_entry_though_the_key_holds_two_spaces() {
     assert_eq!(
         replayed(include_str!("cases/known/known-new-spaced.txt")),
         NONE
     );
+}
+
+/// One trailer names one entry, though another's key differs by a run of
+/// spaces alone.
+///
+/// Scenario: a branch adds three rows, two of whose keys are the same but
+/// for a second space in one; the commit carries a trailer for the row with
+/// one space, and none for the row with two.
+///
+/// Expected behavior:
+/// - one `KNOWN-001` finding, at the row with two spaces;
+/// - its fix prints the trailer of that row, the second space as its escape.
+#[test]
+fn one_trailer_names_one_entry_though_another_s_key_differs_by_a_run_of_spaces() {
+    let case = include_str!("cases/known/known-spaced-pair.txt");
+
+    assert_eq!(replayed(case), ["[KNOWN-001] known.toml:14"]);
+    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+        r#"add the trailer `Known-Finding: TEST-017 "planted/tests.rs: fn \u0020a_test_that_asserts_nothing() {}" <reason>` to a commit"#
+    )));
+}
+
+/// The place that a fix leaves for the reason is no reason.
+///
+/// Scenario: a branch adds two rows; the commit's trailers are the ones that
+/// the findings' fixes print, with `<reason>` left as it is.
+///
+/// Expected behavior:
+/// - one `KNOWN-001` finding at each row, which says that the trailer gives
+///   no reason.
+#[test]
+fn the_place_that_a_fix_leaves_for_the_reason_is_no_reason() {
+    let case = include_str!("cases/known/known-new-placeholder.txt");
+
+    assert_eq!(
+        replayed(case),
+        ["[KNOWN-001] known.toml:10", "[KNOWN-001] known.toml:13"]
+    );
+    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+        "to `known.toml`, and the `Known-Finding` trailer that names it gives no reason. — fix:"
+    )));
 }
 
 /// A trailer that names another entry does not admit this one.

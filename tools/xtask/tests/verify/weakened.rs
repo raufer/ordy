@@ -5,6 +5,7 @@
 //! them. The facts of tests that ast-grep gives are held in
 //! `weakened/facts.rs`, from `cases/known/facts.txt`.
 
+mod edges;
 mod facts;
 
 use xtask::finding::Exit;
@@ -329,10 +330,10 @@ fn a_trailer_that_names_the_test_and_gives_no_reason_answers_for_nothing() {
 /// An inner attribute put in a `mod` of tests skips every test in it.
 ///
 /// Scenario: a branch writes `#![cfg(any())]` as the first line inside the
-/// `mod tests` of a file that holds three tests.
+/// `mod tests` of a file that holds four tests.
 ///
 /// Expected behavior:
-/// - one `TEST-016` finding for each of the three, at the line of its `fn`,
+/// - one `TEST-016` finding for each of the four, at the line of its `fn`,
 ///   which names the inner attribute.
 #[test]
 fn an_inner_attribute_put_in_a_mod_of_tests_skips_every_test_in_it() {
@@ -341,9 +342,10 @@ fn an_inner_attribute_put_in_a_mod_of_tests_skips_every_test_in_it() {
     assert_eq!(
         replayed(case),
         [
-            "[TEST-016] tools/xtask/src/system.rs:244",
-            "[TEST-016] tools/xtask/src/system.rs:256",
-            "[TEST-016] tools/xtask/src/system.rs:267",
+            "[TEST-016] tools/xtask/src/system.rs:276",
+            "[TEST-016] tools/xtask/src/system.rs:297",
+            "[TEST-016] tools/xtask/src/system.rs:309",
+            "[TEST-016] tools/xtask/src/system.rs:320",
         ]
     );
     assert!(
@@ -365,7 +367,7 @@ const UNHOOKED: [&str; 8] = [
     "[TEST-016] tools/xtask/src/known/list/tests.rs:161",
     "[TEST-016] tools/xtask/src/known/list/tests.rs:198",
     "[TEST-016] tools/xtask/src/known/list/tests.rs:223",
-    "[TEST-016] tools/xtask/src/known/list/tests.rs:240",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:243",
 ];
 
 /// A `mod` line put under a skip takes every test of its file with it.
@@ -394,7 +396,7 @@ fn a_mod_line_put_under_a_skip_takes_every_test_of_its_file_with_it() {
 ///
 /// Expected behavior:
 /// - one `TEST-016` finding for each of the eight tests, at the file of
-///   tests, which says that the test is not compiled.
+///   tests, which says that the test may not be compiled.
 #[test]
 fn a_mod_line_removed_takes_every_test_of_its_file_with_it() {
     let case = include_str!("cases/known/mod-undeclared.txt");

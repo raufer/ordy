@@ -37,6 +37,8 @@ pub(crate) struct Fake {
     started: Mutex<Vec<Invocation>>,
     /// The folders under which nothing can be written.
     unwritable: Vec<PathBuf>,
+    /// Every file it was asked to write, with its text.
+    written: Mutex<Vec<(PathBuf, String)>>,
 }
 
 pub(crate) const MANIFEST: &str = "/r/tools/xtask/Cargo.toml";
@@ -116,6 +118,7 @@ impl Fake {
             vars: Vec::new(),
             started: Mutex::new(Vec::new()),
             unwritable: Vec::new(),
+            written: Mutex::new(Vec::new()),
         }
     }
 
@@ -146,6 +149,16 @@ impl Fake {
     pub(crate) fn unwritable(mut self, folder: &str) -> Self {
         self.unwritable.push(PathBuf::from(folder));
         self
+    }
+
+    /// The text last written to the file at `path`; none when it was not.
+    pub(crate) fn written(&self, path: &str) -> Option<String> {
+        let written = self.written.lock().ok()?;
+        let last = written
+            .iter()
+            .rev()
+            .find(|(file, _)| file == Path::new(path));
+        last.map(|(_, text)| text.clone())
     }
 
     pub(crate) fn ran(&self, key: &str) -> bool {
@@ -234,13 +247,16 @@ impl System for Fake {
         Ok(())
     }
 
-    fn write(&self, path: &Path, _text: &str) -> Result<(), String> {
+    fn write(&self, path: &Path, text: &str) -> Result<(), String> {
         if self
             .unwritable
             .iter()
             .any(|folder| path.starts_with(folder))
         {
             return Err("Permission denied".to_owned());
+        }
+        if let Ok(mut written) = self.written.lock() {
+            written.push((path.to_path_buf(), text.to_owned()));
         }
         Ok(())
     }

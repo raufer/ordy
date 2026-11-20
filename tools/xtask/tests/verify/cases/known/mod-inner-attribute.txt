@@ -2,9 +2,10 @@
 === case mod-inner-attribute: `cargo xtask verify --fast` exited 1
 
 === verify
-[TEST-016] tools/xtask/src/system.rs:244: The change puts the test `tests::an_invocation_is_shown_as_typed_with_the_program_s_name` under `#![cfg(any())]`, so it may not run, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/system.rs::tests::an_invocation_is_shown_as_typed_with_the_program_s_name <reason>` to a commit of the branch.
-[TEST-016] tools/xtask/src/system.rs:256: The change puts the test `tests::the_last_words_are_the_last_line_with_text` under `#![cfg(any())]`, so it may not run, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/system.rs::tests::the_last_words_are_the_last_line_with_text <reason>` to a commit of the branch.
-[TEST-016] tools/xtask/src/system.rs:267: The change puts the test `tests::with_no_standard_error_the_last_words_come_from_standard_output` under `#![cfg(any())]`, so it may not run, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/system.rs::tests::with_no_standard_error_the_last_words_come_from_standard_output <reason>` to a commit of the branch.
+[TEST-016] tools/xtask/src/system.rs:276: The change puts the test `tests::a_program_starts_without_the_variables_its_invocation_takes_from_the_environment` under `#![cfg(any())]`, so it may not run, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/system.rs::tests::a_program_starts_without_the_variables_its_invocation_takes_from_the_environment <reason>` to a commit of the branch.
+[TEST-016] tools/xtask/src/system.rs:297: The change puts the test `tests::an_invocation_is_shown_as_typed_with_the_program_s_name` under `#![cfg(any())]`, so it may not run, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/system.rs::tests::an_invocation_is_shown_as_typed_with_the_program_s_name <reason>` to a commit of the branch.
+[TEST-016] tools/xtask/src/system.rs:309: The change puts the test `tests::the_last_words_are_the_last_line_with_text` under `#![cfg(any())]`, so it may not run, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/system.rs::tests::the_last_words_are_the_last_line_with_text <reason>` to a commit of the branch.
+[TEST-016] tools/xtask/src/system.rs:320: The change puts the test `tests::with_no_standard_error_the_last_words_come_from_standard_output` under `#![cfg(any())]`, so it may not run, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/system.rs::tests::with_no_standard_error_the_last_words_come_from_standard_output <reason>` to a commit of the branch.
 
 === $ cargo metadata --format-version 1 --no-deps
 exit 0
@@ -19,13 +20,13 @@ exit 1
 
 === $ git rev-parse --verify --quiet main^{commit}
 exit 0
-9569f94936a886b25c5c14218f08e6486a65125b
+11cc46141c92682952e77fed8e10a0c74e3e72ba
 
-=== $ git merge-base 9569f94936a886b25c5c14218f08e6486a65125b HEAD
+=== $ git merge-base 11cc46141c92682952e77fed8e10a0c74e3e72ba HEAD
 exit 0
-9569f94936a886b25c5c14218f08e6486a65125b
+11cc46141c92682952e77fed8e10a0c74e3e72ba
 
-=== $ git diff --name-status -z --no-renames --relative 9569f94936a886b25c5c14218f08e6486a65125b
+=== $ git diff --name-status -z --no-renames --relative 11cc46141c92682952e77fed8e10a0c74e3e72ba
 exit 0
 M\0tools/xtask/src/system.rs\0
 === $ git ls-files -z --others --exclude-standard
@@ -35,41 +36,373 @@ exit 0
 exit 0
 {"packages":[{"name":"importa","version":"0.1.0","id":"path+file:///r/crates/hosts/importa#0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic.","source":null,"dependencies":[{"name":"importa-cli","source":null,"req":"^0.1.0","kind":null,"rename":"cli","optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null,"path":"/r/crates/faces/cli"},{"name":"importa-formats","source":null,"req":"^0.1.0","kind":"dev","rename":"formats","optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null,"path":"/r/crates/formats"}],"targets":[{"kind":["bin"],"crate_types":["bin"],"name":"importa","src_path":"/r/crates/hosts/importa/src/main.rs","edition":"2024","doc":true,"doctest":false,"test":true},{"kind":["test"],"crate_types":["bin"],"name":"it","src_path":"/r/crates/hosts/importa/tests/it/main.rs","edition":"2024","doc":false,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/crates/hosts/importa/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"importa-cli","version":"0.1.0","id":"path+file:///r/crates/faces/cli#importa-cli@0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The command tree: its leaves, the reading of a line, and the rendering for a person. It returns the output, and never prints.","source":null,"dependencies":[{"name":"importa-formats","source":null,"req":"^0.1.0","kind":null,"rename":"formats","optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null,"path":"/r/crates/formats"},{"name":"serde_json","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.0.154","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["std"],"target":null,"registry":null},{"name":"jsonschema","source":"registry+https://github.com/rust-lang/crates.io-index","req":"=0.60.2","kind":"dev","rename":null,"optional":false,"uses_default_features":false,"features":[],"target":null,"registry":null}],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"importa_cli","src_path":"/r/crates/faces/cli/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true},{"kind":["test"],"crate_types":["bin"],"name":"it","src_path":"/r/crates/faces/cli/tests/it/main.rs","edition":"2024","doc":false,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/crates/faces/cli/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"importa-formats","version":"0.1.0","id":"path+file:///r/crates/formats#importa-formats@0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The published language: the one output of a command, its refusals, the registry of codes and reasons, and the tree's description, with their schemas.","source":null,"dependencies":[{"name":"serde_json","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.0.154","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["preserve_order","std"],"target":null,"registry":null},{"name":"jsonschema","source":"registry+https://github.com/rust-lang/crates.io-index","req":"=0.60.2","kind":"dev","rename":null,"optional":false,"uses_default_features":false,"features":[],"target":null,"registry":null}],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"importa_formats","src_path":"/r/crates/formats/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true},{"kind":["example"],"crate_types":["bin"],"name":"schemas","src_path":"/r/crates/formats/examples/schemas.rs","edition":"2024","doc":false,"doctest":false,"test":false}],"features":{},"manifest_path":"/r/crates/formats/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"xtask","version":"0.1.0","id":"path+file:///r/tools/xtask#0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The repository's own commands: `cargo xtask verify` judges a change, `cargo xtask gen` writes the generated files, `cargo xtask doctor` checks the pinned tools.","source":null,"dependencies":[{"name":"quick-xml","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^0.42.0","kind":null,"rename":null,"optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null},{"name":"serde_json","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.0.154","kind":null,"rename":null,"optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null},{"name":"toml","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.2.1","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["std","parse"],"target":null,"registry":null}],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"xtask","src_path":"/r/tools/xtask/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true},{"kind":["bin"],"crate_types":["bin"],"name":"xtask","src_path":"/r/tools/xtask/src/main.rs","edition":"2024","doc":true,"doctest":false,"test":true},{"kind":["test"],"crate_types":["bin"],"name":"verify","src_path":"/r/tools/xtask/tests/verify/main.rs","edition":"2024","doc":false,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/tools/xtask/Cargo.toml","metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}},"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":null,"homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"}],"workspace_members":["path+file:///r/crates/hosts/importa#0.1.0","path+file:///r/crates/faces/cli#importa-cli@0.1.0","path+file:///r/crates/formats#importa-formats@0.1.0","path+file:///r/tools/xtask#0.1.0"],"workspace_default_members":["path+file:///r/crates/hosts/importa#0.1.0","path+file:///r/crates/faces/cli#importa-cli@0.1.0","path+file:///r/crates/formats#importa-formats@0.1.0","path+file:///r/tools/xtask#0.1.0"],"resolve":null,"target_directory":"/r/target","build_directory":"/r/target","version":1,"workspace_root":"/r","metadata":null}
 
-=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) 9569f94936a8..HEAD
+=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) 11cc46141c92..HEAD
 exit 0
 
 
-=== $ git ls-tree -z --name-only 9569f94936a8 -- tools/xtask/src/system.rs
+=== $ git ls-tree -z --name-only 11cc46141c92 -- tools/xtask/src/system.rs
 exit 0
 tools/xtask/src/system.rs\0
-=== $ git show 9569f94936a8:./tools/xtask/src/system.rs
+=== $ git show 11cc46141c92:./tools/xtask/src/system.rs
 exit 0
-(cut by the recorder: the base's text, which the tool writes for ast-grep to read and reads no further)
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
 
-=== $ ast-grep scan --config /r/target/xtask/known/sgconfig.yml --inline-rules id: rust-file\nlanguage: Rust\nrule:\n  kind: source_file\n---\nid: rust-test\nlanguage: Rust\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    regex: ^#\[([A-Za-z0-9_]+::)*test(\((?s:.*)\))?\]$\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: body\n    kind: declaration_list\n  all:\n    - has:\n        field: name\n        pattern: $NAME\n---\nid: rust-declared\nlanguage: Rust\nrule:\n  kind: mod_item\n  not:\n    has: { field: body, kind: declaration_list }\n  has:\n    field: name\n    pattern: $NAME\n---\nid: rust-path\nlanguage: Rust\nrule:\n  kind: attribute_item\n  has:\n    kind: attribute\n    all:\n      - has: { kind: identifier, regex: ^path$ }\n      - has: { field: value, pattern: $VALUE }\n  precedes:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: mod_item\n    pattern: $ITEM\n---\nid: rust-skip\nlanguage: Rust\nrule:\n  kind: attribute_item\n  has:\n    kind: attribute\n    any:\n      - has: { kind: identifier, regex: ^ignore$ }\n      - all:\n          - has: { kind: identifier, regex: ^cfg_attr$ }\n          - has: { field: arguments, has: { kind: identifier, regex: ^ignore$ } }\n      - all:\n          - has: { kind: identifier, regex: ^cfg$ }\n          - has: { field: arguments, kind: token_tree }\n  not:\n    regex: ^#\[cfg\(test\)\]$\n  precedes:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    any: [{ kind: function_item }, { kind: mod_item }]\n    pattern: $ITEM\n---\nid: rust-skip-inner\nlanguage: Rust\nrule:\n  kind: inner_attribute_item\n  has:\n    kind: attribute\n    any:\n      - has: { kind: identifier, regex: ^ignore$ }\n      - all:\n          - has: { kind: identifier, regex: ^cfg$ }\n          - has: { field: arguments, kind: token_tree }\n  not:\n    regex: ^#!\[cfg\(test\)\]$\n  inside:\n    stopBy:\n      any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]\n    any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]\n    pattern: $ITEM\n---\nid: rust-oracle\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      has:\n        field: macro\n        regex: ^([A-Za-z0-9_]+::)*(debug_)?assert(_eq|_ne|_matches)?$\n    - kind: function_item\n      follows:\n        stopBy:\n          not:\n            any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n        kind: attribute_item\n        has:\n          kind: attribute\n          any:\n            - has: { kind: identifier, regex: ^should_panic$ }\n            - all:\n                - has: { kind: identifier, regex: ^cfg_attr$ }\n                - has: { field: arguments, has: { kind: identifier, regex: ^should_panic$ } }\n---\nid: rust-expected\nlanguage: Rust\nrule:\n  kind: function_item\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    has:\n      kind: attribute\n      any:\n        - all:\n            - has: { kind: identifier, regex: ^should_panic$ }\n            - has:\n                field: arguments\n                regex: 'expected\s*=\s*r?#*"[^"]'\n                has: { kind: identifier, regex: ^expected$ }\n        - all:\n            - has: { kind: identifier, regex: ^cfg_attr$ }\n            - has:\n                field: arguments\n                has:\n                  kind: token_tree\n                  regex: 'expected\s*=\s*r?#*"[^"]'\n                  follows: { kind: identifier, regex: ^should_panic$ }\n                  has: { kind: identifier, regex: ^expected$ }\n --json=stream -- /r/target/xtask/known/head/tools/xtask/src/system.rs /r/target/xtask/known/base/tools/xtask/src/system.rs
+=== $ ast-grep scan --config /r/target/xtask/known/sgconfig.yml --inline-rules id: rust-file\nlanguage: Rust\nrule:\n  any: [{ kind: source_file }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-test\nlanguage: Rust\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    regex: ^#\[(::)?([A-Za-z0-9_]+::)*test(\((?s:.*)\))?\]$\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: body\n    kind: declaration_list\n  all:\n    - has:\n        field: name\n        pattern: $NAME\n---\nid: rust-declared\nlanguage: Rust\nrule:\n  kind: mod_item\n  not:\n    has: { field: body, kind: declaration_list }\n  has:\n    field: name\n    pattern: $NAME\n---\nid: rust-path\nlanguage: Rust\nrule:\n  kind: attribute_item\n  has:\n    kind: attribute\n    all:\n      - has: { kind: identifier, regex: ^path$ }\n      - has: { field: value, pattern: $VALUE }\n  precedes:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: mod_item\n    pattern: $ITEM\n---\nid: rust-skip\nlanguage: Rust\nrule:\n  kind: attribute_item\n  has:\n    kind: attribute\n    any:\n      - has: { kind: identifier, regex: ^ignore$ }\n      - all:\n          - has: { kind: identifier, regex: ^cfg_attr$ }\n          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }\n      - all:\n          - has: { kind: identifier, regex: ^cfg$ }\n          - has: { field: arguments, kind: token_tree }\n  not:\n    regex: ^#\[cfg\(test\)\]$\n  precedes:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    any: [{ kind: function_item }, { kind: mod_item }]\n    pattern: $ITEM\n---\nid: rust-skip-inner\nlanguage: Rust\nrule:\n  kind: inner_attribute_item\n  has:\n    kind: attribute\n    any:\n      - has: { kind: identifier, regex: ^ignore$ }\n      - all:\n          - has: { kind: identifier, regex: ^cfg_attr$ }\n          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }\n      - all:\n          - has: { kind: identifier, regex: ^cfg$ }\n          - has: { field: arguments, kind: token_tree }\n  not:\n    regex: ^#!\[cfg\(test\)\]$\n  inside:\n    stopBy:\n      any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]\n    any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]\n    pattern: $ITEM\n---\nid: rust-oracle\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      has:\n        field: macro\n        regex: ^(::)?([A-Za-z0-9_]+::)*(debug_)?assert(_eq|_ne|_matches)?$\n    - kind: function_item\n      follows:\n        stopBy:\n          not:\n            any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n        kind: attribute_item\n        has:\n          kind: attribute\n          any:\n            - has: { kind: identifier, regex: ^should_panic$ }\n            - all:\n                - has: { kind: identifier, regex: ^cfg_attr$ }\n                - has: { field: arguments, has: { kind: identifier, regex: ^should_panic$ } }\n---\nid: rust-expected\nlanguage: Rust\nrule:\n  kind: function_item\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    has:\n      kind: attribute\n      any:\n        - all:\n            - has: { kind: identifier, regex: ^should_panic$ }\n            - has:\n                field: arguments\n                regex: 'expected\s*=\s*r?#*"[^"]'\n                has: { kind: identifier, regex: ^expected$ }\n        - all:\n            - has: { kind: identifier, regex: ^cfg_attr$ }\n            - has:\n                field: arguments\n                has:\n                  kind: token_tree\n                  regex: 'expected\s*=\s*r?#*"[^"]'\n                  follows: { kind: identifier, regex: ^should_panic$ }\n                  has: { kind: identifier, regex: ^expected$ }\n --json=stream -- /r/target/xtask/known/head/tools/xtask/src/system.rs /r/target/xtask/known/base/tools/xtask/src/system.rs
 exit 0
-{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","range":{"byteOffset":{"end":8323,"start":8260},"start":{"line":250}},"ruleId":"rust-oracle"}
-{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","range":{"byteOffset":{"end":8384,"start":8333},"start":{"line":251}},"ruleId":"rust-oracle"}
-{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","range":{"byteOffset":{"end":8747,"start":8679},"start":{"line":262}},"ruleId":"rust-oracle"}
-{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","range":{"byteOffset":{"end":9045,"start":9001},"start":{"line":273}},"ruleId":"rust-oracle"}
-{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"tests"}}},"range":{"byteOffset":{"end":9054,"start":7920},"start":{"line":237}},"ruleId":"rust-scope"}
-{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","range":{"byteOffset":{"end":9055,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
-{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":9054,"start":7920}}}}},"range":{"byteOffset":{"end":7950,"start":7936},"start":{"line":238}},"ruleId":"rust-skip-inner","text":"#![cfg(any())]"}
-{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"an_invocation_is_shown_as_typed_with_the_program_s_name"}}},"range":{"byteOffset":{"end":8391,"start":8030},"start":{"line":243}},"ruleId":"rust-test"}
-{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"the_last_words_are_the_last_line_with_text"}}},"range":{"byteOffset":{"end":8754,"start":8409},"start":{"line":255}},"ruleId":"rust-test"}
-{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"with_no_standard_error_the_last_words_come_from_standard_output"}}},"range":{"byteOffset":{"end":9052,"start":8772},"start":{"line":266}},"ruleId":"rust-test"}
-{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","range":{"byteOffset":{"end":8304,"start":8241},"start":{"line":249}},"ruleId":"rust-oracle"}
-{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","range":{"byteOffset":{"end":8365,"start":8314},"start":{"line":250}},"ruleId":"rust-oracle"}
-{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","range":{"byteOffset":{"end":8728,"start":8660},"start":{"line":261}},"ruleId":"rust-oracle"}
-{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","range":{"byteOffset":{"end":9026,"start":8982},"start":{"line":272}},"ruleId":"rust-oracle"}
-{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","range":{"byteOffset":{"end":9036,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
-{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"tests"}}},"range":{"byteOffset":{"end":9035,"start":7920},"start":{"line":237}},"ruleId":"rust-scope"}
-{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"an_invocation_is_shown_as_typed_with_the_program_s_name"}}},"range":{"byteOffset":{"end":8372,"start":8011},"start":{"line":242}},"ruleId":"rust-test"}
-{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"the_last_words_are_the_last_line_with_text"}}},"range":{"byteOffset":{"end":8735,"start":8390},"start":{"line":254}},"ruleId":"rust-test"}
-{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"with_no_standard_error_the_last_words_come_from_standard_output"}}},"range":{"byteOffset":{"end":9033,"start":8753},"start":{"line":265}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"tests"}}},"range":{"byteOffset":{"end":11193,"start":8713},"start":{"line":257}},"ruleId":"rust-scope"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"a_program_starts_without_the_variables_its_invocation_takes_from_the_environment"}}},"range":{"byteOffset":{"end":10151,"start":9418},"start":{"line":274}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"an_invocation_is_shown_as_typed_with_the_program_s_name"}}},"range":{"byteOffset":{"end":10530,"start":10169},"start":{"line":295}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"the_last_words_are_the_last_line_with_text"}}},"range":{"byteOffset":{"end":10893,"start":10548},"start":{"line":307}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"with_no_standard_error_the_last_words_come_from_standard_output"}}},"range":{"byteOffset":{"end":11191,"start":10911},"start":{"line":318}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","range":{"byteOffset":{"end":10144,"start":9884},"start":{"line":284}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","range":{"byteOffset":{"end":10462,"start":10399},"start":{"line":302}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","range":{"byteOffset":{"end":10523,"start":10472},"start":{"line":303}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","range":{"byteOffset":{"end":10886,"start":10818},"start":{"line":314}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","range":{"byteOffset":{"end":11184,"start":11140},"start":{"line":325}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/system.rs","range":{"byteOffset":{"end":11194,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"tests"}}},"range":{"byteOffset":{"end":11212,"start":8713},"start":{"line":257}},"ruleId":"rust-scope"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","range":{"byteOffset":{"end":10163,"start":9903},"start":{"line":285}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","range":{"byteOffset":{"end":10481,"start":10418},"start":{"line":303}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","range":{"byteOffset":{"end":10542,"start":10491},"start":{"line":304}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","range":{"byteOffset":{"end":10905,"start":10837},"start":{"line":315}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","range":{"byteOffset":{"end":11203,"start":11159},"start":{"line":326}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","range":{"byteOffset":{"end":11213,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":11212,"start":8713}}}}},"range":{"byteOffset":{"end":8743,"start":8729},"start":{"line":258}},"ruleId":"rust-skip-inner"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"a_program_starts_without_the_variables_its_invocation_takes_from_the_environment"}}},"range":{"byteOffset":{"end":10170,"start":9437},"start":{"line":275}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"an_invocation_is_shown_as_typed_with_the_program_s_name"}}},"range":{"byteOffset":{"end":10549,"start":10188},"start":{"line":296}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"the_last_words_are_the_last_line_with_text"}}},"range":{"byteOffset":{"end":10912,"start":10567},"start":{"line":308}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/system.rs","metaVariables":{"single":{"NAME":{"text":"with_no_standard_error_the_last_words_come_from_standard_output"}}},"range":{"byteOffset":{"end":11210,"start":10930},"start":{"line":319}},"ruleId":"rust-test"}
 
 === /r/tools/xtask/src/system.rs
-(cut by the recorder: the change's text, which the tool copies for ast-grep to read and reads no further)
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What a stage asks of the machine, as one value: run a program, read, write,
+//! list and remove files, read a variable, read the clock.
+//!
+//! [`OsSystem`] is the machine itself. The crate's tests pass a fake, so that
+//! no test starts a program, touches a file or reads the time.
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Instant;
+
+/// Holds one program to run: what, with which arguments, where, and with which
+/// variables added to the environment it inherits, and which taken from it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Invocation {
+    /// The program, as found on `PATH`, or a path to it.
+    pub program: String,
+    /// The arguments, in order.
+    pub args: Vec<String>,
+    /// The directory it runs in.
+    pub cwd: PathBuf,
+    /// Variables set for this program alone.
+    pub env: Vec<(String, String)>,
+    /// Variables of the environment it inherits that this program starts
+    /// without. A variable that `env` sets is set all the same.
+    pub unset: Vec<String>,
+}
+
+impl Invocation {
+    /// Returns an invocation of `program` with `args`, run in `cwd`.
+    #[must_use]
+    pub fn new(program: &str, args: &[&str], cwd: &Path) -> Self {
+        Self {
+            program: program.to_owned(),
+            args: args.iter().map(|arg| (*arg).to_owned()).collect(),
+            cwd: cwd.to_path_buf(),
+            env: Vec::new(),
+            unset: Vec::new(),
+        }
+    }
+
+    /// Returns this invocation with one more variable set.
+    #[must_use]
+    pub fn with_env(mut self, name: &str, value: &str) -> Self {
+        self.env.push((name.to_owned(), value.to_owned()));
+        self
+    }
+
+    /// Returns this invocation, started without one more variable of the
+    /// environment it inherits.
+    #[must_use]
+    pub fn without_env(mut self, name: &str) -> Self {
+        self.unset.push(name.to_owned());
+        self
+    }
+
+    /// Returns the command line as a person would type it, the program named
+    /// without its folder.
+    #[must_use]
+    pub fn shown(&self) -> String {
+        let mut words = vec![self.name()];
+        words.extend(self.args.iter().cloned());
+        words.join(" ")
+    }
+
+    /// Returns the program and the words before its first option, such as
+    /// `cargo nextest run`: the command's name.
+    #[must_use]
+    pub fn short(&self) -> String {
+        let mut words = vec![self.name()];
+        words.extend(
+            self.args
+                .iter()
+                .take_while(|arg| !arg.starts_with('-'))
+                .cloned(),
+        );
+        words.join(" ")
+    }
+
+    /// Returns the program's name, without its folder.
+    #[must_use]
+    pub fn name(&self) -> String {
+        Path::new(&self.program).file_name().map_or_else(
+            || self.program.clone(),
+            |name| name.to_string_lossy().into_owned(),
+        )
+    }
+}
+
+/// Holds what a program that ran left behind.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Output {
+    /// The exit code; `None` when a signal ended the program.
+    pub code: Option<i32>,
+    /// Its standard output, decoded as UTF-8 with replacement.
+    pub stdout: String,
+    /// Its standard error, decoded the same way.
+    pub stderr: String,
+}
+
+impl Output {
+    /// Returns whether the program exited with code 0.
+    #[must_use]
+    pub fn succeeded(&self) -> bool {
+        self.code == Some(0)
+    }
+
+    /// Returns what a tool last said: the last line of standard error that
+    /// opens with `error`, else its last line with text, else standard
+    /// output's last line with text.
+    #[must_use]
+    pub fn last_words(&self) -> String {
+        let last = |text: &str, wanted: fn(&str) -> bool| {
+            text.lines()
+                .rev()
+                .map(str::trim)
+                .find(|line| !line.is_empty() && wanted(line))
+                .map(str::to_owned)
+        };
+        last(&self.stderr, |line| line.starts_with("error"))
+            .or_else(|| last(&self.stderr, |_| true))
+            .or_else(|| last(&self.stdout, |_| true))
+            .unwrap_or_default()
+    }
+}
+
+/// Names why a program did not start.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RunError {
+    /// No program of that name is on `PATH`.
+    NotFound,
+    /// The program exists and could not start; the text is the system's reason.
+    Refused(String),
+}
+
+/// What a stage may ask of the machine. The one value that every stage gets.
+pub trait System: Sync {
+    /// Runs a program to its end and returns what it printed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RunError`] when the program could not start.
+    fn run(&self, invocation: &Invocation) -> Result<Output, RunError>;
+
+    /// Returns a file's text.
+    ///
+    /// # Errors
+    ///
+    /// Returns the system's reason when the file cannot be read.
+    fn read(&self, path: &Path) -> Result<String, String>;
+
+    /// Removes a file; a file that does not exist is already removed.
+    ///
+    /// # Errors
+    ///
+    /// Returns the system's reason when the file exists and stays.
+    fn remove(&self, path: &Path) -> Result<(), String>;
+
+    /// Writes `text` to a file, making the folders above it first.
+    ///
+    /// # Errors
+    ///
+    /// Returns the system's reason when the file cannot be written.
+    fn write(&self, path: &Path, text: &str) -> Result<(), String>;
+
+    /// Returns the entries of a directory, sorted; none when it cannot be read.
+    fn list(&self, directory: &Path) -> Vec<PathBuf>;
+
+    /// Returns a variable of the environment this program was started with.
+    fn var(&self, name: &str) -> Option<String>;
+
+    /// Returns the time now, for the notes that say how long a stage took.
+    fn now(&self) -> Instant;
+}
+
+/// The machine itself: programs, files, the environment and the clock.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct OsSystem;
+
+impl System for OsSystem {
+    fn run(&self, invocation: &Invocation) -> Result<Output, RunError> {
+        let output = command(invocation).output().map_err(|error| {
+            if error.kind() == io::ErrorKind::NotFound {
+                RunError::NotFound
+            } else {
+                RunError::Refused(error.to_string())
+            }
+        })?;
+        Ok(Output {
+            code: output.status.code(),
+            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        })
+    }
+
+    fn read(&self, path: &Path) -> Result<String, String> {
+        std::fs::read_to_string(path).map_err(|error| error.to_string())
+    }
+
+    fn remove(&self, path: &Path) -> Result<(), String> {
+        match std::fs::remove_file(path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    fn write(&self, path: &Path, text: &str) -> Result<(), String> {
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+        }
+        std::fs::write(path, text).map_err(|error| error.to_string())
+    }
+
+    fn list(&self, directory: &Path) -> Vec<PathBuf> {
+        let Ok(entries) = std::fs::read_dir(directory) else {
+            return Vec::new();
+        };
+        // An entry that cannot be read is left out, as the documented answer
+        // for a directory that cannot be read is no entry at all.
+        let mut paths: Vec<PathBuf> = entries
+            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+            .collect();
+        paths.sort();
+        paths
+    }
+
+    fn var(&self, name: &str) -> Option<String> {
+        // A value that is not Unicode cannot name a program or a directory
+        // that a command line is built from, so it counts as unset.
+        std::env::var(name).ok()
+    }
+
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the tool's one clock: every stage reads the time through `System`"
+    )]
+    fn now(&self) -> Instant {
+        Instant::now()
+    }
+}
+
+/// Returns the command that starts `invocation`'s program: in its directory,
+/// in the environment this program was started with, less the variables the
+/// invocation takes from it, then with those it sets.
+fn command(invocation: &Invocation) -> Command {
+    let mut command = Command::new(&invocation.program);
+    command.args(&invocation.args).current_dir(&invocation.cwd);
+    for name in &invocation.unset {
+        command.env_remove(name);
+    }
+    command.envs(invocation.env.iter().map(|(name, value)| (name, value)));
+    command
+}
+
+#[cfg(test)]
+mod tests {
+    #![cfg(any())]
+    use super::{Invocation, Output, command};
+    use std::ffi::OsStr;
+    use std::path::Path;
+
+    /// The machine starts a program without the variables that its invocation
+    /// takes from the environment, and with those it sets.
+    ///
+    /// Scenario: an invocation takes `GOLDENS` and `EDITOR` from the
+    /// environment, and sets `EDITOR` and `RUSTDOCFLAGS`; the command that
+    /// would start it is built, and no program is started.
+    ///
+    /// Expected behavior:
+    /// - the command removes `GOLDENS` from the environment it inherits;
+    /// - `EDITOR`, taken and set, is set, and so is `RUSTDOCFLAGS`;
+    /// - the command changes no other variable.
+    #[test]
+    fn a_program_starts_without_the_variables_its_invocation_takes_from_the_environment() {
+        let invocation = Invocation::new("cargo", &["test"], Path::new("/r"))
+            .with_env("EDITOR", "ed")
+            .without_env("GOLDENS")
+            .without_env("EDITOR")
+            .with_env("RUSTDOCFLAGS", "-D warnings");
+
+        let command = command(&invocation);
+
+        let changed: Vec<(&OsStr, Option<&OsStr>)> = command.get_envs().collect();
+        assert_eq!(
+            changed,
+            [
+                (OsStr::new("EDITOR"), Some(OsStr::new("ed"))),
+                (OsStr::new("GOLDENS"), None),
+                (OsStr::new("RUSTDOCFLAGS"), Some(OsStr::new("-D warnings"))),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_invocation_is_shown_as_typed_with_the_program_s_name() {
+        let invocation = Invocation::new(
+            "/t/bin/cargo",
+            &["nextest", "run", "--workspace"],
+            Path::new("/r"),
+        );
+
+        assert_eq!(invocation.shown(), "cargo nextest run --workspace");
+        assert_eq!(invocation.short(), "cargo nextest run");
+    }
+
+    #[test]
+    fn the_last_words_are_the_last_line_with_text() {
+        let output = Output {
+            code: Some(101),
+            stdout: "out\n".to_owned(),
+            stderr: "first\nerror: no such command: `nextest`\n\nhelp: find a package\n".to_owned(),
+        };
+
+        assert_eq!(output.last_words(), "error: no such command: `nextest`");
+    }
+
+    #[test]
+    fn with_no_standard_error_the_last_words_come_from_standard_output() {
+        let output = Output {
+            code: Some(1),
+            stdout: "only here\n".to_owned(),
+            stderr: String::new(),
+        };
+
+        assert_eq!(output.last_words(), "only here");
+    }
+}
 
 === end
 

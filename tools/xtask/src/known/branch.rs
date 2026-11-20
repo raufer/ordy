@@ -6,9 +6,12 @@
 //! from to `HEAD`: the base that `verify` already uses.
 //!
 //! A trailer names an entry or a test when its value opens with that name
-//! and goes on with a reason. Runs of white space count as one on both sides,
-//! as a finding's fix prints them, so that the trailer a fix gives, followed
-//! to the letter, is the one that admits.
+//! and goes on with a reason; the place that a fix leaves for the reason,
+//! `<reason>`, is none. An entry's name is compared as it is spelt
+//! ([`Spelling::Exact`]): it holds no run of spaces, so a finding prints it
+//! whole, and one trailer names one entry. A test's name is its path and its
+//! name in the file, and runs of white space in it count as one
+//! ([`Spelling::Flat`]), as a finding's fix prints them.
 
 use std::path::Path;
 
@@ -24,6 +27,9 @@ pub const TEST_CHANGE: &str = "Test-Change";
 
 /// What this file reads from git, as a failure of git names it.
 const READING: &str = "the branch";
+
+/// What a fix writes where the reason goes, which is no reason.
+const PLACEHOLDER: &str = "<reason>";
 
 /// How many bytes of paths one command line holds at most: far below what a
 /// system admits in one, so that a change of any size is read, in batches.
@@ -49,6 +55,15 @@ pub enum Named {
     WithReason,
 }
 
+/// Names how a name is compared with a trailer's value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Spelling {
+    /// Byte for byte.
+    Exact,
+    /// With each run of white space as one space.
+    Flat,
+}
+
 impl Trailer {
     /// Returns whether this trailer is a `key` trailer; git's own matching of
     /// keys ignores case.
@@ -60,14 +75,24 @@ impl Trailer {
     /// Returns whether this trailer is a `key` trailer whose value names
     /// `name`: the name, then white space, then the reason.
     #[must_use]
-    pub fn names(&self, key: &str, name: &str) -> Named {
+    pub fn names(&self, key: &str, name: &str, spelling: Spelling) -> Named {
         if !self.is(key) {
             return Named::No;
         }
-        match flat(&self.value).strip_prefix(&flat(name)) {
+        let rest = match spelling {
+            Spelling::Exact => self.value.strip_prefix(name).map(str::to_owned),
+            Spelling::Flat => flat(&self.value)
+                .strip_prefix(&flat(name))
+                .map(str::to_owned),
+        };
+        match rest.as_deref() {
+            None => Named::No,
             Some("") => Named::WithoutReason,
-            Some(rest) if rest.starts_with(' ') => Named::WithReason,
-            Some(_) | None => Named::No,
+            Some(rest) if !rest.starts_with(char::is_whitespace) => Named::No,
+            Some(rest) if rest.trim().is_empty() || rest.trim() == PLACEHOLDER => {
+                Named::WithoutReason
+            }
+            Some(_) => Named::WithReason,
         }
     }
 }
@@ -75,10 +100,10 @@ impl Trailer {
 /// Returns how the trailers of `trailers` name `name` under `key`: with a
 /// reason when one does, else without one when one does, else not at all.
 #[must_use]
-pub fn named(trailers: &[Trailer], key: &str, name: &str) -> Named {
+pub fn named(trailers: &[Trailer], key: &str, name: &str, spelling: Spelling) -> Named {
     let found: Vec<Named> = trailers
         .iter()
-        .map(|trailer| trailer.names(key, name))
+        .map(|trailer| trailer.names(key, name, spelling))
         .collect();
     if found.contains(&Named::WithReason) {
         Named::WithReason
@@ -121,14 +146,14 @@ pub fn read_trailers(text: &str) -> Vec<Trailer> {
         .collect()
 }
 
-/// Returns `paths` in runs that each hold at most `budget` bytes, a path
+/// Returns `paths` in runs that each hold at most `allowance` bytes, a path
 /// alone when it is longer, in their order.
 #[must_use]
-pub fn batches<'a>(paths: &'a [&'a str], budget: usize) -> Vec<&'a [&'a str]> {
+pub fn batches<'a>(paths: &'a [&'a str], allowance: usize) -> Vec<&'a [&'a str]> {
     let mut found = Vec::new();
     let (mut start, mut held) = (0, 0);
     for (at, path) in paths.iter().enumerate() {
-        if at > start && held + path.len() + 1 > budget {
+        if at > start && held + path.len() + 1 > allowance {
             found.extend(paths.get(start..at));
             (start, held) = (at, 0);
         }

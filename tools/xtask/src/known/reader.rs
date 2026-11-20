@@ -11,9 +11,14 @@
 //! the project's; the copies follow `--`, so no name reads as an option; and
 //! they go in batches, so a change of any size fits a command line.
 //!
-//! Every copy given must be answered: `rust-file` matches once in a file
-//! with text. A copy with no answer was passed over, as one too large for
-//! ast-grep is, and that is ast-grep's failure, never "no tests".
+//! Every copy given must be answered: `rust-file` matches the root of a
+//! file with text, whether or not the file parses. A copy with no answer was
+//! passed over, as one too large for ast-grep is, and that is ast-grep's
+//! failure for that file, never "no tests".
+//!
+//! What a skip and a `#[path]` say is read from the text as the tree spells
+//! it, at the place where ast-grep found it in the copy: the copy holds the
+//! same bytes at the same places, but for those words.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -80,12 +85,21 @@ pub struct Text {
 }
 
 /// Reads files at the base of a change, and as the change holds them.
+///
+/// A file that cannot be read on one side, or that ast-grep gives no answer
+/// for, is a failure of its own, kept in `failures`: the file is left out of
+/// what is read, and the others are read still, so that one such file does
+/// not hide what the rest of the change does.
 pub struct Reader<'a> {
     context: &'a Context,
     system: &'a dyn System,
     from: &'a str,
     /// The facts of every file read at the base so far, by its path.
     pub base: BTreeMap<String, Facts>,
+    /// The failure of each file that could not be read.
+    pub failures: Vec<ToolFailure>,
+    /// The changed files that the base does not hold, which `added` reads.
+    unheld: Vec<String>,
 }
 
 impl<'a> Reader<'a> {
@@ -97,61 +111,85 @@ impl<'a> Reader<'a> {
             system,
             from,
             base: BTreeMap::new(),
+            failures: Vec::new(),
+            unheld: Vec::new(),
         }
     }
 
     /// Reads each of `paths` that the base holds, at the base, and each of
     /// those that is not in `deleted`, as the change holds it. Returns the
-    /// facts of the change's side, by path; the base's are in `self.base`.
+    /// facts of the change's side, by path; the base's are in `self.base`. A
+    /// file with a side that cannot be read is in neither.
     ///
     /// # Errors
     ///
-    /// Returns the failure of git, of a file that cannot be read or written,
-    /// or of ast-grep.
+    /// Returns the failure of git, of a copy that cannot be written, or of
+    /// ast-grep.
     pub fn changed(
         &mut self,
         paths: &[&str],
         deleted: &[&str],
     ) -> Result<BTreeMap<String, Facts>, Outcome> {
         let at_base = self.texts_at_base(paths)?;
-        let mut texts = Vec::new();
-        for (path, _) in at_base
+        let in_base = |path: &str| at_base.iter().any(|(held, _)| held == path);
+        self.unheld = paths
+            .iter()
+            .filter(|path| !in_base(path) && !deleted.contains(path))
+            .map(|path| (*path).to_owned())
+            .collect();
+        let kept: Vec<String> = at_base
             .iter()
             .filter(|(path, _)| !deleted.contains(&path.as_str()))
-        {
-            let text = self
-                .system
-                .read(&self.context.root.join(path))
-                .map_err(|why| {
-                    Outcome::failed(ToolFailure::new(
-                        "xtask",
-                        &format!("The changed file `{path}` cannot be read: {why}"),
-                        "Make the file readable as text, and run `cargo xtask verify` again.",
-                    ))
-                })?;
-            texts.push(Text {
-                side: Side::Head,
-                path: path.clone(),
-                text,
-            });
-        }
-        texts.extend(at_base.into_iter().map(|(path, text)| Text {
-            side: Side::Base,
-            path,
-            text,
-        }));
-        let mut head = BTreeMap::new();
+            .map(|(path, _)| path.clone())
+            .collect();
+        let mut texts = self.texts_of_change(&kept);
+        let unread: Vec<&String> = kept
+            .iter()
+            .filter(|path| !texts.iter().any(|text| &text.path == *path))
+            .collect();
+        texts.extend(
+            at_base
+                .iter()
+                .filter(|(path, _)| !unread.contains(&path))
+                .map(|(path, text)| Text {
+                    side: Side::Base,
+                    path: path.clone(),
+                    text: text.clone(),
+                }),
+        );
+        let (mut base, mut head) = (BTreeMap::new(), BTreeMap::new());
         for (text, facts) in self.scan(&texts)? {
             match text.side {
-                Side::Base => self.base.insert(text.path, facts),
+                Side::Base => base.insert(text.path, facts),
                 Side::Head => head.insert(text.path, facts),
             };
         }
+        // A file is compared only when both of its sides were read.
+        let whole = |path: &String| deleted.contains(&path.as_str()) || head.contains_key(path);
+        base.retain(|path, _| whole(path));
+        head.retain(|path, _| base.contains_key(path));
+        self.base.extend(base);
         Ok(head)
     }
 
+    /// Reads, as the change holds them, the changed files that the base does
+    /// not hold, and returns their facts by path.
+    ///
+    /// # Errors
+    ///
+    /// Returns the failure of a copy that cannot be written, or of ast-grep.
+    pub fn added(&mut self) -> Result<BTreeMap<String, Facts>, Outcome> {
+        let unheld = std::mem::take(&mut self.unheld);
+        let texts = self.texts_of_change(&unheld);
+        Ok(self
+            .scan(&texts)?
+            .into_iter()
+            .map(|(text, facts)| (text.path, facts))
+            .collect())
+    }
+
     /// Reads at the base each of `paths` that it holds and that is not read
-    /// yet, and returns those of `paths` that the base holds, in their order.
+    /// yet, and returns those of `paths` that were read there, in their order.
     ///
     /// # Errors
     ///
@@ -182,8 +220,37 @@ impl<'a> Reader<'a> {
             .collect())
     }
 
+    /// Returns whether the change holds a file at `path`.
+    #[must_use]
+    pub fn exists(&self, path: &str) -> bool {
+        let file = self.context.root.join(path);
+        file.parent()
+            .is_some_and(|folder| self.system.list(folder).contains(&file))
+    }
+
     fn texts_at_base(&self, paths: &[&str]) -> Result<Vec<(String, String)>, Outcome> {
         branch::at_base(self.system, &self.context.root, self.from, paths).map_err(Outcome::failed)
+    }
+
+    /// The change's text of each of `paths`; one that cannot be read is a
+    /// failure, and is left out.
+    fn texts_of_change(&mut self, paths: &[String]) -> Vec<Text> {
+        let mut texts = Vec::new();
+        for path in paths {
+            match self.system.read(&self.context.root.join(path)) {
+                Ok(text) => texts.push(Text {
+                    side: Side::Head,
+                    path: path.clone(),
+                    text,
+                }),
+                Err(why) => self.failures.push(ToolFailure::new(
+                    "xtask",
+                    &format!("The changed file `{path}` cannot be read: {why}"),
+                    "Make the file readable as text, and run `cargo xtask verify` again.",
+                )),
+            }
+        }
+        texts
     }
 
     /// Where the copy of a text is kept.
@@ -196,8 +263,9 @@ impl<'a> Reader<'a> {
     }
 
     /// Writes a copy of each text and returns the facts that ast-grep gives
-    /// of each, in the order given.
-    fn scan(&self, texts: &[Text]) -> Result<Vec<(Text, Facts)>, Outcome> {
+    /// of each that it answers for, in the order given. A text with no
+    /// answer is a failure, and is left out.
+    fn scan(&mut self, texts: &[Text]) -> Result<Vec<(Text, Facts)>, Outcome> {
         if texts.is_empty() {
             return Ok(Vec::new());
         }
@@ -222,24 +290,31 @@ impl<'a> Reader<'a> {
             written(&copy, &defused(&text.text))?;
             copies.push(copy.to_string_lossy().into_owned());
         }
+        let sources: BTreeMap<String, &str> = copies
+            .iter()
+            .cloned()
+            .zip(texts.iter().map(|text| text.text.as_str()))
+            .collect();
         let mut answered = BTreeMap::new();
         let given: Vec<&str> = copies.iter().map(String::as_str).collect();
         for batch in branch::batches(&given, LINE) {
-            answered.extend(self.ask(&config.to_string_lossy(), batch)?);
+            let printed = self.ask(&config.to_string_lossy(), batch)?;
+            answered.extend(facts::read(&printed, &sources));
         }
-        texts
-            .iter()
-            .zip(&copies)
-            .map(|(text, copy)| match answered.remove(copy) {
-                Some(facts) => Ok((text.clone(), facts)),
-                None if text.text.trim().is_empty() => Ok((text.clone(), Facts::default())),
-                None => Err(Outcome::failed(passed_over(text))),
-            })
-            .collect()
+        let mut read = Vec::new();
+        for (text, copy) in texts.iter().zip(&copies) {
+            match answered.remove(copy) {
+                Some(facts) => read.push((text.clone(), facts)),
+                None if text.text.trim().is_empty() => read.push((text.clone(), Facts::default())),
+                None => self.failures.push(passed_over(text)),
+            }
+        }
+        Ok(read)
     }
 
-    /// Runs ast-grep with the rules of the facts over one batch of copies.
-    fn ask(&self, config: &str, copies: &[&str]) -> Result<BTreeMap<String, Facts>, Outcome> {
+    /// Runs ast-grep with the rules of the facts over one batch of copies,
+    /// and returns what it printed.
+    fn ask(&self, config: &str, copies: &[&str]) -> Result<String, Outcome> {
         let version = self.context.pin("ast-grep").unwrap_or("its pinned version");
         let tool = Tool::new(
             "ast-grep",
@@ -261,7 +336,7 @@ impl<'a> Reader<'a> {
         if !judged.failures.is_empty() {
             return Err(judged);
         }
-        Ok(facts::read(&output.stdout))
+        Ok(output.stdout)
     }
 }
 

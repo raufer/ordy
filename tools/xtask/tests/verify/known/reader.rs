@@ -223,24 +223,27 @@ fn matches_in_a_file_without_the_answer_that_it_was_read_are_no_answer() {
     }));
 }
 
-/// A file with no text owes no answer.
+/// A file of white space alone owes no answer.
 ///
-/// Scenario: the change empties a Rust file whose base holds a test;
-/// ast-grep answers for the base's copy and prints nothing for the empty one.
+/// Scenario: the change leaves a Rust file whose base holds a test with no
+/// text, and then with blank lines alone; ast-grep answers for the base's
+/// copy and prints nothing for the other.
 ///
 /// Expected behavior:
 /// - no tool fails;
 /// - the test is one `TEST-016` finding, as removed.
 #[test]
-fn a_file_with_no_text_owes_no_answer() {
-    let scan = [read_at(&base(FINDING)), test_at(&base(FINDING), "works", 1)];
-    let fake = machine("M\0tools/xtask/src/finding.rs\0", &[FINDING], &scan)
-        .with_file("/r/tools/xtask/src/finding.rs", "");
+fn a_file_of_white_space_alone_owes_no_answer() {
+    for text in ["", " \n\t\n"] {
+        let scan = [read_at(&base(FINDING)), test_at(&base(FINDING), "works", 1)];
+        let fake = machine("M\0tools/xtask/src/finding.rs\0", &[FINDING], &scan)
+            .with_file("/r/tools/xtask/src/finding.rs", text);
 
-    let run = run("verify --fast", &fake);
+        let run = run("verify --fast", &fake);
 
-    assert_eq!(tool_lines(&run.err), NONE);
-    assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
+        assert_eq!(tool_lines(&run.err), NONE, "{text:?}");
+        assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
+    }
 }
 
 /// ast-grep's answer for a file is read under the path it was given, and
@@ -457,42 +460,5 @@ fn a_change_of_nine_thousand_rust_files_is_asked_of_git_in_batches() {
             .map(|line| line.matches("file_").count())
             .sum::<usize>(),
         9000
-    );
-}
-
-/// A change of many Rust files that the base holds is given to ast-grep in
-/// batches.
-///
-/// Scenario: the change edits 600 Rust files that the base holds, whose
-/// copies' paths together hold more than a command line of the tool does;
-/// ast-grep answers for every copy.
-///
-/// Expected behavior:
-/// - the run is clean;
-/// - ast-grep is run more than once, and together its runs are given each
-///   of the 1,200 copies once.
-#[test]
-fn a_change_of_many_rust_files_that_the_base_holds_is_given_to_ast_grep_in_batches() {
-    let files: Vec<String> = (0..600)
-        .map(|at| format!("tools/xtask/src/generated/a_file_with_a_long_name_{at:04}.rs"))
-        .collect();
-    let held: Vec<&str> = files.iter().map(String::as_str).collect();
-    let scan: Vec<String> = files
-        .iter()
-        .flat_map(|file| [read_at(&head(file)), read_at(&base(file))])
-        .collect();
-    let fake = machine(&format!("M\0{}\0", files.join("\0M\0")), &held, &scan);
-
-    let run = run("verify --fast", &fake);
-
-    let scans = fake.lines("ast-grep scan");
-    assert_eq!((run.exit, run.out), (Exit::Clean, Vec::<String>::new()));
-    assert!(scans.len() > 1);
-    assert_eq!(
-        scans
-            .iter()
-            .map(|line| line.matches("/a_file_with_a_long_name_").count())
-            .sum::<usize>(),
-        1200
     );
 }

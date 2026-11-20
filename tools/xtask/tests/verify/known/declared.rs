@@ -1,10 +1,50 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A `mod` line that the change removes, on the fake machine: the file it
+//! A `mod` line that the change takes away, on the fake machine: the file it
 //! declared is found and read at the base, and so is each file that one
-//! declares in turn.
+//! declares in turn, unless a file of the change still declares it.
 
+use super::NONE;
 use super::reader::{base, declared_at, head, machine, read_at, test_at};
-use crate::fake::{exits, run};
+use crate::fake::{Fake, exits, run, tool_lines};
+
+/// The fake machine in a git repository whose change is `tracked`, whose
+/// base holds `held` of the changed files, where the change holds the files
+/// of `stands`, and whose ast-grep prints `scan`. Each of `elsewhere` is a
+/// file that the change does not touch, which git lists at the base when it
+/// is asked for it with its `mod.rs` twin.
+pub(super) fn repository(
+    tracked: &str,
+    held: &[&str],
+    stands: &[&str],
+    elsewhere: &[&str],
+    scan: &[String],
+) -> Fake {
+    let mut fake = machine(tracked, &[], scan).answering("git ls-tree", exits(0, ""));
+    let changed: Vec<&str> = tracked.split('\0').filter(|part| part.len() > 1).collect();
+    fake = fake.answering(
+        &format!("-- {}", changed.join(" ")),
+        exits(0, &held.join("\0")),
+    );
+    for file in elsewhere {
+        let twin = file.replace(".rs", "/mod.rs");
+        fake = fake
+            .answering(&format!("-- {file} {twin}"), exits(0, file))
+            .with_file(&format!("/r/{file}"), "fn main() {}\n");
+    }
+    for file in stands {
+        fake = fake.with_file(&format!("/r/{file}"), "fn main() {}\n");
+    }
+    fake
+}
+
+/// The line of a finding for a test of `file` at the place `slot`, whose
+/// `mod` line the change took away as `taken` says.
+pub(super) fn told(file: &str, slot: u32, test: &str, taken: &str) -> String {
+    format!(
+        "[TEST-016] {file}:{}: The change {taken}, so the test `{test}` of this file may not be compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: {file}::{test} <reason>` to a commit of the branch.",
+        slot * 10 + 1
+    )
+}
 
 /// A `mod` line that the change removes takes the tests of its file with
 /// it, though the change does not touch that file.
@@ -18,7 +58,8 @@ use crate::fake::{exits, run};
 /// - the file that the `mod` declared is looked for beside `lib.rs`, and
 ///   read at the base, and so is the file that it declares in turn;
 /// - each of the three tests is one `TEST-016` finding at its own file,
-///   which says that it is not compiled, and whose fix names the test there.
+///   which says that it may not be compiled, and whose fix names the test
+///   there.
 #[test]
 fn a_mod_line_that_the_change_removes_takes_the_tests_of_its_file_with_it() {
     let (lib, tests) = ("tools/xtask/src/lib.rs", "tools/xtask/src/tests.rs");
@@ -55,12 +96,13 @@ fn a_mod_line_that_the_change_removes_takes_the_tests_of_its_file_with_it() {
 
     let run = run("verify --fast", &fake);
 
+    let taken = "removes `mod tests;` from `tools/xtask/src/lib.rs`";
     assert_eq!(
         run.out,
         [
-            "[TEST-016] tools/xtask/src/tests.rs:11: The change removes `mod tests;` from `tools/xtask/src/lib.rs`, so the test `one` of this file is not compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/tests.rs::one <reason>` to a commit of the branch.",
-            "[TEST-016] tools/xtask/src/tests.rs:21: The change removes `mod tests;` from `tools/xtask/src/lib.rs`, so the test `two` of this file is not compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/tests.rs::two <reason>` to a commit of the branch.",
-            "[TEST-016] tools/xtask/src/tests/deep.rs:31: The change removes `mod tests;` from `tools/xtask/src/lib.rs`, so the test `three` of this file is not compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/tests/deep.rs::three <reason>` to a commit of the branch.",
+            told(tests, 1, "one", taken),
+            told(tests, 2, "two", taken),
+            told(deep, 3, "three", taken),
         ]
     );
 }
@@ -108,5 +150,40 @@ fn a_test_removed_from_a_file_that_is_unhooked_too_is_reported_once() {
             ("[TEST-016] tools/xtask/src/tests.rs:1", true),
             ("[TEST-016] tools/xtask/src/tests.rs:21", false),
         ]
+    );
+}
+
+pub(super) const GONE: &str = "tools/xtask/src/o/tests/mod.rs";
+pub(super) const LINE: &str = "tools/xtask/src/o/tests/line.rs";
+
+/// The `mod` lines of a deleted file are followed as removed lines.
+///
+/// Scenario: the change deletes `o/tests/mod.rs`, which declares
+/// `mod line;`, and touches nothing else; `o/tests/line.rs` holds one test.
+///
+/// Expected behavior:
+/// - the test of `line.rs` is one `TEST-016` finding, which names the
+///   deleted file and the line that it held.
+#[test]
+fn the_mod_lines_of_a_deleted_file_are_followed_as_removed_lines() {
+    let scan = [
+        read_at(&base(GONE)),
+        declared_at(&base(GONE), "line"),
+        read_at(&base(LINE)),
+        test_at(&base(LINE), "reads", 1),
+    ];
+    let fake = repository(&format!("D\0{GONE}\0"), &[GONE], &[], &[LINE], &scan);
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(tool_lines(&run.err), NONE);
+    assert_eq!(
+        run.out,
+        [told(
+            LINE,
+            1,
+            "reads",
+            "deletes `tools/xtask/src/o/tests/mod.rs`, which declares `mod line;`"
+        )]
     );
 }

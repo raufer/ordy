@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of the weakened-test judgment, on facts written by hand.
 
-use super::{Weakened, Weakening, candidates, compare, findings, holds_tests, unhooked};
+use super::{Weakened, Weakening, compare, findings, holds_tests};
 use crate::known::branch::Trailer;
-use crate::known::facts::{Declared, Facts, Test};
+use crate::known::declared::{Taken, Unhooked};
+use crate::known::facts::Test;
 
 fn test(name: &str, line: u32, oracles: usize) -> Test {
     Test {
@@ -18,16 +19,6 @@ fn skipped(name: &str, line: u32, oracles: usize, skip: &str) -> Test {
     Test {
         skips: vec![skip.to_owned()],
         ..test(name, line, oracles)
-    }
-}
-
-fn declared(name: &str, skips: &[&str]) -> Declared {
-    Declared {
-        name: name.to_owned(),
-        line: 3,
-        nested: false,
-        path: None,
-        skips: skips.iter().map(|skip| (*skip).to_owned()).collect(),
     }
 }
 
@@ -248,10 +239,11 @@ fn a_trailer_answers_for_each_kind_when_it_names_the_test_with_a_reason() {
             7,
         ),
         (
-            Weakening::Undeclared {
+            Weakening::Unhooked(Unhooked {
                 name: "tests".to_owned(),
                 parent: "lib.rs".to_owned(),
-            },
+                how: Taken::Removed,
+            }),
             7,
         ),
     ];
@@ -281,112 +273,70 @@ fn a_trailer_answers_for_each_kind_when_it_names_the_test_with_a_reason() {
     }
 }
 
-/// A `mod` line that the change removes or puts under a skip is found, and
-/// one that it keeps or frees is not.
+/// A finding says how a test promises less, for each way.
 ///
-/// Scenario: the base declares `kept`, `gone`, `off` under no skip, `freed`
-/// under `#[cfg(unix)]`, and `deep` inside a `mod` with a body; the change
-/// keeps the first, drops the second, puts the third under `#[cfg(any())]`,
-/// takes the skip from the fourth, and drops the fifth.
-///
-/// Expected behavior:
-/// - `gone` is undeclared, and `off` is declared off by its skip, each with
-///   the declaring file;
-/// - `kept` and `freed` are not found, and `deep` is not followed.
-#[test]
-fn a_mod_line_removed_or_put_under_a_skip_is_found() {
-    let deep = Declared {
-        nested: true,
-        ..declared("deep", &[])
-    };
-    let base = Facts {
-        tests: Vec::new(),
-        declared: vec![
-            declared("kept", &[]),
-            declared("gone", &[]),
-            declared("off", &[]),
-            declared("freed", &["#[cfg(unix)]"]),
-            deep,
-        ],
-    };
-    let head = Facts {
-        tests: Vec::new(),
-        declared: vec![
-            declared("kept", &[]),
-            declared("off", &["#[cfg(any())]"]),
-            declared("freed", &[]),
-        ],
-    };
-
-    let found: Vec<(String, Weakening)> = unhooked("src/lib.rs", &base, &head)
-        .into_iter()
-        .map(|(declared, how)| (declared.name, how))
-        .collect();
-
-    assert_eq!(
-        found,
-        [
-            (
-                "gone".to_owned(),
-                Weakening::Undeclared {
-                    name: "gone".to_owned(),
-                    parent: "src/lib.rs".to_owned()
-                }
-            ),
-            (
-                "off".to_owned(),
-                Weakening::DeclaredOff {
-                    name: "off".to_owned(),
-                    parent: "src/lib.rs".to_owned(),
-                    skip: "#[cfg(any())]".to_owned()
-                }
-            ),
-        ]
-    );
-}
-
-/// The file of a declared `mod` is looked for where Rust looks for it.
-///
-/// Scenario: `mod tests;` declared in `a/lib.rs`, in `a/mod.rs`, in
-/// `a/b.rs`, in a file at the root, and with `#[path = "../x/t.rs"]` in
-/// `a/b.rs`.
+/// Scenario: one test of `a.rs`, in turn removed, put under a skip, left
+/// with fewer oracles, and left with a `mod` line that the change removes,
+/// that goes with its deleted file, and that the change puts under a skip;
+/// no trailer.
 ///
 /// Expected behavior:
-/// - from `lib.rs` and `mod.rs`: beside the file, `tests.rs` then
-///   `tests/mod.rs`;
-/// - from `a/b.rs`: in `a/b/` first, then beside the file;
-/// - from a file at the root: in the folder of its name, then at the root;
-/// - with a path: that one file, from the declaring file's folder.
+/// - each finding says what the change did, in its own words, and that no
+///   trailer names the test;
+/// - a test whose `mod` line is taken away, or skipped, "may not be
+///   compiled": the finding does not say more than was read.
 #[test]
-fn the_file_of_a_declared_mod_is_looked_for_where_rust_looks_for_it() {
-    let tests = declared("tests", &[]);
-    let pathed = Declared {
-        path: Some("../x/t.rs".to_owned()),
-        ..declared("tests", &[])
+fn a_finding_says_how_a_test_promises_less_for_each_way() {
+    let line = |how: Taken| {
+        Weakening::Unhooked(Unhooked {
+            name: "tests".to_owned(),
+            parent: "src/lib.rs".to_owned(),
+            how,
+        })
     };
-    let beside = vec!["a/tests.rs".to_owned(), "a/tests/mod.rs".to_owned()];
+    let said = |how: Weakening| -> String {
+        let weakened = [Weakened {
+            test: "one".to_owned(),
+            line: 3,
+            how,
+        }];
+        findings("a.rs", &weakened, &[])
+            .first()
+            .map_or_else(String::new, |found| found.message.clone())
+    };
+    let unnamed = ", and no commit of the branch carries a `Test-Change` trailer that names it.";
 
     assert_eq!(
-        candidates("a/lib.rs", &tests),
-        std::slice::from_ref(&beside)
+        said(Weakening::Removed),
+        format!("The change removes the test `one`, which the base holds{unnamed}")
     );
     assert_eq!(
-        candidates("a/mod.rs", &tests),
-        std::slice::from_ref(&beside)
+        said(Weakening::Skipped("#[ignore]".to_owned())),
+        format!("The change puts the test `one` under `#[ignore]`, so it may not run{unnamed}")
     );
     assert_eq!(
-        candidates("a/b.rs", &tests),
-        [
-            vec!["a/b/tests.rs".to_owned(), "a/b/tests/mod.rs".to_owned()],
-            beside
-        ]
+        said(Weakening::Loosened {
+            before: 2,
+            after: 1
+        }),
+        format!("The test `one` holds 1 oracle(s) where the base holds 2{unnamed}")
     );
     assert_eq!(
-        candidates("b.rs", &tests),
-        [
-            vec!["b/tests.rs".to_owned(), "b/tests/mod.rs".to_owned()],
-            vec!["tests.rs".to_owned(), "tests/mod.rs".to_owned()]
-        ]
+        said(line(Taken::Removed)),
+        format!(
+            "The change removes `mod tests;` from `src/lib.rs`, so the test `one` of this file may not be compiled{unnamed}"
+        )
     );
-    assert_eq!(candidates("a/b.rs", &pathed), [vec!["x/t.rs".to_owned()]]);
+    assert_eq!(
+        said(line(Taken::Deleted)),
+        format!(
+            "The change deletes `src/lib.rs`, which declares `mod tests;`, so the test `one` of this file may not be compiled{unnamed}"
+        )
+    );
+    assert_eq!(
+        said(line(Taken::Skipped("#[cfg(any())]".to_owned()))),
+        format!(
+            "The change puts `mod tests;` under `#[cfg(any())]` in `src/lib.rs`, so the test `one` of this file may not be compiled{unnamed}"
+        )
+    );
 }

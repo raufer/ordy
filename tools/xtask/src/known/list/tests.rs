@@ -230,12 +230,15 @@ fn text_that_is_not_toml_is_one_fault_at_its_line() {
 /// A key is quoted as TOML spells a basic string.
 ///
 /// Scenario: a key that holds quotes and a backslash, a key that holds a tab
-/// and a control character, and a key quoted and then read back from a list.
+/// and a control character, a key that holds three spaces in a row, and a
+/// key quoted and then read back from a list.
 ///
 /// Expected behavior:
 /// - each quote and the backslash are escaped;
 /// - the tab is `\t`, and the control character its `\u` form;
-/// - the list reads the quoted key back as the key itself.
+/// - each space that follows a space is its `\u` form, so that the quoted
+///   key holds no run of spaces;
+/// - the list reads each quoted key back as the key itself.
 #[test]
 fn a_key_is_quoted_as_toml_spells_a_basic_string() {
     assert_eq!(
@@ -243,12 +246,18 @@ fn a_key_is_quoted_as_toml_spells_a_basic_string() {
         r#""a.rs: let s = \"x\\y\";""#
     );
     assert_eq!(quoted_key("a.rs:\tx\u{1}"), r#""a.rs:\tx\u0001""#);
-    let list = read(
-        &format!("[TEST-017]\n{} = \"kept\"\n", quoted_key("a.rs: \"q\"")),
-        &ROSTER,
-    );
     assert_eq!(
-        list.entries.first().map(|entry| entry.key.as_str()),
-        Some("a.rs: \"q\"")
+        quoted_key("a.rs: x   = 1;"),
+        r#""a.rs: x \u0020\u0020= 1;""#
     );
+    for key in ["a.rs: \"q\"", "a.rs: x   = 1;"] {
+        let list = read(
+            &format!("[TEST-017]\n{} = \"kept\"\n", quoted_key(key)),
+            &ROSTER,
+        );
+        assert_eq!(
+            list.entries.first().map(|entry| entry.key.as_str()),
+            Some(key)
+        );
+    }
 }

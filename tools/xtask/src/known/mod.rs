@@ -31,6 +31,7 @@
 //! commit cut from it is not read, so its trailers admit nothing.
 
 pub mod branch;
+pub mod declared;
 pub mod facts;
 pub mod growth;
 pub mod list;

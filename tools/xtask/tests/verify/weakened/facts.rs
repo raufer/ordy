@@ -7,12 +7,20 @@ use std::collections::BTreeMap;
 
 use xtask::known::facts::{Declared, Facts, Test, read};
 
-/// What ast-grep printed with the rules of the facts over the five sample
-/// files of `cases/known/facts.txt`.
+/// What ast-grep printed with the rules of the facts over the sample files
+/// of `cases/known/facts.txt`, read with the text of each sample, as the
+/// case holds it.
 fn scanned() -> BTreeMap<String, Facts> {
     let case = include_str!("../cases/known/facts.txt");
-    let (_, scan) = case.split_once("--json=stream").unwrap_or_default();
-    read(scan)
+    let (samples, scan) = case.split_once("=== $ ast-grep scan").unwrap_or_default();
+    let sources: BTreeMap<String, &str> = samples
+        .split("=== ")
+        .skip(1)
+        .filter_map(|sample| sample.split_once('\n'))
+        .map(|(name, text)| (name.to_owned(), text))
+        .collect();
+    let (_, printed) = scan.split_once('\n').unwrap_or_default();
+    read(printed, &sources)
 }
 
 /// The tests of one sample: each one's name, line and count of oracles, and
@@ -126,7 +134,7 @@ fn a_test_under_a_wrapped_attribute_is_read_and_a_cfg_on_the_test_is_a_skip() {
 ///
 /// Expected behavior:
 /// - each holds the one text of its skip, with each run of white space as
-///   one space.
+///   one space, and an `ignore` without its reason.
 #[test]
 fn a_skip_is_known_by_its_text_on_one_line_or_several() {
     let scanned = scanned();
@@ -137,23 +145,18 @@ fn a_skip_is_known_by_its_text_on_one_line_or_several() {
             .map_or_else(Vec::new, |test| test.skips.clone())
     };
 
-    assert_eq!(
-        skips("facts.rs", "tests::ignored"),
-        ["#[ignore = \"slow\"]"]
-    );
+    assert_eq!(skips("facts.rs", "tests::ignored"), ["#[ignore]"]);
     assert_eq!(
         skips("facts.rs", "off::compiled_on_unix_alone"),
         ["#[cfg(all(test, unix))]"]
     );
     assert_eq!(
         skips("forms.rs", "tests::ignored_with_a_reason_wrapped"),
-        ["#[ignore = \"a reason on a line of its own\"]"]
+        ["#[ignore]"]
     );
     assert_eq!(
         skips("forms.rs", "tests::ignored_on_two_machines"),
-        [
-            "#[cfg_attr( any(target_os = \"windows\", target_os = \"macos\"), ignore = \"the clock of these machines is coarse\" )]"
-        ]
+        ["#[cfg_attr( any(target_os = \"windows\", target_os = \"macos\"), ignore )]"]
     );
     assert_eq!(
         skips("wrapped.rs", "tests::compiled_on_unix_alone"),
@@ -277,5 +280,77 @@ fn the_inner_attribute_of_a_file_is_a_skip_of_every_test_in_it() {
             oracles: 1,
             skips: vec!["#![cfg(unix)]".to_owned()],
         }])
+    );
+}
+
+/// The forms that a test, an oracle and a skip take beside the plain ones
+/// are read.
+///
+/// Scenario: ast-grep's matches over `more.rs`: a test in a `mod` whose
+/// inner attribute is `#![cfg_attr(all(), ignore)]`; a test under
+/// `#[cfg_attr(all(), cfg(any()))]`; a test that asserts with
+/// `::std::assert_eq!` and `::core::assert!`; a test under
+/// `#[::core::prelude::v1::test]`; a test under `#[ignore]` with a reason; a
+/// test under a `cfg_attr` whose `ignore` has a reason; and a test under a
+/// `cfg_attr` that holds neither `ignore` nor `cfg`.
+///
+/// Expected behavior:
+/// - seven tests, each with its oracles: a macro named from the root is one;
+/// - the first two are skipped by the `cfg_attr`, inner or outer, and the
+///   fifth and sixth by their `ignore`, compared without its reason;
+/// - the last is under no skip.
+#[test]
+fn the_forms_beside_the_plain_ones_are_read() {
+    let scanned = scanned();
+    let read: Vec<(&str, usize, Vec<&str>)> = scanned
+        .get("more.rs")
+        .map_or(&[][..], |facts| &facts.tests)
+        .iter()
+        .map(|test| {
+            let skips = test.skips.iter().map(String::as_str).collect();
+            (test.name.as_str(), test.oracles, skips)
+        })
+        .collect();
+
+    assert_eq!(
+        read,
+        [
+            (
+                "under::an_inner_cfg_attr",
+                1,
+                vec!["#![cfg_attr(all(), ignore)]"]
+            ),
+            (
+                "a_cfg_in_a_cfg_attr",
+                1,
+                vec!["#[cfg_attr(all(), cfg(any()))]"]
+            ),
+            ("rooted_oracles", 2, vec![]),
+            ("a_rooted_test", 1, vec![]),
+            ("an_ignore_with_a_reason", 1, vec!["#[ignore]"]),
+            (
+                "a_reason_in_a_cfg_attr",
+                1,
+                vec!["#[cfg_attr(unix, ignore)]"]
+            ),
+            ("a_cfg_attr_that_is_no_skip", 1, vec![]),
+        ]
+    );
+}
+
+/// A file that does not parse is answered for, and its tests are read as
+/// far as ast-grep reads them.
+///
+/// Scenario: ast-grep's matches over `broken.rs`, which holds a test, a
+/// function whose brackets do not close, and a second test.
+///
+/// Expected behavior:
+/// - the file has its facts: ast-grep answered for it;
+/// - both tests are read, each with its oracles.
+#[test]
+fn a_file_that_does_not_parse_is_answered_for_and_read_as_far_as_it_is() {
+    assert_eq!(
+        tests_of("broken.rs"),
+        [test("kept_before", 5, 1), test("kept_after", 12, 2)]
     );
 }

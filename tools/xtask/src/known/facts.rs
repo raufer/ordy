@@ -10,21 +10,19 @@
 //!   name is the `mod`s around it and its own name, joined with `::`.
 //! - **An oracle** is what a test asserts with: an `assert!`, `assert_eq!`,
 //!   `assert_ne!` or `assert_matches!` (or its `debug_` form), named alone or
-//!   by its path, in its body; `#[should_panic]`; and its `expected`, when
-//!   that is not the empty text.
-//! - **A skip** is an attribute `#[ignore]`, `#[cfg_attr(…, ignore)]` or
-//!   `#[cfg(…)]` other than `#[cfg(test)]`, on the test or on a `mod` that
-//!   holds it, or as an inner attribute (`#![…]`) of the test, of such a
-//!   `mod` or of the file. A test is skipped by each skip whose item holds
-//!   it, and each is known by its text: a test under a skip whose text the
-//!   base does not hold is skipped by the change, and one that loses a skip
-//!   is not.
+//!   by its path, with or without a leading `::`, in its body;
+//!   `#[should_panic]`; and its `expected`, when that is not the empty text.
+//! - **A skip** is an attribute `#[ignore]`, `#[cfg(…)]` other than
+//!   `#[cfg(test)]`, or `#[cfg_attr(…)]` that holds `ignore` or `cfg`, on the
+//!   test or on a `mod` that holds it, or as an inner attribute (`#![…]`) of
+//!   the test, of such a `mod` or of the file. A test is skipped by each skip
+//!   whose item holds it, and each is known by its text, as the file itself
+//!   spells it, an `ignore` without its reason: a test under a skip whose
+//!   text the base does not hold is skipped by the change, and one that
+//!   loses a skip, or whose `ignore` gains a reason, is not.
 //! - **A declared `mod`** is `mod <name>;`: the tests of the file it names
-//!   are compiled only while it stands and under no skip. Its file is
-//!   `<name>.rs` or `<name>/mod.rs`, beside the declaring file when that is
-//!   `mod.rs`, `lib.rs` or `main.rs`, else in the folder of the declaring
-//!   file's own name, or beside it when that folder holds neither; and the
-//!   file that its `#[path]` names, from the declaring file's folder.
+//!   are compiled only while it stands and under no skip.
+//!   `crate::known::declared` says which file that is.
 //! - **An attribute** is read by its syntax, not its text: its own name, or a
 //!   name among the arguments of `cfg_attr`, and `expected` among the
 //!   arguments of `should_panic`. So each is read on one line or several,
@@ -32,24 +30,42 @@
 //!   and a name inside a string, a comment or a longer word is none.
 //!
 //! **What a reader of syntax does not see,** and `TEST-016` therefore does
-//! not hold: an assertion made weaker while their count stays; a `return`
-//! before the assertions; an assertion written among another macro's
-//! arguments, which are not parsed; a test or a `mod` that a macro writes; a
-//! doc test; a `cfg` whose condition is made false elsewhere, as by a
-//! feature; a test target that a manifest stops naming; and a `mod` declared
-//! inside a `mod` that has a body, whose file lies deeper.
+//! not hold:
+//!
+//! - an assertion made weaker while their count stays, a `return` or a
+//!   condition before the assertions, and an assertion that a function
+//!   called by the test makes;
+//! - an assertion written among another macro's arguments, which are not
+//!   parsed;
+//! - a test under an attribute of another name, as `#[rstest]`, a test or a
+//!   `mod` that a macro writes, and a file that `include!` reads;
+//! - a doc test;
+//! - a `cfg` whose condition is made false elsewhere, as by a feature;
+//! - what a manifest decides: a test target that it names or stops naming, a
+//!   root that it places elsewhere, a crate that the workspace stops naming;
+//! - a `mod` declared inside a `mod` that has a body, whose file lies
+//!   deeper, and a `#[path]` that a `cfg_attr` gives;
+//! - a skip in a file that does not parse, where it stands on what ast-grep
+//!   could not read: such a file is compared as far as it is read;
+//! - a file that the change does not touch: `crate::known::declared` says
+//!   what follows where such a file declares another.
 
 use std::collections::BTreeMap;
 
 use serde_json::Value;
 
 /// The rules that ast-grep runs to read the facts, each `<language>-<fact>`.
-/// `rust-file` matches once in every Rust file with text, so that a file with
-/// no answer is known to have been passed over.
+/// `rust-file` matches the root of every Rust file with text, whether or not
+/// the file parses, so that a file with no answer is known to have been
+/// passed over.
 pub const RULES: &str = r#"id: rust-file
 language: Rust
 rule:
-  kind: source_file
+  any: [{ kind: source_file }, { kind: ERROR }]
+  not:
+    inside:
+      stopBy: end
+      any: [{ kind: source_file }, { kind: ERROR }]
 ---
 id: rust-test
 language: Rust
@@ -63,7 +79,7 @@ rule:
       not:
         any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]
     kind: attribute_item
-    regex: ^#\[([A-Za-z0-9_]+::)*test(\((?s:.*)\))?\]$
+    regex: ^#\[(::)?([A-Za-z0-9_]+::)*test(\((?s:.*)\))?\]$
 ---
 id: rust-scope
 language: Rust
@@ -113,7 +129,7 @@ rule:
       - has: { kind: identifier, regex: ^ignore$ }
       - all:
           - has: { kind: identifier, regex: ^cfg_attr$ }
-          - has: { field: arguments, has: { kind: identifier, regex: ^ignore$ } }
+          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }
       - all:
           - has: { kind: identifier, regex: ^cfg$ }
           - has: { field: arguments, kind: token_tree }
@@ -135,6 +151,9 @@ rule:
     any:
       - has: { kind: identifier, regex: ^ignore$ }
       - all:
+          - has: { kind: identifier, regex: ^cfg_attr$ }
+          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }
+      - all:
           - has: { kind: identifier, regex: ^cfg$ }
           - has: { field: arguments, kind: token_tree }
   not:
@@ -152,7 +171,7 @@ rule:
     - kind: macro_invocation
       has:
         field: macro
-        regex: ^([A-Za-z0-9_]+::)*(debug_)?assert(_eq|_ne|_matches)?$
+        regex: ^(::)?([A-Za-z0-9_]+::)*(debug_)?assert(_eq|_ne|_matches)?$
     - kind: function_item
       follows:
         stopBy:
@@ -242,9 +261,8 @@ struct Match {
     end: u64,
     line: u32,
     name: String,
-    text: String,
     item: Option<(u64, u64)>,
-    value: Option<String>,
+    value: Option<(u64, u64)>,
 }
 
 impl Match {
@@ -261,9 +279,14 @@ impl Match {
 
 /// Returns the facts of each file that `ast-grep scan --json=stream` answered
 /// for, by the file as ast-grep printed it. A file that is not here was not
-/// read: none of its text matched `rust-file`.
+/// read: none of its text matched `rust-file`, or `sources` does not hold it.
+///
+/// `sources` holds the text of each file as the tree spells it, by the file
+/// as ast-grep was given it. ast-grep says where a skip and a path are, and
+/// what they say is read from that text, at that place: the copy that
+/// ast-grep reads holds the same bytes but for some words spelt otherwise.
 #[must_use]
-pub fn read(stdout: &str) -> BTreeMap<String, Facts> {
+pub fn read(stdout: &str, sources: &BTreeMap<String, &str>) -> BTreeMap<String, Facts> {
     let mut files: BTreeMap<String, Vec<Match>> = BTreeMap::new();
     for found in stdout
         .lines()
@@ -276,7 +299,10 @@ pub fn read(stdout: &str) -> BTreeMap<String, Facts> {
     files
         .into_iter()
         .filter(|(_, matches)| matches.iter().any(|found| found.is("file")))
-        .map(|(file, matches)| (file, of_file(&matches)))
+        .filter_map(|(file, matches)| {
+            let facts = of_file(&matches, sources.get(&file)?);
+            Some((file, facts))
+        })
         .collect()
 }
 
@@ -285,8 +311,9 @@ fn matched(found: &Value) -> Option<(String, Match)> {
     let at = |path: &[&str]| path.iter().try_fold(found, |value, key| value.get(key));
     let text = |path: &[&str]| at(path).and_then(Value::as_str).map(str::to_owned);
     let number = |path: &[&str]| at(path).and_then(Value::as_u64);
-    let variable = |name: &str, key: &str| {
-        number(&["metaVariables", "single", name, "range", "byteOffset", key])
+    let place = |name: &str| {
+        let at = |key| number(&["metaVariables", "single", name, "range", "byteOffset", key]);
+        at("start").zip(at("end"))
     };
     let line = number(&["range", "start", "line"])?;
     Some((
@@ -298,15 +325,65 @@ fn matched(found: &Value) -> Option<(String, Match)> {
             // ast-grep counts lines from 0.
             line: u32::try_from(line + 1).unwrap_or(u32::MAX),
             name: text(&["metaVariables", "single", "NAME", "text"]).unwrap_or_default(),
-            text: text(&["text"]).unwrap_or_default(),
-            item: variable("ITEM", "start").zip(variable("ITEM", "end")),
-            value: text(&["metaVariables", "single", "VALUE", "text"]),
+            item: place("ITEM"),
+            value: place("VALUE"),
         },
     ))
 }
 
-/// The facts of one file, from its matches.
-fn of_file(matches: &[Match]) -> Facts {
+/// The text of `source` from byte `start` to byte `end`; the empty text
+/// when the place is not in it.
+fn slice(source: &str, start: u64, end: u64) -> &str {
+    let at = |byte: u64| usize::try_from(byte).unwrap_or(usize::MAX);
+    source.get(at(start)..at(end)).unwrap_or_default()
+}
+
+/// A skip's text as it is compared: each run of white space one space, and
+/// an `ignore` without its reason.
+fn skip_text(text: &str) -> String {
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut out = String::new();
+    let mut rest = flat.as_str();
+    while let Some(at) = rest.find("ignore") {
+        let (before, after) = rest.split_at(at + "ignore".len());
+        out.push_str(before);
+        let whole = !before
+            .trim_end_matches("ignore")
+            .ends_with(|c: char| c.is_alphanumeric() || c == '_');
+        let reason = after.trim_start().strip_prefix('=').map(str::trim_start);
+        rest = match reason.and_then(after_literal) {
+            Some(rest) if whole => rest,
+            Some(_) | None => after,
+        };
+    }
+    out.push_str(rest);
+    out
+}
+
+/// What follows the string literal that `text` opens with, plain or raw;
+/// none when it opens with no literal, or with one that does not close.
+fn after_literal(text: &str) -> Option<&str> {
+    if let Some(raw) = text.strip_prefix('r') {
+        let open = raw.trim_start_matches('#');
+        let close = format!("\"{}", "#".repeat(raw.len() - open.len()));
+        let body = open.strip_prefix('"')?;
+        return body
+            .find(&close)
+            .and_then(|at| body.get(at + close.len()..));
+    }
+    let mut escaped = false;
+    for (at, character) in text.strip_prefix('"')?.char_indices() {
+        match character {
+            '\\' if !escaped => escaped = true,
+            '"' if !escaped => return text.get(at + 2..),
+            _ => escaped = false,
+        }
+    }
+    None
+}
+
+/// The facts of one file, from its matches and its own text.
+fn of_file(matches: &[Match], source: &str) -> Facts {
     let skips = |start: u64, end: u64| {
         let mut found: Vec<String> = matches
             .iter()
@@ -315,7 +392,7 @@ fn of_file(matches: &[Match]) -> Facts {
                 skip.item
                     .is_some_and(|(from, to)| from <= start && end <= to)
             })
-            .map(|skip| skip.text.split_whitespace().collect::<Vec<_>>().join(" "))
+            .map(|skip| skip_text(slice(source, skip.start, skip.end)))
             .collect();
         found.sort();
         found.dedup();
@@ -361,11 +438,14 @@ fn of_file(matches: &[Match]) -> Facts {
             path: matches
                 .iter()
                 .filter(|path| path.is("path") && path.item == Some((found.start, found.end)))
-                .find_map(|path| path.value.as_deref())
-                .map(|value| value.trim_matches('"').to_owned()),
+                .find_map(|path| path.value)
+                .map(|(from, to)| slice(source, from, to).trim_matches('"').to_owned()),
             skips: skips(found.start, found.end),
         })
         .collect();
     declared.sort_by_key(|found| found.line);
     Facts { tests, declared }
 }
+
+#[cfg(test)]
+mod tests;

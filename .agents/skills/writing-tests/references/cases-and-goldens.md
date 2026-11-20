@@ -38,7 +38,7 @@ Held by `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint
 
 Exemplar: `stand_ins` in [`tools/xtask/tests/verify/selection.rs`](../../../../tools/xtask/tests/verify/selection.rs) describes a chain, `importa-program` on `importa-graph` on `importa-facts`, each in a folder of the map's form.
 
-Held by the stages that judge it. `a_description_without_dependencies_is_cargo_s_failure`, in [`tools/xtask/tests/verify/map_stage.rs`](../../../../tools/xtask/tests/verify/map_stage.rs), shows what a description that lacks a key becomes.
+Held by the stages that judge it. `a_description_without_dependencies_is_cargo_s_failure`, in [`tools/xtask/tests/verify/map/stage.rs`](../../../../tools/xtask/tests/verify/map/stage.rs), shows what a description that lacks a key becomes.
 
 ## A golden
 

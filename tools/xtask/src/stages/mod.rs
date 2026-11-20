@@ -33,11 +33,12 @@ pub const CARGO_INSTALL: &str =
 
 /// Returns every stage of `verify`, in the order their notes are shown: the
 /// lints, which are the format, the compiler's, Clippy's and cargo's own
-/// lints, the documentation, the licences, the map, the dependencies'
-/// policy and the upstream ledger; then the tests and the doc tests; then
-/// the stages of the Python member, its own lints before its tests. `graph`
-/// is what the doc tests read of the workspace. After the upstream ledger
-/// come each crate's inheritance of the workspace's lints and the sizes of
+/// lints, the documentation, the licences, the known findings with the
+/// trailers of [`crate::known`], the map, the dependencies' policy and the
+/// upstream ledger; then the tests and the doc tests; then the stages of
+/// the Python member, its own lints before its tests. `graph` is what the
+/// doc tests read of the workspace. After the upstream ledger come each
+/// crate's inheritance of the workspace's lints and the sizes of
 /// [`crate::rules`], and then the changelog's data, of [`crate::changelog`].
 ///
 /// No stage compiles the crates that depend on a changed one: they are CI's,
@@ -49,6 +50,7 @@ pub fn standard(graph: &Graph) -> Vec<Box<dyn Stage>> {
         Box::new(clippy::Clippy),
         Box::new(doc::Doc),
         Box::new(reuse::Reuse),
+        Box::new(crate::known::Known::new(&crate::known::list::PRODUCERS)),
         Box::new(crate::map::Map),
         Box::new(dependencies::deny::Deny),
         Box::new(crate::upstream::Upstream),

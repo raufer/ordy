@@ -41,7 +41,7 @@ fn a_map_that_cannot_be_judged_by_is_a_finding_and_no_crate_is_judged() {
         "says = \"Closed formal machinery that knows no word of importa.\"\nholds = \"crates\"\nmay_depend_on = []",
         "says = \"Closed formal machinery that knows no word of importa.\"\nholds = \"crates\"\nmay_depend_on = [\"faces\"]",
     );
-    let (fake, _) = planted(include_str!("cases/map/map-001.txt"));
+    let (fake, _) = planted(include_str!("../cases/map/map-001.txt"));
     let fake = fake.with_file(MAP.0, &map);
 
     let run = run("verify --fast", &fake);
@@ -138,7 +138,7 @@ fn a_change_to_a_manifest_or_the_map_runs_the_lint_and_any_other_does_not() {
 /// - the face's three are one failed tool, `xtask`, that names the manifest and the fix, since no line can be given.
 #[test]
 fn a_manifest_that_cannot_be_read_is_the_tool_s_failure_beside_what_was_found() {
-    let (mut fake, _) = planted(include_str!("cases/map/map-003.txt"));
+    let (mut fake, _) = planted(include_str!("../cases/map/map-003.txt"));
     fake.files
         .retain(|(path, _)| path.to_str() != Some("/r/crates/faces/cli/Cargo.toml"));
 
@@ -214,7 +214,7 @@ fn a_description_without_dependencies_is_cargo_s_failure() {
 /// - for GitHub, the first line is an error annotation on that file and line, titled `MAP-004`.
 #[test]
 fn a_finding_of_the_map_is_the_same_fields_in_each_format() {
-    let (fake, printed) = planted(include_str!("cases/map/map-004.txt"));
+    let (fake, printed) = planted(include_str!("../cases/map/map-004.txt"));
     let (message, fix) = printed[0]
         .split_once(": ")
         .and_then(|(_, rest)| rest.split_once(" — fix: "))

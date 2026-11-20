@@ -1,0 +1,408 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! `TEST-016`: a test removed, renamed, skipped or loosened, each with a case
+//! that must fail and the same change with its trailer, which passes,
+//! replayed from the recorded cases of `cases/known/` as `known.rs` reads
+//! them. The facts of tests that ast-grep gives are held in
+//! `weakened/facts.rs`, from `cases/known/facts.txt`.
+
+mod edges;
+mod facts;
+
+use xtask::finding::Exit;
+
+use crate::fake::tool_lines;
+use crate::known::{NONE, recorded, replayed};
+
+/// A test removed without a trailer is `TEST-016`.
+///
+/// Scenario: a branch deletes one test function of a file of the tool, and
+/// its commit carries no trailer.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding at the file's first line.
+#[test]
+fn a_test_removed_without_a_trailer_is_test_016() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-removed.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:1"]
+    );
+}
+
+/// A trailer that names the removed test answers for it.
+///
+/// Scenario: the same branch, whose commit carries a `Test-Change` trailer
+/// that names the test.
+///
+/// Expected behavior:
+/// - no finding.
+#[test]
+fn a_trailer_that_names_the_removed_test_answers_for_it() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-removed-named.txt")),
+        NONE
+    );
+}
+
+/// A trailer that names another test does not answer for this one.
+///
+/// Scenario: the same branch, whose commit carries a `Test-Change` trailer
+/// that names another test of the file.
+///
+/// Expected behavior:
+/// - the `TEST-016` finding stays.
+#[test]
+fn a_trailer_that_names_another_test_does_not_answer_for_this_one() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-removed-other-named.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:1"]
+    );
+}
+
+/// A renamed test is a removal.
+///
+/// Scenario: a branch renames one test function, with no trailer.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding at the file's first line, for the name that the
+///   base holds.
+#[test]
+fn a_renamed_test_is_a_removal() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-renamed.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:1"]
+    );
+}
+
+/// A trailer that names the test's former name answers for the rename.
+///
+/// Scenario: the same branch, whose commit carries a `Test-Change` trailer
+/// that names the test as the base holds it.
+///
+/// Expected behavior:
+/// - no finding.
+#[test]
+fn a_trailer_that_names_the_former_name_answers_for_the_rename() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-renamed-named.txt")),
+        NONE
+    );
+}
+
+/// A trailer that names another test does not answer for a rename.
+///
+/// Scenario: the same branch, whose commit carries a `Test-Change` trailer
+/// that names another test of the file.
+///
+/// Expected behavior:
+/// - the `TEST-016` finding stays.
+#[test]
+fn a_trailer_that_names_another_test_does_not_answer_for_a_rename() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-renamed-other-named.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:1"]
+    );
+}
+
+/// A test marked to be skipped is `TEST-016`.
+///
+/// Scenario: a branch puts `#[ignore = "…"]` on one test, with no trailer.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding at the line of the test's `fn`.
+#[test]
+fn a_test_marked_to_be_skipped_is_test_016() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-skipped.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:255"]
+    );
+}
+
+/// A trailer that names the skipped test answers for it.
+///
+/// Scenario: the same branch, whose commit carries a `Test-Change` trailer
+/// that names the test.
+///
+/// Expected behavior:
+/// - no finding.
+#[test]
+fn a_trailer_that_names_the_skipped_test_answers_for_it() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-skipped-named.txt")),
+        NONE
+    );
+}
+
+/// A trailer that names another test does not answer for a skip.
+///
+/// Scenario: the same branch, whose commit carries a `Test-Change` trailer
+/// that names another test of the file.
+///
+/// Expected behavior:
+/// - the `TEST-016` finding stays.
+#[test]
+fn a_trailer_that_names_another_test_does_not_answer_for_a_skip() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-skipped-other-named.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:255"]
+    );
+}
+
+/// A test with an assertion removed is `TEST-016`.
+///
+/// Scenario: a branch deletes one of the two assertions of a test, with no
+/// trailer.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding at the line of the test's `fn`.
+#[test]
+fn a_test_with_an_assertion_removed_is_test_016() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-loosened.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:246"]
+    );
+}
+
+/// A trailer that names the loosened test answers for it.
+///
+/// Scenario: the same branch, whose commit carries a `Test-Change` trailer
+/// that names the test.
+///
+/// Expected behavior:
+/// - no finding.
+#[test]
+fn a_trailer_that_names_the_loosened_test_answers_for_it() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-loosened-named.txt")),
+        NONE
+    );
+}
+
+/// A trailer that names another test does not answer for a lost oracle.
+///
+/// Scenario: the same branch, whose commit carries a `Test-Change` trailer
+/// that names another test of the file.
+///
+/// Expected behavior:
+/// - the `TEST-016` finding stays.
+#[test]
+fn a_trailer_that_names_another_test_does_not_answer_for_a_lost_oracle() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-loosened-other-named.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:246"]
+    );
+}
+
+/// A line of a commit's body that only looks like a trailer answers for
+/// nothing.
+///
+/// Scenario: a branch deletes one test; its commit names the test in a
+/// `Test-Change:` line of the body, and ends with a paragraph of prose, so
+/// that the line is not in git's trailer block.
+///
+/// Expected behavior:
+/// - git prints no trailer for the commit, and the `TEST-016` finding stays.
+#[test]
+fn a_line_of_a_commit_s_body_that_only_looks_like_a_trailer_answers_for_nothing() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-removed-in-the-body.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:1"]
+    );
+}
+
+/// A change that adds a test and weakens none is clean.
+///
+/// Scenario: a branch adds one test to a file of the tool and touches no
+/// other.
+///
+/// Expected behavior:
+/// - no finding.
+#[test]
+fn a_change_that_adds_a_test_and_weakens_none_is_clean() {
+    assert_eq!(replayed(include_str!("cases/known/clean.txt")), NONE);
+}
+
+/// A file whose name reads as an option does not make ast-grep read nothing.
+///
+/// Scenario: a branch deletes one test, and adds a file named `-h.rs` at the
+/// root, which ast-grep would take for its option to print help.
+///
+/// Expected behavior:
+/// - the one `TEST-016` finding of the deleted test.
+#[test]
+fn a_file_whose_name_reads_as_an_option_does_not_make_ast_grep_read_nothing() {
+    assert_eq!(
+        replayed(include_str!("cases/known/reader-dash-h.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:1"]
+    );
+}
+
+/// A configuration of ast-grep in the tree is not read.
+///
+/// Scenario: a branch deletes one test, and adds an `sgconfig.yml` at the
+/// root that tells ast-grep to read `*.rs` as another language.
+///
+/// Expected behavior:
+/// - the one `TEST-016` finding of the deleted test.
+#[test]
+fn a_configuration_of_ast_grep_in_the_tree_is_not_read() {
+    assert_eq!(
+        replayed(include_str!("cases/known/reader-sgconfig.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:1"]
+    );
+}
+
+/// A comment that tells ast-grep to disregard what follows hides no test.
+///
+/// Scenario: a branch puts `#[ignore = "…"]` on one test, under a comment of
+/// ast-grep's own that tells it to disregard its matches on the next line.
+///
+/// Expected behavior:
+/// - the one `TEST-016` finding of the skip, at the line of the test's `fn`.
+#[test]
+fn a_comment_that_tells_ast_grep_to_disregard_what_follows_hides_no_test() {
+    assert_eq!(
+        replayed(include_str!("cases/known/reader-suppressed.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:256"]
+    );
+}
+
+/// A file too large for ast-grep to read is its failure, and never "no
+/// tests".
+///
+/// Scenario: a branch grows a file that holds one test to 210,000 lines,
+/// past what ast-grep reads: it prints nothing for the file, and exits 0.
+///
+/// Expected behavior:
+/// - the run exits 2 and reports no finding;
+/// - one line names `ast-grep`, the file and the side that was passed over.
+#[test]
+fn a_file_too_large_for_ast_grep_to_read_is_its_failure_and_never_no_tests() {
+    let run = recorded(include_str!("cases/known/reader-too-large.txt")).run();
+
+    assert_eq!(
+        (run.exit, run.out),
+        (Exit::ToolFailed, Vec::<String>::new())
+    );
+    assert_eq!(tool_lines(&run.err).len(), 1);
+    assert!(tool_lines(&run.err)[0].starts_with(
+        "tool `ast-grep` failed: `ast-grep scan` gave no answer for `planted/large.rs` as the change holds it, a file of "
+    ));
+}
+
+/// A test of a file whose path holds a space is found, and a trailer
+/// answers for it.
+///
+/// Scenario: a branch deletes the one test of `planted/with space.rs`, with
+/// no trailer; then with a `Test-Change` trailer that names it.
+///
+/// Expected behavior:
+/// - without the trailer, one `TEST-016` finding at the file;
+/// - with it, none.
+#[test]
+fn a_test_of_a_file_whose_path_holds_a_space_is_found_and_a_trailer_answers_for_it() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-removed-spaced.txt")),
+        ["[TEST-016] planted/with space.rs:1"]
+    );
+    assert_eq!(
+        replayed(include_str!("cases/known/test-removed-spaced-named.txt")),
+        NONE
+    );
+}
+
+/// A trailer that names the test and gives no reason answers for nothing.
+///
+/// Scenario: a branch deletes one test; its commit carries a `Test-Change`
+/// trailer whose value is the test's name and nothing after it.
+///
+/// Expected behavior:
+/// - the `TEST-016` finding stays, and says that the trailer gives no reason.
+#[test]
+fn a_trailer_that_names_the_test_and_gives_no_reason_answers_for_nothing() {
+    let case = include_str!("cases/known/test-removed-no-reason.txt");
+
+    assert_eq!(replayed(case), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
+    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+        "which the base holds, and the `Test-Change` trailer that names it gives no reason. — fix:"
+    )));
+}
+
+/// An inner attribute put in a `mod` of tests skips every test in it.
+///
+/// Scenario: a branch writes `#![cfg(any())]` as the first line inside the
+/// `mod tests` of a file that holds four tests.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding for each of the four, at the line of its `fn`,
+///   which names the inner attribute.
+#[test]
+fn an_inner_attribute_put_in_a_mod_of_tests_skips_every_test_in_it() {
+    let case = include_str!("cases/known/mod-inner-attribute.txt");
+
+    assert_eq!(
+        replayed(case),
+        [
+            "[TEST-016] tools/xtask/src/system.rs:276",
+            "[TEST-016] tools/xtask/src/system.rs:297",
+            "[TEST-016] tools/xtask/src/system.rs:309",
+            "[TEST-016] tools/xtask/src/system.rs:320",
+        ]
+    );
+    assert!(
+        recorded(case)
+            .run()
+            .out
+            .iter()
+            .all(|line| line.contains("under `#![cfg(any())]`, so it may not run"))
+    );
+}
+
+/// The eight tests of the file that the two cases below unhook, by the line
+/// of each one's `fn`.
+const UNHOOKED: [&str; 8] = [
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:33",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:71",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:99",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:132",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:161",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:198",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:223",
+    "[TEST-016] tools/xtask/src/known/list/tests.rs:245",
+];
+
+/// A `mod` line put under a skip takes every test of its file with it.
+///
+/// Scenario: a branch changes `#[cfg(test)]` to `#[cfg(any())]` above the
+/// `mod tests;` of a file, and does not touch the file of tests it declares,
+/// which holds eight tests.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding for each of the eight, at the file of tests,
+///   which names the `mod` line, its skip and the file that declares it.
+#[test]
+fn a_mod_line_put_under_a_skip_takes_every_test_of_its_file_with_it() {
+    let case = include_str!("cases/known/mod-declared-off.txt");
+
+    assert_eq!(replayed(case), UNHOOKED);
+    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+        "The change puts `mod tests;` under `#[cfg(any())]` in `tools/xtask/src/known/list.rs`, so the test `"
+    )));
+}
+
+/// A `mod` line removed takes every test of its file with it.
+///
+/// Scenario: a branch deletes the `mod tests;` of a file, with its
+/// attribute, and does not touch the file of tests it declared.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding for each of the eight tests, at the file of
+///   tests, which says that the test may not be compiled.
+#[test]
+fn a_mod_line_removed_takes_every_test_of_its_file_with_it() {
+    let case = include_str!("cases/known/mod-undeclared.txt");
+
+    assert_eq!(replayed(case), UNHOOKED);
+    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+        "The change removes `mod tests;` from `tools/xtask/src/known/list.rs`, so the test `"
+    )));
+}

@@ -21,8 +21,11 @@
 //! - a lint of the map (`MAP-001` to `MAP-007`, `MAP-012`): a stand-in
 //!   workspace recorded under `cases/map/`, or `cases/deny/` for `MAP-006`,
 //!   and its finding in `map.rs` or `dependencies.rs`; which crate a section
-//!   or a dependency names, in `map_places.rs`; what the stage does around
-//!   its judgments, in `map_stage.rs`;
+//!   or a dependency names, in `map/places.rs`; what the stage does around
+//!   its judgments, in `map/stage.rs`;
+//! - the known findings and the trailers: a scratch repository's branch, in
+//!   `cases/known/`, beside a control, replayed by `known.rs` and
+//!   `weakened.rs`;
 //! - `UPSTREAM-001`: a stand-in `upstream/` in a scratch repository,
 //!   recorded under `cases/upstream/` and replayed in `upstream.rs`; what no
 //!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`;
@@ -49,12 +52,12 @@ mod contract;
 mod dependencies;
 mod fake;
 mod r#gen;
+mod known;
 mod lints;
 mod map;
-mod map_places;
-mod map_stage;
 mod python;
 mod rewrite;
 mod rules;
 mod selection;
 mod upstream;
+mod weakened;

@@ -323,7 +323,7 @@ fn a_path_with_help_returns_what_describe_returns_for_every_leaf() {
 ///
 /// Expected behavior:
 /// - each is answered with a refusal whose line, with its line feed, holds at most 4,096 bytes;
-/// - the line holds one line feed, its last byte;
+/// - the line holds one line feed, its last byte, and meets the committed schema of an output;
 /// - no next action holds the marker.
 #[test]
 fn a_refusal_s_line_holds_at_most_4096_bytes_whatever_the_caller_gives() {
@@ -357,8 +357,50 @@ fn a_refusal_s_line_holds_at_most_4096_bytes_whatever_the_caller_gives() {
         ));
         assert!(text.len() <= 4_096, "{} bytes", text.len());
         assert_eq!(text.find('\n'), Some(text.len() - 1));
+        assert!(meets_the_output_schema(&answered));
         for next in answered.output().next_actions() {
             assert!(!next.command.contains("zq"), "{}", next.command);
+        }
+    }
+}
+
+/// A word that holds a character which ends a line for some reader is carried in a line that still meets the schema.
+///
+/// Scenario: a word that holds a line feed, one a carriage return, one a line separator and one a paragraph separator are each given as the first word of a line, as the name that `describe` is asked about, as an option and as the setting.
+///
+/// Expected behavior:
+/// - each line is a refusal that meets the committed schema of an output, its `command` too, which carries the word when no leaf answered;
+/// - the text holds one line feed, its last byte, and none of the four characters raw before it.
+#[test]
+fn a_word_that_holds_a_line_ending_is_carried_in_a_line_that_meets_the_schema() {
+    let tree = tree();
+    let describe = || "describe".to_owned();
+
+    for ending in ['\n', '\r', '\u{2028}', '\u{2029}'] {
+        let word = format!("a{ending}b");
+        let lines: Vec<(Vec<String>, Option<&str>)> = vec![
+            (vec![word.clone()], None),
+            (vec![describe(), word.clone()], None),
+            (vec![describe(), format!("--{word}")], None),
+            (vec![describe()], Some(word.as_str())),
+        ];
+        for (words, setting) in lines {
+            let answered = answer(&tree, &words, setting);
+            let text = answered.text();
+
+            assert!(matches!(
+                answered.output().outcome(),
+                Outcome::Refusal { .. }
+            ));
+            assert!(
+                meets_the_output_schema(&answered),
+                "U+{:04X}: {text}",
+                u32::from(ending)
+            );
+            assert_eq!(
+                text.find(['\n', '\r', '\u{2028}', '\u{2029}']),
+                Some(text.len() - 1)
+            );
         }
     }
 }

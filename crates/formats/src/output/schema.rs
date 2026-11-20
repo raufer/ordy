@@ -56,7 +56,8 @@ fn text() -> Value {
 #[must_use]
 pub fn output_schema() -> Value {
     let codes: Vec<&str> = Code::ALL.iter().map(|code| code.name()).collect();
-    let command = json!({ "type": "string", "pattern": format!("^{PROGRAM}( .+)?$") });
+    // `[\s\S]` admits every character, a line feed among them, which `.` does not.
+    let command = json!({ "type": "string", "pattern": format!("^{PROGRAM}( [\\s\\S]+)?$") });
     json!({
         "$schema": DIALECT,
         "title": "Output",

@@ -23,7 +23,7 @@
         },
         "command": {
           "type": "string",
-          "pattern": "^importa( .+)?$"
+          "pattern": "^importa( [\\s\\S]+)?$"
         },
         "args": {
           "type": "object"
@@ -57,7 +57,7 @@
         },
         "command": {
           "type": "string",
-          "pattern": "^importa( .+)?$"
+          "pattern": "^importa( [\\s\\S]+)?$"
         },
         "args": {
           "type": "object"
@@ -124,7 +124,7 @@
       "properties": {
         "command": {
           "type": "string",
-          "pattern": "^importa( .+)?$"
+          "pattern": "^importa( [\\s\\S]+)?$"
         },
         "description": {
           "type": "string",

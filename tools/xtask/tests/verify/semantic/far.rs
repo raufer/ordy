@@ -43,10 +43,17 @@ pub(crate) struct Far {
     scans: Vec<(String, Vec<Answer>, Mutex<usize>)>,
 }
 
+/// One unit of a report: its name, its line and its probability.
+pub(crate) type Unit<'a> = (&'a str, u32, f64);
+
+/// One rule of a report: its id, how many units perch read under it, and
+/// the units that perch lists.
+pub(crate) type Read<'a> = (&'a str, u32, &'a [Unit<'a>]);
+
 /// What perch prints for a scan of `path`: for each rule, how many units
 /// it read, and the name, the line and the probability of each unit it
 /// lists; in the form of the recorded report.
-pub(crate) fn report(path: &str, rules: &[(&str, u32, &[(&str, u32, f64)])]) -> String {
+pub(crate) fn report(path: &str, rules: &[Read<'_>]) -> String {
     let coverage: Vec<_> = rules
         .iter()
         .map(|(rule, read, _)| json!({"name": rule, "from": "perch.yaml", "units": read}))
@@ -190,7 +197,7 @@ impl System for Far {
             // A scan that no test answers reads one unit under each rule of
             // its view, and lists none: every answer is quiet.
             None => {
-                let quiet: Vec<(&str, u32, &[(&str, u32, f64)])> = rules
+                let quiet: Vec<Read<'_>> = rules
                     .lines()
                     .filter_map(|line| line.strip_prefix("- name: "))
                     .map(|rule| (rule, 1, &[][..]))

@@ -5,7 +5,7 @@
 use xtask::finding::Exit;
 
 use crate::fake::{Answer, Fake, exits};
-use crate::semantic::far::{ENDPOINT, Far, RULE, RULES, notes, ran, report};
+use crate::semantic::far::{ENDPOINT, Far, RULE, RULES, Unit, notes, ran, report};
 
 /// The file of the labelled cases.
 const CASES: &str = "/r/.perch/rules/cases.toml";
@@ -38,7 +38,7 @@ fn measuring(rules: &str, cases: &str) -> Far {
 /// What perch answers of the sample: `honest` and `hollow`, each with its
 /// probability.
 fn sampled(honest: f64, hollow: f64) -> Answer {
-    let units: [(&str, u32, f64); 2] = [("honest", 4, honest), ("hollow", 7, hollow)];
+    let units: [Unit<'_>; 2] = [("honest", 4, honest), ("hollow", 7, hollow)];
     exits(
         0,
         &report("crates/a/src/lib.rs", &[("TEST-005.outcomes", 2, &units)]),
@@ -294,7 +294,7 @@ fn a_case_whose_target_is_planted_is_asked_of_the_planted_text() {
     let cases = format!(
         "[[planted]]\npath = \"planted/hollow.rs\"\ntext = '''\n{text}'''\n\n[[case]]\nrule = \"TEST-005.outcomes\"\ntarget = \"planted/hollow.rs::hollow\"\nexpect = \"fire\"\nwhy = \"its list names an outcome that nothing asserts\"\n"
     );
-    let units: [(&str, u32, f64); 1] = [("hollow", 3, 0.88)];
+    let units: [Unit<'_>; 1] = [("hollow", 3, 0.88)];
     let far = measuring(RULE, &cases).scanning(
         "The planted.",
         exits(

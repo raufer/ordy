@@ -4,6 +4,7 @@ A folder of `xtask`: the stages that run the toolchain's own tools, cargo-deny a
 ## Rules
 
 - **The workspace's lints are set once, in `[workspace.lints]` of the root `Cargo.toml`, and each is denied,** so that `cargo clippy` alone gives `verify`'s verdict. Every crate inherits them: `cargo::missing_lints_inheritance` refuses a manifest with no `[lints]`.
+- **The stages that run tests start their programs without each variable of `../rewrite.rs`,** a variable that tells a test to write its goldens again, and when one was set and tests ran, the last note says so. The tree's cargo configuration sets none of them: an entry for one under `[env]` of `.cargo/config.toml`, of the file of that name with no `.toml`, or of a file that either includes is `[rewrite]`, at its line, and no test is started. Not judged: a `runner` in the tree's cargo configuration can still set such a variable, and so can a test's own code; the configuration that cargo reads outside the tree is the caller's, like the shell. Held by `rewrite.rs` of `../../tests/verify/` and the tests of `../rewrite.rs` and `../system.rs`.
 
 ## Map
 

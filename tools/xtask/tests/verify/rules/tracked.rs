@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tracked files, which the stage `sizes` judges over the whole tree: a
+//! The stage `tracked`, which judges the tracked files of the whole tree: a
 //! tracked file that git ignores (`TREE-001`) and a tracked path with a part
 //! that opens with `-` (`TREE-002`), on a recorded branch of a scratch
-//! repository and on its control; what git is asked, when the two are judged
-//! and when they are not, and a git that fails.
+//! repository and on its control; what git is asked, when the stage runs,
+//! what it judges where git names no repository, and a git that fails.
 
-use xtask::changed::{self, Base};
+use xtask::changed::Change;
 use xtask::context::Context;
 use xtask::finding::Exit;
-use xtask::known::list::{Covers, Producer};
-use xtask::known::listed::listed;
-use xtask::rules::size::Sizes;
-use xtask::stage::Decision;
+use xtask::rules::tracked::Tracked;
+use xtask::stage::Stage;
 
 use crate::fake::{Answer, Fake, exits, heads, run, tool_lines};
 use crate::known::replayed;
@@ -33,8 +31,8 @@ const FAULTY: &str = include_str!("../cases/rules/tracked-faulty.txt");
 /// The recorded control, which holds neither.
 const CONTROL: &str = include_str!("../cases/rules/tracked-control.txt");
 
-/// The note of `sizes` once it ran and found nothing, before what it adds.
-const RAN: &str = "note: `sizes` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s).";
+/// The note of `tracked` once it ran and found nothing, before what it adds.
+const RAN: &str = "note: `tracked` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s).";
 
 /// The machine in git, with `change` as its change against `main`, where
 /// git lists `p/__pycache__/a.py` as the one tracked file that a rule names,
@@ -46,11 +44,11 @@ fn faulty(change: &str) -> Fake {
         .answering(IGNORED, exits(0, "p/__pycache__/a.py\0"))
 }
 
-/// The note of the stage `sizes`, from the notes of a run.
+/// The note of the stage `tracked`, from the notes of a run.
 fn note(notes: &[String]) -> &str {
     notes
         .iter()
-        .find(|note| note.starts_with("note: `sizes` "))
+        .find(|note| note.starts_with("note: `tracked` "))
         .map_or("", String::as_str)
 }
 
@@ -141,21 +139,14 @@ fn the_recorded_control_of_the_tracked_files_gives_nothing() {
 /// Expected behavior:
 /// - each run prints the two findings, `TREE-002` and `TREE-001`, exactly as
 ///   the two lines below, and exits with findings;
-/// - for the document, the note of `sizes` counts the two and says that it
-///   judged the tracked files alone, and what the change does not touch;
-/// - for the file of the tool, and under `--all`, the note counts the two
-///   and adds nothing.
+/// - each time the note of `tracked` says that it ran, counts the two, and
+///   adds nothing.
 #[test]
 fn the_tracked_files_are_judged_whatever_the_change_holds() {
-    let counted = "note: `sizes` ran in 0.00 s, with 2 finding(s) and 0 failed tool(s).";
-    for (line, change, added) in [
-        (
-            "verify --fast",
-            "M\0README.md\0",
-            " It judged the tracked files alone. The change touches no Rust crate and no file of the workspace's build.",
-        ),
-        ("verify --fast", "M\0tools/xtask/src/lib.rs\0", ""),
-        ("verify --fast --all", "M\0README.md\0", ""),
+    for (line, change) in [
+        ("verify --fast", "M\0README.md\0"),
+        ("verify --fast", "M\0tools/xtask/src/lib.rs\0"),
+        ("verify --fast --all", "M\0README.md\0"),
     ] {
         let fake = faulty(change);
 
@@ -169,10 +160,67 @@ fn the_tracked_files_are_judged_whatever_the_change_holds() {
         assert_eq!(run.exit, Exit::Findings, "{line} {change}");
         assert_eq!(
             note(&run.err),
-            format!("{counted}{added}"),
+            "note: `tracked` ran in 0.00 s, with 2 finding(s) and 0 failed tool(s).",
             "{line} {change}"
         );
     }
+}
+
+/// The stage is a lint, and does not run when nothing changed.
+///
+/// Scenario: in git, where git's listings would give the two faults, the
+/// members are two runs: `verify --fast` with no path changed against
+/// `main`, and `verify --tests` with one document changed.
+///
+/// Expected behavior:
+/// - each run prints nothing and exits clean;
+/// - with nothing changed, the note of `tracked` is that it did not run,
+///   since nothing changed against `main`;
+/// - under `--tests`, that it did not run, since the tests alone run;
+/// - git is asked for no listing of the index.
+#[test]
+fn the_stage_is_a_lint_and_does_not_run_when_nothing_changed() {
+    for (line, change, said) in [
+        (
+            "verify --fast",
+            "",
+            "note: `tracked` did not run. Nothing changed against `main`.",
+        ),
+        (
+            "verify --tests",
+            "M\0README.md\0",
+            "note: `tracked` did not run. `--tests` runs the tests alone.",
+        ),
+    ] {
+        let fake = faulty(change);
+
+        let run = run(line, &fake);
+
+        assert_eq!(run.out, Vec::<String>::new(), "{line}");
+        assert_eq!(run.exit, Exit::Clean, "{line}");
+        assert_eq!(note(&run.err), said, "{line}");
+        assert_eq!(fake.lines("--cached"), Vec::<String>::new(), "{line}");
+    }
+}
+
+/// The stage's note stands after that of `sizes`, and before the tests'.
+///
+/// Scenario: `verify --fast` runs on the clean machine, and the notes of the
+/// stages are read in the order they are shown.
+///
+/// Expected behavior:
+/// - the note of `sizes` comes before the note of `tracked`, which comes
+///   before the note of `nextest`.
+#[test]
+fn the_stage_s_note_stands_after_that_of_sizes_and_before_the_tests() {
+    let run = run("verify --fast", &Fake::clean());
+
+    let at = |stage: &str| {
+        let opening = format!("note: `{stage}` ");
+        run.err.iter().position(|note| note.starts_with(&opening))
+    };
+    let (sizes, tracked, nextest) = (at("sizes"), at("tracked"), at("nextest"));
+    assert!(sizes.is_some() && sizes < tracked && tracked < nextest);
 }
 
 /// A tree with no fault gives no finding, in git.
@@ -183,8 +231,8 @@ fn the_tracked_files_are_judged_whatever_the_change_holds() {
 ///
 /// Expected behavior:
 /// - the run prints nothing and exits clean;
-/// - the note of `sizes` counts no finding, and says that it judged the
-///   tracked files alone.
+/// - the note of `tracked` says that it ran, counts no finding, and adds
+///   nothing.
 #[test]
 fn a_tree_with_no_fault_gives_no_finding_in_git() {
     let fake = Fake::clean()
@@ -196,12 +244,27 @@ fn a_tree_with_no_fault_gives_no_finding_in_git() {
 
     assert_eq!(run.out, Vec::<String>::new());
     assert_eq!(run.exit, Exit::Clean);
-    assert_eq!(
-        note(&run.err),
-        format!(
-            "{RAN} It judged the tracked files alone. The change touches no Rust crate and no file of the workspace's build."
-        )
-    );
+    assert_eq!(note(&run.err), RAN);
+}
+
+/// An untracked file is no tracked path: its name is not judged.
+///
+/// Scenario: in git, one document is changed and one file, `-x`, is
+/// untracked; the machine tracks no path, as the fake machine in git does
+/// until a test gives it some. `verify --fast` runs.
+///
+/// Expected behavior:
+/// - the run prints nothing and exits clean;
+/// - the note of `tracked` says that it ran, and counts no finding.
+#[test]
+fn an_untracked_file_is_no_tracked_path_and_its_name_is_not_judged() {
+    let fake = Fake::clean().in_git("M\0README.md\0", "-x\0");
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(run.out, Vec::<String>::new());
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(note(&run.err), RAN);
 }
 
 /// Git is asked for the tree's own rules alone, as they are spelled, and for
@@ -238,17 +301,12 @@ fn git_is_asked_for_the_tree_s_own_rules_alone_and_for_every_tracked_path() {
             "git ls-files -z --cached"
         ]
     );
-    assert_eq!(
-        fake.folders("--cached"),
-        [
-            std::path::PathBuf::from("/r"),
-            std::path::PathBuf::from("/r")
-        ]
-    );
+    let root = std::path::PathBuf::from("/r");
+    assert_eq!(fake.folders("--cached"), [root.clone(), root]);
 }
 
-/// Where git names no repository, no tracked file is judged, and the note
-/// of the stage says why.
+/// Where git names no repository, the stage runs, judges nothing, and its
+/// note says why.
 ///
 /// Scenario: the members are two machines on which each listing, if it were
 /// asked, would give a finding: the clean machine, where git answers that
@@ -257,12 +315,11 @@ fn git_is_asked_for_the_tree_s_own_rules_alone_and_for_every_tracked_path() {
 ///
 /// Expected behavior:
 /// - each run prints nothing and exits clean;
-/// - the note of `sizes` is exactly the line below: it ran, and did not
-///   judge the tracked files, with both ids and the command that names no
-///   repository at `/r`;
+/// - the note of `tracked` is exactly the line below: it ran, and judged
+///   nothing, with the command that names no repository at `/r`;
 /// - git is asked for no listing.
 #[test]
-fn where_git_names_no_repository_no_tracked_file_is_judged_and_the_note_says_why() {
+fn where_git_names_no_repository_the_stage_judges_nothing_and_its_note_says_why() {
     for (member, answer) in [
         ("in no repository", None),
         ("no git", Some(Answer::Missing)),
@@ -279,7 +336,7 @@ fn where_git_names_no_repository_no_tracked_file_is_judged_and_the_note_says_why
         assert_eq!(
             note(&run.err),
             format!(
-                "{RAN} It did not judge the tracked files (`TREE-001`, `TREE-002`): `git rev-parse --show-toplevel` names no repository at `/r`."
+                "{RAN} It judged nothing: `git rev-parse --show-toplevel` names no repository at `/r`."
             ),
             "{member}"
         );
@@ -388,39 +445,26 @@ fn a_table_of_the_known_findings_for_either_lint_admits_nothing() {
     );
 }
 
-/// The tracked files are judged when a wrapper of the known findings hides
-/// the change from the stage.
+/// The stage asks git itself whether the root lies in a repository, and
+/// does not read it from the changed set.
 ///
-/// Scenario: the stage `sizes` is wrapped as a stage whose findings
-/// `known.toml` may hold, with a roster that names it for `STRUCT-001`
-/// alone. In git, `known.toml` is the one changed path, so the wrapper runs
-/// the stage with the changed set unknown; git's listings give the two
-/// faults.
+/// Scenario: in git, where git's listings give the two faults, the stage
+/// alone is run with a context whose changed set is unknown and which holds
+/// no change against a base, as a wrapper that widens a stage's change would
+/// hand it.
 ///
 /// Expected behavior:
-/// - the wrapped stage decides to run;
-/// - it finds `TREE-002` and `TREE-001`, and no tool fails;
-/// - its note says that the list changed, and nothing of tracked files that
-///   were not judged.
+/// - the stage finds `TREE-001` and `TREE-002`, and no tool fails;
+/// - its note adds nothing: it does not say that it judged nothing.
 #[test]
-fn the_tracked_files_are_judged_when_a_wrapper_hides_the_change_from_the_stage() {
-    let roster = [Producer {
-        stage: "sizes",
-        lints: &["STRUCT-001"],
-        sized: &["STRUCT-001"],
-        covers: Covers::Crates,
-    }];
-    let fake = faulty("M\0known.toml\0");
+fn the_stage_asks_git_itself_and_not_the_changed_set_whether_a_repository_is_there() {
+    let fake = faulty("M\0README.md\0");
     let mut context = Context::load(&fake).expect("the fake answers cargo metadata");
-    context.change =
-        changed::read(&fake, &context.root, &Base::Default).expect("the fake answers git");
-    let stage = listed(Box::new(Sizes::default()), &roster);
+    context.change = Change::Unknown("The change is hidden from the stage.".to_owned());
+    let stage = Tracked::default();
 
-    let decision = stage.decide(&context);
     let outcome = stage.run(&context, &fake);
-    let detail = stage.detail(&context);
 
-    assert_eq!(decision, Decision::Run);
     let found: Vec<(&str, &str)> = outcome
         .findings
         .iter()
@@ -431,8 +475,5 @@ fn the_tracked_files_are_judged_when_a_wrapper_hides_the_change_from_the_stage()
         [("TREE-001", "p/__pycache__/a.py"), ("TREE-002", "-x")]
     );
     assert_eq!(outcome.failures, []);
-    assert_eq!(
-        detail.as_deref(),
-        Some("`known.toml` changed, so it ran over the whole workspace.")
-    );
+    assert_eq!(stage.detail(&context), None);
 }

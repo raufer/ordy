@@ -8,10 +8,12 @@
 //! `-` is taken for an option by a program that is handed file names, in the
 //! folder that holds it or from the root.
 //!
-//! Both are judged over the whole tree, whatever the change holds: a rule
-//! that a change adds to a `.gitignore` names files that the change does not
-//! touch. Each costs one listing by git, [`IGNORED`] and [`TRACKED`], run at
-//! the repository's root, and neither reads a file's text.
+//! The stage `tracked` ([`Tracked`]) holds both, over the whole tree, whatever
+//! the change holds: a rule that a change adds to a `.gitignore` names files
+//! that the change does not touch. So it runs for every change, as a stage
+//! does by default, and not when nothing changed. Each lint costs one
+//! listing by git, [`IGNORED`] and [`TRACKED`], run at the repository's
+//! root, and neither reads a file's text.
 //!
 //! A finding is the same on every machine. [`IGNORED`] reads the `.gitignore`
 //! of each folder and no other source of rules, so neither
@@ -20,14 +22,17 @@
 //! clone sets from its file system, so that a rule names a path as the rule
 //! is spelled.
 //!
-//! Where git names no repository, no file is tracked, and [`judge`] says so
-//! in place of an outcome. Inside a repository, a git that fails is a failed
-//! tool, and never a tree with nothing to find.
+//! Where git names no repository, no file is tracked: the stage asks git
+//! itself, judges nothing, and its note says so and why. Inside a
+//! repository, a git that fails is a failed tool, and never a tree with
+//! nothing to find.
 
 use std::path::Path;
+use std::sync::OnceLock;
 
 use crate::context::Context;
 use crate::finding::{Finding, Outcome};
+use crate::stage::{Kind, Stage};
 use crate::stages::{Tool, at_file};
 use crate::system::{Invocation, System};
 
@@ -55,13 +60,41 @@ pub const IGNORED: [&str; 7] = [
 /// What git is asked for every tracked path, each closed by a NUL.
 pub const TRACKED: [&str; 3] = ["ls-files", "-z", "--cached"];
 
-/// Returns what both lints find over the whole tree at the context's root.
-///
-/// # Errors
-///
-/// Returns the sentence that says why no tracked file is judged, where git
-/// names no repository at the root: outside one, or with no git to ask.
-pub fn judge(context: &Context, system: &dyn System) -> Result<Outcome, String> {
+/// The stage that holds the tracked files of the whole tree to both lints.
+#[derive(Debug, Default)]
+pub struct Tracked {
+    /// Why nothing was judged, once a run has found that git names no
+    /// repository.
+    unjudged: OnceLock<String>,
+}
+
+impl Stage for Tracked {
+    fn name(&self) -> &'static str {
+        "tracked"
+    }
+
+    fn kind(&self) -> Kind {
+        Kind::Lint
+    }
+
+    fn run(&self, context: &Context, system: &dyn System) -> Outcome {
+        judge(context, system).unwrap_or_else(|why| {
+            self.unjudged.get_or_init(|| why);
+            Outcome::default()
+        })
+    }
+
+    fn detail(&self, _context: &Context) -> Option<String> {
+        self.unjudged
+            .get()
+            .map(|why| format!("It judged nothing: {why}"))
+    }
+}
+
+/// Returns what both lints find over the whole tree at the context's root,
+/// or the sentence that says why no tracked file is judged, where git names
+/// no repository at the root: outside one, or with no git to ask.
+fn judge(context: &Context, system: &dyn System) -> Result<Outcome, String> {
     let root = &context.root;
     let inside = system
         .run(&Invocation::new("git", &INSIDE, root))

@@ -22,8 +22,8 @@
 //! stage applies it to the report it reads. A function's 80 lines are
 //! Clippy's `too_many_lines`, with its threshold in `clippy.toml`.
 //!
-//! The last two are of the tracked files, which `sizes` judges over the whole
-//! tree for any change, where git names a repository.
+//! The last two are of the tracked files, which a third stage, `tracked`
+//! ([`tracked::Tracked`]), judges over the whole tree for any change.
 
 pub mod inherit;
 pub mod listing;

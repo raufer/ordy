@@ -119,23 +119,16 @@ fn a_manifest_that_the_machine_does_not_hold_gives_nothing() {
 /// under `verify --tests`.
 ///
 /// Expected behavior:
-/// - under `--fast` each of `inheritance` and `sizes` ran, and `sizes` adds
-///   that it did not judge the tracked files, outside git;
+/// - under `--fast` each of `inheritance` and `sizes` ran;
 /// - under `--tests` each says that the tests alone run.
 #[test]
 fn the_two_stages_are_lints() {
     let fast = run("verify --fast", &Fake::clean());
     let tests = run("verify --tests", &Fake::clean());
 
-    for (stage, added) in [
-        ("inheritance", ""),
-        (
-            "sizes",
-            " It did not judge the tracked files (`TREE-001`, `TREE-002`): `git rev-parse --show-toplevel` names no repository at `/r`.",
-        ),
-    ] {
+    for stage in ["inheritance", "sizes"] {
         assert!(fast.err.contains(&format!(
-            "note: `{stage}` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s).{added}"
+            "note: `{stage}` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s)."
         )));
         assert!(tests.err.contains(&format!(
             "note: `{stage}` did not run. `--tests` runs the tests alone."

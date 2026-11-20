@@ -12,23 +12,13 @@
 //! directly in it, its own `mod.rs` among them; a folder inside it is not
 //! one of them, and neither is a file of another kind, such as a recorded
 //! case. Each finding states its size as the number after `holds `.
-//!
-//! The stage also judges the tracked files of the whole tree
-//! ([`crate::rules::tracked`]), whatever the change holds. So it runs for
-//! every change, as a stage does by default, and not only for one that
-//! affects a crate: a change that affects none has the tracked files judged
-//! alone, and the stage's note says so. Where git names no repository, the
-//! note says that no tracked file was judged, and why.
 
-use std::sync::OnceLock;
-
-use crate::affected::{self, Scope};
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::rules::listing::{self, Folder};
-use crate::rules::{lone, name, tracked};
-use crate::stage::{Kind, Stage};
-use crate::stages::no_crate;
+use crate::rules::{lone, name};
+use crate::stage::{Decision, Kind, Stage};
+use crate::stages::rust_decision;
 use crate::system::System;
 
 /// The id of a file past its lines.
@@ -43,14 +33,9 @@ pub const FILE_LINES: usize = 500;
 /// The Rust files a folder holds directly at most.
 pub const FOLDER_FILES: usize = 15;
 
-/// The sizes and the names of each affected crate's files and folders, and
-/// the tracked files of the whole tree.
-#[derive(Debug, Default)]
-pub struct Sizes {
-    /// Why no tracked file was judged, once a run has found that git names
-    /// no repository.
-    unjudged: OnceLock<String>,
-}
+/// The sizes and the names of each affected crate's files and folders.
+#[derive(Clone, Copy, Debug)]
+pub struct Sizes;
 
 impl Stage for Sizes {
     fn name(&self) -> &'static str {
@@ -61,23 +46,12 @@ impl Stage for Sizes {
         Kind::Lint
     }
 
-    fn detail(&self, context: &Context) -> Option<String> {
-        if let Some(why) = self.unjudged.get() {
-            return Some(format!(
-                "It did not judge the tracked files (`{}`, `{}`): {why}",
-                tracked::IGNORED_LINT,
-                tracked::OPTION_LINT
-            ));
-        }
-        (affected::scope(context) == Scope::Nothing)
-            .then(|| format!("It judged the tracked files alone. {}", no_crate(context)))
+    fn decide(&self, context: &Context) -> Decision {
+        rust_decision(context)
     }
 
     fn run(&self, context: &Context, system: &dyn System) -> Outcome {
-        let mut outcome = tracked::judge(context, system).unwrap_or_else(|why| {
-            self.unjudged.get_or_init(|| why);
-            Outcome::default()
-        });
+        let mut outcome = Outcome::default();
         for own in listing::crates(context) {
             let folders = listing::read(system, &context.root, &own);
             for path in folders

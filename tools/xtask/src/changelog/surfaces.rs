@@ -301,7 +301,6 @@ impl Reader<'_> {
             return None;
         };
         let mut pins = Vec::new();
-        let mut whole = true;
         for entry in entries {
             match entry.get_ref() {
                 DeValue::String(text) if inside(text) => pins.push(text.to_string()),
@@ -317,11 +316,10 @@ impl Reader<'_> {
                         "A surface states a pin that is not a path from the repository's root.",
                         fix,
                     );
-                    whole = false;
                 }
             }
         }
-        whole.then_some(pins)
+        Some(pins)
     }
 }
 

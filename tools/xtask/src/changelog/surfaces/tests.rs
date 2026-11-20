@@ -9,7 +9,7 @@ const PATH: &str = "tools/xtask/surfaces.toml";
 
 /// A table of two rows: a stable surface with two pins, and one in preview
 /// that no committed file pins.
-const WHOLE: &str = "# The surfaces.\n[[surface]]\nname = \"output.v1\"\ntier = \"stable\"\npins = [\"crates/formats/schemas/output.v1.json\", \"crates/faces/cli/tests/it/goldens/json/*.json\"]\n\n[[surface]]\nname = \"importa check\"\ntier = \"preview\"\npins = []\n";
+const WHOLE: &str = "# The surfaces.\n[[surface]]\nname = \"output.v1\"\ntier = \"stable\"\npins = [\"crates/formats/schemas/output.v1.json\", \"crates/faces/cli/tests/it/goldens/json/*.json\"]\n\n[[surface]]\nname = \"registry.v2\"\ntier = \"preview\"\npins = []\n";
 
 /// Returns each fault of `text` as the line that `verify` prints.
 fn faults(text: &str) -> Vec<String> {
@@ -29,7 +29,7 @@ fn faults(text: &str) -> Vec<String> {
 /// Expected behavior:
 /// - the table reads, and holds its own path;
 /// - the rows are those two, in the order of the file, each with its line;
-/// - the names are `output.v1` and `importa check`, in that order.
+/// - the names are `output.v1` and `registry.v2`, in that order.
 #[test]
 fn a_table_states_each_surface_s_name_its_tier_and_its_pins() {
     let table = read(PATH, WHOLE).expect("the table reads");
@@ -49,7 +49,7 @@ fn a_table_states_each_surface_s_name_its_tier_and_its_pins() {
                     line: 2,
                 },
                 Surface {
-                    name: "importa check".to_owned(),
+                    name: "registry.v2".to_owned(),
                     tier: Tier::Preview,
                     pins: Vec::new(),
                     line: 7,
@@ -57,7 +57,7 @@ fn a_table_states_each_surface_s_name_its_tier_and_its_pins() {
             ],
         }
     );
-    assert_eq!(table.names(), ["output.v1", "importa check"]);
+    assert_eq!(table.names(), ["output.v1", "registry.v2"]);
 }
 
 /// A table with no row reads, and holds no surface.
@@ -334,6 +334,8 @@ fn a_pin_names_the_paths_that_hold_its_names_and_a_star_stands_for_any_character
     }
     let not_named = [
         ("a/b.json", "a/c.json"),
+        ("a/b.json", "a/b.json5"),
+        ("ab/c.json", "abc/c.json"),
         ("a/b.json", "a/b.json/c"),
         ("a/b.json", "a"),
         ("a/b.json", "x/a/b.json"),
@@ -367,11 +369,11 @@ fn a_pin_names_the_paths_that_hold_its_names_and_a_star_stands_for_any_character
 #[test]
 fn a_surface_is_pinned_by_a_path_that_any_of_its_pins_names() {
     let table = read(PATH, WHOLE).expect("the table reads");
-    let (output, check) = (&table.rows[0], &table.rows[1]);
+    let (output, unpinned) = (&table.rows[0], &table.rows[1]);
 
     assert!(output.pinned_by("crates/formats/schemas/output.v1.json"));
     assert!(output.pinned_by("crates/faces/cli/tests/it/goldens/json/tree.json"));
     assert!(!output.pinned_by("crates/faces/cli/tests/it/goldens/human/tree.txt"));
     assert!(!output.pinned_by("crates/formats/registry.v1.json"));
-    assert!(!check.pinned_by("crates/formats/schemas/output.v1.json"));
+    assert!(!unpinned.pinned_by("crates/formats/schemas/output.v1.json"));
 }

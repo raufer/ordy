@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The reader of a line: the words after the program's name, read against the tree.
+
+use formats::{NextAction, PROGRAM, Refusal};
+
+use crate::line::echo;
+use crate::{Command, DESCRIBE, HELP, HUMAN, OPTIONS, Tree};
+
+/// A line that names a leaf and gives only options that every command takes.
+#[derive(Clone, Debug)]
+pub(crate) struct Line<'t> {
+    /// The leaf that the line names, or the one that describes the tree when it names none.
+    pub(crate) command: &'t Command,
+    /// Whether the line's own words name the leaf.
+    pub(crate) named: bool,
+    /// The leaf's own words: the positional words after its path.
+    pub(crate) words: Vec<String>,
+    /// Whether the line asks for the rendering for a person.
+    pub(crate) human: bool,
+    /// Whether the line asks for the leaf's description in place of its run.
+    pub(crate) help: bool,
+}
+
+/// What reading a line gives: a call of a leaf, or the refusal of the line.
+#[derive(Clone, Debug)]
+pub(crate) enum Read<'t> {
+    /// The line calls a leaf.
+    Call(Line<'t>),
+    /// The line is refused before any leaf reads its words.
+    Refused {
+        /// The `command` of the output: the program's name and the path or the words that were read as one.
+        command: String,
+        /// Why the line is refused.
+        refusal: Refusal,
+        /// The commands that may follow.
+        next_actions: Vec<NextAction>,
+        /// Whether the line asks for the rendering for a person.
+        human: bool,
+    },
+}
+
+/// Returns whether `word` is an option: it begins with `-` and is longer than that one character.
+fn is_option(word: &str) -> bool {
+    word.starts_with('-') && word.chars().nth(1).is_some()
+}
+
+/// Returns the leaf that the longest path spelt by the first of `positional` names, with how many words its path has.
+fn named<'t>(tree: &'t Tree, positional: &[&String]) -> Option<(&'t Command, usize)> {
+    (1..=tree.longest().min(positional.len()))
+        .rev()
+        .find_map(|count| {
+            let path: Vec<&str> = positional
+                .iter()
+                .take(count)
+                .map(|word| word.as_str())
+                .collect();
+            tree.command(&path.join(" "))
+                .map(|command| (command, count))
+        })
+}
+
+/// Reads `words`, the line after the program's name, against `tree`.
+///
+/// An empty word is ignored. A line is refused `unknown_command` when its
+/// first positional words spell no path, and else `unknown_option` when it
+/// gives an option that no command takes. With no positional word the line
+/// calls the leaf that describes the tree, or is refused `unknown_command`
+/// on a tree that has no such leaf.
+pub(crate) fn read<'t>(tree: &'t Tree, words: &[String]) -> Read<'t> {
+    let given: Vec<&String> = words.iter().filter(|word| !word.is_empty()).collect();
+    let (options, positional): (Vec<&String>, Vec<&String>) =
+        given.into_iter().partition(|word| is_option(word));
+    let human = options.iter().any(|option| *option == HUMAN);
+    let help = options.iter().any(|option| *option == HELP);
+    let found = if positional.is_empty() {
+        tree.command(DESCRIBE).map(|command| (command, 0))
+    } else {
+        named(tree, &positional)
+    };
+    let Some((command, count)) = found else {
+        let called: Vec<&str> = positional
+            .iter()
+            .take(tree.longest())
+            .map(|word| word.as_str())
+            .collect();
+        let called = echo(&called.join(" "));
+        return Read::Refused {
+            command: format!("{PROGRAM} {called}").trim_end().to_owned(),
+            refusal: Refusal::unknown_command(&called),
+            next_actions: tree.near(&called),
+            human,
+        };
+    };
+    let path = command.leaf().path.as_str();
+    let unknown = options
+        .iter()
+        .find(|option| OPTIONS.iter().all(|(name, _)| *name != option.as_str()));
+    if let Some(option) = unknown {
+        return Read::Refused {
+            command: format!("{PROGRAM} {path}"),
+            refusal: Refusal::unknown_option(&echo(option)),
+            next_actions: vec![Tree::describing(path), Tree::listing()],
+            human,
+        };
+    }
+    Read::Call(Line {
+        command,
+        named: count > 0,
+        words: positional.into_iter().skip(count).cloned().collect(),
+        human,
+        help,
+    })
+}

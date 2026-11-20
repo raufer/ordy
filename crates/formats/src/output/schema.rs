@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The committed schemas and the registry as data: what the code states, and the text that the repository commits.
+//!
+//! `cargo xtask gen` writes each file of [`generated`] from the functions
+//! here, and the tests hold each committed text to what its function gives.
+//! A schema of version 1 admits a field that a later release adds: no object
+//! of a line is closed.
+
+use serde_json::{Value, json};
+
+use crate::{Code, Effect, ExitClass, FORMAT_VERSION, PROGRAM, Reason};
+
+/// The committed JSON Schema of an output, version 1, as its file holds it.
+pub const OUTPUT_SCHEMA: &str = include_str!("../../schemas/output.v1.json");
+
+/// The committed JSON Schema of what `describe` returns, version 1, as its file holds it.
+pub const DESCRIPTION_SCHEMA: &str = include_str!("../../schemas/description.v1.json");
+
+/// The committed registry of exit classes, codes and reasons, version 1, as its file holds it.
+pub const REGISTRY: &str = include_str!("../../registry.v1.json");
+
+/// The dialect that every schema of the crate is written in.
+const DIALECT: &str = "https://json-schema.org/draft/2020-12/schema";
+
+/// One file that the crate generates: where it is, and its text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Generated {
+    /// The file's path from the crate's folder, with the format's version in its name.
+    pub path: String,
+    /// The file's whole text, as the code states it.
+    pub text: String,
+}
+
+/// Returns every file that the crate generates, each with the text that the code states for it.
+#[must_use]
+pub fn generated() -> Vec<Generated> {
+    [
+        ("schemas/output", output_schema()),
+        ("schemas/description", description_schema()),
+        ("registry", registry()),
+    ]
+    .into_iter()
+    .map(|(stem, value)| Generated {
+        path: format!("{stem}.v{FORMAT_VERSION}.json"),
+        text: format!("{value:#}\n"),
+    })
+    .collect()
+}
+
+/// Returns the schema of a text, which is never empty.
+fn text() -> Value {
+    json!({ "type": "string", "minLength": 1 })
+}
+
+/// Returns the JSON Schema of an output, version 1.
+#[must_use]
+pub fn output_schema() -> Value {
+    let codes: Vec<&str> = Code::ALL.iter().map(|code| code.name()).collect();
+    let command = json!({ "type": "string", "pattern": format!("^{PROGRAM}( .+)?$") });
+    json!({
+        "$schema": DIALECT,
+        "title": "Output",
+        "description": "What every command of `importa` prints: one JSON value, written as one line. Version 1.",
+        "oneOf": [{ "$ref": "#/$defs/Result" }, { "$ref": "#/$defs/Refusal" }],
+        "$defs": {
+            "Result": {
+                "description": "The command ran.",
+                "type": "object",
+                "properties": {
+                    "format_version": { "const": FORMAT_VERSION },
+                    "ok": { "const": true },
+                    "command": command,
+                    "args": { "type": "object" },
+                    "result": {},
+                    "next_actions": { "type": "array", "items": { "$ref": "#/$defs/NextAction" } }
+                },
+                "required": ["format_version", "ok", "command", "args", "result", "next_actions"]
+            },
+            "Refusal": {
+                "description": "The command is not answered with what was asked.",
+                "type": "object",
+                "properties": {
+                    "format_version": { "const": FORMAT_VERSION },
+                    "ok": { "const": false },
+                    "command": command,
+                    "args": { "type": "object" },
+                    "error": { "$ref": "#/$defs/Error" },
+                    "fix": text(),
+                    "next_actions": { "type": "array", "items": { "$ref": "#/$defs/NextAction" } }
+                },
+                "required": ["format_version", "ok", "command", "error", "fix", "next_actions"]
+            },
+            "Error": {
+                "description": "The refusal: its class, its own name, what happened and the values that vary.",
+                "type": "object",
+                "properties": {
+                    "code": { "enum": codes },
+                    "reason": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+                    "message": text(),
+                    "details": { "type": "object" }
+                },
+                "required": ["code", "reason", "message", "details"]
+            },
+            "NextAction": {
+                "description": "A command that may follow, written so that it runs as it is.",
+                "type": "object",
+                "properties": { "command": command, "description": text() },
+                "required": ["command", "description"]
+            }
+        }
+    })
+}
+
+/// Returns the schema of a leaf's description.
+fn leaf_schema() -> Value {
+    let effects: Vec<&str> = Effect::ALL.iter().map(|effect| effect.name()).collect();
+    let codes: Vec<&str> = Code::ALL.iter().map(|code| code.name()).collect();
+    let classes: Vec<u8> = Code::ALL
+        .iter()
+        .map(|code| code.exit_class().number())
+        .collect();
+    json!({
+        "description": "What a leaf of the command tree declares.",
+        "type": "object",
+        "properties": {
+            "path": { "$ref": "#/$defs/Path" },
+            "description": text(),
+            "template": text(),
+            "parameters": { "type": "object" },
+            "result": { "type": "object" },
+            "examples": { "type": "array", "items": text() },
+            "effect": { "enum": effects },
+            "errors": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "reason": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+                        "code": { "enum": codes },
+                        "exit_class": { "enum": classes },
+                        "fix": text()
+                    },
+                    "required": ["reason", "code", "exit_class", "fix"]
+                }
+            }
+        },
+        "required": ["path", "description", "template", "parameters", "result", "examples", "effect", "errors"]
+    })
+}
+
+/// Returns the JSON Schema of what `describe` returns, version 1.
+#[must_use]
+pub fn description_schema() -> Value {
+    let named = |key: &str, described: &str| {
+        json!({
+            "type": "object",
+            "properties": { key: { "$ref": format!("#/$defs/{described}") } },
+            "required": [key]
+        })
+    };
+    let entry = |key: &str| {
+        json!({
+            "type": "object",
+            "properties": { key: text(), "description": text() },
+            "required": [key, "description"]
+        })
+    };
+    json!({
+        "$schema": DIALECT,
+        "title": "Description",
+        "description": "What `describe` returns: one object whose one key names what it describes. Version 1.",
+        "oneOf": [named("tree", "Tree"), named("leaf", "Leaf")],
+        "$defs": {
+            "Tree": {
+                "description": "The command tree: every leaf, and the options that every command takes.",
+                "type": "object",
+                "properties": {
+                    "leaves": { "type": "array", "items": { "$ref": "#/$defs/TreeEntry" } },
+                    "options": { "type": "array", "items": entry("name") }
+                },
+                "required": ["leaves", "options"]
+            },
+            "TreeEntry": {
+                "description": "A leaf of the tree, by its path and its description.",
+                "type": "object",
+                "properties": { "path": { "$ref": "#/$defs/Path" }, "description": text() },
+                "required": ["path", "description"]
+            },
+            "Leaf": leaf_schema(),
+            "Path": {
+                "description": "A path of the tree: lower-case words of letters, digits and hyphens, one space apart.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$"
+            }
+        }
+    })
+}
+
+/// Returns the registry as data: the exit classes, the codes and the reasons.
+#[must_use]
+pub fn registry() -> Value {
+    let classes: Vec<Value> = ExitClass::ALL
+        .iter()
+        .map(|class| json!({ "number": class.number(), "name": class.name(), "meaning": class.meaning() }))
+        .collect();
+    let codes: Vec<Value> = Code::ALL
+        .iter()
+        .map(|code| {
+            json!({
+                "name": code.name(),
+                "exit_class": code.exit_class().number(),
+                "meaning": code.meaning(),
+            })
+        })
+        .collect();
+    let reasons: Vec<Value> = Reason::ALL
+        .iter()
+        .map(|reason| {
+            let details: serde_json::Map<String, Value> = reason
+                .details()
+                .iter()
+                .map(|(key, meaning)| ((*key).to_owned(), json!(meaning)))
+                .collect();
+            json!({
+                "name": reason.name(),
+                "code": reason.code().name(),
+                "message": reason.message(),
+                "fix": reason.fix(),
+                "details": details,
+            })
+        })
+        .collect();
+    json!({ "exit_classes": classes, "codes": codes, "reasons": reasons })
+}

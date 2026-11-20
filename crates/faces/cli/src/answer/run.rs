@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The answer to one line: what to write, where, and the status to exit with.
+
+use formats::{Outcome, Output, PROGRAM, Refusal};
+use serde_json::{Map, Value};
+
+use crate::answer::form::{EXPECTED, asked};
+use crate::line::{Line, Read, echo, read};
+use crate::{DESCRIBE, Form, OUTPUT, Tree, describe, render};
+
+/// The stream that an answer is written to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stream {
+    /// Standard output: the one line, always, and the rendering of a result.
+    Output,
+    /// Standard error: the rendering of a refusal.
+    Error,
+}
+
+/// The answer to a line: the one output, and the form that the caller asked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answered {
+    output: Output,
+    form: Form,
+}
+
+impl Answered {
+    /// Returns the one output.
+    #[must_use]
+    pub const fn output(&self) -> &Output {
+        &self.output
+    }
+
+    /// Returns the form that the caller asked for.
+    #[must_use]
+    pub const fn form(&self) -> Form {
+        self.form
+    }
+
+    /// Returns the text to write: the one line and its line feed, or the rendering for a person.
+    #[must_use]
+    pub fn text(&self) -> String {
+        match self.form {
+            Form::Json => format!("{}\n", self.output.line()),
+            Form::Human => render(&self.output),
+        }
+    }
+
+    /// Returns the stream to write the text to: standard output, but for the rendering of a refusal, which goes to standard error.
+    #[must_use]
+    pub const fn stream(&self) -> Stream {
+        match (self.form, self.output.outcome()) {
+            (Form::Human, Outcome::Refusal { .. }) => Stream::Error,
+            (Form::Json, Outcome::Result { .. } | Outcome::Refusal { .. })
+            | (Form::Human, Outcome::Result { .. }) => Stream::Output,
+        }
+    }
+
+    /// Returns the status to exit with: the number of the output's exit class.
+    #[must_use]
+    pub const fn exit(&self) -> u8 {
+        self.output.exit_class().number()
+    }
+}
+
+/// Returns the answer to a line that calls a leaf, under `setting`.
+fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>) -> Answered {
+    let (path, args) = if line.help {
+        let mut args = Map::new();
+        if line.named {
+            let named = line.command.leaf().path.clone();
+            args.insert("name".to_owned(), Value::from(named));
+        }
+        (DESCRIBE, args)
+    } else {
+        (
+            line.command.leaf().path.as_str(),
+            line.command.resolve(&line.words),
+        )
+    };
+    let command = format!("{PROGRAM} {path}");
+    let form = |set: Option<Form>| {
+        if line.human {
+            Form::Human
+        } else {
+            set.unwrap_or(Form::Json)
+        }
+    };
+    match asked(setting) {
+        Err(value) => {
+            let refusal = Refusal::invalid_setting(OUTPUT, &echo(value), EXPECTED);
+            let outcome = Outcome::Refusal {
+                args: Some(args),
+                refusal,
+            };
+            Answered {
+                output: Output::new(command, outcome, Vec::new()),
+                form: form(None),
+            }
+        }
+        Ok(set) => {
+            let (outcome, next_actions) = if line.help {
+                describe::run(tree, args)
+            } else {
+                line.command.run(tree, args)
+            };
+            Answered {
+                output: Output::new(command, outcome, next_actions),
+                form: form(set),
+            }
+        }
+    }
+}
+
+/// Answers `words`, the line after the program's name, on `tree`, under `setting`, the value of the variable [`OUTPUT`] when it is set.
+///
+/// The answer is always an output: a line that is refused is answered with
+/// its refusal. Nothing is read from the process and nothing is written.
+///
+/// # Examples
+///
+/// ```
+/// let answered = importa_cli::answer(&importa_cli::tree(), &["--human".to_owned()], None);
+/// assert_eq!(answered.form(), importa_cli::Form::Human);
+/// assert_eq!(answered.exit(), 0);
+/// ```
+#[must_use]
+pub fn answer(tree: &Tree, words: &[String], setting: Option<&str>) -> Answered {
+    match read(tree, words) {
+        Read::Call(line) => called(tree, &line, setting),
+        Read::Refused {
+            command,
+            refusal,
+            next_actions,
+            human,
+        } => {
+            let form = if human {
+                Form::Human
+            } else {
+                asked(setting).ok().flatten().unwrap_or(Form::Json)
+            };
+            let outcome = Outcome::Refusal {
+                args: None,
+                refusal,
+            };
+            Answered {
+                output: Output::new(command, outcome, next_actions),
+                form,
+            }
+        }
+    }
+}

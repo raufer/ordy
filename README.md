@@ -1,6 +1,6 @@
 # importa
 
-importa makes a Python codebase's dependency graph a fact that tools and agents can ask: which imports are allowed, which tests a change owes, what the structure costs. It is at its first commit and does nothing yet.
+importa makes a Python codebase's dependency graph a fact that tools and agents can ask: which imports are allowed, which tests a change owes, what the structure costs. Its one command so far, `importa describe`, prints the command tree as one JSON line; [`docs/spec/output.md`](docs/spec/output.md) states what every command prints.
 
 ## Verify a change
 

@@ -1,0 +1,28 @@
+Programs. They compose, and hold no logic.
+The row `hosts`, at the top: a host may depend on every row below it, and nothing depends on a host.
+
+## Rules
+
+- **A host composes and holds no logic,** so that every behaviour is tested in the crate that owns it: it hands the process's line and variables to the crates below, and returns what they return.
+- **Only a host reads the process's arguments and variables,** and passes each down as a value, so that a test of a crate below gives its own.
+- **A host's `main` is the one place that writes to standard output and standard error** (OUT-001): the text that the face returns, to the stream that the face names, and one note when that text cannot be written, with exit `1`. Held by `disallowed_methods`, lifted there alone with its reason.
+- **A host's tests run the built program as a caller meets it,** its two streams and its exit status, and test nothing that a crate below already holds.
+
+## Map
+
+<!-- begin generated map -->
+- `importa/`: the program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic.
+<!-- end generated map -->
+
+## Commands
+
+```sh
+cargo build -p importa  # the program, at <target>/debug/importa
+cargo run -q -p importa -- describe  # the command tree, as one line
+cargo nextest run -p importa  # the process: its streams and its exit status
+```
+
+## Pointers
+
+- [`../faces/AGENTS.md`](../faces/AGENTS.md), what the program composes
+- [`docs/spec/output.md`](../../docs/spec/output.md), what it prints

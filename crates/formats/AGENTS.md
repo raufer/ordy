@@ -1,0 +1,52 @@
+The published language: the one output of a command, its refusals, the registry of codes and reasons, and the tree's description, with their schemas.
+The row `formats`, which is this one crate. It depends on nothing of the workspace.
+
+## Rules
+
+- **The page comes before the code:** [`docs/spec/output.md`](../../docs/spec/output.md) states the format, and a statement enters it in the change that makes the code and a test hold it, so that the page and the crate never differ. The page's last section names the test of each statement.
+- **Every line carries `format_version`, which is the one constant `FORMAT_VERSION` and the number in each committed file's name,** so that a reader knows what it reads. Adding a field never raises it; a change that an older reader would misread does. Held by `src/output/tests/schema.rs`.
+- **A reader ignores a field that it does not know, and refuses a `format_version` that it does not know before it reads anything else,** so that a later writer can add and an older reader never misreads. `Output::read` is that reader. Held by `src/output/tests/read.rs`.
+- **No object of a line is closed in its schema,** so that a line with a field added later still meets the schema of version 1.
+- **`schemas/output.v1.json`, `schemas/description.v1.json` and `registry.v1.json` are what `src/output/schema.rs` states, written only by `cargo xtask gen`,** which runs the example `schemas`; `gen --check` names a stale one. A file edited by hand fails `src/output/tests/schema.rs`: never edit one.
+- **Every reason is a member of `Reason`, in `src/output/reason.rs` and nowhere else,** with its one code, its message, its fix and the keys of its details, so that no two crates name one reason. It is added by an edit there and its constructor on `Refusal`; its row enters the page in the same change.
+- **A refusal is made by its reason's constructor,** so that its message and its fix are the registry's text and its details hold the declared keys. One read from a line holds what the line carried, and its reason may be unknown here.
+- **`Code` and `ExitClass` are closed,** because another exit class would change what every script that reads the exit status sees. The number `5` is not used.
+- **A line is written by `Output::line` and nothing else:** its fields in the page's order, no space between tokens, and no character raw that could end a line for some reader or steer a terminal (`src/output/text.rs`). Held by `src/output/tests/line.rs`.
+- **A message says what happened and its fix what to do, each a full sentence, and a fix never repeats its message.** Held by `src/output/tests/registry.rs`, which also refuses the words that a message never says.
+- **The validator, `jsonschema`, is a test's dependency alone, pinned exactly,** so that no program ships it.
+
+## Language
+
+Owns:
+
+- **output**: the one JSON value that a command prints, as one line: `format_version`, `ok`, `command`, `args`, then `result`, or `error` and `fix`, then `next_actions`.
+- **format version**: the whole number that every line carries, and that a reader checks first.
+- **refusal**: what an output carries when the command is not answered with what was asked: its `error`, with the code, the reason, the message and the details, and its `fix`.
+- **code**: the closed class of a refusal, which sets its exit class.
+- **reason**: the refusal's own name, a member of the one registry.
+- **exit class**: one of the seven numbers that the process exits with, each with its meaning.
+- **next action**: a command that may follow, written so that it runs as it is.
+- **description**: what `describe` returns: the tree or a leaf, under one key that names it.
+- **leaf**: a command of the tree, as its description declares it: path, template, parameters, result, examples, effect and errors.
+- **effect**: what a leaf does to what it works on: read, write or destructive.
+
+Reads from below: nothing.
+
+Never says: a word of the engine's own, such as unit, door, breach, debt or impact, since this crate spells answers and knows no graph; envelope, for the output.
+
+Synonyms to avoid: response and reply, for output; status, for exit class; error, for a whole refusal, since `error` is the part of it that holds the code, the reason, the message and the details.
+
+## Commands
+
+```sh
+cargo nextest run -p importa-formats  # the line, the reader, the registry and the committed files
+cargo test --doc -p importa-formats  # the examples in the documentation
+cargo xtask gen  # writes the schemas and the registry from the code
+cargo xtask gen --check  # names a stale one, and writes nothing
+```
+
+## Pointers
+
+- [`docs/spec/output.md`](../../docs/spec/output.md), the page that this crate holds
+- [`src/output/reason.rs`](src/output/reason.rs), the registry of reasons
+- [`schemas/`](schemas/output.v1.json), the committed schemas; [`registry.v1.json`](registry.v1.json), the registry as data

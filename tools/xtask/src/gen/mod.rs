@@ -19,8 +19,8 @@
 //! | `[gen]` | a generated file is what its generator writes from the sources as they stand |
 //! | `OUT-003` | an output only grows: a generator refuses a change that an older client could not read |
 //!
-//! The list is empty: the repository commits no generated file, so `gen`
-//! runs no generator and says so, and no stage of `verify` reads the list.
+//! No stage of `verify` reads the list: `gen` alone runs a generator, and a
+//! crate's own test holds each committed file to what its generator writes.
 
 pub mod command;
 pub mod report;
@@ -48,7 +48,11 @@ pub struct Generator {
 }
 
 /// Every generator of the repository. A later one is one more entry.
-pub const GENERATORS: &[Generator] = &[];
+pub const GENERATORS: &[Generator] = &[Generator {
+    package: "importa-formats",
+    example: "schemas",
+    mend: "Run `cargo xtask gen`, which writes `crates/formats/schemas/` and `crates/formats/registry.v1.json` from the code, and commit what it writes",
+}];
 
 impl Generator {
     /// Returns the command that runs this generator in `mode` at the root,

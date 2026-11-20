@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The leaf `describe`: what it declares, and what it returns for no name, for a leaf's path and for any other name.
+
+use formats::{Effect, NextAction, Outcome, Reason};
+use serde_json::{Map, Value, json};
+
+use crate::describe::{args, command, run};
+use crate::{Tree, tree};
+
+/// Returns the arguments of a `describe` that is asked about `name`.
+fn asked(name: &str) -> Map<String, Value> {
+    let mut args = Map::new();
+    args.insert("name".to_owned(), json!(name));
+    args
+}
+
+/// The leaf declares its form, its one parameter, its examples, its effect and its three refusals.
+///
+/// Scenario: the leaf `describe` is read as the tree holds it.
+///
+/// Expected behavior:
+/// - its path is `describe`, its template `importa describe [<name>]`, and its effect `read`;
+/// - its examples are `importa describe` and `importa describe describe`;
+/// - its one parameter is `name`, a text of 1 to 129 characters, and it takes no other;
+/// - it lists `unknown_name`, `unknown_option` and `invalid_setting`, and states one line for each.
+#[test]
+fn the_leaf_declares_its_form_its_parameter_its_examples_its_effect_and_its_refusals() {
+    let command = command();
+    let leaf = command.leaf();
+
+    assert_eq!(
+        (leaf.path.as_str(), leaf.template.as_str(), leaf.effect),
+        ("describe", "importa describe [<name>]", Effect::Read)
+    );
+    assert_eq!(
+        leaf.description,
+        "Describes the command tree, or one leaf of it."
+    );
+    assert_eq!(
+        leaf.examples,
+        ["importa describe", "importa describe describe"]
+    );
+    assert_eq!(
+        Value::Object(leaf.parameters.clone()),
+        json!({
+            "type": "object",
+            "properties": {
+                "name": {
+                    "description": "The path of a leaf of the tree; its words may be given apart.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 129
+                }
+            },
+            "additionalProperties": false
+        })
+    );
+    assert_eq!(
+        leaf.errors,
+        [
+            Reason::UnknownName,
+            Reason::UnknownOption,
+            Reason::InvalidSetting
+        ]
+    );
+    assert_eq!(
+        command.refusing_lines(),
+        [
+            (Reason::UnknownName, "importa describe nope"),
+            (Reason::UnknownOption, "importa describe --nope"),
+            (
+                Reason::InvalidSetting,
+                "IMPORTA_OUTPUT=loud importa describe"
+            ),
+        ]
+    );
+}
+
+/// The words of a path may be given apart, and a long name is carried cut.
+///
+/// Scenario: the leaf's own words are resolved: none, the two words `graph` and `reach`, and one word of 200 characters.
+///
+/// Expected behavior:
+/// - no word gives no argument;
+/// - two words give `name` as the words joined by one space;
+/// - the long word gives `name` as its first 128 characters and `…`.
+#[test]
+fn the_words_of_a_path_may_be_given_apart_and_a_long_name_is_carried_cut() {
+    let words =
+        |given: &[&str]| -> Vec<String> { given.iter().map(|word| (*word).to_owned()).collect() };
+
+    assert_eq!(args::resolve(&[]), Map::new());
+    assert_eq!(
+        args::resolve(&words(&["graph", "reach"])),
+        asked("graph reach")
+    );
+    assert_eq!(
+        args::resolve(&["a".repeat(200)]),
+        asked(&format!("{}…", "a".repeat(128)))
+    );
+}
+
+/// With no name, `describe` returns the tree, and the next actions describe each leaf.
+///
+/// Scenario: `describe` runs on the program's tree with no argument.
+///
+/// Expected behavior:
+/// - the result is the tree: its one leaf, `describe`, with its description, and the two options that every command takes, `--human` and `--help`;
+/// - the arguments are returned as they were given: none;
+/// - the one next action describes `describe`.
+#[test]
+fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_leaf() {
+    let (outcome, next_actions) = run(&tree(), Map::new());
+
+    assert_eq!(
+        outcome,
+        Outcome::Result {
+            args: Map::new(),
+            result: json!({
+                "tree": {
+                    "leaves": [{
+                        "path": "describe",
+                        "description": "Describes the command tree, or one leaf of it."
+                    }],
+                    "options": [
+                        {
+                            "name": "--human",
+                            "description": "Print the rendering for a person in place of the one line."
+                        },
+                        {
+                            "name": "--help",
+                            "description": "Describe the command that the line names, and do not run it."
+                        }
+                    ]
+                }
+            }),
+        }
+    );
+    assert_eq!(
+        next_actions,
+        [NextAction::new(
+            "importa describe describe",
+            "Describe `describe`: its form, its parameters and its refusals."
+        )]
+    );
+}
+
+/// With the path of a leaf, `describe` returns that leaf, and the next action lists the tree.
+///
+/// Scenario: `describe` runs on the program's tree, asked about `describe`.
+///
+/// Expected behavior:
+/// - the result is one object whose one key is `leaf`, and it holds the leaf's own path, template, examples and effect;
+/// - its `errors` are the three refusals, each with the registry's code and exit class: `not_found` and `3`, then `usage` and `2` twice;
+/// - the arguments are returned as they were given, and the one next action lists the tree.
+#[test]
+fn with_the_path_of_a_leaf_describe_returns_that_leaf_and_the_next_action_lists_the_tree() {
+    let (outcome, next_actions) = run(&tree(), asked("describe"));
+
+    let Outcome::Result { args, result } = outcome else {
+        panic!("a leaf's path is answered with a result");
+    };
+    assert_eq!(args, asked("describe"));
+    let leaf = &result["leaf"];
+    assert_eq!(result.as_object().unwrap().len(), 1);
+    assert_eq!(leaf["path"], "describe");
+    assert_eq!(leaf["template"], "importa describe [<name>]");
+    assert_eq!(
+        leaf["examples"],
+        json!(["importa describe", "importa describe describe"])
+    );
+    assert_eq!(leaf["effect"], "read");
+    let errors: Vec<(&str, &str, u64)> = leaf["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|error| {
+            (
+                error["reason"].as_str().unwrap(),
+                error["code"].as_str().unwrap(),
+                error["exit_class"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        errors,
+        [
+            ("unknown_name", "not_found", 3),
+            ("unknown_option", "usage", 2),
+            ("invalid_setting", "usage", 2),
+        ]
+    );
+    assert_eq!(next_actions, [Tree::listing()]);
+}
+
+/// A name that is the path of no leaf is refused `unknown_name`, and the next actions give the nearest leaf and the list.
+///
+/// Scenario: `describe` runs on the program's tree, asked about `nope`.
+///
+/// Expected behavior:
+/// - the outcome is a refusal whose reason is `unknown_name`, with the name in its details, and the arguments as they were given;
+/// - the next actions describe `describe`, the nearest leaf, and then list the tree.
+#[test]
+fn a_name_that_is_the_path_of_no_leaf_is_refused_unknown_name_with_the_nearest_leaf_next() {
+    let (outcome, next_actions) = run(&tree(), asked("nope"));
+
+    let Outcome::Refusal { args, refusal } = outcome else {
+        panic!("a name that no leaf has is answered with a refusal");
+    };
+    assert_eq!(args, Some(asked("nope")));
+    assert_eq!(refusal.known(), Some(Reason::UnknownName));
+    assert_eq!(
+        Value::Object(refusal.details().clone()),
+        json!({ "name": "nope" })
+    );
+    assert_eq!(
+        next_actions,
+        [
+            NextAction::new(
+                "importa describe describe",
+                "Describe `describe`, the leaf nearest to what was asked."
+            ),
+            NextAction::new(
+                "importa describe",
+                "List every leaf of the tree, and the options that every command takes."
+            ),
+        ]
+    );
+}

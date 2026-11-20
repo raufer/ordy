@@ -28,13 +28,14 @@ pub(crate) fn context() -> Context {
 /// The context of a tree at `/r` that holds the tool and each crate of
 /// `folders`, named for its last folder.
 pub(crate) fn context_with(folders: &[&str]) -> Context {
-    let crates: String = folders
+    let crates = folders
         .iter()
         .map(|folder| {
             let word = folder.rsplit('/').next().unwrap_or(folder);
             format!(r#",{{"name":"importa-{word}","manifest_path":"/r/{folder}/Cargo.toml"}}"#)
         })
-        .collect();
+        .collect::<Vec<String>>()
+        .concat();
     let metadata = format!(
         r#"{{"packages":[{{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml"}}{crates}],
         "workspace_root":"/r","target_directory":"/r/target","version":1}}"#

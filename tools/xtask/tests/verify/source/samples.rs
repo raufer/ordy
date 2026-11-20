@@ -138,15 +138,17 @@ fn each_rust_test_that_asserts_nothing_or_whose_doc_lacks_a_part_is_one_finding(
 /// Scenario: ast-grep's matches over `test_sample.py`: a whole test; a test
 /// with no docstring; tests whose docstrings lack the scenario, an item,
 /// all but the first line, and the first line; a test that asserts nothing,
-/// at the top and in a class under a comment; a test whose oracle is `pytest.raises`; a
-/// test that asserts through a method whose name opens with `assert`; and a
-/// helper.
+/// at the top and in a class under a comment; a test whose oracle is
+/// `pytest.raises`; a test that asserts through a method whose name opens
+/// with `assert`; a helper; a test that calls a function whose name opens
+/// with `assert`; and a test that calls a helper of another name.
 ///
 /// Expected behavior:
 /// - five findings of `TEST-005`, each of which says what its docstring
 ///   lacks;
-/// - two findings of `TEST-017`, the second named with its class;
-/// - the whole test, the two other oracles and the helper are no finding;
+/// - three findings of `TEST-017`, the second named with its class, the
+///   third for the test that calls a helper of another name;
+/// - the whole test, the three other oracles and the helper are no finding;
 /// - the fix gives the skeleton as a docstring.
 #[test]
 fn each_python_test_that_asserts_nothing_or_whose_docstring_lacks_a_part_is_one_finding() {
@@ -177,6 +179,7 @@ fn each_python_test_that_asserts_nothing_or_whose_docstring_lacks_a_part_is_one_
             ),
             oracle_at(56, "test_asserts_nothing"),
             oracle_at(90, "TestInAClass::test_asserts_nothing"),
+            oracle_at(117, "test_calls_a_helper_of_another_name"),
         ]
     );
     assert_eq!(

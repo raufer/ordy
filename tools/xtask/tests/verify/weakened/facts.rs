@@ -427,3 +427,32 @@ fn a_test_stands_in_the_file_or_a_mod_and_an_oracle_is_counted_with_its_guards()
         ]
     );
 }
+
+/// A test under `cfg_attr(test, test)`, and one whose attribute holds a
+/// space, is a test, and each call of a function named for asserting is an
+/// oracle.
+///
+/// Scenario: ast-grep's matches over `named.rs`: a function under
+/// `#[cfg_attr(test, test)]`; one under `#[test ]`; one under a `cfg_attr`
+/// that gives `allow` and no test; and a test that calls a function whose
+/// name opens with `assert` alone, by its path, as a method and with its
+/// types, and two functions of other names.
+///
+/// Expected behavior:
+/// - three tests, in the order of their lines: the function under the
+///   `cfg_attr` that gives no test is none;
+/// - the first two hold their one assertion each, and stand under no skip:
+///   a `cfg_attr` that gives `test` skips nothing;
+/// - the last holds four oracles, the four calls whose name opens with
+///   `assert`.
+#[test]
+fn a_test_under_cfg_attr_is_a_test_and_a_call_named_for_asserting_is_an_oracle() {
+    assert_eq!(
+        tests_of("named.rs"),
+        [
+            test("under_cfg_attr", 6, 1),
+            test("under_a_spaced_bracket", 12, 1),
+            test("asserts_through_helpers", 22, 4),
+        ]
+    );
+}

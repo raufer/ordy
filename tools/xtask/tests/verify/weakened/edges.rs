@@ -3,8 +3,9 @@
 //! lines deleted, a root of tests renamed, a `mod` line moved into a `mod`
 //! with a body, the files of tests declared from an example, a test moved
 //! where the compiler collects none, an assertion put under a `cfg`, a file
-//! that does not parse, the words that the copies spell otherwise, a skip
-//! given its reason, and the place that a fix leaves for a reason.
+//! that does not parse, a test moved under `cfg_attr`, the words that the
+//! copies spell otherwise, a skip given its reason, and the place that a fix
+//! leaves for a reason.
 
 use crate::known::{NONE, recorded, replayed};
 
@@ -124,6 +125,30 @@ fn a_file_that_does_not_parse_is_compared_as_far_as_it_is_read() {
     assert_eq!(
         replayed(include_str!("../cases/known/reader-unparsed.txt")),
         ["[TEST-016] planted/three.rs:1"]
+    );
+}
+
+/// A test moved under `cfg_attr(test, test)` is still a test, and one that
+/// stood under it at the base is removed like any other.
+///
+/// Scenario: the base holds a planted file of two tests, the first under
+/// `#[test]` and the second under `#[cfg_attr(test, test)]`; a branch puts
+/// the first under `#[cfg_attr(test, test)]` and removes the second.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding, which names the removed test: the base's test
+///   under `cfg_attr` was read as one;
+/// - the test that moved under `cfg_attr` is no finding.
+#[test]
+fn a_test_moved_under_cfg_attr_is_still_a_test_and_one_removed_from_under_it_is_found() {
+    let case = include_str!("../cases/known/test-under-cfg-attr.txt");
+
+    assert_eq!(replayed(case), ["[TEST-016] planted/attrs.rs:1"]);
+    let printed = recorded(case).run().out;
+    assert_eq!(printed.len(), 1);
+    assert!(
+        printed[0].contains("The change removes the test `removed`, which the base holds"),
+        "{printed:?}"
     );
 }
 

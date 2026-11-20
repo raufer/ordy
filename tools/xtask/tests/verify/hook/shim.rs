@@ -8,14 +8,19 @@
 //! it. In it stand a checkout that is a plain folder, a `git` that answers
 //! what the shim asks of git, a program at the cache's path that records
 //! that it was started and prints a reply, and where a test needs one a
-//! `cargo`. Nothing outside that folder is written, and `HOME` and
-//! `XDG_CACHE_HOME` point into it.
+//! `cargo`. `HOME` and `XDG_CACHE_HOME` point into it.
+//!
+//! One file is written beside those folders and left there: the one program
+//! that every stand-in is a link to ([`stand_in`]). A machine may take a
+//! second to judge a program that it has not started before, and takes none
+//! for a link to one it has; a test has four seconds.
 
 use std::fs;
 use std::io::{self, Write};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 
 mod guards;
 mod missing;
@@ -31,6 +36,37 @@ pub(crate) const KEY: &str = "aaaa-bbbb";
 /// The programs of the machine that a build or a stop needs beside the
 /// stand-ins: `mkdir`, `tar`, `cp`, `mv`, `rm`, `find`, `sleep`.
 const MACHINE: &str = "/usr/bin:/bin";
+
+/// Returns the one program that every stand-in is a link to: it runs the
+/// lines kept beside the name it was started by, in the file of that name
+/// and `.do`. A test's process looks for it once, whichever of its threads
+/// asks first.
+///
+/// # Errors
+///
+/// Returns the machine's error when the program cannot be written.
+fn stand_in() -> io::Result<PathBuf> {
+    static MADE: OnceLock<Result<PathBuf, String>> = OnceLock::new();
+    MADE.get_or_init(|| written().map_err(|error| error.to_string()))
+        .clone()
+        .map_err(io::Error::other)
+}
+
+/// Writes the one program where it is not there yet, under a name of this
+/// process's own that then takes its place, so that no process starts a
+/// file that another still writes.
+fn written() -> io::Result<PathBuf> {
+    let text = "#!/bin/sh\n. \"$0.do\"\n";
+    let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("hook-stand-in.sh");
+    if fs::read_to_string(&path).is_ok_and(|held| held == text) {
+        return Ok(path);
+    }
+    let fresh = path.with_extension(std::process::id().to_string());
+    fs::write(&fresh, text)?;
+    fs::set_permissions(&fresh, fs::Permissions::from_mode(0o755))?;
+    fs::rename(&fresh, &path)?;
+    Ok(path)
+}
 
 /// A folder that one test makes, with its stand-ins, and removes.
 pub(crate) struct Scratch {
@@ -90,13 +126,20 @@ impl Scratch {
         self.path("cache/importa/xtask")
     }
 
-    /// Writes an executable `sh` script.
+    /// Makes `path` a program that runs the lines of `body` under `sh`:
+    /// the lines are kept beside it, and the name is a link to the one
+    /// program of [`stand_in`].
     fn script(path: &Path, body: &str) -> io::Result<()> {
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)?;
         }
-        fs::write(path, format!("#!/bin/sh\n{body}"))?;
-        fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+        let mut lines = path.as_os_str().to_owned();
+        lines.push(".do");
+        fs::write(lines, body)?;
+        if path.symlink_metadata().is_ok() {
+            fs::remove_file(path)?;
+        }
+        symlink(stand_in()?, path)
     }
 
     /// Puts a stand-in for the program `name` on the scratch `PATH`.

@@ -6,8 +6,8 @@
 //! would write. It prints on standard output one line for each file,
 //! `wrote <path>` or `stale <path>`, each path from the folder it runs in,
 //! and exits 1 when it printed `stale`. A command line that it does not
-//! take, or a file that it cannot read or write, is one line on standard
-//! error and exit 2.
+//! take, a word that is not Unicode among them, or a file that it cannot
+//! read or write, is one line on standard error and exit 2.
 
 use std::io::Write as _;
 use std::path::Path;
@@ -48,14 +48,18 @@ fn main() -> ExitCode {
 
 /// Does what the command line asks, puts each line to print in `lines`, and returns the exit.
 fn run(lines: &mut Vec<String>) -> Result<ExitCode, Box<dyn std::error::Error>> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let mode = match args.as_slice() {
         [] => Mode::Write,
-        [flag] if flag == "--check" => Mode::Check,
+        [flag] if flag.to_str() == Some("--check") => Mode::Check,
         _ => {
+            let given: Vec<String> = args
+                .iter()
+                .map(|word| word.to_string_lossy().into_owned())
+                .collect();
             return Err(format!(
                 "the command line `{}` is not one this command takes: give nothing, or `--check`",
-                args.join(" ")
+                given.join(" ")
             )
             .into());
         }

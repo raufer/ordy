@@ -23,6 +23,9 @@
 //!   and its finding in `map.rs` or `dependencies.rs`; which crate a section
 //!   or a dependency names, in `map_places.rs`; what the stage does around
 //!   its judgments, in `map_stage.rs`;
+//! - `UPSTREAM-001`: a stand-in `upstream/` in a scratch repository,
+//!   recorded under `cases/upstream/` and replayed in `upstream.rs`; what no
+//!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`;
 //! - a pinned tool that CI installs: the row it lacks, or a row that is not
 //!   as its pin, planted in the tests of `src/ci/archives.rs`; `ci/` holds
 //!   the committed table and the workflow to the same judgment.
@@ -39,3 +42,4 @@ mod map_places;
 mod map_stage;
 mod rewrite;
 mod selection;
+mod upstream;

@@ -4,8 +4,11 @@
 //! under `cases/map/` holds what cargo printed in that workspace, what
 //! `verify --fast` printed there, and its manifests; the fake machine answers
 //! with them, and the run must print what the real one printed. Which crate
-//! a section of the map or a dependency names is in `map_places.rs`, and what
-//! the stage does around the judgments in `map_stage.rs`.
+//! a section of the map or a dependency names is in `map/places.rs`, and what
+//! the stage does around the judgments in `map/stage.rs`.
+
+mod places;
+mod stage;
 
 use xtask::finding::Exit;
 

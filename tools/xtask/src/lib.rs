@@ -38,6 +38,7 @@ pub mod known;
 pub mod map;
 pub mod render;
 pub mod rewrite;
+pub mod rules;
 pub mod stage;
 pub mod stages;
 pub mod system;

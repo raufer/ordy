@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Reads the failed cases of a `JUnit` report, as nextest writes it, with
-//! `quick-xml`'s reader of events.
+//! Reads the failed cases of a `JUnit` report, as nextest writes it, and how
+//! long each case ran, with `quick-xml`'s reader of events.
 //!
 //! A case is a `<testcase>`; it failed when it holds a `<failure>` or an
 //! `<error>`, whose `message` and text, CDATA and references included, are
 //! kept as the report says them.
 
 use std::borrow::Cow;
+use std::time::Duration;
 
 use quick_xml::Reader;
 use quick_xml::XmlVersion;
@@ -130,6 +131,57 @@ fn attribute(tag: &BytesStart<'_>, name: &str) -> Result<Option<String>, String>
         .transpose()
 }
 
+/// Holds how long one case of a report ran.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Timed {
+    /// The case's `classname`: nextest's binary.
+    pub class: String,
+    /// The case's `name`.
+    pub name: String,
+    /// The case's `time`, which the report gives in seconds.
+    pub took: Duration,
+}
+
+/// Returns every case of `xml` that gives its time, failed or passed. A time
+/// that is not a number of seconds is as if the report had given none.
+///
+/// # Errors
+///
+/// Returns the reader's reason, with its position, when `xml` is not well
+/// formed.
+pub fn timed(xml: &str) -> Result<Vec<Timed>, String> {
+    let mut reader = Reader::from_str(xml);
+    let mut found = Vec::new();
+    loop {
+        let event = reader.read_event().map_err(|error| {
+            format!(
+                "the report is not well formed at byte {}: {error}",
+                reader.error_position()
+            )
+        })?;
+        if let Event::Eof = event {
+            return Ok(found);
+        }
+        // Every event but a case's tag carries no case's time.
+        let (Event::Start(tag) | Event::Empty(tag)) = event else {
+            continue;
+        };
+        if !is(&tag, "testcase") {
+            continue;
+        }
+        let took = attribute(&tag, "time")?
+            .and_then(|time| time.parse::<f64>().ok())
+            .and_then(|seconds| Duration::try_from_secs_f64(seconds).ok());
+        if let Some(took) = took {
+            found.push(Timed {
+                class: attribute(&tag, "classname")?.unwrap_or_default(),
+                name: attribute(&tag, "name")?.unwrap_or_default(),
+                took,
+            });
+        }
+    }
+}
+
 /// The text of a reference in a failure's text: one of XML's five named
 /// entities, or a numbered character.
 fn resolve(reference: &BytesRef<'_>) -> Result<String, String> {
@@ -148,7 +200,8 @@ fn resolve(reference: &BytesRef<'_>) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::failed;
+    use super::{failed, timed};
+    use std::time::Duration;
 
     /// The report that nextest 0.9.152 wrote for a crate with two failing
     /// tests and one passing, as it wrote it.
@@ -225,6 +278,67 @@ test tests::fails ... FAILED
         let xml = r#"<testcase name="a" classname="b" time="1"><system-out>&lt;fine&gt;</system-out></testcase>"#;
 
         assert_eq!(failed(xml), Ok(Vec::new()));
+    }
+
+    /// Every case gives its time, failed or passed.
+    ///
+    /// Scenario: the report that nextest wrote for two failing tests and one
+    /// passing, whose cases took 0.011, 0.011 and 0.013 seconds.
+    ///
+    /// Expected behavior:
+    /// - the three cases come in the report's order, each with its binary,
+    ///   its name and its time.
+    #[test]
+    fn every_case_gives_its_time_failed_or_passed() {
+        let cases = timed(NEXTEST).expect("the report is well formed");
+
+        let times: Vec<(&str, &str, Duration)> = cases
+            .iter()
+            .map(|case| (case.class.as_str(), case.name.as_str(), case.took))
+            .collect();
+        assert_eq!(
+            times,
+            [
+                ("a::outer", "outer", Duration::from_millis(11)),
+                ("a", "tests::fails", Duration::from_millis(11)),
+                ("a", "tests::passes", Duration::from_millis(13)),
+            ]
+        );
+    }
+
+    /// A case with no time, or with a time that is no number of seconds,
+    /// gives none.
+    ///
+    /// Scenario: four cases: one with no `time`, one whose `time` is `fast`,
+    /// one whose `time` is `-1`, and one whose `time` is `4.5`.
+    ///
+    /// Expected behavior:
+    /// - the last alone is timed, at 4.5 seconds.
+    #[test]
+    fn a_case_with_no_time_or_a_time_that_is_no_number_gives_none() {
+        let xml = r#"<testcase name="a" classname="b"/><testcase name="c" classname="d" time="fast"/><testcase name="g" classname="h" time="-1"/><testcase name="e" classname="f" time="4.5"/>"#;
+
+        let cases = timed(xml).expect("the report is well formed");
+
+        let times: Vec<(&str, Duration)> = cases
+            .iter()
+            .map(|case| (case.name.as_str(), case.took))
+            .collect();
+        assert_eq!(times, [("e", Duration::from_millis(4500))]);
+    }
+
+    /// A report that is not well formed gives no time.
+    ///
+    /// Scenario: a report whose closing tag does not match.
+    ///
+    /// Expected behavior:
+    /// - it is refused, with the byte where the reader stopped.
+    #[test]
+    fn a_report_that_is_not_well_formed_gives_no_time() {
+        let refused = timed("<testsuite><testcase name=\"a\" time=\"1\"></testsuite>")
+            .expect_err("tags do not match");
+
+        assert!(refused.starts_with("the report is not well formed at byte"));
     }
 
     #[test]

@@ -125,9 +125,10 @@ fn the_file_that_a_path_names_is_read_as_the_file_spells_it() {
 /// A change of many Rust files that the base holds is given to ast-grep in
 /// batches, and the answers of each batch are kept.
 ///
-/// Scenario: the change edits 600 Rust files that the base holds, whose
-/// copies' paths together hold more than a command line of the tool does;
-/// ast-grep answers each run for the copies of that run alone.
+/// Scenario: the change edits 600 Rust files that the base holds, fifteen
+/// to a folder, whose copies' paths together hold more than a command line
+/// of the tool does; ast-grep answers each run for the copies of that run
+/// alone.
 ///
 /// Expected behavior:
 /// - the run is clean, and no tool fails: no copy is left without its
@@ -137,7 +138,10 @@ fn the_file_that_a_path_names_is_read_as_the_file_spells_it() {
 #[test]
 fn a_change_of_many_rust_files_is_given_to_ast_grep_in_batches_whose_answers_are_kept() {
     let files: Vec<String> = (0..600)
-        .map(|at| format!("tools/xtask/src/generated/a_file_with_a_long_name_{at:04}.rs"))
+        .map(|at| {
+            let folder = at / 15;
+            format!("tools/xtask/src/generated/part_{folder:02}/a_file_with_a_long_name_{at:04}.rs")
+        })
         .collect();
     let held: Vec<&str> = files.iter().map(String::as_str).collect();
     let copies: Vec<String> = files

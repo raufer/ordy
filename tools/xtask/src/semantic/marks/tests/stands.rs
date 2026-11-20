@@ -50,7 +50,9 @@ fn a_dismissal_reaches_the_one_unit_directly_below_it_and_no_other() {
 /// - the Rust unit has its dismissal;
 /// - the Python unit has its dismissal;
 /// - a unit that is placed at its first attribute, line 5 in Rust and line
-///   3 in Python, has the same dismissal as at its own line.
+///   3 in Python, has the same dismissal as at its own line;
+/// - so has one placed at its decorator, line 1, whose dismissal stands
+///   under the decorator, on line 2.
 #[test]
 fn comment_lines_and_attributes_may_stand_between_a_dismissal_and_its_unit() {
     let rust = "// perch: ignore[R-1] -- why\n// A plain comment.\n/// One sentence.\n///\n#[test]\nfn unit() {}\n";
@@ -60,6 +62,8 @@ fn comment_lines_and_attributes_may_stand_between_a_dismissal_and_its_unit() {
     assert_eq!(above(python, 4), [dismissal(1)]);
     assert_eq!(above(rust, 5), [dismissal(1)]);
     assert_eq!(above(python, 3), [dismissal(1)]);
+    let under = "@decorated\n# perch: ignore[R-1] -- why\ndef test_unit() -> None:\n    pass\n";
+    assert_eq!(above(under, 1), [dismissal(2)]);
 }
 
 /// An attribute that spans lines ends what stands above it, and a

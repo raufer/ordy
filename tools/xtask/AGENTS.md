@@ -4,7 +4,7 @@ A tool, outside the rows: it depends on nothing of the workspace, and nothing de
 ## Rules
 
 - **`cargo xtask verify` is the one way a change is judged,** on a laptop and in CI, so that each place gives the same verdict. Held by `tests/verify/`.
-- **Exit `0` is clean, `1` findings, `2` a tool itself failed, and a finding outranks a failed tool,** so that a caller reads one number. Findings go to standard output, one a line; a failed tool's line and the notes, to standard error. Held by `tests/verify/contract.rs`.
+- **Exit `0` is clean, `1` findings, `2` a tool itself failed, `3` the far side of `semantic` silent, and a finding outranks a failed tool,** so that a caller reads one number. Findings go to standard output, one a line; a failed tool's line and the notes, to standard error. Held by `tests/verify/contract.rs`.
 - **A finding is one line, `[LINT-ID] path:line: what — fix: how`,** so that people, agents and tools read one shape. A tool's own code is its id (`E0425`, cargo's lint as its note names it); `--format json` and `--format github` render the same fields. Held by the tests of `src/finding.rs` and `src/render.rs`.
 - **On a laptop `verify` runs what the change affects and no more, and `verify --all` is for the run that must judge everything,** so that a change is judged in seconds; CI runs the rest. A changed file affects the crate it belongs to, and every test of that crate runs, the unit tests, the integration tests and the doc tests, so that no edit passes with its own tests unrun; a file of the workspace's build affects every crate, and a file of no crate none. `--all` runs every stage over the whole workspace, the change still measured against its base. `src/affected.rs` states what a changed file affects of the crates, and each stage's file when it runs. Held by `changes.rs` and `selection.rs` of `tests/verify/`.
 - **The crates that depend on a changed one are CI's,** for the reason `src/stages/mod.rs` gives.
@@ -25,6 +25,7 @@ A tool, outside the rows: it depends on nothing of the workspace, and nothing de
 - [`src/known/`](src/known/AGENTS.md): known findings, and the two trailers: a finding that already exists may be recorded in `known.toml`, so that the list only shrinks, and a change that adds to the list, or removes, skips or loosens a test, needs a trailer that names what it admits.
 - [`src/map/`](src/map/AGENTS.md): the map lint: holds every crate of the workspace to `crates/map.toml`, from what the manifests declare and never from a crate's source.
 - [`src/rules/`](src/rules/AGENTS.md): holds the sizes and the names of a crate's files and folders, each crate's inheritance of the workspace's lints, and a test's time allowance.
+- [`src/semantic/`](src/semantic/AGENTS.md): asks a model, through `perch`, what no lint can answer about a change, with `cargo xtask semantic`.
 - [`src/stages/`](src/stages/AGENTS.md): the stages that `verify` runs over this repository, and what they share: starting a tool, and telling a tool's findings from its failure.
 - [`src/upstream/`](src/upstream/AGENTS.md): the upstream lint, `UPSTREAM-001`: holds the ledger of `upstream/` to the copies beside it, each copy to its pin, and both to the base of a change.
 <!-- end generated map -->

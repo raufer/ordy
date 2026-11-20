@@ -266,11 +266,12 @@ fn perch_s_own_words_say_when_the_far_side_did_not_answer() {
 /// body that the far side sent: a `401` whose body holds `fetch failed`; a
 /// `401` whose body holds `; last error: fetch failed`; a `400`, after
 /// perch's count of failures, whose body quotes a `503` after four
-/// attempts; a `400` whose body ends with ` after four attempts`; and a
-/// `401` after the count whose body holds `; last error: fetch failed`.
+/// attempts; a `400` whose body ends with ` after four attempts`; a `400`
+/// whose body is, whole, perch's line for a `503` after four attempts; and
+/// a `401` after the count whose body holds `; last error: fetch failed`.
 ///
 /// Expected behavior:
-/// - none of the five is the far side's silence.
+/// - none of the six is the far side's silence.
 #[test]
 fn words_that_the_far_side_sent_back_never_read_as_its_silence() {
     let counted = "perch: nothing could be read: 4 failed; last error: ";
@@ -283,6 +284,9 @@ fn words_that_the_far_side_sent_back_never_read_as_its_silence() {
         ),
         format!(
             "{counted}System One request failed with HTTP 400: upstream gave up after four attempts"
+        ),
+        format!(
+            "{counted}System One request failed with HTTP 400: System One request failed with HTTP 503 after four attempts"
         ),
         format!(
             "{counted}System One request failed with HTTP 401: {{\"m\":\"; last error: fetch failed"

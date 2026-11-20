@@ -257,3 +257,34 @@ fn a_covered_file_that_is_not_text_is_a_finding_at_the_file() {
     assert_eq!(run.exit, Exit::Findings);
     assert_eq!(far.scans(), 0);
 }
+
+/// A rule is not put to its own document.
+///
+/// Scenario: the members are two rules of whole files over every path,
+/// each with the one file that a change edits: one sends `docs/guide.md`,
+/// a path from the root, and the change edits that file; the other sends
+/// the nearest `NOTES.md`, and the change edits `crates/NOTES.md`.
+///
+/// Expected behavior:
+/// - each exits 0, and prints nothing on standard output;
+/// - neither starts a scan: perch reads nothing of a rule's document under
+///   that rule.
+#[test]
+fn a_rule_is_not_put_to_its_own_document() {
+    let members = [
+        ("docs/guide.md", "docs/guide.md"),
+        ("NOTES.md", "crates/NOTES.md"),
+    ];
+    for (context, path) in members {
+        let rule = WHOLE.replace(
+            "  each: file\n",
+            &format!("  each: file\n  context: {context}\n"),
+        );
+        let far = Far::on(editing(path, &rule));
+
+        let run = ran("semantic", &far);
+
+        assert_eq!((run.exit, run.out.len()), (Exit::Clean, 0), "{path}");
+        assert_eq!(far.scans(), 0, "{path}");
+    }
+}

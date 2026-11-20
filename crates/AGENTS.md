@@ -28,7 +28,7 @@ Owns:
 - **crate**: one of our own Cargo packages, named by its folder.
 - **context**: a folder of `contexts/`: the engine, or the session.
 - **layer**: a folder of a context, `application` down to `domain`.
-- **supplier**: a third-party crate that speaks to an outside system.
+- **supplier**: a third party whose crate carries a foreign language.
 - **wrapper**: the one crate that a supplier's crate enters through.
 - **suite**: `<port>-suite`, what every adapter of a port must do.
 

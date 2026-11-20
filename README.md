@@ -15,7 +15,7 @@ cargo xtask doctor  # every pinned tool against the version in use
 cargo xtask verify  # judges a change: exit 0 clean, 1 findings, 2 a tool failed
 ```
 
-`verify` runs the Rust toolchain that `rust-toolchain.toml` pins, and each tool at the version that `tools/xtask/Cargo.toml` pins; `doctor` names the one that is missing. A finding is one line, `[LINT-ID] path:line: what — fix: how`. [`AGENTS.md`](AGENTS.md) holds what is true of every file, and [`tools/xtask/AGENTS.md`](tools/xtask/AGENTS.md) the tool's contract. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to send a change.
+`verify` runs the Rust toolchain that `rust-toolchain.toml` pins, and each tool at the version that `tools/xtask/Cargo.toml` pins; `doctor` names the one that is missing. A finding is one line, `[LINT-ID] path:line: what — fix: how`. [`AGENTS.md`](AGENTS.md) holds what is true of every file, and [`tools/AGENTS.md`](tools/AGENTS.md) the tool's contract. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to send a change.
 
 ## How changes are reviewed
 

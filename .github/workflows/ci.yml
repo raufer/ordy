@@ -32,13 +32,16 @@ env:
   # Each moves with its pin: an archive that does not match stops the job.
   NEXTEST_SHA256: d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a
   UV_SHA256: f29c3e94ffabd7e6f3ba521dba169a9b7ec12100bf3257087f0f24f6123f3645
+  # cargo-deny's release builds for `x86_64-unknown-linux-musl` on Linux.
+  DENY_SHA256: a2170b854ff697e79e39c4c538981c9c1bdd803addbae6719a4cb66b4585a903
+  # ast-grep's release holds a zip, for `x86_64-unknown-linux-gnu`.
   AST_GREP_SHA256: 22803eb0c5bf83164fb7fd76d4721d355ecf0c8466ef47342c1ec7d80897ca47
 
 jobs:
   ci-ok:
     name: ci-ok
     runs-on: ubuntu-latest
-    # A toolchain, two archives and a build from nothing: minutes, not hours.
+    # A toolchain, three archives and a build from nothing: minutes, not hours.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -70,13 +73,15 @@ jobs:
           {
             echo "nextest=$(jq -r '."cargo-nextest"' <<< "$pins")"
             echo "uv=$(jq -r '.uv' <<< "$pins")"
+            echo "deny=$(jq -r '."cargo-deny"' <<< "$pins")"
             echo "ast_grep=$(jq -r '."ast-grep"' <<< "$pins")"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Install cargo-nextest and uv at their pins
+      - name: Install cargo-nextest, uv and cargo-deny at their pins
         env:
           NEXTEST: ${{ steps.pins.outputs.nextest }}
           UV: ${{ steps.pins.outputs.uv }}
+          DENY: ${{ steps.pins.outputs.deny }}
         run: |
           set -euo pipefail
           # install_from <name> <address> <sha256> <program>...
@@ -101,6 +106,9 @@ jobs:
           install_from uv \
             "https://github.com/astral-sh/uv/releases/download/$UV/uv-x86_64-unknown-linux-gnu.tar.gz" \
             "$UV_SHA256" uv uvx
+          install_from cargo-deny \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/$DENY/cargo-deny-$DENY-x86_64-unknown-linux-musl.tar.gz" \
+            "$DENY_SHA256" cargo-deny
 
       # Its release holds a zip for each platform, with the program at its top.
       - name: Install ast-grep at its pin

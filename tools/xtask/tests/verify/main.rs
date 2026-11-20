@@ -11,12 +11,14 @@
 //!   has none;
 //! - any other stage: its tool's failing output, in `contract.rs` and in the
 //!   stage's own tests;
+//! - a pinned tool of the dependencies: its moved pin, in `dependencies.rs`;
 //! - the known findings and the trailers: a scratch repository's branch, in
 //!   `cases/known/`, beside a control, replayed by `known.rs` and
 //!   `weakened.rs`.
 
 mod changes;
 mod contract;
+mod dependencies;
 mod fake;
 mod r#gen;
 mod known;

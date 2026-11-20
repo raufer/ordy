@@ -8,6 +8,7 @@
 //! the real run printed and start each command as it was recorded.
 
 mod hidden;
+mod licences;
 mod pinned;
 mod wheel;
 

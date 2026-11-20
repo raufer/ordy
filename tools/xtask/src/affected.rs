@@ -24,7 +24,7 @@ use crate::changed::Change;
 use crate::context::{Context, Package};
 
 /// The files outside every crate that every crate's build or tests read.
-pub const WORKSPACE_FILES: [&str; 12] = [
+pub const WORKSPACE_FILES: [&str; 18] = [
     "Cargo.toml",
     "Cargo.lock",
     ".cargo/config.toml",
@@ -38,6 +38,15 @@ pub const WORKSPACE_FILES: [&str; 12] = [
     ".config/nextest.toml",
     // The map, which this tool's tests embed.
     "crates/map.toml",
+    // The two licence texts and the notice, and the copies of them that the
+    // Python package's wheel carries: this tool's tests embed each, and hold
+    // each copy to its original.
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE",
+    "python/LICENSE-APACHE",
+    "python/LICENSE-MIT",
+    "python/NOTICE",
 ];
 
 /// The name of nextest's configuration in this tool's folder, which holds the
@@ -267,7 +276,7 @@ mod tests {
 
     /// A file of the workspace's build affects every crate.
     ///
-    /// Scenario: each of the eleven files outside every crate that every
+    /// Scenario: each of the eighteen files outside every crate that every
     /// crate's build or tests read, and the tool's configuration of nextest,
     /// which lies in the tool's folder, is changed beside one file of
     /// `graph`.
@@ -290,6 +299,12 @@ mod tests {
             ".rustfmt.toml",
             ".config/nextest.toml",
             "crates/map.toml",
+            "LICENSE-APACHE",
+            "LICENSE-MIT",
+            "NOTICE",
+            "python/LICENSE-APACHE",
+            "python/LICENSE-MIT",
+            "python/NOTICE",
             "tools/xtask/nextest.toml",
         ] {
             let scope = scope(&context(&[

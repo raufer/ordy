@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The form for an idea: the problem first, then the proposal. The problem is
+# required and the proposal is not, so that a problem with no answer yet can
+# still be reported.
+name: An idea
+description: A problem that importa could solve, and how.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you cannot do, or what costs you too much. Say it before any answer to it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The proposal
+      description: What you would change. Leave it empty if you have the problem alone.
+    validations:
+      required: false

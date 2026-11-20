@@ -291,7 +291,7 @@ mod tests {
     ///
     /// Expected behavior:
     /// - the hub has one link, one span and one id, each at line 5, and nothing from inside the fence;
-    /// - an id is a capital, capitals or digits, `-` and exactly three digits: `LINT-ID`, `X-1234`, `a-001`, `MAP-0010`, `Map-001` and `-001` are none;
+    /// - an id is a capital, capitals or digits, `-` and exactly three digits: `LINT-ID`, `LINT-IDS`, `MAP-00x`, `X-1234`, `a-001`, `MAP-0010`, `Map-001` and `-001` are none;
     /// - an unclosed span is no span, and a link inside a span no link.
     #[test]
     fn links_spans_and_ids_are_read_outside_fences_and_code() {
@@ -300,7 +300,7 @@ mod tests {
         assert_eq!(ids(HUB), [(5, "MAP-001".to_owned())]);
         assert_eq!(
             ids_in(
-                "(MAP-001, MAP-002) and `[PIN-001]`, not LINT-ID, X-1234, a-001, MAP-0010, Map-001 or -001"
+                "(MAP-001, MAP-002) and `[PIN-001]`, not LINT-ID, LINT-IDS, MAP-00x, X-1234, a-001, MAP-0010, Map-001 or -001"
             ),
             ["MAP-001", "MAP-002", "PIN-001"]
         );

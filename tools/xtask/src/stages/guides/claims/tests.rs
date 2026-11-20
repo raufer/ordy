@@ -3,7 +3,7 @@
 //! link and a path lead, which span names code, and which hubs the root
 //! reaches.
 
-use super::{LINT_FILES, NOT_IN_A_PATH, claimed, code_name, defines, ids, joined, link, unreached};
+use super::{claimed, code_name, defines, ids, joined, link, unreached};
 use crate::context::Context;
 use crate::stages::guides::tree::Tree;
 
@@ -213,61 +213,57 @@ fn the_ids_that_a_file_names_are_every_id_in_its_text() {
     assert_eq!(found, ["GUIDE-001", "MAP-002"]);
 }
 
-/// A span that holds a character no path holds, or that opens as an option, an absolute path, a home path or an address, claims no path; a mark of punctuation after a path is not part of it.
+/// A span that holds a character no path holds, or that opens as an option, an absolute path or a home path, claims no path; a mark of punctuation after a path is not part of it.
 ///
-/// Scenario: a tree that holds `docs`. A span is `docs/a`, then that with each of the nineteen characters a path never holds put in it; with each of `-`, `/` and `~` before it; and with each of `.`, `,`, `;` and `:` after it.
+/// Scenario: a tree that holds `docs`, `httpd`, and two folders named `-docs` and `~docs`. A span is `docs/a`, then that with each of the nineteen characters a path never holds put in it; then `-docs/a`, `/docs/a` and `~docs/a`; then `docs/a` with each of `.`, `,`, `;` and `:` after it; then `httpd/conf`.
 ///
 /// Expected behavior:
 /// - `docs/a` claims the path `docs/a`;
-/// - with any of the nineteen characters inside it, and with any of the three starts, it claims none;
-/// - with any of the four marks after it, it claims `docs/a`, without the mark.
+/// - with any of the nineteen characters inside it it claims none, a space, a colon and each bracket among them;
+/// - a span that opens with `-`, `/` or `~` claims none, though a folder of that name is there;
+/// - with any of the four marks after it, it claims `docs/a`, without the mark;
+/// - a folder whose name begins like an address is a folder: `httpd/conf` claims a path.
 #[test]
 fn a_span_with_a_character_no_path_holds_claims_no_path() {
     let mut tree = Tree::default();
-    tree.entries.insert("docs".to_owned());
+    for entry in ["docs", "httpd", "-docs", "~docs"] {
+        tree.entries.insert(entry.to_owned());
+    }
+    let none = Vec::<String>::new();
 
     assert_eq!(claimed(&tree, "", "docs/a"), ["docs/a"]);
-    assert_eq!(NOT_IN_A_PATH.len(), 19);
-    for character in NOT_IN_A_PATH {
+    for character in [
+        '<', '>', '*', '{', '}', '$', '|', '=', '?', ',', ';', '(', ')', '[', ']', '"', '\'', ':',
+        ' ',
+    ] {
         let span = format!("docs/a{character}b");
-        assert_eq!(claimed(&tree, "", &span), Vec::<String>::new(), "{span}");
+        assert_eq!(claimed(&tree, "", &span), none, "{span}");
     }
-    for start in ['-', '/', '~'] {
-        let span = format!("{start}docs/a");
-        assert_eq!(claimed(&tree, "", &span), Vec::<String>::new(), "{span}");
+    for span in ["-docs/a", "/docs/a", "~docs/a"] {
+        assert_eq!(claimed(&tree, "", span), none, "{span}");
     }
     for mark in ['.', ',', ';', ':'] {
         let span = format!("docs/a{mark}");
         assert_eq!(claimed(&tree, "", &span), ["docs/a"], "{span}");
     }
+    assert_eq!(claimed(&tree, "", "httpd/conf"), ["httpd/conf"]);
 }
 
 /// A variant is defined where its name opens a line and a comma, a parenthesis, a space or a brace follows it.
 ///
-/// Scenario: the body of an enum with a unit variant, a tuple variant, a variant with a value and a variant with fields, and a line that only opens with a variant's name.
+/// Scenario: the body of an enum with a unit variant, a tuple variant, a variant with a value and a variant with fields; a line that only opens with a variant's name; and three lines that open with a name in small letters: a field, a name alone before a comma, and a call.
 ///
 /// Expected behavior:
 /// - each of the four variants is defined;
-/// - a longer name that opens with a variant's, and a name in small letters that opens a line, are not.
+/// - a longer name that opens with a variant's is not, and neither is a name in small letters that opens a line, whatever follows it.
 #[test]
 fn a_variant_is_defined_where_its_name_opens_a_line() {
-    let text = "    Clean,\n    Refused(String),\n    Signal = 9,\n    Exited{ code: i32 },\n    Cleaner\n    value: u8,\n";
+    let text = "    Clean,\n    Refused(String),\n    Signal = 9,\n    Exited{ code: i32 },\n    Cleaner\n    value: u8,\n    retries,\n    settle(outcome);\n";
 
     for item in ["Clean", "Refused", "Signal", "Exited"] {
         assert!(defines(text, item), "{item}");
     }
-    for item in ["Clea", "Cleaner", "value", "code"] {
+    for item in ["Clea", "Cleaner", "value", "code", "retries", "settle"] {
         assert!(!defines(text, item), "{item}");
     }
-}
-
-/// The files outside the tool's sources that hold a lint are `clippy.toml` and the root `Cargo.toml`.
-///
-/// Scenario: the list is read.
-///
-/// Expected behavior:
-/// - it holds those two paths, from the top.
-#[test]
-fn the_files_outside_the_tool_s_sources_that_hold_a_lint_are_two() {
-    assert_eq!(LINT_FILES, ["clippy.toml", "Cargo.toml"]);
 }

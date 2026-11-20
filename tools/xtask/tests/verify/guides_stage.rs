@@ -137,6 +137,62 @@ fn a_change_judges_the_hubs_above_its_paths_and_no_other() {
     assert_eq!(heads(&there.out), [NO_LANGUAGE_FOUND]);
 }
 
+/// A change judges nothing of a hub outside the hubs above its paths: not what it names, not a hub that is missing, not a file with no doc text, not a hub that no link reaches.
+///
+/// Scenario: the tool's hub is gone, so that the map of `tools` links nothing; the tool's `src/lib.rs` holds no doc text; and a hub that nothing links stands in `src/map`, a folder of the tool. In git, the one changed path is the hub of `crates`, which is in its form. Then the same tree is judged outside git.
+///
+/// Expected behavior:
+/// - for the change to the hub of `crates`, the stage runs and finds nothing;
+/// - outside git, where every hub is judged, the same tree gives five findings: the dead link and the stale map of `tools`, the tool's missing hub, the file with no doc text, and the hub that no link reaches.
+#[test]
+fn a_change_judges_nothing_of_a_hub_outside_the_hubs_above_its_paths() {
+    let faulty = || {
+        let mut fake = Fake::clean()
+            .with_file("/r/tools/xtask/src/lib.rs", "pub mod stage;\n")
+            .with_file("/r/tools/xtask/src/map/AGENTS.md", "The map lint.\n");
+        fake.files
+            .retain(|(path, _)| path != Path::new("/r/tools/xtask/AGENTS.md"));
+        fake
+    };
+
+    let changed = run(
+        "verify --fast",
+        &faulty().in_git("M\0crates/AGENTS.md\0", ""),
+    );
+    let whole = run("verify --fast", &faulty());
+
+    assert_eq!(changed.out, Vec::<String>::new());
+    assert!(note(&changed.err).is_some_and(|line| line.starts_with("note: `guides` ran in")));
+    assert_eq!(
+        heads(&whole.out),
+        [
+            "[GUIDE-001] tools/AGENTS.md:6",
+            "[GUIDE-003] tools/AGENTS.md:6",
+            "[GUIDE-003] tools/xtask/AGENTS.md:1",
+            "[GUIDE-003] tools/xtask/src/lib.rs:1",
+            "[GUIDE-001] tools/xtask/src/map/AGENTS.md:1",
+        ]
+    );
+}
+
+/// A change that touches no hub asks git for nothing of the base.
+///
+/// Scenario: in git, the one changed path is the map, which wakes the stage and is no hub.
+///
+/// Expected behavior:
+/// - the stage runs and finds nothing;
+/// - git is asked for no tree and no file of the base.
+#[test]
+fn a_change_that_touches_no_hub_asks_git_for_nothing_of_the_base() {
+    let fake = Fake::clean().in_git("M\0crates/map.toml\0", "");
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(run.out, Vec::<String>::new());
+    assert!(note(&run.err).is_some_and(|line| line.starts_with("note: `guides` ran in")));
+    assert!(!fake.ran("git ls-tree") && !fake.ran("git show"));
+}
+
 /// A deleted file wakes the stage for the hubs above it, which may name it.
 ///
 /// Scenario: line 11 of the hub of `tools` names `xtask/old.md` in a code span. In git, the one changed path is that file, deleted; then the same file, changed and still there.
@@ -174,6 +230,7 @@ fn a_deleted_file_wakes_the_stage_for_the_hubs_above_it() {
 ///
 /// Expected behavior:
 /// - grown from a shorter text, and new, the hub is one finding that names the 593 tokens and the 588;
+/// - for the new hub git is asked for no text: it lists none, and a `git show` of a path that the base lacks would fail;
 /// - with as many characters at the base it is not grown, and gives nothing;
 /// - grown to 588 tokens exactly, it gives nothing.
 #[test]
@@ -183,12 +240,20 @@ fn a_hub_is_grown_when_it_holds_more_than_at_the_base_or_the_base_holds_none() {
 
     let longer = run("verify --fast", &grown(593, listed, short));
     let same = run("verify --fast", &grown(593, listed, &tools_hub(593)));
-    let new = run("verify --fast", &grown(593, "", ""));
+    let absent = Answer::Exits(
+        128,
+        String::new(),
+        "fatal: path 'tools/AGENTS.md' does not exist in '0123456789ab'\n".to_owned(),
+    );
+    let unlisted = grown(593, "", "").answering("git show", absent);
+    let new = run("verify --fast", &unlisted);
     let at = run("verify --fast", &grown(588, listed, short));
 
     assert_eq!(longer.out, [GROWN]);
     assert_eq!(same.out, Vec::<String>::new());
     assert_eq!(new.out, [GROWN]);
+    assert_eq!(new.exit, Exit::Findings);
+    assert!(unlisted.ran("git ls-tree") && !unlisted.ran("git show"));
     assert_eq!(at.out, Vec::<String>::new());
 }
 

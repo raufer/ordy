@@ -22,9 +22,24 @@ pub(crate) struct Stub {
 
 /// The context of a tree at `/r` whose one crate is the tool.
 pub(crate) fn context() -> Context {
-    let metadata = r#"{"packages":[{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml"}],
-        "workspace_root":"/r","target_directory":"/r/target","version":1}"#;
-    Context::from_metadata(metadata, "cargo").unwrap_or_else(|why| panic!("{why}"))
+    context_with(&[])
+}
+
+/// The context of a tree at `/r` that holds the tool and each crate of
+/// `folders`, named for its last folder.
+pub(crate) fn context_with(folders: &[&str]) -> Context {
+    let crates: String = folders
+        .iter()
+        .map(|folder| {
+            let word = folder.rsplit('/').next().unwrap_or(folder);
+            format!(r#",{{"name":"importa-{word}","manifest_path":"/r/{folder}/Cargo.toml"}}"#)
+        })
+        .collect();
+    let metadata = format!(
+        r#"{{"packages":[{{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml"}}{crates}],
+        "workspace_root":"/r","target_directory":"/r/target","version":1}}"#
+    );
+    Context::from_metadata(&metadata, "cargo").unwrap_or_else(|why| panic!("{why}"))
 }
 
 impl System for Stub {

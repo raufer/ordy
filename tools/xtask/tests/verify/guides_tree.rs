@@ -7,7 +7,7 @@ use std::path::Path;
 
 use xtask::stages::guides::markdown;
 
-use crate::fake::{Fake, heads, run};
+use crate::fake::{Fake, exits, heads, metadata, run};
 
 const BEGIN: &str = "<!-- begin generated map -->";
 const END: &str = "<!-- end generated map -->";
@@ -61,6 +61,41 @@ fn the_walk_leaves_out_the_build_output_and_the_folders_it_never_enters() {
     );
 }
 
+/// The build output is left out wherever cargo puts it.
+///
+/// Scenario: cargo says that the target directory is `out`, a folder at the top; a hub stands in it, and one in a folder below it. Then cargo says `target`, as usual, and the same two hubs stand in `out`.
+///
+/// Expected behavior:
+/// - where `out` is the build output, neither hub is read, and the run finds nothing;
+/// - where it is a folder like any other, each of the two hubs is found: no hub is owed there, and no link reaches it.
+#[test]
+fn the_build_output_is_left_out_wherever_cargo_puts_it() {
+    let with_hubs = || {
+        Fake::clean()
+            .with_file("/r/out/AGENTS.md", "A hub.\n")
+            .with_file("/r/out/doc/AGENTS.md", "A hub.\n")
+    };
+    let elsewhere = metadata("0.13.6").replace(
+        r#""target_directory":"/r/target""#,
+        r#""target_directory":"/r/out""#,
+    );
+    let built_there = with_hubs().answering("cargo metadata", exits(0, &elsewhere));
+
+    let left_out = run("verify --fast", &built_there);
+    let read = run("verify --fast", &with_hubs());
+
+    assert_eq!(left_out.out, Vec::<String>::new());
+    assert_eq!(
+        heads(&read.out),
+        [
+            "[GUIDE-001] out/AGENTS.md:1",
+            "[GUIDE-003] out/AGENTS.md:1",
+            "[GUIDE-001] out/doc/AGENTS.md:1",
+            "[GUIDE-003] out/doc/AGENTS.md:1",
+        ]
+    );
+}
+
 /// A link may lead to a file or a folder that the walk does not enter, and to the top.
 ///
 /// Scenario: the hub of `tools` links a file of `.cargo`, a folder of `.github`, the top of the repository, and a file of `.cargo` that does not exist. The fake holds the first file, and one file in the folder.
@@ -90,12 +125,13 @@ fn a_link_may_lead_to_a_file_or_a_folder_that_the_walk_does_not_enter() {
 
 /// A crate's own line comes from `src/lib.rs`, or else from `src/main.rs`, and a crate with neither, or with no doc text, is a finding at the file.
 ///
-/// Scenario: the tool's hub opens with "The tool.". The tool's `src/lib.rs` gives that line; then it is gone and `src/main.rs` gives it; then both give a line, and only `src/main.rs` gives the hub's; then neither file is there; then `src/lib.rs` holds no doc text.
+/// Scenario: the tool's hub opens with "The tool.". The tool's `src/lib.rs` gives that line; then it is gone and `src/main.rs` gives it; then both give a line, and only `src/main.rs` gives the hub's; then neither file is there; then `src/lib.rs` holds no doc text; last, a file `tools/xtask.rs` with a doc line of its own stands beside the crate's folder.
 ///
 /// Expected behavior:
 /// - from `src/lib.rs`, and from `src/main.rs` alone, the hub's line is current: nothing;
 /// - with both, `src/lib.rs` is read: the hub's first line is a finding that names it;
-/// - with neither, and with no doc text, one finding at `src/lib.rs`, line 1, which names the hub that takes its line from it.
+/// - with neither, and with no doc text, one finding at `src/lib.rs`, line 1, which names the hub that takes its line from it;
+/// - a file beside the crate's folder that bears its name gives it no line: that is where a folder inside a crate takes its own.
 #[test]
 fn a_crate_s_own_line_comes_from_its_library_or_else_its_program() {
     let library = "/r/tools/xtask/src/lib.rs";
@@ -128,6 +164,8 @@ fn a_crate_s_own_line_comes_from_its_library_or_else_its_program() {
     assert_eq!(about(&without(), "tools/xtask/src/lib.rs"), [no_line]);
     let undocumented = Fake::clean().with_file(library, "pub mod stage;\n");
     assert_eq!(about(&undocumented, "tools/xtask/src/lib.rs"), [no_line]);
+    let beside = Fake::clean().with_file("/r/tools/xtask.rs", "//! Something else.\n");
+    assert_eq!(run("verify --fast", &beside).out, Vec::<String>::new());
 }
 
 /// The own line of a folder inside a crate comes from its `mod.rs`, or else from the file beside it of its name; with neither, its hub's first line is written by hand.
@@ -181,6 +219,31 @@ fn the_own_line_of_a_folder_inside_a_crate_comes_from_its_mod_file() {
         stale("map/mod.rs")
     );
     assert_eq!(inside(&[]), Vec::<String>::new());
+}
+
+/// A code name resolves in the Rust sources of its crate, and nowhere else.
+///
+/// Scenario: line 11 of the hub of `tools` names `xtask::held`. A Rust file under the tool's `src/` defines a function `held`; then a page under `src/` holds the same line, and no Rust file; then a test of the tool does.
+///
+/// Expected behavior:
+/// - defined in a Rust source of the crate, the name resolves;
+/// - held by a page under `src/`, or by a file outside `src/`, it is one finding at line 11, which names the crate's sources and the item.
+#[test]
+fn a_code_name_resolves_in_the_rust_sources_of_its_crate_and_nowhere_else() {
+    let hub = tools_hub("- `xtask::held`\n");
+    let holding = |path: &str| {
+        let fake = Fake::clean()
+            .with_file("/r/tools/AGENTS.md", &hub)
+            .with_file(path, "pub fn held() {}\n");
+        run("verify --fast", &fake).out
+    };
+    let unresolved = [
+        "[GUIDE-001] tools/AGENTS.md:11: The code name `xtask::held` names nothing: no source of `tools/xtask/src/` defines `held`. — fix: Name the item as the code spells it, or remove the line when the thing is gone.",
+    ];
+
+    assert_eq!(holding("/r/tools/xtask/src/held.rs"), Vec::<String>::new());
+    assert_eq!(holding("/r/tools/xtask/src/held.md"), unresolved);
+    assert_eq!(holding("/r/tools/xtask/tests/held.rs"), unresolved);
 }
 
 /// A lint id resolves when a source of the tool, `clippy.toml` or the root `Cargo.toml` names it, and nowhere else.

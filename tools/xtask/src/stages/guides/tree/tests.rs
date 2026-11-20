@@ -4,7 +4,8 @@
 
 use super::{Source, Tree, first_doc_paragraph, hub_folder, hub_path};
 use crate::stages::guides::class::Class;
-use crate::stages::guides::stub::{Stub, context};
+use crate::stages::guides::stub::{Stub, context, context_with};
+use std::collections::BTreeMap;
 
 fn tree() -> Tree {
     let mut tree = Tree {
@@ -200,4 +201,91 @@ fn a_source_names_where_its_line_comes_from() {
     let says = Source::Says("The programs.".to_owned());
     assert_eq!(says.line(), Some("The programs."));
     assert_eq!(says.named(), "its `says` line in `crates/map.toml`");
+}
+
+/// A map of two rows, two contexts and two layers, which the map's reader takes whole.
+const SMALL_MAP: &str = "rows = [\"hosts\", \"contexts\"]\ncontexts = [\"engine\", \"session\"]\nlayers = [\"application\", \"domain\"]\n\n[row.hosts]\nsays = \"The programs.\"\nholds = \"crates\"\nmay_depend_on = [\"contexts\"]\n\n[row.contexts]\nsays = \"The contexts.\"\nholds = \"contexts\"\nmay_depend_on = []\n\n[context.engine]\nsays = \"The engine.\"\nmay_depend_on = []\n\n[context.session]\nsays = \"The session's.\"\nmay_depend_on = []\n\n[layer.application]\nsays = \"What applies.\"\nmay_depend_on = [\"domain\"]\n\n[layer.domain]\nsays = \"The core.\"\nmay_depend_on = []\n";
+
+/// The map gives its line and its place to each row, to each context of the row that holds them, and to each layer of each context, and to no folder of another row.
+///
+/// Scenario: a map of the rows `hosts` and `contexts`, the contexts `engine` and `session`, and the layers `application` and `domain`. The workspace holds the tool and two hosts, one of them named `session`, as a context is; no file of a crate is on disk.
+///
+/// Expected behavior:
+/// - each row, each context under `crates/contexts`, and each layer of each context has the `says` line of its section;
+/// - each has its place in its own list: the rows 0 and 1, the contexts 0 and 1, the layers 0 and 1 in each context;
+/// - nothing under `crates/hosts` has a line or a place from the map: the host named `session` has its crate's source, a file with no line, and no place in a list.
+#[test]
+fn the_map_gives_each_row_context_and_layer_its_line_and_its_place() {
+    let stub = Stub {
+        files: vec![("crates/map.toml", SMALL_MAP)],
+        ..Stub::default()
+    };
+    let context = context_with(&["crates/hosts/session", "crates/hosts/alpha"]);
+
+    let tree = Tree::read(&context, &stub).unwrap_or_else(|failed| panic!("{failed}"));
+
+    let says = |line: &str| Source::Says(line.to_owned());
+    let unread = |home: &str| Source::Doc {
+        file: format!("{home}/src/lib.rs"),
+        line: None,
+    };
+    let sources: BTreeMap<String, Source> = [
+        ("crates/contexts", says("The contexts.")),
+        ("crates/contexts/engine", says("The engine.")),
+        ("crates/contexts/engine/application", says("What applies.")),
+        ("crates/contexts/engine/domain", says("The core.")),
+        ("crates/contexts/session", says("The session's.")),
+        ("crates/contexts/session/application", says("What applies.")),
+        ("crates/contexts/session/domain", says("The core.")),
+        ("crates/hosts", says("The programs.")),
+        ("crates/hosts/alpha", unread("crates/hosts/alpha")),
+        ("crates/hosts/session", unread("crates/hosts/session")),
+        ("tools/xtask", unread("tools/xtask")),
+    ]
+    .into_iter()
+    .map(|(folder, source)| (folder.to_owned(), source))
+    .collect();
+    let rank: BTreeMap<String, usize> = [
+        ("crates/contexts", 1),
+        ("crates/contexts/engine", 0),
+        ("crates/contexts/engine/application", 0),
+        ("crates/contexts/engine/domain", 1),
+        ("crates/contexts/session", 1),
+        ("crates/contexts/session/application", 0),
+        ("crates/contexts/session/domain", 1),
+        ("crates/hosts", 0),
+    ]
+    .into_iter()
+    .map(|(folder, place)| (folder.to_owned(), place))
+    .collect();
+    assert_eq!(tree.sources, sources);
+    assert_eq!(tree.rank, rank);
+    assert_eq!(
+        tree.children("crates/hosts"),
+        ["crates/hosts/alpha", "crates/hosts/session"]
+    );
+}
+
+/// A path that the walk met exists without asking the machine again, with a folder's `/` or without, and the top always does.
+///
+/// Scenario: the walk met `docs/spec` and `docs/spec/output.md`; the machine holds no file, so that it can read and list nothing.
+///
+/// Expected behavior:
+/// - the file, the folder, and the folder written with its `/` exist;
+/// - the top exists, written as nothing or as `/`;
+/// - a path that the walk did not meet, and that the machine cannot read or list, does not.
+#[test]
+fn a_path_that_the_walk_met_exists_and_the_top_always_does() {
+    let mut tree = Tree::default();
+    for entry in ["docs", "docs/spec", "docs/spec/output.md"] {
+        tree.entries.insert(entry.to_owned());
+    }
+    let exists = |path: &str| tree.exists(&context(), &Stub::default(), path);
+
+    for path in ["docs/spec/output.md", "docs/spec", "docs/spec/", "", "/"] {
+        assert!(exists(path), "{path}");
+    }
+    for path in ["docs/spec/gone.md", "docs/gone/", "spec"] {
+        assert!(!exists(path), "{path}");
+    }
 }

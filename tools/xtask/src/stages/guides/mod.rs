@@ -156,13 +156,13 @@ impl Scope {
 }
 
 /// Returns whether a changed path can change the stage's verdict; `home`
-/// is the tool's folder.
+/// is the tool's folder. The root manifest is one of the files that hold a
+/// lint.
 #[must_use]
 pub fn watched(changed: &Changed, home: &str) -> bool {
     let path = changed.path.as_str();
     changed.deleted
         || hub_folder(path).is_some()
-        || path == "Cargo.toml"
         || path.ends_with("/Cargo.toml")
         || path == table::PATH
         || claims::LINT_FILES.contains(&path)

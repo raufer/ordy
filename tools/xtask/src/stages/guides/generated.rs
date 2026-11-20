@@ -372,6 +372,44 @@ mod tests {
         );
     }
 
+    /// The generator writes no map where a folder holds no part, no hub that has no class, and no line taken from a hub that opens with an empty line.
+    ///
+    /// Scenario: the hub of `formats`, whose folder holds no part, carries markers with a line written by hand between them. A hub with no class stands in `docs/spec`, and a line is given for its folder all the same. The hub of `tools` opens with an empty line.
+    ///
+    /// Expected behavior:
+    /// - the hub of `formats` is not rewritten: its markers are a finding of `GUIDE-003`, and their lines stay;
+    /// - the hub with no class is not among the stale hubs, though its first line is not the line given;
+    /// - the root's map names `tools/` with its link and no line after it.
+    #[test]
+    fn the_generator_writes_no_empty_map_no_hub_without_a_class_and_no_empty_line() {
+        let mut tree = tree();
+        tree.hubs.insert(
+            "crates/formats".to_owned(),
+            "The published language.\n\n## Map\n\n<!-- begin generated map -->\n- by hand\n<!-- end generated map -->\n".to_owned(),
+        );
+        tree.sources.insert(
+            "docs/spec".to_owned(),
+            Source::Says("The pages.".to_owned()),
+        );
+        tree.hubs
+            .insert("tools".to_owned(), "\nThe tools.\n".to_owned());
+
+        assert_eq!(regenerated(&tree, "crates/formats"), None);
+        assert_eq!(
+            regenerated(&tree, "docs/spec").as_deref(),
+            Some("The pages.\n")
+        );
+        let folders: Vec<String> = stale(&tree).into_iter().map(|(folder, _)| folder).collect();
+        assert_eq!(folders, ["", "crates/faces"]);
+        assert_eq!(
+            map(&tree, ""),
+            [
+                "- [`crates/`](crates/AGENTS.md): the Rust workspace: every crate.",
+                "- [`tools/`](tools/AGENTS.md)",
+            ]
+        );
+    }
+
     /// A first letter is made small only where it opens a word of small letters.
     ///
     /// Scenario: lines that open with a word, with a one-letter word, with capitals, with a capital and a digit, with a code span, and an empty line and a line of one letter.

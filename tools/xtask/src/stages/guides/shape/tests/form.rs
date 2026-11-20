@@ -180,12 +180,12 @@ fn a_hub_s_first_line_is_its_part_s_own_line() {
 
 /// A hub whose folder holds a part carries the generated map, under `## Map`, closed, and current.
 ///
-/// Scenario: the hub of `tools`, whose folder holds the tool, loses its markers; holds a line written by hand between them, after the right line and then in its place, and then holds no line; holds them under another section; and holds no closing marker. The program's hub, whose folder holds no part, gains the markers.
+/// Scenario: the hub of `tools`, whose folder holds the tool, loses its markers; holds a line written by hand between them, after the right line and then in its place, and then holds no line; holds them under the section before `## Map`, and then under the one after it; and holds no closing marker. The program's hub, whose folder holds no part, gains the markers.
 ///
 /// Expected behavior:
 /// - with no markers: one finding at `## Map`, which counts the one part;
 /// - with a line written by hand after the right one, with one in its place, and with no line: one finding at the first line that differs, the line written by hand or the closing marker, which counts what `gen` writes and what the hub holds;
-/// - outside `## Map`, never closed, and where the folder holds no part: one finding each at the opening marker.
+/// - before `## Map` and after it, never closed, and where the folder holds no part: one finding each at the opening marker.
 #[test]
 fn a_hub_s_map_is_generated_placed_closed_and_current() {
     let begin = "<!-- begin generated map -->";
@@ -227,6 +227,14 @@ fn a_hub_s_map_is_generated_placed_closed_and_current() {
         )),
         [
             "[GUIDE-003] tools/AGENTS.md:5: The generated map sits outside `## Map`. — fix: Move its markers under `## Map`, and run `cargo xtask gen`."
+        ]
+    );
+    assert_eq!(
+        tools(format!(
+            "The tools.\n\n## Map\n\n## Commands\n\n{begin}\n{line}\n{end}\n"
+        )),
+        [
+            "[GUIDE-003] tools/AGENTS.md:7: The generated map sits outside `## Map`. — fix: Move its markers under `## Map`, and run `cargo xtask gen`."
         ]
     );
     assert_eq!(

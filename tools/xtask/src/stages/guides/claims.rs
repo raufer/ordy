@@ -224,11 +224,7 @@ fn link(folder: &str, target: &str) -> Option<String> {
 /// mean, nearest first; empty when the span claims no path.
 fn claimed(tree: &Tree, folder: &str, span: &str) -> Vec<String> {
     let token = span.trim().trim_end_matches(['.', ',', ';', ':']);
-    if token.is_empty()
-        || token.starts_with(['-', '/', '~'])
-        || token.starts_with("http")
-        || token.contains(NOT_IN_A_PATH)
-    {
+    if token.is_empty() || token.starts_with(['-', '/', '~']) || token.contains(NOT_IN_A_PATH) {
         return Vec::new();
     }
     if token.starts_with("./") || token.starts_with("../") {

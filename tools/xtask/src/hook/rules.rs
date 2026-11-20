@@ -128,8 +128,12 @@ fn written(hubs: &[Hub], chosen: &BTreeSet<(usize, usize)>, left_out: usize) -> 
 
 #[cfg(test)]
 mod tests {
-    use super::{ALLOWANCE, Hub, OPENING, clauses, restate};
+    use super::{ALLOWANCE, Hub, clauses, restate};
 
+    /// The line that opens the restated rules, written out.
+    const OPENING: &str = "The rules that the changed files are due, each by the clause that opens it; the hub named above a rule holds the rest.";
+
+    /// A hub at `path`, with `clauses` as the rules it holds.
     fn hub(path: &str, clauses: &[&str]) -> Hub {
         Hub {
             path: path.to_owned(),

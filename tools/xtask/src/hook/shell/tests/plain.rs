@@ -2,7 +2,7 @@
 //! Which lines are judged at all: the test that the shim makes too.
 
 use super::{forced, on_topic, refused};
-use crate::hook::shell::plain::{BLANKS, BREAKS, PROGRAMS, judged, needed};
+use crate::hook::shell::plain::{BLANKS, BREAKS, PROGRAMS, judged};
 use crate::hook::shell::{Refusal, judge};
 
 /// Every refused line is judged, plain and as the harness quotes it.
@@ -25,19 +25,22 @@ fn every_refused_line_is_judged() {
     }
 }
 
-/// A line that names no program, or holds no word that a refusal needs, is
-/// not judged, and goes ahead.
+/// A line that does not hold all that one refusal needs is not judged, and
+/// goes ahead.
 ///
 /// Scenario: lines with no program of the three; lines of git and of cargo
 /// with no needed word, the ones that mend a tree among them (staging, a
 /// commit, a commit with its message in a file, a stash, a build,
-/// `verify --fast`); and lines that hold `xtask` only as part of a path.
+/// `verify --fast`); lines that hold `xtask` only as part of a path; and
+/// lines that hold a needed word for another program: `-n` for `tail`,
+/// `head`, `sed` and `git grep`, `test` in the message of a commit, and
+/// `push` beside cargo.
 ///
 /// Expected behavior:
 /// - none of them is judged;
 /// - each goes ahead, with no branch known.
 #[test]
-fn a_line_with_no_program_or_no_needed_word_is_not_judged() {
+fn a_line_that_holds_less_than_one_refusal_needs_is_not_judged() {
     for line in [
         "ls -la",
         "rustc --version",
@@ -47,14 +50,21 @@ fn a_line_with_no_program_or_no_needed_word_is_not_judged() {
         "git commit -m 'a message'",
         "git commit -am 'mend the tool'",
         "git commit -F .git/message.txt",
+        "git commit -m 'test(xtask): the tests of the tool'",
         "git stash",
         "git diff -- tools/xtask",
         "git log --oneline",
+        "git log --oneline | head -n 5",
+        "git grep -n judged",
+        "git show HEAD:Cargo.toml | sed -n 1,5p",
         "cargo build -p xtask",
+        "cargo build -p xtask 2>&1 | tail -n 20",
         "cargo xtask verify --fast",
+        "cargo xtask verify --fast 2>&1 | tail -n 5",
         "cargo xtask verify --tests",
         "cargo fmt --all",
         "cargo xtask gen --all",
+        "cargo run -p xtask -- doctor; echo push",
         "cat tools/xtask/src/lib.rs",
         "ls tools/xtask/src",
         "sh .claude/hooks/hook.sh build",
@@ -126,9 +136,10 @@ fn the_text_is_cut_at_each_blank_and_each_other_character() {
 /// A program is named alone or as the last part of a path, in any case of
 /// letters, and never by a part of a path that is not the last.
 ///
-/// Scenario: each of the three programs, with the word `push` beside it:
-/// alone, behind a path, in capitals, as a folder of a path, and as the
-/// start of a longer word.
+/// Scenario: each of the three programs, with the words that a refusal of
+/// it needs after it (`push` for git, `test` for cargo, `verify --all` for
+/// xtask): alone, behind a path, in capitals, as a folder of a path, and as
+/// the start of a longer word.
 ///
 /// Expected behavior:
 /// - the list holds the three written here;
@@ -137,59 +148,88 @@ fn the_text_is_cut_at_each_blank_and_each_other_character() {
 fn a_program_is_named_alone_or_as_the_last_part_of_a_path() {
     let programs = ["git", "cargo", "xtask"];
     assert_eq!(PROGRAMS, programs);
-    for program in programs {
-        assert!(judged(&format!("{program} push")), "{program}");
-        assert!(judged(&format!("/usr/bin/{program} push")), "{program}");
+    for (program, rest) in [
+        ("git", "push"),
+        ("cargo", "test"),
+        ("xtask", "verify --all"),
+    ] {
+        assert!(judged(&format!("{program} {rest}")), "{program}");
+        assert!(judged(&format!("/usr/bin/{program} {rest}")), "{program}");
         assert!(
-            judged(&format!("{} push", program.to_uppercase())),
+            judged(&format!("{} {rest}", program.to_uppercase())),
             "{program}"
         );
         assert!(
-            !judged(&format!("ls tools/{program}/src push")),
+            !judged(&format!("ls tools/{program}/src {rest}")),
             "{program}"
         );
-        assert!(!judged(&format!("{program}s push")), "{program}");
+        assert!(!judged(&format!("{program}s {rest}")), "{program}");
     }
 }
 
-/// A refusal needs one of six kinds of word, or `verify` and `--all`
-/// together.
+/// A line is judged when its words hold all that one refusal needs, and
+/// not when they hold a part of it.
 ///
-/// Scenario: each word that a refusal needs, and beside each a word that is
-/// close to it and that none needs; then lines of cargo that hold `verify`
-/// and `--all` together, and each alone.
+/// Scenario: for each of the five refusals, a line that holds all of its
+/// words, in the order a person writes them and in another; then the same
+/// words with one left out, with one replaced by a word close to it, and
+/// with the program of another refusal.
 ///
 /// Expected behavior:
-/// - `push`, `test`, `t` and `nextest` are needed, and so are `--no-v` and
-///   longer, and one dash with an `n` among its letters;
-/// - `pushed`, `tests`, `--tests`, `--all`, `--no-`, `-m`, `--name` and `n`
-///   are not;
-/// - a line of cargo with `verify` and `--all` is judged, in either order,
-///   and one with only one of the two is not.
+/// - git with `push` is judged, and neither `pushed` nor cargo with `push`;
+/// - git with `--no-v` or longer is judged, and not with `--no-` or
+///   `--no-edit`;
+/// - git with `commit` and `-n`, `-an` or `-nm` is judged, and not with
+///   `-m`, with `--name`, with `n`, nor with `-n` and no `commit`;
+/// - cargo with `test`, `t` or `nextest` is judged, and not with `tests`
+///   or `--tests`, nor git or xtask with `test`;
+/// - cargo or xtask with `verify` and `--all` is judged, in either order,
+///   and not with one of the two, nor git with both.
 #[test]
-fn a_refusal_needs_one_of_six_kinds_of_word_or_verify_and_all() {
-    for word in [
-        "push",
-        "test",
-        "t",
-        "nextest",
-        "--no-v",
-        "--no-verify",
-        "-n",
-        "-an",
-        "-nm",
+fn a_line_is_judged_when_it_holds_all_that_one_refusal_needs() {
+    for line in [
+        "git push",
+        "push git",
+        "git merge --no-v topic",
+        "git commit --no-verify",
+        "git commit -n",
+        "git commit -an",
+        "git -nm commit",
+        "cargo test",
+        "cargo t",
+        "cargo nextest",
+        "test cargo",
+        "cargo xtask verify --all",
+        "cargo xtask --all verify",
+        "xtask verify --all",
+        "cargo run verify --all",
     ] {
-        assert!(needed(word), "{word}");
+        assert!(judged(line), "{line}");
     }
-    for word in [
-        "pushed", "tests", "--tests", "--all", "--no-", "-m", "--name", "n",
+    for line in [
+        "git pushed",
+        "cargo push",
+        "xtask push",
+        "git commit --no-",
+        "git commit --no-edit",
+        "git commit -m x",
+        "git commit --name x",
+        "git commit n",
+        "git log -n 3",
+        "git status | tail -n 3",
+        "cargo tests",
+        "cargo check --tests",
+        "git test",
+        "git t",
+        "xtask test",
+        "xtask nextest",
+        "cargo xtask verify --fast",
+        "cargo fmt --all",
+        "git verify --all",
+        "git commit --all",
     ] {
-        assert!(!needed(word), "{word}");
+        assert!(!judged(line), "{line}");
     }
-    assert!(judged("cargo xtask verify --all"));
-    assert!(judged("cargo xtask --all verify"));
-    assert!(!judged("cargo xtask verify --fast"));
-    assert!(!judged("cargo fmt --all"));
 }
 
 /// A line that names `hookspath` is judged, whatever else it holds.

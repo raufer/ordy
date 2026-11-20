@@ -11,9 +11,9 @@
 //! | a forced push | `git push` with `-f`, `--force`, `--force-with-lease`, `--force-if-includes`, `--mirror` or a `+` before a branch |
 //!
 //! A long option of git is read by any prefix that git would take for it,
-//! `--no-verif` as `--no-verify`. A command is judged when its text names a
-//! program and holds a word that a refusal needs ([`judged`]); the shim makes
-//! the same test before it starts this program, so a line that fails it is
+//! `--no-verif` as `--no-verify`. A command is judged when its text holds
+//! all the words that one refusal needs ([`judged`]); the shim makes the
+//! same test before it starts this program, so a line that fails it is
 //! passed there. The program of a command is its first word after the
 //! variables set for it, or after one of [`WRAPPERS`] the first word that
 //! names a judged program. The script given to a shell with `-c`, or fed to

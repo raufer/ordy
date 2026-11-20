@@ -13,6 +13,7 @@ fn read(text: &str) -> Vec<Vec<String>> {
     whole(text).into_iter().map(|simple| simple.words).collect()
 }
 
+/// One command's words, as the reader gives them.
 fn command(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| (*word).to_owned()).collect()
 }

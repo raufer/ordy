@@ -246,10 +246,10 @@ mod tests {
     /// - a flag given to a command that does not take it is refused by the command and the flag, as in `` `doctor` takes no argument `--fast`. ``;
     /// - `--format` with nothing after it is refused with `` `--format` is given no format. ``, and `--base` with nothing or with another flag after it with `` `--base` is given no commit. ``;
     /// - `verify --format yaml` is refused with `` `--format yaml` names no format. ``, `frob` with `` `frob` names no command of `cargo xtask`. ``, and no word at all with `The command line names no command.`;
-    /// - the fix of each of the thirteen is the usage, whole: the three commands, each with its options.
+    /// - the fix of each of the thirteen is the usage, whole: the four commands, each with its options.
     #[test]
     fn a_line_that_cannot_be_read_is_refused_with_the_usage() {
-        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]` or `cargo xtask doctor [--format text|json|github]`.";
+        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]` or `cargo xtask hook stop|shell|edit|start --host claude`.";
         let refusal =
             |line: &str| parse(&words(line)).map_err(|refused| (refused.message, refused.fix));
         let with = |message: &str| Err((message.to_owned(), usage.to_owned()));

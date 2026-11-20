@@ -10,7 +10,7 @@ mod git;
 mod plain;
 mod push;
 
-use super::{HOOKS, Refusal, judge};
+use super::{Refusal, judge};
 
 /// What the guard answers for `command` with the branch `topic` checked out.
 fn on_topic(command: &str) -> Option<Refusal> {
@@ -67,9 +67,7 @@ fn each_refusal_says_what_to_run_instead() {
     );
     assert_eq!(
         Refusal::MovedHooks.says(),
-        format!(
-            "The command moves `core.hooksPath`, and git would then run no hook of this repository. Run the git command without it; the one value this repository sets is `git config core.hooksPath {HOOKS}`."
-        )
+        "The command moves `core.hooksPath`, and git would then run no hook of this repository. Run the git command without it; the one value this repository sets is `git config core.hooksPath tools/xtask/hooks`."
     );
     assert_eq!(
         Refusal::PushToMain.says(),

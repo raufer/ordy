@@ -8,13 +8,14 @@ use crate::hook::shim::{Scratch, first_stop, second_stop, shell_call, write_call
 
 /// A call that the guard would pass starts no program.
 ///
-/// Scenario: with nothing at all on `PATH`: fourteen lines that the guard
+/// Scenario: with nothing at all on `PATH`: eighteen lines that the guard
 /// does not judge, the ones that mend a tree among them (staging, a commit
-/// with its message on the line and one with its message in a file, a
-/// stash, a read of the tool's sources, a build, the formatter,
-/// `verify --fast`, the shim's own build); a write under each of the four
-/// modes that count as attended; and a stop that the harness marks as
-/// already continued.
+/// with its message on the line, one whose message holds `test` and one
+/// with its message in a file, a stash, a read of the tool's sources, a
+/// build alone and with `| tail -n 20` after it, the formatter,
+/// `verify --fast` alone and with `| tail -n 5`, `git log | head -n 5`, the
+/// shim's own build); a write under each of the four modes that count as
+/// attended; and a stop that the harness marks as already continued.
 ///
 /// Expected behavior:
 /// - each run exits 0;
@@ -29,13 +30,17 @@ fn a_call_that_the_guard_would_pass_starts_no_program() {
         "git add -A",
         "git commit -m 'mend the tool'",
         "git commit -F .git/message.txt",
+        "git commit -m 'test(xtask): the tests of the tool'",
         "git stash",
         "git diff -- tools/xtask",
+        "git log --oneline | head -n 5",
         "cat tools/xtask/src/lib.rs",
         "ls tools/xtask/src",
         "cargo build -p xtask",
+        "cargo build -p xtask 2>&1 | tail -n 20",
         "cargo fmt --all",
         "cargo xtask verify --fast",
+        "cargo xtask verify --fast 2>&1 | tail -n 5",
         "sh .claude/hooks/hook.sh build",
         "echo \"a\\\\b $HOME 'quoted' \\n\"",
     ]
@@ -78,7 +83,7 @@ fn started_for(name: &str, lines: &[&str]) -> std::io::Result<Vec<(bool, bool)>>
 ///
 /// Scenario: thirteen lines that the tool's own test judges, each written
 /// plainly: a push by four spellings of git, a commit that skips the hooks
-/// by three, a commit whose message holds the word `test`, a run of every
+/// by three, a commit whose message holds the word `push`, a run of every
 /// test by three, and `verify --all` by two.
 ///
 /// Expected behavior:
@@ -94,7 +99,7 @@ fn the_shim_starts_the_program_for_a_line_that_the_tool_judges() {
         "git commit -n -m x",
         "git commit -anm x",
         "git commit --no-verif -m x",
-        "git commit -m 'test(xtask): the lines that mend a tree'",
+        "git commit -m 'fix(xtask): a push that names no branch'",
         "cargo test",
         "cargo t",
         "cargo nextest r",
@@ -141,14 +146,16 @@ fn the_shim_takes_a_line_plain_before_it_tests_it() {
 
 /// The shim starts no program for a line that the tool does not judge.
 ///
-/// Scenario: seventeen lines that the tool's own test does not judge: lines
-/// with no program of the three, lines of git and of cargo with no word
-/// that a refusal needs, a commit with its message in a file among them,
-/// lines that name a program only inside a path or a longer word, and a
-/// line whose backslashes are themselves escaped.
+/// Scenario: 23 lines that the tool's own test does not judge: lines with
+/// no program of the three; lines of git and of cargo with no word that a
+/// refusal needs, a commit with its message in a file among them; lines
+/// that hold a needed word for another program (`-n` for `head`, `tail`
+/// and `git grep`, `test` in the message of a commit, `push` beside cargo,
+/// `test` beside git); lines that name a program only inside a path or a
+/// longer word; and a line whose backslashes are themselves escaped.
 ///
 /// Expected behavior:
-/// - the tool's own test judges none of the seventeen;
+/// - the tool's own test judges none of the 23;
 /// - each run exits 0, and the stand-in for the tool was not started.
 #[test]
 fn the_shim_starts_no_program_for_a_line_that_the_tool_does_not_judge() {
@@ -158,8 +165,14 @@ fn the_shim_starts_no_program_for_a_line_that_the_tool_does_not_judge() {
         "git commit -m 'a message'",
         "git commit -m \"it's a \\\"quoted\\\" word\"",
         "git commit -F .git/message.txt",
+        "git commit -m 'test(xtask): the tests of the tool'",
         "git diff -- tools/xtask",
+        "git log --oneline | head -n 5",
+        "git grep -n judged",
+        "git test",
         "cargo build -p xtask",
+        "cargo build -p xtask 2>&1 | tail -n 20",
+        "cargo push",
         "cargo xtask verify --tests",
         "cat tools/xtask/src/lib.rs",
         "ls tools/git/src push",
@@ -174,7 +187,7 @@ fn the_shim_starts_no_program_for_a_line_that_the_tool_does_not_judge() {
     assert!(!lines.iter().any(|line| judged(line)));
 
     let started = started_for("not-judged", &lines).expect("the shim runs");
-    assert_eq!(started, [(true, false); 17]);
+    assert_eq!(started, [(true, false); 23]);
 }
 
 /// The shim runs no part of its input.

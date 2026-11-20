@@ -17,13 +17,13 @@
 # way of its build.
 #
 # No state leaves an agent unable to mend it. A line is refused here only when
-# the guard would judge it: it names `git`, `cargo` or `xtask` as a word and
-# holds a word that a refusal needs. So staging, a stash, a read of any file,
-# `cargo build`, `cargo fmt --all`, `cargo xtask verify --fast`,
-# `sh .claude/hooks/hook.sh build` and a commit start no program and pass,
-# with the program there or not. A commit whose message holds such a word,
-# as `test(xtask): …` does, is judged: with the program missing it passes
-# with its message in a file, `git commit -F <file>`, and the refusal says so.
+# the guard would judge it: its words hold all that one refusal needs, as
+# `judged` below says. So staging, a stash, a read of any file, `cargo build`,
+# `cargo fmt --all`, `cargo xtask verify --fast`, a line that ends in
+# `| tail -n 20`, `sh .claude/hooks/hook.sh build` and a commit start no
+# program and pass, with the program there or not. A commit whose message
+# holds `push` is judged: with the program missing it passes with its message
+# in a file, `git commit -F <file>`, and the refusal says so.
 #
 # The text of the input is only matched and handed on: no part of it is run.
 
@@ -112,12 +112,13 @@ plain() {
 
 # Whether the input is judged: the same test as `judged` of
 # `tools/xtask/src/hook/shell/plain.rs`. The plain text is cut into words at
-# blanks and at `;|&(){}` and at a backtick, `<`, `>`, `,`, `:` and `$`; it is
-# judged when one word names `git`, `cargo` or `xtask`, alone or as the last
-# part of a path and in any case of letters, and the words hold what a
-# refusal needs: `push`, `test`, `t`, `nextest`, a word that opens with
-# `--no-v`, one dash and then letters with an `n` among them, or `verify` and
-# `--all` together; or when the text names `hookspath` in any case of letters.
+# blanks and at `;|&(){}` and at a backtick, `<`, `>`, `,`, `:` and `$`. A
+# program is named by a word alone or as the last part of a path, in any case
+# of letters. The input is judged when its words hold all that one refusal
+# needs: `git` and `push`; `git` and a word that opens with `--no-v`; `git`,
+# `commit` and one dash and then letters with an `n` among them; `cargo` and
+# one of `test`, `t` and `nextest`; `cargo` or `xtask`, with `verify` and
+# `--all`; or when the text names `hookspath` in any case of letters.
 judged() {
   case $payload in
   *[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]*) return 0 ;;
@@ -129,24 +130,36 @@ judged() {
   set -- $plain
   set +f
   IFS=$blanks
-  names=no
-  needs=no
+  git=no
+  cargo=no
+  xtask=no
+  push=no
+  skip=no
+  commit=no
+  short=no
+  tests=no
   verify=no
   all=no
   for word; do
     case $word in
-    [Gg][Ii][Tt] | */[Gg][Ii][Tt]) names=yes ;;
-    [Cc][Aa][Rr][Gg][Oo] | */[Cc][Aa][Rr][Gg][Oo]) names=yes ;;
-    [Xx][Tt][Aa][Ss][Kk] | */[Xx][Tt][Aa][Ss][Kk]) names=yes ;;
-    esac
-    case $word in
-    push | test | t | nextest | --no-v* | -n* | -[!-]*n*) needs=yes ;;
+    [Gg][Ii][Tt] | */[Gg][Ii][Tt]) git=yes ;;
+    [Cc][Aa][Rr][Gg][Oo] | */[Cc][Aa][Rr][Gg][Oo]) cargo=yes ;;
+    [Xx][Tt][Aa][Ss][Kk] | */[Xx][Tt][Aa][Ss][Kk]) xtask=yes ;;
+    push) push=yes ;;
+    commit) commit=yes ;;
+    test | t | nextest) tests=yes ;;
     verify) verify=yes ;;
     --all) all=yes ;;
+    --no-v*) skip=yes ;;
+    -n* | -[!-]*n*) short=yes ;;
     esac
   done
-  [ "$verify$all" = yesyes ] && needs=yes
-  [ "$names" = yes ] && [ "$needs" = yes ]
+  [ "$git$push" = yesyes ] && return 0
+  [ "$git$skip" = yesyes ] && return 0
+  [ "$git$commit$short" = yesyesyes ] && return 0
+  [ "$cargo$tests" = yesyes ] && return 0
+  [ "$verify$all" = yesyes ] && [ "$cargo$xtask" != nono ] && return 0
+  return 1
 }
 
 # Tells the agent at a stop what the tool is not there to say, in the form
@@ -278,7 +291,7 @@ fi
 if [ ! -x "$program" ]; then
   behind
   missing="the repository's tool is not built for this checkout."
-  judges="A line is judged when it names \`git\`, \`cargo\` or \`xtask\` and holds \`push\`, \`test\`, \`t\`, \`nextest\`, \`verify\` with \`--all\`, a word that opens with \`--no-v\` or a short option with an \`n\`, or when it names \`hooksPath\`. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
+  judges="A line is judged when it holds \`git\` with \`push\`, with a word that opens with \`--no-v\`, or with \`commit\` and a short option that has an \`n\`; \`cargo\` with \`test\`, \`t\` or \`nextest\`; \`cargo\` or \`xtask\` with \`verify\` and \`--all\`; or \`hooksPath\`. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
   case $event in
   start)
     echo "The hooks of this repository cannot judge yet: $missing $state Until it is there, a stop says that \`verify\` did not run, and a line that the guard judges is refused. $judges"

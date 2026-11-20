@@ -5,11 +5,21 @@
 //!
 //! The text is taken plain: a backslash before a line feed joins the two
 //! lines, and every other backslash and every quote is taken off. It is then
-//! cut into words at [`BLANKS`] and at [`BREAKS`]. The line is judged when one
-//! word names a program ([`PROGRAMS`], alone or as the last part of a path,
-//! in any case of letters) and the words hold what a refusal needs: one
-//! word of [`needed`], or `verify` and `--all` together; or when the text
-//! names `hookspath`, in any case of letters.
+//! cut into words at [`BLANKS`] and at [`BREAKS`]. A program ([`PROGRAMS`]) is
+//! named by a word alone or as the last part of a path, in any case of
+//! letters. The line is judged when its words hold all that one refusal
+//! needs:
+//!
+//! - `git` and `push`;
+//! - `git` and a word that opens with `--no-v`;
+//! - `git`, `commit` and a short option with an `n`: one dash, then letters
+//!   with an `n` among them;
+//! - `cargo` and one of `test`, `t` and `nextest`;
+//! - `cargo` or `xtask`, with `verify` and `--all`;
+//!
+//! or when the text names `hookspath`, in any case of letters. So a line
+//! that holds `-n` for another program, as `tail -n 20` does, or `test` in
+//! the message of a commit, is not judged.
 
 /// The blanks at which the plain text is cut into words.
 pub const BLANKS: [char; 4] = [' ', '\t', '\n', '\r'];
@@ -22,14 +32,10 @@ pub const BREAKS: [char; 13] = [
 /// The programs that a judged line names.
 pub const PROGRAMS: [&str; 3] = ["git", "cargo", "xtask"];
 
-/// Returns whether `word` alone is one that a refusal needs: `push`; `test`,
-/// `t` and `nextest`; a word that opens with `--no-v`; or one dash and then
-/// letters with an `n` among them.
-#[must_use]
-pub fn needed(word: &str) -> bool {
-    matches!(word, "push" | "test" | "t" | "nextest")
-        || word.starts_with("--no-v")
-        || (word.starts_with('-') && !word.starts_with("--") && word.contains('n'))
+/// Whether `word` is a short option with an `n` among its letters, as `-n`
+/// and `-an` are.
+fn short_with_n(word: &str) -> bool {
+    word.starts_with('-') && !word.starts_with("--") && word.contains('n')
 }
 
 /// Returns whether `text` is judged: the test that the shim makes on the
@@ -45,14 +51,20 @@ pub fn judged(text: &str) -> bool {
         .chars()
         .filter(|character| !matches!(character, '\\' | '\'' | '"'))
         .collect();
-    let (mut names, mut needs, mut verify, mut all) = (false, false, false, false);
-    for word in plain.split(|character| BLANKS.contains(&character) || BREAKS.contains(&character))
-    {
-        let last = word.rsplit('/').next().unwrap_or(word).to_ascii_lowercase();
-        names = names || PROGRAMS.contains(&last.as_str());
-        needs = needs || needed(word);
-        verify = verify || word == "verify";
-        all = all || word == "--all";
-    }
-    names && (needs || (verify && all))
+    let words: Vec<&str> = plain
+        .split(|character| BLANKS.contains(&character) || BREAKS.contains(&character))
+        .collect();
+    let names = |program: &str| {
+        words.iter().any(|word| {
+            let last = word.rsplit('/').next().unwrap_or(word);
+            last.eq_ignore_ascii_case(program)
+        })
+    };
+    let holds = |wanted: &str| words.contains(&wanted);
+    let [git, cargo, xtask] = PROGRAMS.map(names);
+    let skips = words.iter().any(|word| word.starts_with("--no-v"))
+        || (holds("commit") && words.iter().any(|word| short_with_n(word)));
+    (git && (holds("push") || skips))
+        || (cargo && (holds("test") || holds("t") || holds("nextest")))
+        || ((cargo || xtask) && holds("verify") && holds("--all"))
 }

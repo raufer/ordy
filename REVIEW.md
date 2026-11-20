@@ -11,7 +11,7 @@ The change, the tree, git's history and the pull request: its description, its c
 Report a finding only when you can name the concrete input or state that goes wrong, and what happens then:
 
 - a wrong answer or a crash, on a path that input can reach;
-- a broken promise of a published format: an exit code, a field or the shape of a line that a reader relies on, such as those [`tools/AGENTS.md`](tools/AGENTS.md) states;
+- a broken promise of a published format: an exit code, a field or the shape of a line that a reader relies on, such as those [`tools/xtask/AGENTS.md`](tools/xtask/AGENTS.md) states;
 - an answer that depends on order: one input, two runs, two results;
 - a test that cannot fail: it asserts nothing, or it takes its expected value from the code it tests.
 

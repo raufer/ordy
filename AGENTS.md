@@ -17,6 +17,7 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 - **A hub keeps its order and its allowance:** a header, then `## Rules`, `## Map`, `## Language`, `## Commands`, `## Pointers`, each left out when it does not apply. No notes, no history, no dates. This file holds 100 lines and 1,200 tokens at most.
 - **Change this file in the change that adds or drops a member, or an invariant that is true of every file.**
 - **Dependencies run in one direction:** a crate depends only on what `crates/map.toml` gives its row and its layer, and a supplier's crate enters through one crate, so that a crate's folder says what it may know. Held by the stages `map` (`MAP-001` to `MAP-005`, `MAP-007`, `MAP-012`) and `deny` (`MAP-006`).
+- **Every crate, every folder between a crate and the top, and every member has a hub, and what a hub names resolves,** so that an agent reading down from the root meets true rules where it works. Held by the stage `guides`: GUIDE-001 for what a hub names, GUIDE-002 for its allowance, GUIDE-003 for its form and its generated lines.
 
 ## Map
 
@@ -38,7 +39,7 @@ uvx --from 'reuse[charset-normalizer]' reuse lint  # every file's licence
 
 ## Pointers
 
-- [The tool's contract](tools/AGENTS.md)
+- [The tool's contract](tools/xtask/AGENTS.md)
 - [What the project is, and how to run `verify`](README.md)
 - [What a review reports](REVIEW.md)
 - [How to send a change](CONTRIBUTING.md)

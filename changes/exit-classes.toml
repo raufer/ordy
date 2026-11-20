@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "added"
-breaks = false
-surfaces = ["exit-classes"]
-text = "A command exits with `0` when it ran, and with `1`, `2`, `3`, `4`, `6` or `7` when it is refused, by the class of the refusal's code."

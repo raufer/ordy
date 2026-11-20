@@ -2,67 +2,80 @@
 //! A change's file whole, and the faults of the file itself: its name, its
 //! first line, and a text that is not TOML or cannot be read.
 
-use super::{KEYS, PATH, but, faults, faults_at, table};
-use crate::changelog::form::{KINDS, LICENCE, Read, read, unread, well_named};
+use super::{KEYS, LINE, PATH, but, faults, faults_at};
+use crate::changelog::form::{Read, Said, file_name, read, unread, well_named};
 
-/// A file that has its form gives no finding, and names its surfaces.
+/// A file that has its form gives no finding, and says what its four keys
+/// hold.
 ///
 /// Scenario: a file named in lower-case words, with the licence line first
-/// and the four keys; then the same file with each of the six kinds, with
-/// `breaks` true, and with two surfaces.
+/// and the four keys, is read; then the same file with each of the six kinds
+/// that the page lists, with `breaks` true, and with two surfaces, the first
+/// at line 5 and the second at line 6.
 ///
 /// Expected behavior:
-/// - the first has no fault, and names `importa describe`;
-/// - each kind, and `breaks = true`, has no fault;
-/// - the file of two surfaces names both, in the order it lists them.
+/// - the first has no fault, and says `added`, `false`, the one surface
+///   `importa describe`, at line 4, and its text;
+/// - each of the six kinds has no fault, and is the kind that the file says;
+/// - `breaks = true` has no fault, and the file says `true`;
+/// - the file of two surfaces has no fault, and names both in the order it
+///   lists them, at lines 5 and 6.
 #[test]
-fn a_file_that_has_its_form_gives_no_finding_and_names_its_surfaces() {
-    let whole = read(PATH, &but("added", "added"), &table());
+fn a_file_that_has_its_form_gives_no_finding_and_says_what_its_four_keys_hold() {
+    let whole = read(PATH, &but("added", "added"));
 
     assert_eq!(
         whole,
         Read {
-            surfaces: vec!["importa describe".to_owned()],
+            said: Said {
+                kind: Some("added".to_owned()),
+                breaks: Some(false),
+                surfaces: vec!["importa describe".to_owned()],
+                text: Some("`importa describe` prints the command tree.".to_owned()),
+            },
+            lines: vec![4],
             faults: Vec::new(),
         }
     );
-    for kind in KINDS {
-        assert_eq!(faults(&but("added", kind)), [""; 0], "{kind}");
+    for kind in [
+        "added",
+        "changed",
+        "deprecated",
+        "removed",
+        "fixed",
+        "security",
+    ] {
+        let read = read(PATH, &but("added", kind));
+        assert_eq!(read.faults, Vec::new(), "{kind}");
+        assert_eq!(read.said.kind.as_deref(), Some(kind));
     }
-    assert_eq!(
-        KINDS,
-        [
-            "added",
-            "changed",
-            "deprecated",
-            "removed",
-            "fixed",
-            "security"
-        ]
-    );
-    assert_eq!(faults(&but("false", "true")), [""; 0]);
+    let breaking = read(PATH, &but("false", "true"));
+    assert_eq!(breaking.faults, Vec::new());
+    assert_eq!(breaking.said.breaks, Some(true));
     let two = read(
         PATH,
         &but(
             "[\"importa describe\"]",
-            "[\"output.v1\", \"importa describe\"]",
+            "[\n  \"output.v1\",\n  \"importa describe\",\n]",
         ),
-        &table(),
     );
     assert_eq!(two.faults, Vec::new());
-    assert_eq!(two.surfaces, ["output.v1", "importa describe"]);
+    assert_eq!(two.said.surfaces, ["output.v1", "importa describe"]);
+    assert_eq!(two.lines, [5, 6]);
 }
 
 /// A name is lower-case words joined by `-` and ended with `.toml`.
 ///
-/// Scenario: names of one word, of several, with digits, and with each end
-/// of the two ranges of characters; then names with an upper-case letter, an
-/// underscore, a space, a dot, an empty word, the characters just outside
-/// the two ranges, another ending and no stem.
+/// Scenario: five names are asked about, of one word, of several, with
+/// digits, and with each end of the two ranges of characters; then sixteen
+/// more, with an upper-case letter at the start and at the end, an
+/// underscore, a space, a dot, an empty word in the middle, at the start and
+/// at the end, the four characters just outside the two ranges, another
+/// ending, no ending, an ending after the ending, and no stem.
 ///
 /// Expected behavior:
-/// - each of the first is well named;
-/// - each of the second is not.
+/// - each of the first five is well named;
+/// - none of the sixteen is.
 #[test]
 fn a_name_is_lower_case_words_joined_by_hyphens_and_ended_with_toml() {
     for name in [
@@ -96,6 +109,39 @@ fn a_name_is_lower_case_words_joined_by_hyphens_and_ended_with_toml() {
     }
 }
 
+/// A change's file is what lies directly under `changes/` and does not open
+/// with a dot.
+///
+/// Scenario: the name of a change's file is asked of a file directly under
+/// `changes/`, of a Markdown file there, of a file whose name opens with a
+/// dot, of a file in a folder under `changes/`, of the folder itself with
+/// and without its `/`, of a file in a folder whose name opens alike, of a
+/// file at the root whose name opens alike, and of a file elsewhere.
+///
+/// Expected behavior:
+/// - the file directly under `changes/` gives its name, and so does the
+///   Markdown file, which is held to the form like any other;
+/// - the other seven give none.
+#[test]
+fn a_change_s_file_is_what_lies_directly_under_changes_and_does_not_open_with_a_dot() {
+    assert_eq!(
+        file_name("changes/describe-command.toml"),
+        Some("describe-command.toml")
+    );
+    assert_eq!(file_name("changes/README.md"), Some("README.md"));
+    for path in [
+        "changes/.gitkeep",
+        "changes/old/describe-command.toml",
+        "changes/",
+        "changes",
+        "changes-old/describe-command.toml",
+        "changes-old.toml",
+        "docs/versioning.md",
+    ] {
+        assert_eq!(file_name(path), None, "{path}");
+    }
+}
+
 /// A file whose name is not of the form is one finding at its first line.
 ///
 /// Scenario: a file that has its form in everything but its name,
@@ -116,38 +162,34 @@ fn a_file_whose_name_is_not_of_the_form_is_one_finding_at_its_first_line() {
 
 /// A file whose first line is not the licence line is one finding there.
 ///
-/// Scenario: a file with its four keys and no licence line; one with the
-/// licence line second, under a comment; one whose first line is the
-/// licence of another kind; and an empty file's first line.
+/// Scenario: four files are read: one with its four keys and no licence
+/// line; one with the licence line second, under a comment; one whose first
+/// line names another licence; and an empty file.
 ///
 /// Expected behavior:
 /// - each of the first three is one finding at line 1, which gives the line
 ///   that the file must open with;
-/// - the empty file has that finding too, beside one for each key it lacks.
+/// - the empty file has five findings, that one among them.
 #[test]
 fn a_file_whose_first_line_is_not_the_licence_line_is_one_finding_there() {
     let finding = format!(
-        "[CHANGE-001] changes/describe-command.toml:1: The file's first line is not `{LICENCE}`. — fix: Put that line first, exactly as it is written here, and the four keys below it."
+        "[CHANGE-001] changes/describe-command.toml:1: The file's first line is not `{LINE}`. — fix: Put that line first, exactly as it is written here, and the four keys below it."
     );
 
     assert_eq!(faults(KEYS), [finding.as_str()]);
     assert_eq!(
-        faults(&format!("# A change.\n{LICENCE}\n{KEYS}")),
+        faults(&format!("# A change.\n{LINE}\n{KEYS}")),
         [finding.as_str()]
     );
     assert_eq!(
         faults(&format!(
             "{}\n{KEYS}",
-            LICENCE.replace("MIT OR Apache-2.0", "MIT")
+            LINE.replace("MIT OR Apache-2.0", "MIT")
         )),
         [finding.as_str()]
     );
-    assert_eq!(
-        LICENCE,
-        concat!("# SPDX-", "License-Identifier: MIT OR Apache-2.0")
-    );
-    assert!(faults("").contains(&finding));
     assert_eq!(faults("").len(), 5);
+    assert!(faults("").contains(&finding));
 }
 
 /// A file that is not TOML is one finding at the faulty line.
@@ -155,9 +197,10 @@ fn a_file_whose_first_line_is_not_the_licence_line_is_one_finding_there() {
 /// Scenario: a file whose third line gives `breaks` no value.
 ///
 /// Expected behavior:
-/// - one finding at line 3, which says that the file is not TOML that can
-///   be read;
-/// - the file names no surface.
+/// - there is one finding;
+/// - it is at line 3, and says that the file is not TOML that can be read;
+/// - its fix says to correct the TOML at that line;
+/// - the file says nothing: no kind, no surface, no text.
 #[test]
 fn a_file_that_is_not_toml_is_one_finding_at_the_faulty_line() {
     let text = but("breaks = false", "breaks =");
@@ -175,21 +218,21 @@ fn a_file_that_is_not_toml_is_one_finding_at_the_faulty_line() {
         found[0].ends_with(" — fix: Correct the TOML at this line."),
         "{found:?}"
     );
-    assert_eq!(read(PATH, &text, &table()).surfaces, Vec::<String>::new());
+    assert_eq!(read(PATH, &text).said, Said::default());
 }
 
-/// Each fault of a file is its own finding, in the order of their lines.
+/// Five faults of one file are five findings, in the order of their lines.
 ///
 /// Scenario: a file with no licence line, a kind that is none of the six at
-/// line 1, `breaks` as a text at line 2, an unknown surface at line 3 and a
-/// text with no full stop at line 4.
+/// line 1, `breaks` as a text at line 2, a list of surfaces that is empty at
+/// line 3, and a text with no full stop at line 4.
 ///
 /// Expected behavior:
-/// - five findings, one for each fault, at lines 1, 1, 2, 3 and 4.
+/// - there are five findings, each a `CHANGE-001` of the file, at lines 1,
+///   1, 2, 3 and 4.
 #[test]
-fn each_fault_of_a_file_is_its_own_finding_in_the_order_of_their_lines() {
-    let found =
-        faults("kind = \"new\"\nbreaks = \"no\"\nsurfaces = [\"cli\"]\ntext = \"A change\"\n");
+fn five_faults_of_one_file_are_five_findings_in_the_order_of_their_lines() {
+    let found = faults("kind = \"new\"\nbreaks = \"no\"\nsurfaces = []\ntext = \"A change\"\n");
 
     let heads: Vec<&str> = found
         .iter()
@@ -207,19 +250,20 @@ fn each_fault_of_a_file_is_its_own_finding_in_the_order_of_their_lines() {
     );
 }
 
-/// An entry of `changes/` that cannot be read is one finding at its first
-/// line.
+/// What lies under `changes/` and cannot be read is one finding at its
+/// first line.
 ///
-/// Scenario: the finding for an entry that is not a file of text is asked
-/// for.
+/// Scenario: the finding for a path under `changes/` that is no file of
+/// text is asked for.
 ///
 /// Expected behavior:
-/// - it is a `CHANGE-001` finding at line 1 of the entry, which says that
-///   every entry directly under `changes/` is a change's file.
+/// - it is a `CHANGE-001` finding at line 1 of the path, which names the
+///   path and says that everything directly under `changes/` is a change's
+///   file.
 #[test]
-fn an_entry_that_cannot_be_read_is_one_finding_at_its_first_line() {
+fn what_lies_under_changes_and_cannot_be_read_is_one_finding_at_its_first_line() {
     assert_eq!(
         unread("changes/old").to_string(),
-        "[CHANGE-001] changes/old:1: This entry of `changes/` is not a file of UTF-8 text, so it is no change's file. — fix: Write it as a TOML file in UTF-8, or remove it; every entry directly under `changes/` is a change's file."
+        "[CHANGE-001] changes/old:1: `changes/old` is not a file of UTF-8 text, so it is no change's file. — fix: Write it as a TOML file in UTF-8, or remove it; everything directly under `changes/` is a change's file."
     );
 }

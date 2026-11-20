@@ -35,12 +35,18 @@ fn a_key_that_is_not_one_of_the_four_is_a_finding_that_names_the_nearest() {
 
 /// A key that the file lacks is one finding at the file's first line.
 ///
-/// Scenario: four files, each whole but for one key that it does not state:
-/// `kind`, `breaks`, `surfaces`, `text`.
+/// Scenario: four files are read, each whole but for one key that it does
+/// not state: `kind`, `breaks`, `surfaces`, `text`.
 ///
 /// Expected behavior:
-/// - each is one finding at line 1, which names the key and says what to
-///   give it.
+/// - the first is one finding at line 1, which names `kind` and its six
+///   values;
+/// - the second is one finding at line 1, which names `breaks` and says
+///   when it is `true`;
+/// - the third is one finding at line 1, which names `surfaces` and the
+///   page whose table gives their names;
+/// - the fourth is one finding at line 1, which names `text` and says what
+///   it holds.
 #[test]
 fn a_key_that_the_file_lacks_is_one_finding_at_the_file_s_first_line() {
     let lacking = |line: &str| faults(&but(line, ""));
@@ -60,7 +66,7 @@ fn a_key_that_the_file_lacks_is_one_finding_at_the_file_s_first_line() {
     assert_eq!(
         lacking("surfaces = [\"importa describe\"]\n"),
         [
-            "[CHANGE-001] changes/describe-command.toml:1: The file states no `surfaces`. — fix: Give `surfaces` a list of the surfaces that the change touches, one at least, each by its name in `tools/xtask/surfaces.toml`."
+            "[CHANGE-001] changes/describe-command.toml:1: The file states no `surfaces`. — fix: Give `surfaces` a list of the surfaces that the change touches, one at least, each by its name in the table of `docs/versioning.md`."
         ]
     );
     assert_eq!(
@@ -80,7 +86,7 @@ fn a_key_that_the_file_lacks_is_one_finding_at_the_file_s_first_line() {
 /// Expected behavior:
 /// - the first is one finding at line 5, which gives `text` as the nearest
 ///   key, and none that says the file states no `text`;
-/// - the second has that finding at line 4, and one at line 1 for `kind`,
+/// - the second has that finding at line 4, after one at line 1 for `kind`,
 ///   which no mistyped key meant.
 #[test]
 fn a_mistyped_key_is_one_finding_and_not_a_second_for_the_key_that_it_meant() {

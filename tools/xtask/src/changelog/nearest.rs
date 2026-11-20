@@ -37,20 +37,21 @@ pub fn nearest<'k>(word: &str, known: &[&'k str]) -> Option<&'k str> {
 mod tests {
     use super::{distance, nearest};
 
-    /// The distance between two words counts each insertion, removal and
-    /// replacement of one character.
+    /// The distance between two words counts an insertion, a removal and a
+    /// replacement of one character as one each.
     ///
-    /// Scenario: a word is measured against itself, against one with a
-    /// character removed, one with a character added, one with a character
-    /// replaced, one with nothing in common, and the empty word.
+    /// Scenario: `kind` is measured against itself, against `knd`, `kinds`
+    /// and `kimd`, against `text`, and against the empty word in both
+    /// directions; the empty word is measured against itself.
     ///
     /// Expected behavior:
-    /// - a word is 0 from itself;
+    /// - `kind` is 0 from itself;
     /// - `knd`, `kinds` and `kimd` are each 1 from `kind`;
     /// - `text` is 4 from `kind`, every character replaced;
-    /// - the empty word is 4 from `kind` in both directions, and 0 from itself.
+    /// - the empty word is 4 from `kind` in both directions, and 0 from
+    ///   itself.
     #[test]
-    fn the_distance_counts_each_insertion_removal_and_replacement() {
+    fn the_distance_counts_an_insertion_a_removal_and_a_replacement_as_one_each() {
         assert_eq!(distance("kind", "kind"), 0);
         assert_eq!(distance("knd", "kind"), 1);
         assert_eq!(distance("kinds", "kind"), 1);
@@ -64,9 +65,10 @@ mod tests {
     /// The nearest known word is the one the fewest changes away, and the
     /// first of those equally near.
     ///
-    /// Scenario: `txt` and `break` are sought among the four keys of a
-    /// change's file; `aaaa`, which is as far from `kind` as from `text`, is
-    /// sought among the two in each order; a word is sought among none.
+    /// Scenario: `txt` and `break` are sought among `kind`, `breaks`,
+    /// `surfaces` and `text`; `aaaa`, which is as far from `kind` as from
+    /// `text`, is sought among the two in each order; a word is sought among
+    /// none.
     ///
     /// Expected behavior:
     /// - `txt` is nearest to `text`, and `break` to `breaks`;

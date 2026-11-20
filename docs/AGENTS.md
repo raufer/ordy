@@ -1,4 +1,4 @@
-The one copy of the public prose: the specification.
+The one copy of the public prose: the specification and the project's policies.
 A member outside the workspace. It holds Markdown alone, and no code depends on it but the tests that hold a page to the code.
 
 ## Rules

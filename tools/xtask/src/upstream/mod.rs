@@ -297,7 +297,7 @@ impl Copy {
 
 /// Gathers every file under `folder`, to `depth` folders down. An entry with
 /// nothing under it is a file.
-fn walk(system: &dyn System, folder: &Path, depth: usize, into: &mut Vec<PathBuf>) {
+pub(crate) fn walk(system: &dyn System, folder: &Path, depth: usize, into: &mut Vec<PathBuf>) {
     let Some(deeper) = depth.checked_sub(1) else {
         return;
     };

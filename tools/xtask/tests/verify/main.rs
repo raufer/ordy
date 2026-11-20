@@ -44,10 +44,11 @@
 //!   under `cases/python/` and replayed in `python.rs`; a test file kept out
 //!   of a run, in `python/hidden.rs`; a tool taken off the member's
 //!   configuration or its lock, in `python/pinned.rs`;
-//! - a lint of the changelog (`CHANGE-001`, `CHANGE-002`): a change to a
-//!   copy of this tree in a scratch repository, recorded under
-//!   `cases/changelog/` and replayed in `changelog/recorded.rs`; what no
-//!   recorded run reaches, in `changelog/stage.rs`.
+//! - a lint of the changelog (`CHANGE-001`, `CHANGE-002`) and the census of
+//!   the table of surfaces: a change to a copy of this tree in a scratch
+//!   repository, recorded under `cases/changelog/` and replayed in
+//!   `changelog/recorded.rs`; what no recorded run reaches, in
+//!   `changelog/stage.rs` and `changelog/folder.rs`.
 
 mod changelog;
 mod changes;

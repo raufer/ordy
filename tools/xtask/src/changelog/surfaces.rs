@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Reads the table of surfaces, `surfaces.toml` in this crate's folder: one
 //! row for each surface that `docs/versioning.md` lists, with its tier and
-//! the committed files that pin it.
+//! the committed files that state it.
 //!
 //! A row is a `[[surface]]` with three keys: its `name`, as a change's file
-//! spells it; its `tier`, `stable` or `preview`; and its `pins`, a list of
-//! paths from the repository's root. In a pin, `*` stands for any characters
-//! of one name, and never for a `/`. A surface that no committed file pins
-//! alone has an empty list.
+//! spells it; its `tier`, `stable` or `preview`; and its `files`, a list of
+//! one path at least, from the repository's root. In the last name of a
+//! path, `*` stands for any characters. The folders before it are written
+//! out, so that each path says which folder holds the surface's files.
 //!
 //! A table with a fault is a `[surfaces]` finding at the faulty line, and
 //! nothing is judged by it. Every key a row may hold is read, and any other
@@ -17,31 +17,82 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use crate::finding::Finding;
+use crate::map::place;
 use crate::map::table::line_of;
 use crate::upstream::pin::inside;
 
 /// The table's name, in this crate's folder.
 pub const FILE: &str = "surfaces.toml";
 
-/// The id of a fault in the table itself.
+/// The id of a fault in the table itself, and of a tree that the table does
+/// not account for.
 pub const LINT: &str = "surfaces";
 
 /// The page that lists the surfaces and gives the form of a change's file.
 pub const PAGE: &str = "docs/versioning.md";
 
 /// The keys that a row holds.
-const KEYS: [&str; 3] = ["name", "tier", "pins"];
+const KEYS: [&str; 3] = ["name", "tier", "files"];
 
 /// How a row is written.
-const WRITTEN: &str = "Write each surface as `[[surface]]` with its `name`, its `tier`, `stable` or `preview`, and its `pins`, a list of paths from the repository's root.";
+const WRITTEN: &str = "Write each surface as `[[surface]]` with its `name`, its `tier`, `stable` or `preview`, and its `files`, a list of paths from the repository's root.";
+
+/// What `files` holds.
+const FILES: &str = "Give `files` a list of paths from the repository's root, one at least, with `/` between their names; `*` stands for any characters in a path's last name alone, and `?` and `[` are not read.";
 
 /// Names what a version promises of a surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tier {
-    /// It follows the rules of `docs/versioning.md`.
+    /// What `docs/versioning.md` states holds for it.
     Stable,
     /// It may change or go in any release.
     Preview,
+}
+
+/// Holds one path of a row's `files`, in whose last name `*` stands for any
+/// characters.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pattern {
+    /// The path, from the repository's root.
+    pub path: String,
+    /// Its line in the table, counted from 1.
+    pub line: u32,
+}
+
+impl Pattern {
+    /// Returns the folder that holds the files it names: the path less its
+    /// last name.
+    #[must_use]
+    pub fn folder(&self) -> &str {
+        self.path.rsplit_once('/').map_or("", |(folder, _)| folder)
+    }
+
+    /// Returns how the names of its files end: its last name from the last
+    /// `.`, and nothing where that name holds no `.` or a `*` follows it.
+    #[must_use]
+    pub fn ending(&self) -> &str {
+        let name = self.path.rsplit('/').next().unwrap_or_default();
+        name.rfind('.')
+            .and_then(|at| name.get(at..))
+            .filter(|ending| !ending.contains('*'))
+            .unwrap_or_default()
+    }
+
+    /// Returns whether `path`, from the repository's root, is a file that it
+    /// names.
+    #[must_use]
+    pub fn names(&self, path: &str) -> bool {
+        place::names(&self.path, path)
+    }
+
+    /// Returns whether `path` is a file of its kind: one under its folder, at
+    /// any depth, whose name ends as its files' names end.
+    #[must_use]
+    pub fn of_its_kind(&self, path: &str) -> bool {
+        path.strip_prefix(self.folder())
+            .is_some_and(|rest| rest.starts_with('/'))
+            && path.ends_with(self.ending())
+    }
 }
 
 /// Holds one row of the table.
@@ -51,56 +102,19 @@ pub struct Surface {
     pub name: String,
     /// What a version promises of it.
     pub tier: Tier,
-    /// The committed files that pin it, each a path from the root in which
-    /// `*` stands for any characters of one name.
-    pub pins: Vec<String>,
+    /// The committed files that state it, one at least.
+    pub files: Vec<Pattern>,
     /// The row's line in the table, counted from 1.
     pub line: u32,
 }
 
 impl Surface {
     /// Returns whether `path`, from the repository's root, is a file that
-    /// pins this surface.
+    /// states this surface.
     #[must_use]
-    pub fn pinned_by(&self, path: &str) -> bool {
-        self.pins.iter().any(|pin| matches(pin, path))
+    pub fn stated_by(&self, path: &str) -> bool {
+        self.files.iter().any(|pattern| pattern.names(path))
     }
-}
-
-/// Returns whether `path` is one that `pin` names: the two hold as many
-/// names between their `/`, and each name of the path is the pin's own,
-/// where `*` stands for any characters.
-#[must_use]
-pub fn matches(pin: &str, path: &str) -> bool {
-    let (mut wanted, mut given) = (pin.split('/'), path.split('/'));
-    loop {
-        match (wanted.next(), given.next()) {
-            (None, None) => return true,
-            (Some(pattern), Some(name)) if named(pattern, name) => {}
-            (Some(_) | None, Some(_) | None) => return false,
-        }
-    }
-}
-
-/// Whether `name` is what `pattern` spells, each `*` of the pattern standing
-/// for any characters, none among them.
-fn named(pattern: &str, name: &str) -> bool {
-    let mut parts = pattern.split('*');
-    let first = parts.next().unwrap_or_default();
-    let Some(mut rest) = name.strip_prefix(first) else {
-        return false;
-    };
-    let mut between: Vec<&str> = parts.collect();
-    let Some(last) = between.pop() else {
-        return rest.is_empty();
-    };
-    for part in between {
-        let Some((_, after)) = rest.split_once(part) else {
-            return false;
-        };
-        rest = after;
-    }
-    rest.ends_with(last)
 }
 
 /// Holds the table, once read.
@@ -117,6 +131,12 @@ impl Table {
     #[must_use]
     pub fn names(&self) -> Vec<&str> {
         self.rows.iter().map(|row| row.name.as_str()).collect()
+    }
+
+    /// Returns whether a file of some row is `path`.
+    #[must_use]
+    pub fn states(&self, path: &str) -> bool {
+        self.rows.iter().any(|row| row.stated_by(path))
     }
 }
 
@@ -166,7 +186,7 @@ pub fn read(path: &str, text: &str) -> Result<Table, Vec<Finding>> {
             }
             (other, _) => reader.refuse(
                 key.span().start,
-                &format!("The table of surfaces has no entry `{other}` of this form."),
+                &format!("The table of surfaces has no key `{other}` of this form."),
                 WRITTEN,
             ),
         }
@@ -182,7 +202,7 @@ pub fn read(path: &str, text: &str) -> Result<Table, Vec<Finding>> {
                 path,
                 row.line,
                 &format!("The table holds the surface `{}` twice.", row.name),
-                "Remove one of the two rows; a surface has one row, with every file that pins it.",
+                "Remove one of the two rows; a surface has one row, with every file that states it.",
             ));
         }
     }
@@ -214,7 +234,7 @@ impl Reader<'_> {
     fn row(&mut self, entry: &Spanned<DeValue<'_>>) -> Option<Surface> {
         let at = entry.span().start;
         let DeValue::Table(table) = entry.get_ref() else {
-            self.refuse(at, "An entry of `surface` is not a table.", WRITTEN);
+            self.refuse(at, "A row of `surface` is not a table.", WRITTEN);
             return None;
         };
         for key in table.keys() {
@@ -222,17 +242,17 @@ impl Reader<'_> {
                 self.refuse(
                     key.span().start,
                     &format!("A surface has no key `{}`.", key.get_ref()),
-                    "Remove it, or spell it as one of `name`, `tier` and `pins`.",
+                    "Remove it, or spell it as one of `name`, `tier` and `files`.",
                 );
             }
         }
         let name = self.name(table, at);
         let tier = self.tier(table, at);
-        let pins = self.pins(table, at);
+        let files = self.files(table, at);
         Some(Surface {
             name: name?,
             tier: tier?,
-            pins: pins?,
+            files: files?,
             line: line_of(self.text, at),
         })
     }
@@ -289,21 +309,27 @@ impl Reader<'_> {
         tier
     }
 
-    /// Reads `pins`: a list of paths from the root, which may be empty.
-    fn pins(&mut self, table: &DeTable<'_>, row: usize) -> Option<Vec<String>> {
-        let fix = "Give `pins` a list of paths from the repository's root, with `/` between their names, and `[]` when no committed file pins the surface alone.";
-        let Some((at, value)) = entry(table, "pins") else {
-            self.refuse(row, "A surface states no `pins`.", fix);
+    /// Reads `files`: a list of one path at least, each from the root, with
+    /// its folders written out.
+    fn files(&mut self, table: &DeTable<'_>, row: usize) -> Option<Vec<Pattern>> {
+        let Some((at, value)) = entry(table, "files") else {
+            self.refuse(row, "A surface states no `files`.", FILES);
             return None;
         };
         let DeValue::Array(entries) = value else {
-            self.refuse(at, "A surface states `pins` that are not a list.", fix);
+            self.refuse(at, "A surface states `files` that are not a list.", FILES);
             return None;
         };
-        let mut pins = Vec::new();
+        if entries.is_empty() {
+            self.refuse(at, "A surface states `files` that hold no path.", FILES);
+        }
+        let mut files = Vec::new();
         for entry in entries {
             match entry.get_ref() {
-                DeValue::String(text) if inside(text) => pins.push(text.to_string()),
+                DeValue::String(text) if written_out(text) => files.push(Pattern {
+                    path: text.to_string(),
+                    line: line_of(self.text, entry.span().start),
+                }),
                 DeValue::String(_)
                 | DeValue::Integer(_)
                 | DeValue::Float(_)
@@ -313,14 +339,24 @@ impl Reader<'_> {
                 | DeValue::Table(_) => {
                     self.refuse(
                         entry.span().start,
-                        "A surface states a pin that is not a path from the repository's root.",
-                        fix,
+                        "A surface states a file that is not a path from the repository's root, in a folder that is written out.",
+                        FILES,
                     );
                 }
             }
         }
-        Some(pins)
+        Some(files)
     }
+}
+
+/// Whether `text` is a path that a row may hold: from the root, in a folder
+/// that holds no `*`, and with neither `?` nor `[`.
+fn written_out(text: &str) -> bool {
+    inside(text)
+        && !text.contains(['?', '['])
+        && text
+            .rsplit_once('/')
+            .is_some_and(|(folder, _)| !folder.contains('*'))
 }
 
 /// Returns the value at `key` of `table`, with the byte where its key

@@ -32,6 +32,19 @@ uv = "0.13.6"
 reuse = "6.3.0"
 cargo-deny = "0.21.0"
 ast-grep = "0.51.3"
+perch = "0.5.2"
+
+# A tool that `npx` fetches from the npm registry each time it runs, which
+# no archive installs: the package `@lakeday/perch`, which `cargo xtask
+# semantic` asks a model through. Its row states the `version`, which is its
+# pin above; the `integrity` that the registry gives that version; and
+# `node`, the oldest major version of Node that runs it. `cargo xtask doctor`
+# holds the version in use to the pin, the registry's integrity to the row's,
+# and the Node in use to `node`: `src/semantic/package.rs` says how.
+[package.metadata.packages.perch]
+version = "0.5.2"
+integrity = "sha512-kOqmfmkTwICR4Ft2nDpjJ+Di3e1Sp7RNSLPCAK62Ag/CIqghfqraE5NtHmTg2LlvBqWA1bXys1J7czU59XBgxg=="
+node = "22"
 
 # The archive that CI installs each pinned tool from, on GitHub's Linux x86-64
 # runner: the workflow installs every row here in one loop, and names no tool.

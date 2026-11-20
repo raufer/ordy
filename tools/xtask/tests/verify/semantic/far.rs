@@ -1,0 +1,264 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The fake machine with a far side: it answers each scan of perch by the
+//! text of the file that the scan's view holds, and reads back what the
+//! tool wrote, so that a second run finds the answers that the first kept.
+
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Instant;
+
+use serde_json::json;
+use xtask::system::{Invocation, Output, RunError, System};
+
+use crate::fake::{Answer, Fake, Run, exits};
+
+/// The endpoint that the stand-in machine names.
+pub(crate) const ENDPOINT: &str = "https://far.example/systemone";
+
+/// The file that the stand-in change edits.
+pub(crate) const PATH: &str = "crates/a/src/lib.rs";
+
+/// Where the stand-in rule is read from.
+pub(crate) const RULES: &str = "/r/.perch/rules/tests.yaml";
+
+/// A rule of tests over the Rust files of `crates/`, with a floor of 70,
+/// that gates.
+pub(crate) const RULE: &str = "- name: TEST-005.outcomes\n  where: \"crates/**/*.rs\"\n  each: test\n  min: 70\n  gate: true\n  ensure: >-\n    Every outcome that the list names is asserted.\n";
+
+/// The file as the change leaves it: one test, `planted`, on line 4.
+pub(crate) const HEAD: &str = "// The head.\n\n#[test]\nfn planted() {}\n";
+
+/// The file as the base holds it: the same test, on line 4.
+pub(crate) const BASE: &str = "// The base.\n\n#[test]\nfn planted() {}\n";
+
+/// The finding of `planted` when it fires at 86% under [`RULE`].
+pub(crate) const FINDING: &str = "[TEST-005.outcomes] crates/a/src/lib.rs:4: The model is 86% sure that `planted` breaks the rule, whose floor is 70%: Every outcome that the list names is asserted. — fix: Change `planted` so that the rule holds. Where the model is wrong, write `// perch: ignore[TEST-005.outcomes] -- <why>` on a line of its own above it, with no blank line between.";
+
+/// The fake machine, with a far side.
+pub(crate) struct Far {
+    pub(crate) fake: Fake,
+    written: Mutex<Vec<(PathBuf, String)>>,
+    /// For each text sought in a scanned file, the answers given in turn,
+    /// the last one from then on, and how many were given.
+    scans: Vec<(String, Vec<Answer>, Mutex<usize>)>,
+}
+
+/// What perch prints for a scan of `path`: for each rule, how many units
+/// it read, and the name, the line and the probability of each unit it
+/// lists; in the form of the recorded report.
+pub(crate) fn report(path: &str, rules: &[(&str, u32, &[(&str, u32, f64)])]) -> String {
+    let coverage: Vec<_> = rules
+        .iter()
+        .map(|(rule, read, _)| json!({"name": rule, "from": "perch.yaml", "units": read}))
+        .collect();
+    let broken: Vec<_> = rules
+        .iter()
+        .flat_map(|(rule, _, units)| {
+            units.iter().map(move |(unit, line, sure)| {
+                json!({"rule": rule, "path": path, "name": unit, "line": line, "broken": sure})
+            })
+        })
+        .collect();
+    json!({
+        "run": {"status": "complete", "failed": [], "incomplete": [], "coverage": coverage, "broken": broken},
+        "usage": {"jev-1.14.0": {"requests": broken.len(), "cost": 0.000_025}},
+    })
+    .to_string()
+}
+
+/// The answer of a scan that read `planted` under the stand-in rule, with
+/// the probability `sure`.
+pub(crate) fn planted(sure: f64) -> Answer {
+    exits(
+        0,
+        &report(PATH, &[("TEST-005.outcomes", 1, &[("planted", 4, sure)])]),
+    )
+}
+
+impl Far {
+    /// The machine `fake`, with git's plumbing answering as git does.
+    pub(crate) fn on(fake: Fake) -> Self {
+        let fake = fake
+            .answering(
+                "git write-tree",
+                exits(0, "4b825dc642cb6eb9a060e54bf8d69288fbee4904\n"),
+            )
+            .answering(
+                "git commit-tree",
+                exits(0, "1111111111111111111111111111111111111111\n"),
+            );
+        Self {
+            fake,
+            written: Mutex::new(Vec::new()),
+            scans: Vec::new(),
+        }
+    }
+
+    /// The clean machine in git, whose change edits [`PATH`] to `head`
+    /// under the rule file `rules`, and whose base holds [`BASE`] there.
+    pub(crate) fn changed(rules: &str, head: &str) -> Self {
+        Self::on(
+            Fake::clean()
+                .with_var("PERCH_BASE_URL", ENDPOINT)
+                .in_git(&format!("M\0{PATH}\0"), "")
+                .with_file(RULES, rules)
+                .with_file(&format!("/r/{PATH}"), head)
+                .answering("git ls-tree", exits(0, &format!("{PATH}\0")))
+                .answering("git show", exits(0, BASE)),
+        )
+    }
+
+    /// The same machine, answering `answer` to every scan of a file whose
+    /// text holds `needle`.
+    pub(crate) fn scanning(self, needle: &str, answer: Answer) -> Self {
+        self.scanning_in_turn(needle, vec![answer])
+    }
+
+    /// The same machine, answering the scans of a file whose text holds
+    /// `needle` with `answers` in turn, and with the last from then on.
+    pub(crate) fn scanning_in_turn(mut self, needle: &str, answers: Vec<Answer>) -> Self {
+        self.scans.push((needle.to_owned(), answers, Mutex::new(0)));
+        self
+    }
+
+    /// The same machine with its fake changed by `change`, keeping what the
+    /// tool wrote: the machine as a later run finds it.
+    pub(crate) fn later(mut self, change: impl FnOnce(Fake) -> Fake) -> Self {
+        self.fake = change(self.fake);
+        self
+    }
+
+    /// The text last written to a file whose path ends with `suffix`.
+    pub(crate) fn wrote(&self, suffix: &str) -> Option<String> {
+        let written = self.written.lock().ok()?;
+        let last = written
+            .iter()
+            .rev()
+            .find(|(file, _)| file.ends_with(suffix));
+        last.map(|(_, text)| text.clone())
+    }
+
+    /// Every path that the tool wrote, in order.
+    pub(crate) fn paths(&self) -> Vec<PathBuf> {
+        self.written.lock().map_or_else(
+            |_| Vec::new(),
+            |written| written.iter().map(|(file, _)| file.clone()).collect(),
+        )
+    }
+
+    /// How many scans of perch were started.
+    pub(crate) fn scans(&self) -> usize {
+        self.fake.lines(" scan ").len()
+    }
+
+    /// The text of the file that a scan started by `invocation` is of, and
+    /// the rules of its view.
+    fn scanned(&self, invocation: &Invocation) -> Option<(String, String)> {
+        let at = invocation.args.iter().position(|arg| arg == "scan")?;
+        let path = invocation.args.get(at + 1)?;
+        let text = self.read(&invocation.cwd.join(path)).ok()?;
+        let rules = self
+            .read(&invocation.cwd.join(".perch/rules/asked.yaml"))
+            .ok()?;
+        Some((text, rules))
+    }
+}
+
+impl System for Far {
+    fn run(&self, invocation: &Invocation) -> Result<Output, RunError> {
+        let recorded = self.fake.run(invocation);
+        let Some((text, rules)) = self.scanned(invocation) else {
+            return recorded;
+        };
+        let found = self
+            .scans
+            .iter()
+            .find(|(needle, _, _)| text.contains(needle.as_str()));
+        let answer = found.and_then(|(_, answers, given)| {
+            let mut given = given.lock().ok()?;
+            let turn = (*given).min(answers.len().saturating_sub(1));
+            *given += 1;
+            answers.get(turn).cloned()
+        });
+        match answer {
+            Some(Answer::Exits(code, stdout, stderr)) => Ok(Output {
+                code: Some(code),
+                stdout,
+                stderr,
+            }),
+            Some(Answer::Missing) => Err(RunError::NotFound),
+            // A scan that no test answers reads one unit under each rule of
+            // its view, and lists none: every answer is quiet.
+            None => {
+                let quiet: Vec<(&str, u32, &[(&str, u32, f64)])> = rules
+                    .lines()
+                    .filter_map(|line| line.strip_prefix("- name: "))
+                    .map(|rule| (rule, 1, &[][..]))
+                    .collect();
+                Ok(Output {
+                    code: Some(0),
+                    stdout: report("", &quiet),
+                    stderr: String::new(),
+                })
+            }
+        }
+    }
+
+    fn read(&self, path: &Path) -> Result<String, String> {
+        let written = self.written.lock().map_err(|_| "poisoned".to_owned())?;
+        match written.iter().rev().find(|(file, _)| file == path) {
+            Some((_, text)) => Ok(text.clone()),
+            None => self.fake.read(path),
+        }
+    }
+
+    fn remove(&self, path: &Path) -> Result<(), String> {
+        self.fake.remove(path)
+    }
+
+    fn write(&self, path: &Path, text: &str) -> Result<(), String> {
+        self.fake.write(path, text)?;
+        if let Ok(mut written) = self.written.lock() {
+            written.push((path.to_path_buf(), text.to_owned()));
+        }
+        Ok(())
+    }
+
+    fn list(&self, directory: &Path) -> Vec<PathBuf> {
+        self.fake.list(directory)
+    }
+
+    fn var(&self, name: &str) -> Option<String> {
+        self.fake.var(name)
+    }
+
+    fn now(&self) -> Instant {
+        self.fake.now()
+    }
+}
+
+/// Runs `cargo xtask <line>` on `far`.
+pub(crate) fn ran(line: &str, far: &Far) -> Run {
+    let args: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let exit = xtask::run(&args, far, &mut out, &mut err);
+    let lines = |bytes: Vec<u8>| {
+        String::from_utf8_lossy(&bytes)
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    };
+    Run {
+        exit,
+        out: lines(out),
+        err: lines(err),
+    }
+}
+
+/// The notes of a run, without `note: ` before each.
+pub(crate) fn notes(run: &Run) -> Vec<&str> {
+    run.err
+        .iter()
+        .filter_map(|line| line.strip_prefix("note: "))
+        .collect()
+}

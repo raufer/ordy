@@ -100,14 +100,14 @@ pub fn judge(path: &str, manifest: &str, tools: &[(&str, Source)]) -> Vec<Findin
                     quoted(&KEYS)
                 ),
             )),
-            (Source::Toolchain | Source::Uvx, Some((key, _))) => found.push(at(
+            (Source::Toolchain | Source::Uvx | Source::Npx, Some((key, _))) => found.push(at(
                 key.span().start,
                 &format!(
                     "`{TABLE}` holds a row for `{name}`, which CI does not install from an archive."
                 ),
                 "Remove the row, or say in `Pinned::source` of `tools/xtask/src/doctor.rs` that CI installs the tool from an archive.",
             )),
-            (Source::Toolchain | Source::Uvx, None) => {}
+            (Source::Toolchain | Source::Uvx | Source::Npx, None) => {}
         }
     }
     for key in rows.into_iter().flat_map(DeTable::keys) {

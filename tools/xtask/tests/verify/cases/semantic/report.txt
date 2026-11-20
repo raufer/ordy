@@ -1,0 +1,558 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# What perch 0.5.2 printed for a view of one file under two rules: a rule of
+# tests, which the first test keeps and the second breaks, and a rule of whole
+# files that sends a document. Recorded from a real run of the command below
+# in the view, a repository of its own that holds the three files as its one
+# commit; the view's folder is written /v.
+=== file .perch/rules/asked.yaml
+- name: TEST-005.outcomes
+  where: "sample/totals.rs"
+  each: test
+  gate: false
+  ensure: >-
+    The comment or docstring of this test has an "Expected behavior"
+    list, and every outcome that the list names is checked by an
+    assertion in the test's body. The test breaks this rule when the
+    list names an outcome that no assertion in the body checks, or when
+    the test has no "Expected behavior" list at all.
+- name: LANG-X
+  where: "sample/totals.rs"
+  each: file
+  context: "sample/AGENTS.md"
+  gate: false
+  ensure: >-
+    Every name in this file uses the words that the document says its part owns.
+    A name that the document says never to use breaks this rule.
+=== file sample/totals.rs
+//! A sample of two tests.
+
+pub fn total(lines: &[u32]) -> u32 {
+    lines.iter().sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::total;
+
+    /// A total adds every line.
+    ///
+    /// Scenario: three lines of 2, 3 and 5 are totalled.
+    ///
+    /// Expected behavior:
+    /// - the total is `10`.
+    #[test]
+    fn a_total_adds_every_line() {
+        let lines = [2, 3, 5];
+
+        let sum = total(&lines);
+
+        assert_eq!(sum, 10);
+    }
+
+    /// A total of no lines is zero.
+    ///
+    /// Scenario: an empty list of lines is totalled.
+    ///
+    /// Expected behavior:
+    /// - the total is `0`;
+    /// - the list of lines is left unchanged;
+    /// - a warning is logged that the list was empty.
+    #[test]
+    fn a_total_of_no_lines_is_zero() {
+        let lines: [u32; 0] = [];
+
+        let sum = total(&lines);
+
+        assert_eq!(sum, 0);
+    }
+}
+=== file sample/AGENTS.md
+A sample part.
+
+## Language
+
+Owns:
+
+- **total**: the sum of every line.
+
+Never says: sum, for a total.
+=== npx --yes @lakeday/perch@0.5.2 scan sample/totals.rs --filter type=lint --min 0 --all --json: exit 0
+{
+  "run": {
+    "id": "fd9f5fba07116fba",
+    "status": "complete",
+    "target": "/v",
+    "github": null,
+    "root": "/v",
+    "revision": "5a1d79fd5dae58e1f9d25de4a32d0cbb9978994a",
+    "model": "jev-latest",
+    "paths": [
+      "sample/totals.rs"
+    ],
+    "parallel": 32,
+    "scan_id": "8a8b18c0ca020a05",
+    "out": "/v/.perch/runs/fd9f5fba07116fba",
+    "created_at": "2026-11-20T19:43:28.621Z",
+    "methods": 1,
+    "to_read": 1,
+    "excluded": 0,
+    "rules": 2,
+    "filters": [
+      {
+        "key": "type",
+        "value": "lint"
+      }
+    ],
+    "edges": 2,
+    "calls": 0,
+    "skipped": 1,
+    "checked": 3,
+    "visited": [],
+    "broken": [
+      {
+        "type": "checked",
+        "at": "2026-11-20T19:43:28.928Z",
+        "id": "cbe96310",
+        "rule": "LANG-X",
+        "rule_hash": "de6178e8984fb6c38e4a42f465ef00cf03864440fed6a6bc9e26810d0731cf63",
+        "unit": "sample/totals.rs",
+        "method": null,
+        "path": "sample/totals.rs",
+        "name": "sample/totals.rs",
+        "line": 1,
+        "end_line": null,
+        "text": "//! A sample of two tests.",
+        "hash": "41fbe24396cc33858aa5a7382824b9b0c3640911",
+        "revision": "5a1d79fd5dae58e1f9d25de4a32d0cbb9978994a",
+        "said": "Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule.",
+        "broken": 0.73,
+        "model": "jev-1.14.0",
+        "context": {
+          "path": "sample/AGENTS.md",
+          "hash": "b6c3243ae63ab1a562cd4a2e8e32ab50ba7a1189"
+        },
+        "lint": {
+          "rule": "LANG-X",
+          "broken": 0.73,
+          "text": "Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule.",
+          "said": "Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule."
+        }
+      },
+      {
+        "type": "checked",
+        "at": "2026-11-20T19:43:29.080Z",
+        "id": "4ecca257",
+        "rule": "TEST-005.outcomes",
+        "rule_hash": "a8b214a56da12ca63d6798449cb9037436672910d57917275acb97bfa01665d7",
+        "unit": "sample/totals.rs::a_total_adds_every_line",
+        "method": null,
+        "path": "sample/totals.rs",
+        "name": "a_total_adds_every_line",
+        "line": 18,
+        "end_line": 24,
+        "text": null,
+        "hash": "5c5c36ebbaeb59fc081e869d04fb0351397ce559807914097ca556b75ee411ac",
+        "revision": "5a1d79fd5dae58e1f9d25de4a32d0cbb9978994a",
+        "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all.",
+        "broken": 0.13,
+        "model": "jev-1.14.0",
+        "lint": {
+          "rule": "TEST-005.outcomes",
+          "broken": 0.13,
+          "text": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all.",
+          "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all."
+        }
+      },
+      {
+        "type": "checked",
+        "at": "2026-11-20T19:43:29.090Z",
+        "id": "1e237be8",
+        "rule": "TEST-005.outcomes",
+        "rule_hash": "a8b214a56da12ca63d6798449cb9037436672910d57917275acb97bfa01665d7",
+        "unit": "sample/totals.rs::a_total_of_no_lines_is_zero",
+        "method": null,
+        "path": "sample/totals.rs",
+        "name": "a_total_of_no_lines_is_zero",
+        "line": 35,
+        "end_line": 41,
+        "text": null,
+        "hash": "65a6edbe6e8af37e9205ef09adf58b115b23f3cfa3893e932a40fbd93679f863",
+        "revision": "5a1d79fd5dae58e1f9d25de4a32d0cbb9978994a",
+        "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all.",
+        "broken": 0.85,
+        "model": "jev-1.14.0",
+        "lint": {
+          "rule": "TEST-005.outcomes",
+          "broken": 0.85,
+          "text": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all.",
+          "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all."
+        }
+      }
+    ],
+    "failed": [],
+    "usage": {
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "incomplete": [],
+    "coverage": [
+      {
+        "name": "has_bug",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "bug_edge_case",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "kind",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": null
+      },
+      {
+        "name": "severity",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": null
+      },
+      {
+        "name": "refactor",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "documented",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_79",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_89",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_352",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_862",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_787",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_22",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_416",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_125",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_78",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_94",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_120",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_434",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_476",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_121",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_502",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_122",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_863",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_284",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_200",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_306",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_918",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_77",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_639",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_770",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_327",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_295",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_798",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_190",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_908",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "cwe_601",
+        "from": "builtin",
+        "where": "**/*",
+        "units": 0,
+        "broken": 0
+      },
+      {
+        "name": "TEST-005.outcomes",
+        "from": "perch.yaml",
+        "where": "sample/totals.rs",
+        "units": 2,
+        "broken": 2
+      },
+      {
+        "name": "LANG-X",
+        "from": "perch.yaml",
+        "where": "sample/totals.rs",
+        "units": 1,
+        "broken": 1
+      }
+    ],
+    "remaining": 0,
+    "completed_at": "2026-11-20T19:43:29.092Z"
+  },
+  "issues": [
+    {
+      "type": "checked",
+      "at": "2026-11-20T19:43:29.090Z",
+      "id": "1e237be8",
+      "rule": "TEST-005.outcomes",
+      "rule_hash": "a8b214a56da12ca63d6798449cb9037436672910d57917275acb97bfa01665d7",
+      "unit": "sample/totals.rs::a_total_of_no_lines_is_zero",
+      "method": null,
+      "path": "sample/totals.rs",
+      "name": "a_total_of_no_lines_is_zero",
+      "line": 35,
+      "end_line": 41,
+      "text": null,
+      "hash": "65a6edbe6e8af37e9205ef09adf58b115b23f3cfa3893e932a40fbd93679f863",
+      "revision": "5a1d79fd5dae58e1f9d25de4a32d0cbb9978994a",
+      "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all.",
+      "broken": 0.85,
+      "model": "jev-1.14.0",
+      "lint": {
+        "rule": "TEST-005.outcomes",
+        "broken": 0.85,
+        "text": null,
+        "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all."
+      }
+    },
+    {
+      "type": "checked",
+      "at": "2026-11-20T19:43:28.928Z",
+      "id": "cbe96310",
+      "rule": "LANG-X",
+      "rule_hash": "de6178e8984fb6c38e4a42f465ef00cf03864440fed6a6bc9e26810d0731cf63",
+      "unit": "sample/totals.rs",
+      "method": null,
+      "path": "sample/totals.rs",
+      "name": "sample/totals.rs",
+      "line": 1,
+      "end_line": null,
+      "text": "//! A sample of two tests.",
+      "hash": "41fbe24396cc33858aa5a7382824b9b0c3640911",
+      "revision": "5a1d79fd5dae58e1f9d25de4a32d0cbb9978994a",
+      "said": "Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule.",
+      "broken": 0.73,
+      "model": "jev-1.14.0",
+      "context": {
+        "path": "sample/AGENTS.md",
+        "hash": "b6c3243ae63ab1a562cd4a2e8e32ab50ba7a1189"
+      },
+      "lint": {
+        "rule": "LANG-X",
+        "broken": 0.73,
+        "text": "//! A sample of two tests.",
+        "said": "Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule."
+      }
+    },
+    {
+      "type": "checked",
+      "at": "2026-11-20T19:43:29.080Z",
+      "id": "4ecca257",
+      "rule": "TEST-005.outcomes",
+      "rule_hash": "a8b214a56da12ca63d6798449cb9037436672910d57917275acb97bfa01665d7",
+      "unit": "sample/totals.rs::a_total_adds_every_line",
+      "method": null,
+      "path": "sample/totals.rs",
+      "name": "a_total_adds_every_line",
+      "line": 18,
+      "end_line": 24,
+      "text": null,
+      "hash": "5c5c36ebbaeb59fc081e869d04fb0351397ce559807914097ca556b75ee411ac",
+      "revision": "5a1d79fd5dae58e1f9d25de4a32d0cbb9978994a",
+      "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all.",
+      "broken": 0.13,
+      "model": "jev-1.14.0",
+      "lint": {
+        "rule": "TEST-005.outcomes",
+        "broken": 0.13,
+        "text": null,
+        "said": "The comment or docstring of this test has an \"Expected behavior\" list, and every outcome that the list names is checked by an assertion in the test's body. The test breaks this rule when the list names an outcome that no assertion in the body checks, or when the test has no \"Expected behavior\" list at all."
+      }
+    }
+  ],
+  "usage": {
+    "jev-1.14.0": {
+      "requests": 3,
+      "input": 1832,
+      "output": 75,
+      "cost": 0.000076944
+    }
+  }
+}

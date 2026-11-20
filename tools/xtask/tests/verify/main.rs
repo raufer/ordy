@@ -43,7 +43,10 @@
 //! - a stage of the Python member: a change that real runs judged, recorded
 //!   under `cases/python/` and replayed in `python.rs`; a test file kept out
 //!   of a run, in `python/hidden.rs`; a tool taken off the member's
-//!   configuration or its lock, in `python/pinned.rs`.
+//!   configuration or its lock, in `python/pinned.rs`;
+//! - `cargo xtask semantic`, which is no stage of `verify`: what perch
+//!   printed in a real run, recorded under `cases/semantic/`, and each of
+//!   the command's judgments on a fake far side, in `semantic/`.
 
 mod changes;
 mod ci;
@@ -58,5 +61,6 @@ mod python;
 mod rewrite;
 mod rules;
 mod selection;
+mod semantic;
 mod upstream;
 mod weakened;

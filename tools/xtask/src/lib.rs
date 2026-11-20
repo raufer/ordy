@@ -26,6 +26,10 @@
 //! The generated files, their generators and `gen` are under `src/gen/`.
 //! What the workflow asks of the tool, the plan of a run and the verdict of
 //! its one required job, is [`ci`].
+//!
+//! `cargo xtask semantic` is no stage of `verify`: it asks a model, and its
+//! contract, which adds exit `3` for a far side that does not answer, is
+//! [`semantic`]'s.
 
 pub mod affected;
 pub mod args;
@@ -41,6 +45,7 @@ pub mod map;
 pub mod render;
 pub mod rewrite;
 pub mod rules;
+pub mod semantic;
 pub mod stage;
 pub mod stages;
 pub mod system;
@@ -99,6 +104,11 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
             finish(&outcome, format, out, err)
         }
         Command::Doctor { format } => finish(&doctor::check(&context, system), format, out, err),
+        Command::Semantic {
+            asking,
+            base,
+            format,
+        } => semantic::command(asking, &base, format, &mut context, system, out, err),
         Command::Ci(ask) => match ci::lines(&ask, &context, system) {
             Ok((lines, notes)) => print(&lines, &notes, out, err),
             Err(outcome) => finish(&outcome, Format::Text, out, err),

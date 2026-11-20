@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What perch is shown, and where: the view of one file, a repository of
+//! its own under the target directory, which no program started for it can
+//! leave.
+
+use std::path::Path;
+
+use xtask::finding::Exit;
+
+use crate::fake::{Answer, exits, tool_lines};
+use crate::semantic::far::{Far, HEAD, PATH, RULE, planted, ran};
+
+/// The folder that every view lies under.
+const VIEWS: &str = "/r/target/xtask/semantic/views";
+
+/// The stand-in rule, sending the nearest `AGENTS.md` with each unit.
+fn with_document() -> String {
+    RULE.replace("  each: test\n", "  each: test\n  context: AGENTS.md\n")
+}
+
+/// The view holds the file, the rule written for that file alone, and the
+/// rule's document, and everything is written under the target directory.
+///
+/// Scenario: a change edits one file under a rule that sends the nearest
+/// `AGENTS.md`, which stands two folders above the file, at `crates/`; the
+/// file's test is quiet.
+///
+/// Expected behavior:
+/// - the view's rule is exactly the text below: its `where` is the file's
+///   path, it states no `min`, and its gate is `false` though the rule
+///   gates;
+/// - the view holds the file's text at the file's path;
+/// - it holds the document at the document's path;
+/// - every path that the tool wrote lies under `/r/target/xtask/semantic`.
+#[test]
+fn the_view_holds_the_file_its_rule_and_the_rule_s_document() {
+    let far = Far::changed(&with_document(), HEAD)
+        .later(|fake| fake.with_file("/r/crates/AGENTS.md", "The crates.\n"));
+
+    let run = ran("semantic", &far);
+
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(
+        far.wrote(".perch/rules/asked.yaml").as_deref(),
+        Some(
+            "- name: TEST-005.outcomes\n  where: \"crates/a/src/lib.rs\"\n  each: test\n  context: \"AGENTS.md\"\n  gate: false\n  ensure: >-\n    Every outcome that the list names is asserted.\n"
+        )
+    );
+    assert_eq!(far.wrote(PATH).as_deref(), Some(HEAD));
+    assert_eq!(
+        far.wrote("crates/AGENTS.md").as_deref(),
+        Some("The crates.\n")
+    );
+    for path in far.paths() {
+        assert!(
+            path.starts_with("/r/target/xtask/semantic"),
+            "{}",
+            path.display()
+        );
+    }
+}
+
+/// Every program started for a view is confined to it.
+///
+/// Scenario: a change edits one file under the stand-in rule, and the
+/// tool is started with `GIT_INDEX_FILE` and `GIT_DIR` set, as inside a
+/// hook of git. The members are the five commands of git that make the
+/// view (`init`, `add`, `write-tree`, `commit-tree`, `update-ref`) and the
+/// scan.
+///
+/// Expected behavior:
+/// - each of the six is started once, in one folder directly under the
+///   folder of the views;
+/// - each finds `GIT_DIR` set to `.git` in that folder, and
+///   `GIT_WORK_TREE` to the folder;
+/// - each is started without `GIT_INDEX_FILE`.
+#[test]
+fn every_program_started_for_a_view_is_confined_to_it() {
+    let far = Far::changed(RULE, HEAD).later(|fake| {
+        fake.with_var("GIT_INDEX_FILE", "/r/.git/index.lock")
+            .with_var("GIT_DIR", "/r/.git")
+    });
+
+    let run = ran("semantic", &far);
+
+    assert_eq!(run.exit, Exit::Clean);
+    for command in [
+        "git init --quiet",
+        "git add --force -- .perch/rules/asked.yaml crates/a/src/lib.rs",
+        "git write-tree",
+        "git commit-tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904 -m view",
+        "git update-ref HEAD 1111111111111111111111111111111111111111",
+        " scan crates/a/src/lib.rs ",
+    ] {
+        let folders = far.fake.folders(command);
+        assert_eq!(folders.len(), 1, "{command}");
+        let folder = &folders[0];
+        assert_eq!(folder.parent(), Some(Path::new(VIEWS)), "{command}");
+        assert_eq!(
+            far.fake.found(command, "GIT_DIR"),
+            [Some(folder.join(".git").to_string_lossy().into_owned())],
+            "{command}"
+        );
+        assert_eq!(
+            far.fake.found(command, "GIT_WORK_TREE"),
+            [Some(folder.to_string_lossy().into_owned())],
+            "{command}"
+        );
+        assert_eq!(
+            far.fake.found(command, "GIT_INDEX_FILE"),
+            [None],
+            "{command}"
+        );
+    }
+}
+
+/// The scan is started through Node, within the time limit, as recorded.
+///
+/// Scenario: a change edits one file under the stand-in rule.
+///
+/// Expected behavior:
+/// - one scan is started, by `node`, whose command line ends with the
+///   limit of 150000 milliseconds and then the command of the recorded
+///   case: `npx`, perch at its pin, `scan`, the file, the filter that
+///   keeps perch to the rules, a floor of 0, every row, and JSON.
+#[test]
+fn the_scan_is_started_through_node_within_the_time_limit() {
+    let recorded = include_str!("../cases/semantic/report.txt");
+    assert!(recorded.contains(
+        "\n=== npx --yes @lakeday/perch@0.5.2 scan sample/totals.rs --filter type=lint --min 0 --all --json: exit 0\n"
+    ));
+    let far = Far::changed(RULE, HEAD);
+
+    ran("semantic", &far);
+
+    let started = far.fake.lines(" scan ");
+    assert_eq!(started.len(), 1);
+    assert!(
+        started[0].starts_with("node -e const{spawn}="),
+        "{}",
+        started[0]
+    );
+    assert!(
+        started[0].ends_with(
+            " 150000 npx --yes @lakeday/perch@0.5.2 scan crates/a/src/lib.rs --filter type=lint --min 0 --all --json"
+        ),
+        "{}",
+        started[0]
+    );
+}
+
+/// A git that fails in the view is a failed tool, and is not run outside
+/// the view.
+///
+/// Scenario: the members are two failures while the view of a change's
+/// one file is made: `git add` ends with exit 128, and `git write-tree`
+/// ends with exit 0 and names no object. The test would fire.
+///
+/// Expected behavior:
+/// - each exits 2, with one failed tool, `git`, whose line names the
+///   command and says what git did;
+/// - no scan is started;
+/// - every `git add` that was started found `GIT_DIR` set.
+#[test]
+fn a_git_that_fails_in_the_view_is_a_failed_tool() {
+    let members = [
+        (
+            "git add",
+            Answer::Exits(
+                128,
+                String::new(),
+                "fatal: unable to write new index file\n".to_owned(),
+            ),
+            "tool `git` failed: `git add` failed while a view for perch was made in `",
+            "It printed: fatal: unable to write new index file",
+        ),
+        (
+            "git write-tree",
+            exits(0, ""),
+            "tool `git` failed: `git write-tree` failed while a view for perch was made in `",
+            "It named no object.",
+        ),
+    ];
+    for (command, answer, opens, says) in members {
+        let far = Far::changed(RULE, HEAD)
+            .later(|fake| fake.answering(command, answer))
+            .scanning("The head.", planted(0.86));
+
+        let run = ran("semantic", &far);
+
+        assert_eq!(run.exit, Exit::ToolFailed, "{command}");
+        let failed = tool_lines(&run.err);
+        assert_eq!(failed.len(), 1, "{command}");
+        assert!(failed[0].starts_with(opens), "{}", failed[0]);
+        assert!(failed[0].contains(says), "{}", failed[0]);
+        assert_eq!(far.scans(), 0, "{command}");
+        for found in far.fake.found("git add", "GIT_DIR") {
+            assert!(found.is_some(), "{command}");
+        }
+    }
+}

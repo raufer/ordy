@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Asks a model, through the program `perch`, the questions about a change that no lint can answer, with `cargo xtask semantic`.
+//!
+//! A rule is one item of a file under `.perch/rules/`: a sentence that must
+//! hold of each file, each method or each test that its `where` covers
+//! ([`rules`]). The command puts each rule to the files that a change edited
+//! against its base, and perch gives, for each unit it reads there, how sure
+//! the model is that the unit breaks the sentence ([`perch`]). A unit fires
+//! when that is past the rule's floor, `min`.
+//!
+//! | Exit | Meaning |
+//! |---|---|
+//! | `0` | nothing fires that the change brought, or the run only reports |
+//! | `1` | findings on standard output, one a line, under `IMPORTA_SEMANTIC=enforce` |
+//! | `2` | a tool failed, or the far side stopped answering after a rule fired |
+//! | `3` | the far side did not answer, and nothing had fired: the run fails open, and says so |
+//!
+//! What a run does with an answer ([`change`]):
+//!
+//! - a unit that fires under a dismissal with a reason is dismissed
+//!   ([`marks`], [`dismiss`]);
+//! - a unit that also fires on the base's text of its file is inherited: it
+//!   is shown, and never fails the run;
+//! - any other unit that fires is a finding, under the rule's own id.
+//!
+//! Each answer is kept under the target directory, by everything that
+//! decides it, so that a second run asks only of a file that changed
+//! ([`answers`]). perch reads a copy, in a repository of its own under the
+//! target directory, and never the tree ([`view`]). `--calibrate` asks each
+//! rule of its labelled cases instead ([`calibrate`], [`cases`]).
+//!
+//! Not judged: which units of an edited file the change itself edited. A
+//! rule is asked of every unit of the file, and a rule that reads past its
+//! file (`sees: calls`) is refused where it is read.
+
+pub mod answers;
+pub mod ask;
+pub mod calibrate;
+pub mod cases;
+pub mod change;
+pub mod dismiss;
+pub mod glob;
+pub mod marks;
+pub mod package;
+pub mod perch;
+pub mod report;
+pub mod rules;
+pub mod view;
+
+use std::io::Write;
+
+use crate::changed::{self, Base};
+use crate::context::Context;
+use crate::finding::{Exit, ToolFailure};
+use crate::render::{self, Format};
+use crate::system::System;
+
+/// The id of a finding of the command's own: a rule file it cannot read, a
+/// dismissal that dismisses nothing, a rule past its cap.
+pub const LINT: &str = "semantic";
+
+/// The variable that sets whether a finding fails the run.
+pub const VARIABLE: &str = "IMPORTA_SEMANTIC";
+
+/// Names what the command is asked to do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asking {
+    /// Put each rule to the files that the change edited.
+    Change,
+    /// Put each rule to its labelled cases, `--calibrate`.
+    Cases,
+}
+
+/// Names whether a finding fails the run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    /// Findings are printed, and the exit is `0`.
+    Report,
+    /// A finding of a rule that gates, or of the command's own, is exit `1`.
+    Enforce,
+}
+
+impl Mode {
+    /// Reads the mode from [`VARIABLE`]: `report` when it is not set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a failure of `xtask` for a value that is neither mode.
+    pub fn read(system: &dyn System) -> Result<Self, ToolFailure> {
+        match system.var(VARIABLE).as_deref() {
+            None | Some("report") => Ok(Self::Report),
+            Some("enforce") => Ok(Self::Enforce),
+            Some(other) => Err(ToolFailure::new(
+                "xtask",
+                &format!("`{VARIABLE}` is `{other}`, which names no mode."),
+                &format!("Set `{VARIABLE}` to `report` or to `enforce`, or unset it."),
+            )),
+        }
+    }
+
+    /// Returns the mode's name, as [`VARIABLE`] spells it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Report => "report",
+            Self::Enforce => "enforce",
+        }
+    }
+}
+
+/// Holds what a run of the command found, before it is printed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Judged {
+    /// Every finding to print on standard output, sorted.
+    pub findings: Vec<crate::finding::Finding>,
+    /// Whether a finding among them fails a run that enforces.
+    pub gates: bool,
+    /// Every tool that failed.
+    pub failures: Vec<ToolFailure>,
+    /// Why the far side did not answer, when it did not.
+    pub unanswered: Option<String>,
+    /// The lines for standard error, each printed after `note: `.
+    pub notes: Vec<String>,
+}
+
+impl Judged {
+    /// Returns a run that holds one tool's failure.
+    #[must_use]
+    pub fn failed(failure: ToolFailure) -> Self {
+        Self {
+            failures: vec![failure],
+            ..Self::default()
+        }
+    }
+
+    /// Returns the exit that this run earns under `mode`: a finding that
+    /// gates outranks a failed tool, and a failed tool the far side's silence.
+    #[must_use]
+    pub fn exit(&self, mode: Mode) -> Exit {
+        if self.gates && mode == Mode::Enforce {
+            Exit::Findings
+        } else if !self.failures.is_empty() {
+            Exit::ToolFailed
+        } else if self.unanswered.is_some() {
+            Exit::Unanswered
+        } else {
+            Exit::Clean
+        }
+    }
+}
+
+/// Runs `cargo xtask semantic`, prints what it found, and returns its exit.
+pub fn command(
+    asking: Asking,
+    base: &Base,
+    format: Format,
+    context: &mut Context,
+    system: &dyn System,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Exit {
+    let (mode, judged) = match Mode::read(system) {
+        Err(refused) => (Mode::Report, Judged::failed(refused)),
+        Ok(mode) => match asking {
+            // The cases are a measurement: a case that the model answers
+            // otherwise than expected is exit `1`, whatever the mode.
+            Asking::Cases => (Mode::Enforce, calibrate::run(context, system)),
+            Asking::Change => match changed::read(system, &context.root, base) {
+                Err(refused) => (mode, Judged::failed(refused)),
+                Ok(change) => {
+                    context.change = change;
+                    (mode, change::judge(context, system, mode))
+                }
+            },
+        },
+    };
+    match print(&judged, format, out, err) {
+        Ok(()) => judged.exit(mode),
+        Err(_) => Exit::ToolFailed,
+    }
+}
+
+/// Writes the findings to `out`, and the failed tools and the notes to `err`.
+fn print(
+    judged: &Judged,
+    format: Format,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> std::io::Result<()> {
+    for found in &judged.findings {
+        writeln!(out, "{}", render::finding(found, format))?;
+    }
+    for failure in &judged.failures {
+        writeln!(err, "{failure}")?;
+    }
+    for note in &judged.notes {
+        writeln!(err, "note: {note}")?;
+    }
+    Ok(())
+}

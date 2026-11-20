@@ -137,10 +137,10 @@ pub(crate) fn deep(_: &Tree, args: Map<String, Value>) -> Ran {
     (Outcome::Result { args, result }, next_actions)
 }
 
-/// Returns a refusal named `unknown_name` as a line carries it, with `code` and `details` as given, which its constructor would never make.
-fn read_refusal(code: &str, details: &str) -> Refusal {
+/// Returns a refusal as a line carries it, with `reason`, `code` and `details` as given, which no constructor would make.
+fn read_refusal(reason: &str, code: &str, details: &str) -> Refusal {
     let line = format!(
-        r#"{{"format_version":1,"ok":false,"command":"importa reach","error":{{"code":"{code}","reason":"unknown_name","message":"A planted refusal.","details":{details}}},"fix":"A planted fix.","next_actions":[]}}"#
+        r#"{{"format_version":1,"ok":false,"command":"importa reach","error":{{"code":"{code}","reason":"{reason}","message":"A planted refusal.","details":{details}}},"fix":"A planted fix.","next_actions":[]}}"#
     );
     match Output::read(&line).as_ref().map(Output::outcome) {
         Ok(Outcome::Refusal { refusal, .. }) => refusal.clone(),
@@ -171,15 +171,21 @@ pub(crate) fn refuses_well(_: &Tree, args: Map<String, Value>) -> Ran {
     refused(args, Refusal::unknown_name("nope"), None, LISTING)
 }
 
+/// Refuses a name under another reason's name, `unknown_thing`, with the code and the key of `unknown_name`.
+pub(crate) fn refuses_under_another_name(_: &Tree, args: Map<String, Value>) -> Ran {
+    let refusal = read_refusal("unknown_thing", "not_found", r#"{"name":"nope"}"#);
+    refused(args, refusal, None, LISTING)
+}
+
 /// Refuses a name `unknown_name` under the code `usage`, which is not its code.
 pub(crate) fn refuses_under_another_code(_: &Tree, args: Map<String, Value>) -> Ran {
-    let refusal = read_refusal("usage", r#"{"name":"nope"}"#);
+    let refusal = read_refusal("unknown_name", "usage", r#"{"name":"nope"}"#);
     refused(args, refusal, None, LISTING)
 }
 
 /// Refuses a name `unknown_name` with a key that the reason does not declare.
 pub(crate) fn refuses_with_other_keys(_: &Tree, args: Map<String, Value>) -> Ran {
-    let refusal = read_refusal("not_found", r#"{"other":"nope"}"#);
+    let refusal = read_refusal("unknown_name", "not_found", r#"{"other":"nope"}"#);
     refused(args, refusal, None, LISTING)
 }
 

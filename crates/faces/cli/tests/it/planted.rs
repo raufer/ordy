@@ -12,9 +12,10 @@ use serde_json::{Map, Value, json};
 use crate::census::{declarations, depths, met, next_actions, refusals, results};
 use crate::reach::{
     command, deep, leaf, next_holds_a_placeholder, next_names_no_leaf, next_sets_a_variable,
-    next_without_the_program, no_next, none, refuses_under_another_code, refuses_well,
-    refuses_with_a_line_off_the_schema, refuses_with_other_keys, refuses_with_undeclared_args,
-    refusing, refusing_on, undeclared, well, with,
+    next_without_the_program, no_next, none, refuses_under_another_code,
+    refuses_under_another_name, refuses_well, refuses_with_a_line_off_the_schema,
+    refuses_with_other_keys, refuses_with_undeclared_args, refusing, refusing_on, undeclared, well,
+    with,
 };
 
 /// Makes `schema` one that no validator takes: its `type` is a number.
@@ -158,10 +159,10 @@ fn a_leaf_whose_example_is_not_answered_as_it_declares_is_found() {
 
 /// A leaf whose stated line is not refused as it states is found by the check of refusals.
 ///
-/// Scenario: `reach` is planted eight times, each with one fault: it lists a reason and states no line for it; its stated line is answered with a result; its stated line is refused for another reason; its stated line is no line of the program; its stated line calls `describe`; its refusal carries another code; its refusal carries other keys; its refusal carries an argument it does not declare, or a line that fails the schema of an output.
+/// Scenario: `reach` is planted with one fault at a time: it lists a reason and states no line for it; its stated line is answered with a result; its stated line is refused for another reason, with that reason's own code and keys; its stated line is no line of the program; its stated line calls `describe`; its refusal carries another reason's name, under the stated reason's code and key; its refusal carries another code; its refusal carries other keys; its refusal carries an argument that it does not declare; its refusal's line fails the schema of an output.
 ///
 /// Expected behavior:
-/// - each is found once, for exactly its fault;
+/// - each of the ten is found once, for exactly its fault;
 /// - nothing of the program's own leaves is found.
 #[test]
 fn a_leaf_whose_stated_line_is_not_refused_as_it_states_is_found() {
@@ -190,6 +191,10 @@ fn a_leaf_whose_stated_line_is_not_refused_as_it_states_is_found() {
         (
             stating("importa describe nope"),
             "`importa describe nope`: the line does not call `reach`.".to_owned(),
+        ),
+        (
+            refusing(refuses_under_another_name),
+            format!("`importa reach nope`: {as_stated}"),
         ),
         (
             refusing(refuses_under_another_code),

@@ -28,7 +28,9 @@
 //!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`;
 //! - a pinned tool that CI installs: the row it lacks, or a row that is not
 //!   as its pin, planted in the tests of `src/ci/archives.rs`; `ci/` holds
-//!   the committed table and the workflow to the same judgment.
+//!   the committed table and the workflow to the same judgment;
+//! - a hook: the harness's input and the reply it owes, recorded under
+//!   `cases/hook/` and replayed in `hook.rs` and `hook_stop.rs`.
 
 mod changes;
 mod ci;
@@ -36,6 +38,8 @@ mod contract;
 mod dependencies;
 mod fake;
 mod r#gen;
+mod hook;
+mod hook_stop;
 mod lints;
 mod map;
 mod map_places;

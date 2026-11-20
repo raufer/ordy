@@ -24,6 +24,8 @@
 //! A stage is a [`stage::Stage`]. The stages that `verify` runs are the list
 //! that [`stages::standard`] returns, and a later lint is one more entry there.
 //! The generated files, their generators and `gen` are under `src/gen/`.
+//! `cargo xtask hook` answers the hooks of a coding harness, by the same
+//! exits and with a reply in the harness's own form: [`hook`].
 
 pub mod affected;
 pub mod args;
@@ -33,6 +35,7 @@ pub mod context;
 pub mod doctor;
 pub mod finding;
 pub mod r#gen;
+pub mod hook;
 pub mod junit;
 pub mod map;
 pub mod render;
@@ -58,6 +61,9 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
         Ok(command) => command,
         Err(refused) => return finish(&Outcome::failed(refused), Format::Text, out, err),
     };
+    if let Command::Hook(ask) = command {
+        return hook::answer(ask, system, out, err);
+    }
     let mut context = match Context::load(system) {
         Ok(context) => context,
         Err(failed) => return finish(&Outcome::failed(failed), Format::Text, out, err),
@@ -90,6 +96,7 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
             finish(&outcome, format, out, err)
         }
         Command::Doctor { format } => finish(&doctor::check(&context, system), format, out, err),
+        Command::Hook(ask) => hook::answer(ask, system, out, err),
     }
 }
 

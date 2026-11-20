@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Calls of the `Edit` and `Write` tools, as Claude Code gives each to a
+# `PreToolUse` hook on standard input, in the harness's documented form. Under
+# each call, the reply it owes. The repository's root is `/r`. The first three
+# are writes to a file that judges a change in a session that asks nobody: by
+# `dontAsk`, by `bypassPermissions`, and with no mode named. Then the same
+# file in two sessions that count as attended, a document in a session that
+# asks nobody, and a file outside the repository.
+=== call
+{"session_id":"abc123","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"dontAsk","hook_event_name":"PreToolUse","tool_name":"Edit","tool_input":{"file_path":"/r/tools/xtask/src/lib.rs","old_string":"a","new_string":"b"},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"`tools/xtask/src/lib.rs` is one of the files that judge a change (`tools/xtask/`, which `GOVERNANCE.md` lists), and this session asks nobody before it writes. Make this change in a session that a person attends, and leave the file as it is here."}}
+=== call
+{"session_id":"abc123","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"bypassPermissions","hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"/r/.github/workflows/ci.yml","content":"b"},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"`.github/workflows/ci.yml` is one of the files that judge a change (`.github/workflows/`, which `GOVERNANCE.md` lists), and this session asks nobody before it writes. Make this change in a session that a person attends, and leave the file as it is here."}}
+=== call
+{"session_id":"abc123","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","hook_event_name":"PreToolUse","tool_name":"Edit","tool_input":{"file_path":"/r/Cargo.toml","old_string":"a","new_string":"b"},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"`Cargo.toml` is one of the files that judge a change (`Cargo.toml`, which `GOVERNANCE.md` lists), and this session asks nobody before it writes. Make this change in a session that a person attends, and leave the file as it is here."}}
+=== call
+{"session_id":"abc123","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Edit","tool_input":{"file_path":"/r/tools/xtask/src/lib.rs","old_string":"a","new_string":"b"},"tool_use_id":"toolu_01ABC123"}
+=== reply
+=== call
+{"session_id":"abc123","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"auto","hook_event_name":"PreToolUse","tool_name":"Edit","tool_input":{"file_path":"/r/tools/xtask/src/lib.rs","old_string":"a","new_string":"b"},"tool_use_id":"toolu_01ABC123"}
+=== reply
+=== call
+{"session_id":"abc123","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"dontAsk","hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"/r/README.md","content":"b"},"tool_use_id":"toolu_01ABC123"}
+=== reply
+=== call
+{"session_id":"abc123","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"dontAsk","hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"/elsewhere/tools/xtask/src/lib.rs","content":"b"},"tool_use_id":"toolu_01ABC123"}
+=== reply

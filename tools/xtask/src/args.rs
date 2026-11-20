@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Reads the command line: `verify [--fast | --tests] [--all] [--base REF] [--format F]`,
 //! `gen [--check] [--format F]` and `doctor [--format F]`, where `F` is
-//! `text`, `json` or `github`.
+//! `text`, `json` or `github`; and `hook …`, which [`crate::hook::parse`]
+//! reads.
 
 use crate::changed::Base;
 use crate::finding::ToolFailure;
 use crate::r#gen::command::Mode;
+use crate::hook;
 use crate::render::Format;
 use crate::stage::Scope;
 
@@ -36,10 +38,12 @@ pub enum Command {
         /// How to render the findings.
         format: Format,
     },
+    /// Answer a hook of a coding harness.
+    Hook(hook::Ask),
 }
 
 /// The instruction that every refused command line gets.
-const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]` or `cargo xtask doctor [--format text|json|github]`.";
+const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]` or `cargo xtask hook stop|shell|edit|start --host claude`.";
 
 /// Reads the arguments that follow `cargo xtask`.
 ///
@@ -50,6 +54,9 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
     let Some((command, rest)) = args.split_first() else {
         return Err(refused("The command line names no command."));
     };
+    if command == "hook" {
+        return hook::parse(rest).map(Command::Hook);
+    }
     let mut scope = None;
     let mut format = Format::Text;
     let mut base = Base::Default;

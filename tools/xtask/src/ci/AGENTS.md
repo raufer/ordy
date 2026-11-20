@@ -12,7 +12,8 @@ What the workflow `.github/workflows/ci.yml` asks of the tool, so that each of i
 ## Commands
 
 ```sh
-cargo xtask plan --stage pr --base origin/main  # what this planner says a pull request is due
-cargo xtask verdict --due "plan verify" --jobs jobs.json  # the answer of `ci-ok` for a run's jobs
-cargo nextest run -p xtask -E 'test(/ci::/)'  # all of the above, held
+cargo xtask plan --stage pr --base origin/main  # a pull request's plan
+cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE  # the runner's two lists, compared
+cargo xtask verdict --due "plan verify" --jobs jobs.json  # the answer of `ci-ok`
+cargo nextest run -p xtask -E 'test(/ci::/)'  # all of it, held
 ```

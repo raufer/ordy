@@ -24,8 +24,9 @@
 //! A stage is a [`stage::Stage`]. The stages that `verify` runs are the list
 //! that [`stages::standard`] returns, and a later lint is one more entry there.
 //! The generated files, their generators and `gen` are under `src/gen/`.
-//! What the workflow asks of the tool, the plan of a run and the verdict of
-//! its one required job, is [`ci`].
+//! What the workflow asks of the tool, the plan of a run, the tests that the
+//! runner lists at the base and in the change, and the verdict of its one
+//! required job, is [`ci`].
 
 pub mod affected;
 pub mod args;

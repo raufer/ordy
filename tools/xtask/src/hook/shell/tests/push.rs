@@ -101,11 +101,7 @@ fn a_push_that_names_no_branch_writes_to_the_branch_checked_out() {
         "git push -u origin HEAD",
         "git push origin @",
     ] {
-        assert_eq!(
-            on(line, Some("main")),
-            Some(Refusal::PushToMain),
-            "{line}"
-        );
+        assert_eq!(on(line, Some("main")), Some(Refusal::PushToMain), "{line}");
         assert_eq!(on(line, Some("topic")), None, "{line}");
         assert_eq!(on(line, None), Some(Refusal::PushUnnamed), "{line}");
     }
@@ -145,10 +141,7 @@ fn a_push_of_tags_or_of_another_branch_goes_ahead_on_main() {
     ] {
         assert_eq!(on(line, Some("main")), None, "{line}");
     }
-    assert_eq!(
-        on("git push --t", Some("main")),
-        Some(Refusal::PushToMain)
-    );
+    assert_eq!(on("git push --t", Some("main")), Some(Refusal::PushToMain));
 }
 
 /// The value of an option of `git push` is no branch.

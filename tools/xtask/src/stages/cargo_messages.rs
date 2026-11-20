@@ -191,6 +191,14 @@ mod tests {
 {"reason":"compiler-message","target":{"src_path":"/r/a/src/lib.rs"},"message":{"level":"warning","code":{"code":"E0425"},"message":"cannot find value `x`","spans":[{"file_name":"/r/a/src/main.rs","line_start":2,"is_primary":true}],"children":[]}}
 not json"#;
 
+    /// A compiler message keeps its code, its place and its help.
+    ///
+    /// Scenario: findings are read, errors and warnings alike, from the five lines of `CLIPPY`, in this file, for the root `/r`: an artifact; an error of `clippy::map_identity` at line 11 of `a/src/lib.rs`, whose third help line alone names a fix; a summary with neither a code nor a place; a warning of `E0425` at line 2 of `/r/a/src/main.rs`, with no help; and a line that is not JSON.
+    ///
+    /// Expected behavior:
+    /// - the findings are exactly the two lines below, and the artifact, the summary and the line that is not JSON give none;
+    /// - the first keeps its code, its place and its help, `` Remove the call to `map`. ``, and not the two help lines before it, which name no fix;
+    /// - the second is shown from the root, at `a/src/main.rs:2`, and its fix is to read `rustc --explain E0425`.
     #[test]
     fn a_compiler_message_keeps_its_code_place_and_help() {
         let findings =
@@ -205,6 +213,13 @@ not json"#;
         );
     }
 
+    /// Errors alone leave out the warnings.
+    ///
+    /// Scenario: findings are read, errors alone, from the five lines of `CLIPPY`, in this file, which hold one error with a code and one warning.
+    ///
+    /// Expected behavior:
+    /// - there is 1 finding;
+    /// - its id is `clippy::map_identity`, the error's.
     #[test]
     fn errors_alone_leave_out_warnings() {
         let findings = compiler_findings(CLIPPY, Path::new("/r"), Levels::Errors, "rustc");
@@ -213,6 +228,13 @@ not json"#;
         assert_eq!(findings[0].lint, "clippy::map_identity");
     }
 
+    /// A message with no code takes the stage's id.
+    ///
+    /// Scenario: findings are read, under the id `rustdoc` for a message with no code of its own, from one error at line 4 of `a/src/lib.rs` whose `code` is null.
+    ///
+    /// Expected behavior:
+    /// - the first finding's id is `rustdoc`;
+    /// - its fix opens `` Run `cargo clippy --workspace --all-targets` ``.
     #[test]
     fn a_message_with_no_code_takes_the_stage_s_id() {
         let line = r#"{"reason":"compiler-message","target":{},"message":{"level":"error","code":null,"message":"expected `;`","spans":[{"file_name":"a/src/lib.rs","line_start":4,"is_primary":true}],"children":[]}}"#;
@@ -227,6 +249,12 @@ not json"#;
         );
     }
 
+    /// A help line carries the code it suggests.
+    ///
+    /// Scenario: findings are read from one error of `clippy::match_wildcard_for_single_variants` whose help line says `try` and suggests the one replacement `Self::ToolFailed`.
+    ///
+    /// Expected behavior:
+    /// - the first finding's fix is `` Try `Self::ToolFailed`. ``.
     #[test]
     fn a_help_line_carries_the_code_it_suggests() {
         let line = r#"{"reason":"compiler-message","target":{},"message":{"level":"error","code":{"code":"clippy::match_wildcard_for_single_variants"},"message":"wildcard matches only a single variant","spans":[{"file_name":"a.rs","line_start":9,"is_primary":true}],"children":[{"level":"help","message":"try","spans":[{"file_name":"a.rs","line_start":9,"suggested_replacement":"Self::ToolFailed"}]}]}}"#;
@@ -236,6 +264,14 @@ not json"#;
         assert_eq!(findings[0].fix, "Try `Self::ToolFailed`.");
     }
 
+    /// Help that offers an `allow`, a guide or several insertions names no code.
+    ///
+    /// Scenario: findings are read from three errors: one of `clippy::doc_markdown` whose only help offers an `allow` that overrides `-D clippy::pedantic`; one of `rustdoc::missing_crate_level_docs` whose only help points at a guide; and one of `rustdoc::bare_urls` whose help, `use an automatic link instead`, suggests two insertions, `<` and `>`.
+    ///
+    /// Expected behavior:
+    /// - the first's fix is ``Read `cargo clippy --explain doc_markdown`, and change the code as it says.``;
+    /// - the second's fix is ``Run `cargo doc --workspace --no-deps` to read the whole message, and change the documentation as it says.``;
+    /// - the third's fix is `Use an automatic link instead.`, with neither insertion.
     #[test]
     fn help_that_offers_an_allow_or_a_guide_or_several_insertions_names_no_code() {
         let pedantic = r#"{"reason":"compiler-message","target":{},"message":{"level":"error","code":{"code":"clippy::doc_markdown"},"message":"m","spans":[{"file_name":"a.rs","line_start":2,"is_primary":true}],"children":[{"level":"help","message":"to override `-D clippy::pedantic` add `#[allow(clippy::doc_markdown)]`","spans":[]}]}}"#;
@@ -258,6 +294,12 @@ not json"#;
         );
     }
 
+    /// A Clippy lint without help points at its explanation.
+    ///
+    /// Scenario: findings are read, errors and warnings alike, from one warning of `clippy::too_many_lines` that has no help line.
+    ///
+    /// Expected behavior:
+    /// - the first finding's fix is ``Read `cargo clippy --explain too_many_lines`, and change the code as it says.``.
     #[test]
     fn a_clippy_lint_without_help_points_at_its_explanation() {
         let line = r#"{"reason":"compiler-message","target":{},"message":{"level":"warning","code":{"code":"clippy::too_many_lines"},"message":"this function has too many lines (81/80)","spans":[{"file_name":"a.rs","line_start":1,"is_primary":true}],"children":[]}}"#;
@@ -270,6 +312,14 @@ not json"#;
         );
     }
 
+    /// A place is split into its path and its line.
+    ///
+    /// Scenario: three places are split: a path with a line and a column, a path with a line, and a path alone.
+    ///
+    /// Expected behavior:
+    /// - `a/b.rs:9:1` gives `a/b.rs` and line 9;
+    /// - `a/b.rs:9` gives `a/b.rs` and line 9;
+    /// - `a/Cargo.toml` gives `a/Cargo.toml` and line 1.
     #[test]
     fn a_place_is_split_into_its_path_and_line() {
         assert_eq!(place("a/b.rs:9:1"), ("a/b.rs".to_owned(), 9));

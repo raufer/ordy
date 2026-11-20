@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-use super::{BUILT, Due, JOBS, Job, MERGED, On, against, answer, due, union};
+use super::{BUILT, Due, JOBS, Job, MERGED, On, against, answer, answered, due, unasked, union};
 use crate::affected::WORKSPACE_FILES;
 use crate::changed::{Base, Change, Changed};
 
@@ -251,30 +251,45 @@ fn a_change_that_the_plan_cannot_rule_out_owes_every_job_the_run_can_owe() {
 #[test]
 fn a_pull_request_s_plan_is_what_either_planner_names() {
     let heads = ["plan", "smoke"];
-    let united = |mains: &str| union(&heads, mains).expect("the planner of the base answered");
 
-    assert_eq!(united("due=plan smoke\n"), ["plan", "smoke"]);
-    assert_eq!(united("due=plan\n"), ["plan", "smoke"]);
     assert_eq!(
-        united("against=abc\ndue=plan zeta listed alpha zeta\n"),
+        union(&heads, "due=plan smoke\n", &STAND_INS),
+        ["plan", "smoke"]
+    );
+    assert_eq!(union(&heads, "due=plan\n", &STAND_INS), ["plan", "smoke"]);
+    assert_eq!(
+        union(
+            &heads,
+            "against=abc\ndue=plan zeta listed alpha zeta\n",
+            &STAND_INS
+        ),
         ["plan", "smoke", "alpha", "listed", "zeta"]
     );
-    assert_eq!(united("due=plan\ndue=plan listed\n"), ["plan", "smoke"]);
+    assert_eq!(
+        union(&heads, "due=plan\ndue=plan listed\n", &STAND_INS),
+        ["plan", "smoke"]
+    );
 }
 
-/// A planner of the base that did not answer leaves no plan.
+/// A planner of the base that did not answer owes every job that the table
+/// names, whatever its row says.
 ///
 /// Scenario: this planner names `plan` and `smoke`, and the planner of
 /// the base printed, in turn: nothing; a line that is no plan; a plan
 /// that names no job; and a plan of spaces.
 ///
 /// Expected behavior:
-/// - each gives no plan at all: not this planner's two jobs, and not the
-///   table's.
+/// - each gives every job of the table, in the table's order: the one that
+///   watches other paths, and the one that a pull request is never due,
+///   among them.
 #[test]
-fn a_planner_of_the_base_that_did_not_answer_leaves_no_plan() {
+fn a_planner_of_the_base_that_did_not_answer_owes_every_job_the_table_names() {
     for mains in ["", "error: no such command\n", "due=\n", "due=   \n"] {
-        assert_eq!(union(&["plan", "smoke"], mains), None, "{mains:?}");
+        assert_eq!(
+            union(&["plan", "smoke"], mains, &STAND_INS),
+            ["plan", "listed", "wheels", "smoke"],
+            "{mains:?}"
+        );
     }
 }
 
@@ -291,8 +306,9 @@ fn a_planner_of_the_base_that_did_not_answer_leaves_no_plan() {
 ///   and neither is the answer given;
 /// - a pull request alone is due what this planner names, with no note;
 /// - the same answer adds nothing, and no note;
-/// - no answer gives no plan, and the two sentences below in its place:
-///   what happened, and what to do about the base;
+/// - no answer owes every job that the table names, and the note says that
+///   the base could not be asked, what the run owes for it, and that the
+///   base said nothing;
 /// - a wider answer adds its jobs, and the note names them.
 #[test]
 fn the_plan_of_a_run_says_what_the_planner_of_the_base_did_to_it() {
@@ -302,27 +318,29 @@ fn the_plan_of_a_run_says_what_the_planner_of_the_base_did_to_it() {
 
     assert_eq!(
         plan(On::Main, Some("due=plan listed smoke\n")),
-        Ok((vec!["plan".to_owned(), "wheels".to_owned()], none.clone()))
+        (vec!["plan".to_owned(), "wheels".to_owned()], none.clone())
     );
     let heads = vec!["plan".to_owned(), "smoke".to_owned()];
-    assert_eq!(
-        plan(On::PullRequest, None),
-        Ok((heads.clone(), none.clone()))
-    );
+    assert_eq!(plan(On::PullRequest, None), (heads.clone(), none.clone()));
     assert_eq!(
         plan(On::PullRequest, Some("due=smoke plan\n")),
-        Ok((heads, none))
+        (heads, none)
     );
     assert_eq!(
         plan(On::PullRequest, Some("")),
-        Err((
-            "The planner of the base gave no plan for this change, and a pull request does not say alone what it owes.",
-            "Read the step that asks the planner of the base in this run's log, and mend what stopped it: the base's tool must build, and print a line `due=` that names a job. A base that holds no `cargo xtask plan` judges no pull request: bring it up to `main` first."
-        ))
+        (
+            vec![
+                "plan".to_owned(),
+                "listed".to_owned(),
+                "wheels".to_owned(),
+                "smoke".to_owned()
+            ],
+            vec!["the planner of the base could not be asked, so this run owes every job that the plan's table names, whatever the change holds. The base said nothing in place of a plan.".to_owned()]
+        )
     );
     assert_eq!(
         plan(On::PullRequest, Some("due=plan listed zeta\n")),
-        Ok((
+        (
             vec![
                 "plan".to_owned(),
                 "smoke".to_owned(),
@@ -330,7 +348,7 @@ fn the_plan_of_a_run_says_what_the_planner_of_the_base_did_to_it() {
                 "zeta".to_owned()
             ],
             vec!["the planner of the base adds `listed` and `zeta` to the plan.".to_owned()]
-        ))
+        )
     );
 }
 
@@ -376,4 +394,75 @@ fn stage_names_a_pull_request_or_main_and_nothing_else() {
     for word in ["queue", "PR", ""] {
         assert_eq!(On::named(word), None, "{word:?}");
     }
+}
+
+/// An answer of the base is a line that opens with `due=`, and no other.
+///
+/// Scenario: what was kept of the base's answer is, in turn: a plan on its
+/// own line; the same plan after a space, and after a tab; the same plan
+/// after other words on its line; and a plan under a line that the base
+/// printed first.
+///
+/// Expected behavior:
+/// - the plan on its own line names its two jobs;
+/// - an indented line names none, and neither does a plan that other words
+///   stand before: the base gave no plan;
+/// - a plan on a later line of its own is read.
+#[test]
+fn an_answer_of_the_base_is_a_line_that_opens_with_due_and_no_other() {
+    assert_eq!(answered("due=plan verify\n"), ["plan", "verify"]);
+    for indented in [
+        " due=plan verify\n",
+        "\tdue=plan verify\n",
+        "the plan: due=plan verify\n",
+    ] {
+        assert_eq!(answered(indented), Vec::<&str>::new(), "{indented:?}");
+    }
+    assert_eq!(
+        answered("warning: unused\ndue=plan verify\n"),
+        ["plan", "verify"]
+    );
+}
+
+/// A base that gave no plan is said so, with the first line that it said in
+/// its place, and a base that gave one is not.
+///
+/// Scenario: what was kept of the base's answer is, in turn: nothing; lines
+/// of spaces alone; a refusal of two lines under a blank line; one line of
+/// 300 letters; and a plan under a warning.
+///
+/// Expected behavior:
+/// - nothing, and spaces alone, are the sentence below that ends "The base
+///   said nothing in place of a plan.";
+/// - the refusal is the same sentence with its first line that holds words,
+///   and not its second;
+/// - the long line is cut to its first 200 characters;
+/// - the plan is no such sentence at all.
+#[test]
+fn a_base_that_gave_no_plan_is_said_so_with_the_first_line_that_it_said() {
+    let opening = "the planner of the base could not be asked, so this run owes every job that the plan's table names, whatever the change holds.";
+
+    for nothing in ["", "  \n\t\n"] {
+        assert_eq!(
+            unasked(nothing),
+            Some(format!(
+                "{opening} The base said nothing in place of a plan."
+            )),
+            "{nothing:?}"
+        );
+    }
+    assert_eq!(
+        unasked("\n  tool `xtask` failed: `plan` takes no argument `--head`.  \nsecond line\n"),
+        Some(format!(
+            "{opening} In place of a plan the base said: tool `xtask` failed: `plan` takes no argument `--head`."
+        ))
+    );
+    assert_eq!(
+        unasked(&"x".repeat(300)),
+        Some(format!(
+            "{opening} In place of a plan the base said: {}",
+            "x".repeat(200)
+        ))
+    );
+    assert_eq!(unasked("warning: unused\ndue=plan verify\n"), None);
 }

@@ -31,17 +31,22 @@
 //! switches off. The runner lists what it would run, and nothing else.
 //!
 //! A trailer names a test of the runner's when its value opens with
-//! `<path>::<test>` and goes on with a reason, where `<path>` lies in the
-//! folder of the crate that owns the binary, as the base holds it, and
-//! `<test>` is the end of the test's full name, from a `::` on: the trailer
-//! that `known` asks for names the test here too. The trailers are read by
-//! the reader of the known findings (`crate::known::branch`).
+//! `<path>::<test>` and goes on with a reason: `<path>` is a file that the
+//! base holds under the folder of the crate that owns the binary, and
+//! `<test>` an end of the test's name, from a `::` on, that no other test
+//! that the base runs in that crate ends with ([`named`]). So the trailer
+//! that `known` asks for names the test here too, unless another test of the
+//! crate ends as it does. The trailers are read by the reader of the known
+//! findings (`crate::known::branch`), and the base's files by the reader of
+//! the base (`crate::base`).
 //!
 //! The runner gives no file, so a finding is at the manifest of the crate
 //! that owns the binary, line 1. A list of the base that holds no test that
 //! runs is a failure, never a clean answer: it cannot show that none went.
 
-use std::collections::BTreeMap;
+pub mod named;
+
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -49,7 +54,9 @@ use serde_json::Value;
 use crate::changed::{self, Base, Change};
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure, relative};
-use crate::known::branch::{self, Named, Spelling, TEST_CHANGE, Trailer};
+use crate::known::branch::{self, TEST_CHANGE, Trailer};
+
+use self::named::{Answered, Held};
 use crate::known::weakened::LINT;
 use crate::system::System;
 
@@ -187,51 +194,33 @@ pub fn compare(before: &[Listed], after: &[Listed], tree: &Path) -> Vec<Lost> {
     lost
 }
 
-/// Returns how the `Test-Change` trailers of `trailers` name `lost`: with a
-/// reason when one does, else without one when one does, else not at all.
-/// A trailer names it when its value opens with `<path>::<test>`, where
-/// `<path>` lies in the folder of the test's crate and `<test>` is the end
-/// of the test's name, from a `::` on.
-#[must_use]
-pub fn admitted(trailers: &[Trailer], lost: &Lost) -> Named {
-    let found: Vec<Named> = trailers
-        .iter()
-        .filter_map(|trailer| {
-            let named = trailer.value.split_whitespace().next()?;
-            let (path, test) = named.split_once("::")?;
-            let inside = lost.folder.is_empty()
-                || path
-                    .strip_prefix(lost.folder.as_str())
-                    .is_some_and(|rest| rest.starts_with('/'));
-            let ends = lost.name == test
-                || lost
-                    .name
-                    .strip_suffix(test)
-                    .is_some_and(|rest| rest.ends_with("::"));
-            (inside && ends).then(|| trailer.names(TEST_CHANGE, named, Spelling::Flat))
-        })
-        .collect();
-    if found.contains(&Named::WithReason) {
-        Named::WithReason
-    } else if found.contains(&Named::WithoutReason) {
-        Named::WithoutReason
-    } else {
-        Named::No
-    }
-}
-
 /// Returns the finding for each test of `lost` that no `Test-Change` trailer
-/// of `trailers` names with its reason, at the manifest of its crate.
+/// of `trailers` admits, held to what the base holds, at the manifest of its
+/// crate.
 #[must_use]
-pub fn findings(lost: &[Lost], trailers: &[Trailer]) -> Vec<Finding> {
+pub fn findings(lost: &[Lost], trailers: &[Trailer], held: &Held) -> Vec<Finding> {
     lost.iter()
         .filter_map(|lost| {
-            let unanswered = match admitted(trailers, lost) {
-                Named::WithReason => return None,
-                Named::WithoutReason => {
+            let (manifest, under) = if lost.folder.is_empty() {
+                ("Cargo.toml".to_owned(), "the crate at the root".to_owned())
+            } else {
+                (
+                    format!("{}/Cargo.toml", lost.folder),
+                    format!("`{}/`", lost.folder),
+                )
+            };
+            let unanswered = match named::answered(trailers, lost, held) {
+                Answered::Admitted => return None,
+                Answered::NoReason => {
                     format!("the `{TEST_CHANGE}` trailer that names it gives no reason")
                 }
-                Named::No => format!(
+                Answered::NoFile(path) => format!(
+                    "the `{TEST_CHANGE}` trailer that names it gives the path `{path}`, which is no file that the base holds under {under}"
+                ),
+                Answered::Shared { given, ends } => format!(
+                    "the `{TEST_CHANGE}` trailer for `{given}` names none: {ends} tests that the base runs in this crate end so"
+                ),
+                Answered::Unnamed => format!(
                     "no commit of the branch carries a `{TEST_CHANGE}` trailer that names it"
                 ),
             };
@@ -244,21 +233,14 @@ pub fn findings(lost: &[Lost], trailers: &[Trailer]) -> Vec<Finding> {
                     "The runner runs the test `{name}` of `{binary}` at the base, and in the change it lists it and does not run it (`{why}`)"
                 ),
             };
-            let (manifest, under) = if lost.folder.is_empty() {
-                ("Cargo.toml".to_owned(), "the crate at the root".to_owned())
-            } else {
-                (
-                    format!("{}/Cargo.toml", lost.folder),
-                    format!("`{}/`", lost.folder),
-                )
-            };
             Some(Finding::new(
                 LINT,
                 &manifest,
                 1,
                 &format!("{what}, and {unanswered}."),
                 &format!(
-                    "Keep the test running, or add the trailer `{TEST_CHANGE}: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under {under} that held the test at the base, and `<test>` its name in that file, which `{name}` ends with."
+                    "Keep the test running, or add the trailer `{TEST_CHANGE}: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under {under} that held the test at the base, and `<test>` an end of `{}`, from a `::` on, that no other test of the crate ends with.",
+                    named::whole(binary, name)
                 ),
             ))
         })
@@ -298,9 +280,9 @@ fn list(system: &dyn System, path: &Path, whose: &str) -> Result<Vec<Listed>, Ou
 }
 
 /// Compares the two lists that `lists` names, reads the trailers of the
-/// branch from `base` when a test went, and returns the note of a clean
-/// comparison: how many tests were compared, and how many went with a
-/// trailer that names each.
+/// branch from `base` when a test went, and the files of the base that they
+/// name, and returns the note of a clean comparison: how many tests were
+/// compared, and how many went with a trailer that names each.
 ///
 /// # Errors
 ///
@@ -327,13 +309,29 @@ pub fn judge(
             "`listed` found each of the {ran} test(s) that the runner runs at the base still run in the change."
         ));
     }
-    let trailers = match changed::read(system, &context.root, base).map_err(Outcome::failed)? {
+    let root = &context.root;
+    let (trailers, files) = match changed::read(system, root, base).map_err(Outcome::failed)? {
         Change::Known { from, .. } => {
-            branch::trailers(system, &context.root, &from).map_err(Outcome::failed)?
+            let trailers = branch::trailers(system, root, &from).map_err(Outcome::failed)?;
+            let files = named::files(system, root, &from, &trailers).map_err(Outcome::failed)?;
+            (trailers, files)
         }
-        Change::Unknown(_) => Vec::new(),
+        Change::Unknown(_) => (Vec::new(), BTreeSet::new()),
     };
-    let mut outcome = Outcome::found(findings(&lost, &trailers));
+    let held = Held {
+        ran: before
+            .iter()
+            .filter(|test| test.kept_out.is_none())
+            .map(|test| {
+                (
+                    relative(&test.folder, &lists.tree),
+                    named::whole(&test.binary, &test.name),
+                )
+            })
+            .collect(),
+        files,
+    };
+    let mut outcome = Outcome::found(findings(&lost, &trailers, &held));
     outcome.settle();
     if outcome.findings.is_empty() {
         Ok(format!(

@@ -83,6 +83,7 @@ pub(super) const STEPS: [Step; 34] = [
         name: "Ask the planner of the base",
         keys: &[
             ("env.BASE", "${{ github.event.pull_request.base.sha }}"),
+            ("env.CHANGE", "${{ github.sha }}"),
             ("env.EVENT", "${{ github.event_name }}"),
         ],
         run: Some(ASK_THE_PLANNER_OF_THE_BASE),

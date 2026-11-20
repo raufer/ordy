@@ -31,7 +31,8 @@
 //!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`;
 //! - what the workflow asks of the tool: a row of the archives that is not
 //!   as its pin, planted in `src/ci/archives/tests.rs`; a run's list of
-//!   jobs for each way it must not be green, in `ci/verdict.rs`; each way
+//!   jobs for each way it must not be green, in `ci/verdict.rs`; a base
+//!   that gives no plan, in `ci/unasked.rs`; each way
 //!   a test goes from the runner's list, recorded on a scratch copy of the
 //!   tree under `cases/listed/`, with and without its trailer, replayed in
 //!   `ci/listed/recorded.rs`; each way

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-=== case ignored: `cargo xtask listed --base b48feed78247033ddf2c9897ac76f6125a9d8cef --base-tree /b --before /lists/before.json --after /lists/after.json` exited 1
+=== case ignored: `cargo xtask listed --base a2dcc923c1484302a00c1fa0abea2d486d445535 --base-tree /b --before /lists/before.json --after /lists/after.json` exited 1
 
 === verify
-[TEST-016] crates/formats/Cargo.toml:1: The runner runs the test `output::tests::line::a_refusal_s_line_holds_error_and_fix_and_no_result` of `importa-formats` at the base, and in the change it lists it and does not run it (`ignored`), and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `crates/formats/` that held the test at the base, and `<test>` its name in that file, which `output::tests::line::a_refusal_s_line_holds_error_and_fix_and_no_result` ends with.
+[TEST-016] crates/formats/Cargo.toml:1: The runner runs the test `output::tests::line::a_refusal_s_line_holds_error_and_fix_and_no_result` of `importa-formats` at the base, and in the change it lists it and does not run it (`ignored`), and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `crates/formats/` that held the test at the base, and `<test>` an end of `importa-formats::output::tests::line::a_refusal_s_line_holds_error_and_fix_and_no_result`, from a `::` on, that no other test of the crate ends with.
 
 === $ cargo metadata --format-version 1 --no-deps
 exit 0
@@ -12,21 +12,21 @@ exit 0
 exit 0
 /r
 
-=== $ git rev-parse --verify --quiet b48feed78247033ddf2c9897ac76f6125a9d8cef^{commit}
+=== $ git rev-parse --verify --quiet a2dcc923c1484302a00c1fa0abea2d486d445535^{commit}
 exit 0
-b48feed78247033ddf2c9897ac76f6125a9d8cef
+a2dcc923c1484302a00c1fa0abea2d486d445535
 
-=== $ git merge-base b48feed78247033ddf2c9897ac76f6125a9d8cef HEAD
+=== $ git merge-base a2dcc923c1484302a00c1fa0abea2d486d445535 HEAD
 exit 0
-b48feed78247033ddf2c9897ac76f6125a9d8cef
+a2dcc923c1484302a00c1fa0abea2d486d445535
 
-=== $ git diff --name-status -z --no-renames --relative b48feed78247033ddf2c9897ac76f6125a9d8cef
+=== $ git diff --name-status -z --no-renames --relative a2dcc923c1484302a00c1fa0abea2d486d445535
 exit 0
 M\0crates/formats/src/output/tests/line.rs\0
 === $ git ls-files -z --others --exclude-standard
 exit 0
 
-=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) b48feed78247..HEAD
+=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) a2dcc923c148..HEAD
 exit 0
 
 

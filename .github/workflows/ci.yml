@@ -7,8 +7,10 @@
 #
 # Each decision is the tool's, with its tests (`tools/xtask/src/ci/`). `plan`
 # says what the run is due, and fails closed. On a pull request the planner of
-# the base is asked about the same change, and the plan is what either names:
-# a pull request can widen the plan and never narrow it. `verify` holds every
+# the base is asked about the same change, from the base's own tree, and the
+# plan is what either names: a pull request can widen the plan and never
+# narrow it. A base that gives no plan owes every job, and the run says so in
+# its summary. `verify` holds every
 # tool to its pin with `cargo xtask doctor`, then judges once, with `cargo
 # xtask verify --all`: every stage over the whole workspace, a pull request's
 # change against its base, and on `main` no change, since it was judged on
@@ -105,33 +107,42 @@ jobs:
           git ls-files -z | xargs -0 touch -h --
 
       # On a pull request, the base is checked out beside the change, its
-      # planner is built, and it is asked about the change from the change's
-      # own checkout. It is built into a folder of its own: cargo names a
-      # crate's build by its place inside the workspace, so in one folder the
-      # two checkouts are one crate to it, and the build of the change that
-      # follows is taken for done and leaves the base's program in its place.
-      # A planner of the base that does not build, or does not answer, leaves
-      # an empty answer, and the step after this one then gives no plan: the
-      # run is red, since a pull request does not say alone what it owes.
+      # planner is built there, and it is asked from its own tree about the
+      # two commits by name, the base and the change: it reads the paths that
+      # differ between them from git, and no file of either checkout, so that
+      # nothing a change holds can keep the base from answering. It is built
+      # into a folder of its own: cargo names a crate's build by its place
+      # inside the workspace, so in one folder the two checkouts are one crate
+      # to it, and the build of the change that follows is taken for done and
+      # leaves the base's program in its place. What is kept is the base's
+      # plan, or what it said in place of one: its own failure, or that its
+      # tool did not build.
       - name: Ask the planner of the base
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
+          CHANGE: ${{ github.sha }}
         run: |
           set -euo pipefail
           answer="$RUNNER_TEMP/planner-of-the-base.txt"
           : > "$answer"
           if [ "$EVENT" = pull_request ]; then
             git worktree add --quiet --detach "$RUNNER_TEMP/base" "$BASE"
-            if (cd "$RUNNER_TEMP/base" && cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/base-target"); then
-              install -m 0755 "$RUNNER_TEMP/base-target/debug/xtask" "$RUNNER_TEMP/planner-of-the-base"
-              "$RUNNER_TEMP/planner-of-the-base" plan --stage pr --base "$BASE" > "$answer" || : > "$answer"
+            cd "$RUNNER_TEMP/base"
+            if cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/base-target"; then
+              "$RUNNER_TEMP/base-target/debug/xtask" plan --stage pr --base "$BASE" --head "$CHANGE" > "$answer" 2>&1 || true
+            else
+              echo "The base's tool did not build on the runner." > "$answer"
             fi
+            cd "$GITHUB_WORKSPACE"
             git worktree remove --force "$RUNNER_TEMP/base"
           fi
           echo "The planner of the base answered:"
           cat "$answer"
 
+      # A base that gave no plan owes every job that the plan's table names,
+      # and the tool says so where a reader of the run sees it: in the
+      # step's summary, which is the file it is given, and as an annotation.
       - name: Plan what the run is due
         id: plan
         env:
@@ -142,7 +153,7 @@ jobs:
           cargo build --locked --quiet --package xtask
           if [ "$EVENT" = pull_request ]; then
             mains=$(cat "$RUNNER_TEMP/planner-of-the-base.txt")
-            target/debug/xtask plan --stage pr --base "$BASE" --main "$mains" | tee -a "$GITHUB_OUTPUT"
+            target/debug/xtask plan --stage pr --base "$BASE" --main "$mains" --summary "$GITHUB_STEP_SUMMARY" | tee -a "$GITHUB_OUTPUT"
           else
             target/debug/xtask plan --stage main | tee -a "$GITHUB_OUTPUT"
           fi

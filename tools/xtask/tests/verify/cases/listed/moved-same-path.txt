@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-=== case moved-same-path: `cargo xtask listed --base b48feed78247033ddf2c9897ac76f6125a9d8cef --base-tree /b --before /lists/before.json --after /lists/after.json` exited 0
+=== case moved-same-path: `cargo xtask listed --base a2dcc923c1484302a00c1fa0abea2d486d445535 --base-tree /b --before /lists/before.json --after /lists/after.json` exited 0
 
 === verify
 

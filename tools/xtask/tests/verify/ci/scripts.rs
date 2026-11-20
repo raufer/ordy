@@ -19,10 +19,13 @@ answer="$RUNNER_TEMP/planner-of-the-base.txt"
 : > "$answer"
 if [ "$EVENT" = pull_request ]; then
   git worktree add --quiet --detach "$RUNNER_TEMP/base" "$BASE"
-  if (cd "$RUNNER_TEMP/base" && cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/base-target"); then
-    install -m 0755 "$RUNNER_TEMP/base-target/debug/xtask" "$RUNNER_TEMP/planner-of-the-base"
-    "$RUNNER_TEMP/planner-of-the-base" plan --stage pr --base "$BASE" > "$answer" || : > "$answer"
+  cd "$RUNNER_TEMP/base"
+  if cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/base-target"; then
+    "$RUNNER_TEMP/base-target/debug/xtask" plan --stage pr --base "$BASE" --head "$CHANGE" > "$answer" 2>&1 || true
+  else
+    echo "The base's tool did not build on the runner." > "$answer"
   fi
+  cd "$GITHUB_WORKSPACE"
   git worktree remove --force "$RUNNER_TEMP/base"
 fi
 echo "The planner of the base answered:"
@@ -34,7 +37,7 @@ pub(super) const PLAN_WHAT_THE_RUN_IS_DUE: &str = r#"set -euo pipefail
 cargo build --locked --quiet --package xtask
 if [ "$EVENT" = pull_request ]; then
   mains=$(cat "$RUNNER_TEMP/planner-of-the-base.txt")
-  target/debug/xtask plan --stage pr --base "$BASE" --main "$mains" | tee -a "$GITHUB_OUTPUT"
+  target/debug/xtask plan --stage pr --base "$BASE" --main "$mains" --summary "$GITHUB_STEP_SUMMARY" | tee -a "$GITHUB_OUTPUT"
 else
   target/debug/xtask plan --stage main | tee -a "$GITHUB_OUTPUT"
 fi

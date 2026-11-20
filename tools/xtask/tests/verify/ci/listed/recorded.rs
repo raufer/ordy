@@ -90,6 +90,78 @@ fn a_trailer_that_names_a_deleted_test_admits_it() {
     assert_eq!(recorded(case).run().err, [admitted(1, 28)]);
 }
 
+/// A trailer by a path that names no file of the base admits nothing.
+///
+/// Scenario: the branch that deletes one test, whose commit carries a
+/// `Test-Change` trailer that names the test with a reason, by a path in
+/// the crate's folder that the base's tree does not hold.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding at the crate's manifest, for that test;
+/// - the finding says that the trailer's path is no file that the base
+///   holds under the crate's folder.
+#[test]
+fn a_trailer_by_a_path_that_names_no_file_of_the_base_admits_nothing() {
+    let case = include_str!("../../cases/listed/removed-no-file.txt");
+
+    assert_eq!(replayed(case), [FORMATS]);
+    assert_eq!(named(case), [OF_THE_LINE[3]]);
+    assert!(recorded(case).run().out[0].contains(
+        "gives the path `crates/formats/src/output/tests/gone.rs`, which is no file that the base holds under `crates/formats/`."
+    ));
+}
+
+/// One trailer for two tests of one ending admits neither.
+///
+/// Scenario: at a base where the crate `importa-formats` holds two tests
+/// of one function's name, under `line` and under `read`, a branch deletes
+/// both, and its commit carries one `Test-Change` trailer that gives the
+/// name they share.
+///
+/// Expected behavior:
+/// - two `TEST-016` findings at the crate's manifest, one for each test;
+/// - each says that 2 tests that the base runs in the crate end as the
+///   trailer says.
+#[test]
+fn one_trailer_for_two_tests_of_one_ending_admits_neither() {
+    let case = include_str!("../../cases/listed/same-ending-one-trailer.txt");
+
+    assert_eq!(replayed(case), [FORMATS; 2]);
+    assert_eq!(
+        named(case),
+        [
+            OF_THE_LINE[3],
+            "importa-formats output::tests::read::a_refusal_s_line_holds_error_and_fix_and_no_result"
+        ]
+    );
+    for finding in recorded(case).run().out {
+        assert!(
+            finding.contains(
+                "the `Test-Change` trailer for `a_refusal_s_line_holds_error_and_fix_and_no_result` names none: 2 tests that the base runs in this crate end so."
+            ),
+            "{finding}"
+        );
+    }
+}
+
+/// Two trailers that tell two tests of one ending apart admit both.
+///
+/// Scenario: the same branch, whose commit carries two `Test-Change`
+/// trailers: each gives a test's name from its last `mod` on, by the file
+/// that held it.
+///
+/// Expected behavior:
+/// - no finding;
+/// - the note says that two of the 29 tests that the base runs went, each
+///   named by a trailer.
+#[test]
+fn two_trailers_that_tell_two_tests_of_one_ending_apart_admit_both() {
+    let case = include_str!("../../cases/listed/same-ending-two-trailers.txt");
+
+    assert_eq!(replayed(case), NONE);
+    assert_eq!(recorded(case).run().err, [admitted(2, 29)]);
+}
+
 /// A test renamed without a trailer is `TEST-016` for the name that went.
 ///
 /// Scenario: a branch renames one test function of the crate

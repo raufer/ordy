@@ -16,6 +16,7 @@ mod secrets;
 mod shape;
 mod shell;
 mod table;
+mod unasked;
 mod verdict;
 mod workflow;
 

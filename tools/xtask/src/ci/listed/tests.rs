@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use std::path::Path;
 
-use super::{Gone, Listed, Lost, admitted, compare, findings, read, run};
-use crate::known::branch::{Named, Trailer};
+use super::named::Held;
+use super::{Gone, Listed, Lost, compare, findings, read, run};
+use crate::known::branch::Trailer;
 
 /// A test of the binary `binary`, of a crate in `folder`, that the runner
 /// runs, or keeps out for `kept_out`.
@@ -210,162 +211,29 @@ fn a_crate_s_folder_is_told_from_the_root_of_the_base_s_checkout() {
     assert_eq!(folders, ["", "crates/formats", "/elsewhere/crate"]);
 }
 
-/// A trailer names a lost test by a path in its crate's folder and the end
-/// of its name.
+/// A lost test that no trailer admits is a finding of `TEST-016` at its
+/// crate's manifest, which says what its trailer lacks, and one that a
+/// trailer admits is none.
 ///
-/// Scenario: the tool's test `ci::plan::tests::a_job_is_due` is lost. In
-/// turn, one trailer is read: the form that the reader of source asks for,
-/// with the test's name in its file; the function's name alone; the whole
-/// name; a name that ends the test's inside a word; a path in another
-/// crate; a path that only opens with the folder's name; another test; a
-/// value with no `::`; a `Known-Finding` trailer of the same value; and a
-/// `test-change` trailer in small letters.
-///
-/// Expected behavior:
-/// - the first three name it, with their reason, and so does the key in
-///   small letters;
-/// - none of the others names it.
-#[test]
-fn a_trailer_names_a_lost_test_by_a_path_in_its_crate_and_the_end_of_its_name() {
-    let path = "tools/xtask/src/ci/plan/tests.rs";
-    for (key, value, named) in [
-        (
-            "Test-Change",
-            format!("{path}::tests::a_job_is_due the plan changed"),
-            Named::WithReason,
-        ),
-        (
-            "Test-Change",
-            format!("{path}::a_job_is_due the plan changed"),
-            Named::WithReason,
-        ),
-        (
-            "Test-Change",
-            format!("{path}::ci::plan::tests::a_job_is_due the plan changed"),
-            Named::WithReason,
-        ),
-        (
-            "Test-Change",
-            format!("{path}::job_is_due the plan changed"),
-            Named::No,
-        ),
-        (
-            "Test-Change",
-            "crates/formats/src/lib.rs::a_job_is_due the plan changed".to_owned(),
-            Named::No,
-        ),
-        (
-            "Test-Change",
-            "tools/xtask-more/src/lib.rs::a_job_is_due the plan changed".to_owned(),
-            Named::No,
-        ),
-        (
-            "Test-Change",
-            format!("{path}::a_job_is_never_due the plan changed"),
-            Named::No,
-        ),
-        (
-            "Test-Change",
-            format!("{path} a_job_is_due the plan changed"),
-            Named::No,
-        ),
-        (
-            "Known-Finding",
-            format!("{path}::a_job_is_due the plan changed"),
-            Named::No,
-        ),
-        (
-            "test-change",
-            format!("{path}::a_job_is_due the plan changed"),
-            Named::WithReason,
-        ),
-    ] {
-        assert_eq!(
-            admitted(&[trailer(key, &value)], &gone()),
-            named,
-            "{key}: {value}"
-        );
-    }
-}
-
-/// A trailer that names a lost test and gives no reason is told from one
-/// that gives one, and a reason anywhere among the trailers admits.
-///
-/// Scenario: the tool's test is lost. The trailers are, in turn: one that
-/// names it and stops; one that goes on with the place a fix leaves for the
-/// reason; one with no reason beside one that gives a reason after two
-/// spaces; and none.
+/// Scenario: five tests are lost. One of the tool has no trailer. One of a
+/// crate at the root, newly ignored, has a trailer with no reason. One of
+/// the tool has a trailer whose end of a name two tests that the base runs
+/// in the tool end with. One of the tool has a trailer whose path is no
+/// file of the base. And one of the tool has a trailer that names it alone,
+/// by a file of the base, with a reason.
 ///
 /// Expected behavior:
-/// - a name with nothing after it, or with `<reason>` alone, names the test
-///   without a reason;
-/// - of two trailers that name it, the one with a reason decides;
-/// - no trailer names nothing.
-#[test]
-fn a_trailer_with_no_reason_is_told_from_one_that_gives_one() {
-    let named = "tools/xtask/src/ci/plan/tests.rs::a_job_is_due";
-    let bare = trailer("Test-Change", named);
-    let placeholder = trailer("Test-Change", &format!("{named} <reason>"));
-    let reasoned = trailer("Test-Change", &format!("{named}  the plan gained a job"));
-
-    assert_eq!(
-        admitted(std::slice::from_ref(&bare), &gone()),
-        Named::WithoutReason
-    );
-    assert_eq!(admitted(&[placeholder], &gone()), Named::WithoutReason);
-    assert_eq!(admitted(&[bare, reasoned], &gone()), Named::WithReason);
-    assert_eq!(admitted(&[], &gone()), Named::No);
-}
-
-/// A test of a crate at the root is named by any path, and an empty name
-/// names nothing.
-///
-/// Scenario: a test `tests::holds` is lost from a crate whose folder is the
-/// root of the base's checkout. One trailer names `src/lib.rs::holds`, and
-/// one names `src/lib.rs::` with nothing after the `::`.
-///
-/// Expected behavior:
-/// - the first names it, with its reason;
-/// - the second names nothing.
-#[test]
-fn a_test_of_a_crate_at_the_root_is_named_by_any_path_and_an_empty_name_by_none() {
-    let lost = Lost {
-        binary: "probe".to_owned(),
-        name: "tests::holds".to_owned(),
-        folder: String::new(),
-        how: Gone::Removed,
-    };
-
-    assert_eq!(
-        admitted(&[trailer("Test-Change", "src/lib.rs::holds moved")], &lost),
-        Named::WithReason
-    );
-    assert_eq!(
-        admitted(&[trailer("Test-Change", "src/lib.rs:: moved")], &lost),
-        Named::No
-    );
-}
-
-/// A lost test that no trailer names with a reason is a finding of
-/// `TEST-016` at its crate's manifest, and one that a trailer admits is
-/// none.
-///
-/// Scenario: three tests are lost: one of the tool, removed, with no
-/// trailer; one of a crate at the root, newly ignored, whose trailer gives
-/// no reason; and one of the tool, removed, whose trailer gives a reason.
-///
-/// Expected behavior:
-/// - the findings are exactly the two below, each `TEST-016` at line 1 of
-///   its crate's manifest: the first says that the list of the change does
-///   not hold the test and that no trailer names it; the second that the
-///   runner lists it and does not run it, with the runner's reason, and
-///   that its trailer gives no reason;
-/// - each fix gives the trailer's form and where the file is looked for;
+/// - the findings are exactly the four below, each `TEST-016` at line 1 of
+///   its crate's manifest, and each says what is lacking: no trailer; no
+///   reason, with the runner's reason for not running the test; an end of a
+///   name that two tests end with; a path that is no file of the base;
+/// - each fix gives the trailer's form, where the file is looked for, and
+///   the test's whole name, its binary first, which an end is taken of;
 /// - the admitted test has no finding.
 #[test]
-fn a_lost_test_with_no_reasoned_trailer_is_test_016_at_its_crate_s_manifest() {
-    let admitted_one = Lost {
-        name: "ci::plan::tests::another".to_owned(),
+fn a_lost_test_that_no_trailer_admits_is_test_016_and_says_what_its_trailer_lacks() {
+    let tool = |name: &str| Lost {
+        name: name.to_owned(),
         ..gone()
     };
     let ignored = Lost {
@@ -374,15 +242,43 @@ fn a_lost_test_with_no_reasoned_trailer_is_test_016_at_its_crate_s_manifest() {
         folder: String::new(),
         how: Gone::KeptOut("ignored".to_owned()),
     };
+    let lost = [
+        gone(),
+        ignored,
+        tool("first::tests::same_name"),
+        tool("ci::plan::tests::moved"),
+        tool("ci::plan::tests::another"),
+    ];
+    let file = "tools/xtask/src/ci/plan/tests.rs";
     let trailers = [
         trailer("Test-Change", "tests/reads.rs::four_reads"),
+        trailer("Test-Change", &format!("{file}::same_name it went")),
         trailer(
             "Test-Change",
-            "tools/xtask/src/ci/plan/tests.rs::another the plan gained a job",
+            "tools/xtask/src/gone.rs::moved it went with its file",
+        ),
+        trailer(
+            "Test-Change",
+            &format!("{file}::another the plan gained a job"),
         ),
     ];
+    let ran = |folder: &str, whole: &str| (folder.to_owned(), whole.to_owned());
+    let held = Held {
+        ran: vec![
+            ran("tools/xtask", "xtask::ci::plan::tests::a_job_is_due"),
+            ran("", "probe::reads::four_reads"),
+            ran("tools/xtask", "xtask::first::tests::same_name"),
+            ran("tools/xtask", "xtask::second::tests::same_name"),
+            ran("tools/xtask", "xtask::ci::plan::tests::moved"),
+            ran("tools/xtask", "xtask::ci::plan::tests::another"),
+        ],
+        files: [file, "tests/reads.rs"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+    };
 
-    let found: Vec<String> = findings(&[gone(), ignored, admitted_one], &trailers)
+    let found: Vec<String> = findings(&lost, &trailers, &held)
         .iter()
         .map(ToString::to_string)
         .collect();
@@ -390,8 +286,10 @@ fn a_lost_test_with_no_reasoned_trailer_is_test_016_at_its_crate_s_manifest() {
     assert_eq!(
         found,
         [
-            "[TEST-016] tools/xtask/Cargo.toml:1: The runner runs the test `ci::plan::tests::a_job_is_due` of `xtask` at the base, and its list of the change does not hold it, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `tools/xtask/` that held the test at the base, and `<test>` its name in that file, which `ci::plan::tests::a_job_is_due` ends with.",
-            "[TEST-016] Cargo.toml:1: The runner runs the test `four_reads` of `probe::reads` at the base, and in the change it lists it and does not run it (`ignored`), and the `Test-Change` trailer that names it gives no reason. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under the crate at the root that held the test at the base, and `<test>` its name in that file, which `four_reads` ends with.",
+            "[TEST-016] tools/xtask/Cargo.toml:1: The runner runs the test `ci::plan::tests::a_job_is_due` of `xtask` at the base, and its list of the change does not hold it, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `tools/xtask/` that held the test at the base, and `<test>` an end of `xtask::ci::plan::tests::a_job_is_due`, from a `::` on, that no other test of the crate ends with.",
+            "[TEST-016] Cargo.toml:1: The runner runs the test `four_reads` of `probe::reads` at the base, and in the change it lists it and does not run it (`ignored`), and the `Test-Change` trailer that names it gives no reason. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under the crate at the root that held the test at the base, and `<test>` an end of `probe::reads::four_reads`, from a `::` on, that no other test of the crate ends with.",
+            "[TEST-016] tools/xtask/Cargo.toml:1: The runner runs the test `first::tests::same_name` of `xtask` at the base, and its list of the change does not hold it, and the `Test-Change` trailer for `same_name` names none: 2 tests that the base runs in this crate end so. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `tools/xtask/` that held the test at the base, and `<test>` an end of `xtask::first::tests::same_name`, from a `::` on, that no other test of the crate ends with.",
+            "[TEST-016] tools/xtask/Cargo.toml:1: The runner runs the test `ci::plan::tests::moved` of `xtask` at the base, and its list of the change does not hold it, and the `Test-Change` trailer that names it gives the path `tools/xtask/src/gone.rs`, which is no file that the base holds under `tools/xtask/`. — fix: Keep the test running, or add the trailer `Test-Change: <path>::<test> <reason>` to a commit of the branch: `<path>` is the file under `tools/xtask/` that held the test at the base, and `<test>` an end of `xtask::ci::plan::tests::moved`, from a `::` on, that no other test of the crate ends with.",
         ]
     );
 }

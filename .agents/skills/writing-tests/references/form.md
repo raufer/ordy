@@ -66,7 +66,7 @@ def test_<the_behaviour_and_its_condition>() -> None:
 
 - **The first line** says what holds, as one sentence in the present tense. It says what the name says.
 - **`Scenario:`** says what is given and what is done, in one paragraph.
-  - A test that replays a recorded case names the case's file, and says what the case plants.
+  - A test that replays a recorded case says what the case plants: the fault, or the control that it stands beside. The body names the case's file, and the doc does not say it again, since a path said in two places goes stale in silence when the case is renamed.
   - A test that loops over members, or is given them as parameters, says what the members are and where the list comes from.
   - A property says what is generated, and from which strategy.
 - **`Expected behavior:`** lists what a caller could observe: one outcome to an item, each item opened with `- ` and closed with `;`, the last with a full stop. It speaks the words of the layer under test: a face's test speaks of lines, refusals and exits, never of vectors. Where the test asserts an exact value, the outcome states it; a line too long to say twice is pointed at, "exactly the line below", with what it holds. An outcome that wraps keeps its later lines under its own text.
@@ -109,34 +109,26 @@ Four more, each a test of the tree, the doc quoted with the first lines of its b
 
 **A unit test of a product crate** is the test at the head of this page.
 
-**A replay of a recorded case,** from [`tools/xtask/tests/verify/lints.rs`](../../../../tools/xtask/tests/verify/lints.rs). The scenario names the three files that the fake machine answers with, and the two that hold what was planted:
+**A replay of a recorded case,** from [`tools/xtask/tests/verify/weakened.rs`](../../../../tools/xtask/tests/verify/weakened.rs). The scenario says what the case plants, and the body alone names its file:
 
 ```rust
-/// Every planted fault is one finding with its fix, and the run exits 1.
+/// A test removed without a trailer is `TEST-016`.
 ///
-/// Scenario: `verify --fast` replays three recorded cases: Clippy answers with `cases/clippy.txt` on standard output and `cases/cargo.txt` on standard error, and the documentation build with `cases/rustdoc.txt`. They hold what the three printed for the crate of `cases/planted.txt` and `cases/manifest.txt`, which plants one fault for each lint of the workspace's table and each method of `clippy.toml`.
+/// Scenario: a branch deletes one test function of a file of the tool, and
+/// its commit carries no trailer.
 ///
 /// Expected behavior:
-/// - it exits 1;
-/// - standard output is exactly the finding of each case of `CASES`, whole with its fix, in the order of `CASES`, and no other line.
+/// - one `TEST-016` finding at the file's first line.
 #[test]
-fn every_planted_fault_is_one_finding_with_its_fix_and_the_run_exits_one() {
-    let fake = Fake::clean()
-        .answering(
-            "cargo clippy",
-            Answer::Exits(101, CLIPPY.to_owned(), CARGO.to_owned()),
-        )
-        .answering("cargo doc", exits(101, RUSTDOC));
-
-    let run = run("verify --fast", &fake);
-
-    assert_eq!(run.exit, Exit::Findings);
-    let expected: Vec<&str> = CASES.iter().map(|case| case.finding).collect();
-    assert_eq!(run.out, expected);
+fn a_test_removed_without_a_trailer_is_test_016() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-removed.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:1"]
+    );
 }
 ```
 
-**A test that loops over members,** from the same file. The scenario says what the members are and that they are read from `clippy.toml` itself, and the list holds the guard on their count:
+**A test that loops over members,** from [`tools/xtask/tests/verify/lints.rs`](../../../../tools/xtask/tests/verify/lints.rs). The scenario says what the members are and that they are read from `clippy.toml` itself, and the list holds the guard on their count:
 
 ```rust
 /// Every disallowed method has a case that must fail.

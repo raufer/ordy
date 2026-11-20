@@ -251,7 +251,7 @@ const CASES: &[Case] = &[
 
 /// Every planted fault is one finding with its fix, and the run exits 1.
 ///
-/// Scenario: `verify --fast` replays three recorded cases: Clippy answers with `cases/clippy.txt` on standard output and `cases/cargo.txt` on standard error, and the documentation build with `cases/rustdoc.txt`. They hold what the three printed for the crate of `cases/planted.txt` and `cases/manifest.txt`, which plants one fault for each lint of the workspace's table and each method of `clippy.toml`.
+/// Scenario: `verify --fast` replays what the tools printed for the planted crate, which holds one fault for each lint of the workspace's table and each method of `clippy.toml`: Clippy answers with `CLIPPY` on standard output and `CARGO` on standard error, and the documentation build with `RUSTDOC`.
 ///
 /// Expected behavior:
 /// - it exits 1;
@@ -274,10 +274,10 @@ fn every_planted_fault_is_one_finding_with_its_fix_and_the_run_exits_one() {
 
 /// Each case's finding points at its planted line.
 ///
-/// Scenario: no command runs. The members are the cases of `CASES`, in this file; the place that each one's finding names is looked up in the planted crate, `cases/manifest.txt` for a finding on `Cargo.toml` and `cases/planted.txt` for any other.
+/// Scenario: no command runs. The members are the cases of `CASES`, in this file; the place that each one's finding names is looked up in the planted crate, in `MANIFEST` for a finding on `Cargo.toml` and in `PLANTED` for any other.
 ///
 /// Expected behavior:
-/// - for each case, the line of that file that the finding names holds the case's planted text.
+/// - for each case, the line of that text that the finding names holds the case's planted text.
 #[test]
 fn each_case_s_finding_points_at_its_planted_line() {
     for case in CASES {

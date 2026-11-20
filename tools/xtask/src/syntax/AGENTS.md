@@ -1,4 +1,4 @@
-Reads the syntax of Rust and Python texts with ast-grep, the tree's one reader of syntax, for every part that judges source.
+Reads the syntax of Rust and Python texts with ast-grep, for every part that judges source.
 A folder of `xtask`: the copies, the run of ast-grep, its matches, and each rule's text.
 
 ## Rules

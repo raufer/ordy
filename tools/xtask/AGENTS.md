@@ -25,6 +25,7 @@ A tool, outside the rows: it depends on nothing of the workspace, and nothing de
 - [`src/map/`](src/map/AGENTS.md): the map lint: holds every crate of the workspace to `crates/map.toml`, from what the manifests declare and never from a crate's source.
 - [`src/rules/`](src/rules/AGENTS.md): holds the sizes and the names of a crate's files and folders, each crate's inheritance of the workspace's lints, and a test's time allowance.
 - [`src/stages/`](src/stages/AGENTS.md): the stages that `verify` runs over this repository, and what they share: starting a tool, and telling a tool's findings from its failure.
+- [`src/syntax/`](src/syntax/AGENTS.md): reads the syntax of Rust and Python texts with ast-grep, for every part that judges source.
 - [`src/upstream/`](src/upstream/AGENTS.md): the upstream lint, `UPSTREAM-001`: holds the ledger of `upstream/` to the copies beside it, each copy to its pin, and both to the base of a change.
 <!-- end generated map -->
 

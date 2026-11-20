@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Reads the syntax of Rust and Python texts with ast-grep, the tree's one reader of syntax, for every part that judges source.
+//! Reads the syntax of Rust and Python texts with ast-grep, for every part that judges source.
 //!
-//! ast-grep never reads a file of the tree. A part hands over texts, and
+//! This part is the tree's one reader of syntax, and ast-grep never reads a
+//! file of the tree. A part hands over texts, and
 //! ast-grep reads a copy of each, kept under cargo's target directory
 //! ([`copy`]), under a configuration that the tool writes itself, with the
 //! copies after `--` and in batches ([`scan`]). So nothing that a change

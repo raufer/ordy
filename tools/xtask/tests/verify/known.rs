@@ -15,7 +15,9 @@
 //! What no recorded run reaches is in `known/stage.rs`, on the fake machine
 //! alone: a tool that fails, a repository with no commit, what git and
 //! ast-grep are asked.
+//! `known/all.rs` holds the stage under `verify --all`.
 
+mod all;
 mod stage;
 mod stand_in;
 

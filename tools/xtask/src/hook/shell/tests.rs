@@ -39,6 +39,7 @@ fn refused_before_a_push() -> Vec<(&'static str, Refusal)> {
             Refusal::WholeVerify,
         ),
         ("cargo test", tests("cargo test")),
+        ("cargo t", tests("cargo test")),
         ("cargo +stable test --workspace", tests("cargo test")),
         ("cargo test --all -p xtask", tests("cargo test")),
         ("cargo test -- -p", tests("cargo test")),
@@ -415,20 +416,14 @@ fn every_refused_command_holds_a_word_that_the_shim_tests_for() {
         let quoted = serde_json::json!({ "tool_input": { "command": command } }).to_string();
         assert!(judged(&quoted), "{quoted}");
     }
-    for command in [
-        "ls -la",
-        "cargo build -p xtask",
-        "git status",
-        "cargo xtask doctor",
-    ] {
+    for command in ["ls -la", "rustc --version", "git status", "uvx reuse lint"] {
         assert!(!judged(command), "{command}");
         assert_eq!(judge(command, None), None, "{command}");
     }
     let shim = include_str!("../../../../../.claude/hooks/hook.sh");
     for pattern in [
-        "*push* | *commit* | *no-verify* | *[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]*) return 0",
-        "*cargo*) case $payload in *test*) return 0",
-        "*xtask*) case $payload in *--all*) return 0",
+        "*push* | *commit* | *no-verify* | *cargo* | *xtask*) return 0",
+        "*[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]*) return 0",
     ] {
         assert!(shim.contains(pattern), "the shim lacks `{pattern}`");
     }

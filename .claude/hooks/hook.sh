@@ -37,13 +37,8 @@ fi
 # lines.
 judged() {
   case $payload in
-  *push* | *commit* | *no-verify* | *[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]*) return 0 ;;
-  esac
-  case $payload in
-  *cargo*) case $payload in *test*) return 0 ;; esac ;;
-  esac
-  case $payload in
-  *xtask*) case $payload in *--all*) return 0 ;; esac ;;
+  *push* | *commit* | *no-verify* | *cargo* | *xtask*) return 0 ;;
+  *[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]*) return 0 ;;
   esac
   return 1
 }

@@ -5,7 +5,7 @@
 //!
 //! | Refused | The command lines |
 //! |---|---|
-//! | a whole tier | `cargo xtask verify` with `--all`; `cargo test` and `cargo nextest run` with `--workspace` or `--all`, or naming no crate with `-p`, `--package` or `--manifest-path` |
+//! | a whole tier | `cargo xtask verify` with `--all`; `cargo test`, `cargo t` and `cargo nextest run` with `--workspace` or `--all`, or naming no crate with `-p`, `--package` or `--manifest-path` |
 //! | a skipped hook | any `git` command with `--no-verify`; `git commit` with `-n`; `core.hooksPath` given by `-c`, by `--config-env` or by a `GIT_CONFIG` variable, or set by `git config` to anything but [`HOOKS`], or unset |
 //! | a push to `main` | `git push` whose destination is `main`, by name, by `--all`, `--branches` or `--mirror`, or by naming no branch while `main` is checked out |
 //! | a forced push | `git push` with `-f`, `--force`, `--force-with-lease`, `--force-if-includes`, `--mirror` or a `+` before a branch |
@@ -89,13 +89,10 @@ impl Refusal {
 /// program, so that a command the guard would pass starts none.
 #[must_use]
 pub fn judged(text: &str) -> bool {
-    let lower = text.to_ascii_lowercase();
-    ["push", "commit", "no-verify"]
+    ["push", "commit", "no-verify", "cargo", "xtask"]
         .iter()
         .any(|word| text.contains(*word))
-        || lower.contains("hookspath")
-        || (text.contains("cargo") && text.contains("test"))
-        || (text.contains("xtask") && text.contains("--all"))
+        || text.to_ascii_lowercase().contains("hookspath")
 }
 
 /// Returns why the command line is refused, or `None` when it goes ahead.
@@ -365,7 +362,7 @@ fn cargo(rest: &[&str]) -> Option<Refusal> {
     match command? {
         "xtask" => whole_verify(&rest),
         "run" if names_crate(&rest, "xtask") => whole_verify(&rest),
-        "test" => whole_tests(&rest, "cargo test"),
+        "test" | "t" => whole_tests(&rest, "cargo test"),
         "nextest" if rest.first() == Some(&"run") => whole_tests(&rest, "cargo nextest run"),
         _ => None,
     }

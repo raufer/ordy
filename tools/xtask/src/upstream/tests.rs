@@ -3,7 +3,7 @@ use super::{test_file, watched};
 
 /// A file under `upstream/`, a Rust file or a Python file wakes the lint.
 ///
-/// Scenario: the ledger, a pin, a fixture of a copy, a source file of a
+/// Scenario: the ledger, a pin, a file of data of a copy, a source file of a
 /// crate and a Python test are each the one changed path; then a hub, a
 /// manifest and a file whose name only holds `upstream`.
 ///

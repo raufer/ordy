@@ -8,10 +8,12 @@
 //! what the real one printed. `cases/upstream/scan.txt` holds what ast-grep
 //! printed for two samples, which the reader is held to.
 //!
-//! What no recorded run reaches is in `upstream/stage.rs`, on the fake
-//! machine alone: what ast-grep is asked and given, a tool that fails, a
-//! repository with no base, and `verify --all`.
+//! What no recorded run reaches is on the fake machine alone: in
+//! `upstream/stage.rs`, what ast-grep is asked and given, a tool that fails
+//! and a file that does not read; in `upstream/base.rs`, a repository with
+//! no base, a base with no ledger, and `verify --all`.
 
+mod base;
 mod stage;
 
 use xtask::finding::Exit;
@@ -222,7 +224,7 @@ fn a_row_removed_while_its_copy_holds_its_test_is_a_finding_at_the_test() {
 
 /// A file of a copy changed without its pin is a finding at the file.
 ///
-/// Scenario: a fixture of `grimp` is edited and the test file of
+/// Scenario: a file of data of `grimp` is edited and the test file of
 /// `import-linter` is removed; neither pin moves.
 ///
 /// Expected behavior:

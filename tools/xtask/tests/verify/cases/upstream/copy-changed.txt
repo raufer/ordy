@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# A file of a copy changed without its pin: a fixture of `grimp` is edited, and the test file of `import-linter` is removed, whose rows then name tests that the copy does not hold.
+# A file of a copy changed without its pin: a file of data of `grimp` is edited, and the test file of `import-linter` is removed, whose rows then name tests that the copy does not hold.
 === case copy-changed: `cargo xtask verify --fast --base main` exited 1
 
 === verify

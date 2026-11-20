@@ -98,7 +98,7 @@ fn a_pin_moves_when_its_file_changed_and_is_still_there() {
 
 /// A file of a copy that changes without its pin is a finding at the file.
 ///
-/// Scenario: against `main`, a fixture of `grimp` changed and a test file of
+/// Scenario: against `main`, a file of data of `grimp` changed and a test file of
 /// `grimp` was deleted; the pin of `import-linter` moved, with one of its
 /// files; the ledger and a file outside `upstream/` changed too.
 ///

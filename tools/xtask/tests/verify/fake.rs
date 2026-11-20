@@ -2,12 +2,16 @@
 //! The fake machine that every test of this binary runs on: it answers each
 //! program from a table, and reads files from a list.
 
+mod machine;
+
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use xtask::finding::Exit;
 use xtask::system::{Invocation, Output, RunError, System};
+
+use machine::Lock;
 
 /// What the fake machine answers to one program.
 #[derive(Clone)]
@@ -41,6 +45,13 @@ pub(crate) struct Fake {
     written: Mutex<Vec<(PathBuf, String)>>,
     /// Every file it was asked to remove.
     removed: Mutex<Vec<PathBuf>>,
+    /// What the tool finds on standard input; none when it cannot be read.
+    input: Option<String>,
+    /// What becomes of a lock that the tool asks for.
+    lock: Lock,
+    /// Each folder that is a link, or a second spelling, with where it
+    /// leads; none when the machine cannot follow a path.
+    leads: Option<Vec<(PathBuf, PathBuf)>>,
     /// The paths that are symbolic links.
     links: Vec<PathBuf>,
 }
@@ -180,6 +191,9 @@ impl Fake {
             unwritable: Vec::new(),
             written: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
+            input: None,
+            lock: Lock::Free,
+            leads: Some(Vec::new()),
             links: Vec::new(),
         }
     }
@@ -392,6 +406,20 @@ impl System for Fake {
 
     fn now(&self) -> Instant {
         self.clock
+    }
+
+    fn input(&self) -> Result<String, String> {
+        self.input
+            .clone()
+            .ok_or_else(|| "Bad file descriptor".to_owned())
+    }
+
+    fn lock(&self, path: &Path, wait: Duration) -> Result<Option<Box<dyn Send>>, String> {
+        self.locked(path, wait)
+    }
+
+    fn canonical(&self, path: &Path) -> Result<PathBuf, String> {
+        self.led(path)
     }
 
     fn is_link(&self, path: &Path) -> bool {

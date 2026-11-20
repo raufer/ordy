@@ -49,11 +49,12 @@ impl Stage for Nextest {
         };
         let scope = affected::scope(context);
         let chosen = affected::packages(&scope, "--workspace");
-        let filter = affected::filter(&scope);
         let mut selection: Vec<&str> = chosen.iter().map(String::as_str).collect();
-        if let Some(expression) = &filter {
-            // A changed `mod` with no test of its own is no failure.
-            selection.extend(["-E", expression.as_str(), "--no-tests", "warn"]);
+        match scope {
+            // Every test of each affected crate runs, and an affected crate
+            // that holds no test is no failure.
+            affected::Scope::Crates(_) => selection.extend(["--no-tests", "warn"]),
+            affected::Scope::Nothing | affected::Scope::Workspace => {}
         }
         let invocation = invocation(context, &store, PROFILE, &selection);
         let output = match tool.launch(system, &invocation) {
@@ -71,7 +72,10 @@ impl Stage for Nextest {
 /// Returns cargo's invocation of nextest under `profile`, on the crates and
 /// tests that `selection` chooses, with the store's configuration at `store`.
 fn invocation(context: &Context, store: &Path, profile: &str, selection: &[&str]) -> Invocation {
-    let config = context.root.join(&context.home).join("nextest.toml");
+    let config = context
+        .root
+        .join(&context.home)
+        .join(affected::NEXTEST_CONFIG);
     let config = format!("xtask:{}", config.display());
     let store = format!("xtask-store:{}", store.display());
     let mut args: Vec<&str> = vec!["nextest", "run"];
@@ -228,6 +232,7 @@ mod tests {
             pins: Vec::new(),
             home: "tools/xtask".to_owned(),
             change: crate::changed::Change::Unknown(String::new()),
+            measured: None,
         }
     }
 

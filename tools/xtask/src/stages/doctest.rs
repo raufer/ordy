@@ -37,7 +37,7 @@ impl Doctest {
     /// crates left out, or why the stage does not run.
     fn plan(&self, context: &Context) -> Result<Plan, String> {
         let chosen: Vec<String> = match affected::scope(context) {
-            Scope::Crates(crates) => crates.into_iter().map(|found| found.package).collect(),
+            Scope::Crates(crates) => crates,
             Scope::Workspace => return Ok(Plan::new(vec!["--workspace".to_owned()], Vec::new())),
             Scope::Nothing => return Err(no_crate(context)),
         };

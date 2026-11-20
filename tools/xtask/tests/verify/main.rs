@@ -12,6 +12,9 @@
 //! - any other stage: its tool's failing output, in `contract.rs` and in the
 //!   stage's own tests;
 //! - a pinned tool of the dependencies: its moved pin, in `dependencies.rs`;
+//! - what a change's tests are: nextest's report for each fault that a
+//!   narrower choice of tests misses, in `cases/selection/`, replayed in
+//!   `selection.rs`;
 //! - a lint of the map (`MAP-001` to `MAP-007`, `MAP-012`): a stand-in
 //!   workspace recorded under `cases/map/`, or `cases/deny/` for `MAP-006`,
 //!   and its finding in `map.rs` or `dependencies.rs`; what the stage does

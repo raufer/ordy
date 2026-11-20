@@ -4,8 +4,8 @@ The row `hosts`, at the top: a host may depend on every row below it, and nothin
 ## Rules
 
 - **A host composes and holds no logic,** so that every behaviour is tested in the crate that owns it: it hands the process's line and variables to the crates below, and returns what they return.
-- **Only a program reads the process's arguments and variables, and a host passes each down as a value,** so that a test of a crate below gives its own. The workspace's one other program is the generator [`../formats/examples/schemas.rs`](../formats/examples/schemas.rs), which reads its own command line.
-- **A host's `main` is the one place of the product that writes to standard output and standard error** (OUT-001): the text that the face returns, to the stream that the face names, and one note, with exit `1`, when the system refuses that write. A stream closed before the program started is not detected. Held by `disallowed_methods`, lifted there with its reason; the generator's `main` lifts it the same way, for its own report.
+- **Only a program reads the process's arguments and variables, and a host passes each down as a value,** so that a test of a crate below gives its own. The product's one other program is the generator [`../formats/examples/schemas.rs`](../formats/examples/schemas.rs), which reads its own command line.
+- **A host's `main` is the one place of the product that writes to standard output and standard error** (OUT-001): the text that the face returns, to the stream that the face names, and one note, with exit `1`, when the system refuses that write. A stream that was closed, or that cannot be written to, when the program started is not detected. Held by `disallowed_methods`, lifted there with its reason; the generator's `main` lifts it the same way, for its own report.
 - **A host's tests run the built program as a caller meets it,** its two streams and its exit status, and test nothing that a crate below already holds.
 
 ## Map

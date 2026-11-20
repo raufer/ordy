@@ -41,7 +41,8 @@
 //!   of a run, in `python/hidden.rs`; a tool taken off the member's
 //!   configuration or its lock, in `python/pinned.rs`;
 //! - a hook: the harness's input and the reply it owes, recorded under
-//!   `cases/hook/` and replayed in `hook.rs` and `hook_stop.rs`.
+//!   `cases/hook/` and replayed in `hook/`; the shim itself, run under `sh`
+//!   with stand-ins for git and for the program, in `hook/shim.rs`.
 
 mod changes;
 mod ci;
@@ -50,7 +51,6 @@ mod dependencies;
 mod fake;
 mod r#gen;
 mod hook;
-mod hook_stop;
 mod known;
 mod lints;
 mod map;

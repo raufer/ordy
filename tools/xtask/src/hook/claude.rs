@@ -14,12 +14,13 @@
 //! reply: the object alone carries the decision.
 //!
 //! A session is unattended when its `permission_mode` is `dontAsk` or
-//! `bypassPermissions`, the two modes in which no person is asked before a
-//! file is written, or when the input names a mode that is none of the six
-//! the harness has, or none. Under `default`, `plan`, `acceptEdits` and
-//! `auto` a hook is not told whether a person is at the session, and the
-//! session counts as attended: a run started with no person, in one of those
-//! four modes, is not seen here.
+//! `bypassPermissions`, the two modes in which the harness shows no prompt,
+//! or a mode that is none of the six it has, or none. Under `default` and
+//! `plan` a write is put to a person. Under `acceptEdits` and `auto` it is
+//! not, and the session counts as attended all the same: those are the
+//! modes in which an agent ordinarily works, and what holds a file that
+//! judges a change there is the merge, which waits for a person. So under
+//! those two modes a write to such a file is not refused by this guard.
 
 use std::collections::BTreeMap;
 
@@ -29,7 +30,9 @@ use crate::context::text_at;
 use crate::hook::Kind;
 use crate::hook::event::{Event, Reply, Session, Turn};
 
-/// The `permission_mode` values under which the session counts as attended.
+/// The `permission_mode` values under which the session counts as attended:
+/// the two under which a write is put to a person, and the two under which
+/// an agent ordinarily works.
 pub const ATTENDED: [&str; 4] = ["default", "plan", "acceptEdits", "auto"];
 
 /// Reads the input of the hook of `kind` into the tool's own event.
@@ -81,7 +84,7 @@ pub fn read(kind: Kind, input: &str) -> Result<Event, String> {
     }
 }
 
-/// Returns whether a person is asked before a write under `mode`.
+/// Returns whether the session counts as attended under `mode`.
 fn session(mode: Option<&str>) -> Session {
     if mode.is_some_and(|mode| ATTENDED.contains(&mode)) {
         Session::Attended
@@ -183,6 +186,7 @@ mod tests {
     /// have, and no mode.
     ///
     /// Expected behavior:
+    /// - the list of attended modes holds the four written here;
     /// - `default`, `plan`, `acceptEdits` and `auto` are attended;
     /// - `dontAsk` and `bypassPermissions` are unattended;
     /// - so are a mode of another name and no mode at all.
@@ -196,28 +200,6 @@ mod tests {
         assert_eq!(session(Some("bypassPermissions")), Session::Unattended);
         assert_eq!(session(Some("manual")), Session::Unattended);
         assert_eq!(session(None), Session::Unattended);
-    }
-
-    /// The shim passes a write, with no program started, under the modes
-    /// that count as attended, and under no other.
-    ///
-    /// Scenario: the shim's own text, and each mode of the list.
-    ///
-    /// Expected behavior:
-    /// - the shim names each attended mode, as the harness writes it with
-    ///   and without a blank after the colon;
-    /// - it names `permission_mode` in no other pattern: eight in all.
-    #[test]
-    fn the_shim_passes_a_write_under_the_attended_modes_alone() {
-        let shim = include_str!("../../../../.claude/hooks/hook.sh");
-
-        for mode in ATTENDED {
-            let pattern = format!(
-                r#"  *'"permission_mode":"{mode}"'* | *'"permission_mode": "{mode}"'*) exit 0 ;;"#
-            );
-            assert!(shim.contains(&pattern), "the shim lacks `{pattern}`");
-        }
-        assert_eq!(shim.matches(r#"*'"permission_mode":"#).count(), 8);
     }
 
     /// An input that is not the hook's own event is refused, with what it

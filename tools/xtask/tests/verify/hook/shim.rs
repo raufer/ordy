@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The shim itself, `.claude/hooks/hook.sh`, run under `sh` with a recorded
+//! input on standard input. These are the one place where a test of the
+//! tool starts a program: the shim is what the harness starts before every
+//! command, and only a run of it holds what it does.
+//!
+//! Each test makes a folder under cargo's own folder for tests and removes
+//! it. In it stand a checkout that is a plain folder, a `git` that answers
+//! what the shim asks of git, a program at the cache's path that records
+//! that it was started and prints a reply, and where a test needs one a
+//! `cargo`. Nothing outside that folder is written, and `HOME` and
+//! `XDG_CACHE_HOME` point into it.
+
+use std::fs;
+use std::io::{self, Write};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+mod guards;
+mod missing;
+mod passes;
+mod stops;
+
+/// The shim, as the repository holds it.
+const SHIM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.claude/hooks/hook.sh");
+
+/// The key that the stand-in `git` gives the tool's sources.
+pub(crate) const KEY: &str = "aaaa-bbbb";
+
+/// The programs of the machine that a build or a stop needs beside the
+/// stand-ins: `mkdir`, `tar`, `cp`, `mv`, `rm`, `find`, `sleep`.
+const MACHINE: &str = "/usr/bin:/bin";
+
+/// A folder that one test makes, with its stand-ins, and removes.
+pub(crate) struct Scratch {
+    root: PathBuf,
+}
+
+/// What one run of the shim left: its exit, and what it printed.
+pub(crate) struct Ran {
+    pub(crate) code: Option<i32>,
+    pub(crate) out: String,
+    pub(crate) err: String,
+}
+
+impl Scratch {
+    /// Makes the folder `name`, with a checkout, the folder that `git`
+    /// exports as the commit, a `git` that answers for both, and an empty
+    /// folder to stand for a `PATH` with nothing on it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the machine's error when the folder cannot be made.
+    pub(crate) fn new(name: &str) -> io::Result<Self> {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join("hook")
+            .join(name);
+        if root.exists() {
+            fs::remove_dir_all(&root)?;
+        }
+        let scratch = Self { root };
+        for folder in [
+            "checkout/tools/xtask/src",
+            "export",
+            "bin",
+            "nothing",
+            "cache",
+        ] {
+            fs::create_dir_all(scratch.path(folder))?;
+        }
+        scratch.program_on_path(
+            "git",
+            &format!(
+                "case \"$*\" in\n*'rev-parse --show-toplevel'*) printf '%s\\n' '{}' aaaa bbbb cccc ;;\n*archive*) tar -cf - -C '{}' . ;;\nesac\n",
+                scratch.path("checkout").display(),
+                scratch.path("export").display(),
+            ),
+        )?;
+        Ok(scratch)
+    }
+
+    /// The path of `rest` inside the folder.
+    pub(crate) fn path(&self, rest: &str) -> PathBuf {
+        self.root.join(rest)
+    }
+
+    /// The folder that stands for the cache's folder of built programs.
+    pub(crate) fn built(&self) -> PathBuf {
+        self.path("cache/importa/xtask")
+    }
+
+    /// Writes an executable `sh` script.
+    fn script(path: &Path, body: &str) -> io::Result<()> {
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        fs::write(path, format!("#!/bin/sh\n{body}"))?;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+    }
+
+    /// Puts a stand-in for the program `name` on the scratch `PATH`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the machine's error when the script cannot be written.
+    pub(crate) fn program_on_path(&self, name: &str, body: &str) -> io::Result<()> {
+        Self::script(&self.path("bin").join(name), body)
+    }
+
+    /// Puts at the cache's path a stand-in for the tool: it takes its
+    /// input, records its arguments, then runs `then`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the machine's error when the script cannot be written.
+    pub(crate) fn tool(&self, then: &str) -> io::Result<()> {
+        Self::script(
+            &self.program(),
+            &format!(
+                "while IFS= read -r line; do :; done\necho \"$*\" >> '{}'\n{then}\n",
+                self.path("started").display()
+            ),
+        )
+    }
+
+    /// Where the shim looks for the built program.
+    pub(crate) fn program(&self) -> PathBuf {
+        self.built().join(KEY).join("xtask")
+    }
+
+    /// Every command line that the stand-in for the tool was started with.
+    pub(crate) fn started(&self) -> Vec<String> {
+        fs::read_to_string(self.path("started"))
+            .map_or_default(|text| text.lines().map(str::to_owned).collect())
+    }
+
+    /// Forgets every start that the stand-in for the tool recorded.
+    ///
+    /// # Errors
+    ///
+    /// Returns the machine's error when the record is there and stays.
+    pub(crate) fn forget_starts(&self) -> io::Result<()> {
+        match fs::remove_file(self.path("started")) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            Ok(()) | Err(_) => Ok(()),
+        }
+    }
+
+    /// The `PATH` that holds the stand-ins alone.
+    pub(crate) fn stand_ins(&self) -> String {
+        self.path("bin").display().to_string()
+    }
+
+    /// The `PATH` that holds the stand-ins, then the machine's programs.
+    pub(crate) fn with_machine(&self) -> String {
+        format!("{}:{MACHINE}", self.stand_ins())
+    }
+
+    /// The `PATH` that holds nothing.
+    pub(crate) fn nothing(&self) -> String {
+        self.path("nothing").display().to_string()
+    }
+
+    /// Runs the shim for `event` in the checkout, with `input` on standard
+    /// input, `path` as its `PATH`, the scratch cache, and `vars` after
+    /// them; a variable given an empty value is left unset.
+    ///
+    /// # Errors
+    ///
+    /// Returns the machine's error when `/bin/sh` cannot start or be fed.
+    pub(crate) fn run(
+        &self,
+        event: &str,
+        input: &str,
+        path: &str,
+        vars: &[(&str, &str)],
+    ) -> io::Result<Ran> {
+        self.run_in(&self.path("checkout"), event, input, path, vars)
+    }
+
+    /// Runs the shim as [`Scratch::run`] does, in the folder `cwd`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the machine's error when `/bin/sh` cannot start or be fed.
+    pub(crate) fn run_in(
+        &self,
+        cwd: &Path,
+        event: &str,
+        input: &str,
+        path: &str,
+        vars: &[(&str, &str)],
+    ) -> io::Result<Ran> {
+        let mut command = Command::new("/bin/sh");
+        command
+            .arg(SHIM)
+            .arg(event)
+            .current_dir(cwd)
+            .env_clear()
+            .env("PATH", path)
+            .env("HOME", self.path("home"))
+            .env("XDG_CACHE_HOME", self.path("cache"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for (name, value) in vars {
+            if value.is_empty() {
+                command.env_remove(name);
+            } else {
+                command.env(name, value);
+            }
+        }
+        let mut child = command.spawn()?;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin.write_all(input.as_bytes())?;
+        }
+        let output = child.wait_with_output()?;
+        Ok(Ran {
+            code: output.status.code(),
+            out: String::from_utf8_lossy(&output.stdout).into_owned(),
+            err: String::from_utf8_lossy(&output.stderr).into_owned(),
+        })
+    }
+}
+
+impl Drop for Scratch {
+    /// Removes the folder, once a build that a shim started behind itself
+    /// has let go of it.
+    fn drop(&mut self) {
+        let lock = self.built().join(format!("{KEY}.lock"));
+        for _ in 0..2_000_000 {
+            if !lock.exists() {
+                break;
+            }
+            std::thread::yield_now();
+        }
+        for _ in 0..1_000 {
+            if fs::remove_dir_all(&self.root).is_ok() {
+                break;
+            }
+            std::thread::yield_now();
+        }
+    }
+}
+
+/// A call of the `Bash` tool whose command is `command`, as the harness
+/// gives it to the hook.
+pub(crate) fn shell_call(command: &str) -> String {
+    serde_json::json!({
+        "session_id": "abc123",
+        "transcript_path": "/h/.claude/projects/r/transcript.jsonl",
+        "cwd": "/r",
+        "permission_mode": "default",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Bash",
+        "tool_input": { "command": command, "description": "Run a command" },
+        "tool_use_id": "toolu_01ABC123",
+    })
+    .to_string()
+}
+
+/// A call of the `Write` tool on the tool's source under `mode`, with
+/// `extra` as one more key of its own input.
+pub(crate) fn write_call(mode: &str, extra: Option<(&str, &str)>) -> String {
+    let mut input = serde_json::json!({ "file_path": "/r/tools/xtask/src/lib.rs", "content": "b" });
+    if let (Some((key, value)), Some(object)) = (extra, input.as_object_mut()) {
+        object.insert(key.to_owned(), serde_json::json!(value));
+    }
+    serde_json::json!({
+        "session_id": "abc123",
+        "cwd": "/r",
+        "permission_mode": mode,
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Write",
+        "tool_input": input,
+    })
+    .to_string()
+}
+
+/// A stop, as the harness gives it, with `active` as its `stop_hook_active`.
+fn stop_call(active: &str) -> String {
+    format!(
+        r#"{{"session_id":"abc123","cwd":"/r","permission_mode":"default","hook_event_name":"Stop","stop_hook_active":{active},"last_assistant_message":"Done; the flag reads \"stop_hook_active\":true in the page."}}"#
+    )
+}
+
+/// A first stop of a turn, whose last message quotes the flag of a second.
+pub(crate) fn first_stop() -> String {
+    stop_call("false")
+}
+
+/// A stop that the harness marks as already continued.
+pub(crate) fn second_stop() -> String {
+    stop_call("true")
+}
+
+/// The reply that the stand-in for the tool prints for a refused call.
+pub(crate) const DENIED: &str = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"refused by the stand-in"}}"#;

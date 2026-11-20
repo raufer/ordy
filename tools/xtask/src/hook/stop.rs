@@ -7,12 +7,13 @@
 //! | the turn already went on once because a stop was answered | nothing, and the turn ends: `verify` is not run |
 //! | no finding | nothing |
 //! | findings | every finding, as `verify` printed it, and the turn goes on once |
-//! | `verify` did not run, or a tool of it failed and nothing was found | that `verify` did not run, and why; the agent is not held |
+//! | `verify` did not run, or a tool of it failed and nothing was found | that `verify` did not run, and why, with the failed tool's own line; the turn goes on once, and the next stop ends it |
 //!
 //! The lock is one file for the machine ([`lock_file`]), so that the stops of
 //! many sessions run one after another; a stop that does not have it within
-//! [`LOCK_WAIT`] says so and judges nothing. The time limit is the shim's:
-//! it ends this program, and with it the lock.
+//! [`LOCK_WAIT`] says so and judges nothing, and names the command that runs
+//! the same lints with no lock. The time limit is the shim's: it ends this
+//! program, and with it the lock.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -29,7 +30,8 @@ use crate::system::System;
 /// How long a stop waits for the lock before it gives up.
 pub const LOCK_WAIT: Duration = Duration::from_secs(45);
 
-/// What the agent is told to run when `verify` did not.
+/// What the agent is told to run when the lock alone kept `verify` from
+/// running: the same lints, which need no lock at a terminal.
 const BY_HAND: &str = "Run `cargo xtask verify --fast` before you finish, and mend what it finds.";
 
 /// Names what became of `verify` at a stop.
@@ -37,12 +39,15 @@ const BY_HAND: &str = "Run `cargo xtask verify --fast` before you finish, and me
 pub enum Ran {
     /// It ran to its end, and printed these findings: none when clean.
     Judged(Vec<String>),
-    /// It did not run, or did not judge; the text says why, as sentences.
-    Not(String),
+    /// A tool it needs failed, and nothing was judged; the text is each
+    /// failed tool's own line, which ends with what to do.
+    Failed(String),
+    /// The lock kept it from running; the text says why, as a sentence.
+    Locked(String),
 }
 
 /// Returns what the agent is told: every finding once, nothing when clean,
-/// and that `verify` did not run when it did not.
+/// and that `verify` did not run when it did not, with what to do about it.
 #[must_use]
 pub fn decide(ran: &Ran) -> Reply {
     match ran {
@@ -52,7 +57,10 @@ pub fn decide(ran: &Ran) -> Reply {
             findings.len(),
             findings.join("\n")
         )),
-        Ran::Not(why) => Reply::Unjudged(format!(
+        Ran::Failed(lines) => Reply::Unjudged(format!(
+            "`verify` did not run at this stop, and judged nothing: {lines}"
+        )),
+        Ran::Locked(why) => Reply::Unjudged(format!(
             "`verify` did not run at this stop. {why} {BY_HAND}"
         )),
     }
@@ -93,20 +101,20 @@ pub fn lock_file(context: &Context, system: &dyn System) -> PathBuf {
 fn run(system: &dyn System) -> Ran {
     let mut context = match Context::load(system) {
         Ok(context) => context,
-        Err(failed) => return Ran::Not(failed.to_string()),
+        Err(failed) => return Ran::Failed(failed.to_string()),
     };
     let file = lock_file(&context, system);
     let _held = match system.lock(&file, LOCK_WAIT) {
         Ok(Some(held)) => held,
         Ok(None) => {
-            return Ran::Not(format!(
+            return Ran::Locked(format!(
                 "Another run of `verify` held the lock `{}` for {} s.",
                 file.display(),
                 LOCK_WAIT.as_secs()
             ));
         }
         Err(why) => {
-            return Ran::Not(format!(
+            return Ran::Locked(format!(
                 "The lock `{}` could not be taken: {why}.",
                 file.display()
             ));
@@ -114,7 +122,7 @@ fn run(system: &dyn System) -> Ran {
     };
     context.change = match changed::read(system, &context.root, &Base::Default) {
         Ok(change) => change,
-        Err(failed) => return Ran::Not(failed.to_string()),
+        Err(failed) => return Ran::Failed(failed.to_string()),
     };
     let graph = stages::graph::Graph::read(&context, system);
     let stages = stages::standard(&graph);
@@ -141,11 +149,7 @@ fn run(system: &dyn System) -> Ran {
                 .into_iter()
                 .filter(|line| line.starts_with("tool `"))
                 .collect();
-            Ran::Not(format!(
-                "It found nothing, and {} tool(s) of it failed: {}",
-                failed.len(),
-                failed.join(" ")
-            ))
+            Ran::Failed(failed.join(" "))
         }
     }
 }
@@ -178,20 +182,33 @@ mod tests {
         );
     }
 
-    /// A run that did not happen is told, with why and what to run.
+    /// A run that the lock kept from happening is told with why and with the
+    /// command to run by hand; a run whose tool failed, with that tool's own
+    /// line and no command that would fail the same way.
     ///
-    /// Scenario: `verify` could not run, for a stated reason.
+    /// Scenario: `verify` kept from running by the lock, for a stated reason;
+    /// then `verify` with one failed tool, whose line ends with its own fix.
     ///
     /// Expected behavior:
-    /// - the answer says that `verify` did not run, gives the reason, and
-    ///   names the command to run by hand;
-    /// - it is not the answer that carries findings.
+    /// - the first answer says that `verify` did not run, gives the reason,
+    ///   and names `cargo xtask verify --fast`;
+    /// - the second says that `verify` did not run and judged nothing, and
+    ///   carries the failed tool's line alone.
     #[test]
     fn a_run_that_did_not_happen_is_told_with_why() {
         assert_eq!(
-            decide(&Ran::Not("The lock was held.".to_owned())),
+            decide(&Ran::Locked("The lock was held.".to_owned())),
             Reply::Unjudged(
                 "`verify` did not run at this stop. The lock was held. Run `cargo xtask verify --fast` before you finish, and mend what it finds."
+                    .to_owned()
+            )
+        );
+        assert_eq!(
+            decide(&Ran::Failed(
+                "tool `uv` failed: It is missing. — fix: Install `uv`.".to_owned()
+            )),
+            Reply::Unjudged(
+                "`verify` did not run at this stop, and judged nothing: tool `uv` failed: It is missing. — fix: Install `uv`."
                     .to_owned()
             )
         );

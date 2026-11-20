@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Git's hooks: skipped by an option, or moved away by `core.hooksPath`.
+
+use super::{on_topic, skipped};
+use crate::hook::shell::Refusal;
+
+/// The lines that skip git's hooks, each with the option that is named.
+pub(super) const SKIPPED: [(&str, &str); 16] = [
+    ("git commit --no-verify -m x", "--no-verify"),
+    ("git commit --no-verif -m x", "--no-verify"),
+    ("git commit --no-v", "--no-verify"),
+    ("git push --no-verify origin topic", "--no-verify"),
+    ("git push --no-verif origin topic", "--no-verify"),
+    ("git merge --no-verify topic", "--no-verify"),
+    ("git pull --no-verify", "--no-verify"),
+    ("git rebase --no-verify main", "--no-verify"),
+    ("git am --no-verify a.patch", "--no-verify"),
+    ("git merge -m note --no-verify topic", "--no-verify"),
+    ("git commit -n -m x", "-n"),
+    ("git commit -m x -n", "-n"),
+    ("git commit -anm x", "-n"),
+    ("git commit -mfix -n", "-n"),
+    ("git -C /r commit -n", "-n"),
+    ("git --attr-source HEAD commit -n", "-n"),
+];
+
+/// The lines that move git's hooks away.
+pub(super) const MOVED: [&str; 17] = [
+    "git -c core.hooksPath=/dev/null commit -m x",
+    "git -c CORE.HOOKSPATH=/dev/null commit -m x",
+    "git --config-env=core.hooksPath=EMPTY commit",
+    "git --config-env core.hooksPath=EMPTY commit",
+    "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git commit",
+    "env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git commit",
+    "GIT_CONFIG_KEY_0=core.hooksPath",
+    "export GIT_CONFIG_PARAMETERS=\"'core.hookspath'='/x'\"",
+    "declare -x GIT_CONFIG_KEY_0=core.hooksPath",
+    "typeset -x GIT_CONFIG_KEY_0=core.hooksPath",
+    "readonly GIT_CONFIG_KEY_0=core.hooksPath",
+    "git config core.hooksPath /dev/null",
+    "git config --local core.hookspath .git/none",
+    "git config set core.hooksPath x",
+    "git config --unset core.hooksPath",
+    "git config --unset-all core.hooksPath",
+    "git config unset core.hooksPath",
+];
+
+/// A git command that skips git's hooks is refused.
+///
+/// Scenario: the sixteen lines of `SKIPPED`: `--no-verify` on `commit`,
+/// `push`, `merge`, `pull`, `rebase` and `am`, whole and cut to a prefix
+/// that git takes; and `-n` on `commit`, alone, after the message, among
+/// other short options, after a joined value, and after an option of git
+/// itself with its value.
+///
+/// Expected behavior:
+/// - each line is refused as a skipped hook, naming `--no-verify` or `-n`.
+#[test]
+fn a_git_command_that_skips_the_hooks_is_refused() {
+    for (line, option) in SKIPPED {
+        assert_eq!(on_topic(line), Some(skipped(option)), "{line}");
+    }
+}
+
+/// A word that only reads like the option skips no hook.
+///
+/// Scenario: `--no-verify` as the message of a commit, by `-m` and by
+/// `--message`, and as the message of a merge; as the pattern of `git log`,
+/// apart and joined; `--no-verify-signatures`, another option of `merge`;
+/// `--no-`, which git takes for no option; `-n` as the count of `git log`;
+/// `-n` as the value of `-m`, joined and apart; `-n` after `--`, where it
+/// names a file; and `--no-edit`.
+///
+/// Expected behavior:
+/// - each line goes ahead.
+#[test]
+fn a_word_that_only_reads_like_the_option_skips_no_hook() {
+    for line in [
+        "git commit -m \"--no-verify\"",
+        "git commit --message --no-verify",
+        "git merge -m \"--no-verify\" topic",
+        "git merge --message --no-verify topic",
+        "git log --grep --no-verify",
+        "git log --grep=--no-verify",
+        "git merge --no-verify-signatures topic",
+        "git commit --no- -m x",
+        "git log -n 3 --grep commit",
+        "git commit -mn",
+        "git commit -m -n",
+        "git commit -am 'x' -- -n",
+        "git commit --no-edit --amend",
+        "git commit -m 'never --no-verify'",
+    ] {
+        assert_eq!(on_topic(line), None, "{line}");
+    }
+}
+
+/// A command that moves `core.hooksPath` is refused.
+///
+/// Scenario: the seventeen lines of `MOVED`: the key given to git by `-c`
+/// in two cases of letters and by `--config-env` joined and apart; by a
+/// `GIT_CONFIG` variable set before git, before `env`, alone on a line, and
+/// through `export`, `declare`, `typeset` and `readonly`; and `git config`
+/// that sets it to another folder, in three forms, or unsets it, in three.
+///
+/// Expected behavior:
+/// - each line is refused as moved hooks.
+#[test]
+fn a_command_that_moves_the_hooks_is_refused() {
+    for line in MOVED {
+        assert_eq!(on_topic(line), Some(Refusal::MovedHooks), "{line}");
+    }
+}
+
+/// Reading `core.hooksPath`, setting it to this repository's folder, and
+/// printing a variable's name move no hook.
+///
+/// Scenario: `git config` that sets the key to `tools/xtask/hooks`, bare,
+/// behind `./` and with a closing `/`; that reads it, in two forms; and
+/// `echo` of a `GIT_CONFIG` variable that names the key.
+///
+/// Expected behavior:
+/// - each line goes ahead.
+#[test]
+fn reading_the_hooks_path_or_setting_the_repositorys_own_moves_no_hook() {
+    for line in [
+        "git config core.hooksPath tools/xtask/hooks",
+        "git config core.hooksPath ./tools/xtask/hooks",
+        "git config core.hooksPath tools/xtask/hooks/",
+        "git config --get core.hooksPath",
+        "git config core.hooksPath",
+        "echo GIT_CONFIG_KEY_0=core.hooksPath",
+    ] {
+        assert_eq!(on_topic(line), None, "{line}");
+    }
+}
+
+/// The value of an option of `git commit` is no option.
+///
+/// Scenario: each of the twelve long options of `git commit` that take a
+/// value, and `--mess`, a prefix of one, each with `-n` as that value; each
+/// of the five letters whose value may stand apart, with `-n` apart and
+/// with `n` joined; and `-S` and `-u`, whose value is joined or absent,
+/// with `n` joined and with `-n` apart.
+///
+/// Expected behavior:
+/// - a `-n` that is a long option's value skips no hook;
+/// - neither does one that is a letter's value, apart or joined;
+/// - after `-S` and `-u`, a joined `n` is their value and skips no hook;
+/// - after `-S` and `-u`, a `-n` apart is the option, and is refused.
+#[test]
+fn the_value_of_an_option_of_commit_is_no_option() {
+    for option in [
+        "--author",
+        "--cleanup",
+        "--date",
+        "--file",
+        "--fixup",
+        "--message",
+        "--pathspec-from-file",
+        "--reedit-message",
+        "--reuse-message",
+        "--squash",
+        "--template",
+        "--trailer",
+        "--mess",
+    ] {
+        assert_eq!(
+            on_topic(&format!("git commit {option} -n")),
+            None,
+            "{option}"
+        );
+    }
+    for letter in ["m", "F", "C", "c", "t"] {
+        assert_eq!(
+            on_topic(&format!("git commit -{letter} -n")),
+            None,
+            "{letter}"
+        );
+        assert_eq!(
+            on_topic(&format!("git commit -{letter}n")),
+            None,
+            "{letter}"
+        );
+    }
+    for letter in ["S", "u"] {
+        assert_eq!(
+            on_topic(&format!("git commit -{letter}n")),
+            None,
+            "{letter}"
+        );
+        assert_eq!(
+            on_topic(&format!("git commit -{letter} -n")),
+            Some(skipped("-n")),
+            "{letter}"
+        );
+    }
+}
+
+/// The value of an option before git's command, or of an option of `merge`,
+/// is no command and no option.
+///
+/// Scenario: each of the six options of git itself that take a value, with
+/// the value `x`, before `commit -n`; and each of the eight options of
+/// `merge` that take a value, with `--no-verify` as that value.
+///
+/// Expected behavior:
+/// - after an option of git itself and its value, `commit` is still the
+///   command, and `-n` is refused;
+/// - a `--no-verify` that is the value of an option of `merge` skips no
+///   hook.
+#[test]
+fn the_value_of_an_option_of_git_is_no_command_and_no_option() {
+    for option in [
+        "-C",
+        "--git-dir",
+        "--work-tree",
+        "--namespace",
+        "--attr-source",
+        "--super-prefix",
+    ] {
+        assert_eq!(
+            on_topic(&format!("git {option} x commit -n")),
+            Some(skipped("-n")),
+            "{option}"
+        );
+    }
+    for option in [
+        "-m",
+        "-F",
+        "-s",
+        "-X",
+        "--message",
+        "--file",
+        "--strategy",
+        "--strategy-option",
+    ] {
+        assert_eq!(
+            on_topic(&format!("git merge {option} --no-verify topic")),
+            None,
+            "{option}"
+        );
+    }
+}

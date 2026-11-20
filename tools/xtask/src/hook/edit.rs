@@ -1,19 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The files that judge a change, and the one decision on them: a session
-//! that asks nobody does not write one ([`decide`]).
+//! that can show no prompt does not write one ([`decide`]).
 //!
 //! The list is the one that `GOVERNANCE.md` gives for what its maintainer
-//! approves: the workflows, this tool, and the lint, build and dependency
-//! settings. The workspace's lints are a table of the root `Cargo.toml`, so
-//! the whole file is held.
+//! approves: the workflows, this tool, the hooks' shim and table, the map,
+//! the dependencies' policy, and the lint, build and dependency settings.
+//! The workspace's lints are a table of the root `Cargo.toml`, so the whole
+//! file is held. A path is judged as it leads from the root, once followed;
+//! a file that a shell command writes is not held here.
 
 use crate::hook::event::Session;
 
 /// The folders whose every file judges a change, each from the root.
-pub const FOLDERS: [&str; 2] = [".github/workflows/", "tools/xtask/"];
+pub const FOLDERS: [&str; 3] = [".github/workflows/", "tools/xtask/", ".claude/hooks/"];
 
 /// The files that judge a change, each from the root.
-pub const FILES: [&str; 4] = [
+pub const FILES: [&str; 7] = [
+    ".claude/settings.json",
+    "crates/map.toml",
+    "deny.toml",
     "clippy.toml",
     "rust-toolchain.toml",
     ".cargo/config.toml",
@@ -32,15 +37,15 @@ pub fn judging(path: &str) -> Option<&'static str> {
 }
 
 /// Returns why a write to `path`, a path from the root, is refused, or
-/// `None` when it goes ahead: a file that judges a change is written only
-/// where a person is asked.
+/// `None` when it goes ahead: a file that judges a change is not written
+/// where no prompt can be shown.
 #[must_use]
 pub fn decide(path: &str, session: Session) -> Option<String> {
     let entry = judging(path)?;
     match session {
         Session::Attended => None,
         Session::Unattended => Some(format!(
-            "`{path}` is one of the files that judge a change (`{entry}`, which `GOVERNANCE.md` lists), and this session asks nobody before it writes. Make this change in a session that a person attends, and leave the file as it is here."
+            "`{path}` is one of the files that judge a change (`{entry}`, which `GOVERNANCE.md` lists), and this session runs in a mode that can show nobody a prompt. Make this change in a session that a person attends, and leave the file as it is here."
         )),
     }
 }
@@ -56,10 +61,9 @@ mod tests {
     /// sentence of its paragraph on the files that judge a change.
     ///
     /// Expected behavior:
-    /// - what the sentence names in backticks is the folders of the list,
-    ///   then its files, in the page's order, with the table
-    ///   `[workspace.lints]` before the file that holds it;
-    /// - so a file that the page gains or drops fails here.
+    /// - what the sentence names in backticks is the three folders of the
+    ///   list, then its seven files, in the page's order, with the table
+    ///   `[workspace.lints]` before the file that holds it.
     #[test]
     fn the_list_is_the_one_that_the_governance_page_gives() {
         let page = include_str!("../../../../GOVERNANCE.md");
@@ -74,23 +78,24 @@ mod tests {
         let named: Vec<&str> = held.split('`').skip(1).step_by(2).collect();
 
         let mut listed: Vec<&str> = FOLDERS.to_vec();
-        listed.extend(&FILES[..3]);
+        listed.extend(&FILES[..6]);
         listed.push("[workspace.lints]");
-        listed.extend(&FILES[3..]);
+        listed.extend(&FILES[6..]);
         assert_eq!(named, listed);
     }
 
     /// A file is held by the folder it lies in, or by its own name at the
     /// root.
     ///
-    /// Scenario: a file under each folder of the list, each file of the list,
-    /// a manifest that is not the root's, a file whose name only starts like
-    /// a folder of the list, and a document.
+    /// Scenario: a file under each of the three folders of the list, each of
+    /// its seven files, a manifest that is not the root's, a file whose name
+    /// only starts like a folder of the list, a file beside the hooks'
+    /// folder, and a document.
     ///
     /// Expected behavior:
-    /// - the first six are held, each by its entry;
-    /// - `crates/formats/Cargo.toml`, `tools/xtask.md` and `README.md` are
-    ///   not held.
+    /// - the first ten are held, each by its entry;
+    /// - `crates/formats/Cargo.toml`, `tools/xtask.md`,
+    ///   `.claude/rules/skills.md` and `README.md` are not held.
     #[test]
     fn a_file_is_held_by_its_folder_or_by_its_name_at_the_root() {
         assert_eq!(
@@ -98,20 +103,28 @@ mod tests {
             Some(".github/workflows/")
         );
         assert_eq!(judging("tools/xtask/src/lib.rs"), Some("tools/xtask/"));
+        assert_eq!(judging(".claude/hooks/hook.sh"), Some(".claude/hooks/"));
+        assert_eq!(
+            judging(".claude/settings.json"),
+            Some(".claude/settings.json")
+        );
+        assert_eq!(judging("crates/map.toml"), Some("crates/map.toml"));
+        assert_eq!(judging("deny.toml"), Some("deny.toml"));
         assert_eq!(judging("clippy.toml"), Some("clippy.toml"));
         assert_eq!(judging("rust-toolchain.toml"), Some("rust-toolchain.toml"));
         assert_eq!(judging(".cargo/config.toml"), Some(".cargo/config.toml"));
         assert_eq!(judging("Cargo.toml"), Some("Cargo.toml"));
         assert_eq!(judging("crates/formats/Cargo.toml"), None);
         assert_eq!(judging("tools/xtask.md"), None);
+        assert_eq!(judging(".claude/rules/skills.md"), None);
         assert_eq!(judging("README.md"), None);
     }
 
-    /// A session that asks nobody is refused a file that judges a change,
-    /// and nothing else.
+    /// A session that can show no prompt is refused a file that judges a
+    /// change, and nothing else.
     ///
     /// Scenario: a write to the tool's own source and a write to a document,
-    /// each in a session that a person attends and in one that asks nobody.
+    /// each in a session that counts as attended and in one that does not.
     ///
     /// Expected behavior:
     /// - the unattended write to the tool is refused, in a sentence that
@@ -119,11 +132,11 @@ mod tests {
     /// - the attended write to the tool goes ahead;
     /// - the document goes ahead in both.
     #[test]
-    fn a_session_that_asks_nobody_is_refused_a_file_that_judges_a_change() {
+    fn a_session_that_can_show_no_prompt_is_refused_a_file_that_judges_a_change() {
         assert_eq!(
             decide("tools/xtask/src/lib.rs", Session::Unattended),
             Some(
-                "`tools/xtask/src/lib.rs` is one of the files that judge a change (`tools/xtask/`, which `GOVERNANCE.md` lists), and this session asks nobody before it writes. Make this change in a session that a person attends, and leave the file as it is here."
+                "`tools/xtask/src/lib.rs` is one of the files that judge a change (`tools/xtask/`, which `GOVERNANCE.md` lists), and this session runs in a mode that can show nobody a prompt. Make this change in a session that a person attends, and leave the file as it is here."
                     .to_owned()
             )
         );

@@ -146,7 +146,8 @@ mod tests {
     /// Expected behavior:
     /// - the three clauses are returned, in order, without the punctuation
     ///   that ends them;
-    /// - the line that is no rule and the item under `## Map` are left out.
+    /// - the line that is no rule and the item under `## Map` are left out;
+    /// - a text with no `## Rules` gives no clause.
     #[test]
     fn a_rule_is_restated_as_the_bold_clause_that_opens_it() {
         let text = "The header.\n\n## Rules\n\n- **Every file states its licence:** an SPDX line.\n- **A stage only decides, and `verify` alone prints,** so that it is tested.\nA note.\n- **No panic.** Held.\n\n## Map\n\n- **bold**: no rule.\n";
@@ -197,7 +198,8 @@ mod tests {
     /// Expected behavior:
     /// - the two shorter rules are kept, in the hub's order;
     /// - the last line says that one longer rule does not fit;
-    /// - the text is within the allowance, exactly at it.
+    /// - the text is within the allowance, exactly at it;
+    /// - with one character less, the rule of six characters goes too.
     #[test]
     fn the_shortest_rules_are_kept_first_within_the_allowance() {
         let long = "x".repeat(200);

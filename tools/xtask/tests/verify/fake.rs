@@ -2,7 +2,7 @@
 //! The fake machine that every test of this binary runs on: it answers each
 //! program from a table, and reads files from a list.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -45,6 +45,9 @@ pub(crate) struct Fake {
     input: Option<String>,
     /// What becomes of a lock that the tool asks for.
     lock: Lock,
+    /// Each folder that is a link, or a second spelling, with where it
+    /// leads; none when the machine cannot follow a path.
+    links: Option<Vec<(PathBuf, PathBuf)>>,
 }
 
 /// What the fake machine answers to a lock that the tool asks for.
@@ -163,6 +166,7 @@ impl Fake {
             removed: Mutex::new(Vec::new()),
             input: None,
             lock: Lock::Free,
+            links: Some(Vec::new()),
         }
     }
 
@@ -241,6 +245,21 @@ impl Fake {
     /// the wait.
     pub(crate) fn with_lock_held(mut self) -> Self {
         self.lock = Lock::Held;
+        self
+    }
+
+    /// The same machine, on which the folder `from` leads to `to`: a link, or
+    /// a second spelling of it on a volume that ignores case.
+    pub(crate) fn with_link(mut self, from: &str, to: &str) -> Self {
+        if let Some(links) = &mut self.links {
+            links.push((PathBuf::from(from), PathBuf::from(to)));
+        }
+        self
+    }
+
+    /// The same machine, which cannot say where a path leads.
+    pub(crate) fn with_no_way_to_follow_a_path(mut self) -> Self {
+        self.links = None;
         self
     }
 
@@ -391,6 +410,31 @@ impl System for Fake {
             Lock::Held => Ok(None),
             Lock::Fails => Err("Permission denied".to_owned()),
         }
+    }
+
+    /// A path from `/r` when it is not absolute, with its links followed and
+    /// `.` and `..` taken out.
+    fn canonical(&self, path: &Path) -> Result<PathBuf, String> {
+        let links = self
+            .links
+            .as_ref()
+            .ok_or_else(|| "Operation not permitted".to_owned())?;
+        let mut real = PathBuf::new();
+        for part in Path::new("/r").join(path).components() {
+            match part {
+                Component::ParentDir => {
+                    real.pop();
+                }
+                Component::CurDir => {}
+                Component::RootDir | Component::Prefix(_) | Component::Normal(_) => {
+                    real.push(part);
+                }
+            }
+            if let Some((_, to)) = links.iter().find(|(from, _)| *from == real) {
+                real.clone_from(to);
+            }
+        }
+        Ok(real)
     }
 }
 

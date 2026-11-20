@@ -4,12 +4,13 @@
 //! spells a [`Reply`] in its harness's form; every decision is made on these
 //! two types and knows no harness.
 
-/// Names whether a person is asked before the session writes a file.
+/// Names whether the session can show a person a prompt before it writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Session {
-    /// The host does not say that nobody is asked.
+    /// The host names a mode in which a prompt can be shown.
     Attended,
-    /// The host says that nobody is asked, or does not say who is.
+    /// The host names a mode in which none can, a mode this tool does not
+    /// know, or no mode.
     Unattended,
 }
 
@@ -39,7 +40,7 @@ pub enum Event {
     Edit {
         /// The file, as the harness names it.
         path: String,
-        /// Whether a person is asked before the write.
+        /// Whether a prompt can be shown before the write.
         session: Session,
     },
     /// A session starts, or goes on after its context was compacted.
@@ -54,8 +55,8 @@ pub enum Reply {
     Silent,
     /// To a stop: the turn goes on once, with every finding of `verify`.
     Findings(String),
-    /// To a stop: `verify` did not run; the agent is told once and is not
-    /// held.
+    /// To a stop: `verify` did not run. The agent is told why, the turn goes
+    /// on once, and the next stop ends it.
     Unjudged(String),
     /// To a call: it is refused; the text says why and what to run instead.
     Refused(String),

@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What the shim answers by itself, with no program started, and that it
+//! runs no part of its input.
+
+use xtask::hook::shell::judged;
+
+use crate::hook::shim::{Scratch, first_stop, second_stop, shell_call, write_call};
+
+/// A call that the guard would pass starts no program.
+///
+/// Scenario: with nothing at all on `PATH`: thirteen lines that the guard
+/// does not judge, the ones that mend a tree among them (staging, a commit,
+/// a stash, a read of the tool's sources, a build, the formatter,
+/// `verify --fast`, the shim's own build); a write under each of the four modes that count as
+/// attended; and a stop that the harness marks as already continued.
+///
+/// Expected behavior:
+/// - each run exits 0;
+/// - each prints nothing on either stream, so no program was looked for.
+#[test]
+fn a_call_that_the_guard_would_pass_starts_no_program() {
+    let scratch = Scratch::new("passes").expect("the scratch folder is made");
+    let nothing = scratch.nothing();
+    let mut calls: Vec<(&str, String)> = [
+        "ls -la",
+        "git status",
+        "git add -A",
+        "git commit -m 'mend the tool'",
+        "git stash",
+        "git diff -- tools/xtask",
+        "cat tools/xtask/src/lib.rs",
+        "ls tools/xtask/src",
+        "cargo build -p xtask",
+        "cargo fmt --all",
+        "cargo xtask verify --fast",
+        "sh .claude/hooks/hook.sh build",
+        "echo \"a\\\\b $HOME 'quoted' \\n\"",
+    ]
+    .iter()
+    .map(|line| ("shell", shell_call(line)))
+    .collect();
+    for mode in ["default", "plan", "acceptEdits", "auto"] {
+        calls.push(("edit", write_call(mode, None)));
+    }
+    calls.push(("stop", second_stop()));
+
+    for (event, input) in calls {
+        let ran = scratch
+            .run(event, &input, &nothing, &[])
+            .expect("the shim runs");
+
+        assert_eq!(ran.code, Some(0), "{event}: {input}");
+        assert_eq!((ran.out.as_str(), ran.err.as_str()), ("", ""), "{input}");
+    }
+}
+
+/// Gives each of `lines` to the shim, with a stand-in for the tool that
+/// records its start and answers nothing; returns, for each line, whether
+/// the run exited 0 and whether the stand-in was started. One folder serves
+/// every line, so that each stand-in is written once.
+fn started_for(name: &str, lines: &[&str]) -> std::io::Result<Vec<(bool, bool)>> {
+    let scratch = Scratch::new(name)?;
+    scratch.tool("exit 0")?;
+    lines
+        .iter()
+        .map(|line| {
+            scratch.forget_starts()?;
+            let ran = scratch.run("shell", &shell_call(line), &scratch.stand_ins(), &[])?;
+            Ok((ran.code == Some(0), !scratch.started().is_empty()))
+        })
+        .collect()
+}
+
+/// The shim starts the program for a line that the tool judges.
+///
+/// Scenario: twelve lines that the tool's own test judges, each written
+/// plainly: a push by four spellings of git, a commit that skips the hooks
+/// by three, a run of every test by three, and `verify --all` by two.
+///
+/// Expected behavior:
+/// - the tool's own test judges each of the twelve;
+/// - each run exits 0, and the stand-in for the tool was started.
+#[test]
+fn the_shim_starts_the_program_for_a_line_that_the_tool_judges() {
+    let lines = [
+        "git push",
+        "git  push --force",
+        "/usr/bin/git push origin main",
+        "GIT push -f",
+        "git commit -n -m x",
+        "git commit -anm x",
+        "git commit --no-verif -m x",
+        "cargo test",
+        "cargo t",
+        "cargo nextest r",
+        "cargo xtask verify --all",
+        "./target/debug/xtask verify --all",
+    ];
+    assert!(lines.iter().all(|line| judged(line)));
+
+    let started = started_for("judged", &lines).expect("the shim runs");
+    assert_eq!(started, [(true, true); 12]);
+}
+
+/// The shim takes a line plain before it tests it, as the tool does.
+///
+/// Scenario: twelve lines that the tool's own test judges only once quotes
+/// and backslashes are taken off, a joined line is joined, or the text is
+/// cut at a tab, a line feed, a parenthesis, `;`, `|` or `$`; and the one
+/// line that names `hookspath`.
+///
+/// Expected behavior:
+/// - the tool's own test judges each of the twelve;
+/// - each run exits 0, and the stand-in for the tool was started.
+#[test]
+fn the_shim_takes_a_line_plain_before_it_tests_it() {
+    let lines = [
+        "git\tpush -f",
+        "git pu''sh -f",
+        "git pus\\h -f",
+        "g\"\"it push -f",
+        "\\git push -f",
+        "git pu\\\nsh -f",
+        "gi\\t push -f",
+        "$'git' push",
+        "echo hi\ngit push",
+        "(git push -f)",
+        "x;git push|cat",
+        "export GIT_CONFIG_KEY_0=core.hooksPath",
+    ];
+    assert!(lines.iter().all(|line| judged(line)));
+
+    let started = started_for("plain", &lines).expect("the shim runs");
+    assert_eq!(started, [(true, true); 12]);
+}
+
+/// The shim starts no program for a line that the tool does not judge.
+///
+/// Scenario: sixteen lines that the tool's own test does not judge: lines
+/// with no program of the three, lines of git and of cargo with no word
+/// that a refusal needs, lines that name a program only inside a path or a
+/// longer word, and a line whose backslashes are themselves escaped.
+///
+/// Expected behavior:
+/// - the tool's own test judges none of the sixteen;
+/// - each run exits 0, and the stand-in for the tool was not started.
+#[test]
+fn the_shim_starts_no_program_for_a_line_that_the_tool_does_not_judge() {
+    let lines = [
+        "ls -la",
+        "git status",
+        "git commit -m 'a message'",
+        "git commit -m \"it's a \\\"quoted\\\" word\"",
+        "git diff -- tools/xtask",
+        "cargo build -p xtask",
+        "cargo xtask verify --tests",
+        "cat tools/xtask/src/lib.rs",
+        "ls tools/git/src push",
+        "gits push",
+        "git a\\\\npush",
+        "push it; test it; -n",
+        "git log --oneline",
+        "cargo fmt --all",
+        "sh .claude/hooks/hook.sh build",
+        "git stash",
+    ];
+    assert!(!lines.iter().any(|line| judged(line)));
+
+    let started = started_for("not-judged", &lines).expect("the shim runs");
+    assert_eq!(started, [(true, false); 16]);
+}
+
+/// The shim runs no part of its input.
+///
+/// Scenario: with the machine's programs on `PATH`, six calls whose command
+/// would each make a file if any part of it were run: in `$(…)`, in
+/// backticks, by a redirection, in the body of a here-document, after `;`,
+/// and as the whole line; then a stop and a write whose texts hold the same
+/// `$(…)`.
+///
+/// Expected behavior:
+/// - each run ends, with exit 0 or 2;
+/// - no file that an input names exists afterwards.
+#[test]
+fn the_shim_runs_no_part_of_its_input() {
+    let scratch = Scratch::new("runs-nothing").expect("the scratch folder is made");
+    scratch.tool("exit 0").expect("the stand-in is written");
+    let marker = |name: &str| scratch.path(name).display().to_string();
+    let commands = [
+        format!("git push $(touch {})", marker("m1")),
+        format!("git push `touch {}`", marker("m2")),
+        format!("git commit -m x > {}", marker("m3")),
+        format!("git commit -F - <<EOF\n$(touch {})\nEOF", marker("m4")),
+        format!("git status; touch {}", marker("m5")),
+        format!("touch {}", marker("m6")),
+    ];
+    let mut calls: Vec<(&str, String)> = commands
+        .iter()
+        .map(|command| ("shell", shell_call(command)))
+        .collect();
+    calls.push((
+        "stop",
+        first_stop().replace("Done;", &format!("$(touch {})", marker("m7"))),
+    ));
+    calls.push((
+        "edit",
+        write_call(
+            "dontAsk",
+            Some(("note", &format!("$(touch {})", marker("m8")))),
+        ),
+    ));
+
+    for (event, input) in calls {
+        let ran = scratch
+            .run(event, &input, &scratch.with_machine(), &[])
+            .expect("the shim runs");
+
+        assert!(matches!(ran.code, Some(0 | 2)), "{input}: {:?}", ran.code);
+    }
+    for name in ["m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8"] {
+        assert!(!scratch.path(name).exists(), "{name} was made");
+    }
+}

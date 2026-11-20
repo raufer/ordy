@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The reader of a command line, on lines as an agent writes them.
 
-use super::{TooDeep, commands};
+use super::{Simple, TooDeep, commands};
 
-fn read(text: &str) -> Vec<Vec<String>> {
+/// The commands of `text`, each whole.
+fn whole(text: &str) -> Vec<Simple> {
     commands(text).expect("the line nests no deeper than the reader follows")
+}
+
+/// The words of each command of `text`.
+fn read(text: &str) -> Vec<Vec<String>> {
+    whole(text).into_iter().map(|simple| simple.words).collect()
 }
 
 fn command(words: &[&str]) -> Vec<String> {
@@ -227,9 +233,193 @@ fn a_comment_is_no_command() {
 fn a_line_nested_too_deep_is_given_up() {
     let nested = |levels: usize| format!("{}ls{}", "$(".repeat(levels), ")".repeat(levels));
 
-    assert_eq!(
-        commands(&nested(32)).map(|read| read.first().cloned()),
-        Ok(Some(command(&["ls"])))
-    );
+    assert_eq!(read(&nested(32)).first(), Some(&command(&["ls"])));
     assert_eq!(commands(&nested(33)), Err(TooDeep));
+}
+
+/// What a command is fed by a here-document or a here-string is kept beside
+/// its words.
+///
+/// Scenario: `bash` fed a here-document with a quoted delimiter, then one
+/// more command; and `sh -s` fed a here-string.
+///
+/// Expected behavior:
+/// - `bash` holds its one word, and the body as what it is fed;
+/// - the command after the body is read;
+/// - `sh -s` holds its two words, and the here-string's text as what it is
+///   fed.
+#[test]
+fn what_a_command_is_fed_is_kept_beside_its_words() {
+    assert_eq!(
+        whole("bash <<'EOF'\ngit push --force\nEOF\nls"),
+        [
+            Simple {
+                words: command(&["bash"]),
+                fed: vec!["git push --force\n".to_owned()],
+            },
+            Simple {
+                words: command(&["ls"]),
+                fed: Vec::new(),
+            },
+        ]
+    );
+    assert_eq!(
+        whole("sh -s <<< 'git push -f'"),
+        [Simple {
+            words: command(&["sh", "-s"]),
+            fed: vec!["git push -f".to_owned()],
+        }]
+    );
+}
+
+/// The body of a here-document is expanded by the shell unless its delimiter
+/// is quoted, and the commands it substitutes are read.
+///
+/// Scenario: `cat` with a here-document whose body is `$(git push --force)`,
+/// once with the delimiter bare and once with it quoted.
+///
+/// Expected behavior:
+/// - with the bare delimiter, the push is read as a command, after `cat`;
+/// - with the quoted delimiter, `cat` alone is read.
+#[test]
+fn an_unquoted_here_documents_body_is_expanded() {
+    assert_eq!(
+        read("cat <<EOF > note.txt\n$(git push --force)\nEOF"),
+        [command(&["cat"]), command(&["git", "push", "--force"])]
+    );
+    assert_eq!(
+        read("cat <<'EOF' > note.txt\n$(git push --force)\nEOF"),
+        [command(&["cat"])]
+    );
+}
+
+/// In `$'…'` a backslash escapes the quote, and `$` before a quote is no
+/// part of the word.
+///
+/// Scenario: `$'it\'s'` before a second command; then a program written
+/// `$'git'` and one written `$"git"`.
+///
+/// Expected behavior:
+/// - the escaped quote ends no text, so the second command is read;
+/// - the program of each of the other two lines is `git`.
+#[test]
+fn a_dollar_quoted_text_escapes_its_quote() {
+    assert_eq!(
+        read("echo $'it\\'s'; git push --force"),
+        [
+            command(&["echo", "it's"]),
+            command(&["git", "push", "--force"])
+        ]
+    );
+    assert_eq!(read("$'git' push"), [command(&["git", "push"])]);
+    assert_eq!(read("$\"git\" push"), [command(&["git", "push"])]);
+}
+
+/// An arithmetic expression opens no here-document, and the commands it
+/// substitutes are read.
+///
+/// Scenario: `$((1 << 4))` before a second line; `(( x << 2 ))` before a
+/// second line; and `$(( $(git push -f) + 1 ))`.
+///
+/// Expected behavior:
+/// - the second line of each of the first two is read as a command;
+/// - the command substituted inside the third is read.
+#[test]
+fn an_arithmetic_expression_opens_no_here_document() {
+    assert_eq!(
+        read("x=$((1 << 4))\ngit push --force"),
+        [command(&["x=$"]), command(&["git", "push", "--force"])]
+    );
+    assert_eq!(read("(( x << 2 ))\nls"), [command(&["ls"])]);
+    assert_eq!(
+        read("echo $(( $(git push -f) + 1 ))"),
+        [command(&["git", "push", "-f"]), command(&["echo", "$"])]
+    );
+}
+
+/// Inside backticks a comment ends at the backtick that closes them.
+///
+/// Scenario: a backticked command that ends with a comment, then `&&` and a
+/// second command.
+///
+/// Expected behavior:
+/// - the backticked command is read without its comment;
+/// - the command after the backticks is read.
+#[test]
+fn inside_backticks_a_comment_ends_at_the_closing_backtick() {
+    assert_eq!(
+        read("echo `date #x` && git push --force"),
+        [
+            command(&["date"]),
+            command(&["echo", "$"]),
+            command(&["git", "push", "--force"]),
+        ]
+    );
+}
+
+/// Only a word of digits before a redirection is a descriptor's number.
+///
+/// Scenario: `echo a1> log b`, where the word before `>` holds a letter.
+///
+/// Expected behavior:
+/// - `a1` stays a word of the command, and the file is left out.
+#[test]
+fn only_a_word_of_digits_is_a_descriptors_number() {
+    assert_eq!(read("echo a1> log b"), [command(&["echo", "a1", "b"])]);
+}
+
+/// A here-string opens no here-document.
+///
+/// Scenario: `cat <<< main`, a line feed, and one more command.
+///
+/// Expected behavior:
+/// - `cat` is fed the word, which is no word of it;
+/// - the command on the next line is read, and is no body.
+#[test]
+fn a_here_string_opens_no_here_document() {
+    assert_eq!(
+        whole("cat <<< main\nls"),
+        [
+            Simple {
+                words: command(&["cat"]),
+                fed: vec!["main".to_owned()],
+            },
+            Simple {
+                words: command(&["ls"]),
+                fed: Vec::new(),
+            },
+        ]
+    );
+}
+
+/// `<<-` takes tabs off a body's lines, and nothing else.
+///
+/// Scenario: a `<<-END` body whose first line is the delimiter behind two
+/// blanks and whose second is the delimiter behind a tab, then one more
+/// command.
+///
+/// Expected behavior:
+/// - the line behind blanks does not end the body, so it is no command;
+/// - the line behind a tab ends it, and the command after it is read.
+#[test]
+fn a_dashed_here_document_takes_off_tabs_alone() {
+    assert_eq!(
+        read("cat <<-END\n  END\n\tEND\nls"),
+        [command(&["cat"]), command(&["ls"])]
+    );
+}
+
+/// A carriage return is a blank.
+///
+/// Scenario: two lines that each end with a carriage return before the line
+/// feed.
+///
+/// Expected behavior:
+/// - the last word of each line holds no carriage return.
+#[test]
+fn a_carriage_return_is_a_blank() {
+    assert_eq!(
+        read("ls -a\r\ngit status\r"),
+        [command(&["ls", "-a"]), command(&["git", "status"])]
+    );
 }

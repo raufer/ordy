@@ -1,21 +1,22 @@
-The hooks of a coding harness, answered by one command: `cargo xtask hook <event> --host <host>`.
+`cargo xtask hook <event> --host <host>`: the logic of every hook that a coding harness calls, as one command.
 
 ## Rules
 
-- **Every decision of a hook is a function of the types in `event.rs`,** so that it is tested with no program started. Held by the tests of each file here.
-- **A harness is one file of translation,** `claude.rs`, so that a second harness adds a file and changes no decision.
-- **A hook that judges fails open and says so, and a guard fails closed:** a stop whose `verify` cannot run tells the agent and does not hold it, and a call that a guard cannot read is refused. Held by `hook.rs` and `hook_stop.rs` of `../../tests/verify/`.
-- **A second stop in a row ends the turn,** so that no stop loops. Held by `../../tests/verify/hook_stop.rs`.
-- **A call that the guard would pass starts no program:** the shim tests for the words of `judged` in `shell.rs` first, and passes a call that holds none. Held by `shell/tests.rs`, which reads the shim.
-- **A harness's input is text, and no part of it is run:** `words.rs` reads a command line and expands nothing.
-- **No hook builds the tool while it answers:** the shim, `.claude/hooks/hook.sh` from the root, calls the program built for the hashes of `tools/xtask` and `Cargo.lock`, and starts that build behind itself when the program is missing.
-- **A list here is the one a page gives:** `edit.rs` holds the files of `GOVERNANCE.md`, and its test reads the page.
+- **A decision is a function of the types in `event.rs`, and a harness is one file of translation,** `claude.rs`, so that a second harness changes no decision. Held by each file's tests.
+- **A hook that judges fails open and says so:** a stop whose `verify` did not run tells the agent why, the turn goes on once, and the next stop ends it. Held by `../../tests/verify/hook/stop.rs`.
+- **A guard fails closed:** a call it cannot read, or cannot place in a checkout, is refused. Held by `calls.rs` and `shim/guards.rs` there.
+- **A call that the guard would pass starts no program, and no part of a call is run:** the shim makes the test of `shell/plain.rs` on the text. Held by `shim/passes.rs`, which runs the shim.
+- **No state leaves an agent unable to mend it:** with the program missing only a judged line is refused, so staging, a commit, a stash, a read, `cargo build`, `cargo fmt --all`, `cargo xtask verify --fast` and the shim's `build` pass, each holding no word a refusal needs. Held by `shim/passes.rs` and `shim/missing.rs`.
+- **The guard does not judge** a word the shell builds as it runs (a variable, an alias, `eval`, `xargs`), a script piped to a shell or run from a file, nor a file that a shell command writes.
+- **A write to a file that judges a change is refused where no prompt can be shown:** `dontAsk`, `bypassPermissions`, a mode not known or not given. Under `acceptEdits` and `auto` it is not: the merge holds those files.
+- **The files that judge are the ones `GOVERNANCE.md` lists.** Held by the test of `edit.rs`, which reads the page.
+- **The program is built from an export of the commit,** never from the tree and never while a hook answers. Held by `shim/missing.rs`.
 
 ## Commands
 
 ```sh
-cargo xtask hook stop --host claude  # answers a stop from standard input; so do `shell`, `edit` and `start`
-sh .claude/hooks/hook.sh build  # builds the program that the hooks call, and waits for it
+cargo xtask hook stop --host claude  # answers a stop from standard input; so do `shell`, `edit`, `start`
+sh .claude/hooks/hook.sh build  # builds the program that the hooks call, and waits
 git config core.hooksPath tools/xtask/hooks  # installs git's own hook, which runs `verify` before a push
-cargo nextest run -p xtask -E 'test(/hook/)'  # the hooks' tests and their recorded cases
+cargo nextest run -p xtask -E 'test(/hook/)'  # the hooks' tests, the shim's among them
 ```

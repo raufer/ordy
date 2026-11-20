@@ -9,17 +9,19 @@
 //! |---|---|
 //! | `stop` | runs `verify --fast` under a lock; findings go back once, and a second stop in a row ends the turn ([`stop`]) |
 //! | `shell` | refuses a whole tier, a skipped git hook, a push to `main` and a forced push ([`shell`]) |
-//! | `edit` | in a session that asks nobody, refuses a write to a file that judges a change ([`edit`]) |
+//! | `edit` | in a session that can show no prompt, refuses a write to a file that judges a change ([`edit`]) |
 //! | `start` | restates the rules that the changed files are due ([`rules`]) |
 //!
-//! A hook that judges fails open and says so: a stop whose `verify` cannot
-//! run tells the agent, and does not hold it. A guard fails closed: a call
-//! that `shell` or `edit` cannot read is refused. The program exits 0 once
-//! it has answered, 2 when its own command line is refused.
+//! A hook that judges fails open and says so: a stop whose `verify` did not
+//! run tells the agent why, the turn goes on once, and the next stop ends
+//! it. A guard fails closed: a call that `shell` or `edit` cannot read is
+//! refused. The program exits 0 once it has answered, 2 when its own command
+//! line is refused.
 //!
 //! The harness never starts this command through cargo: a shim calls the
 //! built program, and answers by itself a call that no decision here could
-//! refuse ([`shell::judged`]).
+//! refuse ([`shell::judged`]). The guards read a call's text and the path it
+//! names: a file that a shell command writes is not held by `edit`.
 
 pub mod claude;
 pub mod edit;
@@ -133,30 +135,42 @@ pub fn answer(ask: Ask, system: &dyn System, out: &mut dyn Write, err: &mut dyn 
 }
 
 /// Decides on the tool's own event, reading of the machine what the decision
-/// needs: the branch checked out for a push, the root for a file.
+/// needs: the branch checked out for a push that names none, and where a
+/// file's path leads.
 fn decide(event: Event, system: &dyn System) -> Reply {
     match event {
         Event::Stop { turn } => stop::answer(turn, system),
         Event::Shell { command } => {
-            let branch = command
-                .contains("push")
-                .then(|| git(system, &["symbolic-ref", "--quiet", "--short", "HEAD"]))
-                .flatten();
-            shell::judge(&command, branch.as_deref())
-                .map_or(Reply::Silent, |refusal| Reply::Refused(refusal.says()))
-        }
-        Event::Edit { path, session } => {
-            let Some(root) = root(system) else {
-                return match session {
-                    event::Session::Attended => Reply::Silent,
-                    event::Session::Unattended => Reply::Refused(format!(
-                        "The guard could not find the root of the repository that holds `{path}`, so it cannot tell whether the file judges a change, and this session asks nobody before it writes. Make this change in a session that a person attends."
-                    )),
-                };
+            let refusal = match shell::judge(&command, None) {
+                Some(shell::Refusal::PushUnnamed) => {
+                    let branch = git(system, &["symbolic-ref", "--quiet", "--short", "HEAD"]);
+                    shell::judge(&command, branch.as_deref())
+                }
+                other => other,
             };
-            edit::decide(&relative(&path, &root), session).map_or(Reply::Silent, Reply::Refused)
+            refusal.map_or(Reply::Silent, |refusal| Reply::Refused(refusal.says()))
         }
+        Event::Edit { path, session } => written(&path, session, system),
         Event::Start => restated(system).map_or(Reply::Silent, Reply::Rules),
+    }
+}
+
+/// Decides on a write: the file's path is followed to where it leads, and
+/// taken from the root of the checkout, before it is held to the list. A
+/// path or a root that cannot be found is refused where nobody is asked.
+fn written(path: &str, session: event::Session, system: &dyn System) -> Reply {
+    let placed = root(system)
+        .ok_or_else(|| "the root of the repository could not be found".to_owned())
+        .and_then(|root| Ok((system.canonical(&root)?, system.canonical(Path::new(path))?)));
+    match (placed, session) {
+        (Ok((root, file)), session) => {
+            let from_root = relative(&file.to_string_lossy(), &root);
+            edit::decide(&from_root, session).map_or(Reply::Silent, Reply::Refused)
+        }
+        (Err(_), event::Session::Attended) => Reply::Silent,
+        (Err(why), event::Session::Unattended) => Reply::Refused(format!(
+            "The guard could not tell whether `{path}` is one of the files that judge a change ({why}), and this session runs in a mode that can show nobody a prompt. Make this change in a session that a person attends."
+        )),
     }
 }
 

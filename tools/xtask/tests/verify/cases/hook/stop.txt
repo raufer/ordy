@@ -10,8 +10,12 @@
 === findings
 {"decision":"block","reason":"`cargo xtask verify --fast` found 2 finding(s). Mend each one, then end the turn again:\n[rustfmt] tools/xtask/src/lib.rs:9: The file is not laid out as `rustfmt` lays it out. — fix: Run `cargo fmt --all`.\n[rustfmt] tools/xtask/src/main.rs:3: The file is not laid out as `rustfmt` lays it out. — fix: Run `cargo fmt --all`."}
 === no-cargo
-{"hookSpecificOutput":{"additionalContext":"`verify` did not run at this stop. tool `cargo` failed: The program `cargo` was not found on `PATH`. — fix: Install the Rust toolchain with `rustup`, and put `cargo` on `PATH`. Run `cargo xtask verify --fast` before you finish, and mend what it finds.","hookEventName":"Stop"}}
+{"hookSpecificOutput":{"additionalContext":"`verify` did not run at this stop, and judged nothing: tool `cargo` failed: The program `cargo` was not found on `PATH`. — fix: Install the Rust toolchain with `rustup`, and put `cargo` on `PATH`.","hookEventName":"Stop"}}
 === lock-held
 {"hookSpecificOutput":{"additionalContext":"`verify` did not run at this stop. Another run of `verify` held the lock `/h/.cache/importa/stop.lock` for 45 s. Run `cargo xtask verify --fast` before you finish, and mend what it finds.","hookEventName":"Stop"}}
+=== lock-failed
+{"hookSpecificOutput":{"additionalContext":"`verify` did not run at this stop. The lock `/h/.cache/importa/stop.lock` could not be taken: Permission denied. Run `cargo xtask verify --fast` before you finish, and mend what it finds.","hookEventName":"Stop"}}
 === tool-failed
-{"hookSpecificOutput":{"additionalContext":"`verify` did not run at this stop. It found nothing, and 1 tool(s) of it failed: tool `uvx` failed: The program `uvx` was not found on `PATH`. — fix: Install `uv` 0.13.6, which brings `uvx`, and put it on `PATH`. Run `cargo xtask verify --fast` before you finish, and mend what it finds.","hookEventName":"Stop"}}
+{"hookSpecificOutput":{"additionalContext":"`verify` did not run at this stop, and judged nothing: tool `uvx` failed: The program `uvx` was not found on `PATH`. — fix: Install `uv` 0.13.6, which brings `uvx`, and put it on `PATH`.","hookEventName":"Stop"}}
+=== git-failed
+{"hookSpecificOutput":{"additionalContext":"`verify` did not run at this stop, and judged nothing: tool `git` failed: `git diff` failed while the changed set was read. It printed: fatal: not a valid object name. — fix: Run `git diff` in the repository to read its error, and correct what stops it.","hookEventName":"Stop"}}

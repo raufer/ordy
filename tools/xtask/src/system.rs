@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a stage asks of the machine, as one value: run a program, read, write,
 //! list and remove files, read a variable, read the clock, read standard
-//! input, hold a lock.
+//! input, hold a lock, say where a path leads.
 //!
 //! [`OsSystem`] is the machine itself. The crate's tests pass a fake, so that
 //! no test starts a program, touches a file or reads the time.
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -195,6 +195,18 @@ pub trait System: Sync {
     fn lock(&self, _path: &Path, _wait: Duration) -> Result<Option<Box<dyn Send>>, String> {
         Err("this machine holds no lock".to_owned())
     }
+
+    /// Returns where `path` leads: absolute, every link followed, every `.`
+    /// and `..` taken out, and each part that exists in the case the volume
+    /// stores it in. A part that does not exist yet is kept as written. A
+    /// machine that does not say how cannot tell, and says so.
+    ///
+    /// # Errors
+    ///
+    /// Returns the system's reason when the path cannot be followed.
+    fn canonical(&self, _path: &Path) -> Result<PathBuf, String> {
+        Err("this machine cannot say where a path leads".to_owned())
+    }
 }
 
 /// The machine itself: programs, files, the environment and the clock.
@@ -294,6 +306,43 @@ impl System for OsSystem {
             std::thread::sleep(LOCK_PAUSE);
         }
     }
+
+    fn canonical(&self, path: &Path) -> Result<PathBuf, String> {
+        followed(path)
+    }
+}
+
+/// Returns where `path` leads on this machine: the longest part of it that
+/// exists, as the system resolves it, then the rest as written, less `.` and
+/// `..`.
+fn followed(path: &Path) -> Result<PathBuf, String> {
+    let parts: Vec<Component> = path.components().collect();
+    for held in (0..=parts.len()).rev() {
+        let (existing, rest) = parts.split_at(held);
+        let prefix: PathBuf = existing.iter().collect();
+        let start = if prefix.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            prefix.as_path()
+        };
+        match std::fs::canonicalize(start) {
+            Ok(mut real) => {
+                for part in rest {
+                    match part {
+                        Component::ParentDir => {
+                            real.pop();
+                        }
+                        Component::Normal(name) => real.push(name),
+                        Component::CurDir | Component::RootDir | Component::Prefix(_) => {}
+                    }
+                }
+                return Ok(real);
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    Err(format!("no part of `{}` exists", path.display()))
 }
 
 /// How long [`OsSystem`] pauses between two tries of a lock that is held.
@@ -351,18 +400,20 @@ mod tests {
         );
     }
 
-    /// A machine that states neither standard input nor a lock gives none,
-    /// and never a lock that locks nothing.
+    /// A machine that states no standard input, no lock and no way to follow
+    /// a path gives none, and never a lock that locks nothing.
     ///
     /// Scenario: a machine that states only what every machine must, asked
-    /// for its standard input and for a lock.
+    /// for its standard input, for a lock, and for where a path leads.
     ///
     /// Expected behavior:
     /// - the input is an error that says the machine gives none;
     /// - the lock is an error that says the machine holds none, and neither
-    ///   a lock that was had nor one that another holder kept.
+    ///   a lock that was had nor one that another holder kept;
+    /// - the path is an error that says the machine cannot tell, and never
+    ///   the path as written.
     #[test]
-    fn a_machine_that_states_neither_gives_no_input_and_no_lock() {
+    fn a_machine_that_states_none_gives_no_input_no_lock_and_no_path() {
         struct Bare;
         impl System for Bare {
             fn run(&self, _invocation: &Invocation) -> Result<Output, RunError> {
@@ -396,6 +447,10 @@ mod tests {
             Bare.lock(Path::new("/l"), Duration::ZERO)
                 .map(|held| held.is_some()),
             Err("this machine holds no lock".to_owned())
+        );
+        assert_eq!(
+            Bare.canonical(Path::new("/a/../b")),
+            Err("this machine cannot say where a path leads".to_owned())
         );
     }
 

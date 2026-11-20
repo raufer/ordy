@@ -4,10 +4,12 @@
 //!
 //! A simple command ends at `;`, `&`, `|`, a line feed or a parenthesis. The
 //! commands inside `$(…)`, backticks and a subshell are read as commands of
-//! their own, wherever they stand, a double-quoted word included. A variable
-//! stays as its text, `$NAME`. A redirection is no word, and neither is the
-//! file it names; the body of a here-document is text that no command of the
-//! line runs, and is skipped.
+//! their own, wherever they stand: in a double-quoted word, in `$((…))`, and
+//! in the body of a here-document whose delimiter is not quoted, which the
+//! shell expands. A variable stays as its text, `$NAME`. A redirection is no
+//! word, and neither is the file it names. What a command is fed on standard
+//! input by a here-document or a here-string is kept beside its words
+//! ([`Simple::fed`]), since a shell runs it.
 
 /// How deep `$(…)`, backticks and subshells may nest before the line is
 /// given up as unread.
@@ -16,6 +18,16 @@ const DEPTH: usize = 32;
 /// Says that a command line nests deeper than this reader follows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TooDeep;
+
+/// Holds one simple command of a line.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Simple {
+    /// Its words, in order, the quotes taken off.
+    pub words: Vec<String>,
+    /// Each text it is fed on standard input: the body of a here-document,
+    /// or the word of a here-string.
+    pub fed: Vec<String>,
+}
 
 /// Names where a list of commands ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,21 +40,38 @@ enum Until {
     Backtick,
 }
 
+/// Names what the next word of a command is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Next {
+    /// A word of the command.
+    #[default]
+    Word,
+    /// The file of a redirection, which is no word.
+    File,
+    /// The text of a here-string, which the command is fed.
+    Fed,
+}
+
 /// Holds a here-document whose body starts after the next line feed.
 struct Heredoc {
+    /// The command that opened it, by its number.
+    owner: usize,
     /// The line that ends the body.
     delimiter: String,
     /// Whether leading tabs are taken off each line, as `<<-` asks.
     tabs: bool,
+    /// Whether the delimiter was quoted, so that the shell expands nothing.
+    quoted: bool,
 }
 
-/// Holds the command being read: its words so far, and the word in hand.
+/// Holds the command being read: its number, what it holds so far, and the
+/// word in hand.
 #[derive(Default)]
 struct Command {
-    words: Vec<String>,
+    number: usize,
+    simple: Simple,
     word: Option<String>,
-    /// Whether the next word is the file of a redirection, and so no word.
-    target: bool,
+    next: Next,
 }
 
 impl Command {
@@ -52,10 +81,10 @@ impl Command {
 
     fn end_word(&mut self) {
         if let Some(word) = self.word.take() {
-            if self.target {
-                self.target = false;
-            } else {
-                self.words.push(word);
+            match std::mem::take(&mut self.next) {
+                Next::Word => self.simple.words.push(word),
+                Next::File => {}
+                Next::Fed => self.simple.fed.push(word),
             }
         }
     }
@@ -64,7 +93,9 @@ impl Command {
 struct Reader {
     characters: Vec<char>,
     at: usize,
-    done: Vec<Vec<String>>,
+    /// How many commands were begun, which numbers the next one.
+    begun: usize,
+    done: Vec<(usize, Simple)>,
     pending: Vec<Heredoc>,
 }
 
@@ -73,15 +104,16 @@ struct Reader {
 /// # Errors
 ///
 /// Returns [`TooDeep`] when the line nests deeper than 32 levels.
-pub fn commands(text: &str) -> Result<Vec<Vec<String>>, TooDeep> {
+pub fn commands(text: &str) -> Result<Vec<Simple>, TooDeep> {
     let mut reader = Reader {
         characters: text.chars().collect(),
         at: 0,
+        begun: 0,
         done: Vec::new(),
         pending: Vec::new(),
     };
     reader.list(Until::End, 0)?;
-    Ok(reader.done)
+    Ok(reader.done.into_iter().map(|(_, simple)| simple).collect())
 }
 
 impl Reader {
@@ -105,11 +137,20 @@ impl Reader {
         found
     }
 
+    fn begin(&mut self) -> Command {
+        self.begun += 1;
+        Command {
+            number: self.begun,
+            ..Command::default()
+        }
+    }
+
+    /// Ends the command in hand, and begins the next one in its place.
     fn end_command(&mut self, command: &mut Command) {
         command.end_word();
-        command.target = false;
-        if !command.words.is_empty() {
-            self.done.push(std::mem::take(&mut command.words));
+        let ended = std::mem::replace(command, self.begin());
+        if !ended.simple.words.is_empty() {
+            self.done.push((ended.number, ended.simple));
         }
     }
 
@@ -118,7 +159,7 @@ impl Reader {
         if depth > DEPTH {
             return Err(TooDeep);
         }
-        let mut command = Command::default();
+        let mut command = self.begin();
         while let Some(character) = self.next() {
             match character {
                 '\\' => match self.next() {
@@ -126,9 +167,11 @@ impl Reader {
                     Some(escaped) => command.push(escaped),
                 },
                 '\'' => self.single(&mut command),
-                '"' => self.double(&mut command, depth)?,
+                '"' => self.double(&mut command, depth, Some('"'))?,
+                '$' if self.eat('\'') => self.ansi(&mut command),
+                '$' if self.peek() == Some('"') => {}
                 '$' if self.eat('(') => {
-                    self.list(Until::Paren, depth + 1)?;
+                    self.substituted(depth)?;
                     command.push('$');
                 }
                 '`' if until == Until::Backtick => break,
@@ -139,21 +182,59 @@ impl Reader {
                 ')' if until == Until::Paren => break,
                 '(' => {
                     self.end_command(&mut command);
-                    self.list(Until::Paren, depth + 1)?;
+                    self.substituted(depth)?;
                 }
                 '&' if self.peek() == Some('>') => command.end_word(),
                 ';' | '|' | '&' | ')' => self.end_command(&mut command),
                 '\n' => {
                     self.end_command(&mut command);
-                    self.skip_bodies();
+                    self.bodies(depth)?;
                 }
                 '<' | '>' => self.redirection(character, &mut command),
-                '#' if command.word.is_none() => self.skip_line(),
+                '#' if command.word.is_none() => self.skip_comment(until),
                 ' ' | '\t' | '\r' => command.end_word(),
                 other => command.push(other),
             }
         }
         self.end_command(&mut command);
+        Ok(())
+    }
+
+    /// Reads what follows `$(` or `(`: an arithmetic expression when one
+    /// more `(` follows, else a list of commands.
+    fn substituted(&mut self, depth: usize) -> Result<(), TooDeep> {
+        if self.eat('(') {
+            self.arithmetic(depth)
+        } else {
+            self.list(Until::Paren, depth + 1)
+        }
+    }
+
+    /// Reads an arithmetic expression up to the `))` that closes it. Its
+    /// `<<` shifts and opens no here-document; the commands it substitutes
+    /// are read.
+    fn arithmetic(&mut self, depth: usize) -> Result<(), TooDeep> {
+        let mut open = 2_usize;
+        while let Some(character) = self.next() {
+            match character {
+                '$' if self.eat('(') => {
+                    if self.eat('(') {
+                        open += 2;
+                    } else {
+                        self.list(Until::Paren, depth + 1)?;
+                    }
+                }
+                '`' => self.list(Until::Backtick, depth + 1)?,
+                '(' => open += 1,
+                ')' => {
+                    open -= 1;
+                    if open == 0 {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
         Ok(())
     }
 
@@ -168,13 +249,37 @@ impl Reader {
         }
     }
 
-    /// Reads the rest of a double-quoted text into the word in hand, and the
-    /// commands it substitutes into `done`.
-    fn double(&mut self, command: &mut Command, depth: usize) -> Result<(), TooDeep> {
+    /// Reads the rest of a `$'…'` text into the word in hand: a backslash
+    /// escapes the character after it, a quote included.
+    fn ansi(&mut self, command: &mut Command) {
         command.word.get_or_insert_with(String::new);
         while let Some(character) = self.next() {
             match character {
-                '"' => break,
+                '\'' => break,
+                '\\' => match self.next() {
+                    Some('n') => command.push('\n'),
+                    Some('t') => command.push('\t'),
+                    Some(escaped) => command.push(escaped),
+                    None => {}
+                },
+                other => command.push(other),
+            }
+        }
+    }
+
+    /// Reads a text that the shell expands into the word in hand, and the
+    /// commands it substitutes into `done`: the rest of a double-quoted text,
+    /// up to `close`, or with no `close` a here-document's body to its end.
+    fn double(
+        &mut self,
+        command: &mut Command,
+        depth: usize,
+        close: Option<char>,
+    ) -> Result<(), TooDeep> {
+        command.word.get_or_insert_with(String::new);
+        while let Some(character) = self.next() {
+            match character {
+                quote if Some(quote) == close => break,
                 '\\' => match self.next() {
                     Some('\n') | None => {}
                     Some(escaped @ ('"' | '\\' | '$' | '`')) => command.push(escaped),
@@ -184,7 +289,7 @@ impl Reader {
                     }
                 },
                 '$' if self.eat('(') => {
-                    self.list(Until::Paren, depth + 1)?;
+                    self.substituted(depth)?;
                     command.push('$');
                 }
                 '`' => {
@@ -198,8 +303,9 @@ impl Reader {
     }
 
     /// Reads a redirection's operator. The file it names is the next word,
-    /// which is then no word of the command; a here-document's delimiter is
-    /// kept for the line feed that starts its body.
+    /// which is then no word of the command; a here-string's word is kept as
+    /// what the command is fed, and a here-document's delimiter for the line
+    /// feed that starts its body.
     fn redirection(&mut self, first: char, command: &mut Command) {
         let numbered = command.word.as_ref().is_some_and(|word| {
             !word.is_empty() && word.chars().all(|digit| digit.is_ascii_digit())
@@ -210,44 +316,57 @@ impl Reader {
         command.end_word();
         if first == '<' && self.eat('<') {
             if self.eat('<') {
-                command.target = true;
+                command.next = Next::Fed;
                 return;
             }
             let tabs = self.eat('-');
-            let delimiter = self.delimiter();
-            self.pending.push(Heredoc { delimiter, tabs });
+            let (delimiter, quoted) = self.delimiter();
+            self.pending.push(Heredoc {
+                owner: command.number,
+                delimiter,
+                tabs,
+                quoted,
+            });
             return;
         }
         while matches!(self.peek(), Some('>' | '|' | '&')) {
             self.at += 1;
         }
-        command.target = true;
+        command.next = Next::File;
     }
 
-    /// Reads the delimiter of a here-document, its quotes taken off: it ends
-    /// at a blank or an operator that no quote holds.
-    fn delimiter(&mut self) -> String {
+    /// Reads the delimiter of a here-document, its quotes taken off, and
+    /// whether any part of it was quoted: it ends at a blank or an operator
+    /// that no quote holds.
+    fn delimiter(&mut self) -> (String, bool) {
         while matches!(self.peek(), Some(' ' | '\t')) {
             self.at += 1;
         }
         let mut delimiter = String::new();
         let mut quote = None;
+        let mut quoted = false;
         while let Some(character) = self.peek() {
             match (quote, character) {
                 (Some(open), close) if open == close => quote = None,
                 (None, ' ' | '\t' | '\n' | ';' | '&' | '|' | '(' | ')' | '<' | '>') => break,
-                (None, '\'' | '"') => quote = Some(character),
-                (None, '\\') => {}
+                (None, '\'' | '"') => {
+                    quote = Some(character);
+                    quoted = true;
+                }
+                (None, '\\') => quoted = true,
                 (Some(_) | None, kept) => delimiter.push(kept),
             }
             self.at += 1;
         }
-        delimiter
+        (delimiter, quoted)
     }
 
-    /// Skips the body of each here-document that the line just ended opened.
-    fn skip_bodies(&mut self) {
+    /// Reads the body of each here-document that the line just ended opened:
+    /// it is what its command is fed, and where its delimiter was not quoted
+    /// the commands it substitutes are read too.
+    fn bodies(&mut self, depth: usize) -> Result<(), TooDeep> {
         for heredoc in std::mem::take(&mut self.pending) {
+            let mut body = String::new();
             loop {
                 let mut line = String::new();
                 let mut ended = true;
@@ -258,21 +377,51 @@ impl Reader {
                     }
                     line.push(character);
                 }
-                let line = if heredoc.tabs {
+                let read = if heredoc.tabs {
                     line.trim_start_matches('\t')
                 } else {
                     line.as_str()
                 };
-                if ended || line == heredoc.delimiter {
+                if read == heredoc.delimiter {
+                    break;
+                }
+                body.push_str(read);
+                body.push('\n');
+                if ended {
                     break;
                 }
             }
+            if !heredoc.quoted {
+                self.expanded(&body, depth)?;
+            }
+            if let Some((_, owner)) = self
+                .done
+                .iter_mut()
+                .find(|(number, _)| *number == heredoc.owner)
+            {
+                owner.fed.push(body);
+            }
         }
+        Ok(())
     }
 
-    /// Skips a comment, up to the line feed that ends it.
-    fn skip_line(&mut self) {
-        while self.peek().is_some_and(|character| character != '\n') {
+    /// Reads the commands that `body` substitutes, as the shell expands it.
+    fn expanded(&mut self, body: &str, depth: usize) -> Result<(), TooDeep> {
+        let outer = std::mem::replace(&mut self.characters, body.chars().collect());
+        let at = std::mem::replace(&mut self.at, 0);
+        let read = self.double(&mut Command::default(), depth, None);
+        self.characters = outer;
+        self.at = at;
+        self.pending.clear();
+        read
+    }
+
+    /// Skips a comment, up to the line feed that ends it, or inside
+    /// backticks up to the backtick that closes them.
+    fn skip_comment(&mut self, until: Until) {
+        while self.peek().is_some_and(|character| {
+            character != '\n' && !(until == Until::Backtick && character == '`')
+        }) {
             self.at += 1;
         }
     }

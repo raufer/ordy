@@ -18,7 +18,7 @@ use crate::map::{manifest, planted, replayed};
 /// - the dependency is one `MAP-003` finding at line 16, as it would be by its path.
 #[test]
 fn a_crate_of_the_workspace_declared_by_its_version_is_judged_as_that_crate() {
-    let case = include_str!("cases/map/map-003-version.txt");
+    let case = include_str!("../cases/map/map-003-version.txt");
 
     assert_eq!(replayed(case), ["[MAP-003] crates/faces/cli/Cargo.toml:16"]);
     assert_eq!(
@@ -40,14 +40,14 @@ fn a_crate_of_the_workspace_declared_by_its_version_is_judged_as_that_crate() {
 #[test]
 fn a_crate_s_own_section_applies_at_its_one_place() {
     assert_eq!(
-        replayed(include_str!("cases/map/map-sections-faces.txt")),
+        replayed(include_str!("../cases/map/map-sections-faces.txt")),
         [
             "[MAP-001] crates/faces/parse-ruff/Cargo.toml:16",
             "[MAP-003] crates/faces/run/Cargo.toml:16",
         ]
     );
     assert_eq!(
-        replayed(include_str!("cases/map/map-sections-session.txt")),
+        replayed(include_str!("../cases/map/map-sections-session.txt")),
         [
             "[MAP-001] crates/contexts/session/application/run/Cargo.toml:16",
             "[MAP-001] crates/contexts/session/domain/graph/Cargo.toml:16",
@@ -64,7 +64,7 @@ fn a_crate_s_own_section_applies_at_its_one_place() {
 /// - the case does hold them: the host declares `model = "0.2.0"` and `replay = "0.2.0"`, and the workspace holds `tools/model` and `tools/replay`.
 #[test]
 fn a_crate_asked_of_the_registry_under_a_tool_s_name_is_not_the_tool() {
-    let case = include_str!("cases/map/map-version-tool-names.txt");
+    let case = include_str!("../cases/map/map-version-tool-names.txt");
 
     assert_eq!(replayed(case), Vec::<String>::new());
 
@@ -84,7 +84,7 @@ fn a_crate_asked_of_the_registry_under_a_tool_s_name_is_not_the_tool() {
 /// - the case does hold them: each declares `released` as its own package at `0.0.9`.
 #[test]
 fn a_crate_s_own_release_is_not_the_crate() {
-    let case = include_str!("cases/map/map-version-own-release.txt");
+    let case = include_str!("../cases/map/map-version-own-release.txt");
 
     assert_eq!(replayed(case), Vec::<String>::new());
 
@@ -107,7 +107,7 @@ fn a_crate_s_own_release_is_not_the_crate() {
 /// - `cli` and `run` are each `MAP-007`: the exception is the engine's parser's, and the session's has none.
 #[test]
 fn a_tool_s_list_and_the_parser_s_exception_name_a_crate_at_its_place() {
-    let case = include_str!("cases/map/map-sections-places.txt");
+    let case = include_str!("../cases/map/map-sections-places.txt");
 
     assert_eq!(
         replayed(case),
@@ -134,7 +134,7 @@ fn a_tool_s_finding_names_what_the_tool_may_depend_on_by_place() {
         "[tool.replay]\nmay_depend_on = [\"formats\"]",
         "[tool.replay]\nmay_depend_on = [\"formats\", \"engine.domain.facts\"]",
     );
-    let (fake, _) = planted(include_str!("cases/map/map-002-tools.txt"));
+    let (fake, _) = planted(include_str!("../cases/map/map-002-tools.txt"));
     let fake = fake.with_file(MAP.0, &map);
 
     let run = run("verify --fast", &fake);

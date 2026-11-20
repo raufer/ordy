@@ -1,0 +1,700 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A stand-in workspace, recorded from a real run: what cargo printed in it, what
+# `cargo xtask verify --fast` printed there, which is nothing, its root manifest,
+# and every file of its one stand-in crate. The crate sits in the row `utils`. It
+# holds a file of 500 lines, a folder of 15 Rust files, a file whose name only
+# holds the word `utils`, a folder with a `mod.rs` and one more Rust file, and a
+# folder with a `mod.rs` and a file of another kind.
+=== cargo metadata --format-version 1 --no-deps
+{"packages":[{"name":"importa-text","manifest_path":"/r/crates/utils/text/Cargo.toml","dependencies":[],"targets":[{"name":"importa_text","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+=== verify --fast
+=== Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Rust workspace. A crate's folder under crates/ is its place, its row
+# first: `hosts` holds the programs, `faces` what a caller meets, `formats`
+# the published language. `members` names every crate. A member
+# outside crates/ is one of the repository's own tools: it stands outside the
+# rows, depends only on what `crates/map.toml` lists for it and states
+# `publish = false`.
+[workspace]
+resolver = "3"
+members = [
+    "crates/utils/text",
+    "tools/xtask",
+]
+
+# Every crate inherits these. `version` is the one version of the workspace:
+# every crate is released at it, together.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/reveal-hub/importa"
+
+# The workspace's lints, set once. A crate inherits them with
+# `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
+# crate which forgets fails (`cargo::missing_lints_inheritance`). Every lint is
+# denied, so that `cargo clippy` alone gives the verdict that `verify` gives.
+# A suppression is `#[expect(lint, reason = "…")]`, in place, and nothing else.
+# The thresholds and the disallowed methods are in `clippy.toml`. Each lint
+# named below has a case that must fail among the tests of `tools/xtask`.
+[workspace.lints.rust]
+# `unsafe` is denied and not forbidden: a crate that must map a file lifts the
+# lint in place, with its reason, and `forbid` cannot be lifted.
+unsafe_code = "deny"
+missing_docs = "deny"
+# An `expect` that no longer fires fails.
+unfulfilled_lint_expectations = "deny"
+# A crate publishes what its root names, and nothing is `pub` beside it.
+unreachable_pub = "deny"
+
+[workspace.lints.clippy]
+# The group sits below the single lints, so that a single lint overrides it.
+pedantic = { level = "deny", priority = -1 }
+# A suppression names its lint and its reason, and `allow` is refused.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# A closed sum is matched in full.
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+# No panic outside tests; `clippy.toml` admits them in tests.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+# A function holds 80 lines, and takes no positional boolean; the thresholds
+# are in `clippy.toml`.
+too_many_lines = "deny"
+fn_params_excessive_bools = "deny"
+# The clock and sleep are parameters, and only the one output is written;
+# `clippy.toml` lists the methods.
+disallowed_methods = "deny"
+# OUT-001: nothing prints but the one output, and only `main` ends the process.
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+exit = "deny"
+# No answer depends on order: a hash container is never iterated.
+iter_over_hash_type = "deny"
+# Where `unsafe` is lifted, each block states why it is sound and holds one
+# operation.
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+# A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.
+clone_on_ref_ptr = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+bare_urls = "deny"
+redundant_explicit_links = "deny"
+missing_crate_level_docs = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+=== crates/utils/text/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-text"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+=== crates/utils/text/src/full.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in of 500 lines.
+// Line 3 of a stand-in.
+// Line 4 of a stand-in.
+// Line 5 of a stand-in.
+// Line 6 of a stand-in.
+// Line 7 of a stand-in.
+// Line 8 of a stand-in.
+// Line 9 of a stand-in.
+// Line 10 of a stand-in.
+// Line 11 of a stand-in.
+// Line 12 of a stand-in.
+// Line 13 of a stand-in.
+// Line 14 of a stand-in.
+// Line 15 of a stand-in.
+// Line 16 of a stand-in.
+// Line 17 of a stand-in.
+// Line 18 of a stand-in.
+// Line 19 of a stand-in.
+// Line 20 of a stand-in.
+// Line 21 of a stand-in.
+// Line 22 of a stand-in.
+// Line 23 of a stand-in.
+// Line 24 of a stand-in.
+// Line 25 of a stand-in.
+// Line 26 of a stand-in.
+// Line 27 of a stand-in.
+// Line 28 of a stand-in.
+// Line 29 of a stand-in.
+// Line 30 of a stand-in.
+// Line 31 of a stand-in.
+// Line 32 of a stand-in.
+// Line 33 of a stand-in.
+// Line 34 of a stand-in.
+// Line 35 of a stand-in.
+// Line 36 of a stand-in.
+// Line 37 of a stand-in.
+// Line 38 of a stand-in.
+// Line 39 of a stand-in.
+// Line 40 of a stand-in.
+// Line 41 of a stand-in.
+// Line 42 of a stand-in.
+// Line 43 of a stand-in.
+// Line 44 of a stand-in.
+// Line 45 of a stand-in.
+// Line 46 of a stand-in.
+// Line 47 of a stand-in.
+// Line 48 of a stand-in.
+// Line 49 of a stand-in.
+// Line 50 of a stand-in.
+// Line 51 of a stand-in.
+// Line 52 of a stand-in.
+// Line 53 of a stand-in.
+// Line 54 of a stand-in.
+// Line 55 of a stand-in.
+// Line 56 of a stand-in.
+// Line 57 of a stand-in.
+// Line 58 of a stand-in.
+// Line 59 of a stand-in.
+// Line 60 of a stand-in.
+// Line 61 of a stand-in.
+// Line 62 of a stand-in.
+// Line 63 of a stand-in.
+// Line 64 of a stand-in.
+// Line 65 of a stand-in.
+// Line 66 of a stand-in.
+// Line 67 of a stand-in.
+// Line 68 of a stand-in.
+// Line 69 of a stand-in.
+// Line 70 of a stand-in.
+// Line 71 of a stand-in.
+// Line 72 of a stand-in.
+// Line 73 of a stand-in.
+// Line 74 of a stand-in.
+// Line 75 of a stand-in.
+// Line 76 of a stand-in.
+// Line 77 of a stand-in.
+// Line 78 of a stand-in.
+// Line 79 of a stand-in.
+// Line 80 of a stand-in.
+// Line 81 of a stand-in.
+// Line 82 of a stand-in.
+// Line 83 of a stand-in.
+// Line 84 of a stand-in.
+// Line 85 of a stand-in.
+// Line 86 of a stand-in.
+// Line 87 of a stand-in.
+// Line 88 of a stand-in.
+// Line 89 of a stand-in.
+// Line 90 of a stand-in.
+// Line 91 of a stand-in.
+// Line 92 of a stand-in.
+// Line 93 of a stand-in.
+// Line 94 of a stand-in.
+// Line 95 of a stand-in.
+// Line 96 of a stand-in.
+// Line 97 of a stand-in.
+// Line 98 of a stand-in.
+// Line 99 of a stand-in.
+// Line 100 of a stand-in.
+// Line 101 of a stand-in.
+// Line 102 of a stand-in.
+// Line 103 of a stand-in.
+// Line 104 of a stand-in.
+// Line 105 of a stand-in.
+// Line 106 of a stand-in.
+// Line 107 of a stand-in.
+// Line 108 of a stand-in.
+// Line 109 of a stand-in.
+// Line 110 of a stand-in.
+// Line 111 of a stand-in.
+// Line 112 of a stand-in.
+// Line 113 of a stand-in.
+// Line 114 of a stand-in.
+// Line 115 of a stand-in.
+// Line 116 of a stand-in.
+// Line 117 of a stand-in.
+// Line 118 of a stand-in.
+// Line 119 of a stand-in.
+// Line 120 of a stand-in.
+// Line 121 of a stand-in.
+// Line 122 of a stand-in.
+// Line 123 of a stand-in.
+// Line 124 of a stand-in.
+// Line 125 of a stand-in.
+// Line 126 of a stand-in.
+// Line 127 of a stand-in.
+// Line 128 of a stand-in.
+// Line 129 of a stand-in.
+// Line 130 of a stand-in.
+// Line 131 of a stand-in.
+// Line 132 of a stand-in.
+// Line 133 of a stand-in.
+// Line 134 of a stand-in.
+// Line 135 of a stand-in.
+// Line 136 of a stand-in.
+// Line 137 of a stand-in.
+// Line 138 of a stand-in.
+// Line 139 of a stand-in.
+// Line 140 of a stand-in.
+// Line 141 of a stand-in.
+// Line 142 of a stand-in.
+// Line 143 of a stand-in.
+// Line 144 of a stand-in.
+// Line 145 of a stand-in.
+// Line 146 of a stand-in.
+// Line 147 of a stand-in.
+// Line 148 of a stand-in.
+// Line 149 of a stand-in.
+// Line 150 of a stand-in.
+// Line 151 of a stand-in.
+// Line 152 of a stand-in.
+// Line 153 of a stand-in.
+// Line 154 of a stand-in.
+// Line 155 of a stand-in.
+// Line 156 of a stand-in.
+// Line 157 of a stand-in.
+// Line 158 of a stand-in.
+// Line 159 of a stand-in.
+// Line 160 of a stand-in.
+// Line 161 of a stand-in.
+// Line 162 of a stand-in.
+// Line 163 of a stand-in.
+// Line 164 of a stand-in.
+// Line 165 of a stand-in.
+// Line 166 of a stand-in.
+// Line 167 of a stand-in.
+// Line 168 of a stand-in.
+// Line 169 of a stand-in.
+// Line 170 of a stand-in.
+// Line 171 of a stand-in.
+// Line 172 of a stand-in.
+// Line 173 of a stand-in.
+// Line 174 of a stand-in.
+// Line 175 of a stand-in.
+// Line 176 of a stand-in.
+// Line 177 of a stand-in.
+// Line 178 of a stand-in.
+// Line 179 of a stand-in.
+// Line 180 of a stand-in.
+// Line 181 of a stand-in.
+// Line 182 of a stand-in.
+// Line 183 of a stand-in.
+// Line 184 of a stand-in.
+// Line 185 of a stand-in.
+// Line 186 of a stand-in.
+// Line 187 of a stand-in.
+// Line 188 of a stand-in.
+// Line 189 of a stand-in.
+// Line 190 of a stand-in.
+// Line 191 of a stand-in.
+// Line 192 of a stand-in.
+// Line 193 of a stand-in.
+// Line 194 of a stand-in.
+// Line 195 of a stand-in.
+// Line 196 of a stand-in.
+// Line 197 of a stand-in.
+// Line 198 of a stand-in.
+// Line 199 of a stand-in.
+// Line 200 of a stand-in.
+// Line 201 of a stand-in.
+// Line 202 of a stand-in.
+// Line 203 of a stand-in.
+// Line 204 of a stand-in.
+// Line 205 of a stand-in.
+// Line 206 of a stand-in.
+// Line 207 of a stand-in.
+// Line 208 of a stand-in.
+// Line 209 of a stand-in.
+// Line 210 of a stand-in.
+// Line 211 of a stand-in.
+// Line 212 of a stand-in.
+// Line 213 of a stand-in.
+// Line 214 of a stand-in.
+// Line 215 of a stand-in.
+// Line 216 of a stand-in.
+// Line 217 of a stand-in.
+// Line 218 of a stand-in.
+// Line 219 of a stand-in.
+// Line 220 of a stand-in.
+// Line 221 of a stand-in.
+// Line 222 of a stand-in.
+// Line 223 of a stand-in.
+// Line 224 of a stand-in.
+// Line 225 of a stand-in.
+// Line 226 of a stand-in.
+// Line 227 of a stand-in.
+// Line 228 of a stand-in.
+// Line 229 of a stand-in.
+// Line 230 of a stand-in.
+// Line 231 of a stand-in.
+// Line 232 of a stand-in.
+// Line 233 of a stand-in.
+// Line 234 of a stand-in.
+// Line 235 of a stand-in.
+// Line 236 of a stand-in.
+// Line 237 of a stand-in.
+// Line 238 of a stand-in.
+// Line 239 of a stand-in.
+// Line 240 of a stand-in.
+// Line 241 of a stand-in.
+// Line 242 of a stand-in.
+// Line 243 of a stand-in.
+// Line 244 of a stand-in.
+// Line 245 of a stand-in.
+// Line 246 of a stand-in.
+// Line 247 of a stand-in.
+// Line 248 of a stand-in.
+// Line 249 of a stand-in.
+// Line 250 of a stand-in.
+// Line 251 of a stand-in.
+// Line 252 of a stand-in.
+// Line 253 of a stand-in.
+// Line 254 of a stand-in.
+// Line 255 of a stand-in.
+// Line 256 of a stand-in.
+// Line 257 of a stand-in.
+// Line 258 of a stand-in.
+// Line 259 of a stand-in.
+// Line 260 of a stand-in.
+// Line 261 of a stand-in.
+// Line 262 of a stand-in.
+// Line 263 of a stand-in.
+// Line 264 of a stand-in.
+// Line 265 of a stand-in.
+// Line 266 of a stand-in.
+// Line 267 of a stand-in.
+// Line 268 of a stand-in.
+// Line 269 of a stand-in.
+// Line 270 of a stand-in.
+// Line 271 of a stand-in.
+// Line 272 of a stand-in.
+// Line 273 of a stand-in.
+// Line 274 of a stand-in.
+// Line 275 of a stand-in.
+// Line 276 of a stand-in.
+// Line 277 of a stand-in.
+// Line 278 of a stand-in.
+// Line 279 of a stand-in.
+// Line 280 of a stand-in.
+// Line 281 of a stand-in.
+// Line 282 of a stand-in.
+// Line 283 of a stand-in.
+// Line 284 of a stand-in.
+// Line 285 of a stand-in.
+// Line 286 of a stand-in.
+// Line 287 of a stand-in.
+// Line 288 of a stand-in.
+// Line 289 of a stand-in.
+// Line 290 of a stand-in.
+// Line 291 of a stand-in.
+// Line 292 of a stand-in.
+// Line 293 of a stand-in.
+// Line 294 of a stand-in.
+// Line 295 of a stand-in.
+// Line 296 of a stand-in.
+// Line 297 of a stand-in.
+// Line 298 of a stand-in.
+// Line 299 of a stand-in.
+// Line 300 of a stand-in.
+// Line 301 of a stand-in.
+// Line 302 of a stand-in.
+// Line 303 of a stand-in.
+// Line 304 of a stand-in.
+// Line 305 of a stand-in.
+// Line 306 of a stand-in.
+// Line 307 of a stand-in.
+// Line 308 of a stand-in.
+// Line 309 of a stand-in.
+// Line 310 of a stand-in.
+// Line 311 of a stand-in.
+// Line 312 of a stand-in.
+// Line 313 of a stand-in.
+// Line 314 of a stand-in.
+// Line 315 of a stand-in.
+// Line 316 of a stand-in.
+// Line 317 of a stand-in.
+// Line 318 of a stand-in.
+// Line 319 of a stand-in.
+// Line 320 of a stand-in.
+// Line 321 of a stand-in.
+// Line 322 of a stand-in.
+// Line 323 of a stand-in.
+// Line 324 of a stand-in.
+// Line 325 of a stand-in.
+// Line 326 of a stand-in.
+// Line 327 of a stand-in.
+// Line 328 of a stand-in.
+// Line 329 of a stand-in.
+// Line 330 of a stand-in.
+// Line 331 of a stand-in.
+// Line 332 of a stand-in.
+// Line 333 of a stand-in.
+// Line 334 of a stand-in.
+// Line 335 of a stand-in.
+// Line 336 of a stand-in.
+// Line 337 of a stand-in.
+// Line 338 of a stand-in.
+// Line 339 of a stand-in.
+// Line 340 of a stand-in.
+// Line 341 of a stand-in.
+// Line 342 of a stand-in.
+// Line 343 of a stand-in.
+// Line 344 of a stand-in.
+// Line 345 of a stand-in.
+// Line 346 of a stand-in.
+// Line 347 of a stand-in.
+// Line 348 of a stand-in.
+// Line 349 of a stand-in.
+// Line 350 of a stand-in.
+// Line 351 of a stand-in.
+// Line 352 of a stand-in.
+// Line 353 of a stand-in.
+// Line 354 of a stand-in.
+// Line 355 of a stand-in.
+// Line 356 of a stand-in.
+// Line 357 of a stand-in.
+// Line 358 of a stand-in.
+// Line 359 of a stand-in.
+// Line 360 of a stand-in.
+// Line 361 of a stand-in.
+// Line 362 of a stand-in.
+// Line 363 of a stand-in.
+// Line 364 of a stand-in.
+// Line 365 of a stand-in.
+// Line 366 of a stand-in.
+// Line 367 of a stand-in.
+// Line 368 of a stand-in.
+// Line 369 of a stand-in.
+// Line 370 of a stand-in.
+// Line 371 of a stand-in.
+// Line 372 of a stand-in.
+// Line 373 of a stand-in.
+// Line 374 of a stand-in.
+// Line 375 of a stand-in.
+// Line 376 of a stand-in.
+// Line 377 of a stand-in.
+// Line 378 of a stand-in.
+// Line 379 of a stand-in.
+// Line 380 of a stand-in.
+// Line 381 of a stand-in.
+// Line 382 of a stand-in.
+// Line 383 of a stand-in.
+// Line 384 of a stand-in.
+// Line 385 of a stand-in.
+// Line 386 of a stand-in.
+// Line 387 of a stand-in.
+// Line 388 of a stand-in.
+// Line 389 of a stand-in.
+// Line 390 of a stand-in.
+// Line 391 of a stand-in.
+// Line 392 of a stand-in.
+// Line 393 of a stand-in.
+// Line 394 of a stand-in.
+// Line 395 of a stand-in.
+// Line 396 of a stand-in.
+// Line 397 of a stand-in.
+// Line 398 of a stand-in.
+// Line 399 of a stand-in.
+// Line 400 of a stand-in.
+// Line 401 of a stand-in.
+// Line 402 of a stand-in.
+// Line 403 of a stand-in.
+// Line 404 of a stand-in.
+// Line 405 of a stand-in.
+// Line 406 of a stand-in.
+// Line 407 of a stand-in.
+// Line 408 of a stand-in.
+// Line 409 of a stand-in.
+// Line 410 of a stand-in.
+// Line 411 of a stand-in.
+// Line 412 of a stand-in.
+// Line 413 of a stand-in.
+// Line 414 of a stand-in.
+// Line 415 of a stand-in.
+// Line 416 of a stand-in.
+// Line 417 of a stand-in.
+// Line 418 of a stand-in.
+// Line 419 of a stand-in.
+// Line 420 of a stand-in.
+// Line 421 of a stand-in.
+// Line 422 of a stand-in.
+// Line 423 of a stand-in.
+// Line 424 of a stand-in.
+// Line 425 of a stand-in.
+// Line 426 of a stand-in.
+// Line 427 of a stand-in.
+// Line 428 of a stand-in.
+// Line 429 of a stand-in.
+// Line 430 of a stand-in.
+// Line 431 of a stand-in.
+// Line 432 of a stand-in.
+// Line 433 of a stand-in.
+// Line 434 of a stand-in.
+// Line 435 of a stand-in.
+// Line 436 of a stand-in.
+// Line 437 of a stand-in.
+// Line 438 of a stand-in.
+// Line 439 of a stand-in.
+// Line 440 of a stand-in.
+// Line 441 of a stand-in.
+// Line 442 of a stand-in.
+// Line 443 of a stand-in.
+// Line 444 of a stand-in.
+// Line 445 of a stand-in.
+// Line 446 of a stand-in.
+// Line 447 of a stand-in.
+// Line 448 of a stand-in.
+// Line 449 of a stand-in.
+// Line 450 of a stand-in.
+// Line 451 of a stand-in.
+// Line 452 of a stand-in.
+// Line 453 of a stand-in.
+// Line 454 of a stand-in.
+// Line 455 of a stand-in.
+// Line 456 of a stand-in.
+// Line 457 of a stand-in.
+// Line 458 of a stand-in.
+// Line 459 of a stand-in.
+// Line 460 of a stand-in.
+// Line 461 of a stand-in.
+// Line 462 of a stand-in.
+// Line 463 of a stand-in.
+// Line 464 of a stand-in.
+// Line 465 of a stand-in.
+// Line 466 of a stand-in.
+// Line 467 of a stand-in.
+// Line 468 of a stand-in.
+// Line 469 of a stand-in.
+// Line 470 of a stand-in.
+// Line 471 of a stand-in.
+// Line 472 of a stand-in.
+// Line 473 of a stand-in.
+// Line 474 of a stand-in.
+// Line 475 of a stand-in.
+// Line 476 of a stand-in.
+// Line 477 of a stand-in.
+// Line 478 of a stand-in.
+// Line 479 of a stand-in.
+// Line 480 of a stand-in.
+// Line 481 of a stand-in.
+// Line 482 of a stand-in.
+// Line 483 of a stand-in.
+// Line 484 of a stand-in.
+// Line 485 of a stand-in.
+// Line 486 of a stand-in.
+// Line 487 of a stand-in.
+// Line 488 of a stand-in.
+// Line 489 of a stand-in.
+// Line 490 of a stand-in.
+// Line 491 of a stand-in.
+// Line 492 of a stand-in.
+// Line 493 of a stand-in.
+// Line 494 of a stand-in.
+// Line 495 of a stand-in.
+// Line 496 of a stand-in.
+// Line 497 of a stand-in.
+// Line 498 of a stand-in.
+// Line 499 of a stand-in.
+// Line 500 of a stand-in.
+=== crates/utils/text/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+
+mod full;
+mod many;
+mod noted;
+mod paired;
+mod text_utils;
+=== crates/utils/text/src/many/m01.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/m02.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/m03.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/m04.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/m05.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/m06.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/m07.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/m08.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/m09.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/m10.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/m11.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/m12.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/m13.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/m14.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/many/mod.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in folder of 15 Rust files.
+
+mod m01;
+mod m02;
+mod m03;
+mod m04;
+mod m05;
+mod m06;
+mod m07;
+mod m08;
+mod m09;
+mod m10;
+mod m11;
+mod m12;
+mod m13;
+mod m14;
+=== crates/utils/text/src/noted/mod.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in beside a file of another kind.
+=== crates/utils/text/src/noted/notes.txt
+SPDX-License-Identifier: MIT OR Apache-2.0
+A stand-in file of another kind.
+=== crates/utils/text/src/paired/mod.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in folder of two Rust files.
+
+mod part;
+=== crates/utils/text/src/paired/part.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in.
+=== crates/utils/text/src/text_utils.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in whose name only holds a refused word.

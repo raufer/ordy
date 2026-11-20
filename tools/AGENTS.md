@@ -19,6 +19,9 @@ A member outside the rows: `xtask` depends on nothing of the workspace, and noth
 - **`cargo xtask gen` alone writes the generated files,** so that one command mends a stale one: a stale file is `[gen]`, and a change that an older client could not read `OUT-003`. `xtask/src/gen/mod.rs` holds the list of generators, which is empty, and a generator's contract. Held by `xtask/tests/verify/gen.rs`.
 - **A member outside `crates/` states `publish = false` and depends on nothing of the workspace,** so that a tool is never published and a change to the product never rebuilds it.
 - **A message says what happened, and its fix what to do, each in full sentences with identifiers in backticks,** so that a finding needs nothing beside it. No "please", "sorry", "illegal", "bad", "soon", "new" or "currently".
+- **The map lint judges a crate by its folder and the dependencies its manifest declares, never by its source,** so that what may depend on what is a fact of the manifests. `xtask/src/map/mod.rs` states what it reads and each id, `MAP-001` to `MAP-005`, `MAP-007` and `MAP-012`. Held by `xtask/tests/verify/map.rs`.
+- **A map with a fault is a `[map]` finding, and no crate is judged by it,** so that a mistyped key never passes as no key. Held by the tests of `xtask/src/map/read.rs`.
+- **The dependencies meet `deny.toml`,** so that a licence, a source or a second way to a supplier's crate never enters in silence: the stage `deny` runs cargo-deny's licences, sources and bans offline, where a supplier's crate is one line of `[bans] deny`, wrapped by its one crate (`MAP-006`). Held by `xtask/tests/verify/dependencies.rs`.
 
 ## Map
 
@@ -40,8 +43,9 @@ Owns:
 - **changed set**: every path that differs from the base, committed or not, and every untracked file that git does not ignore.
 - **generator**: a crate's example that writes files the repository commits, one entry of `GENERATORS`.
 - **generated file**: what a generator writes, never edited by hand.
+- **map**: `crates/map.toml`, which says what each row, context and layer of the workspace may depend on.
 
-Translates at: each file under `xtask/src/stages/`, and `xtask/src/gen/report.rs`, where a tool's own report becomes findings.
+Translates at: each file under `xtask/src/stages/`, and `xtask/src/gen/report.rs`, where a tool's own report becomes findings; `xtask/src/map/workspace.rs`, where cargo's description of the workspace becomes its members.
 
 Never says: door, for `verify`; rule, for a lint; check, for a stage; debt, for a finding that is let stand; budget, for an allowance; error, for a finding; gate, for a stage.
 
@@ -59,6 +63,7 @@ cargo xtask gen  # every generated file; `--check` writes none
 cargo xtask doctor  # every pinned tool against the version in use
 cargo nextest run -p xtask  # this crate's tests alone
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
+cargo nextest run -p xtask -E 'test(/^(map|dependencies)::/)'  # the recorded cases of the map and of the dependencies
 ```
 
 ## Pointers

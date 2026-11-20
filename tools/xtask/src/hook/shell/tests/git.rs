@@ -5,7 +5,7 @@ use super::{on_topic, skipped};
 use crate::hook::shell::Refusal;
 
 /// The lines that skip git's hooks, each with the option that is named.
-pub(super) const SKIPPED: [(&str, &str); 16] = [
+pub(super) const SKIPPED: [(&str, &str); 17] = [
     ("git commit --no-verify -m x", "--no-verify"),
     ("git commit --no-verif -m x", "--no-verify"),
     ("git commit --no-v", "--no-verify"),
@@ -20,12 +20,13 @@ pub(super) const SKIPPED: [(&str, &str); 16] = [
     ("git commit -m x -n", "-n"),
     ("git commit -anm x", "-n"),
     ("git commit -mfix -n", "-n"),
+    ("git commit --message=fix -n", "-n"),
     ("git -C /r commit -n", "-n"),
     ("git --attr-source HEAD commit -n", "-n"),
 ];
 
 /// The lines that move git's hooks away.
-pub(super) const MOVED: [&str; 17] = [
+pub(super) const MOVED: [&str; 18] = [
     "git -c core.hooksPath=/dev/null commit -m x",
     "git -c CORE.HOOKSPATH=/dev/null commit -m x",
     "git --config-env=core.hooksPath=EMPTY commit",
@@ -40,6 +41,7 @@ pub(super) const MOVED: [&str; 17] = [
     "git config core.hooksPath /dev/null",
     "git config --local core.hookspath .git/none",
     "git config set core.hooksPath x",
+    "git config core.hooksPath=/elsewhere",
     "git config --unset core.hooksPath",
     "git config --unset-all core.hooksPath",
     "git config unset core.hooksPath",
@@ -47,11 +49,11 @@ pub(super) const MOVED: [&str; 17] = [
 
 /// A git command that skips git's hooks is refused.
 ///
-/// Scenario: the sixteen lines of `SKIPPED`: `--no-verify` on `commit`,
+/// Scenario: the seventeen lines of `SKIPPED`: `--no-verify` on `commit`,
 /// `push`, `merge`, `pull`, `rebase` and `am`, whole and cut to a prefix
 /// that git takes; and `-n` on `commit`, alone, after the message, among
-/// other short options, after a joined value, and after an option of git
-/// itself with its value.
+/// other short options, after the joined value of a short option and of a
+/// long one, and after an option of git itself with its value.
 ///
 /// Expected behavior:
 /// - each line is refused as a skipped hook, naming `--no-verify` or `-n`.
@@ -69,8 +71,9 @@ fn a_git_command_that_skips_the_hooks_is_refused() {
 /// apart and joined; `--no-verify-signatures`, another option of `merge`;
 /// `--no-`, which git takes for no option; `-n` as the count of `git log`;
 /// `-n` as the value of `-m`, joined and apart; `-n` after `--`, where it
-/// names a file; `--no-edit`; and a commit whose message holds the words
-/// `test` and `push`.
+/// names a file; `--no-edit`; a commit whose message holds the words
+/// `test` and `push`; and `--no-verify` after `--` in a merge, where it
+/// names a path.
 ///
 /// Expected behavior:
 /// - each line goes ahead.
@@ -92,6 +95,7 @@ fn a_word_that_only_reads_like_the_option_skips_no_hook() {
         "git commit --no-edit --amend",
         "git commit -m 'never --no-verify'",
         "git commit -m 'test(xtask): a push of every test'",
+        "git merge topic -- --no-verify",
     ] {
         assert_eq!(on_topic(line), None, "{line}");
     }
@@ -99,11 +103,11 @@ fn a_word_that_only_reads_like_the_option_skips_no_hook() {
 
 /// A command that moves `core.hooksPath` is refused.
 ///
-/// Scenario: the seventeen lines of `MOVED`: the key given to git by `-c`
+/// Scenario: the eighteen lines of `MOVED`: the key given to git by `-c`
 /// in two cases of letters and by `--config-env` joined and apart; by a
 /// `GIT_CONFIG` variable set before git, before `env`, alone on a line, and
 /// through `export`, `declare`, `typeset` and `readonly`; and `git config`
-/// that sets it to another folder, in three forms, or unsets it, in three.
+/// that sets it to another folder, in four forms, or unsets it, in three.
 ///
 /// Expected behavior:
 /// - each line is refused as moved hooks.
@@ -118,8 +122,10 @@ fn a_command_that_moves_the_hooks_is_refused() {
 /// printing a variable's name move no hook.
 ///
 /// Scenario: `git config` that sets the key to `tools/xtask/hooks`, bare,
-/// behind `./` and with a closing `/`; that reads it, in two forms; and
-/// `echo` of a `GIT_CONFIG` variable that names the key.
+/// behind `./`, with a closing `/` and after an option; that reads it, in
+/// two forms; `echo` of a `GIT_CONFIG` variable that names the key; a
+/// variable of another name that holds the key, set for git; and `export`
+/// of a `GIT_CONFIG` name that sets nothing.
 ///
 /// Expected behavior:
 /// - each line goes ahead.
@@ -132,6 +138,9 @@ fn reading_the_hooks_path_or_setting_the_repositorys_own_moves_no_hook() {
         "git config --get core.hooksPath",
         "git config core.hooksPath",
         "echo GIT_CONFIG_KEY_0=core.hooksPath",
+        "git config core.hooksPath --local tools/xtask/hooks",
+        "NOTE=core.hooksPath git status",
+        "export GIT_CONFIG_hooksPath_note",
     ] {
         assert_eq!(on_topic(line), None, "{line}");
     }

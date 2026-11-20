@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A push: to `main`, or forced.
 
-use super::{forced, on_topic};
-use crate::hook::shell::{Refusal, judge};
+use super::{forced, on, on_topic};
+use crate::hook::shell::Refusal;
 
 /// The lines that push to `main`, with the branch `topic` checked out.
 pub(super) const TO_MAIN: [&str; 17] = [
@@ -81,13 +81,13 @@ fn a_forced_push_is_refused() {
 
 /// A push that names no branch writes to the branch checked out.
 ///
-/// Scenario: `git push`, `git push origin`, `git push -u origin HEAD` and
-/// `git push origin @`, on `main`, on `topic`, and where the branch cannot
-/// be read; then a push that names `topic`, on `main` and with no branch
-/// known.
+/// Scenario: `git push`, `git push origin`, the same after `-u` and after
+/// `--verbose`, `git push -u origin HEAD` and `git push origin @`, on
+/// `main`, on `topic`, and where the branch cannot be read; then a push
+/// that names `topic`, on `main` and with no branch known.
 ///
 /// Expected behavior:
-/// - on `main` each of the four is a push to `main`;
+/// - on `main` each of the six is a push to `main`;
 /// - on `topic` each goes ahead;
 /// - with no branch known each is refused as naming no branch;
 /// - the push that names its branch goes ahead whatever is checked out.
@@ -96,19 +96,21 @@ fn a_push_that_names_no_branch_writes_to_the_branch_checked_out() {
     for line in [
         "git push",
         "git push origin",
+        "git push -u origin",
+        "git push --verbose origin",
         "git push -u origin HEAD",
         "git push origin @",
     ] {
         assert_eq!(
-            judge(line, Some("main")),
+            on(line, Some("main")),
             Some(Refusal::PushToMain),
             "{line}"
         );
-        assert_eq!(judge(line, Some("topic")), None, "{line}");
-        assert_eq!(judge(line, None), Some(Refusal::PushUnnamed), "{line}");
+        assert_eq!(on(line, Some("topic")), None, "{line}");
+        assert_eq!(on(line, None), Some(Refusal::PushUnnamed), "{line}");
     }
-    assert_eq!(judge("git push origin topic", Some("main")), None);
-    assert_eq!(judge("git push origin topic", None), None);
+    assert_eq!(on("git push origin topic", Some("main")), None);
+    assert_eq!(on("git push origin topic", None), None);
 }
 
 /// A push of tags alone, or of a branch that only resembles `main`, goes
@@ -134,15 +136,17 @@ fn a_push_of_tags_or_of_another_branch_goes_ahead_on_main() {
         "git push origin 'feature/*'",
         "git push origin 'mainx*'",
         "git push origin '*x'",
+        "git push origin 'refs/heads/x*:refs/heads/x*'",
+        "git push origin 'mai*in'",
         "git push origin 'topic/main*'",
         "git push -n origin topic",
         "git push --follow-tags origin topic",
         "git push -u origin feature/main-menu",
     ] {
-        assert_eq!(judge(line, Some("main")), None, "{line}");
+        assert_eq!(on(line, Some("main")), None, "{line}");
     }
     assert_eq!(
-        judge("git push --t", Some("main")),
+        on("git push --t", Some("main")),
         Some(Refusal::PushToMain)
     );
 }

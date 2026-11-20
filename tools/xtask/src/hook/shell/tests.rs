@@ -10,11 +10,28 @@ mod git;
 mod plain;
 mod push;
 
-use super::{Refusal, judge};
+use super::{Refusal, judge, judged, line};
 
-/// What the guard answers for `command` with the branch `topic` checked out.
+/// What the guard's reader finds in `command` with `branch` checked out,
+/// whether or not the plain test judges the line, so that a line said to go
+/// ahead goes ahead by the reader's own word. It fails for a refusal that
+/// the plain test would keep from the reader, since the shim would pass
+/// that line, and where the guard as a whole answers otherwise than the
+/// reader behind the plain test.
+fn on(command: &str, branch: Option<&str>) -> Option<Refusal> {
+    let found = line(command, branch, 0);
+    let behind = found.clone().filter(|_| judged(command));
+    assert_eq!(judge(command, branch), behind, "{command}");
+    assert!(
+        judged(command) || matches!(found, None | Some(Refusal::Unread)),
+        "the plain test does not judge `{command}`"
+    );
+    found
+}
+
+/// What the reader finds in `command` with the branch `topic` checked out.
 fn on_topic(command: &str) -> Option<Refusal> {
-    judge(command, Some("topic"))
+    on(command, Some("topic"))
 }
 
 /// The refusal of a hook skipped by `option`.

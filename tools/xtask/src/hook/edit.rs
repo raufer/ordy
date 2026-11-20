@@ -90,12 +90,14 @@ mod tests {
     /// Scenario: a file under each of the three folders of the list, each of
     /// its seven files, a manifest that is not the root's, a file whose name
     /// only starts like a folder of the list, a file beside the hooks'
-    /// folder, and a document.
+    /// folder, a file under a folder of the list's name that is not at the
+    /// root, and a document.
     ///
     /// Expected behavior:
     /// - the first ten are held, each by its entry;
     /// - `crates/formats/Cargo.toml`, `tools/xtask.md`,
-    ///   `.claude/rules/skills.md` and `README.md` are not held.
+    ///   `.claude/rules/skills.md`, `docs/tools/xtask/notes.md` and
+    ///   `README.md` are not held.
     #[test]
     fn a_file_is_held_by_its_folder_or_by_its_name_at_the_root() {
         assert_eq!(
@@ -117,6 +119,7 @@ mod tests {
         assert_eq!(judging("crates/formats/Cargo.toml"), None);
         assert_eq!(judging("tools/xtask.md"), None);
         assert_eq!(judging(".claude/rules/skills.md"), None);
+        assert_eq!(judging("docs/tools/xtask/notes.md"), None);
         assert_eq!(judging("README.md"), None);
     }
 

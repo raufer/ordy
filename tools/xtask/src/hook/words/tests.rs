@@ -320,11 +320,14 @@ fn a_dollar_quoted_text_escapes_its_quote() {
 /// substitutes are read.
 ///
 /// Scenario: `$((1 << 4))` before a second line; `(( x << 2 ))` before a
-/// second line; and `$(( $(git push -f) + 1 ))`.
+/// second line; `$(( $(git push -f) + 1 ))`; and `$((1 + 2))` with two more
+/// words after it on the same line.
 ///
 /// Expected behavior:
 /// - the second line of each of the first two is read as a command;
-/// - the command substituted inside the third is read.
+/// - the command substituted inside the third is read;
+/// - the words after the fourth belong to its command: the expression ends
+///   at its second `)` and not at its first.
 #[test]
 fn an_arithmetic_expression_opens_no_here_document() {
     assert_eq!(
@@ -335,6 +338,10 @@ fn an_arithmetic_expression_opens_no_here_document() {
     assert_eq!(
         read("echo $(( $(git push -f) + 1 ))"),
         [command(&["git", "push", "-f"]), command(&["echo", "$"])]
+    );
+    assert_eq!(
+        read("echo $((1 + 2)) git push"),
+        [command(&["echo", "$", "git", "push"])]
     );
 }
 

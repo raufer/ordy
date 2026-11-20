@@ -11,13 +11,13 @@ use crate::hook::shell::{Refusal, judge};
 /// each of them again as a JSON string inside the harness's input.
 ///
 /// Expected behavior:
-/// - the files list 81 lines;
+/// - the files list 83 lines;
 /// - each line is judged;
 /// - each is judged in its quoted form too, which is what the shim reads.
 #[test]
 fn every_refused_line_is_judged() {
     let lines = refused();
-    assert_eq!(lines.len(), 81);
+    assert_eq!(lines.len(), 83);
     for line in lines {
         assert!(judged(line), "{line}");
         let quoted = serde_json::json!({ "tool_input": { "command": line } }).to_string();
@@ -33,8 +33,8 @@ fn every_refused_line_is_judged() {
 /// commit, a commit with its message in a file, a stash, a build,
 /// `verify --fast`); lines that hold `xtask` only as part of a path; and
 /// lines that hold a needed word for another program: `-n` for `tail`,
-/// `head`, `sed` and `git grep`, `test` in the message of a commit, and
-/// `push` beside cargo.
+/// `head`, `sed`, `grep` and `git grep`, `test` in the message of a
+/// commit, `push` beside cargo, and `--no-verify` with no git.
 ///
 /// Expected behavior:
 /// - none of them is judged;
@@ -65,6 +65,8 @@ fn a_line_that_holds_less_than_one_refusal_needs_is_not_judged() {
         "cargo fmt --all",
         "cargo xtask gen --all",
         "cargo run -p xtask -- doctor; echo push",
+        "cargo publish --no-verify",
+        "grep -n commit notes.txt",
         "cat tools/xtask/src/lib.rs",
         "ls tools/xtask/src",
         "sh .claude/hooks/hook.sh build",

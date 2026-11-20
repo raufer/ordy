@@ -3,7 +3,7 @@
 //! what the line substitutes, and in what it gives a shell.
 
 use super::{forced, on_topic};
-use crate::hook::shell::{Refusal, SHELLS, WRAPPERS};
+use crate::hook::shell::{Refusal, SHELLS, WRAPPERS, judge};
 
 /// The command is found after a wrapping word, whatever stands between.
 ///
@@ -78,8 +78,8 @@ fn the_command_is_found_after_a_wrapping_word() {
 /// The command is found wherever the line holds it.
 ///
 /// Scenario: a forced push after `cd … &&`, after a variable set for it,
-/// behind a path, with the program in another case of letters, after an
-/// option of git and its value, inside `$(…)`, inside backticks within double quotes, in a subshell, after a
+/// behind a path, with the program in another case of letters, with tabs
+/// between its words, after an option of git and its value, inside `$(…)`, inside backticks within double quotes, in a subshell, after a
 /// line feed, after a pipe, after a comment's line, and after text that the
 /// reader must pass over: an arithmetic shift, a comment inside backticks, a
 /// quote escaped in `$'…'`, and the body of a here-document.
@@ -94,6 +94,7 @@ fn the_command_is_found_wherever_the_line_holds_it() {
         "/usr/bin/git push -f",
         "GIT push -f",
         "/usr/bin/Git push -f",
+        "git\tpush\t-f",
         "git --attr-source HEAD push -f",
         "echo $(git push -f)",
         "echo \"now `git push -f` done\"",
@@ -197,12 +198,15 @@ fn a_line_with_quotes_a_line_feed_and_a_substitution_is_read_as_text() {
 /// A line that nests deeper than the guard reads is refused unread.
 ///
 /// Scenario: a forced push inside 40 levels of `$(…)`; then as the script of
-/// eight shells, each quoting the next, and of nine.
+/// eight shells, each quoting the next, and of nine; then `ls -la`, which
+/// holds nothing of a refusal, inside the same 40 levels.
 ///
 /// Expected behavior:
 /// - the 40 levels are refused as unread;
 /// - eight scripts deep, the push is read and refused as forced;
-/// - nine scripts deep, the line is refused as unread.
+/// - nine scripts deep, the line is refused as unread;
+/// - the 40 levels around `ls -la` go ahead: a line that the plain test
+///   does not judge is not read at all.
 #[test]
 fn a_line_nested_too_deep_is_refused_unread() {
     let substituted = format!("{}git push -f{}", "$(".repeat(40), ")".repeat(40));
@@ -215,4 +219,6 @@ fn a_line_nested_too_deep_is_refused_unread() {
     assert_eq!(on_topic(&substituted), Some(Refusal::Unread));
     assert_eq!(on_topic(&scripted(8)), Some(forced("-f")));
     assert_eq!(on_topic(&scripted(9)), Some(Refusal::Unread));
+    let harmless = format!("{}ls -la{}", "$(".repeat(40), ")".repeat(40));
+    assert_eq!(judge(&harmless, Some("topic")), None);
 }

@@ -60,10 +60,11 @@ pub struct Producer {
 /// The stages of `verify` whose findings the list may hold: the sizes
 /// alone, and of their lints the two that state a size, a file past its
 /// lines (`STRUCT-001`) and a folder past its files (`STRUCT-006`). A name,
-/// a folder that holds its `mod.rs` alone, a missing inheritance and a slow
-/// test are mended and never listed. A stage enters this roster in the
-/// change that wraps it with [`crate::known::listed::listed`] in
-/// `crate::stages::standard`.
+/// a folder that holds its `mod.rs` alone, a missing inheritance, a slow
+/// test, a tracked file that git ignores and a tracked path with a part
+/// that opens with `-` are mended and never listed. A stage enters this
+/// roster in the change that wraps it with
+/// [`crate::known::listed::listed`] in `crate::stages::standard`.
 pub const PRODUCERS: [Producer; 1] = [Producer {
     stage: "sizes",
     lints: &["STRUCT-001", "STRUCT-006"],
@@ -74,13 +75,15 @@ pub const PRODUCERS: [Producer; 1] = [Producer {
 /// The lints that a stage of `verify` produces and that the list may not
 /// hold, since what each finds is mended and never tolerated: the lint, and
 /// the stage that produces it.
-pub const MENDED: [(&str, &str); 6] = [
+pub const MENDED: [(&str, &str); 8] = [
     ("NAME-004", "sizes"),
     ("STRUCT-009", "sizes"),
     ("LINTS-001", "inheritance"),
     ("TEST-027", "nextest"),
     ("TEST-017", "source"),
     ("TEST-005", "source"),
+    ("TREE-001", "tracked"),
+    ("TREE-002", "tracked"),
 ];
 
 /// The lints the list may never hold, whatever stage produces them: what

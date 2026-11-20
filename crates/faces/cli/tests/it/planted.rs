@@ -1,158 +1,277 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Leaves made wrong: each check of the census, run on a tree that holds the program's own leaves and one leaf with a planted fault, must find that leaf and nothing else.
+//!
+//! The planted leaf is `reach` (`reach.rs`). Made well, it passes every
+//! check ([`well_made`]); each case then changes one thing of it, and names
+//! the exact finding that the change must give.
 
-use formats::{Effect, Leaf, NextAction, Outcome, Reason};
-use importa_cli::{Command, Ran, Tree, tree};
-use serde_json::{Map, Value, json};
+use formats::Reason;
+use importa_cli::{Command, Run};
+use serde_json::{Map, json};
 
-use crate::census::{declarations, next_actions, refusals, results};
+use crate::census::{declarations, depths, met, next_actions, refusals, results};
+use crate::reach::{
+    command, deep, leaf, next_holds_a_placeholder, next_names_no_leaf, next_sets_a_variable,
+    next_without_the_program, no_next, none, refuses_under_another_code, refuses_well,
+    refuses_with_a_line_off_the_schema, refuses_with_other_keys, refuses_with_undeclared_args,
+    refusing, refusing_on, undeclared, well, with,
+};
 
-/// Returns no argument, whatever the words.
-fn resolve(_: &[String]) -> Map<String, Value> {
-    Map::new()
-}
+/// The planted leaf, made well, passes every check.
+///
+/// Scenario: `reach` is planted as it is made well, and then as it lists and states a refusal of its own that it gives as its constructor makes it; every check of the census runs on each tree.
+///
+/// Expected behavior:
+/// - no check finds anything, so that what each later case finds is the one thing it changed.
+#[test]
+fn well_made() {
+    for planted in [command(leaf(), none, well), refusing(refuses_well)] {
+        let tree = with(planted);
 
-/// Runs a planted leaf: it returns a number, and offers a next action that names no leaf.
-fn run(_: &Tree, args: Map<String, Value>) -> Ran {
-    let result = json!(7);
-    let next_actions = vec![NextAction::new(
-        "importa nope",
-        "A command that the tree lacks.",
-    )];
-    (Outcome::Result { args, result }, next_actions)
-}
+        let found = [
+            declarations(&tree),
+            results(&tree),
+            refusals(&tree),
+            met(&tree),
+            next_actions(&tree),
+            depths(&tree),
+        ]
+        .concat();
 
-/// Returns a leaf at `path` that is well made but for what a case then changes: it declares a number as its result, and its one example calls it.
-fn leaf(path: &str) -> Leaf {
-    let object = |schema: Value| match schema {
-        Value::Object(fields) => fields,
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
-            Map::new()
-        }
-    };
-    Leaf {
-        path: path.to_owned(),
-        description: "A planted leaf.".to_owned(),
-        template: format!("importa {path}"),
-        parameters: object(json!({ "type": "object", "additionalProperties": false })),
-        result: object(json!({ "type": "integer" })),
-        examples: vec![format!("importa {path}")],
-        effect: Effect::Read,
-        errors: Vec::new(),
+        assert_eq!(found, Vec::<String>::new());
     }
-}
-
-/// Returns the program's tree with `planted` added after its own leaves.
-fn with(planted: Command) -> Tree {
-    let mut commands = tree().commands().to_vec();
-    commands.push(planted);
-    Tree::new(commands)
 }
 
 /// A leaf whose declarations are not in the page's form is found by the check of declarations.
 ///
-/// Scenario: a leaf is planted whose path holds a capital letter and an underscore, whose description is no sentence, whose template and example call another command, and whose `result` is no JSON Schema.
+/// Scenario: a leaf is planted whose path holds a capital letter and an underscore, whose description is no sentence, whose template and example call another command, and whose two schemas are no JSON Schema; then one that gives no example; then a second `describe`.
 ///
 /// Expected behavior:
-/// - the check finds the path, the description, the template, the example and the schema, each once, all of the planted leaf;
-/// - it finds nothing of the program's own leaves.
+/// - the first is found six times: its path, its description, its template, its example and each schema;
+/// - the second is found for giving no example, and the third for sharing a path;
+/// - nothing of the program's own leaves is found.
 #[test]
 fn a_leaf_whose_declarations_are_not_in_the_page_s_form_is_found() {
-    let mut planted = leaf("Graph_Reach");
-    planted.description = "No sentence".to_owned();
-    planted.template = "importa reach".to_owned();
-    planted.examples = vec!["importa reach".to_owned()];
-    planted.result.insert("type".to_owned(), json!(7));
-
-    let found = declarations(&with(Command::new(planted, resolve, run)));
+    let mut misspelt = leaf();
+    misspelt.path = "Graph_Reach".to_owned();
+    misspelt.description = "No sentence".to_owned();
+    misspelt.parameters.insert("type".to_owned(), json!(7));
+    misspelt.result.insert("type".to_owned(), json!(7));
+    let mut silent = leaf();
+    silent.examples = Vec::new();
+    let mut twin = leaf();
+    twin.path = "describe".to_owned();
+    twin.template = "importa describe".to_owned();
+    twin.examples = vec!["importa describe".to_owned()];
 
     assert_eq!(
-        found,
+        declarations(&with(command(misspelt, none, well))),
         [
             "`Graph_Reach`: the path is not lower-case words, one space apart.",
             "`Graph_Reach`: the description is not a sentence.",
             "`Graph_Reach`: the template does not begin with `importa Graph_Reach`.",
             "`Graph_Reach`: the example `importa reach` does not call the leaf.",
+            "`Graph_Reach`: `parameters` is no JSON Schema.",
             "`Graph_Reach`: `result` is no JSON Schema.",
         ]
     );
-}
-
-/// A leaf whose real result does not meet the schema it declares is found by the check of results.
-///
-/// Scenario: a leaf is planted that declares a text as its result and returns a number; a second tree holds a leaf whose example names no leaf.
-///
-/// Expected behavior:
-/// - the first is found: its example's result does not meet its `result`;
-/// - the second is found: its example is refused;
-/// - nothing of the program's own leaves is found in either.
-#[test]
-fn a_leaf_whose_real_result_does_not_meet_its_schema_is_found() {
-    let mut wrong = leaf("reach");
-    wrong.result.insert("type".to_owned(), json!("string"));
-    let mut refused = leaf("reach");
-    refused.examples = vec!["importa nope".to_owned()];
-
     assert_eq!(
-        results(&with(Command::new(wrong, resolve, run))),
-        ["`importa reach`: the result does not meet the leaf's `result`."]
+        declarations(&with(command(silent, none, well))),
+        ["`reach`: the leaf gives no example."]
     );
     assert_eq!(
-        results(&with(Command::new(refused, resolve, run))),
-        ["`importa nope`: the example is refused."]
+        declarations(&with(command(twin, none, well))),
+        ["`describe`: two leaves share the path."]
     );
 }
 
-/// A leaf that lists a reason no line of its own provokes, or states a line that is not refused as stated, is found by the check of refusals.
+/// A leaf whose example is not answered as it declares is found by the check of results.
 ///
-/// Scenario: one leaf is planted that lists `unknown_name` and states no line; another that lists it and states a line of its own that is answered with a result; a third that states the line `importa reach --nope` for `unknown_name`, which is refused `unknown_option`.
+/// Scenario: `reach` is planted six times, each with one fault: it declares a text and returns a number; its example names no leaf; its example is no line of the program; its example calls `describe`; it returns an argument it does not declare; its line carries a next action that fails the schema of an output.
 ///
 /// Expected behavior:
-/// - the first is found: what it lists is not what it states;
-/// - the second is found: its line is not refused;
-/// - the third is found: its line is not refused with the reason stated.
+/// - each is found once, for exactly its fault;
+/// - nothing of the program's own leaves is found.
 #[test]
-fn a_leaf_that_lists_a_reason_no_line_of_its_own_provokes_is_found() {
-    let mut silent = leaf("reach");
-    silent.errors = vec![Reason::UnknownName];
-    let mut answered = leaf("reach");
-    answered.errors = vec![Reason::UnknownName];
-    let answered =
-        Command::new(answered, resolve, run).refusing(Reason::UnknownName, "importa reach");
-    let mut other = leaf("reach");
-    other.errors = vec![Reason::UnknownName];
-    let other =
-        Command::new(other, resolve, run).refusing(Reason::UnknownName, "importa reach --nope");
+fn a_leaf_whose_example_is_not_answered_as_it_declares_is_found() {
+    let mut text = leaf();
+    text.result.insert("type".to_owned(), json!("string"));
+    let exampled = |example: &str| {
+        let mut planted = leaf();
+        planted.examples = vec![example.to_owned()];
+        planted.result = Map::new();
+        planted
+    };
+    let cases = [
+        (
+            command(text, none, well),
+            "`importa reach`: the result does not meet the leaf's `result`.",
+        ),
+        (
+            command(exampled("importa nope"), none, well),
+            "`importa nope`: the example is refused.",
+        ),
+        (
+            command(exampled("reach"), none, well),
+            "`reach`: the example is not a line of the program.",
+        ),
+        (
+            command(exampled("importa describe"), none, well),
+            "`importa describe`: the example does not exit `0` under the leaf's own command.",
+        ),
+        (
+            command(leaf(), undeclared, well),
+            "`importa reach`: the arguments do not meet the leaf's `parameters`.",
+        ),
+        (
+            command(leaf(), none, next_without_the_program),
+            "`importa reach`: the line does not meet the schema of an output.",
+        ),
+    ];
+
+    for (planted, finding) in cases {
+        assert_eq!(results(&with(planted)), [finding]);
+    }
+}
+
+/// A leaf whose stated line is not refused as it states is found by the check of refusals.
+///
+/// Scenario: `reach` is planted eight times, each with one fault: it lists a reason and states no line for it; its stated line is answered with a result; its stated line is refused for another reason; its stated line is no line of the program; its stated line calls `describe`; its refusal carries another code; its refusal carries other keys; its refusal carries an argument it does not declare, or a line that fails the schema of an output.
+///
+/// Expected behavior:
+/// - each is found once, for exactly its fault;
+/// - nothing of the program's own leaves is found.
+#[test]
+fn a_leaf_whose_stated_line_is_not_refused_as_it_states_is_found() {
+    let mut silent = leaf();
+    silent.errors.push(Reason::UnknownName);
+    let stating = |line: &'static str| refusing_on(line, refuses_well);
+    let as_stated =
+        "the line is not refused `unknown_name` with its code, its exit class and its keys.";
+    let cases = [
+        (
+            command(silent, none, well),
+            "`reach`: the reasons it lists are not the reasons of the lines it states.".to_owned(),
+        ),
+        (
+            refusing(well),
+            "`importa reach nope`: the line is not refused, and `reach` states `unknown_name`."
+                .to_owned(),
+        ),
+        (
+            stating("importa reach --nope"),
+            format!("`importa reach --nope`: {as_stated}"),
+        ),
+        (
+            stating("reach nope"),
+            "`reach nope`: the line is not a line of the program.".to_owned(),
+        ),
+        (
+            stating("importa describe nope"),
+            "`importa describe nope`: the line does not call `reach`.".to_owned(),
+        ),
+        (
+            refusing(refuses_under_another_code),
+            format!("`importa reach nope`: {as_stated}"),
+        ),
+        (
+            refusing(refuses_with_other_keys),
+            format!("`importa reach nope`: {as_stated}"),
+        ),
+        (
+            refusing(refuses_with_undeclared_args),
+            "`importa reach nope`: the arguments or the line do not meet their schema.".to_owned(),
+        ),
+        (
+            refusing(refuses_with_a_line_off_the_schema),
+            "`importa reach nope`: the arguments or the line do not meet their schema.".to_owned(),
+        ),
+    ];
+
+    for (planted, finding) in cases {
+        assert_eq!(refusals(&with(planted)), [finding]);
+    }
+}
+
+/// A leaf that does not list a reason which a line to it meets is found.
+///
+/// Scenario: `reach` is planted listing no reason and stating no line, so that it agrees with itself; then listing and stating the setting alone.
+///
+/// Expected behavior:
+/// - the first is found twice: a line to it meets `unknown_option` and `invalid_setting`, and it lists neither;
+/// - the second is found once, for `unknown_option`;
+/// - the check of refusals, which compares a leaf with itself, finds neither.
+#[test]
+fn a_leaf_that_does_not_list_a_reason_which_a_line_to_it_meets_is_found() {
+    let mut lists_nothing = leaf();
+    lists_nothing.errors = Vec::new();
+    let nothing = with(Command::new(lists_nothing, none, well));
+    let mut lists_one = leaf();
+    lists_one.errors = vec![Reason::InvalidSetting];
+    let one = with(
+        Command::new(lists_one, none, well)
+            .refusing(Reason::InvalidSetting, "IMPORTA_OUTPUT=loud importa reach"),
+    );
 
     assert_eq!(
-        refusals(&with(Command::new(silent, resolve, run))),
-        ["`reach`: the reasons it lists are not the reasons of the lines it states."]
-    );
-    assert_eq!(
-        refusals(&with(answered)),
-        ["`importa reach`: the line is not refused, and `reach` states `unknown_name`."]
-    );
-    assert_eq!(
-        refusals(&with(other)),
+        met(&nothing),
         [
-            "`importa reach --nope`: the line is not refused `unknown_name` with its code, its exit class and its keys."
+            "`reach`: the line `importa reach --nope` meets `unknown_option`, which the leaf does not list.",
+            "`reach`: the line `IMPORTA_OUTPUT=loud importa reach` meets `invalid_setting`, which the leaf does not list.",
         ]
     );
+    assert_eq!(
+        met(&one),
+        [
+            "`reach`: the line `importa reach --nope` meets `unknown_option`, which the leaf does not list."
+        ]
+    );
+    assert_eq!(refusals(&nothing), Vec::<String>::new());
+    assert_eq!(refusals(&one), Vec::<String>::new());
 }
 
-/// A next action that does not run as it is written is found by the check of next actions.
+/// A next action that does not run as it is written, and an answer that carries none, are found by the check of next actions.
 ///
-/// Scenario: a leaf is planted whose answer offers `importa nope`, which names no leaf.
+/// Scenario: `reach` is planted four times: its answer offers a command that names no leaf; one that holds a placeholder and would run all the same; one that sets a variable and would run all the same; and no next action at all.
 ///
 /// Expected behavior:
-/// - the check finds that next action, once, after the leaf's own example;
-/// - it finds nothing of the program's own leaves.
+/// - each of the first three is found once, as a next action that does not run as it is written;
+/// - the fourth is found once, as an answer that carries no next action;
+/// - nothing of the program's own leaves is found.
 #[test]
 fn a_next_action_that_does_not_run_as_it_is_written_is_found() {
-    let found = next_actions(&with(Command::new(leaf("reach"), resolve, run)));
+    let written = |next: &str| {
+        format!("`{next}`, a next action of `importa reach`, does not run as it is written.")
+    };
+    let cases: [(Run, String); 4] = [
+        (next_names_no_leaf, written("importa nope")),
+        (next_holds_a_placeholder, written("importa describe --help <name>")),
+        (next_sets_a_variable, written("IMPORTA_OUTPUT=human importa describe")),
+        (
+            no_next,
+            "`importa reach`: the answer carries no next action, or carries one after a setting not understood.".to_owned(),
+        ),
+    ];
+
+    for (run, finding) in cases {
+        assert_eq!(next_actions(&with(command(leaf(), none, run))), [finding]);
+    }
+}
+
+/// A leaf whose answer nests deeper than the format goes is found by the check of depths.
+///
+/// Scenario: `reach` is planted with a result of 70 lists, one inside the other, which with the line's own object nests 71 levels.
+///
+/// Expected behavior:
+/// - the answer to its example is found, with its 71 levels and the bound of 64;
+/// - nothing of the program's own leaves is found.
+#[test]
+fn a_leaf_whose_answer_nests_deeper_than_the_format_goes_is_found() {
+    let mut any = leaf();
+    any.result = Map::new();
 
     assert_eq!(
-        found,
-        ["`importa nope`, a next action of `importa reach`, does not run as it is written."]
+        depths(&with(command(any, none, deep))),
+        ["`importa reach`: the answer nests 71 levels, and a line holds 64."]
     );
 }

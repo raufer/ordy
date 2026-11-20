@@ -108,6 +108,24 @@ fn a_value_of_the_variable_that_is_not_understood_is_refused_invalid_setting() {
     assert_eq!((human.form(), human.stream()), (Form::Human, Stream::Error));
 }
 
+/// A setting that is not understood is refused before the leaf's own refusal.
+///
+/// Scenario: `describe nope`, which the leaf would refuse `unknown_name`, is answered under `IMPORTA_OUTPUT=loud`.
+///
+/// Expected behavior:
+/// - the line is exactly the one below: the refusal `invalid_setting`, with the arguments that the leaf read and no next action;
+/// - the exit is `2`, the class of `usage`, and not the `3` of `unknown_name`.
+#[test]
+fn a_setting_that_is_not_understood_is_refused_before_the_leaf_s_own_refusal() {
+    let both = answered("describe nope", Some("loud"));
+
+    assert_eq!(
+        both.output().line(),
+        r#"{"format_version":1,"ok":false,"command":"importa describe","args":{"name":"nope"},"error":{"code":"usage","reason":"invalid_setting","message":"A setting's value is not one that the setting takes.","details":{"setting":"IMPORTA_OUTPUT","value":"loud","expected":"`json` or `human`"}},"fix":"Set the setting to one of the values that `expected` gives, or unset it.","next_actions":[]}"#
+    );
+    assert_eq!(both.exit(), 2);
+}
+
 /// A line that the reader refuses is refused for the line first, whatever the variable holds.
 ///
 /// Scenario: `nope` and `describe --nope` are answered under `IMPORTA_OUTPUT=loud`, and `nope` under `IMPORTA_OUTPUT=human`.

@@ -8,7 +8,7 @@
 //! `importa_cli::tree()`, the one list, so a leaf that is added is held from
 //! the change that adds it.
 
-use formats::{OUTPUT_SCHEMA, Outcome};
+use formats::{DEPTH, OUTPUT_SCHEMA, Outcome, Reason};
 use importa_cli::{Answered, OUTPUT, Tree, answer, tree};
 use serde_json::{Map, Value};
 
@@ -239,6 +239,54 @@ pub(crate) fn next_actions(tree: &Tree) -> Vec<String> {
     found
 }
 
+/// Finds each leaf of `tree` that does not list a reason which a line to it meets: the option that no command takes, and the setting that is not understood, each given to every leaf.
+pub(crate) fn met(tree: &Tree) -> Vec<String> {
+    let mut found = Vec::new();
+    for command in tree.commands() {
+        let leaf = command.leaf();
+        let path = leaf.path.as_str();
+        let lines = [
+            (Reason::UnknownOption, format!("importa {path} --nope")),
+            (
+                Reason::InvalidSetting,
+                format!("{OUTPUT}=loud importa {path}"),
+            ),
+        ];
+        for (reason, line) in lines {
+            let name = reason.name();
+            let refused = run(tree, &line).and_then(|answered| match answered.output().outcome() {
+                Outcome::Refusal { refusal, .. } => refusal.known(),
+                Outcome::Result { .. } => None,
+            });
+            if refused != Some(reason) {
+                found.push(format!("`{line}`: the line is not refused `{name}`."));
+            } else if !leaf.errors.contains(&reason) {
+                found.push(format!(
+                    "`{path}`: the line `{line}` meets `{name}`, which the leaf does not list."
+                ));
+            }
+        }
+    }
+    found
+}
+
+/// Finds each answer of `tree` whose line nests deeper than the format goes.
+pub(crate) fn depths(tree: &Tree) -> Vec<String> {
+    let mut found = Vec::new();
+    for line in every_stated_line(tree) {
+        let Some(answered) = run(tree, &line) else {
+            continue;
+        };
+        let depth = answered.output().depth();
+        if depth > DEPTH {
+            found.push(format!(
+                "`{line}`: the answer nests {depth} levels, and a line holds {DEPTH}."
+            ));
+        }
+    }
+    found
+}
+
 /// Every leaf declares a path, a description, a template and an example, each in the form the page gives.
 ///
 /// Scenario: the declarations of each leaf of the program's tree are checked.
@@ -296,6 +344,35 @@ fn every_next_action_runs_as_it_is_written() {
     assert_eq!(next_actions(&tree()), Vec::<String>::new());
 }
 
+/// Every reason that a line to a leaf can meet is listed by the leaf.
+///
+/// Scenario: for each leaf of the program's tree, its path is called with an option that no command takes, and then under a setting that is not understood.
+///
+/// Expected behavior:
+/// - nothing is found: the first line is refused `unknown_option` and the second `invalid_setting`, for every leaf;
+/// - every leaf lists both reasons in `errors`.
+#[test]
+fn every_reason_that_a_line_to_a_leaf_can_meet_is_listed_by_the_leaf() {
+    assert_eq!(met(&tree()), Vec::<String>::new());
+}
+
+/// No line that the program prints nests deeper than the format goes.
+///
+/// Scenario: every line that a leaf of the program's tree states, a line that names no leaf, the bare program, and each leaf's description and `--help` are answered.
+///
+/// Expected behavior:
+/// - nothing is found: each answer nests at most 64 levels;
+/// - the deepest, the description of `describe`, nests 12.
+#[test]
+fn no_line_that_the_program_prints_nests_deeper_than_the_format_goes() {
+    let tree = tree();
+
+    assert_eq!(depths(&tree), Vec::<String>::new());
+    assert_eq!(DEPTH, 64);
+    let described = run(&tree, "importa describe describe").unwrap();
+    assert_eq!(described.output().depth(), 12);
+}
+
 /// `<path> --help` returns what `describe <path>` returns, for every leaf.
 ///
 /// Scenario: for each leaf of the program's tree, its path with `--help` and `describe` with its path are answered.
@@ -323,7 +400,7 @@ fn a_path_with_help_returns_what_describe_returns_for_every_leaf() {
 ///
 /// Expected behavior:
 /// - each is answered with a refusal whose line, with its line feed, holds at most 4,096 bytes;
-/// - the line holds one line feed, its last byte, and meets the committed schema of an output;
+/// - the line holds one line feed, its last byte, meets the committed schema of an output, and nests no deeper than 64 levels;
 /// - no next action holds the marker.
 #[test]
 fn a_refusal_s_line_holds_at_most_4096_bytes_whatever_the_caller_gives() {
@@ -358,6 +435,7 @@ fn a_refusal_s_line_holds_at_most_4096_bytes_whatever_the_caller_gives() {
         assert!(text.len() <= 4_096, "{} bytes", text.len());
         assert_eq!(text.find('\n'), Some(text.len() - 1));
         assert!(meets_the_output_schema(&answered));
+        assert!(answered.output().depth() <= DEPTH);
         for next in answered.output().next_actions() {
             assert!(!next.command.contains("zq"), "{}", next.command);
         }

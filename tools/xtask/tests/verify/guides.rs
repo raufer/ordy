@@ -4,10 +4,11 @@
 //! what cargo printed in that workspace, what `verify --fast` printed there,
 //! its manifests, its hubs as `cargo xtask gen` wrote them with the one
 //! plant, and each crate's source cut to its first doc line; `grown.txt`
-//! holds what git printed too. The fake machine answers with them, and the
-//! run must print what the real one printed. What the stage does around its
-//! judgments is in `guides_stage.rs`, and what it reads of the tree in
-//! `guides_tree.rs`.
+//! holds what git printed too, and `control.txt` two sources of the tool,
+//! cut to the lines that its hub names. The fake machine answers with them,
+//! and the run must print what the real one printed. What the stage does
+//! around its judgments is in `guides_stage.rs`, and what it reads of the
+//! tree in `guides_tree.rs`.
 
 use xtask::finding::Exit;
 

@@ -13,18 +13,10 @@
 //! outside the markers.
 
 use crate::context::Context;
+use crate::r#gen::command::Mode;
 use crate::stages::guides::markdown;
 use crate::stages::guides::tree::{HUB, Source, Tree, hub_path};
 use crate::system::System;
-
-/// Names what the hubs' generator is asked to do.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Mode {
-    /// Write each stale hub.
-    Write,
-    /// Write nothing, and name each stale hub.
-    Check,
-}
 
 /// Holds what the hubs' generator reports: one line for each stale hub, and
 /// the exit that the lines earn.
@@ -167,7 +159,8 @@ fn small(line: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Mode, Report, first_line, map, regenerated, report, small, stale};
+    use super::{Report, first_line, map, regenerated, report, small, stale};
+    use crate::r#gen::command::Mode;
     use crate::stages::guides::stub::{Stub, context};
     use crate::stages::guides::tree::{Source, Tree};
 

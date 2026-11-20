@@ -27,8 +27,9 @@
 //!   with its hubs and one plant, recorded under `cases/guides/`, and its
 //!   finding in `guides.rs`; what the stage does around its judgments, in
 //!   `guides_stage.rs`, and what it reads of the tree, in `guides_tree.rs`.
-//!   Every other stand-in workspace of this binary holds its hubs too, as
-//!   `cargo xtask gen` wrote them there.
+//!   Every recorded stand-in workspace of this binary holds its hubs too, as
+//!   `cargo xtask gen` wrote them there; the hubs of the fake tree are `HUBS`
+//!   of `fake.rs`, written by hand in a hub's form.
 
 mod changes;
 mod contract;

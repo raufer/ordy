@@ -17,7 +17,8 @@ use std::io::Write as _;
 use std::process::ExitCode;
 
 use xtask::context::Context;
-use xtask::stages::guides::generated::{self, Mode};
+use xtask::r#gen::command::Mode;
+use xtask::stages::guides::generated;
 use xtask::stages::guides::tree::Tree;
 use xtask::system::OsSystem;
 

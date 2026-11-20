@@ -2,3 +2,16 @@
 # `cargo xtask <command>` runs the repository's own tool, `tools/xtask`.
 [alias]
 xtask = "run --quiet --package xtask --"
+
+# PyO3's build script would run the first `python3` on `PATH` to learn which
+# Python to build for, and stops where that is older than 3.11 or missing. The
+# extension module is built on the stable ABI, which needs no interpreter, so
+# the build is given that configuration as a file, and reads no Python of the
+# machine. The entry is not forced: a caller that sets `PYO3_CONFIG_FILE`
+# itself replaces it, as maturin does when it builds a wheel on the stable
+# ABI. The file admits no comment: `crates/hosts/pymodule/AGENTS.md` says what
+# it holds, and what a build that is not on the stable ABI must do. cargo
+# gives the entry to a program that `cargo run` starts as well, so the tool,
+# which cargo starts so, starts maturin without it.
+[env]
+PYO3_CONFIG_FILE = { value = "crates/hosts/pymodule/pyo3-config.txt", relative = true }

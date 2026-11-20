@@ -9,6 +9,7 @@
 resolver = "3"
 members = [
     "crates/hosts/importa",
+    "crates/hosts/pymodule",
     "crates/faces/cli",
     "crates/formats",
     "tools/xtask",

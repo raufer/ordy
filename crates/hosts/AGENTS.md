@@ -12,6 +12,7 @@ The row `hosts`, at the top: a host may depend on every row below it, and nothin
 
 <!-- begin generated map -->
 - `importa/`: the program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic.
+- [`pymodule/`](pymodule/AGENTS.md): the extension module that the Python package loads: it composes what Python may call, and holds no logic.
 <!-- end generated map -->
 
 ## Commands

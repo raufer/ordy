@@ -15,7 +15,10 @@ all-features = true
 allow = [
     # The workspace's own crates, and allocator-api2, equivalent, hashbrown,
     # indexmap, itoa, serde_core, serde_json, serde_spanned, toml,
-    # toml_datetime and toml_parser, each as `MIT OR Apache-2.0`.
+    # toml_datetime and toml_parser, each as `MIT OR Apache-2.0`. So do the
+    # crates that the extension module brings: pyo3, pyo3-build-config,
+    # pyo3-ffi, pyo3-macros, pyo3-macros-backend, heck, libc, once_cell,
+    # portable-atomic, proc-macro2, quote and syn.
     "Apache-2.0",
     # Those, and memchr, quick-xml, winnow and zmij.
     "MIT",
@@ -24,6 +27,14 @@ allow = [
     # foldhash, which serde_json brings where `preserve_order` is on, as it is
     # for `formats`.
     "Zlib",
+    # unicode-ident, as `(MIT OR Apache-2.0) AND Unicode-3.0`, which PyO3's
+    # macros bring through proc-macro2: a crate of the build, and not in what
+    # ships.
+    "Unicode-3.0",
+    # target-lexicon, as `Apache-2.0 WITH LLVM-exception`, which PyO3's build
+    # scripts read the target with: a crate of the build, and not in what
+    # ships.
+    "Apache-2.0 WITH LLVM-exception",
 ]
 # A licence that no crate carries any longer is a finding, so that the list
 # stays the list of what is in fact carried.

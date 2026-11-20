@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-pymodule"
+description = "The extension module that the Python package loads: it composes what Python may call, and holds no logic."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+# Python loads the module as a dynamic library, and no crate links it. It has
+# no test of its own in Rust: a test's program would need Python's own
+# library to link, and the module is tested as its caller meets it, from
+# Python.
+[lib]
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+# PyO3 on the stable ABI from Python 3.11, so that one build serves every
+# later version. The supplier's crate enters here and through the face
+# `python` alone (MAP-006, `deny.toml`).
+[dependencies]
+pyo3 = { version = "0.30.1", default-features = false, features = ["macros", "abi3-py311"] }
+
+# PyO3's own helper, at PyO3's version, which states the link arguments of an
+# extension module for the crate's build script.
+[build-dependencies]
+pyo3-build-config = "0.30.1"

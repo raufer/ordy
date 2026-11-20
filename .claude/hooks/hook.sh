@@ -291,7 +291,7 @@ fi
 if [ ! -x "$program" ]; then
   behind
   missing="the repository's tool is not built for this checkout."
-  judges="A line is judged when it holds \`git\` with \`push\`, with a word that opens with \`--no-v\`, or with \`commit\` and a short option that has an \`n\`; \`cargo\` with \`test\`, \`t\` or \`nextest\`; \`cargo\` or \`xtask\` with \`verify\` and \`--all\`; or \`hooksPath\`. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
+  judges="A line is judged when it holds \`git\` with \`push\`, with a word that opens with \`--no-v\`, or with \`commit\` and a short option that has an \`n\`; \`cargo\` with \`test\`, \`t\` or \`nextest\`; \`cargo\` or \`xtask\` with \`verify\` and \`--all\`; or \`hooksPath\`; the description of a call is read with its command. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
   case $event in
   start)
     echo "The hooks of this repository cannot judge yet: $missing $state Until it is there, a stop says that \`verify\` did not run, and a line that the guard judges is refused. $judges"

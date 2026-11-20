@@ -8,7 +8,7 @@ use crate::hook::shim::{KEY, Scratch, first_stop, shell_call, write_call};
 
 /// Which lines the guard judges and which go ahead, as the shim says it
 /// while the program is missing.
-const JUDGES: &str = "A line is judged when it holds `git` with `push`, with a word that opens with `--no-v`, or with `commit` and a short option that has an `n`; `cargo` with `test`, `t` or `nextest`; `cargo` or `xtask` with `verify` and `--all`; or `hooksPath`. Every other line goes ahead meanwhile, `cargo xtask verify --fast` and `--tests` among them, and so does a commit whose message is given in a file, as in `git commit -F <file>`.";
+const JUDGES: &str = "A line is judged when it holds `git` with `push`, with a word that opens with `--no-v`, or with `commit` and a short option that has an `n`; `cargo` with `test`, `t` or `nextest`; `cargo` or `xtask` with `verify` and `--all`; or `hooksPath`; the description of a call is read with its command. Every other line goes ahead meanwhile, `cargo xtask verify --fast` and `--tests` among them, and so does a commit whose message is given in a file, as in `git commit -F <file>`.";
 
 /// What the guard of a shell command says on standard error when the
 /// program is missing, with `state` as what became of its build.

@@ -14,13 +14,18 @@
 //! | `GUIDE-003` | every part that owes a hub has one, and every hub has a class; the header, and the fixed sections in their order; `## Language` where the class requires it alone; the first line and the map as `cargo xtask gen` writes them ([`shape`]) |
 //!
 //! The stage runs for a change that touches a hub, `crates/map.toml`, a
-//! manifest, which adds or moves a crate, a file that can give a part its
-//! own line, a file that holds a lint, or the tool's sources, and for a
-//! change that deletes a file, which a hub may name. It judges the hubs
-//! that own a changed path, those of its folder and of each folder above
-//! it, and the hubs owed there ([`Scope`]); every hub when the changed set
-//! is unknown, as under `--all`, where the hubs that the change grew are
-//! still read against its base.
+//! manifest, which adds or moves a crate, a crate's `src/lib.rs` or
+//! `src/main.rs` or a `mod.rs`, which give a part its own line, a file that
+//! holds a lint, or the tool's sources, and for a change that deletes a file,
+//! which a hub may name. It judges the hubs that own a changed path, those of
+//! its folder and of each folder above it, and the hubs owed there
+//! ([`Scope`]); every hub when the changed set is unknown, as under `--all`,
+//! where the hubs that the change grew are still read against its base.
+//!
+//! Not woken: a change to any other source file, which can rename an item
+//! that a hub names, or reword the line that a folder inside a crate takes
+//! from the file beside it. The run that judges every hub, `verify --all`,
+//! finds what such a change left stale.
 
 pub mod base;
 pub mod budget;
@@ -241,7 +246,7 @@ mod tests {
     /// Scenario: one source file four folders deep changed against `main`; then the changed set is unknown; then the repository holds no commit.
     ///
     /// Expected behavior:
-    /// - the root and each of the four folders above the file are judged, and a sibling row and `tools` are not;
+    /// - the root and each of the four folders above the file are judged, and another row and `tools` are not;
     /// - a change of no path judges the root alone;
     /// - an unknown changed set, and a repository with no commit, judge every hub.
     #[test]

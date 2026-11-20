@@ -46,7 +46,14 @@ These judge the change as a whole. Read first what it is for: its commit message
 Every finding gets one verdict: fixed, declined with its reason, or deferred. Each review then leaves one line under Review in the pull request's description:
 
 ```text
-<depth> · <lines changed> lines · head <commit> · <n> findings: fixed <a>, declined <b>, deferred <c>
+- <first|follow-up> · <depth> · cap <n> · <lines changed> lines · head <commit> · <minutes> min · <n> findings: fixed <a>, declined <b>, deferred <c>
 ```
 
-The depth is how far the review went: `high` by default, deeper for a change to `tools/xtask/` or `.github/workflows/`, lighter for a change to documents alone. The head is the commit that the review read. A declined or a deferred finding gives its reason on a line beneath.
+Two such lines:
+
+```text
+- first · high · cap 7 · 412 lines · head 1a2b3c4d5e · 3.2 min · 4 findings: fixed 3, declined 1, deferred 0
+- follow-up · medium · cap 3 · 38 lines · head 6f7a8b9c0d · 1.4 min · 1 finding: fixed 1, declined 0, deferred 0
+```
+
+`first` is the first review of a pull request, and `follow-up` one that comes after a fix. The depth is how far the review went: `high` by default, `xhigh` for a change to `tools/xtask/` or `.github/workflows/`, `medium` for a change to documents alone. The cap is the most findings the review was asked to report; the head, the first ten characters of the commit it read; the minutes, how long it ran. One finding is written `1 finding`. A declined or a deferred finding gives its reason on a line beneath.

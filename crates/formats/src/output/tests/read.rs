@@ -23,13 +23,14 @@ fn a_reader_ignores_a_field_that_it_does_not_know() {
     assert_eq!(read.line(), REFUSAL);
 }
 
-/// A reader refuses a line whose `format_version` it does not know, before it reads anything else.
+/// A reader refuses a line whose `format_version` it does not know before it reads any other field, and a line that nests too deep before it reads the version.
 ///
-/// Scenario: lines that are valid but for their version are read: version 2, version 0, the text `"1"`, version 1.5, and no version at all; the version-2 line also has a `command` of the wrong type.
+/// Scenario: lines that are valid but for their version are read: version 2, version 0, the text `"1"`, version 1.5, and no version at all; the version-2 line also has a `command` of the wrong type. Then a line of version 2 is read whose `result` is 63 lists one inside the other, and one whose `result` is 100.
 ///
 /// Expected behavior:
-/// - each is refused as an unknown version that names what the line gave, `2`, `0`, `"1"`, `1.5` and `nothing`;
+/// - each of the first five is refused as an unknown version that names what the line gave, `2`, `0`, `"1"`, `1.5` and `nothing`;
 /// - the wrong `command` of the version-2 line is not what is reported;
+/// - the version-2 line of 64 levels is refused as an unknown version, and the one of 101 levels as too deep: the depth is judged first, whatever the version;
 /// - the refusal says what happened and what to do.
 #[test]
 fn a_reader_refuses_a_format_version_that_it_does_not_know() {
@@ -55,6 +56,10 @@ fn a_reader_refuses_a_format_version_that_it_does_not_know() {
         Output::read(&REFUSAL.replacen(r#""format_version":1,"#, "", 1)),
         unknown("nothing")
     );
+    let later =
+        |lists: usize| nested(lists).replacen(r#""format_version":1"#, r#""format_version":2"#, 1);
+    assert_eq!(Output::read(&later(63)), unknown("2"));
+    assert_eq!(Output::read(&later(100)), Err(ReadError::TooDeep));
     assert_eq!(
         ReadError::UnknownVersion("2".to_owned()).to_string(),
         "The line states `format_version` 2, and this reader reads version 1. Read the line with a reader of its own version."
@@ -104,7 +109,7 @@ fn nested(lists: usize) -> String {
 /// - the bound is 64;
 /// - the line of 64 levels is read, and says that it nests 64;
 /// - the line of 65 levels is refused as too deep, and so is the line of 201, which is not answered as text that is no JSON;
-/// - the refusal names the bound and says what to give.
+/// - the refusal names the bound, says what to give, and says that a line of a later version needs a reader of that version.
 #[test]
 fn a_reader_reads_a_line_that_nests_64_levels_and_refuses_one_that_nests_65() {
     assert_eq!(DEPTH, 64);
@@ -114,7 +119,7 @@ fn a_reader_reads_a_line_that_nests_64_levels_and_refuses_one_that_nests_65() {
     assert_eq!(Output::read(&nested(200)), Err(ReadError::TooDeep));
     assert_eq!(
         ReadError::TooDeep.to_string(),
-        "The line nests objects and lists deeper than 64 levels, and no line of version 1 does. Give the reader one line that `importa` printed."
+        "The line nests objects and lists deeper than 64 levels, and no line of version 1 does. Give the reader one line that `importa` printed; a line of a later version needs a reader of that version."
     );
 }
 

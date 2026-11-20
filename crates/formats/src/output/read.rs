@@ -14,7 +14,7 @@ pub enum ReadError {
     NotJson(String),
     /// The line is JSON and not an object.
     NotAnObject,
-    /// The line nests objects and lists deeper than [`DEPTH`] levels.
+    /// The line nests objects and lists deeper than [`DEPTH`] levels; its version was not read, and may be a later one.
     TooDeep,
     /// The line's `format_version` is not the one this reader reads; it holds what the line gave, as JSON, or `nothing`.
     UnknownVersion(String),
@@ -40,7 +40,7 @@ impl fmt::Display for ReadError {
             ),
             Self::TooDeep => write!(
                 formatter,
-                "The line nests objects and lists deeper than {DEPTH} levels, and no line of version {FORMAT_VERSION} does. Give the reader one line that `importa` printed."
+                "The line nests objects and lists deeper than {DEPTH} levels, and no line of version {FORMAT_VERSION} does. Give the reader one line that `importa` printed; a line of a later version needs a reader of that version."
             ),
             Self::UnknownVersion(found) => write!(
                 formatter,
@@ -157,8 +157,10 @@ impl Output {
     /// [`FORMAT_VERSION`] before it reads any other field. The version is
     /// compared as a number, so `1.0` is version 1, and the text `"1"` is
     /// not. A line that nests deeper than [`DEPTH`] is refused first of all,
-    /// since such a line may be too deep to read at all. A reason that this
-    /// version does not know is kept by its name.
+    /// whatever its version, since such a line may be too deep to read at
+    /// all: a caller that picks a reader by the version must take
+    /// [`ReadError::TooDeep`] as a line whose version is not known. A reason
+    /// that this version does not know is kept by its name.
     ///
     /// # Errors
     ///

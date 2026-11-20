@@ -56,7 +56,7 @@ A text is never empty. A line whose `ok` is `true` carries `result` and neither 
 
 1. Every line carries `format_version`, a whole number. It is `1`. The committed schema of the line carries the same number in its file name: `crates/formats/schemas/output.v1.json`. A reader compares it as a number, so a line that writes it `1.0` is of version 1, and one that gives the text `"1"` is not.
 2. **A reader ignores a field that it does not know.** A later release may add a field to the line, to `error`, to a next action, to a result or to a description, and adding one never raises the number.
-3. **A reader refuses a line whose `format_version` it does not know,** and reads nothing else of it. The number is raised only for a change that a reader of the older one would misread: a field removed, renamed or given another type or another meaning.
+3. **A reader refuses a line whose `format_version` it does not know,** and reads no other field of it. A line that nests deeper than 8.6 allows is refused for its depth first, whatever its version, since a reader may be unable to read so deep a line at all. The number is raised only for a change that a reader of the older one would misread: a field removed, renamed or given another type or another meaning.
 4. The set of reasons may grow. A reader that meets a reason it does not know still has the `code`, the `fix` and the exit class. The six codes and the seven exit classes are closed.
 
 ## 4. The exit classes

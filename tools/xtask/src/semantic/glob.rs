@@ -4,8 +4,8 @@
 //! A glob is matched against a path from the repository's root, part by part:
 //! `**` stands for any number of parts, none among them; within a part `*`
 //! stands for any run of characters and `?` for one, by the map's own
-//! matcher of a part ([`place::matches`]). `{a,b}` stands for each of its
-//! alternatives in turn, and holds no braces of its own.
+//! matcher of a part, `matches` of `crate::map::place`. `{a,b}` stands for
+//! each of its alternatives in turn, and holds no braces of its own.
 //! Nothing else is a pattern: a glob that holds `[`, `!` or `\`, or braces
 //! that do not pair, is one this reader does not read ([`reads`]), and its
 //! rule is a finding, so that the tool never decides what a rule covers by

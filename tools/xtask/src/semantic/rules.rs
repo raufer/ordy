@@ -386,8 +386,9 @@ fn covering(text: &str) -> bool {
 
 /// Returns whether `text` names a document that may be sent: a path that
 /// stays in the tree, with no part `.git`, outside `.perch/`, and not named
-/// as one of [`OWN`]. A view is a repository that perch reads, so a document
-/// at such a place would be read as the view's own settings.
+/// `perch.yaml` or `.gitattributes`. A view is a repository that perch
+/// reads, so a document at such a place would be read as the view's own
+/// settings.
 #[must_use]
 pub fn open(text: &str) -> bool {
     let parts: Vec<&str> = text.split('/').collect();

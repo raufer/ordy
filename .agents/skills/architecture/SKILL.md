@@ -16,7 +16,7 @@ Two kinds of file state the facts, and this skill repeats neither. [`crates/map.
 3. **Place each concept.** Go down the questions of the same reference, and stop at the first yes.
 4. **Ask whether the place exists.** A crate, a context or a row that does not exist passes the test to enter, which that reference gives. What does not pass is a `mod` of a crate that exists.
 5. **Lay it out inside the crate** as [`inside-a-crate.md`](references/inside-a-crate.md) says: the concept is the folder, and the role is the file.
-6. **Run `cargo xtask verify --fast`.** The stages `map` and `deny` judge each crate by its folder and by what its manifest declares.
+6. **Run `cargo xtask verify --fast`.** The stages `map` and `deny` judge each crate by its folder and by what its manifest declares, and the stage `sizes` its files and its folders by their names and their sizes.
 
 ## Which reference to open
 
@@ -61,7 +61,8 @@ Two kinds of file state the facts, and this skill repeats neither. [`crates/map.
 | A crate's root is its `//!` text, its `mod` lines and what it publishes | nothing yet |
 | The concept is the folder, and the role is the file | nothing yet |
 | A part outside a family names each file for what it holds | nothing yet |
-| No file or folder gathers one role across concepts | nothing yet |
+| No file or folder gathers one role across concepts | `NAME-004`, for the six names that it refuses |
+| No folder holds its `mod.rs` and nothing else | `STRUCT-009` |
 | The folders of a crate depend in one direction | nothing yet |
 | Under `crates/`, the first line of a crate's `//!` is the line its manifest and its hub show | nothing yet |
 | Nothing is `pub` that its crate does not publish | `unreachable_pub` |

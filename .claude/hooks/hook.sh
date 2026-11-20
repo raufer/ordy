@@ -93,6 +93,15 @@ key=$2-$3
 cache=${XDG_CACHE_HOME:-${HOME:-}/.cache}/importa/xtask
 program=$cache/$key/xtask
 
+# Tells the agent at a stop what the tool is not there to say, in the form
+# that `tools/xtask/src/hook/claude.rs` gives a `verify` that did not run:
+# context for the stop, which holds nobody. The text is the shim's own, and
+# holds no quote and no backslash.
+told() {
+  printf '{"hookSpecificOutput":{"additionalContext":"%s","hookEventName":"Stop"}}\n' "$1"
+  exit 0
+}
+
 # Builds the program for `$key` from the committed sources, into the cache.
 build() {
   if [ -n "$(git -C "$top" status --porcelain -- tools/xtask Cargo.lock 2>&1)" ]; then
@@ -128,8 +137,7 @@ if [ ! -x "$program" ]; then
     exit 0
     ;;
   stop)
-    echo "\`verify\` did not run at this stop: $missing Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." >&2
-    exit 2
+    told "\`verify\` did not run at this stop: the repository's tool is not built for this checkout. Its build was started in the background; \`sh .claude/hooks/hook.sh build\` builds it and waits. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds."
     ;;
   *)
     echo "The guard could not start, so it refuses this call and does not pass it unjudged: $missing Make the call again once the program is there." >&2
@@ -156,8 +164,7 @@ if [ "$event" = stop ]; then
   trap - HUP INT TERM
   kill "$watch" 2>/dev/null
   if [ "$status" -gt 128 ]; then
-    echo "\`verify\` did not run to its end at this stop: it was ended after $limit s. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." >&2
-    exit 2
+    told "\`verify\` did not run to its end at this stop: it was ended after $limit s. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds."
   fi
   exit "$status"
 fi

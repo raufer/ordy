@@ -18,6 +18,7 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 - **Change this file in the change that adds or drops a member, or an invariant that is true of every file.**
 - **Dependencies run in one direction:** a crate depends only on what `crates/map.toml` gives its row and its layer, and a supplier's crate enters through one crate, so that a crate's folder says what it may know. Held by the stages `map` (`MAP-001` to `MAP-005`, `MAP-007`, `MAP-012`) and `deny` (`MAP-006`).
 - **Load the skill before you plan or write:** `architecture` to place code, `writing-tests` for a test, `coding-style` for Rust; so that a change starts from the rules as written, never from memory. The card `.claude/rules/skills.md` gives an agent this rule.
+- **At a stop an agent is told once what `verify --fast` found, and it is refused what goes around `verify`,** as [the hooks' hub](tools/xtask/src/hook/AGENTS.md) lists.
 
 ## Map
 

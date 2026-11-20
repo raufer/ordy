@@ -7,4 +7,6 @@ When you review a change, as its author before you send it or as its reviewer, r
 - Read what it says a review reads, and nothing else.
 - Leave the record that it asks for, in the form that it gives.
 
+When a review's findings arrive, [`.agents/skills/triaging-review/SKILL.md`](../../.agents/skills/triaging-review/SKILL.md) says how each gets its one verdict, and how each thread is answered.
+
 `REVIEW.md` is the one home of the standard. This card points, and copies nothing.

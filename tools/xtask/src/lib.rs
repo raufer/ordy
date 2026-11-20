@@ -26,6 +26,8 @@
 //! The generated files, their generators and `gen` are under `src/gen/`.
 //! `cargo xtask hook` answers the hooks of a coding harness, by the same
 //! exits and with a reply in the harness's own form: [`hook`].
+//! What the workflow asks of the tool, the plan of a run and the verdict of
+//! its one required job, is [`ci`].
 
 pub mod affected;
 pub mod args;
@@ -66,6 +68,11 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
     if let Command::Hook(ask) = command {
         return hook::answer(ask, system, out, err);
     }
+    if let Command::Ci(ask) = &command
+        && !ask.reads_workspace()
+    {
+        return finish(&ci::answer(ask, system), Format::Text, out, err);
+    }
     let mut context = match Context::load(system) {
         Ok(context) => context,
         Err(failed) => return finish(&Outcome::failed(failed), Format::Text, out, err),
@@ -99,6 +106,23 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
         }
         Command::Doctor { format } => finish(&doctor::check(&context, system), format, out, err),
         Command::Hook(ask) => hook::answer(ask, system, out, err),
+        Command::Ci(ask) => match ci::lines(&ask, &context, system) {
+            Ok((lines, notes)) => print(&lines, &notes, out, err),
+            Err(outcome) => finish(&outcome, Format::Text, out, err),
+        },
+    }
+}
+
+/// Prints a command's lines, its one output, and its notes on standard
+/// error, and returns the exit it earns.
+fn print(lines: &[String], notes: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
+    let written = notes
+        .iter()
+        .try_for_each(|note| writeln!(err, "note: {note}"))
+        .and_then(|()| lines.iter().try_for_each(|line| writeln!(out, "{line}")));
+    match written {
+        Ok(()) => Exit::Clean,
+        Err(_) => Exit::ToolFailed,
     }
 }
 

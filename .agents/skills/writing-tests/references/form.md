@@ -177,7 +177,7 @@ Held by nothing yet: no stage reads a test's doc. [`REVIEW.md`](../../../../REVI
 
 A golden is the one place where a run's text is committed, and it has rules of its own in the same reference.
 
-Held by [`REVIEW.md`](../../../../REVIEW.md), which reports a test that cannot fail. Nothing mechanical holds it.
+Held by [`REVIEW.md`](../../../../REVIEW.md), which reports a test that cannot fail, and whose seventh check reports an expected value that changes together with the code it tests, with no page and no rule of a hub that says why. Nothing mechanical holds it.
 
 ## The body
 
@@ -192,6 +192,14 @@ Held by [`REVIEW.md`](../../../../REVIEW.md), which reports a test that cannot f
 **A unit test does no input or output, reads no clock and never sleeps,** so that a failure repeats. The clock is a value that the test passes, and a wait is an event that the test gives.
 
 Held by `disallowed_methods`, whose list is in [`clippy.toml`](../../../../clippy.toml): the clock, sleep and the two standard streams. Nothing yet holds a unit test off a file.
+
+## Inside its time
+
+**A test runs 4 seconds at most,** so that the suite stays fast, and a slow test is found in the change that brings it.
+
+In Rust, a test past 4 seconds is timed again alone before it is a finding, so that a busy machine fails none. Held by `TEST-027`, which the stage `nextest` applies: `four_seconds_fit_and_a_millisecond_more_does_not`, in [`tools/xtask/src/rules/time.rs`](../../../../tools/xtask/src/rules/time.rs), and `a_test_past_its_allowance_alone_too_is_found_at_its_function`, in [`tools/xtask/tests/verify/rules/time.rs`](../../../../tools/xtask/tests/verify/rules/time.rs).
+
+In Python, a test past 4 seconds is stopped, and fails. Held by `timeout` of [`python/pyproject.toml`](../../../../python/pyproject.toml), through the stage `pytest`: `a_test_past_its_time_fails_and_is_a_finding_at_the_line_it_was_stopped`, in [`tools/xtask/tests/verify/python.rs`](../../../../tools/xtask/tests/verify/python.rs).
 
 ## Seen to fail
 

@@ -7,7 +7,7 @@ description: "How code is written in this repository, family by family, with the
 
 How code is written here. This file is an index: what to do before you write, which reference to open, and each rule in one line with what holds it.
 
-A rule states its principle once, in words that hold for any language. The mechanics sit beside it, under "In Rust".
+A rule states its principle once, in words that hold for any language. The mechanics sit beside it, under "In Rust", and under "In Python" where a stage of the Python member holds the rule.
 
 ## Before you write anything
 
@@ -36,8 +36,9 @@ A rule states its principle once, in words that hold for any language. The mecha
 
 | Rule | Held by |
 |---|---|
-| The workspace's lints are set once, each is denied, and every crate inherits them | `cargo::missing_lints_inheritance` |
-| A suppression names its lint and its reason, in place | `allow_attributes`, `allow_attributes_without_reason`, `unfulfilled_lint_expectations` |
+| The workspace's lints are set once, each is denied, and every crate inherits them | `cargo::missing_lints_inheritance`, for a manifest with no `lints`; `LINTS-001`, for one whose own `lints` do not inherit |
+| A suppression names its lint and its reason, in place | `allow_attributes`, `allow_attributes_without_reason`, `unfulfilled_lint_expectations`; in Python, the stages `ruff` and `pyright` |
+| A finding let stand is a row of `known.toml`, a list that only shrinks | `KNOWN-001`, `[known]` |
 | A lint enters the table with a case that must fail | `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint` |
 
 [`failure.md`](references/failure.md):
@@ -79,7 +80,7 @@ The families that are one rule each:
 | **The outside world arrives as one value,** so that every test runs on a fake of it | a trait that the subject is given, never a call to the system in place | [`tools/xtask/src/system.rs`](../../../tools/xtask/src/system.rs) | `disallowed_methods`, for the clock, sleep and the two standard streams |
 | **Nothing prints but the one output** (OUT-001), so that output parses | a function returns its text, and `main` alone writes it | [`crates/hosts/importa/src/main.rs`](../../../crates/hosts/importa/src/main.rs) | `print_stdout`, `print_stderr`, `dbg_macro`, `disallowed_methods` |
 | **A function holds at most 80 lines,** so that it is read in one sitting | counted without blank lines and comments | | `too_many_lines`, whose threshold is in [`clippy.toml`](../../../clippy.toml) |
-| **A file holds at most 500 lines, and a folder 15 files,** so that each is read in one sitting | split by concept, as [`inside-a-crate.md`](../architecture/references/inside-a-crate.md) says | | nothing yet |
+| **A Rust file holds at most 500 lines, and a folder 15 Rust files directly,** so that each is read in one sitting | split by concept, as [`inside-a-crate.md`](../architecture/references/inside-a-crate.md) says | | `STRUCT-001`, `STRUCT-006` |
 
 ## Pointers
 

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Reads the command line: `verify [--fast | --tests] [--all] [--base REF] [--format F]`,
 //! `gen [--check] [--format F]` and `doctor [--format F]`, where `F` is
-//! `text`, `json` or `github`; and `hook …`, which [`crate::hook::parse`]
-//! reads.
+//! `text`, `json` or `github`; `hook …`, which [`crate::hook::parse`] reads;
+//! and `plan` and `verdict`, which the workflow asks and `crate::ci` reads.
 
 use crate::changed::Base;
+use crate::ci::Ask;
 use crate::finding::ToolFailure;
 use crate::r#gen::command::Mode;
 use crate::hook;
@@ -40,10 +41,12 @@ pub enum Command {
     },
     /// Answer a hook of a coding harness.
     Hook(hook::Ask),
+    /// Answer the workflow: `plan` or `verdict`.
+    Ci(Ask),
 }
 
 /// The instruction that every refused command line gets.
-const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]` or `cargo xtask hook stop|shell|edit|start --host claude`.";
+const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]` or `cargo xtask hook stop|shell|edit|start --host claude`. The workflow runs `cargo xtask plan` and `cargo xtask verdict`.";
 
 /// Reads the arguments that follow `cargo xtask`.
 ///
@@ -52,10 +55,13 @@ const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base 
 /// Returns a [`ToolFailure`] of `xtask` that names the word it cannot read.
 pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
     let Some((command, rest)) = args.split_first() else {
-        return Err(refused("The command line names no command."));
+        return Err(refused("The command line names no command.", USAGE));
     };
     if command == "hook" {
         return hook::parse(rest).map(Command::Hook);
+    }
+    if matches!(command.as_str(), "plan" | "verdict") {
+        return crate::ci::parse(command, rest).map(Command::Ci);
     }
     let mut scope = None;
     let mut format = Format::Text;
@@ -72,7 +78,7 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
                     Scope::Tests
                 };
                 if scope.is_some_and(|already| already != asked) {
-                    return Err(refused("`--fast` and `--tests` exclude each other."));
+                    return Err(refused("`--fast` and `--tests` exclude each other.", USAGE));
                 }
                 scope = Some(asked);
             }
@@ -81,7 +87,7 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
             "--base" if command == "verify" => {
                 base = match words.next() {
                     Some(name) if !name.starts_with('-') => Base::Given(name.clone()),
-                    Some(_) | None => return Err(refused("`--base` is given no commit.")),
+                    Some(_) | None => return Err(refused("`--base` is given no commit.", USAGE)),
                 };
             }
             "--format" => {
@@ -90,15 +96,19 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
                     Some("json") => Format::Json,
                     Some("github") => Format::Github,
                     Some(other) => {
-                        return Err(refused(&format!("`--format {other}` names no format.")));
+                        return Err(refused(
+                            &format!("`--format {other}` names no format."),
+                            USAGE,
+                        ));
                     }
-                    None => return Err(refused("`--format` is given no format.")),
+                    None => return Err(refused("`--format` is given no format.", USAGE)),
                 };
             }
             other => {
-                return Err(refused(&format!(
-                    "`{command}` takes no argument `{other}`."
-                )));
+                return Err(refused(
+                    &format!("`{command}` takes no argument `{other}`."),
+                    USAGE,
+                ));
             }
         }
     }
@@ -111,14 +121,18 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
         }),
         "gen" => Ok(Command::Gen { mode, format }),
         "doctor" => Ok(Command::Doctor { format }),
-        other => Err(refused(&format!(
-            "`{other}` names no command of `cargo xtask`."
-        ))),
+        other => Err(refused(
+            &format!("`{other}` names no command of `cargo xtask`."),
+            USAGE,
+        )),
     }
 }
 
-fn refused(message: &str) -> ToolFailure {
-    ToolFailure::new("xtask", message, USAGE)
+/// Returns the failure of `xtask` for a command line that it refuses: what
+/// is wrong with it, and `usage`, the instruction that the refused command
+/// gets.
+pub(crate) fn refused(message: &str, usage: &str) -> ToolFailure {
+    ToolFailure::new("xtask", message, usage)
 }
 
 #[cfg(test)]
@@ -246,10 +260,10 @@ mod tests {
     /// - a flag given to a command that does not take it is refused by the command and the flag, as in `` `doctor` takes no argument `--fast`. ``;
     /// - `--format` with nothing after it is refused with `` `--format` is given no format. ``, and `--base` with nothing or with another flag after it with `` `--base` is given no commit. ``;
     /// - `verify --format yaml` is refused with `` `--format yaml` names no format. ``, `frob` with `` `frob` names no command of `cargo xtask`. ``, and no word at all with `The command line names no command.`;
-    /// - the fix of each of the thirteen is the usage, whole: the four commands, each with its options.
+    /// - the fix of each of the thirteen is the usage, whole: the four commands, each with its options, and the sentence that names the two commands the workflow runs, `plan` and `verdict`.
     #[test]
     fn a_line_that_cannot_be_read_is_refused_with_the_usage() {
-        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]` or `cargo xtask hook stop|shell|edit|start --host claude`.";
+        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]` or `cargo xtask hook stop|shell|edit|start --host claude`. The workflow runs `cargo xtask plan` and `cargo xtask verdict`.";
         let refusal =
             |line: &str| parse(&words(line)).map_err(|refused| (refused.message, refused.fix));
         let with = |message: &str| Err((message.to_owned(), usage.to_owned()));

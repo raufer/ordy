@@ -47,7 +47,7 @@ How a test is written, and how it is shown to bite. This file is an index: what 
 |---|---|
 | A test is a free function, named for the behaviour and its condition | nothing yet |
 | Every test, in Rust and in Python, carries its doc in three parts, one sentence, `Scenario:` and `Expected behavior:`, and the list and the body's assertions agree | nothing yet |
-| It names the exact value it expects, and the value comes from the page, never from a run | [`REVIEW.md`](../../../REVIEW.md), a test that cannot fail |
+| It names the exact value it expects, and the value comes from the page, never from a run | [`REVIEW.md`](../../../REVIEW.md): a test that cannot fail, and its seventh check, an expected value moved with the code |
 | A unit test does no input or output, reads no clock and never sleeps | `disallowed_methods`, for the clock, sleep and the two standard streams; nothing yet for a file |
 | A test runs 4 seconds at most | `TEST-027`, for a test of Rust; `timeout` of `python/pyproject.toml`, through the stage `pytest`, for one of Python |
 | A test is seen to fail before it is trusted | nothing yet |
@@ -79,7 +79,8 @@ How a test is written, and how it is shown to bite. This file is an index: what 
 | Rule | Held by |
 |---|---|
 | The upstream tests of an area are read before ours are written | nothing yet |
-| A test of ours is written in this repository's form, and never translated line for line | nothing yet |
+| A test of ours is written in this repository's form, from what the upstream test shows | nothing yet |
+| What a test of ours carries of a copy keeps its project's licence and its notice | the stage `reuse`, for a file with no licence; nothing yet for the right one |
 | A row leaves `not yet covered` in the change that adds the test that covers it, and names that test | `UPSTREAM-001`, for a covered row that names no test of the repository, and for a row that goes back; nothing yet for a row left behind when its test arrives |
 | The pull request says what each upstream test taught | nothing yet |
 | An area closes with what importa holds that its upstream tests do not | nothing yet |
@@ -96,7 +97,7 @@ A test that must go, or must assert less, goes in the open: its commit carries `
 
 Held by `TEST-016`, for a test of Rust that a change removes, renames, skips or loosens with no such trailer, as far as a reader of syntax sees: [`tools/xtask/src/known/facts.rs`](../../../tools/xtask/src/known/facts.rs) says what it reads, and what it does not. `a_test_removed_without_a_trailer_is_test_016`, `a_renamed_test_is_a_removal`, `a_test_marked_to_be_skipped_is_test_016` and `a_test_with_an_assertion_removed_is_test_016`, in [`tools/xtask/tests/verify/weakened.rs`](../../../tools/xtask/tests/verify/weakened.rs), prove it.
 
-Held by the stage `pytest`, for a Python test that a run skips, deselects or expects to fail: `a_run_that_left_a_test_out_is_a_finding_at_the_project`, in [`tools/xtask/src/stages/python/tests/suite.rs`](../../../tools/xtask/src/stages/python/tests/suite.rs). Nothing holds an assertion that is made weaker while the count of assertions stays.
+Held by the stage `pytest`, for a Python test that a run skips, deselects or expects to fail: `a_run_that_left_a_test_out_is_a_finding_at_the_project`, in [`tools/xtask/src/stages/python/tests/suite.rs`](../../../tools/xtask/src/stages/python/tests/suite.rs). No lint holds an assertion that is made weaker while the count of assertions stays: the seventh check of [`REVIEW.md`](../../../REVIEW.md) reports an expected value that moves with its code.
 
 ## Running tests
 

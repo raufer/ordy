@@ -39,11 +39,12 @@ Held by the fifth check of [`REVIEW.md`](../../../../REVIEW.md), a name with no 
 | the program does otherwise than a statement says | a broken promise of a published format: mend the code, or change the statement, its cases and its row in the same change |
 | the program does what no statement says | a behaviour with no statement: write the statement first |
 | a statement is added or changed, and no test holds it | a promise that nothing checks: write its case, or take the statement out |
+| the code and the value that its test expects change together, and no statement changes | a test moved to follow the code: an expected value comes from the page, so the page changes first, or the code is wrong |
 | a statement is changed, and its test still writes out the old value | the test fails, which is the page and the code telling you that they differ |
 
 When you find that the code and a page disagree, and the disagreement is not your change, do not mend either in passing. Report it: which statement, which input, and what the program gives. The page is what a reader was promised, so the code is mended to it unless the page is wrong, and a wrong page changes with its cases, in a change that says so.
 
-Held by [`REVIEW.md`](../../../../REVIEW.md), which reports a broken promise of a published format, where the page states the behaviour, and by each test that writes out a value of the page. Nothing yet holds the two rows where the page is silent or unheld: `REVIEW.md` has no check of its own for them.
+Held by the sixth check of [`REVIEW.md`](../../../../REVIEW.md), a behaviour and its page apart, for the first row and the third; by its seventh, an expected value moved with the code, for the fourth; and by each test that writes out a value of the page, for the last. Nothing yet holds the second row: a behaviour that no page states is found by neither check.
 
 ## Removing a promise
 

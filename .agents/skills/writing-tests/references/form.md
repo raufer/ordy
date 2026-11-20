@@ -177,7 +177,7 @@ Held by nothing yet: no stage reads a test's doc. [`REVIEW.md`](../../../../REVI
 
 A golden is the one place where a run's text is committed, and it has rules of its own in the same reference.
 
-Held by [`REVIEW.md`](../../../../REVIEW.md), which reports a test that cannot fail. Nothing mechanical holds it.
+Held by [`REVIEW.md`](../../../../REVIEW.md), which reports a test that cannot fail, and whose seventh check reports an expected value that changes together with the code it tests, with no page and no rule of a hub that says why. Nothing mechanical holds it.
 
 ## The body
 

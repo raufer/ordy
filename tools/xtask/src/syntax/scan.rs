@@ -5,16 +5,13 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use crate::base::{LINE, batches};
 use crate::context::Context;
 use crate::finding::{Outcome, ToolFailure};
 use crate::stages::Tool;
 use crate::syntax::copy::defused;
 use crate::syntax::found::{self, Match};
 use crate::system::{Invocation, System};
-
-/// How many bytes of paths one command line holds at most: far below what a
-/// system admits in one, so that a change of any size is read, in batches.
-pub const LINE: usize = 100_000;
 
 /// Holds one text to read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,23 +48,6 @@ pub struct Scanned {
     pub read: Vec<Option<Vec<Match>>>,
     /// The failure of each text that ast-grep passed over.
     pub failures: Vec<ToolFailure>,
-}
-
-/// Returns `paths` in runs that each hold at most `allowance` bytes, a path
-/// alone when it is longer, in their order.
-#[must_use]
-pub fn batches<'a>(paths: &'a [&'a str], allowance: usize) -> Vec<&'a [&'a str]> {
-    let mut found = Vec::new();
-    let (mut start, mut held) = (0, 0);
-    for (at, path) in paths.iter().enumerate() {
-        if at > start && held + path.len() + 1 > allowance {
-            found.extend(paths.get(start..at));
-            (start, held) = (at, 0);
-        }
-        held += path.len() + 1;
-    }
-    found.extend(paths.get(start..).filter(|rest| !rest.is_empty()));
-    found
 }
 
 /// Writes a copy of each of `texts` and returns what ast-grep reads of each.

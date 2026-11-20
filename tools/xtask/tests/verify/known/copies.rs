@@ -5,7 +5,7 @@
 //! failure beside what the rest of the change gives.
 
 use xtask::finding::Exit;
-use xtask::syntax::scan::{LINE, batches};
+use xtask::known::branch::{LINE, batches};
 
 use super::NONE;
 use super::reader::{LISTS, SCANS, base, declared_at, head, machine};

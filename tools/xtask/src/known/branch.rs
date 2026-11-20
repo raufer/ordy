@@ -19,7 +19,6 @@ use crate::base;
 pub use crate::base::{LINE, batches};
 use crate::changed::git;
 use crate::finding::ToolFailure;
-use crate::syntax::scan::{LINE, batches};
 use crate::system::System;
 
 /// The trailer that admits an entry of the list.

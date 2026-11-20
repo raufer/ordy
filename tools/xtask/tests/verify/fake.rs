@@ -2,12 +2,16 @@
 //! The fake machine that every test of this binary runs on: it answers each
 //! program from a table, and reads files from a list.
 
+mod machine;
+
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use xtask::finding::Exit;
 use xtask::system::{Invocation, Output, RunError, System};
+
+use machine::Lock;
 
 /// What the fake machine answers to one program.
 #[derive(Clone)]
@@ -41,6 +45,13 @@ pub(crate) struct Fake {
     written: Mutex<Vec<(PathBuf, String)>>,
     /// Every file it was asked to remove.
     removed: Mutex<Vec<PathBuf>>,
+    /// What the tool finds on standard input; none when it cannot be read.
+    input: Option<String>,
+    /// What becomes of a lock that the tool asks for.
+    lock: Lock,
+    /// Each folder that is a link, or a second spelling, with where it
+    /// leads; none when the machine cannot follow a path.
+    leads: Option<Vec<(PathBuf, PathBuf)>>,
     /// The paths that are symbolic links.
     links: Vec<PathBuf>,
 }
@@ -81,10 +92,6 @@ pub(crate) const MAP: (&str, &str) = (
 /// The ledger of the upstream tests, which the upstream lint reads: on the
 /// clean machine it holds no row, and `upstream/` holds no copy.
 pub(crate) const LEDGER: (&str, &str) = ("/r/upstream/ledger.toml", "");
-
-/// The table of surfaces, which the stage `changelog` reads: on the clean
-/// machine it holds no row, and `changes/` holds no file.
-pub(crate) const SURFACES: (&str, &str) = ("/r/tools/xtask/surfaces.toml", "");
 
 /// The report that pytest writes of the Python member's suite: where
 /// `verify` reads it, and the text of one whose one case passed. The clean
@@ -185,6 +192,9 @@ impl Fake {
             unwritable: Vec::new(),
             written: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
+            input: None,
+            lock: Lock::Free,
+            leads: Some(Vec::new()),
             links: Vec::new(),
         }
     }
@@ -399,6 +409,20 @@ impl System for Fake {
         self.clock
     }
 
+    fn input(&self) -> Result<String, String> {
+        self.input
+            .clone()
+            .ok_or_else(|| "Bad file descriptor".to_owned())
+    }
+
+    fn lock(&self, path: &Path, wait: Duration) -> Result<Option<Box<dyn Send>>, String> {
+        self.locked(path, wait)
+    }
+
+    fn canonical(&self, path: &Path) -> Result<PathBuf, String> {
+        self.led(path)
+    }
+
     fn is_link(&self, path: &Path) -> bool {
         self.links.iter().any(|link| link == path)
     }
@@ -443,3 +467,7 @@ pub(crate) fn tool_lines(lines: &[String]) -> Vec<&str> {
         .filter(|line| line.starts_with("tool `"))
         .collect()
 }
+
+/// The table of surfaces, which the stage `changelog` reads: on the clean
+/// machine it holds no row, and `changes/` holds no file.
+pub(crate) const SURFACES: (&str, &str) = ("/r/tools/xtask/surfaces.toml", "");

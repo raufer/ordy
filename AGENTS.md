@@ -17,6 +17,7 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 - **Every crate, every folder between a crate and the top, and every member has a hub, an `AGENTS.md`: a header, then `## Rules`, `## Map`, `## Language`, `## Commands`, `## Pointers`, each left out where it does not apply; and no `CLAUDE.md` sits beside one,** because Claude Code then stops reading the hub. Held by GUIDE-001 to GUIDE-003 and GUIDE-009.
 - **Change this file in the change that adds or drops a member, or an invariant that is true of every file.**
 - **Load the skill before you plan or write:** `architecture` to place code, `writing-tests` for a test, `coding-style` for Rust; so that a change starts from the rules as written, never from memory. The card `.claude/rules/skills.md` gives an agent this rule.
+- **At a stop an agent is told what `verify --fast` found, and is refused what goes around `verify`:** [the hooks' hub](tools/xtask/src/hook/AGENTS.md).
 
 ## Map
 

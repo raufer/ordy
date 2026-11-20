@@ -75,12 +75,14 @@ fn a_hub_that_cannot_be_read_is_the_tool_s_failure() {
 
 /// A part's own line is the first paragraph of its file's `//!` text, joined into one line.
 ///
-/// Scenario: a file whose first paragraph is one line after a licence comment; one whose first paragraph is wrapped over two lines; one whose `//!` text opens with an empty line; one with no `//!` line; and one whose doc text is indented.
+/// Scenario: a file whose first paragraph is one line after a licence comment; one whose first paragraph is wrapped over two lines; one whose two doc lines are followed by a line of code and then another `//!` line; one whose `//!` text opens with an empty line; one with no `//!` line; and one whose doc text is indented.
 ///
 /// Expected behavior:
 /// - one line is read as it is, and the paragraph after it is left out;
 /// - a wrapped paragraph is joined by one space;
-/// - an empty first line, and no `//!` line, give no line.
+/// - a paragraph ends at a line of code, and a `//!` line after it is not part of it;
+/// - an empty first line, and no `//!` line, give no line;
+/// - a doc line that is indented is read.
 #[test]
 fn a_part_s_own_line_is_the_first_paragraph_of_its_doc_text() {
     assert_eq!(
@@ -140,7 +142,8 @@ fn each_place_is_the_child_of_the_nearest_place_above_it_in_the_map_s_order() {
 /// Expected behavior:
 /// - the chain of `tools/xtask/src/map` is the root, `tools`, `tools/xtask` and itself: `src`, no place, is not on it;
 /// - the chain of a folder that is no place ends at the last place above it;
-/// - the root's chain is the root alone.
+/// - the root's chain is the root alone;
+/// - a hub's path is `AGENTS.md` under its folder, and a path is a hub's only where its file is named `AGENTS.md`.
 #[test]
 fn a_chain_is_the_root_and_each_place_down_to_the_folder() {
     let tree = tree();

@@ -112,6 +112,13 @@ mod tests {
         {"name":"extension","manifest_path":"/r/crates/extension/Cargo.toml","targets":[{"kind":["cdylib","rlib"]}]},
         {"name":"derive","manifest_path":"/r/crates/derive/Cargo.toml","targets":[{"kind":["proc-macro"]}]}]}"#;
 
+    /// The description gives each member's name, and whether it has a library.
+    ///
+    /// Scenario: the graph is read from `STAND_INS`, in this file, a description of four crates: `facts`, a library; `program`, a binary; `extension`, a `cdylib` beside an `rlib`; and `derive`, a procedural macro.
+    ///
+    /// Expected behavior:
+    /// - the graph is known, and its members are those four, in the description's order;
+    /// - `facts`, `extension` and `derive` each have a library that `cargo test --doc` tests, and `program` has none.
     #[test]
     fn the_description_gives_each_member_s_name_and_whether_it_has_a_library() {
         let read = match Graph::from_metadata(STAND_INS) {
@@ -134,6 +141,14 @@ mod tests {
         );
     }
 
+    /// A description without `packages`, or with a member that has no name, is refused.
+    ///
+    /// Scenario: the graph is read from three texts: a description that holds no `packages`, a description whose one member has no `name`, and the word `warning`, which is no JSON.
+    ///
+    /// Expected behavior:
+    /// - the first is refused with `` no `packages` ``;
+    /// - the second is refused with `` no `name` ``;
+    /// - the third is refused.
     #[test]
     fn a_description_without_packages_or_a_name_is_refused() {
         assert_eq!(

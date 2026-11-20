@@ -183,6 +183,14 @@ mod tests {
     use super::{findings, unparsed};
     use std::path::Path;
 
+    /// Each file with a change is one finding, at its first change.
+    ///
+    /// Scenario: findings are read, for the root `/r`, from what `rustfmt --check` prints for three changes: two in `/r/a/src/lib.rs`, the first headed at line 2 and shown after three lines of context, the second headed at line 12; and one in `/r/b/src/main.rs`, headed at line 1 with no context.
+    ///
+    /// Expected behavior:
+    /// - the findings are exactly the two lines below, one for each file, shown from the root, each `[rustfmt]` with the fix to run `cargo fmt --all`;
+    /// - `a/src/lib.rs` is found at line 5, its first changed line, and its second change adds no finding;
+    /// - `b/src/main.rs` is found at line 1.
     #[test]
     fn each_file_with_a_change_is_one_finding_at_its_first_change() {
         let stdout = "Diff in /r/a/src/lib.rs:2:\n a\n b\n c\n-x\n+y\n d\nDiff in /r/a/src/lib.rs:12:\n-x\nDiff in /r/b/src/main.rs:1:\n-z\n";
@@ -201,6 +209,12 @@ mod tests {
         );
     }
 
+    /// Output with no change has no finding.
+    ///
+    /// Scenario: findings are read from an empty standard output of `rustfmt --check`.
+    ///
+    /// Expected behavior:
+    /// - there is no finding.
     #[test]
     fn output_with_no_change_has_no_finding() {
         assert_eq!(findings("", Path::new("/r")), []);
@@ -218,6 +232,17 @@ mod tests {
             .collect()
     }
 
+    /// Each file named by a diagnostic of the parser is one finding, and nothing else is.
+    ///
+    /// Scenario: the findings of files that do not parse are read, for the root `/r`, from six standard errors of `cargo fmt --check`: `MODULE`, in this file, what it printed for a `mod` that does not parse; a diagnostic in the crate's root; a diagnostic with the code `E0765`; two diagnostics in one file; cargo fmt's own refusal of a crate that is no member; and an error with no place.
+    ///
+    /// Expected behavior:
+    /// - `MODULE` gives one finding, at `tools/xtask/src/stages/doc.rs:30`, whose message is ``The file does not parse: unknown start of token: \.``;
+    /// - the crate's root gives one, at `tools/xtask/src/lib.rs:44`, with that same message;
+    /// - the diagnostic with a code gives one, at `tools/xtask/src/stages/doc.rs:43`, whose message is `The file does not parse: unterminated double quote string.`;
+    /// - the two diagnostics in one file give one, at line 34, the first one's, whose message is ``The file does not parse: prefix `workspace` is unknown.``;
+    /// - the refusal gives none;
+    /// - the error with no place gives none.
     #[test]
     fn each_file_named_by_a_diagnostic_of_the_parser_is_one_finding_and_nothing_else_is() {
         // The crate's root, which rustfmt names in no line of its own.

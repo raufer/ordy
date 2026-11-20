@@ -218,7 +218,8 @@ mod tests {
     /// Expected behavior:
     /// - the root's map links each member's hub and takes the hub's first line, its first letter made small;
     /// - the map of `crates` takes each child's own line, in the map's order;
-    /// - a child with no hub is named without a link, and one with no line without a line.
+    /// - a child with no hub is named without a link, and one with no line without a line;
+    /// - a folder that holds no part has no line at all.
     #[test]
     fn a_map_line_links_a_child_s_hub_and_takes_its_own_line_or_its_hub_s() {
         let tree = tree();
@@ -268,7 +269,7 @@ mod tests {
     /// Expected behavior:
     /// - the row's hub gets its part's line, and keeps its second line;
     /// - the root's map gets its two lines, and the rest stays;
-    /// - a hub with no markers, and one that is current, are not rewritten;
+    /// - a hub with no markers, and one that is current, are not rewritten, and a folder with no hub gives nothing to write;
     /// - the hub of one line gets its part's line and a line break.
     #[test]
     fn only_the_first_line_and_the_map_are_rewritten() {
@@ -319,7 +320,8 @@ mod tests {
     /// - asked to check, it names both hubs as stale, in the order of their folders, and its exit is `1`;
     /// - asked to write, it reports both as written, and its exit is `0`;
     /// - with nothing stale it reports no line, and its exit is `0` either way;
-    /// - a hub that cannot be written is an error that names the hub and the system's reason.
+    /// - a hub that cannot be written is an error that names the hub and the system's reason;
+    /// - asked to check on a machine that refuses every write, it writes nothing, and its exit is `1`.
     #[test]
     fn the_generator_names_each_stale_hub_or_writes_it() {
         let stale_tree = tree();

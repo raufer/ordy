@@ -231,6 +231,7 @@ mod tests {
     /// Expected behavior:
     /// - the root holds 100 lines and 1,200 tokens, the workspace hub 80 and 800, a hub 60 and 600, a map hub 30 and 250, a language hub 200 and 2,400;
     /// - the workspace hub and a language hub carry `## Language`, and the other three do not;
+    /// - each has the name that a finding gives it: the root hub, the workspace hub, a hub, a map hub, a language hub;
     /// - a chain holds 7,800 tokens.
     #[test]
     fn each_class_has_its_allowance_its_name_and_its_language() {
@@ -411,7 +412,8 @@ mod tests {
     ///
     /// Expected behavior:
     /// - the inner crate's folder is the inner crate's, and a folder of the outer one outside it the outer one's;
-    /// - `crates/graphs` is in no crate, since `crates/graph` only begins its name.
+    /// - `crates/graphs` is in no crate, since `crates/graph` only begins its name;
+    /// - a crate's folder lies within itself, and the folder above a crate does not lie within it.
     #[test]
     fn a_folder_belongs_to_the_innermost_crate_that_holds_it() {
         let crates = ["crates/graph", "crates/graph/inner"].map(str::to_owned);

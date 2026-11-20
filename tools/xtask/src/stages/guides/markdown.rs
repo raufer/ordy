@@ -243,7 +243,7 @@ mod tests {
     ///
     /// Expected behavior:
     /// - the map opens at line 14 and holds `- old`;
-    /// - rewritten with two lines, the hub differs in those lines alone, and keeps its last line break;
+    /// - rewritten with two lines, the hub differs in those lines alone, and keeps its last line break; a hub with no last line break gains none;
     /// - rewritten with what it holds, and where there is no map, there is nothing to write.
     #[test]
     fn the_map_is_found_read_and_rewritten_and_nothing_else_moves() {
@@ -270,7 +270,7 @@ mod tests {
     /// Scenario: a map whose closing marker comes after a heading; and a hub whose only markers are inside fenced code.
     ///
     /// Expected behavior:
-    /// - the first map is found and does not close, and it is not rewritten;
+    /// - the first map is found and does not close, holds no line, and is not rewritten;
     /// - the second hub has no map.
     #[test]
     fn a_map_that_meets_a_heading_before_its_end_never_closes() {
@@ -292,7 +292,7 @@ mod tests {
     /// Expected behavior:
     /// - the hub has one link, one span and one id, each at line 5, and nothing from inside the fence;
     /// - an id is a capital, capitals or digits, `-` and exactly three digits: `LINT-ID`, `LINT-IDS`, `MAP-00x`, `X-1234`, `a-001`, `MAP-0010`, `Map-001` and `-001` are none;
-    /// - an unclosed span is no span, and a link inside a span no link.
+    /// - an unclosed span is no span, while the spans closed before it are read; a link inside a span is no link, and a link's target is read without the spaces around it.
     #[test]
     fn links_spans_and_ids_are_read_outside_fences_and_code() {
         assert_eq!(links(HUB), [(5, "map.toml".to_owned())]);

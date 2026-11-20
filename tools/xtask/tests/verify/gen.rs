@@ -102,6 +102,14 @@ fn a_stale_hub_is_gen_s_finding_and_gen_names_each_hub_it_wrote() {
     );
 }
 
+/// `gen --check` finds a stale file, and names the command that mends it.
+///
+/// Scenario: the stand-in generator `formats` runs in the mode that checks, on a machine where it exits 1 and prints `stale crates/formats/schemas/output.v1.json`.
+///
+/// Expected behavior:
+/// - the outcome's exit is that of findings;
+/// - its one finding is exactly the line below: `[gen]` at line 1 of the stale file, with the fix to run `cargo xtask gen` and commit what it writes;
+/// - 1 generator ran, with 1 finding and no file written.
 #[test]
 fn gen_check_finds_a_stale_file_and_names_the_command_that_mends_it() {
     let fake = Fake::clean().answering(
@@ -124,6 +132,14 @@ fn gen_check_finds_a_stale_file_and_names_the_command_that_mends_it() {
     assert_eq!((ran.len(), ran[0].findings, ran[0].wrote.len()), (1, 1, 0));
 }
 
+/// `gen` writes, and names each file it wrote.
+///
+/// Scenario: the stand-in generator `formats` runs in the mode that writes, on a machine where it exits 0 and prints `wrote crates/formats/schemas/output.v1.json`.
+///
+/// Expected behavior:
+/// - the outcome's exit is clean;
+/// - what became of the generator names it `formats`, and names that one file as written;
+/// - the generator was started, and with no `--check`.
 #[test]
 fn gen_writes_and_names_each_file_it_wrote() {
     let fake = Fake::clean().answering(
@@ -141,6 +157,14 @@ fn gen_writes_and_names_each_file_it_wrote() {
     assert!(fake.ran(RUN) && !fake.ran("--check"));
 }
 
+/// `gen` refuses a change that an older client could not read, and writes nothing.
+///
+/// Scenario: the stand-in generator `formats` runs in the mode that writes, on a machine where it exits 1 and prints a `break` of `crates/formats/schemas/output.v1.json`, whose sentence says that the field `note` is removed.
+///
+/// Expected behavior:
+/// - the outcome's exit is that of findings;
+/// - its first finding is `OUT-003`, and its fix opens with the generator's own mend, `Undo the change`;
+/// - what became of the generator names no file as written.
 #[test]
 fn gen_refuses_a_change_an_older_client_could_not_read_and_writes_nothing() {
     let fake = Fake::clean().answering(
@@ -165,6 +189,13 @@ fn gen_refuses_a_change_an_older_client_could_not_read_and_writes_nothing() {
 /// that are read.
 const UNBUILT: &str = r#"{"reason":"compiler-message","target":{"src_path":"/r/crates/formats/examples/schemas.rs"},"message":{"level":"error","code":{"code":"E0425"},"message":"cannot find value `x` in this scope","spans":[{"file_name":"crates/formats/examples/schemas.rs","line_start":9,"is_primary":true}],"children":[]}}"#;
 
+/// A generator that does not build is the compiler's finding, and no failed tool.
+///
+/// Scenario: the stand-in generator `formats` runs in the mode that checks, on a machine where cargo exits 101 and prints `UNBUILT`: what cargo printed for a generator that does not build, the error `E0425` at line 9 of `crates/formats/examples/schemas.rs`.
+///
+/// Expected behavior:
+/// - the one finding is exactly the line below: `[E0425]` at that line, with the fix to read `rustc --explain E0425`;
+/// - no tool is reported as failed.
 #[test]
 fn a_generator_that_does_not_build_is_the_compiler_s_finding_and_no_failed_tool() {
     let fake = Fake::clean().answering(RUN, exits(101, UNBUILT));
@@ -183,6 +214,14 @@ fn a_generator_that_does_not_build_is_the_compiler_s_finding_and_no_failed_tool(
     assert_eq!(outcome.failures, []);
 }
 
+/// A generator that fails without a line of its report is its own failed tool.
+///
+/// Scenario: the stand-in generator `formats` runs in the mode that checks, on a machine where cargo exits 101, prints nothing on standard output, and `error: a planted fault` on standard error.
+///
+/// Expected behavior:
+/// - the outcome's exit is that of a failed tool;
+/// - what became of the generator counts no finding and 1 failed tool;
+/// - the failure's line opens ``tool `formats` failed: `cargo run` ended with code 101 and reported no finding. It printed: error: a planted fault.``.
 #[test]
 fn a_generator_that_fails_without_a_line_is_its_failed_tool() {
     let broken = Answer::Exits(101, String::new(), "error: a planted fault\n".to_owned());

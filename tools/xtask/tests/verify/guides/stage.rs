@@ -228,7 +228,7 @@ fn a_deleted_file_wakes_the_stage_for_the_hubs_above_it() {
 ///
 /// Expected behavior:
 /// - grown from a shorter text, and new, the hub is one finding that names the 593 tokens and the 588;
-/// - for the new hub git is asked for no text: it lists none, and a `git show` of a path that the base lacks would fail;
+/// - for the new hub git is asked for no text: it lists none, and a `git show` of a path that the base lacks would fail; the run exits `1`;
 /// - with as many characters at the base it is not grown, and gives nothing;
 /// - grown to 588 tokens exactly, it gives nothing.
 #[test]

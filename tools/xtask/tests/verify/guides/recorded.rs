@@ -175,6 +175,24 @@ fn guide_002_a_chain_whose_allowances_pass_7_800_tokens_is_a_finding() {
     );
 }
 
+/// GUIDE-002: the hubs of a chain that hold more than 32 KiB of real bytes are a finding at its last hub.
+///
+/// Scenario: the same stand-in, where the hub of the row `faces` and the hub of `cli` each gained one rule written in a character of three bytes, 9,000 and 2,200 of it. Each hub is inside its lines and its tokens: 2,303 of 2,400 and 559 of 600.
+///
+/// Expected behavior:
+/// - one finding at the hub of `cli`, the last of the four hubs read on the way to it, which names their 34,395 bytes and the 32,768;
+/// - the chain that ends at the row's hub, which holds fewer bytes, gives none, and no hub is over its tokens.
+#[test]
+fn guide_002_a_chain_whose_hubs_pass_32_kib_of_real_bytes_is_a_finding() {
+    let (heads, lines) = replayed(include_str!("../cases/guides/bytes.txt"));
+
+    assert_eq!(heads, ["[GUIDE-002] crates/faces/cli/AGENTS.md:1"]);
+    assert_eq!(
+        said(&lines, "[GUIDE-002] crates/faces/cli/AGENTS.md:1"),
+        "The hubs read on the way to this hub hold 34,395 bytes together, over the 32,768 at which a reader stops adding hubs."
+    );
+}
+
 /// GUIDE-002: a hub that the change grew ends at least 2% under its allowance.
 ///
 /// Scenario: the stand-in in a git repository whose one commit is the base; after it, the hub of the row `hosts`, a hub of 600 tokens, grew from 45 tokens to 593, with nothing committed. The case holds what git printed, the hub's text at the base among it.

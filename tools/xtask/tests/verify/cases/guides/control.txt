@@ -6,9 +6,9 @@
 === cargo metadata --format-version 1 --no-deps
 {"packages":[{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
-=== tools/xtask/src/map/mod.rs
+=== tools/xtask/src/map/judge.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! | `MAP-001` | a crate depends only on what its row and its layer may, on a crate of its own layer only where the map names it, on another context only as the map of contexts says, on a crate that names its only dependents only as one of them, and in its tests on its context's suites too |
+//! 6. `MAP-001`: any other crate depends on a crate that names the crates
 === tools/xtask/src/stage.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
 pub trait Stage: Sync {
@@ -165,6 +165,7 @@ A stand-in.
 <!-- begin generated map -->
 - [`crates/`](crates/AGENTS.md): a stand-in.
 - [`tools/`](tools/AGENTS.md): a stand-in.
+- [`upstream/`](upstream/AGENTS.md): a stand-in.
 <!-- end generated map -->
 === crates/AGENTS.md
 A stand-in.
@@ -224,6 +225,12 @@ A stand-in.
 <!-- end generated map -->
 === tools/xtask/AGENTS.md
 Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+
+## Language
+
+Owns: no word.
+=== upstream/AGENTS.md
+A stand-in.
 
 ## Language
 

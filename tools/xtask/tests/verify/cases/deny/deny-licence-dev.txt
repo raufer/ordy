@@ -210,6 +210,7 @@ A stand-in.
 <!-- begin generated map -->
 - [`crates/`](crates/AGENTS.md): a stand-in.
 - [`tools/`](tools/AGENTS.md): a stand-in.
+- [`upstream/`](upstream/AGENTS.md): a stand-in.
 <!-- end generated map -->
 === crates/AGENTS.md
 A stand-in.
@@ -258,6 +259,12 @@ A stand-in.
 <!-- end generated map -->
 === tools/xtask/AGENTS.md
 Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+
+## Language
+
+Owns: no word.
+=== upstream/AGENTS.md
+A stand-in.
 
 ## Language
 

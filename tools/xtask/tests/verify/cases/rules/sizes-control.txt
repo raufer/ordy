@@ -5,6 +5,7 @@
 # holds a file of 500 lines, a folder of 15 Rust files, a file whose name only
 # holds the word `utils`, a folder with a `mod.rs` and one more Rust file, and a
 # folder with a `mod.rs` and a file of another kind.
+# Its hubs follow, each as `cargo xtask gen` left it, and the tool's source cut to its first doc line.
 === cargo metadata --format-version 1 --no-deps
 {"packages":[{"name":"importa-text","manifest_path":"/r/crates/utils/text/Cargo.toml","dependencies":[],"targets":[{"name":"importa_text","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
@@ -698,3 +699,58 @@ mod part;
 === crates/utils/text/src/text_utils.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A stand-in whose name only holds a refused word.
+=== AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`crates/`](crates/AGENTS.md): a stand-in.
+- [`tools/`](tools/AGENTS.md): a stand-in.
+- [`upstream/`](upstream/AGENTS.md): a stand-in.
+<!-- end generated map -->
+=== crates/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`utils/`](utils/AGENTS.md): plumbing with no policy that two crates use.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/utils/AGENTS.md
+Plumbing with no policy that two crates use.
+
+## Map
+
+<!-- begin generated map -->
+- [`text/`](text/AGENTS.md): a stand-in.
+<!-- end generated map -->
+=== crates/utils/text/AGENTS.md
+A stand-in.
+=== tools/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`xtask/`](xtask/AGENTS.md): judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+<!-- end generated map -->
+=== tools/xtask/AGENTS.md
+Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+
+## Language
+
+Owns: no word.
+=== upstream/AGENTS.md
+A stand-in.
+
+## Language
+
+Owns: no word.
+=== tools/xtask/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.

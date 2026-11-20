@@ -55,7 +55,10 @@ pub fn standard(graph: &Graph) -> Vec<Box<dyn Stage>> {
         Box::new(dependencies::deny::Deny),
         Box::new(crate::upstream::Upstream),
         Box::new(crate::rules::inherit::Inheritance),
-        Box::new(crate::rules::size::Sizes),
+        crate::known::listed::listed(
+            Box::new(crate::rules::size::Sizes),
+            &crate::known::list::PRODUCERS,
+        ),
         Box::new(nextest::Nextest),
         Box::new(doctest::Doctest::new(graph)),
         Box::new(python::format::Format::default()),

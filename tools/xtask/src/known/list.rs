@@ -57,10 +57,19 @@ pub struct Producer {
     pub covers: Covers,
 }
 
-/// The stages of `verify` whose findings the list may hold: none. A stage
-/// enters this roster in the change that wraps it with
-/// [`crate::known::listed::listed`] in `crate::stages::standard`.
-pub const PRODUCERS: [Producer; 0] = [];
+/// The stages of `verify` whose findings the list may hold: the sizes
+/// alone, and of their lints the two that state a size, a file past its
+/// lines (`STRUCT-001`) and a folder past its files (`STRUCT-006`). A name,
+/// a folder that holds its `mod.rs` alone, a missing inheritance and a slow
+/// test are mended and never listed. A stage enters this roster in the
+/// change that wraps it with [`crate::known::listed::listed`] in
+/// `crate::stages::standard`.
+pub const PRODUCERS: [Producer; 1] = [Producer {
+    stage: "sizes",
+    lints: &["STRUCT-001", "STRUCT-006"],
+    sized: &["STRUCT-001", "STRUCT-006"],
+    covers: Covers::Crates,
+}];
 
 /// The lints the list may never hold, whatever stage produces them: what
 /// happened, and what to do instead.

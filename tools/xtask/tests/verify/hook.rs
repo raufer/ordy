@@ -265,6 +265,31 @@ fn after_a_compaction_the_rules_of_each_changed_files_chain_are_restated() {
     assert_eq!(run.out, [part(START, "reply")]);
 }
 
+/// A changed file is due the hub of its own folder, and no hub beside its
+/// chain.
+///
+/// Scenario: the same hubs, and a change to a file that lies in
+/// `crates/formats/` itself.
+///
+/// Expected behavior:
+/// - the reply holds the root's hub, the hub of `crates/` and the hub of
+///   `crates/formats/`, the file's own folder, each with its rules;
+/// - the hub of `crates/faces/cli/`, which is on no chain of the change,
+///   is left out.
+#[test]
+fn a_changed_file_is_due_the_hub_of_its_own_folder() {
+    let fake = with_hubs("M\0crates/formats/registry.v1.json\0");
+
+    let run = run("hook start --host claude", &fake);
+
+    assert_eq!(
+        run.out,
+        [
+            r#"{"hookSpecificOutput":{"additionalContext":"The rules that the changed files are due, each by the clause that opens it; the hub named above a rule holds the rest.\n`AGENTS.md`\n- Every file states its licence\n- No panic that input can reach, and no `unsafe`\n`crates/AGENTS.md`\n- A crate sits in the folder of its row\n`crates/formats/AGENTS.md`\n- An output only grows","hookEventName":"SessionStart"}}"#
+        ]
+    );
+}
+
 /// A session with nothing changed, or outside a repository, is told nothing.
 ///
 /// Scenario: the same hubs with no changed file; then the recorded input

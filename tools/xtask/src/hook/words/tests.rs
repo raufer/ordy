@@ -124,7 +124,8 @@ fn the_body_of_a_here_document_is_no_command() {
 ///
 /// Expected behavior:
 /// - the file, the descriptor's number and the operator are left out;
-/// - `2>&1` ends no command, so the option after it stays with the push.
+/// - `2>&1` ends no command, so the option after it stays with the push;
+/// - neither does `&>`, so the option after its file stays with `ls`.
 #[test]
 fn a_redirection_and_its_file_are_no_words() {
     assert_eq!(
@@ -135,6 +136,7 @@ fn a_redirection_and_its_file_are_no_words() {
         read("cat <<< main && ls &> log"),
         [command(&["cat"]), command(&["ls"])]
     );
+    assert_eq!(read("ls &> log -a"), [command(&["ls", "-a"])]);
 }
 
 /// Inside double quotes a backslash escapes four characters, and stays

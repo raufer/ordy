@@ -6,15 +6,15 @@ use super::{HOOKS, Refusal, WRAPPERS, judge, judged};
 /// Every command line that the guard refuses, with why, on a branch that is
 /// not `main`.
 fn refused() -> Vec<(&'static str, Refusal)> {
-    let mut refused = refused_before_a_push();
+    let mut refused = refused_tiers();
+    refused.extend(refused_ways_around_a_hook());
     refused.extend(refused_pushes());
     refused
 }
 
-/// The refused runs of a whole tier, and the refused ways around git's hooks.
-fn refused_before_a_push() -> Vec<(&'static str, Refusal)> {
+/// The refused runs of a whole tier.
+fn refused_tiers() -> Vec<(&'static str, Refusal)> {
     let tests = |command: &str| Refusal::WholeTests(command.to_owned());
-    let skipped = |option: &str| Refusal::SkippedHook(option.to_owned());
     vec![
         ("cargo xtask verify --all", Refusal::WholeVerify),
         (
@@ -49,14 +49,26 @@ fn refused_before_a_push() -> Vec<(&'static str, Refusal)> {
             tests("cargo nextest run"),
         ),
         (
+            "cargo nextest run --workspace -p xtask",
+            tests("cargo nextest run"),
+        ),
+        (
             "cargo nextest run -E 'test(/^lints::/)'",
             tests("cargo nextest run"),
         ),
+    ]
+}
+
+/// The refused ways around git's hooks.
+fn refused_ways_around_a_hook() -> Vec<(&'static str, Refusal)> {
+    let skipped = |option: &str| Refusal::SkippedHook(option.to_owned());
+    vec![
         ("git commit --no-verify -m x", skipped("--no-verify")),
         ("git push --no-verify origin topic", skipped("--no-verify")),
         ("git merge --no-verify topic", skipped("--no-verify")),
         ("git commit -n -m x", skipped("-n")),
         ("git commit -anm x", skipped("-n")),
+        ("git commit -mfix -n", skipped("-n")),
         ("git -C /r commit -n", skipped("-n")),
         (
             "git -c core.hooksPath=/dev/null commit -m x",
@@ -369,12 +381,12 @@ fn the_value_of_an_option_is_no_option_no_branch_and_no_command() {
     }
     for option in ["-o", "--push-option", "--repo", "--receive-pack", "--exec"] {
         assert_eq!(
-            on_topic(format!("git push {option} main origin topic")),
+            on_topic(format!("git push origin {option} main topic")),
             None,
             "{option}"
         );
     }
-    assert_eq!(on_topic("git push -uo main origin topic".to_owned()), None);
+    assert_eq!(on_topic("git push origin -uo main topic".to_owned()), None);
     for option in [
         "-C",
         "--git-dir",

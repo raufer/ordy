@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Calls of the `Bash` tool, as Claude Code gives each to a `PreToolUse` hook
+# on standard input: the harness's documented example, with the command that
+# is judged. Under each call, the reply it owes: the one JSON object that
+# denies it, or nothing for a call that goes ahead. The branch checked out is
+# `main`. The last refused call and the last but one that goes ahead hold
+# quotes, line feeds, a here-document and `$(…)`.
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cargo xtask verify --all --base origin/main","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"`cargo xtask verify --all` runs every stage over the whole workspace, which is CI's run. Run `cargo xtask verify`, which judges what the change affects."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cargo nextest run --workspace","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"`cargo nextest run` here runs every test of the workspace, which is CI's run. Run `cargo xtask verify --tests`, which runs every test of each crate the change touches, or name one crate, as in `cargo nextest run -p xtask`."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cd /r && cargo test","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"`cargo test` here runs every test of the workspace, which is CI's run. Run `cargo xtask verify --tests`, which runs every test of each crate the change touches, or name one crate, as in `cargo nextest run -p xtask`."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git commit --no-verify -m 'a change'","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"`--no-verify` skips git's own hooks, which judge a change before it leaves the machine. Run the same command without `--no-verify`, and mend what the hook reports."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git add -A && git commit -nm 'a change'","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"`-n` skips git's own hooks, which judge a change before it leaves the machine. Run the same command without `-n`, and mend what the hook reports."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git -c core.hooksPath=/dev/null commit -m 'a change'","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"The command moves `core.hooksPath`, and git would then run no hook of this repository. Run the git command without it; the one value this repository sets is `git config core.hooksPath tools/xtask/hooks`."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git push origin HEAD:main","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"The push writes to `main`, which moves by a merged pull request alone. Push the branch of the change, as in `git push origin HEAD:<branch>`, and open a pull request."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git push","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"The push writes to `main`, which moves by a merged pull request alone. Push the branch of the change, as in `git push origin HEAD:<branch>`, and open a pull request."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git push --force-with-lease origin topic","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"`--force-with-lease` forces the push, which rewrites commits that a review has read. Add a commit on top and run `git push` without it; to take in `main`, run `git merge origin/main`."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git commit -m \"$(cat <<'EOF'\nfix(guard): refuse \"git push --force\"\n\ngit commit -n; $(git push -f) `rm -rf /`\nEOF\n)\" && git push -f origin topic","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"`-f` forces the push, which rewrites commits that a review has read. Add a commit on top and run `git push` without it; to take in `main`, run `git merge origin/main`."}}
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cargo xtask verify --fast","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cargo nextest run -p xtask -E 'test(/^hook::/)'","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git push -u origin topic","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git commit -m \"$(cat <<'EOF'\nfix(guard): refuse \"git push --force\"\n\ngit commit -n; $(git push -f) `rm -rf /`\nEOF\n)\"","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply
+=== call
+{"session_id":"abc123","prompt_id":"550e8400-e29b-41d4-a716-446655440000","transcript_path":"/h/.claude/projects/r/transcript.jsonl","cwd":"/r","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls -la crates","description":"Run a command","timeout":120000,"run_in_background":false},"tool_use_id":"toolu_01ABC123"}
+=== reply

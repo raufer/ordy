@@ -24,6 +24,8 @@
 //! A stage is a [`stage::Stage`]. The stages that `verify` runs are the list
 //! that [`stages::standard`] returns, and a later lint is one more entry there.
 //! The generated files, their generators and `gen` are under `src/gen/`.
+//! `cargo xtask hook` answers the hooks of a coding harness, by the same
+//! exits and with a reply in the harness's own form: [`hook`].
 //! What the workflow asks of the tool, the plan of a run and the verdict of
 //! its one required job, is [`ci`]. Every lint has a row of the one table,
 //! [`lints`], which `cargo xtask explain` prints.
@@ -37,6 +39,7 @@ pub mod context;
 pub mod doctor;
 pub mod finding;
 pub mod r#gen;
+pub mod hook;
 pub mod junit;
 pub mod known;
 pub mod lints;
@@ -65,6 +68,9 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
         Ok(command) => command,
         Err(refused) => return finish(&Outcome::failed(refused), Format::Text, out, err),
     };
+    if let Command::Hook(ask) = command {
+        return hook::answer(ask, system, out, err);
+    }
     if let Command::Ci(ask) = &command
         && !ask.reads_workspace()
     {
@@ -105,6 +111,7 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
             finish(&outcome, format, out, err)
         }
         Command::Doctor { format } => finish(&doctor::check(&context, system), format, out, err),
+        Command::Hook(ask) => hook::answer(ask, system, out, err),
         Command::Ci(ask) => match ci::lines(&ask, &context, system) {
             Ok((lines, notes)) => print(&lines, &notes, out, err),
             Err(outcome) => finish(&outcome, Format::Text, out, err),

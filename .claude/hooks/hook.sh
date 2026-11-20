@@ -1,0 +1,396 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The one shim of every hook that `.claude/settings.json` names:
+# `hook.sh stop|shell|edit|start`, with the harness's input on standard
+# input, and `hook.sh build` by hand. Every decision is the tool's,
+# `cargo xtask hook <event> --host claude` (`tools/xtask/src/hook/`). The shim
+# holds only what the tool cannot do for itself: answer a call that no
+# decision could refuse without starting a program, find the built program,
+# start its build, and speak when it is not there.
+#
+# The program is never built or started through cargo while a hook answers.
+# It is the one at `<cache>/importa/xtask/<key>/xtask`, where `<cache>` is
+# `$XDG_CACHE_HOME` or `~/.cache` and `<key>` is the two hashes git keeps for
+# `tools/xtask` and `Cargo.lock` at `HEAD`: one build serves every checkout of
+# the machine at those sources. Where no cache folder is set, or the one set
+# cannot be written, it is built under the checkout's own build folder,
+# `target/xtask/hook`, as the stop's lock is kept there. It is built from an
+# export of that commit, never from the working tree, so that no change in
+# the tree stands in the way of its build.
+#
+# No state leaves an agent unable to mend it. A line is refused here only when
+# the guard would judge it: its words hold all that one refusal needs, as
+# `judged` below says. So staging, a stash, a read of any file, `cargo build`,
+# `cargo fmt --all`, `cargo xtask verify --fast`, a line that ends in
+# `| tail -n 20`, `sh .claude/hooks/hook.sh build` and a commit start no
+# program and pass, with the program there or not. A commit whose message
+# holds `push` is judged: with the program missing it passes with its message
+# in a file, `git commit -F <file>`, and the refusal says so.
+#
+# The text of the input is only matched and handed on: no part of it is run.
+
+event=${1:-}
+
+# The time limit of a stop, in seconds. The harness's own limit for the hook
+# is above it, in `.claude/settings.json`.
+limit=100
+
+# The longest input, in characters, that the first test reads. Under some
+# shells the test's cost grows with the square of the input, and the harness
+# gives a guard ten seconds, so a longer input is handed to the program
+# without the test: with the program there it is judged by it, and with the
+# program missing it is refused, with this as its reason.
+most=8192
+
+# The blanks that the shell starts with: a space, a tab and a line feed.
+blanks=$IFS
+feed='
+'
+
+# Standard input, whole, read by the shell itself: no program starts.
+payload=
+if [ "$event" != build ]; then
+  while IFS= read -r line || [ -n "$line" ]; do
+    payload="$payload$line$feed"
+  done
+fi
+
+# Takes the input plain, into `$plain`: each escape of JSON for a blank
+# becomes a blank, a backslash before a line feed joins the two lines, every
+# other backslash is taken off, then every quote, and with a quote the `$`
+# before it, which opens `$'…'` and `$"…"`. Nothing is run: the text is only
+# cut and joined again.
+plain() {
+  plain=$payload
+  case $plain in
+  *\\*)
+    IFS=\\
+    set -f
+    # shellcheck disable=SC2086
+    set -- $plain
+    set +f
+    IFS=$blanks
+    plain=${1-}
+    [ $# -gt 0 ] && shift
+    escape=yes
+    after=no
+    for field; do
+      if [ "$escape" = yes ]; then
+        case $field in
+        '')
+          escape=no
+          after=yes
+          ;;
+        n*)
+          if [ "$after" = yes ]; then plain="$plain${field#?}"; else plain="$plain ${field#?}"; fi
+          after=no
+          ;;
+        [trbf]*)
+          plain="$plain ${field#?}"
+          after=no
+          ;;
+        u????*)
+          plain="$plain ${field#?????}"
+          after=no
+          ;;
+        *)
+          plain="$plain$field"
+          after=no
+          ;;
+        esac
+      else
+        plain="$plain$field"
+        escape=yes
+        [ -n "$field" ] && after=no
+      fi
+    done
+    ;;
+  esac
+  case $plain in
+  *[\'\"]*)
+    IFS=\'\"
+    set -f
+    # shellcheck disable=SC2086
+    set -- $plain
+    set +f
+    IFS=$blanks
+    plain=
+    for field; do plain="$plain${field%\$}"; done
+    ;;
+  esac
+}
+
+# Whether the input is judged: the same test as `judged` of
+# `tools/xtask/src/hook/shell/plain.rs`, every part of it made on the plain
+# text. The text is cut into words at blanks and at `;|&(){}` and at a
+# backtick, `<`, `>`, `,`, `:` and `$`. A program is named by a word alone or
+# as the last part of a path, in any case of letters; `git-push` names git
+# and its command, and `cargo-nextest` names cargo. The input is judged when
+# its words hold all that one refusal needs: `git` and `push` or `send-pack`;
+# `git` and a word that opens with `--no-v`; `git`, `commit` or `am`, and one
+# dash and then letters with an `n` among them; `git` and a word that holds
+# `alias.`, `include.` or `includeif.`; `cargo` and one of `test`, `t` and
+# `nextest`; `cargo` or `xtask`, with `verify` and `--all`; or when a word
+# holds `hookspath` in any case of letters, `GIT_CONFIG_GLOBAL` or
+# `GIT_CONFIG_SYSTEM`.
+judged() {
+  plain
+  IFS="$blanks;|&(){}\`<>,:\$"
+  set -f
+  # shellcheck disable=SC2086
+  set -- $plain
+  set +f
+  IFS=$blanks
+  git=no
+  cargo=no
+  xtask=no
+  push=no
+  skip=no
+  commit=no
+  short=no
+  tests=no
+  verify=no
+  all=no
+  config=no
+  for word; do
+    base=${word##*/}
+    case $base in
+    [Gg][Ii][Tt]) git=yes ;;
+    [Gg][Ii][Tt]-*)
+      git=yes
+      case ${base#????} in
+      [Pp][Uu][Ss][Hh] | [Ss][Ee][Nn][Dd]-[Pp][Aa][Cc][Kk]) push=yes ;;
+      [Cc][Oo][Mm][Mm][Ii][Tt] | [Aa][Mm]) commit=yes ;;
+      esac
+      ;;
+    [Cc][Aa][Rr][Gg][Oo] | [Cc][Aa][Rr][Gg][Oo]-[Nn][Ee][Xx][Tt][Ee][Ss][Tt]) cargo=yes ;;
+    [Xx][Tt][Aa][Ss][Kk]) xtask=yes ;;
+    esac
+    case $word in
+    push | send-pack) push=yes ;;
+    commit | am) commit=yes ;;
+    test | t | nextest) tests=yes ;;
+    verify) verify=yes ;;
+    --all) all=yes ;;
+    --no-v*) skip=yes ;;
+    -n* | -[!-]*n*) short=yes ;;
+    esac
+    case $word in
+    *[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]* | *GIT_CONFIG_GLOBAL* | *GIT_CONFIG_SYSTEM*) return 0 ;;
+    *[Aa][Ll][Ii][Aa][Ss].* | *[Ii][Nn][Cc][Ll][Uu][Dd][Ee].* | *[Ii][Nn][Cc][Ll][Uu][Dd][Ee][Ii][Ff].*) config=yes ;;
+    esac
+  done
+  [ "$git$push" = yesyes ] && return 0
+  [ "$git$skip" = yesyes ] && return 0
+  [ "$git$commit$short" = yesyesyes ] && return 0
+  [ "$git$config" = yesyes ] && return 0
+  [ "$cargo$tests" = yesyes ] && return 0
+  [ "$verify$all" = yesyes ] && [ "$cargo$xtask" != nono ] && return 0
+  return 1
+}
+
+# Tells the agent at a stop what the tool is not there to say, in the form
+# that `tools/xtask/src/hook/claude.rs` gives a `verify` that did not run:
+# the agent is told, the turn goes on once, and the next stop ends it. The
+# text is the shim's own, and holds no quote and no backslash.
+told() {
+  printf '{"hookSpecificOutput":{"additionalContext":"%s","hookEventName":"Stop"}}\n' "$1"
+  exit 0
+}
+
+# What needs no program: a command that is not judged, a write in a session
+# that counts as attended (the modes of `ATTENDED` in
+# `tools/xtask/src/hook/claude.rs`, read from the input's own keys and never
+# from the call's), and a stop that already went on once.
+case $event in
+shell)
+  # Whether the input is longer than `$most`, told by a pattern of that
+  # many characters, the line feed that ends it here and one more, so that
+  # a long input is not counted whole.
+  some='????????'
+  for twice in 1 2 3 4 5 6 7 8 9 10; do some=$some$some; done
+  long=no
+  case $payload in
+  $some??*) long=yes ;;
+  esac
+  [ "$long" = yes ] || judged || exit 0
+  ;;
+edit)
+  head=${payload%%'"tool_input"'*}
+  case $head in
+  *'"permission_mode":"default"'* | *'"permission_mode": "default"'*) exit 0 ;;
+  *'"permission_mode":"plan"'* | *'"permission_mode": "plan"'*) exit 0 ;;
+  *'"permission_mode":"acceptEdits"'* | *'"permission_mode": "acceptEdits"'*) exit 0 ;;
+  *'"permission_mode":"auto"'* | *'"permission_mode": "auto"'*) exit 0 ;;
+  esac
+  ;;
+stop)
+  case $payload in
+  *'"stop_hook_active":true'* | *'"stop_hook_active": true'*) exit 0 ;;
+  esac
+  ;;
+start | build) ;;
+*)
+  echo "hook.sh: \`$event\` names no event. Run \`hook.sh stop|shell|edit|start\` with the harness's input on standard input, or \`hook.sh build\`." >&2
+  exit 2
+  ;;
+esac
+
+# The checkout that the session works in, and the key of its tool: git is
+# asked in the current folder, and where that is no checkout of this
+# repository, in the folder the session started in.
+asked='rev-parse --show-toplevel HEAD:tools/xtask HEAD:Cargo.lock HEAD:.claude/hooks/hook.sh'
+# shellcheck disable=SC2086
+found=$(git $asked 2>/dev/null) || found=$(git -C "${CLAUDE_PROJECT_DIR:-.}" $asked 2>/dev/null) || found=
+IFS=$feed
+set -f
+# shellcheck disable=SC2086
+set -- $found
+set +f
+IFS=$blanks
+if [ $# -ne 4 ]; then
+  nowhere="git gave no answer in the current folder or in the folder the session started in, so this repository's checkout was not found"
+  case $event in
+  stop) told "\`verify\` did not run at this stop: $nowhere. Run \`cargo xtask verify --fast\` in the checkout before you finish, and mend what it finds." ;;
+  start) echo "The hooks of this repository cannot judge here: $nowhere." ;;
+  build) echo "hook.sh: $nowhere. Run it in the checkout, with git on \`PATH\`." >&2 && exit 1 ;;
+  *) echo "The guard refuses this call and does not pass it unjudged: $nowhere. Make the call in the checkout, with git on \`PATH\`." >&2 && exit 2 ;;
+  esac
+  exit 0
+fi
+top=$1
+key=$2-$3
+
+# Where the program is built and kept: the cache folder, or, where none is
+# set or the one set cannot be written, the checkout's own build folder;
+# `$why` then says which of the two it was.
+cache=${XDG_CACHE_HOME:-${HOME:+$HOME/.cache}}
+dir=$cache/importa/xtask
+own=$top/target/xtask/hook
+why=
+if [ -z "$cache" ]; then
+  why="neither \`XDG_CACHE_HOME\` nor \`HOME\` is set"
+elif [ -x "$dir/$key/xtask" ]; then
+  :
+elif ! mkdir -p "$dir" 2>/dev/null || ! [ -w "$dir" ]; then
+  why="the cache folder \`$dir\` cannot be written"
+fi
+[ -n "$why" ] && dir=$own
+program=$dir/$key/xtask
+log=$dir/$key.log
+
+# Builds the program for `$key` into `$dir`, from an export of the commit.
+build() {
+  rm -rf "${dir:?}/${key:?}.src" "${dir:?}/${key:?}.failed" &&
+    mkdir -p "$dir/$key.src" "$dir/$key" &&
+    git -C "$top" archive --format=tar HEAD | (cd "$dir/$key.src" && tar -xf -) &&
+    (cd "$dir/$key.src" && cargo build --quiet --locked --package xtask --target-dir "$dir/target") &&
+    cp "$dir/target/debug/xtask" "$program.$$" &&
+    mv "$program.$$" "$program"
+  built=$?
+  rm -rf "${dir:?}/${key:?}.src"
+  [ "$built" -eq 0 ] || : >"$dir/$key.failed"
+  return "$built"
+}
+
+# Says in `$state` what became of the program's build, and in `$brief` the
+# same without a path or a line of the log; starts the build behind the shim
+# when nothing stands in its way, with its output in a file so that the
+# harness does not wait on it.
+behind() {
+  mend="\`sh .claude/hooks/hook.sh build\` builds it and waits"
+  place=
+  [ -n "$why" ] && place=" under the checkout's own build folder, since $why,"
+  if ! command -v cargo >/dev/null 2>&1; then
+    brief="Its build could not be started: \`cargo\` is not on \`PATH\`."
+    state=$brief
+  elif ! mkdir -p "$dir" 2>/dev/null || ! [ -w "$dir" ]; then
+    brief="Its build could not be started: no folder to build it in can be written."
+    state="Its build could not be started: $why, and the checkout's own build folder, \`$dir\`, cannot be written either."
+  elif [ -e "$dir/$key.failed" ]; then
+    last=
+    [ -r "$log" ] && while IFS= read -r line; do [ -n "$line" ] && last=$line; done <"$log"
+    brief="Its build failed."
+    state="Its build failed, and its log, \`$log\`, ends with this line: $last Once what the log names is mended, $mend."
+  elif mkdir "$dir/$key.lock" 2>/dev/null; then
+    # Every stream of the build is its own: one that it shared with the hook
+    # would keep the harness waiting on the hook's answer until the build ends.
+    (
+      build
+      rmdir "${dir:?}/${key:?}.lock"
+    ) </dev/null >"$log" 2>&1 &
+    brief="Its build was started behind this call."
+    state="Its build was started behind this call,$place and writes to \`$log\`; $mend."
+  elif [ -n "$(find "$dir/$key.lock" -maxdepth 0 -mmin +30 2>/dev/null)" ]; then
+    rmdir "${dir:?}/${key:?}.lock" 2>/dev/null
+    brief="Its build stopped half way."
+    state="Its build stopped half way; $mend."
+  else
+    brief="Its build is running."
+    state="Its build is running, and writes to \`$log\`; $mend."
+  fi
+}
+
+if [ "$event" = build ]; then
+  [ -x "$program" ] && echo "The program is built: $program" && exit 0
+  [ -n "$why" ] && echo "hook.sh: $why, so the program is built under the checkout's own build folder."
+  build && echo "Built $program"
+  exit $?
+fi
+
+if [ ! -x "$program" ]; then
+  behind
+  missing="the repository's tool is not built for this checkout."
+  judges="A line is judged when it holds \`git\` with \`push\` or \`send-pack\`, with a word that opens with \`--no-v\`, with \`commit\` or \`am\` and a short option that has an \`n\`, or with \`alias.\` or \`include.\`; \`cargo\` with \`test\`, \`t\` or \`nextest\`; \`cargo\` or \`xtask\` with \`verify\` and \`--all\`; or \`hooksPath\`, \`GIT_CONFIG_GLOBAL\` or \`GIT_CONFIG_SYSTEM\`; the description of a call is read with its command, and a call of more than $most characters is not read here at all. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
+  [ "${long:-no}" = yes ] && judges="This call holds more than $most characters, and one that long is handed to the program unread, so it is refused while the program is missing. Give its long part in a file, or make the call in parts."
+  case $event in
+  start)
+    echo "The hooks of this repository cannot judge yet: $missing $state Until it is there, a stop says that \`verify\` did not run, and a line that the guard judges is refused. $judges"
+    exit 0
+    ;;
+  stop)
+    told "\`verify\` did not run at this stop: $missing $brief Run \`cargo xtask verify --fast\` before you finish, and mend what it finds."
+    ;;
+  shell)
+    echo "The guard could not start, so it refuses this line and does not pass it unjudged: $missing $state $judges" >&2
+    exit 2
+    ;;
+  *)
+    echo "The guard could not start, so it refuses this write and does not pass it unjudged: $missing $state A write in a session that a person attends goes ahead meanwhile." >&2
+    exit 2
+    ;;
+  esac
+fi
+
+cd "$top" || exit 0
+
+if [ "$event" = stop ]; then
+  # The tool runs behind the shim, which ends it at the limit with a signal
+  # that nothing else sends it; the lock it holds ends with it.
+  printf '%s' "$payload" | "$program" hook stop --host claude &
+  tool=$!
+  (
+    trap 'kill "$nap" 2>/dev/null; exit 0' TERM
+    sleep "$limit" &
+    nap=$!
+    wait "$nap" && kill -s ALRM "$tool"
+  ) >/dev/null 2>&1 &
+  watch=$!
+  trap 'kill "$tool" "$watch" 2>/dev/null; exit 143' HUP INT TERM
+  wait "$tool"
+  status=$?
+  trap - HUP INT TERM
+  kill "$watch" 2>/dev/null
+  case $status in
+  0) exit 0 ;;
+  142) told "\`verify\` did not run to its end at this stop: it was ended after $limit s. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." ;;
+  *) told "\`verify\` did not run to its end at this stop: the program ended with status $status. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." ;;
+  esac
+fi
+
+printf '%s' "$payload" | "$program" hook "$event" --host claude
+status=$?
+[ "$status" -eq 0 ] && exit 0
+[ "$event" = start ] && exit 0
+echo "The guard ended with status $status and gave no answer, so it refuses this call and does not pass it unjudged. Run \`sh .claude/hooks/hook.sh build\` and make the call again; if it is refused again, report the line above." >&2
+exit 2

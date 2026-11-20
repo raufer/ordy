@@ -41,6 +41,7 @@ pub mod rewrite;
 pub mod rules;
 pub mod stage;
 pub mod stages;
+pub mod syntax;
 pub mod system;
 pub mod upstream;
 

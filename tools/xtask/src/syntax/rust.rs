@@ -1,23 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rules that ast-grep runs to read the facts of [`crate::known::facts`],
-//! which says what each fact is.
+//! The rules that ast-grep runs over Rust, each in its one home.
+//!
+//! A rule is named `rust-<fact>`. A part that reads Rust gives ast-grep the
+//! rules it needs, joined by [`crate::syntax::set`], and reads each match by
+//! its rule; what a fact means for a lint is that lint's to say.
 
-/// The rules, each `<language>-<fact>`.
-///
-/// - `rust-file` matches the root of every Rust file with text, whether or
-///   not the file parses, so that a file with no answer is known to have
-///   been passed over.
-/// - `rust-test` matches a function under a `test` attribute whose every
-///   ancestor is the file or a `mod` with a body: the compiler's harness
-///   collects no other.
-/// - `rust-scope` matches a `mod` with a body, which names the tests in it;
-///   `rust-declared` a `mod` without one; `rust-deep` such a `mod` that does
-///   not stand in the file itself; `rust-path` its `#[path]`.
-/// - `rust-skip` matches a skip with what it stands on: whatever follows it
-///   and its fellow attributes, an item or a statement. `rust-skip-inner`
-///   matches an inner one with the function, the `mod` or the file around it.
-/// - `rust-oracle` and `rust-expected` match what a test asserts with.
-pub const RULES: &str = r#"id: rust-file
+/// Matches the root of a Rust file with text, whether or not the file
+/// parses, so that a file with no answer is known to have been passed over.
+pub const FILE: &str = r"id: rust-file
 language: Rust
 rule:
   any: [{ kind: source_file }, { kind: ERROR }]
@@ -25,8 +15,12 @@ rule:
     inside:
       stopBy: end
       any: [{ kind: source_file }, { kind: ERROR }]
----
-id: rust-test
+";
+
+/// Matches a function under a `test` attribute, named alone or by its path,
+/// whose every ancestor is the file or a `mod` with a body: the compiler's
+/// harness collects no other. `$NAME` is its name.
+pub const TEST: &str = r"id: rust-test
 language: Rust
 rule:
   kind: function_item
@@ -44,8 +38,11 @@ rule:
       stopBy: end
       not:
         any: [{ kind: source_file }, { kind: ERROR }, { kind: mod_item }, { kind: declaration_list }]
----
-id: rust-scope
+";
+
+/// Matches a `mod` with a body, which names what stands in it. `$NAME` is
+/// its name.
+pub const SCOPE: &str = r"id: rust-scope
 language: Rust
 rule:
   kind: mod_item
@@ -56,8 +53,11 @@ rule:
     - has:
         field: name
         pattern: $NAME
----
-id: rust-declared
+";
+
+/// Matches a `mod` without a body: one that lives in another file. `$NAME`
+/// is its name.
+pub const DECLARED: &str = r"id: rust-declared
 language: Rust
 rule:
   kind: mod_item
@@ -66,8 +66,10 @@ rule:
   has:
     field: name
     pattern: $NAME
----
-id: rust-deep
+";
+
+/// Matches a `mod` without a body that does not stand in the file itself.
+pub const DEEP: &str = r"id: rust-deep
 language: Rust
 rule:
   kind: mod_item
@@ -77,8 +79,11 @@ rule:
     stopBy: end
     not:
       any: [{ kind: source_file }, { kind: ERROR }]
----
-id: rust-path
+";
+
+/// Matches a `#[path]` attribute with the `mod` it stands on: `$VALUE` is
+/// what it names, `$ITEM` the `mod`.
+pub const PATH: &str = r"id: rust-path
 language: Rust
 rule:
   kind: attribute_item
@@ -93,8 +98,12 @@ rule:
         any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]
     kind: mod_item
     pattern: $ITEM
----
-id: rust-skip
+";
+
+/// Matches an attribute `ignore`, `cfg` other than `cfg(test)`, or `cfg_attr`
+/// that holds either, with what it stands on: `$ITEM` is whatever follows it
+/// and its fellow attributes, an item or a statement.
+pub const SKIP: &str = r"id: rust-skip
 language: Rust
 rule:
   kind: attribute_item
@@ -117,8 +126,11 @@ rule:
     not:
       any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]
     pattern: $ITEM
----
-id: rust-skip-inner
+";
+
+/// Matches the same attributes written as inner ones, with what they stand
+/// in: `$ITEM` is the function, the `mod` or the file around them.
+pub const SKIP_INNER: &str = r"id: rust-skip-inner
 language: Rust
 rule:
   kind: inner_attribute_item
@@ -139,8 +151,11 @@ rule:
       any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]
     any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]
     pattern: $ITEM
----
-id: rust-oracle
+";
+
+/// Matches what a test asserts with: an `assert` macro of the standard
+/// library, named alone or by its path, and a function under `should_panic`.
+pub const ORACLE: &str = r"id: rust-oracle
 language: Rust
 rule:
   any:
@@ -161,8 +176,11 @@ rule:
             - all:
                 - has: { kind: identifier, regex: ^cfg_attr$ }
                 - has: { field: arguments, has: { kind: identifier, regex: ^should_panic$ } }
----
-id: rust-expected
+";
+
+/// Matches a function whose `should_panic` states an `expected` text that is
+/// not empty.
+pub const EXPECTED: &str = r#"id: rust-expected
 language: Rust
 rule:
   kind: function_item

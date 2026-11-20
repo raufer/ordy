@@ -39,7 +39,9 @@
 //! - a stage of the Python member: a change that real runs judged, recorded
 //!   under `cases/python/` and replayed in `python.rs`; a test file kept out
 //!   of a run, in `python/hidden.rs`; a tool taken off the member's
-//!   configuration or its lock, in `python/pinned.rs`.
+//!   configuration or its lock, in `python/pinned.rs`;
+//! - the reader of syntax: what it writes, starts and answers, on the fake
+//!   machine in `syntax/`; the parts that read through it hold their lints.
 
 mod changes;
 mod ci;
@@ -54,5 +56,6 @@ mod python;
 mod rewrite;
 mod rules;
 mod selection;
+mod syntax;
 mod upstream;
 mod weakened;

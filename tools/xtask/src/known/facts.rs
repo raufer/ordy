@@ -2,9 +2,9 @@
 //! What `TEST-016` knows of the tests in a file: each test's name, its line,
 //! how many oracles it holds and the skips it stands under; and each `mod`
 //! that the file declares in another file. The facts come from ast-grep, the
-//! tree's one reader of syntax, run with the rules of
-//! [`crate::known::rules`] over a copy of the base's and of the change's
-//! text of each file.
+//! tree's one reader of syntax ([`crate::syntax`]), run with the rules of
+//! [`RULES`] over a copy of the base's and of the change's text of each
+//! file.
 //!
 //! - **A test** is a Rust function under an attribute `#[test]` or
 //!   `#[<path>::test]`, with or without arguments, which may span lines,
@@ -69,7 +69,23 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::Value;
+use crate::syntax::copy::slice;
+use crate::syntax::found::{self, Match};
+use crate::syntax::rust;
+
+/// The rules that ast-grep runs to read the facts, in the order given to it.
+pub const RULES: [&str; 10] = [
+    rust::FILE,
+    rust::TEST,
+    rust::SCOPE,
+    rust::DECLARED,
+    rust::DEEP,
+    rust::PATH,
+    rust::SKIP,
+    rust::SKIP_INNER,
+    rust::ORACLE,
+    rust::EXPECTED,
+];
 
 /// Holds what one test promises.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -113,30 +129,6 @@ pub struct Facts {
     pub declared: Vec<Declared>,
 }
 
-/// One match of a rule.
-#[derive(Clone, Debug)]
-struct Match {
-    rule: String,
-    start: u64,
-    end: u64,
-    line: u32,
-    name: String,
-    item: Option<(u64, u64)>,
-    value: Option<(u64, u64)>,
-}
-
-impl Match {
-    fn holds(&self, start: u64, end: u64) -> bool {
-        self.start <= start && end <= self.end
-    }
-
-    fn is(&self, fact: &str) -> bool {
-        self.rule
-            .split_once('-')
-            .is_some_and(|(_, own)| own == fact)
-    }
-}
-
 /// Returns the facts of each file that `ast-grep scan --json=stream` answered
 /// for, by the file as ast-grep printed it. A file that is not here was not
 /// read: none of its text matched `rust-file`, or `sources` does not hold it.
@@ -147,55 +139,13 @@ impl Match {
 /// ast-grep reads holds the same bytes but for some words spelt otherwise.
 #[must_use]
 pub fn read(stdout: &str, sources: &BTreeMap<String, &str>) -> BTreeMap<String, Facts> {
-    let mut files: BTreeMap<String, Vec<Match>> = BTreeMap::new();
-    for found in stdout
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-    {
-        if let Some((file, found)) = matched(&found) {
-            files.entry(file).or_default().push(found);
-        }
-    }
-    files
+    found::read(stdout)
         .into_iter()
-        .filter(|(_, matches)| matches.iter().any(|found| found.is("file")))
         .filter_map(|(file, matches)| {
             let facts = of_file(&matches, sources.get(&file)?);
             Some((file, facts))
         })
         .collect()
-}
-
-/// Reads one match, with the file it is in.
-fn matched(found: &Value) -> Option<(String, Match)> {
-    let at = |path: &[&str]| path.iter().try_fold(found, |value, key| value.get(key));
-    let text = |path: &[&str]| at(path).and_then(Value::as_str).map(str::to_owned);
-    let number = |path: &[&str]| at(path).and_then(Value::as_u64);
-    let place = |name: &str| {
-        let at = |key| number(&["metaVariables", "single", name, "range", "byteOffset", key]);
-        at("start").zip(at("end"))
-    };
-    let line = number(&["range", "start", "line"])?;
-    Some((
-        text(&["file"])?,
-        Match {
-            rule: text(&["ruleId"])?,
-            start: number(&["range", "byteOffset", "start"])?,
-            end: number(&["range", "byteOffset", "end"])?,
-            // ast-grep counts lines from 0.
-            line: u32::try_from(line + 1).unwrap_or(u32::MAX),
-            name: text(&["metaVariables", "single", "NAME", "text"]).unwrap_or_default(),
-            item: place("ITEM"),
-            value: place("VALUE"),
-        },
-    ))
-}
-
-/// The text of `source` from byte `start` to byte `end`; the empty text
-/// when the place is not in it.
-fn slice(source: &str, start: u64, end: u64) -> &str {
-    let at = |byte: u64| usize::try_from(byte).unwrap_or(usize::MAX);
-    source.get(at(start)..at(end)).unwrap_or_default()
 }
 
 /// A skip's text as it is compared: each run of white space one space, and
@@ -279,8 +229,10 @@ fn oracles(matches: &[Match], source: &str, test: &Match) -> (usize, Vec<String>
     (own.len(), guards)
 }
 
-/// The facts of one file, from its matches and its own text.
-fn of_file(matches: &[Match], source: &str) -> Facts {
+/// Returns the facts of one file, from its matches and its own text as the
+/// tree spells it.
+#[must_use]
+pub fn of_file(matches: &[Match], source: &str) -> Facts {
     let skips = |start: u64, end: u64| {
         skips_where(matches, source, |(from, to)| from <= start && end <= to)
     };

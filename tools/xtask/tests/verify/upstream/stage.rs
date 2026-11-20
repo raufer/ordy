@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use xtask::finding::Exit;
+use xtask::syntax::scan::{LINE, batches};
 use xtask::system::{Invocation, Output, RunError, System};
 use xtask::upstream::reader::RULES;
 
@@ -163,6 +164,7 @@ fn run_on(line: &str, system: &dyn System) -> Run {
 fn ast_grep_reads_a_copy_under_the_tool_s_own_configuration_after_two_dashes() {
     let fake = one_copy_read();
     let watching = Watching::over(&fake);
+    let rules = xtask::syntax::set(&RULES);
 
     let run = run_on("verify --fast", &watching);
 
@@ -170,7 +172,7 @@ fn ast_grep_reads_a_copy_under_the_tool_s_own_configuration_after_two_dashes() {
     assert_eq!(
         fake.lines("ast-grep scan"),
         [format!(
-            "ast-grep scan --config /r/target/xtask/upstream/sgconfig.yml --inline-rules {RULES} --json=stream -- /r/target/xtask/upstream/upstream/grimp/tests/test_a.py"
+            "ast-grep scan --config /r/target/xtask/upstream/sgconfig.yml --inline-rules {rules} --json=stream -- /r/target/xtask/upstream/upstream/grimp/tests/test_a.py"
         )]
     );
     assert_eq!(
@@ -192,7 +194,8 @@ fn ast_grep_reads_a_copy_under_the_tool_s_own_configuration_after_two_dashes() {
 ///
 /// Expected behavior:
 /// - each run exits with a failed tool and no finding;
-/// - the one line names ast-grep and the file it gave no answer for.
+/// - the one line names ast-grep, the file it gave no answer for and the
+///   file's size.
 #[test]
 fn a_file_that_ast_grep_gives_no_answer_for_is_its_failure() {
     let function_alone = answer("upstream/grimp/tests/test_a.py", "test_a")
@@ -210,7 +213,7 @@ fn a_file_that_ast_grep_gives_no_answer_for_is_its_failure() {
         assert_eq!(
             tool_lines(&run.err),
             [
-                "tool `ast-grep` failed: `ast-grep scan` gave no answer for `upstream/grimp/tests/test_a.py`, so its tests cannot be read. — fix: Run `ast-grep scan` over the file alone to read what stops it; ast-grep passes over a file that is too large for it."
+                "tool `ast-grep` failed: `ast-grep scan` gave no answer for `upstream/grimp/tests/test_a.py`, a file of 41 bytes, so its tests cannot be read. — fix: Split the file if it is too large for ast-grep, which passes over one of more than some 200,000 lines; else run `ast-grep scan` over it alone to read what stops it."
             ]
         );
     }
@@ -380,19 +383,22 @@ fn a_copy_is_read_sixty_four_folders_deep_and_no_deeper() {
     assert!(!lines[0].contains("test_deeper.py"), "{lines:?}");
 }
 
-/// The copies go to ast-grep a hundred at a time.
+/// The copies go to ast-grep in batches that each fit a command line.
 ///
-/// Scenario: a copy with 101 test files, each with one test, and a ledger
-/// with a row for each; ast-grep answers for every file whatever it is
-/// given.
+/// Scenario: a copy with 101 test files in a folder whose name holds a
+/// thousand letters, each with one test, and a ledger with a row for each,
+/// so that the copies' paths together hold more than a command line of the
+/// reader does; ast-grep answers for every file whatever it is given.
 ///
 /// Expected behavior:
 /// - the run is clean: every file was answered for;
-/// - ast-grep is started twice, with 100 copies and then with 1.
+/// - ast-grep is started more than once, each time with the copies that
+///   the reader's own allowance of bytes admits, in their order.
 #[test]
-fn the_copies_go_to_ast_grep_a_hundred_at_a_time() {
+fn the_copies_go_to_ast_grep_in_batches_that_each_fit_a_command_line() {
+    let folder = "a".repeat(1000);
     let names: Vec<String> = (0..101)
-        .map(|at| format!("tests/test_{at:03}.py"))
+        .map(|at| format!("tests/{folder}/test_{at:03}.py"))
         .collect();
     let mut fake = one_copy();
     let (mut answers, mut ledger) = (String::new(), Vec::new());
@@ -410,6 +416,15 @@ fn the_copies_go_to_ast_grep_a_hundred_at_a_time() {
         .with_file("/r/upstream/grimp/tests/test_a.py", "")
         .with_file("/r/upstream/ledger.toml", &ledger.concat())
         .answering("ast-grep scan", exits(0, &answers));
+    let copies: Vec<String> = names
+        .iter()
+        .map(|name| copy_of(&format!("upstream/grimp/{name}")))
+        .collect();
+    let paths: Vec<&str> = copies.iter().map(String::as_str).collect();
+    let fitting: Vec<usize> = batches(&paths, LINE)
+        .iter()
+        .map(|batch| batch.len())
+        .collect();
 
     let run = run("verify --fast", &fake);
 
@@ -422,7 +437,8 @@ fn the_copies_go_to_ast_grep_a_hundred_at_a_time() {
                 .map_or(0, |(_, copies)| copies.split(' ').count())
         })
         .collect();
-    assert_eq!(given, [100, 1]);
+    assert!(given.len() > 1, "{given:?}");
+    assert_eq!(given, fitting);
 }
 
 /// A ledger that is missing is one finding, and nothing is read by it.

@@ -17,6 +17,7 @@ use std::path::Path;
 
 use crate::changed::git;
 use crate::finding::ToolFailure;
+use crate::syntax::scan::{LINE, batches};
 use crate::system::System;
 
 /// The trailer that admits an entry of the list.
@@ -30,10 +31,6 @@ const READING: &str = "the branch";
 
 /// What a fix writes where the reason goes, which is no reason.
 const PLACEHOLDER: &str = "<reason>";
-
-/// How many bytes of paths one command line holds at most: far below what a
-/// system admits in one, so that a change of any size is read, in batches.
-pub const LINE: usize = 100_000;
 
 /// Holds one trailer of a commit.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -144,23 +141,6 @@ pub fn read_trailers(text: &str) -> Vec<Trailer> {
         })
         .filter(|trailer| !trailer.key.is_empty())
         .collect()
-}
-
-/// Returns `paths` in runs that each hold at most `allowance` bytes, a path
-/// alone when it is longer, in their order.
-#[must_use]
-pub fn batches<'a>(paths: &'a [&'a str], allowance: usize) -> Vec<&'a [&'a str]> {
-    let mut found = Vec::new();
-    let (mut start, mut held) = (0, 0);
-    for (at, path) in paths.iter().enumerate() {
-        if at > start && held + path.len() + 1 > allowance {
-            found.extend(paths.get(start..at));
-            (start, held) = (at, 0);
-        }
-        held += path.len() + 1;
-    }
-    found.extend(paths.get(start..).filter(|rest| !rest.is_empty()));
-    found
 }
 
 /// Returns the text at `from` of each of `paths` that the commit holds, as

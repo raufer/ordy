@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use xtask::finding::Exit;
 use xtask::system::{Invocation, Output, RunError, System};
@@ -35,6 +35,21 @@ pub(crate) struct Fake {
     vars: Vec<(String, String)>,
     /// Every program it was asked to start, whole.
     started: Mutex<Vec<Invocation>>,
+    /// What the tool finds on standard input; none when it cannot be read.
+    input: Option<String>,
+    /// What becomes of a lock that the tool asks for.
+    lock: Lock,
+}
+
+/// What the fake machine answers to a lock that the tool asks for.
+#[derive(Clone, Copy)]
+enum Lock {
+    /// The tool has it at once.
+    Free,
+    /// Another holder keeps it for all of the wait.
+    Held,
+    /// The file cannot be made.
+    Fails,
 }
 
 pub(crate) const MANIFEST: &str = "/r/tools/xtask/Cargo.toml";
@@ -129,6 +144,8 @@ impl Fake {
             clock: fixed_instant(),
             vars: Vec::new(),
             started: Mutex::new(Vec::new()),
+            input: None,
+            lock: Lock::Free,
         }
     }
 
@@ -178,6 +195,25 @@ impl Fake {
     /// tool is started with.
     pub(crate) fn with_var(mut self, name: &str, value: &str) -> Self {
         self.vars.push((name.to_owned(), value.to_owned()));
+        self
+    }
+
+    /// The same machine, with `text` on the tool's standard input.
+    pub(crate) fn with_input(mut self, text: &str) -> Self {
+        self.input = Some(text.to_owned());
+        self
+    }
+
+    /// The same machine, on which another holder keeps every lock for all of
+    /// the wait.
+    pub(crate) fn with_lock_held(mut self) -> Self {
+        self.lock = Lock::Held;
+        self
+    }
+
+    /// The same machine, on which no lock's file can be made.
+    pub(crate) fn with_lock_failing(mut self) -> Self {
+        self.lock = Lock::Fails;
         self
     }
 
@@ -270,6 +306,23 @@ impl System for Fake {
 
     fn now(&self) -> Instant {
         self.clock
+    }
+
+    fn input(&self) -> Result<String, String> {
+        self.input
+            .clone()
+            .ok_or_else(|| "Bad file descriptor".to_owned())
+    }
+
+    fn lock(&self, path: &Path, wait: Duration) -> Result<Option<Box<dyn Send>>, String> {
+        if let Ok(mut ran) = self.ran.lock() {
+            ran.push(format!("lock {} {}s", path.display(), wait.as_secs()));
+        }
+        match self.lock {
+            Lock::Free => Ok(Some(Box::new(()))),
+            Lock::Held => Ok(None),
+            Lock::Fails => Err("Permission denied".to_owned()),
+        }
     }
 }
 

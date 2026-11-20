@@ -28,7 +28,7 @@ fn a_setting_that_is_not_understood_is_refused_before_the_leaf_s_own_refusal() {
 
 **A test is a free function, named for the behaviour and its condition,** so that a failing test's name alone says what broke.
 
-The name is a sentence in snake case: what holds, and when. `a_reader_refuses_a_format_version_that_it_does_not_know`, and never a name that says only which function is called. No type groups tests, and no test relies on another having run. A function that builds an input is a plain function beside the tests, with its own `///`, as `answered` is in the file above.
+The name is a sentence in snake case: what holds, and when. `a_reader_refuses_a_format_version_that_it_does_not_know`, and never a name that says only which function is called. **A name claims no more than its body shows,** so that a passing test means what its name says: `each` and `every` are for a body that holds every member, and a name states nothing that its test has no way to observe. No type groups tests, and no test relies on another having run. A function that builds an input is a plain function beside the tests, with its own `///`, as `answered` is in the file above.
 
 Held by nothing yet.
 
@@ -172,7 +172,7 @@ Held by nothing yet: no stage reads a test's doc. [`REVIEW.md`](../../../../REVI
 
 - **Write the value out,** whole: the whole line, the whole table, the whole finding. The test above compares the entire line; `the_seven_exit_classes_have_the_page_s_numbers_names_and_meanings` writes out all seven rows of the page's table.
 - **Take it from the page of `docs/spec/`** that states the behaviour. A value that no page gives is not asserted until a page gives it.
-- **Never compute the expected value with the code under test,** and never paste what the code printed without reading it against the page. A test whose expected value is the code's own answer cannot fail.
+- **Never compute the expected value with the code under test,** and never paste what the code printed without reading it against the page. A test whose expected value is the code's own answer cannot fail, and a constant of the code under test is the code's own answer too: the test writes the text out.
 - **For the tool,** whose behaviour no page of `docs/spec/` states, the value is the contract of [`tools/AGENTS.md`](../../../../tools/AGENTS.md) and the recorded output of a real run: [`cases-and-goldens.md`](cases-and-goldens.md).
 
 A golden is the one place where a run's text is committed, and it has rules of its own in the same reference.

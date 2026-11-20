@@ -11,3 +11,13 @@
 # target = "<path>::<unit>"
 # expect = "fire"
 # why = "<what makes the target a case>"
+#
+# A target need not be a file of the tree: a planted text stands at the path it
+# states, for the cases that name that path, so that an offender is data here
+# and no file that a compiler or a lint reads.
+#
+# [[planted]]
+# path = "<path>"
+# text = '''
+# <the text that stands at the path>
+# '''

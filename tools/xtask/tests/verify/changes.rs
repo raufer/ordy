@@ -274,25 +274,31 @@ fn a_base_that_names_no_commit_is_refused() {
 
 /// Without git on the `PATH`, every stage runs.
 ///
-/// Scenario: `verify --fast` runs on a machine where the program `git` is not found.
+/// Scenario: `verify` runs on a machine where the program `git` is not found. The count of stages is the length of the list itself.
 ///
 /// Expected behavior:
 /// - it exits clean;
 /// - the first note holds the sentences `` `git` was not found on `PATH`, so the changed set is unknown. Every stage runs. ``;
-/// - every note of a stage that did not run ends `` `--fast` runs the lints alone. ``.
+/// - no stage has a note that it did not run;
+/// - the last note counts as many stages that ran as the list holds, of as many.
 #[test]
 fn without_git_on_the_path_every_stage_runs() {
     let fake = Fake::clean().answering("git rev-parse --show-toplevel", Answer::Missing);
 
-    let run = run("verify --fast", &fake);
+    let run = run("verify", &fake);
 
     assert_eq!(run.exit, Exit::Clean);
     assert!(run.err[0].contains(
         "`git` was not found on `PATH`, so the changed set is unknown. Every stage runs."
     ));
-    assert!(
-        skipped(&run.err)
-            .iter()
-            .all(|line| line.ends_with("`--fast` runs the lints alone."))
+    assert_eq!(skipped(&run.err), Vec::<String>::new());
+    let count = stage_names()
+        .expect("the clean machine answers cargo")
+        .len();
+    assert_eq!(
+        run.err.last(),
+        Some(&format!(
+            "note: `verify` ran {count} of {count} stage(s) in 0.00 s."
+        ))
     );
 }

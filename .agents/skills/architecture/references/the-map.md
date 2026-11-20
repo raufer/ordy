@@ -28,7 +28,7 @@ Held by MAP-002.
 
 Three rows hold a crate: `hosts`, `faces` and `formats`. No crate stands in `contexts`, `mechanisms` or `utils`; the map states their places, and the lint holds them from the change that brings the first.
 
-Held by the stage `map`. [`tools/xtask/src/map/mod.rs`](../../../../tools/xtask/src/map/mod.rs) states each id, `MAP-001` to `MAP-005`, `MAP-007` and `MAP-012`, and what it holds. Each id has a stand-in workspace that must fail, under [`tools/xtask/tests/verify/cases/map/`](../../../../tools/xtask/tests/verify/cases/map/map-001.txt).
+Held by the stage `map`. [`tools/xtask/src/map/mod.rs`](../../../../tools/xtask/src/map/mod.rs) states each id, `MAP-001` to `MAP-005`, `MAP-007` and `MAP-012`, and what it holds. Each id has a stand-in workspace that must fail, under [`tools/xtask/tests/verify/cases/map/`](../../../../tools/xtask/tests/verify/cases/map/map-001.txt). The tests of [`tools/xtask/tests/verify/map.rs`](../../../../tools/xtask/tests/verify/map.rs) replay them, each named for the id that it proves, and `the_clean_stand_in_with_every_exception_gives_no_finding` is their control.
 
 ## Reading a `MAP-` finding
 
@@ -44,7 +44,7 @@ A map with a fault is a `[map]` finding, and no crate is judged by it.
 
 A supplier is a third-party crate that carries a foreign language, such as a parser or a git library. Each is one line of `[bans] deny` in [`deny.toml`](../../../../deny.toml), which names its wrapper. A direct dependency on it from any other crate is the finding. No supplier's crate is in the tree: each line is declared ahead of the crate that wraps it.
 
-Held by MAP-006, in the stage `deny`, with its cases under [`tools/xtask/tests/verify/cases/deny/`](../../../../tools/xtask/tests/verify/cases/deny/deny-supplier.txt).
+Held by MAP-006, in the stage `deny`, with its cases under [`tools/xtask/tests/verify/cases/deny/`](../../../../tools/xtask/tests/verify/cases/deny/deny-supplier.txt): `a_second_crate_that_depends_on_a_supplier_s_crate_is_map_006_and_its_wrapper_is_not`, in [`tools/xtask/tests/verify/dependencies.rs`](../../../../tools/xtask/tests/verify/dependencies.rs).
 
 ## A face and a host
 
@@ -77,4 +77,12 @@ The rows' own hubs state the rest: [`crates/faces/AGENTS.md`](../../../../crates
 
 A tool is a member in `tools/<name>`. It states `publish = false`, and depends on a crate of the workspace only where its section of the map lists it; `xtask` is given none. Nothing depends on a tool, save in tests on one whose section says so.
 
-Exemplar: [`tools/xtask/Cargo.toml`](../../../../tools/xtask/Cargo.toml). Held by MAP-002.
+Exemplar: [`tools/xtask/Cargo.toml`](../../../../tools/xtask/Cargo.toml). Held by MAP-002: `map_002_the_tools_depend_only_on_what_the_map_lists_and_nothing_depends_on_them`, in [`tools/xtask/tests/verify/map.rs`](../../../../tools/xtask/tests/verify/map.rs).
+
+## The Python member
+
+**A module of the Python package imports only the modules below it,** in the one order that its contract lists, so that the package's layering is a fact too.
+
+The member stands outside the workspace, and the map says nothing of it. Its order is the contract of [`python/pyproject.toml`](../../../../python/pyproject.toml), and [`python/AGENTS.md`](../../../../python/AGENTS.md) states its rules, in Python's own words: a package, a module, an import.
+
+Held by the stage `import-linter`: `an_import_that_the_contract_forbids_is_a_finding_at_the_import_s_line` and `a_module_with_no_layer_in_the_contract_is_a_finding_at_the_module`, in [`tools/xtask/tests/verify/python.rs`](../../../../tools/xtask/tests/verify/python.rs).

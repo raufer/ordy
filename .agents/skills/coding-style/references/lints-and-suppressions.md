@@ -1,6 +1,6 @@
 # Lints and suppressions
 
-Where the lints are set, what to do with a finding, and the one form of a suppression. Open this when a lint reports your change, before you suppress one, and before you add one to the workspace.
+Where the lints are set, what to do with a finding, the one form of a suppression, and the list of the findings that are let stand. Open this when a lint reports your change, before you suppress one or list one, and before you add one to the workspace.
 
 ## Set once, and denied
 
@@ -14,7 +14,9 @@ In Rust:
 
 Exemplar: [`crates/formats/Cargo.toml`](../../../../crates/formats/Cargo.toml).
 
-Held by `cargo::missing_lints_inheritance`, which refuses a manifest with no `[lints]`.
+In Python: [`python/pyproject.toml`](../../../../python/pyproject.toml) is the one configuration of every tool, and it selects every rule family of ruff, less the exceptions that it lists, each with its reason.
+
+Held by `cargo::missing_lints_inheritance`, which refuses a manifest with no `[lints]`, and by `LINTS-001`, in the stage `inheritance`, for a manifest whose own `lints` do not inherit: `a_crate_whose_own_lints_do_not_inherit_is_found_at_the_line_that_names_them`, in [`tools/xtask/tests/verify/rules/inheritance.rs`](../../../../tools/xtask/tests/verify/rules/inheritance.rs). In Python, a file beside `pyproject.toml` that would configure a tool is a finding of that tool's stage: `a_file_beside_the_project_that_would_configure_a_tool_is_that_tool_s_finding`, in [`tools/xtask/tests/verify/python/pinned.rs`](../../../../tools/xtask/tests/verify/python/pinned.rs).
 
 ## A finding is mended in the code
 
@@ -29,6 +31,18 @@ Read the finding's fix first. Then change the code so that the lint no longer fi
 | a function past 80 lines | two functions, each named for what it does |
 | an item with no doc comment | the doc comment: [`documentation.md`](documentation.md) |
 | a call to the clock or to a standard stream | the value that gives it, as a parameter |
+
+## A finding let stand
+
+**A finding that is let stand is a row of `known.toml`, with its reason, and the list only shrinks,** so that it is seen until it is mended, and none joins it in silence.
+
+- **A row is no suppression.** The finding is not reported while its row stands, and a row whose finding is gone is itself a finding, `[known]`: the row leaves in the change that mends the code.
+- **A row that the base lacks is `KNOWN-001`,** and so is a `size` raised above the base's, until a commit of the branch carries `Known-Finding: <LINT> "<key>" <reason>`, which names that one entry and says why.
+- **Mend first.** The list only shrinks: a row is the exception, and its reason says why the finding stands.
+
+The first lines of [`known.toml`](../../../../known.toml) say what a row is, and [`tools/xtask/src/known/AGENTS.md`](../../../../tools/xtask/src/known/AGENTS.md) which lints may be listed.
+
+Held by `KNOWN-001` and `[known]`, in the stage `known`: `an_entry_the_base_lacks_is_known_001_without_a_trailer_and_its_finding_is_not_reported` and `an_entry_whose_finding_is_gone_is_a_finding_of_the_list`, in [`tools/xtask/tests/verify/known.rs`](../../../../tools/xtask/tests/verify/known.rs).
 
 ## A suppression
 
@@ -47,7 +61,11 @@ Exemplars:
 - the tool's one clock, `now` in [`tools/xtask/src/system.rs`](../../../../tools/xtask/src/system.rs): ``reason = "the tool's one clock: every stage reads the time through `System`"``;
 - the product's one writer, `main` in [`crates/hosts/importa/src/main.rs`](../../../../crates/hosts/importa/src/main.rs): `reason = "OUT-001: this is the one writer of the one output, and of the one note of a write that failed"`.
 
-Held by `allow_attributes`, `allow_attributes_without_reason` and `unfulfilled_lint_expectations`.
+In Python: `# noqa: CODE` for ruff, and `# pyright: ignore[rule]` for pyright, each on the line that it applies to, and each with its code. [`python/AGENTS.md`](../../../../python/AGENTS.md) states the rule.
+
+No trailer admits a suppression: it carries its reason in place.
+
+Held by `allow_attributes`, `allow_attributes_without_reason` and `unfulfilled_lint_expectations`. In Python, by ruff's `PGH003`, `PGH004` and `RUF100` and by pyright's `reportUnnecessaryTypeIgnoreComment`, through the stages `ruff` and `pyright`; `a_diagnostic_of_ruff_is_a_finding_under_ruff_s_own_code` and `an_error_of_pyright_in_strict_mode_is_a_finding_under_pyright_s_rule`, in [`tools/xtask/tests/verify/python.rs`](../../../../tools/xtask/tests/verify/python.rs), show that each tool's diagnostic is a finding, and no recorded case plants a suppression.
 
 ## In tests
 

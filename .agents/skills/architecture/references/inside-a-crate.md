@@ -2,7 +2,7 @@
 
 How a crate is laid out, so that a path says what a file is for. Open this before you add a `mod`, a folder or a file to a crate, and before you split a file.
 
-Nothing mechanical holds these rules yet, but for the one that names its lint. Each has its exemplar in the tree: open it, and match it.
+Each rule says what holds it: a lint where one does, and nothing yet where none does. Each has its exemplar in the tree: open it, and match it.
 
 ## The root
 
@@ -22,7 +22,13 @@ Exemplar: the leaves of the command tree are a family. Each is a folder of [`cra
 
 Exemplar: [`crates/formats/src/output/`](../../../../crates/formats/src/output/mod.rs) holds `line.rs`, `read.rs`, `refusal.rs`, `reason.rs`, `code.rs`, `describe.rs`, `schema.rs` and `text.rs`, and its `mod.rs` says in one sentence what each holds. [`crates/faces/cli/src/line/`](../../../../crates/faces/cli/src/line/mod.rs) holds `read.rs`, how the words name a leaf, and `bound.rs`, how much of a caller's text is carried.
 
-**No file or folder gathers one role across concepts:** no `utils`, `helpers`, `common` or `models` inside a crate. A helper lives in the folder of the concept that it serves, and one that two folders share lives in the lower of the two.
+**No file or folder gathers one role across concepts:** no `utils`, `helpers`, `common`, `misc`, `models` or `handlers` inside a crate. A helper lives in the folder of the concept that it serves, and one that two folders share lives in the lower of the two.
+
+Held by `NAME-004`, in the stage `sizes`, for those six names, as a Rust file and as a folder: `each_of_the_six_names_is_refused_as_a_file_and_as_a_folder`, in [`tools/xtask/src/rules/name.rs`](../../../../tools/xtask/src/rules/name.rs). A crate's own folder and the rows above it are not judged, so the row `utils` stands. Nothing yet holds a file that gathers a role under another name.
+
+**No folder holds its `mod.rs` and nothing else,** so that a folder exists because something lives in it. A concept of one file is a file, and it becomes a folder in the change that gives it a second.
+
+Held by `STRUCT-009`, in the stage `sizes`: `a_folder_whose_one_entry_is_a_mod_rs_is_found_at_that_file`, in [`tools/xtask/src/rules/lone.rs`](../../../../tools/xtask/src/rules/lone.rs).
 
 ## One direction
 
@@ -42,4 +48,6 @@ A concept's unit tests sit in its folder, and a crate has one integration binary
 
 ## How large
 
-A function holds at most 80 lines, a file 500 and a folder 15 files: [`coding-style`](../../coding-style/SKILL.md) says what holds each. A file near its size is split by concept, into a folder of files that are each named for what they hold, and never into numbered parts.
+A function holds at most 80 lines, a Rust file 500, and a folder 15 Rust files directly. A file near its size is split by concept, into a folder of files that are each named for what they hold, and never into numbered parts.
+
+Held by `too_many_lines`, for a function; by `STRUCT-001` and `STRUCT-006`, in the stage `sizes`, for a file and a folder: `a_file_of_500_lines_fits_and_one_of_501_is_found_at_line_501` and `a_folder_of_15_files_fits_and_one_of_16_is_found_at_its_mod_rs`, in [`tools/xtask/src/rules/size.rs`](../../../../tools/xtask/src/rules/size.rs). `each_lint_of_the_sizes_finds_its_planted_fault_in_the_recorded_stand_in`, in [`tools/xtask/tests/verify/rules/sizes.rs`](../../../../tools/xtask/tests/verify/rules/sizes.rs), replays the four lints of the stage on a recorded crate. A folder's size is the Rust files directly in it: a folder inside it and a file of another kind are not counted.

@@ -4,10 +4,10 @@
 # under, which is the tree's less the licence that only the tree's own crates bring.
 # Its hubs follow, each as `cargo xtask gen` left it, and each crate's source cut to its first doc line.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[{"name":"libc","kind":null,"rename":null,"target":null}],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[{"name":"libc","kind":null,"rename":null,"target":null}],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":"dev","rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
-[banned] crates/mechanisms/fold/Cargo.toml:16: `libc` 0.2.191 fails `deny.toml`: crate 'libc = 0.2.191' is explicitly banned: `libc` (banned here); `a stand-in ban, with no wrapper` (reason). — fix: Run `cargo deny --offline check licenses bans sources` to read its whole report, and follow its advice.
-=== cargo deny --offline --format json check licenses bans sources: exit 2
+[banned] crates/mechanisms/fold/Cargo.toml:16: `libc` 0.2.191 fails `deny.toml`: crate 'libc = 0.2.191' is explicitly banned: `libc` (banned here); `a stand-in ban, with no wrapper` (reason). — fix: Run `cargo deny --offline --config deny.toml check licenses bans sources` to read its whole report, and follow its advice.
+=== cargo deny --offline --format json --config deny.toml check licenses bans sources: exit 2
 {"fields":{"code":"banned","graphs":[{"Krate":{"name":"libc","version":"0.2.191"},"parents":[{"Krate":{"name":"importa-fold","version":"0.1.0"}}]}],"labels":[{"column":16,"line":40,"message":"banned here","span":"libc"},{"column":33,"line":40,"message":"reason","span":"a stand-in ban, with no wrapper"}],"message":"crate 'libc = 0.2.191' is explicitly banned","severity":"error"},"type":"diagnostic"}
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":50,"line":43,"message":"unmatched wrapper","span":"importa-parse-ruff"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":47,"line":44,"message":"unmatched wrapper","span":"importa-parse-ruff"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
@@ -110,8 +110,8 @@ unused_dependencies = "deny"
 === deny.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The workspace's dependency policy, which cargo-deny holds. The stage `deny`
-# of `cargo xtask verify` runs `cargo deny --offline check licenses bans
-# sources`, which needs no network.
+# of `cargo xtask verify` runs `cargo deny --offline --config deny.toml check
+# licenses bans sources`, which needs no network.
 
 [graph]
 # Every feature of every workspace crate, so that no optional dependency

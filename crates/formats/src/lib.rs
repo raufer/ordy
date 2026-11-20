@@ -35,3 +35,12 @@ pub use output::{
     Refusal, Tree, TreeEntry, TreeOption, description_schema, generated, output_schema, plain,
     registry,
 };
+
+#[cfg(test)]
+mod planted {
+    /// Planted by the smoke of the check: this test fails.
+    #[test]
+    fn the_smoke_of_the_check_plants_a_test_that_fails() {
+        assert_eq!(env!("CARGO_PKG_NAME"), "planted");
+    }
+}

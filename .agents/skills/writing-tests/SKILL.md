@@ -94,7 +94,9 @@ The same holds for a golden that differs. Read the difference first: a golden is
 
 A test that must go, or must assert less, goes in the open: its commit carries `Test-Change: <path>::<test> <reason>`, which names the one test and says why.
 
-Held by `TEST-016`, for a test of Rust that a change removes, renames, skips or loosens with no such trailer, as far as a reader of syntax sees: [`tools/xtask/src/known/facts.rs`](../../../tools/xtask/src/known/facts.rs) says what it reads, and what it does not. Held by the stage `pytest`, for a Python test that a run skips, deselects or expects to fail. Nothing holds an assertion that is made weaker while the count of assertions stays.
+Held by `TEST-016`, for a test of Rust that a change removes, renames, skips or loosens with no such trailer, as far as a reader of syntax sees: [`tools/xtask/src/known/facts.rs`](../../../tools/xtask/src/known/facts.rs) says what it reads, and what it does not. `a_test_removed_without_a_trailer_is_test_016`, `a_renamed_test_is_a_removal`, `a_test_marked_to_be_skipped_is_test_016` and `a_test_with_an_assertion_removed_is_test_016`, in [`tools/xtask/tests/verify/weakened.rs`](../../../tools/xtask/tests/verify/weakened.rs), prove it.
+
+Held by the stage `pytest`, for a Python test that a run skips, deselects or expects to fail: `a_run_that_left_a_test_out_is_a_finding_at_the_project`, in [`tools/xtask/src/stages/python/tests/suite.rs`](../../../tools/xtask/src/stages/python/tests/suite.rs). Nothing holds an assertion that is made weaker while the count of assertions stays.
 
 ## Running tests
 

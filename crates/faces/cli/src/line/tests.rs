@@ -162,6 +162,36 @@ fn first_words_that_spell_no_path_are_refused_unknown_command() {
     );
 }
 
+/// The `command` of a line that names no leaf holds the words as they were given, white space and all.
+///
+/// Scenario: on a tree whose one leaf is `describe`, a line whose one word is `foo` and three spaces, and a line whose one word is a space, are read; then the empty line, on a tree that has no leaf to describe it.
+///
+/// Expected behavior:
+/// - the first is refused with `command` `importa foo` and the three spaces, the same word that `details.command` holds;
+/// - the second with `command` `importa`, a space, and the word, which is a space;
+/// - the third, where no word was read, with `command` `importa` alone, and no space after it.
+#[test]
+fn the_command_of_a_line_that_names_no_leaf_holds_the_words_as_they_were_given() {
+    let tree = stand_in(&["describe"]);
+    let told = |read: &Read<'_>| refused(read).map(|(command, _, details, _)| (command, details));
+
+    assert_eq!(
+        told(&read(&tree, &["foo   ".to_owned()])),
+        Some((
+            "importa foo   ".to_owned(),
+            r#"{"command":"foo   "}"#.to_owned()
+        ))
+    );
+    assert_eq!(
+        told(&read(&tree, &[" ".to_owned()])),
+        Some(("importa  ".to_owned(), r#"{"command":" "}"#.to_owned()))
+    );
+    assert_eq!(
+        told(&read(&stand_in(&["graph"]), &[])),
+        Some(("importa".to_owned(), r#"{"command":""}"#.to_owned()))
+    );
+}
+
 /// An option that no command takes is refused `unknown_option`, after the path is found.
 ///
 /// Scenario: on a tree with the leaves `describe` and `graph`, the lines `graph --nope a`, `--nope`, `graph -h` and `nope --nope` are read.

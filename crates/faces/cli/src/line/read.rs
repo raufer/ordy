@@ -84,8 +84,13 @@ pub(crate) fn read<'t>(tree: &'t Tree, words: &[String]) -> Read<'t> {
             .map(|word| word.as_str())
             .collect();
         let called = echo(&called.join(" "));
+        let command = if called.is_empty() {
+            PROGRAM.to_owned()
+        } else {
+            format!("{PROGRAM} {called}")
+        };
         return Read::Refused {
-            command: format!("{PROGRAM} {called}").trim_end().to_owned(),
+            command,
             refusal: Refusal::unknown_command(&called),
             next_actions: tree.near(&called),
             human,

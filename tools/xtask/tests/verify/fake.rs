@@ -215,6 +215,9 @@ impl Fake {
             .answering("git merge-base", exits(0, "0123456789abcdef0123\n"))
             .answering("git diff --name-status", exits(0, tracked))
             .answering("git ls-files", exits(0, untracked))
+            // The listing of every tracked path is not that of the untracked
+            // files: it names no path, until a test gives it some.
+            .answering("git ls-files -z --cached", exits(0, ""))
     }
 
     /// The same machine, on which nothing under `folder` can be written.

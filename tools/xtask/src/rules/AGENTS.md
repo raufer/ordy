@@ -1,5 +1,5 @@
 Holds the sizes and the names of a crate's files and folders, each crate's inheritance of the workspace's lints, and a test's time allowance.
-A folder of `xtask`: the stages `sizes` and `inheritance`, and the allowance that the stage `nextest` applies.
+A folder of `xtask`: the stages `sizes`, `inheritance` and `tracked`, and the allowance that the stage `nextest` applies.
 
 ## Rules
 
@@ -9,6 +9,8 @@ A folder of `xtask`: the stages `sizes` and `inheritance`, and the allowance tha
 - **A crate's own `lints` inherit the workspace's,** so that no crate escapes them (`LINTS-001`); a manifest with no `lints` is cargo's `missing_lints_inheritance`, and one that cannot be read is cargo's to refuse. Held by the tests of `inherit.rs`, and by `../../tests/verify/rules/inheritance.rs` for a manifest that cannot be read.
 - **A test runs 4 seconds at most, and is timed again alone before it is a finding,** so that a busy machine fails none (`TEST-027`). A run with no test past 4 seconds starts no second program. Held by the tests of `time.rs`, and by `../../tests/verify/rules/time.rs` for what the stage starts.
 - **The two stages read names, line counts and manifests of the crates that the change affects, and never syntax,** so that they cost a listing. Each lint has a stand-in recorded under `../../tests/verify/cases/rules/`, replayed by `../../tests/verify/rules/`.
+- **Git ignores no tracked file, by the tree's own `.gitignore` files alone,** so that each tool reads what the others read (`TREE-001`). Held by `../../tests/verify/rules/tracked.rs`.
+- **No part of a tracked path opens with `-`,** so that no program takes a name for an option (`TREE-002`). Held by the tests of `tracked.rs`, and by `../../tests/verify/rules/tracked.rs` for the whole tree, judged on any change.
 
 ## Commands
 

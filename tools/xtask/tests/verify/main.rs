@@ -44,6 +44,9 @@
 //!   under `cases/python/` and replayed in `python.rs`; a test file kept out
 //!   of a run, in `python/hidden.rs`; a tool taken off the member's
 //!   configuration or its lock, in `python/pinned.rs`;
+//! - a lint of the tracked files (`TREE-001`, `TREE-002`): a branch of a
+//!   scratch repository, recorded under `cases/rules/` beside a control,
+//!   and replayed in `rules/tracked.rs`.
 //! - a lint on the hubs (`GUIDE-001` to `GUIDE-003`, `GUIDE-009`): a stand-in
 //!   workspace with its hubs and one plant, recorded under `cases/guides/`,
 //!   and its finding in `guides/`; what the stage does around its judgments, in

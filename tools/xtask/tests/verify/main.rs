@@ -16,7 +16,8 @@
 //!   narrower choice of tests misses, in `cases/selection/`, replayed in
 //!   `selection.rs`;
 //! - a variable that tells a test to rewrite what it compares with: an
-//!   environment that sets it, in `rewrite.rs`;
+//!   environment that sets it, in `rewrite.rs`, and a cargo configuration
+//!   that sets it, recorded under `cases/rewrite/`;
 //! - the known findings and the trailers: a scratch repository's branch, in
 //!   `cases/known/`, beside a control, replayed by `known.rs` and
 //!   `weakened.rs`.

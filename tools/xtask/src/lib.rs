@@ -126,7 +126,7 @@ pub fn verify(
     if render::notes(&report.notes, &context.change, took, err).is_err() {
         return Exit::ToolFailed;
     }
-    if let Some(note) = rewrite::note(stages, &report.notes, system)
+    if let Some(note) = rewrite::note(stages, &report.notes, context, system)
         && writeln!(err, "note: {note}").is_err()
     {
         return Exit::ToolFailed;

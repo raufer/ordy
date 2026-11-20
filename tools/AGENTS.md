@@ -9,7 +9,7 @@ A member outside the rows: `xtask` depends on nothing of the workspace, and noth
 - **On a laptop `verify` runs what the change affects and no more, and `verify --all` is for the run that must judge everything,** so that a change is judged in seconds; CI runs the rest. A changed file affects the crate it belongs to, and every test of that crate runs, the unit tests, the integration tests and the doc tests, so that no edit passes with its own tests unrun; a file of the workspace's build affects every crate, and a file of no crate none. `--all` runs every stage over the whole workspace, the change still measured against its base. `xtask/src/affected.rs` states what a changed file affects of the crates, and each stage's file when it runs. Held by `changes.rs` and `selection.rs` of `xtask/tests/verify/`.
 - **The crates that depend on a changed one are CI's,** for the reason `xtask/src/stages/mod.rs` gives.
 - **A stage that did not run says so, with why, in its note,** so that a skipped stage is never taken for a passed one; a stage that ran adds what it chose and why, where it chose. `xtask/src/changed.rs` says the base, and what runs outside git.
-- **A stage only decides, and `verify` alone prints and exits,** so that every stage is tested on a fake machine. `verify` rewrites no file: what it writes lives under cargo's target directory. The stages that run tests start their programs without each variable of `xtask/src/rewrite.rs`, a variable that tells a test to write its goldens again, and when one was set and tests ran, the last note says so: held by `rewrite.rs` of `xtask/tests/verify/` and the tests of `xtask/src/system.rs`.
+- **A stage only decides, and `verify` alone prints and exits,** so that every stage is tested on a fake machine. `verify` rewrites no file: what it writes lives under cargo's target directory. The stages that run tests start their programs without each variable of `xtask/src/rewrite.rs`, a variable that tells a test to write its goldens again, and when one was set and tests ran, the last note says so. The tree's cargo configuration sets none of them: an entry for one under `[env]` of `.cargo/config.toml`, of `.cargo/config` or of a file that either includes is `[rewrite]`, at its line, and no test is started. Not judged: a `runner` in the tree's cargo configuration can still set such a variable, and so can a test's own code; the configuration that cargo reads outside the tree is the caller's, like the shell. Held by `rewrite.rs` of `xtask/tests/verify/` and the tests of `xtask/src/rewrite.rs` and `xtask/src/system.rs`.
 - **Every stage is reached from `stages::standard`, and from nowhere else,** so that one list is what `verify` runs.
 - **A stage reaches programs, files and the clock only through the one `System` value,** so that no test of the crate starts a program, touches a file or reads the time. Held by the fake of `xtask/tests/verify/` and `clippy::disallowed_methods`.
 - **The workspace's lints are set once, in `[workspace.lints]` of the root `Cargo.toml`, and each is denied,** so that `cargo clippy` alone gives `verify`'s verdict. Every crate inherits them: `cargo::missing_lints_inheritance` refuses a manifest with no `[lints]`.
@@ -21,8 +21,8 @@ A member outside the rows: `xtask` depends on nothing of the workspace, and noth
 - **A message says what happened, and its fix what to do, each in full sentences with identifiers in backticks,** so that a finding needs nothing beside it. No "please", "sorry", "illegal", "bad", "soon", "new" or "currently".
 - **The known findings only shrink,** so that a finding let stand is seen until it is fixed: a finding in `known.toml` is not reported; a stale entry is `[known]`, and an added entry or a raised `size` is `KNOWN-001` until a commit's trailer names that entry and says why. A lint is listed only when a stage of `PRODUCERS` in `xtask/src/known/list.rs` produces it, as only its entries can be found stale; a table of any other lint is `[known]`. Held by `xtask/tests/verify/known.rs`.
 - **A test removed, skipped or loosened is `TEST-016` until a commit's trailer names that test and says why,** so that coverage never falls in silence; a rename is a removal, and a `mod` line removed or put under a skip takes the tests of its file with it. `xtask/src/known/facts.rs` says what a test, an oracle and a skip are, and what a reader of syntax does not see. Held by `xtask/tests/verify/weakened.rs`.
-- **ast-grep reads a copy of each text and never a file of the tree, under the tool's own configuration, and every copy given owes an answer,** so that nothing a change puts in the tree makes the reader pass over a test: no comment, no configuration, no file's name or size. A file with no answer is a failed tool. Held by `xtask/tests/verify/known/reader.rs` and the `reader-` cases.
-- **A trailer names the one entry or the one test it admits, and git's own parser reads it from the commits of the change,** so that nothing is admitted by a line that only looks like one; a trailer with no reason admits nothing. No trailer admits a suppression in code. Held by `xtask/tests/verify/known.rs` and `weakened.rs`.
+- **ast-grep reads a copy of each text and never a file of the tree, under the tool's own configuration, and every copy given owes an answer,** so that nothing a change puts in the tree makes the reader pass over a test; a file with no answer is a failed tool. Held by `xtask/tests/verify/known/reader.rs` and the `reader-` cases.
+- **A trailer names the one entry or the one test it admits, and git's own parser reads it from the commits of the change,** so that nothing is admitted by a line that only looks like one. No trailer admits a suppression in code. Held by `xtask/tests/verify/known.rs` and `weakened.rs`.
 
 ## Map
 
@@ -45,7 +45,7 @@ Owns:
 - **generator**: a crate's example that writes files the repository commits, one entry of `GENERATORS`.
 - **generated file**: what a generator writes, never edited by hand.
 - **known finding**: a finding that `known.toml` records with its reason; `verify` does not report it.
-- **entry**: one row of `known.toml`: a lint, a key, a reason, and a size for a lint of sizes.
+- **entry**: one row of `known.toml`: a lint, a key and a reason.
 - **trailer**: a `Key: value` line in the last paragraph of a commit's message, as git reads it.
 - **oracle**: what a test asserts with: an assertion, an expected panic, or its message.
 - **skip**: an attribute that keeps a test from running or from being compiled, known by its text.
@@ -69,8 +69,8 @@ cargo xtask doctor  # every pinned tool against the version in use
 cargo nextest run -p xtask  # this crate's tests alone
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
 cargo xtask verify --all --base main  # every stage over the whole workspace, the change still measured against the commit
-git commit -m '<subject>' -m 'Known-Finding: <LINT> "<key>" <reason>'  # admits one entry; KNOWN-001's fix prints it
-git commit -m '<subject>' -m 'Test-Change: <path>::<test> <reason>'  # answers for one test; TEST-016's fix prints it
+git commit -m '<subject>' -m 'Known-Finding: <LINT> "<key>" <reason>'  # admits one entry
+git commit -m '<subject>' -m 'Test-Change: <path>::<test> <reason>'  # answers for one test
 ```
 
 ## Pointers

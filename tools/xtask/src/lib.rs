@@ -39,6 +39,7 @@ pub mod rewrite;
 pub mod stage;
 pub mod stages;
 pub mod system;
+pub mod upstream;
 
 use std::io::Write;
 

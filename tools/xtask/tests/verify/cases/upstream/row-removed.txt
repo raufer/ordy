@@ -1,0 +1,163 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A row removed while its copy holds its test: the row of `test_finds_descendants` leaves the ledger.
+=== case row-removed: `cargo xtask verify --fast --base main` exited 1
+
+=== verify
+[UPSTREAM-001] upstream/grimp/tests/test_graph.py:12: The change removes the row of the upstream test function `test_finds_descendants` from `upstream/ledger.toml`, and the copy still holds the test. — fix: Restore the row under `[grimp."tests/test_graph.py"]`, in the state it had; a row is removed only once its copy no longer holds its test.
+
+=== $ git rev-parse --show-toplevel
+exit 0
+/r
+
+=== $ git rev-parse --verify --quiet main^{commit}
+exit 0
+be8bcbf81b1d96580e704a7b5929f8a4355c7dde
+
+=== $ git merge-base be8bcbf81b1d96580e704a7b5929f8a4355c7dde HEAD
+exit 0
+be8bcbf81b1d96580e704a7b5929f8a4355c7dde
+
+=== $ git diff --name-status -z --no-renames --relative be8bcbf81b1d96580e704a7b5929f8a4355c7dde
+exit 0
+M\0upstream/ledger.toml\0
+=== $ git ls-files -z --others --exclude-standard
+exit 0
+
+=== $ ast-grep scan --config /r/target/xtask/upstream/sgconfig.yml --inline-rules id: python-file\nlanguage: Python\nrule:\n  kind: module\n---\nid: python-def\nlanguage: Python\nrule:\n  kind: function_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-class\nlanguage: Python\nrule:\n  kind: class_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: rust-file\nlanguage: Rust\nrule:\n  kind: source_file\n---\nid: rust-test\nlanguage: Rust\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    regex: ^#\[([A-Za-z0-9_]+::)*test(\((?s:.*)\))?\]$\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: body\n    kind: declaration_list\n  all:\n    - has:\n        field: name\n        pattern: $NAME\n --json=stream -- /r/target/xtask/upstream/upstream/grimp/tests/test_graph.py /r/target/xtask/upstream/upstream/import-linter/tests/unit/test_contracts.py
+exit 0
+{"file":"/r/target/xtask/upstream/upstream/grimp/tests/test_graph.py","metaVariables":{"single":{"NAME":{"text":"TestLayers"}}},"range":{"byteOffset":{"end":495,"start":239},"start":{"line":15}},"ruleId":"python-class"}
+{"file":"/r/target/xtask/upstream/upstream/grimp/tests/test_graph.py","metaVariables":{"single":{"NAME":{"text":"TestOnDisk"}}},"range":{"byteOffset":{"end":621,"start":588},"start":{"line":33}},"ruleId":"python-class"}
+{"file":"/r/target/xtask/upstream/upstream/grimp/tests/test_graph.py","metaVariables":{"single":{"NAME":{"text":"_Base"}}},"range":{"byteOffset":{"end":585,"start":498},"start":{"line":27}},"ruleId":"python-class"}
+{"file":"/r/target/xtask/upstream/upstream/grimp/tests/test_graph.py","metaVariables":{"single":{"NAME":{"text":"helper"}}},"range":{"byteOffset":{"end":495,"start":458},"start":{"line":23}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/upstream/upstream/grimp/tests/test_graph.py","metaVariables":{"single":{"NAME":{"text":"test_finds_descendants"}}},"range":{"byteOffset":{"end":236,"start":185},"start":{"line":11}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/upstream/upstream/grimp/tests/test_graph.py","metaVariables":{"single":{"NAME":{"text":"test_finds_the_shortest_chain"}}},"range":{"byteOffset":{"end":137,"start":16},"start":{"line":3}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/upstream/upstream/grimp/tests/test_graph.py","metaVariables":{"single":{"NAME":{"text":"test_layers_are_broken"}}},"range":{"byteOffset":{"end":452,"start":372},"start":{"line":20}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/upstream/upstream/grimp/tests/test_graph.py","metaVariables":{"single":{"NAME":{"text":"test_layers_are_kept"}}},"range":{"byteOffset":{"end":312,"start":261},"start":{"line":16}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/upstream/upstream/grimp/tests/test_graph.py","metaVariables":{"single":{"NAME":{"text":"test_nested_helper"}}},"range":{"byteOffset":{"end":99,"start":57},"start":{"line":4}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/upstream/upstream/grimp/tests/test_graph.py","metaVariables":{"single":{"NAME":{"text":"test_reads_a_file"}}},"range":{"byteOffset":{"end":585,"start":537},"start":{"line":29}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/upstream/upstream/grimp/tests/test_graph.py","range":{"byteOffset":{"end":622,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"/r/target/xtask/upstream/upstream/import-linter/tests/unit/test_contracts.py","metaVariables":{"single":{"NAME":{"text":"test_a_forbidden_import_is_reported"}}},"range":{"byteOffset":{"end":58,"start":0},"start":{"line":0}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/upstream/upstream/import-linter/tests/unit/test_contracts.py","metaVariables":{"single":{"NAME":{"text":"test_an_independent_package_is_kept"}}},"range":{"byteOffset":{"end":119,"start":61},"start":{"line":4}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/upstream/upstream/import-linter/tests/unit/test_contracts.py","range":{"byteOffset":{"end":120,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+
+=== $ git rev-parse --verify --quiet be8bcbf81b1d^{commit}
+exit 0
+be8bcbf81b1d96580e704a7b5929f8a4355c7dde
+
+=== $ git ls-tree -z --name-only be8bcbf81b1d -- upstream/ledger.toml
+exit 0
+upstream/ledger.toml\0
+=== $ git show be8bcbf81b1d:./upstream/ledger.toml
+exit 0
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A stand-in ledger.
+
+[grimp."tests/test_graph.py"]
+test_finds_the_shortest_chain = { state = "covered", path = "tools/xtask/src/finding.rs", test = "tests::a_finding_exits_one" }
+test_finds_descendants = { state = "not yet covered" }
+"TestLayers::test_layers_are_kept" = { state = "does not apply", reason = "It measures upstream's speed." }
+"TestLayers::test_layers_are_broken" = { state = "not yet covered" }
+"_Base::test_reads_a_file" = { state = "not yet covered" }
+
+[import-linter."tests/unit/test_contracts.py"]
+test_a_forbidden_import_is_reported = { state = "not yet covered" }
+test_an_independent_package_is_kept = { state = "not yet covered" }
+
+=== $ ast-grep scan --config /r/target/xtask/upstream/sgconfig.yml --inline-rules id: python-file\nlanguage: Python\nrule:\n  kind: module\n---\nid: python-def\nlanguage: Python\nrule:\n  kind: function_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-class\nlanguage: Python\nrule:\n  kind: class_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: rust-file\nlanguage: Rust\nrule:\n  kind: source_file\n---\nid: rust-test\nlanguage: Rust\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    regex: ^#\[([A-Za-z0-9_]+::)*test(\((?s:.*)\))?\]$\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: body\n    kind: declaration_list\n  all:\n    - has:\n        field: name\n        pattern: $NAME\n --json=stream -- /r/target/xtask/upstream/tools/xtask/src/finding.rs
+exit 0
+{"file":"/r/target/xtask/upstream/tools/xtask/src/finding.rs","metaVariables":{"single":{"NAME":{"text":"a_failed_tool_alone_exits_two"}}},"range":{"byteOffset":{"end":7781,"start":7586},"start":{"line":253}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/upstream/tools/xtask/src/finding.rs","metaVariables":{"single":{"NAME":{"text":"a_finding_exits_one"}}},"range":{"byteOffset":{"end":7568,"start":7376},"start":{"line":245}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/upstream/tools/xtask/src/finding.rs","metaVariables":{"single":{"NAME":{"text":"a_finding_outranks_a_failed_tool"}}},"range":{"byteOffset":{"end":8092,"start":7799},"start":{"line":261}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/upstream/tools/xtask/src/finding.rs","metaVariables":{"single":{"NAME":{"text":"a_finding_prints_in_the_one_format"}}},"range":{"byteOffset":{"end":6789,"start":6520},"start":{"line":215}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/upstream/tools/xtask/src/finding.rs","metaVariables":{"single":{"NAME":{"text":"a_line_of_zero_is_shown_as_the_first_line"}}},"range":{"byteOffset":{"end":6974,"start":6807},"start":{"line":225}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/upstream/tools/xtask/src/finding.rs","metaVariables":{"single":{"NAME":{"text":"a_path_under_the_root_is_shown_from_the_root"}}},"range":{"byteOffset":{"end":9112,"start":8805},"start":{"line":291}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/upstream/tools/xtask/src/finding.rs","metaVariables":{"single":{"NAME":{"text":"a_sentence_gains_a_capital_and_a_full_stop_and_loses_line_breaks"}}},"range":{"byteOffset":{"end":8787,"start":8444},"start":{"line":280}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/upstream/tools/xtask/src/finding.rs","metaVariables":{"single":{"NAME":{"text":"a_tool_failure_prints_on_one_line_with_its_fix"}}},"range":{"byteOffset":{"end":7199,"start":6992},"start":{"line":231}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/upstream/tools/xtask/src/finding.rs","metaVariables":{"single":{"NAME":{"text":"an_empty_outcome_is_clean"}}},"range":{"byteOffset":{"end":7358,"start":7217},"start":{"line":239}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/upstream/tools/xtask/src/finding.rs","metaVariables":{"single":{"NAME":{"text":"settling_sorts_by_path_and_drops_repeats"}}},"range":{"byteOffset":{"end":8426,"start":8110},"start":{"line":270}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/upstream/tools/xtask/src/finding.rs","metaVariables":{"single":{"NAME":{"text":"tests"}}},"range":{"byteOffset":{"end":9114,"start":6151},"start":{"line":202}},"ruleId":"rust-scope"}
+{"file":"/r/target/xtask/upstream/tools/xtask/src/finding.rs","range":{"byteOffset":{"end":9115,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+
+=== /r/upstream/grimp/PIN.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A stand-in pin.
+repository = "https://example.org/grimp"
+tag = "v1.0"
+commit = "0123456789abcdef0123456789abcdef01234567"
+
+[[omitted]]
+path = "tests/assets/large.json"
+bytes = 7
+sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+=== /r/upstream/import-linter/PIN.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A stand-in pin.
+repository = "https://example.org/import-linter"
+tag = "v2.0"
+commit = "0123456789abcdef0123456789abcdef01234567"
+
+=== /r/upstream/ledger.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A stand-in ledger.
+
+[grimp."tests/test_graph.py"]
+test_finds_the_shortest_chain = { state = "covered", path = "tools/xtask/src/finding.rs", test = "tests::a_finding_exits_one" }
+"TestLayers::test_layers_are_kept" = { state = "does not apply", reason = "It measures upstream's speed." }
+"TestLayers::test_layers_are_broken" = { state = "not yet covered" }
+"_Base::test_reads_a_file" = { state = "not yet covered" }
+
+[import-linter."tests/unit/test_contracts.py"]
+test_a_forbidden_import_is_reported = { state = "not yet covered" }
+test_an_independent_package_is_kept = { state = "not yet covered" }
+
+=== /r/upstream/grimp/tests/test_graph.py
+import pytest
+
+
+def test_finds_the_shortest_chain():
+    def test_nested_helper():
+        return 1
+
+    assert test_nested_helper() == 1
+
+
+@pytest.mark.parametrize("depth", [1, 2, 3])
+def test_finds_descendants(depth):
+    assert depth
+
+
+class TestLayers:
+    def test_layers_are_kept(self):
+        assert True
+
+    @pytest.mark.parametrize("closed", [True, False])
+    def test_layers_are_broken(self, closed):
+        assert closed in (True, False)
+
+    def helper(self):
+        return None
+
+
+class _Base:
+    # ast-grep-ignore
+    def test_reads_a_file(self):
+        assert True
+
+
+class TestOnDisk(_Base):
+    pass
+
+=== /r/upstream/import-linter/tests/unit/test_contracts.py
+def test_a_forbidden_import_is_reported():
+    assert True
+
+
+def test_an_independent_package_is_kept():
+    assert True
+
+=== /r/tools/xtask/src/finding.rs
+(cut by the recorder: a file outside `upstream/`, whose text the tool only hands to ast-grep)
+
+=== end
+

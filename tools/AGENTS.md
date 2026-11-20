@@ -22,6 +22,7 @@ A member outside the rows: `xtask` depends on nothing of the workspace, and noth
 - **The map lint judges a crate by its folder and the dependencies its manifest declares, never by its source,** so that what may depend on what is a fact of the manifests. `xtask/src/map/mod.rs` states what it reads and each id, `MAP-001` to `MAP-005`, `MAP-007` and `MAP-012`. Held by `xtask/tests/verify/map.rs`.
 - **A map with a fault is a `[map]` finding, and no crate is judged by it,** so that a mistyped key never passes as no key. Held by the tests of `xtask/src/map/read.rs`, and by `xtask/tests/verify/map_stage.rs` for the crates left unjudged.
 - **The dependencies meet `deny.toml`,** so that a licence, a source or a second way to a supplier's crate never enters in silence: the stage `deny` runs cargo-deny's licences, sources and bans offline, where a supplier's crate is one line of `[bans] deny`, wrapped by its one crate (`MAP-006`). Held by `xtask/tests/verify/dependencies.rs`.
+- **The ledger of `upstream/` accounts for every test function of the copies, and its rows not yet covered never rise without a moved pin,** so that parity with the two libraries is never lost in silence: `UPSTREAM-001` holds each row to a test function of its copy, a covered row to a test of this repository, each copy to its pin, and both to the base of the change. `xtask/src/upstream/mod.rs` says what it holds; ast-grep reads a copy of each text under the tool's own configuration, and a file with no answer is a failed tool. Held by `xtask/tests/verify/upstream.rs`.
 
 ## Map
 
@@ -45,6 +46,8 @@ Owns:
 - **generated file**: what a generator writes, never edited by hand.
 - **map**: `crates/map.toml`, which says what each row, context and layer of the workspace may depend on.
 
+Reads from [`../upstream/AGENTS.md`](../upstream/AGENTS.md): copy, ledger, row, and the pin of a copy.
+
 Translates at: each file under `xtask/src/stages/`, and `xtask/src/gen/report.rs`, where a tool's own report becomes findings; `xtask/src/map/workspace.rs`, where cargo's description of the workspace becomes its members.
 
 Never says: door, for `verify`; rule, for a lint; check, for a stage; debt, for a finding that is let stand; budget, for an allowance; error, for a finding; gate, for a stage.
@@ -65,6 +68,7 @@ cargo nextest run -p xtask  # this crate's tests alone
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
 cargo xtask verify --all --base main  # every stage over the whole workspace, the change still measured against the commit
 cargo nextest run -p xtask -E 'test(/^(map|map_places|map_stage|dependencies)::/)'  # the recorded cases of the map and of the dependencies
+cargo nextest run -p xtask -E 'test(/^upstream::/)'  # the upstream lint: its tests and its recorded cases
 ```
 
 ## Pointers

@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# What ast-grep printed, under the reader's rules, for one Python and one Rust sample, each match cut to the fields the reader reads and the matches sorted: the two files, then the scan.
+=== test_sample.py
+import pytest
+
+
+def test_plain():
+    def test_nested():
+        pass
+
+    assert True
+
+
+@pytest.mark.parametrize("depth", [1, 2])
+def test_parametrised(depth):
+    assert depth
+
+
+async def test_awaited():
+    pass
+
+
+class TestLayers:
+    def test_kept(self):
+        def test_local():
+            pass
+
+    @pytest.mark.parametrize("closed", [True])
+    def test_broken(self, closed):
+        pass
+
+    class TestDeep:
+        def test_deeper(self):
+            pass
+
+    def helper(self):
+        pass
+
+
+class _Base:
+    def test_inherited(self):
+        pass
+
+
+if True:
+
+    def test_conditional():
+        pass
+
+
+def test_plain():
+    pass
+
+
+def tested_elsewhere():
+    pass
+
+=== sample.rs
+// A sample: tests at the top, in a `mod`, and in a `mod` within it.
+
+#[test]
+fn at_the_top() {}
+
+fn a_helper() {}
+
+mod tests {
+    /// A test under a comment and two attributes.
+    #[test]
+    #[should_panic]
+    fn holds() {}
+
+    #[tokio::test]
+    async fn waits() {}
+
+    #[cfg(test)]
+    fn not_a_test() {}
+
+    mod deep {
+        #[test]
+        fn deeper() {}
+    }
+}
+
+=== $ ast-grep scan --config <the tool's own> --inline-rules <RULES> --json=stream -- test_sample.py sample.rs
+exit 0
+{"file":"sample.rs","metaVariables":{"single":{"NAME":{"text":"at_the_top"}}},"range":{"byteOffset":{"end":96,"start":78},"start":{"line":3}},"ruleId":"rust-test"}
+{"file":"sample.rs","metaVariables":{"single":{"NAME":{"text":"deep"}}},"range":{"byteOffset":{"end":374,"start":319},"start":{"line":19}},"ruleId":"rust-scope"}
+{"file":"sample.rs","metaVariables":{"single":{"NAME":{"text":"deeper"}}},"range":{"byteOffset":{"end":368,"start":354},"start":{"line":21}},"ruleId":"rust-test"}
+{"file":"sample.rs","metaVariables":{"single":{"NAME":{"text":"holds"}}},"range":{"byteOffset":{"end":228,"start":215},"start":{"line":11}},"ruleId":"rust-test"}
+{"file":"sample.rs","metaVariables":{"single":{"NAME":{"text":"tests"}}},"range":{"byteOffset":{"end":376,"start":116},"start":{"line":7}},"ruleId":"rust-scope"}
+{"file":"sample.rs","metaVariables":{"single":{"NAME":{"text":"waits"}}},"range":{"byteOffset":{"end":272,"start":253},"start":{"line":14}},"ruleId":"rust-test"}
+{"file":"sample.rs","range":{"byteOffset":{"end":377,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"TestDeep"}}},"range":{"byteOffset":{"end":467,"start":404},"start":{"line":28}},"ruleId":"python-class"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"TestLayers"}}},"range":{"byteOffset":{"end":503,"start":217},"start":{"line":19}},"ruleId":"python-class"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"_Base"}}},"range":{"byteOffset":{"end":561,"start":506},"start":{"line":36}},"ruleId":"python-class"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"helper"}}},"range":{"byteOffset":{"end":503,"start":473},"start":{"line":32}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_awaited"}}},"range":{"byteOffset":{"end":214,"start":180},"start":{"line":15}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_broken"}}},"range":{"byteOffset":{"end":398,"start":355},"start":{"line":25}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_conditional"}}},"range":{"byteOffset":{"end":614,"start":578},"start":{"line":43}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_deeper"}}},"range":{"byteOffset":{"end":467,"start":428},"start":{"line":29}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_inherited"}}},"range":{"byteOffset":{"end":561,"start":523},"start":{"line":37}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_kept"}}},"range":{"byteOffset":{"end":302,"start":239},"start":{"line":20}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_local"}}},"range":{"byteOffset":{"end":302,"start":268},"start":{"line":21}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_nested"}}},"range":{"byteOffset":{"end":69,"start":38},"start":{"line":4}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_parametrised"}}},"range":{"byteOffset":{"end":177,"start":131},"start":{"line":11}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_plain"}}},"range":{"byteOffset":{"end":643,"start":617},"start":{"line":47}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"test_plain"}}},"range":{"byteOffset":{"end":86,"start":16},"start":{"line":3}},"ruleId":"python-def"}
+{"file":"test_sample.py","metaVariables":{"single":{"NAME":{"text":"tested_elsewhere"}}},"range":{"byteOffset":{"end":678,"start":646},"start":{"line":51}},"ruleId":"python-def"}
+{"file":"test_sample.py","range":{"byteOffset":{"end":679,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+
+=== end

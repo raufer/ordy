@@ -1,0 +1,371 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! `UPSTREAM-001`, each of its judgments with a case that must fail, and two
+//! controls that pass. Each case under `cases/upstream/` was recorded on a
+//! scratch git repository whose `upstream/` is a small stand-in: a change to
+//! its working tree, run through `verify --fast` against `main`. A case holds
+//! what the run printed, what git and ast-grep answered it, and the files it
+//! read; the fake machine answers with them, and the run here must print
+//! what the real one printed. `cases/upstream/scan.txt` holds what ast-grep
+//! printed for two samples, which the reader is held to.
+//!
+//! What no recorded run reaches is in `upstream/stage.rs`, on the fake
+//! machine alone: what ast-grep is asked and given, a tool that fails, a
+//! repository with no base, and `verify --all`.
+
+mod stage;
+
+use xtask::finding::Exit;
+use xtask::upstream::reader::{self, Test};
+
+use crate::fake::{Fake, exits, heads, run};
+
+/// A recorded case: the fake machine that answers as the real one did, the
+/// arguments the run had, and what it printed.
+pub(crate) struct Recorded {
+    pub(crate) fake: Fake,
+    pub(crate) args: String,
+    pub(crate) printed: Vec<String>,
+}
+
+/// Reads a recorded case. A case is a licence line, a comment that says what
+/// it is, then sections, each `=== <title>`, a newline, its body exactly as
+/// the run met it, and a newline; `=== end` closes it. The title
+/// `$ <command line>` holds what a program answered, its exit on the body's
+/// first line, with each NUL written `\0` and each newline of the command
+/// line `\n`; a title that is a path is a file the run read, or one that the
+/// copy held.
+pub(crate) fn recorded(case: &str) -> Recorded {
+    let mut found = Recorded {
+        fake: Fake::clean(),
+        args: String::new(),
+        printed: Vec::new(),
+    };
+    let (_, sections) = case.split_once("=== ").unwrap_or_default();
+    for section in sections.split("\n=== ") {
+        let (title, body) = section.split_once('\n').unwrap_or((section, ""));
+        if let Some(header) = title.strip_prefix("case ") {
+            header
+                .split('`')
+                .nth(1)
+                .and_then(|line| line.strip_prefix("cargo xtask "))
+                .unwrap_or_default()
+                .clone_into(&mut found.args);
+        } else if title == "verify" {
+            found.printed = body.lines().map(str::to_owned).collect();
+        } else if let Some(command) = title.strip_prefix("$ ") {
+            let (code, stdout) = body.split_once('\n').unwrap_or((body, ""));
+            let code = code
+                .strip_prefix("exit ")
+                .and_then(|code| code.parse().ok());
+            found.fake = found.fake.answering(
+                &command.replace("\\n", "\n"),
+                exits(code.unwrap_or(0), &stdout.replace("\\0", "\0")),
+            );
+        } else if title != "end" {
+            found.fake = found.fake.with_file(title, body);
+        }
+    }
+    found
+}
+
+/// Runs a recorded case and holds it to what the real run printed, with the
+/// exit that earns; returns the start of each line.
+fn replayed(case: &str) -> Vec<String> {
+    let recorded = recorded(case);
+
+    let run = run(&recorded.args, &recorded.fake);
+
+    assert_eq!(run.out, recorded.printed);
+    let exit = if recorded.printed.is_empty() {
+        Exit::Clean
+    } else {
+        Exit::Findings
+    };
+    assert_eq!(run.exit, exit);
+    assert!(
+        recorded.fake.ran("ast-grep scan"),
+        "the stage read the copies"
+    );
+    heads(&run.out)
+}
+
+const NONE: [&str; 0] = [];
+
+/// A change that the lint admits prints nothing, and each kind of test
+/// function is counted rightly.
+///
+/// Scenario: the stand-in's copy of `grimp` holds a test at the top with a
+/// function inside it, a parametrised test, two tests in a class, one of
+/// them parametrised, and a test in a class that only another class
+/// inherits, under words that tell ast-grep to disregard it; the ledger
+/// holds one row for each of the five and none for the function inside the
+/// test, and one row is covered by a test of the tool. The change moves one
+/// row from `not yet covered` to `does not apply`.
+///
+/// Expected behavior:
+/// - the run prints nothing and exits clean, as the real one did: a row too
+///   many or too few would be a finding.
+#[test]
+fn a_change_that_the_lint_admits_prints_nothing() {
+    assert_eq!(replayed(include_str!("cases/upstream/control.txt")), NONE);
+}
+
+/// A pin that moves may bring a test, whose row is added not yet covered.
+///
+/// Scenario: the pin of `grimp` moves to another commit, the copy gains one
+/// test function, and the ledger gains its row, not yet covered.
+///
+/// Expected behavior:
+/// - the run prints nothing and exits clean, as the real one did.
+#[test]
+fn a_pin_that_moves_may_bring_a_test_whose_row_is_added() {
+    assert_eq!(replayed(include_str!("cases/upstream/pin-moved.txt")), NONE);
+}
+
+/// An upstream test function with no row is a finding at the test.
+///
+/// Scenario: the pin of `grimp` moves, the copy gains the test function
+/// `test_finds_the_longest_chain` at line 38 of its file, and the ledger is
+/// as it was.
+///
+/// Expected behavior:
+/// - one `UPSTREAM-001` finding, at line 38 of the copy's file.
+#[test]
+fn an_upstream_test_function_with_no_row_is_a_finding_at_the_test() {
+    assert_eq!(
+        replayed(include_str!("cases/upstream/test-without-row.txt")),
+        ["[UPSTREAM-001] upstream/grimp/tests/test_graph.py:38"]
+    );
+}
+
+/// A row for a test that the copy does not hold is a finding at the row.
+///
+/// Scenario: the ledger gains, at its lines 10 and 11, a row for a function
+/// inside a test, and a row that names an inherited test after the class
+/// that inherits it.
+///
+/// Expected behavior:
+/// - one `UPSTREAM-001` finding at each of the two rows: neither is a test
+///   function that the copy holds.
+#[test]
+fn a_row_for_a_test_that_the_copy_does_not_hold_is_a_finding_at_the_row() {
+    assert_eq!(
+        replayed(include_str!("cases/upstream/row-without-test.txt")),
+        [
+            "[UPSTREAM-001] upstream/ledger.toml:10",
+            "[UPSTREAM-001] upstream/ledger.toml:11",
+        ]
+    );
+}
+
+/// A row marked covered that names no test of the repository is a finding
+/// at the row.
+///
+/// Scenario: three rows are marked covered: one, at line 6, by a test that
+/// its file does not hold; one, at line 8, by a file that the repository
+/// does not hold; one, at line 12, by a file of a copy.
+///
+/// Expected behavior:
+/// - one `UPSTREAM-001` finding at each of the three rows;
+/// - the row that the stand-in covers by a test of the tool, at line 5, is
+///   none.
+#[test]
+fn a_row_marked_covered_that_names_no_test_is_a_finding_at_the_row() {
+    assert_eq!(
+        replayed(include_str!("cases/upstream/covered-names-no-test.txt")),
+        [
+            "[UPSTREAM-001] upstream/ledger.toml:6",
+            "[UPSTREAM-001] upstream/ledger.toml:8",
+            "[UPSTREAM-001] upstream/ledger.toml:12",
+        ]
+    );
+}
+
+/// A row gone back to `not yet covered` is a finding at the row.
+///
+/// Scenario: the row at line 5, covered at `main`, and the row at line 7,
+/// which did not apply at `main`, are both written `not yet covered`.
+///
+/// Expected behavior:
+/// - one `UPSTREAM-001` finding at each of the two rows.
+#[test]
+fn a_row_gone_back_to_not_yet_covered_is_a_finding_at_the_row() {
+    assert_eq!(
+        replayed(include_str!("cases/upstream/row-went-back.txt")),
+        [
+            "[UPSTREAM-001] upstream/ledger.toml:5",
+            "[UPSTREAM-001] upstream/ledger.toml:7",
+        ]
+    );
+}
+
+/// A row removed while its copy holds its test is a finding at the test.
+///
+/// Scenario: the row of `test_finds_descendants`, a parametrised test at
+/// line 12 of its file, leaves the ledger.
+///
+/// Expected behavior:
+/// - one `UPSTREAM-001` finding, at line 12 of the copy's file, which says
+///   that the change removes the row.
+#[test]
+fn a_row_removed_while_its_copy_holds_its_test_is_a_finding_at_the_test() {
+    let case = include_str!("cases/upstream/row-removed.txt");
+
+    assert_eq!(
+        replayed(case),
+        ["[UPSTREAM-001] upstream/grimp/tests/test_graph.py:12"]
+    );
+    assert!(recorded(case).printed[0].contains(
+        "The change removes the row of the upstream test function `test_finds_descendants`"
+    ));
+}
+
+/// A file of a copy changed without its pin is a finding at the file.
+///
+/// Scenario: a fixture of `grimp` is edited and the test file of
+/// `import-linter` is removed; neither pin moves.
+///
+/// Expected behavior:
+/// - one `UPSTREAM-001` finding at each of the two files;
+/// - one at each of the two rows of `import-linter`, at lines 12 and 13,
+///   which name tests that the copy no longer holds.
+#[test]
+fn a_file_of_a_copy_changed_without_its_pin_is_a_finding_at_the_file() {
+    assert_eq!(
+        replayed(include_str!("cases/upstream/copy-changed.txt")),
+        [
+            "[UPSTREAM-001] upstream/grimp/tests/assets/graph.json:1",
+            "[UPSTREAM-001] upstream/import-linter/tests/unit/test_contracts.py:1",
+            "[UPSTREAM-001] upstream/ledger.toml:12",
+            "[UPSTREAM-001] upstream/ledger.toml:13",
+        ]
+    );
+}
+
+/// A malformed pin is a finding at its faulty line, and a copy with no pin
+/// one at the pin's place.
+///
+/// Scenario: the pin of `grimp` states an abbreviated commit at line 5 and,
+/// at line 6, a key that a pin does not hold; the pin of `import-linter` is
+/// removed.
+///
+/// Expected behavior:
+/// - one `UPSTREAM-001` finding at each of the two lines of the first pin;
+/// - one at the first line of the pin that is gone.
+#[test]
+fn a_malformed_pin_is_a_finding_at_its_faulty_line() {
+    assert_eq!(
+        replayed(include_str!("cases/upstream/pin-malformed.txt")),
+        [
+            "[UPSTREAM-001] upstream/grimp/PIN.toml:5",
+            "[UPSTREAM-001] upstream/grimp/PIN.toml:6",
+            "[UPSTREAM-001] upstream/import-linter/PIN.toml:1",
+        ]
+    );
+}
+
+/// A copy that holds a file its pin leaves out is a finding at the pin's
+/// entry.
+///
+/// Scenario: the pin of `grimp` moves, and the copy gains the file that the
+/// pin's one entry of `omitted`, at line 7, leaves out.
+///
+/// Expected behavior:
+/// - one `UPSTREAM-001` finding, at line 7 of the pin.
+#[test]
+fn a_copy_that_holds_a_file_its_pin_leaves_out_is_a_finding_at_the_entry() {
+    assert_eq!(
+        replayed(include_str!("cases/upstream/omitted-held.txt")),
+        ["[UPSTREAM-001] upstream/grimp/PIN.toml:7"]
+    );
+}
+
+/// A row added as `not yet covered` without its pin is a finding at the row.
+///
+/// Scenario: the base holds no row for one test of `grimp`; the change adds
+/// it at line 5, not yet covered, and the pin of `grimp` stays.
+///
+/// Expected behavior:
+/// - one `UPSTREAM-001` finding, at line 5 of the ledger.
+#[test]
+fn a_row_added_as_not_yet_covered_without_its_pin_is_a_finding_at_the_row() {
+    assert_eq!(
+        replayed(include_str!("cases/upstream/row-added.txt")),
+        ["[UPSTREAM-001] upstream/ledger.toml:5"]
+    );
+}
+
+/// The tests that the reader gives for the recorded scan of a file; none
+/// when the scan did not answer for it.
+fn scanned(file: &str) -> Vec<(String, u32)> {
+    let case = include_str!("cases/upstream/scan.txt");
+    let (_, stream) = case.split_once("=== $ ast-grep scan").unwrap_or_default();
+    reader::read(stream)
+        .remove(file)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|Test { name, line }| (name, line))
+        .collect()
+}
+
+/// The reader counts each kind of Python test function rightly, from what
+/// ast-grep printed for a sample.
+///
+/// Scenario: the recorded scan of `test_sample.py`, which holds: a test at
+/// the top, defined at line 4 and again at line 48, with a function inside
+/// the first; a parametrised test; a test that is awaited; a class with a
+/// test that holds a function, a parametrised test, a class within it with a
+/// test, and a method that is no test; a class that only others would
+/// inherit, with a test; a test under an `if`; and a function whose name
+/// only opens with `test`.
+///
+/// Expected behavior:
+/// - nine tests, in the order of their lines, each named after its classes;
+/// - the test defined twice is one, at its last line;
+/// - neither function inside a function is a test, nor is the method
+///   `helper`.
+#[test]
+fn the_reader_counts_each_kind_of_python_test_function_rightly() {
+    let named = |name: &str, line: u32| (name.to_owned(), line);
+
+    assert_eq!(
+        scanned("test_sample.py"),
+        [
+            named("test_parametrised", 12),
+            named("test_awaited", 16),
+            named("TestLayers::test_kept", 21),
+            named("TestLayers::test_broken", 26),
+            named("TestLayers::TestDeep::test_deeper", 30),
+            named("_Base::test_inherited", 38),
+            named("test_conditional", 44),
+            named("test_plain", 48),
+            named("tested_elsewhere", 52),
+        ]
+    );
+}
+
+/// The reader counts a Rust test under its attribute, after its `mod`s.
+///
+/// Scenario: the recorded scan of `sample.rs`, which holds: a test at the
+/// top and a function that is none; in a `mod`, a test under a comment and
+/// two attributes, a test under `#[tokio::test]`, a function under
+/// `#[cfg(test)]` alone, and a `mod` with one test.
+///
+/// Expected behavior:
+/// - four tests, in the order of their lines, each named after its `mod`s;
+/// - the function with no attribute and the one under `#[cfg(test)]` alone
+///   are none.
+#[test]
+fn the_reader_counts_a_rust_test_under_its_attribute_after_its_mods() {
+    let named = |name: &str, line: u32| (name.to_owned(), line);
+
+    assert_eq!(
+        scanned("sample.rs"),
+        [
+            named("at_the_top", 4),
+            named("tests::holds", 12),
+            named("tests::waits", 15),
+            named("tests::deep::deeper", 22),
+        ]
+    );
+}

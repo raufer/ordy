@@ -1,4 +1,4 @@
-What a caller meets. A face adapts, and never decides.
+What a caller meets: a face adapts, and never decides.
 The row `faces`. A face depends on `formats` alone of the workspace, and never on a host.
 
 ## Rules

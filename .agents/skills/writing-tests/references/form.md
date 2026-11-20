@@ -173,7 +173,7 @@ Held by nothing yet: no stage reads a test's doc. [`REVIEW.md`](../../../../REVI
 - **Write the value out,** whole: the whole line, the whole table, the whole finding. The test above compares the entire line; `the_seven_exit_classes_have_the_page_s_numbers_names_and_meanings` writes out all seven rows of the page's table.
 - **Take it from the page of `docs/spec/`** that states the behaviour. A value that no page gives is not asserted until a page gives it.
 - **Never compute the expected value with the code under test,** and never paste what the code printed without reading it against the page. A test whose expected value is the code's own answer cannot fail, and a constant of the code under test is the code's own answer too: the test writes the text out.
-- **For the tool,** whose behaviour no page of `docs/spec/` states, the value is the contract of [`tools/AGENTS.md`](../../../../tools/AGENTS.md) and the recorded output of a real run: [`cases-and-goldens.md`](cases-and-goldens.md).
+- **For the tool,** whose behaviour no page of `docs/spec/` states, the value is the contract of [`tools/xtask/AGENTS.md`](../../../../tools/xtask/AGENTS.md) and the recorded output of a real run: [`cases-and-goldens.md`](cases-and-goldens.md).
 
 A golden is the one place where a run's text is committed, and it has rules of its own in the same reference.
 

@@ -17,7 +17,7 @@
 //! A rule's text has one home, [`rust`] or [`python`]; a part names the
 //! rules it needs and reads the matches ([`found`]). What a match means for
 //! a lint is that lint's to say, beside its judgment; which functions are
-//! tests is said once, for every lint of tests ([`test`]).
+//! tests is said once, for every lint of tests ([`mod@test`]).
 
 pub mod copy;
 pub mod found;

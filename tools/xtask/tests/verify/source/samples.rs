@@ -59,14 +59,16 @@ fn oracle_at(line: u32, name: &str) -> (String, u32, String) {
 /// what is expected, an item, and the order; a test whose doc is one line; a
 /// test whose doc stands after its attribute; a test that asserts nothing,
 /// at the top and in a `mod`; a test whose oracle is the panic it expects;
-/// a function under `#[test]` in a function's body; and a helper.
+/// a function under `#[test]` in a function's body; a helper; and a string
+/// that holds a line `#[test]` above the text of a function.
 ///
 /// Expected behavior:
 /// - seven findings of `TEST-005`, each of which says what its doc lacks,
 ///   the doc of one line lacking two parts in one finding;
 /// - two findings of `TEST-017`, the second named with its `mod`;
 /// - the whole test, the doc after the attribute, the expected panic, the
-///   function in a body and the helper are no finding;
+///   function in a body, the helper and the text in the string are no
+///   finding: a reader of syntax takes no text for a test;
 /// - the fix gives the three parts in their order and the skeleton as `///`
 ///   lines.
 #[test]

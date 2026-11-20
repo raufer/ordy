@@ -93,7 +93,10 @@ fn the_list_may_hold_the_two_sizes_and_no_other_lint_of_the_rules() {
         .iter()
         .map(|lint| format!("[{lint}]\n{keyed}"))
         .collect();
-    let text = format!("[STRUCT-001]\n{sized}[STRUCT-006]\n{sized}{}", tables.concat());
+    let text = format!(
+        "[STRUCT-001]\n{sized}[STRUCT-006]\n{sized}{}",
+        tables.concat()
+    );
 
     let list = read(&text, &PRODUCERS);
 

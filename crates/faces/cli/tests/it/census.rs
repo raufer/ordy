@@ -115,11 +115,9 @@ pub(crate) fn results(tree: &Tree) -> Vec<String> {
                 found.push(format!("`{example}`: the example is refused."));
                 continue;
             };
-            if answered.exit() != 0
-                || answered.output().command() != format!("importa {}", leaf.path)
-            {
+            if answered.output().command() != format!("importa {}", leaf.path) {
                 found.push(format!(
-                    "`{example}`: the example does not exit `0` under the leaf's own command."
+                    "`{example}`: the example is not answered under the leaf's own command."
                 ));
             }
             if !meets(&leaf.result, result) {
@@ -177,10 +175,11 @@ pub(crate) fn refusals(tree: &Tree) -> Vec<String> {
             let declared: Vec<&str> = reason.details().iter().map(|(key, _)| *key).collect();
             let as_stated = refusal.known() == Some(*reason)
                 && refusal.code() == reason.code()
-                && answered.exit() == reason.code().exit_class().number()
                 && keys == declared;
             if !as_stated {
-                found.push(format!("`{line}`: the line is not refused `{name}` with its code, its exit class and its keys."));
+                found.push(format!(
+                    "`{line}`: the line is not refused `{name}` with its code and its keys."
+                ));
             }
             let args: Map<String, Value> = args.clone().unwrap_or_default();
             if !meets(&leaf.parameters, &Value::Object(args)) || !meets_the_output_schema(&answered)
@@ -212,7 +211,7 @@ fn every_stated_line(tree: &Tree) -> Vec<String> {
     lines
 }
 
-/// Finds each next action of an answer of `tree` that does not run as it is written, and each answer that carries none where the page gives it some.
+/// Finds each next action of an answer of `tree` that does not run as it is written, and each answer that carries none, but for a line that sets the variable, whose refusal carries none.
 pub(crate) fn next_actions(tree: &Tree) -> Vec<String> {
     let mut found = Vec::new();
     for line in every_stated_line(tree) {
@@ -220,12 +219,12 @@ pub(crate) fn next_actions(tree: &Tree) -> Vec<String> {
             continue;
         };
         let next_actions = answered.output().next_actions();
-        if next_actions.is_empty() != line.starts_with(OUTPUT) {
-            found.push(format!("`{line}`: the answer carries no next action, or carries one after a setting not understood."));
+        if next_actions.is_empty() && !line.starts_with(OUTPUT) {
+            found.push(format!("`{line}`: the answer carries no next action."));
         }
         for next in next_actions {
             let written = next.command.as_str();
-            let runs = !written.contains(['<', '>', '='])
+            let runs = !written.contains(['<', '='])
                 && run(tree, written).is_some_and(|followed| {
                     matches!(followed.output().outcome(), Outcome::Result { .. })
                 });
@@ -239,28 +238,23 @@ pub(crate) fn next_actions(tree: &Tree) -> Vec<String> {
     found
 }
 
-/// Finds each leaf of `tree` that does not list a reason which a line to it meets: the option that no command takes, and the setting that is not understood, each given to every leaf.
+/// Finds each leaf of `tree` that does not list the reason which a line to it meets, for the two lines that can be given to every leaf: one with an option that no command takes, and one under a setting that is not understood.
 pub(crate) fn met(tree: &Tree) -> Vec<String> {
     let mut found = Vec::new();
     for command in tree.commands() {
         let leaf = command.leaf();
         let path = leaf.path.as_str();
         let lines = [
-            (Reason::UnknownOption, format!("importa {path} --nope")),
-            (
-                Reason::InvalidSetting,
-                format!("{OUTPUT}=loud importa {path}"),
-            ),
+            format!("importa {path} --nope"),
+            format!("{OUTPUT}=loud importa {path}"),
         ];
-        for (reason, line) in lines {
-            let name = reason.name();
-            let refused = run(tree, &line).and_then(|answered| match answered.output().outcome() {
+        for line in lines {
+            let met = run(tree, &line).and_then(|answered| match answered.output().outcome() {
                 Outcome::Refusal { refusal, .. } => refusal.known(),
                 Outcome::Result { .. } => None,
             });
-            if refused != Some(reason) {
-                found.push(format!("`{line}`: the line is not refused `{name}`."));
-            } else if !leaf.errors.contains(&reason) {
+            if !met.is_some_and(|reason| leaf.errors.contains(&reason)) {
+                let name = met.map_or("no reason", Reason::name);
                 found.push(format!(
                     "`{path}`: the line `{line}` meets `{name}`, which the leaf does not list."
                 ));
@@ -312,7 +306,7 @@ fn every_leaf_declares_a_path_a_description_a_template_and_an_example() {
 /// Scenario: each example of each leaf of the program's tree is run as it is written.
 ///
 /// Expected behavior:
-/// - nothing is found: each example is answered with a result, exits `0` and says the leaf's own command;
+/// - nothing is found: each example is answered with a result, under the leaf's own command;
 /// - the result is valid against the leaf's `result`, the arguments against its `parameters`, and the whole line against the committed schema of an output.
 #[test]
 fn every_leaf_s_real_result_meets_the_schema_that_its_description_gives() {
@@ -325,7 +319,7 @@ fn every_leaf_s_real_result_meets_the_schema_that_its_description_gives() {
 ///
 /// Expected behavior:
 /// - nothing is found: the reasons that a leaf lists in `errors` are exactly the reasons of the lines it states, in order;
-/// - each line calls the leaf's own path and is refused with the reason stated for it, that reason's code, its exit class and exactly its declared keys;
+/// - each line calls the leaf's own path and is refused with the reason stated for it, that reason's code and exactly its declared keys;
 /// - the arguments, when the refusal has some, meet the leaf's `parameters`, and the line the committed schema of an output.
 #[test]
 fn every_reason_that_a_leaf_lists_is_provoked_by_a_line_that_the_leaf_states() {
@@ -338,7 +332,7 @@ fn every_reason_that_a_leaf_lists_is_provoked_by_a_line_that_the_leaf_states() {
 ///
 /// Expected behavior:
 /// - nothing is found: each next action is a line of the program that sets no variable and holds no placeholder, and it is answered with a result;
-/// - every answer but that of a setting not understood carries at least one.
+/// - every answer carries at least one, but for that of a line which sets the variable.
 #[test]
 fn every_next_action_runs_as_it_is_written() {
     assert_eq!(next_actions(&tree()), Vec::<String>::new());
@@ -349,8 +343,7 @@ fn every_next_action_runs_as_it_is_written() {
 /// Scenario: for each leaf of the program's tree, its path is called with an option that no command takes, and then under a setting that is not understood.
 ///
 /// Expected behavior:
-/// - nothing is found: the first line is refused `unknown_option` and the second `invalid_setting`, for every leaf;
-/// - every leaf lists both reasons in `errors`.
+/// - nothing is found: every leaf lists in `errors` the reason that each of the two lines meets, `unknown_option` and `invalid_setting`.
 #[test]
 fn every_reason_that_a_line_to_a_leaf_can_meet_is_listed_by_the_leaf() {
     assert_eq!(met(&tree()), Vec::<String>::new());

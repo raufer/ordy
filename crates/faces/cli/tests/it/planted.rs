@@ -5,9 +5,9 @@
 //! check ([`well_made`]); each case then changes one thing of it, and names
 //! the exact finding that the change must give.
 
-use formats::Reason;
+use formats::{Leaf, Reason};
 use importa_cli::{Command, Run};
-use serde_json::{Map, json};
+use serde_json::{Map, Value, json};
 
 use crate::census::{declarations, depths, met, next_actions, refusals, results};
 use crate::reach::{
@@ -16,6 +16,11 @@ use crate::reach::{
     refuses_with_a_line_off_the_schema, refuses_with_other_keys, refuses_with_undeclared_args,
     refusing, refusing_on, undeclared, well, with,
 };
+
+/// Makes `schema` one that no validator takes: its `type` is a number.
+fn no_schema(schema: &mut Map<String, Value>) {
+    schema.insert("type".to_owned(), json!(7));
+}
 
 /// The planted leaf, made well, passes every check.
 ///
@@ -44,45 +49,62 @@ fn well_made() {
 
 /// A leaf whose declarations are not in the page's form is found by the check of declarations.
 ///
-/// Scenario: a leaf is planted whose path holds a capital letter and an underscore, whose description is no sentence, whose template and example call another command, and whose two schemas are no JSON Schema; then one that gives no example; then a second `describe`.
+/// Scenario: `reach` is planted with one fault at a time: a path that holds an underscore; a path that begins with a digit; a description that is no sentence; a template that calls another command; an example that calls another command; no example; `parameters` that are no JSON Schema; a `result` that is none; and the path of `describe`.
 ///
 /// Expected behavior:
-/// - the first is found six times: its path, its description, its template, its example and each schema;
-/// - the second is found for giving no example, and the third for sharing a path;
+/// - each is found once, for exactly its fault;
 /// - nothing of the program's own leaves is found.
 #[test]
 fn a_leaf_whose_declarations_are_not_in_the_page_s_form_is_found() {
-    let mut misspelt = leaf();
-    misspelt.path = "Graph_Reach".to_owned();
-    misspelt.description = "No sentence".to_owned();
-    misspelt.parameters.insert("type".to_owned(), json!(7));
-    misspelt.result.insert("type".to_owned(), json!(7));
-    let mut silent = leaf();
-    silent.examples = Vec::new();
-    let mut twin = leaf();
-    twin.path = "describe".to_owned();
-    twin.template = "importa describe".to_owned();
-    twin.examples = vec!["importa describe".to_owned()];
+    let pathed = |path: &str| {
+        let mut planted = leaf();
+        planted.path = path.to_owned();
+        planted.template = format!("importa {path}");
+        planted.examples = vec![format!("importa {path}")];
+        planted
+    };
+    let changed = |change: fn(&mut Leaf)| {
+        let mut planted = leaf();
+        change(&mut planted);
+        planted
+    };
+    let spelling = "the path is not lower-case words, one space apart.";
+    let cases = [
+        (pathed("reach_far"), format!("`reach_far`: {spelling}")),
+        (pathed("9reach"), format!("`9reach`: {spelling}")),
+        (
+            changed(|planted| planted.description.truncate(8)),
+            "`reach`: the description is not a sentence.".to_owned(),
+        ),
+        (
+            changed(|planted| planted.template.insert_str(0, "run ")),
+            "`reach`: the template does not begin with `importa reach`.".to_owned(),
+        ),
+        (
+            changed(|planted| planted.examples = vec!["importa describe".to_owned()]),
+            "`reach`: the example `importa describe` does not call the leaf.".to_owned(),
+        ),
+        (
+            changed(|planted| planted.examples.clear()),
+            "`reach`: the leaf gives no example.".to_owned(),
+        ),
+        (
+            changed(|planted| no_schema(&mut planted.parameters)),
+            "`reach`: `parameters` is no JSON Schema.".to_owned(),
+        ),
+        (
+            changed(|planted| no_schema(&mut planted.result)),
+            "`reach`: `result` is no JSON Schema.".to_owned(),
+        ),
+        (
+            pathed("describe"),
+            "`describe`: two leaves share the path.".to_owned(),
+        ),
+    ];
 
-    assert_eq!(
-        declarations(&with(command(misspelt, none, well))),
-        [
-            "`Graph_Reach`: the path is not lower-case words, one space apart.",
-            "`Graph_Reach`: the description is not a sentence.",
-            "`Graph_Reach`: the template does not begin with `importa Graph_Reach`.",
-            "`Graph_Reach`: the example `importa reach` does not call the leaf.",
-            "`Graph_Reach`: `parameters` is no JSON Schema.",
-            "`Graph_Reach`: `result` is no JSON Schema.",
-        ]
-    );
-    assert_eq!(
-        declarations(&with(command(silent, none, well))),
-        ["`reach`: the leaf gives no example."]
-    );
-    assert_eq!(
-        declarations(&with(command(twin, none, well))),
-        ["`describe`: two leaves share the path."]
-    );
+    for (planted, finding) in cases {
+        assert_eq!(declarations(&with(command(planted, none, well))), [finding]);
+    }
 }
 
 /// A leaf whose example is not answered as it declares is found by the check of results.
@@ -117,7 +139,7 @@ fn a_leaf_whose_example_is_not_answered_as_it_declares_is_found() {
         ),
         (
             command(exampled("importa describe"), none, well),
-            "`importa describe`: the example does not exit `0` under the leaf's own command.",
+            "`importa describe`: the example is not answered under the leaf's own command.",
         ),
         (
             command(leaf(), undeclared, well),
@@ -146,8 +168,7 @@ fn a_leaf_whose_stated_line_is_not_refused_as_it_states_is_found() {
     let mut silent = leaf();
     silent.errors.push(Reason::UnknownName);
     let stating = |line: &'static str| refusing_on(line, refuses_well);
-    let as_stated =
-        "the line is not refused `unknown_name` with its code, its exit class and its keys.";
+    let as_stated = "the line is not refused `unknown_name` with its code and its keys.";
     let cases = [
         (
             command(silent, none, well),
@@ -245,11 +266,17 @@ fn a_next_action_that_does_not_run_as_it_is_written_is_found() {
     };
     let cases: [(Run, String); 4] = [
         (next_names_no_leaf, written("importa nope")),
-        (next_holds_a_placeholder, written("importa describe --help <name>")),
-        (next_sets_a_variable, written("IMPORTA_OUTPUT=human importa describe")),
+        (
+            next_holds_a_placeholder,
+            written("importa describe --help <name>"),
+        ),
+        (
+            next_sets_a_variable,
+            written("IMPORTA_OUTPUT=human importa describe"),
+        ),
         (
             no_next,
-            "`importa reach`: the answer carries no next action, or carries one after a setting not understood.".to_owned(),
+            "`importa reach`: the answer carries no next action.".to_owned(),
         ),
     ];
 

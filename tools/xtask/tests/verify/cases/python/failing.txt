@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A test that compares the numbers of `1.2.3` with 1, 2 and 4 is added to
+# python/tests/test_version.py, its assertion on line 66. Recorded from real runs,
+# the clone's folder written /r and cargo's target directory /r/target.
+=== changed
+M\0python/tests/test_version.py\0
+=== untracked
+
+=== verify: exit 1
+[pytest] python/tests/test_version.py:66: The test `test_planted_fails` failed: assert (1, 2, 3) == (1, 2, 4). — fix: Run `uv run pytest 'tests/test_version.py::test_planted_fails'` in `python` to read its output, and correct the test or the code.
+=== uv run --locked ruff format --diff --config pyproject.toml --cache-dir /r/target/xtask/ruff: exit 0
+=== stderr
+4 files already formatted
+=== uv run --locked ruff check --config pyproject.toml --cache-dir /r/target/xtask/ruff --output-format json: exit 0
+[]
+=== uv run --locked pyright --project pyproject.toml --outputjson: exit 0
+{
+    "version": "1.1.414",
+    "time": "1795192358012",
+    "generalDiagnostics": [],
+    "summary": {
+        "filesAnalyzed": 3,
+        "errorCount": 0,
+        "warningCount": 0,
+        "informationCount": 0,
+        "timeInSec": 0.635
+    }
+}
+
+=== uv run --locked lint-imports pyproject.toml --no-cache --no-logo: exit 0
+
+---------
+Contracts
+---------
+
+Analyzed 2 files, 1 dependencies.
+---------------------------------
+
+A module of the package imports only the modules below it KEPT
+
+Contracts: 1 kept, 0 broken.
+=== uv run --locked pytest -q -p no:cacheprovider -o junit_family=xunit1 --junitxml /r/target/xtask/pytest/python.xml -c pyproject.toml --rootdir . tests/test_version.py: exit 1
+.........F                                                               [100%]
+=================================== FAILURES ===================================
+______________________________ test_planted_fails ______________________________
+
+    def test_planted_fails() -> None:
+        """A planted failure.
+    
+        Scenario: the numbers of `1.2.3` are asked.
+    
+        Expected behavior:
+        - they are 1, 2 and 4, which they are not.
+        """
+>       assert numbers("1.2.3") == (1, 2, 4)
+E       assert (1, 2, 3) == (1, 2, 4)
+E         
+E         At index 2 diff: 3 != 4
+E         Use -v to get more diff
+
+tests/test_version.py:66: AssertionError
+============================== slowest durations ===============================
+
+(30 durations < 2s hidden.)
+=========================== short test summary info ============================
+FAILED tests/test_version.py::test_planted_fails - assert (1, 2, 3) == (1, 2, 4)
+1 failed, 9 passed in 0.05s
+=== report
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="10" time="0.049"><testcase classname="tests.test_version" name="test_the_package_states_the_workspace_s_version" file="tests/test_version.py" line="11" time="0.000" /><testcase classname="tests.test_version" name="test_a_version_gives_its_three_numbers" file="tests/test_version.py" line="25" time="0.000" /><testcase classname="tests.test_version" name="test_a_version_that_is_not_three_whole_numbers_is_refused[]" file="tests/test_version.py" line="38" time="0.001" /><testcase classname="tests.test_version" name="test_a_version_that_is_not_three_whole_numbers_is_refused[1.2]" file="tests/test_version.py" line="38" time="0.000" /><testcase classname="tests.test_version" name="test_a_version_that_is_not_three_whole_numbers_is_refused[1.2.3.4]" file="tests/test_version.py" line="38" time="0.000" /><testcase classname="tests.test_version" name="test_a_version_that_is_not_three_whole_numbers_is_refused[1.x.3]" file="tests/test_version.py" line="38" time="0.000" /><testcase classname="tests.test_version" name="test_a_version_that_is_not_three_whole_numbers_is_refused[1.2.-3]" file="tests/test_version.py" line="38" time="0.000" /><testcase classname="tests.test_version" name="test_a_version_that_is_not_three_whole_numbers_is_refused[1. 2.3]" file="tests/test_version.py" line="38" time="0.000" /><testcase classname="tests.test_version" name="test_a_version_that_is_not_three_whole_numbers_is_refused[1.\uff12.3]" file="tests/test_version.py" line="38" time="0.000" /><testcase classname="tests.test_version" name="test_planted_fails" file="tests/test_version.py" line="57" time="0.001"><failure message="assert (1, 2, 3) == (1, 2, 4)&#10;  &#10;  At index 2 diff: 3 != 4&#10;  Use -v to get more diff">def test_planted_fails() -&gt; None:
+        """A planted failure.
+    
+        Scenario: the numbers of `1.2.3` are asked.
+    
+        Expected behavior:
+        - they are 1, 2 and 4, which they are not.
+        """
+&gt;       assert numbers("1.2.3") == (1, 2, 4)
+E       assert (1, 2, 3) == (1, 2, 4)
+E         
+E         At index 2 diff: 3 != 4
+E         Use -v to get more diff
+
+tests/test_version.py:66: AssertionError</failure></testcase></testsuite></testsuites>
+=== file python/AGENTS.md
+=== file python/pyproject.toml
+=== file python/src/importa/__init__.py
+=== file python/src/importa/py.typed
+=== file python/src/importa/version.py
+=== file python/tests/test_version.py
+=== file python/uv.lock

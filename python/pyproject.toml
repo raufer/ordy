@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Python member: one typed package, `importa`, a project of its own.
+# `cargo xtask verify` judges it with the tools of the `dev` group, each at
+# the version that `uv.lock` holds, which is its pin.
+[project]
+name = "importa-api"
+version = "0.1.0"
+description = "The Python package of importa."
+requires-python = ">=3.11"
+license = "MIT OR Apache-2.0"
+dependencies = []
+
+# The tools that `verify` runs over this member, and nothing else.
+[dependency-groups]
+dev = [
+    "import-linter>=2.5",
+    "pyright[nodejs]>=1.1.400",
+    "pytest>=9.0",
+    "pytest-timeout>=2.4",
+    "ruff>=0.14",
+]
+
+# The version of uv is the pin of `tools/xtask/Cargo.toml`, which
+# `cargo xtask doctor` holds; uv itself refuses any other here.
+[tool.uv]
+required-version = "==0.13.6"
+
+[tool.ruff]
+line-length = 100
+src = ["src"]
+
+# Every rule family, and a short list of exceptions, each with its reason.
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    # Two pairs of rules contradict each other, and one of each pair holds:
+    # no blank line before a class's docstring (D211), and a docstring's
+    # summary on its first line (D212).
+    "D203",
+    "D213",
+    # The formatter decides the trailing comma, and this rule disagrees with it.
+    "COM812",
+    # A docstring's first line is in the third person, present tense, as the
+    # doc comments of the Rust crates are.
+    "D401",
+]
+
+# Every Python file states its licence on a line of its own, which this rule
+# reads in place of a copyright notice. The colon is written as a class, so
+# that the licence tool does not read this line as this file's own licence.
+[tool.ruff.lint.flake8-copyright]
+notice-rgx = "SPDX-License-Identifier[:] MIT OR Apache-2\\.0"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    # A test states what it expects with `assert`.
+    "S101",
+    # A test names the exact value it expects.
+    "PLR2004",
+    # A test file is collected by its path, and is no module of a package.
+    "INP001",
+]
+
+# Strict over the package and its tests, read as the oldest Python that the
+# package supports. A suppression that no longer silences anything fails.
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "strict"
+pythonVersion = "3.11"
+reportUnnecessaryTypeIgnoreComment = "error"
+
+# The package's own layering: every module directly under `importa` has its
+# place in one order, top down, and imports only the modules below it. A
+# module with no place is refused, so that the order is whole.
+[tool.importlinter]
+root_package = "importa"
+
+[[tool.importlinter.contracts]]
+id = "layers"
+name = "A module of the package imports only the modules below it"
+type = "layers"
+containers = ["importa"]
+layers = ["version"]
+exhaustive = true
+
+# Each test has a time allowance: one that takes 2 seconds is named in the
+# run's list of durations, and one that takes more than 4 fails.
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = [
+    "--import-mode=importlib",
+    "--strict-config",
+    "--strict-markers",
+    "--durations=0",
+    "--durations-min=2",
+]
+timeout = 4
+xfail_strict = true
+filterwarnings = ["error"]

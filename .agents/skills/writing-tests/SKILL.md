@@ -1,0 +1,100 @@
+---
+name: writing-tests
+description: "How a test is written in this repository: the kinds of test and where each lives, the form of a test and where its expected values come from, recorded cases, goldens and fakes, and how a check is proved to bite. Use when you plan or write a test, change code that owes one, add a lint, a stage or a check, record a case, write a golden again, or when a test fails and you believe the test is wrong."
+---
+
+# Writing tests
+
+How a test is written, and how it is shown to bite. This file is an index: what to do before you write a test, which reference to open, each rule in one line with what holds it, and the way out when a test and the specification disagree.
+
+## Before you write a test
+
+1. **Read the hub of the crate under test, and the page of [`docs/spec/`](../../../docs/spec/output.md) that states the behaviour.** The page comes before the code: a behaviour that no page states gains its statement first.
+2. **Choose the kind and the place** from [`kinds-and-places.md`](references/kinds-and-places.md). A concept's unit tests sit in its folder, and a crate has one integration binary.
+3. **Take each expected value from the page,** never from a run of the code under test, and write it out in the test: [`form.md`](references/form.md).
+4. **See the test fail** before the code that makes it pass exists, or with that code broken on purpose. A test that has never failed has shown nothing.
+5. **Write it in the form:** a free function, named for the behaviour and its condition, under a `///` of three parts.
+6. **Prove what you added.** For each branch, each member of a list, each end of a range and each step of an order that the change judges, break the code in one line and see a named test fail: [`proving-a-check.md`](references/proving-a-check.md).
+7. **Run `cargo xtask verify`.** It runs every test of each crate that the change touches.
+
+## Which reference to open
+
+| You are about to | Open |
+|---|---|
+| write any test; choose where it lives | [`kinds-and-places.md`](references/kinds-and-places.md) |
+| write a test's name, its comment or its body; state an expected value | [`form.md`](references/form.md) |
+| record a case for a lint or a stage of the tool; describe a stand-in workspace | [`cases-and-goldens.md`](references/cases-and-goldens.md) |
+| add a golden, or write one again | [`cases-and-goldens.md`](references/cases-and-goldens.md#a-golden) |
+| give a test something that stands for the machine, the process or the tree | [`cases-and-goldens.md`](references/cases-and-goldens.md#a-fake) |
+| add a lint, a stage, a check of a census, a member of a list, a range or an order; hand a change over | [`proving-a-check.md`](references/proving-a-check.md) |
+
+## The rules, each in one line
+
+[`kinds-and-places.md`](references/kinds-and-places.md):
+
+| Rule | Held by |
+|---|---|
+| A concept's unit tests sit in its folder, in `tests.rs`, or in `tests/` once that file would pass 500 lines | nothing yet |
+| A crate has one integration binary, `tests/it/` | nothing yet |
+| A host's tests run the built program, and test nothing that a crate below holds | nothing yet |
+| An example in a doc comment runs | the stage `doctest` |
+
+[`form.md`](references/form.md):
+
+| Rule | Held by |
+|---|---|
+| A test is a free function, named for the behaviour and its condition | nothing yet |
+| Its `///` has three parts: one line, `Scenario:`, `Expected behavior:` | nothing yet |
+| It names the exact value it expects, and the value comes from the page, never from a run | [`REVIEW.md`](../../../REVIEW.md), a test that cannot fail |
+| A unit test does no input or output, reads no clock and never sleeps | `disallowed_methods`, for the clock, sleep and the two standard streams; nothing yet for a file |
+| A test is seen to fail before it is trusted | nothing yet |
+
+[`cases-and-goldens.md`](references/cases-and-goldens.md):
+
+| Rule | Held by |
+|---|---|
+| A lint enters with a case that must fail, recorded from a real run and replayed | `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint` and `every_disallowed_method_has_a_case_that_must_fail`, for the workspace's lints; nothing yet for another stage |
+| A stand-in workspace is a workspace by every stage's rules | the stages that judge it |
+| A golden is written by one test, on purpose, and never by hand | nothing yet |
+| `cargo xtask verify` never writes a golden | `[rewrite]`, and the tests of `tools/xtask/tests/verify/rewrite.rs` |
+| An example line of a page is a golden | `the_two_example_lines_of_the_page_are_the_goldens_of_their_cases` |
+| A fake is passed in as a value, and the subject is never faked | nothing yet |
+
+[`proving-a-check.md`](references/proving-a-check.md):
+
+| Rule | Held by |
+|---|---|
+| A check enters with a planted case for each of its branches, and a control that it passes | nothing yet |
+| A list is tested member by member, and a range at both its ends and just outside them | nothing yet |
+| A stated order is tested through its last step | nothing yet |
+| A statement that names the test that holds it is checked by opening the test | nothing yet |
+| No setting of the environment lets a test pass | `[rewrite]`, for the variables of `tools/xtask/src/rewrite.rs` |
+| Before a change is handed over, each judgment it adds is broken on purpose, and a named test fails | nothing yet |
+
+## The way out
+
+**A test that conflicts with the specification is reported, and the work stops there.**
+
+When a test fails and you believe the test is wrong, or a test and its page say two different things, do not change the test so that it passes, do not loosen what it asserts, and do not skip it. Report it: which test, which statement of which page, and what each says. Then stop that part of the work. The page and the test change together, in a change that says why, or neither changes.
+
+The same holds for a golden that differs. Read the difference first: a golden is written again only when the difference is the change you meant.
+
+## Running tests
+
+```sh
+cargo xtask verify  # the lints, then every test of each crate the change touches
+cargo xtask verify --tests  # the tests alone
+cargo nextest run -p importa-cli  # one crate's unit tests and its integration binary
+cargo nextest run -p importa-cli -E 'binary(it)'  # its integration binary alone
+cargo test --doc -p importa-formats  # one crate's examples in the documentation
+cargo nextest run -p xtask -E 'test(/^lints::/)'  # the tool's cases of the planted faults
+```
+
+## Pointers
+
+- [`crates/AGENTS.md`](../../../crates/AGENTS.md), where the workspace states its rules on tests
+- [`tools/xtask/tests/verify/main.rs`](../../../tools/xtask/tests/verify/main.rs), where each kind of lint keeps its case
+- [`docs/spec/output.md`](../../../docs/spec/output.md), a page whose last section names the test of each statement
+- [`REVIEW.md`](../../../REVIEW.md), what a review reports of a test
+- [`the-outside-world-as-one-value.md`](../../patterns/the-outside-world-as-one-value.md), why a fake is a value
+- [`coding-style`](../coding-style/SKILL.md), how the code under test is written

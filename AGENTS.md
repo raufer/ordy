@@ -38,5 +38,7 @@ uvx --from 'reuse[charset-normalizer]' reuse lint  # every file's licence
 ## Pointers
 
 - [The tool's contract](tools/AGENTS.md)
-- [What every command prints](docs/spec/output.md)
 - [What the project is, and how to run `verify`](README.md)
+- [What a review reports](REVIEW.md)
+- [How to send a change](CONTRIBUTING.md)
+- [What every command prints](docs/spec/output.md)

@@ -36,7 +36,9 @@ pub const CARGO_INSTALL: &str =
 /// lints, the documentation, the licences, the map, the dependencies'
 /// policy and the upstream ledger; then the tests and the doc tests; then
 /// the stages of the Python member, its own lints before its tests. `graph`
-/// is what the doc tests read of the workspace.
+/// is what the doc tests read of the workspace. After the upstream ledger
+/// come each crate's inheritance of the workspace's lints and the sizes of
+/// [`crate::rules`].
 ///
 /// No stage compiles the crates that depend on a changed one: they are CI's,
 /// so that `verify` after a one-line edit stays within seconds.
@@ -50,6 +52,8 @@ pub fn standard(graph: &Graph) -> Vec<Box<dyn Stage>> {
         Box::new(crate::map::Map),
         Box::new(dependencies::deny::Deny),
         Box::new(crate::upstream::Upstream),
+        Box::new(crate::rules::inherit::Inheritance),
+        Box::new(crate::rules::size::Sizes),
         Box::new(nextest::Nextest),
         Box::new(doctest::Doctest::new(graph)),
         Box::new(python::format::Format::default()),

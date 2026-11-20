@@ -29,6 +29,10 @@
 //! - a pinned tool that CI installs: the row it lacks, or a row that is not
 //!   as its pin, planted in the tests of `src/ci/archives.rs`; `ci/` holds
 //!   the committed table and the workflow to the same judgment;
+//! - a lint of the sizes, the names and the inheritance (`STRUCT-001`,
+//!   `STRUCT-006`, `STRUCT-009`, `NAME-004`, `LINTS-001`) and the time
+//!   allowance (`TEST-027`): a stand-in workspace recorded under
+//!   `cases/rules/`, and its finding in `rules/`;
 //! - a stage of the Python member: a change that real runs judged, recorded
 //!   under `cases/python/` and replayed in `python.rs`; a test file kept out
 //!   of a run, in `python/hidden.rs`; a tool taken off the member's
@@ -46,5 +50,6 @@ mod map_places;
 mod map_stage;
 mod python;
 mod rewrite;
+mod rules;
 mod selection;
 mod upstream;

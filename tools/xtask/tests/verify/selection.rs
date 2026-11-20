@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a change of some crates runs, on a stand-in workspace as
-//! `cargo metadata --no-deps` describes it: the doc tests leave out a crate
-//! with no library. Cargo's output here is what it printed for the planted
-//! manifest, cut to the lines `verify` reads.
+//! `cargo metadata --no-deps` describes it: every test of each crate it
+//! touches, and the doc tests leave out a crate with no library. Cargo's
+//! output here is what it printed for the planted manifest, cut to the lines
+//! `verify` reads.
+//!
+//! The stand-in workspace is a chain, `program` on `graph` on `facts`. `graph`
+//! keeps the unit tests of `src/walk/` in `src/walk/tests.rs` and tests its
+//! surface in `tests/reach.rs`; `facts` has a build script. Each command line
+//! and each report of `cases/selection/` is what a run of `verify` started
+//! and read there, the workspace's folder written `/r`.
 
 use xtask::finding::Exit;
 
@@ -25,6 +32,32 @@ fn stand_ins() -> String {
 const FACTS: &str = "crates/contexts/engine/domain/facts/src/lib.rs";
 const GRAPH: &str = "crates/contexts/engine/domain/graph/src/lib.rs";
 const PROGRAM: &str = "crates/hosts/program/src/main.rs";
+/// A source file of `graph` that only `src/walk/tests.rs` tests.
+const STEPS: &str = "crates/contexts/engine/domain/graph/src/walk/steps.rs";
+/// A source file of `graph` that only `tests/reach.rs` tests.
+const REACH: &str = "crates/contexts/engine/domain/graph/src/walk/reach.rs";
+
+/// What nextest reported for a fault in [`STEPS`].
+const UNIT: &str = include_str!("cases/selection/unit.xml");
+/// What nextest reported for a fault in [`REACH`].
+const INTEGRATION: &str = include_str!("cases/selection/integration.xml");
+/// Where nextest writes its report.
+const REPORT: &str = "/r/target/nextest/verify/junit.xml";
+
+/// The run of every test of the crate `name`, as `verify` started nextest.
+fn every_test_of(name: &str) -> String {
+    format!(
+        "cargo nextest run -p {name} --no-tests warn --profile verify --tool-config-file xtask:/r/tools/xtask/nextest.toml --tool-config-file xtask-store:/r/target/xtask/nextest-store.toml --user-config-file none --cargo-message-format json"
+    )
+}
+
+/// The stand-in workspace with `path` changed, where nextest fails with
+/// `report` when it runs every test of `graph`, and passes any narrower run.
+fn faulty(path: &str, report: &str) -> Fake {
+    changed(&[path])
+        .answering(&every_test_of("graph"), exits(100, ""))
+        .with_file(REPORT, report)
+}
 
 /// The stand-in workspace in git, with `paths` changed against `main`; cargo
 /// refuses the doc tests of `program` alone, as it refuses a crate with no
@@ -129,6 +162,146 @@ fn the_graph_is_read_once_for_a_change_of_some_crates_and_not_for_any_other() {
     for (fake, reads) in [(&some, 2), (&none, 1), (&every, 1)] {
         assert_eq!(run("verify --fast", fake).exit, Exit::Clean);
         assert_eq!(fake.lines("cargo metadata").len(), reads);
+    }
+}
+
+/// A fault that only the tests a folder's files share find is found.
+///
+/// Scenario: `src/walk/steps.rs` of `graph` is changed, and the test in
+/// `src/walk/tests.rs` fails when nextest runs every test of `graph`.
+///
+/// Expected behavior:
+/// - `verify --base main` exits 1;
+/// - its one finding is `[nextest]`, at the line of `src/walk/tests.rs` that
+///   panicked;
+/// - nextest is started once, on every test of `graph`.
+#[test]
+fn a_fault_that_only_the_tests_a_folder_shares_find_is_found() {
+    let fake = faulty(STEPS, UNIT);
+
+    let run = run("verify --base main", &fake);
+
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(
+        run.out,
+        [
+            "[nextest] crates/contexts/engine/domain/graph/src/walk/tests.rs:8: The test `walk::tests::the_degree_counts_the_edges_that_leave` failed: assertion `left == right` failed. — fix: Run `cargo nextest run --workspace walk::tests::the_degree_counts_the_edges_that_leave` to read its output, and correct the test or the code."
+        ]
+    );
+    assert_eq!(fake.lines("nextest run"), [every_test_of("graph")]);
+}
+
+/// A fault that only a crate's integration test finds is found.
+///
+/// Scenario: `src/walk/reach.rs` of `graph` is changed, and the test in
+/// `tests/reach.rs` fails when nextest runs every test of `graph`.
+///
+/// Expected behavior:
+/// - `verify --base main` exits 1;
+/// - its one finding is `[nextest]`, at the line of `tests/reach.rs` that
+///   panicked;
+/// - nextest is started once, on every test of `graph`.
+#[test]
+fn a_fault_that_only_an_integration_test_finds_is_found() {
+    let fake = faulty(REACH, INTEGRATION);
+
+    let run = run("verify --base main", &fake);
+
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(
+        run.out,
+        [
+            "[nextest] crates/contexts/engine/domain/graph/tests/reach.rs:8: The test `an_edge_leads_from_its_start_to_its_end` failed: assertion failed: reach(&[(1, 2)], 1, 2). — fix: Run `cargo nextest run --workspace an_edge_leads_from_its_start_to_its_end` to read its output, and correct the test or the code."
+        ]
+    );
+    assert_eq!(fake.lines("nextest run"), [every_test_of("graph")]);
+}
+
+/// A changed test file, manifest or build script runs every test of its
+/// crate.
+///
+/// Scenario: a file under `tests/` of `facts`, its manifest and its build
+/// script are each the one changed path.
+///
+/// Expected behavior:
+/// - each run exits clean;
+/// - nextest is started once, on every test of `facts`, and the doc tests
+///   of `facts` once.
+#[test]
+fn a_changed_test_file_manifest_or_build_script_runs_every_test_of_its_crate() {
+    for file in ["tests/totals.rs", "Cargo.toml", "build.rs"] {
+        let fake = changed(&[&format!("crates/contexts/engine/domain/facts/{file}")]);
+
+        let run = run("verify --base main", &fake);
+
+        assert_eq!(run.exit, Exit::Clean, "{file}");
+        assert_eq!(
+            fake.lines("nextest run"),
+            [every_test_of("facts")],
+            "{file}"
+        );
+        assert_eq!(
+            fake.lines("cargo test --doc"),
+            ["cargo test --doc -p facts --message-format json"],
+            "{file}"
+        );
+    }
+}
+
+/// A change to one crate runs no test of another.
+///
+/// Scenario: a source file of `graph` is changed; `program` depends on
+/// `graph`, `graph` on `facts`, and `xtask` on neither.
+///
+/// Expected behavior:
+/// - nextest and the doc tests are each started once, on `graph`;
+/// - no command line chooses `facts`, `program`, `xtask` or the whole
+///   workspace.
+#[test]
+fn a_change_to_one_crate_runs_no_test_of_another() {
+    let fake = changed(&[GRAPH]);
+
+    let run = run("verify --base main", &fake);
+
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(fake.lines("nextest run"), [every_test_of("graph")]);
+    assert_eq!(
+        fake.lines("cargo test --doc"),
+        ["cargo test --doc -p graph --message-format json"]
+    );
+    for other in [
+        "-p facts",
+        "-p program",
+        "-p xtask",
+        "--workspace",
+        "fmt --all",
+    ] {
+        assert!(!fake.ran(other), "{other}");
+    }
+}
+
+/// A change to a document alone runs no test, and each test stage says why.
+///
+/// Scenario: `README.md` is the one changed path.
+///
+/// Expected behavior:
+/// - `verify --base main` exits clean, and starts neither nextest nor the
+///   doc tests;
+/// - the note of each says that the change touches no crate and no file of
+///   the workspace's build.
+#[test]
+fn a_change_to_a_document_alone_runs_no_test_and_each_test_stage_says_why() {
+    let fake = changed(&["README.md"]);
+
+    let run = run("verify --base main", &fake);
+
+    assert_eq!(run.exit, Exit::Clean);
+    assert!(!fake.ran("nextest run") && !fake.ran("cargo test"));
+    for stage in ["nextest", "doctest"] {
+        let why = format!(
+            "note: `{stage}` did not run. The change touches no Rust crate and no file of the workspace's build."
+        );
+        assert_eq!(note(&run.err, stage), Some(why.as_str()));
     }
 }
 

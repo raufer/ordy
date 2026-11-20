@@ -49,11 +49,12 @@ impl Stage for Nextest {
         };
         let scope = affected::scope(context);
         let chosen = affected::packages(&scope, "--workspace");
-        let filter = affected::filter(&scope);
         let mut selection: Vec<&str> = chosen.iter().map(String::as_str).collect();
-        if let Some(expression) = &filter {
-            // A changed `mod` with no test of its own is no failure.
-            selection.extend(["-E", expression.as_str(), "--no-tests", "warn"]);
+        match scope {
+            // Every test of each affected crate runs, and an affected crate
+            // that holds no test is no failure.
+            affected::Scope::Crates(_) => selection.extend(["--no-tests", "warn"]),
+            affected::Scope::Nothing | affected::Scope::Workspace => {}
         }
         let invocation = invocation(context, &store, PROFILE, &selection);
         let output = match tool.launch(system, &invocation) {

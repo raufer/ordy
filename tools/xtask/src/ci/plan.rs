@@ -229,16 +229,14 @@ pub fn against(on: On, base: &Base) -> Result<String, String> {
     }
 }
 
-/// Returns whether the change owes everything: it cannot be read, it is
-/// empty, or it holds a path of [`PLANNERS`].
+/// Returns whether the change owes everything: it is empty, or it holds a
+/// path of [`PLANNERS`]. A changed set that cannot be read holds every path.
 fn everything(change: &Change) -> bool {
-    match change {
-        Change::Unknown(_) => true,
-        Change::Known { paths, .. } => paths.is_empty() || touches(change, &PLANNERS),
-    }
+    change.is_empty() || touches(change, &PLANNERS)
 }
 
-/// Returns whether the change holds a path that opens with one of `watched`.
+/// Returns whether the change holds a path that opens with one of `watched`;
+/// a changed set that cannot be read holds every path.
 fn touches(change: &Change, watched: &[&str]) -> bool {
     watched.iter().any(|prefix| change.touches(prefix))
 }

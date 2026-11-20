@@ -6,9 +6,14 @@
 //!   plan --stage main` print `due=<jobs>`, the jobs that the run is due, and
 //!   `against=<base>`, what `verify` judges the change against ([`plan`]).
 //!   `--main` gives what the planner of the base printed for the same
-//!   change, empty when it did not answer, and the plan is then what either
-//!   names: a pull request can widen the plan and never narrow it. Without
-//!   it, this planner answers alone, as the planner of the base is asked.
+//!   change, and the plan is then what either names: a pull request can
+//!   widen the plan and never narrow it. An empty one, of a planner that did
+//!   not answer, leaves no plan. Without `--main`, this planner answers
+//!   alone, as the planner of the base is asked.
+//! - `cargo xtask listed --base REF --base-tree DIR --before FILE --after
+//!   FILE` compares the tests that the runner lists at the base, whose
+//!   checkout is `DIR`, and in the change, and finds each that the base runs
+//!   and the change does not ([`listed`]).
 //! - `cargo xtask verdict --due JOBS --jobs FILE` reads the run's own list
 //!   of jobs, as GitHub's API gives it, and answers once for the job `ci-ok`
 //!   ([`verdict`]). It reads no manifest, so the job that runs it needs no
@@ -22,6 +27,7 @@
 //!   hold the folder of workflows to it.
 
 pub mod archives;
+pub mod listed;
 pub mod plan;
 pub mod shape;
 pub mod verdict;
@@ -65,6 +71,14 @@ pub enum Ask {
         /// where the workflow asks the planner of the base itself.
         mains: Option<String>,
     },
+    /// Compare the tests that the runner lists at the base and in the
+    /// change.
+    Listed {
+        /// What the change is measured against, for the branch's trailers.
+        base: Base,
+        /// Where the two lists are, and the base's checkout.
+        lists: listed::Lists,
+    },
     /// Answer for the run from its list of jobs.
     Verdict {
         /// The jobs that the plan named, by name.
@@ -79,17 +93,17 @@ impl Ask {
     #[must_use]
     pub const fn reads_workspace(&self) -> bool {
         match self {
-            Self::Plan { .. } => true,
+            Self::Plan { .. } | Self::Listed { .. } => true,
             Self::Verdict { .. } => false,
         }
     }
 }
 
 /// The instruction that every refused command line of these gets.
-const USAGE: &str = "Run `cargo xtask plan --stage pr --base REF [--main PLAN]`, `cargo xtask plan --stage main` or `cargo xtask verdict --due JOBS --jobs FILE`.";
+const USAGE: &str = "Run `cargo xtask plan --stage pr --base REF [--main PLAN]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE` or `cargo xtask verdict --due JOBS --jobs FILE`.";
 
-/// Reads the arguments that follow `cargo xtask plan` or `cargo xtask
-/// verdict`, where `what` is the command.
+/// Reads the arguments that follow `cargo xtask plan`, `cargo xtask listed`
+/// or `cargo xtask verdict`, where `what` is the command.
 ///
 /// # Errors
 ///
@@ -100,7 +114,9 @@ pub fn parse(what: &str, rest: &[String]) -> Result<Ask, ToolFailure> {
     while let Some(word) = words.next() {
         let known = matches!(
             (what, word.as_str()),
-            ("plan", "--stage" | "--base" | "--main") | ("verdict", "--due" | "--jobs")
+            ("plan", "--stage" | "--base" | "--main")
+                | ("listed", "--base" | "--base-tree" | "--before" | "--after")
+                | ("verdict", "--due" | "--jobs")
         );
         if !known {
             return Err(refused(
@@ -135,25 +151,38 @@ pub fn parse(what: &str, rest: &[String]) -> Result<Ask, ToolFailure> {
             jobs: PathBuf::from(needed("--jobs")?),
         });
     }
-    let stage = needed("--stage")?;
-    match On::named(&stage) {
-        Some(On::PullRequest) => Ok(Ask::Plan {
-            on: On::PullRequest,
+    if what == "listed" {
+        return Ok(Ask::Listed {
             base: Base::Given(needed("--base")?),
-            mains: value("--main"),
+            lists: listed::Lists {
+                tree: PathBuf::from(needed("--base-tree")?),
+                before: PathBuf::from(needed("--before")?),
+                after: PathBuf::from(needed("--after")?),
+            },
+        });
+    }
+    staged(&needed("--stage")?, value("--base"), value("--main"))
+}
+
+/// The plan that `--stage` asks for, with `--base` and `--main` as given.
+fn staged(stage: &str, base: Option<String>, mains: Option<String>) -> Result<Ask, ToolFailure> {
+    match (On::named(stage), base, mains) {
+        (Some(On::PullRequest), Some(base), mains) => Ok(Ask::Plan {
+            on: On::PullRequest,
+            base: Base::Given(base),
+            mains,
         }),
-        Some(On::Main) => match (value("--base"), value("--main")) {
-            (None, None) => Ok(Ask::Plan {
-                on: On::Main,
-                base: Base::Default,
-                mains: None,
-            }),
-            (Some(_), _) | (None, Some(_)) => Err(refused(
-                "`plan --stage main` takes no `--base` and no `--main`: on `main` there is no change to judge, and no other planner.",
-                USAGE,
-            )),
-        },
-        None => Err(refused(
+        (Some(On::PullRequest), None, _) => Err(refused("`plan` needs `--base`.", USAGE)),
+        (Some(On::Main), None, None) => Ok(Ask::Plan {
+            on: On::Main,
+            base: Base::Default,
+            mains: None,
+        }),
+        (Some(On::Main), Some(_), _) | (Some(On::Main), None, Some(_)) => Err(refused(
+            "`plan --stage main` takes no `--base` and no `--main`: on `main` there is no change to judge, and no other planner.",
+            USAGE,
+        )),
+        (None, _, _) => Err(refused(
             &format!("`--stage {stage}` names no stage."),
             USAGE,
         )),
@@ -183,6 +212,7 @@ pub fn answer(ask: &Ask, system: &dyn System) -> Outcome {
             }
         }
         Ask::Plan { .. } => Outcome::failed(refused("`plan` reads the workspace.", USAGE)),
+        Ask::Listed { .. } => Outcome::failed(refused("`listed` reads the workspace.", USAGE)),
     }
 }
 
@@ -197,8 +227,13 @@ pub fn lines(
     context: &Context,
     system: &dyn System,
 ) -> Result<(Vec<String>, Vec<String>), Outcome> {
-    let Ask::Plan { on, base, mains } = ask else {
-        return Err(answer(ask, system));
+    let (on, base, mains) = match ask {
+        Ask::Plan { on, base, mains } => (on, base, mains),
+        Ask::Listed { base, lists } => {
+            let note = listed::judge(context, system, base, lists)?;
+            return Ok((Vec::new(), vec![note]));
+        }
+        Ask::Verdict { .. } => return Err(answer(ask, system)),
     };
     let against = plan::against(*on, base).map_err(|why| Outcome::failed(refused(&why, USAGE)))?;
     // On `main` no change is read: every job is due, whatever changed.
@@ -208,7 +243,8 @@ pub fn lines(
         }
         On::Main => Change::Unknown("On `main` every job is due.".to_owned()),
     };
-    let (due, notes) = plan::answer(*on, &change, mains.as_deref(), &plan::JOBS);
+    let (due, notes) = plan::answer(*on, &change, mains.as_deref(), &plan::JOBS)
+        .map_err(|(what, fix)| Outcome::failed(ToolFailure::new("xtask", what, fix)))?;
     Ok((
         vec![
             format!("due={}", due.join(" ")),

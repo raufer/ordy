@@ -5,11 +5,15 @@
 //! |---|---|---|
 //! | `plan` | always: it is this decision | always |
 //! | `verify` | always | always |
+//! | `listed` | when the change holds a path of [`BUILT`] | never |
 //!
 //! `verify` runs every stage over the whole workspace on both, so it is due
 //! whatever changed. On a pull request the change is judged against the
 //! pull request's base; on `main` there is no change to judge, since it was
-//! judged on its pull request ([`against`]).
+//! judged on its pull request ([`against`]). `listed` compares the tests
+//! that the runner lists at the base and in the change (`crate::ci::listed`),
+//! so it is due when the change holds a path that a test is built from, and
+//! on `main`, where there is no base to compare with, never.
 //!
 //! The plan fails closed. A job that is due only when the change holds
 //! certain paths ([`Due::Touching`]) is due as well when the plan cannot say
@@ -21,8 +25,9 @@
 //! A pull request can widen the plan and never narrow it. On a pull request
 //! the workflow builds the planner of the base as well and asks it about the
 //! same change; the plan is what either names ([`union`]). A planner of the
-//! base that did not answer owes every job that the table names, whatever
-//! its row says.
+//! base that did not answer leaves no plan: a pull request does not say alone
+//! what it owes, and its run is red until its base holds a planner that
+//! answers.
 
 use crate::changed::{Base, Change};
 
@@ -85,7 +90,7 @@ impl Job {
 pub const PLAN: &str = "plan";
 
 /// Every job that a plan can owe, in the workflow's order.
-pub const JOBS: [Job; 2] = [
+pub const JOBS: [Job; 3] = [
     Job {
         name: PLAN,
         pull_request: Due::Always,
@@ -96,6 +101,31 @@ pub const JOBS: [Job; 2] = [
         pull_request: Due::Always,
         main: Due::Always,
     },
+    Job {
+        name: "listed",
+        pull_request: Due::Touching(&BUILT),
+        main: Due::Never,
+    },
+];
+
+/// What a test is built from: the crates, the tools, and every file outside
+/// them that every crate's build or tests read
+/// (`crate::affected::WORKSPACE_FILES`). A change that holds a path under
+/// any of them may change the tests that the runner lists.
+pub const BUILT: [&str; 13] = [
+    "crates/",
+    "tools/",
+    "Cargo.toml",
+    "Cargo.lock",
+    ".cargo/config.toml",
+    ".cargo/config",
+    "rust-toolchain.toml",
+    "rust-toolchain",
+    "clippy.toml",
+    ".clippy.toml",
+    "rustfmt.toml",
+    ".rustfmt.toml",
+    ".config/nextest.toml",
 ];
 
 /// What decides and runs the plan, and what every build reads: a change that
@@ -130,20 +160,16 @@ pub fn due(on: On, change: &Change, jobs: &[Job]) -> Vec<&'static str> {
 /// `heads`, and those that the planner of the base names, in `mains`, the
 /// text it printed. A job that only the base names follows the rest, by
 /// name. With no line `due=` in `mains`, or one that names no job, the
-/// planner of the base did not answer, and the plan is every job that `jobs`
-/// names, whatever its row says: the table is the change's own, and a change
-/// that silences the base must not also say what it owes.
+/// planner of the base did not answer, and there is no plan: the table is
+/// the change's own, and a change that silences the base must not say alone
+/// what it owes.
 #[must_use]
-pub fn union(heads: &[&str], mains: &str, jobs: &[Job]) -> Vec<String> {
+pub fn union(heads: &[&str], mains: &str) -> Option<Vec<String>> {
     let named = answered(mains);
-    let mut plan: Vec<String> = if named.is_empty() {
-        jobs.iter().map(|job| job.name).collect()
-    } else {
-        heads.to_vec()
+    if named.is_empty() {
+        return None;
     }
-    .into_iter()
-    .map(str::to_owned)
-    .collect();
+    let mut plan: Vec<String> = heads.iter().map(|name| (*name).to_owned()).collect();
     let mut widened: Vec<String> = named
         .into_iter()
         .filter(|name| !plan.iter().any(|planned| planned == name))
@@ -152,8 +178,19 @@ pub fn union(heads: &[&str], mains: &str, jobs: &[Job]) -> Vec<String> {
     widened.sort();
     widened.dedup();
     plan.extend(widened);
-    plan
+    Some(plan)
 }
+
+/// The jobs that a run is due, and the notes that say what the planner of
+/// the base did to them.
+pub type Planned = (Vec<String>, Vec<String>);
+
+/// What a run on a pull request says when the planner of the base gave no
+/// plan, as the failure's two sentences: what happened, and what to do.
+pub const UNANSWERED: (&str, &str) = (
+    "The planner of the base gave no plan for this change, and a pull request does not say alone what it owes.",
+    "Read the step that asks the planner of the base in this run's log, and mend what stopped it: the base's tool must build, and print a line `due=` that names a job. A base that holds no `cargo xtask plan` judges no pull request: bring it up to `main` first.",
+);
 
 /// Returns the plan of a run on `on` for `change`, over `jobs`, and the notes
 /// that say what the planner of the base did to it. On `main` every job that
@@ -161,33 +198,32 @@ pub fn union(heads: &[&str], mains: &str, jobs: &[Job]) -> Vec<String> {
 /// what the planner of the base printed for the same change, and the plan is
 /// what either planner names ([`union`]); with no `mains`, this planner
 /// answers alone, as the planner of the base is asked.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns [`UNANSWERED`] when `mains` is given and holds no plan: the
+/// planner of the base did not answer, and the run has no plan.
 pub fn answer(
     on: On,
     change: &Change,
     mains: Option<&str>,
     jobs: &[Job],
-) -> (Vec<String>, Vec<String>) {
+) -> Result<Planned, (&'static str, &'static str)> {
     let owned = |names: Vec<&str>| names.into_iter().map(str::to_owned).collect();
     match (on, mains) {
         (On::Main, _) => {
             let whole = Change::Unknown("On `main` every job is due.".to_owned());
-            (owned(due(On::Main, &whole, jobs)), Vec::new())
+            Ok((owned(due(On::Main, &whole, jobs)), Vec::new()))
         }
-        (On::PullRequest, None) => (owned(due(On::PullRequest, change, jobs)), Vec::new()),
+        (On::PullRequest, None) => Ok((owned(due(On::PullRequest, change, jobs)), Vec::new())),
         (On::PullRequest, Some(mains)) => {
             let heads = due(On::PullRequest, change, jobs);
-            let plan = union(&heads, mains, jobs);
+            let plan = union(&heads, mains).ok_or(UNANSWERED)?;
             let added: Vec<&String> = plan
                 .iter()
                 .filter(|name| !heads.contains(&name.as_str()))
                 .collect();
-            let notes = if answered(mains).is_empty() {
-                vec![
-                    "the planner of the base did not answer, so the plan is every job that the plan's table names."
-                        .to_owned(),
-                ]
-            } else if added.is_empty() {
+            let notes = if added.is_empty() {
                 Vec::new()
             } else {
                 vec![format!(
@@ -195,7 +231,7 @@ pub fn answer(
                     crate::stages::quoted(&added)
                 )]
             };
-            (plan, notes)
+            Ok((plan, notes))
         }
     }
 }

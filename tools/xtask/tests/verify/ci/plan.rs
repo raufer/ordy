@@ -19,17 +19,18 @@ fn pull_request() -> Fake {
         .answering(&format!("quiet {BASE}"), exits(0, &format!("{BASE}\n")))
 }
 
-/// On `main` the plan is every job, judged against the pushed commit, and
-/// no change is read.
+/// On `main` the plan is `plan` and `verify`, judged against the pushed
+/// commit, and no change is read.
 ///
 /// Scenario: `plan --stage main`, on a machine outside a git repository.
 ///
 /// Expected behavior:
-/// - it prints the two lines that the workflow takes as outputs: every job
-///   as due, and `HEAD` as what `verify` judges against;
+/// - it prints the two lines that the workflow takes as outputs: `plan` and
+///   `verify` as due, and not `listed`, which has no base to compare with
+///   on `main`; and `HEAD` as what `verify` judges against;
 /// - it adds no note, and asks git nothing.
 #[test]
-fn on_main_the_plan_is_every_job_against_the_pushed_commit() {
+fn on_main_the_plan_is_plan_and_verify_against_the_pushed_commit() {
     let fake = Fake::clean();
 
     let run = ask(&["plan", "--stage", "main"], &fake);
@@ -44,19 +45,17 @@ fn on_main_the_plan_is_every_job_against_the_pushed_commit() {
 /// base name, judged against the pull request's base.
 ///
 /// Scenario: a pull request that changes one document. The planner of the
-/// base printed, in turn, the same plan, with its second line; nothing; and
-/// a plan that names one job more. Then no answer of the base is given.
+/// base printed, in turn, the same plan, with its second line; and a plan
+/// that names one job more. Then no answer of the base is asked for.
 ///
 /// Expected behavior:
 /// - each prints the jobs as due and the base as given;
 /// - the same plan adds no note;
-/// - no answer of the base gives every job, and a note that says so;
 /// - a wider plan of the base adds its job, and a note that names it;
 /// - with no `--main`, this planner answers alone, and adds no note.
 #[test]
 fn on_a_pull_request_the_plan_is_what_either_planner_names() {
     let against = format!("against={BASE}");
-    let silent = "note: the planner of the base did not answer, so the plan is every job that the plan's table names.";
     let wider = "note: the planner of the base adds `listed` to the plan.";
     for (mains, due, notes) in [
         (
@@ -64,7 +63,6 @@ fn on_a_pull_request_the_plan_is_what_either_planner_names() {
             "due=plan verify",
             vec![],
         ),
-        (Some(""), "due=plan verify", vec![silent]),
         (
             Some("due=plan verify listed\n"),
             "due=plan verify listed",
@@ -81,6 +79,73 @@ fn on_a_pull_request_the_plan_is_what_either_planner_names() {
         assert_eq!(run.exit, Exit::Clean, "{mains:?}");
         assert_eq!(run.out, [due, against.as_str()], "{mains:?}");
         assert_eq!(run.err, notes, "{mains:?}");
+    }
+}
+
+/// A pull request that changes a file of a crate is due `listed` as well.
+///
+/// Scenario: a pull request that changes a document and a file of a crate;
+/// the planner of the base printed `plan` and `verify`.
+///
+/// Expected behavior:
+/// - it prints `plan`, `verify` and `listed` as due, and the base as given;
+/// - it adds no note: the base adds nothing to this planner's jobs.
+#[test]
+fn a_pull_request_that_changes_a_crate_is_due_listed_as_well() {
+    let fake = Fake::clean()
+        .in_git("M\0README.md\0M\0crates/formats/src/lib.rs\0", "")
+        .answering(&format!("quiet {BASE}"), exits(0, &format!("{BASE}\n")));
+
+    let run = ask(
+        &[
+            "plan",
+            "--stage",
+            "pr",
+            "--base",
+            BASE,
+            "--main",
+            "due=plan verify\n",
+        ],
+        &fake,
+    );
+
+    let against = format!("against={BASE}");
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.out, ["due=plan verify listed", against.as_str()]);
+    assert_eq!(run.err, Vec::<String>::new());
+}
+
+/// A pull request whose base's planner did not answer has no plan.
+///
+/// Scenario: `plan --stage pr` for a pull request that changes one document,
+/// with what the planner of the base printed given, in turn, as nothing and
+/// as a line that names no job.
+///
+/// Expected behavior:
+/// - each ends as a failed tool, with nothing on standard output, so the
+///   run has no plan;
+/// - standard error is exactly the line below: what happened, and what to
+///   do about the base.
+#[test]
+fn a_pull_request_whose_base_s_planner_did_not_answer_has_no_plan() {
+    for mains in ["", "error: no such command\n"] {
+        let run = ask(
+            &["plan", "--stage", "pr", "--base", BASE, "--main", mains],
+            &pull_request(),
+        );
+
+        assert_eq!(
+            (run.exit, run.out),
+            (Exit::ToolFailed, Vec::new()),
+            "{mains:?}"
+        );
+        assert_eq!(
+            run.err,
+            [
+                "tool `xtask` failed: The planner of the base gave no plan for this change, and a pull request does not say alone what it owes. — fix: Read the step that asks the planner of the base in this run's log, and mend what stopped it: the base's tool must build, and print a line `due=` that names a job. A base that holds no `cargo xtask plan` judges no pull request: bring it up to `main` first."
+            ],
+            "{mains:?}"
+        );
     }
 }
 
@@ -122,7 +187,9 @@ fn a_pull_request_whose_base_names_no_commit_has_no_plan() {
 ///
 /// Expected behavior:
 /// - each ends as a failed tool, with nothing on standard output;
-/// - a stage that is neither is named in what is refused.
+/// - a stage that is neither is named in what is refused;
+/// - a pull request with no base is refused as the line below says: `plan`
+///   needs `--base`.
 #[test]
 fn a_command_line_of_plan_that_cannot_be_read_is_refused() {
     for args in [
@@ -150,7 +217,15 @@ fn a_command_line_of_plan_that_cannot_be_read_is_refused() {
     assert_eq!(
         run.err,
         [
-            "tool `xtask` failed: `--stage queue` names no stage. — fix: Run `cargo xtask plan --stage pr --base REF [--main PLAN]`, `cargo xtask plan --stage main` or `cargo xtask verdict --due JOBS --jobs FILE`."
+            "tool `xtask` failed: `--stage queue` names no stage. — fix: Run `cargo xtask plan --stage pr --base REF [--main PLAN]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE` or `cargo xtask verdict --due JOBS --jobs FILE`."
+        ]
+    );
+    let run = ask(&["plan", "--stage", "pr"], &pull_request());
+
+    assert_eq!(
+        run.err,
+        [
+            "tool `xtask` failed: `plan` needs `--base`. — fix: Run `cargo xtask plan --stage pr --base REF [--main PLAN]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE` or `cargo xtask verdict --due JOBS --jobs FILE`."
         ]
     );
 }

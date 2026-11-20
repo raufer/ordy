@@ -81,6 +81,7 @@ cargo nextest run -p xtask -E 'test(/^upstream::/)'  # the upstream lint: its te
 git commit -m '<subject>' -m 'Known-Finding: <LINT> "<key>" <reason>'  # admits one entry
 git commit -m '<subject>' -m 'Test-Change: <path>::<test> <reason>'  # answers for one test
 cargo xtask plan --stage pr --base main  # what a pull request's run is due in CI; `--stage main` for a push to `main`
+cargo xtask listed --base main --base-tree ../base --before before.json --after after.json  # in CI: every test that the runner runs at the base is still run
 cargo xtask verdict --due 'plan verify' --jobs jobs.json  # the answer of `ci-ok` for a run's list of jobs
 ```
 

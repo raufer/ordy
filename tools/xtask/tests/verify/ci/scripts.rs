@@ -103,6 +103,31 @@ pub(super) const CLEAR_WHAT_THE_STAGES_WROTE: &str = r"set -euo pipefail
 rm -rf target/xtask target/nextest target/doc
 ";
 
+/// The script of the step "List the tests that the runner runs at the base".
+pub(super) const LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_AT_THE_BASE: &str = r#"set -euo pipefail
+git worktree add --quiet --detach "$RUNNER_TEMP/base" "$AGAINST"
+if [ -d target ]; then
+  cp -R target "$RUNNER_TEMP/base-target"
+fi
+cd "$RUNNER_TEMP/base"
+cargo nextest list --workspace --locked --profile verify \
+  --tool-config-file "xtask:$PWD/tools/xtask/nextest.toml" --user-config-file none \
+  --target-dir "$RUNNER_TEMP/base-target" --message-format json > "$RUNNER_TEMP/before.json"
+"#;
+
+/// The script of the step "List the tests that the runner runs in the change".
+pub(super) const LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_IN_THE_CHANGE: &str = r#"set -euo pipefail
+cargo nextest list --workspace --locked --profile verify \
+  --tool-config-file "xtask:$PWD/tools/xtask/nextest.toml" --user-config-file none \
+  --message-format json > "$RUNNER_TEMP/after.json"
+"#;
+
+/// The script of the step "Hold every test that the base runs".
+pub(super) const HOLD_EVERY_TEST_THAT_THE_BASE_RUNS: &str = r#"set -euo pipefail
+cargo xtask listed --base "$AGAINST" --base-tree "$RUNNER_TEMP/base" \
+  --before "$RUNNER_TEMP/before.json" --after "$RUNNER_TEMP/after.json"
+"#;
+
 /// The script of the step "The plan answered".
 pub(super) const THE_PLAN_ANSWERED: &str = r#"set -euo pipefail
 if [ "$PLAN" != success ]; then

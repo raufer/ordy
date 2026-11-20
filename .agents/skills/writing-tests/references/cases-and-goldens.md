@@ -34,6 +34,7 @@ Held by `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint
 - They sit in folders of the map's form.
 - They depend only as the map allows, save for the planted fault.
 - Every file carries its SPDX line.
+- Its files, its folders and its manifests meet the sizes, the names and the inheritance of lints, as any crate's do.
 - A description of it, the `cargo metadata` text that the fake machine answers with, holds every key that the real one prints for what the tool reads, `dependencies` among them.
 
 Exemplar: `stand_ins` in [`tools/xtask/tests/verify/selection.rs`](../../../../tools/xtask/tests/verify/selection.rs) describes a chain, `importa-program` on `importa-graph` on `importa-facts`, each in a folder of the map's form.

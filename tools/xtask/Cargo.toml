@@ -17,6 +17,11 @@ quick-xml = "0.42.0"
 serde_json = "1.0.154"
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse"] }
 
+# The parser of the workflow whose structure the tests hold to
+# `src/ci/shape.rs`. It is the tests' alone: the tool links no YAML parser.
+[dev-dependencies]
+serde-saphyr = { version = "2.1.1", default-features = false, features = ["deserialize"] }
+
 # The version of each tool that `verify` runs and that the workspace's own
 # toolchain does not fix. The compiler's pin is `channel` in the root
 # `rust-toolchain.toml`. `cargo xtask doctor` compares each with the version

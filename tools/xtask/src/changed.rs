@@ -345,6 +345,14 @@ mod tests {
         }
     }
 
+    /// A status and a path make one changed path.
+    ///
+    /// Scenario: an answer of `git diff --name-status -z` is read: three pairs of a status and a path, each field closed by a NUL: `M` with `tools/xtask/src/lib.rs`, `D` with `crates/a/old.rs`, and `A` with `a b.md`, a path that holds a space.
+    ///
+    /// Expected behavior:
+    /// - the changed paths are those three, in the answer's order;
+    /// - `crates/a/old.rs` alone is deleted;
+    /// - `a b.md` is one path, space and all.
     #[test]
     fn a_status_and_a_path_make_one_changed_path() {
         let text = "M\0tools/xtask/src/lib.rs\0D\0crates/a/old.rs\0A\0a b.md\0";
@@ -359,12 +367,27 @@ mod tests {
         );
     }
 
+    /// An untracked file is a changed path.
+    ///
+    /// Scenario: two answers of `git ls-files -z` are read: one of two paths, `x.md` and `d/y.rs`, each closed by a NUL, and an empty one.
+    ///
+    /// Expected behavior:
+    /// - the first gives the two paths in its order, neither of them deleted;
+    /// - the empty answer gives no path.
     #[test]
     fn an_untracked_file_is_a_changed_path() {
         assert_eq!(untracked("x.md\0d/y.rs\0"), [kept("x.md"), kept("d/y.rs")]);
         assert_eq!(untracked(""), []);
     }
 
+    /// An unknown change touches everything, and an empty one nothing.
+    ///
+    /// Scenario: a change that could not be read, and a change against `main` that holds no path, are each asked whether they touch `crates/a/` and whether they are empty; the empty one is also asked why a stage that watches `crates/a` did not run.
+    ///
+    /// Expected behavior:
+    /// - the unknown change touches `crates/a/`, and is not empty;
+    /// - the empty change does not touch `crates/a/`, and is empty;
+    /// - the empty change's reason is `` Nothing changed against `main`. ``, and names nothing that the stage watches.
     #[test]
     fn an_unknown_change_touches_everything_and_an_empty_one_nothing() {
         let unknown = Change::Unknown("Not a repository.".to_owned());

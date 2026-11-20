@@ -249,6 +249,13 @@ const CASES: &[Case] = &[
     ),
 ];
 
+/// Every planted fault is one finding with its fix, and the run exits 1.
+///
+/// Scenario: `verify --fast` replays what the tools printed for the planted crate, which holds one fault for each lint of the workspace's table and each method of `clippy.toml`: Clippy answers with `CLIPPY` on standard output and `CARGO` on standard error, and the documentation build with `RUSTDOC`.
+///
+/// Expected behavior:
+/// - it exits 1;
+/// - standard output is exactly the finding of each case of `CASES`, whole with its fix, in the order of `CASES`, and no other line.
 #[test]
 fn every_planted_fault_is_one_finding_with_its_fix_and_the_run_exits_one() {
     let fake = Fake::clean()
@@ -265,13 +272,27 @@ fn every_planted_fault_is_one_finding_with_its_fix_and_the_run_exits_one() {
     assert_eq!(run.out, expected);
 }
 
+/// Each case's finding points at its planted line.
+///
+/// Scenario: `verify --fast` replays what the tools printed for the planted crate: Clippy answers with `CLIPPY` on standard output and `CARGO` on standard error, and the documentation build with `RUSTDOC`. The members are the findings that it prints, each beside the case of `CASES` at its place in their one order; the place that a finding names is looked up in the planted crate, in `MANIFEST` for a finding on `Cargo.toml` and in `PLANTED` for any other.
+///
+/// Expected behavior:
+/// - it prints as many findings as `CASES` holds cases;
+/// - for each, the line of that text that the printed finding names holds its case's planted text.
 #[test]
 fn each_case_s_finding_points_at_its_planted_line() {
-    for case in CASES {
-        let (head, _) = case
-            .finding
-            .split_once(": ")
-            .expect("a finding has a place");
+    let fake = Fake::clean()
+        .answering(
+            "cargo clippy",
+            Answer::Exits(101, CLIPPY.to_owned(), CARGO.to_owned()),
+        )
+        .answering("cargo doc", exits(101, RUSTDOC));
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(run.out.len(), CASES.len());
+    for (finding, case) in run.out.iter().zip(CASES) {
+        let (head, _) = finding.split_once(": ").expect("a finding has a place");
         let (path, line) = head
             .split_once("] ")
             .and_then(|(_, place)| place.rsplit_once(':'))
@@ -283,11 +304,7 @@ fn each_case_s_finding_points_at_its_planted_line() {
         };
         let index: usize = line.parse().expect("a line is a number");
         let planted = text.lines().nth(index - 1).unwrap_or_default();
-        assert!(
-            planted.contains(case.planted),
-            "{}: {planted}",
-            case.finding
-        );
+        assert!(planted.contains(case.planted), "{finding}: {planted}");
     }
 }
 
@@ -310,6 +327,14 @@ fn table() -> Vec<String> {
     entries
 }
 
+/// Every lint of the table has a case that must fail, and every case a lint.
+///
+/// Scenario: the members are the entries of `[workspace.lints]` in the root `Cargo.toml`, read from the file itself as `<tool>.<lint>`, and the cases of `CASES`, in this file; each is looked up among the other.
+///
+/// Expected behavior:
+/// - the table gives more than 20 entries;
+/// - each entry of the table is what some case of `CASES` holds;
+/// - each case of `CASES` holds an entry of the table.
 #[test]
 fn every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint() {
     let entries = table();
@@ -330,6 +355,13 @@ fn every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint() {
     }
 }
 
+/// Every disallowed method has a case that must fail.
+///
+/// Scenario: the members are the methods that `clippy.toml` lists, read from the file itself by each `path`; each is looked up among the findings of `CASES`, in this file.
+///
+/// Expected behavior:
+/// - `clippy.toml` lists 5 methods;
+/// - for each method, the finding of some case of `CASES` says ``Use of a disallowed method `<method>`.``.
 #[test]
 fn every_disallowed_method_has_a_case_that_must_fail() {
     let methods: Vec<&str> = CLIPPY_TOML

@@ -375,6 +375,22 @@ mod tests {
     const TOOLCHAIN: &str =
         "# a comment\n[toolchain]\nchannel = \"1.100.0\"\ncomponents = [\"clippy\"]\n";
 
+    /// A version is read from each tool's first line.
+    ///
+    /// Scenario: the version is read from what nine version commands print: those of `rustc`, cargo-nextest, reuse, ast-grep, `uv` and cargo-deny, a line that opens `Version:`, a version with a `v` before it, and a line that holds no version; and from two answers of two lines, one with another version on its second line, and one with a version on its second line alone.
+    ///
+    /// Expected behavior:
+    /// - `rustc 1.100.0 (0ef1bc386 2026-11-09)` gives `1.100.0`;
+    /// - the two lines that cargo-nextest prints give `0.9.152`;
+    /// - `reuse, version 6.3.0` gives `6.3.0`;
+    /// - `ast-grep 0.51.3` gives `0.51.3`;
+    /// - `uv 0.13.6 (329bf9448 2026-10-26 aarch64-apple-darwin)` gives `0.13.6`;
+    /// - `Version: 1.14.0` gives `1.14.0`;
+    /// - `cargo-deny 0.21.0` gives `0.21.0`;
+    /// - `v26.11.1` gives `26.11.1`, without its `v`;
+    /// - `no version here` gives none;
+    /// - `first 1.2.3` above `second 4.5.6` gives `1.2.3`, the first line's;
+    /// - `no version here` above `second 4.5.6` gives none: no line after the first is read.
     #[test]
     fn a_version_is_read_from_each_tool_s_first_line() {
         assert_eq!(
@@ -395,8 +411,22 @@ mod tests {
         assert_eq!(version("cargo-deny 0.21.0\n"), Some("0.21.0".to_owned()));
         assert_eq!(version("v26.11.1\n"), Some("26.11.1".to_owned()));
         assert_eq!(version("no version here"), None);
+        assert_eq!(
+            version("first 1.2.3\nsecond 4.5.6\n"),
+            Some("1.2.3".to_owned())
+        );
+        assert_eq!(version("no version here\nsecond 4.5.6\n"), None);
     }
 
+    /// A pin is found on its own line, inside the table.
+    ///
+    /// Scenario: the line of a pin is asked of a manifest whose table of pins opens on line 4 and sets `uv` on line 6, and which sets another `uv` under a later table, on line 9; and of a manifest that has no table of pins.
+    ///
+    /// Expected behavior:
+    /// - the pin of `uv` is on line 6, the one inside the table;
+    /// - `reuse`, which the table does not set, is given the table's line, 4;
+    /// - with no tool named, the line is the table's, 4;
+    /// - in the manifest that has no table of pins, the line is 1.
     #[test]
     fn a_pin_is_found_on_its_own_line_inside_the_table() {
         assert_eq!(line_of(MANIFEST, TABLE, Some("uv")), 6);
@@ -405,6 +435,15 @@ mod tests {
         assert_eq!(line_of("[package]\n", TABLE, Some("uv")), 1);
     }
 
+    /// The compiler's pin is the `channel` of the toolchain file.
+    ///
+    /// Scenario: the compiler's pin is read from four toolchain files: one that sets `channel` to `1.100.0` under `[toolchain]`, on line 3; one whose `[toolchain]` sets no `channel`; one that sets `channel` under no table; and an empty one.
+    ///
+    /// Expected behavior:
+    /// - the first gives `1.100.0`, and the line of its pin is 3;
+    /// - a `[toolchain]` that sets no `channel` gives no pin;
+    /// - a `channel` under no table gives no pin;
+    /// - the empty file gives no pin.
     #[test]
     fn the_compiler_s_pin_is_the_toolchain_file_s_channel() {
         assert_eq!(channel(TOOLCHAIN), Some("1.100.0".to_owned()));

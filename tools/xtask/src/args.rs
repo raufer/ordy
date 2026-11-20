@@ -126,6 +126,12 @@ mod tests {
         line.split_whitespace().map(str::to_owned).collect()
     }
 
+    /// `verify` alone asks for every stage, in the text format.
+    ///
+    /// Scenario: the command line `verify` is read.
+    ///
+    /// Expected behavior:
+    /// - it reads as `verify` with every stage as its scope, the text format, the default base, and `--all` not asked.
     #[test]
     fn verify_alone_runs_every_stage_in_text() {
         assert_eq!(
@@ -139,6 +145,14 @@ mod tests {
         );
     }
 
+    /// The flags choose the scope and the format.
+    ///
+    /// Scenario: three command lines are read: `verify --fast --format json`, `verify --tests --base origin/main --format github`, and `doctor`.
+    ///
+    /// Expected behavior:
+    /// - the first reads as `verify` with the lints as its scope, the JSON format, the default base, and `--all` not asked;
+    /// - the second reads as `verify` with the tests as its scope, the GitHub format, the base `origin/main`, and `--all` not asked;
+    /// - the third reads as `doctor` in the text format.
     #[test]
     fn the_flags_choose_the_scope_and_the_format() {
         assert_eq!(
@@ -167,8 +181,15 @@ mod tests {
         );
     }
 
+    /// `gen` is read as the mode that writes, and `gen --check` as the mode that checks.
+    ///
+    /// Scenario: the command lines `gen` and `gen --check --format json` are read.
+    ///
+    /// Expected behavior:
+    /// - `gen` reads as `gen` in the mode that writes, in the text format;
+    /// - `gen --check --format json` reads as `gen` in the mode that checks, in the JSON format.
     #[test]
-    fn gen_writes_and_gen_check_writes_nothing() {
+    fn gen_is_read_as_the_mode_that_writes_and_gen_check_as_the_mode_that_checks() {
         assert_eq!(
             parse(&words("gen")),
             Ok(Command::Gen {
@@ -209,26 +230,74 @@ mod tests {
         assert!(parse(&words("doctor --all")).is_err());
     }
 
+    /// A command line that cannot be read is refused with the usage.
+    ///
+    /// Scenario: thirteen command lines are read: `verify --fast --tests`; a flag given to a command that does not take it (`doctor --fast`, `doctor --check`, `verify --check`, `gen --fast`, `gen --base main`, `doctor --base main`); a flag with no value after it (`verify --format`, `verify --base`, `verify --base --fast`); a format that is none (`verify --format yaml`); a command that is none (`frob`); and no word at all.
+    ///
+    /// Expected behavior:
+    /// - `verify --fast --tests` is refused with the message `` `--fast` and `--tests` exclude each other. ``;
+    /// - a flag given to a command that does not take it is refused by the command and the flag, as in `` `doctor` takes no argument `--fast`. ``;
+    /// - `--format` with nothing after it is refused with `` `--format` is given no format. ``, and `--base` with nothing or with another flag after it with `` `--base` is given no commit. ``;
+    /// - `verify --format yaml` is refused with `` `--format yaml` names no format. ``, `frob` with `` `frob` names no command of `cargo xtask`. ``, and no word at all with `The command line names no command.`;
+    /// - the fix of each of the thirteen is the usage, whole: the three commands, each with its options.
     #[test]
     fn a_line_that_cannot_be_read_is_refused_with_the_usage() {
+        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]` or `cargo xtask doctor [--format text|json|github]`.";
+        let refusal =
+            |line: &str| parse(&words(line)).map_err(|refused| (refused.message, refused.fix));
+        let with = |message: &str| Err((message.to_owned(), usage.to_owned()));
+
         let refused = parse(&words("verify --fast --tests")).expect_err("they exclude each other");
         assert_eq!(
             refused.message,
             "`--fast` and `--tests` exclude each other."
         );
-        assert!(refused.fix.starts_with("Run `cargo xtask verify"));
+        assert_eq!(refused.fix, usage);
 
-        assert!(parse(&words("doctor --fast")).is_err());
-        assert!(parse(&words("doctor --check")).is_err());
-        assert!(parse(&words("verify --check")).is_err());
-        assert!(parse(&words("gen --fast")).is_err());
-        assert!(parse(&words("gen --base main")).is_err());
-        assert!(parse(&words("verify --format")).is_err());
-        assert!(parse(&words("verify --base")).is_err());
-        assert!(parse(&words("verify --base --fast")).is_err());
-        assert!(parse(&words("doctor --base main")).is_err());
-        assert!(parse(&words("verify --format yaml")).is_err());
-        assert!(parse(&words("frob")).is_err());
-        assert!(parse(&[]).is_err());
+        assert_eq!(
+            refusal("doctor --fast"),
+            with("`doctor` takes no argument `--fast`.")
+        );
+        assert_eq!(
+            refusal("doctor --check"),
+            with("`doctor` takes no argument `--check`.")
+        );
+        assert_eq!(
+            refusal("verify --check"),
+            with("`verify` takes no argument `--check`.")
+        );
+        assert_eq!(
+            refusal("gen --fast"),
+            with("`gen` takes no argument `--fast`.")
+        );
+        assert_eq!(
+            refusal("gen --base main"),
+            with("`gen` takes no argument `--base`.")
+        );
+        assert_eq!(
+            refusal("verify --format"),
+            with("`--format` is given no format.")
+        );
+        assert_eq!(
+            refusal("verify --base"),
+            with("`--base` is given no commit.")
+        );
+        assert_eq!(
+            refusal("verify --base --fast"),
+            with("`--base` is given no commit.")
+        );
+        assert_eq!(
+            refusal("doctor --base main"),
+            with("`doctor` takes no argument `--base`.")
+        );
+        assert_eq!(
+            refusal("verify --format yaml"),
+            with("`--format yaml` names no format.")
+        );
+        assert_eq!(
+            refusal("frob"),
+            with("`frob` names no command of `cargo xtask`.")
+        );
+        assert_eq!(refusal(""), with("The command line names no command."));
     }
 }

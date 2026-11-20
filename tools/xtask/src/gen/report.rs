@@ -109,6 +109,13 @@ mod tests {
         mend: "Undo the change to the types that an older client cannot read, then run `cargo xtask gen`",
     };
 
+    /// Each line of a report is read, and cargo's messages are not.
+    ///
+    /// Scenario: the lines of a generator's report are read from a standard output of six lines: one of cargo's JSON messages; `wrote crates/w/a.json`; `stale crates/w/b.json`; a `break` of `crates/w/c.json` with its sentence; a `break` with no sentence; and the one word `noise`.
+    ///
+    /// Expected behavior:
+    /// - three lines are read, in their order: the file written, the stale file, and the break, with its path and its sentence, ``the shape: the field `x` is removed.``;
+    /// - cargo's message, the break with no sentence and the word `noise` give no line.
     #[test]
     fn each_line_of_a_report_is_read_and_cargo_s_messages_are_not() {
         let stdout = "{\"reason\":\"build-finished\",\"success\":true}\nwrote crates/w/a.json\nstale crates/w/b.json\nbreak crates/w/c.json: the shape: the field `x` is removed.\nbreak no-sentence\nnoise\n";
@@ -126,6 +133,14 @@ mod tests {
         );
     }
 
+    /// A stale file is `[gen]`, and a break is `OUT-003` with the generator's mend.
+    ///
+    /// Scenario: the finding is asked, for the generator that notes call `formats`, of three lines of its report: a stale file, a break whose sentence says that the field `note` is removed, and a file that it wrote.
+    ///
+    /// Expected behavior:
+    /// - the stale file is exactly the first line below: `[gen]` at line 1 of the file, with the fix to run `cargo xtask gen` and commit what it writes;
+    /// - the break is exactly the second line below: `[OUT-003]` at line 1 of the file, with the generator's sentence in its message and the generator's own mend as its fix;
+    /// - the file that it wrote gives no finding.
     #[test]
     fn a_stale_file_is_gen_and_a_break_is_out_003_with_the_generator_s_mend() {
         let stale = Line::Stale("crates/formats/schemas/a.json".to_owned());

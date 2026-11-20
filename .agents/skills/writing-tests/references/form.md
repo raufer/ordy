@@ -1,6 +1,6 @@
 # The form of a test
 
-Open this before you write a test's name, its comment or its body, and before you state an expected value.
+Open this before you write a test's name, its doc or its body, and before you state an expected value.
 
 One test in full, from [`crates/faces/cli/src/answer/tests.rs`](../../../../crates/faces/cli/src/answer/tests.rs):
 
@@ -28,21 +28,143 @@ fn a_setting_that_is_not_understood_is_refused_before_the_leaf_s_own_refusal() {
 
 **A test is a free function, named for the behaviour and its condition,** so that a failing test's name alone says what broke.
 
-The name is a sentence in snake case: what holds, and when. `a_reader_refuses_a_format_version_that_it_does_not_know`, and never a name that says only which function is called. No type groups tests, and no test relies on another having run. A function that builds an input is a plain function beside the tests, with its own `///`, as `answered` is in the file above.
+The name is a sentence in snake case: what holds, and when. `a_reader_refuses_a_format_version_that_it_does_not_know`, and never a name that says only which function is called. **A name claims no more than its body shows,** so that a passing test means what its name says: `each` and `every` are for a body that holds every member, and a name states nothing that its test has no way to observe. No type groups tests, and no test relies on another having run. A function that builds an input is a plain function beside the tests, with its own `///`, as `answered` is in the file above.
 
 Held by nothing yet.
 
-## The comment has three parts
+## The doc has three parts
 
-**A test's `///` gives one line, a `Scenario:` and an `Expected behavior:` list,** so that a reader knows what is tested and what must hold before reading a line of code.
+**Every test, in Rust and in Python, carries its doc in three parts, in this order: one sentence that says what holds, `Scenario:` with one paragraph, `Expected behavior:` with a list,** so that a reader knows what is tested and what must hold before reading a line of code.
+
+In Rust the doc is the `///` above `#[test]`; in Python it is the docstring of `def test_…`. One blank line stands between the parts. `Scenario:` opens its paragraph, on the same line; `Expected behavior:` stands alone on its line, the list under it. The two labels are written exactly so, letter for letter, the second with `behavior` and no `u`, so that one search finds every doc.
+
+```rust
+/// <What holds, as one sentence.>
+///
+/// Scenario: <what is given and what is done, as one paragraph>.
+///
+/// Expected behavior:
+/// - <an outcome that the body asserts>;
+/// - <the last outcome>.
+#[test]
+fn <the_behaviour_and_its_condition>() {
+```
+
+```python
+def test_<the_behaviour_and_its_condition>() -> None:
+    """<What holds, as one sentence.>
+
+    Scenario: <what is given and what is done, as one paragraph>.
+
+    Expected behavior:
+    - <an outcome that the body asserts>;
+    - <the last outcome>.
+    """
+```
+
+**No test is exempt,** so that a test without its doc is a fault to mend and never a case to argue: not an old test, not a short one, not a test of the tool. Two things are not tests in this sense. A doc test is an example: its words are the doc comment that it sits in. A helper beside the tests is a plain function, with an ordinary `///` of one line.
 
 - **The first line** says what holds, as one sentence in the present tense. It says what the name says.
 - **`Scenario:`** says what is given and what is done, in one paragraph.
-- **`Expected behavior:`** lists what a caller could observe, one outcome a line, each closed with `;` and the last with a full stop. It speaks the words of the layer under test: a face's test speaks of lines, refusals and exits, never of vectors.
+  - A test that replays a recorded case says what the case plants: the fault, or the control that it stands beside. The body names the case's file, and the doc does not say it again, since a path said in two places goes stale in silence when the case is renamed.
+  - A test that loops over members, or is given them as parameters, says what the members are and where the list comes from.
+  - A property says what is generated, and from which strategy.
+- **`Expected behavior:`** lists what a caller could observe: one outcome to an item, each item opened with `- ` and closed with `;`, the last with a full stop. It speaks the words of the layer under test: a face's test speaks of lines, refusals and exits, never of vectors. Where the test asserts an exact value, the outcome states it; a line too long to say twice is pointed at, "exactly the line below", with what it holds. An outcome that wraps keeps its later lines under its own text.
 
-Read the form in the test above, and in [`crates/formats/src/output/tests/registry.rs`](../../../../crates/formats/src/output/tests/registry.rs). Some tests of `tools/xtask` carry no such comment: a test that you write or change carries one.
+**Every outcome listed is asserted in the body, and every assertion in the body stands under a listed outcome,** so that the list is checked against the body, by its writer and then by a reviewer. An assertion that guards the scenario, that a planted line is there or that a list was read, is listed like any other.
 
-Held by nothing yet.
+**Four things are no part of a test's doc,** since none of them tells a reader what to check: the name said three times; the steps of the implementation; a promise that something "works" or is "correct"; an outcome that the body does not assert. This doc holds all four: each part says the name again, the scenario gives the calls in place of what is given, the first outcome promises, and the body asserts nothing of an order.
+
+```rust
+/// A finding outranks a failed tool.
+///
+/// Scenario: a finding outranks a failed tool: `failed` is called, then `absorb`, then `exit`.
+///
+/// Expected behavior:
+/// - a finding correctly outranks a failed tool;
+/// - the findings are sorted.
+```
+
+Its mended form, above the body that it is read against, from [`tools/xtask/src/finding.rs`](../../../../tools/xtask/src/finding.rs):
+
+```rust
+/// A finding outranks a failed tool.
+///
+/// Scenario: an outcome that holds one tool's failure absorbs an outcome that holds one finding, and its exit is asked.
+///
+/// Expected behavior:
+/// - the outcome's exit is that of findings;
+/// - the outcome holds both, 1 finding and 1 failure.
+#[test]
+fn a_finding_outranks_a_failed_tool() {
+    let mut outcome = Outcome::failed(failure());
+    outcome.absorb(Outcome::found(vec![finding("a.rs")]));
+
+    assert_eq!(outcome.exit(), Exit::Findings);
+    assert_eq!((outcome.findings.len(), outcome.failures.len()), (1, 1));
+}
+```
+
+Four more, each a test of the tree, the doc quoted with the first lines of its body:
+
+**A unit test of a product crate** is the test at the head of this page.
+
+**A replay of a recorded case,** from [`tools/xtask/tests/verify/weakened.rs`](../../../../tools/xtask/tests/verify/weakened.rs). The scenario says what the case plants, and the body alone names its file:
+
+```rust
+/// A test removed without a trailer is `TEST-016`.
+///
+/// Scenario: a branch deletes one test function of a file of the tool, and
+/// its commit carries no trailer.
+///
+/// Expected behavior:
+/// - one `TEST-016` finding at the file's first line.
+#[test]
+fn a_test_removed_without_a_trailer_is_test_016() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-removed.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:1"]
+    );
+}
+```
+
+**A test that loops over members,** from [`tools/xtask/tests/verify/lints.rs`](../../../../tools/xtask/tests/verify/lints.rs). The scenario says what the members are and that they are read from `clippy.toml` itself, and the list holds the guard on their count:
+
+```rust
+/// Every disallowed method has a case that must fail.
+///
+/// Scenario: the members are the methods that `clippy.toml` lists, read from the file itself by each `path`; each is looked up among the findings of `CASES`, in this file.
+///
+/// Expected behavior:
+/// - `clippy.toml` lists 5 methods;
+/// - for each method, the finding of some case of `CASES` says ``Use of a disallowed method `<method>`.``.
+#[test]
+fn every_disallowed_method_has_a_case_that_must_fail() {
+    let methods: Vec<&str> = CLIPPY_TOML
+        .lines()
+        .filter_map(|line| line.split_once("path = \"")?.1.split_once('"'))
+        .map(|(path, _)| path)
+        .collect();
+    assert_eq!(methods.len(), 5);
+```
+
+**A Python test,** from [`python/tests/test_version.py`](../../../../python/tests/test_version.py):
+
+```python
+def test_a_version_gives_its_three_numbers() -> None:
+    """A version gives its major, minor and patch numbers.
+
+    Scenario: the numbers are asked of `12.0.345`, and of no version at all.
+
+    Expected behavior:
+    - `12.0.345` gives 12, 0 and 345;
+    - with no version given, the package's own gives 0, 1 and 0.
+    """
+    assert numbers("12.0.345") == (12, 0, 345)
+    assert numbers() == (0, 1, 0)
+```
+
+Held by nothing yet: no stage reads a test's doc. [`REVIEW.md`](../../../../REVIEW.md) reports a test that asserts nothing, and no more of this rule: that a list and its body agree is found by reading the two together.
 
 ## The exact value, from the page
 
@@ -50,7 +172,7 @@ Held by nothing yet.
 
 - **Write the value out,** whole: the whole line, the whole table, the whole finding. The test above compares the entire line; `the_seven_exit_classes_have_the_page_s_numbers_names_and_meanings` writes out all seven rows of the page's table.
 - **Take it from the page of `docs/spec/`** that states the behaviour. A value that no page gives is not asserted until a page gives it.
-- **Never compute the expected value with the code under test,** and never paste what the code printed without reading it against the page. A test whose expected value is the code's own answer cannot fail.
+- **Never compute the expected value with the code under test,** and never paste what the code printed without reading it against the page. A test whose expected value is the code's own answer cannot fail, and a constant of the code under test is the code's own answer too: the test writes the text out.
 - **For the tool,** whose behaviour no page of `docs/spec/` states, the value is the contract of [`tools/AGENTS.md`](../../../../tools/AGENTS.md) and the recorded output of a real run: [`cases-and-goldens.md`](cases-and-goldens.md).
 
 A golden is the one place where a run's text is committed, and it has rules of its own in the same reference.

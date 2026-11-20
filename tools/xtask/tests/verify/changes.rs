@@ -125,6 +125,14 @@ fn a_change_to_the_tool_runs_its_stages_on_its_crate_and_every_test_of_it() {
     assert!(fake.ran("reuse lint"));
 }
 
+/// A change to the workspace's build runs every crate.
+///
+/// Scenario: in git, `Cargo.lock` is the one path changed against `main`, and `verify --tests` runs.
+///
+/// Expected behavior:
+/// - it exits clean;
+/// - nextest and the doc tests are each started over the whole workspace, with `--workspace`;
+/// - neither Clippy nor `reuse lint` is started, under `--tests`.
 #[test]
 fn a_change_to_the_workspace_s_build_runs_every_crate() {
     let fake = Fake::clean().in_git("M\0Cargo.lock\0", "");
@@ -190,6 +198,15 @@ fn a_change_outside_every_crate_runs_the_licence_stage_alone_and_the_rest_say_wh
     assert!(!said.iter().any(|line| line.starts_with("reuse: ")));
 }
 
+/// Outside a git repository every stage runs, and a note says why.
+///
+/// Scenario: `verify` runs on the clean machine, where git answers that `/r` is in no repository.
+///
+/// Expected behavior:
+/// - it exits clean;
+/// - the first note is ``note: `/r` is not in a git repository, so the changed set is unknown. Every stage runs.``;
+/// - no stage has a note that it did not run;
+/// - the formatter, Clippy, the documentation build, `reuse lint`, nextest and the doc tests are each started, the five that cargo starts over the whole workspace.
 #[test]
 fn outside_a_git_repository_every_stage_runs_and_a_note_says_why() {
     let fake = Fake::clean();
@@ -214,6 +231,13 @@ fn outside_a_git_repository_every_stage_runs_and_a_note_says_why() {
     );
 }
 
+/// Outside a git repository a base is refused, with the fix.
+///
+/// Scenario: `verify --base main` runs on the clean machine, where git answers that `/r` is in no repository.
+///
+/// Expected behavior:
+/// - it exits 2;
+/// - the one line of a failed tool is exactly the one below: `git` failed, since `--base main` asks for a comparison and `/r` is in no repository, with the fix to run without `--base` or in a git checkout.
 #[test]
 fn outside_a_git_repository_a_base_is_refused_with_the_fix() {
     let run = run("verify --base main", &Fake::clean());
@@ -227,6 +251,13 @@ fn outside_a_git_repository_a_base_is_refused_with_the_fix() {
     );
 }
 
+/// A base that names no commit is refused.
+///
+/// Scenario: in git, where `nope` names no commit, `verify --base nope` runs.
+///
+/// Expected behavior:
+/// - it exits 2;
+/// - the first line of a failed tool opens ``tool `git` failed: `--base nope` names no commit.``.
 #[test]
 fn a_base_that_names_no_commit_is_refused() {
     let fake = Fake::clean()
@@ -241,19 +272,33 @@ fn a_base_that_names_no_commit_is_refused() {
     );
 }
 
+/// Without git on the `PATH`, every stage runs.
+///
+/// Scenario: `verify` runs on a machine where the program `git` is not found. The count of stages is the length of the list itself.
+///
+/// Expected behavior:
+/// - it exits clean;
+/// - the first note holds the sentences `` `git` was not found on `PATH`, so the changed set is unknown. Every stage runs. ``;
+/// - no stage has a note that it did not run;
+/// - the last note counts as many stages that ran as the list holds, of as many.
 #[test]
 fn without_git_on_the_path_every_stage_runs() {
     let fake = Fake::clean().answering("git rev-parse --show-toplevel", Answer::Missing);
 
-    let run = run("verify --fast", &fake);
+    let run = run("verify", &fake);
 
     assert_eq!(run.exit, Exit::Clean);
     assert!(run.err[0].contains(
         "`git` was not found on `PATH`, so the changed set is unknown. Every stage runs."
     ));
-    assert!(
-        skipped(&run.err)
-            .iter()
-            .all(|line| line.ends_with("`--fast` runs the lints alone."))
+    assert_eq!(skipped(&run.err), Vec::<String>::new());
+    let count = stage_names()
+        .expect("the clean machine answers cargo")
+        .len();
+    assert_eq!(
+        run.err.last(),
+        Some(&format!(
+            "note: `verify` ran {count} of {count} stage(s) in 0.00 s."
+        ))
     );
 }

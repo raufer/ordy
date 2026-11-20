@@ -186,3 +186,43 @@ fn a_label_in_a_fence_a_label_with_text_after_it_and_a_first_line_that_is_a_labe
     assert_eq!(lacks(&trailing), [Lack::Expected]);
     assert_eq!(lacks(&label_first), [Lack::FirstLine, Lack::Scenario]);
 }
+
+/// A code fence hides its own lines, and no line after it closes.
+///
+/// Scenario: a doc of a first line, a closed code fence that holds an
+/// example, then the scenario and what is expected; and the same doc
+/// without the line that closes the fence.
+///
+/// Expected behavior:
+/// - the first doc lacks nothing: the parts after the fence are read;
+/// - the second lacks its scenario and what is expected: a fence that
+///   never closes holds the rest of the doc.
+#[test]
+fn a_code_fence_hides_its_own_lines_and_no_line_after_it_closes() {
+    let closed = [
+        "First.",
+        "",
+        "```text",
+        "an example",
+        "```",
+        "",
+        "Scenario: x.",
+        "",
+        "Expected behavior:",
+        "- y.",
+    ];
+    let open = [
+        "First.",
+        "",
+        "```text",
+        "an example",
+        "",
+        "Scenario: x.",
+        "",
+        "Expected behavior:",
+        "- y.",
+    ];
+
+    assert_eq!(lacks(&closed), []);
+    assert_eq!(lacks(&open), [Lack::Scenario, Lack::Expected]);
+}

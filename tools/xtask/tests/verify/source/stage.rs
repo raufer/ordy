@@ -4,7 +4,7 @@
 
 use xtask::finding::Exit;
 
-use crate::fake::{Fake, exits, heads, run, tool_lines};
+use crate::fake::{Fake, exits, heads, metadata, run, tool_lines};
 use crate::syntax::{read_at, test_at};
 
 /// Where the copy of a file is kept on the fake machine.
@@ -158,6 +158,7 @@ fn the_stage_does_not_run_for_a_change_that_touches_no_crate_and_nothing_of_the_
 /// hidden folder, and a file under `target` at the crate's root.
 ///
 /// Expected behavior:
+/// - no tool fails;
 /// - the reader is given the file in the hidden folder, the changed file
 ///   and the file in the folder named `target` inside the source;
 /// - the file under the crate's own `target` is not read.
@@ -193,7 +194,8 @@ fn the_stage_reads_every_folder_of_a_crate_but_cargo_s_own_target_at_its_root() 
 /// also hold a test file two folders down, the first named `v1.0`.
 ///
 /// Expected behavior:
-/// - the reader is given both test files, the deep one among them.
+/// - ast-grep is started once for the stage, with both test files, the
+///   deep one among them.
 #[test]
 fn the_stage_reads_the_member_s_test_files_however_deep_they_lie() {
     let deep = "python/tests/v1.0/deep/test_dotdir.py";
@@ -211,7 +213,8 @@ fn the_stage_reads_the_member_s_test_files_however_deep_they_lie() {
 /// name.
 ///
 /// Scenario: the change edits a Rust file of the tool's crate, which also
-/// holds an entry named as a Rust file that cannot be read as one.
+/// holds, in a hidden folder that the stage alone reads, an entry named as
+/// a Rust file that cannot be read as one.
 ///
 /// Expected behavior:
 /// - one line of a failed tool names the file and the system's reason, and
@@ -219,14 +222,74 @@ fn the_stage_reads_the_member_s_test_files_however_deep_they_lie() {
 #[test]
 fn a_file_of_a_crate_that_cannot_be_read_is_the_stage_s_failed_tool() {
     let fake = machine("M\0tools/xtask/src/lib.rs\0")
-        .with_file("/r/tools/xtask/src/odd.rs/inner.txt", "no Rust\n");
+        .with_file("/r/tools/xtask/src/.hidden/odd.rs/inner.txt", "no Rust\n");
 
     let run = run("verify --fast", &fake);
 
     assert_eq!(
         tool_lines(&run.err),
         [
-            "tool `xtask` failed: The file `tools/xtask/src/odd.rs` cannot be read: No such file or directory. — fix: Make `tools/xtask/src/odd.rs` readable, and run `cargo xtask verify` again."
+            "tool `xtask` failed: The file `tools/xtask/src/.hidden/odd.rs` cannot be read: No such file or directory. — fix: Make `tools/xtask/src/.hidden/odd.rs` readable, and run `cargo xtask verify` again."
         ]
     );
+}
+
+/// A crate is read 64 folders deep, and no deeper.
+///
+/// Scenario: the change edits a Rust file of the tool's crate, which also
+/// holds a file 64 folders below the crate's own folder and a file 65
+/// folders below it.
+///
+/// Expected behavior:
+/// - ast-grep is started once for the stage, with the file 64 folders down
+///   and the changed file;
+/// - it is not given the file a folder further.
+#[test]
+fn a_crate_is_read_sixty_four_folders_deep_and_no_deeper() {
+    let folders = |count: usize| vec!["d"; count].join("/");
+    let (reached, beyond) = (
+        format!("tools/xtask/{}/reached.rs", folders(64)),
+        format!("tools/xtask/{}/beyond.rs", folders(65)),
+    );
+    let fake = machine("M\0tools/xtask/src/lib.rs\0")
+        .with_file(&format!("/r/{reached}"), "fn a() {}\n")
+        .with_file(&format!("/r/{beyond}"), "fn a() {}\n");
+
+    run("verify --fast", &fake);
+
+    let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
+    assert_eq!(scans.len(), 1);
+    assert!(scans[0].ends_with(&format!(
+        "--json=stream -- {} {}",
+        copy(&reached),
+        copy(LIB)
+    )));
+}
+
+/// A file that the folders of two affected crates both hold is read once.
+///
+/// Scenario: the workspace holds a second crate whose folder lies inside
+/// the tool's crate, and the change edits a Rust file of each, so that the
+/// walk of the tool's crate meets the inner crate's file too.
+///
+/// Expected behavior:
+/// - ast-grep is started once for the stage, with the inner crate's file
+///   and then the tool's file: no copy is given twice.
+#[test]
+fn a_file_that_the_folders_of_two_affected_crates_hold_is_read_once() {
+    let inner = "tools/xtask/inner/src/lib.rs";
+    let described = metadata("0.13.6").replacen(
+        r#""packages":["#,
+        r#""packages":[{"name":"importa-inner","manifest_path":"/r/tools/xtask/inner/Cargo.toml","dependencies":[],"targets":[{"name":"importa_inner","kind":["lib"]}]},"#,
+        1,
+    );
+    let fake = machine(&format!("M\0{inner}\0M\0{LIB}\0"))
+        .answering("cargo metadata", exits(0, &described))
+        .with_file(&format!("/r/{inner}"), "fn a() {}\n");
+
+    run("verify --fast", &fake);
+
+    let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
+    assert_eq!(scans.len(), 1);
+    assert!(scans[0].ends_with(&format!("--json=stream -- {} {}", copy(inner), copy(LIB))));
 }

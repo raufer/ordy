@@ -123,6 +123,35 @@ fn a_reader_reads_a_line_that_nests_64_levels_and_refuses_one_that_nests_65() {
     );
 }
 
+/// A text that holds an escaped quotation mark, or ends with an escaped backslash, does not hide the levels after it.
+///
+/// Scenario: a result's line is read whose `command` holds an escaped quotation mark, before a `result` of 63 lists and then of 64; then one whose `command` ends with an escaped backslash, before the same two results.
+///
+/// Expected behavior:
+/// - each line of 64 levels is read, and its `command` is the text as given;
+/// - each line of 65 levels is refused as too deep: the text ended where it ends, and the lists after it were counted.
+#[test]
+fn a_text_with_an_escape_does_not_hide_the_levels_after_it() {
+    let texts = [
+        (r#"importa \"describe"#, "importa \"describe"),
+        (r"importa describe \\", "importa describe \\"),
+    ];
+
+    for (written, given) in texts {
+        let with = |lists: usize| nested(lists).replacen("importa describe", written, 1);
+
+        let read = Output::read(&with(63)).unwrap();
+
+        assert_eq!(read.command(), given);
+        assert_eq!(read.depth(), 64);
+        assert_eq!(
+            Output::read(&with(64)),
+            Err(ReadError::TooDeep),
+            "{written}"
+        );
+    }
+}
+
 /// A brace or a bracket inside a text is not a level.
 ///
 /// Scenario: a refusal's line is read whose `command` holds a hundred opening brackets and braces after an escaped quotation mark, and whose message ends with a backslash.

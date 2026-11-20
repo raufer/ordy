@@ -3,7 +3,8 @@
 # first: `hosts` holds the programs, `faces` what a caller meets, `formats`
 # the published language. `members` names every crate. A member
 # outside crates/ is one of the repository's own tools: it stands outside the
-# rows, depends on nothing of the workspace and states `publish = false`.
+# rows, depends only on what `crates/map.toml` lists for it and states
+# `publish = false`.
 [workspace]
 resolver = "3"
 members = [

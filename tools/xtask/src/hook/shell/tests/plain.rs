@@ -30,8 +30,8 @@ fn every_refused_line_is_judged() {
 ///
 /// Scenario: lines with no program of the three; lines of git and of cargo
 /// with no needed word, the ones that mend a tree among them (staging, a
-/// commit, a stash, a build, `verify --fast`); and lines that hold `xtask`
-/// only as part of a path.
+/// commit, a commit with its message in a file, a stash, a build,
+/// `verify --fast`); and lines that hold `xtask` only as part of a path.
 ///
 /// Expected behavior:
 /// - none of them is judged;
@@ -46,6 +46,7 @@ fn a_line_with_no_program_or_no_needed_word_is_not_judged() {
         "git add -A",
         "git commit -m 'a message'",
         "git commit -am 'mend the tool'",
+        "git commit -F .git/message.txt",
         "git stash",
         "git diff -- tools/xtask",
         "git log --oneline",

@@ -56,6 +56,7 @@ fn the_command_is_found_after_a_wrapping_word() {
     lines.extend(
         [
             "env -i git push -f",
+            "env -u GIT_DIR git push -f",
             "sudo -u root git push -f",
             "nice -n 10 git push -f",
             "timeout 600 git push -f",
@@ -77,8 +78,8 @@ fn the_command_is_found_after_a_wrapping_word() {
 /// The command is found wherever the line holds it.
 ///
 /// Scenario: a forced push after `cd … &&`, after a variable set for it,
-/// behind a path, with the program in another case of letters, inside
-/// `$(…)`, inside backticks within double quotes, in a subshell, after a
+/// behind a path, with the program in another case of letters, after an
+/// option of git and its value, inside `$(…)`, inside backticks within double quotes, in a subshell, after a
 /// line feed, after a pipe, after a comment's line, and after text that the
 /// reader must pass over: an arithmetic shift, a comment inside backticks, a
 /// quote escaped in `$'…'`, and the body of a here-document.
@@ -93,6 +94,7 @@ fn the_command_is_found_wherever_the_line_holds_it() {
         "/usr/bin/git push -f",
         "GIT push -f",
         "/usr/bin/Git push -f",
+        "git --attr-source HEAD push -f",
         "echo $(git push -f)",
         "echo \"now `git push -f` done\"",
         "(cd /r; git push -f)",

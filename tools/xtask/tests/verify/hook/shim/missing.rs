@@ -6,16 +6,27 @@ use std::fs;
 
 use crate::hook::shim::{KEY, Scratch, first_stop, shell_call, write_call};
 
-/// What a guard says on standard error when the program is missing, with
-/// `state` as what became of its build.
+/// Which lines the guard judges and which go ahead, as the shim says it
+/// while the program is missing.
+const JUDGES: &str = "A line is judged when it names `git`, `cargo` or `xtask` and holds `push`, `test`, `t`, `nextest`, `verify` with `--all`, a word that opens with `--no-v` or a short option with an `n`, or when it names `hooksPath`. Every other line goes ahead meanwhile, `cargo xtask verify --fast` and `--tests` among them, and so does a commit whose message is given in a file, as in `git commit -F <file>`.";
+
+/// What the guard of a shell command says on standard error when the
+/// program is missing, with `state` as what became of its build.
 fn refused(state: &str) -> String {
     format!(
-        "The guard could not start, so it refuses this call and does not pass it unjudged: the repository's tool is not built for this checkout. {state} Every line that the guard does not judge goes ahead meanwhile, a commit and `cargo xtask verify --fast` among them.\n"
+        "The guard could not start, so it refuses this line and does not pass it unjudged: the repository's tool is not built for this checkout. {state} {JUDGES}\n"
+    )
+}
+
+/// What the guard of a write says in the same state.
+fn refused_write(state: &str) -> String {
+    format!(
+        "The guard could not start, so it refuses this write and does not pass it unjudged: the repository's tool is not built for this checkout. {state} A write in a session that a person attends goes ahead meanwhile.\n"
     )
 }
 
 /// With the program missing, a judged call is refused, and the refusal says
-/// what became of the build and nothing else.
+/// what became of the build, which lines are judged and which go ahead.
 ///
 /// Scenario: a forced push, with the program missing, in four states: no
 /// `cargo` on `PATH`; neither `XDG_CACHE_HOME` nor `HOME` set; a cache
@@ -25,6 +36,9 @@ fn refused(state: &str) -> String {
 ///
 /// Expected behavior:
 /// - each run exits 2 and prints nothing on standard output;
+/// - each refusal ends with the words that a judged line holds, and with
+///   the lines that go ahead meanwhile: `verify --fast` and `--tests`, and
+///   a commit whose message is given in a file;
 /// - without `cargo`, the refusal says that the build could not be started
 ///   for that reason, and names no build as started;
 /// - without a folder for the cache, it says so;
@@ -122,7 +136,9 @@ fn with_the_program_missing_a_refusal_says_what_became_of_the_build() {
 ///
 /// Expected behavior:
 /// - the push and the write exit 2, and say on standard error that the
-///   build was started behind the call, with the log's path;
+///   build was started behind the call, with the log's path; the push is
+///   told which lines are judged, and the write that an attended one goes
+///   ahead;
 /// - the stop exits 0 and prints the context that `verify` did not run,
 ///   with the same state and no path;
 /// - the start exits 0 and prints the same as plain context;
@@ -160,21 +176,25 @@ fn with_the_program_missing_its_build_is_started_behind_the_call() {
     };
     let mend = "`sh .claude/hooks/hook.sh build` builds it and waits";
 
-    for (event, input) in [
-        ("shell", shell_call("git push --force")),
-        ("edit", write_call("dontAsk", None)),
-    ] {
-        let (ran, log, built) = started(event, &input);
-        assert_eq!((ran.code, ran.out.as_str()), (Some(2), ""), "{event}");
-        assert_eq!(
-            ran.err,
-            refused(&format!(
-                "Its build was started behind this call, and writes to `{log}`; {mend}."
-            )),
-            "{event}"
-        );
-        assert!(built, "{event}");
-    }
+    let (push, log, built) = started("shell", &shell_call("git push --force"));
+    assert_eq!((push.code, push.out.as_str()), (Some(2), ""));
+    assert_eq!(
+        push.err,
+        refused(&format!(
+            "Its build was started behind this call, and writes to `{log}`; {mend}."
+        ))
+    );
+    assert!(built);
+
+    let (write, log, built) = started("edit", &write_call("dontAsk", None));
+    assert_eq!((write.code, write.out.as_str()), (Some(2), ""));
+    assert_eq!(
+        write.err,
+        refused_write(&format!(
+            "Its build was started behind this call, and writes to `{log}`; {mend}."
+        ))
+    );
+    assert!(built);
 
     let (stop, _, built) = started("stop", &first_stop());
     assert_eq!(stop.code, Some(0));
@@ -189,7 +209,7 @@ fn with_the_program_missing_its_build_is_started_behind_the_call() {
     assert_eq!(
         start.out,
         format!(
-            "The hooks of this repository cannot judge yet: the repository's tool is not built for this checkout. Its build was started behind this call, and writes to `{log}`; {mend}. Until it is there, a stop says that `verify` did not run, and a line that the guard judges is refused; every other line goes ahead, a commit and `cargo xtask verify --fast` among them.\n"
+            "The hooks of this repository cannot judge yet: the repository's tool is not built for this checkout. Its build was started behind this call, and writes to `{log}`; {mend}. Until it is there, a stop says that `verify` did not run, and a line that the guard judges is refused. {JUDGES}\n"
         )
     );
     assert!(built);

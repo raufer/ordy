@@ -69,7 +69,8 @@ fn a_git_command_that_skips_the_hooks_is_refused() {
 /// apart and joined; `--no-verify-signatures`, another option of `merge`;
 /// `--no-`, which git takes for no option; `-n` as the count of `git log`;
 /// `-n` as the value of `-m`, joined and apart; `-n` after `--`, where it
-/// names a file; and `--no-edit`.
+/// names a file; `--no-edit`; and a commit whose message holds the words
+/// `test` and `push`.
 ///
 /// Expected behavior:
 /// - each line goes ahead.
@@ -90,6 +91,7 @@ fn a_word_that_only_reads_like_the_option_skips_no_hook() {
         "git commit -am 'x' -- -n",
         "git commit --no-edit --amend",
         "git commit -m 'never --no-verify'",
+        "git commit -m 'test(xtask): a push of every test'",
     ] {
         assert_eq!(on_topic(line), None, "{line}");
     }

@@ -18,10 +18,12 @@
 #
 # No state leaves an agent unable to mend it. A line is refused here only when
 # the guard would judge it: it names `git`, `cargo` or `xtask` as a word and
-# holds a word that a refusal needs. So staging, a commit with no option that
-# skips a hook, a stash, a read of any file, `cargo build`, `cargo fmt --all`,
-# `cargo xtask verify --fast` and `sh .claude/hooks/hook.sh build` start no
-# program and pass, with the program there or not.
+# holds a word that a refusal needs. So staging, a stash, a read of any file,
+# `cargo build`, `cargo fmt --all`, `cargo xtask verify --fast`,
+# `sh .claude/hooks/hook.sh build` and a commit start no program and pass,
+# with the program there or not. A commit whose message holds such a word,
+# as `test(xtask): …` does, is judged: with the program missing it passes
+# with its message in a file, `git commit -F <file>`, and the refusal says so.
 #
 # The text of the input is only matched and handed on: no part of it is run.
 
@@ -276,16 +278,21 @@ fi
 if [ ! -x "$program" ]; then
   behind
   missing="the repository's tool is not built for this checkout."
+  judges="A line is judged when it names \`git\`, \`cargo\` or \`xtask\` and holds \`push\`, \`test\`, \`t\`, \`nextest\`, \`verify\` with \`--all\`, a word that opens with \`--no-v\` or a short option with an \`n\`, or when it names \`hooksPath\`. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
   case $event in
   start)
-    echo "The hooks of this repository cannot judge yet: $missing $state Until it is there, a stop says that \`verify\` did not run, and a line that the guard judges is refused; every other line goes ahead, a commit and \`cargo xtask verify --fast\` among them."
+    echo "The hooks of this repository cannot judge yet: $missing $state Until it is there, a stop says that \`verify\` did not run, and a line that the guard judges is refused. $judges"
     exit 0
     ;;
   stop)
     told "\`verify\` did not run at this stop: $missing $brief Run \`cargo xtask verify --fast\` before you finish, and mend what it finds."
     ;;
+  shell)
+    echo "The guard could not start, so it refuses this line and does not pass it unjudged: $missing $state $judges" >&2
+    exit 2
+    ;;
   *)
-    echo "The guard could not start, so it refuses this call and does not pass it unjudged: $missing $state Every line that the guard does not judge goes ahead meanwhile, a commit and \`cargo xtask verify --fast\` among them." >&2
+    echo "The guard could not start, so it refuses this write and does not pass it unjudged: $missing $state A write in a session that a person attends goes ahead meanwhile." >&2
     exit 2
     ;;
   esac

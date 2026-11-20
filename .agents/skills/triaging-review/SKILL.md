@@ -27,7 +27,7 @@ Write replies for a reader who was not here: what changed, or why not. No thanks
 2. **Start the review, with its depth, its cap and its target:**
 
    - **The depth** is `medium`, `high` or `xhigh`: `REVIEW.md` says which, by the paths that the change touches.
-   - **The cap** is the most findings that the review is asked to report, and it follows the change's size: 5 for a change of under about 300 changed lines, 7 under about 1,500, and 12 beyond. The lines counted leave out recorded cases and lock files. A review of the tool that judges changes, of the workflows or of the hooks goes to the depth that `REVIEW.md` gives it and is not cut short by its cap: its record says how many it found.
+   - **The cap** is the most findings that the review is asked to report, and it follows the change's size: 5 for a change of under about 300 changed lines, 7 under about 1,500, and 12 beyond. The lines counted leave out recorded cases and lock files. A review of the tool that judges changes or of the workflows goes to the depth that `REVIEW.md` gives it and is not cut short by its cap: its record says how many it found.
    - **The target** is `origin/<base>...HEAD`: `<base>` is the pull request's base, `main`, or the parent of a pull request that is stacked on another. Never review the parent's commits as yours. Never a local `main`, and never no target: after the first push it reviews nothing.
 
    In Claude Code, the review is `/code-review <depth> --max-findings <cap> <target>`, which runs in a fresh subagent. It asks for at least half its cap whatever the change, so a large cap fills a small change with marginal findings. Never pass it `--fix`, and never use `ultra` or `claude ultrareview`: that one is billed to the user, and only the user starts it.

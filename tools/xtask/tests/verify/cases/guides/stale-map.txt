@@ -1,0 +1,239 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A stand-in workspace of the program, its face and the published language, recorded from a real run:
+# what cargo printed in it, what `cargo xtask verify --fast` printed there, its manifests, its hubs, and each crate's source cut to its first doc line.
+# A line of the generated map of `crates` was written again by hand.
+=== cargo metadata --format-version 1 --no-deps
+{"packages":[{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+=== verify --fast
+[GUIDE-003] crates/AGENTS.md:7: The generated map differs from this line on from what the parts under the folder give: `cargo xtask gen` writes 3 line(s) between the markers, and the hub holds 3. — fix: Run `cargo xtask gen`, and commit what it writes.
+=== Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Rust workspace. A crate's folder under crates/ is its place, its row
+# first: `hosts` holds the programs, `faces` what a caller meets, `formats`
+# the published language. `members` names every crate. A member
+# outside crates/ is one of the repository's own tools: it stands outside the
+# rows, depends only on what `crates/map.toml` lists for it and states
+# `publish = false`.
+[workspace]
+resolver = "3"
+members = [
+    "crates/faces/cli",
+    "crates/formats",
+    "crates/hosts/importa",
+    "tools/xtask",
+]
+
+# Every crate inherits these. `version` is the one version of the workspace:
+# every crate is released at it, together.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/reveal-hub/importa"
+
+# The crates of the workspace that another one depends on, each by the word of
+# its folder: the package is `importa-<word>`.
+[workspace.dependencies]
+cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.1.0" }
+formats = { package = "importa-formats", path = "crates/formats", version = "0.1.0" }
+
+# The workspace's lints, set once. A crate inherits them with
+# `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
+# crate which forgets fails (`cargo::missing_lints_inheritance`). Every lint is
+# denied, so that `cargo clippy` alone gives the verdict that `verify` gives.
+# A suppression is `#[expect(lint, reason = "…")]`, in place, and nothing else.
+# The thresholds and the disallowed methods are in `clippy.toml`. Each lint
+# named below has a case that must fail among the tests of `tools/xtask`.
+[workspace.lints.rust]
+# `unsafe` is denied and not forbidden: a crate that must map a file lifts the
+# lint in place, with its reason, and `forbid` cannot be lifted.
+unsafe_code = "deny"
+missing_docs = "deny"
+# An `expect` that no longer fires fails.
+unfulfilled_lint_expectations = "deny"
+# A crate publishes what its root names, and nothing is `pub` beside it.
+unreachable_pub = "deny"
+
+[workspace.lints.clippy]
+# The group sits below the single lints, so that a single lint overrides it.
+pedantic = { level = "deny", priority = -1 }
+# A suppression names its lint and its reason, and `allow` is refused.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# A closed sum is matched in full.
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+# No panic outside tests; `clippy.toml` admits them in tests.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+# A function holds 80 lines, and takes no positional boolean; the thresholds
+# are in `clippy.toml`.
+too_many_lines = "deny"
+fn_params_excessive_bools = "deny"
+# The clock and sleep are parameters, and only the one output is written;
+# `clippy.toml` lists the methods.
+disallowed_methods = "deny"
+# OUT-001: nothing prints but the one output, and only `main` ends the process.
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+exit = "deny"
+# No answer depends on order: a hash container is never iterated.
+iter_over_hash_type = "deny"
+# Where `unsafe` is lifted, each block states why it is sound and holds one
+# operation.
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+# A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.
+clone_on_ref_ptr = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+bare_urls = "deny"
+redundant_explicit_links = "deny"
+missing_crate_level_docs = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+=== crates/faces/cli/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-cli"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+formats.workspace = true
+=== crates/formats/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-formats"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+=== crates/hosts/importa/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+cli.workspace = true
+=== AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`crates/`](crates/AGENTS.md): a stand-in.
+- [`tools/`](tools/AGENTS.md): a stand-in.
+- [`upstream/`](upstream/AGENTS.md): a stand-in.
+<!-- end generated map -->
+=== crates/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`hosts/`](hosts/AGENTS.md): the programs: each composes, and holds no logic.
+- [`faces/`](faces/AGENTS.md): written by hand.
+- [`formats/`](formats/AGENTS.md): a stand-in for `formats`.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/faces/AGENTS.md
+What a caller meets: a face adapts, and never decides.
+
+## Map
+
+<!-- begin generated map -->
+- [`cli/`](cli/AGENTS.md): a stand-in for `cli`.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/faces/cli/AGENTS.md
+A stand-in for `cli`.
+=== crates/formats/AGENTS.md
+A stand-in for `formats`.
+
+## Language
+
+Owns: no word.
+=== crates/hosts/AGENTS.md
+The programs: each composes, and holds no logic.
+
+## Map
+
+<!-- begin generated map -->
+- [`importa/`](importa/AGENTS.md): a stand-in for `importa`.
+<!-- end generated map -->
+=== crates/hosts/importa/AGENTS.md
+A stand-in for `importa`.
+=== tools/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`xtask/`](xtask/AGENTS.md): judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+<!-- end generated map -->
+=== tools/xtask/AGENTS.md
+Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+
+## Language
+
+Owns: no word.
+=== upstream/AGENTS.md
+A stand-in.
+
+## Language
+
+Owns: no word.
+=== crates/faces/cli/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `cli`.
+=== crates/formats/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `formats`.
+=== crates/hosts/importa/src/main.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `importa`.
+=== tools/xtask/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.

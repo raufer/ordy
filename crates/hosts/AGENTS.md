@@ -1,4 +1,4 @@
-Programs. They compose, and hold no logic.
+The programs: each composes, and holds no logic.
 The row `hosts`, at the top: a host may depend on every row below it, and nothing depends on a host.
 
 ## Rules
@@ -11,7 +11,7 @@ The row `hosts`, at the top: a host may depend on every row below it, and nothin
 ## Map
 
 <!-- begin generated map -->
-- `importa/`: the program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic.
+- [`importa/`](importa/AGENTS.md): the program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic.
 - [`pymodule/`](pymodule/AGENTS.md): the extension module that the Python package loads: it composes what Python may call, and holds no logic.
 <!-- end generated map -->
 

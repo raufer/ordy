@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The hubs of the stand-in workspace of `selection.rs`, recorded from a real one: each as
+# `cargo xtask gen` left it, and each crate's source cut to its first doc line.
+=== AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`crates/`](crates/AGENTS.md): a stand-in.
+- [`tools/`](tools/AGENTS.md): a stand-in.
+- [`upstream/`](upstream/AGENTS.md): a stand-in.
+<!-- end generated map -->
+=== crates/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`hosts/`](hosts/AGENTS.md): the programs: each composes, and holds no logic.
+- [`contexts/`](contexts/AGENTS.md): the two bounded contexts, the engine and the session.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/contexts/AGENTS.md
+The two bounded contexts, the engine and the session.
+
+## Map
+
+<!-- begin generated map -->
+- [`engine/`](engine/AGENTS.md): the core context: it answers questions about one graph.
+<!-- end generated map -->
+=== crates/contexts/engine/AGENTS.md
+The core context: it answers questions about one graph.
+
+## Map
+
+<!-- begin generated map -->
+- [`domain/`](domain/AGENTS.md): the pure core: no file, no clock, no thread, no environment.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/contexts/engine/domain/AGENTS.md
+The pure core: no file, no clock, no thread, no environment.
+
+## Map
+
+<!-- begin generated map -->
+- [`facts/`](facts/AGENTS.md): a stand-in for `facts`.
+- [`graph/`](graph/AGENTS.md): a stand-in for `graph`.
+<!-- end generated map -->
+=== crates/contexts/engine/domain/facts/AGENTS.md
+A stand-in for `facts`.
+
+## Language
+
+Owns: no word.
+=== crates/contexts/engine/domain/graph/AGENTS.md
+A stand-in for `graph`.
+
+## Language
+
+Owns: no word.
+=== crates/hosts/AGENTS.md
+The programs: each composes, and holds no logic.
+
+## Map
+
+<!-- begin generated map -->
+- [`program/`](program/AGENTS.md): a stand-in for `program`.
+<!-- end generated map -->
+=== crates/hosts/program/AGENTS.md
+A stand-in for `program`.
+=== tools/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`xtask/`](xtask/AGENTS.md): judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+<!-- end generated map -->
+=== tools/xtask/AGENTS.md
+Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+
+## Language
+
+Owns: no word.
+=== upstream/AGENTS.md
+A stand-in.
+
+## Language
+
+Owns: no word.
+=== crates/contexts/engine/domain/facts/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `facts`.
+=== crates/contexts/engine/domain/graph/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `graph`.
+=== crates/hosts/program/src/main.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `program`.
+=== tools/xtask/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.

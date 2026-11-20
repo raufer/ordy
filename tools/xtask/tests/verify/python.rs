@@ -37,11 +37,18 @@ pub(crate) struct Case {
 pub(crate) const WHEEL: &str =
     "/r/target/xtask/wheels/python/importa_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl";
 
+/// The hubs of the fake tree once it holds the member, each in a hub's form:
+/// the root's, whose map names the member, and the member's own. The stage
+/// `guides` judges them; a case's own copy of the member's hub is cut to
+/// nothing, since no stage of the member reads it.
+pub(crate) const HUBS: &str = "=== AGENTS.md\nThe fake tree.\n\n## Map\n\n<!-- begin generated map -->\n- [`crates/`](crates/AGENTS.md): the workspace.\n- [`python/`](python/AGENTS.md): the Python member.\n- [`tools/`](tools/AGENTS.md): the tools.\n- [`upstream/`](upstream/AGENTS.md): the upstream tests.\n<!-- end generated map -->\n=== python/AGENTS.md\nThe Python member.\n\n## Language\n\nOwns: no word.\n";
+
 /// The clean machine with a whole Python member: its project, one test
 /// file, the wheel that maturin builds of it, and pytest's answer and report
 /// for that file's one test.
 pub(crate) fn member() -> Fake {
     Fake::clean()
+        .holding(HUBS)
         .with_file("/r/python/pyproject.toml", "")
         .with_file("/r/python/tests/test_one.py", "")
         .with_file(WHEEL, "")
@@ -89,7 +96,7 @@ pub(crate) fn planted(case: &str) -> Case {
         commands.push(command);
     }
     Case {
-        fake: fake.in_git(&tracked, &untracked),
+        fake: fake.holding(HUBS).in_git(&tracked, &untracked),
         printed,
         exit,
         commands,

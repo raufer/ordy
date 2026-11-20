@@ -13,14 +13,14 @@ all-features = true
 # in fact carries it and it is permissive; nothing copyleft. An expression is
 # met when one of its choices is allowed. The crates that carry each, today:
 allow = [
-    # The workspace's own crates, and allocator-api2, equivalent, hashbrown,
-    # indexmap, itoa, serde_core, serde_json, serde_spanned, toml,
-    # toml_datetime and toml_parser, each as `MIT OR Apache-2.0`. So do the
-    # crates that the extension module brings: pyo3, pyo3-build-config,
+    # The workspace's own crates, and allocator-api2, bitflags, equivalent,
+    # hashbrown, indexmap, itoa, serde_core, serde_json, serde_spanned, toml,
+    # toml_datetime, toml_parser and unicase, each as `MIT OR Apache-2.0`. So
+    # do the crates that the extension module brings: pyo3, pyo3-build-config,
     # pyo3-ffi, pyo3-macros, pyo3-macros-backend, heck, libc, once_cell,
     # portable-atomic, proc-macro2, quote and syn.
     "Apache-2.0",
-    # Those, and memchr, quick-xml, winnow and zmij.
+    # Those, and memchr, pulldown-cmark, quick-xml, winnow and zmij.
     "MIT",
     # memchr, as `Unlicense OR MIT`.
     "Unlicense",

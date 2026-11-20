@@ -29,7 +29,7 @@ A path, a command, a key, a crate's word, a variable and a value that was given 
 
 **A message never says "please", "sorry", "illegal", "bad", "soon", "new" or "currently".** It states a fact and an instruction: it does not ask, apologise, judge or date itself.
 
-A message uses the words of the hub that owns it. A finding of the tool speaks of a lint, a finding and a stage, as [`tools/AGENTS.md`](../../../../tools/AGENTS.md) lists them; a refusal speaks of a command, a leaf and an option, as [`crates/faces/AGENTS.md`](../../../../crates/faces/AGENTS.md) and [`crates/formats/AGENTS.md`](../../../../crates/formats/AGENTS.md) do. A word that a hub lists under Never says is not in a message of its part.
+A message uses the words of the hub that owns it. A finding of the tool speaks of a lint, a finding and a stage, as [`tools/xtask/AGENTS.md`](../../../../tools/xtask/AGENTS.md) lists them; a refusal speaks of a command, a leaf and an option, as [`crates/faces/AGENTS.md`](../../../../crates/faces/AGENTS.md) and [`crates/formats/AGENTS.md`](../../../../crates/formats/AGENTS.md) do. A word that a hub lists under Never says is not in a message of its part.
 
 ## A finding of the tool
 

@@ -6,7 +6,7 @@
 use xtask::finding::Exit;
 
 use crate::fake::{Answer, Fake, run, tool_lines};
-use crate::python::{member, note};
+use crate::python::{HUBS, member, note};
 
 /// The clean machine in git, with one source file of the member changed.
 fn changed() -> Fake {
@@ -250,7 +250,9 @@ fn a_repository_that_holds_no_python_member_is_clean_and_each_stage_says_so() {
 /// - no tool is started.
 #[test]
 fn a_python_folder_that_holds_files_and_no_project_is_one_finding() {
-    let fake = Fake::clean().with_file("/r/python/src/importa/__init__.py", "");
+    let fake = Fake::clean()
+        .holding(HUBS)
+        .with_file("/r/python/src/importa/__init__.py", "");
 
     let run = run("verify", &fake);
 

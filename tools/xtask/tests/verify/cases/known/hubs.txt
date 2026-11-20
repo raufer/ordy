@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The hubs of the workspace that the cases of this folder describe, recorded from a stand-in of
+# its four crates: each as `cargo xtask gen` left it, and the tool's source cut to its first doc line.
+=== AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`crates/`](crates/AGENTS.md): a stand-in.
+- [`tools/`](tools/AGENTS.md): a stand-in.
+- [`upstream/`](upstream/AGENTS.md): a stand-in.
+<!-- end generated map -->
+=== crates/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`hosts/`](hosts/AGENTS.md): the programs: each composes, and holds no logic.
+- [`faces/`](faces/AGENTS.md): what a caller meets: a face adapts, and never decides.
+- [`formats/`](formats/AGENTS.md): a stand-in for `formats`.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/faces/AGENTS.md
+What a caller meets: a face adapts, and never decides.
+
+## Map
+
+<!-- begin generated map -->
+- [`cli/`](cli/AGENTS.md): a stand-in for `cli`.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/faces/cli/AGENTS.md
+A stand-in for `cli`.
+=== crates/formats/AGENTS.md
+A stand-in for `formats`.
+
+## Language
+
+Owns: no word.
+=== crates/hosts/AGENTS.md
+The programs: each composes, and holds no logic.
+
+## Map
+
+<!-- begin generated map -->
+- [`importa/`](importa/AGENTS.md): a stand-in for `importa`.
+<!-- end generated map -->
+=== crates/hosts/importa/AGENTS.md
+A stand-in for `importa`.
+=== tools/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`xtask/`](xtask/AGENTS.md): judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+<!-- end generated map -->
+=== tools/xtask/AGENTS.md
+Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+
+## Language
+
+Owns: no word.
+=== upstream/AGENTS.md
+A stand-in.
+
+## Language
+
+Owns: no word.
+=== tools/xtask/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.

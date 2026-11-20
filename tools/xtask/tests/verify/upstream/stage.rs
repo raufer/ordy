@@ -153,7 +153,7 @@ fn run_on(line: &str, system: &dyn System) -> Run {
 ///
 /// Expected behavior:
 /// - the run is clean: the row of the test is accounted for;
-/// - ast-grep is started once, with the tool's own configuration, the
+/// - the stage starts ast-grep once, with the tool's own configuration, the
 ///   reader's rules, and after `--` the copy under the target directory,
 ///   never the file of the tree;
 /// - the configuration written names no folder of rules;
@@ -169,7 +169,7 @@ fn ast_grep_reads_a_copy_under_the_tool_s_own_configuration_after_two_dashes() {
 
     assert_eq!((run.exit, &run.out), (Exit::Clean, &Vec::new()));
     assert_eq!(
-        fake.lines("ast-grep scan"),
+        fake.lines(super::SCANS),
         [format!(
             "ast-grep scan --config /r/target/xtask/upstream/sgconfig.yml --inline-rules {rules} --json=stream -- /r/target/xtask/upstream/upstream/grimp/tests/test_a.py"
         )]
@@ -270,7 +270,7 @@ fn ast_grep_that_is_missing_or_that_fails_is_a_failed_tool() {
 ///
 /// Expected behavior:
 /// - the run exits with a failed tool and no finding;
-/// - the one line names the file, and ast-grep is not started.
+/// - the one line names the file, and the stage does not start ast-grep.
 #[test]
 fn a_test_file_that_does_not_read_as_text_is_a_failure_and_never_no_tests() {
     let fake = one_copy_read();
@@ -289,7 +289,7 @@ fn a_test_file_that_does_not_read_as_text_is_a_failure_and_never_no_tests() {
             "tool `xtask` failed: The upstream test file `upstream/grimp/tests/test_a.py` cannot be read as text, so its tests cannot be read. — fix: Read the file by hand to see what stops it; the tool reads the tests of a file in UTF-8."
         ]
     );
-    assert!(!fake.ran("ast-grep scan"));
+    assert!(!fake.ran(super::SCANS));
 }
 
 /// A test file with no text holds no test, and is not given to ast-grep.
@@ -299,7 +299,7 @@ fn a_test_file_that_does_not_read_as_text_is_a_failure_and_never_no_tests() {
 ///
 /// Expected behavior:
 /// - the run is clean;
-/// - ast-grep is not started.
+/// - the stage does not start ast-grep.
 #[test]
 fn a_test_file_with_no_text_holds_no_test_and_is_not_given_to_ast_grep() {
     let fake = one_copy()
@@ -309,7 +309,7 @@ fn a_test_file_with_no_text_holds_no_test_and_is_not_given_to_ast_grep() {
     let run = run("verify --fast", &fake);
 
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::new()));
-    assert!(!fake.ran("ast-grep scan"));
+    assert!(!fake.ran(super::SCANS));
 }
 
 /// The files of a copy that are no test files are not read for tests.
@@ -335,7 +335,7 @@ fn the_files_of_a_copy_that_are_no_test_files_are_not_read_for_tests() {
     let run = run("verify --fast", &fake);
 
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::new()));
-    let lines = fake.lines("ast-grep scan");
+    let lines = fake.lines(super::SCANS);
     assert_eq!(lines.len(), 1);
     assert!(
         lines[0].ends_with("-- /r/target/xtask/upstream/upstream/grimp/tests/test_a.py"),
@@ -376,7 +376,7 @@ fn a_copy_is_read_sixty_four_folders_deep_and_no_deeper() {
         [format!("[UPSTREAM-001] {reached}:2")],
         "the test 63 folders down is read, and has no row"
     );
-    let lines = fake.lines("ast-grep scan");
+    let lines = fake.lines(super::SCANS);
     assert_eq!(lines.len(), 1);
     assert!(lines[0].contains(&copy_of(&reached)), "{lines:?}");
     assert!(!lines[0].contains("test_deeper.py"), "{lines:?}");
@@ -393,7 +393,7 @@ fn a_copy_is_read_sixty_four_folders_deep_and_no_deeper() {
 ///
 /// Expected behavior:
 /// - the run is clean: no copy is left without its answer;
-/// - ast-grep is started twice, with 94 copies and then with 7.
+/// - the stage starts ast-grep twice, with 94 copies and then with 7.
 #[test]
 fn the_copies_go_to_ast_grep_in_batches_that_each_fit_a_command_line() {
     let folder = "a".repeat(1000);
@@ -431,7 +431,7 @@ fn the_copies_go_to_ast_grep_in_batches_that_each_fit_a_command_line() {
 
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::new()));
     let given: Vec<usize> = fake
-        .lines("ast-grep scan")
+        .lines(super::SCANS)
         .iter()
         .map(|line| {
             line.split_once(" -- ")
@@ -448,7 +448,7 @@ fn the_copies_go_to_ast_grep_in_batches_that_each_fit_a_command_line() {
 /// Expected behavior:
 /// - one finding at the ledger's first line, which says that it is missing
 ///   or is not text;
-/// - ast-grep is not started.
+/// - the stage does not start ast-grep.
 #[test]
 fn a_ledger_that_is_missing_is_one_finding_and_nothing_is_read_by_it() {
     let mut fake = one_copy_read();
@@ -463,7 +463,7 @@ fn a_ledger_that_is_missing_is_one_finding_and_nothing_is_read_by_it() {
             "[UPSTREAM-001] upstream/ledger.toml:1: The ledger, `upstream/ledger.toml`, is missing or is not UTF-8 text. — fix: Restore `upstream/ledger.toml`, which holds one row for each test function of the copies."
         ]
     );
-    assert!(!fake.ran("ast-grep scan"));
+    assert!(!fake.ran(super::SCANS));
 }
 
 /// The stage wakes for a file under `upstream/` and for a Rust or a Python

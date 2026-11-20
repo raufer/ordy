@@ -70,6 +70,30 @@ pub(crate) const MAP: (&str, &str) = (
     include_str!("../../../../crates/map.toml"),
 );
 
+/// The hubs of the fake tree, each in the form that the lints on hubs hold:
+/// the root, the members `crates` and `tools` that the tree holds, and the
+/// tool, with the first doc line of the tool, which its hub and the map
+/// above it take.
+pub(crate) const HUBS: [(&str, &str); 5] = [
+    (
+        "/r/AGENTS.md",
+        "The fake tree.\n\n## Map\n\n<!-- begin generated map -->\n- [`crates/`](crates/AGENTS.md): the workspace.\n- [`tools/`](tools/AGENTS.md): the tools.\n<!-- end generated map -->\n",
+    ),
+    (
+        "/r/crates/AGENTS.md",
+        "The workspace.\n\n## Language\n\nOwns: no word.\n",
+    ),
+    (
+        "/r/tools/AGENTS.md",
+        "The tools.\n\n## Map\n\n<!-- begin generated map -->\n- [`xtask/`](xtask/AGENTS.md): the tool.\n<!-- end generated map -->\n",
+    ),
+    (
+        "/r/tools/xtask/AGENTS.md",
+        "The tool.\n\n## Language\n\nOwns: no word.\n",
+    ),
+    ("/r/tools/xtask/src/lib.rs", "//! The tool.\n"),
+];
+
 /// The instant at which the fake's clock stands still. `Instant` has no other
 /// constructor, and the value is never compared with the real time.
 #[expect(
@@ -119,6 +143,10 @@ impl Fake {
                 (PathBuf::from(MAP.0), MAP.1.to_owned()),
             ]
             .into_iter()
+            .chain(
+                HUBS.iter()
+                    .map(|(path, text)| (PathBuf::from(path), (*text).to_owned())),
+            )
             .collect(),
             ran: Mutex::new(Vec::new()),
             clock: fixed_instant(),
@@ -135,6 +163,16 @@ impl Fake {
 
     pub(crate) fn with_file(mut self, path: &str, text: &str) -> Self {
         self.files.insert(0, (PathBuf::from(path), text.to_owned()));
+        self
+    }
+
+    /// The same machine, holding each file of `recorded`: sections that each
+    /// open with `=== <path from the root>`, and hold the file's text.
+    pub(crate) fn holding(mut self, recorded: &str) -> Self {
+        for section in recorded.split("=== ").skip(1) {
+            let (path, text) = section.split_once('\n').unwrap_or((section, ""));
+            self = self.with_file(&format!("/r/{path}"), text);
+        }
         self
     }
 

@@ -2,6 +2,7 @@
 # A stand-in workspace, recorded from a real run: what cargo printed in it, what
 # `cargo xtask verify --fast` printed there, its manifests, and the policy it ran
 # under, which is the tree's less the licence that only the tree's own crates bring.
+# Its hubs follow, each as `cargo xtask gen` left it, and each crate's source cut to its first doc line.
 === cargo metadata --format-version 1 --no-deps
 {"packages":[{"name":"importa-store","manifest_path":"/r/crates/contexts/engine/store/Cargo.toml","dependencies":[],"targets":[{"name":"importa_store","kind":["lib"]}]},{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-glossary","manifest_path":"/r/crates/glossary/Cargo.toml","dependencies":[],"targets":[{"name":"importa_glossary","kind":["lib"]}]},{"name":"importa-path","manifest_path":"/r/crates/utils/paths/Cargo.toml","dependencies":[],"targets":[{"name":"importa_path","kind":["lib"]}]},{"name":"helper","manifest_path":"/r/tools/helper/Cargo.toml","dependencies":[],"targets":[{"name":"helper","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
@@ -232,3 +233,110 @@ publish = false
 
 [lints]
 workspace = true
+=== AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`crates/`](crates/AGENTS.md): a stand-in.
+- [`tools/`](tools/AGENTS.md): a stand-in.
+<!-- end generated map -->
+=== crates/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`faces/`](faces/AGENTS.md): what a caller meets: a face adapts, and never decides.
+- [`contexts/`](contexts/AGENTS.md): the two bounded contexts, the engine and the session.
+- [`utils/`](utils/AGENTS.md): plumbing with no policy that two crates use.
+- [`glossary/`](glossary/AGENTS.md): a stand-in for `glossary`.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/contexts/AGENTS.md
+The two bounded contexts, the engine and the session.
+
+## Map
+
+<!-- begin generated map -->
+- [`engine/`](engine/AGENTS.md): the core context: it answers questions about one graph.
+<!-- end generated map -->
+=== crates/contexts/engine/AGENTS.md
+The core context: it answers questions about one graph.
+
+## Map
+
+<!-- begin generated map -->
+- [`store/`](store/AGENTS.md): a stand-in for `store`.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/contexts/engine/store/AGENTS.md
+A stand-in for `store`.
+=== crates/faces/AGENTS.md
+What a caller meets: a face adapts, and never decides.
+
+## Map
+
+<!-- begin generated map -->
+- [`cli/`](cli/AGENTS.md): a stand-in for `cli`.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/faces/cli/AGENTS.md
+A stand-in for `cli`.
+=== crates/glossary/AGENTS.md
+A stand-in for `glossary`.
+=== crates/utils/AGENTS.md
+Plumbing with no policy that two crates use.
+
+## Map
+
+<!-- begin generated map -->
+- [`paths/`](paths/AGENTS.md): a stand-in for `paths`.
+<!-- end generated map -->
+=== crates/utils/paths/AGENTS.md
+A stand-in for `paths`.
+=== tools/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`helper/`](helper/AGENTS.md): a stand-in for `helper`.
+- [`xtask/`](xtask/AGENTS.md): judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+<!-- end generated map -->
+=== tools/helper/AGENTS.md
+A stand-in for `helper`.
+=== tools/xtask/AGENTS.md
+Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+
+## Language
+
+Owns: no word.
+=== crates/contexts/engine/store/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `store`.
+=== crates/faces/cli/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `cli`.
+=== crates/glossary/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `glossary`.
+=== crates/utils/paths/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `paths`.
+=== tools/helper/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `helper`.
+=== tools/xtask/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.

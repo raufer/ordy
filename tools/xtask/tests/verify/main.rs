@@ -22,13 +22,20 @@
 //!   workspace recorded under `cases/map/`, or `cases/deny/` for `MAP-006`,
 //!   and its finding in `map.rs` or `dependencies.rs`; which crate a section
 //!   or a dependency names, in `map_places.rs`; what the stage does around
-//!   its judgments, in `map_stage.rs`.
+//!   its judgments, in `map_stage.rs`;
+//! - a lint on the hubs (`GUIDE-001` to `GUIDE-003`): a stand-in workspace
+//!   with its hubs and one plant, recorded under `cases/guides/`, and its
+//!   finding in `guides.rs`; what the stage does around its judgments, in
+//!   `guides_stage.rs`. Every other stand-in workspace of this binary holds
+//!   its hubs too, as `cargo xtask gen` wrote them there.
 
 mod changes;
 mod contract;
 mod dependencies;
 mod fake;
 mod r#gen;
+mod guides;
+mod guides_stage;
 mod lints;
 mod map;
 mod map_places;

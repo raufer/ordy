@@ -32,13 +32,13 @@ fn with_nothing_changed_no_stage_runs_and_each_says_why() {
     assert_eq!(
         skipped(&run.err),
         [
-            "rustfmt", "clippy", "rustdoc", "reuse", "map", "deny", "nextest", "doctest"
+            "rustfmt", "clippy", "rustdoc", "reuse", "map", "deny", "guides", "nextest", "doctest"
         ]
         .map(|stage| format!("{stage}: {why}"))
     );
     assert_eq!(
         run.err.last().map(String::as_str),
-        Some("note: `verify` ran 0 of 8 stage(s) in 0.00 s.")
+        Some("note: `verify` ran 0 of 9 stage(s) in 0.00 s.")
     );
     assert!(
         !fake.ran("cargo fmt")

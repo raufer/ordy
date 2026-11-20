@@ -48,11 +48,18 @@ pub struct Generator {
 }
 
 /// Every generator of the repository. A later one is one more entry.
-pub const GENERATORS: &[Generator] = &[Generator {
-    package: "importa-formats",
-    example: "schemas",
-    mend: "Undo the change to `crates/formats/src/output/schema.rs` that an older client cannot read, then run `cargo xtask gen`",
-}];
+pub const GENERATORS: &[Generator] = &[
+    Generator {
+        package: "importa-formats",
+        example: "schemas",
+        mend: "Undo the change to `crates/formats/src/output/schema.rs` that an older client cannot read, then run `cargo xtask gen`",
+    },
+    Generator {
+        package: "xtask",
+        example: "hubs",
+        mend: "Run `cargo xtask gen`, which writes each hub's first line and map from the parts under it, and commit what it writes",
+    },
+];
 
 impl Generator {
     /// Returns the command that runs this generator in `mode` at the root,

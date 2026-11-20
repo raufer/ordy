@@ -1,0 +1,305 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What the stage `guides` does around its judgments, on the fake tree: when
+//! it runs, which hubs it judges, what it reads of the base for a hub that
+//! the change grew, and what it says when it cannot read.
+
+use std::path::Path;
+
+use xtask::finding::Exit;
+
+use crate::fake::{Answer, Fake, MAP, exits, heads, run, tool_lines};
+
+/// The hub of `tools` in the fake tree, and of `crates`.
+const TOOLS: &str = "/r/tools/AGENTS.md";
+const CRATES: &str = "/r/crates/AGENTS.md";
+
+/// The hub of `crates` with a fault: the workspace hub, with no `## Language`.
+const NO_LANGUAGE: &str = "The workspace.\n";
+
+/// What the fault of [`NO_LANGUAGE`] gives.
+const NO_LANGUAGE_FOUND: &str = "[GUIDE-003] crates/AGENTS.md:1";
+
+/// The note of the stage `guides`, as `verify` printed it.
+fn note(err: &[String]) -> Option<&str> {
+    err.iter()
+        .map(String::as_str)
+        .find(|line| line.starts_with("note: `guides` "))
+}
+
+/// The hub of `tools`, a hub of 600 tokens at most, in its form, with one
+/// rule that brings it to `tokens` tokens exactly.
+fn tools_hub(tokens: usize) -> String {
+    let hub = "The tools.\n\n## Rules\n\n- \n\n## Map\n\n<!-- begin generated map -->\n- [`xtask/`](xtask/AGENTS.md): the tool.\n<!-- end generated map -->\n";
+    let fill = tokens * 4 - hub.chars().count();
+    hub.replace("- \n", &format!("- {}\n", "a".repeat(fill)))
+}
+
+/// The fake tree in git, where the one changed path is the hub of `tools`,
+/// which holds `tokens` tokens; at the base git lists `listed` for it, and
+/// shows `shown` as its text.
+fn grown(tokens: usize, listed: &str, shown: &str) -> Fake {
+    Fake::clean()
+        .with_file(TOOLS, &tools_hub(tokens))
+        .in_git("M\0tools/AGENTS.md\0", "")
+        .answering("git ls-tree", exits(0, listed))
+        .answering("git show", exits(0, shown))
+}
+
+/// What a hub of `tools` grown past its 2% gives.
+const GROWN: &str = "[GUIDE-002] tools/AGENTS.md:1: The change grew the hub to 593 tokens, four characters each, and a hub that a change grows ends 2% under its allowance of 600: 588 at most. — fix: Bring the hub inside its allowance without dropping a rule: move each rule to the hub that owns it, or make it a line that points at the rule's one home.";
+
+/// Outside git, and in a repository with no commit, every hub is judged, and the note says so.
+///
+/// Scenario: the hub of `crates` has a fault. `verify --fast` runs outside a git repository; then in one with no commit, where git lists the root hub alone as a file it would track.
+///
+/// Expected behavior:
+/// - each run finds the fault, though no changed path lies under `crates`;
+/// - outside git the note says that the changed set is unknown, and with no commit that the repository holds none.
+#[test]
+fn outside_git_and_with_no_commit_every_hub_is_judged_and_the_note_says_so() {
+    let outside = Fake::clean().with_file(CRATES, NO_LANGUAGE);
+    let first = Fake::clean()
+        .with_file(CRATES, NO_LANGUAGE)
+        .in_git("", "")
+        .answering("quiet main", exits(1, ""))
+        .answering("quiet HEAD", exits(1, ""))
+        .answering("git ls-files", exits(0, "AGENTS.md\0"));
+
+    let outside = run("verify --fast", &outside);
+    let none = run("verify --fast", &first);
+
+    assert_eq!(heads(&outside.out), [NO_LANGUAGE_FOUND]);
+    assert_eq!(heads(&none.out), [NO_LANGUAGE_FOUND]);
+    assert_eq!(
+        note(&outside.err),
+        Some(
+            "note: `guides` ran in 0.00 s, with 1 finding(s) and 0 failed tool(s). The changed set is unknown, so it judged every hub."
+        )
+    );
+    assert_eq!(
+        note(&none.err),
+        Some(
+            "note: `guides` ran in 0.00 s, with 1 finding(s) and 0 failed tool(s). The repository holds no commit, so it judged every hub."
+        )
+    );
+}
+
+/// A change that touches nothing the stage watches leaves it asleep, and its note says what it watches.
+///
+/// Scenario: in git, the one changed path is a page of the specification, and the hub of `crates` has a fault.
+///
+/// Expected behavior:
+/// - the stage does not run, and the fault is not found;
+/// - its note names each kind of path that wakes it.
+#[test]
+fn a_change_that_touches_nothing_the_stage_watches_leaves_it_asleep() {
+    let fake = Fake::clean()
+        .with_file(CRATES, NO_LANGUAGE)
+        .in_git("M\0docs/spec/output.md\0", "");
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(run.out, Vec::<String>::new());
+    assert_eq!(
+        note(&run.err),
+        Some(
+            "note: `guides` did not run. The change touches no hub, not `crates/map.toml`, no manifest, no file that gives a part its own line, no file that holds a lint and not the tool's sources, and deletes nothing."
+        )
+    );
+}
+
+/// A change judges the hubs above its paths, and no other.
+///
+/// Scenario: the hub of `crates` has a fault. In git, the one changed path is first the hub of `tools`, then the hub of `crates`.
+///
+/// Expected behavior:
+/// - for the change under `tools` the stage runs, finds nothing, and its note says which hubs it judged;
+/// - for the change to the hub of `crates` it finds the fault.
+#[test]
+fn a_change_judges_the_hubs_above_its_paths_and_no_other() {
+    let elsewhere = Fake::clean()
+        .with_file(CRATES, NO_LANGUAGE)
+        .in_git("M\0tools/AGENTS.md\0", "");
+    let there = Fake::clean()
+        .with_file(CRATES, NO_LANGUAGE)
+        .in_git("M\0crates/AGENTS.md\0", "");
+
+    let elsewhere = run("verify --fast", &elsewhere);
+    let there = run("verify --fast", &there);
+
+    assert_eq!(elsewhere.out, Vec::<String>::new());
+    assert_eq!(
+        note(&elsewhere.err),
+        Some(
+            "note: `guides` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It judged the hubs above each changed path, and the hubs owed there."
+        )
+    );
+    assert_eq!(heads(&there.out), [NO_LANGUAGE_FOUND]);
+}
+
+/// A deleted file wakes the stage for the hubs above it, which may name it.
+///
+/// Scenario: line 11 of the hub of `tools` names `xtask/old.md` in a code span. In git, the one changed path is that file, deleted; then the same file, changed and still there.
+///
+/// Expected behavior:
+/// - for the deletion the stage runs, and the path that names nothing is one `GUIDE-001` finding at line 11;
+/// - for the file changed and still there the stage does not run.
+#[test]
+fn a_deleted_file_wakes_the_stage_for_the_hubs_above_it() {
+    let hub = "The tools.\n\n## Map\n\n<!-- begin generated map -->\n- [`xtask/`](xtask/AGENTS.md): the tool.\n<!-- end generated map -->\n\n## Pointers\n\n- `xtask/old.md`\n";
+    let deleted = Fake::clean()
+        .with_file(TOOLS, hub)
+        .in_git("D\0tools/xtask/old.md\0", "");
+    let kept = Fake::clean()
+        .with_file(TOOLS, hub)
+        .with_file("/r/tools/xtask/old.md", "A page.\n")
+        .in_git("M\0tools/xtask/old.md\0", "");
+
+    let deleted = run("verify --fast", &deleted);
+    let kept = run("verify --fast", &kept);
+
+    assert_eq!(
+        deleted.out,
+        [
+            "[GUIDE-001] tools/AGENTS.md:11: The path `xtask/old.md` names nothing: no file or folder is at `tools/xtask/old.md` or `xtask/old.md`. — fix: Name the present path of what it means, or remove the line when the thing is gone."
+        ]
+    );
+    assert_eq!(kept.out, Vec::<String>::new());
+    assert!(note(&kept.err).is_some_and(|line| line.starts_with("note: `guides` did not run.")));
+}
+
+/// A hub is grown when it holds more characters than at the base, or when the base holds none.
+///
+/// Scenario: in git, the one changed path is the hub of `tools`, which holds 593 tokens: inside the 600 of a hub, and past the 588 of a grown one. At the base the hub held 45 characters; then the same 593 tokens; then git lists no such file there. Last, the hub holds 588 tokens, and 45 characters at the base.
+///
+/// Expected behavior:
+/// - grown from a shorter text, and new, the hub is one finding that names the 593 tokens and the 588;
+/// - with as many characters at the base it is not grown, and gives nothing;
+/// - grown to 588 tokens exactly, it gives nothing.
+#[test]
+fn a_hub_is_grown_when_it_holds_more_than_at_the_base_or_the_base_holds_none() {
+    let listed = "tools/AGENTS.md\0";
+    let short = "The tools.\n\n## Map\n\nA map written by hand.\n";
+
+    let longer = run("verify --fast", &grown(593, listed, short));
+    let same = run("verify --fast", &grown(593, listed, &tools_hub(593)));
+    let new = run("verify --fast", &grown(593, "", ""));
+    let at = run("verify --fast", &grown(588, listed, short));
+
+    assert_eq!(longer.out, [GROWN]);
+    assert_eq!(same.out, Vec::<String>::new());
+    assert_eq!(new.out, [GROWN]);
+    assert_eq!(at.out, Vec::<String>::new());
+}
+
+/// Under `--all` every hub is judged, and a hub that the change grew is still read against the base.
+///
+/// Scenario: the same grown hub of `tools`, and a fault in the hub of `crates`, which no changed path lies under; `verify --all --fast` runs.
+///
+/// Expected behavior:
+/// - the fault under `crates` is found, since every hub is judged;
+/// - the grown hub is found too, held to the 588 tokens of a hub that the change grew.
+#[test]
+fn under_all_every_hub_is_judged_and_a_grown_hub_is_still_read_against_the_base() {
+    let fake = grown(593, "tools/AGENTS.md\0", "The tools.\n").with_file(CRATES, NO_LANGUAGE);
+
+    let run = run("verify --all --fast", &fake);
+
+    assert_eq!(
+        heads(&run.out),
+        [NO_LANGUAGE_FOUND, "[GUIDE-002] tools/AGENTS.md:1"]
+    );
+    assert!(run.out.contains(&GROWN.to_owned()));
+}
+
+/// A base that git cannot read is git's failure, and no hub is held to the 2% then.
+///
+/// Scenario: the same grown hub of `tools`, where `git ls-tree` ends with 128 and a line that opens with `fatal:`.
+///
+/// Expected behavior:
+/// - the run finds nothing and exits `2`: the hub, inside its allowance, is not held to the 2%;
+/// - one line names `git`, says what was not held, gives git's own reason, and how to read its error.
+#[test]
+fn a_base_that_git_cannot_read_is_git_s_failure() {
+    let refused = Answer::Exits(
+        128,
+        String::new(),
+        "fatal: Not a valid object name 0123456789ab\nusage: git ls-tree\n".to_owned(),
+    );
+    let fake = grown(593, "", "").answering("git ls-tree", refused);
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(run.out, Vec::<String>::new());
+    assert_eq!(run.exit, Exit::ToolFailed);
+    assert_eq!(
+        tool_lines(&run.err),
+        [
+            "tool `git` failed: `git ls-tree` failed while the hubs at the base were read, so no hub was held to the 2% that a grown hub keeps free. It printed: fatal: Not a valid object name 0123456789ab. — fix: Run `git ls-tree` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`."
+        ]
+    );
+}
+
+/// A map with a fault, or one that cannot be read, is the tool's failure here, and no hub is judged.
+///
+/// Scenario: the hub of `crates` has a fault. The map is first text that is no TOML, then missing.
+///
+/// Expected behavior:
+/// - each run prints the map's own finding and nothing of the hubs;
+/// - one line of the tool says why no hub was judged: the map's fault, or the file that cannot be read.
+#[test]
+fn a_map_with_a_fault_is_the_tool_s_failure_and_no_hub_is_judged() {
+    let faulty = Fake::clean()
+        .with_file(CRATES, NO_LANGUAGE)
+        .with_file(MAP.0, "rows = [\n");
+    let mut missing = Fake::clean().with_file(CRATES, NO_LANGUAGE);
+    missing.files.retain(|(path, _)| path != Path::new(MAP.0));
+
+    let faulty = run("verify --fast", &faulty);
+    let missing = run("verify --fast", &missing);
+
+    assert_eq!(heads(&faulty.out), ["[map] crates/map.toml:1"]);
+    assert_eq!(heads(&missing.out), ["[map] crates/map.toml:1"]);
+    assert_eq!(
+        tool_lines(&faulty.err),
+        [
+            "tool `xtask` failed: The map `crates/map.toml` has a fault, so the rows', contexts' and layers' lines of the hubs are unknown, and no hub was judged. — fix: Correct the `[map]` findings, and run `cargo xtask verify` again."
+        ]
+    );
+    assert_eq!(
+        tool_lines(&missing.err),
+        [
+            "tool `xtask` failed: The file `crates/map.toml` cannot be read: No such file or directory. — fix: Make `crates/map.toml` readable, and run `cargo xtask verify` again."
+        ]
+    );
+}
+
+/// A crate's first doc paragraph, reworded, leaves its hub and the map above it stale; a paragraph that is only wrapped does not.
+///
+/// Scenario: in git, the one changed path is the tool's `src/lib.rs`. Its first doc paragraph reads another sentence than the hub of the tool and the map of `tools` hold; then it reads the same sentence, wrapped over two lines.
+///
+/// Expected behavior:
+/// - reworded: one finding at line 6 of the hub of `tools`, the map's line, and one at line 1 of the tool's hub, which names the file and gives the sentence;
+/// - wrapped: nothing, since the paragraph is read as one line.
+#[test]
+fn a_crate_s_first_doc_paragraph_reworded_leaves_its_hub_and_the_map_above_stale() {
+    let source = "/r/tools/xtask/src/lib.rs";
+    let changed = |text: &str| {
+        let fake = Fake::clean()
+            .with_file(source, text)
+            .in_git("M\0tools/xtask/src/lib.rs\0", "");
+        run("verify --fast", &fake).out
+    };
+
+    let reworded = changed("//! The tool, said another way.\n//!\n//! More.\n");
+    let wrapped = changed("//! The\n//! tool.\n//!\n//! More.\n");
+
+    assert_eq!(
+        reworded,
+        [
+            "[GUIDE-003] tools/AGENTS.md:6: The generated map differs from this line on from what the parts under the folder give: `cargo xtask gen` writes 1 line(s) between the markers, and the hub holds 1. — fix: Run `cargo xtask gen`, and commit what it writes.",
+            "[GUIDE-003] tools/xtask/AGENTS.md:1: The hub's first line is not its part's own line, the first `//!` paragraph of `tools/xtask/src/lib.rs`, which reads: The tool, said another way. — fix: Run `cargo xtask gen`, and commit what it writes.",
+        ]
+    );
+    assert_eq!(wrapped, Vec::<String>::new());
+}

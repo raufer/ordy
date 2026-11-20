@@ -41,6 +41,8 @@ pub(crate) struct Fake {
     written: Mutex<Vec<(PathBuf, String)>>,
     /// Every file it was asked to remove.
     removed: Mutex<Vec<PathBuf>>,
+    /// The paths that are symbolic links.
+    links: Vec<PathBuf>,
 }
 
 pub(crate) const MANIFEST: &str = "/r/tools/xtask/Cargo.toml";
@@ -105,6 +107,34 @@ pub(crate) const PYTEST_REPORT: (&str, &str) = (
     r#"<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1"><testcase classname="tests.test_one" name="test_one" file="tests/test_one.py" line="3" /></testsuite></testsuites>"#,
 );
 
+/// The hubs of the fake tree, each in the form that the lints on hubs hold:
+/// the root, the members `crates`, `tools` and `upstream` that the tree
+/// holds, and the tool, with the first doc line of the tool, which its hub
+/// and the map above it take.
+pub(crate) const HUBS: [(&str, &str); 6] = [
+    (
+        "/r/AGENTS.md",
+        "The fake tree.\n\n## Map\n\n<!-- begin generated map -->\n- [`crates/`](crates/AGENTS.md): the workspace.\n- [`tools/`](tools/AGENTS.md): the tools.\n- [`upstream/`](upstream/AGENTS.md): the upstream tests.\n<!-- end generated map -->\n",
+    ),
+    (
+        "/r/upstream/AGENTS.md",
+        "The upstream tests.\n\n## Language\n\nOwns: no word.\n",
+    ),
+    (
+        "/r/crates/AGENTS.md",
+        "The workspace.\n\n## Language\n\nOwns: no word.\n",
+    ),
+    (
+        "/r/tools/AGENTS.md",
+        "The tools.\n\n## Map\n\n<!-- begin generated map -->\n- [`xtask/`](xtask/AGENTS.md): the tool.\n<!-- end generated map -->\n",
+    ),
+    (
+        "/r/tools/xtask/AGENTS.md",
+        "The tool.\n\n## Language\n\nOwns: no word.\n",
+    ),
+    ("/r/tools/xtask/src/lib.rs", "//! The tool.\n"),
+];
+
 /// The instant at which the fake's clock stands still. `Instant` has no other
 /// constructor, and the value is never compared with the real time.
 #[expect(
@@ -159,6 +189,10 @@ impl Fake {
                 (PathBuf::from(PERCH[2].0), PERCH[2].1.to_owned()),
             ]
             .into_iter()
+            .chain(
+                HUBS.iter()
+                    .map(|(path, text)| (PathBuf::from(path), (*text).to_owned())),
+            )
             .collect(),
             ran: Mutex::new(Vec::new()),
             clock: fixed_instant(),
@@ -167,6 +201,7 @@ impl Fake {
             unwritable: Vec::new(),
             written: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
+            links: Vec::new(),
         }
     }
 
@@ -178,6 +213,16 @@ impl Fake {
 
     pub(crate) fn with_file(mut self, path: &str, text: &str) -> Self {
         self.files.insert(0, (PathBuf::from(path), text.to_owned()));
+        self
+    }
+
+    /// The same machine, holding each file of `recorded`: sections that each
+    /// open with `=== <path from the root>`, and hold the file's text.
+    pub(crate) fn holding(mut self, recorded: &str) -> Self {
+        for section in recorded.split("=== ").skip(1) {
+            let (path, text) = section.split_once('\n').unwrap_or((section, ""));
+            self = self.with_file(&format!("/r/{path}"), text);
+        }
         self
     }
 
@@ -283,6 +328,12 @@ impl Fake {
             .lock()
             .is_ok_and(|removed| removed.iter().any(|file| file == Path::new(path)))
     }
+
+    /// The same machine, on which the file at `path` is a symbolic link.
+    pub(crate) fn linking(mut self, path: &str) -> Self {
+        self.links.push(PathBuf::from(path));
+        self
+    }
 }
 
 impl System for Fake {
@@ -362,6 +413,10 @@ impl System for Fake {
 
     fn now(&self) -> Instant {
         self.clock
+    }
+
+    fn is_link(&self, path: &Path) -> bool {
+        self.links.iter().any(|link| link == path)
     }
 }
 

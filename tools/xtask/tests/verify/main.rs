@@ -44,9 +44,9 @@
 //!   under `cases/python/` and replayed in `python.rs`; a test file kept out
 //!   of a run, in `python/hidden.rs`; a tool taken off the member's
 //!   configuration or its lock, in `python/pinned.rs`;
-//! - a lint on the hubs (`GUIDE-001` to `GUIDE-003`): a stand-in workspace
-//!   with its hubs and one plant, recorded under `cases/guides/`, and its
-//!   finding in `guides/`; what the stage does around its judgments, in
+//! - a lint on the hubs (`GUIDE-001` to `GUIDE-003`, `GUIDE-009`): a stand-in
+//!   workspace with its hubs and one plant, recorded under `cases/guides/`,
+//!   and its finding in `guides/`; what the stage does around its judgments, in
 //!   `guides/stage.rs`, and what it reads of the tree, in `guides/tree.rs`.
 //!   Every recorded stand-in workspace of this binary holds its hubs too, as
 //!   `cargo xtask gen` wrote them there; the hubs of the fake tree are `HUBS`

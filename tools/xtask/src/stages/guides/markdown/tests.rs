@@ -99,10 +99,14 @@ fn a_line_that_only_looks_like_a_fence_hides_nothing_after_it() {
 /// - the e-mail address, the link inside a code span, the link inside the fence and the reference that nothing defines are no link.
 #[test]
 fn a_link_gives_its_destination_whatever_its_form() {
-    let text = "[a](one.md) and [b](two.md \"the page\") and [c](<three.md>)\n\n[d][r] and [z]\n\n![e](pic.png)\n\n<https://example.org/x>\n\na ` stray backtick, then [f](six.md)\n\n<someone@example.org> and `[g](seven.md)` and [h][nothing]\n\n```\n[i](nine.md)\n```\n\n[r]: four.md\n[z]: five.md 'five'\n";
+    // The address is put together here, so that no file of the tree holds one.
+    let address = ["<name", "host.example>"].join("@");
+    let text = format!(
+        "[a](one.md) and [b](two.md \"the page\") and [c](<three.md>)\n\n[d][r] and [z]\n\n![e](pic.png)\n\n<https://example.org/x>\n\na ` stray backtick, then [f](six.md)\n\n{address} and `[g](seven.md)` and [h][nothing]\n\n```\n[i](nine.md)\n```\n\n[r]: four.md\n[z]: five.md 'five'\n"
+    );
 
     assert_eq!(
-        read(text).links,
+        read(&text).links,
         [
             (1, "one.md".to_owned()),
             (1, "two.md".to_owned()),

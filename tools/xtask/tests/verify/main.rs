@@ -44,6 +44,9 @@
 //!   under `cases/python/` and replayed in `python.rs`; a test file kept out
 //!   of a run, in `python/hidden.rs`; a tool taken off the member's
 //!   configuration or its lock, in `python/pinned.rs`;
+//! - a lint of the tracked files (`TREE-001`, `TREE-002`): a branch of a
+//!   scratch repository, recorded under `cases/rules/` beside a control,
+//!   and replayed in `rules/tracked.rs`;
 //! - the reader of syntax: what it writes, starts and answers, on the fake
 //!   machine in `syntax/`; the parts that read through it hold their lints;
 //! - a lint that reads the source's syntax (`TEST-005`, `TEST-017`): two

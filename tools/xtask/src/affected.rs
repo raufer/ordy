@@ -24,7 +24,7 @@ use crate::changed::Change;
 use crate::context::{Context, Package};
 
 /// The files outside every crate that every crate's build or tests read.
-pub const WORKSPACE_FILES: [&str; 10] = [
+pub const WORKSPACE_FILES: [&str; 11] = [
     "Cargo.toml",
     "Cargo.lock",
     ".cargo/config.toml",
@@ -35,6 +35,8 @@ pub const WORKSPACE_FILES: [&str; 10] = [
     "rustfmt.toml",
     ".rustfmt.toml",
     ".config/nextest.toml",
+    // The map, which this tool's tests embed.
+    "crates/map.toml",
 ];
 
 /// The name of nextest's configuration in this tool's folder, which holds the
@@ -264,7 +266,7 @@ mod tests {
 
     /// A file of the workspace's build affects every crate.
     ///
-    /// Scenario: each of the ten files outside every crate that every
+    /// Scenario: each of the eleven files outside every crate that every
     /// crate's build or tests read, and the tool's configuration of nextest,
     /// which lies in the tool's folder, is changed beside one file of
     /// `graph`.
@@ -285,6 +287,7 @@ mod tests {
             "rustfmt.toml",
             ".rustfmt.toml",
             ".config/nextest.toml",
+            "crates/map.toml",
             "tools/xtask/nextest.toml",
         ] {
             let scope = scope(&context(&[

@@ -406,4 +406,62 @@ mod tests {
             [true]
         );
     }
+
+    /// A trailer answers for each kind of weakening when it names the test,
+    /// and for none when it names another, or is the other trailer.
+    ///
+    /// Scenario: one test of `a.rs` is, in turn, removed, skipped and
+    /// loosened; a commit carries a `Test-Change` trailer that names it, then
+    /// one that names another test, then a `Known-Finding` trailer whose
+    /// value opens with the test's id.
+    ///
+    /// Expected behavior:
+    /// - for each kind, the trailer that names the test leaves no finding;
+    /// - for each kind, the two others leave the one finding, at the test's
+    ///   line.
+    #[test]
+    fn a_trailer_answers_for_each_kind_when_it_names_the_test_and_for_none_otherwise() {
+        let kinds = [
+            (Weakening::Removed, 1),
+            (Weakening::Skipped, 7),
+            (
+                Weakening::Loosened {
+                    before: 2,
+                    after: 1,
+                },
+                7,
+            ),
+        ];
+        let trailer = |key: &str, value: &str| Trailer {
+            key: key.to_owned(),
+            value: value.to_owned(),
+        };
+
+        for (how, line) in kinds {
+            let weakened = [Weakened {
+                test: "tests::one".to_owned(),
+                line,
+                how,
+            }];
+            let lines = |trailer: Trailer| {
+                findings("a.rs", &weakened, &[trailer])
+                    .iter()
+                    .map(|found| found.line)
+                    .collect::<Vec<u32>>()
+            };
+
+            assert_eq!(
+                lines(trailer("Test-Change", "a.rs::tests::one moved")),
+                [0_u32; 0]
+            );
+            assert_eq!(
+                lines(trailer("Test-Change", "a.rs::tests::other moved")),
+                [line]
+            );
+            assert_eq!(
+                lines(trailer("Known-Finding", "a.rs::tests::one moved")),
+                [line]
+            );
+        }
+    }
 }

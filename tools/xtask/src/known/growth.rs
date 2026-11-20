@@ -122,9 +122,10 @@ mod tests {
 
     /// A trailer admits the entry it names, and no other.
     ///
-    /// Scenario: three trailers: one names an added entry in full, one names
-    /// a prefix of another entry's key, and one names a listed key under
-    /// another lint.
+    /// Scenario: four trailers: one names an added entry in full, one names
+    /// a prefix of another entry's key, one names a listed key under another
+    /// lint, and one names the raised entry in full under the key of the
+    /// other trailer, `Test-Change`.
     ///
     /// Expected behavior:
     /// - the entry named in full is admitted;
@@ -136,6 +137,10 @@ mod tests {
             trailer("STRUCT-001 \"b.rs\" the parser's table, split in its own change"),
             trailer("TEST-017 \"c.rs: fn f\" a prefix of the key"),
             trailer("TEST-017 \"a.rs\" another lint"),
+            Trailer {
+                key: "Test-Change".to_owned(),
+                value: "STRUCT-001 \"a.rs\" the other trailer".to_owned(),
+            },
         ];
         let lines: Vec<u32> = findings(&list(HEAD), &list(BASE), &trailers)
             .iter()
@@ -143,6 +148,27 @@ mod tests {
             .collect();
 
         assert_eq!(lines, [2, 6]);
+    }
+
+    /// A trailer that names a longer key does not admit an entry whose key
+    /// only opens it.
+    ///
+    /// Scenario: the change adds an entry whose key is `c.rs: fn f`; a
+    /// trailer names the key `c.rs: fn f() {`, which that key opens.
+    ///
+    /// Expected behavior:
+    /// - the entry is still a finding: its name ends at its closing quote.
+    #[test]
+    fn a_trailer_that_names_a_longer_key_does_not_admit_an_entry_whose_key_opens_it() {
+        let head = "[TEST-017]\n\"c.rs: fn f\" = \"kept\"\n";
+        let trailers = [trailer("TEST-017 \"c.rs: fn f() {\" a longer key")];
+
+        let lines: Vec<u32> = findings(&list(head), &list(""), &trailers)
+            .iter()
+            .map(|found| found.line)
+            .collect();
+
+        assert_eq!(lines, [2]);
     }
 
     /// An entry that the base holds at the same size, or at a higher one, is

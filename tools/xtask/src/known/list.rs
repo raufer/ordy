@@ -12,9 +12,9 @@
 //! A lint may be listed only when a stage of `verify` produces it and can
 //! find its entry stale, which is a [`Producer`] of the roster that the list
 //! is read with: an entry that no run could judge would never leave the list.
-//! A table of any other lint is a fault, and its rows are still read by
-//! their own form, so that one added is still `KNOWN-001`. A few lints may
-//! never be listed at all ([`NEVER`]).
+//! A table of any other lint is a fault, and none of its rows is read: a row
+//! that can never stand needs one finding. A few lints may never be listed at
+//! all ([`NEVER`]).
 
 use std::fmt::Write;
 use std::path::Path;
@@ -152,7 +152,7 @@ impl Entry {
 pub struct List {
     /// Every entry that reads, in the file's order.
     pub entries: Vec<Entry>,
-    /// A `[known]` finding for each fault.
+    /// A `[known]` finding for each fault, in the file's order.
     pub faults: Vec<Finding>,
 }
 
@@ -213,24 +213,25 @@ pub fn read(text: &str, roster: &[Producer]) -> List {
             found.faults.push(fault(header, message, fix));
             continue;
         }
-        let produced = producer_of(roster, &lint);
-        if produced.is_none() {
+        let Some(producer) = producer_of(roster, &lint) else {
             found.faults.push(unproduced(&lint, header, roster));
-        }
+            continue;
+        };
+        let form = if producer.sized.contains(&lint.as_str()) {
+            Form::Sized
+        } else {
+            Form::Keyed
+        };
         for (key, value) in rows {
-            // A lint that a stage produces has the form its stage gives it;
-            // any other row is read by the form it has.
-            let sized = produced.map_or_else(
-                || matches!(value.get_ref(), DeValue::Table(_)),
-                |producer| producer.sized.contains(&lint.as_str()),
-            );
-            let form = if sized { Form::Sized } else { Form::Keyed };
             match entry(&lint, key, value, text, form) {
                 Ok(entry) => found.entries.push(entry),
                 Err(refused) => found.faults.push(refused),
             }
         }
     }
+    // The parser holds a table by its keys, not by its lines.
+    found.entries.sort_by_key(|entry| entry.line);
+    found.faults.sort_by_key(|fault| fault.line);
     found
 }
 

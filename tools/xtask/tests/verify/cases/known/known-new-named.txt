@@ -16,28 +16,28 @@ exit 1
 
 === $ git rev-parse --verify --quiet main^{commit}
 exit 0
-ee718f2e970a8c10f7a1a8c9721af909d86978f3
+9133690140dc6319d40ac5d678ad2473d99f335c
 
-=== $ git merge-base ee718f2e970a8c10f7a1a8c9721af909d86978f3 HEAD
+=== $ git merge-base 9133690140dc6319d40ac5d678ad2473d99f335c HEAD
 exit 0
-ee718f2e970a8c10f7a1a8c9721af909d86978f3
+9133690140dc6319d40ac5d678ad2473d99f335c
 
-=== $ git diff --name-status -z --no-renames --relative ee718f2e970a8c10f7a1a8c9721af909d86978f3
+=== $ git diff --name-status -z --no-renames --relative 9133690140dc6319d40ac5d678ad2473d99f335c
 exit 0
 M\0known.toml\0
 === $ git ls-files -z --others --exclude-standard
 exit 0
 
-=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) ee718f2e970a..HEAD
+=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) 9133690140dc..HEAD
 exit 0
 Known-Finding: STRUCT-001 "planted/big.rs" planted for the case
 Known-Finding: TEST-017 "planted/tests.rs: fn a_test_that_asserts_nothing() {}" planted for the case
 
 
-=== $ git ls-tree -z --name-only ee718f2e970a -- known.toml
+=== $ git ls-tree -z --name-only 9133690140dc -- known.toml
 exit 0
 known.toml\0
-=== $ git show ee718f2e970a:./known.toml
+=== $ git show 9133690140dc:./known.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The known findings, each a finding that `cargo xtask verify` does not report
@@ -57,7 +57,7 @@ exit 0
 # shrinks: `tools/AGENTS.md` says how a row is admitted.
 
 [STRUCT-001]
-"planted/big.rs" = { size = 12, reason = "a planted file of the case, split in its own change" }
+"planted/big.rs" = { size = 22, reason = "a planted file of the case, split in its own change" }
 
 [TEST-017]
 "planted/tests.rs: fn a_test_that_asserts_nothing() {}" = "a planted test of the case, given its oracle in its own change"
@@ -85,6 +85,16 @@ mod tests {
 // line 10
 // line 11
 // line 12
+// line 13
+// line 14
+// line 15
+// line 16
+// line 17
+// line 18
+// line 19
+// line 20
+// line 21
+// line 22
 
 === end
 

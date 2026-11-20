@@ -4,9 +4,13 @@
 //!
 //! It reads each file of the folder `planted/` at the repository's root, and
 //! reports two lints in the two forms a row may have. `STRUCT-001`, a lint of
-//! sizes: a file that holds more than ten lines. `TEST-017`, any other lint:
+//! sizes: a file that holds more than twenty lines. `TEST-017`, any other lint:
 //! a line that reads `fn <name>() {}` under a line `#[test]`. The wording of
 //! both findings is the stand-in's own.
+//!
+//! As a stage reads what the change affects, it runs, and reads its folder,
+//! only when the change touches the folder or is unknown: so the wrapper is
+//! what runs it, over everything, for a change to the list alone.
 
 use std::io::Write;
 
@@ -17,15 +21,18 @@ use xtask::known::Known;
 use xtask::known::list::{Covers, Producer};
 use xtask::known::listed::listed;
 use xtask::render::Format;
-use xtask::stage::{Kind, Scope, Stage};
+use xtask::stage::{Decision, Kind, Scope, Stage};
 use xtask::stages::graph::Graph;
 use xtask::system::System;
 
 /// The folder that the stand-in reads, from the repository's root.
 const FOLDER: &str = "planted";
 
+/// What a changed path starts with when the change touches the folder.
+const TOUCHED: &str = "planted/";
+
 /// How many lines the stand-in admits in a file.
-const LINES: usize = 10;
+const LINES: usize = 20;
 
 /// The roster that names the stand-in alone.
 pub(crate) const ROSTER: [Producer; 1] = [Producer {
@@ -47,8 +54,19 @@ impl Stage for StandIn {
         Kind::Lint
     }
 
+    fn decide(&self, context: &Context) -> Decision {
+        if context.change.touches(TOUCHED) {
+            Decision::Run
+        } else {
+            Decision::Skip(context.change.untouched("nothing under `planted/`"))
+        }
+    }
+
     fn run(&self, context: &Context, system: &dyn System) -> Outcome {
         let mut findings = Vec::new();
+        if !context.change.touches(TOUCHED) {
+            return Outcome::found(findings);
+        }
         for path in system.list(&context.root.join(FOLDER)) {
             let Ok(text) = system.read(&path) else {
                 continue;

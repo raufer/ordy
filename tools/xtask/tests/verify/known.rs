@@ -11,16 +11,17 @@
 //! its wrapper are proved on the stage of `known/stand_in.rs`: a case whose
 //! first line names the stand-in's stages ran with that stage wrapped among
 //! the others, and is replayed the same way.
+//!
+//! What no recorded run reaches is in `known/stage.rs`, on the fake machine
+//! alone: a tool that fails, a repository with no commit, what git and
+//! ast-grep are asked.
 
+mod stage;
 mod stand_in;
 
-use xtask::changed::{self, Base};
-use xtask::context::Context;
-use xtask::finding::{Exit, Outcome};
-use xtask::known::list::{Covers, Producer, read};
-use xtask::known::listed::judge;
+use xtask::finding::Exit;
 
-use crate::fake::{Answer, Fake, Run, exits, heads, run, tool_lines};
+use crate::fake::{Fake, Run, exits, heads, run};
 
 /// A recorded case: the fake machine that answers as the real one did, the
 /// arguments the run had, what it printed, and whether it ran the stand-in's
@@ -35,22 +36,28 @@ pub(crate) struct Recorded {
 impl Recorded {
     /// Runs the case on its fake machine, as the recorded run ran.
     pub(crate) fn run(&self) -> Run {
-        if !self.stand_in {
-            return run(&self.args, &self.fake);
+        if self.stand_in {
+            stand_in_run(&self.fake)
+        } else {
+            run(&self.args, &self.fake)
         }
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let exit = stand_in::verify(&self.fake, &mut out, &mut err);
-        let lines = |bytes: Vec<u8>| {
-            String::from_utf8_lossy(&bytes)
-                .lines()
-                .map(str::to_owned)
-                .collect()
-        };
-        Run {
-            exit: exit.unwrap_or(Exit::ToolFailed),
-            out: lines(out),
-            err: lines(err),
-        }
+    }
+}
+
+/// Runs the stand-in's stages on `fake`, as `verify --fast` runs its own.
+fn stand_in_run(fake: &Fake) -> Run {
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let exit = stand_in::verify(fake, &mut out, &mut err);
+    let lines = |bytes: Vec<u8>| {
+        String::from_utf8_lossy(&bytes)
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    };
+    Run {
+        exit: exit.unwrap_or(Exit::ToolFailed),
+        out: lines(out),
+        err: lines(err),
     }
 }
 
@@ -122,13 +129,18 @@ pub(crate) const NONE: [&str; 0] = [];
 ///
 /// Expected behavior:
 /// - one `KNOWN-001` finding at each row;
-/// - neither listed finding is reported.
+/// - neither listed finding is reported;
+/// - the stand-in's note says that it ran over the whole workspace, since
+///   the list changed.
 #[test]
 fn an_entry_the_base_lacks_is_known_001_without_a_trailer_and_its_finding_is_not_reported() {
+    let case = include_str!("cases/known/known-new.txt");
+
     assert_eq!(
-        replayed(include_str!("cases/known/known-new.txt")),
+        replayed(case),
         ["[KNOWN-001] known.toml:10", "[KNOWN-001] known.toml:13"]
     );
+    assert!(recorded(case).run().err.contains(&"note: `stand-in` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). `known.toml` changed, so it ran over the whole workspace.".to_owned()));
 }
 
 /// A trailer that names each added entry admits it.
@@ -173,7 +185,7 @@ fn an_unlisted_finding_is_reported() {
     assert_eq!(
         replayed(include_str!("cases/known/known-unlisted.txt")),
         [
-            "[STRUCT-001] planted/big.rs:11",
+            "[STRUCT-001] planted/big.rs:21",
             "[TEST-017] planted/tests.rs:8",
         ]
     );
@@ -223,8 +235,8 @@ fn the_same_change_passes_once_the_stale_entry_is_removed() {
 
 /// A raised size is `KNOWN-001` without a trailer.
 ///
-/// Scenario: the base lists the planted file at 12 lines; the branch grows
-/// the file to 14 lines and raises its row's size to 14, with no trailer.
+/// Scenario: the base lists the planted file at 22 lines; the branch grows
+/// the file to 24 lines and raises its row's size to 24, with no trailer.
 ///
 /// Expected behavior:
 /// - one `KNOWN-001` finding, at the row of the file.
@@ -252,8 +264,8 @@ fn a_trailer_that_names_the_entry_admits_its_raised_size() {
 
 /// A file grown past the size that its entry admits is reported.
 ///
-/// Scenario: the base lists the planted file at 12 lines; the branch grows
-/// the file to 14 lines and leaves its row.
+/// Scenario: the base lists the planted file at 22 lines; the branch grows
+/// the file to 24 lines and leaves its row.
 ///
 /// Expected behavior:
 /// - the stand-in's finding of the file is reported.
@@ -261,14 +273,14 @@ fn a_trailer_that_names_the_entry_admits_its_raised_size() {
 fn a_file_grown_past_the_size_its_entry_admits_is_reported() {
     assert_eq!(
         replayed(include_str!("cases/known/known-size-grown.txt")),
-        ["[STRUCT-001] planted/big.rs:11"]
+        ["[STRUCT-001] planted/big.rs:21"]
     );
 }
 
 /// A size above what the file holds must come down.
 ///
-/// Scenario: the base lists the planted file at 12 lines; the branch shrinks
-/// the file to 11 lines and leaves its row.
+/// Scenario: the base lists the planted file at 22 lines; the branch shrinks
+/// the file to 21 lines and leaves its row.
 ///
 /// Expected behavior:
 /// - one `[known]` finding, at the row of the file.
@@ -292,8 +304,7 @@ fn a_change_to_the_header_of_the_list_alone_is_no_finding() {
     assert_eq!(replayed(include_str!("cases/known/header-only.txt")), NONE);
 }
 
-/// A row added for a lint that no stage produces is `KNOWN-001`, and its
-/// table a fault of the list.
+/// A row added for a lint that no stage produces is one fault, at its table.
 ///
 /// Scenario: the same branch also adds one row, under a lint whose findings
 /// no stage of `verify` produces, with no trailer.
@@ -301,151 +312,95 @@ fn a_change_to_the_header_of_the_list_alone_is_no_finding() {
 /// Expected behavior:
 /// - one `[known]` finding at the table, since no run could find its entries
 ///   stale;
-/// - one `KNOWN-001` finding at the row, whose fix prints the trailer.
+/// - no `KNOWN-001` beside it: the rows of such a table are not read.
 #[test]
-fn a_row_added_for_a_lint_that_no_stage_produces_is_known_001_and_its_table_a_fault() {
-    let case = include_str!("cases/known/row-unproduced.txt");
-
+fn a_row_added_for_a_lint_that_no_stage_produces_is_one_fault_at_its_table() {
     assert_eq!(
-        replayed(case),
-        ["[known] known.toml:9", "[KNOWN-001] known.toml:10"]
+        replayed(include_str!("cases/known/row-unproduced.txt")),
+        ["[known] known.toml:9"]
     );
-    assert!(recorded(case).run().out.iter().any(|line| line.ends_with(
-        "or add the trailer `Known-Finding: STRUCT-001 \"tools/xtask/src/doctor.rs\" <reason>` to a commit of the branch."
-    )));
 }
 
-/// A trailer admits the added row, and its table stays a fault.
+/// No trailer admits a row of a lint that no stage produces.
 ///
-/// Scenario: the same branch, whose commit carries the trailer that the fix
-/// printed.
+/// Scenario: the same branch, whose commit carries a `Known-Finding` trailer
+/// that names the row.
 ///
 /// Expected behavior:
-/// - the `[known]` finding at the table alone.
+/// - the `[known]` finding at the table stays.
 #[test]
-fn a_trailer_admits_the_added_row_and_its_table_stays_a_fault() {
+fn no_trailer_admits_a_row_of_a_lint_that_no_stage_produces() {
     assert_eq!(
         replayed(include_str!("cases/known/row-unproduced-named.txt")),
         ["[known] known.toml:9"]
     );
 }
 
-/// A stage that covers the crates a change affects, and no more.
-const BY_CRATE: Producer = Producer {
-    stage: "stand-in",
-    lints: &["TEST-017"],
-    sized: &[],
-    covers: Covers::Crates,
-};
-
-/// An entry outside the crates that its stage covered is not judged stale.
+/// Two findings whose lines read the same are both reported, with the
+/// entry's fault.
 ///
-/// Scenario: the list holds one entry in the tool's crate and one in a
-/// folder of no crate; the stage covers the crates that the change affects,
-/// reports no finding, and the change touches the tool's crate, and then a
-/// file of no crate.
+/// Scenario: the base lists the planted test; the branch adds a second test
+/// whose line reads the same, in a `mod` below the first.
 ///
 /// Expected behavior:
-/// - with the tool's crate affected, its entry alone is stale;
-/// - with no crate affected, no entry is judged.
+/// - one `[known]` finding at the row, which names no one of the two;
+/// - both findings of the stand-in are reported.
 #[test]
-fn an_entry_outside_the_crates_that_its_stage_covered_is_not_judged_stale() {
-    let list = read(
-        "[TEST-017]\n\"tools/xtask/src/a.rs: fn kept() {}\" = \"kept\"\n\"planted/b.rs: fn kept() {}\" = \"kept\"\n",
-        &[BY_CRATE],
-    );
-    let stale = |tracked: &str| {
-        let fake = Fake::clean().in_git(tracked, "");
-        let mut context = Context::load(&fake).expect("the fake answers cargo metadata");
-        context.change =
-            changed::read(&fake, &context.root, &Base::Default).expect("the fake answers git");
-        heads(
-            &judge(Outcome::default(), &list, &BY_CRATE, &context, &fake)
-                .findings
-                .iter()
-                .map(ToString::to_string)
-                .collect::<Vec<String>>(),
-        )
-    };
-
+fn two_findings_whose_lines_read_the_same_are_both_reported_with_the_entry_s_fault() {
     assert_eq!(
-        stale("M\0tools/xtask/src/finding.rs\0"),
-        ["[known] known.toml:2"]
-    );
-    assert_eq!(stale("M\0README.md\0"), NONE);
-}
-
-/// Outside a git repository the list's form alone is judged, and the note
-/// says so.
-///
-/// Scenario: the fake machine is outside a git repository, and its list
-/// holds a table that the list may never hold.
-///
-/// Expected behavior:
-/// - one `[known]` finding at the table;
-/// - the note of `known` says that no entry was compared with a base;
-/// - neither `git log` nor ast-grep's scan ran.
-#[test]
-fn outside_a_git_repository_the_list_s_form_alone_is_judged_and_the_note_says_so() {
-    let fake = Fake::clean().with_file("/r/known.toml", "[TEST-016]\n\"a.rs: x\" = \"kept\"\n");
-
-    let run = run("verify --fast", &fake);
-
-    assert_eq!(heads(&run.out), ["[known] known.toml:1"]);
-    assert!(run.err.contains(&"note: `known` ran in 0.00 s, with 1 finding(s) and 0 failed tool(s). The changed set is unknown, so it judged the form of `known.toml` alone: no entry was compared with a base, and no test.".to_owned()));
-    assert!(!fake.ran("git log") && !fake.ran("--inline-rules"));
-}
-
-/// What git 2.50.1 printed on standard error for `git log` over a range
-/// whose base it does not hold.
-const UNKNOWN_BASE: &str = "fatal: ambiguous argument '0123456789ab..HEAD': unknown revision or path not in the working tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'\n";
-
-/// A branch whose commits git cannot read is git's failure, and never a pass.
-///
-/// Scenario: the change touches `known.toml`, and `git log` over the branch
-/// exits 128 with git's own message.
-///
-/// Expected behavior:
-/// - the run exits 2;
-/// - one line names `git`, quotes its reason, and says what to run.
-#[test]
-fn a_branch_whose_commits_git_cannot_read_is_git_s_failure_and_never_a_pass() {
-    let fake = Fake::clean()
-        .in_git("M\0known.toml\0", "")
-        .answering(
-            "git log",
-            Answer::Exits(128, String::new(), UNKNOWN_BASE.to_owned()),
-        )
-        .with_file("/r/known.toml", "");
-
-    let run = run("verify --fast", &fake);
-
-    assert_eq!(run.exit, Exit::ToolFailed);
-    assert_eq!(
-        tool_lines(&run.err),
+        replayed(include_str!("cases/known/known-ambiguous.txt")),
         [
-            "tool `git` failed: `git log` failed while the branch was read. It printed: fatal: ambiguous argument '0123456789ab..HEAD': unknown revision or path not in the working tree. — fix: Run `git log` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`."
+            "[known] known.toml:13",
+            "[TEST-017] planted/tests.rs:7",
+            "[TEST-017] planted/tests.rs:11",
         ]
     );
 }
 
-/// A missing ast-grep is its failure, and no test is taken for kept.
+/// A row dropped from the list shows its finding again.
 ///
-/// Scenario: the change touches a Rust file that the base holds, and
-/// `ast-grep` is not on `PATH`.
+/// Scenario: the base lists both planted findings; the branch drops the row
+/// of the test from `known.toml`, and touches no other file.
 ///
 /// Expected behavior:
-/// - the run exits 2;
-/// - one line names `ast-grep` and how to install it at its pin.
+/// - the stand-in runs, though the change touches nothing of its own, and
+///   over everything;
+/// - the finding of the test is reported.
 #[test]
-fn a_missing_ast_grep_is_its_failure_and_no_test_is_taken_for_kept() {
-    let fake = Fake::clean()
-        .in_git("M\0tools/xtask/src/finding.rs\0", "")
-        .answering("git ls-tree", exits(0, "tools/xtask/src/finding.rs\0"))
-        .answering("ast-grep scan", Answer::Missing);
+fn a_row_dropped_from_the_list_shows_its_finding_again() {
+    assert_eq!(
+        replayed(include_str!("cases/known/known-row-dropped.txt")),
+        ["[TEST-017] planted/tests.rs:7"]
+    );
+}
 
-    let run = run("verify --fast", &fake);
+/// A trailer in a commit cut from a shallow history admits nothing.
+///
+/// Scenario: a branch of two commits, the first of which adds two rows with
+/// a trailer for each, cloned at a depth of one, so that git holds the
+/// second commit alone.
+///
+/// Expected behavior:
+/// - git prints no trailer, and each row is a `KNOWN-001` finding.
+#[test]
+fn a_trailer_in_a_commit_cut_from_a_shallow_history_admits_nothing() {
+    assert_eq!(
+        replayed(include_str!("cases/known/shallow-cut.txt")),
+        ["[KNOWN-001] known.toml:10", "[KNOWN-001] known.toml:13"]
+    );
+}
 
-    assert_eq!(run.exit, Exit::ToolFailed);
-    assert!(tool_lines(&run.err).contains(&"tool `ast-grep` failed: The program `ast-grep` was not found on `PATH`. — fix: Install it with `cargo install --locked ast-grep --version 0.51.3`."));
+/// The same branch, deepened, reads the trailers and admits its entries.
+///
+/// Scenario: the same clone after `git fetch --deepen 1`, so that git holds
+/// both commits of the branch.
+///
+/// Expected behavior:
+/// - no finding.
+#[test]
+fn the_same_branch_deepened_reads_the_trailers_and_admits_its_entries() {
+    assert_eq!(
+        replayed(include_str!("cases/known/shallow-deepened.txt")),
+        NONE
+    );
 }

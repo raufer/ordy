@@ -86,6 +86,21 @@ fn a_trailer_that_names_the_former_name_answers_for_the_rename() {
     );
 }
 
+/// A trailer that names another test does not answer for a rename.
+///
+/// Scenario: the same branch, whose commit carries a `Test-Change` trailer
+/// that names another test of the file.
+///
+/// Expected behavior:
+/// - the `TEST-016` finding stays.
+#[test]
+fn a_trailer_that_names_another_test_does_not_answer_for_a_rename() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-renamed-other-named.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:1"]
+    );
+}
+
 /// A test marked to be skipped is `TEST-016`.
 ///
 /// Scenario: a branch puts `#[ignore = "…"]` on one test, with no trailer.
@@ -112,6 +127,21 @@ fn a_trailer_that_names_the_skipped_test_answers_for_it() {
     assert_eq!(
         replayed(include_str!("cases/known/test-skipped-named.txt")),
         NONE
+    );
+}
+
+/// A trailer that names another test does not answer for a skip.
+///
+/// Scenario: the same branch, whose commit carries a `Test-Change` trailer
+/// that names another test of the file.
+///
+/// Expected behavior:
+/// - the `TEST-016` finding stays.
+#[test]
+fn a_trailer_that_names_another_test_does_not_answer_for_a_skip() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-skipped-other-named.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:255"]
     );
 }
 
@@ -145,6 +175,38 @@ fn a_trailer_that_names_the_loosened_test_answers_for_it() {
     );
 }
 
+/// A trailer that names another test does not answer for a lost oracle.
+///
+/// Scenario: the same branch, whose commit carries a `Test-Change` trailer
+/// that names another test of the file.
+///
+/// Expected behavior:
+/// - the `TEST-016` finding stays.
+#[test]
+fn a_trailer_that_names_another_test_does_not_answer_for_a_lost_oracle() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-loosened-other-named.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:246"]
+    );
+}
+
+/// A line of a commit's body that only looks like a trailer answers for
+/// nothing.
+///
+/// Scenario: a branch deletes one test; its commit names the test in a
+/// `Test-Change:` line of the body, and ends with a paragraph of prose, so
+/// that the line is not in git's trailer block.
+///
+/// Expected behavior:
+/// - git prints no trailer for the commit, and the `TEST-016` finding stays.
+#[test]
+fn a_line_of_a_commit_s_body_that_only_looks_like_a_trailer_answers_for_nothing() {
+    assert_eq!(
+        replayed(include_str!("cases/known/test-removed-in-the-body.txt")),
+        ["[TEST-016] tools/xtask/src/finding.rs:1"]
+    );
+}
+
 /// A change that adds a test and weakens none is clean.
 ///
 /// Scenario: a branch adds one test to a file of the tool and touches no
@@ -157,7 +219,7 @@ fn a_change_that_adds_a_test_and_weakens_none_is_clean() {
     assert_eq!(replayed(include_str!("cases/known/clean.txt")), NONE);
 }
 
-/// What ast-grep printed with the rules of the facts over the two sample
+/// What ast-grep printed with the rules of the facts over the three sample
 /// files of `cases/known/facts.txt`.
 fn scanned() -> BTreeMap<String, Vec<Test>> {
     let case = include_str!("cases/known/facts.txt");
@@ -239,6 +301,26 @@ fn each_form_of_a_skip_and_of_an_expected_panic_is_read_and_a_look_alike_is_not(
             test("tests::looks_ignored", 84, 1),
             test("tests::quotes_the_attributes_in_its_doc", 90, 1),
             test("tests::holds_the_words_in_a_string", 96, 1),
+        ]
+    );
+}
+
+/// A test under an attribute wrapped over lines is read, and a `cfg` on the
+/// test itself is a skip.
+///
+/// Scenario: ast-grep's matches over `wrapped.rs`: one test whose attribute
+/// spans four lines, and one under `#[cfg(unix)]`.
+///
+/// Expected behavior:
+/// - both are tests, at the lines of their `fn`, each with its one oracle;
+/// - the second is skipped, and the first is not.
+#[test]
+fn a_test_under_a_wrapped_attribute_is_read_and_a_cfg_on_the_test_is_a_skip() {
+    assert_eq!(
+        scanned().get("wrapped.rs").cloned().unwrap_or_default(),
+        [
+            test("tests::under_a_wrapped_attribute", 11, 1),
+            skipped("tests::compiled_on_unix_alone", 17, 1),
         ]
     );
 }

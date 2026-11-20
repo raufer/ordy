@@ -3,7 +3,6 @@
 
 === verify
 [known] known.toml:9: No stage that judges this list produces `STRUCT-001`, so an entry of it could never be found stale, and the list would not shrink. The list may hold no lint. — fix: Remove the table. Suppress a lint of the compiler, Clippy or rustdoc where it fires, with `#[expect(<lint>, reason = "…")]`, and fix any other finding.
-[KNOWN-001] known.toml:10: The change adds the entry `STRUCT-001 "tools/xtask/src/doctor.rs"` to `known.toml`, and no commit of the branch carries a `Known-Finding` trailer that names it. — fix: Fix the finding and drop the entry, or add the trailer `Known-Finding: STRUCT-001 "tools/xtask/src/doctor.rs" <reason>` to a commit of the branch.
 
 === $ cargo metadata --format-version 1 --no-deps
 exit 0
@@ -18,26 +17,26 @@ exit 1
 
 === $ git rev-parse --verify --quiet main^{commit}
 exit 0
-502776cc62bf357836f1d67e640cbf07699040d0
+ab499a8a56ccc5f9a2ad3dfeebf06ca9c37927ae
 
-=== $ git merge-base 502776cc62bf357836f1d67e640cbf07699040d0 HEAD
+=== $ git merge-base ab499a8a56ccc5f9a2ad3dfeebf06ca9c37927ae HEAD
 exit 0
-502776cc62bf357836f1d67e640cbf07699040d0
+ab499a8a56ccc5f9a2ad3dfeebf06ca9c37927ae
 
-=== $ git diff --name-status -z --no-renames --relative 502776cc62bf357836f1d67e640cbf07699040d0
+=== $ git diff --name-status -z --no-renames --relative ab499a8a56ccc5f9a2ad3dfeebf06ca9c37927ae
 exit 0
 M\0known.toml\0
 === $ git ls-files -z --others --exclude-standard
 exit 0
 
-=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) 502776cc62bf..HEAD
+=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) ab499a8a56cc..HEAD
 exit 0
 
 
-=== $ git ls-tree -z --name-only 502776cc62bf -- known.toml
+=== $ git ls-tree -z --name-only ab499a8a56cc -- known.toml
 exit 0
 known.toml\0
-=== $ git show 502776cc62bf:./known.toml
+=== $ git show ab499a8a56cc:./known.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The known findings, each a finding that `cargo xtask verify` does not report

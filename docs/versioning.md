@@ -190,7 +190,7 @@ Parts of this page describe what the tools do not do yet:
 - importa holds no rule, with configuration or with none, reports no finding and selects no test; it reads no document that an adopter writes and writes no record: what this page says of them binds from the release that brings each;
 - no committed file states the class that a command exits with: the registry's data states the seven classes, and the tests and review hold which one a command gives;
 - the Python package states its version and nothing else, and has no plugin: what this page says of its hooks binds from the release that brings them;
-- the program takes no `--preview`, and no surface is in preview;
+- the program takes no `--preview`: no behaviour is in preview, and the one surface that is, `import importa`, is so as a whole;
 - nothing is deprecated, and no command writes a warning of removal;
 - importa reads no configuration, and so no `required-version`;
 - each format has one version, and no option offers another;

@@ -16,7 +16,8 @@
 //!   narrower choice of tests misses, in `cases/selection/`, replayed in
 //!   `selection.rs`;
 //! - a variable that tells a test to rewrite what it compares with: an
-//!   environment that sets it, in `rewrite.rs`;
+//!   environment that sets it, in `rewrite.rs`, and a cargo configuration
+//!   that sets it, recorded under `cases/rewrite/`;
 //! - a lint of the map (`MAP-001` to `MAP-007`, `MAP-012`): a stand-in
 //!   workspace recorded under `cases/map/`, or `cases/deny/` for `MAP-006`,
 //!   and its finding in `map.rs` or `dependencies.rs`; which crate a section

@@ -24,10 +24,11 @@ use crate::changed::Change;
 use crate::context::{Context, Package};
 
 /// The files outside every crate that every crate's build or tests read.
-pub const WORKSPACE_FILES: [&str; 11] = [
+pub const WORKSPACE_FILES: [&str; 12] = [
     "Cargo.toml",
     "Cargo.lock",
     ".cargo/config.toml",
+    ".cargo/config",
     "rust-toolchain.toml",
     "rust-toolchain",
     "clippy.toml",
@@ -280,6 +281,7 @@ mod tests {
             "Cargo.toml",
             "Cargo.lock",
             ".cargo/config.toml",
+            ".cargo/config",
             "rust-toolchain.toml",
             "rust-toolchain",
             "clippy.toml",

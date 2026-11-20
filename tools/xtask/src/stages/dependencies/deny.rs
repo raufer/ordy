@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The dependency policy of `deny.toml`: `cargo deny --offline check licenses
-//! bans sources`, at the version pinned in this crate's manifest. It needs no
-//! network.
+//! The dependency policy of `deny.toml`: `cargo deny --offline --config
+//! deny.toml check licenses bans sources`, at the version pinned in this
+//! crate's manifest. It needs no network.
+//!
+//! The policy is given by its path. Given none, cargo-deny reads `deny.toml`
+//! and, where the root holds no such file, `.deny.toml`, `.cargo/deny.toml`
+//! or a policy of a folder above the root, in silence: a change that moved
+//! the policy there and loosened it would pass. Given the path, it reads
+//! that file alone; a `deny.toml` that is missing or is not read is one
+//! finding under the stage's own id, as [`policy`] says.
 //!
 //! Each of cargo-deny's diagnostics at the level of an error is a finding
 //! under cargo-deny's own code, such as `rejected` for a licence the policy
@@ -9,6 +16,8 @@
 //! A crate that depends on a supplier's crate and is not its wrapper is
 //! `MAP-006`, from cargo-deny's `unmatched-wrapper`, which names that crate;
 //! the `banned` beside it says no more, and is left out.
+
+pub mod policy;
 
 use std::collections::{BTreeSet, VecDeque};
 
@@ -38,7 +47,8 @@ const UNMATCHED_WRAPPER: &str = "unmatched-wrapper";
 /// never placed on a test's dependency.
 const LICENCES: [&str; 2] = ["rejected", "unlicensed"];
 
-/// The id of an error that cargo-deny prints with no code of its own.
+/// The id of an error that cargo-deny prints with no code of its own, and of
+/// a policy that is missing or is not read: the stage's own.
 pub const UNCODED: &str = "deny";
 
 /// What the stage asks cargo-deny to hold: all but the advisories, which need
@@ -76,13 +86,24 @@ impl Stage for Deny {
             "cargo-deny",
             &format!("Install it with `cargo install --locked cargo-deny --version {version}`."),
         );
-        let mut args = vec!["deny", "--offline", "--format", "json", "check"];
+        let mut args = vec![
+            "deny",
+            "--offline",
+            "--format",
+            "json",
+            "--config",
+            POLICY,
+            "check",
+        ];
         args.extend(HELD);
         let invocation = cargo(context, &args);
         let output = match tool.launch(system, &invocation) {
             Ok(output) => output,
             Err(failed) => return failed,
         };
+        if let Some(fault) = policy::fault(&output.stderr) {
+            return Outcome::found(vec![policy::finding(&fault, context, system)]);
+        }
         let diagnostics = diagnostics(&output.stderr);
         if diagnostics.is_empty() {
             return tool.judge(&invocation, &output, Vec::new());

@@ -6,8 +6,9 @@
 //! hub. It prints on standard output one line for each hub, `wrote <path>`
 //! or `stale <path>`, each path from the repository's top, where it runs,
 //! and exits 1 when it printed `stale`. A command line that it does not
-//! take, a word that is not Unicode among them, a tree that it cannot read
-//! or a hub that it cannot write is one line on standard error and exit 2.
+//! take, a word that is not Unicode among them, a tree that it cannot read,
+//! a hub that it cannot write or a stale hub that is a symbolic link, which
+//! it never writes through, is one line on standard error and exit 2.
 //!
 //! It reads its command line and the tree, and no more: what it writes and
 //! what it reports is `xtask::stages::guides::generated::report`, the code

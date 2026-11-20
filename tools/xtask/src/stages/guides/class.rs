@@ -88,6 +88,11 @@ pub const MEMBERS: [&str; 10] = [
     "tools",
 ];
 
+/// The row of the contexts, from the top. Under it the table's patterns fit
+/// any folder, and the tree gives a class only to a folder that the map
+/// names, or that is a crate, lies in one or owes a hub.
+pub const CONTEXTS: &str = "crates/contexts";
+
 /// The crates with words of their own, each by its folder from the top.
 const SPEAKING: [&str; 11] = [
     "crates/contexts/engine/domain/facts",

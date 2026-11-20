@@ -177,6 +177,7 @@ fn thousands(number: usize) -> String {
 mod tests {
     use super::{Growth, ceiling, findings, thousands, tokens};
     use crate::stages::guides::Scope;
+    use crate::stages::guides::class::owed;
     use crate::stages::guides::tree::Tree;
     use std::collections::BTreeSet;
 
@@ -283,9 +284,52 @@ mod tests {
         );
     }
 
+    /// A chain whose allowances add up to 7,800 tokens exactly is inside what a chain holds, and the next hub down is over it.
+    ///
+    /// Scenario: the root, `tools` and the tool, a crate with words of its own, whose allowances are 1,200, 600 and 2,400; six folders inside the tool, each in the one before, each hold a hub of 600. Then a seventh folder inside the sixth holds one.
+    ///
+    /// Expected behavior:
+    /// - the chain to the sixth folder adds up to 7,800 tokens, and gives nothing;
+    /// - the seventh hub makes 8,400: one finding at that hub, and none at any hub above it.
+    #[test]
+    fn a_chain_of_7_800_tokens_exactly_is_inside_and_the_next_hub_down_is_over() {
+        let mut tree = Tree {
+            crates: vec!["tools/xtask".to_owned()],
+            ..Tree::default()
+        };
+        let folders = [
+            "",
+            "tools",
+            "tools/xtask",
+            "tools/xtask/a",
+            "tools/xtask/a/b",
+            "tools/xtask/a/b/c",
+            "tools/xtask/a/b/c/d",
+            "tools/xtask/a/b/c/d/e",
+            "tools/xtask/a/b/c/d/e/f",
+        ];
+        for folder in folders {
+            tree.hubs.insert(folder.to_owned(), String::new());
+        }
+        assert_eq!(printed(&tree, &[]), Vec::<String>::new());
+
+        tree.hubs
+            .insert("tools/xtask/a/b/c/d/e/f/g".to_owned(), String::new());
+        let heads: Vec<String> = printed(&tree, &[])
+            .iter()
+            .filter_map(|line| line.split(" tokens (").next().map(str::to_owned))
+            .collect();
+        assert_eq!(
+            heads,
+            [
+                "[GUIDE-002] tools/xtask/a/b/c/d/e/f/g/AGENTS.md:1: The allowances of the hubs read on the way to this hub add up to 8,400"
+            ]
+        );
+    }
+
     /// The allowances along a chain add up to 7,800 tokens at most.
     ///
-    /// Scenario: a crate with words of its own in the engine's domain, whose chain is the root, `crates`, `contexts`, the context, the layer and the crate; then a hub in a folder inside that crate, and one in a folder inside a crate of the same layer with no words.
+    /// Scenario: a crate with words of its own in the engine's domain, whose chain is the root, `crates`, `contexts`, the context, the layer and the crate, each of which owes a hub; then a hub in a folder inside that crate, and one in a folder inside a crate of the same layer with no words.
     ///
     /// Expected behavior:
     /// - the crate's chain adds up to 7,300 tokens, and gives nothing;
@@ -295,9 +339,10 @@ mod tests {
     fn the_allowances_along_a_chain_add_up_to_7_800_tokens_at_most() {
         let facts = "crates/contexts/engine/domain/facts";
         let plain = "crates/contexts/engine/domain/plain";
+        let crates = vec![facts.to_owned(), plain.to_owned()];
         let mut tree = Tree {
-            crates: vec![facts.to_owned(), plain.to_owned()],
-            owed: BTreeSet::from([facts.to_owned(), plain.to_owned()]),
+            owed: owed(&crates, &BTreeSet::new()),
+            crates,
             ..Tree::default()
         };
         for folder in [
@@ -343,25 +388,28 @@ mod tests {
 
     /// The hubs of a chain hold 32 KiB of real bytes at most, whatever their tokens.
     ///
-    /// Scenario: three hubs on one chain, the root, `crates` and the row `faces`, each inside its tokens and written in a character of three bytes: 1,000, 400 and 9,522 characters, which are 32,766 bytes; then the row's hub gains one character, which makes 32,769.
+    /// Scenario: three hubs on one chain, the root, `crates` and the row `faces`, each inside its tokens and written in a character of three bytes: 1,000, 400 and 9,522 characters, which are 32,766 bytes. The row's hub then ends with two letters of one byte each, which makes 32,768 bytes exactly; then with three, which makes 32,769.
     ///
     /// Expected behavior:
-    /// - 32,766 bytes give nothing: a token counts characters, and the bytes are under 32,768;
+    /// - 32,768 bytes exactly give nothing: a token counts characters, and the bytes are not over 32,768;
     /// - 32,769 give one finding at the last hub of the chain, which names the bytes and the 32,768;
     /// - the chains that end at the root and at `crates`, which hold fewer bytes, give none.
     #[test]
     fn the_hubs_of_a_chain_hold_32_kib_of_real_bytes_at_most() {
-        let chain = |row: usize| {
+        let chain = |letters: &str| {
             let mut tree = Tree::default();
-            for (folder, characters) in [("", 1_000), ("crates", 400), ("crates/faces", row)] {
+            for (folder, characters) in [("", 1_000), ("crates", 400), ("crates/faces", 9_522)] {
                 tree.hubs.insert(folder.to_owned(), "—".repeat(characters));
+            }
+            if let Some(row) = tree.hubs.get_mut("crates/faces") {
+                row.push_str(letters);
             }
             printed(&tree, &[])
         };
 
-        assert_eq!(chain(9_522), Vec::<String>::new());
+        assert_eq!(chain("ab"), Vec::<String>::new());
         assert_eq!(
-            chain(9_523),
+            chain("abc"),
             [
                 "[GUIDE-002] crates/faces/AGENTS.md:1: The hubs read on the way to this hub hold 32,769 bytes together, over the 32,768 at which a reader stops adding hubs. — fix: Write the hubs of this chain in fewer bytes: a character past ASCII, such as `—`, costs two bytes or more."
             ]

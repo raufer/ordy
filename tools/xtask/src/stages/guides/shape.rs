@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! `GUIDE-003`: every part that owes a hub has one, and every hub has a
-//! class; a hub's header holds no heading; its sections are the fixed ones,
-//! each once, in the fixed order; `## Language` is where its class requires
-//! it and nowhere else; and its first line and its map are what `cargo xtask
-//! gen` writes ([`generated`]). A part whose file has no `//!` paragraph gives
-//! its hub no line, and the hub's first line is then written by hand: a
-//! crate's root with no documentation is the compiler's `missing_docs`.
+//! class and is a file of its own, no symbolic link; a hub opens with its
+//! header, a line of text, and the header holds no heading; its sections are
+//! the fixed ones, each once, in the fixed order, and it holds no first-level
+//! heading; it holds no raw HTML but the two markers of its one generated
+//! map; `## Language` is where its class requires it and nowhere else; and
+//! its first line and its map are what `cargo xtask gen` writes
+//! ([`generated`]). A part whose file has no `//!` paragraph gives its hub no
+//! line, and the hub's first line is then written by hand: a crate's root
+//! with no documentation is the compiler's `missing_docs`.
+//!
+//! A heading is one that Markdown reads ([`markdown`]): of either form, and
+//! indented as far as Markdown admits. A third-level heading divides a
+//! section, and is not judged.
 
 use crate::finding::Finding;
 use crate::stages::guides::Scope;
 use crate::stages::guides::class::{Class, MEMBERS};
 use crate::stages::guides::generated;
-use crate::stages::guides::markdown::{self, BEGIN, END, Heading};
+use crate::stages::guides::markdown::{self, BEGIN, Block, END, Heading, Page};
 use crate::stages::guides::tree::{Tree, hub_path};
 
 /// The lint's id.
@@ -34,6 +41,15 @@ pub fn findings(tree: &Tree, scope: &Scope) -> Vec<Finding> {
         }
     }
     for (folder, text) in tree.hubs.iter().filter(|(folder, _)| scope.covers(folder)) {
+        if tree.links.contains(folder) {
+            found.push(Finding::new(
+                ID,
+                &hub_path(folder),
+                1,
+                "The hub is a symbolic link, and a hub is a file of its own: what a link leads to may lie outside the repository, and `cargo xtask gen` writes through no link",
+                "Replace the link by a file that holds the hub's text",
+            ));
+        }
         match tree.class(folder) {
             Some(class) => found.extend(hub(tree, folder, text, class)),
             None => found.push(Finding::new(
@@ -87,9 +103,11 @@ fn missing(tree: &Tree, folder: &str) -> Finding {
 /// The findings of one hub that has a class.
 fn hub(tree: &Tree, folder: &str, text: &str, class: Class) -> Vec<Finding> {
     let path = hub_path(folder);
-    let headings = markdown::headings(text);
-    let mut found = header(&path, &headings);
-    let sections: Vec<&Heading> = headings
+    let page = markdown::read(text);
+    let mut found = header(tree, folder, &path, text, &page);
+    found.extend(outside_markdown(&path, &page));
+    let sections: Vec<&Heading> = page
+        .headings
         .iter()
         .filter(|heading| heading.level == 2)
         .collect();
@@ -112,31 +130,88 @@ fn hub(tree: &Tree, folder: &str, text: &str, class: Class) -> Vec<Finding> {
         )),
         (true, Some(_)) | (false, None) => {}
     }
-    found.extend(first_line(tree, folder, &path, text));
-    found.extend(map(tree, folder, &path, text, &sections));
+    found.extend(map(tree, folder, &path, text, &page, &sections));
     found
 }
 
 /// The findings of a hub's header, the lines before its first section: a
-/// heading there.
-fn header(path: &str, headings: &[Heading]) -> Vec<Finding> {
-    let end = headings
+/// hub that does not open with a line of text, a first line that is not its
+/// part's own, and a heading there; and of a first-level heading after it.
+fn header(tree: &Tree, folder: &str, path: &str, text: &str, page: &Page) -> Vec<Finding> {
+    let mut found = Vec::new();
+    if page.opens_with_text {
+        found.extend(first_line(tree, folder, path, text));
+    } else {
+        let fix = if generated::first_line(tree, folder).is_some() {
+            "Run `cargo xtask gen`, which writes the part's own line above what the hub holds, and commit what it writes"
+        } else {
+            "Write on the first line the one sentence that says what the part is"
+        };
+        found.push(Finding::new(
+            ID,
+            path,
+            1,
+            "The hub does not open with its header, the one sentence that says what the part is: its first line is blank, a heading, or no line of text",
+            fix,
+        ));
+    }
+    let end = page
+        .headings
         .iter()
         .find(|heading| heading.level == 2)
         .map_or(u32::MAX, |heading| heading.line);
-    headings
-        .iter()
-        .filter(|heading| heading.line < end)
-        .map(|heading| {
-            Finding::new(
+    for heading in page.headings.iter().filter(|heading| heading.line > 1) {
+        if heading.line < end {
+            found.push(Finding::new(
                 ID,
                 path,
                 heading.line,
                 &format!("The header holds the heading `{}`, and a hub's header holds none", heading.title),
                 "Remove the heading: the header opens with the one sentence that says what the part is",
+            ));
+        } else if heading.level == 1 {
+            found.push(Finding::new(
+                ID,
+                path,
+                heading.line,
+                &format!("`# {}` is a first-level heading, and a hub holds none: its sections are {} alone", heading.title, fixed()),
+                "Make its lines part of the section that owns them, or move them to the page that is their one home, and remove the heading",
+            ));
+        }
+    }
+    found
+}
+
+/// The findings of what a hub holds that is no Markdown, or no part of its
+/// one generated map: raw HTML, and a marker beyond the map's two.
+fn outside_markdown(path: &str, page: &Page) -> Vec<Finding> {
+    let mut found: Vec<Finding> = page
+        .html
+        .iter()
+        .map(|line| {
+            Finding::new(
+                ID,
+                path,
+                *line,
+                &format!("The hub holds raw HTML, and a hub is Markdown: the only HTML it holds is `{BEGIN}` and `{END}`, each flush left on a line of its own"),
+                "Write the line as Markdown, or remove it",
             )
         })
-        .collect()
+        .collect();
+    // A map that never closes is one finding of its own, and its markers are
+    // not counted twice.
+    if !matches!(markdown::block(page), Some(Block { closes: None, .. })) {
+        found.extend(markdown::stray_markers(page).into_iter().map(|line| {
+            Finding::new(
+                ID,
+                path,
+                line,
+                "The hub holds a marker of the generated map beyond the two of its one map",
+                &format!("Remove the marker: a hub holds one `{BEGIN}`, and the one `{END}` that closes it"),
+            )
+        }));
+    }
+    found
 }
 
 /// The findings of a hub's sections: one beyond the fixed ones, one given
@@ -251,11 +326,12 @@ fn map(
     folder: &str,
     path: &str,
     text: &str,
+    page: &Page,
     sections: &[&Heading],
 ) -> Option<Finding> {
     let lines = generated::map(tree, folder);
     let heading = sections.iter().position(|heading| heading.title == "Map");
-    let Some(block) = markdown::block(text) else {
+    let Some(block) = markdown::block(page) else {
         if lines.is_empty() {
             return None;
         }
@@ -300,7 +376,7 @@ fn map(
             "Move its markers under `## Map`, and run `cargo xtask gen`",
         ));
     }
-    if block.last.is_none() {
+    if block.closes.is_none() {
         return Some(Finding::new(
             ID,
             path,

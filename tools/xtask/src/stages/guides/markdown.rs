@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What the lints read of a hub's Markdown: its lines outside fenced code,
-//! its headings, its generated map, its links, its code spans and the lint
-//! ids it names.
+//! What the lints read of a hub's Markdown, as a parser of Markdown reads it
+//! (`pulldown-cmark`, with no extension): its headings, of either form and at
+//! any indentation that Markdown admits, the destination of each link and
+//! image, whatever the link's form, its code spans, and its text, with
+//! nothing of a code block.
 //!
-//! The generated map is the marker line [`BEGIN`], the lines it holds, and
-//! [`END`], each marker flush left on a line of its own outside fenced code.
-//! It never spans a heading.
+//! This file adds only what is the repository's own. A hub is Markdown, so
+//! raw HTML in it is reported, save the two markers of the generated map,
+//! [`BEGIN`] and [`END`], each flush left on a line of its own. The generated
+//! map is the first opening marker, the lines it holds, and the closing
+//! marker that follows before any heading. A lint id is a word of the form
+//! that [`ids_in`] reads.
+
+use pulldown_cmark::{Event, HeadingLevel, LinkType, Options, Parser, Tag, TagEnd};
 
 /// The marker that opens a hub's generated map.
 pub const BEGIN: &str = "<!-- begin generated map -->";
@@ -16,12 +23,38 @@ pub const END: &str = "<!-- end generated map -->";
 /// Holds one heading.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Heading {
-    /// How many `#` open it.
+    /// Its level: 1 for the first, as `#` writes it.
     pub level: usize,
-    /// Its text.
+    /// Its text; as its source writes it, a code span's backticks and all,
+    /// when it holds anything beside plain text, so that it equals no
+    /// section's name.
     pub title: String,
     /// Its line, counted from 1.
     pub line: u32,
+}
+
+/// Holds what the parser gives of one hub.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Page {
+    /// Every heading, in order.
+    pub headings: Vec<Heading>,
+    /// The destination of each link and image, with its line; a link to an
+    /// e-mail address is left out.
+    pub links: Vec<(u32, String)>,
+    /// Each code span, with its line.
+    pub spans: Vec<(u32, String)>,
+    /// Each word of a lint id's form, in the text and in the code spans, with
+    /// its line.
+    pub ids: Vec<(u32, String)>,
+    /// The line of each piece of raw HTML that is no marker: the first line
+    /// of a block, and each line of text that holds a tag.
+    pub html: Vec<u32>,
+    /// The line of each marker that opens a generated map.
+    pub begins: Vec<u32>,
+    /// The line of each marker that closes one.
+    pub ends: Vec<u32>,
+    /// Whether the hub opens with text: a paragraph on its first line.
+    pub opens_with_text: bool,
 }
 
 /// Holds the generated map, as the hub holds it.
@@ -29,80 +62,152 @@ pub struct Heading {
 pub struct Block {
     /// The line of its opening marker, counted from 1.
     pub opens: u32,
-    /// The index of its opening marker among the hub's lines.
-    pub first: usize,
-    /// The index of its closing marker; `None` when it never closes before
+    /// The line of its closing marker; `None` when it never closes before
     /// the next heading or the end.
-    pub last: Option<usize>,
+    pub closes: Option<u32>,
 }
 
-/// Returns each line of `text` with whether it lies inside fenced code; a
-/// fence's own lines count as inside.
+/// Reads a hub.
 #[must_use]
-pub fn lines(text: &str) -> Vec<(&str, bool)> {
-    let mut fenced = false;
-    text.lines()
-        .map(|line| {
-            let opens =
-                line.trim_start().starts_with("```") || line.trim_start().starts_with("~~~");
-            if opens {
-                fenced = !fenced;
-                return (line, true);
+pub fn read(text: &str) -> Page {
+    let mut page = Page::default();
+    let lines = Lines::of(text);
+    // The heading that is open, with whether it holds plain text alone.
+    let mut open: Option<(Heading, bool)> = None;
+    let (mut fenced, mut reported) = (false, false);
+    let events = Parser::new_ext(text, Options::empty()).into_offset_iter();
+    for (index, (event, range)) in events.enumerate() {
+        let line = lines.number(range.start);
+        match event {
+            Event::Start(Tag::Paragraph) if index == 0 && range.start == 0 => {
+                page.opens_with_text = true;
             }
-            (line, fenced)
-        })
-        .collect()
+            Event::Start(Tag::Heading { level, .. }) => {
+                let heading = Heading {
+                    level: depth(level),
+                    title: String::new(),
+                    line,
+                };
+                open = Some((heading, true));
+            }
+            Event::End(TagEnd::Heading(_)) => {
+                if let Some((mut heading, plain)) = open.take() {
+                    if !plain {
+                        heading.title = written(text.get(range).unwrap_or_default());
+                    }
+                    page.headings.push(heading);
+                }
+            }
+            Event::Start(Tag::Link {
+                link_type: LinkType::Email,
+                ..
+            }) => plain_no_more(&mut open),
+            Event::Start(Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. }) => {
+                plain_no_more(&mut open);
+                page.links.push((line, dest_url.into_string()));
+            }
+            Event::Start(Tag::HtmlBlock) => reported = false,
+            Event::Start(Tag::CodeBlock(_)) => fenced = true,
+            Event::End(TagEnd::CodeBlock) => fenced = false,
+            Event::Start(_) => plain_no_more(&mut open),
+            Event::Text(words) if !fenced => {
+                if let Some((heading, _)) = &mut open {
+                    heading.title.push_str(&words);
+                }
+                page.ids
+                    .extend(ids_in(&words).into_iter().map(|id| (line, id)));
+            }
+            Event::Code(span) => {
+                plain_no_more(&mut open);
+                page.ids
+                    .extend(ids_in(&span).into_iter().map(|id| (line, id)));
+                page.spans.push((line, span.into_string()));
+            }
+            Event::Html(_) => match lines.at(line) {
+                BEGIN => page.begins.push(line),
+                END => page.ends.push(line),
+                _ if reported => {}
+                _ => {
+                    reported = true;
+                    page.html.push(line);
+                }
+            },
+            Event::InlineHtml(_) => {
+                plain_no_more(&mut open);
+                page.html.push(line);
+            }
+            Event::End(_)
+            | Event::Text(_)
+            | Event::InlineMath(_)
+            | Event::DisplayMath(_)
+            | Event::FootnoteReference(_)
+            | Event::SoftBreak
+            | Event::HardBreak
+            | Event::Rule
+            | Event::TaskListMarker(_) => {}
+        }
+    }
+    page.html.dedup();
+    page
 }
 
-/// Returns every heading outside fenced code, in order.
-#[must_use]
-pub fn headings(text: &str) -> Vec<Heading> {
-    lines(text)
-        .into_iter()
-        .zip(1_u32..)
-        .filter(|((_, fenced), _)| !fenced)
-        .filter_map(|((line, _), number)| {
-            let level = line.chars().take_while(|c| *c == '#').count();
-            let title = line.get(level..)?.strip_prefix(' ')?;
-            (level > 0).then(|| Heading {
-                level,
-                title: title.trim().to_owned(),
-                line: number,
-            })
-        })
-        .collect()
+/// A heading's text as its source writes it, without the `#` that open it:
+/// what a heading that holds more than plain text is named by.
+fn written(source: &str) -> String {
+    source
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .trim_start_matches('#')
+        .trim()
+        .to_owned()
 }
 
-/// Returns the first generated map in `text`, if it has one.
+/// Returns the generated map of a hub, if it has one: its first opening
+/// marker, and the closing marker that follows it before any heading.
 #[must_use]
-pub fn block(text: &str) -> Option<Block> {
-    let all = lines(text);
-    let first = all
+pub fn block(page: &Page) -> Option<Block> {
+    let opens = *page.begins.first()?;
+    let stops = page
+        .headings
         .iter()
-        .position(|(line, fenced)| !fenced && line.trim_end() == BEGIN)?;
-    let last = all
+        .map(|heading| heading.line)
+        .find(|line| *line > opens)
+        .unwrap_or(u32::MAX);
+    let closes = page
+        .ends
         .iter()
-        .enumerate()
-        .skip(first + 1)
-        .take_while(|(_, (line, fenced))| *fenced || !line.starts_with('#'))
-        .find(|(_, (line, fenced))| !fenced && line.trim_end() == END)
-        .map(|(index, _)| index);
-    Some(Block {
-        opens: number(first),
-        first,
-        last,
-    })
+        .copied()
+        .find(|line| *line > opens && *line < stops);
+    Some(Block { opens, closes })
+}
+
+/// Returns the line of each marker that is no part of the hub's one map: an
+/// opening marker after the first, and a closing marker that closes nothing.
+#[must_use]
+pub fn stray_markers(page: &Page) -> Vec<u32> {
+    let closes = block(page).and_then(|block| block.closes);
+    let mut stray: Vec<u32> = page.begins.iter().skip(1).copied().collect();
+    stray.extend(
+        page.ends
+            .iter()
+            .copied()
+            .filter(|line| Some(*line) != closes),
+    );
+    stray.sort_unstable();
+    stray
 }
 
 /// Returns the lines that a closed generated map holds.
 #[must_use]
 pub fn body<'t>(text: &'t str, block: &Block) -> Vec<&'t str> {
-    let Some(last) = block.last else {
+    let Some(closes) = block.closes else {
         return Vec::new();
     };
     text.lines()
-        .skip(block.first + 1)
-        .take(last.saturating_sub(block.first + 1))
+        .skip(index(block.opens) + 1)
+        .take(index(closes).saturating_sub(index(block.opens) + 1))
         .collect()
 }
 
@@ -110,15 +215,15 @@ pub fn body<'t>(text: &'t str, block: &Block) -> Vec<&'t str> {
 /// `wanted`, or `None` when it has no such map or the map already holds them.
 #[must_use]
 pub fn rewritten(text: &str, wanted: &[String]) -> Option<String> {
-    let found = block(text)?;
-    let last = found.last?;
+    let found = block(&read(text))?;
+    let closes = found.closes?;
     if body(text, &found) == wanted.iter().map(String::as_str).collect::<Vec<_>>() {
         return None;
     }
     let all: Vec<&str> = text.lines().collect();
-    let mut out: Vec<&str> = all.iter().take(found.first + 1).copied().collect();
+    let mut out: Vec<&str> = all.iter().take(index(found.opens) + 1).copied().collect();
     out.extend(wanted.iter().map(String::as_str));
-    out.extend(all.iter().skip(last).copied());
+    out.extend(all.iter().skip(index(closes)).copied());
     let mut joined = out.join("\n");
     if text.ends_with('\n') {
         joined.push('\n');
@@ -126,62 +231,11 @@ pub fn rewritten(text: &str, wanted: &[String]) -> Option<String> {
     Some(joined)
 }
 
-/// Returns each link target outside fenced code and code spans, with its
-/// line: the text between `](` and the next `)`.
-#[must_use]
-pub fn links(text: &str) -> Vec<(u32, String)> {
-    let mut found = Vec::new();
-    for ((line, fenced), number) in lines(text).into_iter().zip(1_u32..) {
-        if fenced {
-            continue;
-        }
-        for prose in line.split('`').step_by(2) {
-            let mut rest = prose;
-            while let Some(at) = rest.find("](") {
-                let after = rest.get(at + 2..).unwrap_or_default();
-                let target: String = after.chars().take_while(|c| *c != ')').collect();
-                found.push((number, target.trim().to_owned()));
-                rest = after;
-            }
-        }
-    }
-    found
-}
-
-/// Returns each code span outside fenced code, with its line.
-#[must_use]
-pub fn spans(text: &str) -> Vec<(u32, String)> {
-    let mut found = Vec::new();
-    for ((line, fenced), number) in lines(text).into_iter().zip(1_u32..) {
-        if fenced {
-            continue;
-        }
-        let parts: Vec<&str> = line.split('`').collect();
-        // An odd count of backticks leaves its last part unclosed: no span.
-        let closed = parts.len() - usize::from(parts.len().is_multiple_of(2));
-        for span in parts.iter().take(closed).skip(1).step_by(2) {
-            found.push((number, (*span).to_owned()));
-        }
-    }
-    found
-}
-
-/// Returns each lint id outside fenced code, with its line: a capital, then
+/// Returns each word of a lint id's form in a piece of text: a capital, then
 /// capitals or digits, a `-` and three digits, standing alone.
 #[must_use]
-pub fn ids(text: &str) -> Vec<(u32, String)> {
-    lines(text)
-        .into_iter()
-        .zip(1_u32..)
-        .filter(|((_, fenced), _)| !fenced)
-        .flat_map(|((line, _), number)| ids_in(line).into_iter().map(move |id| (number, id)))
-        .collect()
-}
-
-/// Returns each lint id in one line of text.
-#[must_use]
-pub fn ids_in(line: &str) -> Vec<String> {
-    line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+pub fn ids_in(text: &str) -> Vec<String> {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
         .filter(|token| is_id(token))
         .map(str::to_owned)
         .collect()
@@ -200,118 +254,62 @@ fn is_id(token: &str) -> bool {
         && digits.chars().all(|c| c.is_ascii_digit())
 }
 
-/// The line number, counted from 1, of the line at `index`.
-fn number(index: usize) -> u32 {
-    u32::try_from(index + 1).unwrap_or(u32::MAX)
+/// Marks the open heading, if any, as holding more than plain text.
+fn plain_no_more(open: &mut Option<(Heading, bool)>) {
+    if let Some((_, plain)) = open {
+        *plain = false;
+    }
+}
+
+/// A heading's level as a number.
+const fn depth(level: HeadingLevel) -> usize {
+    match level {
+        HeadingLevel::H1 => 1,
+        HeadingLevel::H2 => 2,
+        HeadingLevel::H3 => 3,
+        HeadingLevel::H4 => 4,
+        HeadingLevel::H5 => 5,
+        HeadingLevel::H6 => 6,
+    }
+}
+
+/// The index among a text's lines of the line numbered `line`.
+fn index(line: u32) -> usize {
+    usize::try_from(line.saturating_sub(1)).unwrap_or(usize::MAX)
+}
+
+/// Holds where each line of a text starts, so that a place the parser gives
+/// in bytes is a line.
+struct Lines<'t> {
+    /// The text.
+    text: &'t str,
+    /// The byte at which each line starts, in order.
+    starts: Vec<usize>,
+}
+
+impl<'t> Lines<'t> {
+    /// Reads where the lines of `text` start.
+    fn of(text: &'t str) -> Self {
+        let mut starts = vec![0];
+        starts.extend(text.match_indices('\n').map(|(at, _)| at + 1));
+        Self { text, starts }
+    }
+
+    /// The number, counted from 1, of the line that holds the byte `at`.
+    fn number(&self, at: usize) -> u32 {
+        let before = self.starts.partition_point(|start| *start <= at);
+        u32::try_from(before).unwrap_or(u32::MAX)
+    }
+
+    /// The line numbered `line`, without its line break.
+    fn at(&self, line: u32) -> &'t str {
+        let start = self.starts.get(index(line)).copied().unwrap_or(usize::MAX);
+        self.text
+            .get(start..)
+            .and_then(|rest| rest.lines().next())
+            .unwrap_or_default()
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{block, body, headings, ids, ids_in, links, rewritten, spans};
-
-    const HUB: &str = "One line.\n\n## Rules\n\n- **A rule,** held by `MAP-001`. See [the map](map.toml).\n\n```sh\n## not a heading\n[no](link) and `no span` and MAP-002\n```\n\n## Map\n\n<!-- begin generated map -->\n- old\n<!-- end generated map -->\n";
-
-    /// A heading is read outside fenced code, with its level and its line.
-    ///
-    /// Scenario: a hub with two sections, a line inside fenced code that opens with `##`, a third-level heading, and a line that opens with `#` and no space.
-    ///
-    /// Expected behavior:
-    /// - the two sections are read at lines 3 and 12, at level 2;
-    /// - the line inside the fence is no heading;
-    /// - a third-level heading is read with level 3, and `#tag` is none.
-    #[test]
-    fn headings_outside_fences_are_read_with_their_lines() {
-        let found: Vec<(usize, String, u32)> = headings(HUB)
-            .into_iter()
-            .map(|heading| (heading.level, heading.title, heading.line))
-            .collect();
-
-        assert_eq!(
-            found,
-            [(2, "Rules".to_owned(), 3), (2, "Map".to_owned(), 12)]
-        );
-        let deeper: Vec<(usize, String, u32)> = headings("### cli\n#tag\n~~~\n# no\n~~~\n")
-            .into_iter()
-            .map(|heading| (heading.level, heading.title, heading.line))
-            .collect();
-        assert_eq!(deeper, [(3, "cli".to_owned(), 1)]);
-    }
-
-    /// The generated map is found, read and rewritten, and nothing else moves.
-    ///
-    /// Scenario: a hub whose generated map holds one line is read, then rewritten with two lines, with the line it holds, and a hub with no map is rewritten.
-    ///
-    /// Expected behavior:
-    /// - the map opens at line 14 and holds `- old`;
-    /// - rewritten with two lines, the hub differs in those lines alone, and keeps its last line break; a hub with no last line break gains none;
-    /// - rewritten with what it holds, and where there is no map, there is nothing to write.
-    #[test]
-    fn the_map_is_found_read_and_rewritten_and_nothing_else_moves() {
-        let found = block(HUB);
-
-        assert_eq!(found.as_ref().map(|found| found.opens), Some(14));
-        assert_eq!(found.map(|found| body(HUB, &found)), Some(vec!["- old"]));
-        let new = rewritten(HUB, &["- a".to_owned(), "- b".to_owned()]);
-        assert_eq!(
-            new.as_deref(),
-            Some(HUB.replace("- old\n", "- a\n- b\n").as_str())
-        );
-        assert_eq!(rewritten(HUB, &["- old".to_owned()]), None);
-        assert_eq!(rewritten("One line.\n", &[]), None);
-        let unbroken = "<!-- begin generated map -->\n<!-- end generated map -->";
-        assert_eq!(
-            rewritten(unbroken, &["- a".to_owned()]).as_deref(),
-            Some("<!-- begin generated map -->\n- a\n<!-- end generated map -->")
-        );
-    }
-
-    /// A map that meets a heading before its end never closes, and a marker inside fenced code is none.
-    ///
-    /// Scenario: a map whose closing marker comes after a heading; and a hub whose only markers are inside fenced code.
-    ///
-    /// Expected behavior:
-    /// - the first map is found and does not close, holds no line, and is not rewritten;
-    /// - the second hub has no map.
-    #[test]
-    fn a_map_that_meets_a_heading_before_its_end_never_closes() {
-        let text = "<!-- begin generated map -->\n- a\n## Next\n<!-- end generated map -->\n";
-
-        assert_eq!(block(text).and_then(|found| found.last), None);
-        assert_eq!(block(text).map(|found| body(text, &found)), Some(vec![]));
-        assert_eq!(rewritten(text, &[]), None);
-        assert_eq!(
-            block("```\n<!-- begin generated map -->\n<!-- end generated map -->\n```\n"),
-            None
-        );
-    }
-
-    /// Links, code spans and lint ids are read outside fenced code, and a link inside a code span is none.
-    ///
-    /// Scenario: the hub above, a line of text with ids and words that only look like ids, a line with an unclosed code span, and a line with a link inside a code span beside a link outside one.
-    ///
-    /// Expected behavior:
-    /// - the hub has one link, one span and one id, each at line 5, and nothing from inside the fence;
-    /// - an id is a capital, capitals or digits, `-` and exactly three digits: `LINT-ID`, `LINT-IDS`, `MAP-00x`, `X-1234`, `a-001`, `MAP-0010`, `Map-001` and `-001` are none;
-    /// - an unclosed span is no span, while the spans closed before it are read; a link inside a span is no link, and a link's target is read without the spaces around it.
-    #[test]
-    fn links_spans_and_ids_are_read_outside_fences_and_code() {
-        assert_eq!(links(HUB), [(5, "map.toml".to_owned())]);
-        assert_eq!(spans(HUB), [(5, "MAP-001".to_owned())]);
-        assert_eq!(ids(HUB), [(5, "MAP-001".to_owned())]);
-        assert_eq!(
-            ids_in(
-                "(MAP-001, MAP-002) and `[PIN-001]`, not LINT-ID, LINT-IDS, MAP-00x, X-1234, a-001, MAP-0010, Map-001 or -001"
-            ),
-            ["MAP-001", "MAP-002", "PIN-001"]
-        );
-        assert_eq!(spans("an `unclosed span"), []);
-        assert_eq!(
-            spans("`one` and `two` and `three"),
-            [(1, "one".to_owned()), (1, "two".to_owned())]
-        );
-        assert_eq!(
-            links("`[not](a link)` but [this](one.md#part) and [that]( two.md )"),
-            [(1, "one.md#part".to_owned()), (1, "two.md".to_owned())]
-        );
-    }
-}
+mod tests;

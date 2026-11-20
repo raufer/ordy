@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What the stage `guides` reads of the tree, on the fake machine: the
-//! folders its walk never enters, where a part's own line comes from, where
-//! a link and a path may lead, and which files hold a lint.
+//! folders its walk enters and those it never does, where a part's own line
+//! comes from, where a link and a path may lead, and where a lint id
+//! resolves.
 
 use std::path::Path;
 
@@ -29,22 +30,23 @@ fn about(fake: &Fake, path: &str) -> Vec<String> {
         .collect()
 }
 
-/// The walk leaves out the build output, and each folder it never enters.
+/// The walk leaves out the build output, git's own store and what a run leaves behind, and enters a folder whose name opens with a dot.
 ///
-/// Scenario: a hub stands in the target directory, in a folder named `target` below the top, in `node_modules`, in a `__pycache__`, and in a folder whose name starts with `.`; one more stands in `kept`, a folder like any other where no hub is owed.
+/// Scenario: a hub stands in the target directory, in a folder named `target` below the top, in `node_modules`, in a `__pycache__`, and in `.git/hooks`; one stands in `.github`, a folder whose name opens with a dot, and one in `kept`, a folder like any other. No hub is owed in either of the last two.
 ///
 /// Expected behavior:
-/// - the hub in `kept` is the one finding: no hub is owed there;
+/// - the hub in `.github` and the hub in `kept` are found alike: no hub is owed there, and no link reaches it;
 /// - none of the five others is read.
 #[test]
-fn the_walk_leaves_out_the_build_output_and_the_folders_it_never_enters() {
+fn the_walk_leaves_out_the_build_output_and_git_s_store_and_enters_a_dot_folder() {
     let mut fake = Fake::clean();
     for folder in [
         "target",
         "crates/target",
         "node_modules",
         "tools/__pycache__",
-        ".hidden",
+        ".git/hooks",
+        ".github",
         "kept",
     ] {
         fake = fake.with_file(&format!("/r/{folder}/AGENTS.md"), "A hub.\n");
@@ -53,10 +55,12 @@ fn the_walk_leaves_out_the_build_output_and_the_folders_it_never_enters() {
     let run = run("verify --fast", &fake);
 
     assert_eq!(
-        heads(&run.out),
+        run.out,
         [
-            "[GUIDE-001] kept/AGENTS.md:1",
-            "[GUIDE-003] kept/AGENTS.md:1"
+            "[GUIDE-001] .github/AGENTS.md:1: No chain of links from the root hub reaches this hub, so an agent reading down from the root never meets it. — fix: Link it from the hub of the folder above: in that hub's generated map, which `cargo xtask gen` writes once the map's markers are there, or in its `## Pointers`.",
+            "[GUIDE-003] .github/AGENTS.md:1: No hub is owed here, and none may stand here: the folder is no crate and lies in none, is no folder between a crate and the repository's top, and is no member. — fix: Move each of its rules to the hub of the folder above, and remove this hub.",
+            "[GUIDE-001] kept/AGENTS.md:1: No chain of links from the root hub reaches this hub, so an agent reading down from the root never meets it. — fix: Link it from the hub of the folder above: in that hub's generated map, which `cargo xtask gen` writes once the map's markers are there, or in its `## Pointers`.",
+            "[GUIDE-003] kept/AGENTS.md:1: No hub is owed here, and none may stand here: the folder is no crate and lies in none, is no folder between a crate and the repository's top, and is no member. — fix: Move each of its rules to the hub of the folder above, and remove this hub.",
         ]
     );
 }
@@ -96,29 +100,31 @@ fn the_build_output_is_left_out_wherever_cargo_puts_it() {
     );
 }
 
-/// A link may lead to a file or a folder that the walk does not enter, and to the top.
+/// A link may lead to a file or a folder under a dot folder, to one that the walk does not enter, and to the top; a name in another case leads to nothing.
 ///
-/// Scenario: the hub of `tools` links a file of `.cargo`, a folder of `.github`, the top of the repository, and a file of `.cargo` that does not exist. The fake holds the first file, and one file in the folder.
+/// Scenario: the hub of `tools` links a file of `.cargo`, a folder of `.github`, a file under `target`, the top of the repository, a file of `.cargo` that does not exist, and the file of `.cargo` with its name in capitals. The fake holds the first file, one file in the folder, and the file under `target`.
 ///
 /// Expected behavior:
-/// - the three links that lead somewhere give nothing: a file that can be read, a folder that lists an entry, and the top;
-/// - the fourth is one finding at its line, which names where it was sought.
+/// - the four links that lead somewhere give nothing: a file and a folder that the walk met, a file that its folders list, and the top;
+/// - the link to no file, and the link whose name differs in case alone, are one finding each at their lines, which names where it was sought.
 #[test]
-fn a_link_may_lead_to_a_file_or_a_folder_that_the_walk_does_not_enter() {
+fn a_link_may_lead_under_a_dot_folder_or_where_the_walk_does_not_enter() {
     let hub = tools_hub(
-        "- [the configuration](../.cargo/config.toml)\n- [the workflows](../.github/workflows/)\n- [the top](../)\n- [gone](../.cargo/gone.toml)\n",
+        "- [the configuration](../.cargo/config.toml)\n- [the workflows](../.github/workflows/)\n- [the pages](../target/doc/index.html)\n- [the top](../)\n- [gone](../.cargo/gone.toml)\n- [shouted](../.cargo/CONFIG.toml)\n",
     );
     let fake = Fake::clean()
         .with_file("/r/tools/AGENTS.md", &hub)
         .with_file("/r/.cargo/config.toml", "[alias]\n")
-        .with_file("/r/.github/workflows/ci.yml", "name: ci\n");
+        .with_file("/r/.github/workflows/ci.yml", "name: ci\n")
+        .with_file("/r/target/doc/index.html", "A page.\n");
 
     let run = run("verify --fast", &fake);
 
     assert_eq!(
         run.out,
         [
-            "[GUIDE-001] tools/AGENTS.md:14: The link `../.cargo/gone.toml` leads to nothing: no file or folder is at `.cargo/gone.toml`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone."
+            "[GUIDE-001] tools/AGENTS.md:15: The link `../.cargo/gone.toml` leads to nothing: no file or folder is at `.cargo/gone.toml`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone.",
+            "[GUIDE-001] tools/AGENTS.md:16: The link `../.cargo/CONFIG.toml` leads to nothing: no file or folder is at `.cargo/CONFIG.toml`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone.",
         ]
     );
 }
@@ -247,16 +253,16 @@ fn a_code_name_resolves_in_the_rust_sources_of_its_crate_and_nowhere_else() {
     assert_eq!(holding("/r/tools/xtask/tests/held.rs"), unresolved);
 }
 
-/// A lint id resolves when a source of the tool, `clippy.toml` or the root `Cargo.toml` names it, and nowhere else.
+/// A lint id resolves in the tool's table of lints alone: a file that only names an id holds no lint.
 ///
-/// Scenario: line 11 of the hub of `tools` names four ids of the map's family. A source of the tool names the first, `clippy.toml` the second, the root `Cargo.toml` the third, and a test of the tool and a page the fourth.
+/// Scenario: line 11 of the hub of `tools` names `MAP-001`, which the table holds, and four ids of the map's family that it does not. A source of the tool names the first of the four, `clippy.toml` the second, the root `Cargo.toml` the third, and a hub under the tool's sources the fourth.
 ///
 /// Expected behavior:
-/// - the first three resolve;
-/// - the fourth is one finding at line 11: a test of the tool and a page hold no lint.
+/// - the id that the table holds resolves;
+/// - each of the four others is one finding at line 11, wherever else its text stands, and each names the table's file.
 #[test]
-fn a_lint_id_resolves_where_a_lint_is_held_and_nowhere_else() {
-    let hub = tools_hub("- MAP-091, MAP-092, MAP-093 and MAP-094.\n");
+fn a_lint_id_resolves_in_the_tool_s_table_and_nowhere_else() {
+    let hub = tools_hub("- MAP-001, MAP-091, MAP-092, MAP-093 and MAP-094.\n");
     let fake = Fake::clean()
         .with_file("/r/tools/AGENTS.md", &hub)
         .with_file(
@@ -268,15 +274,22 @@ fn a_lint_id_resolves_where_a_lint_is_held_and_nowhere_else() {
             "/r/Cargo.toml",
             "[workspace]\nmembers = [\"tools/xtask\"]\n# MAP-093: a lint of the table.\n",
         )
-        .with_file("/r/tools/xtask/tests/held.rs", "// MAP-094\n")
-        .with_file("/r/README.md", "MAP-094\n");
+        .with_file("/r/tools/xtask/src/notes.md", "Held by MAP-094.\n");
 
     let found = about(&fake, "tools/AGENTS.md");
 
+    let unheld = |id: &str| {
+        format!(
+            "[GUIDE-001] tools/AGENTS.md:11: `{id}` names no lint: the table of the lints that the tool holds, `tools/xtask/src/stages/guides/lints.rs`, has no such id. — fix: Name the lint that holds the rule, or remove the id and keep the rule."
+        )
+    };
     assert_eq!(
         found,
         [
-            "[GUIDE-001] tools/AGENTS.md:11: `MAP-094` names no lint: no source of `tools/xtask/src/`, no `clippy.toml` and no root `Cargo.toml` holds it. — fix: Name the lint that holds the rule, or remove the id and keep the rule."
+            unheld("MAP-091"),
+            unheld("MAP-092"),
+            unheld("MAP-093"),
+            unheld("MAP-094"),
         ]
     );
 }

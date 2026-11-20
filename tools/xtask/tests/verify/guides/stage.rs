@@ -103,7 +103,7 @@ fn a_change_that_touches_nothing_the_stage_watches_leaves_it_asleep() {
     assert_eq!(
         note(&run.err),
         Some(
-            "note: `guides` did not run. The change touches no hub, not `crates/map.toml`, no manifest, no Rust file, no file that holds a lint and not the tool's sources, and deletes nothing."
+            "note: `guides` did not run. The change touches no hub, no `CLAUDE.md`, not `crates/map.toml`, no manifest and no Rust file, and deletes nothing."
         )
     );
 }
@@ -277,11 +277,11 @@ fn under_all_every_hub_is_judged_and_a_grown_hub_is_still_read_against_the_base(
 
 /// A base that git cannot read is git's failure, and no hub is held to the 2% then.
 ///
-/// Scenario: the same grown hub of `tools`, where `git ls-tree` ends with 128 and a line that opens with `fatal:`.
+/// Scenario: the same grown hub of `tools`, where `git ls-tree` ends with 128 and a line that opens with `fatal:` and names an object that git does not hold.
 ///
 /// Expected behavior:
 /// - the run finds nothing and exits `2`: the hub, inside its allowance, is not held to the 2%;
-/// - one line names `git`, says what was not held, gives git's own reason, and how to read its error.
+/// - one line names `git`, says what was being read, gives git's own reason, and how to read its error.
 #[test]
 fn a_base_that_git_cannot_read_is_git_s_failure() {
     let refused = Answer::Exits(
@@ -298,7 +298,7 @@ fn a_base_that_git_cannot_read_is_git_s_failure() {
     assert_eq!(
         tool_lines(&run.err),
         [
-            "tool `git` failed: `git ls-tree` failed while the hubs at the base were read, so no hub was held to the 2% that a grown hub keeps free. It printed: fatal: Not a valid object name 0123456789ab. — fix: Run `git ls-tree` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`."
+            "tool `git` failed: `git ls-tree` failed while the hubs' text at the base, which tells which hub the change grew, was read. It printed: fatal: Not a valid object name 0123456789ab. — fix: Run `git ls-tree` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`."
         ]
     );
 }
@@ -309,8 +309,8 @@ fn a_base_that_git_cannot_read_is_git_s_failure() {
 ///
 /// Expected behavior:
 /// - each run exits `2` with nothing found;
-/// - the first line names `git ls-tree` and gives no words of git's, since it said none;
-/// - the second names `git show`, with git's reason, and its fix gives the command whole: the commit the change is measured from, and the hub's path.
+/// - the first line names `git ls-tree`, and says that the program was not found;
+/// - the second names `git show`, with git's reason, and its fix names a shallow history, since git's words are of an object it does not hold.
 #[test]
 fn a_git_that_cannot_start_or_cannot_show_a_hub_is_git_s_failure() {
     let missing = grown(593, "", "").answering("git ls-tree", Answer::Missing);
@@ -327,13 +327,13 @@ fn a_git_that_cannot_start_or_cannot_show_a_hub_is_git_s_failure() {
     assert_eq!(
         tool_lines(&missing.err),
         [
-            "tool `git` failed: `git ls-tree` failed while the hubs at the base were read, so no hub was held to the 2% that a grown hub keeps free. — fix: Run `git ls-tree` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`."
+            "tool `git` failed: `git ls-tree` failed while the hubs' text at the base, which tells which hub the change grew, was read. The program `git` was not found on `PATH`. — fix: Run `git ls-tree` in the repository to read its error, and correct what stops it."
         ]
     );
     assert_eq!(
         tool_lines(&unshown.err),
         [
-            "tool `git` failed: `git show` failed while the hubs at the base were read, so no hub was held to the 2% that a grown hub keeps free. It printed: fatal: bad object. — fix: Run `git show 0123456789ab:./tools/AGENTS.md` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`."
+            "tool `git` failed: `git show` failed while the hubs' text at the base, which tells which hub the change grew, was read. It printed: fatal: bad object. — fix: Run `git show` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`."
         ]
     );
 }
@@ -345,7 +345,7 @@ fn a_git_that_cannot_start_or_cannot_show_a_hub_is_git_s_failure() {
 /// Expected behavior:
 /// - listed, the hub is held to the 588 tokens of a grown one: one finding;
 /// - not listed, it is not part of the change, and its 593 tokens are inside its allowance;
-/// - git is asked for no tree and no file of a base.
+/// - on neither machine is git asked for a tree or a file of a base.
 #[test]
 fn with_no_commit_a_hub_that_git_would_track_counts_as_grown() {
     let first = |listed: &str| {
@@ -363,7 +363,9 @@ fn with_no_commit_a_hub_that_git_would_track_counts_as_grown() {
 
     assert_eq!(grown.out, [GROWN]);
     assert_eq!(kept.out, Vec::<String>::new());
-    assert!(!listed.ran("git ls-tree") && !listed.ran("git show"));
+    for machine in [&listed, &unlisted] {
+        assert!(!machine.ran("git ls-tree") && !machine.ran("git show"));
+    }
 }
 
 /// A map with a fault, or one that cannot be read, is the tool's failure here, and no hub is judged.
@@ -428,4 +430,65 @@ fn a_crate_s_first_doc_paragraph_reworded_leaves_its_hub_and_the_map_above_stale
         ]
     );
     assert_eq!(wrapped, Vec::<String>::new());
+}
+
+/// A `CLAUDE.md` beside a hub wakes the stage and is a finding at that file; one in a folder with no hub is none.
+///
+/// Scenario: in git, the one changed path is a `CLAUDE.md` in `tools`, which holds a hub; then one in `tools/xtask/src`, which holds none.
+///
+/// Expected behavior:
+/// - beside the hub of `tools`, the stage runs, and the file is one `GUIDE-009` finding at its first line, which names the hub;
+/// - in the folder with no hub, the stage runs and finds nothing.
+#[test]
+fn a_claude_md_beside_a_hub_wakes_the_stage_and_is_a_finding() {
+    let beside = Fake::clean()
+        .with_file("/r/tools/CLAUDE.md", "See AGENTS.md.\n")
+        .in_git("", "tools/CLAUDE.md\0");
+    let alone = Fake::clean()
+        .with_file("/r/tools/xtask/src/CLAUDE.md", "See AGENTS.md.\n")
+        .in_git("", "tools/xtask/src/CLAUDE.md\0");
+
+    let beside = run("verify --fast", &beside);
+    let alone = run("verify --fast", &alone);
+
+    assert_eq!(
+        beside.out,
+        [
+            "[GUIDE-009] tools/CLAUDE.md:1: `tools/CLAUDE.md` sits beside the hub `tools/AGENTS.md`, and Claude Code then reads it and stops reading the hub. — fix: Move each of its lines to the hub, to the section that owns it, and remove the file."
+        ]
+    );
+    assert_eq!(alone.out, Vec::<String>::new());
+    assert!(note(&alone.err).is_some_and(|line| line.starts_with("note: `guides` ran in")));
+}
+
+/// A hub that is a symbolic link is a finding, and is still read through the link.
+///
+/// Scenario: on the fake tree the hub of the tool is a symbolic link, and the tool's first doc line reads another sentence than that hub holds, so that the hub and the map of `tools` are stale. `verify --fast` runs outside git.
+///
+/// Expected behavior:
+/// - three findings: the stale map of `tools`, and two at the first line of the tool's hub;
+/// - one of the two is the link, which says that a hub is a file of its own and what to do.
+#[test]
+fn a_hub_that_is_a_symbolic_link_is_a_finding_and_is_still_read_through_the_link() {
+    let hub = "/r/tools/xtask/AGENTS.md";
+    let fake = Fake::clean()
+        .with_file(
+            "/r/tools/xtask/src/lib.rs",
+            "//! The tool, said another way.\n",
+        )
+        .linking(hub);
+
+    let verified = run("verify --fast", &fake);
+
+    assert_eq!(
+        heads(&verified.out),
+        [
+            "[GUIDE-003] tools/AGENTS.md:6",
+            "[GUIDE-003] tools/xtask/AGENTS.md:1",
+            "[GUIDE-003] tools/xtask/AGENTS.md:1",
+        ]
+    );
+    assert!(verified.out.contains(
+        &"[GUIDE-003] tools/xtask/AGENTS.md:1: The hub is a symbolic link, and a hub is a file of its own: what a link leads to may lie outside the repository, and `cargo xtask gen` writes through no link. — fix: Replace the link by a file that holds the hub's text.".to_owned()
+    ));
 }

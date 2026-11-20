@@ -41,6 +41,8 @@ pub(crate) struct Fake {
     written: Mutex<Vec<(PathBuf, String)>>,
     /// Every file it was asked to remove.
     removed: Mutex<Vec<PathBuf>>,
+    /// The paths that are symbolic links.
+    links: Vec<PathBuf>,
 }
 
 pub(crate) const MANIFEST: &str = "/r/tools/xtask/Cargo.toml";
@@ -178,6 +180,7 @@ impl Fake {
             unwritable: Vec::new(),
             written: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
+            links: Vec::new(),
         }
     }
 
@@ -301,6 +304,12 @@ impl Fake {
             .lock()
             .is_ok_and(|removed| removed.iter().any(|file| file == Path::new(path)))
     }
+
+    /// The same machine, on which the file at `path` is a symbolic link.
+    pub(crate) fn linking(mut self, path: &str) -> Self {
+        self.links.push(PathBuf::from(path));
+        self
+    }
 }
 
 impl System for Fake {
@@ -380,6 +389,10 @@ impl System for Fake {
 
     fn now(&self) -> Instant {
         self.clock
+    }
+
+    fn is_link(&self, path: &Path) -> bool {
+        self.links.iter().any(|link| link == path)
     }
 }
 

@@ -3,30 +3,36 @@
 //! path, the workspace's crates, where a hub is owed, and the source of each
 //! part's own line.
 //!
-//! The hubs are found by one walk from the top, which leaves out a folder
-//! whose name starts with `.`, `target`, `node_modules`, `__pycache__` and
-//! the build output. A part's own line is the first paragraph of a file's
+//! The hubs are found by one walk from the top, which enters every folder,
+//! one whose name opens with a dot too, save git's own store, `target`,
+//! `node_modules`, `__pycache__` and the build output. A name is compared as
+//! a listing of its folder spells it, never through the file system's own
+//! lookup, which folds case on some machines. A hub is a file of its own: one
+//! that is a symbolic link is named in [`Tree::links`], and is read through
+//! the link, as an agent reads it. A part's own line is the first paragraph of a file's
 //! `//!` text, as one line: a crate's from `src/lib.rs` or else `src/main.rs`,
 //! and that of a folder inside a crate from its `mod.rs` or else the file
 //! beside it of its name. A row's, a context's and a layer's own line is its
 //! `says` line in `crates/map.toml`. A member and the root have none, and
 //! their first line is written by hand.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
-
 use crate::context::Context;
 use crate::finding::ToolFailure;
 use crate::map::read;
 use crate::map::table::{self, Holds};
-use crate::stages::guides::class::{self, Class, within};
+use crate::stages::guides::class::{self, CONTEXTS, Class, within};
 use crate::system::System;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A hub's file name.
 pub const HUB: &str = "AGENTS.md";
 
-/// The folders the walk never enters, beside those whose name starts with `.`.
-const SKIPPED: [&str; 3] = ["target", "node_modules", "__pycache__"];
+/// The folders the walk never enters: git's own store, and what a build or
+/// a run leaves behind.
+const SKIPPED: [&str; 4] = [".git", "target", "node_modules", "__pycache__"];
+
+/// How deep the walk goes, so that a loop of links ends.
+const DEPTH: usize = 32;
 
 /// Names where a part's own line comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,6 +84,8 @@ pub struct Tree {
     pub sources: BTreeMap<String, Source>,
     /// The place of each row, context and layer in the map's lists.
     pub rank: BTreeMap<String, usize>,
+    /// The folder of each hub that is a symbolic link.
+    pub links: BTreeSet<String>,
 }
 
 impl Tree {
@@ -89,7 +97,7 @@ impl Tree {
     /// map, which gives the rows', contexts' and layers' lines, has a fault.
     pub fn read(context: &Context, system: &dyn System) -> Result<Self, ToolFailure> {
         let mut tree = Self::default();
-        walk(system, context, &context.root, "", &mut tree.entries);
+        walk(system, context, "", DEPTH, &mut tree.entries);
         for path in &tree.entries {
             let Some(folder) = hub_folder(path) else {
                 continue;
@@ -98,6 +106,9 @@ impl Tree {
                 .read(&context.root.join(path))
                 .map_err(|why| unreadable(path, &why))?;
             tree.hubs.insert(folder.to_owned(), text);
+            if system.is_link(&context.root.join(path)) {
+                tree.links.insert(folder.to_owned());
+            }
         }
         tree.crates = context
             .packages
@@ -118,11 +129,21 @@ impl Tree {
     }
 
     /// Returns the class of the hub in `folder`: the table's, and a map hub
-    /// for a folder that owes a hub and that the table does not list.
+    /// for a folder that owes a hub and that the table does not list. In
+    /// the row of the contexts the table's patterns fit any folder, and only
+    /// the row, a context or a layer that the map names, a crate, a folder
+    /// inside one, or a folder that owes a hub has a class.
     #[must_use]
     pub fn class(&self, folder: &str) -> Option<Class> {
-        class::class(folder, &self.crates)
-            .or_else(|| self.owed.contains(folder).then_some(Class::MapHub))
+        let owed = self.owed.contains(folder);
+        let free = within(folder, CONTEXTS)
+            && class::innermost(folder, &self.crates).is_none()
+            && !self.rank.contains_key(folder)
+            && !owed;
+        if free {
+            return None;
+        }
+        class::class(folder, &self.crates).or_else(|| owed.then_some(Class::MapHub))
     }
 
     /// Returns every folder that holds a hub with a class, or owes one: the
@@ -186,14 +207,21 @@ impl Tree {
     }
 
     /// Returns whether `path`, from the top, is a file or folder of the
-    /// tree: one the walk met, or one the system can read or list.
+    /// tree: one the walk met, or, in a folder the walk does not enter, one
+    /// that each folder on the way lists by that very name.
     #[must_use]
     pub fn exists(&self, context: &Context, system: &dyn System, path: &str) -> bool {
         let path = path.trim_end_matches('/');
-        path.is_empty()
-            || self.entries.contains(path)
-            || system.read(&context.root.join(path)).is_ok()
-            || !system.list(&context.root.join(path)).is_empty()
+        if path.is_empty() || self.entries.contains(path) {
+            return true;
+        }
+        let mut at = context.root.clone();
+        path.split('/').all(|name| {
+            let next = at.join(name);
+            let listed = system.list(&at).contains(&next);
+            at = next;
+            listed
+        })
     }
 
     /// Reads the rows', contexts' and layers' lines and places from the map.
@@ -301,18 +329,19 @@ pub fn hub_folder(path: &str) -> Option<&str> {
     path.strip_suffix(HUB)?.strip_suffix('/')
 }
 
-/// Adds every path under `folder` to `entries`, from the top.
+/// Adds every path under `folder` to `entries`, from the top, `depth`
+/// folders down at most.
 fn walk(
     system: &dyn System,
     context: &Context,
-    root: &Path,
     folder: &str,
+    depth: usize,
     entries: &mut BTreeSet<String>,
 ) {
     let here = if folder.is_empty() {
-        root.to_path_buf()
+        context.root.clone()
     } else {
-        root.join(folder)
+        context.root.join(folder)
     };
     for path in system.list(&here) {
         if path == context.target {
@@ -324,7 +353,7 @@ fn walk(
         else {
             continue;
         };
-        if name.starts_with('.') || SKIPPED.contains(&name.as_str()) {
+        if SKIPPED.contains(&name.as_str()) {
             continue;
         }
         let inner = if folder.is_empty() {
@@ -333,7 +362,9 @@ fn walk(
             format!("{folder}/{name}")
         };
         entries.insert(inner.clone());
-        walk(system, context, root, &inner, entries);
+        if depth > 0 {
+            walk(system, context, &inner, depth - 1, entries);
+        }
     }
 }
 

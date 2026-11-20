@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! `GUIDE-001`: every link, path, code name and lint id that a hub names
-//! resolves, and every hub is reached from the root hub by links.
+//! resolves, none leads outside the repository, and every hub is reached
+//! from the root hub by links.
 //!
-//! A link is resolved from its hub's folder, as a renderer does; one with a
-//! scheme, or to an anchor of its own page, is not judged. A code span
-//! claims a path when it holds a `/` and its first part names a file or a
-//! folder at the top or beside the hub, or when it starts `./` or `../`; it
-//! is tried beside the hub, then from the top. A code span names code when
-//! it is a path of Rust names whose first is a crate of the workspace, by
-//! its library's name or by its word, such as `cli::answer` or
-//! `importa_formats::Output`: its last name resolves when the crate's
+//! A link is any that Markdown reads, an image's too ([`markdown`]). It is
+//! resolved from its hub's folder, as a renderer does, or from the top when
+//! it opens with `/`; one with a scheme, or to an anchor of its own page, is
+//! not judged. A code span claims a path when it holds a `/` and its first
+//! part names a file or a folder at the top or beside the hub, or when it
+//! starts `./` or `../`; it is tried beside the hub, then from the top. A
+//! span that holds `#`, `...` or `…` is an example and claims none. A code
+//! span names code when it is a path of Rust names whose first is a crate of
+//! the workspace, by its library's name or by its word, such as `cli::answer`
+//! or `importa_formats::Output`: its last name resolves when the crate's
 //! sources define an item of that name, wherever it is exported from. A lint
-//! id resolves when the tool's sources, `clippy.toml` or the root
-//! `Cargo.toml` name it: those are where a lint is held.
+//! id resolves when the tool's table of lints holds it ([`lints`]), and a
+//! word whose family the table does not hold is no lint id.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -20,66 +23,61 @@ use std::path::Path;
 use crate::context::Context;
 use crate::finding::Finding;
 use crate::map::workspace::word;
-use crate::stages::guides::Scope;
-use crate::stages::guides::markdown;
 use crate::stages::guides::tree::{Tree, hub_folder, hub_path};
+use crate::stages::guides::{Scope, lints, markdown};
 use crate::system::System;
 
 /// The lint's id.
 pub const ID: &str = "GUIDE-001";
 
-/// The files outside the tool's sources that hold a lint, from the top.
-pub const LINT_FILES: [&str; 2] = ["clippy.toml", "Cargo.toml"];
-
 /// What a span that claims a path never holds.
 const NOT_IN_A_PATH: &[char] = &[
     '<', '>', '*', '{', '}', '$', '|', '=', '?', ',', ';', '(', ')', '[', ']', '"', '\'', ':', ' ',
+    '#', '…',
 ];
 
-/// Returns `GUIDE-001`'s findings over the hubs that `scope` judges;
-/// `defined` holds every lint id that a lint's file names.
+/// Names what a link or a code span claims of the tree.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Claim {
+    /// Nothing that this lint judges.
+    Nothing,
+    /// A place above the repository's top.
+    Outside,
+    /// A file or a folder at one of these paths from the top, nearest first.
+    Paths(Vec<String>),
+}
+
+/// Names what makes a claim, as its finding says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    /// A link or an image.
+    Link,
+    /// A code span.
+    Path,
+}
+
+/// Returns `GUIDE-001`'s findings over the hubs that `scope` judges.
 #[must_use]
 pub fn findings(
     tree: &Tree,
     scope: &Scope,
     context: &Context,
     system: &dyn System,
-    defined: &BTreeSet<String>,
 ) -> Vec<Finding> {
     let mut found = Vec::new();
     let mut sources = BTreeMap::new();
     for (folder, text) in tree.hubs.iter().filter(|(folder, _)| scope.covers(folder)) {
         let path = hub_path(folder);
-        for (line, target) in markdown::links(text) {
-            let Some(resolved) = link(folder, &target) else {
-                continue;
-            };
-            if !tree.exists(context, system, &resolved) {
-                found.push(Finding::new(
-                    ID,
-                    &path,
-                    line,
-                    &format!("The link `{target}` leads to nothing: no file or folder is at `{resolved}`"),
-                    "Point the link at the present path of what it names, or remove the line when the thing is gone",
-                ));
-            }
+        let page = markdown::read(text);
+        let exists = |at: &String| tree.exists(context, system, at);
+        for (line, target) in &page.links {
+            let claim = link(folder, target);
+            found.extend(unmet(&path, *line, Kind::Link, target, &claim, exists));
         }
-        for (line, span) in markdown::spans(text) {
-            let candidates = claimed(tree, folder, &span);
-            if !candidates.is_empty()
-                && !candidates
-                    .iter()
-                    .any(|candidate| tree.exists(context, system, candidate))
-            {
-                found.push(Finding::new(
-                    ID,
-                    &path,
-                    line,
-                    &format!("The path `{span}` names nothing: no file or folder is at `{}`", candidates.join("` or `")),
-                    "Name the present path of what it means, or remove the line when the thing is gone",
-                ));
-            }
-            let Some((home, item)) = code_name(context, &span) else {
+        for (line, span) in &page.spans {
+            let claim = claimed(tree, folder, span);
+            found.extend(unmet(&path, *line, Kind::Path, span, &claim, exists));
+            let Some((home, item)) = code_name(context, span) else {
                 continue;
             };
             let text = sources
@@ -89,19 +87,19 @@ pub fn findings(
                 found.push(Finding::new(
                     ID,
                     &path,
-                    line,
+                    *line,
                     &format!("The code name `{span}` names nothing: no source of `{home}/src/` defines `{item}`"),
                     "Name the item as the code spells it, or remove the line when the thing is gone",
                 ));
             }
         }
-        for (line, id) in markdown::ids(text) {
-            if !defined.contains(&id) {
+        for (line, id) in &page.ids {
+            if lints::of_a_family(id) && !lints::holds(id) {
                 found.push(Finding::new(
                     ID,
                     &path,
-                    line,
-                    &format!("`{id}` names no lint: no source of `{}/src/`, no `clippy.toml` and no root `Cargo.toml` holds it", context.home),
+                    *line,
+                    &format!("`{id}` names no lint: the table of the lints that the tool holds, `{}/{}`, has no such id", context.home, lints::PATH),
                     "Name the lint that holds the rule, or remove the id and keep the rule",
                 ));
             }
@@ -124,10 +122,52 @@ pub fn findings(
     found
 }
 
-/// Returns the lint ids that `text` names, for the set a hub's ids resolve in.
-#[must_use]
-pub fn ids(text: &str) -> BTreeSet<String> {
-    text.lines().flat_map(markdown::ids_in).collect()
+/// The finding of a claim that does not hold, made at `line` of the hub at
+/// `path` by the link or the code span `written`; `exists` says whether a
+/// path from the top is a file or a folder of the tree.
+fn unmet(
+    path: &str,
+    line: u32,
+    kind: Kind,
+    written: &str,
+    claim: &Claim,
+    exists: impl Fn(&String) -> bool,
+) -> Option<Finding> {
+    let (what, verb, fix) = match kind {
+        Kind::Link => (
+            "link",
+            "leads to",
+            "Point the link at the present path of what it names, or remove the line when the thing is gone",
+        ),
+        Kind::Path => (
+            "path",
+            "names",
+            "Name the present path of what it means, or remove the line when the thing is gone",
+        ),
+    };
+    match claim {
+        Claim::Nothing => None,
+        Claim::Outside => Some(Finding::new(
+            ID,
+            path,
+            line,
+            &format!(
+                "The {what} `{written}` climbs above the repository's top, and a hub names nothing outside the repository"
+            ),
+            "Name a file or a folder of the repository, or remove the line",
+        )),
+        Claim::Paths(paths) if paths.iter().any(exists) => None,
+        Claim::Paths(paths) => Some(Finding::new(
+            ID,
+            path,
+            line,
+            &format!(
+                "The {what} `{written}` {verb} nothing: no file or folder is at `{}`",
+                paths.join("` or `")
+            ),
+            fix,
+        )),
+    }
 }
 
 /// The folder of the crate that a code span names, and the last name of
@@ -210,38 +250,47 @@ fn defines(text: &str, item: &str) -> bool {
     })
 }
 
-/// The path from the top that a link of the hub in `folder` names, or
-/// `None` when the link is not one this lint judges.
-fn link(folder: &str, target: &str) -> Option<String> {
+/// What a link of the hub in `folder` claims: the path from the top that
+/// its destination names, read from the top when it opens with `/`.
+fn link(folder: &str, target: &str) -> Claim {
     let file = target.split('#').next().unwrap_or_default();
     if file.is_empty() || target.contains("://") || target.starts_with("mailto:") {
-        return None;
+        return Claim::Nothing;
     }
-    joined(folder, file)
+    let from = if file.starts_with('/') { "" } else { folder };
+    joined(from, file).map_or(Claim::Outside, |path| Claim::Paths(vec![path]))
 }
 
-/// The paths from the top that a code span of the hub in `folder` may
-/// mean, nearest first; empty when the span claims no path.
-fn claimed(tree: &Tree, folder: &str, span: &str) -> Vec<String> {
+/// What a code span of the hub in `folder` claims: the paths from the top
+/// that it may mean, nearest first.
+fn claimed(tree: &Tree, folder: &str, span: &str) -> Claim {
     let token = span.trim().trim_end_matches(['.', ',', ';', ':']);
-    if token.is_empty() || token.starts_with(['-', '/', '~']) || token.contains(NOT_IN_A_PATH) {
-        return Vec::new();
+    if token.is_empty()
+        || token.starts_with(['-', '/', '~'])
+        || token.contains(NOT_IN_A_PATH)
+        || token.contains("...")
+    {
+        return Claim::Nothing;
     }
     if token.starts_with("./") || token.starts_with("../") {
-        return joined(folder, token).into_iter().collect();
+        return joined(folder, token).map_or(Claim::Outside, |path| Claim::Paths(vec![path]));
     }
     let Some((first, _)) = token.split_once('/') else {
-        return Vec::new();
+        return Claim::Nothing;
     };
     let beside = joined(folder, first).is_some_and(|near| tree.entries.contains(&near));
     if !beside && !tree.entries.contains(first) {
-        return Vec::new();
+        return Claim::Nothing;
     }
     let mut candidates: Vec<String> = joined(folder, token).into_iter().collect();
     if let Some(rooted) = joined("", token).filter(|rooted| !candidates.contains(rooted)) {
         candidates.push(rooted);
     }
-    candidates
+    if candidates.is_empty() {
+        Claim::Outside
+    } else {
+        Claim::Paths(candidates)
+    }
 }
 
 /// `path` read from the hub in `folder`, from the top, its `.` and `..`
@@ -276,16 +325,14 @@ fn unreached(tree: &Tree) -> Vec<String> {
         let Some(text) = tree.hubs.get(&folder) else {
             continue;
         };
-        for (_, target) in markdown::links(text) {
-            let Some(to) = link(&folder, &target)
-                .as_deref()
-                .and_then(hub_folder)
-                .map(str::to_owned)
-            else {
+        for (_, target) in markdown::read(text).links {
+            let Claim::Paths(paths) = link(&folder, &target) else {
                 continue;
             };
-            if tree.hubs.contains_key(&to) && reached.insert(to.clone()) {
-                next.push(to);
+            for to in paths.iter().filter_map(|path| hub_folder(path)) {
+                if tree.hubs.contains_key(to) && reached.insert(to.to_owned()) {
+                    next.push(to.to_owned());
+                }
             }
         }
     }

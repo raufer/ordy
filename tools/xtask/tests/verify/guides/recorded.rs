@@ -11,7 +11,8 @@ use crate::fake::{Fake, exits, heads, run};
 /// each `=== <title>` and its body: what `cargo metadata` printed, what
 /// `verify --fast` printed, what git printed for a command line that holds
 /// `<key>` under `$ <key>: exit <code>`, a `\0` written for each byte zero
-/// of a list that git ends with one, and each file under its path.
+/// of a list that git ends with one, each file under its path, and
+/// `symbolic link <path>` for a file that is one.
 fn recorded(case: &str) -> (Fake, Vec<String>) {
     let mut fake = Fake::clean();
     let mut printed = Vec::new();
@@ -24,6 +25,8 @@ fn recorded(case: &str) -> (Fake, Vec<String>) {
             fake = fake.answering("cargo metadata", exits(0, body));
         } else if title == "verify --fast" {
             printed = body.lines().map(str::to_owned).collect();
+        } else if let Some(link) = title.strip_prefix("symbolic link ") {
+            fake = fake.linking(&format!("/r/{link}"));
         } else if let Some((key, code)) = git {
             let said = if body.contains("\\0") {
                 body.trim_end_matches('\n').replace("\\0", "\0")
@@ -41,7 +44,7 @@ fn recorded(case: &str) -> (Fake, Vec<String>) {
 /// Runs `verify --fast` on a recorded case, and holds that it printed what
 /// the real run printed, with the exit that earns; returns the start of each
 /// line, and the lines.
-fn replayed(case: &str) -> (Vec<String>, Vec<String>) {
+pub(super) fn replayed(case: &str) -> (Vec<String>, Vec<String>) {
     let (fake, printed) = recorded(case);
 
     let run = run("verify --fast", &fake);
@@ -57,7 +60,7 @@ fn replayed(case: &str) -> (Vec<String>, Vec<String>) {
 }
 
 /// What the line that starts with `head` says, between its place and its fix.
-fn said(lines: &[String], head: &str) -> String {
+pub(super) fn said(lines: &[String], head: &str) -> String {
     lines
         .iter()
         .find_map(|line| line.strip_prefix(head))
@@ -69,10 +72,10 @@ fn said(lines: &[String], head: &str) -> String {
 
 /// A stand-in whose hubs stand in their form, one of them edited by hand inside its allowance, gives nothing.
 ///
-/// Scenario: a stand-in workspace of the program, its face and the published language, each owed hub as `cargo xtask gen` wrote it; the hub of `cli` gained a rule by hand, which names a lint id, a link, two paths and a code name of the tool.
+/// Scenario: a stand-in workspace of the program, its face and the published language, each owed hub as `cargo xtask gen` wrote it; the hub of `cli` gained a rule by hand, which names a lint id, a link, two paths and a code name of the tool, and two examples of a place: a path with `#L1` after it, and a path with `...` for the folders left out.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits clean, as the real run did: each of the five names resolves.
+/// - the run prints nothing and exits clean, as the real run did: each of the five names resolves, and neither example is taken for a path.
 #[test]
 fn a_stand_in_whose_hubs_stand_in_their_form_gives_nothing() {
     let (heads, _) = replayed(include_str!("../cases/guides/control.txt"));
@@ -341,20 +344,21 @@ fn guide_001_a_path_that_does_not_exist_is_a_finding() {
     );
 }
 
-/// GUIDE-001: a lint id that nothing defines is a finding.
+/// GUIDE-001: a lint id that the tool's table of lints does not hold is a finding, and a word of no family of the table is no lint id.
 ///
-/// Scenario: the same stand-in, where line 5 of the hub of `cli` names an id of the map's family that no source of the tool, no `clippy.toml` and no root `Cargo.toml` holds.
+/// Scenario: the same stand-in, where line 5 of the hub of `cli` names `MAP-099`, an id of the map's family that the table does not hold, and `PEP-484`, whose family is none of the table's.
 ///
 /// Expected behavior:
-/// - one finding at line 5, which names the id and the three places a lint is held.
+/// - one finding at line 5, which names `MAP-099` and the table's file;
+/// - `PEP-484` gives nothing.
 #[test]
-fn guide_001_a_lint_id_that_nothing_defines_is_a_finding() {
+fn guide_001_a_lint_id_that_the_table_does_not_hold_is_a_finding() {
     let (heads, lines) = replayed(include_str!("../cases/guides/lint.txt"));
 
     assert_eq!(heads, ["[GUIDE-001] crates/faces/cli/AGENTS.md:5"]);
     assert_eq!(
         said(&lines, "[GUIDE-001] crates/faces/cli/AGENTS.md:5"),
-        "`MAP-099` names no lint: no source of `tools/xtask/src/`, no `clippy.toml` and no root `Cargo.toml` holds it."
+        "`MAP-099` names no lint: the table of the lints that the tool holds, `tools/xtask/src/stages/guides/lints.rs`, has no such id."
     );
 }
 
@@ -400,5 +404,32 @@ fn guide_001_a_hub_that_no_link_reaches_is_a_finding() {
     assert_eq!(
         said(&lines, "[GUIDE-003] crates/hosts/AGENTS.md:1"),
         "The hub has no generated map, and its folder holds 1 part(s) that the map lists."
+    );
+}
+
+/// GUIDE-001: a link and a path that climb above the repository's top are each a finding of their own.
+///
+/// Scenario: the same stand-in, where the hub of `cli`, three folders below the top, links a page four folders up at line 5, and names a path four folders up at line 6.
+///
+/// Expected behavior:
+/// - one finding at each line, which names what was written and says that it climbs above the top.
+#[test]
+fn guide_001_a_link_or_a_path_that_climbs_above_the_top_is_a_finding() {
+    let (heads, lines) = replayed(include_str!("../cases/guides/outside.txt"));
+
+    assert_eq!(
+        heads,
+        [
+            "[GUIDE-001] crates/faces/cli/AGENTS.md:5",
+            "[GUIDE-001] crates/faces/cli/AGENTS.md:6",
+        ]
+    );
+    assert_eq!(
+        said(&lines, "[GUIDE-001] crates/faces/cli/AGENTS.md:5"),
+        "The link `../../../../outside.md` climbs above the repository's top, and a hub names nothing outside the repository."
+    );
+    assert_eq!(
+        said(&lines, "[GUIDE-001] crates/faces/cli/AGENTS.md:6"),
+        "The path `../../../../outside/x.md` climbs above the repository's top, and a hub names nothing outside the repository."
     );
 }

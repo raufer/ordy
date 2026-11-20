@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A machine for the unit tests of the hubs: it lists and reads the files it
-//! is given, and refuses the reads and the writes it is told to refuse.
+//! is given, and refuses the reads and the writes it is told to refuse. It
+//! may hold symbolic links, and may read a file whatever the case of the
+//! name it is asked for, as some file systems do, while it lists each name
+//! as it is.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -18,6 +21,10 @@ pub(crate) struct Stub {
     pub(crate) unreadable: Vec<&'static str>,
     /// Whether a write is refused.
     pub(crate) read_only: bool,
+    /// The paths, from the top, that are symbolic links.
+    pub(crate) links: Vec<&'static str>,
+    /// Whether a file is read whatever the case of the name asked for.
+    pub(crate) folds_case: bool,
 }
 
 /// The context of a tree at `/r` whose one crate is the tool.
@@ -57,9 +64,13 @@ impl System for Stub {
         {
             return Err("Permission denied".to_owned());
         }
+        let asked = from_top.to_string_lossy();
         self.files
             .iter()
-            .find(|(file, _)| Path::new(file) == from_top)
+            .find(|(file, _)| {
+                Path::new(file) == from_top
+                    || (self.folds_case && file.eq_ignore_ascii_case(&asked))
+            })
             .map(|(_, text)| (*text).to_owned())
             .ok_or_else(|| "No such file or directory".to_owned())
     }
@@ -90,6 +101,11 @@ impl System for Stub {
         entries.sort();
         entries.dedup();
         entries
+    }
+
+    fn is_link(&self, path: &Path) -> bool {
+        let from_top = path.strip_prefix("/r").unwrap_or(path);
+        self.links.iter().any(|link| Path::new(link) == from_top)
     }
 
     fn var(&self, _name: &str) -> Option<String> {

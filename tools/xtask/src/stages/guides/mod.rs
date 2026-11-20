@@ -3,31 +3,33 @@
 //! root down to where it works: the stage `guides` of `verify`.
 //!
 //! The stage is [`Guides`]. The hubs, the crates and where a hub is owed are
-//! read once ([`tree`]);
-//! the classes and their allowances are [`class`]'s table. A hub's first
-//! line and its map are written by [`generated`], which the example `hubs`
-//! runs for `cargo xtask gen`.
+//! read once ([`tree`]); a hub's Markdown is read by a parser ([`markdown`]);
+//! the classes and their allowances are [`class`]'s table, and the lints that
+//! a hub may name are [`lints`]'s. A hub's first line and its map are written
+//! by [`generated`], which the example `hubs` runs for `cargo xtask gen`.
 //!
 //! | Id | What it holds |
 //! |---|---|
-//! | `GUIDE-001` | every link, path, code name and lint id that a hub names resolves, and every hub is reached from the root hub by links ([`claims`]) |
-//! | `GUIDE-002` | each hub inside its class's lines and tokens, at least 2% under them when the change grew it, the allowances along every chain inside 7,800 tokens, and a chain's hubs inside 32 KiB of real bytes ([`budget`]) |
-//! | `GUIDE-003` | every part that owes a hub has one, and every hub has a class; the header, and the fixed sections in their order; `## Language` where the class requires it alone; the first line and the map as `cargo xtask gen` writes them ([`shape`]) |
+//! | `GUIDE-001` | every link, path, code name and lint id that a hub names resolves, none leads outside the repository, and every hub is reached from the root hub by links ([`claims`]) |
+//! | `GUIDE-002` | each hub inside its class's lines and tokens, at least 2% under them when the change grew it, the allowances along every chain inside 7,800 tokens, and a chain's hubs inside 32 KiB of real bytes ([`allowance`]) |
+//! | `GUIDE-003` | every part that owes a hub has one, and every hub has a class and is a file of its own; the header, and the fixed sections in their order; no raw HTML; `## Language` where the class requires it alone; the first line and the map as `cargo xtask gen` writes them ([`shape`]) |
+//! | `GUIDE-009` | no `CLAUDE.md` sits in a folder that holds a hub ([`beside`]) |
 //!
-//! The stage runs for a change that touches a hub, `crates/map.toml`, a
-//! manifest, which adds or moves a crate, a Rust file, whose first doc
-//! paragraph may be a hub's first line and whose items a hub may name, a file
-//! that holds a lint, or the tool's sources, and for a change that deletes a
-//! file, which a hub may name. It judges the hubs that own a changed path,
-//! those of its folder and of each folder above it, and the hubs owed there
-//! ([`Scope`]); every hub when the changed set is unknown, as under `--all`,
-//! where the hubs that the change grew are still read against its base.
+//! The stage runs for a change that touches a hub, a `CLAUDE.md`,
+//! `crates/map.toml`, a manifest, which adds or moves a crate, or a Rust
+//! file, whose first doc paragraph may be a hub's first line and whose items
+//! a hub may name, and for a change that deletes a file, which a hub may
+//! name. It judges the hubs that own a changed path, those of its folder and
+//! of each folder above it, and the hubs owed there ([`Scope`]); every hub
+//! when the changed set is unknown, as under `--all`, where the hubs that the
+//! change grew are still read against its base.
 
-pub mod base;
-pub mod budget;
+pub mod allowance;
+pub mod beside;
 pub mod claims;
 pub mod class;
 pub mod generated;
+pub mod lints;
 pub mod markdown;
 pub mod shape;
 #[cfg(test)]
@@ -37,6 +39,7 @@ pub mod tree;
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use crate::base;
 use crate::changed::{Change, Changed};
 use crate::context::Context;
 use crate::finding::{Outcome, ToolFailure};
@@ -44,6 +47,9 @@ use crate::map::table;
 use crate::stage::{Decision, Kind, Stage};
 use crate::stages::guides::tree::{Tree, hub_folder, hub_path};
 use crate::system::System;
+
+/// What the stage reads of the base, as a failure of git names it.
+const READING: &str = "the hubs' text at the base, which tells which hub the change grew,";
 
 /// What the changed set names as the commit it is measured from in a
 /// repository with no commit, as [`crate::changed::read`] writes it.
@@ -66,12 +72,12 @@ impl Stage for Guides {
         match &context.change {
             Change::Unknown(_) => Decision::Run,
             Change::Known { paths, .. }
-                if paths.iter().any(|changed| watched(changed, &context.home)) =>
+                if paths.iter().any(watched) =>
             {
                 Decision::Run
             }
             Change::Known { .. } => Decision::Skip(context.change.untouched(
-                "no hub, not `crates/map.toml`, no manifest, no Rust file, no file that holds a lint and not the tool's sources, and deletes nothing",
+                "no hub, no `CLAUDE.md`, not `crates/map.toml`, no manifest and no Rust file, and deletes nothing",
             )),
         }
     }
@@ -87,14 +93,14 @@ impl Stage for Guides {
             BTreeSet::new()
         });
         let scope = Scope::of(&context.change);
-        let defined = defined(&tree, context, system);
         outcome
             .findings
-            .extend(claims::findings(&tree, &scope, context, system, &defined));
+            .extend(claims::findings(&tree, &scope, context, system));
         outcome
             .findings
-            .extend(budget::findings(&tree, &scope, &grown));
+            .extend(allowance::findings(&tree, &scope, &grown));
         outcome.findings.extend(shape::findings(&tree, &scope));
+        outcome.findings.extend(beside::findings(&tree, &scope));
         outcome
     }
 
@@ -157,19 +163,18 @@ impl Scope {
     }
 }
 
-/// Returns whether a changed path can change the stage's verdict; `home`
-/// is the tool's folder. The root manifest is one of the files that hold a
-/// lint, and a Rust file anywhere may give a part its own line or define an
-/// item that a hub names.
+/// Returns whether a changed path can change the stage's verdict. A
+/// manifest, the root's too, adds or moves a crate, and a Rust file anywhere
+/// may give a part its own line, define an item that a hub names, or be the
+/// table of the lints.
 #[must_use]
-pub fn watched(changed: &Changed, home: &str) -> bool {
+pub fn watched(changed: &Changed) -> bool {
     let path = changed.path.as_str();
     changed.deleted
         || hub_folder(path).is_some()
-        || path.ends_with("/Cargo.toml")
+        || beside::names(path)
+        || path.rsplit('/').next() == Some("Cargo.toml")
         || path == table::PATH
-        || claims::LINT_FILES.contains(&path)
-        || path.starts_with(&format!("{home}/src/"))
         || Path::new(path)
             .extension()
             .is_some_and(|extension| extension == "rs")
@@ -203,7 +208,7 @@ fn grown(
             .collect());
     }
     let wanted: Vec<&str> = changed.iter().map(|(_, path)| path.as_str()).collect();
-    let before = base::texts(system, &context.root, from, &wanted)?;
+    let before = base::texts(system, &context.root, from, &wanted, READING)?;
     Ok(changed
         .iter()
         .filter(|(folder, path)| {
@@ -218,20 +223,6 @@ fn grown(
         })
         .map(|(folder, _)| (*folder).to_owned())
         .collect())
-}
-
-/// Every lint id that a file holding a lint names: the tool's sources,
-/// `clippy.toml` and the root `Cargo.toml`.
-fn defined(tree: &Tree, context: &Context, system: &dyn System) -> BTreeSet<String> {
-    let sources = format!("{}/src/", context.home);
-    tree.entries
-        .iter()
-        .filter(|path| path.starts_with(&sources))
-        .map(String::as_str)
-        .chain(claims::LINT_FILES)
-        .filter_map(|path| system.read(&context.root.join(path)).ok())
-        .flat_map(|text| claims::ids(&text))
-        .collect()
 }
 
 #[cfg(test)]
@@ -285,29 +276,29 @@ mod tests {
             path: path.to_owned(),
             deleted,
         };
-        watched(&changed, "tools/xtask")
+        watched(&changed)
     }
 
-    /// A hub, the map, a manifest, a Rust file, a file that holds a lint, a source of the tool or a deletion wakes the stage.
+    /// A hub, a `CLAUDE.md`, the map, a manifest, a Rust file or a deletion wakes the stage.
     ///
-    /// Scenario: the root hub, a hub below, the map, the root manifest, a crate's manifest, `clippy.toml`, a crate's root, a source file that is no root, a test file, an example, a file of the tool's sources that is no Rust file, and a deleted page are each the one changed path.
+    /// Scenario: the root hub, a hub below, a `CLAUDE.md` at the top and one below, the map, the root manifest, a crate's manifest, a crate's root, a source file that is no root, a test file, an example, and a deleted page are each the one changed path.
     ///
     /// Expected behavior:
     /// - each wakes the stage.
     #[test]
-    fn a_hub_the_map_a_manifest_a_rust_file_a_lint_s_file_or_a_deletion_wakes_the_stage() {
+    fn a_hub_a_claude_md_the_map_a_manifest_a_rust_file_or_a_deletion_wakes_the_stage() {
         for (path, deleted) in [
             ("AGENTS.md", false),
             ("crates/formats/AGENTS.md", false),
+            ("CLAUDE.md", false),
+            ("crates/faces/CLAUDE.md", false),
             ("crates/map.toml", false),
             ("Cargo.toml", false),
             ("crates/faces/cli/Cargo.toml", false),
-            ("clippy.toml", false),
             ("crates/formats/src/lib.rs", false),
             ("crates/formats/src/output/line.rs", false),
             ("tools/xtask/tests/verify/map.rs", false),
             ("crates/formats/examples/schemas.rs", false),
-            ("tools/xtask/src/rules/sgconfig.yml", false),
             ("docs/spec/old.md", true),
         ] {
             assert!(wakes((path, deleted)), "{path}");
@@ -316,7 +307,7 @@ mod tests {
 
     /// Any other file leaves the stage asleep.
     ///
-    /// Scenario: a page, the lockfile, a file whose name only ends like a hub's, a manifest's namesake, a file whose name only ends like a Rust file's, a file of a folder whose name only begins like the tool's sources, and a file of a crate's sources that is no Rust file are each the one changed path, none deleted.
+    /// Scenario: a page, the lockfile, Clippy's configuration, a file whose name only ends like a hub's, one whose name only ends like `CLAUDE.md` and one whose name only begins like it, a manifest's namesake and a file whose name only begins like a manifest's, a file whose name only ends like a Rust file's, a file of the tool's sources that is no Rust file, and a file of a crate's sources that is no Rust file are each the one changed path, none deleted.
     ///
     /// Expected behavior:
     /// - none wakes the stage.
@@ -325,11 +316,15 @@ mod tests {
         for path in [
             "docs/spec/output.md",
             "Cargo.lock",
+            "clippy.toml",
             "docs/NOT-AGENTS.md",
+            "docs/NOT-CLAUDE.md",
+            "docs/CLAUDE.md.txt",
             "crates/formats/NotCargo.toml",
+            "crates/formats/Cargo.toml.orig",
             "crates/formats/src/lib.rst",
             "crates/formats/src/notes-rs",
-            "tools/xtask/srcs/lib.md",
+            "tools/xtask/src/rules/sgconfig.yml",
             "crates/formats/src/output/schema.json",
         ] {
             assert!(!wakes((path, false)), "{path}");

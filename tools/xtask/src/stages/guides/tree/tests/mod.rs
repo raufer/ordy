@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tree as the lints read it: a part's own line, the places and their
-//! children, a chain, a class, and a hub that cannot be read.
+//! children, a chain, a class, and a hub that cannot be read. What the walk
+//! enters, which names exist and which hub is a link are in `walk`.
 
 use super::{Source, Tree, first_doc_paragraph, hub_folder, hub_path};
 use crate::stages::guides::class::Class;
 use crate::stages::guides::stub::{Stub, context, context_with};
 use std::collections::BTreeMap;
+
+mod walk;
 
 fn tree() -> Tree {
     let mut tree = Tree {
@@ -49,7 +52,7 @@ fn a_hub_that_cannot_be_read_is_the_tool_s_failure() {
         ("AGENTS.md", "The tree.\n"),
         (
             "crates/map.toml",
-            include_str!("../../../../../../crates/map.toml"),
+            include_str!("../../../../../../../crates/map.toml"),
         ),
         ("tools/AGENTS.md", "The tools.\n"),
     ];
@@ -180,6 +183,55 @@ fn an_owed_folder_that_the_table_does_not_list_is_a_map_hub() {
     assert_eq!(tree.class("tools/xtask"), Some(Class::LanguageHub));
 }
 
+/// Under the row of the contexts, only a folder that the map names, a crate, a folder inside one, or a folder that owes a hub has a class.
+///
+/// Scenario: the map names the context `engine` and its layer `domain`. The crate `facts` lies in that layer, and a folder `src/kinds` inside the crate. A folder `notes` stands beside `engine`, and a folder `drafts` inside `engine`: the map names neither, and neither holds a crate. A folder `legacy` beside `engine` holds a crate, `old`, two folders down, so that `legacy` and `legacy/kept` each owe a hub.
+///
+/// Expected behavior:
+/// - the row is a map hub, the context a language hub, the layer a map hub, the crate a language hub, and the folder inside it a hub;
+/// - `notes` and `drafts` have no class, though the table's patterns fit them;
+/// - `legacy`, which owes a hub, has the class of its place, a language hub, `legacy/kept` a map hub, and the crate in it a hub.
+#[test]
+fn under_the_contexts_only_a_named_folder_a_crate_or_an_owed_folder_has_a_class() {
+    let mut tree = Tree {
+        crates: [
+            "crates/contexts/engine/domain/facts",
+            "crates/contexts/legacy/kept/old",
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+        ..Tree::default()
+    };
+    for named in [
+        "crates/contexts",
+        "crates/contexts/engine",
+        "crates/contexts/engine/domain",
+    ] {
+        tree.rank.insert(named.to_owned(), 0);
+    }
+    for owed in ["crates/contexts/legacy", "crates/contexts/legacy/kept"] {
+        tree.owed.insert(owed.to_owned());
+    }
+    let class = |folder: &str| tree.class(folder);
+
+    assert_eq!(class("crates/contexts"), Some(Class::MapHub));
+    assert_eq!(class("crates/contexts/engine"), Some(Class::LanguageHub));
+    assert_eq!(class("crates/contexts/engine/domain"), Some(Class::MapHub));
+    assert_eq!(
+        class("crates/contexts/engine/domain/facts"),
+        Some(Class::LanguageHub)
+    );
+    assert_eq!(
+        class("crates/contexts/engine/domain/facts/src/kinds"),
+        Some(Class::Hub)
+    );
+    assert_eq!(class("crates/contexts/notes"), None);
+    assert_eq!(class("crates/contexts/engine/drafts"), None);
+    assert_eq!(class("crates/contexts/legacy"), Some(Class::LanguageHub));
+    assert_eq!(class("crates/contexts/legacy/kept"), Some(Class::MapHub));
+    assert_eq!(class("crates/contexts/legacy/kept/old"), Some(Class::Hub));
+}
+
 /// A source names where its line comes from, and gives the line when it has one.
 ///
 /// Scenario: a file with a first paragraph, a file with none, and a `says` line.
@@ -267,28 +319,4 @@ fn the_map_gives_each_row_context_and_layer_its_line_and_its_place() {
         tree.children("crates/hosts"),
         ["crates/hosts/alpha", "crates/hosts/session"]
     );
-}
-
-/// A path that the walk met exists without asking the machine again, with a folder's `/` or without, and the top always does.
-///
-/// Scenario: the walk met `docs/spec` and `docs/spec/output.md`; the machine holds no file, so that it can read and list nothing.
-///
-/// Expected behavior:
-/// - the file, the folder, and the folder written with its `/` exist;
-/// - the top exists, written as nothing or as `/`;
-/// - a path that the walk did not meet, and that the machine cannot read or list, does not.
-#[test]
-fn a_path_that_the_walk_met_exists_and_the_top_always_does() {
-    let mut tree = Tree::default();
-    for entry in ["docs", "docs/spec", "docs/spec/output.md"] {
-        tree.entries.insert(entry.to_owned());
-    }
-    let exists = |path: &str| tree.exists(&context(), &Stub::default(), path);
-
-    for path in ["docs/spec/output.md", "docs/spec", "docs/spec/", "", "/"] {
-        assert!(exists(path), "{path}");
-    }
-    for path in ["docs/spec/gone.md", "docs/gone/", "spec"] {
-        assert!(!exists(path), "{path}");
-    }
 }

@@ -10,6 +10,11 @@
 //! its own inputs, a finding under its own name. A change to the list itself
 //! runs each such stage over the whole workspace, so that every entry is
 //! judged, and a removed one shows its finding again.
+//!
+//! The wrapper judges no change against a base: it reads the changed set to
+//! choose what its stage covers, as `crate::affected` does. Under
+//! `verify --all` the changed set is unknown, the stage covers every crate
+//! already, and the wrapper widens nothing.
 
 use std::collections::BTreeMap;
 
@@ -79,8 +84,9 @@ impl Stage for Listed {
     }
 }
 
-/// Returns whether the change touches the list: the one place where the
-/// wrapper takes the change from the context.
+/// Returns whether the changed set holds the list: the one place where the
+/// wrapper takes the change from the context. It is the changed set, and not
+/// the change against the base, since it chooses what a stage covers.
 fn changes_the_list(context: &Context) -> bool {
     match &context.change {
         Change::Unknown(_) => false,
@@ -89,7 +95,8 @@ fn changes_the_list(context: &Context) -> bool {
 }
 
 /// The context of a stage's run when the change touches the list: every
-/// crate, as when the changed set is unknown.
+/// crate, as when the changed set is unknown. A run whose changed set is
+/// unknown already covers every crate, and keeps its own context.
 fn widened(context: &Context) -> Option<Context> {
     changes_the_list(context).then(|| {
         let mut widened = context.clone();

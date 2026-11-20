@@ -14,7 +14,7 @@
 
 use std::io::Write;
 
-use xtask::changed::{self, Base};
+use xtask::changed::{self, Base, Change};
 use xtask::context::Context;
 use xtask::finding::{Exit, Finding, Outcome, relative};
 use xtask::known::Known;
@@ -116,15 +116,32 @@ pub(crate) fn stages(graph: &Graph) -> Vec<Box<dyn Stage>> {
     stages
 }
 
-/// Runs `verify --fast` over the stages of [`stages`], and returns its exit;
-/// none when the repository or its change cannot be read.
+/// Names which run of `verify` the stand-in's stages stand in for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Asked {
+    /// `verify --fast`: what the change affects.
+    Changed,
+    /// `verify --fast --all`: every stage over the whole workspace.
+    All,
+}
+
+/// Runs `verify --fast` over the stages of [`stages`], with `--all` when
+/// asked, and returns its exit; none when the repository or its change cannot
+/// be read.
 pub(crate) fn verify(
     system: &dyn System,
+    asked: Asked,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Option<Exit> {
     let mut context = Context::load(system).ok()?;
     context.change = changed::read(system, &context.root, &Base::Default).ok()?;
+    if asked == Asked::All {
+        // As `verify --all` does: the changed set is unknown to the stages
+        // that choose by it, and kept for those that judge it against its base.
+        let whole = Change::Unknown("`--all` asks for every stage.".to_owned());
+        context.measured = Some(std::mem::replace(&mut context.change, whole));
+    }
     let graph = Graph::read(&context, system);
     Some(xtask::verify(
         &stages(&graph),

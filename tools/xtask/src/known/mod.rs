@@ -16,6 +16,12 @@
 //! added key, or a raised size, is `KNOWN-001` ([`growth`]). Both trailers
 //! are read by git's own parser over the commits of the branch ([`branch`]).
 //!
+//! The stage judges a change against its base, so it reads the change through
+//! [`Context::against`]: under `verify --all` that is still the change read
+//! against the base, and the stage judges it as on any other run. Whether it
+//! runs is decided by the changed set itself: a run over the whole workspace
+//! always judges the list's form.
+//!
 //! What the stage cannot know, it says in its note. Outside a git repository,
 //! where the changed set is unknown, it judges the list's form alone: no entry
 //! is compared with a base, and no test. On a base of `HEAD` the branch holds
@@ -67,13 +73,15 @@ impl Stage for Known {
     }
 
     fn decide(&self, context: &Context) -> Decision {
-        let change = change(context);
-        match change {
+        // What runs is chosen by the changed set, which is unknown on a run
+        // over the whole workspace; what is judged is `change(context)`.
+        let chosen_by = &context.change;
+        match chosen_by {
             Change::Unknown(_) => Decision::Run,
             Change::Known { paths, .. } if paths.iter().any(watched) => Decision::Run,
-            Change::Known { .. } => {
-                Decision::Skip(change.untouched("neither `known.toml` nor a file that holds tests"))
-            }
+            Change::Known { .. } => Decision::Skip(
+                chosen_by.untouched("neither `known.toml` nor a file that holds tests"),
+            ),
         }
     }
 
@@ -154,7 +162,7 @@ impl Known {
 /// The change that the stage judges against its base: the one place where
 /// it is taken from the context.
 fn change(context: &Context) -> &Change {
-    &context.change
+    context.against()
 }
 
 /// Returns whether a change to this path concerns the stage.

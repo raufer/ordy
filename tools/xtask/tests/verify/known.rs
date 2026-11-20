@@ -21,6 +21,7 @@ mod stand_in;
 
 use xtask::finding::Exit;
 
+use self::stand_in::Asked;
 use crate::fake::{Fake, Run, exits, heads, run};
 
 /// A recorded case: the fake machine that answers as the real one did, the
@@ -37,17 +38,18 @@ impl Recorded {
     /// Runs the case on its fake machine, as the recorded run ran.
     pub(crate) fn run(&self) -> Run {
         if self.stand_in {
-            stand_in_run(&self.fake)
+            stand_in_run(&self.fake, Asked::Changed)
         } else {
             run(&self.args, &self.fake)
         }
     }
 }
 
-/// Runs the stand-in's stages on `fake`, as `verify --fast` runs its own.
-fn stand_in_run(fake: &Fake) -> Run {
+/// Runs the stand-in's stages on `fake`, as `verify --fast` runs its own,
+/// with `--all` when asked.
+fn stand_in_run(fake: &Fake, asked: Asked) -> Run {
     let (mut out, mut err) = (Vec::new(), Vec::new());
-    let exit = stand_in::verify(fake, &mut out, &mut err);
+    let exit = stand_in::verify(fake, asked, &mut out, &mut err);
     let lines = |bytes: Vec<u8>| {
         String::from_utf8_lossy(&bytes)
             .lines()

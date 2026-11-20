@@ -127,25 +127,30 @@ fn the_program_exits_1_with_one_note_when_it_cannot_write_its_output() {
     assert_eq!(note.matches('\n').count(), 1);
 }
 
-/// A standard output that was closed before the program started is not detected.
+/// A standard output that was closed, or that cannot be written to, when the program started is not detected.
 ///
-/// Scenario: a shell closes its standard output and then runs the program with `describe` in its own place.
+/// Scenario: a shell closes its standard output and then runs the program with `describe` in its own place; then a shell opens its standard output for reading alone, and does the same.
 ///
 /// Expected behavior:
-/// - the program writes nothing, to either stream;
-/// - the status is `0`, the line's own class, and not the `1` of a write that the system refuses.
+/// - in each case the program writes nothing, to either stream;
+/// - in each case the status is `0`, the line's own class, and not the `1` of a write that the system refuses.
 #[cfg(unix)]
 #[test]
-fn a_standard_output_closed_before_the_program_started_is_not_detected() {
-    let printed = Command::new("/bin/sh")
-        .args(["-c", r#"exec "$0" describe >&-"#])
-        .arg(env!("CARGO_BIN_EXE_importa"))
-        .env_clear()
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
+fn a_standard_output_closed_or_not_writable_when_the_program_started_is_not_detected() {
+    for redirected in [
+        r#"exec "$0" describe >&-"#,
+        r#"exec "$0" describe 1</dev/null"#,
+    ] {
+        let printed = Command::new("/bin/sh")
+            .args(["-c", redirected])
+            .arg(env!("CARGO_BIN_EXE_importa"))
+            .env_clear()
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
 
-    assert_eq!(String::from_utf8_lossy(&printed.stdout), "");
-    assert_eq!(String::from_utf8_lossy(&printed.stderr), "");
-    assert_eq!(printed.status.code(), Some(0));
+        assert_eq!(String::from_utf8_lossy(&printed.stdout), "", "{redirected}");
+        assert_eq!(String::from_utf8_lossy(&printed.stderr), "", "{redirected}");
+        assert_eq!(printed.status.code(), Some(0), "{redirected}");
+    }
 }

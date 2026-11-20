@@ -66,7 +66,7 @@ The exit status of the process gives the class of the outcome, so that a script 
 | Exit | Class | Meaning |
 |---|---|---|
 | `0` | success | The command ran. |
-| `1` | generic | A failure that no other class describes. The program also exits `1`, with one note on standard error, when the system refuses the write of its output, as it does to a pipe whose reader has gone. A stream that was closed before the program started is not detected: the program then writes nothing, and exits with the line's own class. |
+| `1` | generic | A failure that no other class describes. The program also exits `1`, with one note on standard error, when the system refuses the write of its output, as it does to a pipe whose reader has gone. A stream that was closed, or that cannot be written to, when the program started is not detected: the program then writes nothing, and exits with the line's own class. |
 | `2` | usage | The command was called in a form that it does not take. |
 | `3` | not found | What the command was asked about does not exist. |
 | `4` | refused | What was asked is not allowed as things stand. |
@@ -191,7 +191,7 @@ A leaf, under `leaf`:
 | that a field can be added to any object (3.2) | `crates/formats/src/output/tests/line.rs` and `crates/formats/src/output/tests/schema.rs` |
 | when the number is raised (3.2, 3.3) | no test: it is the rule for whoever changes the format |
 | section 4's table, 4.1, the codes and the reasons of section 5 with their keys | `crates/formats/src/output/tests/registry.rs` |
-| the exit `1` of a write that the system refuses, and the closed stream that is not detected (section 4) | `crates/hosts/importa/tests/it/process.rs` |
+| the exit `1` of a write that the system refuses, and the two streams that are not detected (section 4) | `crates/hosts/importa/tests/it/process.rs` |
 | that the registry's file is what the code states (section 5) | `crates/formats/src/output/tests/schema.rs` |
 | when each reason is given, and how a line's words are read (5.1, 5.2, 5.4) | `crates/faces/cli/src/line/tests.rs`; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs` |
 | the order of the refusals (5.3) | `crates/faces/cli/src/line/tests.rs`, for the path before the option; `crates/faces/cli/src/answer/tests.rs`, for the line before the setting and the setting before the leaf |

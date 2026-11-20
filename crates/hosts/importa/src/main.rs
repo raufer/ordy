@@ -7,8 +7,9 @@
 //! that comes back to the stream that the answer names, and exits with the
 //! answer's status. A write that the system refuses, as to a pipe whose
 //! reader has gone, is one note on standard error when that can be written,
-//! and exit `1`. A stream that was closed before the program started is not
-//! detected: the standard library reports a write to it as done.
+//! and exit `1`. A stream that was closed, or that cannot be written to, when
+//! the program started is not detected: the standard library reports a write
+//! to it as done.
 
 use std::io::Write as _;
 use std::process::ExitCode;

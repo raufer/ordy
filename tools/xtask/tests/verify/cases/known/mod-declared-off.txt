@@ -1,0 +1,469 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== case mod-declared-off: `cargo xtask verify --fast` exited 1
+
+=== verify
+[TEST-016] tools/xtask/src/known/list/tests.rs:33: The change puts `mod tests;` under `#[cfg(any())]` in `tools/xtask/src/known/list.rs`, so the test `a_row_of_each_form_reads_with_its_line_and_its_name` of this file may not be compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/known/list/tests.rs::a_row_of_each_form_reads_with_its_line_and_its_name <reason>` to a commit of the branch.
+[TEST-016] tools/xtask/src/known/list/tests.rs:71: The change puts `mod tests;` under `#[cfg(any())]` in `tools/xtask/src/known/list.rs`, so the test `a_lint_that_may_never_be_listed_is_refused_at_its_table_whatever_its_rows` of this file may not be compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/known/list/tests.rs::a_lint_that_may_never_be_listed_is_refused_at_its_table_whatever_its_rows <reason>` to a commit of the branch.
+[TEST-016] tools/xtask/src/known/list/tests.rs:99: The change puts `mod tests;` under `#[cfg(any())]` in `tools/xtask/src/known/list.rs`, so the test `a_lint_that_no_stage_of_the_roster_produces_is_a_fault_and_its_rows_are_not_read` of this file may not be compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/known/list/tests.rs::a_lint_that_no_stage_of_the_roster_produces_is_a_fault_and_its_rows_are_not_read <reason>` to a commit of the branch.
+[TEST-016] tools/xtask/src/known/list/tests.rs:132: The change puts `mod tests;` under `#[cfg(any())]` in `tools/xtask/src/known/list.rs`, so the test `no_lint_that_may_never_be_listed_has_a_stage_that_judges_it` of this file may not be compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/known/list/tests.rs::no_lint_that_may_never_be_listed_has_a_stage_that_judges_it <reason>` to a commit of the branch.
+[TEST-016] tools/xtask/src/known/list/tests.rs:161: The change puts `mod tests;` under `#[cfg(any())]` in `tools/xtask/src/known/list.rs`, so the test `a_row_of_the_wrong_form_is_a_fault_at_its_line_and_the_others_read` of this file may not be compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/known/list/tests.rs::a_row_of_the_wrong_form_is_a_fault_at_its_line_and_the_others_read <reason>` to a commit of the branch.
+[TEST-016] tools/xtask/src/known/list/tests.rs:198: The change puts `mod tests;` under `#[cfg(any())]` in `tools/xtask/src/known/list.rs`, so the test `a_lint_whose_value_is_no_table_is_a_fault_at_its_line` of this file may not be compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/known/list/tests.rs::a_lint_whose_value_is_no_table_is_a_fault_at_its_line <reason>` to a commit of the branch.
+[TEST-016] tools/xtask/src/known/list/tests.rs:223: The change puts `mod tests;` under `#[cfg(any())]` in `tools/xtask/src/known/list.rs`, so the test `text_that_is_not_toml_is_one_fault_at_its_line` of this file may not be compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/known/list/tests.rs::text_that_is_not_toml_is_one_fault_at_its_line <reason>` to a commit of the branch.
+[TEST-016] tools/xtask/src/known/list/tests.rs:245: The change puts `mod tests;` under `#[cfg(any())]` in `tools/xtask/src/known/list.rs`, so the test `a_key_is_quoted_as_toml_spells_a_basic_string` of this file may not be compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: tools/xtask/src/known/list/tests.rs::a_key_is_quoted_as_toml_spells_a_basic_string <reason>` to a commit of the branch.
+
+=== $ cargo metadata --format-version 1 --no-deps
+exit 0
+{"packages":[{"name":"importa","version":"0.1.0","id":"path+file:///r/crates/hosts/importa#0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic.","source":null,"dependencies":[{"name":"importa-cli","source":null,"req":"^0.1.0","kind":null,"rename":"cli","optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null,"path":"/r/crates/faces/cli"},{"name":"importa-formats","source":null,"req":"^0.1.0","kind":"dev","rename":"formats","optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null,"path":"/r/crates/formats"}],"targets":[{"kind":["bin"],"crate_types":["bin"],"name":"importa","src_path":"/r/crates/hosts/importa/src/main.rs","edition":"2024","doc":true,"doctest":false,"test":true},{"kind":["test"],"crate_types":["bin"],"name":"it","src_path":"/r/crates/hosts/importa/tests/it/main.rs","edition":"2024","doc":false,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/crates/hosts/importa/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"importa-cli","version":"0.1.0","id":"path+file:///r/crates/faces/cli#importa-cli@0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The command tree: its leaves, the reading of a line, and the rendering for a person. It returns the output, and never prints.","source":null,"dependencies":[{"name":"importa-formats","source":null,"req":"^0.1.0","kind":null,"rename":"formats","optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null,"path":"/r/crates/formats"},{"name":"serde_json","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.0.154","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["std"],"target":null,"registry":null},{"name":"jsonschema","source":"registry+https://github.com/rust-lang/crates.io-index","req":"=0.60.2","kind":"dev","rename":null,"optional":false,"uses_default_features":false,"features":[],"target":null,"registry":null}],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"importa_cli","src_path":"/r/crates/faces/cli/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true},{"kind":["test"],"crate_types":["bin"],"name":"it","src_path":"/r/crates/faces/cli/tests/it/main.rs","edition":"2024","doc":false,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/crates/faces/cli/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"importa-formats","version":"0.1.0","id":"path+file:///r/crates/formats#importa-formats@0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The published language: the one output of a command, its refusals, the registry of codes and reasons, and the tree's description, with their schemas.","source":null,"dependencies":[{"name":"serde_json","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.0.154","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["preserve_order","std"],"target":null,"registry":null},{"name":"jsonschema","source":"registry+https://github.com/rust-lang/crates.io-index","req":"=0.60.2","kind":"dev","rename":null,"optional":false,"uses_default_features":false,"features":[],"target":null,"registry":null}],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"importa_formats","src_path":"/r/crates/formats/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true},{"kind":["example"],"crate_types":["bin"],"name":"schemas","src_path":"/r/crates/formats/examples/schemas.rs","edition":"2024","doc":false,"doctest":false,"test":false}],"features":{},"manifest_path":"/r/crates/formats/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"xtask","version":"0.1.0","id":"path+file:///r/tools/xtask#0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The repository's own commands: `cargo xtask verify` judges a change, `cargo xtask gen` writes the generated files, `cargo xtask doctor` checks the pinned tools.","source":null,"dependencies":[{"name":"quick-xml","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^0.42.0","kind":null,"rename":null,"optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null},{"name":"serde_json","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.0.154","kind":null,"rename":null,"optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null},{"name":"toml","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.2.1","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["std","parse"],"target":null,"registry":null}],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"xtask","src_path":"/r/tools/xtask/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true},{"kind":["bin"],"crate_types":["bin"],"name":"xtask","src_path":"/r/tools/xtask/src/main.rs","edition":"2024","doc":true,"doctest":false,"test":true},{"kind":["test"],"crate_types":["bin"],"name":"verify","src_path":"/r/tools/xtask/tests/verify/main.rs","edition":"2024","doc":false,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/tools/xtask/Cargo.toml","metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}},"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":null,"homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"}],"workspace_members":["path+file:///r/crates/hosts/importa#0.1.0","path+file:///r/crates/faces/cli#importa-cli@0.1.0","path+file:///r/crates/formats#importa-formats@0.1.0","path+file:///r/tools/xtask#0.1.0"],"workspace_default_members":["path+file:///r/crates/hosts/importa#0.1.0","path+file:///r/crates/faces/cli#importa-cli@0.1.0","path+file:///r/crates/formats#importa-formats@0.1.0","path+file:///r/tools/xtask#0.1.0"],"resolve":null,"target_directory":"/r/target","build_directory":"/r/target","version":1,"workspace_root":"/r","metadata":null}
+
+=== $ git rev-parse --show-toplevel
+exit 0
+/r
+
+=== $ git rev-parse --verify --quiet origin/main^{commit}
+exit 1
+
+=== $ git rev-parse --verify --quiet main^{commit}
+exit 0
+38261b379c13e1f0f5d37e52ad0782f9cb5b8d94
+
+=== $ git merge-base 38261b379c13e1f0f5d37e52ad0782f9cb5b8d94 HEAD
+exit 0
+38261b379c13e1f0f5d37e52ad0782f9cb5b8d94
+
+=== $ git diff --name-status -z --no-renames --relative 38261b379c13e1f0f5d37e52ad0782f9cb5b8d94
+exit 0
+M\0tools/xtask/src/known/list.rs\0
+=== $ git ls-files -z --others --exclude-standard
+exit 0
+
+=== $ cargo metadata --format-version 1 --no-deps
+exit 0
+{"packages":[{"name":"importa","version":"0.1.0","id":"path+file:///r/crates/hosts/importa#0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic.","source":null,"dependencies":[{"name":"importa-cli","source":null,"req":"^0.1.0","kind":null,"rename":"cli","optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null,"path":"/r/crates/faces/cli"},{"name":"importa-formats","source":null,"req":"^0.1.0","kind":"dev","rename":"formats","optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null,"path":"/r/crates/formats"}],"targets":[{"kind":["bin"],"crate_types":["bin"],"name":"importa","src_path":"/r/crates/hosts/importa/src/main.rs","edition":"2024","doc":true,"doctest":false,"test":true},{"kind":["test"],"crate_types":["bin"],"name":"it","src_path":"/r/crates/hosts/importa/tests/it/main.rs","edition":"2024","doc":false,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/crates/hosts/importa/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"importa-cli","version":"0.1.0","id":"path+file:///r/crates/faces/cli#importa-cli@0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The command tree: its leaves, the reading of a line, and the rendering for a person. It returns the output, and never prints.","source":null,"dependencies":[{"name":"importa-formats","source":null,"req":"^0.1.0","kind":null,"rename":"formats","optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null,"path":"/r/crates/formats"},{"name":"serde_json","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.0.154","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["std"],"target":null,"registry":null},{"name":"jsonschema","source":"registry+https://github.com/rust-lang/crates.io-index","req":"=0.60.2","kind":"dev","rename":null,"optional":false,"uses_default_features":false,"features":[],"target":null,"registry":null}],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"importa_cli","src_path":"/r/crates/faces/cli/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true},{"kind":["test"],"crate_types":["bin"],"name":"it","src_path":"/r/crates/faces/cli/tests/it/main.rs","edition":"2024","doc":false,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/crates/faces/cli/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"importa-formats","version":"0.1.0","id":"path+file:///r/crates/formats#importa-formats@0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The published language: the one output of a command, its refusals, the registry of codes and reasons, and the tree's description, with their schemas.","source":null,"dependencies":[{"name":"serde_json","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.0.154","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["preserve_order","std"],"target":null,"registry":null},{"name":"jsonschema","source":"registry+https://github.com/rust-lang/crates.io-index","req":"=0.60.2","kind":"dev","rename":null,"optional":false,"uses_default_features":false,"features":[],"target":null,"registry":null}],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"importa_formats","src_path":"/r/crates/formats/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true},{"kind":["example"],"crate_types":["bin"],"name":"schemas","src_path":"/r/crates/formats/examples/schemas.rs","edition":"2024","doc":false,"doctest":false,"test":false}],"features":{},"manifest_path":"/r/crates/formats/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"xtask","version":"0.1.0","id":"path+file:///r/tools/xtask#0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The repository's own commands: `cargo xtask verify` judges a change, `cargo xtask gen` writes the generated files, `cargo xtask doctor` checks the pinned tools.","source":null,"dependencies":[{"name":"quick-xml","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^0.42.0","kind":null,"rename":null,"optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null},{"name":"serde_json","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.0.154","kind":null,"rename":null,"optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null},{"name":"toml","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.2.1","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["std","parse"],"target":null,"registry":null}],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"xtask","src_path":"/r/tools/xtask/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true},{"kind":["bin"],"crate_types":["bin"],"name":"xtask","src_path":"/r/tools/xtask/src/main.rs","edition":"2024","doc":true,"doctest":false,"test":true},{"kind":["test"],"crate_types":["bin"],"name":"verify","src_path":"/r/tools/xtask/tests/verify/main.rs","edition":"2024","doc":false,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/tools/xtask/Cargo.toml","metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}},"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":null,"homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"}],"workspace_members":["path+file:///r/crates/hosts/importa#0.1.0","path+file:///r/crates/faces/cli#importa-cli@0.1.0","path+file:///r/crates/formats#importa-formats@0.1.0","path+file:///r/tools/xtask#0.1.0"],"workspace_default_members":["path+file:///r/crates/hosts/importa#0.1.0","path+file:///r/crates/faces/cli#importa-cli@0.1.0","path+file:///r/crates/formats#importa-formats@0.1.0","path+file:///r/tools/xtask#0.1.0"],"resolve":null,"target_directory":"/r/target","build_directory":"/r/target","version":1,"workspace_root":"/r","metadata":null}
+
+=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) 38261b379c13..HEAD
+exit 0
+
+
+=== $ git ls-tree -z --name-only 38261b379c13 -- tools/xtask/src/known/list.rs
+exit 0
+tools/xtask/src/known/list.rs\0
+=== $ git show 38261b379c13:./tools/xtask/src/known/list.rs
+exit 0
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== $ ast-grep scan --config /r/target/xtask/known/sgconfig.yml --inline-rules id: rust-file\nlanguage: Rust\nrule:\n  any: [{ kind: source_file }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-test\nlanguage: Rust\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    regex: ^#\[(::)?([A-Za-z0-9_]+::)*test(\((?s:.*)\))?\]$\n  not:\n    inside:\n      stopBy: end\n      not:\n        any: [{ kind: source_file }, { kind: ERROR }, { kind: mod_item }, { kind: declaration_list }]\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: body\n    kind: declaration_list\n  all:\n    - has:\n        field: name\n        pattern: $NAME\n---\nid: rust-declared\nlanguage: Rust\nrule:\n  kind: mod_item\n  not:\n    has: { field: body, kind: declaration_list }\n  has:\n    field: name\n    pattern: $NAME\n---\nid: rust-deep\nlanguage: Rust\nrule:\n  kind: mod_item\n  not:\n    has: { field: body, kind: declaration_list }\n  inside:\n    stopBy: end\n    not:\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-path\nlanguage: Rust\nrule:\n  kind: attribute_item\n  has:\n    kind: attribute\n    all:\n      - has: { kind: identifier, regex: ^path$ }\n      - has: { field: value, pattern: $VALUE }\n  precedes:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: mod_item\n    pattern: $ITEM\n---\nid: rust-skip\nlanguage: Rust\nrule:\n  kind: attribute_item\n  has:\n    kind: attribute\n    any:\n      - has: { kind: identifier, regex: ^ignore$ }\n      - all:\n          - has: { kind: identifier, regex: ^cfg_attr$ }\n          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }\n      - all:\n          - has: { kind: identifier, regex: ^cfg$ }\n          - has: { field: arguments, kind: token_tree }\n  not:\n    regex: ^#\[cfg\(test\)\]$\n  precedes:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    not:\n      any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    pattern: $ITEM\n---\nid: rust-skip-inner\nlanguage: Rust\nrule:\n  kind: inner_attribute_item\n  has:\n    kind: attribute\n    any:\n      - has: { kind: identifier, regex: ^ignore$ }\n      - all:\n          - has: { kind: identifier, regex: ^cfg_attr$ }\n          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }\n      - all:\n          - has: { kind: identifier, regex: ^cfg$ }\n          - has: { field: arguments, kind: token_tree }\n  not:\n    regex: ^#!\[cfg\(test\)\]$\n  inside:\n    stopBy:\n      any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]\n    any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]\n    pattern: $ITEM\n---\nid: rust-oracle\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      has:\n        field: macro\n        regex: ^(::)?([A-Za-z0-9_]+::)*(debug_)?assert(_eq|_ne|_matches)?$\n    - kind: function_item\n      follows:\n        stopBy:\n          not:\n            any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n        kind: attribute_item\n        has:\n          kind: attribute\n          any:\n            - has: { kind: identifier, regex: ^should_panic$ }\n            - all:\n                - has: { kind: identifier, regex: ^cfg_attr$ }\n                - has: { field: arguments, has: { kind: identifier, regex: ^should_panic$ } }\n---\nid: rust-expected\nlanguage: Rust\nrule:\n  kind: function_item\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    has:\n      kind: attribute\n      any:\n        - all:\n            - has: { kind: identifier, regex: ^should_panic$ }\n            - has:\n                field: arguments\n                regex: 'expected\s*=\s*r?#*"[^"]'\n                has: { kind: identifier, regex: ^expected$ }\n        - all:\n            - has: { kind: identifier, regex: ^cfg_attr$ }\n            - has:\n                field: arguments\n                has:\n                  kind: token_tree\n                  regex: 'expected\s*=\s*r?#*"[^"]'\n                  follows: { kind: identifier, regex: ^should_panic$ }\n                  has: { kind: identifier, regex: ^expected$ }\n --json=stream -- /r/target/xtask/known/head/tools/xtask/src/known/list.rs /r/target/xtask/known/base/tools/xtask/src/known/list.rs
+exit 0
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list.rs","range":{"byteOffset":{"end":12807,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list.rs","metaVariables":{"single":{"NAME":{"text":"tests"}}},"range":{"byteOffset":{"end":12806,"start":12796},"start":{"line":361}},"ruleId":"rust-declared"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/known/list.rs","metaVariables":{"single":{"NAME":{"text":"tests"}}},"range":{"byteOffset":{"end":12807,"start":12797},"start":{"line":361}},"ruleId":"rust-declared"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/known/list.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":12807,"start":12797}}}}},"range":{"byteOffset":{"end":12796,"start":12783},"start":{"line":360}},"ruleId":"rust-skip"}
+{"file":"/r/target/xtask/known/head/tools/xtask/src/known/list.rs","range":{"byteOffset":{"end":12808,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+
+=== $ git ls-tree -z --name-only 38261b379c13 -- tools/xtask/src/known/list/tests.rs tools/xtask/src/known/list/tests/mod.rs
+exit 0
+tools/xtask/src/known/list/tests.rs\0
+=== $ git show 38261b379c13:./tools/xtask/src/known/list/tests.rs
+exit 0
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== $ ast-grep scan --config /r/target/xtask/known/sgconfig.yml --inline-rules id: rust-file\nlanguage: Rust\nrule:\n  any: [{ kind: source_file }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-test\nlanguage: Rust\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    regex: ^#\[(::)?([A-Za-z0-9_]+::)*test(\((?s:.*)\))?\]$\n  not:\n    inside:\n      stopBy: end\n      not:\n        any: [{ kind: source_file }, { kind: ERROR }, { kind: mod_item }, { kind: declaration_list }]\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: body\n    kind: declaration_list\n  all:\n    - has:\n        field: name\n        pattern: $NAME\n---\nid: rust-declared\nlanguage: Rust\nrule:\n  kind: mod_item\n  not:\n    has: { field: body, kind: declaration_list }\n  has:\n    field: name\n    pattern: $NAME\n---\nid: rust-deep\nlanguage: Rust\nrule:\n  kind: mod_item\n  not:\n    has: { field: body, kind: declaration_list }\n  inside:\n    stopBy: end\n    not:\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-path\nlanguage: Rust\nrule:\n  kind: attribute_item\n  has:\n    kind: attribute\n    all:\n      - has: { kind: identifier, regex: ^path$ }\n      - has: { field: value, pattern: $VALUE }\n  precedes:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: mod_item\n    pattern: $ITEM\n---\nid: rust-skip\nlanguage: Rust\nrule:\n  kind: attribute_item\n  has:\n    kind: attribute\n    any:\n      - has: { kind: identifier, regex: ^ignore$ }\n      - all:\n          - has: { kind: identifier, regex: ^cfg_attr$ }\n          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }\n      - all:\n          - has: { kind: identifier, regex: ^cfg$ }\n          - has: { field: arguments, kind: token_tree }\n  not:\n    regex: ^#\[cfg\(test\)\]$\n  precedes:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    not:\n      any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    pattern: $ITEM\n---\nid: rust-skip-inner\nlanguage: Rust\nrule:\n  kind: inner_attribute_item\n  has:\n    kind: attribute\n    any:\n      - has: { kind: identifier, regex: ^ignore$ }\n      - all:\n          - has: { kind: identifier, regex: ^cfg_attr$ }\n          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }\n      - all:\n          - has: { kind: identifier, regex: ^cfg$ }\n          - has: { field: arguments, kind: token_tree }\n  not:\n    regex: ^#!\[cfg\(test\)\]$\n  inside:\n    stopBy:\n      any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]\n    any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]\n    pattern: $ITEM\n---\nid: rust-oracle\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      has:\n        field: macro\n        regex: ^(::)?([A-Za-z0-9_]+::)*(debug_)?assert(_eq|_ne|_matches)?$\n    - kind: function_item\n      follows:\n        stopBy:\n          not:\n            any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n        kind: attribute_item\n        has:\n          kind: attribute\n          any:\n            - has: { kind: identifier, regex: ^should_panic$ }\n            - all:\n                - has: { kind: identifier, regex: ^cfg_attr$ }\n                - has: { field: arguments, has: { kind: identifier, regex: ^should_panic$ } }\n---\nid: rust-expected\nlanguage: Rust\nrule:\n  kind: function_item\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    has:\n      kind: attribute\n      any:\n        - all:\n            - has: { kind: identifier, regex: ^should_panic$ }\n            - has:\n                field: arguments\n                regex: 'expected\s*=\s*r?#*"[^"]'\n                has: { kind: identifier, regex: ^expected$ }\n        - all:\n            - has: { kind: identifier, regex: ^cfg_attr$ }\n            - has:\n                field: arguments\n                has:\n                  kind: token_tree\n                  regex: 'expected\s*=\s*r?#*"[^"]'\n                  follows: { kind: identifier, regex: ^should_panic$ }\n                  has: { kind: identifier, regex: ^expected$ }\n --json=stream -- /r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs
+exit 0
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","metaVariables":{"single":{"NAME":{"text":"a_row_of_each_form_reads_with_its_line_and_its_name"}}},"range":{"byteOffset":{"end":1875,"start":1126},"start":{"line":32}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","metaVariables":{"single":{"NAME":{"text":"a_lint_that_may_never_be_listed_is_refused_at_its_table_whatever_its_rows"}}},"range":{"byteOffset":{"end":3031,"start":2198},"start":{"line":70}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","metaVariables":{"single":{"NAME":{"text":"a_lint_that_no_stage_of_the_roster_produces_is_a_fault_and_its_rows_are_not_read"}}},"range":{"byteOffset":{"end":4650,"start":3486},"start":{"line":98}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","metaVariables":{"single":{"NAME":{"text":"no_lint_that_may_never_be_listed_has_a_stage_that_judges_it"}}},"range":{"byteOffset":{"end":5391,"start":4917},"start":{"line":131}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","metaVariables":{"single":{"NAME":{"text":"a_row_of_the_wrong_form_is_a_fault_at_its_line_and_the_others_read"}}},"range":{"byteOffset":{"end":7353,"start":5899},"start":{"line":160}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","metaVariables":{"single":{"NAME":{"text":"a_lint_whose_value_is_no_table_is_a_fault_at_its_line"}}},"range":{"byteOffset":{"end":8243,"start":7705},"start":{"line":197}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","metaVariables":{"single":{"NAME":{"text":"text_that_is_not_toml_is_one_fault_at_its_line"}}},"range":{"byteOffset":{"end":8663,"start":8437},"start":{"line":222}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","metaVariables":{"single":{"NAME":{"text":"a_key_is_quoted_as_toml_spells_a_basic_string"}}},"range":{"byteOffset":{"end":10229,"start":9392},"start":{"line":244}},"ruleId":"rust-test"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":1253,"start":1226},"start":{"line":35}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":1872,"start":1447},"start":{"line":41}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":2994,"start":2512},"start":{"line":77}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":3028,"start":3000},"start":{"line":84}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":4277,"start":3729},"start":{"line":104}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":4574,"start":4283},"start":{"line":113}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":4647,"start":4580},"start":{"line":119}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":5263,"start":5207},"start":{"line":140}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":5388,"start":5275},"start":{"line":142}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":7311,"start":6509},"start":{"line":171}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":7350,"start":7317},"start":{"line":184}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":8201,"start":7904},"start":{"line":203}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":8240,"start":8207},"start":{"line":212}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":8590,"start":8558},"start":{"line":225}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":8660,"start":8596},"start":{"line":226}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":9552,"start":9449},"start":{"line":245}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":9620,"start":9558},"start":{"line":249}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":9721,"start":9626},"start":{"line":250}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":9862,"start":9727},"start":{"line":254}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":10220,"start":10111},"start":{"line":267}},"ruleId":"rust-oracle"}
+{"file":"/r/target/xtask/known/base/tools/xtask/src/known/list/tests.rs","range":{"byteOffset":{"end":10230,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+
+=== $ git ls-tree -z --name-only 38261b379c13 -- tools/xtask/src/known/list/tests/mod.rs
+exit 0
+
+=== /r/tools/xtask/src/known/list.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Reads `known.toml`: a table for each lint, a row for each key, and the
+//! reason beside it; and says which lints the list may hold, and which stage
+//! judges each.
+//!
+//! A key survives an edit elsewhere in its file, so it holds no line number.
+//! For a lint of sizes the key is the finding's path, of which there is one
+//! finding at most, and the row also holds the size that the list admits: the
+//! ledger of sizes. For any other lint the key is the finding's path, `: `,
+//! and the text of the line it points at, trimmed.
+//!
+//! A lint may be listed only when a stage of `verify` produces it and can
+//! find its entry stale, which is a [`Producer`] of the roster that the list
+//! is read with: an entry that no run could judge would never leave the list.
+//! A table of any other lint is a fault, and none of its rows is read: a row
+//! that can never stand needs one finding. A few lints may never be listed at
+//! all ([`NEVER`]).
+
+use std::fmt::Write;
+use std::path::Path;
+
+use toml::Spanned;
+use toml::de::{DeTable, DeValue};
+
+use crate::finding::Finding;
+use crate::stages::quoted;
+use crate::system::System;
+
+/// The list's path, from the repository's root.
+pub const PATH: &str = "known.toml";
+
+/// The id of a fault of the list itself: a file that cannot be read, a table
+/// it may not hold, an entry of the wrong form, an entry whose finding is
+/// gone.
+pub const LINT: &str = "known";
+
+/// Names what a stage covers when it runs, so that an entry outside it is not
+/// judged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Covers {
+    /// The crates that the change affects.
+    Crates,
+    /// The whole workspace, whenever it runs.
+    Workspace,
+}
+
+/// Holds a stage whose findings the list may hold, and the lints it produces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Producer {
+    /// The stage's name, as its note shows it.
+    pub stage: &'static str,
+    /// The lints it produces that the list may hold.
+    pub lints: &'static [&'static str],
+    /// Those of `lints` whose rows hold a size, the ledger of sizes.
+    pub sized: &'static [&'static str],
+    /// What it covers when it runs.
+    pub covers: Covers,
+}
+
+/// The stages of `verify` whose findings the list may hold: none. A stage
+/// enters this roster in the change that wraps it with
+/// [`crate::known::listed::listed`] in `crate::stages::standard`.
+pub const PRODUCERS: [Producer; 0] = [];
+
+/// The lints the list may never hold, whatever stage produces them: what
+/// happened, and what to do instead.
+pub const NEVER: [(&str, &str, &str); 3] = [
+    (
+        "KNOWN-001",
+        "`KNOWN-001` guards this list, so an entry of it would admit the growth it refuses.",
+        "Remove the table, and answer `KNOWN-001` with a `Known-Finding` trailer that names the entry.",
+    ),
+    (
+        "TEST-016",
+        "`TEST-016` guards the tests, and a commit answers it, never this list.",
+        "Remove the table, and answer `TEST-016` with a `Test-Change` trailer that names the test.",
+    ),
+    (
+        LINT,
+        "`known` is a fault of this list itself.",
+        "Remove the table, and correct the fault that `verify` reports.",
+    ),
+];
+
+/// Returns the stage of `roster` named `stage`.
+#[must_use]
+pub fn producer(roster: &[Producer], stage: &str) -> Option<Producer> {
+    roster
+        .iter()
+        .find(|producer| producer.stage == stage)
+        .copied()
+}
+
+/// Returns the stage of `roster` that produces `lint`, when the list may
+/// hold it.
+#[must_use]
+pub fn producer_of(roster: &[Producer], lint: &str) -> Option<Producer> {
+    let never = NEVER.iter().any(|(refused, _, _)| *refused == lint);
+    roster
+        .iter()
+        .find(|producer| !never && producer.lints.contains(&lint))
+        .copied()
+}
+
+/// Names the form of a row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Form {
+    /// `"<path>" = { size = <n>, reason = "…" }`, the row of a lint of sizes.
+    Sized,
+    /// `"<path>: <the line>" = "<reason>"`, the row of any other lint.
+    Keyed,
+}
+
+/// Holds one row of the list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    /// The lint, the row's table.
+    pub lint: String,
+    /// The key, as the row spells it.
+    pub key: String,
+    /// The size the row admits, for a lint of sizes.
+    pub size: Option<u64>,
+    /// Why the finding stays.
+    pub reason: String,
+    /// The row's line in the list.
+    pub line: u32,
+}
+
+impl Entry {
+    /// Returns the entry's name, as a `Known-Finding` trailer opens with it:
+    /// the lint, a space, and the key in TOML's quotes, whose closing quote
+    /// ends it, so that one name never names two entries.
+    #[must_use]
+    pub fn name(&self) -> String {
+        format!("{} {}", self.lint, quoted_key(&self.key))
+    }
+
+    /// Returns the path that the key names.
+    #[must_use]
+    pub fn path(&self) -> &str {
+        if self.size.is_some() {
+            return &self.key;
+        }
+        self.key
+            .split_once(": ")
+            .map_or(self.key.as_str(), |(path, _)| path)
+    }
+}
+
+/// Holds the list: its entries, and a finding for each fault.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct List {
+    /// Every entry that reads, in the file's order.
+    pub entries: Vec<Entry>,
+    /// A `[known]` finding for each fault, in the file's order.
+    pub faults: Vec<Finding>,
+}
+
+/// Reads the list of the repository at `root`, with the stages of `roster`
+/// as those whose findings it may hold. A repository without the file lists
+/// nothing.
+#[must_use]
+pub fn load(system: &dyn System, root: &Path, roster: &[Producer]) -> List {
+    let path = root.join(PATH);
+    if !system.list(root).contains(&path) {
+        return List::default();
+    }
+    match system.read(&path) {
+        Ok(text) => read(&text, roster),
+        Err(why) => List {
+            entries: Vec::new(),
+            faults: vec![fault(
+                1,
+                &format!("The list cannot be read: {why}"),
+                "Make `known.toml` readable, and run `cargo xtask verify` again.",
+            )],
+        },
+    }
+}
+
+/// Reads the list from its text, with the stages of `roster` as those whose
+/// findings it may hold.
+#[must_use]
+pub fn read(text: &str, roster: &[Producer]) -> List {
+    let mut found = List::default();
+    let document = match DeTable::parse(text) {
+        Ok(document) => document,
+        Err(error) => {
+            let at = error.span().map_or(0, |span| span.start);
+            found.faults.push(fault(
+                line_at(text, at),
+                &format!(
+                    "The file is not TOML that can be read: {}",
+                    error.message().trim()
+                ),
+                "Correct the TOML at this line.",
+            ));
+            return found;
+        }
+    };
+    for (lint, rows) in document.get_ref() {
+        let header = line_at(text, lint.span().start);
+        let lint = lint.get_ref().to_string();
+        let DeValue::Table(rows) = rows.get_ref() else {
+            found.faults.push(fault(
+                header,
+                &format!("`{lint}` is not a table of a lint's entries."),
+                "Write it as `[<lint>]`, with one row for each key.",
+            ));
+            continue;
+        };
+        if let Some((_, message, fix)) = NEVER.iter().find(|(never, _, _)| *never == lint) {
+            found.faults.push(fault(header, message, fix));
+            continue;
+        }
+        let Some(producer) = producer_of(roster, &lint) else {
+            found.faults.push(unproduced(&lint, header, roster));
+            continue;
+        };
+        let form = if producer.sized.contains(&lint.as_str()) {
+            Form::Sized
+        } else {
+            Form::Keyed
+        };
+        for (key, value) in rows {
+            match entry(&lint, key, value, text, form) {
+                Ok(entry) => found.entries.push(entry),
+                Err(refused) => found.faults.push(refused),
+            }
+        }
+    }
+    // The parser holds a table by its keys, not by its lines.
+    found.entries.sort_by_key(|entry| entry.line);
+    found.faults.sort_by_key(|fault| fault.line);
+    found
+}
+
+/// The finding for a table of a lint that no stage of `roster` produces.
+fn unproduced(lint: &str, header: u32, roster: &[Producer]) -> Finding {
+    let lints: Vec<&str> = roster
+        .iter()
+        .flat_map(|producer| producer.lints.iter().copied())
+        .collect();
+    let holds = if lints.is_empty() {
+        "The list may hold no lint.".to_owned()
+    } else {
+        format!("The list holds {} alone.", quoted(&lints))
+    };
+    fault(
+        header,
+        &format!(
+            "No stage that judges this list produces `{lint}`, so an entry of it could never be found stale, and the list would not shrink. {holds}"
+        ),
+        "Remove the table. Suppress a lint of the compiler, Clippy or rustdoc where it fires, with `#[expect(<lint>, reason = \"…\")]`, and fix any other finding.",
+    )
+}
+
+/// Reads one row of the table of `lint`, in `form`.
+fn entry(
+    lint: &str,
+    key: &Spanned<std::borrow::Cow<'_, str>>,
+    value: &Spanned<DeValue<'_>>,
+    text: &str,
+    form: Form,
+) -> Result<Entry, Finding> {
+    let row = line_at(text, key.span().start);
+    let key = key.get_ref().to_string();
+    let named = format!("{lint} {}", quoted_key(&key));
+    let (size, reason) = if form == Form::Sized {
+        sized(value.get_ref()).ok_or_else(|| {
+            fault(
+                row,
+                &format!("The entry `{named}` is not `{{ size = <n>, reason = \"…\" }}`, the form of a lint of sizes."),
+                "Write it as `\"<path>\" = { size = <n>, reason = \"…\" }`, with the size that the finding reports and why it stays.",
+            )
+        })?
+    } else {
+        let reason = value.get_ref().as_str().ok_or_else(|| {
+            fault(
+                row,
+                &format!("The entry `{named}` is not a reason in quotes."),
+                "Write it as `\"<path>: <the line>\" = \"…\"`, with why the finding stays.",
+            )
+        })?;
+        if !key
+            .split_once(": ")
+            .is_some_and(|(path, text)| !path.is_empty() && !text.is_empty())
+        {
+            return Err(fault(
+                row,
+                &format!("The key `{named}` names no line of a file."),
+                "Write the key as the finding's path, `: `, and the text of the line it points at, trimmed.",
+            ));
+        }
+        (None, reason.to_owned())
+    };
+    if reason.trim().is_empty() {
+        return Err(fault(
+            row,
+            &format!("The entry `{named}` gives no reason."),
+            "Write why the finding stays, beside its key.",
+        ));
+    }
+    Ok(Entry {
+        lint: lint.to_owned(),
+        key,
+        size,
+        reason,
+        line: row,
+    })
+}
+
+/// The size and the reason of a row of a lint of sizes, when it has both and
+/// nothing else.
+fn sized(value: &DeValue<'_>) -> Option<(Option<u64>, String)> {
+    let DeValue::Table(row) = value else {
+        return None;
+    };
+    let size = row.get("size")?.get_ref().as_integer()?;
+    let size = u64::from_str_radix(size.as_str(), size.radix()).ok()?;
+    let reason = row.get("reason")?.get_ref().as_str()?.to_owned();
+    (row.len() == 2 && size > 0).then_some((Some(size), reason))
+}
+
+/// Returns `key` in TOML's basic quotes, as `known.toml` may spell it.
+/// Every white-space character is written as its escape but a plain space
+/// that follows none, so that the quoted key holds no white space but single
+/// plain spaces, and is printed whole wherever white space is folded.
+#[must_use]
+pub fn quoted_key(key: &str) -> String {
+    let mut out = String::from("\"");
+    for character in key.chars() {
+        match character {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\t' => out.push_str("\\t"),
+            ' ' if out.ends_with(' ') || out.ends_with("\\u0020") => out.push_str("\\u0020"),
+            other if other != ' ' && (other.is_control() || other.is_whitespace()) => {
+                // Writing to a `String` cannot fail.
+                write!(out, "\\u{:04X}", u32::from(other)).ok();
+            }
+            other => out.push(other),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Returns a `[known]` finding at `line` of the list.
+#[must_use]
+pub fn fault(line: u32, message: &str, fix: &str) -> Finding {
+    Finding::new(LINT, PATH, line, message, fix)
+}
+
+/// The line, counted from 1, that holds byte `at` of `text`.
+fn line_at(text: &str, at: usize) -> u32 {
+    let count = text.get(..at).unwrap_or(text).split('\n').count();
+    u32::try_from(count).unwrap_or(u32::MAX)
+}
+
+#[cfg(any())]
+mod tests;
+
+=== end
+

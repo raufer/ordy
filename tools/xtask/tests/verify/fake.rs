@@ -61,6 +61,15 @@ pub(crate) fn toolchain(channel: &str) -> String {
     format!("# The compiler's pin.\n[toolchain]\nchannel = \"{channel}\"\n")
 }
 
+/// The root manifest and the map, as the tree holds them, which the map lint
+/// reads.
+pub(crate) const ROOT_MANIFEST: (&str, &str) =
+    ("/r/Cargo.toml", include_str!("../../../../Cargo.toml"));
+pub(crate) const MAP: (&str, &str) = (
+    "/r/crates/map.toml",
+    include_str!("../../../../crates/map.toml"),
+);
+
 /// The instant at which the fake's clock stands still. `Instant` has no other
 /// constructor, and the value is never compared with the real time.
 #[expect(
@@ -106,6 +115,8 @@ impl Fake {
             files: [
                 (PathBuf::from(MANIFEST), manifest("0.13.6")),
                 (PathBuf::from(TOOLCHAIN), toolchain("1.100.0")),
+                (PathBuf::from(ROOT_MANIFEST.0), ROOT_MANIFEST.1.to_owned()),
+                (PathBuf::from(MAP.0), MAP.1.to_owned()),
             ]
             .into_iter()
             .collect(),

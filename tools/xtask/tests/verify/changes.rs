@@ -32,13 +32,13 @@ fn with_nothing_changed_no_stage_runs_and_each_says_why() {
     assert_eq!(
         skipped(&run.err),
         [
-            "rustfmt", "clippy", "rustdoc", "reuse", "nextest", "doctest"
+            "rustfmt", "clippy", "rustdoc", "reuse", "map", "deny", "nextest", "doctest"
         ]
         .map(|stage| format!("{stage}: {why}"))
     );
     assert_eq!(
         run.err.last().map(String::as_str),
-        Some("note: `verify` ran 0 of 6 stage(s) in 0.00 s.")
+        Some("note: `verify` ran 0 of 8 stage(s) in 0.00 s.")
     );
     assert!(
         !fake.ran("cargo fmt")
@@ -116,8 +116,17 @@ fn a_change_outside_every_crate_runs_the_licence_stage_alone_and_the_rest_say_wh
     let why = "The change touches no Rust crate and no file of the workspace's build.";
     assert_eq!(
         skipped(&run.err),
-        ["rustfmt", "clippy", "rustdoc", "nextest", "doctest"]
-            .map(|stage| format!("{stage}: {why}"))
+        [
+            format!("rustfmt: {why}"),
+            format!("clippy: {why}"),
+            format!("rustdoc: {why}"),
+            "map: The change touches no `Cargo.toml`, not `crates/map.toml`, and no example or bench."
+                .to_owned(),
+            "deny: The change touches no manifest, not `Cargo.lock` and not `deny.toml`."
+                .to_owned(),
+            format!("nextest: {why}"),
+            format!("doctest: {why}"),
+        ]
     );
 }
 

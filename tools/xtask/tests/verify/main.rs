@@ -17,7 +17,12 @@
 //!   `selection.rs`;
 //! - a variable that tells a test to rewrite what it compares with: an
 //!   environment that sets it, in `rewrite.rs`, and a cargo configuration
-//!   that sets it, recorded under `cases/rewrite/`.
+//!   that sets it, recorded under `cases/rewrite/`;
+//! - a lint of the map (`MAP-001` to `MAP-007`, `MAP-012`): a stand-in
+//!   workspace recorded under `cases/map/`, or `cases/deny/` for `MAP-006`,
+//!   and its finding in `map.rs` or `dependencies.rs`; which crate a section
+//!   or a dependency names, in `map_places.rs`; what the stage does around
+//!   its judgments, in `map_stage.rs`.
 
 mod changes;
 mod contract;
@@ -25,5 +30,8 @@ mod dependencies;
 mod fake;
 mod r#gen;
 mod lints;
+mod map;
+mod map_places;
+mod map_stage;
 mod rewrite;
 mod selection;

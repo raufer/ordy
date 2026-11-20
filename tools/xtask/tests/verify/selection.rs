@@ -7,9 +7,10 @@
 //!
 //! The stand-in workspace is a chain, `program` on `graph` on `facts`. `graph`
 //! keeps the unit tests of `src/walk/` in `src/walk/tests.rs` and tests its
-//! surface in `tests/reach.rs`; `facts` has a build script. Each command line
-//! and each report of `cases/selection/` is what a run of `verify` started
-//! and read there, the workspace's folder written `/r`.
+//! surface in `tests/reach.rs`; `facts` has a build script, and a test that
+//! runs for a second and a half. Each command line and each report of
+//! `cases/selection/` is what a run of `verify` started and read there, the
+//! workspace's folder written `/r`.
 
 use xtask::finding::Exit;
 
@@ -41,8 +42,12 @@ const REACH: &str = "crates/contexts/engine/domain/graph/src/walk/reach.rs";
 const UNIT: &str = include_str!("cases/selection/unit.xml");
 /// What nextest reported for a fault in [`REACH`].
 const INTEGRATION: &str = include_str!("cases/selection/integration.xml");
+/// What nextest reported once the timeout of its profile was cut.
+const PROFILE: &str = include_str!("cases/selection/profile.xml");
 /// Where nextest writes its report.
 const REPORT: &str = "/r/target/nextest/verify/junit.xml";
+/// The run of every test of the workspace, as `verify` started nextest.
+const EVERY_TEST: &str = "cargo nextest run --workspace --profile verify --tool-config-file xtask:/r/tools/xtask/nextest.toml --tool-config-file xtask-store:/r/target/xtask/nextest-store.toml --user-config-file none --cargo-message-format json";
 
 /// The run of every test of the crate `name`, as `verify` started nextest.
 fn every_test_of(name: &str) -> String {
@@ -248,6 +253,41 @@ fn a_changed_test_file_manifest_or_build_script_runs_every_test_of_its_crate() {
     }
 }
 
+/// A change to nextest's configuration in the tool's folder runs every
+/// crate's tests.
+///
+/// Scenario: `tools/xtask/nextest.toml` is the one changed path: the timeout
+/// of its profile is cut, and nextest ends a test of `facts` that runs for
+/// longer when it runs every test of the workspace.
+///
+/// Expected behavior:
+/// - `verify --tests --base main` exits 1;
+/// - its one finding is `[nextest]`, at the manifest of `facts`, for the
+///   test that was ended;
+/// - nextest and the doc tests are each started once, over the whole
+///   workspace.
+#[test]
+fn a_change_to_the_tool_s_nextest_configuration_runs_every_crate_s_tests() {
+    let fake = changed(&["tools/xtask/nextest.toml"])
+        .answering(EVERY_TEST, exits(100, ""))
+        .with_file(REPORT, PROFILE);
+
+    let run = run("verify --tests --base main", &fake);
+
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(
+        run.out,
+        [
+            "[nextest] crates/contexts/engine/domain/facts/Cargo.toml:1: The test `a_long_count_ends` failed. — fix: Run `cargo nextest run --workspace a_long_count_ends` to read its output, and correct the test or the code."
+        ]
+    );
+    assert_eq!(fake.lines("nextest run"), [EVERY_TEST]);
+    assert_eq!(
+        fake.lines("cargo test --doc"),
+        ["cargo test --doc --workspace --message-format json"]
+    );
+}
+
 /// A change to one crate runs no test of another.
 ///
 /// Scenario: a source file of `graph` is changed; `program` depends on
@@ -343,10 +383,7 @@ fn all_runs_every_stage_over_the_whole_workspace_and_says_that_it_was_asked_to()
             "reuse lint",
             "uvx --from reuse[charset-normalizer]==6.3.0 reuse lint --lines",
         ),
-        (
-            "nextest run",
-            "cargo nextest run --workspace --profile verify --tool-config-file xtask:/r/tools/xtask/nextest.toml --tool-config-file xtask-store:/r/target/xtask/nextest-store.toml --user-config-file none --cargo-message-format json",
-        ),
+        ("nextest run", EVERY_TEST),
         (
             "cargo test --doc",
             "cargo test --doc --workspace --message-format json",

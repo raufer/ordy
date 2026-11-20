@@ -12,10 +12,13 @@
 //! source that its name does not say.
 //!
 //! A file that the workspace's build reads ([`WORKSPACE_FILES`]) affects every
-//! crate, as does a changed set that cannot be read. A file that belongs to
-//! no crate and that the build does not read affects none. A crate that
-//! depends on an affected one is not affected: `crate::stages::standard`
-//! says whose it is.
+//! crate, as does a changed set that cannot be read. So does this tool's
+//! configuration of nextest ([`NEXTEST_CONFIG`]): it lies in a crate's folder,
+//! and every crate's tests run under it. A file that belongs to no crate and
+//! that the build does not read affects none. A crate that depends on an
+//! affected one is not affected: `crate::stages::standard` says whose it is.
+
+use std::path::Path;
 
 use crate::changed::Change;
 use crate::context::{Context, Package};
@@ -33,6 +36,10 @@ pub const WORKSPACE_FILES: [&str; 10] = [
     ".rustfmt.toml",
     ".config/nextest.toml",
 ];
+
+/// The name of nextest's configuration in this tool's folder, which holds the
+/// profile that every crate's tests run under.
+pub const NEXTEST_CONFIG: &str = "nextest.toml";
 
 /// Names what a change affects in the Rust workspace.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -55,7 +62,7 @@ pub fn scope(context: &Context) -> Scope {
     };
     if paths
         .iter()
-        .any(|changed| WORKSPACE_FILES.contains(&changed.path.as_str()))
+        .any(|changed| read_by_every_crate(context, &changed.path))
     {
         return Scope::Workspace;
     }
@@ -73,6 +80,13 @@ pub fn scope(context: &Context) -> Scope {
     } else {
         Scope::Crates(crates)
     }
+}
+
+/// Whether every crate's build or tests read `path`: a file of
+/// [`WORKSPACE_FILES`], or this tool's configuration of nextest.
+fn read_by_every_crate(context: &Context, path: &str) -> bool {
+    WORKSPACE_FILES.contains(&path)
+        || Path::new(path) == Path::new(&context.home).join(NEXTEST_CONFIG)
 }
 
 /// The crate that `path` belongs to: the one whose manifest's folder is the
@@ -155,8 +169,8 @@ mod tests {
     /// Scenario: each kind of file under the folder of `xtask` is the one
     /// changed path: the crate's root, a source file in a folder, the
     /// folder's shared tests, a deleted source file, a file under `tests/`,
-    /// a recorded case, an example, a bench, the manifest, a build script,
-    /// a document and nextest's configuration.
+    /// a recorded case, an example, a bench, the manifest, a build script
+    /// and a document.
     ///
     /// Expected behavior:
     /// - each affects `xtask` alone;
@@ -175,7 +189,6 @@ mod tests {
             ("tools/xtask/Cargo.toml", false),
             ("tools/xtask/build.rs", false),
             ("tools/xtask/ORIGIN.md", false),
-            ("tools/xtask/nextest.toml", false),
         ] {
             let scope = scope(&context(&[(path, deleted)]));
 
@@ -252,7 +265,9 @@ mod tests {
     /// A file of the workspace's build affects every crate.
     ///
     /// Scenario: each of the ten files outside every crate that every
-    /// crate's build or tests read is changed beside one file of `graph`.
+    /// crate's build or tests read, and the tool's configuration of nextest,
+    /// which lies in the tool's folder, is changed beside one file of
+    /// `graph`.
     ///
     /// Expected behavior:
     /// - the scope is the workspace, whatever else changed;
@@ -270,6 +285,7 @@ mod tests {
             "rustfmt.toml",
             ".rustfmt.toml",
             ".config/nextest.toml",
+            "tools/xtask/nextest.toml",
         ] {
             let scope = scope(&context(&[
                 (path, false),

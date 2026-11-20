@@ -11,8 +11,8 @@
 //!   has none;
 //! - any other stage: its tool's failing output, in `contract.rs` and in the
 //!   stage's own tests;
-//! - what a change's tests are: nextest's report for a fault that only a
-//!   crate's other tests find, in `cases/selection/`, replayed in
+//! - what a change's tests are: nextest's report for each fault that a
+//!   narrower choice of tests misses, in `cases/selection/`, replayed in
 //!   `selection.rs`.
 
 mod changes;

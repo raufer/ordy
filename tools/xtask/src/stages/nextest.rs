@@ -72,7 +72,10 @@ impl Stage for Nextest {
 /// Returns cargo's invocation of nextest under `profile`, on the crates and
 /// tests that `selection` chooses, with the store's configuration at `store`.
 fn invocation(context: &Context, store: &Path, profile: &str, selection: &[&str]) -> Invocation {
-    let config = context.root.join(&context.home).join("nextest.toml");
+    let config = context
+        .root
+        .join(&context.home)
+        .join(affected::NEXTEST_CONFIG);
     let config = format!("xtask:{}", config.display());
     let store = format!("xtask-store:{}", store.display());
     let mut args: Vec<&str> = vec!["nextest", "run"];

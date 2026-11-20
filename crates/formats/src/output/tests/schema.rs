@@ -161,6 +161,56 @@ fn a_leaf_is_described_under_leaf_with_the_fields_of_the_page() {
     assert!(!meets_the_schema(&signalling));
 }
 
+/// No object of a description is closed in the schema: a field added inside any of them still meets it.
+///
+/// Scenario: the description of a tree and that of a leaf are checked against `schemas/description.v1.json` with a field that version 1 does not name added, one at a time, beside `tree`, inside `tree`, inside a leaf of the tree, inside an option, beside `leaf`, inside `leaf`, and inside a refusal that the leaf lists.
+///
+/// Expected behavior:
+/// - each of the seven descriptions is valid.
+#[test]
+fn no_object_of_a_description_is_closed_in_the_schema() {
+    let tree = Description::Tree(Tree {
+        leaves: vec![TreeEntry {
+            path: "describe".to_owned(),
+            description: "Describes.".to_owned(),
+        }],
+        options: vec![TreeOption {
+            name: "--human".to_owned(),
+            description: "Renders.".to_owned(),
+        }],
+    })
+    .value();
+    let leaf = Description::Leaf(Box::new(leaf())).value();
+    let added = json!(1);
+
+    let mut later = Vec::new();
+    for pointer in ["", "/tree", "/tree/leaves/0", "/tree/options/0"] {
+        let mut described = tree.clone();
+        let object = described
+            .pointer_mut(pointer)
+            .unwrap()
+            .as_object_mut()
+            .unwrap();
+        object.insert("added_later".to_owned(), added.clone());
+        later.push(described);
+    }
+    for pointer in ["", "/leaf", "/leaf/errors/0"] {
+        let mut described = leaf.clone();
+        let object = described
+            .pointer_mut(pointer)
+            .unwrap()
+            .as_object_mut()
+            .unwrap();
+        object.insert("added_later".to_owned(), added.clone());
+        later.push(described);
+    }
+
+    assert_eq!(later.len(), 7);
+    for described in later {
+        assert!(meets_the_schema(&described), "{described}");
+    }
+}
+
 /// The three effects are spelt `read`, `write` and `destructive`.
 ///
 /// Scenario: every effect is asked for its name.

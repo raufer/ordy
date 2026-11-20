@@ -84,39 +84,77 @@ next_actions: none
     );
 }
 
-/// The rendering sends a terminal no control character: each is written as its escape.
+/// The rendering writes as an escape every character that the line escapes, and every control character.
 ///
-/// Scenario: a refusal echoes a name that holds an escape sequence that clears a screen, a line feed, a tab, a delete and a bidirectional override.
+/// Scenario: a refusal echoes, one at a time, a name that holds each character from U+0000 to U+2100, which is every character that section 8 of the page names and many that it does not; each output is rendered, and written as its line.
 ///
 /// Expected behavior:
-/// - the name is rendered with each of those characters as `\u` and four hexadecimal digits;
-/// - the only control characters of the whole rendering are the line feeds that end its lines.
+/// - a character that the line does not carry raw is rendered as `\u` and its four lower-case hexadecimal digits;
+/// - so is each single character and each end of each range that the page names: U+007F, U+009F, U+061C, U+200E, U+200F, U+2028, U+2029, U+202A, U+202E, U+2066 and U+2069;
+/// - those are 79 characters: the 32 from U+0000 to U+001F, the 33 from U+007F to U+009F, and the 14 others that the page names;
+/// - every other character is rendered as it is, a quotation mark and a backslash among them;
+/// - the only control characters of a rendering are the line feeds that end its lines.
 #[test]
-fn the_rendering_sends_a_terminal_no_control_character() {
-    let name = "x\u{1b}[2J\n\t\u{7f}\u{202e}y";
+fn the_rendering_writes_as_an_escape_every_character_that_the_line_escapes() {
+    let named = [
+        0x7f, 0x9f, 0x61c, 0x200e, 0x200f, 0x2028, 0x2029, 0x202a, 0x202e, 0x2066, 0x2069,
+    ];
+    let mut escaped = Vec::new();
+
+    for code in 0..=0x2100_u32 {
+        let character = char::from_u32(code).unwrap();
+        let output = Output::new(
+            "importa describe",
+            Outcome::Refusal {
+                args: None,
+                refusal: Refusal::unknown_name(&format!("a{character}b")),
+            },
+            Vec::new(),
+        );
+
+        let rendering = render(&output);
+
+        let shown = if output.line().contains(character) {
+            format!("    name: a{character}b\n")
+        } else {
+            escaped.push(code);
+            format!("    name: a\\u{code:04x}b\n")
+        };
+        assert!(rendering.contains(&shown), "U+{code:04X}: {rendering}");
+        let lines = rendering.lines().count();
+        let controls = rendering.chars().filter(|c| c.is_control()).count();
+        assert_eq!(controls, lines, "U+{code:04X}");
+    }
+
+    for code in named {
+        assert!(escaped.contains(&code), "U+{code:04X}");
+    }
+    assert_eq!(escaped.len(), 32 + 33 + 14);
+}
+
+/// A key is rendered as a text is: a character that the line escapes is written as its escape.
+///
+/// Scenario: a result whose one argument has a key that holds an escape character and a bidirectional override is rendered.
+///
+/// Expected behavior:
+/// - the key is rendered with each of the two characters as `\u` and four hexadecimal digits;
+/// - neither character stands raw in the rendering.
+#[test]
+fn a_key_is_rendered_as_a_text_is() {
+    let mut args = Map::new();
+    args.insert("k\u{1b}\u{202e}".to_owned(), json!(1));
     let output = Output::new(
         "importa describe",
-        Outcome::Refusal {
-            args: None,
-            refusal: Refusal::unknown_name(name),
+        Outcome::Result {
+            args,
+            result: json!(null),
         },
         Vec::new(),
     );
 
     let rendering = render(&output);
 
-    let expected = [
-        "    name: x",
-        "u001b[2J",
-        "u000a",
-        "u0009",
-        "u007f",
-        "u202ey\n",
-    ]
-    .join("\\");
+    let expected = ["  k", "u001b", "u202e: 1\n"].join("\\");
     assert!(rendering.contains(&expected), "{rendering}");
-    let lines = rendering.lines().count();
-    let controls = rendering.chars().filter(|c| c.is_control()).count();
-    assert_eq!(controls, lines);
-    assert!(!rendering.contains('\u{202e}'));
+    assert!(!rendering.contains(['\u{1b}', '\u{202e}']));
 }

@@ -15,7 +15,8 @@ use xtask::finding::Exit;
 use crate::fake::{Answer, Fake, exits, heads, run};
 
 /// The command line whose answer a case of the dependencies' policy records.
-const DENY: &str = "cargo deny --offline --format json check licenses bans sources";
+const DENY: &str =
+    "cargo deny --offline --format json --config deny.toml check licenses bans sources";
 
 /// Returns the fake machine of a recorded case, and what `verify --fast`
 /// printed in it. A case is a comment that says what it is, then sections,

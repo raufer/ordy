@@ -242,7 +242,125 @@ fn folder(entry: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Place, folder, members};
+    use super::{Place, folder, locate, members};
+    use crate::map::read::read;
+    use crate::map::workspace::Member;
+
+    /// A member named `name` in `folder`, with no dependency.
+    fn member(name: &str, folder: &str) -> Member {
+        Member {
+            name: name.to_owned(),
+            word: crate::map::workspace::word(name).to_owned(),
+            folder: folder.to_owned(),
+            manifest: format!("{folder}/Cargo.toml"),
+            dependencies: Vec::new(),
+            examples_and_benches: Vec::new(),
+        }
+    }
+
+    /// A folder of the map's form gives a crate its place, and any other folder gives it none.
+    ///
+    /// Scenario: by the tree's own map, a crate named for its folder is placed in turn in a row's folder, in the row that is one crate, in a layer of each context, in a listed tool's folder; and then in the row's own folder where the row holds crates, under the row that is one crate, in a context with no layer, in a layer of no context, in a context's folder of no layer, one folder too deep in a row, in the contexts' row itself, in an unlisted tool's folder, under a tool, and outside both `crates/` and `tools/`.
+    ///
+    /// Expected behavior:
+    /// - the first five each get the place their folder states, and no finding;
+    /// - each of the others gets no place, and one `MAP-002` finding on the first line of its manifest.
+    #[test]
+    fn a_folder_of_the_map_s_form_gives_a_place_and_any_other_gives_none() {
+        let table =
+            read(include_str!("../../../../crates/map.toml")).expect("the tree's map reads");
+        let layer = |context: &str, layer: &str| Place::Layer {
+            context: context.to_owned(),
+            layer: layer.to_owned(),
+        };
+        let placed = [
+            (
+                "importa-cli",
+                "crates/faces/cli",
+                Place::Row("faces".to_owned()),
+            ),
+            (
+                "importa-formats",
+                "crates/formats",
+                Place::Row("formats".to_owned()),
+            ),
+            (
+                "importa-graph",
+                "crates/contexts/engine/domain/graph",
+                layer("engine", "domain"),
+            ),
+            (
+                "importa-transcripts",
+                "crates/contexts/session/infrastructure/transcripts",
+                layer("session", "infrastructure"),
+            ),
+            ("replay", "tools/replay", Place::Tool("replay".to_owned())),
+        ];
+        for (name, folder, place) in placed {
+            assert_eq!(
+                locate(&table, &member(name, folder)),
+                (Some(place), None),
+                "{folder}"
+            );
+        }
+
+        let nowhere = [
+            ("importa-utils", "crates/utils"),
+            ("importa-output", "crates/formats/output"),
+            ("importa-store", "crates/contexts/engine/store"),
+            ("importa-ledger", "crates/contexts/billing/domain/ledger"),
+            ("importa-http", "crates/contexts/engine/api/http"),
+            ("importa-deep", "crates/hosts/programs/deep"),
+            ("importa-deeper", "crates/hosts/a/b/deeper"),
+            ("importa-contexts", "crates/contexts"),
+            ("importa-engine", "crates/contexts/engine"),
+            ("helper", "tools/helper"),
+            ("inner", "tools/replay/inner"),
+            ("importa-stray", "stray"),
+        ];
+        for (name, folder) in nowhere {
+            let (place, finding) = locate(&table, &member(name, folder));
+            assert_eq!(place, None, "{folder}");
+            assert_eq!(
+                finding.map(|finding| (finding.lint, finding.path, finding.line)),
+                Some(("MAP-002".to_owned(), format!("{folder}/Cargo.toml"), 1)),
+                "{folder}"
+            );
+        }
+    }
+
+    /// A crate keeps its place when its name is not its folder's, and the finding says the name it is due.
+    ///
+    /// Scenario: by the tree's own map, `importa-path` sits in `crates/utils/paths`, the program's crate in `crates/hosts/importa` is named `importa-importa`, and a tool in `tools/replay` is named `importa-replay`; then each is given the name its folder states.
+    ///
+    /// Expected behavior:
+    /// - each misnamed crate keeps its place and earns one `MAP-002` finding, whose fix names `importa-paths`, `importa` alone for the program, and `replay` for the tool;
+    /// - under the due name, none earns a finding.
+    #[test]
+    fn a_crate_is_named_for_its_folder_the_program_and_a_tool_by_the_folder_s_name_alone() {
+        let table =
+            read(include_str!("../../../../crates/map.toml")).expect("the tree's map reads");
+        let cases = [
+            ("importa-path", "crates/utils/paths", "importa-paths"),
+            ("importa-importa", "crates/hosts/importa", "importa"),
+            ("importa-replay", "tools/replay", "replay"),
+        ];
+        for (wrong, folder, due) in cases {
+            let (place, finding) = locate(&table, &member(wrong, folder));
+            assert!(place.is_some(), "{folder}");
+            let finding = finding.expect("a misnamed crate is a finding");
+            assert_eq!(finding.lint, "MAP-002");
+            assert!(
+                finding
+                    .fix
+                    .starts_with(&format!("Set `name` to `{due}` in this manifest,")),
+                "{}",
+                finding.fix
+            );
+
+            assert_eq!(locate(&table, &member(due, folder)).1, None, "{folder}");
+        }
+    }
 
     /// A place is shown as a reader names it.
     ///

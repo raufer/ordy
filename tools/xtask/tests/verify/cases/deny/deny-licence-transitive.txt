@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A stand-in workspace, recorded from a real run: what cargo printed in it, what
+# `cargo xtask verify --fast` printed there, and its manifests.
+=== cargo metadata --format-version 1 --no-deps
+{"packages":[{"name":"importa-paths","manifest_path":"/r/crates/utils/paths/Cargo.toml","dependencies":[{"name":"proc-macro2","kind":null,"rename":null}],"targets":[{"name":"importa_paths","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+=== verify --fast
+[rejected] crates/utils/paths/Cargo.toml:16: `unicode-ident` 1.0.27 fails `deny.toml`: failed to satisfy license requirements: `Unicode-3.0` (rejected: license is not explicitly allowed). — fix: Depend on a crate whose licence `deny.toml` allows. A licence enters `[licenses] allow` only when it is permissive, in the change that brings in a crate that carries it.
+=== cargo deny --offline --format json check licenses bans sources: exit 4
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":50,"line":42,"message":"unmatched wrapper","span":"importa-parse-ruff"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":47,"line":43,"message":"unmatched wrapper","span":"importa-parse-ruff"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":69,"line":43,"message":"unmatched wrapper","span":"ruff_python_parser"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":35,"line":45,"message":"unmatched wrapper","span":"importa-tree-git"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":36,"line":46,"message":"unmatched wrapper","span":"importa-tree-git"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":39,"line":48,"message":"unmatched wrapper","span":"importa-cache-disk"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":36,"line":51,"message":"unmatched wrapper","span":"importa-python"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":54,"line":51,"message":"unmatched wrapper","span":"importa-pymodule"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"rejected","graphs":[{"Krate":{"name":"unicode-ident","version":"1.0.27"},"parents":[{"Krate":{"name":"proc-macro2","version":"1.0.107"},"parents":[{"Krate":{"name":"importa-paths","version":"0.1.0"}}]}]}],"labels":[{"column":12,"line":36,"message":"","span":"(MIT OR Apache-2.0) AND Unicode-3.0"},{"column":36,"line":36,"message":"rejected: license is not explicitly allowed","span":"Unicode-3.0"}],"message":"failed to satisfy license requirements","notes":["Unicode-3.0 - Unicode License v3:","  - OSI approved"],"severity":"error"},"type":"diagnostic"}
+{"fields":{"bans":{"errors":0,"helps":0,"notes":0,"warnings":8},"licenses":{"errors":1,"helps":14,"notes":0,"warnings":0},"sources":{"errors":0,"helps":0,"notes":0,"warnings":0}},"type":"summary"}
+=== Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Rust workspace. A crate's folder under crates/ is its place, its row
+# first: `hosts` holds the programs. `members` names every crate. A member
+# outside crates/ is one of the repository's own tools: it stands outside the
+# rows, depends on nothing of the workspace and states `publish = false`.
+[workspace]
+resolver = "3"
+members = [
+    "crates/utils/paths",
+    "tools/xtask",
+]
+
+# Every crate inherits these. `version` is the one version of the workspace:
+# every crate is released at it, together.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/reveal-hub/importa"
+
+# The workspace's lints, set once. A crate inherits them with
+# `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
+# crate which forgets fails (`cargo::missing_lints_inheritance`). Every lint is
+# denied, so that `cargo clippy` alone gives the verdict that `verify` gives.
+# A suppression is `#[expect(lint, reason = "…")]`, in place, and nothing else.
+# The thresholds and the disallowed methods are in `clippy.toml`. Each lint
+# named below has a case that must fail among the tests of `tools/xtask`.
+[workspace.lints.rust]
+# `unsafe` is denied and not forbidden: a crate that must map a file lifts the
+# lint in place, with its reason, and `forbid` cannot be lifted.
+unsafe_code = "deny"
+missing_docs = "deny"
+# An `expect` that no longer fires fails.
+unfulfilled_lint_expectations = "deny"
+# A crate publishes what its root names, and nothing is `pub` beside it.
+unreachable_pub = "deny"
+
+[workspace.lints.clippy]
+# The group sits below the single lints, so that a single lint overrides it.
+pedantic = { level = "deny", priority = -1 }
+# A suppression names its lint and its reason, and `allow` is refused.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# A closed sum is matched in full.
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+# No panic outside tests; `clippy.toml` admits them in tests.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+# A function holds 80 lines, and takes no positional boolean; the thresholds
+# are in `clippy.toml`.
+too_many_lines = "deny"
+fn_params_excessive_bools = "deny"
+# The clock and sleep are parameters, and only the one output is written;
+# `clippy.toml` lists the methods.
+disallowed_methods = "deny"
+# OUT-001: nothing prints but the one output, and only `main` ends the process.
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+exit = "deny"
+# No answer depends on order: a hash container is never iterated.
+iter_over_hash_type = "deny"
+# Where `unsafe` is lifted, each block states why it is sound and holds one
+# operation.
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+# A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.
+clone_on_ref_ptr = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+bare_urls = "deny"
+redundant_explicit_links = "deny"
+missing_crate_level_docs = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+=== crates/utils/paths/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-paths"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+proc-macro2 = "1.0.100"

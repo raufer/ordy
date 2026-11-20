@@ -102,6 +102,9 @@ pub struct Crate {
     pub alone: bool,
     /// The crates it may depend on beyond what its layer gives it.
     pub may_also_depend_on: Vec<String>,
+    /// The crates that alone may depend on it; empty when its place decides
+    /// (MAP-001, and MAP-003 for a face).
+    pub depended_on_only_by: Vec<String>,
     /// The places whose tests alone may depend on it (MAP-007).
     pub tests_of: Vec<Within>,
 }

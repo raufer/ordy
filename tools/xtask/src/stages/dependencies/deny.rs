@@ -271,10 +271,7 @@ fn message(diagnostic: &Diagnostic) -> String {
             "`{name}` {version} fails `{POLICY}`: {}{details}",
             diagnostic.message
         ),
-        (None, _) => format!(
-            "cargo-deny reports of `{POLICY}`: {}{details}",
-            diagnostic.message
-        ),
+        (None, _) => format!("`{POLICY}` is not met: {}{details}", diagnostic.message),
     }
 }
 

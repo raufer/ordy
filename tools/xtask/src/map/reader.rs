@@ -193,7 +193,15 @@ impl Reader<'_> {
 
     /// A crate's own section.
     fn own(&mut self, entry: Entry<'_>) -> Option<Crate> {
-        let keys = self.keys(entry, &["depends_on", "may_also_depend_on", "tests_of"])?;
+        let keys = self.keys(
+            entry,
+            &[
+                "depends_on",
+                "may_also_depend_on",
+                "depended_on_only_by",
+                "tests_of",
+            ],
+        )?;
         let alone = self.stated(keys, "depends_on", ALONE)?;
         let at = keys.get("tests_of").map_or(0, |value| value.span().start);
         let mut tests_of = Vec::new();
@@ -218,6 +226,7 @@ impl Reader<'_> {
             name: entry.0.get_ref().to_string(),
             alone,
             may_also_depend_on: self.optional_list(keys, "may_also_depend_on"),
+            depended_on_only_by: self.optional_list(keys, "depended_on_only_by"),
             tests_of,
         })
     }

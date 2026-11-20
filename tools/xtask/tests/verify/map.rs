@@ -3,11 +3,12 @@
 //! and one clean stand-in that holds every exception and must pass. Each case
 //! under `cases/map/` holds what cargo printed in that workspace, what
 //! `verify --fast` printed there, and its manifests; the fake machine answers
-//! with them, and the run must print what the real one printed.
+//! with them, and the run must print what the real one printed. What the
+//! stage does around the judgments is in `map_stage.rs`.
 
 use xtask::finding::Exit;
 
-use crate::fake::{Answer, Fake, MAP, ROOT_MANIFEST, exits, heads, run, tool_lines};
+use crate::fake::{Answer, Fake, exits, heads, run};
 
 /// The command line whose answer a case of the dependencies' policy records.
 const DENY: &str = "cargo deny --offline --format json check licenses bans sources";
@@ -69,11 +70,11 @@ fn manifest<'c>(case: &'c str, path: &str) -> Vec<&'c str> {
 
 /// MAP-001: a crate depends only on what its row, its layer and the map of contexts give it.
 ///
-/// Scenario: a stand-in workspace where `graph` depends on `facts`, on `run` and on `rules`; `rules` on `impact`; `run` on the face `cli` and on the session's `session`; `compat` on `run`; `session` on the engine's `ports`; and `ports`, in its tests, on `compat`. Each dependency sits from line 16 of its manifest, in the order given.
+/// Scenario: a stand-in workspace where `graph` depends on `facts`, on `run` and on `rules`; `rules` on `impact`; `run` on the face `cli` and on the session's `session`; `compat` on `run`; `session` on the engine's `ports`; the session's `transcripts` on the engine's `run`; the face `cli` on `fold`; and `ports`, in its tests, on `run`. Each dependency sits from line 16 of its manifest, in the order given.
 ///
 /// Expected behavior:
 /// - the run prints what the real run printed, and exits with findings;
-/// - every dependency but `graph` on `facts` is one `MAP-001` finding at its own line: an upward one from `graph` to `run` (line 17), `graph` on `rules` (line 18), `rules` on `impact`, the engine on a face and on the session, a crate of its own layer that the map does not name, the session's domain on a layer above it, and an upward one in tests.
+/// - every dependency but `graph` on `facts` is one `MAP-001` finding at its own line: an upward one from `graph` to `run` (line 17), `graph` on `rules` (line 18), `rules` on `impact`, the engine on a face and on the session, a crate of its own layer that the map does not name, the session's domain on a layer above it, the session on a layer of the engine that the map of contexts does not give it, a face on a row that its row's list does not hold, and an upward one in tests.
 #[test]
 fn map_001_a_crate_depends_only_on_what_its_row_its_layer_and_the_contexts_give() {
     assert_eq!(
@@ -87,6 +88,76 @@ fn map_001_a_crate_depends_only_on_what_its_row_its_layer_and_the_contexts_give(
             "[MAP-001] crates/contexts/engine/domain/rules/Cargo.toml:16",
             "[MAP-001] crates/contexts/engine/ports/ports/Cargo.toml:16",
             "[MAP-001] crates/contexts/session/domain/session/Cargo.toml:16",
+            "[MAP-001] crates/contexts/session/infrastructure/transcripts/Cargo.toml:16",
+            "[MAP-001] crates/faces/cli/Cargo.toml:16",
+        ]
+    );
+}
+
+/// MAP-001 gives, for each kind of refusal, the list that refused it.
+///
+/// Scenario: the recorded lines of the same stand-in are read for what each says after "and".
+///
+/// Expected behavior:
+/// - the engine on the session: the engine depends on nothing of another context;
+/// - the session on the engine's application: of another context the session may depend only on the engine's ports and domain;
+/// - a layer with an empty list, and a layer with a list of its own, each named with what the crate's own section adds;
+/// - a face on `mechanisms`: its row's own list;
+/// - `ports` on `run` in its tests: the same words as outside tests, with "in its tests".
+#[test]
+fn map_001_names_the_list_that_refused_each_dependency() {
+    let (_, printed) = planted(include_str!("cases/map/map-001.txt"));
+    let said = |head: &str| -> String {
+        printed
+            .iter()
+            .find_map(|line| line.strip_prefix(head))
+            .and_then(|rest| rest.split(" — fix: ").next())
+            .unwrap_or_default()
+            .to_owned()
+    };
+
+    assert_eq!(
+        said("[MAP-001] crates/contexts/engine/application/run/Cargo.toml:17: "),
+        "`run`, in layer `application` of context `engine`, depends on `session`, in layer `domain` of context `session`, and context `engine` depends on nothing of another context."
+    );
+    assert_eq!(
+        said("[MAP-001] crates/contexts/session/infrastructure/transcripts/Cargo.toml:16: "),
+        "`transcripts`, in layer `infrastructure` of context `session`, depends on `run`, in layer `application` of context `engine`, and of another context, context `session` may depend only on `engine.ports` and `engine.domain`."
+    );
+    assert_eq!(
+        said("[MAP-001] crates/contexts/engine/domain/graph/Cargo.toml:17: "),
+        "`graph`, in layer `domain` of context `engine`, depends on `run`, in layer `application` of context `engine`, and layer `domain` may depend on no other layer and on no row; `graph` may also depend on `facts`."
+    );
+    assert_eq!(
+        said("[MAP-001] crates/contexts/engine/application/run/Cargo.toml:16: "),
+        "`run`, in layer `application` of context `engine`, depends on `cli`, in row `faces`, and layer `application` may depend only on `ports`, `domain`, `formats`, `mechanisms` and `utils`; `run` may also depend on `compat`."
+    );
+    assert_eq!(
+        said("[MAP-001] crates/faces/cli/Cargo.toml:16: "),
+        "`cli`, in row `faces`, depends on `fold`, in row `mechanisms`, and row `faces` may depend only on `contexts`, `formats` and `utils`."
+    );
+    assert_eq!(
+        said("[MAP-001] crates/contexts/engine/ports/ports/Cargo.toml:16: "),
+        "`ports`, in layer `ports` of context `engine`, depends in its tests on `run`, in layer `application` of context `engine`, and layer `ports` may depend only on `domain` and `utils`."
+    );
+}
+
+/// MAP-001: the one order of the domain holds from each side.
+///
+/// Scenario: a stand-in workspace where `graph` depends on `measures` and on `impact`, `measures` on `rules`, and `impact` on `rules` and on `measures`: each a crate of the domain that the order puts after it, or beside it.
+///
+/// Expected behavior:
+/// - each of the five dependencies is one `MAP-001` finding at its own line, so `impact` on `rules` is refused as `rules` on `impact` is.
+#[test]
+fn map_001_the_domain_s_order_holds_from_each_side() {
+    assert_eq!(
+        replayed(include_str!("cases/map/map-001-order.txt")),
+        [
+            "[MAP-001] crates/contexts/engine/domain/graph/Cargo.toml:16",
+            "[MAP-001] crates/contexts/engine/domain/graph/Cargo.toml:17",
+            "[MAP-001] crates/contexts/engine/domain/impact/Cargo.toml:16",
+            "[MAP-001] crates/contexts/engine/domain/impact/Cargo.toml:17",
+            "[MAP-001] crates/contexts/engine/domain/measures/Cargo.toml:16",
         ]
     );
 }
@@ -108,7 +179,7 @@ fn map_001_says_which_crates_of_its_own_layer_the_map_names() {
 
 /// The clean stand-in gives no finding, with every exception of the map in it.
 ///
-/// Scenario: a stand-in workspace of nineteen crates, each in the folder that the map gives it: the domain in its one order, `run` on `compat`, `parse-ruff` on `fold`, the session on the engine's domain and ports, a face on `run` and `formats`, a host on everything below it, `replay` on `formats`; and in tests alone, `run` and the face `cli` on `parse-ruff`, three crates on `ports-suite`, and two on the tool `model`.
+/// Scenario: a stand-in workspace of twenty crates, each in the folder that the map gives it: the domain in its one order, `run` on `compat`, `parse-ruff` on `fold`, `recordings-files` on `formats`, the session on the engine's domain and ports, a face on `run` and `formats`, a host on everything below it, `replay` on `formats`, and a crate of each row and layer that may depend on `utils` on `paths`; and in tests alone, `run` and the face `cli` on `parse-ruff`, four crates on `ports-suite`, `ports` itself among them, and two on the tool `model`.
 ///
 /// Expected behavior:
 /// - the run prints nothing, as the real run did, and exits clean;
@@ -179,10 +250,10 @@ fn map_002_members_names_a_crate_twice_by_a_pattern_and_misses_one() {
 
 /// MAP-002: a tool depends only on what the map lists, and nothing depends on a tool outside tests.
 ///
-/// Scenario: `replay` depends on `fold`, which its list does not hold; the host depends on `replay`; and `graph` depends on `model` outside its tests.
+/// Scenario: `replay` depends on `fold`, which its list does not hold, and in its tests on `model`, which it does not hold either; the host depends on `replay`; and `graph` depends on `model` outside its tests.
 ///
 /// Expected behavior:
-/// - each is one `MAP-002` finding at line 16, where its manifest declares the dependency.
+/// - each is one `MAP-002` finding where its manifest declares the dependency: line 16, and line 19 for the tests of `replay`.
 #[test]
 fn map_002_the_tools_depend_only_on_what_the_map_lists_and_nothing_depends_on_them() {
     assert_eq!(
@@ -191,25 +262,35 @@ fn map_002_the_tools_depend_only_on_what_the_map_lists_and_nothing_depends_on_th
             "[MAP-002] crates/contexts/engine/domain/graph/Cargo.toml:16",
             "[MAP-002] crates/hosts/importa/Cargo.toml:16",
             "[MAP-002] tools/replay/Cargo.toml:16",
+            "[MAP-002] tools/replay/Cargo.toml:19",
         ]
     );
 }
 
-/// MAP-003: of a context, a face depends on a crate of its application alone.
+/// MAP-003: of a context, a face depends on a crate of its application alone, and of the engine's on `run` alone.
 ///
-/// Scenario: the face `cli` depends on the domain crate `graph` on line 16, and in its tests on `ports` on line 19.
+/// Scenario: the face `cli` depends on the domain crate `graph` on line 16, on `compat` on line 17, and in its tests on `ports` on line 20; the host depends on `compat` on line 16.
 ///
 /// Expected behavior:
-/// - each is one `MAP-003` finding at its line, in tests too.
+/// - the face's three dependencies are each one `MAP-003` finding at its line, in tests too;
+/// - the one on `compat` says that only `run` may depend on it, and how to reach it;
+/// - the host's dependency on `compat` is refused in the same words under `MAP-001`, since a host is given every layer of a context.
 #[test]
-fn map_003_a_face_never_depends_on_a_domain_crate() {
+fn map_003_a_face_never_depends_on_a_domain_crate_nor_on_compat() {
+    let case = include_str!("cases/map/map-003.txt");
+
     assert_eq!(
-        replayed(include_str!("cases/map/map-003.txt")),
+        replayed(case),
         [
             "[MAP-003] crates/faces/cli/Cargo.toml:16",
-            "[MAP-003] crates/faces/cli/Cargo.toml:19",
+            "[MAP-003] crates/faces/cli/Cargo.toml:17",
+            "[MAP-003] crates/faces/cli/Cargo.toml:20",
+            "[MAP-001] crates/hosts/importa/Cargo.toml:16",
         ]
     );
+    let (_, printed) = planted(case);
+    assert!(printed.contains(&"[MAP-003] crates/faces/cli/Cargo.toml:17: `cli`, in row `faces`, depends on `compat`, in layer `application` of context `engine`, and only `run` may depend on `compat`. — fix: Remove the dependency, and reach what `cli` needs of `compat` through `run`.".to_owned()));
+    assert!(printed.contains(&"[MAP-001] crates/hosts/importa/Cargo.toml:16: `importa`, in row `hosts`, depends on `compat`, in layer `application` of context `engine`, and only `run` may depend on `compat`. — fix: Remove the dependency, and reach what `importa` needs of `compat` through `run`.".to_owned()));
 }
 
 /// MAP-004: `facts` depends on no crate of the workspace.
@@ -275,16 +356,18 @@ fn map_007_only_a_host_depends_on_infrastructure() {
 
 /// MAP-012: `ports-suite` is only ever a test's dependency.
 ///
-/// Scenario: `run` and the host each depend on `ports-suite` outside their tests.
+/// Scenario: `run` and the host each depend on `ports-suite` outside their tests, and so does the session's domain crate, which could not depend on it in its tests either.
 ///
 /// Expected behavior:
-/// - each is one `MAP-012` finding at line 16 of its manifest, though each may depend on it in its tests.
+/// - `run` and the host are each one `MAP-012` finding at line 16 of its manifest, though each may depend on it in its tests;
+/// - the session's crate is `MAP-001`: moving the dependency to its tests would not mend it.
 #[test]
 fn map_012_a_suite_is_only_ever_a_test_s_dependency() {
     assert_eq!(
         replayed(include_str!("cases/map/map-012.txt")),
         [
             "[MAP-012] crates/contexts/engine/application/run/Cargo.toml:16",
+            "[MAP-001] crates/contexts/session/domain/session/Cargo.toml:16",
             "[MAP-012] crates/hosts/importa/Cargo.toml:16",
         ]
     );
@@ -310,125 +393,4 @@ fn a_renamed_dependency_is_found_at_its_own_key() {
             &"graph = { path = \"../../contexts/engine/domain/graph\", package = \"importa-graph\" }"
         )
     );
-}
-
-/// The tree's own map holds the tree's own crates.
-///
-/// Scenario: `verify --fast` runs on the clean machine, which holds the tree's map and root manifest and describes the tool alone.
-///
-/// Expected behavior:
-/// - it exits clean;
-/// - the note of `map` says that it ran and found nothing.
-#[test]
-fn the_tree_s_own_map_holds_its_own_crates() {
-    let run = run("verify --fast", &Fake::clean());
-
-    assert_eq!(run.exit, Exit::Clean);
-    assert!(
-        run.err
-            .iter()
-            .any(|line| line.starts_with("note: `map` ran in ")
-                && line.ends_with("with 0 finding(s) and 0 failed tool(s)."))
-    );
-}
-
-/// A map that cannot be judged by is a finding, and no crate is judged by it.
-///
-/// Scenario: the stand-in of `MAP-001`, which earns eight findings, is judged by a map in which `mechanisms`, on line 42, may depend on `faces`, a row above it.
-///
-/// Expected behavior:
-/// - the one finding is `[map]` at line 42, with its fix;
-/// - none of the eight findings is printed.
-#[test]
-fn a_map_that_cannot_be_judged_by_is_a_finding_and_no_crate_is_judged() {
-    let map = MAP.1.replace(
-        "says = \"Closed formal machinery that knows no word of importa.\"\nholds = \"crates\"\nmay_depend_on = []",
-        "says = \"Closed formal machinery that knows no word of importa.\"\nholds = \"crates\"\nmay_depend_on = [\"faces\"]",
-    );
-    let (fake, _) = planted(include_str!("cases/map/map-001.txt"));
-    let fake = fake.with_file(MAP.0, &map);
-
-    let run = run("verify --fast", &fake);
-
-    assert_eq!(run.exit, Exit::Findings);
-    assert_eq!(
-        run.out,
-        [
-            "[map] crates/map.toml:42: `mechanisms` may depend on `faces`, a row above it, and dependencies run downward. — fix: Remove `faces` from `may_depend_on` of `mechanisms`."
-        ]
-    );
-}
-
-/// A missing map is a finding.
-///
-/// Scenario: the clean machine loses `crates/map.toml`.
-///
-/// Expected behavior:
-/// - `verify --fast` exits with one `[map]` finding on line 1, that the map cannot be read, with the system's reason and the fix.
-#[test]
-fn a_missing_map_is_a_finding() {
-    let mut fake = Fake::clean();
-    fake.files.retain(|(path, _)| path.to_str() != Some(MAP.0));
-
-    let run = run("verify --fast", &fake);
-
-    assert_eq!(run.exit, Exit::Findings);
-    assert_eq!(
-        run.out,
-        [
-            "[map] crates/map.toml:1: The map cannot be read: No such file or directory. — fix: Restore `crates/map.toml`, which says what each row, context and layer may depend on."
-        ]
-    );
-}
-
-/// A root manifest that cannot be read is the tool's own failure, and no finding.
-///
-/// Scenario: the clean machine loses the root `Cargo.toml`.
-///
-/// Expected behavior:
-/// - `verify --fast` exits 2, with no finding;
-/// - its one failed tool is `xtask`, with the system's reason and the fix.
-#[test]
-fn a_root_manifest_that_cannot_be_read_is_the_tool_s_failure() {
-    let mut fake = Fake::clean();
-    fake.files
-        .retain(|(path, _)| path.to_str() != Some(ROOT_MANIFEST.0));
-
-    let run = run("verify --fast", &fake);
-
-    assert_eq!(run.exit, Exit::ToolFailed);
-    assert_eq!(
-        tool_lines(&run.err),
-        [
-            "tool `xtask` failed: The root `Cargo.toml` cannot be read: No such file or directory. — fix: Make the root `Cargo.toml` readable TOML, and run `cargo xtask verify` again."
-        ]
-    );
-}
-
-/// A change to a manifest or to the map runs the lint, and any other change does not.
-///
-/// Scenario: in git, the one changed path is first `crates/map.toml`, and then `tools/AGENTS.md`.
-///
-/// Expected behavior:
-/// - both runs exit clean;
-/// - for the map, the lint asks cargo for the members, after the one description that every run reads: two in all;
-/// - for the hub, it asks nothing more, and its note says what the change does not touch.
-#[test]
-fn a_change_to_a_manifest_or_the_map_runs_the_lint_and_any_other_does_not() {
-    let fake = Fake::clean().in_git("M\0crates/map.toml\0", "");
-
-    let watched = run("verify --fast", &fake);
-
-    assert_eq!(watched.exit, Exit::Clean);
-    assert_eq!(fake.lines("cargo metadata").len(), 2);
-
-    let fake = Fake::clean().in_git("M\0tools/AGENTS.md\0", "");
-
-    let unwatched = run("verify --fast", &fake);
-
-    assert_eq!(unwatched.exit, Exit::Clean);
-    assert_eq!(fake.lines("cargo metadata").len(), 1);
-    assert!(unwatched.err.contains(
-        &"note: `map` did not run. The change touches no `Cargo.toml`, not `crates/map.toml`, and no example or bench.".to_owned()
-    ));
 }

@@ -2,9 +2,10 @@
 # A stand-in workspace, recorded from a real run: what cargo printed in it, what
 # `cargo xtask verify --fast` printed there, and its manifests.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-run","manifest_path":"/r/crates/contexts/engine/application/run/Cargo.toml","dependencies":[{"name":"importa-ports-suite","kind":null,"rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite"}],"targets":[{"name":"importa_run","kind":["lib"]}]},{"name":"importa-ports-suite","manifest_path":"/r/crates/contexts/engine/ports/ports-suite/Cargo.toml","dependencies":[{"name":"importa-ports","kind":null,"rename":"ports","path":"/r/crates/contexts/engine/ports/ports"}],"targets":[{"name":"importa_ports_suite","kind":["lib"]}]},{"name":"importa-ports","manifest_path":"/r/crates/contexts/engine/ports/ports/Cargo.toml","dependencies":[],"targets":[{"name":"importa_ports","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-ports-suite","kind":null,"rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite"}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"importa-run","manifest_path":"/r/crates/contexts/engine/application/run/Cargo.toml","dependencies":[{"name":"importa-ports-suite","kind":null,"rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite"}],"targets":[{"name":"importa_run","kind":["lib"]}]},{"name":"importa-ports-suite","manifest_path":"/r/crates/contexts/engine/ports/ports-suite/Cargo.toml","dependencies":[{"name":"importa-ports","kind":null,"rename":"ports","path":"/r/crates/contexts/engine/ports/ports"}],"targets":[{"name":"importa_ports_suite","kind":["lib"]}]},{"name":"importa-ports","manifest_path":"/r/crates/contexts/engine/ports/ports/Cargo.toml","dependencies":[],"targets":[{"name":"importa_ports","kind":["lib"]}]},{"name":"importa-session","manifest_path":"/r/crates/contexts/session/domain/session/Cargo.toml","dependencies":[{"name":"importa-ports-suite","kind":null,"rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite"}],"targets":[{"name":"importa_session","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-ports-suite","kind":null,"rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite"}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [MAP-012] crates/contexts/engine/application/run/Cargo.toml:16: `run` depends on `ports-suite`, a suite by its name, and a suite is only ever a test's dependency. — fix: Move `ports-suite` from `[dependencies]` to `[dev-dependencies]`.
+[MAP-001] crates/contexts/session/domain/session/Cargo.toml:16: `session`, in layer `domain` of context `session`, depends on `ports-suite`, in layer `ports` of context `engine`, and layer `domain` may depend on no other layer and on no row. — fix: Remove the dependency, or move what `session` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.
 [MAP-012] crates/hosts/importa/Cargo.toml:16: `importa` depends on `ports-suite`, a suite by its name, and a suite is only ever a test's dependency. — fix: Move `ports-suite` from `[dependencies]` to `[dev-dependencies]`.
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
@@ -18,6 +19,7 @@ members = [
     "crates/contexts/engine/application/run",
     "crates/contexts/engine/ports/ports",
     "crates/contexts/engine/ports/ports-suite",
+    "crates/contexts/session/domain/session",
     "crates/hosts/importa",
     "tools/xtask",
 ]
@@ -144,6 +146,23 @@ workspace = true
 
 [dependencies]
 ports = { path = "../ports", package = "importa-ports" }
+=== crates/contexts/session/domain/session/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-session"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+ports-suite = { path = "../../../engine/ports/ports-suite", package = "importa-ports-suite" }
 === crates/hosts/importa/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]

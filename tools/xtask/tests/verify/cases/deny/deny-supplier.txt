@@ -2,12 +2,14 @@
 # A stand-in workspace, recorded from a real run: what cargo printed in it, what
 # `cargo xtask verify --fast` printed there, and its manifests.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-run","manifest_path":"/r/crates/contexts/engine/application/run/Cargo.toml","dependencies":[{"name":"memmap2","kind":null,"rename":null}],"targets":[{"name":"importa_run","kind":["lib"]}]},{"name":"importa-cache-disk","manifest_path":"/r/crates/contexts/engine/infrastructure/cache-disk/Cargo.toml","dependencies":[{"name":"memmap2","kind":null,"rename":null}],"targets":[{"name":"importa_cache_disk","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"importa-run","manifest_path":"/r/crates/contexts/engine/application/run/Cargo.toml","dependencies":[{"name":"memmap2","kind":null,"rename":null}],"targets":[{"name":"importa_run","kind":["lib"]}]},{"name":"importa-cache-disk","manifest_path":"/r/crates/contexts/engine/infrastructure/cache-disk/Cargo.toml","dependencies":[{"name":"memmap2","kind":null,"rename":null}],"targets":[{"name":"importa_cache_disk","kind":["lib"]}]},{"name":"importa-ports","manifest_path":"/r/crates/contexts/engine/ports/ports/Cargo.toml","dependencies":[{"name":"memmap2","kind":"dev","rename":null}],"targets":[{"name":"importa_ports","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [MAP-006] crates/contexts/engine/application/run/Cargo.toml:16: `run` depends on the supplier's crate `memmap2`, and a supplier's crate enters through its wrapper alone, the one crate that `deny.toml` names for it. `deny.toml` gives its reason: MAP-006: a file mapped into memory. — fix: Remove this dependency, and reach `memmap2` through its wrapper, the crate that `deny.toml` names for it.
+[MAP-006] crates/contexts/engine/ports/ports/Cargo.toml:16: `ports` depends on the supplier's crate `memmap2`, and a supplier's crate enters through its wrapper alone, the one crate that `deny.toml` names for it. `deny.toml` gives its reason: MAP-006: a file mapped into memory. — fix: Remove this dependency, and reach `memmap2` through its wrapper, the crate that `deny.toml` names for it.
 === cargo deny --offline --format json check licenses bans sources: exit 2
-{"fields":{"code":"unmatched-wrapper","graphs":[{"Krate":{"name":"memmap2","version":"0.9.12"},"parents":[{"Krate":{"name":"importa-cache-disk","version":"0.1.0"}},{"Krate":{"name":"importa-run","version":"0.1.0"}}]}],"labels":[{"column":16,"line":48,"message":"banned here","span":"memmap2"},{"column":71,"line":48,"message":"reason","span":"MAP-006: a file mapped into memory"}],"message":"direct parent 'importa-run = 0.1.0' of banned crate 'memmap2 = 0.9.12' was not marked as a wrapper","severity":"warning"},"type":"diagnostic"}
-{"fields":{"code":"banned","graphs":[{"Krate":{"name":"memmap2","version":"0.9.12"},"parents":[{"Krate":{"name":"importa-cache-disk","version":"0.1.0"}},{"Krate":{"name":"importa-run","version":"0.1.0"}}]}],"labels":[{"column":16,"line":48,"message":"banned here","span":"memmap2"},{"column":71,"line":48,"message":"reason","span":"MAP-006: a file mapped into memory"}],"message":"crate 'memmap2 = 0.9.12' is explicitly banned","severity":"error"},"type":"diagnostic"}
+{"fields":{"code":"unmatched-wrapper","graphs":[{"Krate":{"name":"memmap2","version":"0.9.12"},"parents":[{"Krate":{"name":"importa-cache-disk","version":"0.1.0"}},{"Krate":{"kind":"dev","name":"importa-ports","version":"0.1.0"}},{"Krate":{"name":"importa-run","version":"0.1.0"}}]}],"labels":[{"column":16,"line":48,"message":"banned here","span":"memmap2"},{"column":71,"line":48,"message":"reason","span":"MAP-006: a file mapped into memory"}],"message":"direct parent 'importa-run = 0.1.0' of banned crate 'memmap2 = 0.9.12' was not marked as a wrapper","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unmatched-wrapper","graphs":[{"Krate":{"name":"memmap2","version":"0.9.12"},"parents":[{"Krate":{"name":"importa-cache-disk","version":"0.1.0"}},{"Krate":{"kind":"dev","name":"importa-ports","version":"0.1.0"}},{"Krate":{"name":"importa-run","version":"0.1.0"}}]}],"labels":[{"column":16,"line":48,"message":"banned here","span":"memmap2"},{"column":71,"line":48,"message":"reason","span":"MAP-006: a file mapped into memory"}],"message":"direct parent 'importa-ports = 0.1.0' of banned crate 'memmap2 = 0.9.12' was not marked as a wrapper","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"banned","graphs":[{"Krate":{"name":"memmap2","version":"0.9.12"},"parents":[{"Krate":{"name":"importa-cache-disk","version":"0.1.0"}},{"Krate":{"kind":"dev","name":"importa-ports","version":"0.1.0"}},{"Krate":{"name":"importa-run","version":"0.1.0"}}]}],"labels":[{"column":16,"line":48,"message":"banned here","span":"memmap2"},{"column":71,"line":48,"message":"reason","span":"MAP-006: a file mapped into memory"}],"message":"crate 'memmap2 = 0.9.12' is explicitly banned","severity":"error"},"type":"diagnostic"}
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":50,"line":42,"message":"unmatched wrapper","span":"importa-parse-ruff"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":47,"line":43,"message":"unmatched wrapper","span":"importa-parse-ruff"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":69,"line":43,"message":"unmatched wrapper","span":"ruff_python_parser"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
@@ -15,7 +17,7 @@
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":36,"line":46,"message":"unmatched wrapper","span":"importa-tree-git"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":36,"line":51,"message":"unmatched wrapper","span":"importa-python"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":54,"line":51,"message":"unmatched wrapper","span":"importa-pymodule"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
-{"fields":{"bans":{"errors":1,"helps":0,"notes":1,"warnings":8},"licenses":{"errors":0,"helps":16,"notes":0,"warnings":0},"sources":{"errors":0,"helps":0,"notes":0,"warnings":0}},"type":"summary"}
+{"fields":{"bans":{"errors":1,"helps":0,"notes":1,"warnings":9},"licenses":{"errors":0,"helps":17,"notes":0,"warnings":0},"sources":{"errors":0,"helps":0,"notes":0,"warnings":0}},"type":"summary"}
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row
@@ -27,6 +29,7 @@ resolver = "3"
 members = [
     "crates/contexts/engine/application/run",
     "crates/contexts/engine/infrastructure/cache-disk",
+    "crates/contexts/engine/ports/ports",
     "tools/xtask",
 ]
 
@@ -137,4 +140,21 @@ publish = false
 workspace = true
 
 [dependencies]
+memmap2 = "0.9.12"
+=== crates/contexts/engine/ports/ports/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-ports"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dev-dependencies]
 memmap2 = "0.9.12"

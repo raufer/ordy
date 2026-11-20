@@ -12,10 +12,13 @@
 //! 4. `MAP-007`: a crate outside a host depends on a layer that hosts alone
 //!    depend on, save the one exception in tests.
 //! 5. `MAP-003`: a crate depends on a layer of a context that its row does
-//!    not reach.
-//! 6. `MAP-012`: a crate depends on a suite outside its tests, where the same
+//!    not reach; or, from such a row, on a crate that names the crates that
+//!    alone may depend on it, and is not one of them.
+//! 6. `MAP-001`: any other crate depends on a crate that names the crates
+//!    that alone may depend on it, and is not one of them.
+//! 7. `MAP-012`: a crate depends on a suite outside its tests, where the same
 //!    dependency would pass in its tests.
-//! 7. `MAP-001`: a crate depends on what its row, its layer and its own
+//! 8. `MAP-001`: a crate depends on what its row, its layer and its own
 //!    section do not give it.
 //!
 //! A dependency for tests is judged as a normal one, with three additions: a
@@ -24,7 +27,7 @@
 //! suite is a crate of a layer with `test_suffixes`, named with one of them.
 
 use crate::map::broken::{Broken, verb};
-use crate::map::gives::{allowed, refused, test_crate};
+use crate::map::gives::{self, allowed, refused, test_crate};
 use crate::map::place::{self, Place, Placed};
 use crate::map::table::{DependedOn, Table, Within, joined};
 use crate::map::workspace::{Dependency, Section};
@@ -71,7 +74,7 @@ pub fn judge(
             Verdict::Breaks(broken) => return Some(broken),
         }
     }
-    if let Some(broken) = past(table, from, to, verb) {
+    if let Some(broken) = past(table, from, to, verb).or_else(|| only_by(table, from, to, verb)) {
         return Some(broken);
     }
     if dependency.section != Section::Tests
@@ -266,6 +269,36 @@ fn of(table: &Table, within: &Within) -> String {
     }
 }
 
+/// `MAP-003` or `MAP-001` for a dependency on a crate that names the crates
+/// that alone may depend on it: `MAP-003` from a row that reaches only some
+/// layers of a context, since it reaches past the crate it was given, and
+/// `MAP-001` from any other place.
+fn only_by(table: &Table, from: &Placed<'_>, to: &Placed<'_>, verb: &str) -> Option<Broken> {
+    let (a, b) = (&from.member.word, &to.member.word);
+    let only = &table.own(b)?.depended_on_only_by;
+    if only.is_empty() || only.contains(a) {
+        return None;
+    }
+    let narrowed = from
+        .place
+        .row(table)
+        .and_then(|row| table.row(row))
+        .is_some_and(|(_, found)| !found.of_a_context.is_empty());
+    Some(Broken {
+        lint: if narrowed { PAST } else { gives::LINT },
+        message: format!(
+            "`{a}`, in {}, {verb} `{b}`, in {}, and only {} may depend on `{b}`.",
+            from.place.shown(),
+            to.place.shown(),
+            quoted(only)
+        ),
+        fix: format!(
+            "Remove the dependency, and reach what `{a}` needs of `{b}` through {}.",
+            quoted(only)
+        ),
+    })
+}
+
 /// Whether a member's place is one of `tests_of`: its row, its context, its
 /// context's layer, or the crate itself.
 fn reaches(from: &Placed<'_>, tests_of: &[Within]) -> bool {
@@ -311,4 +344,134 @@ fn past(table: &Table, from: &Placed<'_>, to: &Placed<'_>, verb: &str) -> Option
             "Remove the dependency, and reach what `{a}` needs of `{b}` through a crate of layer {reached}."
         ),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{of, reaches};
+    use crate::map::place::{Place, Placed};
+    use crate::map::read::read;
+    use crate::map::table::Within;
+    use crate::map::workspace::Member;
+
+    fn member(word: &str) -> Member {
+        Member {
+            name: format!("importa-{word}"),
+            word: word.to_owned(),
+            folder: String::new(),
+            manifest: String::new(),
+            dependencies: Vec::new(),
+            examples_and_benches: Vec::new(),
+        }
+    }
+
+    fn within(head: &str, layer: Option<&str>, word: Option<&str>) -> Within {
+        Within {
+            head: head.to_owned(),
+            layer: layer.map(str::to_owned),
+            word: word.map(str::to_owned),
+        }
+    }
+
+    /// An exception reaches a crate by its row, its context, its context's layer, or its own word.
+    ///
+    /// Scenario: `run` and `compat`, both in the application of the engine, the face `cli`, a crate of the session's domain and the tool `replay` are each asked whether an exception names them, for an exception that names the row `faces`, that row with a layer, the context `engine`, the layer `engine.application`, the crate `engine.application.run`, and the layer `engine.domain`.
+    ///
+    /// Expected behavior:
+    /// - the row names `cli` alone, and with a layer beside it names nothing;
+    /// - the context and the layer each name `run` and `compat`, and neither the face nor the session's crate;
+    /// - the crate names `run` and not `compat`;
+    /// - a layer of another name names neither, and nothing names a tool.
+    #[test]
+    fn an_exception_reaches_a_row_a_context_a_layer_or_one_crate() {
+        let layer = |context: &str, layer: &str| Place::Layer {
+            context: context.to_owned(),
+            layer: layer.to_owned(),
+        };
+        let (run, compat, cli, session, replay) = (
+            member("run"),
+            member("compat"),
+            member("cli"),
+            member("session"),
+            member("replay"),
+        );
+        let placed = [
+            Placed {
+                member: &run,
+                place: layer("engine", "application"),
+            },
+            Placed {
+                member: &compat,
+                place: layer("engine", "application"),
+            },
+            Placed {
+                member: &cli,
+                place: Place::Row("faces".to_owned()),
+            },
+            Placed {
+                member: &session,
+                place: layer("session", "domain"),
+            },
+            Placed {
+                member: &replay,
+                place: Place::Tool("replay".to_owned()),
+            },
+        ];
+        let named = |exception: Within| -> Vec<&str> {
+            placed
+                .iter()
+                .filter(|from| reaches(from, std::slice::from_ref(&exception)))
+                .map(|from| from.member.word.as_str())
+                .collect()
+        };
+
+        assert_eq!(named(within("faces", None, None)), ["cli"]);
+        assert_eq!(
+            named(within("faces", Some("application"), None)),
+            Vec::<&str>::new()
+        );
+        assert_eq!(named(within("engine", None, None)), ["run", "compat"]);
+        assert_eq!(
+            named(within("engine", Some("application"), None)),
+            ["run", "compat"]
+        );
+        assert_eq!(
+            named(within("engine", Some("application"), Some("run"))),
+            ["run"]
+        );
+        assert_eq!(
+            named(within("engine", Some("domain"), None)),
+            Vec::<&str>::new()
+        );
+        assert_eq!(named(within("replay", None, None)), Vec::<&str>::new());
+    }
+
+    /// A message names whose tests an exception means, for each form of place.
+    ///
+    /// Scenario: by the tree's own map, an exception for one crate, for a context's layer, for a row and for a context is each put in words.
+    ///
+    /// Expected behavior:
+    /// - each reads as "of the crate" or "of a crate of", with the place in backticks.
+    #[test]
+    fn a_message_names_whose_tests_an_exception_means() {
+        let table =
+            read(include_str!("../../../../crates/map.toml")).expect("the tree's map reads");
+
+        assert_eq!(
+            of(&table, &within("engine", Some("application"), Some("run"))),
+            "of the crate `run` of context `engine`"
+        );
+        assert_eq!(
+            of(&table, &within("engine", Some("application"), None)),
+            "of a crate of layer `application` of context `engine`"
+        );
+        assert_eq!(
+            of(&table, &within("faces", None, None)),
+            "of a crate of row `faces`"
+        );
+        assert_eq!(
+            of(&table, &within("session", None, None)),
+            "of a crate of context `session`"
+        );
+    }
 }

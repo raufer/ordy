@@ -360,10 +360,11 @@ mod tests {
 
     /// Each entry of `members` is read with its line.
     ///
-    /// Scenario: a root manifest names `crates/formats` on line 3 and again on line 4.
+    /// Scenario: a root manifest names `crates/formats` on line 3 and again on line 4; then a manifest of one crate, and a text that is not TOML, are read.
     ///
     /// Expected behavior:
-    /// - both entries are returned, in order, each with its own line.
+    /// - both entries are returned, in order, each with its own line;
+    /// - a manifest with no workspace has no entry, and one that is not TOML is refused.
     #[test]
     fn each_entry_of_members_comes_with_its_line() {
         let manifest =
@@ -376,15 +377,17 @@ mod tests {
                 ("crates/formats".to_owned(), 4)
             ])
         );
+        assert_eq!(entries("[package]\nname = \"a\"\n"), Ok(Vec::new()));
+        assert!(entries("[workspace").is_err());
     }
 
     /// Cargo's description gives each dependency's section, key and folder, and each example.
     ///
-    /// Scenario: the description of `importa-cli` declares `importa-formats` for its tests, the same crate for its build script under the key `f2`, a third-party crate with no path, a library and an example named `ex`.
+    /// Scenario: the description of `importa-cli` declares `importa-formats` for its tests, the same crate for its build script under the key `f2`, a third-party crate with no path, a library, an example named `ex` and a bench named `speed`.
     ///
     /// Expected behavior:
     /// - the member's folder is `crates/faces/cli` and its word `cli`;
-    /// - its one example is listed as a reader names it;
+    /// - its example and its bench are listed as a reader names them, and its library is not;
     /// - the three dependencies come in order, each with its section, its key and, for the two by path, its folder from the root.
     #[test]
     fn the_metadata_gives_each_section_rename_folder_and_example() {
@@ -392,13 +395,16 @@ mod tests {
             "dependencies":[{"name":"importa-formats","kind":"dev","rename":null,"path":"/r/crates/formats"},
                             {"name":"importa-formats","kind":"build","rename":"f2","path":"/r/crates/formats"},
                             {"name":"memchr","kind":null,"rename":null}],
-            "targets":[{"name":"cli","kind":["lib"]},{"name":"ex","kind":["example"]}]}]}"#;
+            "targets":[{"name":"cli","kind":["lib"]},{"name":"ex","kind":["example"]},{"name":"speed","kind":["bench"]}]}]}"#;
 
         let read = members(text, Path::new("/r")).expect("the metadata is whole");
 
         assert_eq!(read[0].folder, "crates/faces/cli");
         assert_eq!(read[0].word, "cli");
-        assert_eq!(read[0].examples_and_benches, ["example `ex`"]);
+        assert_eq!(
+            read[0].examples_and_benches,
+            ["example `ex`", "bench `speed`"]
+        );
         let sections: Vec<(Section, &str, Option<&str>)> = read[0]
             .dependencies
             .iter()
@@ -414,19 +420,29 @@ mod tests {
         );
     }
 
-    /// A description that lacks a member's dependencies is refused.
+    /// A description that lacks a member's dependencies, or holds a kind of dependency that cargo does not have, is refused.
     ///
-    /// Scenario: the description of one member holds its targets and no `dependencies`.
+    /// Scenario: the description of one member holds its targets and no `dependencies`; that of another holds a dependency of the kind `test`; a third is no JSON, and a fourth has no `packages`.
     ///
     /// Expected behavior:
-    /// - the reading fails, and says that `dependencies` is missing.
+    /// - each reading fails, and says what is missing or unknown.
     #[test]
-    fn metadata_without_dependencies_is_refused() {
+    fn metadata_without_dependencies_or_with_an_unknown_kind_is_refused() {
         let text = r#"{"packages":[{"name":"a","manifest_path":"/r/a/Cargo.toml","targets":[]}]}"#;
+        let kind = r#"{"packages":[{"name":"a","manifest_path":"/r/a/Cargo.toml","dependencies":[{"name":"b","kind":"test"}],"targets":[]}]}"#;
 
         assert_eq!(
             members(text, Path::new("/r")),
             Err("no `dependencies`".to_owned())
+        );
+        assert_eq!(
+            members(kind, Path::new("/r")),
+            Err("a dependency of the unknown kind `test`".to_owned())
+        );
+        assert!(members("warning", Path::new("/r")).is_err_and(|why| why.starts_with("no JSON")));
+        assert_eq!(
+            members(r#"{"workspace_root":"/r"}"#, Path::new("/r")),
+            Err("no `packages`".to_owned())
         );
     }
 }

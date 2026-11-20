@@ -14,7 +14,8 @@
 //! - a pinned tool of the dependencies: its moved pin, in `dependencies.rs`;
 //! - a lint of the map (`MAP-001` to `MAP-007`, `MAP-012`): a stand-in
 //!   workspace recorded under `cases/map/`, or `cases/deny/` for `MAP-006`,
-//!   and its finding in `map.rs` or `dependencies.rs`.
+//!   and its finding in `map.rs` or `dependencies.rs`; what the stage does
+//!   around its judgments, in `map_stage.rs`.
 
 mod changes;
 mod contract;
@@ -23,4 +24,5 @@ mod fake;
 mod r#gen;
 mod lints;
 mod map;
+mod map_stage;
 mod selection;

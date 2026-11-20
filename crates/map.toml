@@ -88,6 +88,7 @@ may_depend_on = []
 
 # Crates held more strictly than their place, or with an exception.
 # `may_also_depend_on` names crates beyond what the crate's layer gives it.
+# `depended_on_only_by` names the crates that alone may depend on the crate.
 
 # The one order of the domain: `facts`, then `graph`, then `measures`, then
 # `rules`, each on those before it; `impact` on `graph` and `facts` alone. So
@@ -111,6 +112,10 @@ may_also_depend_on = ["graph", "facts"]
 
 [crate.run]
 may_also_depend_on = ["compat"]
+
+[crate.compat]
+# `run` calls it, and a face reaches it through `run` alone (MAP-003).
+depended_on_only_by = ["run"]
 
 [crate.parse-ruff]
 may_also_depend_on = ["fold"]

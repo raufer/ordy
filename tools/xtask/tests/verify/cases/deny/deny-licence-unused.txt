@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A stand-in workspace, recorded from a real run: what cargo printed in it, what
+# `cargo xtask verify --fast` printed there, and its manifests.
+=== cargo metadata --format-version 1 --no-deps
+{"packages":[{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+=== verify --fast
+[license-not-encountered] deny.toml:24: `deny.toml` is not met: license was not encountered: `MIT-0` (unmatched license allowance). — fix: Remove the licence from `[licenses] allow` in `deny.toml`, since no crate carries it.
+=== cargo deny --offline --format json check licenses bans sources: exit 4
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":50,"line":43,"message":"unmatched wrapper","span":"importa-parse-ruff"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":47,"line":44,"message":"unmatched wrapper","span":"importa-parse-ruff"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":69,"line":44,"message":"unmatched wrapper","span":"ruff_python_parser"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":35,"line":46,"message":"unmatched wrapper","span":"importa-tree-git"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":36,"line":47,"message":"unmatched wrapper","span":"importa-tree-git"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":39,"line":49,"message":"unmatched wrapper","span":"importa-cache-disk"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":36,"line":52,"message":"unmatched wrapper","span":"importa-python"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":54,"line":52,"message":"unmatched wrapper","span":"importa-pymodule"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
+{"fields":{"code":"license-not-encountered","graphs":[],"labels":[{"column":6,"line":24,"message":"unmatched license allowance","span":"MIT-0"}],"message":"license was not encountered","severity":"error"},"type":"diagnostic"}
+{"fields":{"bans":{"errors":0,"helps":0,"notes":0,"warnings":8},"licenses":{"errors":1,"helps":13,"notes":0,"warnings":0},"sources":{"errors":0,"helps":0,"notes":0,"warnings":0}},"type":"summary"}
+=== Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Rust workspace. A crate's folder under crates/ is its place, its row
+# first: `hosts` holds the programs. `members` names every crate. A member
+# outside crates/ is one of the repository's own tools: it stands outside the
+# rows, depends on nothing of the workspace and states `publish = false`.
+[workspace]
+resolver = "3"
+members = [
+    "crates/mechanisms/fold",
+    "tools/xtask",
+]
+
+# Every crate inherits these. `version` is the one version of the workspace:
+# every crate is released at it, together.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/reveal-hub/importa"
+
+# The workspace's lints, set once. A crate inherits them with
+# `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
+# crate which forgets fails (`cargo::missing_lints_inheritance`). Every lint is
+# denied, so that `cargo clippy` alone gives the verdict that `verify` gives.
+# A suppression is `#[expect(lint, reason = "…")]`, in place, and nothing else.
+# The thresholds and the disallowed methods are in `clippy.toml`. Each lint
+# named below has a case that must fail among the tests of `tools/xtask`.
+[workspace.lints.rust]
+# `unsafe` is denied and not forbidden: a crate that must map a file lifts the
+# lint in place, with its reason, and `forbid` cannot be lifted.
+unsafe_code = "deny"
+missing_docs = "deny"
+# An `expect` that no longer fires fails.
+unfulfilled_lint_expectations = "deny"
+# A crate publishes what its root names, and nothing is `pub` beside it.
+unreachable_pub = "deny"
+
+[workspace.lints.clippy]
+# The group sits below the single lints, so that a single lint overrides it.
+pedantic = { level = "deny", priority = -1 }
+# A suppression names its lint and its reason, and `allow` is refused.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# A closed sum is matched in full.
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+# No panic outside tests; `clippy.toml` admits them in tests.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+# A function holds 80 lines, and takes no positional boolean; the thresholds
+# are in `clippy.toml`.
+too_many_lines = "deny"
+fn_params_excessive_bools = "deny"
+# The clock and sleep are parameters, and only the one output is written;
+# `clippy.toml` lists the methods.
+disallowed_methods = "deny"
+# OUT-001: nothing prints but the one output, and only `main` ends the process.
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+exit = "deny"
+# No answer depends on order: a hash container is never iterated.
+iter_over_hash_type = "deny"
+# Where `unsafe` is lifted, each block states why it is sound and holds one
+# operation.
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+# A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.
+clone_on_ref_ptr = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+bare_urls = "deny"
+redundant_explicit_links = "deny"
+missing_crate_level_docs = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+=== crates/mechanisms/fold/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-fold"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

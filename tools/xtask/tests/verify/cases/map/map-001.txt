@@ -2,7 +2,7 @@
 # A stand-in workspace, recorded from a real run: what cargo printed in it, what
 # `cargo xtask verify --fast` printed there, and its manifests.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-compat","manifest_path":"/r/crates/contexts/engine/application/compat/Cargo.toml","dependencies":[{"name":"importa-run","kind":null,"rename":"run","path":"/r/crates/contexts/engine/application/run"}],"targets":[{"name":"importa_compat","kind":["lib"]}]},{"name":"importa-run","manifest_path":"/r/crates/contexts/engine/application/run/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli"},{"name":"importa-session","kind":null,"rename":"session","path":"/r/crates/contexts/session/domain/session"}],"targets":[{"name":"importa_run","kind":["lib"]}]},{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-session","manifest_path":"/r/crates/contexts/session/domain/session/Cargo.toml","dependencies":[{"name":"importa-ports","kind":null,"rename":"ports","path":"/r/crates/contexts/engine/ports/ports"}],"targets":[{"name":"importa_session","kind":["lib"]}]},{"name":"importa-ports","manifest_path":"/r/crates/contexts/engine/ports/ports/Cargo.toml","dependencies":[{"name":"importa-compat","kind":"dev","rename":"compat","path":"/r/crates/contexts/engine/application/compat"}],"targets":[{"name":"importa_ports","kind":["lib"]}]},{"name":"importa-facts","manifest_path":"/r/crates/contexts/engine/domain/facts/Cargo.toml","dependencies":[],"targets":[{"name":"importa_facts","kind":["lib"]}]},{"name":"importa-graph","manifest_path":"/r/crates/contexts/engine/domain/graph/Cargo.toml","dependencies":[{"name":"importa-facts","kind":null,"rename":"facts","path":"/r/crates/contexts/engine/domain/facts"},{"name":"importa-rules","kind":null,"rename":"rules","path":"/r/crates/contexts/engine/domain/rules"},{"name":"importa-run","kind":null,"rename":"run","path":"/r/crates/contexts/engine/application/run"}],"targets":[{"name":"importa_graph","kind":["lib"]}]},{"name":"importa-rules","manifest_path":"/r/crates/contexts/engine/domain/rules/Cargo.toml","dependencies":[{"name":"importa-impact","kind":null,"rename":"impact","path":"/r/crates/contexts/engine/domain/impact"}],"targets":[{"name":"importa_rules","kind":["lib"]}]},{"name":"importa-impact","manifest_path":"/r/crates/contexts/engine/domain/impact/Cargo.toml","dependencies":[],"targets":[{"name":"importa_impact","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"importa-compat","manifest_path":"/r/crates/contexts/engine/application/compat/Cargo.toml","dependencies":[{"name":"importa-run","kind":null,"rename":"run","path":"/r/crates/contexts/engine/application/run"}],"targets":[{"name":"importa_compat","kind":["lib"]}]},{"name":"importa-run","manifest_path":"/r/crates/contexts/engine/application/run/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli"},{"name":"importa-session","kind":null,"rename":"session","path":"/r/crates/contexts/session/domain/session"}],"targets":[{"name":"importa_run","kind":["lib"]}]},{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-fold","kind":null,"rename":"fold","path":"/r/crates/mechanisms/fold"}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"importa-session","manifest_path":"/r/crates/contexts/session/domain/session/Cargo.toml","dependencies":[{"name":"importa-ports","kind":null,"rename":"ports","path":"/r/crates/contexts/engine/ports/ports"}],"targets":[{"name":"importa_session","kind":["lib"]}]},{"name":"importa-ports","manifest_path":"/r/crates/contexts/engine/ports/ports/Cargo.toml","dependencies":[{"name":"importa-run","kind":"dev","rename":"run","path":"/r/crates/contexts/engine/application/run"}],"targets":[{"name":"importa_ports","kind":["lib"]}]},{"name":"importa-facts","manifest_path":"/r/crates/contexts/engine/domain/facts/Cargo.toml","dependencies":[],"targets":[{"name":"importa_facts","kind":["lib"]}]},{"name":"importa-graph","manifest_path":"/r/crates/contexts/engine/domain/graph/Cargo.toml","dependencies":[{"name":"importa-facts","kind":null,"rename":"facts","path":"/r/crates/contexts/engine/domain/facts"},{"name":"importa-rules","kind":null,"rename":"rules","path":"/r/crates/contexts/engine/domain/rules"},{"name":"importa-run","kind":null,"rename":"run","path":"/r/crates/contexts/engine/application/run"}],"targets":[{"name":"importa_graph","kind":["lib"]}]},{"name":"importa-rules","manifest_path":"/r/crates/contexts/engine/domain/rules/Cargo.toml","dependencies":[{"name":"importa-impact","kind":null,"rename":"impact","path":"/r/crates/contexts/engine/domain/impact"}],"targets":[{"name":"importa_rules","kind":["lib"]}]},{"name":"importa-impact","manifest_path":"/r/crates/contexts/engine/domain/impact/Cargo.toml","dependencies":[],"targets":[{"name":"importa_impact","kind":["lib"]}]},{"name":"importa-transcripts","manifest_path":"/r/crates/contexts/session/infrastructure/transcripts/Cargo.toml","dependencies":[{"name":"importa-run","kind":null,"rename":"run","path":"/r/crates/contexts/engine/application/run"}],"targets":[{"name":"importa_transcripts","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [MAP-001] crates/contexts/engine/application/compat/Cargo.toml:16: `compat`, in layer `application` of context `engine`, depends on `run`, in layer `application` of context `engine`, and a crate depends on a crate of its own layer only where its `may_also_depend_on` in `crates/map.toml` names that crate, and that of `compat` names nothing. — fix: Remove the dependency, or move what `compat` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.
 [MAP-001] crates/contexts/engine/application/run/Cargo.toml:16: `run`, in layer `application` of context `engine`, depends on `cli`, in row `faces`, and layer `application` may depend only on `ports`, `domain`, `formats`, `mechanisms` and `utils`; `run` may also depend on `compat`. — fix: Remove the dependency, or move what `run` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.
@@ -10,8 +10,10 @@
 [MAP-001] crates/contexts/engine/domain/graph/Cargo.toml:17: `graph`, in layer `domain` of context `engine`, depends on `run`, in layer `application` of context `engine`, and layer `domain` may depend on no other layer and on no row; `graph` may also depend on `facts`. — fix: Remove the dependency, or move what `graph` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.
 [MAP-001] crates/contexts/engine/domain/graph/Cargo.toml:18: `graph`, in layer `domain` of context `engine`, depends on `rules`, in layer `domain` of context `engine`, and a crate depends on a crate of its own layer only where its `may_also_depend_on` in `crates/map.toml` names that crate, and that of `graph` names `facts`. — fix: Remove the dependency, or move what `graph` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.
 [MAP-001] crates/contexts/engine/domain/rules/Cargo.toml:16: `rules`, in layer `domain` of context `engine`, depends on `impact`, in layer `domain` of context `engine`, and a crate depends on a crate of its own layer only where its `may_also_depend_on` in `crates/map.toml` names that crate, and that of `rules` names `measures`, `graph` and `facts`. — fix: Remove the dependency, or move what `rules` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.
-[MAP-001] crates/contexts/engine/ports/ports/Cargo.toml:16: `ports`, in layer `ports` of context `engine`, depends in its tests on `compat`, in layer `application` of context `engine`, and layer `ports` may depend only on `domain` and `utils`. — fix: Remove the dependency, or move what `ports` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.
+[MAP-001] crates/contexts/engine/ports/ports/Cargo.toml:16: `ports`, in layer `ports` of context `engine`, depends in its tests on `run`, in layer `application` of context `engine`, and layer `ports` may depend only on `domain` and `utils`. — fix: Remove the dependency, or move what `ports` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.
 [MAP-001] crates/contexts/session/domain/session/Cargo.toml:16: `session`, in layer `domain` of context `session`, depends on `ports`, in layer `ports` of context `engine`, and layer `domain` may depend on no other layer and on no row. — fix: Remove the dependency, or move what `session` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.
+[MAP-001] crates/contexts/session/infrastructure/transcripts/Cargo.toml:16: `transcripts`, in layer `infrastructure` of context `session`, depends on `run`, in layer `application` of context `engine`, and of another context, context `session` may depend only on `engine.ports` and `engine.domain`. — fix: Remove the dependency, or move what `transcripts` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.
+[MAP-001] crates/faces/cli/Cargo.toml:16: `cli`, in row `faces`, depends on `fold`, in row `mechanisms`, and row `faces` may depend only on `contexts`, `formats` and `utils`. — fix: Remove the dependency, or move what `cli` needs into a crate that it may depend on. `crates/map.toml` says what each row, context and layer may depend on.
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row
@@ -29,7 +31,9 @@ members = [
     "crates/contexts/engine/domain/rules",
     "crates/contexts/engine/ports/ports",
     "crates/contexts/session/domain/session",
+    "crates/contexts/session/infrastructure/transcripts",
     "crates/faces/cli",
+    "crates/mechanisms/fold",
     "tools/xtask",
 ]
 
@@ -222,7 +226,7 @@ publish = false
 workspace = true
 
 [dev-dependencies]
-compat = { path = "../../application/compat", package = "importa-compat" }
+run = { path = "../../application/run", package = "importa-run" }
 === crates/contexts/session/domain/session/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
@@ -240,10 +244,44 @@ workspace = true
 
 [dependencies]
 ports = { path = "../../../engine/ports/ports", package = "importa-ports" }
+=== crates/contexts/session/infrastructure/transcripts/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-transcripts"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+run = { path = "../../../engine/application/run", package = "importa-run" }
 === crates/faces/cli/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
 name = "importa-cli"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+fold = { path = "../../mechanisms/fold", package = "importa-fold" }
+=== crates/mechanisms/fold/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-fold"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true

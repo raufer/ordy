@@ -12,18 +12,21 @@ A tool, outside the rows: it depends on nothing of the workspace, and nothing de
 - **A stage only decides, and `verify` alone prints and exits,** so that every stage is tested on a fake machine. `verify` rewrites no file: what it writes lives under cargo's target directory. The stages that run tests start their programs without each variable of `src/rewrite.rs`, a variable that tells a test to write its goldens again, and when one was set and tests ran, the last note says so. The tree's cargo configuration sets none of them: an entry for one under `[env]` of `.cargo/config.toml`, of `.cargo/config` or of a file that either includes is `[rewrite]`, at its line, and no test is started. Not judged: a `runner` in the tree's cargo configuration can still set such a variable, and so can a test's own code; the configuration that cargo reads outside the tree is the caller's, like the shell. Held by `rewrite.rs` of `tests/verify/` and the tests of `src/rewrite.rs` and `src/system.rs`.
 - **Every stage is reached from `stages::standard`, and from nowhere else,** so that one list is what `verify` runs.
 - **A stage reaches programs, files and the clock only through the one `System` value,** so that no test of the crate starts a program, touches a file or reads the time. Held by the fake of `tests/verify/` and `clippy::disallowed_methods`.
-- **The workspace's lints are set once, in `[workspace.lints]` of the root `Cargo.toml`, and each is denied,** so that `cargo clippy` alone gives `verify`'s verdict. Every crate inherits them: `cargo::missing_lints_inheritance` refuses a manifest with no `[lints]`.
-- **A suppression is `#[expect(lint, reason = "…")]` on the item where the lint fires,** so that it is judged where it sits and fails once stale. `allow` is refused outright (`clippy::allow_attributes`).
 - **A lint enters with a case that must fail,** replayed from a real run by `tests/verify/`, so that it is known to bite; `tests/verify/main.rs` states where each kind keeps its case.
 - **Each tool that `verify` runs has one pin, in one home,** so that a laptop and CI run one version: the compiler's, `channel` of the root `rust-toolchain.toml`; the rest, `[package.metadata.pins]` of this crate's `Cargo.toml`. Held by `cargo xtask doctor` (`PIN-001`).
 - **`cargo xtask gen` alone writes the generated files,** so that one command mends a stale one: a stale file is `[gen]`, and a change that an older client could not read `OUT-003`. `src/gen/mod.rs` holds the list of generators and a generator's contract; no stage of `verify` runs them, and a crate's own test holds its committed files. Held by `tests/verify/gen.rs`.
 - **A message says what happened, and its fix what to do, each in full sentences with identifiers in backticks,** so that a finding needs nothing beside it. No "please", "sorry", "illegal", "bad", "soon", "new" or "currently".
-- **Every hub holds its class's allowance, its fixed form and its generated lines, and what it names resolves,** so that what an agent reads stays short and true. `src/stages/guides/mod.rs` states each id, `GUIDE-001` to `GUIDE-003`, and its `class.rs` the classes and where a hub is owed; `gen` writes a hub's first line and its map, and `GUIDE-003` finds a stale one. Held by `guides.rs`, `guides_stage.rs` and `guides_tree.rs` of `tests/verify/`, and by the tests of `src/stages/guides/`.
 
 ## Map
 
 <!-- begin generated map -->
+- [`src/ci/`](src/ci/AGENTS.md): what the workflow `.github/workflows/ci.yml` asks of the tool, so that each of its decisions is code with tests and no YAML.
+- [`src/known/`](src/known/AGENTS.md): known findings, and the two trailers: a finding that already exists may be recorded in `known.toml`, so that the list only shrinks, and a change that adds to the list, or removes, skips or loosens a test, needs a trailer that names what it admits.
 - [`src/map/`](src/map/AGENTS.md): the map lint: holds every crate of the workspace to `crates/map.toml`, from what the manifests declare and never from a crate's source.
+- [`src/rules/`](src/rules/AGENTS.md): holds the sizes and the names of a crate's files and folders, each crate's inheritance of the workspace's lints, and a test's time allowance.
+- [`src/stages/guides/`](src/stages/guides/AGENTS.md): the lints on the hubs, the `AGENTS.md` files that an agent reads from the root down to where it works: the stage `guides` of `verify`.
+- [`src/stages/python/`](src/stages/python/AGENTS.md): the Python member, `python/`: the five stages that judge it, and what they share.
+- [`src/upstream/`](src/upstream/AGENTS.md): the upstream lint, `UPSTREAM-001`: holds the ledger of `upstream/` to the copies beside it, each copy to its pin, and both to the base of a change.
 <!-- end generated map -->
 
 ## Language
@@ -46,6 +49,13 @@ Owns:
 - **class**: one of the five kinds of hub, which sets its allowance and whether it carries `## Language`.
 - **allowance**: the most lines and tokens that a hub of a class holds, a token being four characters.
 - **chain**: what an agent reads on its way to a file: the root hub, each hub above, and the hub itself.
+- **known finding**: a finding that `known.toml` records with its reason; `verify` does not report it.
+- **entry**: one row of `known.toml`: a lint, a key and a reason.
+- **trailer**: a `Key: value` line in the last paragraph of a commit's message, as git reads it.
+- **oracle**: what a test asserts with: an assertion, an expected panic, or its message.
+- **skip**: an attribute that keeps a test from running or from being compiled, known by its text.
+
+Reads from [`../../upstream/AGENTS.md`](../../upstream/AGENTS.md): copy, ledger, row, and the pin of a copy.
 
 Translates at: each file under `src/stages/`, and `src/gen/report.rs`, where a tool's own report becomes findings; `src/map/workspace.rs`, where cargo's description of the workspace becomes its members.
 
@@ -66,6 +76,7 @@ cargo xtask doctor  # every pinned tool against the version in use
 cargo nextest run -p xtask  # this crate's tests alone
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
 cargo xtask verify --all --base main  # every stage over the whole workspace, the change still measured against the commit
+uvx --from 'reuse[charset-normalizer]' reuse lint  # every file's licence
 ```
 
 ## Pointers

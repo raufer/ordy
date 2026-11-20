@@ -85,5 +85,5 @@ The families that are one rule each:
 
 - The root [`Cargo.toml`](../../../Cargo.toml), `[workspace.lints]`: every lint, with a comment that says why
 - [`clippy.toml`](../../../clippy.toml): the thresholds, and the methods that are disallowed
-- [`tools/AGENTS.md`](../../../tools/AGENTS.md), the contract of `cargo xtask verify` and the form of a finding
+- [`tools/xtask/AGENTS.md`](../../../tools/xtask/AGENTS.md), the contract of `cargo xtask verify` and the form of a finding
 - [`REVIEW.md`](../../../REVIEW.md), what a review reports, and what it leaves to the lints

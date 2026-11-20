@@ -12,11 +12,9 @@ A member outside the workspace: no file of a copy is importa's code, and none is
 
 ## Map
 
-<!-- begin generated map -->
 - `grimp/`: grimp's `tests/`, `LICENSE` and `AUTHORS.rst`, at the commit of [`grimp/PIN.toml`](grimp/PIN.toml).
-- `import-linter/`: import-linter's `tests/`, `LICENSE` and `docs/authors.md`, at the commit of [`import-linter/PIN.toml`](import-linter/PIN.toml).
+- `import-linter/`: import-linter's `tests/`, `LICENSE` and `import-linter/docs/authors.md`, at the commit of [`import-linter/PIN.toml`](import-linter/PIN.toml).
 - [`ledger.toml`](ledger.toml): the ledger; its first lines say what a row is.
-<!-- end generated map -->
 
 ## Language
 

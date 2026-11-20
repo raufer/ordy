@@ -75,7 +75,7 @@ A test that rewrites what it compares with when a variable is set passes on any 
 
 Exemplar: `the_stages_that_run_tests_start_their_programs_without_the_variable` and `an_entry_for_the_variable_in_the_tree_s_cargo_configuration_is_a_finding_and_no_test_starts`, in [`tools/xtask/tests/verify/rewrite.rs`](../../../../tools/xtask/tests/verify/rewrite.rs).
 
-Held by `[rewrite]` and those tests, for the listed variables. [`tools/AGENTS.md`](../../../../tools/AGENTS.md) says what is not judged: a `runner` of the tree's cargo configuration, a test's own code, and the configuration that cargo reads outside the tree.
+Held by `[rewrite]` and those tests, for the listed variables. [`tools/xtask/AGENTS.md`](../../../../tools/xtask/AGENTS.md) says what is not judged: a `runner` of the tree's cargo configuration, a test's own code, and the configuration that cargo reads outside the tree.
 
 ## Broken on purpose before it is handed over
 

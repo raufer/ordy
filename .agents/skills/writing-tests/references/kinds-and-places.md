@@ -39,4 +39,4 @@ The repository's own tool keeps its own layout. Its one binary is [`tools/xtask/
 
 ## What runs them
 
-`cargo xtask verify` runs every test of each crate that the change touches: the unit tests, the integration binary and the doc tests. A file of the workspace's build affects every crate, and a file of no crate none. The crates that depend on a changed one are run by CI. [`tools/AGENTS.md`](../../../../tools/AGENTS.md) states the rule, and [`tools/xtask/src/affected.rs`](../../../../tools/xtask/src/affected.rs) what a changed file affects.
+`cargo xtask verify` runs every test of each crate that the change touches: the unit tests, the integration binary and the doc tests. A file of the workspace's build affects every crate, and a file of no crate none. The crates that depend on a changed one are run by CI. [`tools/xtask/AGENTS.md`](../../../../tools/xtask/AGENTS.md) states the rule, and [`tools/xtask/src/affected.rs`](../../../../tools/xtask/src/affected.rs) what a changed file affects.

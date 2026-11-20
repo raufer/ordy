@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The lints on the hubs, the `AGENTS.md` files that an agent reads from the
-//! root down to where it works: the stage `guides` of `verify` ([`Guides`]).
+//! root down to where it works: the stage `guides` of `verify`.
 //!
-//! The hubs, the crates and where a hub is owed are read once ([`tree`]);
+//! The stage is [`Guides`]. The hubs, the crates and where a hub is owed are
+//! read once ([`tree`]);
 //! the classes and their allowances are [`class`]'s table. A hub's first
 //! line and its map are written by [`generated`], which the example `hubs`
 //! runs for `cargo xtask gen`.

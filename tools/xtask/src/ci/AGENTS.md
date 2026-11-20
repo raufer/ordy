@@ -1,4 +1,4 @@
-What the workflow `.github/workflows/ci.yml` asks of the tool: the table that CI installs the pinned tools from, held to the pins.
+What the workflow `.github/workflows/ci.yml` asks of the tool, so that each of its decisions is code with tests and no YAML.
 
 ## Rules
 

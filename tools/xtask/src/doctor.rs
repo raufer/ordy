@@ -38,6 +38,8 @@ pub enum Pinned {
     Uv,
     /// The licence checker, run through `uvx`.
     Reuse,
+    /// The checker of the dependencies' licences, sources and bans.
+    Deny,
 }
 
 /// Names the file that holds a tool's pin.
@@ -51,7 +53,13 @@ pub enum PinFile {
 
 impl Pinned {
     /// Every tool that `doctor` checks.
-    pub const ALL: [Self; 4] = [Self::Rustc, Self::Nextest, Self::Uv, Self::Reuse];
+    pub const ALL: [Self; 5] = [
+        Self::Rustc,
+        Self::Nextest,
+        Self::Uv,
+        Self::Reuse,
+        Self::Deny,
+    ];
 
     /// Returns the tool's name, as its pin spells it.
     #[must_use]
@@ -61,6 +69,7 @@ impl Pinned {
             Self::Nextest => "cargo-nextest",
             Self::Uv => "uv",
             Self::Reuse => "reuse",
+            Self::Deny => "cargo-deny",
         }
     }
 
@@ -69,7 +78,7 @@ impl Pinned {
     pub const fn pin_file(self) -> PinFile {
         match self {
             Self::Rustc => PinFile::Toolchain,
-            Self::Nextest | Self::Uv | Self::Reuse => PinFile::Manifest,
+            Self::Nextest | Self::Uv | Self::Reuse | Self::Deny => PinFile::Manifest,
         }
     }
 
@@ -89,6 +98,7 @@ impl Pinned {
                 &["--from", &reuse::package(pin), "reuse", "--version"],
                 root,
             ),
+            Self::Deny => Invocation::new(&context.cargo, &["deny", "--version"], root),
         }
     }
 
@@ -107,6 +117,9 @@ impl Pinned {
                 "Run `uvx --from '{}' reuse --version` alone to read why it does not start.",
                 reuse::package(version)
             ),
+            Self::Deny => {
+                format!("Install it with `cargo install --locked cargo-deny --version {version}`.")
+            }
         }
     }
 
@@ -116,7 +129,7 @@ impl Pinned {
             Self::Rustc => format!(
                 "Or set `{CHANNEL}` in `{TOOLCHAIN}` to {found} in the change that moves the toolchain to it."
             ),
-            Self::Nextest | Self::Uv | Self::Reuse => {
+            Self::Nextest | Self::Uv | Self::Reuse | Self::Deny => {
                 format!("Or set the pin to {found} in the change that moves the tool to it.")
             }
         }
@@ -341,6 +354,7 @@ mod tests {
             Some("0.13.6".to_owned())
         );
         assert_eq!(version("Version: 1.14.0\n\n"), Some("1.14.0".to_owned()));
+        assert_eq!(version("cargo-deny 0.21.0\n"), Some("0.21.0".to_owned()));
         assert_eq!(version("v26.11.1\n"), Some("26.11.1".to_owned()));
         assert_eq!(version("no version here"), None);
     }

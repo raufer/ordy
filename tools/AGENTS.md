@@ -19,6 +19,9 @@ A member outside the rows: `xtask` depends on nothing of the workspace, and noth
 - **`cargo xtask gen` alone writes the generated files,** so that one command mends a stale one: a stale file is `[gen]`, and a change that an older client could not read `OUT-003`. `xtask/src/gen/mod.rs` holds the list of generators, which is empty, and a generator's contract. Held by `xtask/tests/verify/gen.rs`.
 - **A member outside `crates/` states `publish = false` and depends on nothing of the workspace,** so that a tool is never published and a change to the product never rebuilds it.
 - **A message says what happened, and its fix what to do, each in full sentences with identifiers in backticks,** so that a finding needs nothing beside it. No "please", "sorry", "illegal", "bad", "soon", "new" or "currently".
+- **The known findings only shrink,** so that a finding let stand is seen until it is fixed: a finding in `known.toml` is not reported; a stale entry is `[known]`, and an added entry or a raised `size` is `KNOWN-001` until a commit's trailer names that entry. A lint is listed only when a stage of `PRODUCERS` in `xtask/src/known/list.rs` produces it, as only its entries can be found stale; a table of any other lint is `[known]`. Held by `xtask/tests/verify/known.rs`.
+- **A test removed, skipped or loosened is `TEST-016` until a commit's trailer names that test,** so that coverage never falls in silence; a rename is a removal. `xtask/src/known/facts.rs` says what a test, an oracle and a skip are. Held by `xtask/tests/verify/weakened.rs`.
+- **A trailer names the one entry or the one test it admits, and git's own parser reads it from the commits of the change,** so that nothing is admitted by a line that only looks like one. No trailer admits a suppression in code.
 
 ## Map
 
@@ -40,6 +43,10 @@ Owns:
 - **changed set**: every path that differs from the base, committed or not, and every untracked file that git does not ignore.
 - **generator**: a crate's example that writes files the repository commits, one entry of `GENERATORS`.
 - **generated file**: what a generator writes, never edited by hand.
+- **known finding**: a finding that `known.toml` records with its reason; `verify` does not report it.
+- **entry**: one row of `known.toml`: a lint, a key, a reason, and a size for a lint of sizes.
+- **trailer**: a `Key: value` line in the last paragraph of a commit's message, as git reads it.
+- **oracle**: what a test asserts with: an assertion, an expected panic, or its message.
 
 Translates at: each file under `xtask/src/stages/`, and `xtask/src/gen/report.rs`, where a tool's own report becomes findings.
 
@@ -59,6 +66,8 @@ cargo xtask gen  # every generated file; `--check` writes none
 cargo xtask doctor  # every pinned tool against the version in use
 cargo nextest run -p xtask  # this crate's tests alone
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
+git commit -m '<subject>' -m 'Known-Finding: <LINT> "<key>" <reason>'  # admits one entry; KNOWN-001's fix prints it
+git commit -m '<subject>' -m 'Test-Change: <path>::<test> <reason>'  # answers for one test; TEST-016's fix prints it
 ```
 
 ## Pointers

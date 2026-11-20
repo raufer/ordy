@@ -25,9 +25,13 @@
 //!   its judgments, in `map_stage.rs`;
 //! - `UPSTREAM-001`: a stand-in `upstream/` in a scratch repository,
 //!   recorded under `cases/upstream/` and replayed in `upstream.rs`; what no
-//!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`.
+//!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`;
+//! - a pinned tool that CI installs: the row it lacks, or a row that is not
+//!   as its pin, planted in the tests of `src/ci/archives.rs`; `ci/` holds
+//!   the committed table and the workflow to the same judgment.
 
 mod changes;
+mod ci;
 mod contract;
 mod dependencies;
 mod fake;

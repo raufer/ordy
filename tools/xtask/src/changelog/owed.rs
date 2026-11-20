@@ -5,9 +5,9 @@
 //! A pin is a committed file that a row of the table of surfaces names: a
 //! schema, the registry's data, a golden of the JSON output. A change moves
 //! a pin when it adds, alters or removes the file. It brings a change's file
-//! when a file of `changes/` is in its changed set and is not deleted: one
-//! that it adds, or one that waited there and that it alters, so that two
-//! changes to one surface before a release may share one entry.
+//! when a file that `changes/` holds is in its changed set: one that it
+//! adds, or one that waited there and that it alters, so that two changes to
+//! one surface before a release may share one entry.
 //!
 //! The lint judges by the pins alone, and no trailer lifts it: a change that
 //! moves no pin owes no file, whatever else it touches.

@@ -36,8 +36,13 @@
 //! - a stage of the Python member: a change that real runs judged, recorded
 //!   under `cases/python/` and replayed in `python.rs`; a test file kept out
 //!   of a run, in `python/hidden.rs`; a tool taken off the member's
-//!   configuration or its lock, in `python/pinned.rs`.
+//!   configuration or its lock, in `python/pinned.rs`;
+//! - a lint of the changelog (`CHANGE-001`, `CHANGE-002`): a change to a
+//!   copy of this tree in a scratch repository, recorded under
+//!   `cases/changelog/` and replayed in `changelog/recorded.rs`; what no
+//!   recorded run reaches, in `changelog/stage.rs`.
 
+mod changelog;
 mod changes;
 mod ci;
 mod contract;

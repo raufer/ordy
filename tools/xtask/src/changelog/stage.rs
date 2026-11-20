@@ -64,11 +64,7 @@ impl Stage for Changelog {
         if let Change::Known { base, paths, .. } = context.against() {
             let brought: Vec<String> = held
                 .into_iter()
-                .filter(|(path, _)| {
-                    paths
-                        .iter()
-                        .any(|changed| !changed.deleted && changed.path == *path)
-                })
+                .filter(|(path, _)| paths.iter().any(|changed| changed.path == *path))
                 .flat_map(|(_, names)| names)
                 .collect();
             findings.extend(owed::findings(base, paths, &table, &brought));

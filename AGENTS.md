@@ -17,6 +17,7 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 - **A hub keeps its order and its allowance:** a header, then `## Rules`, `## Map`, `## Language`, `## Commands`, `## Pointers`, each left out when it does not apply. No notes, no history, no dates. This file holds 100 lines and 1,200 tokens at most.
 - **Change this file in the change that adds or drops a member, or an invariant that is true of every file.**
 - **Dependencies run in one direction:** a crate depends only on what `crates/map.toml` gives its row and its layer, and a supplier's crate enters through one crate, so that a crate's folder says what it may know. Held by the stages `map` (`MAP-001` to `MAP-005`, `MAP-007`, `MAP-012`) and `deny` (`MAP-006`).
+- **Load the skill before you plan or write:** `architecture` to place code, `writing-tests` for a test, `coding-style` for Rust; so that a change starts from the rules as written, never from memory. The card `.claude/rules/skills.md` gives an agent this rule.
 
 ## Map
 
@@ -45,3 +46,6 @@ uvx --from 'reuse[charset-normalizer]' reuse lint  # every file's licence
 - [How to send a change](CONTRIBUTING.md)
 - [What every command prints](docs/spec/output.md)
 - [The upstream tests and their ledger](upstream/AGENTS.md)
+- [Where code goes](.agents/skills/architecture/SKILL.md)
+- [How a test is written](.agents/skills/writing-tests/SKILL.md)
+- [How code is written](.agents/skills/coding-style/SKILL.md)

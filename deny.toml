@@ -13,14 +13,17 @@ all-features = true
 # in fact carries it and it is permissive; nothing copyleft. An expression is
 # met when one of its choices is allowed. The crates that carry each, today:
 allow = [
-    # The workspace's own crates, and itoa, serde_core, serde_json,
-    # serde_spanned, toml, toml_datetime and toml_parser, each as
-    # `MIT OR Apache-2.0`.
+    # The workspace's own crates, and allocator-api2, equivalent, hashbrown,
+    # indexmap, itoa, serde_core, serde_json, serde_spanned, toml,
+    # toml_datetime and toml_parser, each as `MIT OR Apache-2.0`.
     "Apache-2.0",
     # Those, and memchr, quick-xml, winnow and zmij.
     "MIT",
     # memchr, as `Unlicense OR MIT`.
     "Unlicense",
+    # foldhash, which serde_json brings where `preserve_order` is on, as it is
+    # for `formats`.
+    "Zlib",
 ]
 # A licence that no crate carries any longer is a finding, so that the list
 # stays the list of what is in fact carried.

@@ -379,11 +379,12 @@ jobs:
 
       # The base is checked out beside the change and built into a folder of
       # its own, as in `plan`, with the restored build copied there first, so
-      # that its dependencies are served as the change's are. The checkout's
-      # files are newer than that build, so cargo builds the base's own
-      # crates. The list is the runner's, under the profile and the
-      # configuration that `verify` runs the tests with, as the base holds
-      # them.
+      # that its dependencies are served as the change's are: copied with
+      # each file's time kept, since cargo builds again what is older than
+      # what it depends on. The checkout's files are newer than that build,
+      # so cargo builds the base's own crates. The list is the runner's,
+      # under the profile and the configuration that `verify` runs the tests
+      # with, as the base holds them.
       - name: List the tests that the runner runs at the base
         env:
           AGAINST: ${{ needs.plan.outputs.against }}
@@ -391,7 +392,7 @@ jobs:
           set -euo pipefail
           git worktree add --quiet --detach "$RUNNER_TEMP/base" "$AGAINST"
           if [ -d target ]; then
-            cp -R target "$RUNNER_TEMP/base-target"
+            cp -a target "$RUNNER_TEMP/base-target"
           fi
           cd "$RUNNER_TEMP/base"
           cargo nextest list --workspace --locked --profile verify \

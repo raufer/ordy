@@ -107,7 +107,7 @@ rm -rf target/xtask target/nextest target/doc
 pub(super) const LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_AT_THE_BASE: &str = r#"set -euo pipefail
 git worktree add --quiet --detach "$RUNNER_TEMP/base" "$AGAINST"
 if [ -d target ]; then
-  cp -R target "$RUNNER_TEMP/base-target"
+  cp -a target "$RUNNER_TEMP/base-target"
 fi
 cd "$RUNNER_TEMP/base"
 cargo nextest list --workspace --locked --profile verify \

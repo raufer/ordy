@@ -27,3 +27,41 @@ uv = "0.13.6"
 reuse = "6.3.0"
 cargo-deny = "0.21.0"
 ast-grep = "0.51.3"
+
+# The archive that CI installs each pinned tool from, on GitHub's Linux x86-64
+# runner: the workflow installs every row here in one loop, and names no tool.
+# A row states the release's `version`, which is the tool's pin above; the
+# archive's `address`, with that version in it; the archive's `sha256`, as the
+# release's own digest gives it; its `kind`, `tar.gz` or `zip`; and the
+# `programs` to take out of it. A pin moves with its row. The compiler has no
+# row, since rustup installs it, and `reuse` has none, since `uvx` fetches it
+# at its pin: `Pinned::source` in `src/doctor.rs` says which tool has one.
+[package.metadata.archives.cargo-nextest]
+version = "0.9.152"
+address = "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.152/cargo-nextest-0.9.152-x86_64-unknown-linux-gnu.tar.gz"
+sha256 = "d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a"
+kind = "tar.gz"
+programs = ["cargo-nextest"]
+
+[package.metadata.archives.uv]
+version = "0.13.6"
+address = "https://github.com/astral-sh/uv/releases/download/0.13.6/uv-x86_64-unknown-linux-gnu.tar.gz"
+sha256 = "f29c3e94ffabd7e6f3ba521dba169a9b7ec12100bf3257087f0f24f6123f3645"
+kind = "tar.gz"
+programs = ["uv", "uvx"]
+
+# Its release builds for `x86_64-unknown-linux-musl` on Linux.
+[package.metadata.archives.cargo-deny]
+version = "0.21.0"
+address = "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.21.0/cargo-deny-0.21.0-x86_64-unknown-linux-musl.tar.gz"
+sha256 = "a2170b854ff697e79e39c4c538981c9c1bdd803addbae6719a4cb66b4585a903"
+kind = "tar.gz"
+programs = ["cargo-deny"]
+
+# Its release holds a zip for each platform, with the program at its top.
+[package.metadata.archives.ast-grep]
+version = "0.51.3"
+address = "https://github.com/ast-grep/ast-grep/releases/download/0.51.3/app-x86_64-unknown-linux-gnu.zip"
+sha256 = "22803eb0c5bf83164fb7fd76d4721d355ecf0c8466ef47342c1ec7d80897ca47"
+kind = "zip"
+programs = ["ast-grep"]

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The pin of this copy. The files beside it are `LICENSE`, `AUTHORS.rst` and
+# `tests/` of the repository at the commit, less each file under `omitted`.
+repository = "https://github.com/python-grimp/grimp"
+tag = "v3.20"
+commit = "dde21ee26acde02132a70220699657d3c1f05f93"
+
+# Left out of the copy for its size: the import graph that the benchmarks
+# read. The commit holds it at this path, with these bytes and this SHA-256.
+[[omitted]]
+path = "tests/benchmarking/large_graph.json"
+bytes = 6851706
+sha256 = "fbd03c9f8fba0326244f22794183a7d4b78b104b7a7711b752f81f35845e9ec4"

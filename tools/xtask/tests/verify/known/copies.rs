@@ -8,7 +8,7 @@ use xtask::finding::Exit;
 use xtask::known::branch::{LINE, batches};
 
 use super::NONE;
-use super::reader::{base, declared_at, head, machine, read_at, test_at};
+use super::reader::{LISTS, base, declared_at, head, machine, read_at, test_at};
 use crate::fake::{Fake, exits, heads, run, tool_lines};
 
 const FINDING: &str = "tools/xtask/src/finding.rs";
@@ -113,7 +113,7 @@ fn the_file_that_a_path_names_is_read_as_the_file_spells_it() {
     let run = run("verify --fast", &fake);
 
     assert_eq!(
-        fake.lines("git ls-tree").get(1).map(String::as_str),
+        fake.lines(LISTS).get(1).map(String::as_str),
         Some("git ls-tree -z --name-only 0123456789ab -- tools/xtask/src/ast-grep-ignore.rs")
     );
     assert_eq!(

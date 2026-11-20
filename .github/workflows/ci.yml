@@ -8,8 +8,10 @@
 # filtered out, so every run reports `ci-ok`: against a base, `verify` decides
 # inside it which stages a change is due, and in full it runs them all. The
 # one action is pinned by the commit of its release tag. Each tool is
-# installed from its release's archive at the version the repository pins,
-# and the archive is held to a SHA-256.
+# installed from its release's archive, a row of the table beside the pins
+# (`[package.metadata.archives]` of `tools/xtask/Cargo.toml`), and the
+# archive is held to the row's SHA-256. The workflow names no tool: a tool
+# that CI must install is a row of that table.
 
 name: ci
 
@@ -28,21 +30,13 @@ permissions: {}
 
 env:
   CARGO_TERM_COLOR: never
-  # The SHA-256 of each tool's archive for `x86_64-unknown-linux-gnu`, at the
-  # version that `[package.metadata.pins]` of `tools/xtask/Cargo.toml` pins.
-  # Each moves with its pin: an archive that does not match stops the job.
-  NEXTEST_SHA256: d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a
-  UV_SHA256: f29c3e94ffabd7e6f3ba521dba169a9b7ec12100bf3257087f0f24f6123f3645
-  # cargo-deny's release builds for `x86_64-unknown-linux-musl` on Linux.
-  DENY_SHA256: a2170b854ff697e79e39c4c538981c9c1bdd803addbae6719a4cb66b4585a903
-  # ast-grep's release holds a zip, for `x86_64-unknown-linux-gnu`.
-  AST_GREP_SHA256: 22803eb0c5bf83164fb7fd76d4721d355ecf0c8466ef47342c1ec7d80897ca47
 
 jobs:
   ci-ok:
     name: ci-ok
     runs-on: ubuntu-latest
-    # A toolchain, three archives and a build from nothing: minutes, not hours.
+    # A toolchain, the tools' archives and a build from nothing: minutes, not
+    # hours.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -65,66 +59,43 @@ jobs:
           set -euo pipefail
           rustup toolchain install
 
-      - name: Read the tools' pins from the manifest
-        id: pins
+      # One loop over the rows of `[package.metadata.archives]`, which cargo
+      # reads from the manifest of `tools/xtask`: each row gives the archive's
+      # address, its SHA-256, its kind and the programs to take out of it. An
+      # archive that does not match its row's SHA-256 stops the job, and so
+      # does a table with no row. `cargo xtask doctor` then holds each
+      # installed tool to its pin.
+      - name: Install each pinned tool from its release's archive
         run: |
           set -euo pipefail
-          pins=$(cargo metadata --no-deps --format-version 1 --locked \
-            | jq -c '.packages[] | select(.name == "xtask") | .metadata.pins')
-          {
-            echo "nextest=$(jq -r '."cargo-nextest"' <<< "$pins")"
-            echo "uv=$(jq -r '.uv' <<< "$pins")"
-            echo "deny=$(jq -r '."cargo-deny"' <<< "$pins")"
-            echo "ast_grep=$(jq -r '."ast-grep"' <<< "$pins")"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Install cargo-nextest, uv and cargo-deny at their pins
-        env:
-          NEXTEST: ${{ steps.pins.outputs.nextest }}
-          UV: ${{ steps.pins.outputs.uv }}
-          DENY: ${{ steps.pins.outputs.deny }}
-        run: |
-          set -euo pipefail
-          # install_from <name> <address> <sha256> <program>...
-          install_from() {
-            name=$1 address=$2 sha256=$3
-            shift 3
+          rows="$RUNNER_TEMP/archives.tsv"
+          cargo metadata --no-deps --format-version 1 --locked \
+            | jq -r '.packages[] | select(.name == "xtask") | .metadata.archives
+                | to_entries | sort_by(.key)[]
+                | [.key, .value.address, .value.sha256, .value.kind, (.value.programs | join(" "))]
+                | @tsv' > "$rows"
+          test -s "$rows"
+          while IFS=$'\t' read -r -u 3 name address sha256 kind programs; do
             folder="$RUNNER_TEMP/tools/$name"
-            archive="$folder.tar.gz"
+            archive="$folder.$kind"
             mkdir -p "$folder"
             curl --fail --silent --show-error --location --retry 3 --output "$archive" "$address"
             echo "$sha256  $archive" | sha256sum --check --strict --quiet
-            tar -xzf "$archive" -C "$folder"
-            for program in "$@"; do
+            case "$kind" in
+              tar.gz) tar -xzf "$archive" -C "$folder" ;;
+              zip) unzip -q "$archive" -d "$folder" ;;
+              *)
+                echo "::error::the archive of $name is of the kind $kind, and the workflow unpacks tar.gz and zip"
+                exit 1
+                ;;
+            esac
+            for program in $programs; do
               found=$(find "$folder" -type f -name "$program" | head -n 1)
               test -n "$found"
               install -m 0755 "$found" "$RUNNER_TEMP/bin/$program"
             done
-          }
-          install_from cargo-nextest \
-            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-$NEXTEST/cargo-nextest-$NEXTEST-x86_64-unknown-linux-gnu.tar.gz" \
-            "$NEXTEST_SHA256" cargo-nextest
-          install_from uv \
-            "https://github.com/astral-sh/uv/releases/download/$UV/uv-x86_64-unknown-linux-gnu.tar.gz" \
-            "$UV_SHA256" uv uvx
-          install_from cargo-deny \
-            "https://github.com/EmbarkStudios/cargo-deny/releases/download/$DENY/cargo-deny-$DENY-x86_64-unknown-linux-musl.tar.gz" \
-            "$DENY_SHA256" cargo-deny
-
-      # Its release holds a zip for each platform, with the program at its top.
-      - name: Install ast-grep at its pin
-        env:
-          AST_GREP: ${{ steps.pins.outputs.ast_grep }}
-        run: |
-          set -euo pipefail
-          folder="$RUNNER_TEMP/tools/ast-grep"
-          archive="$folder.zip"
-          mkdir -p "$folder"
-          curl --fail --silent --show-error --location --retry 3 --output "$archive" \
-            "https://github.com/ast-grep/ast-grep/releases/download/$AST_GREP/app-x86_64-unknown-linux-gnu.zip"
-          echo "$AST_GREP_SHA256  $archive" | sha256sum --check --strict --quiet
-          unzip -q "$archive" ast-grep -d "$folder"
-          install -m 0755 "$folder/ast-grep" "$RUNNER_TEMP/bin/ast-grep"
+            echo "installed $name: $programs"
+          done 3< "$rows"
 
       - name: Download what the lockfile names
         run: |

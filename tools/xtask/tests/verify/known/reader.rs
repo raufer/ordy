@@ -41,14 +41,21 @@ pub(super) fn declared_at(copy: &str, name: &str) -> String {
     )
 }
 
+/// What the stage asks git of the tool's own files at the base: the start
+/// of its command to list them, and of its command to show one.
+pub(super) const LISTS: &str = "git ls-tree -z --name-only 0123456789ab -- tools/";
+const SHOWS: &str = "git show 0123456789ab:./tools/";
+
 /// The fake machine in a git repository whose change is `tracked`, whose
 /// base holds `held`, each with some text there and in the change, and
-/// whose ast-grep prints `scan`.
+/// whose ast-grep prints `scan`. Its base holds no ledger of the upstream
+/// tests, which another stage asks git for.
 pub(super) fn machine(tracked: &str, held: &[&str], scan: &[String]) -> Fake {
     let listed = held.join("\0");
     let mut fake = Fake::clean()
         .in_git(tracked, "")
         .answering("git ls-tree", exits(0, &listed))
+        .answering("-- upstream/ledger.toml", exits(0, ""))
         .answering("git show", exits(0, "fn main() {}\n"))
         .answering("ast-grep scan", exits(0, &scan.join("\n")));
     for path in held {
@@ -92,13 +99,13 @@ fn only_the_rust_files_the_change_touches_are_read_and_a_deleted_file_loses_its_
 
     assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/gone.rs:1"]);
     assert_eq!(
-        fake.lines("git ls-tree"),
+        fake.lines(LISTS),
         [
             "git ls-tree -z --name-only 0123456789ab -- tools/xtask/src/added.rs tools/xtask/src/finding.rs tools/xtask/src/gone.rs"
         ]
     );
     assert_eq!(
-        fake.lines("git show"),
+        fake.lines(SHOWS),
         [
             "git show 0123456789ab:./tools/xtask/src/finding.rs",
             "git show 0123456789ab:./tools/xtask/src/gone.rs",
@@ -322,9 +329,9 @@ const NO_SUCH_COMMIT: &str = "fatal: Not a valid object name 0123456789ab\n";
 /// A git that cannot list or show the base's files is its failure, and
 /// never "no test".
 ///
-/// Scenario: the change touches a Rust file; first `git ls-tree` exits 128
-/// with git's own message of a commit that it does not hold, then
-/// `git ls-tree` answers and `git show` exits 128.
+/// Scenario: the change touches a Rust file; first the stage's `git ls-tree`
+/// exits 128 with git's own message of a commit that it does not hold, then
+/// `git ls-tree` answers and the stage's `git show` exits 128.
 ///
 /// Expected behavior:
 /// - each run exits 2, and names `git`, the command that failed and git's
@@ -341,12 +348,11 @@ fn a_git_that_cannot_list_or_show_the_base_s_files_is_its_failure_and_never_no_t
         )
     };
 
-    for command in ["git ls-tree", "git show"] {
+    for (name, command) in [("ls-tree", LISTS), ("show", SHOWS)] {
         let fake = failing(command);
 
         let run = run("verify --fast", &fake);
 
-        let name = command.trim_start_matches("git ");
         assert_eq!(run.exit, Exit::ToolFailed, "{command}");
         assert_eq!(
             tool_lines(&run.err),
@@ -361,7 +367,8 @@ fn a_git_that_cannot_list_or_show_the_base_s_files_is_its_failure_and_never_no_t
 /// A git that cannot start says so, and its fix names no shallow history.
 ///
 /// Scenario: the change touches a Rust file, and the system refuses to
-/// start `git ls-tree`, as it does for a command line that is too long.
+/// start the stage's `git ls-tree`, as it does for a command line that is
+/// too long.
 ///
 /// Expected behavior:
 /// - the run exits 2, and the one line gives the system's reason;
@@ -369,7 +376,7 @@ fn a_git_that_cannot_list_or_show_the_base_s_files_is_its_failure_and_never_no_t
 #[test]
 fn a_git_that_cannot_start_says_so_and_its_fix_names_no_shallow_history() {
     let fake = machine("M\0tools/xtask/src/finding.rs\0", &[FINDING], &[])
-        .answering("git ls-tree", Answer::Missing);
+        .answering(LISTS, Answer::Missing);
 
     let run = run("verify --fast", &fake);
 
@@ -451,7 +458,7 @@ fn a_change_of_nine_thousand_rust_files_is_asked_of_git_in_batches() {
 
     let run = run("verify --fast", &fake);
 
-    let asked = fake.lines("git ls-tree");
+    let asked = fake.lines(LISTS);
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::<String>::new()));
     assert!(asked.len() > 1 && asked.iter().all(|line| line.len() < 100_100));
     assert_eq!(

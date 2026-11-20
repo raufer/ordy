@@ -28,6 +28,7 @@
 pub mod affected;
 pub mod args;
 pub mod changed;
+pub mod ci;
 pub mod context;
 pub mod doctor;
 pub mod finding;
@@ -40,6 +41,7 @@ pub mod rewrite;
 pub mod stage;
 pub mod stages;
 pub mod system;
+pub mod upstream;
 
 use std::io::Write;
 

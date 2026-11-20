@@ -74,6 +74,10 @@ pub(crate) const MAP: (&str, &str) = (
     include_str!("../../../../crates/map.toml"),
 );
 
+/// The ledger of the upstream tests, which the upstream lint reads: on the
+/// clean machine it holds no row, and `upstream/` holds no copy.
+pub(crate) const LEDGER: (&str, &str) = ("/r/upstream/ledger.toml", "");
+
 /// The instant at which the fake's clock stands still. `Instant` has no other
 /// constructor, and the value is never compared with the real time.
 #[expect(
@@ -121,6 +125,7 @@ impl Fake {
                 (PathBuf::from(TOOLCHAIN), toolchain("1.100.0")),
                 (PathBuf::from(ROOT_MANIFEST.0), ROOT_MANIFEST.1.to_owned()),
                 (PathBuf::from(MAP.0), MAP.1.to_owned()),
+                (PathBuf::from(LEDGER.0), LEDGER.1.to_owned()),
             ]
             .into_iter()
             .collect(),

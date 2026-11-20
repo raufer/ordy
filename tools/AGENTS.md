@@ -22,6 +22,7 @@ A member outside the rows: `xtask` depends on nothing of the workspace, and noth
 - **The map lint judges a crate by its folder and the dependencies its manifest declares, never by its source,** so that what may depend on what is a fact of the manifests. `xtask/src/map/mod.rs` states what it reads and each id, `MAP-001` to `MAP-005`, `MAP-007` and `MAP-012`. Held by `xtask/tests/verify/map.rs`.
 - **A map with a fault is a `[map]` finding, and no crate is judged by it,** so that a mistyped key never passes as no key. Held by the tests of `xtask/src/map/read.rs`, and by `xtask/tests/verify/map_stage.rs` for the crates left unjudged.
 - **The dependencies meet `deny.toml`,** so that a licence, a source or a second way to a supplier's crate never enters in silence: the stage `deny` runs cargo-deny's licences, sources and bans offline, where a supplier's crate is one line of `[bans] deny`, wrapped by its one crate (`MAP-006`). Held by `xtask/tests/verify/dependencies.rs`.
+- **The ledger of `upstream/` accounts for every test function of the copies, and its rows not yet covered never rise without a moved pin,** so that parity with the two libraries is never lost in silence: `UPSTREAM-001` holds each row to a test function of its copy, a covered row to a test of this repository, each copy to its pin, and both to the base of the change. `xtask/src/upstream/mod.rs` says what it holds; ast-grep reads a copy of each text under the tool's own configuration, and a file with no answer is a failed tool. Held by `xtask/tests/verify/upstream.rs` and the files of `xtask/tests/verify/upstream/`.
 - **The known findings only shrink,** so that a finding let stand is seen until it is fixed: a finding in `known.toml` is not reported; a stale entry is `[known]`, and an added entry or a raised `size` is `KNOWN-001` until a commit's trailer names that entry and says why. A lint is listed only when a stage of `PRODUCERS` in `xtask/src/known/list.rs` produces it, as only its entries can be found stale; a table of any other lint is `[known]`. Held by `xtask/tests/verify/known.rs`.
 - **A test removed, skipped or loosened is `TEST-016` until a commit's trailer names that test and says why,** so that coverage never falls in silence; a rename is a removal, and a `mod` line removed or put under a skip takes the tests of its file with it. `xtask/src/known/facts.rs` says what a test, an oracle and a skip are, and what a reader of syntax does not see. Held by `xtask/tests/verify/weakened.rs`.
 - **ast-grep reads a copy of each text and never a file of the tree, under the tool's own configuration, and every copy given owes an answer,** so that nothing a change puts in the tree makes the reader pass over a test; a file with no answer is a failed tool. Held by `xtask/tests/verify/known/reader.rs` and the `reader-` cases.
@@ -54,6 +55,8 @@ Owns:
 - **oracle**: what a test asserts with: an assertion, an expected panic, or its message.
 - **skip**: an attribute that keeps a test from running or from being compiled, known by its text.
 
+Reads from [`../upstream/AGENTS.md`](../upstream/AGENTS.md): copy, ledger, row, and the pin of a copy.
+
 Translates at: each file under `xtask/src/stages/`, and `xtask/src/gen/report.rs`, where a tool's own report becomes findings; `xtask/src/map/workspace.rs`, where cargo's description of the workspace becomes its members.
 
 Never says: door, for `verify`; rule, for a lint; check, for a stage; debt, for a finding that is let stand; budget, for an allowance; error, for a finding; gate, for a stage.
@@ -74,6 +77,7 @@ cargo nextest run -p xtask  # this crate's tests alone
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
 cargo xtask verify --all --base main  # every stage over the whole workspace, the change still measured against the commit
 cargo nextest run -p xtask -E 'test(/^(map|map_places|map_stage|dependencies)::/)'  # the recorded cases of the map and of the dependencies
+cargo nextest run -p xtask -E 'test(/^upstream::/)'  # the upstream lint: its tests and its recorded cases
 git commit -m '<subject>' -m 'Known-Finding: <LINT> "<key>" <reason>'  # admits one entry
 git commit -m '<subject>' -m 'Test-Change: <path>::<test> <reason>'  # answers for one test
 ```

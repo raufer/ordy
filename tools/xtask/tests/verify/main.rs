@@ -30,7 +30,15 @@
 //!   as its pin, planted in `src/ci/archives/tests.rs`; a run's list of
 //!   jobs for each way it must not be green, in `ci/verdict.rs`; each way
 //!   of weakening the workflow, planted in a copy of it, in `ci/shape.rs`;
-//!   `ci/` holds the committed table and workflow to the same judgments.
+//!   `ci/` holds the committed table and workflow to the same judgments;
+//! - a lint of the sizes, the names and the inheritance (`STRUCT-001`,
+//!   `STRUCT-006`, `STRUCT-009`, `NAME-004`, `LINTS-001`) and the time
+//!   allowance (`TEST-027`): a stand-in workspace recorded under
+//!   `cases/rules/`, and its finding in `rules/`;
+//! - a stage of the Python member: a change that real runs judged, recorded
+//!   under `cases/python/` and replayed in `python.rs`; a test file kept out
+//!   of a run, in `python/hidden.rs`; a tool taken off the member's
+//!   configuration or its lock, in `python/pinned.rs`.
 
 mod changes;
 mod ci;
@@ -42,6 +50,8 @@ mod lints;
 mod map;
 mod map_places;
 mod map_stage;
+mod python;
 mod rewrite;
+mod rules;
 mod selection;
 mod upstream;

@@ -2,7 +2,7 @@
 === case row-unproduced: `cargo xtask verify --fast` exited 1
 
 === verify
-[known] known.toml:9: No stage that judges this list produces `NAME-004`, so an entry of it could never be found stale, and the list would not shrink. The list holds `STRUCT-001` and `STRUCT-006` alone. — fix: Remove the table. Suppress a lint of the compiler, Clippy or rustdoc where it fires, with `#[expect(<lint>, reason = "…")]`, and fix any other finding.
+[known] known.toml:9: The stage `sizes` produces `NAME-004`, and what it finds is mended and never tolerated, so the list may not hold it. The list holds `STRUCT-001` and `STRUCT-006` alone. — fix: Remove the table, and mend what `NAME-004` reports.
 
 === $ cargo metadata --format-version 1 --no-deps
 exit 0
@@ -17,26 +17,26 @@ exit 1
 
 === $ git rev-parse --verify --quiet main^{commit}
 exit 0
-dd2d65322447c3636ad2f8a396ab88694848a9f5
+162f2ebe033cc55fb936b7bf9f5bbc25c74997d0
 
-=== $ git merge-base dd2d65322447c3636ad2f8a396ab88694848a9f5 HEAD
+=== $ git merge-base 162f2ebe033cc55fb936b7bf9f5bbc25c74997d0 HEAD
 exit 0
-dd2d65322447c3636ad2f8a396ab88694848a9f5
+162f2ebe033cc55fb936b7bf9f5bbc25c74997d0
 
-=== $ git diff --name-status -z --no-renames --relative dd2d65322447c3636ad2f8a396ab88694848a9f5
+=== $ git diff --name-status -z --no-renames --relative 162f2ebe033cc55fb936b7bf9f5bbc25c74997d0
 exit 0
 M\0known.toml\0
 === $ git ls-files -z --others --exclude-standard
 exit 0
 
-=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) dd2d65322447..HEAD
+=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) 162f2ebe033c..HEAD
 exit 0
 
 
-=== $ git ls-tree -z --name-only dd2d65322447 -- known.toml
+=== $ git ls-tree -z --name-only 162f2ebe033c -- known.toml
 exit 0
 known.toml\0
-=== $ git show dd2d65322447:./known.toml
+=== $ git show 162f2ebe033c:./known.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The known findings, each a finding that `cargo xtask verify` does not report
@@ -262,6 +262,21 @@ exit 0
 === /r/tools/xtask/tests/verify/syntax/run.rs
 (cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
 
+=== /r/tools/xtask/tests/verify/source/mod.rs
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== /r/tools/xtask/tests/verify/source/recorded.rs
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== /r/tools/xtask/tests/verify/source/samples.rs
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== /r/tools/xtask/tests/verify/source/stage.rs
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== /r/tools/xtask/tests/verify/selection/doctest.rs
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
 === /r/tools/xtask/tests/verify/rules/forgetful.rs
 (cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
 
@@ -320,6 +335,12 @@ exit 0
 (cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
 
 === /r/tools/xtask/tests/verify/known/stand_in.rs
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== /r/tools/xtask/tests/verify/contract/tool_failure.rs
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== /r/tools/xtask/tests/verify/contract/unparsed.rs
 (cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
 
 === /r/tools/xtask/tests/verify/ci/archives.rs
@@ -427,6 +448,9 @@ exit 0
 === /r/tools/xtask/src/syntax/scan.rs
 (cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
 
+=== /r/tools/xtask/src/syntax/test.rs
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
 === /r/tools/xtask/src/stages/cargo_lints.rs
 (cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
 
@@ -515,6 +539,18 @@ exit 0
 (cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
 
 === /r/tools/xtask/src/rules/time.rs
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== /r/tools/xtask/src/rules/source/mod.rs
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== /r/tools/xtask/src/rules/source/oracle.rs
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== /r/tools/xtask/src/rules/source/scenario.rs
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== /r/tools/xtask/src/rules/source/scenario/tests.rs
 (cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
 
 === /r/tools/xtask/src/map/broken.rs

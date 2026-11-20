@@ -35,7 +35,7 @@ How a test is written, and how it is shown to bite. This file is an index: what 
 
 | Rule | Held by |
 |---|---|
-| A concept's unit tests sit in its folder, in `tests.rs`, or in `tests/` once that file would pass 500 lines | nothing yet |
+| A concept's unit tests sit in its folder, in `tests.rs`, or in `tests/` once that file would pass 500 lines | `STRUCT-001`, for a file of tests past 500 lines; nothing yet for where it sits |
 | A crate has one integration binary, `tests/it/` | nothing yet |
 | A host's tests run the built program, and test nothing that a crate below holds | nothing yet |
 | An example in a doc comment runs | the stage `doctest` |

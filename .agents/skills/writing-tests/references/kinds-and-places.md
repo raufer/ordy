@@ -22,7 +22,7 @@ The files under [`upstream/`](../../../../upstream/AGENTS.md) are no tests of ou
 
 ## Where a unit test sits
 
-**A concept's unit tests sit in its folder,** so that a change to the concept and the tests that hold it are read together. The folder's `mod.rs` declares them with `#[cfg(test)] mod tests;`.
+**A concept's unit tests sit in its folder,** so that a change to the concept and the tests that hold it are read together. The folder's `mod.rs` declares them with `#[cfg(test)] mod tests;`. A file of tests is a Rust file like any other: past 500 lines it is `STRUCT-001`, and its tests move to a `tests/` folder, a file for each area. Nothing yet holds where a test sits.
 
 **A unit test goes through the function that the concept's caller calls,** never through a private helper, so that the helper can change and the test still says what the concept does. The tests of [`crates/faces/cli/src/answer/tests.rs`](../../../../crates/faces/cli/src/answer/tests.rs) call `answer`, as the host does.
 
@@ -30,7 +30,7 @@ The files under [`upstream/`](../../../../upstream/AGENTS.md) are no tests of ou
 
 ## One integration binary
 
-**A crate has one integration binary, `tests/it/`,** because each binary costs a link. A concern is one file under `tests/it/`, declared by a `mod` line of its `main.rs`.
+**A crate has one integration binary, `tests/it/`,** because each binary costs a link. A concern is one file under `tests/it/`, declared by a `mod` line of its `main.rs`. A folder holds at most 15 Rust files directly (`STRUCT-006`), so a binary past that groups its concerns in folders, as [`tools/xtask/tests/verify/`](../../../../tools/xtask/tests/verify/main.rs) does.
 
 An integration test may read a file that is committed beside it, as the goldens' test does, and a host's test starts the built program. A unit test does neither.
 

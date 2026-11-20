@@ -87,31 +87,32 @@ fn a_path_of_a_row_gives_the_folder_of_its_files_and_how_their_names_end() {
     assert_eq!(of("a/tree.*"), ("a".to_owned(), String::new()));
 }
 
-/// A file is of a path's kind when it lies under the path's folder, at any
-/// depth, and its name ends as the path's files end.
+/// A file is of a path's kind when it lies directly in the path's folder,
+/// and its name ends as the path's files end.
 ///
 /// Scenario: the path `a/b/*.json` is asked about a file that it names, a
 /// file in a folder under its own, a file with another ending, a file in a
-/// folder beside its own whose name opens alike, and a file above its
-/// folder; and the path `a/b/tree`, whose ending is empty, about a file of
-/// any ending under its folder.
+/// folder beside its own whose name opens alike, a file above its folder,
+/// and a file at the root; and the path `a/b/tree`, whose ending is empty,
+/// about a file of any ending in its folder.
 ///
 /// Expected behavior:
-/// - the file that it names, and the file in a folder under its own, are of
-///   its kind;
-/// - the file with another ending, the file in the folder beside, and the
-///   file above are not;
-/// - with an empty ending, a file of any ending under the folder is of the
+/// - the file that it names is of its kind;
+/// - the file in a folder under its own, the file with another ending, the
+///   file in the folder beside, the file above and the file at the root are
+///   not;
+/// - with an empty ending, a file of any ending in the folder is of the
 ///   kind.
 #[test]
-fn a_file_is_of_a_path_s_kind_under_its_folder_at_any_depth_with_its_ending() {
+fn a_file_is_of_a_path_s_kind_directly_in_its_folder_with_its_ending() {
     let json = pattern("a/b/*.json");
 
     assert!(json.of_its_kind("a/b/tree.json"));
-    assert!(json.of_its_kind("a/b/v2/tree.json"));
+    assert!(!json.of_its_kind("a/b/v2/tree.json"));
     assert!(!json.of_its_kind("a/b/notes.md"));
     assert!(!json.of_its_kind("a/b2/tree.json"));
     assert!(!json.of_its_kind("a/tree.json"));
+    assert!(!json.of_its_kind("tree.json"));
     assert!(pattern("a/b/tree").of_its_kind("a/b/notes.md"));
 }
 

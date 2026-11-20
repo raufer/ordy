@@ -49,7 +49,7 @@ The policy covers:
 - the rules that importa holds with no configuration, what each stable form of rule means, and the default selection;
 - the documented interface of the Python package, and the hooks of its plugins.
 
-A surface is a part of what is covered that the tree holds and that a committed file states: a schema, the registry's data, the goldens of a command's JSON output. Each has a tier:
+A surface is a part of what is covered that the tree holds and that a committed file states: a schema, the registry's data, the goldens of a command's JSON output, the file that gives a package's names. Each has a tier:
 
 - **stable**: what this page states holds for it;
 - **preview**: it may change or go in any release.
@@ -60,10 +60,11 @@ A surface is a part of what is covered that the tree holds and that a committed 
 | `output.v1` | the one line of JSON that every command prints | `crates/formats/schemas/output.v1.json` | stable |
 | `description.v1` | what `importa describe` returns | `crates/formats/schemas/description.v1.json` | stable |
 | `registry.v1` | the registry as data: the exit classes, the codes with the exit class that each sets, and the reasons | `crates/formats/registry.v1.json` | stable |
+| `import importa` | the names that the Python package gives a caller | `python/src/importa/__init__.py` | preview |
 
-A change names the surfaces it touches by the names in the first column. A command's surface is named `importa` and the command's path, and a format's by its name and its version. `tools/xtask/surfaces.toml` holds this table as data.
+A change names the surfaces it touches by the names in the first column. A command's surface is named `importa` and the command's path, a format's by its name and its version, and the Python package's by the statement that brings it. Every command that `importa describe` lists has its row. `tools/xtask/surfaces.toml` holds this table as data.
 
-**The tools hold what a file states, and nothing else.** `cargo xtask verify` holds the files of the third column: a change to one of them is recorded, as the last section of this page says. A part of what is covered that no committed file states is held by the tests and by review: the class that a command exits with, and the public names of the Python package. "Not built yet" lists each.
+**The tools hold what a file states, and nothing else.** `cargo xtask verify` holds the files of the third column: a change to one of them is recorded, as the last section of this page says. A part of what is covered that no committed file states is held by the tests and by review: the class that a command exits with is one. "Not built yet" lists each.
 
 The options `--human` and `--help`, and the variable `IMPORTA_OUTPUT` with its values `json` and `human`, belong to every command and are stable as names and values.
 
@@ -92,7 +93,7 @@ This page adds how such a change arrives: as the format's next version. It is fi
 
 ## Preview
 
-A form of rule that is added, and a change to what a stable thing does, arrive behind the option `--preview` first. Each is made stable only in a minor, after at least one minor in preview. An addition that changes nothing that exists, such as an option or a field, is no change of behaviour, and neither is a fix: the two lists above say which release may hold each.
+A form of rule that is added, and a change to what a stable thing does, arrive behind the option `--preview` first. A behaviour that first arrives behind preview stays there through one release at least after the release that first carried it, and is made stable only in a minor. So one that arrives in 0.2.3 may be stable in 0.3.0 if 0.2.4 came between, and no sooner than 0.4.0 if the next release is 0.3.0. An addition that changes nothing that exists, such as an option or a field, is no change of behaviour, and neither is a fix: the two lists above say which release may hold each.
 
 A surface that exists only in preview has the tier `preview`, and may change or go in any release.
 
@@ -136,7 +137,7 @@ A change's file is TOML, named for the change in lower-case words joined by `-`,
 |---|---|
 | `kind` | one of `added`, `changed`, `deprecated`, `removed`, `fixed`, `security` |
 | `breaks` | `true` if the change breaks a stable surface, else `false` |
-| `surfaces` | the names of the surfaces it touches, as the table of surfaces gives them; one at least |
+| `surfaces` | the names of the surfaces it touches, as the table of surfaces gives them; one at least, each once |
 | `text` | one sentence for a person, ending with a full stop, on one line |
 
 For example, `changes/describe-command.toml`:
@@ -155,16 +156,16 @@ A change of the kind `fixed` that makes a stable rule report more findings, or t
 
 **What a pull request owes** (`CHANGE-002`) is settled by the files of the table of surfaces, and by nothing else:
 
-- a pull request that alters or removes a file of a surface owes a file under `changes/` that names the surface;
+- a pull request that alters or removes a file of a surface owes a file under `changes/` that names the surface, and so does one that alters the `files` of a row that stands;
 - a file that it adds under a path of a row that stands owes nothing, since nothing that was stated changed: a golden for a case that had none is such a file;
 - a row that it adds to the table owes a file of the kind `added` that names the surface, and a row that it removes owes one of the kind `removed`;
-- it removes no file from `changes/`: a release alone does.
+- it removes no file from `changes/`, which a release alone empties, but in one case: when it removes the row of a surface whose file of the kind `added` still waits, it removes that file and owes none of the kind `removed`, since nothing was released under that name. A waiting file that also names a surface that stays is rewritten, and not removed.
 
-A file under `changes/` answers when the pull request adds it, or alters what it says: its `kind`, its `breaks`, its `surfaces` or its `text`. So two changes to one surface before a release may share one file, whose text the second rewrites. A file that gains a blank line, another mode or another name, with its words as they were, answers nothing.
+A file under `changes/` answers when the pull request adds it, or alters what it says: its `kind`, its `breaks`, its `surfaces` or its `text`. So two changes to one surface before a release may share one file, whose text the second rewrites. What a file says is read as a reader reads it: the spacing and the case of its `text` and the order of its `surfaces` alter nothing. So a file that gains a blank line, a space, a capital, another mode or another name, with its words as they were, answers nothing, and neither does a file added that says what another already says.
 
 The file is owed whatever was altered, even wording that this page does not cover: it then states `breaks = false`. A pull request that touches no file of a surface, and not the table, owes nothing, whatever else it changes.
 
-**The table accounts for the tree** (`[surfaces]`). Under each folder that holds a surface's files, every file with the same ending is one that some row names; every path of a row names a file; and a surface's file is a file, and no link to one. So a schema added beside the first, as a format's next version is, is given its row, and with the row its file of the kind `added`. A file that states a surface and is put in a folder that held none is review's to see.
+**The table accounts for the folders that it names** (`[surfaces]`). In each folder that holds a stable surface's file, every file with the same ending, directly in that folder, is one that some row names; every path of a row names a file; and no part of the path of a surface's file is a link. So a schema added beside the first, as a format's next version is, is given a row of its own, and with the row its file of the kind `added`; or, where it states the same surface, it joins that surface's row, which then owes a file that names the surface. A folder that held no surface's file, be it under the goldens' or beside them, is review's to see, with the row that it should bring. So are the files beside a surface in preview, which may change or go in any release: its own files are held, and its folder is not.
 
 `CHANGELOG.md` lists the versions newest first, each under the heading `## <version> - <YYYY-MM-DD>`, the day of its release, which the version's gathered entry records. Under each, the changes are grouped by kind, in the order that `kind` lists them above. Within a group the changes that break come first, and each part is in the order of the files' names. Each change is one line: its text, then the surfaces it touches in brackets. A change that breaks opens with **Breaks.**
 
@@ -173,10 +174,11 @@ The file is owed whatever was altered, even wording that this page does not cove
 | Statement | Held by |
 |---|---|
 | the table of surfaces: its names, its files and its tiers | `tools/xtask/tests/verify/changelog/table.rs`, against `tools/xtask/surfaces.toml` |
+| that every command has its row | `tools/xtask/tests/verify/changelog/table.rs`, against the commands that `crates/faces/cli/tests/it/goldens/json/tree.json` lists |
 | the four keys of a change's file and the six kinds | `tools/xtask/tests/verify/changelog/table.rs`, for the page; the tests under `tools/xtask/src/changelog/form/tests/`, for the lint |
 | the form of a change's file, and the surfaces that it may name | `CHANGE-001`: the tests under `tools/xtask/src/changelog/form/tests/` |
 | what a pull request owes, and which file answers | `CHANGE-002`: the tests under `tools/xtask/src/changelog/owed/tests/`, and `tools/xtask/tests/verify/changelog/recorded.rs` for whole runs |
-| that the table accounts for the tree | `[surfaces]`: `tools/xtask/src/changelog/census/tests.rs`, and `tools/xtask/tests/verify/changelog/recorded.rs` for whole runs |
+| that the table accounts for the folders that it names | `[surfaces]`: `tools/xtask/src/changelog/census/tests.rs`, and `tools/xtask/tests/verify/changelog/recorded.rs` for whole runs |
 | what a reader of the output owes | section 10 of [`spec/output.md`](spec/output.md) |
 | the example of a change's file | `tools/xtask/tests/verify/changelog/table.rs`, which holds it to the form |
 | every other statement | no test: it is the rule for whoever makes a release |
@@ -187,11 +189,12 @@ Parts of this page describe what the tools do not do yet:
 
 - importa holds no rule, with configuration or with none, reports no finding and selects no test; it reads no document that an adopter writes and writes no record: what this page says of them binds from the release that brings each;
 - no committed file states the class that a command exits with: the registry's data states the seven classes, and the tests and review hold which one a command gives;
-- no committed file states the public names of the Python package, so review holds them; the package states its version and nothing else, and has no plugin;
+- the Python package states its version and nothing else, and has no plugin: what this page says of its hooks binds from the release that brings them;
 - the program takes no `--preview`, and no surface is in preview;
 - nothing is deprecated, and no command writes a warning of removal;
 - importa reads no configuration, and so no `required-version`;
 - each format has one version, and no option offers another;
+- nothing yet holds that today's output still reads under the last release's schema, so a field removed with `breaks = false` passes; that check is planned, to fail a field that is removed or renamed, and this page promises nothing of it;
 - the Rust crates still carry the program's version, not `0.0.N`;
 - nothing yet holds the Python package's version to the program's: each states it in a file of its own;
 - the Python package reads no pre-release: `numbers` in `python/src/importa/version.py` refuses `0.2.0rc1`;

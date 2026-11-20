@@ -85,13 +85,12 @@ impl Pattern {
         place::names(&self.path, path)
     }
 
-    /// Returns whether `path` is a file of its kind: one under its folder, at
-    /// any depth, whose name ends as its files' names end.
+    /// Returns whether `path` is a file of its kind: one directly in its
+    /// folder, whose name ends as its files' names end.
     #[must_use]
     pub fn of_its_kind(&self, path: &str) -> bool {
-        path.strip_prefix(self.folder())
-            .is_some_and(|rest| rest.starts_with('/'))
-            && path.ends_with(self.ending())
+        path.rsplit_once('/')
+            .is_some_and(|(folder, name)| folder == self.folder() && name.ends_with(self.ending()))
     }
 }
 

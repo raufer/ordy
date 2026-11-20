@@ -8,8 +8,8 @@
 //! - its first line is the licence line, [`LICENCE`];
 //! - it is TOML that holds the four keys of [`KEYS`], and no other;
 //! - `kind` is one of [`KINDS`], and `breaks` is `true` or `false`;
-//! - `surfaces` is a list of one name at least, each a row of the table of
-//!   surfaces ([`held`]);
+//! - `surfaces` is a list of one name at least, each given once and each a
+//!   row of the table of surfaces ([`held`]);
 //! - `text` is a text of one line that ends with a full stop.
 //!
 //! Each fault is one finding, at its line. A key that is not one of the four
@@ -68,10 +68,33 @@ pub struct Said {
     pub kind: Option<String>,
     /// Its `breaks`, when that is `true` or `false`.
     pub breaks: Option<bool>,
-    /// Each text of its `surfaces`, a row of the table or not.
+    /// Each text of its `surfaces`, a row of the table or not, once.
     pub surfaces: Vec<String>,
     /// Its `text`, when that is a text.
     pub text: Option<String>,
+}
+
+impl Said {
+    /// Returns what the file says as a reader reads it: its `text` in lower
+    /// case, with each run of white space as one space and none at its ends,
+    /// and its `surfaces` in the order of their spelling. Two files that say
+    /// the same so say one thing.
+    #[must_use]
+    pub fn as_read(&self) -> Self {
+        let mut surfaces = self.surfaces.clone();
+        surfaces.sort_unstable();
+        Self {
+            kind: self.kind.clone(),
+            breaks: self.breaks,
+            surfaces,
+            text: self.text.as_ref().map(|text| {
+                text.split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .to_lowercase()
+            }),
+        }
+    }
 }
 
 /// Holds a change's file, once read.
@@ -347,8 +370,8 @@ impl Reader<'_> {
         Some(said.to_string())
     }
 
-    /// Holds `surfaces` to a list of one text at least, and returns each
-    /// text of it with its line.
+    /// Holds `surfaces` to a list of one text at least, each given once, and
+    /// returns each text of it with its line.
     fn surfaces(&mut self, (at, value): Value<'_, '_>) -> (Vec<String>, Vec<u32>) {
         let fix = fix_of("surfaces");
         let DeValue::Array(entries) = value else {
@@ -361,6 +384,13 @@ impl Reader<'_> {
         let (mut names, mut lines) = (Vec::new(), Vec::new());
         for entry in entries {
             match entry.get_ref() {
+                DeValue::String(name) if names.iter().any(|named| named == name.as_ref()) => {
+                    self.refuse(
+                        entry.span().start,
+                        &format!("`surfaces` names `{name}` twice."),
+                        "Name each surface once.",
+                    );
+                }
                 DeValue::String(name) => {
                     names.push(name.to_string());
                     lines.push(line_of(self.text, entry.span().start));

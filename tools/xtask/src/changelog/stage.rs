@@ -150,7 +150,6 @@ fn against(
         .iter()
         .map(|(path, read)| (path.clone(), read.said.clone()))
         .collect();
-    let brought = owed::files(paths, &said, &was);
     let gone: Vec<String> = was
         .rows
         .iter()
@@ -158,6 +157,7 @@ fn against(
         .filter(|before| !table.rows.iter().any(|row| row.name == before.name))
         .map(|before| before.name.clone())
         .collect();
+    let brought = owed::files(paths, &said, &was, &gone);
     let mut findings = Vec::new();
     for (path, read) in files {
         let left = if brought

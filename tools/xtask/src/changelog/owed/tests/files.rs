@@ -31,7 +31,7 @@ fn a_change_brings_a_file_that_it_adds_and_not_one_that_waits_untouched() {
     ];
     let paths = [kept("changes/a-field.toml")];
 
-    let done = files(&paths, &tree, &Base::default());
+    let done = files(&paths, &tree, &Base::default(), &[]);
 
     assert_eq!(done.brought, [("changes/a-field.toml", &tree[0].1)]);
     assert_eq!(done.removed, Vec::<&str>::new());
@@ -62,7 +62,7 @@ fn a_change_brings_a_waiting_file_when_it_alters_what_the_file_says() {
     };
     let brings = |now: Said, base: &Base| {
         let tree = [("changes/waiting.toml".to_owned(), now)];
-        files(&paths, &tree, base).brought.len()
+        files(&paths, &tree, base, &[]).brought.len()
     };
 
     assert_eq!(brings(before.clone(), &was(&before)), 0);
@@ -116,7 +116,7 @@ fn a_file_renamed_brings_nothing_and_the_name_that_it_left_is_removed() {
     ];
 
     let same = [("changes/waiting-two.toml".to_owned(), before.clone())];
-    let renamed = files(&paths, &same, &was);
+    let renamed = files(&paths, &same, &was, &[]);
 
     assert_eq!(renamed.brought, Vec::new());
     assert_eq!(renamed.removed, ["changes/waiting.toml"]);
@@ -125,7 +125,7 @@ fn a_file_renamed_brings_nothing_and_the_name_that_it_left_is_removed() {
         "changes/waiting-two.toml".to_owned(),
         said("added", "output.v1", "Each line."),
     )];
-    let reworded = files(&paths, &other, &was);
+    let reworded = files(&paths, &other, &was, &[]);
 
     assert_eq!(
         reworded.brought,
@@ -160,7 +160,201 @@ fn a_change_removes_a_file_of_changes_that_it_deletes_and_that_the_folder_no_lon
         removed("docs/gone.md"),
     ];
 
-    let done = files(&paths, &tree, &Base::default());
+    let done = files(&paths, &tree, &Base::default(), &[]);
 
     assert_eq!(done.removed, ["changes/gone.toml"]);
+}
+
+/// Returns a base that holds `changes/waiting.toml`, which said `said`
+/// there.
+fn waited(said: &Said) -> Base {
+    Base {
+        holds: BTreeSet::from(["changes/waiting.toml".to_owned()]),
+        said: [("changes/waiting.toml".to_owned(), said.clone())].into(),
+        ..Base::default()
+    }
+}
+
+/// A waiting file of the kind `added` that names only surfaces whose rows
+/// the change removes may be removed, and no other file may.
+///
+/// Scenario: the change deletes `changes/waiting.toml` and removes the row
+/// of `output.v1` from the table. The base's file is read five ways: of the
+/// kind `added`, naming `output.v1` alone; of the kind `changed`, naming it
+/// alone; of the kind `added`, naming it and `registry.v1`, whose row stays;
+/// of the kind `added`, naming no surface; and of the kind `added`, naming
+/// `output.v1` alone, where the change removes no row.
+///
+/// Expected behavior:
+/// - the first is no removal that the change may not make;
+/// - each of the other four is: the file is among those removed.
+#[test]
+fn a_waiting_file_of_the_kind_added_that_names_only_rows_removed_may_be_removed() {
+    let paths = [removed("changes/waiting.toml")];
+    let left = ["output.v1".to_owned()];
+    let removes =
+        |before: Said, left: &[String]| files(&paths, &[], &waited(&before), left).removed.len();
+
+    assert_eq!(removes(said("added", "output.v1", "The line."), &left), 0);
+    assert_eq!(removes(said("changed", "output.v1", "The line."), &left), 1);
+    assert_eq!(
+        removes(
+            Said {
+                surfaces: vec!["output.v1".to_owned(), "registry.v1".to_owned()],
+                ..said("added", "output.v1", "The line.")
+            },
+            &left
+        ),
+        1
+    );
+    assert_eq!(
+        removes(
+            Said {
+                surfaces: Vec::new(),
+                ..said("added", "output.v1", "The line.")
+            },
+            &left
+        ),
+        1
+    );
+    assert_eq!(removes(said("added", "output.v1", "The line."), &[]), 1);
+}
+
+/// Nothing was released under a surface whose waiting file of the kind
+/// `added` the change removes, or rewrites to name it no more.
+///
+/// Scenario: the change removes the row of `output.v1`, and touches
+/// `changes/waiting.toml`, which the base holds. Five ways: the base's file
+/// is of the kind `added` and names the surface, and the change deletes it;
+/// the same, and the change rewrites it to name `registry.v1` alone; the
+/// same, and the change rewrites its text and still names the surface; the
+/// base's file is of the kind `changed`, and the change deletes it; and the
+/// base's file names `registry.v1` alone, and the change deletes it.
+///
+/// Expected behavior:
+/// - deleted, or rewritten to name the surface no more: `output.v1` is a
+///   surface under whose name nothing was released;
+/// - still named, of another kind, or never named: no surface is.
+#[test]
+fn nothing_was_released_under_a_surface_whose_waiting_file_of_the_kind_added_goes() {
+    let left = ["output.v1".to_owned()];
+    let added = said("added", "output.v1", "The line.");
+    let deleted = [removed("changes/waiting.toml")];
+    let altered = [kept("changes/waiting.toml")];
+    let kept_as = |now: Said| [("changes/waiting.toml".to_owned(), now)];
+
+    assert_eq!(
+        files(&deleted, &[], &waited(&added), &left).unreleased,
+        ["output.v1"]
+    );
+    let renamed = kept_as(said("added", "registry.v1", "The registry."));
+    assert_eq!(
+        files(&altered, &renamed, &waited(&added), &left).unreleased,
+        ["output.v1"]
+    );
+    let reworded = kept_as(said("added", "output.v1", "Each line."));
+    assert_eq!(
+        files(&altered, &reworded, &waited(&added), &left).unreleased,
+        Vec::<&str>::new()
+    );
+    let changed = said("changed", "output.v1", "The line.");
+    assert_eq!(
+        files(&deleted, &[], &waited(&changed), &left).unreleased,
+        Vec::<&str>::new()
+    );
+    let other = said("added", "registry.v1", "The registry.");
+    assert_eq!(
+        files(&deleted, &[], &waited(&other), &left).unreleased,
+        Vec::<&str>::new()
+    );
+}
+
+/// A file of the kind `added` in the folder that still names a surface
+/// whose row the change removes is one that waits for it.
+///
+/// Scenario: the change removes the rows of `output.v1` and `registry.v1`.
+/// `changes/` holds a file of the kind `added` that names `output.v1`, and
+/// a file of the kind `changed` that names `registry.v1`; the change
+/// touches neither.
+///
+/// Expected behavior:
+/// - the file of the kind `added` waits for `output.v1`;
+/// - no file waits for `registry.v1`: a file of another kind is none.
+#[test]
+fn a_file_of_the_kind_added_that_still_names_a_surface_removed_waits_for_it() {
+    let left = ["output.v1".to_owned(), "registry.v1".to_owned()];
+    let tree = [
+        (
+            "changes/line.toml".to_owned(),
+            said("added", "output.v1", "The line."),
+        ),
+        (
+            "changes/registry.toml".to_owned(),
+            said("changed", "registry.v1", "The registry."),
+        ),
+    ];
+
+    let done = files(&[], &tree, &Base::default(), &left);
+
+    assert_eq!(done.waiting, [("output.v1", "changes/line.toml")]);
+}
+
+/// A waiting file whose words are only spaced, cased or ordered otherwise
+/// is not brought, and neither is a copy of a file that waits.
+///
+/// Scenario: `changes/waiting.toml`, which the base holds, names `output.v1`
+/// and `registry.v1` and says `The line.`. Three changes: one rewrites its
+/// text as ` the  LINE. ` and names the two surfaces in the other order;
+/// one leaves it untouched and adds `changes/again.toml`, which says what it
+/// says; and one leaves it untouched and adds `changes/more.toml`, which
+/// says another text.
+///
+/// Expected behavior:
+/// - the file respaced, recased and reordered is not brought;
+/// - the copy of the file that waits is not brought;
+/// - the added file that says another text is brought.
+#[test]
+fn a_waiting_file_respaced_recased_or_reordered_is_not_brought_and_neither_is_a_copy() {
+    let before = Said {
+        surfaces: vec!["output.v1".to_owned(), "registry.v1".to_owned()],
+        ..said("added", "output.v1", "The line.")
+    };
+    let respaced = [(
+        "changes/waiting.toml".to_owned(),
+        Said {
+            surfaces: vec!["registry.v1".to_owned(), "output.v1".to_owned()],
+            ..said("added", "output.v1", " the  LINE. ")
+        },
+    )];
+    let altered = [kept("changes/waiting.toml")];
+
+    assert_eq!(
+        files(&altered, &respaced, &waited(&before), &[]).brought,
+        Vec::new()
+    );
+
+    let copied = [
+        ("changes/again.toml".to_owned(), before.clone()),
+        ("changes/waiting.toml".to_owned(), before.clone()),
+    ];
+    let adds_a_copy = [kept("changes/again.toml")];
+
+    assert_eq!(
+        files(&adds_a_copy, &copied, &Base::default(), &[]).brought,
+        Vec::new()
+    );
+
+    let more = [
+        (
+            "changes/more.toml".to_owned(),
+            said("added", "output.v1", "A field."),
+        ),
+        ("changes/waiting.toml".to_owned(), before),
+    ];
+    let adds_more = [kept("changes/more.toml")];
+
+    assert_eq!(
+        files(&adds_more, &more, &Base::default(), &[]).brought,
+        [("changes/more.toml", &more[0].1)]
+    );
 }

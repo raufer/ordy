@@ -11,15 +11,19 @@ use crate::changes::stage_names;
 use crate::fake::{Answer, Fake, NOT_A_REPOSITORY, exits, heads, run, tool_lines};
 use crate::upstream::recorded;
 
-/// The case of six faulty files, where no file of a surface is touched.
+/// The case of seven faulty files, where no file of a surface is touched.
 const FORM: &str = include_str!("../cases/changelog/form.txt");
 
 /// The case of a surface's file altered and another's removed, with no file
 /// that answers.
 const ALTERED: &str = include_str!("../cases/changelog/altered.txt");
 
-/// The case of two files of a surface's kind that no row names.
+/// The case of a file with a surface's ending that no row names.
 const UNNAMED: &str = include_str!("../cases/changelog/unnamed.txt");
+
+/// The case of a schema altered while the waiting file is only respaced and
+/// copied.
+const SAME_WORDS: &str = include_str!("../cases/changelog/same-words.txt");
 
 /// The case of a row whose path is rewritten to name nothing.
 const NARROWED: &str = include_str!("../cases/changelog/narrowed.txt");
@@ -61,16 +65,16 @@ fn the_stage_changelog_is_in_the_list_once_after_the_sizes_and_before_the_tests(
 /// change is held to what it owes, and the stage's note says so.
 ///
 /// Scenario: four recorded cases are each run on a machine that is outside
-/// git, where no base is known: six faulty files under `changes/`; two files
-/// of a surface's kind that no row names; a row whose path names nothing,
-/// at line 24 of the table; and a surface's file altered with no file that
+/// git, where no base is known: seven faulty files under `changes/`; a file
+/// with a surface's ending that no row names; a row whose path names nothing,
+/// at line 25 of the table; and a surface's file altered with no file that
 /// answers.
 ///
 /// Expected behavior:
-/// - the first prints the six findings that its real run printed, which
+/// - the first prints the seven findings that its real run printed, which
 ///   need no base, and exits with findings;
-/// - the second prints the two findings that its real run printed, which
-///   need none either;
+/// - the second prints the one finding that its real run printed, which
+///   needs none either;
 /// - the third prints two `[surfaces]` findings, at the schema that no row
 ///   names and at the path's line in the table;
 /// - the fourth prints nothing and exits clean: what a change owes is known
@@ -101,7 +105,7 @@ fn outside_git_the_files_and_the_table_are_still_held_and_no_change_to_what_it_o
         heads(&narrowed.out),
         [
             "[surfaces] crates/formats/schemas/output.v1.json:1",
-            "[surfaces] tools/xtask/surfaces.toml:24",
+            "[surfaces] tools/xtask/surfaces.toml:25",
         ]
     );
 
@@ -143,20 +147,22 @@ fn under_all_a_change_is_still_held_to_what_it_owes() {
 /// A base that names no commit held nothing, so that nothing is owed
 /// against it.
 ///
-/// Scenario: the recorded case of a surface's file altered and another's
-/// removed, on a machine whose git says that the commit which the change is
-/// measured from names none, as in a repository without a commit.
+/// Scenario: the recorded case of a schema altered while the file that
+/// waits for its surface is only respaced and copied, on a machine whose
+/// git says that the commit which the change is measured from names none,
+/// as in a repository without a commit.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits clean: no file was stated before;
+/// - the run prints nothing and exits clean: no file was stated before, and
+///   no file of `changes/` said anything before;
 /// - the stage ran, and found nothing.
 #[test]
 fn a_base_that_names_no_commit_held_nothing_so_that_nothing_is_owed_against_it() {
     let asked = format!(
         "git rev-parse --verify --quiet {}^{{commit}}",
-        measured_from(ALTERED)
+        measured_from(SAME_WORDS)
     );
-    let fake = recorded(ALTERED).fake.answering(&asked, exits(1, ""));
+    let fake = recorded(SAME_WORDS).fake.answering(&asked, exits(1, ""));
 
     let run = run("verify --fast --base main", &fake);
 

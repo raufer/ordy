@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The committed table of surfaces and `docs/versioning.md`, held to each
-//! other and to the form of a change's file: the page's table of surfaces
-//! against `surfaces.toml`, its table of keys against the four keys and the
-//! six kinds, and its example against the form.
+//! other, to the commands of the tree and to the form of a change's file:
+//! the page's table of surfaces against `surfaces.toml`, the rows of the
+//! commands against the tree's committed description, the page's table of
+//! keys against the four keys and the six kinds, and its example against
+//! the form.
 
 use xtask::changelog::form::{self, Left};
 use xtask::changelog::surfaces::{self, Table, Tier};
@@ -13,6 +15,10 @@ const PAGE: &str = include_str!("../../../../../docs/versioning.md");
 
 /// The committed table of surfaces.
 const SURFACES: &str = include_str!("../../../surfaces.toml");
+
+/// The committed golden of `importa describe`: the one line that describes
+/// the tree, with every command that the program takes.
+const TREE: &str = include_str!("../../../../../crates/faces/cli/tests/it/goldens/json/tree.json");
 
 /// Reads the committed table of surfaces; its faults, when it has any.
 fn table() -> Result<Table, Vec<Finding>> {
@@ -72,19 +78,20 @@ fn the_page_s_table_and_the_committed_table_hold_the_same_surfaces_files_and_tie
     assert_eq!(page, committed);
 }
 
-/// The committed table holds the four surfaces of the tree, each stable and
-/// with its files.
+/// The committed table holds the five surfaces of the tree, four stable and
+/// one in preview, each with its files.
 ///
 /// Scenario: the committed table of surfaces is read.
 ///
 /// Expected behavior:
-/// - it holds four rows, in this order: the command `importa describe`,
+/// - it holds five rows, in this order: the command `importa describe`,
 ///   stated by the goldens of the JSON output; the line, and what
-///   `describe` returns, each stated by its schema; and the registry, stated
-///   by its data;
-/// - each is stable.
+///   `describe` returns, each stated by its schema; the registry, stated by
+///   its data; and the Python package, stated by the file that gives its
+///   names;
+/// - the first four are stable, and the Python package is in preview.
 #[test]
-fn the_committed_table_holds_the_four_surfaces_of_the_tree_each_stable_and_with_its_files() {
+fn the_committed_table_holds_the_five_surfaces_of_the_tree_each_with_its_tier_and_its_files() {
     let rows: Vec<(String, Tier, Vec<String>)> = table()
         .expect("the committed table reads")
         .rows
@@ -95,22 +102,73 @@ fn the_committed_table_holds_the_four_surfaces_of_the_tree_each_stable_and_with_
         })
         .collect();
 
-    let row = |name: &str, file: &str| (name.to_owned(), Tier::Stable, vec![file.to_owned()]);
+    let row = |name: &str, tier: Tier, file: &str| (name.to_owned(), tier, vec![file.to_owned()]);
     assert_eq!(
         rows,
         [
             row(
                 "importa describe",
+                Tier::Stable,
                 "crates/faces/cli/tests/it/goldens/json/*.json"
             ),
-            row("output.v1", "crates/formats/schemas/output.v1.json"),
+            row(
+                "output.v1",
+                Tier::Stable,
+                "crates/formats/schemas/output.v1.json"
+            ),
             row(
                 "description.v1",
+                Tier::Stable,
                 "crates/formats/schemas/description.v1.json"
             ),
-            row("registry.v1", "crates/formats/registry.v1.json"),
+            row(
+                "registry.v1",
+                Tier::Stable,
+                "crates/formats/registry.v1.json"
+            ),
+            row(
+                "import importa",
+                Tier::Preview,
+                "python/src/importa/__init__.py"
+            ),
         ]
     );
+}
+
+/// Every command that the tree's committed description lists has a row of
+/// the table, and every row of a command names a command of the tree.
+///
+/// Scenario: the paths of the leaves are read from the committed golden of
+/// `importa describe`, under `result.tree.leaves`, and each is spelled as a
+/// command, `importa` and the path. The rows of the committed table whose
+/// names open with `importa ` are set beside them.
+///
+/// Expected behavior:
+/// - the golden lists one leaf at least, so that two empty lists do not
+///   pass;
+/// - the commands of the tree and the rows of commands are the same names,
+///   each sorted.
+#[test]
+fn every_command_of_the_tree_s_committed_description_has_a_row_and_every_row_a_command() {
+    let line: serde_json::Value = serde_json::from_str(TREE).expect("the golden is JSON");
+    let mut commands: Vec<String> = line["result"]["tree"]["leaves"]
+        .as_array()
+        .expect("the golden lists the leaves of the tree")
+        .iter()
+        .map(|leaf| format!("importa {}", leaf["path"].as_str().unwrap_or_default()))
+        .collect();
+    commands.sort_unstable();
+
+    let table = table().expect("the committed table reads");
+
+    let mut rows: Vec<&str> = table
+        .names()
+        .into_iter()
+        .filter(|name| name.starts_with("importa "))
+        .collect();
+    rows.sort_unstable();
+    assert_ne!(commands, Vec::<String>::new());
+    assert_eq!(rows, commands);
 }
 
 /// The page's table of keys names the four keys of a change's file, and its

@@ -2,8 +2,8 @@
 //! A machine built by hand, where the change touches the table of surfaces:
 //! a row that leaves the table with and without its file of the kind
 //! `removed`, a file of the surface that left which stays in the tree, a
-//! waiting file that names a surface no table holds, and a base that holds
-//! no table.
+//! waiting file that names a surface no table holds, a base that holds no
+//! table, and a surface's file renamed with its row.
 
 use xtask::finding::Exit;
 
@@ -166,5 +166,52 @@ fn a_base_that_holds_no_table_held_no_surface() {
         run.out[0].contains("adds the surface `output.v1` to the table"),
         "{:?}",
         run.out
+    );
+}
+
+/// A surface's file renamed, with its row pointed at the new name, owes a
+/// file for the surface, at the name that the file left.
+///
+/// Scenario: by hand, a change against `main` removes `a/one.json`, adds
+/// `a/one.schema.json`, and alters the table: at the base the row
+/// `output.v1` named the first file, and in the tree it names the second.
+/// The change brings no file under `changes/`.
+///
+/// Expected behavior:
+/// - the run exits with findings;
+/// - it prints one `CHANGE-002` finding, at the file removed, which says
+///   that the change removes a file that states `output.v1`.
+#[test]
+fn a_surface_s_file_renamed_with_its_row_pointed_at_the_new_name_owes_a_file_for_the_surface() {
+    let fake = Fake::clean()
+        .in_git(
+            "M\0tools/xtask/surfaces.toml\0D\0a/one.json\0",
+            "a/one.schema.json\0",
+        )
+        .with_file(
+            SURFACES.0,
+            "[[surface]]\nname = \"output.v1\"\ntier = \"stable\"\nfiles = [\"a/one.schema.json\"]\n",
+        )
+        .with_file("/r/a/one.schema.json", "{}\n")
+        .answering(
+            "git ls-tree -r -z --name-only",
+            exits(0, "tools/xtask/surfaces.toml\0"),
+        )
+        .answering(
+            "git show 0123456789ab:./tools/xtask/surfaces.toml",
+            exits(
+                0,
+                "[[surface]]\nname = \"output.v1\"\ntier = \"stable\"\nfiles = [\"a/one.json\"]\n",
+            ),
+        );
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(
+        run.out,
+        [
+            "[CHANGE-002] a/one.json:1: The change against `main` removes this file, which states the surface `output.v1`, and no file under `changes/` that it adds, or whose words it alters, names that surface. — fix: Add a file to `changes/`, named for the change in lower-case words joined by `-` and ended with `.toml`, with the licence line first and then `kind`, `breaks`, `surfaces = [\"output.v1\"]` and `text`; `docs/versioning.md` gives the form."
+        ]
     );
 }

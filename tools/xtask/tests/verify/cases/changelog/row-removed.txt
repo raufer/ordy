@@ -3,9 +3,7 @@
 === case row-removed: `cargo xtask verify --fast --base main` exited 1
 
 === verify
-[CHANGE-002] changes/output-line.toml:1: The change against `main` removes this file, which waits for the release that gathers it. — fix: Restore the file; where it says too little or too much, alter its `text` and its `surfaces`. A release alone removes the files of `changes/`.
 [surfaces] crates/formats/schemas/output.v1.json:1: The surface `output.v1` named this file at the base of the change, and no row of `tools/xtask/surfaces.toml` names it now. — fix: Name the file in the `files` of a row of `tools/xtask/surfaces.toml`, or remove it in the change that removes its surface.
-[CHANGE-002] tools/xtask/surfaces.toml:1: The change against `main` removes the surface `output.v1` from the table, and no file under `changes/` that it adds, or whose words it alters, is of the kind `removed` and names that surface. — fix: Add a file to `changes/`, named for the change in lower-case words joined by `-` and ended with `.toml`, with the licence line first and then `kind = "removed"`, `breaks`, `surfaces = ["output.v1"]` and `text`; `docs/versioning.md` gives the form.
 
 === $ git rev-parse --show-toplevel
 exit 0
@@ -13,26 +11,30 @@ exit 0
 
 === $ git rev-parse --verify --quiet main^{commit}
 exit 0
-5399e06deefd045723ba265e2d94fa56186586f4
+61f9357d3b4237fd70744ade3015e4651f4c5854
 
-=== $ git merge-base 5399e06deefd045723ba265e2d94fa56186586f4 HEAD
+=== $ git merge-base 61f9357d3b4237fd70744ade3015e4651f4c5854 HEAD
 exit 0
-5399e06deefd045723ba265e2d94fa56186586f4
+61f9357d3b4237fd70744ade3015e4651f4c5854
 
-=== $ git diff --name-status -z --no-renames --relative 5399e06deefd045723ba265e2d94fa56186586f4
+=== $ git diff --name-status -z --no-renames --relative 61f9357d3b4237fd70744ade3015e4651f4c5854
 exit 0
 D\0changes/output-line.toml\0M\0crates/formats/schemas/output.v1.json\0M\0tools/xtask/surfaces.toml\0
 === $ git ls-files -z --others --exclude-standard
 exit 0
 
-=== $ git rev-parse --verify --quiet 5399e06deefd^{commit}
+=== $ git rev-parse --show-toplevel
 exit 0
-5399e06deefd045723ba265e2d94fa56186586f4
+/r
 
-=== $ git ls-tree -r -z --name-only 5399e06deefd -- tools/xtask/surfaces.toml changes/output-line.toml
+=== $ git rev-parse --verify --quiet 61f9357d3b42^{commit}
+exit 0
+61f9357d3b4237fd70744ade3015e4651f4c5854
+
+=== $ git ls-tree -r -z --name-only 61f9357d3b42 -- tools/xtask/surfaces.toml changes/output-line.toml
 exit 0
 changes/output-line.toml\0tools/xtask/surfaces.toml\0
-=== $ git show 5399e06deefd:./tools/xtask/surfaces.toml
+=== $ git show 61f9357d3b42:./tools/xtask/surfaces.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The surfaces of importa, as data: one row for each surface that the table of
@@ -43,11 +45,12 @@ exit 0
 # `files` holds the committed files that state the surface, each a path from
 # the repository's root: a schema, the registry's data, the goldens of the
 # JSON output. In a path's last name, `*` stands for any characters. A change
-# that alters or removes one of these files brings a file under `changes/`
-# that names the surface (`CHANGE-002`), and every file with the same ending
-# under the same folder is one that some row names (`[surfaces]`). The
-# goldens of the rendering for a person state no surface, since the rendering
-# is not covered.
+# that alters or removes one of these files, or alters a row's `files`, brings
+# a file under `changes/` that names the surface (`CHANGE-002`). Every file
+# with the same ending, directly in the folder of a stable surface's file, is
+# one that some row names (`[surfaces]`), and every command that `importa
+# describe` lists has a row. The goldens of the rendering for a person state
+# no surface, since the rendering is not covered.
 
 [[surface]]
 name = "importa describe"
@@ -71,7 +74,7 @@ name = "registry.v1"
 tier = "stable"
 files = ["crates/formats/registry.v1.json"]
 
-=== $ git show 5399e06deefd:./changes/output-line.toml
+=== $ git show 61f9357d3b42:./changes/output-line.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -79,9 +82,9 @@ breaks = false
 surfaces = ["output.v1"]
 text = "Every command prints one line of JSON, at version 1 of the format, which says whether the command ran and holds its result or its refusal, with the commands that may follow."
 
-=== $ git ls-files -z -s -- crates/faces/cli/tests/it/goldens/json/bare.json crates/faces/cli/tests/it/goldens/json/escape.json crates/faces/cli/tests/it/goldens/json/help.json crates/faces/cli/tests/it/goldens/json/invalid-setting.json crates/faces/cli/tests/it/goldens/json/leaf.json crates/faces/cli/tests/it/goldens/json/long-name.json crates/faces/cli/tests/it/goldens/json/tree.json crates/faces/cli/tests/it/goldens/json/unknown-command.json crates/faces/cli/tests/it/goldens/json/unknown-name.json crates/faces/cli/tests/it/goldens/json/unknown-option.json crates/formats/registry.v1.json crates/formats/schemas/description.v1.json
+=== $ git ls-files -z -s -- :(literal)crates/faces/cli/tests/it/goldens/json/bare.json :(literal)crates/faces/cli/tests/it/goldens/json/escape.json :(literal)crates/faces/cli/tests/it/goldens/json/help.json :(literal)crates/faces/cli/tests/it/goldens/json/invalid-setting.json :(literal)crates/faces/cli/tests/it/goldens/json/leaf.json :(literal)crates/faces/cli/tests/it/goldens/json/long-name.json :(literal)crates/faces/cli/tests/it/goldens/json/tree.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-command.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-name.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-option.json :(literal)crates/formats/registry.v1.json :(literal)crates/formats/schemas/description.v1.json :(glob)crates* :(glob)crates/faces* :(glob)crates/faces/cli* :(glob)crates/faces/cli/tests* :(glob)crates/faces/cli/tests/it* :(glob)crates/faces/cli/tests/it/goldens* :(glob)crates/faces/cli/tests/it/goldens/json* :(glob)crates/formats* :(glob)crates/formats/schemas*
 exit 0
-100644 953707ac9be5d77cbc4df13563e641a2c7029f8c 0	crates/faces/cli/tests/it/goldens/json/bare.json\0100644 9a5940a6534dac764046817d1667dac8cdd1b74d 0	crates/faces/cli/tests/it/goldens/json/escape.json\0100644 b686e8a9d25a4be2335472cace707010700f2d3d 0	crates/faces/cli/tests/it/goldens/json/help.json\0100644 4105ec2a253682e630738fe5d87ae935b2e3b470 0	crates/faces/cli/tests/it/goldens/json/invalid-setting.json\0100644 b686e8a9d25a4be2335472cace707010700f2d3d 0	crates/faces/cli/tests/it/goldens/json/leaf.json\0100644 c4b88687e1bcfdc3b85d740f4636dae7c743aa2b 0	crates/faces/cli/tests/it/goldens/json/long-name.json\0100644 953707ac9be5d77cbc4df13563e641a2c7029f8c 0	crates/faces/cli/tests/it/goldens/json/tree.json\0100644 25745ffd76009d60d456fffa9a90858f55156fe1 0	crates/faces/cli/tests/it/goldens/json/unknown-command.json\0100644 384381544c322643dfdc56ebefab4c511e357d42 0	crates/faces/cli/tests/it/goldens/json/unknown-name.json\0100644 81d900d8de18af766f48b19f7c23ff82b74c97cb 0	crates/faces/cli/tests/it/goldens/json/unknown-option.json\0100644 c8e19a6dc88313468ab89daac36d332764f7c565 0	crates/formats/registry.v1.json\0100644 b58dcf8d71f1f2b5da121ae450c671e36a46a861 0	crates/formats/schemas/description.v1.json\0
+100644 134345aef540daa4adddd217c10f163b91e1d6b2 0	crates/faces/cli/tests/it/goldens.rs\0100644 953707ac9be5d77cbc4df13563e641a2c7029f8c 0	crates/faces/cli/tests/it/goldens/json/bare.json\0100644 9a5940a6534dac764046817d1667dac8cdd1b74d 0	crates/faces/cli/tests/it/goldens/json/escape.json\0100644 b686e8a9d25a4be2335472cace707010700f2d3d 0	crates/faces/cli/tests/it/goldens/json/help.json\0100644 4105ec2a253682e630738fe5d87ae935b2e3b470 0	crates/faces/cli/tests/it/goldens/json/invalid-setting.json\0100644 b686e8a9d25a4be2335472cace707010700f2d3d 0	crates/faces/cli/tests/it/goldens/json/leaf.json\0100644 c4b88687e1bcfdc3b85d740f4636dae7c743aa2b 0	crates/faces/cli/tests/it/goldens/json/long-name.json\0100644 953707ac9be5d77cbc4df13563e641a2c7029f8c 0	crates/faces/cli/tests/it/goldens/json/tree.json\0100644 25745ffd76009d60d456fffa9a90858f55156fe1 0	crates/faces/cli/tests/it/goldens/json/unknown-command.json\0100644 384381544c322643dfdc56ebefab4c511e357d42 0	crates/faces/cli/tests/it/goldens/json/unknown-name.json\0100644 81d900d8de18af766f48b19f7c23ff82b74c97cb 0	crates/faces/cli/tests/it/goldens/json/unknown-option.json\0100644 c8e19a6dc88313468ab89daac36d332764f7c565 0	crates/formats/registry.v1.json\0100644 b58dcf8d71f1f2b5da121ae450c671e36a46a861 0	crates/formats/schemas/description.v1.json\0
 === /r/tools/xtask/surfaces.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The surfaces of importa, as data: one row for each surface that the table of
@@ -92,11 +95,12 @@ exit 0
 # `files` holds the committed files that state the surface, each a path from
 # the repository's root: a schema, the registry's data, the goldens of the
 # JSON output. In a path's last name, `*` stands for any characters. A change
-# that alters or removes one of these files brings a file under `changes/`
-# that names the surface (`CHANGE-002`), and every file with the same ending
-# under the same folder is one that some row names (`[surfaces]`). The
-# goldens of the rendering for a person state no surface, since the rendering
-# is not covered.
+# that alters or removes one of these files, or alters a row's `files`, brings
+# a file under `changes/` that names the surface (`CHANGE-002`). Every file
+# with the same ending, directly in the folder of a stable surface's file, is
+# one that some row names (`[surfaces]`), and every command that `importa
+# describe` lists has a row. The goldens of the rendering for a person state
+# no surface, since the rendering is not covered.
 
 [[surface]]
 name = "importa describe"

@@ -32,8 +32,8 @@ fn listed(paths: &[&str]) -> Vec<String> {
 ///
 /// Expected behavior:
 /// - one `[surfaces]` finding, at line 1 of the second schema, which names
-///   the table and the surface whose files it lies with, and gives the row
-///   to add;
+///   the table and the surface whose files it lies with, and gives the two
+///   ways to name it: a row of its own, or the row of that surface;
 /// - no finding for the schema that the row names.
 #[test]
 fn a_file_of_a_surface_s_kind_that_no_row_names_is_a_finding_at_the_file() {
@@ -50,7 +50,7 @@ fn a_file_of_a_surface_s_kind_that_no_row_names_is_a_finding_at_the_file() {
     assert_eq!(
         found,
         [
-            "[surfaces] crates/formats/schemas/output.v2.json:1: No row of `tools/xtask/surfaces.toml` names this file, which lies with the files of the surface `output.v1`. — fix: Add a row for the surface that the file states, with its `name`, its `tier` and `files = [\"crates/formats/schemas/output.v2.json\"]`, or add the path to the `files` of the row whose surface it states."
+            "[surfaces] crates/formats/schemas/output.v2.json:1: No row of `tools/xtask/surfaces.toml` names this file, which lies with the files of the surface `output.v1`. — fix: Give the file a row of its own, with its `name`, its `tier` and `files = [\"crates/formats/schemas/output.v2.json\"]`, which owes a file of the kind `added` under `changes/`; or, where it states the surface `output.v1`, add the path to the `files` of that row, which then owes a file that names the surface."
         ]
     );
 }
@@ -94,17 +94,19 @@ fn a_file_that_a_row_named_at_the_base_and_no_row_names_now_is_a_finding() {
 /// finding.
 ///
 /// Scenario: the listing holds the schema that the row names, a JSON file
-/// in a folder that no path of the table names, and a Markdown file in the
-/// schema's own folder; the base's table is the tree's.
+/// in a folder that no path of the table names, a JSON file in a folder
+/// under the schema's, and a Markdown file in the schema's own folder; the
+/// base's table is the tree's.
 ///
 /// Expected behavior:
-/// - no finding: the census holds the folders that the table names, and in
-///   them the files that end as a surface's files end.
+/// - no finding: the census holds the folders that the table names, and
+///   directly in them the files that end as a surface's files end.
 #[test]
 fn a_file_that_lies_with_no_row_s_files_is_no_finding() {
     let tree = listed(&[
         "crates/formats/schemas/notes.md",
         "crates/formats/schemas/output.v1.json",
+        "crates/formats/schemas/v2/output.json",
         "crates/other/data.json",
     ]);
 
@@ -149,5 +151,45 @@ fn a_path_of_a_row_that_names_no_file_of_the_tree_is_a_finding_at_its_line() {
             ]),
         ),
         Vec::new()
+    );
+}
+
+/// A file beside a file of a surface in preview is no finding, and a file
+/// that the surface in preview named at the base still is.
+///
+/// Scenario: a table of one row in preview, `import importa`, stated by
+/// `python/src/importa/__init__.py`; the tree holds that file and
+/// `version.py` beside it. First the base's table is the tree's; then the
+/// base's row also named `version.py`.
+///
+/// Expected behavior:
+/// - first, no finding: the folder of a surface in preview is not held;
+/// - then, one `[surfaces]` finding at `version.py`, which says that the
+///   surface named it at the base.
+#[test]
+fn a_file_beside_a_file_of_a_surface_in_preview_is_no_finding() {
+    let preview = read(
+        "[[surface]]\nname = \"import importa\"\ntier = \"preview\"\nfiles = [\"python/src/importa/__init__.py\"]\n",
+    );
+    let tree = listed(&[
+        "python/src/importa/__init__.py",
+        "python/src/importa/version.py",
+    ]);
+
+    assert_eq!(unnamed(&preview, &[], &tree), Vec::new());
+
+    let before = read(
+        "[[surface]]\nname = \"import importa\"\ntier = \"preview\"\nfiles = [\"python/src/importa/__init__.py\", \"python/src/importa/version.py\"]\n",
+    );
+    let found: Vec<String> = unnamed(&preview, &before.rows, &tree)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+
+    assert_eq!(
+        found,
+        [
+            "[surfaces] python/src/importa/version.py:1: The surface `import importa` named this file at the base of the change, and no row of `tools/xtask/surfaces.toml` names it now. — fix: Name the file in the `files` of a row of `tools/xtask/surfaces.toml`, or remove it in the change that removes its surface."
+        ]
     );
 }

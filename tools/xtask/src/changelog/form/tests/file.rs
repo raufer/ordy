@@ -267,3 +267,62 @@ fn what_lies_under_changes_and_cannot_be_read_is_one_finding_at_its_first_line()
         "[CHANGE-001] changes/old:1: `changes/old` is not a file of UTF-8 text, so it is no change's file. — fix: Write it as a TOML file in UTF-8, or remove it; everything directly under `changes/` is a change's file."
     );
 }
+
+/// What a file says, as a reader reads it, sets aside the spacing and the
+/// case of its text and the order of its surfaces, and nothing else.
+///
+/// Scenario: a file of the kind `changed` that does not break, which names
+/// `output.v1` and then `importa describe`, and whose text is `  The Line
+/// gains\ta  field. `, is asked what it says as a reader reads it; then the
+/// same is asked of that file with another kind, with `breaks` true, with
+/// one surface less, and with one word of its text changed.
+///
+/// Expected behavior:
+/// - the text reads `the line gains a field.`: in lower case, each run of
+///   white space as one space, and none at its ends;
+/// - the surfaces read `importa describe` and then `output.v1`, in the
+///   order of their spelling;
+/// - the kind and `breaks` read as they are;
+/// - each of the four other files reads otherwise than the first.
+#[test]
+fn what_a_file_says_as_a_reader_reads_it_sets_aside_spacing_case_and_order() {
+    let said = Said {
+        kind: Some("changed".to_owned()),
+        breaks: Some(false),
+        surfaces: vec!["output.v1".to_owned(), "importa describe".to_owned()],
+        text: Some("  The Line gains\ta  field. ".to_owned()),
+    };
+
+    let read = said.as_read();
+
+    assert_eq!(
+        read,
+        Said {
+            kind: Some("changed".to_owned()),
+            breaks: Some(false),
+            surfaces: vec!["importa describe".to_owned(), "output.v1".to_owned()],
+            text: Some("the line gains a field.".to_owned()),
+        }
+    );
+    let others = [
+        Said {
+            kind: Some("fixed".to_owned()),
+            ..said.clone()
+        },
+        Said {
+            breaks: Some(true),
+            ..said.clone()
+        },
+        Said {
+            surfaces: vec!["output.v1".to_owned()],
+            ..said.clone()
+        },
+        Said {
+            text: Some("The line gains one field.".to_owned()),
+            ..said.clone()
+        },
+    ];
+    for other in others {
+        assert_ne!(other.as_read(), read, "{other:?}");
+    }
+}

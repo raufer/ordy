@@ -154,3 +154,31 @@ fn a_text_that_is_not_one_line_ended_with_a_full_stop_is_a_finding_at_the_key() 
     assert_eq!(read(PATH, &given("7")).said.text, None);
     assert_eq!(faults(&given("\"One.\\nTwo\"")), [stop, lines]);
 }
+
+/// A surface named twice in one file is a finding at the second name, and
+/// the file names it once.
+///
+/// Scenario: a file whose list of surfaces holds `importa describe` at line
+/// 5, `output.v1` at line 6, and `importa describe` again at line 7.
+///
+/// Expected behavior:
+/// - one finding at line 7, which names the surface and says to name each
+///   once;
+/// - the file names the two surfaces, each once, at lines 5 and 6.
+#[test]
+fn a_surface_named_twice_in_one_file_is_a_finding_at_the_second_name() {
+    let text = but(
+        "[\"importa describe\"]",
+        "[\n  \"importa describe\",\n  \"output.v1\",\n  \"importa describe\",\n]",
+    );
+
+    assert_eq!(
+        faults(&text),
+        [
+            "[CHANGE-001] changes/describe-command.toml:7: `surfaces` names `importa describe` twice. — fix: Name each surface once."
+        ]
+    );
+    let read = read(PATH, &text);
+    assert_eq!(read.said.surfaces, ["importa describe", "output.v1"]);
+    assert_eq!(read.lines, [5, 6]);
+}

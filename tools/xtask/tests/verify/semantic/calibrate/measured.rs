@@ -128,3 +128,32 @@ fn a_case_of_a_rule_that_cannot_be_put_to_its_target_is_a_finding() {
     );
     assert_eq!(run.exit, Exit::Findings);
 }
+
+/// A case whose file is a link is a finding, and the link is never read
+/// through.
+///
+/// Scenario: a case of the stand-in rule names a test in a file that is a
+/// symbolic link on the machine, and that would read were the link
+/// followed.
+///
+/// Expected behavior:
+/// - one finding of `semantic` is printed at the case's line, that the
+///   case's file is a link or does not read as text;
+/// - no scan is started, and the exit is 1.
+#[test]
+fn a_case_whose_file_is_a_link_is_a_finding_and_the_link_is_never_read_through() {
+    let far = measuring(RULE, &case("", ""))
+        .later(|fake| fake.linking("/r/crates/a/src/lib.rs"))
+        .scanning("The sample.", sampled(0.12, 0.86));
+
+    let run = ran("semantic --calibrate", &far);
+
+    assert_eq!(
+        run.out,
+        [format!(
+            "[semantic] .perch/rules/cases.toml:1: The case's file, `crates/a/src/lib.rs`, is a link or does not read as text, or the rule `TEST-005.outcomes` has no document there. {MEND}"
+        )]
+    );
+    assert_eq!(far.scans(), 0);
+    assert_eq!(run.exit, Exit::Findings);
+}

@@ -108,12 +108,16 @@ struct Measure<'a> {
 impl<'a> Measure<'a> {
     /// The question of the file at `path` under `rules`, each with its
     /// document: of the text planted at that path, else of the file of the
-    /// tree. `None` when neither reads, or no rule has its document there.
+    /// tree. `None` when neither reads, when the file of the tree is a
+    /// link, which is never read through, or when no rule has its document
+    /// there.
     fn question(&self, path: &str, rules: &[&'a Rule]) -> Option<Question<'a>> {
         let planted = self.planted.iter().find(|planted| planted.path == path);
+        let file = self.context.root.join(path);
         let text = match planted {
             Some(planted) => planted.text.clone(),
-            None => self.system.read(&self.context.root.join(path)).ok()?,
+            None if self.system.is_link(&file) => return None,
+            None => self.system.read(&file).ok()?,
         };
         let puts: Vec<Put<'a>> = rules
             .iter()
@@ -164,11 +168,14 @@ impl<'a> Measure<'a> {
             .iter()
             .filter_map(|(path, rules)| self.question(path, rules))
             .collect();
-        if questions.is_empty() {
-            return;
-        }
-        let answers = self.asker.answer(&questions, Recall::Fresh);
-        Self::spent(&answers, judged);
+        // With no question to ask, each case is still told why it has none.
+        let answers = if questions.is_empty() {
+            Answers::default()
+        } else {
+            let answers = self.asker.answer(&questions, Recall::Fresh);
+            Self::spent(&answers, judged);
+            answers
+        };
         for case in listed {
             let Some(rule) = self.rule_of(case) else {
                 continue;
@@ -180,7 +187,7 @@ impl<'a> Measure<'a> {
                 at.and_then(|at| Some((questions.get(at)?, answers.ruled.get(at)?)))
             else {
                 judged.findings.push(case.fault(&format!(
-                    "The case's file, `{}`, does not read as text, or the rule `{}` has no document there.",
+                    "The case's file, `{}`, is a link or does not read as text, or the rule `{}` has no document there.",
                     case.path, case.rule
                 )));
                 continue;

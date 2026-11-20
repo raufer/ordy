@@ -157,3 +157,84 @@ fn the_stage_does_not_run_for_a_change_that_touches_no_crate_and_nothing_of_the_
         &"note: `source` did not run. The change touches no Rust crate, no file of the workspace's build and nothing under `python/`.".to_owned()
     ));
 }
+
+/// The stage reads a crate's Rust files in every folder of the crate but
+/// cargo's own `target` at the crate's root.
+///
+/// Scenario: the change edits a Rust file of the tool's crate, which also
+/// holds a file in a folder named `target` inside its source, a file in a
+/// hidden folder, and a file under `target` at the crate's root.
+///
+/// Expected behavior:
+/// - the reader is given the file in the hidden folder, the changed file
+///   and the file in the folder named `target` inside the source;
+/// - the file under the crate's own `target` is not read.
+#[test]
+fn the_stage_reads_every_folder_of_a_crate_but_cargo_s_own_target_at_its_root() {
+    let fake = machine("M\0tools/xtask/src/lib.rs\0")
+        .with_file("/r/tools/xtask/src/target/mod.rs", "fn a() {}\n")
+        .with_file("/r/tools/xtask/src/.hidden/evade.rs", "fn a() {}\n")
+        .with_file("/r/tools/xtask/target/debug/built.rs", "fn a() {}\n");
+
+    let run = run("verify --fast", &fake);
+
+    let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
+    let copies: Vec<&str> = scans
+        .first()
+        .and_then(|line| line.split_once(" --json=stream -- "))
+        .map_or_else(Vec::new, |(_, copies)| copies.split(' ').collect());
+    assert_eq!(tool_lines(&run.err), [""; 0]);
+    assert_eq!(
+        copies,
+        [
+            copy("tools/xtask/src/.hidden/evade.rs"),
+            copy(LIB),
+            copy("tools/xtask/src/target/mod.rs"),
+        ]
+    );
+}
+
+/// The stage reads the member's test files however deep they lie, a folder
+/// whose name holds a dot among them.
+///
+/// Scenario: the change edits a file of the Python member, whose tests
+/// also hold a test file two folders down, the first named `v1.0`.
+///
+/// Expected behavior:
+/// - the reader is given both test files, the deep one among them.
+#[test]
+fn the_stage_reads_the_member_s_test_files_however_deep_they_lie() {
+    let deep = "python/tests/v1.0/deep/test_dotdir.py";
+    let fake = machine("M\0python/src/importa/version.py\0")
+        .with_file(&format!("/r/{deep}"), "def test_a():\n    pass\n");
+
+    run("verify --fast", &fake);
+
+    let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
+    assert_eq!(scans.len(), 1);
+    assert!(scans[0].ends_with(&format!("--json=stream -- {} {}", copy(PY), copy(deep))));
+}
+
+/// A file of a crate that cannot be read is the stage's failed tool, by its
+/// name.
+///
+/// Scenario: the change edits a Rust file of the tool's crate, which also
+/// holds an entry named as a Rust file that cannot be read as one.
+///
+/// Expected behavior:
+/// - one line of a failed tool names the file and the system's reason, and
+///   says to make it readable.
+#[test]
+fn a_file_of_a_crate_that_cannot_be_read_is_the_stage_s_failed_tool() {
+    let fake = machine("M\0tools/xtask/src/lib.rs\0")
+        .with_file("/r/tools/xtask/src/odd.rs/inner.txt", "no Rust\n");
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(
+        tool_lines(&run.err),
+        [
+            "tool `xtask` failed: The file `tools/xtask/src/odd.rs` cannot be read: No such file or directory. — fix: Make `tools/xtask/src/odd.rs` readable, and run `cargo xtask verify` again."
+        ]
+    );
+}

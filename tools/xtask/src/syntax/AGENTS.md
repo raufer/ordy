@@ -9,6 +9,8 @@ A folder of `xtask`: the copies, the run of ast-grep, its matches, and each rule
 - **A rule's text has one home, `rust.rs` or `python.rs`,** so that two parts never read one fact two ways; a part names the rules it sends, and says beside its judgment what a match means and what the reader does not see.
 - **What a match says is read from the text as the tree spells it,** at the place ast-grep gives in the copy, since a copy spells ast-grep's own word otherwise, at the same length. Held by `../../tests/verify/known/copies.rs`.
 
+- **A run of ast-grep has no time limit:** nothing in the tool can end a program it has started, and ast-grep takes minutes over one file of hundreds of thousands of lines.
+
 ## Commands
 
 ```sh

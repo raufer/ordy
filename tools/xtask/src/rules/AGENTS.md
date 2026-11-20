@@ -1,5 +1,5 @@
 Holds the sizes and the names of a crate's files and folders, each crate's inheritance of the workspace's lints, and a test's time allowance.
-A folder of `xtask`: the stages `sizes` and `inheritance`, and the allowance that the stage `nextest` applies.
+A folder of `xtask`: the stages `sizes` and `inheritance`, and the allowance that the stage `nextest` applies; the lints that read syntax are the folder `source/`, with a hub of its own.
 
 ## Rules
 
@@ -8,7 +8,7 @@ A folder of `xtask`: the stages `sizes` and `inheritance`, and the allowance tha
 - **No folder holds a `mod.rs` and nothing else,** so that a folder exists because something lives in it (`STRUCT-009`). Held by the tests of `lone.rs`.
 - **A crate's own `lints` inherit the workspace's,** so that no crate escapes them (`LINTS-001`); a manifest with no `lints` is cargo's `missing_lints_inheritance`, and one that cannot be read is cargo's to refuse. Held by the tests of `inherit.rs`, and by `../../tests/verify/rules/inheritance.rs` for a manifest that cannot be read.
 - **A test runs 4 seconds at most, and is timed again alone before it is a finding,** so that a busy machine fails none (`TEST-027`). A run with no test past 4 seconds starts no second program. Held by the tests of `time.rs`, and by `../../tests/verify/rules/time.rs` for what the stage starts.
-- **The two stages read names, line counts and manifests of the crates that the change affects, and never syntax,** so that they cost a listing. Each lint has a stand-in recorded under `../../tests/verify/cases/rules/`, replayed by `../../tests/verify/rules/`.
+- **The stages `sizes` and `inheritance` read names, line counts and manifests of the crates that the change affects, and never syntax,** so that they cost a listing; the stage that reads syntax is `source/`'s. Each lint has a stand-in recorded under `../../tests/verify/cases/rules/`, replayed by `../../tests/verify/rules/`.
 
 ## Commands
 

@@ -17,9 +17,11 @@ rule:
       any: [{ kind: source_file }, { kind: ERROR }]
 ";
 
-/// Matches a function under a `test` attribute, named alone or by its path,
-/// whose every ancestor is the file or a `mod` with a body: the compiler's
-/// harness collects no other. `$NAME` is its name.
+/// Matches a function under an attribute whose path ends in `test`, read by
+/// its nodes and so whatever its white space or its arguments, or under a
+/// `cfg_attr` whose arguments hold `test` after its condition; and whose
+/// every ancestor is the file or a `mod` with a body: the compiler's harness
+/// collects no other. `$NAME` is its name.
 pub const TEST: &str = r"id: rust-test
 language: Rust
 rule:
@@ -32,7 +34,19 @@ rule:
       not:
         any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]
     kind: attribute_item
-    regex: ^#\[(::)?([A-Za-z0-9_]+::)*test(\((?s:.*)\))?\]$
+    has:
+      kind: attribute
+      any:
+        - has: { kind: identifier, regex: ^test$ }
+        - has: { kind: scoped_identifier, has: { field: name, regex: ^test$ } }
+        - all:
+            - has: { kind: identifier, regex: ^cfg_attr$ }
+            - has:
+                field: arguments
+                has:
+                  kind: identifier
+                  regex: ^test$
+                  follows: { stopBy: end, kind: identifier }
   not:
     inside:
       stopBy: end

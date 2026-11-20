@@ -60,11 +60,14 @@ fn oracle_at(line: u32, name: &str) -> (String, u32, String) {
 /// test whose doc stands after its attribute; a test that asserts nothing,
 /// at the top and in a `mod`; a test whose oracle is the panic it expects;
 /// a function under `#[test]` in a function's body; a helper; and a string
-/// that holds a line `#[test]` above the text of a function.
+/// that holds a line `#[test]` above the text of a function; then a test
+/// under `#[cfg_attr(test, test)]` and one under `#[test ]`, with no doc.
 ///
 /// Expected behavior:
-/// - seven findings of `TEST-005`, each of which says what its doc lacks,
-///   the doc of one line lacking two parts in one finding;
+/// - nine findings of `TEST-005`, each of which says what its doc lacks,
+///   the doc of one line lacking two parts in one finding, and the last two
+///   for a test under `cfg_attr(test, test)` and one whose attribute holds
+///   a space before its bracket, each read as a test;
 /// - two findings of `TEST-017`, the second named with its `mod`;
 /// - the whole test, the doc after the attribute, the expected panic, the
 ///   function in a body, the helper and the text in the string are no
@@ -108,6 +111,14 @@ fn each_rust_test_that_asserts_nothing_or_whose_doc_lacks_a_part_is_one_finding(
             ),
             oracle_at(93, "asserts_nothing"),
             oracle_at(117, "inner::asserts_nothing"),
+            doc(
+                135,
+                "The test `under_cfg_attr` has no doc, so nothing states its scenario or what it expects."
+            ),
+            doc(
+                141,
+                "The test `under_a_spaced_bracket` has no doc, so nothing states its scenario or what it expects."
+            ),
         ]
     );
     assert_eq!(
@@ -184,4 +195,20 @@ fn a_python_file_that_does_not_parse_is_answered_for() {
     let (_, printed) = scan.split_once('\n').unwrap_or_default();
 
     assert!(read(printed).contains_key("test_open.py"));
+}
+
+/// The samples were read with the rules that the stage sends, to the byte.
+///
+/// Scenario: the command line that the samples' case records for ast-grep,
+/// and the stage's own list of rules, joined as the reader joins them.
+///
+/// Expected behavior:
+/// - the recorded command line holds the stage's rules whole: a rule that
+///   changes, joins or leaves the list changes a recorded byte.
+#[test]
+fn the_samples_were_read_with_the_rules_that_the_stage_sends() {
+    let case = include_str!("../cases/source/samples.txt");
+    let rules = xtask::syntax::set(&xtask::rules::source::RULES).replace('\n', "\\n");
+
+    assert!(case.contains(&format!(" --inline-rules {rules} --json=stream -- ")));
 }

@@ -9,7 +9,6 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use xtask::finding::Exit;
-use xtask::syntax::scan::{LINE, batches};
 use xtask::system::{Invocation, Output, RunError, System};
 use xtask::upstream::reader::RULES;
 
@@ -386,14 +385,15 @@ fn a_copy_is_read_sixty_four_folders_deep_and_no_deeper() {
 /// The copies go to ast-grep in batches that each fit a command line.
 ///
 /// Scenario: a copy with 101 test files in a folder whose name holds a
-/// thousand letters, each with one test, and a ledger with a row for each,
-/// so that the copies' paths together hold more than a command line of the
-/// reader does; ast-grep answers for every file whatever it is given.
+/// thousand letters, each with one test, and a ledger with a row for each.
+/// A copy's path holds 1,058 bytes and counts one more for the space after
+/// it, and a command line holds 100,000 bytes of paths at most: 94 copies
+/// fit one, and the 95th does not. ast-grep answers each run for the copies
+/// of that run alone.
 ///
 /// Expected behavior:
-/// - the run is clean: every file was answered for;
-/// - ast-grep is started more than once, each time with the copies that
-///   the reader's own allowance of bytes admits, in their order.
+/// - the run is clean: no copy is left without its answer;
+/// - ast-grep is started twice, with 94 copies and then with 7.
 #[test]
 fn the_copies_go_to_ast_grep_in_batches_that_each_fit_a_command_line() {
     let folder = "a".repeat(1000);
@@ -401,30 +401,31 @@ fn the_copies_go_to_ast_grep_in_batches_that_each_fit_a_command_line() {
         .map(|at| format!("tests/{folder}/test_{at:03}.py"))
         .collect();
     let mut fake = one_copy();
-    let (mut answers, mut ledger) = (String::new(), Vec::new());
+    let mut ledger = Vec::new();
     for name in &names {
         fake = fake.with_file(
             &format!("/r/upstream/grimp/{name}"),
             "\ndef test_a():\n    pass\n",
         );
-        answers.push_str(&answer(&format!("upstream/grimp/{name}"), "test_a"));
         ledger.push(format!(
             "[grimp.\"{name}\"]\ntest_a = {{ state = \"does not apply\", reason = \"Why.\" }}\n"
         ));
     }
-    let fake = fake
+    let mut fake = fake
         .with_file("/r/upstream/grimp/tests/test_a.py", "")
-        .with_file("/r/upstream/ledger.toml", &ledger.concat())
-        .answering("ast-grep scan", exits(0, &answers));
-    let copies: Vec<String> = names
-        .iter()
-        .map(|name| copy_of(&format!("upstream/grimp/{name}")))
-        .collect();
-    let paths: Vec<&str> = copies.iter().map(String::as_str).collect();
-    let fitting: Vec<usize> = batches(&paths, LINE)
-        .iter()
-        .map(|batch| batch.len())
-        .collect();
+        .with_file("/r/upstream/ledger.toml", &ledger.concat());
+    let (first, second) = names.split_at(94);
+    for batch in [first, second] {
+        let answers: String = batch
+            .iter()
+            .map(|name| answer(&format!("upstream/grimp/{name}"), "test_a"))
+            .collect::<Vec<_>>()
+            .concat();
+        let opens = batch.first().map_or_else(String::new, |name| {
+            copy_of(&format!("upstream/grimp/{name}"))
+        });
+        fake = fake.answering(&format!("--json=stream -- {opens} "), exits(0, &answers));
+    }
 
     let run = run("verify --fast", &fake);
 
@@ -437,8 +438,7 @@ fn the_copies_go_to_ast_grep_in_batches_that_each_fit_a_command_line() {
                 .map_or(0, |(_, copies)| copies.split(' ').count())
         })
         .collect();
-    assert!(given.len() > 1, "{given:?}");
-    assert_eq!(given, fitting);
+    assert_eq!(given, [94, 7]);
 }
 
 /// A ledger that is missing is one finding, and nothing is read by it.

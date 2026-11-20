@@ -145,3 +145,44 @@ fn a_finding_names_every_part_that_the_doc_lacks_in_one_sentence() {
     );
     assert_eq!(said("t", &[]), None);
 }
+
+/// A label inside a code fence, a second label with text after it, and a
+/// first line that is itself a label are each found.
+///
+/// Scenario: a doc whose three parts all stand inside a code fence under a
+/// first line; a doc whose `Expected behavior:` carries text on its own
+/// line; and a doc whose first line opens with `Scenario:`.
+///
+/// Expected behavior:
+/// - the fenced doc lacks its scenario and what is expected: a line in a
+///   fence is no label;
+/// - the label with text after it is no label: the doc lacks what is
+///   expected;
+/// - the first line that is a label is no first line, and opens no
+///   paragraph: the doc lacks its first line and its scenario.
+#[test]
+fn a_label_in_a_fence_a_label_with_text_after_it_and_a_first_line_that_is_a_label_are_found() {
+    let fenced = [
+        "First.",
+        "",
+        "```text",
+        "Scenario: x.",
+        "",
+        "Expected behavior:",
+        "- y.",
+        "```",
+    ];
+    let trailing = [
+        "First.",
+        "",
+        "Scenario: x.",
+        "",
+        "Expected behavior: y.",
+        "- z.",
+    ];
+    let label_first = ["Scenario: x.", "", "Expected behavior:", "- y."];
+
+    assert_eq!(lacks(&fenced), [Lack::Scenario, Lack::Expected]);
+    assert_eq!(lacks(&trailing), [Lack::Expected]);
+    assert_eq!(lacks(&label_first), [Lack::FirstLine, Lack::Scenario]);
+}

@@ -2,19 +2,24 @@
 //! Which functions of a file are tests, said once for every lint of tests.
 //!
 //! - **A Rust test** is a function that [`crate::syntax::rust::TEST`]
-//!   matches: one under an attribute whose path ends in `test`, in the file
-//!   itself or in a `mod` with a body, where the compiler's harness collects
-//!   from; never in a function's body or another block. Its name is the
-//!   `mod`s around it and its own name, joined with `::`.
+//!   matches: one under an attribute whose path ends in `test`, such as
+//!   `#[test]` and `#[tokio::test]`, or under a `cfg_attr` that gives such
+//!   an attribute, in the file itself or in a `mod` with a body, where the
+//!   compiler's harness collects from; never in a function's body or
+//!   another block. Its name is the `mod`s around it and its own name,
+//!   joined with `::`.
 //! - **A Python test** is a function whose name opens with `test`, at the
 //!   top of its file or in a class, and in no other function. Its name is
 //!   the classes around it and its own name, joined with `::`.
 //!
-//! **What a reader of syntax does not see:** a test that a macro makes,
-//! since a macro's arguments are tokens to it and hold no function, so such
-//! a test is judged by no lint of tests, and review holds it; a function
-//! that an assignment or a decorator makes; which classes and files pytest
-//! collects, which follows their names and a project's own setting.
+//! **What a reader of syntax does not see,** so that such a test is judged
+//! by no lint of tests, and review holds it: a test that a macro makes,
+//! since a macro's arguments are tokens to it and hold no function; a test
+//! under an attribute of another name, which is the `test` attribute
+//! imported under that name or an attribute macro that makes a test, such
+//! as `#[rstest]` and `#[test_case]`; a function that an assignment or a
+//! decorator makes; and which classes and files pytest collects, which
+//! follows their names and a project's own setting.
 
 use crate::syntax::found::Match;
 

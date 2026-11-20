@@ -13,6 +13,10 @@
 //!   such as `pytest.raises` and `self.assertEqual`
 //!   ([`crate::syntax::python::ORACLE`]).
 //!
+//! An oracle counts wherever it stands in the test, a function written
+//! inside the test's body among the places: an assertion there, or a
+//! `#[should_panic]` on it, is taken for the test's own.
+//!
 //! **What a reader of syntax does not see,** and this lint therefore does
 //! not hold: an assertion that a function called by the test makes, so a
 //! test that asserts only through a helper of another name is a finding

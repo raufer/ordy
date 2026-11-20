@@ -3,10 +3,13 @@
 //! holds three parts, in this order, and a test whose doc lacks one is a
 //! finding at its line.
 //!
-//! 1. A first line that is not empty: what the test holds.
+//! 1. A first line that is not empty and opens with neither label: what
+//!    the test holds.
 //! 2. A paragraph that opens with the label `Scenario:`: what is set up.
-//! 3. The label `Expected behavior:`, followed by at least one item, a line
-//!    that opens with `- `: what must come of it.
+//! 3. The label `Expected behavior:`, alone on its line, followed by at
+//!    least one item, a line that opens with `- `: what must come of it.
+//!
+//! A line inside a code fence of the doc is neither a label nor an item.
 //!
 //! Which functions are tests is said in [`crate::syntax::test`]. **The doc**
 //! of a Rust test is its `///` lines, above its attributes or between them
@@ -57,16 +60,31 @@ pub enum Lack {
 /// the parts.
 #[must_use]
 pub fn lacks(lines: &[&str]) -> Vec<Lack> {
-    let lines: Vec<&str> = lines.iter().map(|line| line.trim()).collect();
+    // A line of a code fence, or inside one, reads as an empty line here.
+    let mut fenced = false;
+    let lines: Vec<&str> = lines
+        .iter()
+        .map(|line| {
+            let line = line.trim();
+            let fence = line.starts_with("```");
+            let inside = fenced || fence;
+            fenced ^= fence;
+            if inside { "" } else { line }
+        })
+        .collect();
     let opens_paragraph =
         |at: usize| at > 0 && lines.get(at - 1).is_some_and(|above| above.is_empty());
     let scenario = lines
         .iter()
         .enumerate()
         .position(|(at, line)| line.starts_with(SCENARIO) && opens_paragraph(at));
-    let expected = lines.iter().position(|line| line.starts_with(EXPECTED));
+    let expected = lines.iter().position(|line| *line == EXPECTED);
+    let label = |line: &&str| line.starts_with(SCENARIO) || line.starts_with(EXPECTED);
     let mut found = Vec::new();
-    if lines.first().is_none_or(|first| first.is_empty()) {
+    if lines
+        .first()
+        .is_none_or(|first| first.is_empty() || label(first))
+    {
         found.push(Lack::FirstLine);
     }
     if scenario.is_none() {

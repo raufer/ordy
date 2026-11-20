@@ -7,11 +7,11 @@
 //! | `TEST-005` | a test's doc holds its three parts, in their order | [`scenario`] |
 //!
 //! One stage, `source`, holds them. It reads every Rust file of each crate
-//! that the change affects, and every test file of the Python member when
-//! the change touches the member, through the tree's one reader of syntax
-//! ([`crate::syntax`]): one run of ast-grep for both languages. A Python
-//! test file is one that pytest reads by its default, `test_*.py` or
-//! `*_test.py`. Each lint says beside its judgment what it reads and what a
+//! that the change affects, in every folder of the crate but cargo's own
+//! `target` at the crate's root, and every test file of the Python member
+//! when the change touches the member, as the member's own stages list them
+//! ([`crate::stages::python::held::files`]), through the tree's one reader
+//! of syntax ([`crate::syntax`]): one run of ast-grep for both languages. Each lint says beside its judgment what it reads and what a
 //! reader of syntax does not see.
 //!
 //! No finding of this folder may be listed in `known.toml`: each is mended.
@@ -48,8 +48,8 @@ pub const RULES: [&str; 10] = [
     python::DOC,
 ];
 
-/// How deep the member's folders are read, so that a link that leads back
-/// into the tree ends the walk.
+/// How deep a crate's folders are read, so that a link that leads back into
+/// the tree ends the walk.
 const DEPTH: usize = 64;
 
 /// The lints of the tree's own source that read its syntax.
@@ -81,12 +81,13 @@ impl Stage for Source {
         let mut outcome = Outcome::default();
         let mut paths = Vec::new();
         for own in listing::crates(context) {
-            for folder in listing::read(system, &context.root, &own) {
-                paths.extend(folder.sources.iter().map(|name| folder.entry(name)));
-            }
+            paths.extend(sources(context, system, &own));
         }
+        paths.sort();
+        paths.dedup();
         if context.change.touches(&format!("{MEMBER}/")) {
-            paths.extend(member_tests(context, system));
+            let tests = crate::stages::python::held::files(context, system);
+            paths.extend(tests.iter().map(|file| format!("{MEMBER}/{file}")));
         }
         let mut texts = Vec::new();
         for path in paths {
@@ -144,27 +145,33 @@ fn holds_python(name: &str) -> bool {
         .is_some_and(|extension| extension == "py")
 }
 
-/// Returns the test files of the Python member, from the root, sorted: each
-/// file that pytest reads by its default, in a folder of the member whose
-/// name opens with no dot.
-fn member_tests(context: &Context, system: &dyn System) -> Vec<String> {
+/// Returns every Rust file of the crate in `own`, from the root: each file
+/// in each folder of the crate, a hidden one and one named `target` among
+/// them, but for cargo's own `target` at the crate's root.
+fn sources(context: &Context, system: &dyn System, own: &str) -> Vec<String> {
+    let top = context.root.join(own);
     let mut found = Vec::new();
-    let mut pending = vec![(context.root.join(MEMBER), 0)];
+    let mut pending = vec![(top.clone(), 0)];
     while let Some((folder, depth)) = pending.pop() {
         for entry in system.list(&folder) {
-            let Some(name) = entry.file_name().and_then(|name| name.to_str()) else {
+            let name = entry.file_name().and_then(|name| name.to_str());
+            if folder == top && name == Some("target") {
                 continue;
-            };
-            if crate::upstream::test_file(name) {
-                found.push(crate::finding::relative(
-                    &entry.to_string_lossy(),
-                    &context.root,
-                ));
-            } else if !name.starts_with('.') && !name.contains('.') && depth < DEPTH {
-                pending.push((entry.clone(), depth + 1));
+            }
+            let shown = crate::finding::relative(&entry.to_string_lossy(), &context.root);
+            if name.is_some_and(holds_rust) {
+                found.push(shown);
+            } else if depth < DEPTH && !system.list(&entry).is_empty() {
+                pending.push((entry, depth + 1));
             }
         }
     }
-    found.sort();
     found
+}
+
+/// Whether a file of this name is a Rust source.
+fn holds_rust(name: &str) -> bool {
+    std::path::Path::new(name)
+        .extension()
+        .is_some_and(|extension| extension == "rs")
 }

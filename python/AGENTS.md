@@ -1,0 +1,48 @@
+The Python member: the typed package `importa`, a project of its own.
+A member outside the workspace. It holds the package's version, and no logic that a crate of `crates/` could hold.
+
+## Rules
+
+- **`cargo xtask verify` judges this member as it judges the crates:** its format, its lints, its types, its boundaries and the tests a change affects, each a stage that runs when a change touches `python/`, so that Python is held from its first file. `../tools/xtask/src/stages/python/mod.rs` states the stages.
+- **Every tool runs through `uv run --locked`,** so that `uv.lock` is each tool's one pin and `uv` alone is installed: `pyright` brings its own Node runtime through the lock. `uv` is pinned in `../tools/xtask/Cargo.toml`, which `cargo xtask doctor` holds (`PIN-001`), and `required-version` of `pyproject.toml` repeats that pin, so that uv refuses any other.
+- **`pyproject.toml` is the one configuration of every tool,** so that `verify` and a run by hand judge alike: `verify` gives each tool that file, and a `ruff.toml`, a `pyrightconfig.json`, an `.importlinter`, a `pytest.ini` or the like beside it is a finding of that tool's stage.
+- **Every file is laid out by `ruff format` and passes every rule family of ruff,** less the exceptions that `pyproject.toml` lists, each with its reason, so that style is settled by a tool. Held by the stages `ruff-format` and `ruff`.
+- **Every file opens with its SPDX line,** so that the licence travels with it. Held by ruff's `CPY001` and the stage `reuse`.
+- **A suppression names its code, on the line it applies to:** `# noqa: CODE` for ruff and `# pyright: ignore[rule]` for pyright, so that it is judged where it sits and fails once stale. Held by ruff's `PGH003`, `PGH004` and `RUF100`, and by pyright's `reportUnnecessaryTypeIgnoreComment`.
+- **Every name is typed, and pyright passes in strict mode over `src/` and `tests/`,** so that a caller's editor and the package agree. Held by the stage `pyright`.
+- **A module of `importa` imports only the modules below it,** in the one order that the contract of `pyproject.toml` lists, and every module has its layer there, so that the package's layering is a fact. Held by the stage `import-linter`.
+- **The source file `src/importa/<folders>/<name>.py` is tested by its mirror, `tests/<folders>/test_<name>.py`,** so that a change finds its tests: `verify` runs the mirror of each source file a change touches and each test file it touches, and every test when any other file of the member changes; `verify --all` runs every test. `../tools/xtask/src/stages/python/selection.rs` states the choice.
+- **A test is a free function whose docstring gives one line, a `Scenario:` and an `Expected behavior:` list, and it names the exact value it expects,** so that a failure says what broke. Ruff's `D103` holds the docstring.
+- **A test has 4 seconds:** one that takes 2 is named in the run's list of durations, and one past 4 fails, so that the suite stays fast. Held by `timeout` and `addopts` of `pyproject.toml`, through the stage `pytest`.
+- **Every test that the member holds runs,** so that a test kept out of a run never passes for one that ran: none is skipped, deselected or expected to fail, and each test file holds a case of the run's report. Held by the stage `pytest`.
+
+## Language
+
+Owns:
+
+- **mirror**: the test file of one source file, found by its path alone.
+- **contract**: one statement in `pyproject.toml` of which modules may import which, as import-linter reads it.
+- **layer**: a module's place in a contract's order, above the modules it may import.
+
+Reads from below: the words of the engine, each defined by the crate that holds it under `crates/`. This member coins none of them.
+
+Never says: crate, `mod` or "depends on", for Python. Here the words are a package, a module and an import.
+
+## Commands
+
+```sh
+cargo xtask verify  # this member's stages, when the change touches `python/`
+uv run ruff format  # lays every file out
+uv run ruff check  # the lints
+uv run pyright  # the types
+PYTHONPATH=src uv run lint-imports  # the boundaries
+uv run pytest  # every test
+uv run pytest tests/test_version.py  # one file's tests
+uv lock  # the lock file, after `pyproject.toml` changes
+```
+
+## Pointers
+
+- [`pyproject.toml`](pyproject.toml), the configuration of every tool and the exceptions
+- [`../tools/xtask/src/stages/python/mod.rs`](../tools/xtask/src/stages/python/mod.rs), the stages that judge this member
+- [`../tools/AGENTS.md`](../tools/AGENTS.md), the tool's contract

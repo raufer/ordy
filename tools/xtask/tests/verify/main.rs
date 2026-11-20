@@ -21,8 +21,11 @@
 //! - a lint of the map (`MAP-001` to `MAP-007`, `MAP-012`): a stand-in
 //!   workspace recorded under `cases/map/`, or `cases/deny/` for `MAP-006`,
 //!   and its finding in `map.rs` or `dependencies.rs`; which crate a section
-//!   or a dependency names, in `map_places.rs`; what the stage does around
-//!   its judgments, in `map_stage.rs`;
+//!   or a dependency names, in `map/places.rs`; what the stage does around
+//!   its judgments, in `map/stage.rs`;
+//! - the known findings and the trailers: a scratch repository's branch, in
+//!   `cases/known/`, beside a control, replayed by `known.rs` and
+//!   `weakened.rs`;
 //! - `UPSTREAM-001`: a stand-in `upstream/` in a scratch repository,
 //!   recorded under `cases/upstream/` and replayed in `upstream.rs`; what no
 //!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`;
@@ -33,6 +36,10 @@
 //!   `STRUCT-006`, `STRUCT-009`, `NAME-004`, `LINTS-001`) and the time
 //!   allowance (`TEST-027`): a stand-in workspace recorded under
 //!   `cases/rules/`, and its finding in `rules/`;
+//! - a stage of the Python member: a change that real runs judged, recorded
+//!   under `cases/python/` and replayed in `python.rs`; a test file kept out
+//!   of a run, in `python/hidden.rs`; a tool taken off the member's
+//!   configuration or its lock, in `python/pinned.rs`;
 //! - a hook: the harness's input and the reply it owes, recorded under
 //!   `cases/hook/` and replayed in `hook.rs` and `hook_stop.rs`.
 
@@ -44,11 +51,12 @@ mod fake;
 mod r#gen;
 mod hook;
 mod hook_stop;
+mod known;
 mod lints;
 mod map;
-mod map_places;
-mod map_stage;
+mod python;
 mod rewrite;
 mod rules;
 mod selection;
 mod upstream;
+mod weakened;

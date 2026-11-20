@@ -35,6 +35,12 @@ pub(crate) struct Fake {
     vars: Vec<(String, String)>,
     /// Every program it was asked to start, whole.
     started: Mutex<Vec<Invocation>>,
+    /// The folders under which nothing can be written.
+    unwritable: Vec<PathBuf>,
+    /// Every file it was asked to write, with its text.
+    written: Mutex<Vec<(PathBuf, String)>>,
+    /// Every file it was asked to remove.
+    removed: Mutex<Vec<PathBuf>>,
     /// What the tool finds on standard input; none when it cannot be read.
     input: Option<String>,
     /// What becomes of a lock that the tool asks for.
@@ -88,6 +94,14 @@ pub(crate) const MAP: (&str, &str) = (
 /// The ledger of the upstream tests, which the upstream lint reads: on the
 /// clean machine it holds no row, and `upstream/` holds no copy.
 pub(crate) const LEDGER: (&str, &str) = ("/r/upstream/ledger.toml", "");
+
+/// The report that pytest writes of the Python member's suite: where
+/// `verify` reads it, and the text of one whose one case passed. The clean
+/// machine holds no Python member, and so no report.
+pub(crate) const PYTEST_REPORT: (&str, &str) = (
+    "/r/target/xtask/pytest/python.xml",
+    r#"<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1"><testcase classname="tests.test_one" name="test_one" file="tests/test_one.py" line="3" /></testsuite></testsuites>"#,
+);
 
 /// The instant at which the fake's clock stands still. `Instant` has no other
 /// constructor, and the value is never compared with the real time.
@@ -144,6 +158,9 @@ impl Fake {
             clock: fixed_instant(),
             vars: Vec::new(),
             started: Mutex::new(Vec::new()),
+            unwritable: Vec::new(),
+            written: Mutex::new(Vec::new()),
+            removed: Mutex::new(Vec::new()),
             input: None,
             lock: Lock::Free,
         }
@@ -170,6 +187,22 @@ impl Fake {
             .answering("git merge-base", exits(0, "0123456789abcdef0123\n"))
             .answering("git diff --name-status", exits(0, tracked))
             .answering("git ls-files", exits(0, untracked))
+    }
+
+    /// The same machine, on which nothing under `folder` can be written.
+    pub(crate) fn unwritable(mut self, folder: &str) -> Self {
+        self.unwritable.push(PathBuf::from(folder));
+        self
+    }
+
+    /// The text last written to the file at `path`; none when it was not.
+    pub(crate) fn written(&self, path: &str) -> Option<String> {
+        let written = self.written.lock().ok()?;
+        let last = written
+            .iter()
+            .rev()
+            .find(|(file, _)| file == Path::new(path));
+        last.map(|(_, text)| text.clone())
     }
 
     pub(crate) fn ran(&self, key: &str) -> bool {
@@ -240,6 +273,28 @@ impl Fake {
             },
         )
     }
+
+    /// The folder that each program whose command line holds `key` was
+    /// started in, in the order they were started.
+    pub(crate) fn folders(&self, key: &str) -> Vec<PathBuf> {
+        self.started.lock().map_or_else(
+            |_| Vec::new(),
+            |started| {
+                started
+                    .iter()
+                    .filter(|invocation| invocation.shown().contains(key))
+                    .map(|invocation| invocation.cwd.clone())
+                    .collect()
+            },
+        )
+    }
+
+    /// Whether it was asked to remove the file at `path`.
+    pub(crate) fn removed(&self, path: &str) -> bool {
+        self.removed
+            .lock()
+            .is_ok_and(|removed| removed.iter().any(|file| file == Path::new(path)))
+    }
 }
 
 impl System for Fake {
@@ -273,11 +328,24 @@ impl System for Fake {
             .ok_or_else(|| "No such file or directory".to_owned())
     }
 
-    fn remove(&self, _path: &Path) -> Result<(), String> {
+    fn remove(&self, path: &Path) -> Result<(), String> {
+        if let Ok(mut removed) = self.removed.lock() {
+            removed.push(path.to_path_buf());
+        }
         Ok(())
     }
 
-    fn write(&self, _path: &Path, _text: &str) -> Result<(), String> {
+    fn write(&self, path: &Path, text: &str) -> Result<(), String> {
+        if self
+            .unwritable
+            .iter()
+            .any(|folder| path.starts_with(folder))
+        {
+            return Err("Permission denied".to_owned());
+        }
+        if let Ok(mut written) = self.written.lock() {
+            written.push((path.to_path_buf(), text.to_owned()));
+        }
         Ok(())
     }
 

@@ -19,9 +19,10 @@ A member outside the rows: `xtask` depends on nothing of the workspace, and noth
 - **`cargo xtask gen` alone writes the generated files,** so that one command mends a stale one: a stale file is `[gen]`, and a change that an older client could not read `OUT-003`. `xtask/src/gen/mod.rs` holds the list of generators and a generator's contract; no stage of `verify` runs them, and a crate's own test holds its committed files. Held by `xtask/tests/verify/gen.rs`.
 - **A member outside `crates/` states `publish = false` and depends on nothing of the workspace,** so that a tool is never published and a change to the product never rebuilds it.
 - **A message says what happened, and its fix what to do, each in full sentences with identifiers in backticks,** so that a finding needs nothing beside it. No "please", "sorry", "illegal", "bad", "soon", "new" or "currently".
-- **The known findings only shrink,** so that a finding let stand is seen until it is fixed: a finding in `known.toml` is not reported; a stale entry is `[known]`, and an added entry or a raised `size` is `KNOWN-001` until a commit's trailer names that entry. A lint is listed only when a stage of `PRODUCERS` in `xtask/src/known/list.rs` produces it, as only its entries can be found stale; a table of any other lint is `[known]`. Held by `xtask/tests/verify/known.rs`.
-- **A test removed, skipped or loosened is `TEST-016` until a commit's trailer names that test,** so that coverage never falls in silence; a rename is a removal. `xtask/src/known/facts.rs` says what a test, an oracle and a skip are. Held by `xtask/tests/verify/weakened.rs`.
-- **A trailer names the one entry or the one test it admits, and git's own parser reads it from the commits of the change,** so that nothing is admitted by a line that only looks like one. No trailer admits a suppression in code. Held by the same two files.
+- **The known findings only shrink,** so that a finding let stand is seen until it is fixed: a finding in `known.toml` is not reported; a stale entry is `[known]`, and an added entry or a raised `size` is `KNOWN-001` until a commit's trailer names that entry and says why. A lint is listed only when a stage of `PRODUCERS` in `xtask/src/known/list.rs` produces it, as only its entries can be found stale; a table of any other lint is `[known]`. Held by `xtask/tests/verify/known.rs`.
+- **A test removed, skipped or loosened is `TEST-016` until a commit's trailer names that test and says why,** so that coverage never falls in silence; a rename is a removal, and a `mod` line removed or put under a skip takes the tests of its file with it. `xtask/src/known/facts.rs` says what a test, an oracle and a skip are, and what a reader of syntax does not see. Held by `xtask/tests/verify/weakened.rs`.
+- **ast-grep reads a copy of each text and never a file of the tree, under the tool's own configuration, and every copy given owes an answer,** so that nothing a change puts in the tree makes the reader pass over a test: no comment, no configuration, no file's name or size. A file with no answer is a failed tool. Held by `xtask/tests/verify/known/reader.rs` and the `reader-` cases.
+- **A trailer names the one entry or the one test it admits, and git's own parser reads it from the commits of the change,** so that nothing is admitted by a line that only looks like one; a trailer with no reason admits nothing. No trailer admits a suppression in code. Held by `xtask/tests/verify/known.rs` and `weakened.rs`.
 
 ## Map
 
@@ -47,6 +48,7 @@ Owns:
 - **entry**: one row of `known.toml`: a lint, a key, a reason, and a size for a lint of sizes.
 - **trailer**: a `Key: value` line in the last paragraph of a commit's message, as git reads it.
 - **oracle**: what a test asserts with: an assertion, an expected panic, or its message.
+- **skip**: an attribute that keeps a test from running or from being compiled, known by its text.
 
 Translates at: each file under `xtask/src/stages/`, and `xtask/src/gen/report.rs`, where a tool's own report becomes findings.
 

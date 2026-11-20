@@ -32,13 +32,13 @@ fn with_nothing_changed_no_stage_runs_and_each_says_why() {
     assert_eq!(
         skipped(&run.err),
         [
-            "rustfmt", "clippy", "rustdoc", "reuse", "nextest", "doctest"
+            "rustfmt", "clippy", "rustdoc", "reuse", "known", "nextest", "doctest"
         ]
         .map(|stage| format!("{stage}: {why}"))
     );
     assert_eq!(
         run.err.last().map(String::as_str),
-        Some("note: `verify` ran 0 of 6 stage(s) in 0.00 s.")
+        Some("note: `verify` ran 0 of 7 stage(s) in 0.00 s.")
     );
     assert!(
         !fake.ran("cargo fmt")
@@ -103,11 +103,14 @@ fn a_change_outside_every_crate_runs_the_licence_stage_alone_and_the_rest_say_wh
     assert!(!fake.ran("cargo fmt") && !fake.ran("cargo clippy") && !fake.ran("cargo doc"));
     assert!(!fake.ran("nextest run") && !fake.ran("cargo test --doc"));
     let why = "The change touches no Rust crate and no file of the workspace's build.";
-    assert_eq!(
-        skipped(&run.err),
-        ["rustfmt", "clippy", "rustdoc", "nextest", "doctest"]
-            .map(|stage| format!("{stage}: {why}"))
+    let mut expected = ["rustfmt", "clippy", "rustdoc", "nextest", "doctest"]
+        .map(|stage| format!("{stage}: {why}"))
+        .to_vec();
+    expected.insert(
+        3,
+        "known: The change touches neither `known.toml` nor a file that holds tests.".to_owned(),
     );
+    assert_eq!(skipped(&run.err), expected);
 }
 
 #[test]

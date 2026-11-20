@@ -31,6 +31,7 @@ pub mod doctor;
 pub mod finding;
 pub mod r#gen;
 pub mod junit;
+pub mod known;
 pub mod render;
 pub mod stage;
 pub mod stages;

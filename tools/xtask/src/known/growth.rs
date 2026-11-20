@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! `KNOWN-001`: the list only shrinks. An entry that the base does not hold,
+//! or a size raised above the base's, is a finding, unless a commit of the
+//! branch carries a `Known-Finding` trailer that names that entry.
+//!
+//! A trailer names an entry when its value opens with the entry's name: the
+//! lint, a space, and the key in TOML's quotes ([`Entry::name`]). The closing
+//! quote ends the key, so a name never names two entries; what follows it is
+//! the reason.
+
+use crate::finding::Finding;
+use crate::known::branch::{KNOWN_FINDING, Trailer};
+use crate::known::list::{Entry, List, PATH};
+
+/// The id of an entry that the list gains without a trailer that names it.
+pub const LINT: &str = "KNOWN-001";
+
+/// Returns a finding for each entry of `head` that the base's list lacks, or
+/// whose size it raises, and that no trailer of `trailers` names.
+#[must_use]
+pub fn findings(head: &List, base: &List, trailers: &[Trailer]) -> Vec<Finding> {
+    head.entries
+        .iter()
+        .filter_map(|entry| {
+            let before = base
+                .entries
+                .iter()
+                .find(|was| was.lint == entry.lint && was.key == entry.key);
+            let grown = match (before, entry.size) {
+                (None, _) => format!("The change adds the entry `{}` to `{PATH}`", entry.name()),
+                (Some(was), Some(size)) if was.size.is_some_and(|was| size > was) => format!(
+                    "The change raises the size that the entry `{}` admits from {} to {size}",
+                    entry.name(),
+                    was.size.unwrap_or_default()
+                ),
+                (Some(_), _) => return None,
+            };
+            (!named(entry, trailers)).then(|| finding(entry, &grown))
+        })
+        .collect()
+}
+
+/// Returns whether a `Known-Finding` trailer names `entry`.
+#[must_use]
+pub fn named(entry: &Entry, trailers: &[Trailer]) -> bool {
+    let name = entry.name();
+    trailers
+        .iter()
+        .any(|trailer| trailer.is(KNOWN_FINDING) && trailer.value.starts_with(&name))
+}
+
+fn finding(entry: &Entry, grown: &str) -> Finding {
+    Finding::new(
+        LINT,
+        PATH,
+        entry.line,
+        &format!(
+            "{grown}, and no commit of the branch carries a `{KNOWN_FINDING}` trailer that names it."
+        ),
+        &format!(
+            "Fix the finding and drop the entry, or add the trailer `{KNOWN_FINDING}: {} <reason>` to a commit of the branch.",
+            entry.name()
+        ),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::findings;
+    use crate::known::branch::Trailer;
+    use crate::known::list::{Covers, List, Producer, read};
+
+    /// A stage that stands in for those whose findings the list may hold.
+    const ROSTER: [Producer; 1] = [Producer {
+        stage: "stand-in",
+        lints: &["STRUCT-001", "TEST-017"],
+        sized: &["STRUCT-001"],
+        covers: Covers::Workspace,
+    }];
+
+    fn list(text: &str) -> List {
+        read(text, &ROSTER)
+    }
+
+    fn trailer(value: &str) -> Trailer {
+        Trailer {
+            key: "Known-Finding".to_owned(),
+            value: value.to_owned(),
+        }
+    }
+
+    const BASE: &str = "[STRUCT-001]\n\"a.rs\" = { size = 600, reason = \"kept\" }\n";
+
+    const HEAD: &str = "[STRUCT-001]\n\"a.rs\" = { size = 640, reason = \"kept\" }\n\"b.rs\" = { size = 510, reason = \"kept\" }\n\n[TEST-017]\n\"c.rs: fn f() {\" = \"kept\"\n";
+
+    /// An added entry and a raised size are each `KNOWN-001` without a
+    /// trailer.
+    ///
+    /// Scenario: the change's list raises one size above the base's and adds
+    /// two entries; no commit carries a trailer.
+    ///
+    /// Expected behavior:
+    /// - one finding at each of the three rows, in the list's order;
+    /// - the raised size is told with both sizes, and each added entry by its
+    ///   name.
+    #[test]
+    fn an_added_entry_and_a_raised_size_are_findings_without_a_trailer() {
+        let found: Vec<String> = findings(&list(HEAD), &list(BASE), &[])
+            .iter()
+            .map(|found| format!("{}: {}", found.line, found.message))
+            .collect();
+
+        assert_eq!(
+            found,
+            [
+                "2: The change raises the size that the entry `STRUCT-001 \"a.rs\"` admits from 600 to 640, and no commit of the branch carries a `Known-Finding` trailer that names it.",
+                "3: The change adds the entry `STRUCT-001 \"b.rs\"` to `known.toml`, and no commit of the branch carries a `Known-Finding` trailer that names it.",
+                "6: The change adds the entry `TEST-017 \"c.rs: fn f() {\"` to `known.toml`, and no commit of the branch carries a `Known-Finding` trailer that names it.",
+            ]
+        );
+    }
+
+    /// A trailer admits the entry it names, and no other.
+    ///
+    /// Scenario: three trailers: one names an added entry in full, one names
+    /// a prefix of another entry's key, and one names a listed key under
+    /// another lint.
+    ///
+    /// Expected behavior:
+    /// - the entry named in full is admitted;
+    /// - the raised size and the entry whose key was named in part are still
+    ///   findings, at rows 2 and 6.
+    #[test]
+    fn a_trailer_admits_the_entry_it_names_and_no_other() {
+        let trailers = [
+            trailer("STRUCT-001 \"b.rs\" the parser's table, split in its own change"),
+            trailer("TEST-017 \"c.rs: fn f\" a prefix of the key"),
+            trailer("TEST-017 \"a.rs\" another lint"),
+        ];
+        let lines: Vec<u32> = findings(&list(HEAD), &list(BASE), &trailers)
+            .iter()
+            .map(|found| found.line)
+            .collect();
+
+        assert_eq!(lines, [2, 6]);
+    }
+
+    /// An entry that the base holds at the same size, or at a higher one, is
+    /// no finding.
+    ///
+    /// Scenario: the change's list is the base's, and then the base's with a
+    /// size lowered.
+    ///
+    /// Expected behavior:
+    /// - no finding in either.
+    #[test]
+    fn an_entry_the_base_holds_at_the_same_size_or_lower_is_no_finding() {
+        let lower = "[STRUCT-001]\n\"a.rs\" = { size = 590, reason = \"kept\" }\n";
+
+        assert_eq!(findings(&list(lower), &list(BASE), &[]), []);
+        assert_eq!(findings(&list(BASE), &list(BASE), &[]), []);
+    }
+
+    /// The fix prints the trailer that would name the entry.
+    ///
+    /// Scenario: one entry is added, whose key holds a brace and spaces.
+    ///
+    /// Expected behavior:
+    /// - the fix holds the trailer's key, the lint, and the key in TOML's
+    ///   quotes, ready to be given a reason.
+    #[test]
+    fn the_fix_prints_the_trailer_that_would_name_the_entry() {
+        let found = findings(
+            &list(HEAD),
+            &list(HEAD.replace("c.rs", "d.rs").as_str()),
+            &[],
+        );
+
+        assert_eq!(
+            found.first().map(|found| found.fix.as_str()),
+            Some(
+                "Fix the finding and drop the entry, or add the trailer `Known-Finding: TEST-017 \"c.rs: fn f() {\" <reason>` to a commit of the branch."
+            )
+        );
+    }
+}

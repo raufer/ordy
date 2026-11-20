@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Reads `known.toml`: a table for each lint, a row for each key, and the
+//! reason beside it; and says which lints the list may hold, and which stage
+//! judges each.
+//!
+//! A key survives an edit elsewhere in its file, so it holds no line number.
+//! For a lint of sizes the key is the finding's path, of which there is one
+//! finding at most, and the row also holds the size that the list admits: the
+//! ledger of sizes. For any other lint the key is the finding's path, `: `,
+//! and the text of the line it points at, trimmed.
+//!
+//! A lint may be listed only when a stage of `verify` produces it and can
+//! find its entry stale, which is a [`Producer`] of the roster that the list
+//! is read with: an entry that no run could judge would never leave the list.
+//! A table of any other lint is a fault, and its rows are still read by
+//! their own form, so that one added is still `KNOWN-001`. A few lints may
+//! never be listed at all ([`NEVER`]).
+
+use std::fmt::Write;
+use std::path::Path;
+
+use toml::Spanned;
+use toml::de::{DeTable, DeValue};
+
+use crate::finding::Finding;
+use crate::stages::quoted;
+use crate::system::System;
+
+/// The list's path, from the repository's root.
+pub const PATH: &str = "known.toml";
+
+/// The id of a fault of the list itself: a file that cannot be read, a table
+/// it may not hold, an entry of the wrong form, an entry whose finding is
+/// gone.
+pub const LINT: &str = "known";
+
+/// Names what a stage covers when it runs, so that an entry outside it is not
+/// judged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Covers {
+    /// The crates that the change affects.
+    Crates,
+    /// The whole workspace, whenever it runs.
+    Workspace,
+}
+
+/// Holds a stage whose findings the list may hold, and the lints it produces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Producer {
+    /// The stage's name, as its note shows it.
+    pub stage: &'static str,
+    /// The lints it produces that the list may hold.
+    pub lints: &'static [&'static str],
+    /// Those of `lints` whose rows hold a size, the ledger of sizes.
+    pub sized: &'static [&'static str],
+    /// What it covers when it runs.
+    pub covers: Covers,
+}
+
+/// The stages of `verify` whose findings the list may hold: none. A stage
+/// enters this roster in the change that wraps it with
+/// [`crate::known::listed::listed`] in `crate::stages::standard`.
+pub const PRODUCERS: [Producer; 0] = [];
+
+/// The lints the list may never hold, whatever stage produces them: what
+/// happened, and what to do instead.
+pub const NEVER: [(&str, &str, &str); 3] = [
+    (
+        "KNOWN-001",
+        "`KNOWN-001` guards this list, so an entry of it would admit the growth it refuses.",
+        "Remove the table, and answer `KNOWN-001` with a `Known-Finding` trailer that names the entry.",
+    ),
+    (
+        "TEST-016",
+        "`TEST-016` guards the tests, and a commit answers it, never this list.",
+        "Remove the table, and answer `TEST-016` with a `Test-Change` trailer that names the test.",
+    ),
+    (
+        LINT,
+        "`known` is a fault of this list itself.",
+        "Remove the table, and correct the fault that `verify` reports.",
+    ),
+];
+
+/// Returns the stage of `roster` named `stage`.
+#[must_use]
+pub fn producer(roster: &[Producer], stage: &str) -> Option<Producer> {
+    roster
+        .iter()
+        .find(|producer| producer.stage == stage)
+        .copied()
+}
+
+/// Returns the stage of `roster` that produces `lint`, when the list may
+/// hold it.
+#[must_use]
+pub fn producer_of(roster: &[Producer], lint: &str) -> Option<Producer> {
+    let never = NEVER.iter().any(|(refused, _, _)| *refused == lint);
+    roster
+        .iter()
+        .find(|producer| !never && producer.lints.contains(&lint))
+        .copied()
+}
+
+/// Names the form of a row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Form {
+    /// `"<path>" = { size = <n>, reason = "…" }`, the row of a lint of sizes.
+    Sized,
+    /// `"<path>: <the line>" = "<reason>"`, the row of any other lint.
+    Keyed,
+}
+
+/// Holds one row of the list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    /// The lint, the row's table.
+    pub lint: String,
+    /// The key, as the row spells it.
+    pub key: String,
+    /// The size the row admits, for a lint of sizes.
+    pub size: Option<u64>,
+    /// Why the finding stays.
+    pub reason: String,
+    /// The row's line in the list.
+    pub line: u32,
+}
+
+impl Entry {
+    /// Returns the entry's name, as a `Known-Finding` trailer opens with it:
+    /// the lint, a space, and the key in TOML's quotes, whose closing quote
+    /// ends it, so that one name never names two entries.
+    #[must_use]
+    pub fn name(&self) -> String {
+        format!("{} {}", self.lint, quoted_key(&self.key))
+    }
+
+    /// Returns the path that the key names.
+    #[must_use]
+    pub fn path(&self) -> &str {
+        if self.size.is_some() {
+            return &self.key;
+        }
+        self.key
+            .split_once(": ")
+            .map_or(self.key.as_str(), |(path, _)| path)
+    }
+}
+
+/// Holds the list: its entries, and a finding for each fault.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct List {
+    /// Every entry that reads, in the file's order.
+    pub entries: Vec<Entry>,
+    /// A `[known]` finding for each fault.
+    pub faults: Vec<Finding>,
+}
+
+/// Reads the list of the repository at `root`, with the stages of `roster`
+/// as those whose findings it may hold. A repository without the file lists
+/// nothing.
+#[must_use]
+pub fn load(system: &dyn System, root: &Path, roster: &[Producer]) -> List {
+    let path = root.join(PATH);
+    if !system.list(root).contains(&path) {
+        return List::default();
+    }
+    match system.read(&path) {
+        Ok(text) => read(&text, roster),
+        Err(why) => List {
+            entries: Vec::new(),
+            faults: vec![fault(
+                1,
+                &format!("The list cannot be read: {why}"),
+                "Make `known.toml` readable, and run `cargo xtask verify` again.",
+            )],
+        },
+    }
+}
+
+/// Reads the list from its text, with the stages of `roster` as those whose
+/// findings it may hold.
+#[must_use]
+pub fn read(text: &str, roster: &[Producer]) -> List {
+    let mut found = List::default();
+    let document = match DeTable::parse(text) {
+        Ok(document) => document,
+        Err(error) => {
+            let at = error.span().map_or(0, |span| span.start);
+            found.faults.push(fault(
+                line_at(text, at),
+                &format!(
+                    "The file is not TOML that can be read: {}",
+                    error.message().trim()
+                ),
+                "Correct the TOML at this line.",
+            ));
+            return found;
+        }
+    };
+    for (lint, rows) in document.get_ref() {
+        let header = line_at(text, lint.span().start);
+        let lint = lint.get_ref().to_string();
+        let DeValue::Table(rows) = rows.get_ref() else {
+            found.faults.push(fault(
+                header,
+                &format!("`{lint}` is not a table of a lint's entries."),
+                "Write it as `[<lint>]`, with one row for each key.",
+            ));
+            continue;
+        };
+        if let Some((_, message, fix)) = NEVER.iter().find(|(never, _, _)| *never == lint) {
+            found.faults.push(fault(header, message, fix));
+            continue;
+        }
+        let produced = producer_of(roster, &lint);
+        if produced.is_none() {
+            found.faults.push(unproduced(&lint, header, roster));
+        }
+        for (key, value) in rows {
+            // A lint that a stage produces has the form its stage gives it;
+            // any other row is read by the form it has.
+            let sized = produced.map_or_else(
+                || matches!(value.get_ref(), DeValue::Table(_)),
+                |producer| producer.sized.contains(&lint.as_str()),
+            );
+            let form = if sized { Form::Sized } else { Form::Keyed };
+            match entry(&lint, key, value, text, form) {
+                Ok(entry) => found.entries.push(entry),
+                Err(refused) => found.faults.push(refused),
+            }
+        }
+    }
+    found
+}
+
+/// The finding for a table of a lint that no stage of `roster` produces.
+fn unproduced(lint: &str, header: u32, roster: &[Producer]) -> Finding {
+    let lints: Vec<&str> = roster
+        .iter()
+        .flat_map(|producer| producer.lints.iter().copied())
+        .collect();
+    let holds = if lints.is_empty() {
+        "The list may hold no lint.".to_owned()
+    } else {
+        format!("The list holds {} alone.", quoted(&lints))
+    };
+    fault(
+        header,
+        &format!(
+            "No stage that judges this list produces `{lint}`, so an entry of it could never be found stale, and the list would not shrink. {holds}"
+        ),
+        "Remove the table. Suppress a lint of the compiler, Clippy or rustdoc where it fires, with `#[expect(<lint>, reason = \"…\")]`, and fix any other finding.",
+    )
+}
+
+/// Reads one row of the table of `lint`, in `form`.
+fn entry(
+    lint: &str,
+    key: &Spanned<std::borrow::Cow<'_, str>>,
+    value: &Spanned<DeValue<'_>>,
+    text: &str,
+    form: Form,
+) -> Result<Entry, Finding> {
+    let row = line_at(text, key.span().start);
+    let key = key.get_ref().to_string();
+    let named = format!("{lint} {}", quoted_key(&key));
+    let (size, reason) = if form == Form::Sized {
+        sized(value.get_ref()).ok_or_else(|| {
+            fault(
+                row,
+                &format!("The entry `{named}` is not `{{ size = <n>, reason = \"…\" }}`, the form of a lint of sizes."),
+                "Write it as `\"<path>\" = { size = <n>, reason = \"…\" }`, with the size that the finding reports and why it stays.",
+            )
+        })?
+    } else {
+        let reason = value.get_ref().as_str().ok_or_else(|| {
+            fault(
+                row,
+                &format!("The entry `{named}` is not a reason in quotes."),
+                "Write it as `\"<path>: <the line>\" = \"…\"`, with why the finding stays.",
+            )
+        })?;
+        if !key
+            .split_once(": ")
+            .is_some_and(|(path, text)| !path.is_empty() && !text.is_empty())
+        {
+            return Err(fault(
+                row,
+                &format!("The key `{named}` names no line of a file."),
+                "Write the key as the finding's path, `: `, and the text of the line it points at, trimmed.",
+            ));
+        }
+        (None, reason.to_owned())
+    };
+    if reason.trim().is_empty() {
+        return Err(fault(
+            row,
+            &format!("The entry `{named}` gives no reason."),
+            "Write why the finding stays, beside its key.",
+        ));
+    }
+    Ok(Entry {
+        lint: lint.to_owned(),
+        key,
+        size,
+        reason,
+        line: row,
+    })
+}
+
+/// The size and the reason of a row of a lint of sizes, when it has both and
+/// nothing else.
+fn sized(value: &DeValue<'_>) -> Option<(Option<u64>, String)> {
+    let DeValue::Table(row) = value else {
+        return None;
+    };
+    let size = row.get("size")?.get_ref().as_integer()?;
+    let size = u64::from_str_radix(size.as_str(), size.radix()).ok()?;
+    let reason = row.get("reason")?.get_ref().as_str()?.to_owned();
+    (row.len() == 2 && size > 0).then_some((Some(size), reason))
+}
+
+/// Returns `key` in TOML's basic quotes, as `known.toml` may spell it.
+#[must_use]
+pub fn quoted_key(key: &str) -> String {
+    let mut out = String::from("\"");
+    for character in key.chars() {
+        match character {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\t' => out.push_str("\\t"),
+            other if other.is_control() => {
+                // Writing to a `String` cannot fail.
+                write!(out, "\\u{:04X}", u32::from(other)).ok();
+            }
+            other => out.push(other),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Returns a `[known]` finding at `line` of the list.
+#[must_use]
+pub fn fault(line: u32, message: &str, fix: &str) -> Finding {
+    Finding::new(LINT, PATH, line, message, fix)
+}
+
+/// The line, counted from 1, that holds byte `at` of `text`.
+fn line_at(text: &str, at: usize) -> u32 {
+    let count = text.get(..at).unwrap_or(text).split('\n').count();
+    u32::try_from(count).unwrap_or(u32::MAX)
+}
+
+#[cfg(test)]
+mod tests;

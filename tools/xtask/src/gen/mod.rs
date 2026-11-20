@@ -51,7 +51,7 @@ pub struct Generator {
 pub const GENERATORS: &[Generator] = &[Generator {
     package: "importa-formats",
     example: "schemas",
-    mend: "Run `cargo xtask gen`, which writes `crates/formats/schemas/` and `crates/formats/registry.v1.json` from the code, and commit what it writes",
+    mend: "Undo the change to `crates/formats/src/output/schema.rs` that an older client cannot read, then run `cargo xtask gen`",
 }];
 
 impl Generator {

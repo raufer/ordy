@@ -46,7 +46,10 @@
 //! - a stage of the Python member: a change that real runs judged, recorded
 //!   under `cases/python/` and replayed in `python.rs`; a test file kept out
 //!   of a run, in `python/hidden.rs`; a tool taken off the member's
-//!   configuration or its lock, in `python/pinned.rs`.
+//!   configuration or its lock, in `python/pinned.rs`;
+//! - a lint of the tracked files (`TREE-001`, `TREE-002`): a branch of a
+//!   scratch repository, recorded under `cases/rules/` beside a control,
+//!   and replayed in `rules/tracked.rs`.
 
 mod changes;
 mod ci;

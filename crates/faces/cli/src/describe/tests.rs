@@ -22,6 +22,7 @@ fn asked(name: &str) -> Map<String, Value> {
 /// - its path is `describe`, its template `importa describe [<name>]`, and its effect `read`;
 /// - its examples are `importa describe` and `importa describe describe`;
 /// - its one parameter is `name`, a text of 1 to 129 characters, and it takes no other;
+/// - its `result` is the committed schema of a description, `schemas/description.v1.json`;
 /// - it lists `unknown_name`, `unknown_option` and `invalid_setting`, and states one line for each.
 #[test]
 fn the_leaf_declares_its_form_its_parameter_its_examples_its_effect_and_its_refusals() {
@@ -55,6 +56,8 @@ fn the_leaf_declares_its_form_its_parameter_its_examples_its_effect_and_its_refu
             "additionalProperties": false
         })
     );
+    let committed: Value = serde_json::from_str(formats::DESCRIPTION_SCHEMA).unwrap();
+    assert_eq!(Value::Object(leaf.result.clone()), committed);
     assert_eq!(
         leaf.errors,
         [

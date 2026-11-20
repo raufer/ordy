@@ -126,6 +126,29 @@ fn a_setting_that_is_not_understood_is_refused_before_the_leaf_s_own_refusal() {
     assert_eq!(both.exit(), 2);
 }
 
+/// A long value of the variable is carried cut.
+///
+/// Scenario: `describe` is answered under a value of `IMPORTA_OUTPUT` that holds 300 characters.
+///
+/// Expected behavior:
+/// - the refusal is `invalid_setting`;
+/// - `details.value` holds the first 128 characters of the value and `…`.
+#[test]
+fn a_long_value_of_the_variable_is_carried_cut() {
+    let long = "v".repeat(300);
+
+    let refused = answered("describe", Some(&long));
+
+    let Outcome::Refusal { refusal, .. } = refused.output().outcome() else {
+        panic!("a value that is not understood is refused");
+    };
+    assert_eq!(refusal.known(), Some(Reason::InvalidSetting));
+    assert_eq!(
+        refusal.details()["value"],
+        format!("{}…", "v".repeat(128)).as_str()
+    );
+}
+
 /// A line that the reader refuses is refused for the line first, whatever the variable holds.
 ///
 /// Scenario: `nope` and `describe --nope` are answered under `IMPORTA_OUTPUT=loud`, and `nope` under `IMPORTA_OUTPUT=human`.

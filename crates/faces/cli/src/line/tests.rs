@@ -259,12 +259,13 @@ fn a_refused_line_keeps_the_option_that_asks_for_the_rendering() {
 
 /// A text that the caller gave is carried no longer than its first 128 characters, and a cut text ends with `…`.
 ///
-/// Scenario: texts of 128 and of 129 characters, of letters with accents so that a character is more than one byte, are carried; then a line whose first word has 300 characters is read on a tree whose one leaf is `describe`.
+/// Scenario: texts of 128 and of 129 characters, of letters with accents so that a character is more than one byte, are carried; then a line whose first word has 300 characters, and a line whose option has 300, are read on a tree whose one leaf is `describe`.
 ///
 /// Expected behavior:
 /// - the text of 128 characters is carried whole;
 /// - the text of 129 is carried as its first 128 characters and `…`;
-/// - the refusal of the long word holds 128 of its characters and `…` in `details.command`, and its `command` is `importa `, those characters and `…`.
+/// - the refusal of the long word holds 128 of its characters and `…` in `details.command`, and its `command` is `importa `, those characters and `…`;
+/// - the refusal of the long option holds its first 128 characters, the two hyphens among them, and `…` in `details.option`.
 #[test]
 fn a_text_that_the_caller_gave_is_carried_no_longer_than_128_characters() {
     assert_eq!(ECHO, 128);
@@ -281,5 +282,11 @@ fn a_text_that_the_caller_gave_is_carried_no_longer_than_128_characters() {
             format!("importa {cut}"),
             format!(r#"{{"command":"{cut}"}}"#)
         ))
+    );
+    let option = format!("--{}…", "a".repeat(126));
+    assert_eq!(
+        refused(&read(&tree, &[format!("--{}", "a".repeat(298))]))
+            .map(|(_, _, details, _)| details),
+        Some(format!(r#"{{"option":"{option}"}}"#))
     );
 }

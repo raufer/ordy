@@ -4,7 +4,7 @@
 
 use std::fs;
 
-use crate::hook::shim::{KEY, Scratch, first_stop, shell_call, write_call};
+use crate::hook::shim::{KEY, Scratch, beside, first_stop, shell_call, write_call};
 
 /// Which lines the guard judges and which go ahead, as the shim says it
 /// while the program is missing.
@@ -132,7 +132,8 @@ fn with_the_program_missing_a_refusal_says_what_became_of_the_build() {
 ///
 /// Scenario: a `cargo` that builds nothing and fails; then, with the
 /// program missing: a forced push, an unattended write, a first stop and a
-/// session's start, each on a cache with no trace of a build.
+/// session's start, each in a folder of its own, on a cache with no trace
+/// of a build, the four beside each other.
 ///
 /// Expected behavior:
 /// - the push and the write exit 2, and say on standard error that the
@@ -145,8 +146,8 @@ fn with_the_program_missing_a_refusal_says_what_became_of_the_build() {
 /// - each time the build's lock is made and let go, and `cargo` was run.
 #[test]
 fn with_the_program_missing_its_build_is_started_behind_the_call() {
-    let started = |event: &str, input: &str| {
-        let scratch = Scratch::new("starts-a-build").expect("the scratch folder is made");
+    let started = |(name, event, input): (&str, &str, String)| {
+        let scratch = Scratch::new(name).expect("the scratch folder is made");
         scratch
             .program_on_path(
                 "cargo",
@@ -157,7 +158,7 @@ fn with_the_program_missing_its_build_is_started_behind_the_call() {
             )
             .expect("the stand-in is written");
         let ran = scratch
-            .run(event, input, &scratch.with_machine(), &[])
+            .run(event, &input, &scratch.with_machine(), &[])
             .expect("the shim runs");
         let log = scratch
             .built()
@@ -175,8 +176,16 @@ fn with_the_program_missing_its_build_is_started_behind_the_call() {
         (ran, log, built)
     };
     let mend = "`sh .claude/hooks/hook.sh build` builds it and waits";
+    let scenes = vec![
+        ("behind-a-line", "shell", shell_call("git push --force")),
+        ("behind-a-write", "edit", write_call("dontAsk", None)),
+        ("behind-a-stop", "stop", first_stop()),
+        ("behind-a-start", "start", "{}".to_owned()),
+    ];
 
-    let (push, log, built) = started("shell", &shell_call("git push --force"));
+    let mut gave = beside(scenes, &started).into_iter();
+
+    let (push, log, built) = gave.next().expect("the line's scene ran");
     assert_eq!((push.code, push.out.as_str()), (Some(2), ""));
     assert_eq!(
         push.err,
@@ -186,7 +195,7 @@ fn with_the_program_missing_its_build_is_started_behind_the_call() {
     );
     assert!(built);
 
-    let (write, log, built) = started("edit", &write_call("dontAsk", None));
+    let (write, log, built) = gave.next().expect("the write's scene ran");
     assert_eq!((write.code, write.out.as_str()), (Some(2), ""));
     assert_eq!(
         write.err,
@@ -196,7 +205,7 @@ fn with_the_program_missing_its_build_is_started_behind_the_call() {
     );
     assert!(built);
 
-    let (stop, _, built) = started("stop", &first_stop());
+    let (stop, _, built) = gave.next().expect("the stop's scene ran");
     assert_eq!(stop.code, Some(0));
     assert_eq!(
         stop.out,
@@ -204,7 +213,7 @@ fn with_the_program_missing_its_build_is_started_behind_the_call() {
     );
     assert!(built);
 
-    let (start, log, built) = started("start", "{}");
+    let (start, log, built) = gave.next().expect("the start's scene ran");
     assert_eq!(start.code, Some(0));
     assert_eq!(
         start.out,

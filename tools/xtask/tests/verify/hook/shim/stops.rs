@@ -2,7 +2,7 @@
 //! A stop through the shim: what the program answers, and what the shim
 //! says when the program did not end by itself.
 
-use crate::hook::shim::{Scratch, first_stop, second_stop};
+use crate::hook::shim::{Scratch, beside, first_stop, second_stop};
 
 /// What the shim tells a stop whose `verify` did not run to its end.
 fn told(why: &str) -> String {
@@ -48,7 +48,8 @@ fn a_first_stop_reaches_the_program_and_a_second_does_not() {
 ///
 /// Scenario: a first stop with a stand-in for the tool that ends itself
 /// with the signal the watch sends at the limit; with one that ends itself
-/// with another signal; and with one that ends with exit 3.
+/// with another signal; and with one that ends with exit 3; each in a
+/// folder of its own, the three beside each other.
 ///
 /// Expected behavior:
 /// - each run exits 0, so that the stop is told and nothing is blocked;
@@ -58,17 +59,23 @@ fn a_first_stop_reaches_the_program_and_a_second_does_not() {
 /// - after exit 3, it gives the status 3.
 #[test]
 fn a_program_that_did_not_end_by_itself_is_told_as_it_ended() {
-    let ended = |then: &str| {
-        let scratch = Scratch::new("stop-ended").expect("the scratch folder is made");
+    let ended = |(name, then): (&str, &str)| {
+        let scratch = Scratch::new(name).expect("the scratch folder is made");
         scratch.tool(then).expect("the stand-in is written");
         scratch
             .run("stop", &first_stop(), &scratch.with_machine(), &[])
             .expect("the shim runs")
     };
+    let scenes = vec![
+        ("ended-at-the-limit", "kill -s ALRM $$"),
+        ("ended-by-another", "kill -s TERM $$"),
+        ("ended-by-itself", "exit 3"),
+    ];
 
-    let at_the_limit = ended("kill -s ALRM $$");
-    let by_another = ended("kill -s TERM $$");
-    let by_itself = ended("exit 3");
+    let mut gave = beside(scenes, &ended).into_iter();
+    let at_the_limit = gave.next().expect("the first scene ran");
+    let by_another = gave.next().expect("the second scene ran");
+    let by_itself = gave.next().expect("the third scene ran");
 
     assert_eq!(at_the_limit.code, Some(0));
     assert_eq!(at_the_limit.out, told("it was ended after 100 s"));

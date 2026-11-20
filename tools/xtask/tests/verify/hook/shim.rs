@@ -109,7 +109,9 @@ impl Scratch {
     }
 
     /// Puts at the cache's path a stand-in for the tool: it takes its
-    /// input, records its arguments, then runs `then`.
+    /// input, records its arguments in the file `started`, or in the file
+    /// of that name and the ending that `HOOK_TEST_RECORD` gives, then runs
+    /// `then`.
     ///
     /// # Errors
     ///
@@ -118,7 +120,7 @@ impl Scratch {
         Self::script(
             &self.program(),
             &format!(
-                "while IFS= read -r line; do :; done\necho \"$*\" >> '{}'\n{then}\n",
+                "while IFS= read -r line; do :; done\necho \"$*\" >> '{}'\"${{HOOK_TEST_RECORD:-}}\"\n{then}\n",
                 self.path("started").display()
             ),
         )
@@ -135,16 +137,10 @@ impl Scratch {
             .map_or_default(|text| text.lines().map(str::to_owned).collect())
     }
 
-    /// Forgets every start that the stand-in for the tool recorded.
-    ///
-    /// # Errors
-    ///
-    /// Returns the machine's error when the record is there and stays.
-    pub(crate) fn forget_starts(&self) -> io::Result<()> {
-        match fs::remove_file(self.path("started")) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            Ok(()) | Err(_) => Ok(()),
-        }
+    /// Whether the stand-in for the tool was started by a run that gave
+    /// `ending` as its `HOOK_TEST_RECORD`.
+    pub(crate) fn recorded(&self, ending: &str) -> bool {
+        self.path(&format!("started{ending}")).exists()
     }
 
     /// The `PATH` that holds the stand-ins alone.
@@ -242,6 +238,25 @@ impl Drop for Scratch {
             std::thread::yield_now();
         }
     }
+}
+
+/// Runs each of `scenes` beside the others, and returns what each gave, in
+/// their order. A run of the shim spends its time in starting programs,
+/// which the machine does side by side, and a test has four seconds.
+pub(crate) fn beside<S: Send, R: Send>(scenes: Vec<S>, run: &(impl Fn(S) -> R + Sync)) -> Vec<R> {
+    std::thread::scope(|scope| {
+        let running: Vec<_> = scenes
+            .into_iter()
+            .map(|scene| scope.spawn(move || run(scene)))
+            .collect();
+        running
+            .into_iter()
+            .map(|scene| match scene.join() {
+                Ok(gave) => gave,
+                Err(panic) => std::panic::resume_unwind(panic),
+            })
+            .collect()
+    })
 }
 
 /// A call of the `Bash` tool whose command is `command`, as the harness

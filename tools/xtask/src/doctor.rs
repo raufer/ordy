@@ -38,6 +38,8 @@ pub enum Pinned {
     Uv,
     /// The licence checker, run through `uvx`.
     Reuse,
+    /// The reader of syntax, which gives the facts of a file's tests.
+    AstGrep,
 }
 
 /// Names the file that holds a tool's pin.
@@ -51,7 +53,13 @@ pub enum PinFile {
 
 impl Pinned {
     /// Every tool that `doctor` checks.
-    pub const ALL: [Self; 4] = [Self::Rustc, Self::Nextest, Self::Uv, Self::Reuse];
+    pub const ALL: [Self; 5] = [
+        Self::Rustc,
+        Self::Nextest,
+        Self::Uv,
+        Self::Reuse,
+        Self::AstGrep,
+    ];
 
     /// Returns the tool's name, as its pin spells it.
     #[must_use]
@@ -61,6 +69,7 @@ impl Pinned {
             Self::Nextest => "cargo-nextest",
             Self::Uv => "uv",
             Self::Reuse => "reuse",
+            Self::AstGrep => "ast-grep",
         }
     }
 
@@ -69,7 +78,7 @@ impl Pinned {
     pub const fn pin_file(self) -> PinFile {
         match self {
             Self::Rustc => PinFile::Toolchain,
-            Self::Nextest | Self::Uv | Self::Reuse => PinFile::Manifest,
+            Self::Nextest | Self::Uv | Self::Reuse | Self::AstGrep => PinFile::Manifest,
         }
     }
 
@@ -89,6 +98,7 @@ impl Pinned {
                 &["--from", &reuse::package(pin), "reuse", "--version"],
                 root,
             ),
+            Self::AstGrep => Invocation::new("ast-grep", &["--version"], root),
         }
     }
 
@@ -107,6 +117,9 @@ impl Pinned {
                 "Run `uvx --from '{}' reuse --version` alone to read why it does not start.",
                 reuse::package(version)
             ),
+            Self::AstGrep => {
+                format!("Install it with `cargo install --locked ast-grep --version {version}`.")
+            }
         }
     }
 
@@ -116,7 +129,7 @@ impl Pinned {
             Self::Rustc => format!(
                 "Or set `{CHANNEL}` in `{TOOLCHAIN}` to {found} in the change that moves the toolchain to it."
             ),
-            Self::Nextest | Self::Uv | Self::Reuse => {
+            Self::Nextest | Self::Uv | Self::Reuse | Self::AstGrep => {
                 format!("Or set the pin to {found} in the change that moves the tool to it.")
             }
         }
@@ -336,6 +349,7 @@ mod tests {
             Some("0.9.152".to_owned())
         );
         assert_eq!(version("reuse, version 6.3.0\n"), Some("6.3.0".to_owned()));
+        assert_eq!(version("ast-grep 0.51.3\n"), Some("0.51.3".to_owned()));
         assert_eq!(
             version("uv 0.13.6 (329bf9448 2026-10-26 aarch64-apple-darwin)"),
             Some("0.13.6".to_owned())

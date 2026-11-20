@@ -8,36 +8,45 @@ use serde_json::Value;
 use super::WORKFLOW;
 use super::shape::parse;
 
-/// The workflow judges once, against the base that the plan gives, after
-/// `doctor`, and asks the planner of the base on a pull request.
+/// The scripts of the job `job` in the committed workflow, in order, each
+/// with its step.
+fn scripts(job: &str) -> Vec<(String, Value)> {
+    parse(WORKFLOW.1)
+        .pointer(&format!("/jobs/{job}/steps"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|step| {
+            let script = step.get("run")?.as_str()?.to_owned();
+            Some((script, step.clone()))
+        })
+        .collect()
+}
+
+/// The scripts of the job `job` that hold `words`.
+fn holding(job: &str, words: &str) -> Vec<String> {
+    scripts(job)
+        .into_iter()
+        .map(|(script, _)| script)
+        .filter(|script| script.contains(words))
+        .collect()
+}
+
+/// The job `plan` gives the plan as its outputs, and asks the planner of the
+/// base on a pull request.
 ///
 /// Scenario: the committed workflow's parsed document.
 ///
 /// Expected behavior:
 /// - the job `plan` gives the plan's two lines as its outputs;
-/// - its script hands this planner what the planner of the base printed;
-/// - the planner of the base is built into a folder of its own, never into
-///   the change's: in one folder cargo takes the two checkouts for one
-///   crate, and runs the base's program as the change's;
-/// - one script of the workflow, in the job `verify`, runs `verify`: every
-///   stage, against the plan's base; a script before it runs `doctor`;
-/// - one script of `ci-ok` runs `verdict`, on the plan's jobs, with no token
-///   in its environment.
+/// - one script hands this planner what the planner of the base printed,
+///   and plans a push to `main` alone;
+/// - one script asks the planner of the base, which is built into a folder
+///   of its own, never into the change's: in one folder cargo takes the two
+///   checkouts for one crate, and runs the base's program as the change's.
 #[test]
-fn the_workflow_judges_once_against_the_base_that_the_plan_gives() {
+fn the_job_plan_gives_the_plan_and_asks_the_planner_of_the_base() {
     let document = parse(WORKFLOW.1);
-    let scripts = |job: &str| -> Vec<(String, Value)> {
-        document
-            .pointer(&format!("/jobs/{job}/steps"))
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|step| {
-                let script = step.get("run")?.as_str()?.to_owned();
-                Some((script, step.clone()))
-            })
-            .collect()
-    };
     let output = |name: &str| {
         document
             .pointer(&format!("/jobs/plan/outputs/{name}"))
@@ -46,25 +55,33 @@ fn the_workflow_judges_once_against_the_base_that_the_plan_gives() {
 
     assert_eq!(output("due"), Some("${{ steps.plan.outputs.due }}"));
     assert_eq!(output("against"), Some("${{ steps.plan.outputs.against }}"));
-    let planned: Vec<String> = scripts("plan")
-        .into_iter()
-        .map(|(script, _)| script)
-        .filter(|script| {
-            script.contains("xtask plan --stage pr --base \"$BASE\" --main \"$mains\"")
-        })
-        .collect();
+    let planned = holding(
+        "plan",
+        "xtask plan --stage pr --base \"$BASE\" --main \"$mains\"",
+    );
     assert_eq!(planned.len(), 1);
     assert!(planned[0].contains("xtask plan --stage main"));
-    let asks = "planner-of-the-base\" plan --stage pr --base \"$BASE\"";
-    let asked: Vec<String> = scripts("plan")
-        .into_iter()
-        .map(|(script, _)| script)
-        .filter(|script| script.contains(asks))
-        .collect();
+    let asked = holding(
+        "plan",
+        "planner-of-the-base\" plan --stage pr --base \"$BASE\"",
+    );
     assert_eq!(asked.len(), 1);
     assert!(asked[0].contains("--target-dir \"$RUNNER_TEMP/base-target\""));
     assert!(!asked[0].contains("$GITHUB_WORKSPACE/target"));
+}
 
+/// The workflow judges once, against the base that the plan gives, after
+/// `doctor`, and hands the verdict the plan's jobs.
+///
+/// Scenario: the committed workflow's parsed document.
+///
+/// Expected behavior:
+/// - one script of the workflow, in the job `verify`, runs `verify`: every
+///   stage, against the plan's base; a script before it runs `doctor`;
+/// - one script of `ci-ok` runs `verdict`, on the plan's jobs, with no token
+///   in its environment.
+#[test]
+fn the_workflow_judges_once_against_the_base_that_the_plan_gives() {
     let judging: Vec<(String, String, Value)> = ["plan", "verify", "ci-ok"]
         .into_iter()
         .flat_map(|job| {

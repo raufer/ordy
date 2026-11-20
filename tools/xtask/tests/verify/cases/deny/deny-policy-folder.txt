@@ -3,11 +3,11 @@
 # `cargo xtask verify --fast` printed there, its manifests, and its policy.
 # `deny.toml` is a folder, which holds the policy as `deny.toml/policy.toml`.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":"dev","rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [deny] deny.toml:1: `deny.toml` cannot be read as the policy, so cargo-deny judged nothing by it: Is a directory (os error 21). — fix: Restore `deny.toml` at the repository's root as a file of TOML that states the policy.
 === cargo deny --offline --format json --config deny.toml check licenses bans sources: exit 1
-{"fields":{"level":"ERROR","message":"failed to read config from /r/deny.toml: Is a directory (os error 21)","timestamp":"2026-11-20T18:21:28.431831Z"},"type":"log"}
+{"fields":{"level":"ERROR","message":"failed to read config from /r/deny.toml: Is a directory (os error 21)","timestamp":"2026-11-20T20:24:01.682129Z"},"type":"log"}
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row
@@ -100,8 +100,8 @@ unused_dependencies = "deny"
 === deny.toml/policy.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The workspace's dependency policy, which cargo-deny holds. The stage `deny`
-# of `cargo xtask verify` runs `cargo deny --offline check licenses bans
-# sources`, which needs no network.
+# of `cargo xtask verify` runs `cargo deny --offline --config deny.toml check
+# licenses bans sources`, which needs no network.
 
 [graph]
 # Every feature of every workspace crate, so that no optional dependency

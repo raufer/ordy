@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The policy itself, as cargo-deny logs what it made of the path it was
 //! given. Where the path names no file, cargo-deny says so and judges every
-//! crate by its own defaults; where the file is not TOML, or cannot be read
-//! as a file, it says why and judges nothing. Each is one finding at
+//! crate by its own defaults; where the file is not TOML, or the path is a
+//! folder, it says why and judges nothing. Each is one finding at
 //! `deny.toml`, under the stage's own id: never a finding for each crate
 //! that the defaults refuse, never a failed tool, and never a clean run.
 //!
-//! A policy of TOML that is not of the policy's shape is no fault here:
-//! cargo-deny prints a diagnostic at each line it refuses, and each of those
-//! is a finding of its own.
+//! A path that the system does not let cargo-deny read for any other reason,
+//! such as a file without permission, is no fault of the tree, since git
+//! carries no such state: no fault is read here, and the stage's run is a
+//! failed tool that carries the system's words. A policy of TOML that is not
+//! of the policy's shape is no fault here either: cargo-deny prints a
+//! diagnostic at each line it refuses, and each of those is a finding of its
+//! own.
 
 use serde_json::Value;
 use toml::de::DeTable;
@@ -24,11 +28,16 @@ use crate::system::System;
 const MISSING: &str = "doesn't exist, falling back to default config";
 
 /// What cargo-deny logs, before the path it was given and its reason, when
-/// the file there is not TOML, and when it cannot be read as a file.
-const UNREAD: [&str; 2] = [
-    "failed to parse config from ",
-    "failed to read config from ",
-];
+/// the file there is not TOML.
+const UNPARSED: &str = "failed to parse config from ";
+
+/// What cargo-deny logs, before the path it was given and the system's
+/// reason, when it cannot read the path as a file.
+const UNREAD: &str = "failed to read config from ";
+
+/// How the system's reason opens when the path is a folder: of the system's
+/// reasons, the one that the tree itself can hold.
+const A_FOLDER: &str = "Is a directory";
 
 /// Names what cargo-deny made of the policy's path, where it read no policy
 /// there.
@@ -36,8 +45,8 @@ const UNREAD: [&str; 2] = [
 pub enum Fault {
     /// The path names no file, and cargo-deny judged by its own defaults.
     Missing,
-    /// The file is not read as the policy, for the reason that cargo-deny
-    /// gives.
+    /// The file is not TOML, or the path is a folder: nothing is read as the
+    /// policy, for the reason that cargo-deny gives.
     Unread(String),
 }
 
@@ -53,12 +62,19 @@ pub fn fault(stderr: &str) -> Option<Fault> {
             if message.ends_with(MISSING) {
                 return Some(Fault::Missing);
             }
-            let (_, why) = UNREAD
-                .iter()
-                .find_map(|said| message.strip_prefix(said))?
-                .split_once(": ")?;
+            let why = reason(message, UNPARSED)
+                .or_else(|| reason(message, UNREAD).filter(|why| why.starts_with(A_FOLDER)))?;
             Some(Fault::Unread(why.to_owned()))
         })
+}
+
+/// The reason that a line of cargo-deny's log gives after `said` and the
+/// path it was given: what follows the first colon and space.
+fn reason<'m>(message: &'m str, said: &str) -> Option<&'m str> {
+    message
+        .strip_prefix(said)?
+        .split_once(": ")
+        .map(|(_, why)| why)
 }
 
 /// Returns the one finding of a fault of the policy, at `deny.toml`: at the
@@ -115,6 +131,10 @@ mod tests {
         r#"{"fields":{"level":"ERROR","message":"failed to read config from /r/deny.toml: Is a directory (os error 21)","timestamp":"2026-11-20T18:01:22.451328Z"},"type":"log"}"#,
     ];
 
+    /// What cargo-deny 0.21.0 logged for a `deny.toml` of mode 000, which
+    /// the system did not let it read; the path it printed written from `/r`.
+    const WITHOUT_PERMISSION: &str = r#"{"fields":{"level":"ERROR","message":"failed to read config from /r/deny.toml: Permission denied (os error 13)","timestamp":"2026-11-20T18:01:22.731267Z"},"type":"log"}"#;
+
     /// What cargo-deny 0.21.0 printed for a `deny.toml` with a table that
     /// the policy does not have: a diagnostic at the table's line, then a
     /// line of its log; the path it printed written from `/r`.
@@ -125,17 +145,17 @@ mod tests {
         "\n"
     );
 
-    /// Each of the three lines that cargo-deny logs of a policy it did not read is its fault.
+    /// A missing policy, one that is not TOML and a folder are each read as a fault.
     ///
-    /// Scenario: the line logged for a path that names no file, the line for a file that is not TOML, and the line for a folder, are each read alone.
+    /// Scenario: the members are the three lines of `LOGGED`, in this file, which cargo-deny logged for a path that names no file, for a file that is not TOML, and for a folder; each is read alone.
     ///
     /// Expected behavior:
     /// - the first is the missing policy;
     /// - the second is a policy that is not read, with the reason "expected a right bracket, found a newline";
-    /// - the third is a policy that is not read, with the reason "Is a directory (os error 21)";
+    /// - the third is a policy that is not read, with the system's reason, "Is a directory (os error 21)";
     /// - neither reason holds the path that cargo-deny printed.
     #[test]
-    fn each_line_that_cargo_deny_logs_of_a_policy_it_did_not_read_is_its_fault() {
+    fn a_missing_policy_one_that_is_not_toml_and_a_folder_are_each_read_as_a_fault() {
         let read = LOGGED.map(fault);
 
         assert_eq!(
@@ -150,7 +170,18 @@ mod tests {
         );
     }
 
-    /// A policy of TOML that is not of the policy's shape is no fault of the path, and its diagnostics stand.
+    /// A path that the system does not let cargo-deny read is no fault of the policy.
+    ///
+    /// Scenario: the line that cargo-deny logged for a `deny.toml` of mode 000, which ends with the system's "Permission denied (os error 13)", is read.
+    ///
+    /// Expected behavior:
+    /// - it states no fault, so that the stage's run is a failed tool.
+    #[test]
+    fn a_path_that_the_system_does_not_let_cargo_deny_read_is_no_fault_of_the_policy() {
+        assert_eq!(fault(WITHOUT_PERMISSION), None);
+    }
+
+    /// A policy of TOML that is not of the policy's shape is no fault of the path.
     ///
     /// Scenario: cargo-deny printed a diagnostic for a table that the policy does not have, then logged that it failed to deserialize the file; and, apart, a run that printed nothing is read.
     ///

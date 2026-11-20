@@ -7,8 +7,8 @@
 //! and, where the root holds no such file, `.deny.toml`, `.cargo/deny.toml`
 //! or a policy of a folder above the root, in silence: a change that moved
 //! the policy there and loosened it would pass. Given the path, it reads
-//! that file alone; a `deny.toml` that is missing or is not read is one
-//! finding under the stage's own id, as [`policy`] says.
+//! that file alone; a `deny.toml` that is missing, is not TOML or is a
+//! folder is one finding under the stage's own id, as [`policy`] says.
 //!
 //! Each of cargo-deny's diagnostics at the level of an error is a finding
 //! under cargo-deny's own code, such as `rejected` for a licence the policy
@@ -48,7 +48,7 @@ const UNMATCHED_WRAPPER: &str = "unmatched-wrapper";
 const LICENCES: [&str; 2] = ["rejected", "unlicensed"];
 
 /// The id of an error that cargo-deny prints with no code of its own, and of
-/// a policy that is missing or is not read: the stage's own.
+/// a policy that is missing, is not TOML or is a folder: the stage's own.
 pub const UNCODED: &str = "deny";
 
 /// What the stage asks cargo-deny to hold: all but the advisories, which need
@@ -299,23 +299,33 @@ fn parent_named(message: &str) -> Option<&str> {
 }
 
 fn message(diagnostic: &Diagnostic) -> String {
-    let details = if diagnostic.labels.is_empty() {
-        String::new()
-    } else {
-        format!(": {}", diagnostic.labels.join("; "))
-    };
     match (&diagnostic.krate, diagnostic.code.as_str()) {
         (Some((name, _)), UNMATCHED_WRAPPER) => format!(
             "`{}` depends on the supplier's crate `{name}`, and a supplier's crate enters through its wrapper alone, the one crate that `{POLICY}` names for it. `{POLICY}` gives its reason: {}",
             word(parent_named(&diagnostic.message).unwrap_or("A crate")),
             diagnostic.reason.as_deref().unwrap_or("none")
         ),
-        (Some((name, version)), _) => format!(
-            "`{name}` {version} fails `{POLICY}`: {}{details}",
-            diagnostic.message
-        ),
-        (None, _) => format!("`{POLICY}` is not met: {}{details}", diagnostic.message),
+        (Some((name, version)), _) => {
+            format!("`{name}` {version} fails `{POLICY}`: {}", said(diagnostic))
+        }
+        (None, _) => format!("`{POLICY}` is not met: {}", said(diagnostic)),
     }
+}
+
+/// What cargo-deny says of a diagnostic, as the end of a sentence: its
+/// message, or its code where it gives no message, as it does for a value of
+/// the wrong type in the policy; and then what its labels say.
+fn said(diagnostic: &Diagnostic) -> String {
+    let lead = match (diagnostic.message.as_str(), diagnostic.code.as_str()) {
+        ("", "") => None,
+        ("", code) => Some(format!("cargo-deny reports `{code}`")),
+        (message, _) => Some(message.to_owned()),
+    };
+    let labels = (!diagnostic.labels.is_empty()).then(|| diagnostic.labels.join("; "));
+    lead.into_iter()
+        .chain(labels)
+        .collect::<Vec<_>>()
+        .join(": ")
 }
 
 fn fix(diagnostic: &Diagnostic) -> String {
@@ -336,7 +346,12 @@ fn fix(diagnostic: &Diagnostic) -> String {
         "license-not-encountered" => format!(
             "Remove the licence from `[licenses] allow` in `{POLICY}`, since no crate carries it."
         ),
-        _ => "Run `cargo deny --offline check licenses bans sources` to read its whole report, and follow its advice.".to_owned(),
+        // The command that the stage runs, with the policy's path, so that
+        // what a person copies is what judged the change.
+        _ => format!(
+            "Run `cargo deny --offline --config {POLICY} check {}` to read its whole report, and follow its advice.",
+            HELD.join(" ")
+        ),
     }
 }
 

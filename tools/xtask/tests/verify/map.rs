@@ -448,13 +448,14 @@ fn a_crate_of_the_workspace_declared_by_its_version_is_judged_as_that_crate() {
 
 /// A crate's own section of the map applies at its one place, and to no crate of the same word elsewhere.
 ///
-/// Scenario: in one stand-in, a face named `run` depends on `compat`, and a face named `parse-ruff` on `fold`; in another, a crate named `run` in the session's application depends on the engine's `compat`, and the session's own `graph` on the session's own `facts`.
+/// Scenario: in one stand-in, a face named `run` depends on `compat`, and a face named `parse-ruff` on `fold`; in another, a crate named `run` in the session's application depends on the engine's `compat`, the session's own `graph` on the session's own `facts`, and that `facts` on the engine's `measures`.
 ///
 /// Expected behavior:
 /// - the face `run` is not the `run` that may depend on `compat`: `MAP-003`;
 /// - the face `parse-ruff` is not the adapter that may depend on `fold`: `MAP-001`, by its row's list;
 /// - the session's `run` is not the engine's: `MAP-001`;
-/// - the session's `graph` has no section, so the engine's order gives it nothing: `MAP-001`.
+/// - the session's `graph` has no section, so the engine's order gives it nothing: `MAP-001`;
+/// - the session's `facts` is not the crate that depends on nothing of the workspace: its dependency on the engine's domain is allowed, and gives no finding.
 #[test]
 fn a_crate_s_own_section_applies_at_its_one_place() {
     assert_eq!(

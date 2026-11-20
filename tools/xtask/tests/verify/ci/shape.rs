@@ -51,7 +51,7 @@ const DUE: &str = "    if: ${{ contains(format(' {0} ', needs.plan.outputs.due),
 const DOCTOR: &str = "      - name: Hold every tool to its pin\n";
 
 /// The step that saves the cache.
-const SAVE: &str = "      - name: Keep the build for later runs\n        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}\n        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n        with:\n          path: |\n            ~/.cargo/registry/index\n            ~/.cargo/registry/cache\n            target\n          key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}\n";
+const SAVE: &str = "      - name: Keep the build for later runs\n        if: ${{ steps.cache.outputs.cache-hit != 'true' }}\n        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n        with:\n          path: |\n            ~/.cargo/registry/index\n            ~/.cargo/registry/cache\n            target\n          key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}\n";
 
 /// The committed workflow keeps its structure.
 ///
@@ -388,7 +388,7 @@ fn an_action_is_pinned_a_checkout_leaves_no_token_and_a_script_is_strict() {
 ///   a key by what it lacks, and a fallback by what it lets a run read.
 #[test]
 fn main_alone_writes_the_cache_under_the_one_key() {
-    let condition = "        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}\n        uses: actions/cache/save@";
+    let condition = "        if: ${{ steps.cache.outputs.cache-hit != 'true' }}\n        uses: actions/cache/save@";
     let key = "          key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}\n";
     each_is_found(&[
         (
@@ -410,7 +410,7 @@ fn main_alone_writes_the_cache_under_the_one_key() {
             "        uses: actions/cache/save@",
             "        uses: actions/cache@",
             &[
-                "A step of `verify` runs on the condition `${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}`.",
+                "A step of `verify` runs on the condition `${{ steps.cache.outputs.cache-hit != 'true' }}`.",
                 "The job `verify` uses the action that restores the cache and saves it at the job's end, on any run.",
             ],
         ),

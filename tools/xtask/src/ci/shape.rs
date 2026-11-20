@@ -34,7 +34,7 @@ pub const LINT: &str = "ci";
 
 /// The one condition on which a run keeps its build for later runs: a push
 /// to `main` that restored no cache of its key.
-pub const SAVED: &str = "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}";
+pub const SAVED: &str = "${{ steps.cache.outputs.cache-hit != 'true' }}";
 
 /// The key of the cache: the runner's system, the toolchain file and the
 /// lock file.

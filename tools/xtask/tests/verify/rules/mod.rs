@@ -4,10 +4,12 @@
 //! controls that must pass. A case under `cases/rules/` holds what cargo
 //! printed in the stand-in, what `verify` printed there, and the files that
 //! the stages read; the fake machine answers with them, and the run must
-//! print what the real one printed.
+//! print what the real one printed. A case of the tracked files holds what
+//! git answered a run in a scratch repository, in the form of `cases/known/`.
 
 mod forgetful;
 mod inheritance;
 mod recorded;
 mod sizes;
 mod time;
+mod tracked;

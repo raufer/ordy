@@ -2,7 +2,8 @@
 //! The stage `sizes`: a file past its lines (`STRUCT-001`), a folder past
 //! its files (`STRUCT-006`), a folder that holds its `mod.rs` alone
 //! (`STRUCT-009`) and a catch-all name (`NAME-004`), on recorded stand-ins;
-//! and what the stage lists, when it runs, and a file it cannot read.
+//! and what the stage lists, which crates it judges, and a file it cannot
+//! read.
 
 use xtask::context::Context;
 use xtask::finding::Exit;
@@ -140,7 +141,8 @@ fn the_walk_goes_32_folders_down_and_no_further() {
 /// - for the tool's file, the stage runs and finds nothing: `sample` is not
 ///   judged;
 /// - for the file of `sample`, the five findings are printed;
-/// - for the document, the stage does not run, and says what the change
+/// - for the document, the stage judges no crate and finds nothing: its
+///   note says that it judged the tracked files alone, and what the change
 ///   does not touch.
 #[test]
 fn the_stage_judges_the_crates_that_the_change_affects_and_no_other() {
@@ -163,7 +165,7 @@ fn the_stage_judges_the_crates_that_the_change_affects_and_no_other() {
     let document = run("verify --fast", &fake);
     assert_eq!(document.exit, Exit::Clean);
     assert!(document.err.contains(
-        &"note: `sizes` did not run. The change touches no Rust crate and no file of the workspace's build.".to_owned()
+        &"note: `sizes` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It judged the tracked files alone. The change touches no Rust crate and no file of the workspace's build.".to_owned()
     ));
 }
 
@@ -185,7 +187,7 @@ fn a_rust_file_that_cannot_be_read_is_the_tool_s_own_failure() {
     let context = Context::load(&fake).expect("the fake answers cargo metadata");
     let system = Forgetful::new(fake, &["/r/tools/xtask/src/shut.rs"], &[]);
 
-    let outcome = Sizes.run(&context, &system);
+    let outcome = Sizes::default().run(&context, &system);
 
     let found: Vec<(&str, &str)> = outcome
         .findings

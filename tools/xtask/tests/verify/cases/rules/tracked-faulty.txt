@@ -1,0 +1,819 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A branch of a scratch clone of the repository, recorded from a real run: what
+# `cargo xtask verify --fast` printed there, and what git answered each command
+# that the run gave it, the clone's own folder written `/r`. The branch adds two
+# files: `python/src/importa/__pycache__/planted.py`, added with `git add -f`
+# under a folder that the root `.gitignore` names, and `-t200001010000` at the
+# root. Each NUL is written `\0`.
+=== case tracked-faulty: `cargo xtask verify --fast`, exited 1
+
+=== verify
+[TREE-002] -t200001010000:1: The part `-t200001010000` of the tracked path opens with `-`, so a program that is handed that name takes it for an option. — fix: Rename `-t200001010000` so that it opens with another character.
+[TREE-001] python/src/importa/__pycache__/planted.py:1: The file is tracked, and a rule of a `.gitignore` names it, so a tool that follows git's ignore rules does not read it. — fix: Remove the file from the index with `git rm --cached`, or narrow the rule so that it does not name the file; `git check-ignore -v --no-index` shows the rule.
+
+=== $ git rev-parse --show-toplevel
+exit 0
+/r
+
+=== $ git rev-parse --verify --quiet origin/main^{commit}
+exit 1
+
+=== $ git rev-parse --verify --quiet main^{commit}
+exit 0
+fe94ab778cf8e2cb578ada4ce4db2fbbe7c60a3f
+
+=== $ git merge-base fe94ab778cf8e2cb578ada4ce4db2fbbe7c60a3f HEAD
+exit 0
+fe94ab778cf8e2cb578ada4ce4db2fbbe7c60a3f
+
+=== $ git diff --name-status -z --no-renames --relative fe94ab778cf8e2cb578ada4ce4db2fbbe7c60a3f
+exit 0
+A\0-t200001010000\0A\0python/src/importa/__pycache__/planted.py\0
+=== $ git ls-files -z --others --exclude-standard
+exit 0
+
+=== $ git rev-parse --verify --quiet fe94ab778cf8^{commit}
+exit 0
+fe94ab778cf8e2cb578ada4ce4db2fbbe7c60a3f
+
+=== $ git -c core.ignoreCase=false ls-files -z --cached --ignored --exclude-per-directory=.gitignore
+exit 0
+python/src/importa/__pycache__/planted.py\0
+=== $ git ls-tree -z --name-only fe94ab778cf8 -- upstream/ledger.toml upstream/grimp/PIN.toml upstream/import-linter/PIN.toml
+exit 0
+upstream/grimp/PIN.toml\0upstream/import-linter/PIN.toml\0upstream/ledger.toml\0
+=== $ git ls-files -z --cached
+exit 0
+-t200001010000\0.agents/patterns/alternatives-as-a-closed-sum.md\0.agents/patterns/decide-apart-from-apply.md\0.agents/patterns/the-command-line-for-agents.md\0.agents/patterns/the-outside-world-as-one-value.md\0.agents/skills/architecture/SKILL.md\0.agents/skills/architecture/references/inside-a-crate.md\0.agents/skills/architecture/references/placing.md\0.agents/skills/architecture/references/the-map.md\0.agents/skills/coding-style/SKILL.md\0.agents/skills/coding-style/references/documentation.md\0.agents/skills/coding-style/references/failure.md\0.agents/skills/coding-style/references/lints-and-suppressions.md\0.agents/skills/coding-style/references/messages.md\0.agents/skills/triaging-review/SKILL.md\0.agents/skills/writing-tests/SKILL.md\0.agents/skills/writing-tests/references/cases-and-goldens.md\0.agents/skills/writing-tests/references/form.md\0.agents/skills/writing-tests/references/kinds-and-places.md\0.agents/skills/writing-tests/references/proving-a-check.md\0.agents/skills/writing-tests/references/upstream.md\0.agents/skills/writing-the-specification/SKILL.md\0.agents/skills/writing-the-specification/references/a-change.md\0.agents/skills/writing-the-specification/references/a-page.md\0.cargo/config.toml\0.claude/rules/landing.md\0.claude/rules/review.md\0.claude/rules/skills.md\0.gitattributes\0.github/ISSUE_TEMPLATE/bug.yml\0.github/ISSUE_TEMPLATE/config.yml\0.github/ISSUE_TEMPLATE/idea.yml\0.github/pull_request_template.md\0.github/workflows/ci.yml\0.gitignore\0AGENTS.md\0CONTRIBUTING.md\0Cargo.lock\0Cargo.toml\0GOVERNANCE.md\0LICENSE-APACHE\0LICENSE-MIT\0LICENSES/Apache-2.0.txt\0LICENSES/BSD-2-Clause.txt\0LICENSES/MIT.txt\0NOTICE\0README.md\0REUSE.toml\0REVIEW.md\0SECURITY.md\0clippy.toml\0crates/AGENTS.md\0crates/faces/AGENTS.md\0crates/faces/cli/AGENTS.md\0crates/faces/cli/Cargo.toml\0crates/faces/cli/src/answer/form.rs\0crates/faces/cli/src/answer/leaves.rs\0crates/faces/cli/src/answer/mod.rs\0crates/faces/cli/src/answer/run.rs\0crates/faces/cli/src/answer/tests.rs\0crates/faces/cli/src/describe/args.rs\0crates/faces/cli/src/describe/leaf.rs\0crates/faces/cli/src/describe/mod.rs\0crates/faces/cli/src/describe/run.rs\0crates/faces/cli/src/describe/tests.rs\0crates/faces/cli/src/human/mod.rs\0crates/faces/cli/src/human/render.rs\0crates/faces/cli/src/human/tests.rs\0crates/faces/cli/src/lib.rs\0crates/faces/cli/src/line/bound.rs\0crates/faces/cli/src/line/mod.rs\0crates/faces/cli/src/line/read.rs\0crates/faces/cli/src/line/tests.rs\0crates/faces/cli/src/tree/command.rs\0crates/faces/cli/src/tree/mod.rs\0crates/faces/cli/src/tree/nearest.rs\0crates/faces/cli/src/tree/next.rs\0crates/faces/cli/src/tree/stand_in.rs\0crates/faces/cli/src/tree/tests.rs\0crates/faces/cli/tests/it/census.rs\0crates/faces/cli/tests/it/goldens.rs\0crates/faces/cli/tests/it/goldens/human/bare.txt\0crates/faces/cli/tests/it/goldens/human/escape.txt\0crates/faces/cli/tests/it/goldens/human/help.txt\0crates/faces/cli/tests/it/goldens/human/invalid-setting.txt\0crates/faces/cli/tests/it/goldens/human/leaf.txt\0crates/faces/cli/tests/it/goldens/human/long-name.txt\0crates/faces/cli/tests/it/goldens/human/tree.txt\0crates/faces/cli/tests/it/goldens/human/unknown-command.txt\0crates/faces/cli/tests/it/goldens/human/unknown-name.txt\0crates/faces/cli/tests/it/goldens/human/unknown-option.txt\0crates/faces/cli/tests/it/goldens/json/bare.json\0crates/faces/cli/tests/it/goldens/json/escape.json\0crates/faces/cli/tests/it/goldens/json/help.json\0crates/faces/cli/tests/it/goldens/json/invalid-setting.json\0crates/faces/cli/tests/it/goldens/json/leaf.json\0crates/faces/cli/tests/it/goldens/json/long-name.json\0crates/faces/cli/tests/it/goldens/json/tree.json\0crates/faces/cli/tests/it/goldens/json/unknown-command.json\0crates/faces/cli/tests/it/goldens/json/unknown-name.json\0crates/faces/cli/tests/it/goldens/json/unknown-option.json\0crates/faces/cli/tests/it/main.rs\0crates/faces/cli/tests/it/planted.rs\0crates/faces/cli/tests/it/reach.rs\0crates/formats/AGENTS.md\0crates/formats/Cargo.toml\0crates/formats/examples/schemas.rs\0crates/formats/registry.v1.json\0crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.json\0crates/formats/src/lib.rs\0crates/formats/src/output/code.rs\0crates/formats/src/output/describe.rs\0crates/formats/src/output/line.rs\0crates/formats/src/output/mod.rs\0crates/formats/src/output/read.rs\0crates/formats/src/output/reason.rs\0crates/formats/src/output/refusal.rs\0crates/formats/src/output/schema.rs\0crates/formats/src/output/tests/line.rs\0crates/formats/src/output/tests/mod.rs\0crates/formats/src/output/tests/read.rs\0crates/formats/src/output/tests/registry.rs\0crates/formats/src/output/tests/schema.rs\0crates/formats/src/output/text.rs\0crates/hosts/AGENTS.md\0crates/hosts/importa/Cargo.toml\0crates/hosts/importa/src/main.rs\0crates/hosts/importa/tests/it/main.rs\0crates/hosts/importa/tests/it/process.rs\0crates/map.toml\0deny.toml\0docs/AGENTS.md\0docs/spec/output.md\0known.toml\0python/AGENTS.md\0python/pyproject.toml\0python/src/importa/__init__.py\0python/src/importa/__pycache__/planted.py\0python/src/importa/py.typed\0python/src/importa/version.py\0python/tests/test_version.py\0python/uv.lock\0rust-toolchain.toml\0tools/AGENTS.md\0tools/xtask/Cargo.toml\0tools/xtask/ORIGIN.md\0tools/xtask/nextest.toml\0tools/xtask/src/affected.rs\0tools/xtask/src/args.rs\0tools/xtask/src/changed.rs\0tools/xtask/src/ci/AGENTS.md\0tools/xtask/src/ci/archives.rs\0tools/xtask/src/ci/archives/tests.rs\0tools/xtask/src/ci/mod.rs\0tools/xtask/src/ci/plan.rs\0tools/xtask/src/ci/plan/tests.rs\0tools/xtask/src/ci/shape.rs\0tools/xtask/src/ci/shape/secrets.rs\0tools/xtask/src/ci/shape/secrets/tests.rs\0tools/xtask/src/ci/shape/tests.rs\0tools/xtask/src/ci/verdict.rs\0tools/xtask/src/context.rs\0tools/xtask/src/doctor.rs\0tools/xtask/src/finding.rs\0tools/xtask/src/gen/command.rs\0tools/xtask/src/gen/mod.rs\0tools/xtask/src/gen/report.rs\0tools/xtask/src/junit.rs\0tools/xtask/src/known/branch.rs\0tools/xtask/src/known/branch/tests.rs\0tools/xtask/src/known/declared.rs\0tools/xtask/src/known/declared/tests.rs\0tools/xtask/src/known/facts.rs\0tools/xtask/src/known/facts/tests.rs\0tools/xtask/src/known/growth.rs\0tools/xtask/src/known/list.rs\0tools/xtask/src/known/list/tests.rs\0tools/xtask/src/known/listed.rs\0tools/xtask/src/known/mod.rs\0tools/xtask/src/known/reader.rs\0tools/xtask/src/known/rules.rs\0tools/xtask/src/known/weakened.rs\0tools/xtask/src/known/weakened/tests.rs\0tools/xtask/src/lib.rs\0tools/xtask/src/main.rs\0tools/xtask/src/map/broken.rs\0tools/xtask/src/map/gives.rs\0tools/xtask/src/map/hosts.rs\0tools/xtask/src/map/judge.rs\0tools/xtask/src/map/mod.rs\0tools/xtask/src/map/place.rs\0tools/xtask/src/map/place/tests.rs\0tools/xtask/src/map/read.rs\0tools/xtask/src/map/read/tests/keys.rs\0tools/xtask/src/map/read/tests/mod.rs\0tools/xtask/src/map/read/tests/tree.rs\0tools/xtask/src/map/read/tests/whole.rs\0tools/xtask/src/map/reader.rs\0tools/xtask/src/map/table.rs\0tools/xtask/src/map/tools.rs\0tools/xtask/src/map/whole.rs\0tools/xtask/src/map/workspace.rs\0tools/xtask/src/map/workspace/tests.rs\0tools/xtask/src/render.rs\0tools/xtask/src/rewrite.rs\0tools/xtask/src/rules/AGENTS.md\0tools/xtask/src/rules/inherit.rs\0tools/xtask/src/rules/listing.rs\0tools/xtask/src/rules/lone.rs\0tools/xtask/src/rules/mod.rs\0tools/xtask/src/rules/name.rs\0tools/xtask/src/rules/size.rs\0tools/xtask/src/rules/time.rs\0tools/xtask/src/rules/tracked.rs\0tools/xtask/src/stage.rs\0tools/xtask/src/stages/cargo_lints.rs\0tools/xtask/src/stages/cargo_messages.rs\0tools/xtask/src/stages/clippy.rs\0tools/xtask/src/stages/dependencies/deny.rs\0tools/xtask/src/stages/dependencies/mod.rs\0tools/xtask/src/stages/doc.rs\0tools/xtask/src/stages/doctest.rs\0tools/xtask/src/stages/format.rs\0tools/xtask/src/stages/graph.rs\0tools/xtask/src/stages/mod.rs\0tools/xtask/src/stages/nextest.rs\0tools/xtask/src/stages/python/AGENTS.md\0tools/xtask/src/stages/python/boundaries.rs\0tools/xtask/src/stages/python/format.rs\0tools/xtask/src/stages/python/held.rs\0tools/xtask/src/stages/python/lint.rs\0tools/xtask/src/stages/python/mod.rs\0tools/xtask/src/stages/python/pytest.rs\0tools/xtask/src/stages/python/selection.rs\0tools/xtask/src/stages/python/tests/mod.rs\0tools/xtask/src/stages/python/tests/suite.rs\0tools/xtask/src/stages/python/tests/tools.rs\0tools/xtask/src/stages/python/types.rs\0tools/xtask/src/stages/reuse.rs\0tools/xtask/src/system.rs\0tools/xtask/src/upstream/base.rs\0tools/xtask/src/upstream/base/tests.rs\0tools/xtask/src/upstream/judge.rs\0tools/xtask/src/upstream/judge/tests.rs\0tools/xtask/src/upstream/ledger.rs\0tools/xtask/src/upstream/ledger/tests.rs\0tools/xtask/src/upstream/mod.rs\0tools/xtask/src/upstream/moved.rs\0tools/xtask/src/upstream/moved/tests.rs\0tools/xtask/src/upstream/pin.rs\0tools/xtask/src/upstream/pin/tests.rs\0tools/xtask/src/upstream/reader.rs\0tools/xtask/src/upstream/reader/tests.rs\0tools/xtask/src/upstream/tests.rs\0tools/xtask/tests/verify/cases/cargo.txt\0tools/xtask/tests/verify/cases/clippy.txt\0tools/xtask/tests/verify/cases/deny/deny-banned.txt\0tools/xtask/tests/verify/cases/deny/deny-broken-policy.txt\0tools/xtask/tests/verify/cases/deny/deny-licence-dev.txt\0tools/xtask/tests/verify/cases/deny/deny-licence-through-tests.txt\0tools/xtask/tests/verify/cases/deny/deny-licence-transitive.txt\0tools/xtask/tests/verify/cases/deny/deny-licence-unused.txt\0tools/xtask/tests/verify/cases/deny/deny-licence.txt\0tools/xtask/tests/verify/cases/deny/deny-supplier-control.txt\0tools/xtask/tests/verify/cases/deny/deny-supplier.txt\0tools/xtask/tests/verify/cases/known/clean.txt\0tools/xtask/tests/verify/cases/known/example-adopts-held.txt\0tools/xtask/tests/verify/cases/known/example-adopts.txt\0tools/xtask/tests/verify/cases/known/facts.txt\0tools/xtask/tests/verify/cases/known/header-only.txt\0tools/xtask/tests/verify/cases/known/known-ambiguous.txt\0tools/xtask/tests/verify/cases/known/known-listed.txt\0tools/xtask/tests/verify/cases/known/known-new-named.txt\0tools/xtask/tests/verify/cases/known/known-new-no-reason.txt\0tools/xtask/tests/verify/cases/known/known-new-placeholder.txt\0tools/xtask/tests/verify/cases/known/known-new-spaced.txt\0tools/xtask/tests/verify/cases/known/known-new.txt\0tools/xtask/tests/verify/cases/known/known-odd-spaces.txt\0tools/xtask/tests/verify/cases/known/known-other-named.txt\0tools/xtask/tests/verify/cases/known/known-row-dropped.txt\0tools/xtask/tests/verify/cases/known/known-size-grown.txt\0tools/xtask/tests/verify/cases/known/known-size-raised-named.txt\0tools/xtask/tests/verify/cases/known/known-size-raised.txt\0tools/xtask/tests/verify/cases/known/known-size-slack.txt\0tools/xtask/tests/verify/cases/known/known-spaced-pair.txt\0tools/xtask/tests/verify/cases/known/known-stale-removed.txt\0tools/xtask/tests/verify/cases/known/known-stale.txt\0tools/xtask/tests/verify/cases/known/known-unlisted.txt\0tools/xtask/tests/verify/cases/known/mod-declared-off.txt\0tools/xtask/tests/verify/cases/known/mod-file-deleted.txt\0tools/xtask/tests/verify/cases/known/mod-file-renamed.txt\0tools/xtask/tests/verify/cases/known/mod-inner-attribute.txt\0tools/xtask/tests/verify/cases/known/mod-line-nested.txt\0tools/xtask/tests/verify/cases/known/mod-undeclared.txt\0tools/xtask/tests/verify/cases/known/reader-dash-h.txt\0tools/xtask/tests/verify/cases/known/reader-respelt.txt\0tools/xtask/tests/verify/cases/known/reader-sgconfig.txt\0tools/xtask/tests/verify/cases/known/reader-suppressed.txt\0tools/xtask/tests/verify/cases/known/reader-too-large.txt\0tools/xtask/tests/verify/cases/known/reader-unparsed.txt\0tools/xtask/tests/verify/cases/known/root-renamed.txt\0tools/xtask/tests/verify/cases/known/row-unproduced-named.txt\0tools/xtask/tests/verify/cases/known/row-unproduced.txt\0tools/xtask/tests/verify/cases/known/shallow-cut.txt\0tools/xtask/tests/verify/cases/known/shallow-deepened.txt\0tools/xtask/tests/verify/cases/known/test-forms.txt\0tools/xtask/tests/verify/cases/known/test-ignore-reasoned.txt\0tools/xtask/tests/verify/cases/known/test-loosened-named.txt\0tools/xtask/tests/verify/cases/known/test-loosened-other-named.txt\0tools/xtask/tests/verify/cases/known/test-loosened.txt\0tools/xtask/tests/verify/cases/known/test-removed-in-the-body.txt\0tools/xtask/tests/verify/cases/known/test-removed-named.txt\0tools/xtask/tests/verify/cases/known/test-removed-no-reason.txt\0tools/xtask/tests/verify/cases/known/test-removed-other-named.txt\0tools/xtask/tests/verify/cases/known/test-removed-placeholder.txt\0tools/xtask/tests/verify/cases/known/test-removed-spaced-named.txt\0tools/xtask/tests/verify/cases/known/test-removed-spaced.txt\0tools/xtask/tests/verify/cases/known/test-removed.txt\0tools/xtask/tests/verify/cases/known/test-renamed-named.txt\0tools/xtask/tests/verify/cases/known/test-renamed-other-named.txt\0tools/xtask/tests/verify/cases/known/test-renamed.txt\0tools/xtask/tests/verify/cases/known/test-skipped-named.txt\0tools/xtask/tests/verify/cases/known/test-skipped-other-named.txt\0tools/xtask/tests/verify/cases/known/test-skipped.txt\0tools/xtask/tests/verify/cases/manifest.txt\0tools/xtask/tests/verify/cases/map/map-001-order.txt\0tools/xtask/tests/verify/cases/map/map-001.txt\0tools/xtask/tests/verify/cases/map/map-002-members.txt\0tools/xtask/tests/verify/cases/map/map-002-places.txt\0tools/xtask/tests/verify/cases/map/map-002-tools.txt\0tools/xtask/tests/verify/cases/map/map-003-version.txt\0tools/xtask/tests/verify/cases/map/map-003.txt\0tools/xtask/tests/verify/cases/map/map-004.txt\0tools/xtask/tests/verify/cases/map/map-005.txt\0tools/xtask/tests/verify/cases/map/map-007.txt\0tools/xtask/tests/verify/cases/map/map-012.txt\0tools/xtask/tests/verify/cases/map/map-control.txt\0tools/xtask/tests/verify/cases/map/map-sections-faces.txt\0tools/xtask/tests/verify/cases/map/map-sections-places.txt\0tools/xtask/tests/verify/cases/map/map-sections-session.txt\0tools/xtask/tests/verify/cases/map/map-version-own-release.txt\0tools/xtask/tests/verify/cases/map/map-version-tool-names.txt\0tools/xtask/tests/verify/cases/planted.txt\0tools/xtask/tests/verify/cases/python/clean.txt\0tools/xtask/tests/verify/cases/python/failing.txt\0tools/xtask/tests/verify/cases/python/hidden-addopts.txt\0tools/xtask/tests/verify/cases/python/hidden-conftest.txt\0tools/xtask/tests/verify/cases/python/hidden-ini.txt\0tools/xtask/tests/verify/cases/python/import.txt\0tools/xtask/tests/verify/cases/python/late.txt\0tools/xtask/tests/verify/cases/python/lint.txt\0tools/xtask/tests/verify/cases/python/types.txt\0tools/xtask/tests/verify/cases/python/unformatted.txt\0tools/xtask/tests/verify/cases/python/unlisted.txt\0tools/xtask/tests/verify/cases/python/unparsed.txt\0tools/xtask/tests/verify/cases/rewrite/forced.toml\0tools/xtask/tests/verify/cases/rewrite/plain.toml\0tools/xtask/tests/verify/cases/rules/inheritance.txt\0tools/xtask/tests/verify/cases/rules/sizes-control.txt\0tools/xtask/tests/verify/cases/rules/sizes.txt\0tools/xtask/tests/verify/cases/rules/time-busy.txt\0tools/xtask/tests/verify/cases/rules/time-slow.txt\0tools/xtask/tests/verify/cases/rustdoc.txt\0tools/xtask/tests/verify/cases/selection/integration.xml\0tools/xtask/tests/verify/cases/selection/profile.xml\0tools/xtask/tests/verify/cases/selection/unit.xml\0tools/xtask/tests/verify/cases/upstream/control.txt\0tools/xtask/tests/verify/cases/upstream/copy-changed.txt\0tools/xtask/tests/verify/cases/upstream/covered-names-no-test.txt\0tools/xtask/tests/verify/cases/upstream/omitted-added-and-more.txt\0tools/xtask/tests/verify/cases/upstream/omitted-added.txt\0tools/xtask/tests/verify/cases/upstream/omitted-held.txt\0tools/xtask/tests/verify/cases/upstream/omitted-removed.txt\0tools/xtask/tests/verify/cases/upstream/pin-keys-changed.txt\0tools/xtask/tests/verify/cases/upstream/pin-malformed.txt\0tools/xtask/tests/verify/cases/upstream/pin-moved.txt\0tools/xtask/tests/verify/cases/upstream/pin-touched-row-added.txt\0tools/xtask/tests/verify/cases/upstream/pin-touched.txt\0tools/xtask/tests/verify/cases/upstream/row-added.txt\0tools/xtask/tests/verify/cases/upstream/row-removed.txt\0tools/xtask/tests/verify/cases/upstream/row-went-back.txt\0tools/xtask/tests/verify/cases/upstream/row-without-test.txt\0tools/xtask/tests/verify/cases/upstream/scan.txt\0tools/xtask/tests/verify/cases/upstream/test-without-row.txt\0tools/xtask/tests/verify/changes.rs\0tools/xtask/tests/verify/ci/archives.rs\0tools/xtask/tests/verify/ci/cache.rs\0tools/xtask/tests/verify/ci/mod.rs\0tools/xtask/tests/verify/ci/plan.rs\0tools/xtask/tests/verify/ci/refused.rs\0tools/xtask/tests/verify/ci/scripts.rs\0tools/xtask/tests/verify/ci/secrets.rs\0tools/xtask/tests/verify/ci/shape.rs\0tools/xtask/tests/verify/ci/shell.rs\0tools/xtask/tests/verify/ci/table.rs\0tools/xtask/tests/verify/ci/verdict.rs\0tools/xtask/tests/verify/ci/workflow.rs\0tools/xtask/tests/verify/contract.rs\0tools/xtask/tests/verify/contract/tool_failure.rs\0tools/xtask/tests/verify/contract/unparsed.rs\0tools/xtask/tests/verify/dependencies.rs\0tools/xtask/tests/verify/fake.rs\0tools/xtask/tests/verify/gen.rs\0tools/xtask/tests/verify/known.rs\0tools/xtask/tests/verify/known/all.rs\0tools/xtask/tests/verify/known/copies.rs\0tools/xtask/tests/verify/known/declared.rs\0tools/xtask/tests/verify/known/kept.rs\0tools/xtask/tests/verify/known/names.rs\0tools/xtask/tests/verify/known/nested.rs\0tools/xtask/tests/verify/known/reader.rs\0tools/xtask/tests/verify/known/stage.rs\0tools/xtask/tests/verify/known/stand_in.rs\0tools/xtask/tests/verify/lints.rs\0tools/xtask/tests/verify/main.rs\0tools/xtask/tests/verify/map.rs\0tools/xtask/tests/verify/map/places.rs\0tools/xtask/tests/verify/map/stage.rs\0tools/xtask/tests/verify/python.rs\0tools/xtask/tests/verify/python/hidden.rs\0tools/xtask/tests/verify/python/pinned.rs\0tools/xtask/tests/verify/rewrite.rs\0tools/xtask/tests/verify/rules/forgetful.rs\0tools/xtask/tests/verify/rules/inheritance.rs\0tools/xtask/tests/verify/rules/mod.rs\0tools/xtask/tests/verify/rules/recorded.rs\0tools/xtask/tests/verify/rules/sizes.rs\0tools/xtask/tests/verify/rules/time.rs\0tools/xtask/tests/verify/rules/tracked.rs\0tools/xtask/tests/verify/selection.rs\0tools/xtask/tests/verify/selection/doctest.rs\0tools/xtask/tests/verify/upstream.rs\0tools/xtask/tests/verify/upstream/base.rs\0tools/xtask/tests/verify/upstream/stage.rs\0tools/xtask/tests/verify/weakened.rs\0tools/xtask/tests/verify/weakened/edges.rs\0tools/xtask/tests/verify/weakened/facts.rs\0upstream/AGENTS.md\0upstream/grimp/AUTHORS.rst\0upstream/grimp/LICENSE\0upstream/grimp/PIN.toml\0upstream/grimp/tests/__init__.py\0upstream/grimp/tests/adaptors/__init__.py\0upstream/grimp/tests/adaptors/filesystem.py\0upstream/grimp/tests/adaptors/modulefinder.py\0upstream/grimp/tests/adaptors/packagefinder.py\0upstream/grimp/tests/adaptors/timing.py\0upstream/grimp/tests/assets/caching/cachingpackage_to_copy/__init__.py\0upstream/grimp/tests/assets/caching/cachingpackage_to_copy/one/__init__.py\0upstream/grimp/tests/assets/caching/cachingpackage_to_copy/one/alpha.py\0upstream/grimp/tests/assets/caching/cachingpackage_to_copy/one/beta.py\0upstream/grimp/tests/assets/caching/cachingpackage_to_copy/one/delta/__init__.py\0upstream/grimp/tests/assets/caching/cachingpackage_to_copy/one/delta/blue.py\0upstream/grimp/tests/assets/caching/cachingpackage_to_copy/one/gamma.py\0upstream/grimp/tests/assets/caching/cachingpackage_to_copy/two/__init__.py\0upstream/grimp/tests/assets/caching/cachingpackage_to_copy/two/alpha.py\0upstream/grimp/tests/assets/caching/cachingpackage_to_copy/two/beta.py\0upstream/grimp/tests/assets/caching/cachingpackage_to_copy/two/gamma.py\0upstream/grimp/tests/assets/caching/cachingpackage_to_copy/utils.py\0upstream/grimp/tests/assets/encodingpackage/__init__.py\0upstream/grimp/tests/assets/encodingpackage/imported.py\0upstream/grimp/tests/assets/encodingpackage/importer.py\0upstream/grimp/tests/assets/encodingpackage/shift_jis_importer.py\0upstream/grimp/tests/assets/lazyimports/__init__.py\0upstream/grimp/tests/assets/lazyimports/one.py\0upstream/grimp/tests/assets/lazyimports/three.py\0upstream/grimp/tests/assets/lazyimports/two/__init__.py\0upstream/grimp/tests/assets/lazyimports/two/blue.py\0upstream/grimp/tests/assets/lazyimports/two/green.py\0upstream/grimp/tests/assets/missingrootinitpackage/one/__init__.py\0upstream/grimp/tests/assets/missingrootinitpackage/one/alpha.py\0upstream/grimp/tests/assets/missingrootinitpackage/utils.py\0upstream/grimp/tests/assets/multipleroots/rootpackageblue/__init__.py\0upstream/grimp/tests/assets/multipleroots/rootpackageblue/one/__init__.py\0upstream/grimp/tests/assets/multipleroots/rootpackageblue/one/alpha.py\0upstream/grimp/tests/assets/multipleroots/rootpackageblue/three.py\0upstream/grimp/tests/assets/multipleroots/rootpackageblue/two.py\0upstream/grimp/tests/assets/multipleroots/rootpackagegreen/__init__.py\0upstream/grimp/tests/assets/multipleroots/rootpackagegreen/one.py\0upstream/grimp/tests/assets/multipleroots/rootpackagegreen/two.py\0upstream/grimp/tests/assets/namespacepackages/locationone/mynamespace/green/__init__.py\0upstream/grimp/tests/assets/namespacepackages/locationone/mynamespace/green/alpha.py\0upstream/grimp/tests/assets/namespacepackages/locationone/mynamespace/yellow.py\0upstream/grimp/tests/assets/namespacepackages/locationone/nestednamespace/foo/alpha/blue/__init__.py\0upstream/grimp/tests/assets/namespacepackages/locationone/nestednamespace/foo/alpha/blue/one.py\0upstream/grimp/tests/assets/namespacepackages/locationone/nestednamespace/foo/alpha/blue/two.py\0upstream/grimp/tests/assets/namespacepackages/locationtwo/mynamespace/blue/__init__.py\0upstream/grimp/tests/assets/namespacepackages/locationtwo/mynamespace/blue/alpha.py\0upstream/grimp/tests/assets/namespacepackages/locationtwo/mynamespace/blue/beta.py\0upstream/grimp/tests/assets/namespacepackages/locationtwo/nestednamespace/bar/beta/__init__.py\0upstream/grimp/tests/assets/namespacepackages/locationtwo/nestednamespace/bar/beta/orange.py\0upstream/grimp/tests/assets/namespacepackages/locationtwo/nestednamespace/foo/alpha/green/__init__.py\0upstream/grimp/tests/assets/namespacepackages/locationtwo/nestednamespace/foo/alpha/green/one.py\0upstream/grimp/tests/assets/namespacepackages/locationtwo/nestednamespace/foo/alpha/green/two.py\0upstream/grimp/tests/assets/syntaxerrorpackage/__init__.py\0upstream/grimp/tests/assets/syntaxerrorpackage/foo/__init__.py\0upstream/grimp/tests/assets/syntaxerrorpackage/foo/one.py\0upstream/grimp/tests/assets/testpackage/__init__.py\0upstream/grimp/tests/assets/testpackage/dotted.module.py\0upstream/grimp/tests/assets/testpackage/one/__init__.py\0upstream/grimp/tests/assets/testpackage/one/alpha.py\0upstream/grimp/tests/assets/testpackage/one/beta.py\0upstream/grimp/tests/assets/testpackage/one/delta/__init__.py\0upstream/grimp/tests/assets/testpackage/one/delta/blue.py\0upstream/grimp/tests/assets/testpackage/one/gamma.py\0upstream/grimp/tests/assets/testpackage/three/__init__.py\0upstream/grimp/tests/assets/testpackage/three/alpha.py\0upstream/grimp/tests/assets/testpackage/three/beta.py\0upstream/grimp/tests/assets/testpackage/three/gamma.py\0upstream/grimp/tests/assets/testpackage/two/__init__.py\0upstream/grimp/tests/assets/testpackage/two/alpha.py\0upstream/grimp/tests/assets/testpackage/two/beta.py\0upstream/grimp/tests/assets/testpackage/two/gamma.py\0upstream/grimp/tests/assets/testpackage/utils.py\0upstream/grimp/tests/benchmarking/__init__.py\0upstream/grimp/tests/benchmarking/test_benchmarking.py\0upstream/grimp/tests/config.py\0upstream/grimp/tests/conftest.py\0upstream/grimp/tests/functional/__init__.py\0upstream/grimp/tests/functional/__snapshots__/test_build_graph_on_real_packages.ambr\0upstream/grimp/tests/functional/test_build_and_use_graph.py\0upstream/grimp/tests/functional/test_build_and_use_graph_with_multiple_roots.py\0upstream/grimp/tests/functional/test_build_graph_on_real_packages.py\0upstream/grimp/tests/functional/test_caching.py\0upstream/grimp/tests/functional/test_encoding_handling.py\0upstream/grimp/tests/functional/test_error_handling.py\0upstream/grimp/tests/functional/test_lazy_imports.py\0upstream/grimp/tests/functional/test_namespace_packages.py\0upstream/grimp/tests/unit/__init__.py\0upstream/grimp/tests/unit/adaptors/__init__.py\0upstream/grimp/tests/unit/adaptors/test_caching.py\0upstream/grimp/tests/unit/adaptors/test_filesystem.py\0upstream/grimp/tests/unit/adaptors/test_modulefinder.py\0upstream/grimp/tests/unit/adaptors/test_packagefinder.py\0upstream/grimp/tests/unit/application/__init__.py\0upstream/grimp/tests/unit/application/graph/__init__.py\0upstream/grimp/tests/unit/application/graph/test_chains.py\0upstream/grimp/tests/unit/application/graph/test_copy.py\0upstream/grimp/tests/unit/application/graph/test_cycle_breakers.py\0upstream/grimp/tests/unit/application/graph/test_direct_imports.py\0upstream/grimp/tests/unit/application/graph/test_hierarchy.py\0upstream/grimp/tests/unit/application/graph/test_layers.py\0upstream/grimp/tests/unit/application/graph/test_manipulation.py\0upstream/grimp/tests/unit/application/graph/test_misc.py\0upstream/grimp/tests/unit/application/graph/test_repr.py\0upstream/grimp/tests/unit/application/test_scanning.py\0upstream/grimp/tests/unit/application/test_usecases.py\0upstream/grimp/tests/unit/conftest.py\0upstream/grimp/tests/unit/domain/__init__.py\0upstream/grimp/tests/unit/domain/test_valueobjects.py\0upstream/grimp/tests/unit/test_exceptions.py\0upstream/import-linter/LICENSE\0upstream/import-linter/PIN.toml\0upstream/import-linter/docs/authors.md\0upstream/import-linter/tests/__init__.py\0upstream/import-linter/tests/adapters/__init__.py\0upstream/import-linter/tests/adapters/building.py\0upstream/import-linter/tests/adapters/filesystem.py\0upstream/import-linter/tests/adapters/timing.py\0upstream/import-linter/tests/adapters/user_options.py\0upstream/import-linter/tests/assets/cycles/.brokencontract.ini\0upstream/import-linter/tests/assets/cycles/.keptcontract.ini\0upstream/import-linter/tests/assets/cycles/cyclicpackage/__init__.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/bar/__init__.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/bar/brown.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/bar/orange/__init__.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/foo/__init__.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/foo/blue/__init__.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/foo/blue/alpha.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/foo/blue/bravo/__init__.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/foo/blue/bravo/one.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/foo/blue/bravo/three.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/foo/blue/bravo/two.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/foo/blue/charlie.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/foo/blue/delta/__init__.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/foo/blue/delta/five.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/foo/blue/delta/four.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/foo/green/__init__.py\0upstream/import-linter/tests/assets/cycles/cyclicpackage/foo/yellow.py\0upstream/import-linter/tests/assets/multipleroots/.multiplerootsbrokencontract.ini\0upstream/import-linter/tests/assets/multipleroots/.multiplerootskeptcontract.ini\0upstream/import-linter/tests/assets/multipleroots/rootpackageblue/__init__.py\0upstream/import-linter/tests/assets/multipleroots/rootpackageblue/one/__init__.py\0upstream/import-linter/tests/assets/multipleroots/rootpackageblue/one/alpha.py\0upstream/import-linter/tests/assets/multipleroots/rootpackageblue/three.py\0upstream/import-linter/tests/assets/multipleroots/rootpackageblue/two.py\0upstream/import-linter/tests/assets/multipleroots/rootpackagegreen/__init__.py\0upstream/import-linter/tests/assets/multipleroots/rootpackagegreen/one.py\0upstream/import-linter/tests/assets/multipleroots/rootpackagegreen/two.py\0upstream/import-linter/tests/assets/namespacepackages/brokencontract_namespace.ini\0upstream/import-linter/tests/assets/namespacepackages/brokencontract_portion.ini\0upstream/import-linter/tests/assets/namespacepackages/keptcontract_namespace.ini\0upstream/import-linter/tests/assets/namespacepackages/keptcontract_portion.ini\0upstream/import-linter/tests/assets/namespacepackages/locationone/nestednamespace/foo/alpha/blue/__init__.py\0upstream/import-linter/tests/assets/namespacepackages/locationone/nestednamespace/foo/alpha/blue/one.py\0upstream/import-linter/tests/assets/namespacepackages/locationone/nestednamespace/foo/alpha/blue/two.py\0upstream/import-linter/tests/assets/namespacepackages/locationtwo/nestednamespace/bar/beta/__init__.py\0upstream/import-linter/tests/assets/namespacepackages/locationtwo/nestednamespace/bar/beta/orange.py\0upstream/import-linter/tests/assets/namespacepackages/locationtwo/nestednamespace/foo/alpha/green/__init__.py\0upstream/import-linter/tests/assets/namespacepackages/locationtwo/nestednamespace/foo/alpha/green/one.py\0upstream/import-linter/tests/assets/namespacepackages/locationtwo/nestednamespace/foo/alpha/green/two.py\0upstream/import-linter/tests/assets/privatemodules/.brokencontract.ini\0upstream/import-linter/tests/assets/privatemodules/.keptcontract.ini\0upstream/import-linter/tests/assets/privatemodules/privatepackage/__init__.py\0upstream/import-linter/tests/assets/privatemodules/privatepackage/bar/__init__.py\0upstream/import-linter/tests/assets/privatemodules/privatepackage/bar/uses_public.py\0upstream/import-linter/tests/assets/privatemodules/privatepackage/bar/uses_secret.py\0upstream/import-linter/tests/assets/privatemodules/privatepackage/foo/__init__.py\0upstream/import-linter/tests/assets/privatemodules/privatepackage/foo/_secret.py\0upstream/import-linter/tests/assets/privatemodules/privatepackage/foo/public.py\0upstream/import-linter/tests/assets/testpackage/.brokencontract.ini\0upstream/import-linter/tests/assets/testpackage/.brokencontractguidance.ini\0upstream/import-linter/tests/assets/testpackage/.customkeptcontract.ini\0upstream/import-linter/tests/assets/testpackage/.customkeptcontract.toml\0upstream/import-linter/tests/assets/testpackage/.externalbrokencontract.ini\0upstream/import-linter/tests/assets/testpackage/.externalkeptcontract.ini\0upstream/import-linter/tests/assets/testpackage/.externalkeptcontract.toml\0upstream/import-linter/tests/assets/testpackage/.malformedcontract.ini\0upstream/import-linter/tests/assets/testpackage/.setup.toml\0upstream/import-linter/tests/assets/testpackage/.singlefilemodulecontract.ini\0upstream/import-linter/tests/assets/testpackage/.typecheckbrokencontract.ini\0upstream/import-linter/tests/assets/testpackage/.typecheckkeptcontract.ini\0upstream/import-linter/tests/assets/testpackage/.unicode.toml\0upstream/import-linter/tests/assets/testpackage/setup.cfg\0upstream/import-linter/tests/assets/testpackage/single_file_module.py\0upstream/import-linter/tests/assets/testpackage/testpackage/__init__.py\0upstream/import-linter/tests/assets/testpackage/testpackage/high/__init__.py\0upstream/import-linter/tests/assets/testpackage/testpackage/high/blue/__init__.py\0upstream/import-linter/tests/assets/testpackage/testpackage/high/blue/one.py\0upstream/import-linter/tests/assets/testpackage/testpackage/high/blue/two.py\0upstream/import-linter/tests/assets/testpackage/testpackage/high/green.py\0upstream/import-linter/tests/assets/testpackage/testpackage/indirect/__init__.py\0upstream/import-linter/tests/assets/testpackage/testpackage/indirect/brown.py\0upstream/import-linter/tests/assets/testpackage/testpackage/indirect/yellow.py\0upstream/import-linter/tests/assets/testpackage/testpackage/low/__init__.py\0upstream/import-linter/tests/assets/testpackage/testpackage/low/blue/__init__.py\0upstream/import-linter/tests/assets/testpackage/testpackage/low/blue/one.py\0upstream/import-linter/tests/assets/testpackage/testpackage/low/blue/two.py\0upstream/import-linter/tests/assets/testpackage/testpackage/low/green.py\0upstream/import-linter/tests/assets/testpackage/testpackage/medium/__init__.py\0upstream/import-linter/tests/assets/testpackage/testpackage/medium/blue/__init__.py\0upstream/import-linter/tests/assets/testpackage/testpackage/medium/blue/one.py\0upstream/import-linter/tests/assets/testpackage/testpackage/medium/blue/two.py\0upstream/import-linter/tests/assets/testpackage/testpackage/medium/green.py\0upstream/import-linter/tests/assets/testpackage/testpackage/utils.py\0upstream/import-linter/tests/assets/testpackage/unmatched_ignore_imports_alerting/error.ini\0upstream/import-linter/tests/assets/testpackage/unmatched_ignore_imports_alerting/none.ini\0upstream/import-linter/tests/assets/testpackage/unmatched_ignore_imports_alerting/unspecified.ini\0upstream/import-linter/tests/assets/testpackage/unmatched_ignore_imports_alerting/warn.ini\0upstream/import-linter/tests/benchmarking/__init__.py\0upstream/import-linter/tests/benchmarking/graph.py\0upstream/import-linter/tests/benchmarking/test_benchmarking.py\0upstream/import-linter/tests/benchmarking/test_graph.py\0upstream/import-linter/tests/functional/__init__.py\0upstream/import-linter/tests/functional/test_caching.py\0upstream/import-linter/tests/functional/test_cli_without_ui_dependencies.py\0upstream/import-linter/tests/functional/test_lint_imports.py\0upstream/import-linter/tests/functional/test_read_configuration.py\0upstream/import-linter/tests/functional/test_ui.py\0upstream/import-linter/tests/helpers/__init__.py\0upstream/import-linter/tests/helpers/contracts.py\0upstream/import-linter/tests/unit/__init__.py\0upstream/import-linter/tests/unit/adapters/__init__.py\0upstream/import-linter/tests/unit/adapters/test_file_finding.py\0upstream/import-linter/tests/unit/adapters/test_timing.py\0upstream/import-linter/tests/unit/adapters/test_user_options.py\0upstream/import-linter/tests/unit/application/__init__.py\0upstream/import-linter/tests/unit/application/test_contract_utils.py\0upstream/import-linter/tests/unit/application/test_rendering.py\0upstream/import-linter/tests/unit/application/test_use_cases.py\0upstream/import-linter/tests/unit/application/test_user_options.py\0upstream/import-linter/tests/unit/contracts/__init__.py\0upstream/import-linter/tests/unit/contracts/test_acyclic_siblings.py\0upstream/import-linter/tests/unit/contracts/test_forbidden.py\0upstream/import-linter/tests/unit/contracts/test_independence.py\0upstream/import-linter/tests/unit/contracts/test_layers.py\0upstream/import-linter/tests/unit/contracts/test_private_modules.py\0upstream/import-linter/tests/unit/contracts/test_protected.py\0upstream/import-linter/tests/unit/domain/__init__.py\0upstream/import-linter/tests/unit/domain/test_contract.py\0upstream/import-linter/tests/unit/domain/test_dotfile.py\0upstream/import-linter/tests/unit/domain/test_fields.py\0upstream/import-linter/tests/unit/domain/test_helpers.py\0upstream/import-linter/tests/unit/domain/test_imports.py\0upstream/import-linter/tests/unit/ui/__init__.py\0upstream/import-linter/tests/unit/ui/test_server.py\0upstream/ledger.toml\0
+=== $ git show fe94ab778cf8:./upstream/ledger.toml
+exit 0
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The ledger of the upstream tests: one row for each test function of the
+# copies beside it, which says what importa has done about that test.
+# `AGENTS.md` beside it gives the rules, and `UPSTREAM-001` of `cargo xtask
+# verify` holds them.
+#
+# A row sits under `[<copy>."<file>"]`, the copy's folder and the test's file
+# in it, and its key is the test's name as pytest gives it without parameters,
+# a test in a class after its class: `<Class>::<test>`. A row is in one of
+# three states:
+#
+#     { state = "not yet covered" }
+#     { state = "covered", path = "<a file of this repository>", test = "<a test in that file>" }
+#     { state = "does not apply", reason = "<why, in a full sentence>" }
+#
+# A row leaves "not yet covered" in the change that adds the test of importa
+# that covers the upstream test, or that says why the upstream test does not
+# apply to importa. A row never goes back to "not yet covered", and it is
+# removed only once its copy no longer holds its test. A change that moves a
+# pin to another commit adds a row for each test that the commit brings.
+
+[grimp."tests/benchmarking/test_benchmarking.py"]
+test_build_django_uncached = { state = "not yet covered" }
+test_build_django_from_cache_no_misses = { state = "not yet covered" }
+test_build_django_from_cache_a_few_misses = { state = "not yet covered" }
+"TestFindIllegalDependenciesForLayers::test_top_level_large_graph_violated" = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+"TestFindIllegalDependenciesForLayers::test_top_level_large_graph_kept" = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+"TestFindIllegalDependenciesForLayers::test_deep_layers_large_graph_violated" = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+"TestFindIllegalDependenciesForLayers::test_deep_layers_large_graph_kept" = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+test_find_descendants = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+test_find_downstream_modules = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+test_find_upstream_modules = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+"TestFindShortestChain::test_chain_found" = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+"TestFindShortestChain::test_no_chain" = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+"TestFindShortestChains::test_chains_found" = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+"TestFindShortestChains::test_no_chains" = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+"TestFindShortestChains::test_chains_found_sparse_imports" = { state = "not yet covered" }
+test_copy_graph = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+test_modules_property_first_access = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+test_modules_property_many_accesses = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+test_get_import_details = { state = "not yet covered" }
+test_find_matching_modules = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+test_find_matching_direct_imports = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+test_nominate_cycle_breakers_django = { state = "not yet covered" }
+test_nominate_cycle_breakers_large_graph_root = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+test_nominate_cycle_breakers_large_graph_subpackage = { state = "does not apply", reason = "It measures upstream's speed on `tests/benchmarking/large_graph.json`, a file that the copy leaves out." }
+
+[grimp."tests/functional/test_build_and_use_graph.py"]
+test_modules = { state = "not yet covered" }
+test_add_module = { state = "not yet covered" }
+test_remove_module = { state = "not yet covered" }
+test_add_and_remove_import = { state = "not yet covered" }
+test_find_children = { state = "not yet covered" }
+test_find_descendants = { state = "not yet covered" }
+test_find_modules_directly_imported_by = { state = "not yet covered" }
+test_find_modules_that_directly_import = { state = "not yet covered" }
+test_direct_import_exists = { state = "not yet covered" }
+test_get_import_details = { state = "not yet covered" }
+"TestPathExists::test_as_packages_false" = { state = "not yet covered" }
+"TestPathExists::test_as_packages_true" = { state = "not yet covered" }
+test_find_shortest_chain = { state = "not yet covered" }
+test_find_shortest_chains = { state = "not yet covered" }
+"TestFindDownstreamModules::test_as_package_false" = { state = "not yet covered" }
+"TestFindDownstreamModules::test_as_package_true" = { state = "not yet covered" }
+"TestFindUpstreamModules::test_as_package_false" = { state = "not yet covered" }
+"TestFindUpstreamModules::test_as_package_true" = { state = "not yet covered" }
+"TestExcludeTypeCheckingImports::test_exclude_false" = { state = "not yet covered" }
+"TestExcludeTypeCheckingImports::test_exclude_true" = { state = "not yet covered" }
+
+[grimp."tests/functional/test_build_and_use_graph_with_multiple_roots.py"]
+"TestBuildGraph::test_graph_has_correct_modules_regardless_of_package_order" = { state = "not yet covered" }
+"TestBuildGraph::test_stores_import_within_package" = { state = "not yet covered" }
+"TestBuildGraph::test_stores_import_between_root_packages" = { state = "not yet covered" }
+
+[grimp."tests/functional/test_build_graph_on_real_packages.py"]
+test_build_graph_on_real_package = { state = "not yet covered" }
+test_nominate_cycle_breakers_django = { state = "not yet covered" }
+
+[grimp."tests/functional/test_caching.py"]
+test_build_graph_uses_cache = { state = "not yet covered" }
+test_cache_preserves_is_lazy = { state = "not yet covered" }
+test_data_file_records_version_and_is_lazy = { state = "not yet covered" }
+test_cache_with_different_version_is_rebuilt = { state = "not yet covered" }
+
+[grimp."tests/functional/test_encoding_handling.py"]
+test_build_graph_of_non_ascii_source = { state = "not yet covered" }
+test_build_graph_of_non_utf8_source = { state = "not yet covered" }
+test_build_graph_of_source_declaring_encoding_with_python_specific_name = { state = "not yet covered" }
+test_build_graph_of_true_latin_1_source = { state = "not yet covered" }
+test_undecodable_source_raises_unicode_error_including_filename = { state = "not yet covered" }
+
+[grimp."tests/functional/test_error_handling.py"]
+test_syntax_error_includes_module = { state = "not yet covered" }
+
+[grimp."tests/functional/test_lazy_imports.py"]
+test_build_graph_with_lazy_imports = { state = "not yet covered" }
+
+[grimp."tests/functional/test_namespace_packages.py"]
+test_build_graph_for_namespace = { state = "not yet covered" }
+test_modules_for_namespace_child = { state = "not yet covered" }
+test_modules_for_multiple_namespace_children = { state = "not yet covered" }
+test_external_packages_handling = { state = "not yet covered" }
+test_import_within_namespace_child = { state = "not yet covered" }
+test_import_between_namespace_children = { state = "not yet covered" }
+test_build_graph_for_nested_namespace = { state = "not yet covered" }
+test_modules_for_nested_namespace_child = { state = "not yet covered" }
+test_import_within_nested_namespace_child = { state = "not yet covered" }
+test_import_between_nested_namespace_children = { state = "not yet covered" }
+test_external_packages_handling_for_nested_namespaces = { state = "not yet covered" }
+
+[grimp."tests/unit/adaptors/test_caching.py"]
+"TestCacheFileNamer::test_names_meta_cache_per_package" = { state = "not yet covered" }
+"TestCacheFileNamer::test_make_data_file_name" = { state = "not yet covered" }
+"TestCacheFileNamer::test_make_data_file_unique_string" = { state = "not yet covered" }
+"TestCache::test_logs_successful_cache_file_reading" = { state = "not yet covered" }
+"TestCache::test_logs_missing_cache_files" = { state = "not yet covered" }
+"TestCache::test_logs_corrupt_cache_meta_file_reading" = { state = "not yet covered" }
+"TestCache::test_logs_corrupt_cache_data_file_reading" = { state = "not yet covered" }
+"TestCache::test_raises_cache_miss_for_module_with_different_mtime" = { state = "not yet covered" }
+"TestCache::test_raises_cache_miss_for_module_with_no_cached_mtime" = { state = "not yet covered" }
+"TestCache::test_uses_cache_for_module_with_same_mtime" = { state = "not yet covered" }
+"TestCache::test_raises_cache_miss_for_missing_module_from_data" = { state = "not yet covered" }
+"TestCache::test_raises_cache_miss_for_corrupt_meta_file" = { state = "not yet covered" }
+"TestCache::test_raises_cache_miss_for_corrupt_data_file" = { state = "not yet covered" }
+"TestCache::test_uses_cache_multiple_packages" = { state = "not yet covered" }
+"TestCache::test_write_to_cache" = { state = "not yet covered" }
+"TestCache::test_write_to_cache_adds_marker_files" = { state = "not yet covered" }
+
+[grimp."tests/unit/adaptors/test_filesystem.py"]
+"_Base::test_join" = { state = "not yet covered" }
+"_Base::test_split" = { state = "not yet covered" }
+"_Base::test_exists_content_only" = { state = "not yet covered" }
+"_Base::test_exists_content_map_only" = { state = "not yet covered" }
+"_Base::test_exists_content_map_and_content" = { state = "not yet covered" }
+"_Base::test_read" = { state = "not yet covered" }
+"_Base::test_write" = { state = "not yet covered" }
+"TestFakeFileSystem::test_walk" = { state = "not yet covered" }
+"TestFakeFileSystem::test_empty_if_directory_does_not_exist" = { state = "not yet covered" }
+"TestFakeFileSystem::test_dirname" = { state = "not yet covered" }
+"TestFakeFileSystem::test_dirnames_can_be_modified_in_place" = { state = "not yet covered" }
+
+[grimp."tests/unit/adaptors/test_modulefinder.py"]
+test_happy_path = { state = "not yet covered" }
+test_namespaced_packages = { state = "not yet covered" }
+test_ignores_orphaned_python_files = { state = "not yet covered" }
+test_ignores_invalid_identifier_directories = { state = "not yet covered" }
+test_ignores_dotted_python_files = { state = "not yet covered" }
+test_ignores_hidden_directories = { state = "not yet covered" }
+
+[grimp."tests/unit/adaptors/test_packagefinder.py"]
+test_determine_package_directories = { state = "not yet covered" }
+test_determine_package_directories_doesnt_support_non_top_level_modules = { state = "not yet covered" }
+
+[grimp."tests/unit/application/graph/test_chains.py"]
+test_find_downstream_modules = { state = "not yet covered" }
+test_find_upstream_modules = { state = "not yet covered" }
+"TestFindShortestChain::test_find_shortest_chain_when_exists" = { state = "not yet covered" }
+"TestFindShortestChain::test_find_shortest_chain_returns_direct_import_when_exists" = { state = "not yet covered" }
+"TestFindShortestChain::test_find_shortest_chain_returns_none_if_not_exists" = { state = "not yet covered" }
+"TestFindShortestChain::test_raises_value_error_if_importer_not_present" = { state = "not yet covered" }
+"TestFindShortestChain::test_raises_value_error_if_imported_not_present" = { state = "not yet covered" }
+"TestFindShortestChain::test_find_shortest_chain_copes_with_cycle" = { state = "not yet covered" }
+"TestFindShortestChain::test_demonstrate_nondeterminism_of_equal_chains" = { state = "not yet covered" }
+"TestFindShortestChain::test_as_packages" = { state = "not yet covered" }
+"TestFindShortestChains::test_modules_with_shared_descendants_raises_value_error_when_as_packages_true" = { state = "not yet covered" }
+"TestFindShortestChains::test_modules_with_shared_descendants_allowed_when_as_packages_false" = { state = "not yet covered" }
+"TestFindShortestChains::test_top_level_import" = { state = "not yet covered" }
+"TestFindShortestChains::test_first_level_child_import" = { state = "not yet covered" }
+"TestFindShortestChains::test_no_results_in_reverse_direction" = { state = "not yet covered" }
+"TestFindShortestChains::test_grandchildren_import" = { state = "not yet covered" }
+"TestFindShortestChains::test_import_between_child_and_top_level" = { state = "not yet covered" }
+"TestFindShortestChains::test_import_between_top_level_and_child" = { state = "not yet covered" }
+"TestFindShortestChains::test_short_indirect_import" = { state = "not yet covered" }
+"TestFindShortestChains::test_long_indirect_import" = { state = "not yet covered" }
+"TestFindShortestChains::test_chains_within_packages_are_not_included" = { state = "not yet covered" }
+"TestFindShortestChains::test_chains_via_importer_package_dont_stop_longer_chains_being_included" = { state = "not yet covered" }
+"TestFindShortestChains::test_chains_that_reenter_importer_package_dont_stop_longer_chains_being_included" = { state = "not yet covered" }
+"TestFindShortestChains::test_chains_that_reenter_imported_package_dont_stop_longer_chains_being_included" = { state = "not yet covered" }
+"TestFindShortestChains::test_doesnt_lose_import_details" = { state = "not yet covered" }
+"TestFindShortestChains::test_doesnt_change_import_count" = { state = "not yet covered" }
+test_chain_exists = { state = "not yet covered" }
+
+[grimp."tests/unit/application/graph/test_copy.py"]
+"TestCopy::test_removing_import_doesnt_affect_copy" = { state = "not yet covered" }
+"TestCopy::test_can_mutate_import_details_externally" = { state = "not yet covered" }
+"TestCopy::test_copies_squashed_modules" = { state = "not yet covered" }
+"TestCopy::test_does_not_share_squashed_modules" = { state = "not yet covered" }
+
+[grimp."tests/unit/application/graph/test_cycle_breakers.py"]
+"TestNominateCycleBreakers::test_empty_graph" = { state = "not yet covered" }
+"TestNominateCycleBreakers::test_nonexistent_module" = { state = "not yet covered" }
+"TestNominateCycleBreakers::test_graph_with_no_imports" = { state = "not yet covered" }
+"TestNominateCycleBreakers::test_acyclic_graph" = { state = "not yet covered" }
+"TestNominateCycleBreakers::test_one_breaker" = { state = "not yet covered" }
+"TestNominateCycleBreakers::test_three_breakers" = { state = "not yet covered" }
+"TestNominateCycleBreakers::test_nominated_based_on_dependencies_rather_than_imports" = { state = "not yet covered" }
+"TestNominateCycleBreakers::test_imports_between_passed_package_and_children_are_disregarded" = { state = "not yet covered" }
+"TestNominateCycleBreakers::test_on_child_of_root" = { state = "not yet covered" }
+"TestNominateCycleBreakers::test_on_grandchild_of_root" = { state = "not yet covered" }
+"TestNominateCycleBreakers::test_on_package_with_one_child" = { state = "not yet covered" }
+"TestNominateCycleBreakers::test_tie_breaker_orders_nodes_alphabetically" = { state = "not yet covered" }
+"TestNominateCycleBreakers::test_works_with_chains_of_sources_and_sinks" = { state = "not yet covered" }
+"TestNominateCycleBreakersBetweenMultiplePackages::test_nonexistent_additional_package" = { state = "not yet covered" }
+"TestNominateCycleBreakersBetweenMultiplePackages::test_overlapping_packages_raise_value_error" = { state = "not yet covered" }
+"TestNominateCycleBreakersBetweenMultiplePackages::test_overlapping_packages_raise_value_error_regardless_of_order" = { state = "not yet covered" }
+"TestNominateCycleBreakersBetweenMultiplePackages::test_acyclic_between_packages" = { state = "not yet covered" }
+"TestNominateCycleBreakersBetweenMultiplePackages::test_one_breaker_between_sibling_packages" = { state = "not yet covered" }
+"TestNominateCycleBreakersBetweenMultiplePackages::test_breakers_between_non_sibling_packages" = { state = "not yet covered" }
+"TestNominateCycleBreakersBetweenMultiplePackages::test_imports_between_packages_treated_as_dependencies" = { state = "not yet covered" }
+"TestNominateCycleBreakersBetweenMultiplePackages::test_breakers_between_three_packages" = { state = "not yet covered" }
+"TestNominateCycleBreakersBetweenMultiplePackages::test_acyclic_when_passing_leaf_packages" = { state = "not yet covered" }
+
+[grimp."tests/unit/application/graph/test_direct_imports.py"]
+test_find_modules_directly_imported_by = { state = "not yet covered" }
+test_find_modules_that_directly_import = { state = "not yet covered" }
+test_find_modules_directly_imported_by_as_package = { state = "not yet covered" }
+test_find_modules_that_directly_import_as_package = { state = "not yet covered" }
+test_find_modules_directly_imported_by_raises_module_not_present = { state = "not yet covered" }
+test_find_modules_that_directly_import_raises_module_not_present = { state = "not yet covered" }
+test_direct_import_exists = { state = "not yet covered" }
+"TestCountImports::test_count_imports" = { state = "not yet covered" }
+"TestCountImports::test_count_imports_for_multiple_imports_between_same_modules" = { state = "not yet covered" }
+"TestCountImports::test_count_imports_after_removals" = { state = "not yet covered" }
+"TestGetImportDetails::test_happy_path" = { state = "not yet covered" }
+"TestGetImportDetails::test_returns_empty_list_when_no_import" = { state = "not yet covered" }
+"TestGetImportDetails::test_returns_empty_list_when_import_but_no_available_details" = { state = "not yet covered" }
+"TestGetImportDetails::test_returns_only_relevant_imports" = { state = "not yet covered" }
+"TestFindMatchingDirectImports::test_finds_matching_direct_imports" = { state = "not yet covered" }
+"TestFindMatchingDirectImports::test_finds_matching_direct_imports_with_and_without_wildcards" = { state = "not yet covered" }
+"TestFindMatchingDirectImports::test_deduplicates_imports" = { state = "not yet covered" }
+"TestFindMatchingDirectImports::test_raises_error_if_expression_is_invalid" = { state = "not yet covered" }
+
+[grimp."tests/unit/application/graph/test_hierarchy.py"]
+test_find_children = { state = "not yet covered" }
+test_find_children_raises_exception_for_missing_module = { state = "not yet covered" }
+test_find_children_raises_exception_for_squashed_module = { state = "not yet covered" }
+test_adding_same_child_module_twice_does_not_corrupt_hierarchy = { state = "not yet covered" }
+test_find_descendants = { state = "not yet covered" }
+test_find_descendants_raises_exception_for_squashed_module = { state = "not yet covered" }
+test_find_descendants_works_with_gaps = { state = "not yet covered" }
+test_find_descendants_works_if_modules_added_in_different_order = { state = "not yet covered" }
+"TestFindMatchingModules::test_finds_matching_modules" = { state = "not yet covered" }
+"TestFindMatchingModules::test_does_not_return_invisible_modules" = { state = "not yet covered" }
+"TestFindMatchingModules::test_raises_error_if_expression_is_invalid" = { state = "not yet covered" }
+
+[grimp."tests/unit/application/graph/test_layers.py"]
+"TestSingleOrNoContainer::test_no_illegal_imports" = { state = "not yet covered" }
+"TestSingleOrNoContainer::test_direct_illegal_within_one_package" = { state = "not yet covered" }
+"TestSingleOrNoContainer::test_indirect_illegal_within_one_package" = { state = "not yet covered" }
+"TestSingleOrNoContainer::test_two_package_dependencies" = { state = "not yet covered" }
+"TestSingleOrNoContainer::test_multiple_illegal_routes_same_ends" = { state = "not yet covered" }
+"TestSingleOrNoContainer::test_multiple_illegal_routes_different_ends_in_same_layer" = { state = "not yet covered" }
+"TestSingleOrNoContainer::test_illegal_route_with_extra_ends" = { state = "not yet covered" }
+"TestSingleOrNoContainer::test_finds_two_equal_routes" = { state = "not yet covered" }
+"TestSingleOrNoContainer::test_longer_forked_routes_dont_appear" = { state = "not yet covered" }
+"TestSingleOrNoContainer::test_demonstrate_nondeterminism_with_equal_length_forked_routes" = { state = "not yet covered" }
+"TestIndependentLayers::test_no_illegal_imports" = { state = "not yet covered" }
+"TestIndependentLayers::test_direct_illegal_between_sibling_layers_iff_independent" = { state = "not yet covered" }
+"TestIndependentLayers::test_indirect_illegal_within_one_package" = { state = "not yet covered" }
+"TestIndependentLayers::test_chains_via_other_independent_modules_are_not_included" = { state = "not yet covered" }
+"TestMultiplePackages::test_direct_illegal_across_two_packages" = { state = "not yet covered" }
+"TestMultiplePackages::test_indirect_illegal_across_two_packages" = { state = "not yet covered" }
+"TestMultipleContainers::test_no_illegal_imports" = { state = "not yet covered" }
+"TestMultipleContainers::test_multiple_illegal_imports" = { state = "not yet covered" }
+"TestInvalidContainers::test_single_missing_container" = { state = "not yet covered" }
+"TestInvalidLayers::test_module_in_multiple_layers_raises_value_error" = { state = "not yet covered" }
+"TestInvalidLayers::test_module_shared_across_sibling_layers_raises_value_error" = { state = "not yet covered" }
+"TestInvalidLayers::test_multiple_duplicate_modules_raises_value_error" = { state = "not yet covered" }
+"TestLogging::test_permutation_logging" = { state = "not yet covered" }
+"TestMissingLayers::test_missing_layer_is_ignored_with_single_or_no_container" = { state = "not yet covered" }
+"TestMissingLayers::test_missing_layer_is_ignored_with_multiple_containers" = { state = "not yet covered" }
+"TestClosedLayers::test_one_closed_layer" = { state = "not yet covered" }
+"TestClosedLayers::test_two_closed_layers" = { state = "not yet covered" }
+"TestClosedLayers::test_two_consecutive_closed_layers" = { state = "not yet covered" }
+"TestClosedLayers::test_indirect_import_cannot_bypass_closed_layer" = { state = "not yet covered" }
+
+[grimp."tests/unit/application/graph/test_manipulation.py"]
+"TestAddModule::test_add_module" = { state = "not yet covered" }
+"TestAddModule::test_add_module_does_not_add_ancestors_too" = { state = "not yet covered" }
+"TestRemoveModule::test_removes_module_removes_import_details_for_imported" = { state = "not yet covered" }
+"TestRemoveModule::test_removes_module_from_modules" = { state = "not yet covered" }
+"TestRemoveModule::test_removes_module_removes_import_details_for_importer" = { state = "not yet covered" }
+"TestRemoveModule::test_removing_non_existent_module_doesnt_error" = { state = "not yet covered" }
+"TestAddSquashedModule::test_can_repeatedly_add_same_squashed_module" = { state = "not yet covered" }
+"TestAddSquashedModule::test_cannot_add_squashed_module_if_already_same_unsquashed_module" = { state = "not yet covered" }
+"TestAddSquashedModule::test_cannot_add_unsquashed_module_if_already_same_squashed_module" = { state = "not yet covered" }
+"TestAddSquashedModule::test_cannot_add_descendant_of_squashed_module" = { state = "not yet covered" }
+test_add_import = { state = "not yet covered" }
+test_add_import_with_only_one_of_line_number_and_line_contents_raises = { state = "not yet covered" }
+test_add_import_with_is_lazy_but_no_line_details_raises = { state = "not yet covered" }
+test_add_import_with_is_lazy_and_line_details = { state = "not yet covered" }
+test_add_import_with_line_details_defaults_is_lazy_to_false = { state = "not yet covered" }
+"TestRemoveImport::test_removes_from_modules" = { state = "not yet covered" }
+"TestRemoveImport::test_removes_from_import_details" = { state = "not yet covered" }
+"TestSquashModule::test_marks_module_as_squashed" = { state = "not yet covered" }
+"TestSquashModule::test_updates_modules_in_graph" = { state = "not yet covered" }
+"TestSquashModule::test_keeps_import_from_squashed_root" = { state = "not yet covered" }
+"TestSquashModule::test_keeps_import_of_squashed_root" = { state = "not yet covered" }
+"TestSquashModule::test_contracts_import_from_descendant" = { state = "not yet covered" }
+"TestSquashModule::test_contracts_import_to_descendant" = { state = "not yet covered" }
+"TestSquashModule::test_doesnt_error_if_imports_within_module" = { state = "not yet covered" }
+"TestSquashModule::test_import_details_from_squashed_root_are_preserved" = { state = "not yet covered" }
+"TestSquashModule::test_import_details_to_squashed_root_are_preserved" = { state = "not yet covered" }
+"TestSquashModule::test_original_import_details_from_descendant_are_lost" = { state = "not yet covered" }
+"TestSquashModule::test_original_import_details_to_descendant_are_lost" = { state = "not yet covered" }
+"TestSquashModule::test_import_details_from_descendant_are_lost" = { state = "not yet covered" }
+"TestSquashModule::test_import_details_to_descendant_are_lost" = { state = "not yet covered" }
+"TestSquashModule::test_does_nothing_if_module_is_already_squashed" = { state = "not yet covered" }
+"TestSquashModule::test_raises_module_not_present_if_no_module" = { state = "not yet covered" }
+"TestSquashModule::test_correctly_handles_imports_within_descendants" = { state = "not yet covered" }
+
+[grimp."tests/unit/application/graph/test_misc.py"]
+test_modules_when_empty = { state = "not yet covered" }
+"TestIsModuleSquashed::test_returns_true_for_module_added_with_is_squashed" = { state = "not yet covered" }
+"TestIsModuleSquashed::test_returns_false_for_module_added_without_is_squashed" = { state = "not yet covered" }
+"TestIsModuleSquashed::test_raises_module_not_present_for_nonexistent_module" = { state = "not yet covered" }
+
+[grimp."tests/unit/application/graph/test_repr.py"]
+"TestRepr::test_no_modules" = { state = "not yet covered" }
+"TestRepr::test_untruncated" = { state = "not yet covered" }
+"TestRepr::test_truncated" = { state = "not yet covered" }
+
+[grimp."tests/unit/application/test_scanning.py"]
+test_absolute_imports = { state = "not yet covered" }
+test_lazy_imports = { state = "not yet covered" }
+test_non_ascii = { state = "not yet covered" }
+test_single_namespace_package_portion = { state = "not yet covered" }
+test_import_of_portion_not_in_graph = { state = "not yet covered" }
+test_absolute_from_imports = { state = "not yet covered" }
+test_relative_from_imports = { state = "not yet covered" }
+test_trims_to_known_modules = { state = "not yet covered" }
+test_trims_to_known_modules_within_init_file = { state = "not yet covered" }
+test_trims_whitespace_from_start_of_line_contents = { state = "not yet covered" }
+test_external_package_imports_for_namespace_packages = { state = "not yet covered" }
+test_scans_multiple_packages = { state = "not yet covered" }
+test_exclude_type_checking_imports = { state = "not yet covered" }
+test_exclude_type_checking_imports_only_excludes_type_checking_branches = { state = "not yet covered" }
+test_t_string_syntax = { state = "not yet covered" }
+test_missing_module_in_dotted_root_package_is_ignored = { state = "not yet covered" }
+
+[grimp."tests/unit/application/test_usecases.py"]
+"TestBuildGraph::test_happy_path" = { state = "not yet covered" }
+"TestBuildGraph::test_boolean_additional_package_raises_type_error" = { state = "not yet covered" }
+"TestBuildGraph::test_build_graph_respects_cache_dir" = { state = "not yet covered" }
+"TestBuildGraph::test_forgives_wrong_type_being_passed_to_include_external_packages" = { state = "not yet covered" }
+"TestBuildGraph::test_namespace_package_passed_as_root" = { state = "not yet covered" }
+
+[grimp."tests/unit/domain/test_valueobjects.py"]
+"TestModule::test_str" = { state = "not yet covered" }
+"TestModule::test_parent" = { state = "not yet covered" }
+"TestDirectImport::test_str" = { state = "not yet covered" }
+"TestDirectImport::test_lazy_str" = { state = "not yet covered" }
+"TestLayer::test_str" = { state = "not yet covered" }
+
+[grimp."tests/unit/test_exceptions.py"]
+"TestSourceSyntaxError::test_str" = { state = "not yet covered" }
+"TestSourceSyntaxError::test_same_values_are_equal" = { state = "not yet covered" }
+"TestSourceSyntaxError::test_different_filenames_are_not_equal" = { state = "not yet covered" }
+"TestSourceSyntaxError::test_different_linenos_are_not_equal" = { state = "not yet covered" }
+"TestSourceSyntaxError::test_different_texts_are_not_equal" = { state = "not yet covered" }
+"TestNamespacePackageEncountered::test_deprecated_access" = { state = "not yet covered" }
+
+[import-linter."tests/benchmarking/test_benchmarking.py"]
+test_remove_ignored_imports = { state = "not yet covered" }
+"TestForbidden::test_kept" = { state = "not yet covered" }
+"TestForbidden::test_broken" = { state = "not yet covered" }
+"TestProtected::test_kept" = { state = "not yet covered" }
+"TestProtected::test_broken" = { state = "not yet covered" }
+"TestLayers::test_kept" = { state = "not yet covered" }
+"TestLayers::test_broken" = { state = "not yet covered" }
+"TestIndependence::test_kept" = { state = "not yet covered" }
+"TestIndependence::test_broken" = { state = "not yet covered" }
+"TestPrivateModules::test_kept" = { state = "not yet covered" }
+"TestPrivateModules::test_broken" = { state = "not yet covered" }
+"TestAcyclicSiblings::test_kept" = { state = "not yet covered" }
+"TestAcyclicSiblings::test_broken" = { state = "not yet covered" }
+"TestPublicAPIPattern::test_protected_kept" = { state = "not yet covered" }
+"TestPublicAPIPattern::test_protected_broken" = { state = "not yet covered" }
+"TestPublicAPIPattern::test_forbidden_kept" = { state = "not yet covered" }
+"TestPublicAPIPattern::test_forbidden_broken" = { state = "not yet covered" }
+
+[import-linter."tests/benchmarking/test_graph.py"]
+"TestBuildGraph::test_imports_between_layers" = { state = "not yet covered" }
+"TestBuildGraph::test_has_no_other_imports" = { state = "not yet covered" }
+"TestBuildGraph::test_has_modules_in_each_layer" = { state = "not yet covered" }
+"TestBuildGraph::test_is_the_same_every_time" = { state = "not yet covered" }
+"TestAddImports::test_adds_imports_of_the_imported_layer_by_the_importer_layer" = { state = "not yet covered" }
+"TestAddImports::test_can_add_imports_between_other_layers" = { state = "not yet covered" }
+"TestAddImports::test_adds_more_imports_each_time" = { state = "not yet covered" }
+"TestAddImports::test_adds_imports_that_are_not_already_in_the_graph" = { state = "not yet covered" }
+"TestAddImports::test_raises_if_there_are_not_enough_imports_possible" = { state = "not yet covered" }
+
+[import-linter."tests/functional/test_caching.py"]
+"TestCaching::test_no_cache" = { state = "not yet covered" }
+"TestCaching::test_supplied_cache_dir" = { state = "not yet covered" }
+
+[import-linter."tests/functional/test_cli_without_ui_dependencies.py"]
+"TestCliWithoutUiDependencies::test_drawgraph_exits_successfully" = { state = "does not apply", reason = "It tests which of upstream's commands run while upstream's optional `ui` dependencies are not installed, which is upstream's own packaging." }
+"TestCliWithoutUiDependencies::test_explore_exits_with_error_and_helpful_message" = { state = "does not apply", reason = "It tests which of upstream's commands run while upstream's optional `ui` dependencies are not installed, which is upstream's own packaging." }
+"TestCliWithoutUiDependencies::test_lint_help_exits_successfully" = { state = "does not apply", reason = "It tests which of upstream's commands run while upstream's optional `ui` dependencies are not installed, which is upstream's own packaging." }
+
+[import-linter."tests/functional/test_lint_imports.py"]
+test_lint_imports = { state = "not yet covered" }
+test_lint_imports_renders_broken_contract_guidance_for_broken_contract = { state = "not yet covered" }
+test_lint_imports_renders_private_modules_contract_violations = { state = "not yet covered" }
+test_lint_imports_raises_clear_error_when_root_package_is_single_file = { state = "not yet covered" }
+test_lint_imports_rejects_duplicate_layers = { state = "not yet covered" }
+test_lint_imports_rejects_nested_layers = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_checks_contracts_from_all_files" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_builds_a_graph_for_each_distinct_top_level_configuration" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_config_option_can_be_combined_with_positional_files" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_ambiguous_contract_id_suggests_filenames" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_contract_id_qualified_with_filename" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_missing_file_errors" = { state = "not yet covered" }
+test_lint_imports_debug_mode = { state = "not yet covered" }
+test_show_timings_smoke_test = { state = "not yet covered" }
+test_no_logo_smoke_test = { state = "not yet covered" }
+test_logging_configuration_respects_verbose_flag = { state = "not yet covered" }
+test_versions = { state = "not yet covered" }
+test_windows_terminal_encoding_smoke_test = { state = "not yet covered" }
+
+[import-linter."tests/functional/test_read_configuration.py"]
+test_read_config = { state = "not yet covered" }
+test_read_config_toml_utf8_on_windows = { state = "not yet covered" }
+
+[import-linter."tests/functional/test_ui.py"]
+test_starts_without_error = { state = "not yet covered" }
+test_starts_without_error_with_multiple_packages = { state = "not yet covered" }
+test_exits_with_error_if_module_not_importable = { state = "not yet covered" }
+"TestDrawGraph::test_outputs_dot_to_stdout" = { state = "not yet covered" }
+"TestDrawGraph::test_show_import_totals" = { state = "not yet covered" }
+"TestDrawGraph::test_show_module_counts" = { state = "not yet covered" }
+"TestDrawGraph::test_show_cycle_breakers" = { state = "not yet covered" }
+"TestDrawGraph::test_exits_with_error_if_module_not_importable" = { state = "not yet covered" }
+"TestDrawGraph::test_multiple_packages_overview" = { state = "not yet covered" }
+"TestDrawGraph::test_multiple_subpackages_overview" = { state = "not yet covered" }
+"TestGraphApi::test_returns_graph_for_top_level_module" = { state = "not yet covered" }
+"TestGraphApi::test_identifies_child_packages" = { state = "not yet covered" }
+"TestGraphApi::test_drills_into_subpackage" = { state = "not yet covered" }
+"TestGraphApi::test_shows_module_counts" = { state = "not yet covered" }
+"TestGraphApi::test_caches_grimp_graph" = { state = "not yet covered" }
+"TestMultiRootGraphApi::test_overview_shows_root_packages" = { state = "not yet covered" }
+"TestMultiRootGraphApi::test_overview_includes_cross_package_edge" = { state = "not yet covered" }
+"TestMultiRootGraphApi::test_drills_into_root_package" = { state = "not yet covered" }
+"TestOverviewPreservesSuppliedSubpackages::test_overview_shows_supplied_subpackages" = { state = "not yet covered" }
+
+[import-linter."tests/unit/adapters/test_file_finding.py"]
+test_finds_file_in_current_directory = { state = "not yet covered" }
+
+[import-linter."tests/unit/adapters/test_timing.py"]
+"TestSystemClockTimer::test_unnested" = { state = "not yet covered" }
+"TestSystemClockTimer::test_nested" = { state = "not yet covered" }
+"TestFakeTimer::test_unnested" = { state = "not yet covered" }
+"TestFakeTimer::test_nested" = { state = "not yet covered" }
+
+[import-linter."tests/unit/adapters/test_user_options.py"]
+test_ini_file_reader = { state = "not yet covered" }
+test_respects_passed_filename = { state = "not yet covered" }
+test_toml_file_reader = { state = "not yet covered" }
+
+[import-linter."tests/unit/application/test_contract_utils.py"]
+"TestRemoveIgnoredImports::test_no_unresolved_import_expressions" = { state = "not yet covered" }
+"TestRemoveIgnoredImports::test_unresolved_import_expressions_with_non_error_level_alerting" = { state = "not yet covered" }
+"TestRemoveIgnoredImports::test_unresolved_import_expressions_with_error_level_alerting" = { state = "not yet covered" }
+"TestRemoveIgnoredImportsAndReport::test_no_unresolved_import_expressions" = { state = "not yet covered" }
+"TestRemoveIgnoredImportsAndReport::test_unresolved_import_expressions_with_non_error_level_alerting" = { state = "not yet covered" }
+"TestRemoveIgnoredImportsAndReport::test_unresolved_import_expressions_with_error_level_alerting" = { state = "not yet covered" }
+
+[import-linter."tests/unit/application/test_rendering.py"]
+"TestRenderContractResultLine::test_kept_contract" = { state = "not yet covered" }
+"TestRenderContractResultLine::test_broken_contract_with_no_ignored_imports_or_warnings" = { state = "not yet covered" }
+test_format_duration = { state = "not yet covered" }
+
+[import-linter."tests/unit/application/test_use_cases.py"]
+"TestCheckContractsAndPrintReport::test_all_successful" = { state = "not yet covered" }
+"TestCheckContractsAndPrintReport::test_invalid_contract" = { state = "not yet covered" }
+"TestCheckContractsAndPrintReport::test_one_failure" = { state = "not yet covered" }
+"TestCheckContractsAndPrintReport::test_limit_contracts" = { state = "not yet covered" }
+"TestCheckContractsAndPrintReport::test_warnings" = { state = "not yet covered" }
+"TestCheckContractsAndPrintReport::test_timings" = { state = "not yet covered" }
+"TestCheckContractsAndPrintReport::test_no_logo" = { state = "not yet covered" }
+"TestCheckContractsAndPrintReport::test_verbose_mode" = { state = "not yet covered" }
+"TestCheckContractsAndPrintReport::test_cache_dir_is_passed_correctly" = { state = "not yet covered" }
+"TestCheckContractsAndPrintReport::test_forbidden_import" = { state = "not yet covered" }
+"TestCheckContractsAndPrintReport::test_debug_mode_doesnt_swallow_exception" = { state = "not yet covered" }
+"TestCheckContractsAndPrintReport::test_non_debug_mode_prints_exception" = { state = "not yet covered" }
+"TestCheckContractsAndPrintReport::test_no_contracts_is_a_failure" = { state = "not yet covered" }
+"TestMultipleRootPackages::test_builder_is_called_with_root_packages" = { state = "not yet covered" }
+"TestGraphCopying::test_graph_can_be_mutated_without_affecting_other_contracts" = { state = "not yet covered" }
+"TestCreateReport::test_raises_exception_if_limited_to_nonexistent_contract" = { state = "not yet covered" }
+"TestCreateReport::test_raises_could_not_find_error_when_contracts_lack_id" = { state = "not yet covered" }
+"TestReadUserOptions::test_default_behavior" = { state = "not yet covered" }
+"TestReadUserOptions::test_toml_file" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_contracts_from_files_with_same_top_level_config_share_one_graph" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_builds_one_graph_per_distinct_top_level_config" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_each_contract_receives_its_own_files_session_options" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_shows_combined_graph_building_time" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_shows_which_files_share_each_graph" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_shows_graph_durations_when_show_timings_is_used" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_does_not_show_graph_breakdown_for_a_single_graph" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_does_not_show_total_row_for_a_single_graph" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_only_builds_graphs_needed_by_selected_contracts" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_config_filename_is_treated_as_first_file" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_file_passed_more_than_once_is_only_read_once" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_errors_if_file_has_no_configuration" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_ambiguous_contract_id_errors_with_filename_suggestions" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_ambiguous_contract_id_through_symlink_gives_usable_suggestions" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_same_id_in_different_files_is_allowed_without_contract_option" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_contract_id_can_be_qualified_with_filename" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_contract_id_containing_colon_is_rejected" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_qualified_contract_id_with_unknown_filename_is_not_found" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_duplicate_ids_within_a_single_file_error" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_same_custom_contract_type_name_in_different_files_are_independent" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_custom_contract_type_is_not_available_in_other_files" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_file_replacing_built_in_contract_type_does_not_affect_other_files" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_errors_if_a_file_has_no_contracts" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_omitted_and_false_include_external_packages_share_a_graph" = { state = "not yet covered" }
+"TestMultipleConfigFiles::test_files_reached_through_a_symlink_are_not_treated_as_duplicates" = { state = "not yet covered" }
+"TestBuildDotGraph::test_builds_graph_with_correct_nodes_and_edges" = { state = "not yet covered" }
+"TestBuildDotGraph::test_draws_supplied_modules_as_overview" = { state = "not yet covered" }
+"TestBuildDotGraph::test_draws_supplied_subpackages_with_distinct_identifiers" = { state = "not yet covered" }
+"TestBuildDotGraph::test_draws_only_supplied_modules_ignoring_sibling_subpackages" = { state = "not yet covered" }
+"TestBuildDotGraph::test_shows_import_totals" = { state = "not yet covered" }
+"TestBuildDotGraph::test_shows_module_counts" = { state = "not yet covered" }
+"TestBuildDotGraph::test_shows_cycle_breakers" = { state = "not yet covered" }
+"TestBuildDotGraph::test_shows_lazy_imports" = { state = "not yet covered" }
+"TestBuildDotGraph::test_lazy_and_cycle_breaker_styling_compose" = { state = "not yet covered" }
+"TestFormatModuleCount::test_formats_with_thousands_separator" = { state = "not yet covered" }
+
+[import-linter."tests/unit/application/test_user_options.py"]
+test_user_options_returns_false_on_unsupported_type_for_equality = { state = "not yet covered" }
+
+[import-linter."tests/unit/contracts/test_acyclic_siblings.py"]
+"TestAcyclicSiblingsContractCheck::test_no_such_ancestor" = { state = "not yet covered" }
+"TestAcyclicSiblingsContractCheck::test_ancestor_with_no_children" = { state = "not yet covered" }
+"TestAcyclicSiblingsContractCheck::test_root_ancestor_depth_zero_no_cycles" = { state = "not yet covered" }
+"TestAcyclicSiblingsContractCheck::test_skip_descendants" = { state = "not yet covered" }
+"TestAcyclicSiblingsContractCheck::test_with_cycles" = { state = "not yet covered" }
+"TestAcyclicSiblingsContractValidate::test_depth_must_not_be_negative" = { state = "not yet covered" }
+"TestVerbosePrint::test_verbose" = { state = "not yet covered" }
+"TestRenderBrokenContract::test_render_broken_contract_guidance" = { state = "not yet covered" }
+"TestRenderBrokenContract::test_render" = { state = "not yet covered" }
+
+[import-linter."tests/unit/contracts/test_forbidden.py"]
+"TestForbiddenContract::test_is_kept_when_no_forbidden_modules_imported" = { state = "not yet covered" }
+"TestForbiddenContract::test_is_broken_when_forbidden_modules_imported" = { state = "not yet covered" }
+"TestForbiddenContract::test_is_broken_when_forbidden_external_modules_imported" = { state = "not yet covered" }
+"TestForbiddenContract::test_is_invalid_when_forbidden_externals_but_graph_does_not_include_externals" = { state = "not yet covered" }
+"TestForbiddenContract::test_is_invalid_when_forbidden_module_does_not_exist" = { state = "not yet covered" }
+"TestForbiddenContract::test_is_kept_when_forbidden_external_module_is_not_imported" = { state = "not yet covered" }
+"TestForbiddenContract::test_ignore_imports_tolerates_duplicates" = { state = "not yet covered" }
+"TestForbiddenContract::test_wildcards_in_source_modules_are_resolved" = { state = "not yet covered" }
+"TestForbiddenContract::test_recursive_wildcards_in_source_modules_are_resolved" = { state = "not yet covered" }
+"TestForbiddenContract::test_wildcards_in_forbidden_modules_are_resolved" = { state = "not yet covered" }
+"TestForbiddenContract::test_recursive_wildcards_in_forbidden_modules_are_resolved" = { state = "not yet covered" }
+"TestForbiddenContract::test_source_module_equal_to_forbidden_module_is_skipped" = { state = "not yet covered" }
+"TestForbiddenContract::test_wildcard_forbidding_source_module_skips_self_and_keeps_unrelated_source" = { state = "not yet covered" }
+"TestForbiddenContract::test_wildcard_forbidding_source_module_still_detects_sibling_imports" = { state = "not yet covered" }
+"TestForbiddenContract::test_overlapping_modules_treated_as_packages_are_skipped" = { state = "not yet covered" }
+"TestForbiddenContract::test_overlapping_modules_not_treated_as_packages_are_still_checked" = { state = "not yet covered" }
+"TestForbiddenContract::test_ignore_imports_with_wildcards" = { state = "not yet covered" }
+"TestForbiddenContract::test_ignore_imports_with_recursive_wildcards" = { state = "not yet covered" }
+"TestForbiddenContract::test_allow_indirect_imports" = { state = "not yet covered" }
+"TestForbiddenContract::test_ignore_imports_adds_warnings" = { state = "not yet covered" }
+"TestForbiddenContract::test_is_invalid_when_subpackages_of_external_packages_are_provided" = { state = "not yet covered" }
+"TestForbiddenContractForNamespacePackages::test_allows_forbidding_of_inter_portion_imports" = { state = "not yet covered" }
+test_render_broken_contract = { state = "not yet covered" }
+test_render_broken_contract_guidance = { state = "not yet covered" }
+"TestVerbosePrint::test_verbose" = { state = "not yet covered" }
+
+[import-linter."tests/unit/contracts/test_independence.py"]
+"TestIndependenceContract::test_when_modules_are_independent" = { state = "not yet covered" }
+"TestIndependenceContract::test_when_wildcard_modules_are_independent" = { state = "not yet covered" }
+"TestIndependenceContract::test_when_wildcard_modules_are_not_independent" = { state = "not yet covered" }
+"TestIndependenceContract::test_when_root_imports_root_directly" = { state = "not yet covered" }
+"TestIndependenceContract::test_when_root_imports_root_indirectly" = { state = "not yet covered" }
+"TestIndependenceContract::test_chains_via_other_independent_modules_are_not_included" = { state = "not yet covered" }
+"TestIndependenceContract::test_when_child_imports_child" = { state = "not yet covered" }
+"TestIndependenceContract::test_when_grandchild_imports_root" = { state = "not yet covered" }
+"TestIndependenceContract::test_extra_firsts_and_lasts" = { state = "not yet covered" }
+test_ignore_imports = { state = "not yet covered" }
+test_ignore_imports_adds_warnings = { state = "not yet covered" }
+test_render_broken_contract_guidance = { state = "not yet covered" }
+test_render_broken_contract = { state = "not yet covered" }
+test_missing_module = { state = "not yet covered" }
+test_ignore_imports_tolerates_duplicates = { state = "not yet covered" }
+test_namespace_packages = { state = "not yet covered" }
+
+[import-linter."tests/unit/contracts/test_layers.py"]
+test_layer_field = { state = "not yet covered" }
+test_layer_field_raises_error_if_both_independent_and_non_independent = { state = "not yet covered" }
+test_layer_field_rejects_duplicate_modules = { state = "not yet covered" }
+test_duplicate_modules_in_a_layer_are_invalid_contract_options = { state = "not yet covered" }
+test_duplicate_layers_are_invalid = { state = "not yet covered" }
+test_layer_field_rejects_contained_modules = { state = "not yet covered" }
+test_contained_modules_in_a_layer_are_invalid_contract_options = { state = "not yet covered" }
+test_nested_layers_are_invalid = { state = "not yet covered" }
+"TestLayerContractSingleContainers::test_no_illegal_imports_means_contract_is_kept" = { state = "not yet covered" }
+"TestLayerContractSingleContainers::test_illegal_child_imports_means_contract_is_broken" = { state = "not yet covered" }
+"TestLayerContractSingleContainers::test_illegal_grandchild_to_child_means_contract_is_broken" = { state = "not yet covered" }
+"TestLayerContractSiblingLayers::test_imports_between_sibling_modules" = { state = "not yet covered" }
+"TestLayerMultipleContainers::test_no_illegal_imports_means_contract_is_kept" = { state = "not yet covered" }
+"TestLayerMultipleContainers::test_imports_from_low_to_high_but_in_different_container_doesnt_break_contract" = { state = "not yet covered" }
+"TestLayerMultipleContainers::test_illegal_grandchild_imports_means_contract_is_broken" = { state = "not yet covered" }
+"TestLayerMultipleContainers::test_import_via_noncontainer_means_contract_is_broken" = { state = "not yet covered" }
+"TestLayerContractWildcardContainers::test_containers_can_use_wildcards" = { state = "not yet covered" }
+"TestLayerContractWildcardContainers::test_illegal_grandchild_imports_means_contract_is_broken" = { state = "not yet covered" }
+"TestLayerContractPopulatesMetadata::test_layer_contract_populates_metadata" = { state = "not yet covered" }
+"TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_firsts_one_indirect" = { state = "not yet covered" }
+"TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_firsts_two_indirects" = { state = "not yet covered" }
+"TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_lasts_one_indirect" = { state = "not yet covered" }
+"TestLayerContractPopulatesMetadata::test_layer_contract_populates_extra_lasts_two_indirects" = { state = "not yet covered" }
+"TestLayerContractPopulatesMetadata::test_layer_contract_populates_firsts_and_lasts_three_indirects" = { state = "not yet covered" }
+"TestLayerContractPopulatesMetadata::test_accepts_missing_line_numbers" = { state = "not yet covered" }
+"TestIgnoreImports::test_one_ignored_from_each_chain_means_contract_is_kept" = { state = "not yet covered" }
+"TestIgnoreImports::test_ignore_only_one_chain_should_fail_because_of_the_other" = { state = "not yet covered" }
+"TestIgnoreImports::test_multiple_ignore_from_same_chain_should_not_error" = { state = "not yet covered" }
+"TestIgnoreImports::test_ignore_from_nonexistent_importer_raises_missing_import" = { state = "not yet covered" }
+"TestIgnoreImports::test_ignore_from_nonexistent_imported_raises_missing_import" = { state = "not yet covered" }
+"TestIgnoreImports::test_ignore_imports_tolerates_duplicates" = { state = "not yet covered" }
+"TestIgnoreImports::test_ignore_imports_adds_warnings" = { state = "not yet covered" }
+test_optional_layers = { state = "not yet covered" }
+test_missing_containerless_layers_raise_value_error = { state = "not yet covered" }
+test_render_broken_contract_guidance = { state = "not yet covered" }
+test_render_broken_contract = { state = "not yet covered" }
+test_invalid_container = { state = "not yet covered" }
+test_invalid_container_multiple_packages = { state = "not yet covered" }
+"TestLayerContractNoContainer::test_no_illegal_imports_means_contract_is_kept" = { state = "not yet covered" }
+"TestLayerContractNoContainer::test_illegal_imports_means_contract_is_broken" = { state = "not yet covered" }
+"TestLayerContractNoContainer::test_no_illegal_imports_across_multiple_root_packages_means_contract_is_kept" = { state = "not yet covered" }
+"TestLayerContractNoContainer::test_illegal_imports_across_multiple_root_packages_means_contract_is_broken" = { state = "not yet covered" }
+"TestLayersContractForNamespacePackages::test_allows_namespace_containers" = { state = "not yet covered" }
+"TestExhaustiveContracts::test_requires_containers" = { state = "not yet covered" }
+"TestExhaustiveContracts::test_misspelled_option_is_invalid" = { state = "not yet covered" }
+"TestExhaustiveContracts::test_fails_for_single_missing_layer" = { state = "not yet covered" }
+"TestExhaustiveContracts::test_kept_for_ignored_single_missing_layer" = { state = "not yet covered" }
+"TestExhaustiveContracts::test_not_kept_for_multiple_missing_layers" = { state = "not yet covered" }
+"TestExhaustiveContracts::test_not_kept_for_multiple_missing_layers_some_ignored" = { state = "not yet covered" }
+"TestExhaustiveContracts::test_multiple_containers_valid_contract" = { state = "not yet covered" }
+"TestExhaustiveContracts::test_multiple_containers_optional_layers" = { state = "not yet covered" }
+"TestExhaustiveContracts::test_undeclared_modules_in_multiple_containers" = { state = "not yet covered" }
+
+[import-linter."tests/unit/contracts/test_private_modules.py"]
+"TestIsPrivateModule::test_is_private_module" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_legal_imports_of_private_module" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_illegal_imports_of_private_module" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_descendants_of_private_module_are_private_too" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_descendants_of_private_module_can_be_imported_from_parent" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_nested_private_module_is_private_to_its_own_parent" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_import_is_only_reported_once_when_several_private_modules_are_involved" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_public_modules_are_unrestricted" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_indirect_imports_are_not_considered" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_reports_line_numbers" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_packages_with_private_modules_limits_which_private_modules_are_checked" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_packages_with_private_modules_includes_descendants" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_packages_with_private_modules_checks_descendants_against_private_ancestors" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_private_packages_with_private_modules_are_invalid" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_non_private_packages_with_private_modules_are_valid" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_packages_with_private_modules_supports_wildcards" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_private_module_outside_packages_with_private_modules_is_not_checked" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_packages_with_private_modules_that_do_not_exist_raises" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_wildcards_matching_private_packages_raise" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_wildcards_matching_only_public_packages_are_valid" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_unmatched_wildcard_raises" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_ignore_imports" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_ignore_imports_with_wildcards" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_unmatched_ignore_imports_error_by_default" = { state = "not yet covered" }
+"TestPrivateModulesContractCheck::test_unmatched_ignore_imports_alerting" = { state = "not yet covered" }
+"TestDocumentedExamples::test_how_privacy_works" = { state = "not yet covered" }
+"TestDocumentedExamples::test_limiting_which_modules_are_treated_as_private" = { state = "not yet covered" }
+"TestDocumentedExamples::test_sample_output" = { state = "not yet covered" }
+"TestPrivateModulesContractRender::test_render_broken_contract" = { state = "not yet covered" }
+"TestPrivateModulesContractRender::test_render_broken_contract_guidance" = { state = "not yet covered" }
+
+[import-linter."tests/unit/contracts/test_protected.py"]
+"TestProtectedContract::test_detects_illegal_imports_correctly_without_as_package" = { state = "not yet covered" }
+"TestProtectedContract::test_detects_illegal_imports_correctly_with_as_package" = { state = "not yet covered" }
+"TestProtectedContract::test_can_add_protected_modules_to_allowed_importers" = { state = "not yet covered" }
+"TestProtectedContract::test_detects_illegal_imports_if_target_uses_wildcards_but_not_as_packages" = { state = "not yet covered" }
+"TestProtectedContract::test_handle_duplicated_illegal_imports" = { state = "not yet covered" }
+"TestProtectedContract::test_protect_external_package" = { state = "not yet covered" }
+"TestProtectedContract::test_render_broken_contract_guidance" = { state = "not yet covered" }
+"TestProtectedContract::test_render_broken_contract_simple_with_package" = { state = "not yet covered" }
+"TestProtectedContract::test_render_broken_contract_full_with_package" = { state = "not yet covered" }
+
+[import-linter."tests/unit/domain/test_contract.py"]
+test_contract_validation = { state = "not yet covered" }
+test_contract_populated_with_default = { state = "not yet covered" }
+test_common_options_are_recognized = { state = "not yet covered" }
+test_options_for_inherited_fields_are_recognized = { state = "not yet covered" }
+test_inherited_fields_are_populated = { state = "not yet covered" }
+"TestContractRegistry::test_registry" = { state = "not yet covered" }
+
+[import-linter."tests/unit/domain/test_dotfile.py"]
+"TestDotGraph::test_render_empty_graph" = { state = "not yet covered" }
+"TestDotGraph::test_concentrate_false" = { state = "not yet covered" }
+"TestDotGraph::test_render_with_nodes_and_edges" = { state = "not yet covered" }
+"TestDotGraph::test_render_non_relative_uses_full_identifiers" = { state = "not yet covered" }
+"TestDotGraph::test_render_vee_arrowhead" = { state = "not yet covered" }
+"TestDotGraph::test_render_combined_style_and_arrowhead" = { state = "not yet covered" }
+
+[import-linter."tests/unit/domain/test_fields.py"]
+test_field_cannot_be_instantiated_with_default_and_required = { state = "not yet covered" }
+"BaseFieldTest::test_field" = { state = "not yet covered" }
+"TestIntegerField::test_field" = { state = "not yet covered" }
+"TestEnumFieldExtras::test_works_with_no_default_provided" = { state = "not yet covered" }
+"TestEnumFieldExtras::test_required_attribute_is_set_when_provided" = { state = "not yet covered" }
+"TestEnumFieldExtras::test_required_attribute_is_true_by_default" = { state = "not yet covered" }
+"TestEnumFieldExtras::test_validation_message_for_two_value_enum" = { state = "not yet covered" }
+"TestEnumFieldExtras::test_requires_string_members" = { state = "not yet covered" }
+
+[import-linter."tests/unit/domain/test_helpers.py"]
+"TestPopImports::test_succeeds" = { state = "not yet covered" }
+"TestPopImports::test_raises_missing_import_if_module_not_found" = { state = "not yet covered" }
+"TestPopImports::test_works_with_multiple_external_imports_from_same_module" = { state = "not yet covered" }
+"TestImportExpressionsToImports::test_succeeds" = { state = "not yet covered" }
+"TestImportExpressionsToImports::test_raises_missing_import" = { state = "not yet covered" }
+"TestResolveImportExpressions::test_succeeds" = { state = "not yet covered" }
+"TestResolveImportExpressions::test_detects_unresolved_expression" = { state = "not yet covered" }
+"TestPopImportExpressions::test_succeeds" = { state = "not yet covered" }
+"TestModuleExpressionToModules::test_expected_conversion" = { state = "not yet covered" }
+"TestModuleExpressionToModules::test_expected_conversion_with_as_package_option" = { state = "not yet covered" }
+test_add_imports = { state = "not yet covered" }
+
+[import-linter."tests/unit/domain/test_imports.py"]
+"TestModule::test_object_representation" = { state = "not yet covered" }
+"TestModule::test_equal_magic_method" = { state = "not yet covered" }
+"TestModule::test_parent" = { state = "not yet covered" }
+"TestModule::test_is_child_of" = { state = "not yet covered" }
+"TestModule::test_is_in_package" = { state = "not yet covered" }
+"TestDirectImport::test_object_representation" = { state = "not yet covered" }
+"TestDirectImport::test_string_object_representation" = { state = "not yet covered" }
+"TestModuleExpression::test_object_representation" = { state = "not yet covered" }
+"TestImportExpression::test_object_representation" = { state = "not yet covered" }
+"TestImportExpression::test_string_object_representation" = { state = "not yet covered" }
+"TestImportExpression::test_equality" = { state = "not yet covered" }
+"TestImportExpression::test_has_wildcard_expression" = { state = "not yet covered" }
+
+[import-linter."tests/unit/ui/test_server.py"]
+"TestIndex::test_returns_html_with_module_name" = { state = "not yet covered" }
+"TestGetGraph::test_passes_settings_through_to_generate_dot" = { state = "not yet covered" }
+"TestGetGraph::test_overview_route_passes_empty_module" = { state = "not yet covered" }
+"TestDeduplicate::test_removes_duplicates_preserving_order" = { state = "not yet covered" }
+
+=== $ git show fe94ab778cf8:./upstream/grimp/PIN.toml
+exit 0
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The pin of this copy. The files beside it are `LICENSE`, `AUTHORS.rst` and
+# `tests/` of the repository at the commit, less each file under `omitted`.
+repository = "https://github.com/python-grimp/grimp"
+tag = "v3.20"
+commit = "dde21ee26acde02132a70220699657d3c1f05f93"
+
+# Left out of the copy for its size: the import graph that the benchmarks
+# read. The commit holds it at this path, with these bytes and this SHA-256.
+[[omitted]]
+path = "tests/benchmarking/large_graph.json"
+bytes = 6851706
+sha256 = "fbd03c9f8fba0326244f22794183a7d4b78b104b7a7711b752f81f35845e9ec4"
+
+=== $ git show fe94ab778cf8:./upstream/import-linter/PIN.toml
+exit 0
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The pin of this copy. The files beside it are `LICENSE`, `docs/authors.md`
+# and `tests/` of the repository at the commit.
+repository = "https://github.com/import-linter/import-linter"
+tag = "v2.17"
+commit = "a07f6b72690f4d6d039ce7b7b77e1b994882ea4f"
+
+=== end

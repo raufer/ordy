@@ -39,6 +39,8 @@ pub(crate) struct Fake {
     unwritable: Vec<PathBuf>,
     /// Every file it was asked to write, with its text.
     written: Mutex<Vec<(PathBuf, String)>>,
+    /// Every file it was asked to remove.
+    removed: Mutex<Vec<PathBuf>>,
 }
 
 pub(crate) const MANIFEST: &str = "/r/tools/xtask/Cargo.toml";
@@ -77,6 +79,14 @@ pub(crate) const MAP: (&str, &str) = (
 /// The ledger of the upstream tests, which the upstream lint reads: on the
 /// clean machine it holds no row, and `upstream/` holds no copy.
 pub(crate) const LEDGER: (&str, &str) = ("/r/upstream/ledger.toml", "");
+
+/// The report that pytest writes of the Python member's suite: where
+/// `verify` reads it, and the text of one whose one case passed. The clean
+/// machine holds no Python member, and so no report.
+pub(crate) const PYTEST_REPORT: (&str, &str) = (
+    "/r/target/xtask/pytest/python.xml",
+    r#"<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1"><testcase classname="tests.test_one" name="test_one" file="tests/test_one.py" line="3" /></testsuite></testsuites>"#,
+);
 
 /// The instant at which the fake's clock stands still. `Instant` has no other
 /// constructor, and the value is never compared with the real time.
@@ -135,6 +145,7 @@ impl Fake {
             started: Mutex::new(Vec::new()),
             unwritable: Vec::new(),
             written: Mutex::new(Vec::new()),
+            removed: Mutex::new(Vec::new()),
         }
     }
 
@@ -226,6 +237,28 @@ impl Fake {
             },
         )
     }
+
+    /// The folder that each program whose command line holds `key` was
+    /// started in, in the order they were started.
+    pub(crate) fn folders(&self, key: &str) -> Vec<PathBuf> {
+        self.started.lock().map_or_else(
+            |_| Vec::new(),
+            |started| {
+                started
+                    .iter()
+                    .filter(|invocation| invocation.shown().contains(key))
+                    .map(|invocation| invocation.cwd.clone())
+                    .collect()
+            },
+        )
+    }
+
+    /// Whether it was asked to remove the file at `path`.
+    pub(crate) fn removed(&self, path: &str) -> bool {
+        self.removed
+            .lock()
+            .is_ok_and(|removed| removed.iter().any(|file| file == Path::new(path)))
+    }
 }
 
 impl System for Fake {
@@ -259,7 +292,10 @@ impl System for Fake {
             .ok_or_else(|| "No such file or directory".to_owned())
     }
 
-    fn remove(&self, _path: &Path) -> Result<(), String> {
+    fn remove(&self, path: &Path) -> Result<(), String> {
+        if let Ok(mut removed) = self.removed.lock() {
+            removed.push(path.to_path_buf());
+        }
         Ok(())
     }
 

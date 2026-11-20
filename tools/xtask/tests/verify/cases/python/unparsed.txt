@@ -1,0 +1,240 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A function whose parameters do not parse, `def broken(:`, is added at line 27 of
+# python/src/importa/version.py. Recorded from real runs, the clone's folder written
+# /r and cargo's target directory /r/target.
+=== changed
+M\0python/src/importa/version.py\0
+=== untracked
+
+=== verify: exit 1
+[import-linter] python/src/importa/version.py:27: The file does not parse, so import-linter read no contract. It stopped at: `def broken(:`. — fix: Correct the code at that line; the stages `ruff` and `pyright` say what is wrong with it.
+[invalid-syntax] python/src/importa/version.py:27: Expected `)`, found newline. — fix: Correct the code as the message says; `uv run ruff rule invalid-syntax` in `python` explains it.
+[invalid-syntax] python/src/importa/version.py:27: Expected a parameter or the end of the parameter list. — fix: Correct the code as the message says; `uv run ruff rule invalid-syntax` in `python` explains it.
+[pyright] python/src/importa/version.py:27: "(" was not closed. — fix: Correct the code as the message says; `uv run pyright` in `python` prints the whole of it.
+[pyright] python/src/importa/version.py:27: Expected parameter name. — fix: Correct the code as the message says; `uv run pyright` in `python` prints the whole of it.
+[pyright] python/src/importa/version.py:27: Position-only parameter separator not allowed as first parameter. — fix: Correct the code as the message says; `uv run pyright` in `python` prints the whole of it.
+[ruff-format] python/src/importa/version.py:27: The file does not parse: Expected a parameter or the end of the parameter list. — fix: Correct the code at that line as the message says; `uv run ruff format --diff` in `python` prints the whole of it.
+[pyright] python/src/importa/version.py:28: Expected expression. — fix: Correct the code as the message says; `uv run pyright` in `python` prints the whole of it.
+[pyright] python/src/importa/version.py:29: Expected ":". — fix: Correct the code as the message says; `uv run pyright` in `python` prints the whole of it.
+[pyright] python/src/importa/version.py:29: Expected expression. — fix: Correct the code as the message says; `uv run pyright` in `python` prints the whole of it.
+[pyright] python/src/importa/version.py:29: Statements must be separated by newlines or semicolons. — fix: Correct the code as the message says; `uv run pyright` in `python` prints the whole of it.
+[pytest] python/tests/test_version.py:8: The tests of `tests.test_version` could not be collected: collection failure. — fix: Run `uv run pytest 'tests/test_version.py'` in `python` to read its output, and correct the test or the code.
+=== uv run --locked ruff format --diff --config pyproject.toml --cache-dir /r/target/xtask/ruff: exit 2
+=== stderr
+error: Failed to parse src/importa/version.py:27:12: Expected a parameter or the end of the parameter list
+3 files already formatted
+=== uv run --locked ruff check --config pyproject.toml --cache-dir /r/target/xtask/ruff --output-format json: exit 1
+[
+  {
+    "cell": null,
+    "code": "invalid-syntax",
+    "end_location": {
+      "column": 13,
+      "row": 27
+    },
+    "filename": "/r/python/src/importa/version.py",
+    "fix": null,
+    "location": {
+      "column": 12,
+      "row": 27
+    },
+    "message": "Expected a parameter or the end of the parameter list",
+    "name": "invalid-syntax",
+    "noqa_row": null,
+    "severity": "error",
+    "url": null
+  },
+  {
+    "cell": null,
+    "code": "invalid-syntax",
+    "end_location": {
+      "column": 1,
+      "row": 28
+    },
+    "filename": "/r/python/src/importa/version.py",
+    "fix": null,
+    "location": {
+      "column": 13,
+      "row": 27
+    },
+    "message": "Expected `)`, found newline",
+    "name": "invalid-syntax",
+    "noqa_row": null,
+    "severity": "error",
+    "url": null
+  }
+]
+=== uv run --locked pyright --project pyproject.toml --outputjson: exit 1
+{
+    "version": "1.1.414",
+    "time": "1795193099107",
+    "generalDiagnostics": [
+        {
+            "file": "/r/python/src/importa/version.py",
+            "severity": "error",
+            "message": "\"(\" was not closed",
+            "range": {
+                "start": {
+                    "line": 26,
+                    "character": 10
+                },
+                "end": {
+                    "line": 26,
+                    "character": 11
+                }
+            }
+        },
+        {
+            "file": "/r/python/src/importa/version.py",
+            "severity": "error",
+            "message": "Expected parameter name",
+            "range": {
+                "start": {
+                    "line": 26,
+                    "character": 11
+                },
+                "end": {
+                    "line": 26,
+                    "character": 12
+                }
+            }
+        },
+        {
+            "file": "/r/python/src/importa/version.py",
+            "severity": "error",
+            "message": "Position-only parameter separator not allowed as first parameter",
+            "range": {
+                "start": {
+                    "line": 26,
+                    "character": 11
+                },
+                "end": {
+                    "line": 27,
+                    "character": 10
+                }
+            }
+        },
+        {
+            "file": "/r/python/src/importa/version.py",
+            "severity": "error",
+            "message": "Expected expression",
+            "range": {
+                "start": {
+                    "line": 27,
+                    "character": 4
+                },
+                "end": {
+                    "line": 27,
+                    "character": 10
+                }
+            }
+        },
+        {
+            "file": "/r/python/src/importa/version.py",
+            "severity": "error",
+            "message": "Expected \":\"",
+            "range": {
+                "start": {
+                    "line": 28,
+                    "character": 0
+                },
+                "end": {
+                    "line": 28,
+                    "character": 0
+                }
+            }
+        },
+        {
+            "file": "/r/python/src/importa/version.py",
+            "severity": "error",
+            "message": "Expected expression",
+            "range": {
+                "start": {
+                    "line": 28,
+                    "character": 0
+                },
+                "end": {
+                    "line": 28,
+                    "character": 0
+                }
+            }
+        },
+        {
+            "file": "/r/python/src/importa/version.py",
+            "severity": "error",
+            "message": "Statements must be separated by newlines or semicolons",
+            "range": {
+                "start": {
+                    "line": 28,
+                    "character": 0
+                },
+                "end": {
+                    "line": 28,
+                    "character": 0
+                }
+            }
+        }
+    ],
+    "summary": {
+        "filesAnalyzed": 3,
+        "errorCount": 7,
+        "warningCount": 0,
+        "informationCount": 0,
+        "timeInSec": 0.539
+    }
+}
+
+=== uv run --locked lint-imports pyproject.toml --no-cache --no-logo: exit 1
+Syntax error in /r/python/src/importa/version.py, line 27: def broken(:
+=== uv run --locked pytest -q -p no:cacheprovider -o junit_family=xunit1 --junitxml /r/target/xtask/pytest/python.xml -c pyproject.toml --rootdir . tests/test_version.py: exit 2
+
+==================================== ERRORS ====================================
+____________________ ERROR collecting tests/test_version.py ____________________
+/r/target/xtask/venv/python/lib/python3.15/site-packages/_pytest/python.py:528: in importtestmodule
+    mod = import_path(
+/r/target/xtask/venv/python/lib/python3.15/site-packages/_pytest/pathlib.py:616: in import_path
+    mod = _import_module_using_spec(module_name, path, insert_modules=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/r/target/xtask/venv/python/lib/python3.15/site-packages/_pytest/pathlib.py:759: in _import_module_using_spec
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/r/target/xtask/venv/python/lib/python3.15/site-packages/_pytest/assertion/rewrite.py:185: in exec_module
+    exec(co, module.__dict__)
+tests/test_version.py:8: in <module>
+    import importa
+src/importa/__init__.py:6: in <module>
+    from importa.version import VERSION
+E     File "/r/python/src/importa/version.py", line 27
+E       def broken(:
+E                  ^
+E   SyntaxError: invalid syntax
+=========================== short test summary info ============================
+ERROR tests/test_version.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.19s
+=== report
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="0" skipped="0" tests="1" time="0.184"><testcase classname="" name="tests.test_version" file="tests/test_version.py" time="0.000"><error message="collection failure">/r/target/xtask/venv/python/lib/python3.15/site-packages/_pytest/python.py:528: in importtestmodule
+    mod = import_path(
+/r/target/xtask/venv/python/lib/python3.15/site-packages/_pytest/pathlib.py:616: in import_path
+    mod = _import_module_using_spec(module_name, path, insert_modules=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/r/target/xtask/venv/python/lib/python3.15/site-packages/_pytest/pathlib.py:759: in _import_module_using_spec
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/r/target/xtask/venv/python/lib/python3.15/site-packages/_pytest/assertion/rewrite.py:185: in exec_module
+    exec(co, module.__dict__)
+tests/test_version.py:8: in &lt;module&gt;
+    import importa
+src/importa/__init__.py:6: in &lt;module&gt;
+    from importa.version import VERSION
+E     File "/r/python/src/importa/version.py", line 27
+E       def broken(:
+E                  ^
+E   SyntaxError: invalid syntax</error></testcase></testsuite></testsuites>
+=== file python/AGENTS.md
+=== file python/pyproject.toml
+=== file python/src/importa/__init__.py
+=== file python/src/importa/py.typed
+=== file python/src/importa/version.py
+=== file python/tests/test_version.py
+=== file python/uv.lock

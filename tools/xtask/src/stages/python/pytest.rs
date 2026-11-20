@@ -1,0 +1,319 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The member's tests, run by pytest, read back from the `JUnit` report
+//! that pytest writes under the target directory.
+//!
+//! The run is asked for the test files that the change chooses
+//! ([`selection`]), or for every test. Whatever it is asked for, it must
+//! run it: the count that pytest's last line gives of what ran is held
+//! against the count of what it collected, so that a test skipped,
+//! deselected or expected to fail fails the stage; a run that prints no such
+//! line cannot be counted, and is a failed tool. A file that pytest never
+//! collected is none of those, so each test file the run was asked for must
+//! also hold a case of the report ([`held`]).
+//!
+//! pytest is given the member's `pyproject.toml` as its configuration and
+//! the member's folder as its root, and is started without the variables of
+//! [`UNSET`] and of [`rewrite::VARIABLES`], so that no other file and no
+//! variable of the caller's chooses what it runs.
+
+use std::path::Path;
+
+use crate::context::Context;
+use crate::finding::{Finding, Outcome, ToolFailure};
+use crate::junit::Failed;
+use crate::rewrite;
+use crate::stage::{Decision, Kind, Stage};
+use crate::stages::python::selection::{self, Chosen};
+use crate::stages::python::{
+    MEMBER, PROJECT, Said, decision, held, judged, others, starter, uv_run, without_member,
+};
+use crate::stages::{Tool, at_file};
+use crate::system::{Invocation, Output, System};
+
+/// The stage's name, and the id of its findings.
+pub const NAME: &str = "pytest";
+
+/// pytest's exit code when it collected no test.
+const NO_TESTS: i32 = 5;
+
+/// The variables that would add options or plugins to every run of pytest,
+/// which the stage starts it without.
+pub const UNSET: [&str; 2] = ["PYTEST_ADDOPTS", "PYTEST_PLUGINS"];
+
+/// The member's tests.
+#[derive(Debug, Default)]
+pub struct Pytest {
+    /// What the run was asked for and why, once it has run.
+    said: Said,
+}
+
+impl Stage for Pytest {
+    fn name(&self) -> &'static str {
+        NAME
+    }
+
+    fn kind(&self) -> Kind {
+        Kind::Test
+    }
+
+    fn decide(&self, context: &Context) -> Decision {
+        decision(context)
+    }
+
+    fn detail(&self, _context: &Context) -> Option<String> {
+        self.said.said()
+    }
+
+    fn run(&self, context: &Context, system: &dyn System) -> Outcome {
+        if let Some(outcome) = without_member(context, system, &self.said) {
+            return outcome;
+        }
+        let report = context.scratch("pytest").join(format!("{MEMBER}.xml"));
+        if let Err(why) = system.remove(&report) {
+            let message = format!(
+                "The old report `{}` cannot be removed: {why}",
+                report.display()
+            );
+            return Outcome::failed(ToolFailure::new(
+                NAME,
+                &message,
+                "Remove the file by hand, and run `cargo xtask verify` again.",
+            ));
+        }
+        let held = held::files(context, system);
+        let chosen = selection::chosen(&context.change, &held);
+        self.said.say(&chosen.said());
+        // Asked for every test, pytest is given no file and reads the
+        // project's `testpaths`; every test file the member holds is owed.
+        let (asked, files) = match chosen {
+            Chosen::Every(_) => (held.clone(), Vec::new()),
+            Chosen::Files(files) => (files.clone(), files),
+        };
+        let invocation = invocation(context, &report, &files);
+        let output = match starter(context).launch(system, &invocation) {
+            Ok(output) => output,
+            Err(failed) => return failed,
+        };
+        let mut outcome = Outcome::found(others(context, system, NAME));
+        outcome.absorb(read_back(system, &report, &output, &asked));
+        if output.succeeded() {
+            return outcome;
+        }
+        let mut findings = outcome.findings;
+        if output.code == Some(NO_TESTS) {
+            findings.push(none_collected());
+        }
+        // With no report, uv or pytest stopped before any test ran: a tool's
+        // failure, judged below.
+        match Tool::new(NAME, "").cases(system, &report) {
+            Ok(cases) => findings.extend(cases.iter().map(|case| finding(case, &held))),
+            Err(failure) => outcome.failures.push(failure),
+        }
+        let mut judged = judged(NAME, &invocation, &output, findings);
+        judged.failures.extend(outcome.failures);
+        judged
+    }
+}
+
+/// Returns the command that runs the suite, its report written to `report`:
+/// the test files of `files`, or every test when it names none.
+fn invocation(context: &Context, report: &Path, files: &[String]) -> Invocation {
+    let report = report.to_string_lossy();
+    let mut args = vec![
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "-o",
+        "junit_family=xunit1",
+        "--junitxml",
+        &report,
+        "-c",
+        PROJECT,
+        "--rootdir",
+        ".",
+    ];
+    args.extend(files.iter().map(String::as_str));
+    let invocation = rewrite::without(uv_run(context, &args));
+    UNSET
+        .iter()
+        .fold(invocation, |invocation, name| invocation.without_env(name))
+}
+
+/// Returns what the stage finds beside the failed tests of a run: a test
+/// that the run left out by pytest's own count, a test file of `asked`
+/// with no case in the report, and a passing run that cannot be counted.
+fn read_back(system: &dyn System, report: &Path, output: &Output, asked: &[String]) -> Outcome {
+    let unknown = |what: &str| {
+        ToolFailure::new(
+            NAME,
+            &format!("`uv run pytest` {what}, so what the member's suite ran is unknown."),
+            &format!(
+                "Run `uv run pytest -q` in `{MEMBER}`, and remove what keeps it from printing its last line of counts and from writing its report."
+            ),
+        )
+    };
+    let mut outcome = Outcome::default();
+    let counted = counts(&output.stdout);
+    outcome.findings.extend(counted.and_then(left_out));
+    if counted.is_none() && output.succeeded() {
+        outcome.failures.push(unknown("printed no line of counts"));
+    }
+    match system.read(report) {
+        Ok(xml) => match held::unrun(asked, &xml) {
+            Ok(unrun) => outcome.findings.extend(unrun),
+            Err(why) => outcome.failures.push(ToolFailure::new(
+                NAME,
+                &format!("The report `{}` cannot be read: {why}", report.display()),
+                &format!(
+                    "Read `{}` by hand, and run `cargo xtask verify` again.",
+                    report.display()
+                ),
+            )),
+        },
+        Err(_) if output.succeeded() => outcome.failures.push(unknown("wrote no report")),
+        Err(_) => {}
+    }
+    outcome
+}
+
+/// The finding for a run that collected no test.
+fn none_collected() -> Finding {
+    at_file(
+        NAME,
+        &format!("{MEMBER}/{PROJECT}"),
+        "The member's suite collected no test.",
+        &format!(
+            "Run `uv run pytest -q` in `{MEMBER}`, and restore the tests that it no longer collects."
+        ),
+    )
+}
+
+/// What pytest's last line of counts says of a run: how many tests it
+/// collected, and how many of them it left out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counts {
+    /// Every test the run collected: what ran, and what it left out.
+    pub held: u64,
+    /// The tests it skipped.
+    pub skipped: u64,
+    /// The tests it deselected.
+    pub deselected: u64,
+    /// The tests it held as expected to fail, whether they failed or passed:
+    /// neither result is one that a failure would change.
+    pub expected: u64,
+}
+
+/// Returns the counts of pytest's last line of counts, such as `1 failed,
+/// 451 passed, 1 skipped, 2 deselected in 3.21s`; `None` when it printed no
+/// such line.
+#[must_use]
+pub fn counts(stdout: &str) -> Option<Counts> {
+    stdout.lines().rev().find_map(|line| {
+        let line = line.trim().trim_matches('=').trim();
+        let (said, took) = line.rsplit_once(" in ")?;
+        if !took.starts_with(|first: char| first.is_ascii_digit()) {
+            return None;
+        }
+        let mut counted = Counts::default();
+        if said == "no tests ran" {
+            return Some(counted);
+        }
+        for part in said.split(", ") {
+            let (number, word) = part.split_once(' ')?;
+            let number: u64 = number.parse().ok()?;
+            match word {
+                "skipped" => counted.skipped += number,
+                "deselected" => counted.deselected += number,
+                "xfailed" | "xpassed" => counted.expected += number,
+                "passed" | "failed" | "error" | "errors" => {}
+                "warning" | "warnings" => continue,
+                _ => return None,
+            }
+            counted.held += number;
+        }
+        Some(counted)
+    })
+}
+
+/// Returns the finding for a run that left a test out, at the member's
+/// `pyproject.toml`; `None` when every test it collected ran.
+#[must_use]
+pub fn left_out(counted: Counts) -> Option<Finding> {
+    let left = counted.skipped + counted.deselected + counted.expected;
+    (left > 0).then(|| {
+        at_file(
+            NAME,
+            &format!("{MEMBER}/{PROJECT}"),
+            &format!(
+                "The member's suite ran {} of the {} test(s) it collected: {} skipped, {} deselected and {} expected to fail",
+                counted.held - left,
+                counted.held,
+                counted.skipped,
+                counted.deselected,
+                counted.expected
+            ),
+            &format!(
+                "Run `uv run pytest -q -rsxX` in `{MEMBER}` to read which tests it leaves out, and let each run; a test that must go is removed"
+            ),
+        )
+    })
+}
+
+/// Returns the finding for one failed test: at the line of its test file
+/// where it failed, else at the file's first line, else at the member's
+/// `pyproject.toml`. The file is the one of `held` that the case's class
+/// names: `tests.test_a` is `tests/test_a.py`, and a class inside it adds
+/// its own name. A file that pytest could not collect is a case with no
+/// class, named for the file.
+#[must_use]
+pub fn finding(case: &Failed, held: &[String]) -> Finding {
+    let uncollected = case.class.is_empty();
+    let named = if uncollected { &case.name } else { &case.class };
+    let file = held
+        .iter()
+        .filter(|file| {
+            let module = file.trim_end_matches(".py").replace('/', ".");
+            *named == module || named.starts_with(&format!("{module}."))
+        })
+        .max_by_key(|file| file.len());
+    let raised = file.and_then(|file| {
+        case.text.lines().rev().find_map(|line| {
+            line.strip_prefix(file.as_str())?
+                .strip_prefix(':')?
+                .split_once(':')?
+                .0
+                .parse::<u32>()
+                .ok()
+        })
+    });
+    let path = file.map_or_else(
+        || format!("{MEMBER}/{PROJECT}"),
+        |file| format!("{MEMBER}/{file}"),
+    );
+    let said = case.message.lines().next().map_or("", str::trim);
+    let what = if uncollected {
+        format!("The tests of `{}` could not be collected", case.name)
+    } else {
+        format!("The test `{}` failed", case.name)
+    };
+    let message = if said.is_empty() {
+        format!("{what}.")
+    } else {
+        format!("{what}: {said}")
+    };
+    let target = match file {
+        Some(file) if uncollected => file.clone(),
+        Some(file) => format!("{file}::{}", case.name),
+        None => case.name.clone(),
+    };
+    Finding::new(
+        NAME,
+        &path,
+        raised.unwrap_or(1),
+        &message,
+        &format!(
+            "Run `uv run pytest '{target}'` in `{MEMBER}` to read its output, and correct the test or the code."
+        ),
+    )
+}

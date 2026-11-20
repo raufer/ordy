@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# `numbers` gives a patch number one too high, which tests/test_version.py finds;
+# a second test file, tests/test_other.py, holds one test that passes; and a
+# python/tests/conftest.py names test_version.py in `collect_ignore`. By hand,
+# `uv run pytest -q` said:
+# 1 passed in 0.00s exit 0 
+# Recorded from real runs, the clone's folder written /r and cargo's target
+# directory /r/target.
+=== changed
+M\0python/src/importa/version.py\0
+=== untracked
+python/tests/conftest.py\0python/tests/test_other.py\0
+=== verify: exit 1
+[pytest] python/tests/test_version.py:1: The member holds the test file `tests/test_version.py`, and the run ran no test of it. — fix: Run `uv run pytest tests/test_version.py` in `python` to read what keeps it out, and let its tests run; a test file belongs under `tests/`.
+=== uv run --locked ruff format --diff --config pyproject.toml --cache-dir /r/target/xtask/ruff: exit 0
+=== stderr
+6 files already formatted
+=== uv run --locked ruff check --config pyproject.toml --cache-dir /r/target/xtask/ruff --output-format json: exit 0
+[]
+=== uv run --locked pyright --project pyproject.toml --outputjson: exit 0
+{
+    "version": "1.1.414",
+    "time": "1795192416352",
+    "generalDiagnostics": [],
+    "summary": {
+        "filesAnalyzed": 5,
+        "errorCount": 0,
+        "warningCount": 0,
+        "informationCount": 0,
+        "timeInSec": 0.975
+    }
+}
+
+=== uv run --locked lint-imports pyproject.toml --no-cache --no-logo: exit 0
+
+---------
+Contracts
+---------
+
+Analyzed 2 files, 1 dependencies.
+---------------------------------
+
+A module of the package imports only the modules below it KEPT
+
+Contracts: 1 kept, 0 broken.
+=== uv run --locked pytest -q -p no:cacheprovider -o junit_family=xunit1 --junitxml /r/target/xtask/pytest/python.xml -c pyproject.toml --rootdir .: exit 0
+.                                                                        [100%]
+============================== slowest durations ===============================
+
+(3 durations < 2s hidden.)
+1 passed in 0.01s
+=== report
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="0.081"><testcase classname="tests.test_other" name="test_a_text_is_as_long_as_its_letters" file="tests/test_other.py" line="4" time="0.000" /></testsuite></testsuites>
+=== file python/AGENTS.md
+=== file python/pyproject.toml
+=== file python/src/importa/__init__.py
+=== file python/src/importa/py.typed
+=== file python/src/importa/version.py
+=== file python/tests/conftest.py
+=== file python/tests/test_other.py
+=== file python/tests/test_version.py
+=== file python/uv.lock

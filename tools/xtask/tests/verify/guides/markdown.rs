@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The recorded cases of what a hub's Markdown is read as: a line that only
 //! looks like a fence, a link of each form, a heading of each form, raw
-//! HTML, and a hub with no header.
+//! HTML, and a hub with no header; and, on the fake tree, hubs whose lines
+//! end `\r\n`.
 
 use super::recorded::{replayed, said};
+use crate::fake::{Fake, HUBS, run};
 
 /// GUIDE-001: a line that only looks like a fence, and a fence that holds a line of the other kind, hide nothing after them.
 ///
@@ -28,12 +30,12 @@ fn guide_001_a_line_that_only_looks_like_a_fence_hides_no_link_after_it() {
     );
 }
 
-/// GUIDE-001: a link by reference, with a title, in angle brackets or after a stray backtick is read like any other.
+/// GUIDE-001: a link by reference, with a title, in angle brackets or after a stray backtick is read like any other, and so is a definition that no link uses.
 ///
-/// Scenario: the same stand-in, where lines 5 to 8 of the hub of `cli` each link a page that does not exist: by a reference that line 10 defines, with a title, in angle brackets, and after a stray backtick.
+/// Scenario: the same stand-in, where lines 5 to 8 of the hub of `cli` each link a page that does not exist: by a reference that line 10 defines, with a title, in angle brackets, and after a stray backtick; line 11 defines a reference that nothing uses, to a fifth such page.
 ///
 /// Expected behavior:
-/// - one finding at each of the four lines;
+/// - one finding at each of the four lines, and one at line 11, the definition that nothing uses; the definition that a link uses gives none of its own;
 /// - each names the destination alone: what the reference defines, and neither the title nor the angle brackets.
 #[test]
 fn guide_001_a_link_of_any_form_is_read() {
@@ -46,6 +48,7 @@ fn guide_001_a_link_of_any_form_is_read() {
             "[GUIDE-001] crates/faces/cli/AGENTS.md:6",
             "[GUIDE-001] crates/faces/cli/AGENTS.md:7",
             "[GUIDE-001] crates/faces/cli/AGENTS.md:8",
+            "[GUIDE-001] crates/faces/cli/AGENTS.md:11",
         ]
     );
     for (line, page) in [
@@ -53,6 +56,7 @@ fn guide_001_a_link_of_any_form_is_read() {
         (6, "gone-two.md"),
         (7, "gone-three.md"),
         (8, "gone-four.md"),
+        (11, "gone-five.md"),
     ] {
         assert_eq!(
             said(
@@ -149,4 +153,22 @@ fn guide_003_a_hub_with_no_header_is_a_finding() {
         said(&lines, "[GUIDE-003] crates/hosts/importa/AGENTS.md:1"),
         "The hub does not open with its header, the one sentence that says what the part is: its first line is blank, a heading, or no line of text."
     );
+}
+
+/// GUIDE-003: hubs whose lines end `\r\n` give nothing, as the same hubs do with `\n`.
+///
+/// Scenario: the fake tree, where each hub, the root's and the one of `tools` with their generated maps among them, and the tool's first doc line are written with `\r\n` at the end of every line; `verify --fast` runs outside git, where every hub is judged.
+///
+/// Expected behavior:
+/// - the run prints nothing: no marker counts twice, and each generated line is current.
+#[test]
+fn guide_003_hubs_whose_lines_end_with_a_carriage_return_give_nothing() {
+    let mut fake = Fake::clean();
+    for (path, text) in HUBS {
+        fake = fake.with_file(path, &text.replace('\n', "\r\n"));
+    }
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(run.out, Vec::<String>::new());
 }

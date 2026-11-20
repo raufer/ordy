@@ -379,6 +379,22 @@ fn a_hub_s_map_is_generated_placed_closed_and_current() {
     );
 }
 
+/// A hub whose lines end `\r\n` is judged as the hub it is.
+///
+/// Scenario: the clean tree, where each of the six hubs, three of them with a generated map, is written with `\r\n` at the end of every line.
+///
+/// Expected behavior:
+/// - nothing is found: each marker is one marker, each map is current, and each first line is its part's own.
+#[test]
+fn a_hub_whose_lines_end_with_a_carriage_return_is_judged_as_the_hub_it_is() {
+    let mut tree = super::clean();
+    for text in tree.hubs.values_mut() {
+        *text = text.replace('\n', "\r\n");
+    }
+
+    assert_eq!(printed(&tree), Vec::<String>::new());
+}
+
 /// A hub outside the scope of the run is not judged, and neither is a missing one.
 ///
 /// Scenario: the clean tree loses the program's hub and the tool's hub loses `## Language`; the run judges the hubs above a path of `crates/hosts/importa` alone.

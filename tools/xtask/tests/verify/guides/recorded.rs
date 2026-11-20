@@ -72,10 +72,10 @@ pub(super) fn said(lines: &[String], head: &str) -> String {
 
 /// A stand-in whose hubs stand in their form, one of them edited by hand inside its allowance, gives nothing.
 ///
-/// Scenario: a stand-in workspace of the program, its face and the published language, each owed hub as `cargo xtask gen` wrote it; the hub of `cli` gained a rule by hand, which names a lint id, a link, two paths and a code name of the tool, and two examples of a place: a path with `#L1` after it, and a path with `...` for the folders left out.
+/// Scenario: a stand-in workspace of the program, its face and the published language, each owed hub as `cargo xtask gen` wrote it; the hub of `cli` gained a rule by hand, which names a lint id, a link, two paths and a code name of the tool, and two examples of a place: a path with `#L1` after it, and a path with `...` for the folders left out; and a second rule, which links the map with a query after its path, beside a definition that no link uses, which leads to the map too.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits clean, as the real run did: each of the five names resolves, and neither example is taken for a path.
+/// - the run prints nothing and exits clean, as the real run did: each of the five names resolves, neither example is taken for a path, the query is no part of the link's path, and the definition leads somewhere.
 #[test]
 fn a_stand_in_whose_hubs_stand_in_their_form_gives_nothing() {
     let (heads, _) = replayed(include_str!("../cases/guides/control.txt"));
@@ -344,22 +344,36 @@ fn guide_001_a_path_that_does_not_exist_is_a_finding() {
     );
 }
 
-/// GUIDE-001: a lint id that the tool's table of lints does not hold is a finding, and a word of no family of the table is no lint id.
+/// GUIDE-001: a lint id that the tool's table of lints does not hold is a finding, however its source is split and whether or not the table holds an id of its family; a word of no family of the fixed list is no lint id.
 ///
-/// Scenario: the same stand-in, where line 5 of the hub of `cli` names `MAP-099`, an id of the map's family that the table does not hold, and `PEP-484`, whose family is none of the table's.
+/// Scenario: the same stand-in, where the hub of `cli` names at line 5 `MAP-099`, an id of the map's family that the table does not hold, and `PEP-484`, whose family is none of the list; at line 6 `GUIDE-998`, with its hyphen escaped; and at line 7 `CHANGE-999`, of a family of the list of which the table holds no id, and `ZZZ-001`, of no family.
 ///
 /// Expected behavior:
-/// - one finding at line 5, which names `MAP-099` and the table's file;
-/// - `PEP-484` gives nothing.
+/// - one finding at each of the three lines, which names the id as it renders and the table's file;
+/// - `PEP-484` and `ZZZ-001` give nothing.
 #[test]
 fn guide_001_a_lint_id_that_the_table_does_not_hold_is_a_finding() {
     let (heads, lines) = replayed(include_str!("../cases/guides/lint.txt"));
 
-    assert_eq!(heads, ["[GUIDE-001] crates/faces/cli/AGENTS.md:5"]);
     assert_eq!(
-        said(&lines, "[GUIDE-001] crates/faces/cli/AGENTS.md:5"),
-        "`MAP-099` names no lint: the table of the lints that the tool holds, `tools/xtask/src/stages/guides/lints.rs`, has no such id."
+        heads,
+        [
+            "[GUIDE-001] crates/faces/cli/AGENTS.md:5",
+            "[GUIDE-001] crates/faces/cli/AGENTS.md:6",
+            "[GUIDE-001] crates/faces/cli/AGENTS.md:7",
+        ]
     );
+    for (line, id) in [(5, "MAP-099"), (6, "GUIDE-998"), (7, "CHANGE-999")] {
+        assert_eq!(
+            said(
+                &lines,
+                &format!("[GUIDE-001] crates/faces/cli/AGENTS.md:{line}")
+            ),
+            format!(
+                "`{id}` names no lint: the table of the lints that the tool holds, `tools/xtask/src/stages/guides/lints.rs`, has no such id."
+            )
+        );
+    }
 }
 
 /// GUIDE-001: a code name that no source of its crate defines is a finding.

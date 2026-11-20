@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # A stand-in workspace of the program, its face and the published language, recorded from a real run:
 # what cargo printed in it, what `cargo xtask verify --fast` printed there, its manifests, its hubs, and each crate's source cut to its first doc line.
-# The hub of `cli` links four pages that do not exist: by reference, with a title, in angle brackets, and after a stray backtick.
+# The hub of `cli` links four pages that do not exist: by reference, with a title, in angle brackets, and after a stray backtick;
+# and it defines a reference that no link uses, to a fifth.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"pulldown-cmark","kind":null,"rename":null,"target":null},{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"pulldown-cmark","kind":null,"rename":null,"target":null},{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":"dev","rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [GUIDE-001] crates/faces/cli/AGENTS.md:5: The link `gone-one.md` leads to nothing: no file or folder is at `crates/faces/cli/gone-one.md`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone.
 [GUIDE-001] crates/faces/cli/AGENTS.md:6: The link `gone-two.md` leads to nothing: no file or folder is at `crates/faces/cli/gone-two.md`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone.
 [GUIDE-001] crates/faces/cli/AGENTS.md:7: The link `gone-three.md` leads to nothing: no file or folder is at `crates/faces/cli/gone-three.md`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone.
 [GUIDE-001] crates/faces/cli/AGENTS.md:8: The link `gone-four.md` leads to nothing: no file or folder is at `crates/faces/cli/gone-four.md`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone.
+[GUIDE-001] crates/faces/cli/AGENTS.md:11: The link `gone-five.md` leads to nothing: no file or folder is at `crates/faces/cli/gone-five.md`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone.
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row
@@ -201,6 +203,7 @@ A stand-in for `cli`.
 - a ` stray backtick, then [a link](gone-four.md)
 
 [page]: gone-one.md
+[spare]: gone-five.md
 === crates/formats/AGENTS.md
 A stand-in for `formats`.
 

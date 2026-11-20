@@ -3,10 +3,11 @@
 //! resolves, none leads outside the repository, and every hub is reached
 //! from the root hub by links.
 //!
-//! A link is any that Markdown reads, an image's too ([`markdown`]). It is
-//! resolved from its hub's folder, as a renderer does, or from the top when
-//! it opens with `/`; one with a scheme, or to an anchor of its own page, is
-//! not judged. A code span claims a path when it holds a `/` and its first
+//! A link is any that Markdown reads, an image's too, and a link definition
+//! that no link uses is judged like one ([`markdown`]). It is resolved from
+//! its hub's folder, as a renderer does, or from the top when it opens with
+//! `/`, without its anchor and its query; one with a scheme, or to an anchor
+//! of its own page, is not judged. A code span claims a path when it holds a `/` and its first
 //! part names a file or a folder at the top or beside the hub, or when it
 //! starts `./` or `../`; it is tried beside the hub, then from the top. A
 //! span that holds `#`, `...` or `…` is an example and claims none. A code
@@ -15,7 +16,8 @@
 //! or `importa_formats::Output`: its last name resolves when the crate's
 //! sources define an item of that name, wherever it is exported from. A lint
 //! id resolves when the tool's table of lints holds it ([`lints`]), and a
-//! word whose family the table does not hold is no lint id.
+//! word of no family of the fixed list there is no lint id. A hub is reached
+//! by a link that renders, and never by a definition that no link uses.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -70,7 +72,7 @@ pub fn findings(
         let path = hub_path(folder);
         let page = markdown::read(text);
         let exists = |at: &String| tree.exists(context, system, at);
-        for (line, target) in &page.links {
+        for (line, target) in page.links.iter().chain(&page.definitions) {
             let claim = link(folder, target);
             found.extend(unmet(&path, *line, Kind::Link, target, &claim, exists));
         }
@@ -251,9 +253,10 @@ fn defines(text: &str, item: &str) -> bool {
 }
 
 /// What a link of the hub in `folder` claims: the path from the top that
-/// its destination names, read from the top when it opens with `/`.
+/// its destination names, without its anchor and its query, read from the
+/// top when it opens with `/`.
 fn link(folder: &str, target: &str) -> Claim {
-    let file = target.split('#').next().unwrap_or_default();
+    let file = target.split(['#', '?']).next().unwrap_or_default();
     if file.is_empty() || target.contains("://") || target.starts_with("mailto:") {
         return Claim::Nothing;
     }

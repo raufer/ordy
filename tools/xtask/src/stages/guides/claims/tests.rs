@@ -60,12 +60,12 @@ fn an_item_is_defined_by_its_keyword_or_as_a_variant() {
 
 /// A path is read from the hub's folder, and a link from the top when it opens with `/`.
 ///
-/// Scenario: paths with `..`, with `.`, with a folder's `/` at the end, and two that climb above the top are each read from a hub's folder; then links with an anchor, to an anchor alone, with no destination, with a scheme, to a mail address, and one that opens with `/`.
+/// Scenario: paths with `..`, with `.`, with a folder's `/` at the end, and two that climb above the top are each read from a hub's folder; then links with an anchor, with a query, with a query and an anchor, to an anchor alone, to a query alone, with no destination, with a scheme, to a mail address, and one that opens with `/`.
 ///
 /// Expected behavior:
 /// - `..` climbs one folder, `.` stays, and a folder keeps its `/`;
 /// - a path that climbs above the top is none, and one that climbs to the top exactly is the top;
-/// - a link is its file, without its anchor; an anchor of the page itself, an empty destination, a link with a scheme and a mail address are not judged;
+/// - a link is its file, without its anchor and without its query; an anchor or a query of the page itself, an empty destination, a link with a scheme and a mail address are not judged;
 /// - a link that opens with `/` is read from the top, whatever the hub's folder.
 #[test]
 fn a_path_is_read_from_the_hub_s_folder_and_a_link_from_the_top_when_it_opens_with_a_slash() {
@@ -85,8 +85,16 @@ fn a_path_is_read_from_the_hub_s_folder_and_a_link_from_the_top_when_it_opens_wi
         link("docs", "spec/output.md#words"),
         paths(&["docs/spec/output.md"])
     );
+    for with_a_query in ["spec/output.md?plain=1", "spec/output.md?plain=1#L3"] {
+        assert_eq!(
+            link("docs", with_a_query),
+            paths(&["docs/spec/output.md"]),
+            "{with_a_query}"
+        );
+    }
     for unjudged in [
         "#words",
+        "?plain=1",
         "",
         "https://example.com/x",
         "mailto:the-maintainers",
@@ -128,23 +136,56 @@ fn a_link_or_a_path_that_climbs_above_the_top_is_a_finding_of_its_own() {
     );
 }
 
-/// A lint id resolves in the tool's table of lints, and a word whose family the table does not hold is no lint id.
+/// A lint id resolves in the tool's table of lints, whatever splits its source, and a word of no family of the fixed list is no lint id.
 ///
-/// Scenario: line 3 of a hub names `MAP-001` in its text and `GUIDE-003` in a code span, which the table holds; `GUIDE-999` in its text and `TEST-017` in a code span, of families of the table, which it does not hold; and `PEP-484`, `SHA-512` and `ECMA-404`, of no family of the table.
+/// Scenario: line 3 of a hub names `MAP-001` in its text and `GUIDE-003` in a code span, which the table holds; `GUIDE-999` in its text and `TEST-017` in a code span, of families of which the table holds other ids; and `PEP-484`, `SHA-512`, `ECMA-404` and `ZZZ-001`, of no family of the list. Line 5 names `CHANGE-999` and `WORD-999`, of families of the list of which the table holds no id. Line 7 names three ids that the table does not hold with their source split: by an escaped hyphen, by an entity, and by emphasis.
 ///
 /// Expected behavior:
 /// - the two ids that the table holds give nothing;
-/// - the two that it does not hold are one finding each at line 3, which names the id and the table's file;
-/// - the three words of no family give nothing.
+/// - the two of line 3 that it does not hold are one finding each, which names the id and the table's file;
+/// - the two of line 5 are one finding each: a lint id of the list is one before any lint of its family is in the table;
+/// - the three of line 7 are one finding each, each named as it renders;
+/// - the four words of no family give nothing.
 #[test]
 fn a_lint_id_resolves_in_the_table_and_a_word_of_no_family_is_no_lint_id() {
-    let hub = "The tool.\n\nHeld by MAP-001 and `GUIDE-003`, by GUIDE-999 and `TEST-017`, with PEP-484, SHA-512 and ECMA-404.\n";
+    let hub = "The tool.\n\nHeld by MAP-001 and `GUIDE-003`, by GUIDE-999 and `TEST-017`, with PEP-484, SHA-512, ECMA-404 and ZZZ-001.\n\nHeld by CHANGE-999 and WORD-999.\n\nHeld by GUIDE\\-998, GUIDE&#45;997 and **GUIDE**-996.\n";
+    let unheld = |line: u32, id: &str| {
+        format!(
+            "[GUIDE-001] AGENTS.md:{line}: `{id}` names no lint: the table of the lints that the tool holds, `tools/xtask/src/stages/guides/lints.rs`, has no such id. — fix: Name the lint that holds the rule, or remove the id and keep the rule."
+        )
+    };
 
     assert_eq!(
         found("", hub, &[]),
         [
-            "[GUIDE-001] AGENTS.md:3: `GUIDE-999` names no lint: the table of the lints that the tool holds, `tools/xtask/src/stages/guides/lints.rs`, has no such id. — fix: Name the lint that holds the rule, or remove the id and keep the rule.",
-            "[GUIDE-001] AGENTS.md:3: `TEST-017` names no lint: the table of the lints that the tool holds, `tools/xtask/src/stages/guides/lints.rs`, has no such id. — fix: Name the lint that holds the rule, or remove the id and keep the rule.",
+            unheld(3, "GUIDE-999"),
+            unheld(3, "TEST-017"),
+            unheld(5, "CHANGE-999"),
+            unheld(5, "WORD-999"),
+            unheld(7, "GUIDE-998"),
+            unheld(7, "GUIDE-997"),
+            unheld(7, "GUIDE-996"),
+        ]
+    );
+}
+
+/// A link definition that no link uses is judged like a link, at its own line.
+///
+/// Scenario: the hub of `docs` links a folder by the reference `kept`, which it defines; it defines three more that nothing uses: one to a page that does not exist, one that climbs above the top, and one to the folder, with a query.
+///
+/// Expected behavior:
+/// - the definition to no page is one finding at its line, 6, which names the destination and where it was sought;
+/// - the definition that climbs above the top is one finding at its line, 7;
+/// - the definition that a link uses, and the unused one that leads somewhere, give nothing.
+#[test]
+fn a_link_definition_that_no_link_uses_is_judged_like_a_link_at_its_own_line() {
+    let hub = "The pages.\n\n- [a][kept]\n\n[kept]: spec/\n[gone]: nope.md\n[above]: ../../x.md\n[spare]: spec/?plain=1\n";
+
+    assert_eq!(
+        found("docs", hub, &["docs", "docs/spec"]),
+        [
+            "[GUIDE-001] docs/AGENTS.md:6: The link `nope.md` leads to nothing: no file or folder is at `docs/nope.md`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone.",
+            "[GUIDE-001] docs/AGENTS.md:7: The link `../../x.md` climbs above the repository's top, and a hub names nothing outside the repository. — fix: Name a file or a folder of the repository, or remove the line.",
         ]
     );
 }
@@ -242,10 +283,10 @@ fn a_span_names_code_when_it_opens_with_a_crate_of_the_workspace() {
 
 /// The hubs that no chain of links from the root reaches are found, and a tree with no root hub has none to reach from.
 ///
-/// Scenario: the root links `crates`, which links `crates/faces` by a relative link and the root back; the root links `upstream` by a reference; `tools` is linked by a code span alone, `docs` by a link inside fenced code, and `tools/xtask` by `tools`. Then the root hub is taken away.
+/// Scenario: the root links `crates`, which links `crates/faces` by a relative link and the root back; the root links `upstream` by a reference; `tools` is linked by a code span alone, `docs` by a link inside fenced code, `python` by a definition that no link uses, and `tools/xtask` by `tools`. Then the root hub is taken away.
 ///
 /// Expected behavior:
-/// - `docs`, `tools` and `tools/xtask` are not reached: a code span and fenced code are no link, and a hub reached only from an unreached hub is unreached;
+/// - `docs`, `python`, `tools` and `tools/xtask` are not reached: a code span, fenced code and a definition that no link uses are no link, and a hub reached only from an unreached hub is unreached;
 /// - `upstream` is reached: a link by reference is a link;
 /// - with no root hub, nothing is reported here.
 #[test]
@@ -254,7 +295,7 @@ fn the_hubs_that_no_chain_of_links_from_the_root_reaches_are_found() {
     for (folder, text) in [
         (
             "",
-            "Root.\n\n- [`crates/`](crates/AGENTS.md)\n- `tools/AGENTS.md`\n- [the upstream tests][up]\n\n```\n[docs](docs/AGENTS.md)\n```\n\n[up]: upstream/AGENTS.md\n",
+            "Root.\n\n- [`crates/`](crates/AGENTS.md)\n- `tools/AGENTS.md`\n- [the upstream tests][up]\n\n```\n[docs](docs/AGENTS.md)\n```\n\n[up]: upstream/AGENTS.md\n[spare]: python/AGENTS.md\n",
         ),
         (
             "crates",
@@ -262,6 +303,7 @@ fn the_hubs_that_no_chain_of_links_from_the_root_reaches_are_found() {
         ),
         ("crates/faces", "The faces.\n"),
         ("docs", "The pages.\n"),
+        ("python", "The Python member.\n"),
         ("tools", "- [`xtask/`](xtask/AGENTS.md)\n"),
         ("tools/xtask", "The tool.\n"),
         ("upstream", "The upstream tests.\n"),
@@ -269,7 +311,7 @@ fn the_hubs_that_no_chain_of_links_from_the_root_reaches_are_found() {
         tree.hubs.insert(folder.to_owned(), text.to_owned());
     }
 
-    assert_eq!(unreached(&tree), ["docs", "tools", "tools/xtask"]);
+    assert_eq!(unreached(&tree), ["docs", "python", "tools", "tools/xtask"]);
 
     tree.hubs.remove("");
     assert_eq!(unreached(&tree), Vec::<String>::new());

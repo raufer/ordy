@@ -5,8 +5,13 @@
 //! Each id is the constant of the part that reports it, so that the table
 //! and the lint never differ. `OUT-001` has none: Clippy holds it, through
 //! the lists of `clippy.toml`. A lint enters the table in the change that
-//! brings it. A word of a lint id's form is a lint id when its family, the
-//! capitals before its `-`, is the family of an id here: `PEP-484` is none.
+//! brings it.
+//!
+//! A word of a lint id's form is a lint id when its family, the capitals
+//! before its `-`, is one of [`FAMILIES`], a fixed list: `CHANGE-001` is a
+//! lint id before the change that brings its lint, and names no lint until
+//! then, while `PEP-484` is none. A lint of a family that the list lacks
+//! brings its family in the same change.
 
 use crate::doctor;
 use crate::r#gen;
@@ -56,17 +61,25 @@ pub fn holds(id: &str) -> bool {
     LINTS.contains(&id)
 }
 
+/// The families of the repository's lints: what stands before the `-` of a
+/// lint id. The list is fixed, and holds the family of a lint that is yet to
+/// come.
+pub const FAMILIES: [&str; 15] = [
+    "MAP", "KNOWN", "TEST", "STRUCT", "NAME", "LINTS", "UNSAFE", "GUIDE", "WORD", "LAW",
+    "UPSTREAM", "PIN", "OUT", "CHANGE", "TREE",
+];
+
 /// Returns whether `word`, which has a lint id's form, is of a family of
-/// the table: whether it is a lint id at all.
+/// [`FAMILIES`]: whether it is a lint id at all.
 #[must_use]
 pub fn of_a_family(word: &str) -> bool {
-    let family = |id: &str| id.split_once('-').map(|(family, _)| family.to_owned());
-    LINTS.iter().any(|held| family(held) == family(word))
+    word.split_once('-')
+        .is_some_and(|(family, _)| FAMILIES.contains(&family))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{LINTS, holds, of_a_family};
+    use super::{FAMILIES, LINTS, holds, of_a_family};
 
     /// The table holds the id of each lint that the tool reports, each once.
     ///
@@ -109,21 +122,48 @@ mod tests {
         );
     }
 
-    /// An id resolves when the table holds it, and a word is a lint id only when its family is one of the table's.
+    /// The families are a fixed list of fifteen, which holds the family of each id of the table.
     ///
-    /// Scenario: an id of the table; an id of a family of the table that the table does not hold; three words of a lint id's form whose family is no family of the table; and a word with no `-`.
+    /// Scenario: the list is read whole, and the family of each id of the table is looked for in it.
+    ///
+    /// Expected behavior:
+    /// - the list holds these fifteen families, in this order, and no other;
+    /// - each id of the table is of a family of the list.
+    #[test]
+    fn the_families_are_a_fixed_list_that_holds_the_family_of_each_id_of_the_table() {
+        assert_eq!(
+            FAMILIES,
+            [
+                "MAP", "KNOWN", "TEST", "STRUCT", "NAME", "LINTS", "UNSAFE", "GUIDE", "WORD",
+                "LAW", "UPSTREAM", "PIN", "OUT", "CHANGE", "TREE",
+            ]
+        );
+        for id in LINTS {
+            assert!(of_a_family(id), "{id}");
+        }
+    }
+
+    /// An id resolves when the table holds it, and a word is a lint id when its family is one of the fixed list, whether the table holds an id of that family or none.
+    ///
+    /// Scenario: an id of the table; three ids of families of which the table holds another id; four ids of families of the list of which the table holds no id; four words of a lint id's form whose family is none of the list, one of them in small letters; and a word with no `-`.
     ///
     /// Expected behavior:
     /// - `MAP-001` is held, and is of a family;
     /// - `MAP-999`, `GUIDE-999` and `TEST-017` are of a family, and are not held;
-    /// - `PEP-484`, `SHA-512` and `ECMA-404` are of no family, and neither is `MAP`.
+    /// - `CHANGE-001`, `WORD-002`, `LAW-001` and `UNSAFE-001` are of a family, and are not held;
+    /// - `PEP-484`, `SHA-512`, `ECMA-404` and `ZZZ-001` are of no family, and neither is `map-001` nor `MAP`.
     #[test]
-    fn an_id_resolves_in_the_table_and_a_word_of_no_family_is_no_id() {
+    fn an_id_resolves_in_the_table_and_a_word_is_an_id_by_the_fixed_list_of_families() {
         assert!(holds("MAP-001") && of_a_family("MAP-001"));
         for id in ["MAP-999", "GUIDE-999", "TEST-017"] {
             assert!(of_a_family(id) && !holds(id), "{id}");
         }
-        for word in ["PEP-484", "SHA-512", "ECMA-404", "MAP"] {
+        for id in ["CHANGE-001", "WORD-002", "LAW-001", "UNSAFE-001"] {
+            assert!(of_a_family(id) && !holds(id), "{id}");
+        }
+        for word in [
+            "PEP-484", "SHA-512", "ECMA-404", "ZZZ-001", "map-001", "MAP",
+        ] {
             assert!(!of_a_family(word), "{word}");
         }
     }

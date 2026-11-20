@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What the parser's reading of a hub gives, form by form, and what this
 //! tool adds to it: the markers of the generated map, its lines, and the
-//! form of a lint id.
+//! form of a lint id, read from a block's text as it renders.
 
 use super::{Block, block, body, ids_in, read, rewritten, stray_markers};
 
@@ -146,6 +146,93 @@ fn code_spans_and_lint_ids_are_read_and_nothing_of_a_code_block_is() {
             (7, "MAP-004".to_owned()),
         ]
     );
+}
+
+/// A lint id is read from a block's text as it renders, however its source is split, and a line break, an image or another block parts two words.
+///
+/// Scenario: nine list items each name one id whose source is split: by an escaped hyphen, by an entity for the hyphen, by strong emphasis around the family, by a code span around the family, by emphasis around the family, by emphasis around the digits, by strong emphasis around the digits, by a link around the family, and by a link around the digits. A paragraph ends its first line with a family and a hyphen, opens its second with three digits, and names an id whole on that second line. A list item holds a family alone, and the item nested in it opens with a hyphen and three digits. A paragraph holds a family and a hyphen, an image with no text of its own, and three digits. The text's last block is a paragraph that names one id.
+///
+/// Expected behavior:
+/// - the nine split ids are read whole, each at its line, 1 to 9;
+/// - the id on the paragraph's second line is read at that line, 12, and the family and the digits that the line break parts are no id;
+/// - the family and the digits that stand in two blocks, and those that an image parts, are no id;
+/// - the id of the last block is read, at line 19.
+#[test]
+fn a_lint_id_is_read_from_a_block_s_text_as_it_renders_however_its_source_is_split() {
+    let split = "- GUIDE\\-999\n- GUIDE&#45;772\n- **GUIDE**-771\n- `GUIDE`-770\n- *MAP*-001\n- KNOWN-*001*\n- PIN-**001**\n- [OUT](one.md)-003\n- TEST-[016](two.md)\n";
+    let parted = "\nHeld by MAP-\n001 and by MAP-002.\n\n- TEST\n  - -016 alone\n\nNAME-![](pic.png)004\n\nAnd PIN-001.\n";
+
+    assert_eq!(
+        read(&format!("{split}{parted}")).ids,
+        [
+            (1, "GUIDE-999".to_owned()),
+            (2, "GUIDE-772".to_owned()),
+            (3, "GUIDE-771".to_owned()),
+            (4, "GUIDE-770".to_owned()),
+            (5, "MAP-001".to_owned()),
+            (6, "KNOWN-001".to_owned()),
+            (7, "PIN-001".to_owned()),
+            (8, "OUT-003".to_owned()),
+            (9, "TEST-016".to_owned()),
+            (12, "MAP-002".to_owned()),
+            (19, "PIN-001".to_owned()),
+        ]
+    );
+}
+
+/// A link definition that no link uses is read at its own line, and one that a link uses is read through that link alone.
+///
+/// Scenario: a text whose first line links in each form that takes a definition: by the reference `used`, by the label `shouted` alone, which the text defines as `Shouted`, and by the label `folded` with empty brackets after it. It defines the three, and four definitions that nothing uses: two plain, one with its destination in angle brackets and a title, and one inside fenced code.
+///
+/// Expected behavior:
+/// - the three links give their destinations at line 1;
+/// - the three definitions outside the fence that nothing uses are read at their own lines, 6, 7 and 8, each with its destination alone, in the order of their lines;
+/// - the three definitions that a link uses are not read again, whatever the case of the label, and the line inside the fence is no definition.
+#[test]
+fn a_link_definition_that_no_link_uses_is_read_at_its_own_line() {
+    let text = "[a][used], [shouted] and [folded][].\n\n[used]: one.md\n[Shouted]: two.md\n[folded]: seven.md\n[zebra]: three.md\n[above]: <../../four.md> \"a title\"\n[alpha]: five.md\n\n```\n[fenced]: six.md\n```\n";
+
+    let page = read(text);
+
+    assert_eq!(
+        page.links,
+        [
+            (1, "one.md".to_owned()),
+            (1, "two.md".to_owned()),
+            (1, "seven.md".to_owned()),
+        ]
+    );
+    assert_eq!(
+        page.definitions,
+        [
+            (6, "three.md".to_owned()),
+            (7, "../../four.md".to_owned()),
+            (8, "five.md".to_owned()),
+        ]
+    );
+}
+
+/// A marker is one marker whatever ends its line, and a block of raw HTML is reported once.
+///
+/// Scenario: a hub with a map of one line and, after it, a block of HTML of three lines, where every line ends `\r\n`.
+///
+/// Expected behavior:
+/// - the hub holds one opening marker, at line 5, and one closing marker, at line 7, and no stray marker;
+/// - its map holds its one line, without the line's end;
+/// - the block of HTML is reported once, at its first line, 9.
+#[test]
+fn a_marker_is_one_marker_whatever_ends_its_line() {
+    let text = "One.\r\n\r\n## Map\r\n\r\n<!-- begin generated map -->\r\n- `a/`\r\n<!-- end generated map -->\r\n\r\n<div>\r\nline\r\n</div>\r\n";
+
+    let page = read(text);
+
+    assert_eq!((&page.begins, &page.ends), (&vec![5], &vec![7]));
+    assert_eq!(stray_markers(&page), Vec::<u32>::new());
+    assert_eq!(
+        block(&page).map(|found| body(text, &found)),
+        Some(vec!["- `a/`"])
+    );
+    assert_eq!(page.html, [9]);
 }
 
 /// A word has a lint id's form when it is a capital, capitals or digits, `-` and exactly three digits, standing alone.

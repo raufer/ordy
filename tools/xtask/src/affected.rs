@@ -110,9 +110,10 @@ mod tests {
     use crate::context::{Context, Package};
     use std::path::PathBuf;
 
-    /// A workspace of the tool and two crates whose folders begin alike,
-    /// `crates/graph` and `crates/graphs`, with `paths` changed, each with
-    /// whether the change deletes it.
+    /// A workspace of the tool, two crates whose folders begin alike,
+    /// `crates/graph` and `crates/graphs`, and `inner`, a crate in the folder
+    /// of `graph`, with `paths` changed, each with whether the change deletes
+    /// it.
     fn context(paths: &[(&str, bool)]) -> Context {
         let package = |name: &str, manifest: &str| Package {
             name: name.to_owned(),
@@ -125,6 +126,7 @@ mod tests {
             packages: vec![
                 package("xtask", "tools/xtask/Cargo.toml"),
                 package("graph", "crates/graph/Cargo.toml"),
+                package("inner", "crates/graph/inner/Cargo.toml"),
                 package("graphs", "crates/graphs/Cargo.toml"),
             ],
             pins: Vec::new(),
@@ -151,9 +153,10 @@ mod tests {
     /// Any file of a crate affects the crate, and so every test of it.
     ///
     /// Scenario: each kind of file under the folder of `xtask` is the one
-    /// changed path: a source file in a folder, the folder's shared tests, a
-    /// deleted source file, a file under `tests/`, a recorded case, an
-    /// example, a bench, the manifest, a build script and a text file.
+    /// changed path: the crate's root, a source file in a folder, the
+    /// folder's shared tests, a deleted source file, a file under `tests/`,
+    /// a recorded case, an example, a bench, the manifest, a build script,
+    /// a document and nextest's configuration.
     ///
     /// Expected behavior:
     /// - each affects `xtask` alone;
@@ -161,6 +164,7 @@ mod tests {
     #[test]
     fn any_file_of_a_crate_affects_the_crate() {
         for (path, deleted) in [
+            ("tools/xtask/src/lib.rs", false),
             ("tools/xtask/src/stages/format.rs", false),
             ("tools/xtask/src/stages/tests.rs", false),
             ("tools/xtask/src/old/gone.rs", true),
@@ -170,6 +174,7 @@ mod tests {
             ("tools/xtask/benches/read.rs", false),
             ("tools/xtask/Cargo.toml", false),
             ("tools/xtask/build.rs", false),
+            ("tools/xtask/ORIGIN.md", false),
             ("tools/xtask/nextest.toml", false),
         ] {
             let scope = scope(&context(&[(path, deleted)]));
@@ -204,17 +209,68 @@ mod tests {
         );
     }
 
+    /// A file that two crates' folders hold belongs to the inner crate, and
+    /// a path that only opens with a crate's folder belongs to neither.
+    ///
+    /// Scenario: `inner` lies in the folder of `graph`. A file of `inner`, a
+    /// file of `graph` outside it, a file of `graph` whose name opens with
+    /// `inner`, nextest's configuration in the folder of a crate that is not
+    /// the tool, and three documents whose names open with a crate's folder
+    /// are each the one changed path; then a file of each of the two crates
+    /// change together.
+    ///
+    /// Expected behavior:
+    /// - a file of `inner` affects `inner` alone, and a file of `graph`
+    ///   outside it `graph` alone;
+    /// - a document beside a crate's folder affects no crate;
+    /// - the two files together affect `inner` and `graph`, each once.
+    #[test]
+    fn a_file_belongs_to_the_innermost_crate_whose_folder_holds_it() {
+        for (path, owner) in [
+            ("crates/graph/inner/src/lib.rs", Some("inner")),
+            ("crates/graph/inner/Cargo.toml", Some("inner")),
+            ("crates/graph/src/lib.rs", Some("graph")),
+            ("crates/graph/innermost.rs", Some("graph")),
+            ("crates/graph/nextest.toml", Some("graph")),
+            ("crates/graph.md", None),
+            ("crates/graphs.md", None),
+            ("tools/xtask.md", None),
+        ] {
+            let expected = owner.map_or(Scope::Nothing, |name| crates(&[name]));
+
+            assert_eq!(scope(&context(&[(path, false)])), expected, "{path}");
+        }
+
+        let both = scope(&context(&[
+            ("crates/graph/inner/src/lib.rs", false),
+            ("crates/graph/src/lib.rs", false),
+        ]));
+
+        assert_eq!(both, crates(&["inner", "graph"]));
+    }
+
     /// A file of the workspace's build affects every crate.
     ///
-    /// Scenario: the root manifest, the lockfile and cargo's configuration
-    /// are each changed beside one file of `graph`.
+    /// Scenario: each of the ten files outside every crate that every
+    /// crate's build or tests read is changed beside one file of `graph`.
     ///
     /// Expected behavior:
     /// - the scope is the workspace, whatever else changed;
     /// - cargo is given the word for the whole workspace, and no `-p`.
     #[test]
     fn a_file_of_the_workspace_s_build_runs_everything() {
-        for path in ["Cargo.toml", "Cargo.lock", ".cargo/config.toml"] {
+        for path in [
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/config.toml",
+            "rust-toolchain.toml",
+            "rust-toolchain",
+            "clippy.toml",
+            ".clippy.toml",
+            "rustfmt.toml",
+            ".rustfmt.toml",
+            ".config/nextest.toml",
+        ] {
             let scope = scope(&context(&[
                 (path, false),
                 ("crates/graph/src/lib.rs", false),

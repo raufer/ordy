@@ -89,3 +89,97 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
     );
     assert_eq!(run.exit, Exit::Findings);
 }
+
+/// A real run on a planted change is replayed, and prints what it printed.
+///
+/// Scenario: the case holds a change that a real run of the command
+/// judged against the endpoint, under one rule of tests that gates, in
+/// report mode: the base's second test of each file, a Rust one and a
+/// Python one, names outcomes that nothing asserts; the change adds a test
+/// to each whose body asserts what its list does not name, and one more to
+/// the Rust file under a dismissal with its reason. The four scans, of
+/// each file's text at the head and at the base, are answered with what
+/// perch printed.
+///
+/// Expected behavior:
+/// - standard output holds the two lines that the real run printed: the
+///   test that the change added to each file, in Rust at 87% and in Python
+///   at 85%;
+/// - the exit is 0, the real run's;
+/// - every note after the first, which names the commit, is the real
+///   run's: the test under the dismissal, at 87%; what the scans of the
+///   head and of the base cost; the two tests inherited from the base, each
+///   at 89%; the rule's counts, asked 9, broken 2, dismissed 1, inherited
+///   2; and that the run reports.
+#[test]
+fn a_real_run_on_a_planted_change_is_replayed_and_prints_what_it_printed() {
+    let case = include_str!("../cases/semantic/planted.txt");
+    let (rust, python) = ("sample/outcomes.rs", "sample/test_outcomes.py");
+    let scan = |which: &str, path: &str| {
+        let title = format!("{which}: npx --yes @lakeday/perch@0.5.2 scan {path} ");
+        exits(0, &section(case, &title))
+    };
+    let held = |path: &str| {
+        (
+            format!("git ls-tree -z --name-only 0123456789ab -- {path}"),
+            exits(0, &format!("{path}\0")),
+        )
+    };
+    let was = |path: &str| {
+        (
+            format!("git show 0123456789ab:./{path}"),
+            exits(0, &section(case, &format!("base {path}"))),
+        )
+    };
+    let mut fake = Fake::clean()
+        .with_var("PERCH_BASE_URL", ENDPOINT)
+        .in_git(
+            &section(case, "changed").trim_end().replace("\\0", "\0"),
+            "",
+        )
+        .with_file(
+            "/r/.perch/rules/tests.yaml",
+            &section(case, "file .perch/rules/tests.yaml"),
+        );
+    for path in [rust, python] {
+        let (listed, answer) = held(path);
+        let (shown, text) = was(path);
+        fake = fake
+            .with_file(
+                &format!("/r/{path}"),
+                &section(case, &format!("file {path}")),
+            )
+            .answering(&listed, answer)
+            .answering(&shown, text);
+    }
+    // Each scan is known by a text that its file alone holds: the test
+    // that the change added, and else the file's own first lines.
+    let far = Far::on(fake)
+        .scanning(
+            "fn a_total_of_two_equal_lines_is_twice_the_line",
+            scan("head", rust),
+        )
+        .scanning(
+            "def test_a_total_does_not_depend_on_the_order_of_the_lines",
+            scan("head", python),
+        )
+        .scanning("mod tests {", scan("base", rust))
+        .scanning("def total(", scan("base", python));
+
+    let run = ran("semantic", &far);
+
+    let printed: Vec<String> = section(case, "semantic: exit 0")
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    let notes: Vec<String> = section(case, "notes")
+        .lines()
+        .skip(1)
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(printed.len(), 2);
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(notes.len(), 7);
+    assert_eq!(run.err.iter().skip(1).cloned().collect::<Vec<_>>(), notes);
+}

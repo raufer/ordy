@@ -19,6 +19,7 @@ A member outside the rows: `xtask` depends on nothing of the workspace, and noth
 - **`cargo xtask gen` alone writes the generated files,** so that one command mends a stale one: a stale file is `[gen]`, and a change that an older client could not read `OUT-003`. `xtask/src/gen/mod.rs` holds the list of generators, which is empty, and a generator's contract. Held by `xtask/tests/verify/gen.rs`.
 - **A member outside `crates/` states `publish = false` and depends on nothing of the workspace,** so that a tool is never published and a change to the product never rebuilds it.
 - **A message says what happened, and its fix what to do, each in full sentences with identifiers in backticks,** so that a finding needs nothing beside it. No "please", "sorry", "illegal", "bad", "soon", "new" or "currently".
+- **A change's tests are every test of each crate it touches: the unit tests, the integration tests and the doc tests,** so that no edit passes with its own tests unrun; a file of the workspace's build runs every crate's, and a file of no crate none. `verify --all` runs every stage over the whole workspace, the change still measured against its base, for a run that must judge everything. Held by `selection.rs` of `xtask/tests/verify/`.
 
 ## Map
 
@@ -59,6 +60,7 @@ cargo xtask gen  # every generated file; `--check` writes none
 cargo xtask doctor  # every pinned tool against the version in use
 cargo nextest run -p xtask  # this crate's tests alone
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
+cargo xtask verify --all --base main  # every stage over the whole workspace, the change still measured against the commit
 ```
 
 ## Pointers

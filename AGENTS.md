@@ -20,7 +20,8 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 ## Map
 
 <!-- begin generated map -->
-- `crates/`: the Rust workspace: every crate of the product, in the folder of its row.
+- [`crates/`](crates/AGENTS.md): the Rust workspace: every crate of the product, in the folder of its row.
+- [`docs/`](docs/AGENTS.md): the one copy of the public prose: the specification.
 - [`tools/`](tools/AGENTS.md): the repository's own tool: `xtask` judges a change, writes the generated files and checks the pinned tools.
 <!-- end generated map -->
 
@@ -30,6 +31,7 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 cargo xtask verify  # judges a change: exit 0 clean, 1 findings, 2 a tool failed
 cargo xtask gen  # writes every generated file; `--check` names a stale one
 cargo xtask doctor  # every pinned tool against the version in use
+cargo run -q -p importa -- describe  # the program: its command tree, as one JSON line
 uvx --from 'reuse[charset-normalizer]' reuse lint  # every file's licence
 ```
 
@@ -39,3 +41,4 @@ uvx --from 'reuse[charset-normalizer]' reuse lint  # every file's licence
 - [What the project is, and how to run `verify`](README.md)
 - [What a review reports](REVIEW.md)
 - [How to send a change](CONTRIBUTING.md)
+- [What every command prints](docs/spec/output.md)

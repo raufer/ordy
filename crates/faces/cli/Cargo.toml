@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-cli"
+description = "The command tree: its leaves, the reading of a line, and the rendering for a person. It returns the output, and never prints."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+formats.workspace = true
+serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+
+# The census checks that a leaf's real result meets the JSON Schema that its
+# description gives, so its tests need a validator; no program ships it. It is
+# pinned exactly, and takes no feature: the schemas it reads carry no
+# reference to fetch.
+[dev-dependencies]
+jsonschema = { version = "=0.60.2", default-features = false }

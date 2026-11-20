@@ -7,8 +7,8 @@
 use std::collections::BTreeMap;
 
 use xtask::finding::Finding;
-use xtask::rules::source::scenario::Language;
-use xtask::rules::source::{oracle, scenario};
+use xtask::stages::source::scenario::Language;
+use xtask::stages::source::{oracle, scenario};
 use xtask::syntax::found::read;
 
 /// The findings of both lints for one sample, as `(lint, line, message)`,
@@ -216,7 +216,7 @@ fn a_python_file_that_does_not_parse_is_answered_for() {
 #[test]
 fn the_samples_were_read_with_the_rules_that_the_stage_sends() {
     let case = include_str!("../cases/source/samples.txt");
-    let rules = xtask::syntax::set(&xtask::rules::source::RULES).replace('\n', "\\n");
+    let rules = xtask::syntax::set(&xtask::stages::source::RULES).replace('\n', "\\n");
 
     assert!(case.contains(&format!(" --inline-rules {rules} --json=stream -- ")));
 }

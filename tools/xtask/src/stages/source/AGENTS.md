@@ -12,5 +12,5 @@ A folder of `xtask`: the stage `source`, which reads through `../../syntax/`.
 ## Commands
 
 ```sh
-cargo nextest run -p xtask -E 'test(/^source::/) | test(/rules::source/)'  # this folder's tests and its recorded samples
+cargo nextest run -p xtask -E 'test(/^source::/) | test(/stages::source/)'  # this folder's tests and its recorded samples
 ```

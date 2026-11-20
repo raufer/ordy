@@ -24,15 +24,11 @@
 //!
 //! The last two are of the tracked files, which a third stage, `tracked`
 //! ([`tracked::Tracked`]), judges over the whole tree for any change.
-//!
-//! The lints that read the syntax of the source are a folder of their own,
-//! [`source`], with their own stage and their own hub.
 
 pub mod inherit;
 pub mod listing;
 pub mod lone;
 pub mod name;
 pub mod size;
-pub mod source;
 pub mod time;
 pub mod tracked;

@@ -138,7 +138,7 @@ fn the_shim_starts_the_program_for_a_line_that_the_tool_judges() {
 
 /// The shim takes a line plain before it tests it, as the tool does.
 ///
-/// Scenario: 26 lines that the tool's own test judges only once quotes
+/// Scenario: 27 lines that the tool's own test judges only once quotes
 /// and backslashes are taken off, a joined line is joined, or the text is
 /// cut at a tab, a line feed, a parenthesis, `;`, `|` or `$`; the one line
 /// that names `hookspath`; and fourteen lines that the guard's reader
@@ -146,7 +146,7 @@ fn the_shim_starts_the_program_for_a_line_that_the_tool_judges() {
 /// hooks' key cut by a quote, a backslash or a joined line.
 ///
 /// Expected behavior:
-/// - the tool's own test judges each of the 26;
+/// - the tool's own test judges each of the 27;
 /// - each run exits 0, and the stand-in for the tool was started.
 #[test]
 fn the_shim_takes_a_line_plain_before_it_tests_it() {
@@ -159,6 +159,7 @@ fn the_shim_takes_a_line_plain_before_it_tests_it() {
         "git pu\\\nsh -f",
         "gi\\t push -f",
         "$'git' push",
+        "x$git push",
         "echo hi\ngit push",
         "(git push -f)",
         "x;git push|cat",
@@ -181,7 +182,7 @@ fn the_shim_takes_a_line_plain_before_it_tests_it() {
     assert!(lines.iter().all(|line| judged(line)));
 
     let started = started_for("plain", &lines).expect("the shim runs");
-    assert_eq!(started, [(true, true); 26]);
+    assert_eq!(started, [(true, true); 27]);
 }
 
 /// The shim starts no program for a line that the tool does not judge.

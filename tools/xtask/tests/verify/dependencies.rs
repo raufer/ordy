@@ -191,8 +191,9 @@ fn an_allowed_licence_that_no_crate_carries_is_a_finding_on_the_policy_s_line() 
 /// Scenario: `verify --fast` runs on the clean machine, where every tool finds nothing.
 ///
 /// Expected behavior:
-/// - cargo-deny is started once, with `--config deny.toml` before `check`, where it takes the option;
-/// - it is started in the repository's root, which the path is read from.
+/// - the run is clean;
+/// - cargo-deny is started once, as exactly `cargo deny --offline --format json --config deny.toml check licenses bans sources`: the path stands before `check`, where cargo-deny takes it;
+/// - it is started in `/r`, the repository's root, which the path is read from.
 #[test]
 fn the_stage_gives_cargo_deny_the_policy_by_its_path() {
     let fake = Fake::clean();
@@ -209,12 +210,14 @@ fn the_stage_gives_cargo_deny_the_policy_by_its_path() {
 
 /// A policy under another name is never read, and the `deny.toml` that the root lacks is the one finding.
 ///
-/// Scenario: in two stand-in workspaces, `fold` depends on `unicode-ident`, which carries `Unicode-3.0`, a licence that the tree's policy does not allow. The root holds no `deny.toml`: the policy sits at `.cargo/deny.toml` in the first and at `.deny.toml` in the second, where cargo-deny given no path reads it, and there it allows `Unicode-3.0`. Given `deny.toml` by its path, cargo-deny logged that the path names no file, and refused every crate by its own defaults.
+/// Scenario: the members are the two places, beside `deny.toml`, where cargo-deny given no path reads a policy: `.cargo/deny.toml` and `.deny.toml`, each a stand-in workspace of its own. In each, `fold` depends on `unicode-ident`, which carries `Unicode-3.0`, a licence that the tree's policy does not allow; the root holds no `deny.toml`, and the policy at the other place allows `Unicode-3.0`. Given `deny.toml` by its path, cargo-deny logged that the path names no file, and refused every crate by its own defaults.
 ///
 /// Expected behavior:
-/// - each run prints what the real run printed, the one line below, and exits with findings: a `[deny]` finding at line 1 of `deny.toml`, whose fix restores the file;
-/// - the policy under the other name judged nothing: no crate passes by it, and the finding is none of a licence;
-/// - what cargo-deny refused by its defaults, each crate, is not printed beside it.
+/// - each run prints what the real run printed, and exits with findings: one `[deny]` finding at line 1 of `deny.toml`;
+/// - that line is exactly the line below, whose fix restores the file;
+/// - the case holds its policy at the member's place, and no `deny.toml`;
+/// - that policy allows `Unicode-3.0`;
+/// - cargo-deny refused `unicode-ident` by its defaults, which the run does not print beside the finding.
 #[test]
 fn a_policy_under_another_name_is_never_read_and_the_missing_one_is_the_one_finding() {
     for (moved_to, case) in [
@@ -253,9 +256,11 @@ fn a_policy_under_another_name_is_never_read_and_the_missing_one_is_the_one_find
 /// Scenario: in a stand-in workspace, `deny.toml` opens the table `[sources` and never closes the bracket; cargo-deny printed one line of its log, no diagnostic, and exited 1.
 ///
 /// Expected behavior:
-/// - `verify --fast` prints what the real run printed, and exits with findings: one `[deny]` finding at the line of `[sources`, with cargo-deny's reason and the fix that restores the file;
+/// - the recorded policy holds the line `[sources`;
+/// - `verify --fast` prints what the real run printed, and exits with findings;
+/// - its one line is exactly the line below, at the line of `[sources`, with cargo-deny's reason and the fix that restores the file: it names the policy from the root;
 /// - no tool is reported as failed;
-/// - the finding names the policy from the root, never by the path that cargo-deny printed.
+/// - cargo-deny's own line names the policy by the path it was given, `/r/deny.toml`.
 #[test]
 fn a_policy_that_is_not_toml_is_one_finding_at_its_line_and_no_failed_tool() {
     let case = include_str!("cases/deny/deny-broken-policy.txt");
@@ -285,7 +290,10 @@ fn a_policy_that_is_not_toml_is_one_finding_at_its_line_and_no_failed_tool() {
 /// Scenario: in a stand-in workspace, `deny.toml` is a folder that holds the policy as `deny.toml/policy.toml`; cargo-deny printed one line of its log, that it failed to read the path, and exited 1.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, the one line below, and exits with findings: a `[deny]` finding at line 1 of `deny.toml`, with the reason that cargo-deny gave.
+/// - the run prints what the real run printed, and exits with findings: one `[deny]` finding at line 1 of `deny.toml`;
+/// - that line is exactly the line below, with the reason that cargo-deny gave;
+/// - the case holds the policy inside the folder;
+/// - cargo-deny's own line says that it failed to read `/r/deny.toml`.
 #[test]
 fn a_policy_that_is_a_folder_is_one_finding_at_its_first_line() {
     let case = include_str!("cases/deny/deny-policy-folder.txt");

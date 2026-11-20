@@ -131,7 +131,9 @@ mod tests {
     ///
     /// Expected behavior:
     /// - the first is the missing policy;
-    /// - the second and the third are a policy that is not read, each with cargo-deny's reason and without the path it printed.
+    /// - the second is a policy that is not read, with the reason "expected a right bracket, found a newline";
+    /// - the third is a policy that is not read, with the reason "Is a directory (os error 21)";
+    /// - neither reason holds the path that cargo-deny printed.
     #[test]
     fn each_line_that_cargo_deny_logs_of_a_policy_it_did_not_read_is_its_fault() {
         let read = LOGGED.map(fault);
@@ -150,10 +152,11 @@ mod tests {
 
     /// A policy of TOML that is not of the policy's shape is no fault of the path, and its diagnostics stand.
     ///
-    /// Scenario: cargo-deny printed a diagnostic for a table that the policy does not have, then logged that it failed to deserialize the file; and, apart, a run that logged nothing is read.
+    /// Scenario: cargo-deny printed a diagnostic for a table that the policy does not have, then logged that it failed to deserialize the file; and, apart, a run that printed nothing is read.
     ///
     /// Expected behavior:
-    /// - neither states a fault, so that the stage reads the diagnostic as a finding at its own line.
+    /// - the first states no fault, so that the stage goes on to read the diagnostic as a finding at its own line;
+    /// - the second states none.
     #[test]
     fn a_policy_that_is_not_of_the_policy_s_shape_is_no_fault_of_the_path() {
         assert_eq!(fault(NOT_THE_SHAPE), None);

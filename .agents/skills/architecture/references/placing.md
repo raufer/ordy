@@ -9,7 +9,7 @@ Where a behaviour goes, and what a crate, a context or a row shows before it exi
 1. Write each concept as a noun: a refusal, a leaf, a rendering, a pin.
 2. Find the hub whose `## Language` lists it under Owns. That hub's part is where it is decided.
 3. Use that hub's word, spelled as the hub spells it. A word that the hub lists under Never says or Synonyms to avoid is not used there.
-4. A concept that no hub owns gains its word in its owner's `## Language` in the same change. A word of the product enters its page of `docs/spec/` first, as [`docs/AGENTS.md`](../../../../docs/AGENTS.md) says.
+4. A concept that no hub owns gains its word in its owner's `## Language` in the same change. A word of the product enters its page of `docs/spec/` first, as [`docs/AGENTS.md`](../../../../docs/AGENTS.md) says: [`writing-the-specification`](../../writing-the-specification/SKILL.md) is how.
 
 Exemplar: [`crates/formats/AGENTS.md`](../../../../crates/formats/AGENTS.md) owns refusal, reason and code; [`crates/faces/AGENTS.md`](../../../../crates/faces/AGENTS.md) owns command, line and rendering, and reads output and refusal from below. So the text of a refusal is decided in `formats`, and the reading of the line that provokes it in the face.
 

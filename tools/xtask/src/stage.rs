@@ -232,13 +232,14 @@ mod tests {
 
     /// Each scope admits its kinds, and says why it refuses the others.
     ///
-    /// Scenario: the scope of every stage, that of the lints and that of the tests are asked whether they refuse a lint and whether they refuse a test: five of the six pairs, the scope of the tests not being asked of a test.
+    /// Scenario: the scope of every stage, that of the lints and that of the tests are each asked whether they refuse a lint and whether they refuse a test: the six pairs of a scope and a kind.
     ///
     /// Expected behavior:
     /// - the scope of every stage refuses neither a lint nor a test;
     /// - the scope of the lints refuses a test, with the reason `` `--fast` runs the lints alone. ``;
     /// - the scope of the tests refuses a lint, with the reason `` `--tests` runs the tests alone. ``;
-    /// - the scope of the lints does not refuse a lint.
+    /// - the scope of the lints does not refuse a lint;
+    /// - the scope of the tests does not refuse a test.
     #[test]
     fn each_scope_admits_its_kinds_and_says_why_it_refuses_the_others() {
         assert_eq!(Scope::All.refuses(Kind::Lint), None);
@@ -252,5 +253,6 @@ mod tests {
             Some("`--tests` runs the tests alone.")
         );
         assert_eq!(Scope::Lints.refuses(Kind::Lint), None);
+        assert_eq!(Scope::Tests.refuses(Kind::Test), None);
     }
 }

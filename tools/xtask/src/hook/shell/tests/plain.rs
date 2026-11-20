@@ -2,8 +2,8 @@
 //! Which lines are judged at all: the test that the shim makes too.
 
 use super::{forced, on_topic, refused};
-use crate::hook::shell::judge;
 use crate::hook::shell::plain::{BLANKS, BREAKS, PROGRAMS, judged, needed};
+use crate::hook::shell::{Refusal, judge};
 
 /// Every refused line is judged, plain and as the harness quotes it.
 ///
@@ -11,6 +11,7 @@ use crate::hook::shell::plain::{BLANKS, BREAKS, PROGRAMS, judged, needed};
 /// each of them again as a JSON string inside the harness's input.
 ///
 /// Expected behavior:
+/// - the files list 81 lines;
 /// - each line is judged;
 /// - each is judged in its quoted form too, which is what the shim reads.
 #[test]
@@ -86,7 +87,10 @@ fn quotes_and_backslashes_are_taken_off_before_the_test() {
         assert_eq!(on_topic(line), Some(forced("-f")), "{line}");
     }
     assert!(judged("c''argo test"));
-    assert!(on_topic("c''argo test").is_some());
+    assert_eq!(
+        on_topic("c''argo test"),
+        Some(Refusal::WholeTests("cargo test".to_owned()))
+    );
 }
 
 /// The text is cut into words at each blank and at each of the thirteen
@@ -94,11 +98,14 @@ fn quotes_and_backslashes_are_taken_off_before_the_test() {
 ///
 /// Scenario: for each of the four blanks and of the thirteen other
 /// characters, a text in which that character alone stands between a word
-/// and `git`, and between `push` and a word.
+/// and `git`, and between `push` and a word; then the same text with the
+/// character before `git` alone, and after `push` alone.
 ///
 /// Expected behavior:
 /// - the lists hold the four and the thirteen written here;
-/// - each text is judged, since `git` and `push` are words of their own.
+/// - each text is judged, since `git` and `push` are words of their own;
+/// - with the character on one side alone, the word on the other side is
+///   no word of its own, and the text is not judged.
 #[test]
 fn the_text_is_cut_at_each_blank_and_each_other_character() {
     let blanks = [' ', '\t', '\n', '\r'];

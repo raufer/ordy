@@ -363,10 +363,9 @@ fn command(invocation: &Invocation) -> Command {
 
 #[cfg(test)]
 mod tests {
-    use super::{Invocation, OsSystem, Output, RunError, System, command};
+    use super::{Invocation, Output, command};
     use std::ffi::OsStr;
-    use std::path::{Path, PathBuf};
-    use std::time::{Duration, Instant};
+    use std::path::Path;
 
     /// The machine starts a program without the variables that its invocation
     /// takes from the environment, and with those it sets.
@@ -397,60 +396,6 @@ mod tests {
                 (OsStr::new("GOLDENS"), None),
                 (OsStr::new("RUSTDOCFLAGS"), Some(OsStr::new("-D warnings"))),
             ]
-        );
-    }
-
-    /// A machine that states no standard input, no lock and no way to follow
-    /// a path gives none, and never a lock that locks nothing.
-    ///
-    /// Scenario: a machine that states only what every machine must, asked
-    /// for its standard input, for a lock, and for where a path leads.
-    ///
-    /// Expected behavior:
-    /// - the input is an error that says the machine gives none;
-    /// - the lock is an error that says the machine holds none, and neither
-    ///   a lock that was had nor one that another holder kept;
-    /// - the path is an error that says the machine cannot tell, and never
-    ///   the path as written.
-    #[test]
-    fn a_machine_that_states_none_gives_no_input_no_lock_and_no_path() {
-        struct Bare;
-        impl System for Bare {
-            fn run(&self, _invocation: &Invocation) -> Result<Output, RunError> {
-                Err(RunError::NotFound)
-            }
-            fn read(&self, _path: &Path) -> Result<String, String> {
-                Err(String::new())
-            }
-            fn remove(&self, _path: &Path) -> Result<(), String> {
-                Ok(())
-            }
-            fn write(&self, _path: &Path, _text: &str) -> Result<(), String> {
-                Ok(())
-            }
-            fn list(&self, _directory: &Path) -> Vec<PathBuf> {
-                Vec::new()
-            }
-            fn var(&self, _name: &str) -> Option<String> {
-                None
-            }
-            fn now(&self) -> Instant {
-                OsSystem.now()
-            }
-        }
-
-        assert_eq!(
-            Bare.input(),
-            Err("this machine gives no standard input".to_owned())
-        );
-        assert_eq!(
-            Bare.lock(Path::new("/l"), Duration::ZERO)
-                .map(|held| held.is_some()),
-            Err("this machine holds no lock".to_owned())
-        );
-        assert_eq!(
-            Bare.canonical(Path::new("/a/../b")),
-            Err("this machine cannot say where a path leads".to_owned())
         );
     }
 

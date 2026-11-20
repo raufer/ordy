@@ -66,6 +66,10 @@ fn the_table_names_the_shim_for_four_events_and_nothing_else() {
             row("Stop", "", "stop", "", 120),
         ]
     );
-    let shim = include_str!("../../../../../.claude/hooks/hook.sh");
+    let shim = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../.claude/hooks/hook.sh"
+    ))
+    .expect("the shim is read");
     assert!(shim.contains("\nlimit=100\n"));
 }

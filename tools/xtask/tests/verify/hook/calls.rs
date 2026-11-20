@@ -34,9 +34,9 @@ fn shell_call(command: &str) -> String {
 
 /// Each recorded call of a shell command gets the reply under it.
 ///
-/// Scenario: the fifteen calls of the `Bash` tool in `cases/hook/shell.txt`,
-/// with `main` checked out: ten that the guard refuses, one for each kind of
-/// refusal and its variants, and five that go ahead.
+/// Scenario: the recorded calls of the `Bash` tool, replayed with `main`
+/// checked out: ten that the guard refuses, one for each kind of refusal and
+/// its variants, and five that go ahead.
 ///
 /// Expected behavior:
 /// - the case holds fifteen calls, five of them with no reply;
@@ -157,8 +157,8 @@ fn linked() -> Fake {
 
 /// Each recorded write gets the reply under it.
 ///
-/// Scenario: the 22 calls of `Edit` and `Write` in `cases/hook/edit.txt`, in
-/// the repository at `/r`: fifteen writes that are refused (a file of each
+/// Scenario: the recorded calls of `Edit` and `Write`, replayed in the
+/// repository at `/r`: fifteen writes that are refused (a file of each
 /// kind that judges a change, in the modes that can show no prompt, with no
 /// mode and with one the harness does not have; the tool's source by six
 /// other spellings of its path; a call whose own input holds a key named
@@ -247,8 +247,8 @@ fn with_hubs(tracked: &str) -> Fake {
 /// After a compaction, the rules of the hubs on each changed file's chain
 /// are restated.
 ///
-/// Scenario: the recorded start of `cases/hook/start.txt`, with a change
-/// that touches a file of `crates/formats` and a file of `crates/faces/cli`,
+/// Scenario: the recorded start after a compaction, with a change that
+/// touches a file of `crates/formats` and a file of `crates/faces/cli`,
 /// in a repository with a hub at the root, in `crates/` and in each of the
 /// two crates, and none in `crates/faces/`.
 ///

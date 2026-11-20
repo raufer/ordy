@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What the machine itself does for a hook: the lock of a stop, and where a
 //! path leads. These touch files of their own under cargo's folder for
-//! tests, since the fake machine cannot say what the real one does.
+//! tests, since the fake machine cannot say what the real one does. With
+//! them, what a machine gives that states neither.
 
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::path::Path;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
-use xtask::system::{OsSystem, System};
+use xtask::system::{Invocation, OsSystem, Output, RunError, System};
 
 /// A folder of cargo's own folder for tests, made empty.
 fn folder(name: &str) -> std::io::Result<std::path::PathBuf> {
@@ -81,4 +82,58 @@ fn the_machine_follows_a_path_to_where_it_leads() {
         Ok(source.join("new.rs"))
     );
     fs::remove_dir_all(root).expect("the folder goes");
+}
+
+/// A machine that states no standard input, no lock and no way to follow
+/// a path gives none, and never a lock that locks nothing.
+///
+/// Scenario: a machine that states only what every machine must, asked
+/// for its standard input, for a lock, and for where a path leads.
+///
+/// Expected behavior:
+/// - the input is an error that says the machine gives none;
+/// - the lock is an error that says the machine holds none, and neither
+///   a lock that was had nor one that another holder kept;
+/// - the path is an error that says the machine cannot tell, and never
+///   the path as written.
+#[test]
+fn a_machine_that_states_none_gives_no_input_no_lock_and_no_path() {
+    struct Bare;
+    impl System for Bare {
+        fn run(&self, _invocation: &Invocation) -> Result<Output, RunError> {
+            Err(RunError::NotFound)
+        }
+        fn read(&self, _path: &Path) -> Result<String, String> {
+            Err(String::new())
+        }
+        fn remove(&self, _path: &Path) -> Result<(), String> {
+            Ok(())
+        }
+        fn write(&self, _path: &Path, _text: &str) -> Result<(), String> {
+            Ok(())
+        }
+        fn list(&self, _directory: &Path) -> Vec<PathBuf> {
+            Vec::new()
+        }
+        fn var(&self, _name: &str) -> Option<String> {
+            None
+        }
+        fn now(&self) -> Instant {
+            OsSystem.now()
+        }
+    }
+
+    assert_eq!(
+        Bare.input(),
+        Err("this machine gives no standard input".to_owned())
+    );
+    assert_eq!(
+        Bare.lock(Path::new("/l"), Duration::ZERO)
+            .map(|held| held.is_some()),
+        Err("this machine holds no lock".to_owned())
+    );
+    assert_eq!(
+        Bare.canonical(Path::new("/a/../b")),
+        Err("this machine cannot say where a path leads".to_owned())
+    );
 }

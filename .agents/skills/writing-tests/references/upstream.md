@@ -16,14 +16,22 @@ Held by nothing yet.
 
 ## Write ours in our form
 
-**A test of ours is written in this repository's form, from the behaviour, and never translated line for line,** so that it reads as every other test here, and holds what the page states.
+**A test of ours is written in this repository's form, from what the upstream test shows,** so that it reads as every other test here, and holds what the page states.
 
 - **A free function, its doc in three parts, exact values from the page:** [`form.md`](form.md). The copies group many of their tests in classes, as the ledger's keys of the form `<Class>::<test>` show; ours are never grouped so.
 - **A parametrised upstream test** is one test of ours that goes through its members and says what they are, or one test for each member where the members differ in what is expected: [`proving-a-check.md`](proving-a-check.md#a-list-member-by-member-a-range-at-both-ends).
-- **The input is built as the page spells it,** never with a helper or an asset of a copy.
-- **Nothing of a copy is copied into a test of ours.** A copy keeps its own project's licence, and a test of ours is the repository's.
+- **The input is built as the page spells it.**
+- **The upstream test's row names the test of ours either way,** whether ours was written afresh or follows the upstream test closely.
 
-Held by nothing yet.
+Held by nothing yet, for the form; by `UPSTREAM-001`, for the row, as the next section says.
+
+## What a test of ours carries of a copy
+
+**Where a test of ours carries upstream's own text or data, that file or block keeps its project's licence and its notice, and is never relicensed,** so that its authors stay named, and the repository's own licence is never put on what is theirs.
+
+The two projects publish their tests under a licence that allows this, with its notice kept. So a table of cases or a file of data that is taken from a copy states its project's licence and copyright line, as the copies themselves do: on a line of its own where it can carry a comment, or as an entry of [`REUSE.toml`](../../../../REUSE.toml) beside the copies' entries. Keep what is carried in a file of its own where you can, so that one entry covers it whole. The licence's text is [`LICENSES/BSD-2-Clause.txt`](../../../../LICENSES/BSD-2-Clause.txt).
+
+Held by the stage `reuse`, for a file that states no licence at all. Nothing holds that what was taken from a copy states its project's licence, and not the repository's: that is the writer's to make true, and a reviewer's to read.
 
 ## Point the row at the test
 

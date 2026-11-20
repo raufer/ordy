@@ -5,9 +5,9 @@ description: "Give every finding of a review one verdict (fix, decline with a re
 
 # Triaging review
 
-One reviewer looks at your change, and it is not you: **`/code-review`**, Claude Code's built-in review, run by you on your branch before you push and open the pull request. It runs in a fresh subagent that does not see this conversation. Nothing reviews the pull request in CI; a person may still open a thread on it.
+One reviewer looks at your change, and it is not you: a reviewer that did not write the change, and that does not see this conversation. You start that review on your branch, before you push and open the pull request. Nothing reviews the pull request in CI; a person may still open a thread on it.
 
-The **review standard** is [`REVIEW.md`](../../../REVIEW.md), at the root of the repository that the change is in: what counts as a finding, the severities, what is out of scope, and the checks on every pull request. `/code-review` reads no `REVIEW.md` of its own; the card [`.claude/rules/review.md`](../../../.claude/rules/review.md) points it there. Read the standard once before you triage.
+The **review standard** is [`REVIEW.md`](../../../REVIEW.md), at the root of the repository that the change is in: what counts as a finding, the severities, what is out of scope, and the checks on every pull request. The review reads no `REVIEW.md` of its own accord; the card [`.claude/rules/review.md`](../../../.claude/rules/review.md) points it there. Read the standard once before you triage.
 
 You own the verdict on every finding, and the reviewer owns nothing but the evidence. A reviewer asked to find faults usually finds some even when the work is sound, so chasing every finding leads to over-engineering. Equally, a finding you dismiss is one nobody independent checks. So each finding gets exactly one verdict, written down.
 
@@ -26,18 +26,16 @@ Write replies for a reader who was not here: what changed, or why not. No thanks
 1. **Verify, then commit.** Run `cargo xtask verify` first, and commit everything you mean to send, so that the review reads a fixed tree, and any edit made after it is a separate commit that you can revert.
 2. **Start the review, with its depth, its cap and its target:**
 
-   ```text
-   /code-review <depth> --max-findings <cap> <target>
-   ```
-
    - **The depth** is `medium`, `high` or `xhigh`: `REVIEW.md` says which, by the paths that the change touches.
-   - **The cap** is the most findings that the review is asked to report. Choose it for the change's size: `/code-review` asks for at least half its cap whatever the change, so a large cap fills a small change with marginal findings.
+   - **The cap** is the most findings that the review is asked to report, and it follows the change's size: 5 for a change of under about 300 changed lines, 7 under about 1,500, and 12 beyond. The lines counted leave out recorded cases and lock files. A review of the tool that judges changes, of the workflows or of the hooks goes to the depth that `REVIEW.md` gives it and is not cut short by its cap: its record says how many it found.
    - **The target** is `origin/<base>...HEAD`: `<base>` is the pull request's base, `main`, or the parent of a pull request that is stacked on another. Never review the parent's commits as yours. Never a local `main`, and never no target: after the first push it reviews nothing.
+
+   In Claude Code, the review is `/code-review <depth> --max-findings <cap> <target>`, which runs in a fresh subagent. It asks for at least half its cap whatever the change, so a large cap fills a small change with marginal findings. Never pass it `--fix`, and never use `ultra` or `claude ultrareview`: that one is billed to the user, and only the user starts it.
 
    Start it in the background and, while it runs, do only what writes nothing in the tree, such as drafting the pull request's description. Stay in the repository that it reviews: the review's git runs in the working directory.
 3. **Wait for it.** Its findings arrive as a notification; do not triage, push or end the turn while it runs. When they arrive, note the commit that it read: it is the `head` of the record line, and the next follow-up starts after it, never after the push.
 4. **Triage every finding** with the verdicts above, against `REVIEW.md`: what it lists as out of scope declines a finding on its own. Fix the ones that qualify, and run `cargo xtask verify` after the fixes.
-5. **Never** pass `--fix`, which applies every finding unqualified, and never use `ultra` or `claude ultrareview`: it is billed to the user, and only the user starts it.
+5. **Never let the review apply its own findings,** since that applies every one of them unqualified: each is yours to judge first.
 6. **Record every review** in the pull request's **Review** section: one line for each, in the form that `REVIEW.md` gives, each part as it says:
 
    ```text
@@ -86,7 +84,7 @@ gh api graphql -f query='mutation($t:ID!, $b:String!) {
 ```
 
 - **Fixed:** reply `Fixed in <sha>: <what changed>`, once the fix is pushed.
-- **Declined:** reply `Not changing: <reason>`. A High finding that you decline is also named in what you report, for a person to read.
+- **Declined:** reply `Not changing: <reason>`. A High finding that you decline is also named in what you report, for a person to read, and with its reason in the pull request's Review section, on the line beneath its record, so that the record carries it.
 - **Deferred:** reply `Deferred to <issue link>: <why it is out of scope>`.
 
 A person's thread is theirs to resolve: reply, never resolve it. A thread that a bot opened you resolve once it is answered, by its id:
@@ -118,7 +116,7 @@ Add to what you report at the end of the task, one line each:
 
 - the review: its depth, and the findings fixed, declined (with reasons) and deferred (with the issue);
 - a person's threads, where any: each verdict;
-- what a person must read: any thread still open, and any High finding that you declined.
+- what a person must read: any thread still open, and any High finding that you declined, with the reason that the Review section gives.
 
 ## What holds this
 

@@ -10,17 +10,22 @@
 //! | each job states `timeout-minutes` | a job that hangs ends |
 //! | no `pull_request_target`; no `paths` or `paths-ignore` under any event; no `branches` or `branches-ignore` under `pull_request` | no job runs a stranger's code with a secret, and `ci-ok` reports on every pull request |
 //! | no `continue-on-error`, at any level | a failure is never read as a pass |
+//! | no `shell` and no `defaults`, at any level | a script runs under the runner's own bash, and no other program stands in for it |
+//! | no value reads `secrets`, and `github.token` is given to one step alone, the step of `ci-ok` that lists the run's jobs | no job holds a secret, and the tool that judges holds no token |
 //! | every `uses` names an action by a full commit, and a checkout states `persist-credentials: false` | an action cannot change under the workflow, and no later step finds the token |
 //! | no job states a `name` | the verdict finds each job of the run by its id |
 //! | `ci-ok` runs `if: always()` and needs every other job; each job that a plan can owe is a job of the workflow, and each other job is one that a plan can owe | `ci-ok` answers whatever happened, for every job a plan can owe |
 //! | a job other than `ci-ok` runs on no condition, or on the one that the plan names it; a step runs on no condition, on `always()`, or, where it saves the cache, on [`SAVED`] | a job or a step that is switched off is never read as one that passed |
 //! | every script opens with `set -euo pipefail` and holds no `${{ … }}` | a failing command stops a script, and a value reaches it only through `env` |
 //! | the cache is restored and saved by its two actions, never by the one that does both; its key is [`KEY`], with no other key to fall back on; it is saved only on [`SAVED`] | `main` alone writes the cache, and no run reads one made for another lock file or toolchain |
-//! | an artefact is kept for one day, and fetched by `artifact-ids` alone; the first script after the fetch checks it with `sha256sum --check` | nothing that a job wrote into the run's artefacts can stand in for the tool that judges |
+//! | an artefact is kept for one day, and fetched by `artifact-ids` alone | nothing that a job wrote into the run's artefacts can stand in for the tool that judges |
 //!
-//! A limit: a structure cannot read what a script does. `cargo xtask verify
-//! || true` in a step keeps all of the above and never fails; the reading of
-//! each change to the workflow is what stands against it.
+//! A structure cannot read what a script does: `cargo xtask verify || true`
+//! in a step keeps all of the above and never fails. So the tool's tests
+//! also hold the committed workflow whole, by equality with a table: every
+//! script, every step's environment, and every other key and value
+//! (`tests/verify/ci/table.rs`). The forms above say why; the table is what
+//! cannot be worked around.
 
 use serde_json::{Map, Value};
 
@@ -28,6 +33,8 @@ use crate::finding::Finding;
 
 use super::REQUIRED;
 use super::plan::Job;
+
+mod secrets;
 
 /// The id of every finding of the structure.
 pub const LINT: &str = "ci";
@@ -89,6 +96,7 @@ pub fn findings(path: &str, text: &str, document: &Value, owed: &[Job]) -> Vec<F
         findings: Vec::new(),
     };
     everywhere(&mut found, document);
+    secrets::held(&mut found, document);
     top(&mut found, document);
     match document.get("jobs").and_then(Value::as_object) {
         Some(jobs) => {
@@ -103,7 +111,8 @@ pub fn findings(path: &str, text: &str, document: &Value, owed: &[Job]) -> Vec<F
     found.findings
 }
 
-/// What holds at any depth: no `continue-on-error`.
+/// What holds at any depth: no `continue-on-error`, no `shell` and no
+/// `defaults`.
 fn everywhere(found: &mut Found<'_>, value: &Value) {
     match value {
         Value::Object(map) => {
@@ -113,6 +122,13 @@ fn everywhere(found: &mut Found<'_>, value: &Value) {
                         "continue-on-error",
                         "`continue-on-error` lets a failed step or job read as passed",
                         "Remove it; a job that may fail is not one the run is due.",
+                    );
+                }
+                if key == "shell" || key == "defaults" {
+                    found.at(
+                        &format!("{key}:"),
+                        &format!("`{key}` can give a script another shell, under which it is no script at all"),
+                        "Remove it; every script runs under the runner's own bash, and opens with `set -euo pipefail`.",
                     );
                 }
                 everywhere(found, inner);
@@ -270,10 +286,10 @@ fn job(found: &mut Found<'_>, id: &str, job: &Value) {
             &format!("Let `{REQUIRED}` run `if: {ALWAYS}`, and any other job on no condition or `if: {}`.", planned(id)),
         );
     }
-    for (index, step) in steps.iter().enumerate() {
+    for step in steps {
         self::step(found, id, step);
         if uses(step, DOWNLOAD) {
-            fetched(found, id, step, steps.get(index + 1..).unwrap_or(&[]));
+            fetched(found, id, step);
         }
     }
 }
@@ -397,25 +413,16 @@ fn cached(found: &mut Found<'_>, id: &str, step: &Value, action: &str) {
     }
 }
 
-/// What a step that fetches an artefact keeps, given the steps after it:
-/// by id alone, and checked before anything runs it.
-fn fetched(found: &mut Found<'_>, id: &str, download: &Value, after: &[Value]) {
+/// What a step that fetches an artefact keeps: by id alone. That the script
+/// after it checks what was fetched is held with the script, whole, by the
+/// table of the tool's tests.
+fn fetched(found: &mut Found<'_>, id: &str, download: &Value) {
     let with = |key: &str| download.pointer(&format!("/with/{key}"));
     if with("artifact-ids").is_none() || with("name").is_some() || with("pattern").is_some() {
         found.at(
             DOWNLOAD,
             &format!("The job `{id}` fetches an artefact by name, which a job of the run could have written"),
             "Fetch by `artifact-ids` alone, the id that the job that made the artefact gives as an output.",
-        );
-    }
-    let next = after
-        .iter()
-        .find_map(|step| step.get("run").and_then(Value::as_str));
-    if !next.is_some_and(|script| script.contains("sha256sum --check")) {
-        found.at(
-            DOWNLOAD,
-            &format!("The job `{id}` does not check what it fetched in the first script after the fetch"),
-            "Check the fetched file with `sha256sum --check` against the SHA-256 that the job that made it gives as an output, before anything runs it.",
         );
     }
 }
@@ -432,52 +439,4 @@ fn pinned(value: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{pinned, planned};
-
-    /// An action is pinned by a full commit in small letters, and by nothing
-    /// shorter.
-    ///
-    /// Scenario: an action named by a commit of 40 digits that holds the
-    /// first and the last of each range; then by a tag, by 39 digits, by 41,
-    /// by a commit with a capital, by one with the character after `f`, by a
-    /// folder of the repository, and by a commit with no action before it.
-    ///
-    /// Expected behavior:
-    /// - the first alone is pinned.
-    #[test]
-    fn an_action_is_pinned_by_a_full_commit_in_small_letters() {
-        let commit = "09af09af09af09af09af09af09af09af09af09af";
-
-        assert!(pinned(&format!("actions/checkout@{commit}")));
-        for value in [
-            "actions/checkout@v7".to_owned(),
-            format!(
-                "actions/checkout@{}",
-                commit.chars().skip(1).collect::<String>()
-            ),
-            format!("actions/checkout@{commit}0"),
-            format!("actions/checkout@{}", commit.replace('a', "A")),
-            format!("actions/checkout@{}", commit.replace('f', "g")),
-            "./.github/actions/install".to_owned(),
-            format!("@{commit}"),
-        ] {
-            assert!(!pinned(&value), "{value}");
-        }
-    }
-
-    /// The condition that the plan names a job is spelled for that job.
-    ///
-    /// Scenario: the condition of the job `verify`.
-    ///
-    /// Expected behavior:
-    /// - it asks whether the plan's jobs, each between spaces, hold
-    ///   ` verify `.
-    #[test]
-    fn the_condition_that_the_plan_names_a_job_is_spelled_for_that_job() {
-        assert_eq!(
-            planned("verify"),
-            "${{ contains(format(' {0} ', needs.plan.outputs.due), ' verify ') }}"
-        );
-    }
-}
+mod tests;

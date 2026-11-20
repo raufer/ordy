@@ -23,7 +23,9 @@
 # The workflow names no tool: a tool that CI must install is a row of that
 # table. The build's cache is keyed by the runner's system, the toolchain
 # file and the lock file; a push to `main` alone saves it, and every other
-# run only restores it.
+# run only restores it. Every script and every step's environment is held
+# whole by a table of the tool's tests: a line changed here is a line
+# changed there.
 
 name: ci
 
@@ -84,6 +86,16 @@ jobs:
             ~/.cargo/registry/cache
             target
           key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+
+      # A build that `main` kept after this checkout was made is newer than
+      # the checkout's files, and cargo would take it for the build of a file
+      # that the change edited. Every tracked file is given the present time,
+      # so that cargo builds the workspace's own crates again, and takes from
+      # the restored build only the dependencies, which it does not date.
+      - name: Make every tracked file newer than the restored build
+        run: |
+          set -euo pipefail
+          git ls-files -z | xargs -0 touch
 
       # On a pull request, the base is checked out beside the change, its
       # planner is built, and it is asked about the change from the change's
@@ -186,6 +198,16 @@ jobs:
             ~/.cargo/registry/cache
             target
           key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+
+      # A build that `main` kept after this checkout was made is newer than
+      # the checkout's files, and cargo would take it for the build of a file
+      # that the change edited. Every tracked file is given the present time,
+      # so that cargo builds the workspace's own crates again, and takes from
+      # the restored build only the dependencies, which it does not date.
+      - name: Make every tracked file newer than the restored build
+        run: |
+          set -euo pipefail
+          git ls-files -z | xargs -0 touch
 
       # One loop over the rows of `[package.metadata.archives]`, which cargo
       # reads from the manifest of `tools/xtask`: each row gives the archive's

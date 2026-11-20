@@ -21,8 +21,8 @@
 //! A pull request can widen the plan and never narrow it. On a pull request
 //! the workflow builds the planner of the base as well and asks it about the
 //! same change; the plan is what either names ([`union`]). A planner of the
-//! base that did not answer owes everything that a run on a pull request can
-//! owe.
+//! base that did not answer owes every job that the table names, whatever
+//! its row says.
 
 use crate::changed::{Base, Change};
 
@@ -130,14 +130,14 @@ pub fn due(on: On, change: &Change, jobs: &[Job]) -> Vec<&'static str> {
 /// `heads`, and those that the planner of the base names, in `mains`, the
 /// text it printed. A job that only the base names follows the rest, by
 /// name. With no line `due=` in `mains`, or one that names no job, the
-/// planner of the base did not answer, and the plan is every job of `jobs`
-/// that a pull request can owe.
+/// planner of the base did not answer, and the plan is every job that `jobs`
+/// names, whatever its row says: the table is the change's own, and a change
+/// that silences the base must not also say what it owes.
 #[must_use]
 pub fn union(heads: &[&str], mains: &str, jobs: &[Job]) -> Vec<String> {
     let named = answered(mains);
     let mut plan: Vec<String> = if named.is_empty() {
-        let unread = Change::Unknown("The planner of the base did not answer.".to_owned());
-        due(On::PullRequest, &unread, jobs)
+        jobs.iter().map(|job| job.name).collect()
     } else {
         heads.to_vec()
     }
@@ -184,7 +184,7 @@ pub fn answer(
                 .collect();
             let notes = if answered(mains).is_empty() {
                 vec![
-                    "the planner of the base did not answer, so the plan is every job that a pull request can owe."
+                    "the planner of the base did not answer, so the plan is every job that the plan's table names."
                         .to_owned(),
                 ]
             } else if added.is_empty() {

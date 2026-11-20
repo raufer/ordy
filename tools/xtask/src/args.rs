@@ -52,7 +52,7 @@ const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base 
 /// Returns a [`ToolFailure`] of `xtask` that names the word it cannot read.
 pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
     let Some((command, rest)) = args.split_first() else {
-        return Err(refused("The command line names no command."));
+        return Err(refused("The command line names no command.", USAGE));
     };
     if matches!(command.as_str(), "plan" | "verdict") {
         return crate::ci::parse(command, rest).map(Command::Ci);
@@ -72,7 +72,7 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
                     Scope::Tests
                 };
                 if scope.is_some_and(|already| already != asked) {
-                    return Err(refused("`--fast` and `--tests` exclude each other."));
+                    return Err(refused("`--fast` and `--tests` exclude each other.", USAGE));
                 }
                 scope = Some(asked);
             }
@@ -81,7 +81,7 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
             "--base" if command == "verify" => {
                 base = match words.next() {
                     Some(name) if !name.starts_with('-') => Base::Given(name.clone()),
-                    Some(_) | None => return Err(refused("`--base` is given no commit.")),
+                    Some(_) | None => return Err(refused("`--base` is given no commit.", USAGE)),
                 };
             }
             "--format" => {
@@ -90,15 +90,19 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
                     Some("json") => Format::Json,
                     Some("github") => Format::Github,
                     Some(other) => {
-                        return Err(refused(&format!("`--format {other}` names no format.")));
+                        return Err(refused(
+                            &format!("`--format {other}` names no format."),
+                            USAGE,
+                        ));
                     }
-                    None => return Err(refused("`--format` is given no format.")),
+                    None => return Err(refused("`--format` is given no format.", USAGE)),
                 };
             }
             other => {
-                return Err(refused(&format!(
-                    "`{command}` takes no argument `{other}`."
-                )));
+                return Err(refused(
+                    &format!("`{command}` takes no argument `{other}`."),
+                    USAGE,
+                ));
             }
         }
     }
@@ -111,14 +115,18 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
         }),
         "gen" => Ok(Command::Gen { mode, format }),
         "doctor" => Ok(Command::Doctor { format }),
-        other => Err(refused(&format!(
-            "`{other}` names no command of `cargo xtask`."
-        ))),
+        other => Err(refused(
+            &format!("`{other}` names no command of `cargo xtask`."),
+            USAGE,
+        )),
     }
 }
 
-fn refused(message: &str) -> ToolFailure {
-    ToolFailure::new("xtask", message, USAGE)
+/// Returns the failure of `xtask` for a command line that it refuses: what
+/// is wrong with it, and `usage`, the instruction that the refused command
+/// gets.
+pub(crate) fn refused(message: &str, usage: &str) -> ToolFailure {
+    ToolFailure::new("xtask", message, usage)
 }
 
 #[cfg(test)]

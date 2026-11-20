@@ -35,7 +35,7 @@ fn planted(old: &str, new: &str) -> Vec<String> {
 }
 
 /// Holds that each planted fault gives exactly the findings beside it.
-fn each_is_found(faults: &[(&str, &str, &[&str])]) {
+pub(super) fn each_is_found(faults: &[(&str, &str, &[&str])]) {
     for (old, new, expected) in faults {
         assert_eq!(planted(old, new), *expected, "{new}");
     }
@@ -72,15 +72,25 @@ fn the_committed_workflow_keeps_its_structure() {
 
 /// A workflow that holds no jobs, or states no event, is found.
 ///
-/// Scenario: in turn, the key `jobs` is spelled otherwise, and `on` is a
-/// number.
+/// Scenario: in turn, the key `jobs` is spelled otherwise, so that the
+/// steps it held are in no job; and `on` is a number.
 ///
 /// Expected behavior:
-/// - each is one finding, which says what the workflow lacks.
+/// - the key spelled otherwise is two findings: that the workflow holds no
+///   jobs, and that the run's token, which the step that lists the jobs
+///   holds, is then read at a place that is no step of a job;
+/// - an `on` that names no event is one finding.
 #[test]
 fn a_workflow_that_holds_no_jobs_or_states_no_event_is_found() {
     each_is_found(&[
-        ("\njobs:\n", "\nworks:\n", &["The workflow holds no jobs."]),
+        (
+            "\njobs:\n",
+            "\nworks:\n",
+            &[
+                "The run's token is read at `works.ci-ok.steps.env.GH_TOKEN`, and not as `GH_TOKEN: ${{ github.token }}` in the one step of `ci-ok` that lists the run's jobs.",
+                "The workflow holds no jobs.",
+            ],
+        ),
         (
             "on:\n  pull_request:\n  push:\n    branches: [main]\n",
             "on: 3\n",
@@ -434,17 +444,17 @@ fn main_alone_writes_the_cache_under_the_one_key() {
     ]);
 }
 
-/// The tool that judges is the one that `plan` built: kept for a day,
-/// fetched by its id, and checked before it runs.
+/// The tool that judges is the one that `plan` built: kept for a day, and
+/// fetched by its id alone.
 ///
 /// Scenario: in turn, the artefact is kept for ninety days, and for no
 /// stated time; it is fetched with no id, by its id and a name, and by its
-/// id and a pattern; and the script after the fetch no longer checks it.
+/// id and a pattern.
 ///
 /// Expected behavior:
 /// - each is one finding, which names the job.
 #[test]
-fn the_tool_that_judges_is_kept_a_day_fetched_by_its_id_and_checked() {
+fn the_tool_that_judges_is_kept_a_day_and_fetched_by_its_id_alone() {
     let kept = "The job `plan` keeps an artefact for longer than one day.";
     let ids = "          artifact-ids: ${{ needs.plan.outputs.artifact }}\n";
     let named =
@@ -466,13 +476,6 @@ fn the_tool_that_judges_is_kept_a_day_fetched_by_its_id_and_checked() {
             ids,
             "          artifact-ids: ${{ needs.plan.outputs.artifact }}\n          pattern: x*\n",
             &[named],
-        ),
-        (
-            "          echo \"$SHA256  $found\" | sha256sum --check --strict --quiet\n",
-            "",
-            &[
-                "The job `ci-ok` does not check what it fetched in the first script after the fetch.",
-            ],
         ),
     ]);
 }

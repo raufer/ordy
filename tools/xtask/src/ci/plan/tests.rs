@@ -2,9 +2,10 @@
 use super::{Due, JOBS, Job, MERGED, On, against, answer, due, union};
 use crate::changed::{Base, Change, Changed};
 
-/// A stand-in table: the job that plans, one that is due only when the
-/// change holds a path under `crates/` or the root manifest, one that
-/// `main` alone is due, and one that a pull request alone is due.
+/// A stand-in table: the job that plans; one that a pull request is due
+/// only when the change holds a path under `crates/` or the root manifest;
+/// one that `main` alone is due, for a path under `python/`; and one that a
+/// pull request alone is due.
 const STAND_INS: [Job; 4] = [
     Job {
         name: "plan",
@@ -19,7 +20,7 @@ const STAND_INS: [Job; 4] = [
     Job {
         name: "wheels",
         pull_request: Due::Never,
-        main: Due::Always,
+        main: Due::Touching(&["python/"]),
     },
     Job {
         name: "smoke",
@@ -66,13 +67,16 @@ fn the_repository_s_plan_is_every_job_whatever_changed() {
 /// Scenario: the stand-in table is asked about a change to a document
 /// that no job watches, on a pull request and on `main`; then about a
 /// change under `crates/`, and one to the root manifest, on a pull
-/// request.
+/// request; then about a change under `python/` on `main`; then about a
+/// document whose path holds `crates/` inside it.
 ///
 /// Expected behavior:
 /// - a pull request is due the jobs that are always due on it, and not
 ///   the one that watches other paths, nor the one that is never due;
-/// - `main` is due its own;
-/// - a watched path makes its job due, at each of the two it watches;
+/// - `main` is due the job that is always due on it, and not the one
+///   that watches other paths;
+/// - a watched path makes its job due, at each of the two that the pull
+///   request's job watches, and at the one that the job of `main` watches;
 /// - a path that only holds a watched one inside it does not.
 #[test]
 fn a_job_is_due_as_its_row_says_for_what_the_run_is_on() {
@@ -82,7 +86,7 @@ fn a_job_is_due_as_its_row_says_for_what_the_run_is_on() {
         due(On::PullRequest, &document, &STAND_INS),
         ["plan", "smoke"]
     );
-    assert_eq!(due(On::Main, &document, &STAND_INS), ["plan", "wheels"]);
+    assert_eq!(due(On::Main, &document, &STAND_INS), ["plan"]);
     for watched in ["crates/formats/src/lib.rs", "Cargo.toml"] {
         assert_eq!(
             due(
@@ -94,6 +98,10 @@ fn a_job_is_due_as_its_row_says_for_what_the_run_is_on() {
             "{watched}"
         );
     }
+    assert_eq!(
+        due(On::Main, &change(&["python/tests/test_x.py"]), &STAND_INS),
+        ["plan", "wheels"]
+    );
     assert_eq!(
         due(On::PullRequest, &change(&["docs/crates/x.md"]), &STAND_INS),
         ["plan", "smoke"]
@@ -143,13 +151,15 @@ fn a_change_that_the_plan_cannot_rule_out_owes_every_job_the_run_can_owe() {
 /// Scenario: this planner names `plan` and `smoke`. The planner of the
 /// base printed, in turn: the same two; `plan` alone; `plan`, `listed`
 /// and two jobs that this table does not hold, one of them twice, with a
-/// line before its answer.
+/// line before its answer; and two answers, of which the second names one
+/// job more.
 ///
 /// Expected behavior:
 /// - the same two give the two;
 /// - a base that names fewer narrows nothing;
 /// - a base that names more adds each once, after this planner's, by
-///   name.
+///   name;
+/// - of two answers the first is read, and the second adds nothing.
 #[test]
 fn a_pull_request_s_plan_is_what_either_planner_names() {
     let heads = ["plan", "smoke"];
@@ -167,25 +177,29 @@ fn a_pull_request_s_plan_is_what_either_planner_names() {
         ),
         ["plan", "smoke", "alpha", "listed", "zeta"]
     );
+    assert_eq!(
+        union(&heads, "due=plan\ndue=plan listed\n", &STAND_INS),
+        ["plan", "smoke"]
+    );
 }
 
-/// A planner of the base that did not answer owes everything that a pull
-/// request can owe.
+/// A planner of the base that did not answer owes every job that the table
+/// names, whatever its row says.
 ///
 /// Scenario: this planner names `plan` and `smoke`, and the planner of
 /// the base printed, in turn: nothing; a line that is no plan; a plan
-/// that names no job.
+/// that names no job; and a plan of spaces.
 ///
 /// Expected behavior:
-/// - each gives every job of the table that a pull request can owe, the
-///   one that watches other paths among them, and not the one it is
-///   never due.
+/// - each gives every job of the table, in the table's order: the one that
+///   watches other paths, and the one that a pull request is never due,
+///   among them.
 #[test]
-fn a_planner_of_the_base_that_did_not_answer_owes_everything() {
+fn a_planner_of_the_base_that_did_not_answer_owes_every_job_the_table_names() {
     for mains in ["", "error: no such command\n", "due=\n", "due=   \n"] {
         assert_eq!(
             union(&["plan", "smoke"], mains, &STAND_INS),
-            ["plan", "listed", "smoke"],
+            ["plan", "listed", "wheels", "smoke"],
             "{mains:?}"
         );
     }
@@ -199,10 +213,12 @@ fn a_planner_of_the_base_that_did_not_answer_owes_everything() {
 /// with no answer; and with an answer that names two jobs more.
 ///
 /// Expected behavior:
-/// - `main` is due its own jobs, and the answer given is not read;
+/// - `main` is due every job it can owe, the one that watches paths the
+///   change does not hold among them: on `main` the change is not read,
+///   and neither is the answer given;
 /// - a pull request alone is due what this planner names, with no note;
 /// - the same answer adds nothing, and no note;
-/// - no answer owes every job a pull request can owe, and says so;
+/// - no answer owes every job that the table names, and says so;
 /// - a wider answer adds its jobs, and the note names them.
 #[test]
 fn the_plan_of_a_run_says_what_the_planner_of_the_base_did_to_it() {
@@ -223,8 +239,13 @@ fn the_plan_of_a_run_says_what_the_planner_of_the_base_did_to_it() {
     assert_eq!(
         plan(On::PullRequest, Some("")),
         (
-            vec!["plan".to_owned(), "listed".to_owned(), "smoke".to_owned()],
-            vec!["the planner of the base did not answer, so the plan is every job that a pull request can owe.".to_owned()]
+            vec![
+                "plan".to_owned(),
+                "listed".to_owned(),
+                "wheels".to_owned(),
+                "smoke".to_owned()
+            ],
+            vec!["the planner of the base did not answer, so the plan is every job that the plan's table names.".to_owned()]
         )
     );
     assert_eq!(

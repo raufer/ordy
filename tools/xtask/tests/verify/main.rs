@@ -32,8 +32,10 @@
 //! - what the workflow asks of the tool: a row of the archives that is not
 //!   as its pin, planted in `src/ci/archives/tests.rs`; a run's list of
 //!   jobs for each way it must not be green, in `ci/verdict.rs`; each way
-//!   of weakening the workflow, planted in a copy of it, in `ci/shape.rs`;
-//!   `ci/` holds the committed table and workflow to the same judgments;
+//!   of weakening the workflow, planted in a copy of it, in `ci/shape.rs`,
+//!   `ci/shell.rs` and `ci/secrets.rs`; `ci/` holds the committed table of
+//!   archives to the same judgment, and the committed workflow whole to the
+//!   tables of `ci/table.rs`;
 //! - a lint of the sizes, the names and the inheritance (`STRUCT-001`,
 //!   `STRUCT-006`, `STRUCT-009`, `NAME-004`, `LINTS-001`) and the time
 //!   allowance (`TEST-027`): a stand-in workspace recorded under

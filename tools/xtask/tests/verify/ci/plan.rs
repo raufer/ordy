@@ -56,7 +56,7 @@ fn on_main_the_plan_is_every_job_against_the_pushed_commit() {
 #[test]
 fn on_a_pull_request_the_plan_is_what_either_planner_names() {
     let against = format!("against={BASE}");
-    let silent = "note: the planner of the base did not answer, so the plan is every job that a pull request can owe.";
+    let silent = "note: the planner of the base did not answer, so the plan is every job that the plan's table names.";
     let wider = "note: the planner of the base adds `listed` to the plan.";
     for (mains, due, notes) in [
         (

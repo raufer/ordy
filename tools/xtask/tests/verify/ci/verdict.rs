@@ -175,6 +175,86 @@ fn a_due_job_that_has_not_ended_is_red_and_ci_ok_itself_is_not_judged() {
     );
 }
 
+/// A job that the list holds twice is judged each time.
+///
+/// Scenario: the plan names `plan` and `verify`; the list holds `verify`
+/// twice: once it succeeded and then it failed, and then the other way
+/// round.
+///
+/// Expected behavior:
+/// - each order is one finding, that `verify` failed: neither the first of
+///   the two nor the last stands for both.
+#[test]
+fn a_job_that_the_list_holds_twice_is_judged_each_time() {
+    for (first, second) in [("success", "failure"), ("failure", "success")] {
+        let list = listed(&[("plan", "success"), ("verify", first), ("verify", second)]);
+
+        assert_eq!(
+            judged("plan verify", &list),
+            (
+                Exit::Findings,
+                vec![finding("verify", 7, "was due, and it failed.")]
+            ),
+            "{first}, then {second}"
+        );
+    }
+}
+
+/// A due job is found by its whole name, in its own case.
+///
+/// Scenario: the plan names `plan` and `verify`; beside `plan`, the list
+/// holds, in turn, a job whose name opens with `verify`, and a job named
+/// `Verify`, each of which succeeded.
+///
+/// Expected behavior:
+/// - each is one finding, that `verify` never started: neither job stands
+///   for it, and neither, which succeeded, is a finding of its own.
+#[test]
+fn a_due_job_is_found_by_its_whole_name_in_its_own_case() {
+    for other in ["verify-all", "Verify"] {
+        let list = listed(&[("plan", "success"), (other, "success")]);
+
+        assert_eq!(
+            judged("plan verify", &list),
+            (
+                Exit::Findings,
+                vec![finding(
+                    "verify",
+                    7,
+                    "was due, and it is not in the run's list of jobs: it never started."
+                )]
+            ),
+            "{other}"
+        );
+    }
+}
+
+/// A job that was not due and has not ended is red.
+///
+/// Scenario: the plan names `plan` and `verify`, which succeeded; `listed`,
+/// which the plan does not name, is in the list with no conclusion, as a
+/// job that `ci-ok` did not wait for.
+///
+/// Expected behavior:
+/// - one finding, at the line of `listed`, which says that it was not due,
+///   ran and has not ended.
+#[test]
+fn a_job_that_was_not_due_and_has_not_ended_is_red() {
+    let list = r#"{"jobs":[{"name":"plan","conclusion":"success"},{"name":"verify","conclusion":"success"},{"name":"listed","conclusion":null},{"name":"ci-ok","conclusion":null}]}"#;
+
+    assert_eq!(
+        judged("plan verify", list),
+        (
+            Exit::Findings,
+            vec![finding(
+                "listed",
+                9,
+                "was not due, and it ran and it has not ended."
+            )]
+        )
+    );
+}
+
 /// A run with no plan is red, though every job in its list succeeded.
 ///
 /// Scenario: the plan names no job, and the list holds `plan` and `verify`,

@@ -14,7 +14,8 @@
 //!   ([`verdict`]). It reads no manifest, so the job that runs it needs no
 //!   toolchain.
 //! - [`shape`] holds the workflow to the structure that the verdict relies
-//!   on, on the workflow's parsed document; the tool's tests call it.
+//!   on, on the workflow's parsed document; the tool's tests call it, and
+//!   also hold the committed workflow whole, by equality with a table.
 //! - [`archives`] holds the table that the workflow installs the pinned
 //!   tools from to the pins.
 
@@ -25,6 +26,7 @@ pub mod verdict;
 
 use std::path::{Path, PathBuf};
 
+use crate::args::refused;
 use crate::changed::{Base, Change};
 use crate::context::Context;
 use crate::finding::{Outcome, ToolFailure};
@@ -90,14 +92,17 @@ pub fn parse(what: &str, rest: &[String]) -> Result<Ask, ToolFailure> {
             ("plan", "--stage" | "--base" | "--main") | ("verdict", "--due" | "--jobs")
         );
         if !known {
-            return Err(refused(&format!("`{what}` takes no argument `{word}`.")));
+            return Err(refused(
+                &format!("`{what}` takes no argument `{word}`."),
+                USAGE,
+            ));
         }
         let value = match words.next() {
             Some(value) if !value.starts_with("--") => value.as_str(),
-            Some(_) | None => return Err(refused(&format!("`{word}` is given no value."))),
+            Some(_) | None => return Err(refused(&format!("`{word}` is given no value."), USAGE)),
         };
         if given.iter().any(|(already, _)| already == word) {
-            return Err(refused(&format!("`{word}` is given twice.")));
+            return Err(refused(&format!("`{word}` is given twice."), USAGE));
         }
         given.push((word.as_str(), value));
     }
@@ -107,8 +112,9 @@ pub fn parse(what: &str, rest: &[String]) -> Result<Ask, ToolFailure> {
             .find(|(word, _)| *word == name)
             .map(|(_, value)| (*value).to_owned())
     };
-    let needed =
-        |name: &str| value(name).ok_or_else(|| refused(&format!("`{what}` needs `{name}`.")));
+    let needed = |name: &str| {
+        value(name).ok_or_else(|| refused(&format!("`{what}` needs `{name}`."), USAGE))
+    };
     if what == "verdict" {
         return Ok(Ask::Verdict {
             due: needed("--due")?
@@ -133,14 +139,14 @@ pub fn parse(what: &str, rest: &[String]) -> Result<Ask, ToolFailure> {
             }),
             (Some(_), _) | (None, Some(_)) => Err(refused(
                 "`plan --stage main` takes no `--base` and no `--main`: on `main` there is no change to judge, and no other planner.",
+                USAGE,
             )),
         },
-        None => Err(refused(&format!("`--stage {stage}` names no stage."))),
+        None => Err(refused(
+            &format!("`--stage {stage}` names no stage."),
+            USAGE,
+        )),
     }
-}
-
-fn refused(message: &str) -> ToolFailure {
-    ToolFailure::new("xtask", message, USAGE)
 }
 
 /// Runs a command that reads no workspace, from the current directory.
@@ -165,7 +171,7 @@ pub fn answer(ask: &Ask, system: &dyn System) -> Outcome {
                 )),
             }
         }
-        Ask::Plan { .. } => Outcome::failed(refused("`plan` reads the workspace.")),
+        Ask::Plan { .. } => Outcome::failed(refused("`plan` reads the workspace.", USAGE)),
     }
 }
 
@@ -183,7 +189,7 @@ pub fn lines(
     let Ask::Plan { on, base, mains } = ask else {
         return Err(answer(ask, system));
     };
-    let against = plan::against(*on, base).map_err(|why| Outcome::failed(refused(&why)))?;
+    let against = plan::against(*on, base).map_err(|why| Outcome::failed(refused(&why, USAGE)))?;
     // On `main` no change is read: every job is due, whatever changed.
     let change = match on {
         On::PullRequest => {

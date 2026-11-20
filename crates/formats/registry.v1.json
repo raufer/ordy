@@ -1,0 +1,111 @@
+{
+  "exit_classes": [
+    {
+      "number": 0,
+      "name": "success",
+      "meaning": "The command ran."
+    },
+    {
+      "number": 1,
+      "name": "generic",
+      "meaning": "A failure that no other class describes."
+    },
+    {
+      "number": 2,
+      "name": "usage",
+      "meaning": "The command was called in a form that it does not take."
+    },
+    {
+      "number": 3,
+      "name": "not found",
+      "meaning": "What the command was asked about does not exist."
+    },
+    {
+      "number": 4,
+      "name": "refused",
+      "meaning": "What was asked is not allowed as things stand."
+    },
+    {
+      "number": 6,
+      "name": "invalid input",
+      "meaning": "A file or a value that the command was given does not have the form that it reads."
+    },
+    {
+      "number": 7,
+      "name": "transient",
+      "meaning": "The command could not finish, and the same call may succeed later."
+    }
+  ],
+  "codes": [
+    {
+      "name": "generic",
+      "exit_class": 1,
+      "meaning": "A failure that no other code describes."
+    },
+    {
+      "name": "usage",
+      "exit_class": 2,
+      "meaning": "The command was called in a form that it does not take."
+    },
+    {
+      "name": "not_found",
+      "exit_class": 3,
+      "meaning": "What the command was asked about does not exist."
+    },
+    {
+      "name": "refused",
+      "exit_class": 4,
+      "meaning": "What was asked is not allowed as things stand."
+    },
+    {
+      "name": "invalid_input",
+      "exit_class": 6,
+      "meaning": "A file or a value that the command was given does not have the form that it reads."
+    },
+    {
+      "name": "transient",
+      "exit_class": 7,
+      "meaning": "The command could not finish, and the same call may succeed later."
+    }
+  ],
+  "reasons": [
+    {
+      "name": "unknown_command",
+      "code": "usage",
+      "message": "No command of the tree has this path.",
+      "fix": "Call a command of the tree: the next actions describe the nearest leaf and list every leaf.",
+      "details": {
+        "command": "The words that were read as a path, as they were given."
+      }
+    },
+    {
+      "name": "unknown_option",
+      "code": "usage",
+      "message": "The command takes no option of this name.",
+      "fix": "Give only options that the command takes: its description lists its own, and the list of every leaf gives those that every command takes.",
+      "details": {
+        "option": "The option, as it was given."
+      }
+    },
+    {
+      "name": "unknown_name",
+      "code": "not_found",
+      "message": "No leaf of the tree has the path that was asked about.",
+      "fix": "Ask about a path of the tree: the next actions describe the nearest leaf and list every leaf.",
+      "details": {
+        "name": "The path that was asked about, as it was given."
+      }
+    },
+    {
+      "name": "invalid_setting",
+      "code": "usage",
+      "message": "A setting's value is not one that the setting takes.",
+      "fix": "Set the setting to one of the values that `expected` gives, or unset it.",
+      "details": {
+        "setting": "The setting, as it is named.",
+        "value": "The value, as it was set.",
+        "expected": "The values that the setting takes."
+      }
+    }
+  ]
+}

@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row
-# first: `hosts` holds the programs. `members` names every crate. A member
+# first: `hosts` holds the programs, `faces` what a caller meets, `formats`
+# the published language. `members` names every crate. A member
 # outside crates/ is one of the repository's own tools: it stands outside the
 # rows, depends on nothing of the workspace and states `publish = false`.
 [workspace]
 resolver = "3"
 members = [
     "crates/hosts/importa",
+    "crates/faces/cli",
+    "crates/formats",
     "tools/xtask",
 ]
 
@@ -18,6 +21,12 @@ edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/reveal-hub/importa"
+
+# The crates of the workspace that another one depends on, each by the word of
+# its folder: the package is `importa-<word>`.
+[workspace.dependencies]
+cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.1.0" }
+formats = { package = "importa-formats", path = "crates/formats", version = "0.1.0" }
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a

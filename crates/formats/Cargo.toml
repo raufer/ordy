@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-formats"
+description = "The published language: the one output of a command, its refusals, the registry of codes and reasons, and the tree's description, with their schemas."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+# `preserve_order` keeps an object's keys in the order they were put, so that
+# a line is written with its fields in the order the page gives.
+[dependencies]
+serde_json = { version = "1.0.154", default-features = false, features = ["preserve_order", "std"] }
+
+# The tests check that each line meets the committed schema, so they need a
+# validator; no program ships it. It is pinned exactly, and takes no feature:
+# the schemas it reads carry no reference to fetch.
+[dev-dependencies]
+jsonschema = { version = "=0.60.2", default-features = false }

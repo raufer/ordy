@@ -27,7 +27,7 @@ Owns:
 - **command**: a leaf as the program holds it: what it declares, how its words become arguments, how it runs, and a line that provokes each refusal it lists.
 - **tree**: every command, in order, in the one list that the census reads.
 - **line**: the words after the program's name.
-- **option**: a word of the line that begins with `-`; every other word is positional.
+- **option**: a word of the line that begins with `-` and is longer than that one character; every other word is positional.
 - **form**: what a reader is given: the one line, or the rendering.
 - **rendering**: the output laid out for a person, made from the output alone.
 - **census**: the test that holds every leaf to what its description declares.

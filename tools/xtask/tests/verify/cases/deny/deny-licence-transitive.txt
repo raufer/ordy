@@ -2,10 +2,11 @@
 # A stand-in workspace, recorded from a real run: what cargo printed in it, what
 # `cargo xtask verify --fast` printed there, and its manifests.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-paths","manifest_path":"/r/crates/utils/paths/Cargo.toml","dependencies":[{"name":"proc-macro2","kind":null,"rename":null}],"targets":[{"name":"importa_paths","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"importa-paths","manifest_path":"/r/crates/utils/paths/Cargo.toml","dependencies":[{"name":"proc-macro2","kind":null,"rename":null}],"targets":[{"name":"importa_paths","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [rejected] crates/utils/paths/Cargo.toml:16: `unicode-ident` 1.0.27 fails `deny.toml`: failed to satisfy license requirements: `Unicode-3.0` (rejected: license is not explicitly allowed). — fix: Depend on a crate whose licence `deny.toml` allows. A licence enters `[licenses] allow` only when it is permissive, in the change that brings in a crate that carries it.
 === cargo deny --offline --format json check licenses bans sources: exit 4
+{"fields":{"code":"rejected","graphs":[{"Krate":{"name":"unicode-ident","version":"1.0.27"},"parents":[{"Krate":{"name":"proc-macro2","version":"1.0.107"},"parents":[{"Krate":{"name":"importa-paths","version":"0.1.0"}}]}]}],"labels":[{"column":12,"line":36,"message":"","span":"(MIT OR Apache-2.0) AND Unicode-3.0"},{"column":36,"line":36,"message":"rejected: license is not explicitly allowed","span":"Unicode-3.0"}],"message":"failed to satisfy license requirements","notes":["Unicode-3.0 - Unicode License v3:","  - OSI approved"],"severity":"error"},"type":"diagnostic"}
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":50,"line":42,"message":"unmatched wrapper","span":"importa-parse-ruff"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":47,"line":43,"message":"unmatched wrapper","span":"importa-parse-ruff"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":69,"line":43,"message":"unmatched wrapper","span":"ruff_python_parser"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
@@ -14,12 +15,12 @@
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":39,"line":48,"message":"unmatched wrapper","span":"importa-cache-disk"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":36,"line":51,"message":"unmatched wrapper","span":"importa-python"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
 {"fields":{"code":"unused-wrapper","graphs":[],"labels":[{"column":54,"line":51,"message":"unmatched wrapper","span":"importa-pymodule"}],"message":"wrapper for banned crate was not encountered","severity":"warning"},"type":"diagnostic"}
-{"fields":{"code":"rejected","graphs":[{"Krate":{"name":"unicode-ident","version":"1.0.27"},"parents":[{"Krate":{"name":"proc-macro2","version":"1.0.107"},"parents":[{"Krate":{"name":"importa-paths","version":"0.1.0"}}]}]}],"labels":[{"column":12,"line":36,"message":"","span":"(MIT OR Apache-2.0) AND Unicode-3.0"},{"column":36,"line":36,"message":"rejected: license is not explicitly allowed","span":"Unicode-3.0"}],"message":"failed to satisfy license requirements","notes":["Unicode-3.0 - Unicode License v3:","  - OSI approved"],"severity":"error"},"type":"diagnostic"}
 {"fields":{"bans":{"errors":0,"helps":0,"notes":0,"warnings":8},"licenses":{"errors":1,"helps":14,"notes":0,"warnings":0},"sources":{"errors":0,"helps":0,"notes":0,"warnings":0}},"type":"summary"}
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row
-# first: `hosts` holds the programs. `members` names every crate. A member
+# first: `hosts` holds the programs, `faces` what a caller meets, `formats`
+# the published language. `members` names every crate. A member
 # outside crates/ is one of the repository's own tools: it stands outside the
 # rows, depends on nothing of the workspace and states `publish = false`.
 [workspace]

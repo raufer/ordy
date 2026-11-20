@@ -2,15 +2,17 @@
 # A stand-in workspace, recorded from a real run: what cargo printed in it, what
 # `cargo xtask verify --fast` printed there, and its manifests.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths"}],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa-paths","manifest_path":"/r/crates/utils/paths/Cargo.toml","dependencies":[],"targets":[{"name":"importa_paths","kind":["lib"]}]},{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths"}],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"importa-clock","manifest_path":"/r/crates/utils/clock/Cargo.toml","dependencies":[{"name":"importa-paths","kind":"dev","rename":"paths","path":"/r/crates/utils/paths"}],"targets":[{"name":"importa_clock","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths"}],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa-paths","manifest_path":"/r/crates/utils/paths/Cargo.toml","dependencies":[],"targets":[{"name":"importa_paths","kind":["lib"]}]},{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats"},{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths"}],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"importa-clock","manifest_path":"/r/crates/utils/clock/Cargo.toml","dependencies":[{"name":"importa-paths","kind":"dev","rename":"paths","path":"/r/crates/utils/paths"}],"targets":[{"name":"importa_clock","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [MAP-005] crates/formats/Cargo.toml:16: `formats`, in row `formats`, depends on `paths`, a crate of the workspace, and a crate of row `formats` depends on no crate of the workspace, in its tests either. — fix: Remove the dependency, and write what `formats` needs from `paths` inside `formats`.
 [MAP-005] crates/mechanisms/fold/Cargo.toml:16: `fold`, in row `mechanisms`, depends on `paths`, a crate of the workspace, and a crate of row `mechanisms` depends on no crate of the workspace, in its tests either. — fix: Remove the dependency, and write what `fold` needs from `paths` inside `fold`.
+[MAP-005] crates/mechanisms/fold/Cargo.toml:17: `fold`, in row `mechanisms`, depends on `formats`, a crate of the workspace, and a crate of row `mechanisms` depends on no crate of the workspace, in its tests either. — fix: Remove the dependency, and write what `fold` needs from `formats` inside `fold`.
 [MAP-005] crates/utils/clock/Cargo.toml:16: `clock`, in row `utils`, depends in its tests on `paths`, a crate of the workspace, and a crate of row `utils` depends on no crate of the workspace, in its tests either. — fix: Remove the dependency, and write what `clock` needs from `paths` inside `clock`.
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row
-# first: `hosts` holds the programs. `members` names every crate. A member
+# first: `hosts` holds the programs, `faces` what a caller meets, `formats`
+# the published language. `members` names every crate. A member
 # outside crates/ is one of the repository's own tools: it stands outside the
 # rows, depends on nothing of the workspace and states `publish = false`.
 [workspace]
@@ -31,6 +33,11 @@ edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/reveal-hub/importa"
+
+# The crates of the workspace that another one depends on, each by the word of
+# its folder: the package is `importa-<word>`.
+[workspace.dependencies]
+formats = { package = "importa-formats", path = "crates/formats", version = "0.1.0" }
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
@@ -131,6 +138,7 @@ workspace = true
 
 [dependencies]
 paths = { path = "../../utils/paths", package = "importa-paths" }
+formats.workspace = true
 === crates/utils/clock/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]

@@ -183,7 +183,8 @@ fn map_001_says_which_crates_of_its_own_layer_the_map_names() {
 ///
 /// Expected behavior:
 /// - the run prints nothing, as the real run did, and exits clean;
-/// - the case does hold the exceptions: `parse-ruff` is declared under `[dev-dependencies]` of `run` and of `cli`.
+/// - the case does hold the exceptions: `parse-ruff` is declared under `[dev-dependencies]` of `run` and of `cli`;
+/// - and it holds the tree's own way of naming a crate of the workspace: the host declares `cli.workspace = true`.
 #[test]
 fn the_clean_stand_in_with_every_exception_gives_no_finding() {
     let case = include_str!("cases/map/map-control.txt");
@@ -207,6 +208,7 @@ fn the_clean_stand_in_with_every_exception_gives_no_finding() {
             "{path}"
         );
     }
+    assert!(manifest(case, "crates/hosts/importa/Cargo.toml").contains(&"cli.workspace = true"));
 }
 
 /// MAP-002: a crate in no row's folder, in no layer, in an unlisted tool's folder, or not named for its folder.
@@ -231,18 +233,18 @@ fn map_002_a_crate_in_no_row_layer_or_tool_and_a_folder_not_named_for_it() {
 
 /// MAP-002: the list of members and the folders agree.
 ///
-/// Scenario: the root manifest names `crates/formats` on line 9, the pattern `crates/utils/*` on line 10 and `./crates/formats` again on line 11, and the disk holds a crate in `crates/faces/cli` that no entry names.
+/// Scenario: the root manifest names `crates/formats` on line 10, the pattern `crates/utils/*` on line 11 and `./crates/formats` again on line 12, and the disk holds a crate in `crates/faces/cli` that no entry names.
 ///
 /// Expected behavior:
-/// - the pattern is a finding on line 10 of the root manifest, and the repeat on line 11;
+/// - the pattern is a finding on line 11 of the root manifest, and the repeat on line 12;
 /// - the crate that no entry names is a finding on its own manifest.
 #[test]
 fn map_002_members_names_a_crate_twice_by_a_pattern_and_misses_one() {
     assert_eq!(
         replayed(include_str!("cases/map/map-002-members.txt")),
         [
-            "[MAP-002] Cargo.toml:10",
             "[MAP-002] Cargo.toml:11",
+            "[MAP-002] Cargo.toml:12",
             "[MAP-002] crates/faces/cli/Cargo.toml:1",
         ]
     );
@@ -312,19 +314,26 @@ fn map_004_facts_depends_on_no_crate_of_the_workspace_in_its_tests_either() {
 
 /// MAP-005: `formats`, and every crate of `mechanisms` and of `utils`, depends on no crate of the workspace.
 ///
-/// Scenario: `formats` and `fold` each depend on the crate `paths` of `utils`, and `clock`, of `utils` too, depends on it in its tests.
+/// Scenario: `formats` and `fold` each depend on the crate `paths` of `utils`; `fold` also depends on `formats`, declared on line 17 as `formats.workspace = true`, through the root manifest's own table; and `clock`, of `utils` too, depends on `paths` in its tests.
 ///
 /// Expected behavior:
-/// - each is one `MAP-005` finding at line 16 of its manifest.
+/// - each is one `MAP-005` finding at the line that declares it: line 16, and line 17 for the one declared through the workspace's table.
 #[test]
 fn map_005_formats_mechanisms_and_utils_depend_on_no_crate_of_the_workspace() {
+    let case = include_str!("cases/map/map-005.txt");
+
     assert_eq!(
-        replayed(include_str!("cases/map/map-005.txt")),
+        replayed(case),
         [
             "[MAP-005] crates/formats/Cargo.toml:16",
             "[MAP-005] crates/mechanisms/fold/Cargo.toml:16",
+            "[MAP-005] crates/mechanisms/fold/Cargo.toml:17",
             "[MAP-005] crates/utils/clock/Cargo.toml:16",
         ]
+    );
+    assert_eq!(
+        manifest(case, "crates/mechanisms/fold/Cargo.toml").get(16),
+        Some(&"formats.workspace = true")
     );
 }
 

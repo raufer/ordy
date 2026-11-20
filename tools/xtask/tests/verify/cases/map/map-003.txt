@@ -2,7 +2,7 @@
 # A stand-in workspace, recorded from a real run: what cargo printed in it, what
 # `cargo xtask verify --fast` printed there, and its manifests.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-compat","manifest_path":"/r/crates/contexts/engine/application/compat/Cargo.toml","dependencies":[],"targets":[{"name":"importa_compat","kind":["lib"]}]},{"name":"importa-graph","manifest_path":"/r/crates/contexts/engine/domain/graph/Cargo.toml","dependencies":[],"targets":[{"name":"importa_graph","kind":["lib"]}]},{"name":"importa-ports","manifest_path":"/r/crates/contexts/engine/ports/ports/Cargo.toml","dependencies":[],"targets":[{"name":"importa_ports","kind":["lib"]}]},{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-compat","kind":null,"rename":"compat","path":"/r/crates/contexts/engine/application/compat"},{"name":"importa-graph","kind":null,"rename":"graph","path":"/r/crates/contexts/engine/domain/graph"},{"name":"importa-ports","kind":"dev","rename":"ports","path":"/r/crates/contexts/engine/ports/ports"}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-compat","kind":null,"rename":"compat","path":"/r/crates/contexts/engine/application/compat"}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"importa-compat","manifest_path":"/r/crates/contexts/engine/application/compat/Cargo.toml","dependencies":[],"targets":[{"name":"importa_compat","kind":["lib"]}]},{"name":"importa-graph","manifest_path":"/r/crates/contexts/engine/domain/graph/Cargo.toml","dependencies":[],"targets":[{"name":"importa_graph","kind":["lib"]}]},{"name":"importa-ports","manifest_path":"/r/crates/contexts/engine/ports/ports/Cargo.toml","dependencies":[],"targets":[{"name":"importa_ports","kind":["lib"]}]},{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-compat","kind":null,"rename":"compat","path":"/r/crates/contexts/engine/application/compat"},{"name":"importa-graph","kind":null,"rename":"graph","path":"/r/crates/contexts/engine/domain/graph"},{"name":"importa-ports","kind":"dev","rename":"ports","path":"/r/crates/contexts/engine/ports/ports"}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-compat","kind":null,"rename":"compat","path":"/r/crates/contexts/engine/application/compat"}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [MAP-003] crates/faces/cli/Cargo.toml:16: `cli`, in row `faces`, depends on `graph`, in layer `domain` of context `engine`, and of a context a crate of row `faces` depends only on a crate of layer `application`. — fix: Remove the dependency, and reach what `cli` needs of `graph` through a crate of layer `application`.
 [MAP-003] crates/faces/cli/Cargo.toml:17: `cli`, in row `faces`, depends on `compat`, in layer `application` of context `engine`, and only `run` may depend on `compat`. — fix: Remove the dependency, and reach what `cli` needs of `compat` through `run`.
@@ -11,7 +11,8 @@
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row
-# first: `hosts` holds the programs. `members` names every crate. A member
+# first: `hosts` holds the programs, `faces` what a caller meets, `formats`
+# the published language. `members` names every crate. A member
 # outside crates/ is one of the repository's own tools: it stands outside the
 # rows, depends on nothing of the workspace and states `publish = false`.
 [workspace]
@@ -33,6 +34,11 @@ edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/reveal-hub/importa"
+
+# The crates of the workspace that another one depends on, each by the word of
+# its folder: the package is `importa-<word>`.
+[workspace.dependencies]
+compat = { package = "importa-compat", path = "crates/contexts/engine/application/compat", version = "0.1.0" }
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
@@ -158,7 +164,7 @@ workspace = true
 
 [dependencies]
 graph = { path = "../../contexts/engine/domain/graph", package = "importa-graph" }
-compat = { path = "../../contexts/engine/application/compat", package = "importa-compat" }
+compat.workspace = true
 
 [dev-dependencies]
 ports = { path = "../../contexts/engine/ports/ports", package = "importa-ports" }

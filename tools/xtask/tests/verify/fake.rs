@@ -56,13 +56,26 @@ pub(crate) fn metadata(uv_pin: &str) -> String {
 
 pub(crate) fn manifest(uv_pin: &str) -> String {
     format!(
-        "[package]\nname = \"xtask\"\n\n[package.metadata.pins]\ncargo-nextest = \"0.9.152\"\nuv = \"{uv_pin}\"\nreuse = \"6.3.0\"\ncargo-deny = \"0.21.0\"\nast-grep = \"0.51.3\"\nperch = \"0.5.2\"\n\n[package.metadata.packages.perch]\nversion = \"0.5.2\"\nintegrity = \"{PERCH_INTEGRITY}\"\nnode = \"22\"\n"
+        "[package]\nname = \"xtask\"\n\n[package.metadata.pins]\ncargo-nextest = \"0.9.152\"\nuv = \"{uv_pin}\"\nreuse = \"6.3.0\"\ncargo-deny = \"0.21.0\"\nast-grep = \"0.51.3\"\nperch = \"0.5.2\"\n"
     )
 }
 
-/// The integrity that the registry gives perch at its pin, which the row of
-/// the clean machine's manifest states.
-pub(crate) const PERCH_INTEGRITY: &str = "sha512-kOqmfmkTwICR4Ft2nDpjJ+Di3e1Sp7RNSLPCAK62Ag/CIqghfqraE5NtHmTg2LlvBqWA1bXys1J7czU59XBgxg==";
+/// The three files that pin perch beside its version, as the tree holds
+/// them, which `doctor` reads and `semantic` installs from.
+pub(crate) const PERCH: [(&str, &str); 3] = [
+    (
+        "/r/tools/xtask/perch/package.json",
+        include_str!("../../perch/package.json"),
+    ),
+    (
+        "/r/tools/xtask/perch/package-lock.json",
+        include_str!("../../perch/package-lock.json"),
+    ),
+    (
+        "/r/tools/xtask/perch/parsers.json",
+        include_str!("../../perch/parsers.json"),
+    ),
+];
 
 /// The toolchain file, the compiler's one pin.
 pub(crate) const TOOLCHAIN: &str = "/r/rust-toolchain.toml";
@@ -127,12 +140,7 @@ impl Fake {
             ("reuse --version", exits(0, "reuse, version 6.3.0\n")),
             ("deny --version", exits(0, "cargo-deny 0.21.0\n")),
             ("ast-grep --version", exits(0, "ast-grep 0.51.3\n")),
-            ("perch@0.5.2 --version", exits(0, "0.5.2\n")),
             ("node --version", exits(0, "v22.23.5\n")),
-            (
-                "npm view @lakeday/perch@0.5.2 dist.integrity",
-                exits(0, &format!("{PERCH_INTEGRITY}\n")),
-            ),
             ("", exits(0, "")),
         ];
         Self {
@@ -146,6 +154,9 @@ impl Fake {
                 (PathBuf::from(ROOT_MANIFEST.0), ROOT_MANIFEST.1.to_owned()),
                 (PathBuf::from(MAP.0), MAP.1.to_owned()),
                 (PathBuf::from(LEDGER.0), LEDGER.1.to_owned()),
+                (PathBuf::from(PERCH[0].0), PERCH[0].1.to_owned()),
+                (PathBuf::from(PERCH[1].0), PERCH[1].1.to_owned()),
+                (PathBuf::from(PERCH[2].0), PERCH[2].1.to_owned()),
             ]
             .into_iter()
             .collect(),

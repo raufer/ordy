@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Puts files to their rules: recalls each answer that is kept, scans the
-//! rest, a few files at once, and keeps what perch answers.
+//! rest, a few files at once, and keeps what perch answers. Before the
+//! first scan that a run owes, perch is installed from its lock
+//! ([`super::install`]); a run that owes none installs nothing.
 //!
 //! One file is one scan, in a view of its own, so that what a unit is
 //! shown never depends on which other files a run asks. A rule that sees
@@ -9,11 +11,14 @@
 //! starts: each would wait on the same outage.
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::thread;
 
 use crate::context::Context;
 use crate::finding::ToolFailure;
 use crate::semantic::answers::{Kept, digest};
+use crate::semantic::install::{self, Installed};
+use crate::semantic::package::Files;
 use crate::semantic::perch::{self, Asked, Ruled};
 use crate::semantic::rules::Rule;
 use crate::semantic::view::{RULES, View};
@@ -84,6 +89,11 @@ pub struct Asker<'a> {
     scratch: PathBuf,
     kept: Kept,
     pin: String,
+    /// The files that perch is installed from, and a digest of them.
+    files: Files,
+    lock: String,
+    /// The install, made when the first question is owed.
+    installed: OnceLock<Result<Installed, ToolFailure>>,
     endpoint: String,
     model: String,
 }
@@ -94,8 +104,9 @@ impl<'a> Asker<'a> {
     ///
     /// # Errors
     ///
-    /// Returns a failure of perch when it has no pin, or when no endpoint
-    /// is named, since perch would then ask a service that the pin and the
+    /// Returns a failure of perch when it has no pin, of `xtask` when a
+    /// file of the pin cannot be read, or of perch when no endpoint is
+    /// named, since perch would then ask a service that the pin and the
     /// kept answers know nothing of.
     pub fn new(context: &Context, system: &'a dyn System) -> Result<Self, ToolFailure> {
         let scratch = context.scratch("semantic");
@@ -117,11 +128,15 @@ impl<'a> Asker<'a> {
                 &format!("Set `{ENDPOINT}` to the endpoint's address and `PERCH_API_KEY` to its key, for this command alone."),
             )
         })?;
+        let files = Files::read(context, system)?;
         Ok(Self {
             system,
             kept: Kept::under(&scratch),
             scratch,
             pin: pin.to_owned(),
+            lock: files.digest(),
+            files,
+            installed: OnceLock::new(),
             endpoint,
             model: system.var(MODEL).unwrap_or_default(),
         })
@@ -135,6 +150,7 @@ impl<'a> Asker<'a> {
             .map_or(("", ""), |(at, text)| (at.as_str(), text.as_str()));
         digest(&[
             &self.pin,
+            &self.lock,
             &self.endpoint,
             &self.model,
             &question.path,
@@ -175,6 +191,16 @@ impl<'a> Asker<'a> {
                 owed.push((index, asks));
             }
         }
+        if owed.is_empty() {
+            return answers;
+        }
+        let installed = match self.installed() {
+            Ok(installed) => installed,
+            Err(failure) => {
+                answers.failures.push(failure);
+                return answers;
+            }
+        };
         for batch in owed.chunks(AT_ONCE) {
             let asked: Vec<Asked> = thread::scope(|threads| {
                 let handles: Vec<_> = batch
@@ -182,7 +208,7 @@ impl<'a> Asker<'a> {
                     .map(|(index, asks)| {
                         let question = questions.get(*index);
                         threads.spawn(move || match question {
-                            Some(question) => self.scan(question, asks),
+                            Some(question) => self.scan(question, asks, installed),
                             None => Asked::Unanswered("No question.".to_owned()),
                         })
                     })
@@ -202,8 +228,19 @@ impl<'a> Asker<'a> {
         answers
     }
 
-    /// Scans `question` under the rules at `asks`.
-    fn scan(&self, question: &Question<'_>, asks: &[usize]) -> Asked {
+    /// Returns the install of perch, made once for a run, when the first
+    /// question is owed.
+    fn installed(&self) -> Result<&Installed, ToolFailure> {
+        let made = || install::ensure(&self.scratch, self.system, &self.pin, &self.files);
+        self.installed
+            .get_or_init(made)
+            .as_ref()
+            .map_err(Clone::clone)
+    }
+
+    /// Scans `question` under the rules at `asks`, with the perch that is
+    /// `installed`.
+    fn scan(&self, question: &Question<'_>, asks: &[usize], installed: &Installed) -> Asked {
         let puts: Vec<&Put<'_>> = asks
             .iter()
             .filter_map(|at| question.puts.get(*at))
@@ -225,7 +262,7 @@ impl<'a> Asker<'a> {
         }
         let view = View { files };
         match view.commit(self.system, &self.scratch) {
-            Ok(folder) => perch::scan(self.system, &folder, &self.pin, &question.path),
+            Ok(folder) => perch::scan(self.system, &folder, installed, &question.path),
             Err(failure) => Asked::Failed(failure),
         }
     }

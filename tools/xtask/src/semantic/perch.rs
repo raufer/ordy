@@ -2,9 +2,11 @@
 //! The far side: one run of `perch scan` over a view, within a time limit,
 //! and what it answered.
 //!
-//! `npx` fetches perch at its pin. The scan is started through Node, which
-//! ends it past [`LIMIT_MS`], since perch sets no limit of its own on a
-//! request to the endpoint that `PERCH_BASE_URL` names. It is asked with
+//! perch is started from its install ([`super::install`]), which fetches
+//! nothing. The scan is started through Node, which ends it past
+//! [`LIMIT_MS`], since perch sets no limit of its own on a request to the
+//! endpoint that `PERCH_BASE_URL` names; the launcher ends a group of
+//! processes, so the limit holds on POSIX systems alone. It is asked with
 //! `--min 0`, so that perch gives every unit's probability and the floor is
 //! applied here, and with `--filter type=lint`, so that it asks the rules of
 //! the view and no question of its own.
@@ -20,12 +22,13 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::finding::ToolFailure;
+use crate::semantic::install::Installed;
 use crate::system::{Invocation, Output, RunError, System};
 
 /// The tool's name, as its pin spells it.
 pub const TOOL: &str = "perch";
 
-/// The package that `npx` fetches.
+/// The package, as the npm registry and its lock name it.
 pub const PACKAGE: &str = "@lakeday/perch";
 
 /// The longest that one scan may run, in milliseconds.
@@ -39,14 +42,8 @@ pub const TIMED_OUT: i32 = 124;
 /// as the command did, or with [`TIMED_OUT`].
 const BOUNDED: &str = "const{spawn}=require('node:child_process');const[ms,cmd,...args]=process.argv.slice(1);const child=spawn(cmd,args,{stdio:'inherit',detached:true});const timer=setTimeout(()=>{try{process.kill(-child.pid,'SIGKILL')}catch{}process.exit(124)},Number(ms));child.on('exit',code=>{clearTimeout(timer);process.exit(code??1)});child.on('error',()=>process.exit(127));";
 
-/// What to do when perch or Node cannot start.
-const INSTALL: &str = "Install Node 22 or newer, and put `node` and `npx` on `PATH`; `cargo xtask doctor` holds both.";
-
-/// Returns the package at `pin`, as `npx` names it.
-#[must_use]
-pub fn package(pin: &str) -> String {
-    format!("{PACKAGE}@{pin}")
-}
+/// What to do when Node cannot start.
+const INSTALL: &str = "Put `node` on `PATH`, at the version that `cargo xtask doctor` holds it to.";
 
 /// Holds one unit's answer under one rule.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -93,19 +90,17 @@ pub enum Asked {
     Failed(ToolFailure),
 }
 
-/// Returns the command that scans the repository at `view` with perch at
-/// `pin`, for the one file at `path`.
+/// Returns the command that scans the repository at `view` with the perch
+/// that is `installed`, for the one file at `path`.
 #[must_use]
-pub fn asks(view: &Path, pin: &str, path: &str) -> Invocation {
-    Invocation::new(
+pub fn asks(view: &Path, installed: &Installed, path: &str) -> Invocation {
+    let scan = Invocation::new(
         "node",
         &[
             "-e",
             BOUNDED,
             &LIMIT_MS.to_string(),
-            "npx",
-            "--yes",
-            &package(pin),
+            &installed.program().to_string_lossy(),
             "scan",
             path,
             "--filter",
@@ -116,14 +111,15 @@ pub fn asks(view: &Path, pin: &str, path: &str) -> Invocation {
             "--json",
         ],
         view,
-    )
+    );
+    installed.sealed(scan)
 }
 
 /// Scans the repository at `view` and reads the answers for the file at
 /// `path`.
 #[must_use]
-pub fn scan(system: &dyn System, view: &Path, pin: &str, path: &str) -> Asked {
-    let invocation = crate::semantic::view::confined(asks(view, pin, path), view);
+pub fn scan(system: &dyn System, view: &Path, installed: &Installed, path: &str) -> Asked {
+    let invocation = crate::semantic::view::confined(asks(view, installed, path), view);
     match system.run(&invocation) {
         Err(RunError::NotFound) => Asked::Failed(ToolFailure::new(
             TOOL,

@@ -299,11 +299,11 @@ fn a_deleted_path_an_uncovered_path_and_a_spared_folder_are_put_to_no_rule() {
 /// Expected behavior:
 /// - each prints one finding of `semantic` at line 8 of the rule file;
 /// - no scan is started;
-/// - the run that enforces exits 1, and the run that reports exits 0.
+/// - each exits 1: the fault is the tree's, whatever the mode.
 #[test]
 fn a_rule_file_with_an_unknown_key_is_a_finding_and_its_rule_is_put_to_nothing() {
     let rules = format!("{RULE}  severity: high\n");
-    for (mode, exit) in [("enforce", Exit::Findings), ("report", Exit::Clean)] {
+    for mode in ["enforce", "report"] {
         let far = Far::changed(&rules, HEAD)
             .later(|fake| fake.with_var("IMPORTA_SEMANTIC", mode))
             .scanning("The head.", planted(0.86));
@@ -316,7 +316,7 @@ fn a_rule_file_with_an_unknown_key_is_a_finding_and_its_rule_is_put_to_nothing()
             "{mode}"
         );
         assert_eq!(far.scans(), 0, "{mode}");
-        assert_eq!(run.exit, exit, "{mode}");
+        assert_eq!(run.exit, Exit::Findings, "{mode}");
     }
 }
 

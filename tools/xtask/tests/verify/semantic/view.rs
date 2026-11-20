@@ -116,23 +116,32 @@ fn every_program_started_for_a_view_is_confined_to_it() {
 
 /// The scan is started through Node, within the time limit, as recorded.
 ///
-/// Scenario: a change edits one file under the stand-in rule.
+/// Scenario: a change edits one file under the stand-in rule; the recorded
+/// case holds the command of a real scan, its install's folder written
+/// `/p`.
 ///
 /// Expected behavior:
+/// - the recorded case holds the command below, of the file
+///   `sample/totals.rs`;
 /// - one scan is started, by `node`, whose command line ends with the
-///   limit of 150000 milliseconds and then the command of the recorded
-///   case: `npx`, perch at its pin, `scan`, the file, the filter that
-///   keeps perch to the rules, a floor of 0, every row, and JSON.
+///   limit of 150000 milliseconds and then that command, of the change's
+///   file and from the folder that was installed into: the install's
+///   perch, `scan`, the file, the filter that keeps perch to the rules, a
+///   floor of 0, every row, and JSON.
 #[test]
 fn the_scan_is_started_through_node_within_the_time_limit() {
     let recorded = include_str!("../cases/semantic/report.txt");
-    assert!(recorded.contains(
-        "\n=== npx --yes @lakeday/perch@0.5.2 scan sample/totals.rs --filter type=lint --min 0 --all --json: exit 0\n"
-    ));
+    let command =
+        "/p/node_modules/.bin/perch scan sample/totals.rs --filter type=lint --min 0 --all --json";
+    assert!(recorded.contains(&format!("\n=== {command}: exit 0\n")));
     let far = Far::changed(RULE, HEAD);
 
     ran("semantic", &far);
 
+    let folder = far.installs().first().cloned().unwrap_or_default();
+    let expected = command
+        .replacen("/p", &folder.to_string_lossy(), 1)
+        .replace("sample/totals.rs", PATH);
     let started = far.fake.lines(" scan ");
     assert_eq!(started.len(), 1);
     assert!(
@@ -141,9 +150,7 @@ fn the_scan_is_started_through_node_within_the_time_limit() {
         started[0]
     );
     assert!(
-        started[0].ends_with(
-            " 150000 npx --yes @lakeday/perch@0.5.2 scan crates/a/src/lib.rs --filter type=lint --min 0 --all --json"
-        ),
+        started[0].ends_with(&format!(" 150000 {expected}")),
         "{}",
         started[0]
     );

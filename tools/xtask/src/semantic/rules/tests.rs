@@ -158,6 +158,29 @@ fn each_value_out_of_its_range_is_a_finding_at_its_key_s_line() {
     }
 }
 
+/// A rule named for the command's own id is a finding.
+///
+/// Scenario: a rule states `name: semantic`, the id that the command's own
+/// findings carry, with the three other keys it must state.
+///
+/// Expected behavior:
+/// - no rule is read;
+/// - one finding, on line 1, says that the rule states `name` as
+///   `semantic`, and what a name may be.
+#[test]
+fn a_rule_named_for_the_command_s_own_id_is_a_finding() {
+    let text = "- name: semantic\n  min: 70\n  gate: false\n  ensure: It holds.\n";
+
+    assert_eq!(parse(PATH, text).0, []);
+    assert_eq!(
+        faults(text),
+        [(
+            1,
+            "The rule `semantic` states `name` as `semantic`, which is not an id of letters, digits, `-`, `.` and `_`, and other than `semantic`, the id of the command's own findings.".to_owned()
+        )]
+    );
+}
+
 /// The floor's range is read at both its ends.
 ///
 /// Scenario: two rules state a floor of 50 and of 99, the least and the

@@ -9,7 +9,7 @@ const RECORDED: &str = include_str!("../../../tests/verify/cases/semantic/report
 fn report() -> &'static str {
     let scan = RECORDED
         .split("\n=== ")
-        .find(|section| section.starts_with("npx "))
+        .find(|section| section.starts_with("/p/node_modules/.bin/perch scan "))
         .expect("the case holds the command");
     scan.split_once('\n').expect("the command has output").1
 }
@@ -30,9 +30,9 @@ fn ended(code: i32, stdout: &str, stderr: &str) -> Output {
 /// file.
 ///
 /// Expected behavior:
-/// - the rule of tests read 2 units: the test on line 18, at 13%, and the
-///   test on line 35, at 85%, in the order of their names;
-/// - the rule of files read 1 unit, the file itself, on line 1, at 73%;
+/// - the rule of tests read 2 units: the test on line 18, at 14%, and the
+///   test on line 35, at 87%, in the order of their names;
+/// - the rule of files read 1 unit, the file itself, on line 1, at 74%;
 /// - the scan made 3 requests;
 /// - its cost is the report's, 0.000076944 dollars.
 #[test]
@@ -49,12 +49,12 @@ fn a_recorded_report_gives_each_rule_s_count_and_each_unit_s_answer() {
                     Answer {
                         unit: "a_total_adds_every_line".to_owned(),
                         line: 18,
-                        sure: 1300,
+                        sure: 1400,
                     },
                     Answer {
                         unit: "a_total_of_no_lines_is_zero".to_owned(),
                         line: 35,
-                        sure: 8500,
+                        sure: 8700,
                     },
                 ],
             },
@@ -64,7 +64,7 @@ fn a_recorded_report_gives_each_rule_s_count_and_each_unit_s_answer() {
                 answers: vec![Answer {
                     unit: "sample/totals.rs".to_owned(),
                     line: 1,
-                    sure: 7300,
+                    sure: 7400,
                 }],
             },
         ]

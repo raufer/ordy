@@ -1,103 +1,169 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! perch's pin and its row of `[package.metadata.packages]`, as `cargo
-//! xtask doctor` holds them: the version in use, the registry's integrity
-//! for it, and the Node that runs it.
+//! perch's pin, as `cargo xtask doctor` holds it: by reading the pin and
+//! the three files beside it, and by asking Node its version. It fetches
+//! nothing, and starts nothing of perch.
+
+use std::path::Path;
 
 use xtask::finding::Exit;
+use xtask::semantic::package::{File, Files, agree};
 
-use crate::fake::{Answer, Fake, MANIFEST, PERCH_INTEGRITY, exits, manifest, run, tool_lines};
+use crate::fake::{Answer, Fake, PERCH, exits, metadata, run, tool_lines};
 
-/// On the clean machine `doctor` asks perch's version, Node's and the
-/// registry's integrity, and finds nothing.
+/// The fix of a pin whose parts do not agree.
+const MEND: &str = "— fix: Set the pin and `@lakeday/perch` in `package.json` to one version, write the lock again with `npm install --package-lock-only --ignore-scripts` in the folder of `package.json`, and set `parsers.json` to the version and the digests of the release of the parser pack that the lock holds.";
+
+/// On the clean machine `doctor` reads the pin's files, asks Node its
+/// version, and starts nothing else for perch.
 ///
-/// Scenario: every tool of the clean machine is as pinned: perch reports
-/// 0.5.2, Node 22.23.5, and the registry gives the integrity of the row.
+/// Scenario: the clean machine holds the pin's three files as the tree
+/// has them, its pin of perch is 0.5.2, and Node reports 22.23.5.
 ///
 /// Expected behavior:
 /// - the exit is 0, and nothing is printed;
-/// - `doctor` started each of the three commands once: perch's version
-///   through `npx` at the pin, `node --version`, and `npm view` of the
-///   pinned package's integrity.
+/// - `node --version` is started once;
+/// - no command of `npm` and none of `npx` is started.
 #[test]
-fn on_the_clean_machine_doctor_asks_perch_node_and_the_registry() {
+fn on_the_clean_machine_doctor_reads_the_pin_s_files_and_asks_node_alone() {
     let fake = Fake::clean();
 
     let run = run("doctor", &fake);
 
     assert_eq!((run.exit, run.out.len()), (Exit::Clean, 0));
-    for command in [
-        "npx --yes @lakeday/perch@0.5.2 --version",
-        "node --version",
-        "npm view @lakeday/perch@0.5.2 dist.integrity",
-    ] {
-        assert_eq!(fake.lines(command), [command]);
-    }
+    assert_eq!(fake.lines("node "), ["node --version"]);
+    assert_eq!(fake.lines("npm"), Vec::<String>::new());
+    assert_eq!(fake.lines("npx"), Vec::<String>::new());
 }
 
-/// A perch at another version than its pin is `PIN-001`, at the pin's line.
+/// The tree's own pin agrees with its three files.
 ///
-/// Scenario: `npx` runs a perch that reports 0.5.0, and the pin is 0.5.2.
+/// Scenario: the pin of perch is read from this crate's manifest, as
+/// committed, and is held to the three files of `perch/`, as committed.
 ///
 /// Expected behavior:
-/// - the one finding is `PIN-001` at line 10 of the manifest, the pin's,
-///   and is exactly the line below: what the command reports, the pin, and
-///   the two ways out;
+/// - the manifest states a pin of perch;
+/// - nothing is found.
+#[test]
+fn the_tree_s_own_pin_agrees_with_its_three_files() {
+    let manifest = include_str!("../../../Cargo.toml");
+    let pin = manifest
+        .lines()
+        .find_map(|line| line.strip_prefix("perch = \"")?.strip_suffix('"'));
+    let file = |at: usize| File {
+        path: PERCH[at].0.trim_start_matches("/r/").to_owned(),
+        text: PERCH[at].1.to_owned(),
+    };
+    let files = Files {
+        package: file(0),
+        lock: file(1),
+        parsers: file(2),
+    };
+
+    assert!(pin.is_some());
+    let found: Vec<String> = agree(pin.unwrap_or_default(), &files)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(found, Vec::<String>::new());
+}
+
+/// A pin that moved without its files is `PIN-001`, at each file that
+/// names the other version.
+///
+/// Scenario: the pin of perch is 0.5.0, and the files are the tree's,
+/// which name perch at 0.5.2 on line 6 of `package.json` and on line 12 of
+/// the lock.
+///
+/// Expected behavior:
+/// - the two findings are exactly the lines below, each with the fix that
+///   names the three things to bring to one version;
 /// - the exit is 1.
 #[test]
-fn a_perch_at_another_version_than_its_pin_is_pin_001() {
-    let fake = Fake::clean().answering("perch@0.5.2 --version", exits(0, "0.5.0\n"));
+fn a_pin_that_moved_without_its_files_is_pin_001_at_each_file() {
+    let moved = metadata("0.13.6").replace("\"perch\":\"0.5.2\"", "\"perch\":\"0.5.0\"");
+    assert_ne!(moved, metadata("0.13.6"));
+    let fake = Fake::clean().answering("cargo metadata", exits(0, &moved));
 
     let run = run("doctor", &fake);
 
     assert_eq!(
         run.out,
         [
-            "[PIN-001] tools/xtask/Cargo.toml:10: `npx --yes @lakeday/perch@0.5.2 --version` reports 0.5.0, and the pin is 0.5.2. — fix: Run `npx --yes @lakeday/perch@0.5.2 --version` alone to read why it does not start. Or set the pin to 0.5.0 in the change that moves the tool to it."
+            format!(
+                "[PIN-001] tools/xtask/perch/package-lock.json:12: The lock holds `@lakeday/perch` at 0.5.2, and the pin is 0.5.0. {MEND}"
+            ),
+            format!(
+                "[PIN-001] tools/xtask/perch/package.json:6: The file names `@lakeday/perch` at 0.5.2, and the pin is 0.5.0. {MEND}"
+            ),
         ]
     );
     assert_eq!(run.exit, Exit::Findings);
 }
 
-/// An integrity that the registry gives otherwise than the row is
-/// `PIN-001`, at the row's `integrity`.
+/// A manifest with no pin of perch is `PIN-001`, at the table of the pins.
 ///
-/// Scenario: the registry answers another SHA-512 for the pinned version
-/// than the row states.
+/// Scenario: cargo's description of the workspace holds no pin of perch;
+/// the table of the pins opens on line 4 of the manifest.
 ///
 /// Expected behavior:
-/// - the one finding is `PIN-001` at line 14 of the manifest, and is
-///   exactly the line below: the registry's value, the row's, and that the
-///   package is not to be run until the two agree;
-/// - the exit is 1.
+/// - the one finding is exactly the line below;
+/// - the exit is 1;
+/// - Node is not asked its version.
 #[test]
-fn an_integrity_that_the_registry_gives_otherwise_than_the_row_is_pin_001() {
-    let other = format!("sha512-{}==", "A".repeat(86));
-    let fake = Fake::clean().answering("npm view", exits(0, &format!("{other}\n")));
+fn a_manifest_with_no_pin_of_perch_is_pin_001_at_the_table_of_the_pins() {
+    let unpinned = metadata("0.13.6").replace(",\"perch\":\"0.5.2\"", "");
+    assert_ne!(unpinned, metadata("0.13.6"));
+    let fake = Fake::clean().answering("cargo metadata", exits(0, &unpinned));
 
     let run = run("doctor", &fake);
 
     assert_eq!(
         run.out,
-        [format!(
-            "[PIN-001] tools/xtask/Cargo.toml:14: The registry gives `@lakeday/perch@0.5.2` the integrity `{other}`, and the row states `{PERCH_INTEGRITY}`. — fix: Do not run the package until the two agree: read the release against its source, and set the row to the registry's value only for a release that was read."
-        )]
+        [
+            "[PIN-001] tools/xtask/Cargo.toml:4: The tool `perch` has no pin. — fix: Add `perch = \"<version>\"` under `[package.metadata.pins]` in `tools/xtask/Cargo.toml`, with the version that `perch/package.json` names."
+        ]
     );
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(fake.lines("node "), Vec::<String>::new());
 }
 
-/// The Node in use is held to the row's oldest major version.
+/// A file of the pin that is not there is a failed tool.
+///
+/// Scenario: the machine holds no `package-lock.json` in the folder of
+/// the pin.
+///
+/// Expected behavior:
+/// - the exit is 2, and nothing is printed on standard output;
+/// - the one failed tool is `xtask`, and its line is exactly the one below.
+#[test]
+fn a_file_of_the_pin_that_is_not_there_is_a_failed_tool() {
+    let mut fake = Fake::clean();
+    fake.files.retain(|(path, _)| path != Path::new(PERCH[1].0));
+
+    let run = run("doctor", &fake);
+
+    assert_eq!((run.exit, run.out.len()), (Exit::ToolFailed, 0));
+    assert_eq!(
+        tool_lines(&run.err),
+        [
+            "tool `xtask` failed: `tools/xtask/perch/package-lock.json`, a file of the pin of `perch`, cannot be read: No such file or directory. — fix: Restore the file as the repository holds it."
+        ]
+    );
+}
+
+/// The Node in use is held to the oldest that the lock says perch runs on.
 ///
 /// Scenario: the members are four versions that `node --version` reports,
-/// against a row whose `node` is 22: 22.0.0, the oldest that runs perch;
-/// 26.11.1, a later one; 21.9.0, just under; and 20.19.0.
+/// where the lock's entry of perch, on line 12, says Node 22 or a later
+/// one: 22.0.0, the oldest; 26.11.1, a later one; 21.9.0, just under; and
+/// 20.19.0.
 ///
 /// Expected behavior:
 /// - 22.0.0 and 26.11.1 give no finding, and exit 0;
-/// - 21.9.0 and 20.19.0 each give one `PIN-001` at line 15 of the
-///   manifest, the row's `node`, which says what the command reports and
-///   that perch runs on Node 22 or a later one, and exit 1.
+/// - 21.9.0 and 20.19.0 each give one `PIN-001` at line 12 of the lock,
+///   exactly the line below, and exit 1.
 #[test]
-fn the_node_in_use_is_held_to_the_row_s_oldest_major_version() {
+fn the_node_in_use_is_held_to_the_oldest_that_the_lock_says_perch_runs_on() {
     for (reported, old) in [
         ("22.0.0", false),
         ("26.11.1", false),
@@ -110,7 +176,7 @@ fn the_node_in_use_is_held_to_the_row_s_oldest_major_version() {
 
         let printed = if old {
             vec![format!(
-                "[PIN-001] tools/xtask/Cargo.toml:15: `node --version` reports {reported}, and `perch` runs on Node 22 or a later one. — fix: Install Node 22 or a later one, and put `node`, `npm` and `npx` on `PATH`."
+                "[PIN-001] tools/xtask/perch/package-lock.json:12: `node --version` reports {reported}, and the lock says that `perch` runs on Node 22 or a later one. — fix: Install Node 22 or a later one, and put `node` and `npm` on `PATH`."
             )]
         } else {
             Vec::new()
@@ -120,61 +186,35 @@ fn the_node_in_use_is_held_to_the_row_s_oldest_major_version() {
     }
 }
 
-/// A row that is not as the pin asks is `PIN-001`.
+/// A range of Node that `doctor` does not read is `PIN-001`, and Node is
+/// not asked.
 ///
-/// Scenario: the members are four manifests, each the clean machine's with
-/// one thing changed: the row's table taken away, with its three keys; the
-/// row's `version` set to 0.5.0; its `integrity` cut to a few characters;
-/// and its `node` key taken away.
+/// Scenario: the lock's entry of perch says that it runs on Node `^22`, a
+/// range of another form than `>=22`.
 ///
 /// Expected behavior:
-/// - each member's manifest differs from the clean machine's;
-/// - each gives one finding of `PIN-001` and exits 1;
-/// - with no table, at line 1, that the manifest holds no such table, and
-///   the registry is not asked;
-/// - with another version, at line 13, that the row is of 0.5.0 and the
-///   pin is 0.5.2, and the registry is asked once;
-/// - with a cut integrity, at line 14, that it is no SHA-512 in base64,
-///   and the registry is not asked;
-/// - with no `node`, at line 12, the table's, that the row states none,
-///   and the registry is asked once.
+/// - the one finding, at line 12 of the lock, says that the range is not
+///   read and that the Node in use is held to nothing;
+/// - the exit is 1;
+/// - `node --version` is not started.
 #[test]
-fn a_row_that_is_not_as_the_pin_asks_is_pin_001() {
-    let clean = manifest("0.13.6");
-    let table = "\n[package.metadata.packages.perch]\n";
-    let members = [
-        (
-            clean.split(table).next().unwrap().to_owned(),
-            "[PIN-001] tools/xtask/Cargo.toml:1: `npx` fetches `perch`, and the manifest holds no `[package.metadata.packages.perch]`.",
-            0,
-        ),
-        (
-            clean.replace("\nversion = \"0.5.2\"\n", "\nversion = \"0.5.0\"\n"),
-            "[PIN-001] tools/xtask/Cargo.toml:13: The row of `perch` is of version 0.5.0, and the pin is 0.5.2.",
-            1,
-        ),
-        (
-            clean.replace(PERCH_INTEGRITY, "sha512-abc"),
-            "[PIN-001] tools/xtask/Cargo.toml:14: The `integrity` of `perch` is not `sha512-` and a SHA-512 in base64.",
-            0,
-        ),
-        (
-            clean.replace("node = \"22\"\n", ""),
-            "[PIN-001] tools/xtask/Cargo.toml:12: The row of `perch` states no `node`.",
-            1,
-        ),
-    ];
-    for (text, opens, asked) in members {
-        assert_ne!(text, clean, "{opens}");
-        let fake = Fake::clean().with_file(MANIFEST, &text);
+fn a_range_of_node_that_doctor_does_not_read_is_pin_001() {
+    let lock = PERCH[1]
+        .1
+        .replacen("\"node\": \">=22\"", "\"node\": \"^22\"", 1);
+    assert_ne!(lock, PERCH[1].1);
+    let fake = Fake::clean().with_file(PERCH[1].0, &lock);
 
-        let run = run("doctor", &fake);
+    let run = run("doctor", &fake);
 
-        assert_eq!(run.out.len(), 1, "{opens}: {:?}", run.out);
-        assert!(run.out[0].starts_with(opens), "{}", run.out[0]);
-        assert_eq!(run.exit, Exit::Findings, "{opens}");
-        assert_eq!(fake.lines("npm view").len(), asked, "{opens}");
-    }
+    assert_eq!(
+        run.out,
+        [format!(
+            "[PIN-001] tools/xtask/perch/package-lock.json:12: The lock says that `perch` runs on Node `^22`, a range that `doctor` does not read, so the Node in use is held to nothing. {MEND}"
+        )]
+    );
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(fake.lines("node "), Vec::<String>::new());
 }
 
 /// A machine with no Node has failed, and no finding is made of it.
@@ -183,8 +223,7 @@ fn a_row_that_is_not_as_the_pin_asks_is_pin_001() {
 ///
 /// Expected behavior:
 /// - the exit is 2, and nothing is printed on standard output;
-/// - the one failed tool is `node`, and its line says that the program
-///   was not found, and which Node to install.
+/// - the one failed tool is `node`, and its line is exactly the one below.
 #[test]
 fn a_machine_with_no_node_has_failed() {
     let fake = Fake::clean().answering("node --version", Answer::Missing);
@@ -195,7 +234,7 @@ fn a_machine_with_no_node_has_failed() {
     assert_eq!(
         tool_lines(&run.err),
         [
-            "tool `node` failed: The program `node` was not found on `PATH`. — fix: Install Node 22 or a later one, and put `node`, `npm` and `npx` on `PATH`."
+            "tool `node` failed: The program `node` was not found on `PATH`. — fix: Install Node 22 or a later one, and put `node` and `npm` on `PATH`."
         ]
     );
 }

@@ -38,16 +38,18 @@ fn section(case: &str, title: &str) -> String {
 /// Expected behavior:
 /// - the rules that the tool writes into its view are the recorded view's,
 ///   byte for byte, and so are the file and the document;
-/// - the command that the tool starts ends with the recorded command;
+/// - the command that the tool starts ends with the recorded command, the
+///   install's folder in the place of `/p`;
 /// - two findings are printed: the file, on line 1, under the rule of
-///   files, which the model gave 73%; and the second test, on line 35,
-///   under the rule of tests, at 85%;
-/// - the first test, at 13%, is no finding;
+///   files, which the model gave 74%; and the second test, on line 35,
+///   under the rule of tests, at 87%;
+/// - the first test, at 14%, is no finding;
 /// - the exit is 1.
 #[test]
 fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
     let case = include_str!("../cases/semantic/report.txt");
-    let command = "npx --yes @lakeday/perch@0.5.2 scan sample/totals.rs --filter type=lint --min 0 --all --json";
+    let command =
+        "/p/node_modules/.bin/perch scan sample/totals.rs --filter type=lint --min 0 --all --json";
     let (code, hub) = (
         section(case, "file sample/totals.rs"),
         section(case, "file sample/AGENTS.md"),
@@ -74,7 +76,9 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
     assert_eq!(far.wrote("sample/AGENTS.md"), Some(hub));
     let started = far.fake.lines(" scan ");
     assert_eq!(started.len(), 1);
-    assert!(started[0].ends_with(command), "{}", started[0]);
+    let folder = far.installs().first().cloned().unwrap_or_default();
+    let from_the_install = command.replacen("/p", &folder.to_string_lossy(), 1);
+    assert!(started[0].ends_with(&from_the_install), "{}", started[0]);
     assert_eq!(
         heads(&run.out),
         [
@@ -82,10 +86,10 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
             "[TEST-005.outcomes] sample/totals.rs:35",
         ]
     );
-    assert!(run.out[0].contains("The model is 73% sure that this file breaks the rule"));
+    assert!(run.out[0].contains("The model is 74% sure that this file breaks the rule"));
     assert!(
         run.out[1]
-            .contains("The model is 85% sure that `a_total_of_no_lines_is_zero` breaks the rule")
+            .contains("The model is 87% sure that `a_total_of_no_lines_is_zero` breaks the rule")
     );
     assert_eq!(run.exit, Exit::Findings);
 }
@@ -103,20 +107,20 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
 ///
 /// Expected behavior:
 /// - standard output holds the two lines that the real run printed: the
-///   test that the change added to each file, in Rust at 87% and in Python
-///   at 85%;
+///   test that the change added to each file, in Rust at 85% and in Python
+///   at 87%;
 /// - the exit is 0, the real run's;
 /// - every note after the first, which names the commit, is the real
-///   run's: the test under the dismissal, at 87%; what the scans of the
-///   head and of the base cost; the two tests inherited from the base, each
-///   at 89%; the rule's counts, asked 9, broken 2, dismissed 1, inherited
-///   2; and that the run reports.
+///   run's: the test under the dismissal, at 86%; what the scans of the
+///   head and of the base cost; the two tests inherited from the base, at
+///   87% and at 89%; the rule's counts, asked 9, broken 2, dismissed 1,
+///   inherited 2; and that the run reports what the model found.
 #[test]
 fn a_real_run_on_a_planted_change_is_replayed_and_prints_what_it_printed() {
     let case = include_str!("../cases/semantic/planted.txt");
     let (rust, python) = ("sample/outcomes.rs", "sample/test_outcomes.py");
     let scan = |which: &str, path: &str| {
-        let title = format!("{which}: npx --yes @lakeday/perch@0.5.2 scan {path} ");
+        let title = format!("{which}: /p/node_modules/.bin/perch scan {path} ");
         exits(0, &section(case, &title))
     };
     let held = |path: &str| {

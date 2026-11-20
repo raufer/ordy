@@ -2,6 +2,8 @@
 //! The fake machine with a far side: it answers each scan of perch by the
 //! text of the file that the scan's view holds, and reads back what the
 //! tool wrote, so that a second run finds the answers that the first kept.
+//! An `npm ci` that succeeds leaves perch in its folder, at the version
+//! that the machine is told, as a real install does.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -41,7 +43,17 @@ pub(crate) struct Far {
     /// For each text sought in a scanned file, the answers given in turn,
     /// the last one from then on, and how many were given.
     scans: Vec<(String, Vec<Answer>, Mutex<usize>)>,
+    /// The version of perch that an install leaves.
+    version: String,
+    /// The folders in which `npm ci` succeeded.
+    installs: Mutex<Vec<PathBuf>>,
 }
+
+/// Where an install holds perch's own description, from its folder.
+const INSTALLED: &str = "node_modules/@lakeday/perch/package.json";
+
+/// The folder that every install lies under.
+pub(crate) const INSTALLS: &str = "/r/target/xtask/semantic/perch";
 
 /// One unit of a report: its name, its line and its probability.
 pub(crate) type Unit<'a> = (&'a str, u32, f64);
@@ -98,7 +110,35 @@ impl Far {
             fake,
             written: Mutex::new(Vec::new()),
             scans: Vec::new(),
+            version: "0.5.2".to_owned(),
+            installs: Mutex::new(Vec::new()),
         }
+    }
+
+    /// The same machine, on which an install leaves perch at `version`.
+    pub(crate) fn installing(mut self, version: &str) -> Self {
+        version.clone_into(&mut self.version);
+        self
+    }
+
+    /// The same machine without anything of the installs: what the tool
+    /// wrote under their folder, and what npm left there. The answers that
+    /// a run kept stay.
+    pub(crate) fn uninstalled(self) -> Self {
+        if let Ok(mut written) = self.written.lock() {
+            written.retain(|(path, _)| !path.starts_with(INSTALLS));
+        }
+        if let Ok(mut installs) = self.installs.lock() {
+            installs.clear();
+        }
+        self
+    }
+
+    /// The folders in which `npm ci` succeeded, in order.
+    pub(crate) fn installs(&self) -> Vec<PathBuf> {
+        self.installs
+            .lock()
+            .map_or_else(|_| Vec::new(), |installs| installs.clone())
     }
 
     /// The clean machine in git, whose change edits [`PATH`] to `head`
@@ -174,6 +214,11 @@ impl Far {
 impl System for Far {
     fn run(&self, invocation: &Invocation) -> Result<Output, RunError> {
         let recorded = self.fake.run(invocation);
+        let installed = invocation.shown().starts_with("npm ci")
+            && recorded.as_ref().is_ok_and(Output::succeeded);
+        if let (true, Ok(mut installs)) = (installed, self.installs.lock()) {
+            installs.push(invocation.cwd.clone());
+        }
         let Some((text, rules)) = self.scanned(invocation) else {
             return recorded;
         };
@@ -212,6 +257,10 @@ impl System for Far {
     }
 
     fn read(&self, path: &Path) -> Result<String, String> {
+        let installs = self.installs.lock().map_err(|_| "poisoned".to_owned())?;
+        if installs.iter().any(|folder| folder.join(INSTALLED) == path) {
+            return Ok(json!({"name": "@lakeday/perch", "version": self.version}).to_string());
+        }
         let written = self.written.lock().map_err(|_| "poisoned".to_owned())?;
         match written.iter().rev().find(|(file, _)| file == path) {
             Some((_, text)) => Ok(text.clone()),

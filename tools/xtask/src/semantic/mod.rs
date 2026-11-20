@@ -10,10 +10,14 @@
 //!
 //! | Exit | Meaning |
 //! |---|---|
-//! | `0` | nothing fires that the change brought, or the run only reports |
-//! | `1` | findings on standard output, one a line, under `IMPORTA_SEMANTIC=enforce` |
+//! | `0` | nothing fires that the change brought, or the run only reports what the model found |
+//! | `1` | findings on standard output, one a line: the command's own, or, under `IMPORTA_SEMANTIC=enforce`, a rule's that gates |
 //! | `2` | a tool failed, or the far side stopped answering after a rule fired |
 //! | `3` | the far side did not answer, and nothing had fired: the run fails open, and says so |
+//!
+//! The mode softens only what the model says. A finding of the command's
+//! own, of [`LINT`], is a fault of the tree that a machine knows, and is
+//! exit `1` under either mode.
 //!
 //! What a run does with an answer ([`change`]):
 //!
@@ -26,8 +30,10 @@
 //! Each answer is kept under the target directory, by everything that
 //! decides it, so that a second run asks only of a file that changed
 //! ([`answers`]). perch reads a copy, in a repository of its own under the
-//! target directory, and never the tree ([`view`]). `--calibrate` asks each
-//! rule of its labelled cases instead ([`calibrate`], [`cases`]).
+//! target directory, and never the tree ([`view`]). It is installed there
+//! too, from the lock that pins it, before the first question that a run
+//! owes ([`install`], [`package`]). `--calibrate` asks each rule of its
+//! labelled cases instead ([`calibrate`], [`cases`]).
 //!
 //! Not judged: which units of an edited file the change itself edited. A
 //! rule is asked of every unit of the file, and a rule that reads past its
@@ -40,6 +46,7 @@ pub mod cases;
 pub mod change;
 pub mod dismiss;
 pub mod glob;
+pub mod install;
 pub mod marks;
 pub mod package;
 pub mod perch;
@@ -71,12 +78,12 @@ pub enum Asking {
     Cases,
 }
 
-/// Names whether a finding fails the run.
+/// Names whether what the model found fails the run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
-    /// Findings are printed, and the exit is `0`.
+    /// A rule's findings are printed, and do not fail the run.
     Report,
-    /// A finding of a rule that gates, or of the command's own, is exit `1`.
+    /// A finding of a rule that gates is exit `1`.
     Enforce,
 }
 
@@ -113,8 +120,12 @@ impl Mode {
 pub struct Judged {
     /// Every finding to print on standard output, sorted.
     pub findings: Vec<crate::finding::Finding>,
-    /// Whether a finding among them fails a run that enforces.
+    /// Whether a finding among them is a rule's that gates: it fails a
+    /// run that enforces.
     pub gates: bool,
+    /// Whether a finding among them is the command's own: it fails a run
+    /// under either mode.
+    pub faults: bool,
     /// Every tool that failed.
     pub failures: Vec<ToolFailure>,
     /// Why the far side did not answer, when it did not.
@@ -133,11 +144,12 @@ impl Judged {
         }
     }
 
-    /// Returns the exit that this run earns under `mode`: a finding that
-    /// gates outranks a failed tool, and a failed tool the far side's silence.
+    /// Returns the exit that this run earns under `mode`: a finding of the
+    /// command's own, or one that gates where the run enforces, outranks a
+    /// failed tool, and a failed tool the far side's silence.
     #[must_use]
     pub fn exit(&self, mode: Mode) -> Exit {
-        if self.gates && mode == Mode::Enforce {
+        if self.faults || (self.gates && mode == Mode::Enforce) {
             Exit::Findings
         } else if !self.failures.is_empty() {
             Exit::ToolFailed
@@ -162,9 +174,7 @@ pub fn command(
     let (mode, judged) = match Mode::read(system) {
         Err(refused) => (Mode::Report, Judged::failed(refused)),
         Ok(mode) => match asking {
-            // The cases are a measurement: a case that the model answers
-            // otherwise than expected is exit `1`, whatever the mode.
-            Asking::Cases => (Mode::Enforce, calibrate::run(context, system)),
+            Asking::Cases => (mode, calibrate::run(context, system)),
             Asking::Change => match changed::read(system, &context.root, base) {
                 Err(refused) => (mode, Judged::failed(refused)),
                 Ok(change) => {

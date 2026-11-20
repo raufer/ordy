@@ -94,8 +94,8 @@ fn a_unit_that_fires_is_a_finding_and_exit_1_where_the_run_enforces() {
 /// Expected behavior:
 /// - each exits 0;
 /// - each prints the finding on standard output;
-/// - the last note of each says that the mode is `report`, and that the
-///   findings do not fail the run.
+/// - the last note of each says that the mode is `report`, and that what
+///   the model found does not fail the run.
 #[test]
 fn a_run_that_reports_prints_the_finding_and_exits_0() {
     for mode in [None, Some("report")] {
@@ -113,7 +113,7 @@ fn a_run_that_reports_prints_the_finding_and_exits_0() {
         assert_eq!(
             notes(&run).last().copied(),
             Some(
-                "`IMPORTA_SEMANTIC` is `report`: the findings are printed, and they do not fail the run."
+                "`IMPORTA_SEMANTIC` is `report`: what the model found is printed, and does not fail the run."
             ),
             "{mode:?}"
         );

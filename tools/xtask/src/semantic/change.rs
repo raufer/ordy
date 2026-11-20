@@ -13,7 +13,8 @@
 //! The command's own findings, of [`LINT`]: a fault of a rule file; a
 //! dismissal with no reason, of a rule that does not fire there, or of no
 //! rule that the file is put to; a rule's document that is not there; and a
-//! rule that one run puts to more than [`CAP`] units.
+//! rule that one run puts to more than [`CAP`] units. Each is a fault of
+//! the tree that a machine knows, and fails the run under either mode.
 //!
 //! The far side's silence is exit `3` only while nothing has fired: once a
 //! unit fires and its base cannot be asked, the run cannot say whether the
@@ -146,18 +147,20 @@ fn count(tallies: &mut Tallies, rule: &Rule, add: impl FnOnce(&mut report::Tally
 }
 
 /// Settles what a run found: its findings sorted and without repeats,
-/// whether one of them gates, and the note that says what the mode does.
+/// whether one of them is the command's own, and the note that says what
+/// the mode does to the rest.
 fn finish(mut judged: Judged, mode: Mode) -> Judged {
     judged.findings.sort();
     judged.findings.dedup();
     judged.failures.sort();
     judged.failures.dedup();
-    // A finding of the command's own is no model's answer: it fails a run
-    // that enforces, whatever any rule's gate says.
-    judged.gates |= judged.findings.iter().any(|finding| finding.lint == LINT);
-    if !judged.findings.is_empty() && mode == Mode::Report {
+    // A finding of the command's own is no model's answer: it fails the
+    // run under either mode, whatever any rule's gate says.
+    let own = |finding: &Finding| finding.lint == LINT;
+    judged.faults = judged.findings.iter().any(own);
+    if mode == Mode::Report && !judged.findings.iter().all(own) {
         judged.notes.push(format!(
-            "`{VARIABLE}` is `{}`: the findings are printed, and they do not fail the run.",
+            "`{VARIABLE}` is `{}`: what the model found is printed, and does not fail the run.",
             mode.name()
         ));
     }

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use xtask::finding::Exit;
 use xtask::system::System;
 
-use crate::fake::{Answer, Fake};
+use crate::fake::{Answer, Fake, PERCH};
 use crate::semantic::far::{FINDING, Far, HEAD, PATH, RULE, RULES, notes, planted, ran};
 
 /// One change to the machine between two runs.
@@ -63,7 +63,7 @@ fn a_second_run_of_an_unchanged_change_asks_nothing() {
 /// Scenario: a change's one test is quiet, so that each run asks the head
 /// alone. After a first run, the members each change one thing and run
 /// again: the file's text, the rule's sentence, the rule's document, the
-/// endpoint, and the model.
+/// endpoint, the model, and the lock that perch is installed from.
 ///
 /// Expected behavior:
 /// - the first run of each member starts one scan;
@@ -71,7 +71,7 @@ fn a_second_run_of_an_unchanged_change_asks_nothing() {
 #[test]
 fn each_thing_that_decides_an_answer_once_changed_asks_again() {
     let document = RULE.replace("  each: test\n", "  each: test\n  context: AGENTS.md\n");
-    let members: [(&str, Change); 5] = [
+    let members: [(&str, Change); 6] = [
         ("the file's text", |fake| {
             fake.with_file(&format!("/r/{PATH}"), "// The head, edited.\n")
         }),
@@ -86,6 +86,9 @@ fn each_thing_that_decides_an_answer_once_changed_asks_again() {
             fake.with_var("PERCH_BASE_URL", "https://other.example/systemone")
         }),
         ("the model", |fake| fake.with_var("PERCH_MODEL_ID", "jev-2")),
+        ("the lock", |fake| {
+            fake.with_file(PERCH[1].0, &format!("{}\n", PERCH[1].1))
+        }),
     ];
     for (what, change) in members {
         let far = Far::changed(&document, HEAD)

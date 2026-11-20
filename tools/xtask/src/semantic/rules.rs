@@ -377,7 +377,11 @@ impl<'a, 'f> Stated<'a, 'f> {
         };
         let among = |words: &'static [&str]| move |text: &str| words.contains(&text);
         let a_glob = "a glob of `*`, `**`, `?` and `{a,b}`, the forms that the tool reads";
-        let id = self.one("name", "an id of letters, digits, `-`, `.` and `_`", &word);
+        let id = self.one(
+            "name",
+            "an id of letters, digits, `-`, `.` and `_`, and other than `semantic`, the id of the command's own findings",
+            &|text| word(text) && text != LINT,
+        );
         let covers = self.one("where", a_glob, &|text| {
             glob::reads(text) && !text.starts_with("callers of ") && !text.starts_with("mentions ")
         });

@@ -10,6 +10,10 @@
 //! CI installs a tool from its release's archive, a row of
 //! `[package.metadata.archives]` beside the pins ([`Pinned::source`]), and
 //! then runs `doctor`, so that a row at another version than its pin fails.
+//!
+//! perch, which `cargo xtask semantic` runs and `verify` does not, has its
+//! pin among the others. `doctor` holds it to the lock beside it by reading
+//! files, and fetches nothing ([`crate::semantic::package`]).
 
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
@@ -47,8 +51,6 @@ pub enum Pinned {
     Deny,
     /// The reader of syntax, which gives the facts of a file's tests.
     AstGrep,
-    /// The program that `cargo xtask semantic` asks a model through.
-    Perch,
 }
 
 /// Names the file that holds a tool's pin.
@@ -70,21 +72,17 @@ pub enum Source {
     Archive,
     /// `uvx` fetches it at its pin, each time it runs.
     Uvx,
-    /// `npx` fetches it at its pin, each time it runs: its row of
-    /// `[package.metadata.packages]` states its integrity.
-    Npx,
 }
 
 impl Pinned {
     /// Every tool that `doctor` checks.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 6] = [
         Self::Rustc,
         Self::Nextest,
         Self::Uv,
         Self::Reuse,
         Self::Deny,
         Self::AstGrep,
-        Self::Perch,
     ];
 
     /// Returns the tool's name, as its pin spells it.
@@ -97,7 +95,6 @@ impl Pinned {
             Self::Reuse => "reuse",
             Self::Deny => "cargo-deny",
             Self::AstGrep => "ast-grep",
-            Self::Perch => perch::TOOL,
         }
     }
 
@@ -106,7 +103,7 @@ impl Pinned {
     pub const fn pin_file(self) -> PinFile {
         match self {
             Self::Rustc => PinFile::Toolchain,
-            Self::Nextest | Self::Uv | Self::Reuse | Self::Deny | Self::AstGrep | Self::Perch => {
+            Self::Nextest | Self::Uv | Self::Reuse | Self::Deny | Self::AstGrep => {
                 PinFile::Manifest
             }
         }
@@ -120,7 +117,6 @@ impl Pinned {
             Self::Rustc => Source::Toolchain,
             Self::Nextest | Self::Uv | Self::Deny | Self::AstGrep => Source::Archive,
             Self::Reuse => Source::Uvx,
-            Self::Perch => Source::Npx,
         }
     }
 
@@ -142,9 +138,6 @@ impl Pinned {
             ),
             Self::Deny => Invocation::new(&context.cargo, &["deny", "--version"], root),
             Self::AstGrep => Invocation::new("ast-grep", &["--version"], root),
-            Self::Perch => {
-                Invocation::new("npx", &["--yes", &perch::package(pin), "--version"], root)
-            }
         }
     }
 
@@ -169,10 +162,6 @@ impl Pinned {
             Self::AstGrep => {
                 format!("Install it with `cargo install --locked ast-grep --version {version}`.")
             }
-            Self::Perch => format!(
-                "Run `npx --yes {} --version` alone to read why it does not start.",
-                perch::package(version)
-            ),
         }
     }
 
@@ -182,7 +171,7 @@ impl Pinned {
             Self::Rustc => format!(
                 "Or set `{CHANNEL}` in `{TOOLCHAIN}` to {found} in the change that moves the toolchain to it."
             ),
-            Self::Nextest | Self::Uv | Self::Reuse | Self::Deny | Self::AstGrep | Self::Perch => {
+            Self::Nextest | Self::Uv | Self::Reuse | Self::Deny | Self::AstGrep => {
                 format!("Or set the pin to {found} in the change that moves the tool to it.")
             }
         }
@@ -227,16 +216,21 @@ pub fn check(context: &Context, system: &dyn System) -> Outcome {
             Some(pin) => outcome.absorb(compare(tool, &pin, context, system, pins)),
             None => outcome.findings.push(unpinned(tool, pins)),
         }
-        if let (Pinned::Perch, Some(pin)) = (tool, context.pin(tool.name())) {
-            let (path, text) = (&manifest.path, &manifest.text);
-            outcome.absorb(package::held(context, system, path, text, pin));
-        }
     }
+    // perch is no program of `verify`: its pin is held to the lock beside
+    // it, by reading files, and nothing of it is fetched or started here.
+    outcome.absorb(package::held(
+        context,
+        system,
+        &manifest.path,
+        &manifest.text,
+    ));
     for pin in &context.pins {
         let homed = |tool: &Pinned| tool.name() == pin.tool;
-        if Pinned::ALL
-            .iter()
-            .any(|tool| homed(tool) && tool.pin_file() == PinFile::Manifest)
+        if pin.tool == perch::TOOL
+            || Pinned::ALL
+                .iter()
+                .any(|tool| homed(tool) && tool.pin_file() == PinFile::Manifest)
         {
             continue;
         }
@@ -360,7 +354,7 @@ pub fn channel(text: &str) -> Option<String> {
 }
 
 /// The index and value of the line that sets `key` in `table`.
-pub(crate) fn entry<'a>(text: &'a str, table: &str, key: &str) -> Option<(usize, &'a str)> {
+fn entry<'a>(text: &'a str, table: &str, key: &str) -> Option<(usize, &'a str)> {
     let lines: Vec<&str> = text.lines().collect();
     let start = lines.iter().position(|line| line.trim() == table)?;
     lines

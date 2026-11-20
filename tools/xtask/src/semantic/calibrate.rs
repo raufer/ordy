@@ -74,7 +74,7 @@ pub fn run(context: &Context, system: &dyn System) -> Judged {
             }
         }
     }
-    judged.gates = !judged.findings.is_empty();
+    judged.faults = !judged.findings.is_empty();
     judged.findings.sort();
     judged.findings.dedup();
     if let Some(why) = &judged.unanswered {

@@ -233,12 +233,14 @@ impl Tree {
     }
 
     /// Reads the own line of each crate, and of each folder inside a crate
-    /// that holds a hub and has a file that can give one. A crate's line
-    /// takes the place of its row's, where the row is that one crate.
+    /// that holds a hub: the first of its files that can be read gives it,
+    /// and a part with no such file, or whose file has no `//!` paragraph,
+    /// has a source and no line. A crate's source takes the place of its
+    /// row's line, where the row is that one crate.
     fn read_docs(&mut self, context: &Context, system: &dyn System) {
         let crates = self.crates.iter().map(|home| {
-            let files = vec![format!("{home}/src/lib.rs"), format!("{home}/src/main.rs")];
-            (home.clone(), files, true)
+            let files = [format!("{home}/src/lib.rs"), format!("{home}/src/main.rs")];
+            (home.clone(), files)
         });
         let inside = self
             .hubs
@@ -247,39 +249,19 @@ impl Tree {
                 class::innermost(folder, &self.crates).is_some_and(|home| home != *folder)
             })
             .map(|folder| {
-                let files = vec![format!("{folder}/mod.rs"), format!("{folder}.rs")];
-                (folder.clone(), files, false)
+                let files = [format!("{folder}/mod.rs"), format!("{folder}.rs")];
+                (folder.clone(), files)
             });
-        let parts: Vec<(String, Vec<String>, bool)> = crates.chain(inside).collect();
-        for (folder, files, always) in parts {
-            let read = files.iter().find_map(|file| {
+        let parts: Vec<(String, [String; 2])> = crates.chain(inside).collect();
+        for (folder, [first, second]) in parts {
+            let read = [&first, &second].into_iter().find_map(|file| {
                 system
                     .read(&context.root.join(file))
                     .ok()
-                    .map(|text| (file, text))
+                    .map(|text| (file.clone(), first_doc_paragraph(&text)))
             });
-            match (read, files.first()) {
-                (Some((file, text)), _) => {
-                    let line = first_doc_paragraph(&text);
-                    self.sources.insert(
-                        folder,
-                        Source::Doc {
-                            file: file.clone(),
-                            line,
-                        },
-                    );
-                }
-                (None, Some(file)) if always => {
-                    self.sources.insert(
-                        folder,
-                        Source::Doc {
-                            file: file.clone(),
-                            line: None,
-                        },
-                    );
-                }
-                (None, _) => {}
-            }
+            let (file, line) = read.unwrap_or((first, None));
+            self.sources.insert(folder, Source::Doc { file, line });
         }
     }
 }

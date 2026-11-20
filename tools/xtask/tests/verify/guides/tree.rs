@@ -128,7 +128,7 @@ fn a_link_may_lead_to_a_file_or_a_folder_that_the_walk_does_not_enter() {
 /// Scenario: the tool's hub opens with "The tool.". The tool's `src/lib.rs` gives that line; then it is gone and `src/main.rs` gives it; then both give a line, and only `src/main.rs` gives the hub's; then neither file is there; then `src/lib.rs` holds no doc text; last, a file `tools/xtask.rs` with a doc line of its own stands beside the crate's folder.
 ///
 /// Expected behavior:
-/// - from `src/lib.rs`, and from `src/main.rs` alone, the hub's line is current: nothing;
+/// - from `src/lib.rs`, and from `src/main.rs` alone, the hub's line is current: nothing; and where `src/main.rs` alone says another sentence, the hub's first line is a finding that names that file;
 /// - with both, `src/lib.rs` is read: the hub's first line is a finding that names it;
 /// - with neither, and with no doc text, nothing: the hub's first line is then written by hand, and the map above takes it from the hub;
 /// - a file beside the crate's folder that bears its name gives it no line: that is where a folder inside a crate takes its own.
@@ -146,6 +146,13 @@ fn a_crate_s_own_line_comes_from_its_library_or_else_its_program() {
     assert_eq!(run("verify --fast", &Fake::clean()).out, none);
     let from_program = without().with_file(program, "//! The tool.\n");
     assert_eq!(run("verify --fast", &from_program).out, none);
+    let another = without().with_file(program, "//! The program.\n");
+    assert_eq!(
+        about(&another, "tools/xtask/AGENTS.md"),
+        [
+            "[GUIDE-003] tools/xtask/AGENTS.md:1: The hub's first line is not its part's own line, the first `//!` paragraph of `tools/xtask/src/main.rs`, which reads: The program. — fix: Run `cargo xtask gen`, and commit what it writes."
+        ]
+    );
     let both = Fake::clean()
         .with_file(library, "//! The library.\n")
         .with_file(program, "//! The tool.\n");

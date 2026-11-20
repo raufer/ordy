@@ -9,12 +9,13 @@
 //! maturin then builds the wheel, at the version pinned in this crate's
 //! manifest, through `uvx`, so that nothing is installed; the wheels of an
 //! earlier build are removed first, so that one never stands for this
-//! build's. Its cargo builds in a target directory of its own: maturin gives
-//! `PyO3` another configuration than the tree's, and in one directory each
-//! of the two builds would compile `PyO3` again after the other. uv then
-//! installs the wheel into a folder of its own, with none of the
-//! distributions it requires, so that no package index is asked for the
-//! program's; a module that left the package leaves the folder.
+//! build's. Its cargo builds in a target directory of its own, since
+//! maturin gives `PyO3` another configuration than the tree's: in one
+//! directory, where the two builds carry the same flags, each compiles
+//! `PyO3` again after the other. uv then installs the wheel into a folder of
+//! its own, with none of the distributions it requires, so that no package
+//! index is asked for the program's; a module that left the package leaves
+//! the folder.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;

@@ -73,7 +73,7 @@ def test_<the_behaviour_and_its_condition>() -> None:
 
 **Every outcome listed is asserted in the body, and every assertion in the body stands under a listed outcome,** so that the list is checked against the body, by its writer and then by a reviewer. An assertion that guards the scenario, that a planted line is there or that a list was read, is listed like any other.
 
-**The doc is not** the name said three times, the steps of the implementation, a promise that something "works" or is "correct", or an outcome that the body does not assert. This doc fails in all four ways: each part says the name again, the scenario gives the calls in place of what is given, the first outcome promises, and the body asserts nothing of an order.
+**Four things are no part of a test's doc,** since none of them tells a reader what to check: the name said three times; the steps of the implementation; a promise that something "works" or is "correct"; an outcome that the body does not assert. This doc holds all four: each part says the name again, the scenario gives the calls in place of what is given, the first outcome promises, and the body asserts nothing of an order.
 
 ```rust
 /// A finding outranks a failed tool.

@@ -273,7 +273,7 @@ test tests::fails ... FAILED
 
     /// Escapes, an ampersand and CDATA in a failure are read as the report says them.
     ///
-    /// Scenario: the failed cases are read from one case whose failure's `message` holds the references `&quot;`, `&amp;` and `&apos;`, and whose text holds `&lt;`, `&amp;`, the reference `&#x41;` and, between two pieces of text, a CDATA section with a tag, an ampersand and quotes.
+    /// Scenario: the failed cases are read from one case whose failure's `message` holds the references `&quot;`, `&amp;` and `&apos;`, and whose text holds `&lt;`, `&amp;`, the reference `&#x41;` and a CDATA section with a tag, an ampersand and quotes, with text before it and after it.
     ///
     /// Expected behavior:
     /// - the message is `expected "a & b", got 'c'`;

@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A session that goes on after its context was compacted, as Claude Code
+# gives it to a `SessionStart` hook on standard input, in the harness's
+# documented form. The change touches two crates, `crates/formats` and
+# `crates/faces/cli`. Then the hubs on their chains, cut to a few rules each,
+# and the reply that is owed: the rules, as context for the session.
+=== input
+{"session_id":"abc123","transcript_path":"/h/.claude/projects/r/00893aaf-19fa-41d2-8238-13269b9b3ca0.jsonl","cwd":"/r","hook_event_name":"SessionStart","source":"compact","model":"claude-opus-5"}
+=== hub AGENTS.md
+The root hub.
+
+## Rules
+
+- **Every file states its licence:** an SPDX line where a file can carry a comment.
+- **No panic that input can reach, and no `unsafe`,** so that a failure is a value its caller sees.
+
+## Map
+
+- **crates/**: no rule, though it is bold.
+=== hub crates/AGENTS.md
+The Rust workspace.
+
+## Rules
+
+- **A crate sits in the folder of its row.** Held by `MAP-002`.
+=== hub crates/formats/AGENTS.md
+The published language.
+
+## Rules
+
+- **An output only grows,** so that an older client still reads it.
+=== hub crates/faces/cli/AGENTS.md
+The command line.
+
+## Rules
+
+- **A face adapts and never writes:** the host writes.
+=== reply
+{"hookSpecificOutput":{"additionalContext":"The rules that the changed files are due, each by the clause that opens it; the hub named above a rule holds the rest.\n`AGENTS.md`\n- Every file states its licence\n- No panic that input can reach, and no `unsafe`\n`crates/AGENTS.md`\n- A crate sits in the folder of its row\n`crates/faces/cli/AGENTS.md`\n- A face adapts and never writes\n`crates/formats/AGENTS.md`\n- An output only grows","hookEventName":"SessionStart"}}

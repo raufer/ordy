@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The guard's decisions, each on a command line as an agent writes it:
+//! `cargo.rs` a whole tier, `git.rs` git's hooks, `push.rs` a push,
+//! `found.rs` where a line holds its command, `plain.rs` which lines are
+//! judged at all.
+
+mod cargo;
+mod found;
+mod git;
+mod plain;
+mod push;
+
+use super::{Refusal, judge, judged, line};
+
+/// What the guard's reader finds in `command` with `branch` checked out,
+/// whether or not the plain test judges the line, so that a line said to go
+/// ahead goes ahead by the reader's own word. It fails for a refusal that
+/// the plain test would keep from the reader, since the shim would pass
+/// that line, and where the guard as a whole answers otherwise than the
+/// reader behind the plain test.
+fn on(command: &str, branch: Option<&str>) -> Option<Refusal> {
+    let found = line(command, branch, 0);
+    let behind = found.clone().filter(|_| judged(command));
+    assert_eq!(judge(command, branch), behind, "{command}");
+    assert!(
+        judged(command) || matches!(found, None | Some(Refusal::Unread)),
+        "the plain test does not judge `{command}`"
+    );
+    found
+}
+
+/// What the reader finds in `command` with the branch `topic` checked out.
+fn on_topic(command: &str) -> Option<Refusal> {
+    on(command, Some("topic"))
+}
+
+/// The refusal of a hook skipped by `option`.
+fn skipped(option: &str) -> Refusal {
+    Refusal::SkippedHook(option.to_owned())
+}
+
+/// The refusal of a push forced by `word`.
+fn forced(word: &str) -> Refusal {
+    Refusal::ForcedPush(word.to_owned())
+}
+
+/// Every command line that the files of this folder list as refused.
+fn refused() -> Vec<&'static str> {
+    let mut lines = cargo::WHOLE_VERIFY.to_vec();
+    lines.extend(cargo::WHOLE_TESTS);
+    lines.extend(git::SKIPPED.iter().map(|(line, _)| *line));
+    lines.extend(git::MOVED);
+    lines.extend(git::ALIASED.iter().map(|(line, _)| *line));
+    lines.extend(git::CONFIGURED.iter().map(|(line, _)| *line));
+    lines.extend(push::TO_MAIN);
+    lines.extend(push::FORCED.iter().map(|(line, _)| *line));
+    lines
+}
+
+/// Each refusal says what happened and what to run instead.
+///
+/// Scenario: each of the ten refusals.
+///
+/// Expected behavior:
+/// - a whole `verify` names `cargo xtask verify`;
+/// - a whole run of tests names `cargo xtask verify --tests` and `-p`;
+/// - a skipped hook names the option to leave out;
+/// - moved hooks name the one value this repository sets;
+/// - a push to `main` names a push of the branch;
+/// - a push that names no branch says to name it;
+/// - a forced push names a commit on top;
+/// - a line that is not read says to run its commands one at a time;
+/// - an alias made on the line says to run the command by its own name;
+/// - a configuration that the guard does not read says to run git without
+///   it.
+#[test]
+fn each_refusal_says_what_to_run_instead() {
+    assert_eq!(
+        Refusal::WholeVerify.says(),
+        "`cargo xtask verify --all` runs every stage over the whole workspace, which is CI's run. Run `cargo xtask verify`, which judges what the change affects."
+    );
+    assert_eq!(
+        Refusal::WholeTests("cargo test".to_owned()).says(),
+        "`cargo test` here runs every test of the workspace, which is CI's run. Run `cargo xtask verify --tests`, which runs every test of each crate the change touches, or name one crate, as in `cargo nextest run -p xtask`."
+    );
+    assert_eq!(
+        Refusal::SkippedHook("-n".to_owned()).says(),
+        "`-n` skips git's own hooks, which judge a change before it leaves the machine. Run the same command without `-n`, and mend what the hook reports."
+    );
+    assert_eq!(
+        Refusal::MovedHooks.says(),
+        "The command moves `core.hooksPath`, and git would then run no hook of this repository. Run the git command without it; the one value this repository sets is `git config core.hooksPath tools/xtask/hooks`."
+    );
+    assert_eq!(
+        Refusal::PushToMain.says(),
+        "The push writes to `main`, which moves by a merged pull request alone. Push the branch of the change, as in `git push origin HEAD:<branch>`, and open a pull request."
+    );
+    assert_eq!(
+        Refusal::PushUnnamed.says(),
+        "The push names no branch, and the branch that is checked out could not be read, so it may write to `main`. Name the branch, as in `git push origin HEAD:<branch>`."
+    );
+    assert_eq!(
+        Refusal::ForcedPush("--force".to_owned()).says(),
+        "`--force` forces the push, which rewrites commits that a review has read. Add a commit on top and run `git push` without it; to take in `main`, run `git merge origin/main`."
+    );
+    assert_eq!(
+        Refusal::Unread.says(),
+        "The command nests `$(…)`, backticks or shells deeper than the guard reads, so it is refused unread. Run its inner commands one at a time."
+    );
+    assert_eq!(
+        Refusal::Aliased("alias.p=push".to_owned()).says(),
+        "`alias.p=push` makes an alias of git on the line, which hides the command that it runs from the guard. Run the command by its own name."
+    );
+    assert_eq!(
+        Refusal::OwnConfig("GIT_CONFIG_GLOBAL".to_owned()).says(),
+        "`GIT_CONFIG_GLOBAL` gives git a configuration that the guard does not read, and it may move `core.hooksPath`. Run the git command without it."
+    );
+}

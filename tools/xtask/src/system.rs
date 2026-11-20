@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a stage asks of the machine, as one value: run a program, read, write,
-//! list and remove files, read a variable, read the clock.
+//! list and remove files, read a variable, read the clock, read standard
+//! input, hold a lock, say where a path leads.
 //!
 //! [`OsSystem`] is the machine itself. The crate's tests pass a fake, so that
 //! no test starts a program, touches a file or reads the time.
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Holds one program to run: what, with which arguments, where, and with which
 /// variables added to the environment it inherits, and which taken from it.
@@ -178,6 +179,40 @@ pub trait System: Sync {
 
     /// Returns the time now, for the notes that say how long a stage took.
     fn now(&self) -> Instant;
+
+    /// Returns everything this program was given on standard input. A
+    /// machine that does not say how gives none.
+    ///
+    /// # Errors
+    ///
+    /// Returns the system's reason when it cannot be read.
+    fn input(&self) -> Result<String, String> {
+        Err("this machine gives no standard input".to_owned())
+    }
+
+    /// Returns the exclusive lock on the file at `path`, held until the value
+    /// is dropped, or `None` when another holder kept it for all of `wait`.
+    /// It never waits longer than `wait`. A machine that does not say how
+    /// holds no lock, and says so: it never gives one that locks nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns the system's reason when the file cannot be made or locked.
+    fn lock(&self, _path: &Path, _wait: Duration) -> Result<Option<Box<dyn Send>>, String> {
+        Err("this machine holds no lock".to_owned())
+    }
+
+    /// Returns where `path` leads: absolute, every link followed, every `.`
+    /// and `..` taken out, and each part that exists in the case the volume
+    /// stores it in. A part that does not exist yet is kept as written. A
+    /// machine that does not say how cannot tell, and says so.
+    ///
+    /// # Errors
+    ///
+    /// Returns the system's reason when the path cannot be followed.
+    fn canonical(&self, _path: &Path) -> Result<PathBuf, String> {
+        Err("this machine cannot say where a path leads".to_owned())
+    }
 }
 
 /// The machine itself: programs, files, the environment and the clock.
@@ -249,7 +284,79 @@ impl System for OsSystem {
     fn now(&self) -> Instant {
         Instant::now()
     }
+
+    fn input(&self) -> Result<String, String> {
+        io::read_to_string(io::stdin()).map_err(|error| error.to_string())
+    }
+
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the tool's one wait: the lock is tried again after a pause, until the time given"
+    )]
+    fn lock(&self, path: &Path, wait: Duration) -> Result<Option<Box<dyn Send>>, String> {
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+        }
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(path)
+            .map_err(|error| error.to_string())?;
+        let started = self.now();
+        loop {
+            match file.try_lock() {
+                Ok(()) => return Ok(Some(Box::new(file))),
+                Err(std::fs::TryLockError::WouldBlock) => {}
+                Err(std::fs::TryLockError::Error(error)) => return Err(error.to_string()),
+            }
+            if self.now().saturating_duration_since(started) >= wait {
+                return Ok(None);
+            }
+            std::thread::sleep(LOCK_PAUSE);
+        }
+    }
+
+    fn canonical(&self, path: &Path) -> Result<PathBuf, String> {
+        followed(path)
+    }
 }
+
+/// Returns where `path` leads on this machine: the longest part of it that
+/// exists, as the system resolves it, then the rest as written, less `.` and
+/// `..`.
+fn followed(path: &Path) -> Result<PathBuf, String> {
+    let parts: Vec<Component> = path.components().collect();
+    for held in (0..=parts.len()).rev() {
+        let (existing, rest) = parts.split_at(held);
+        let prefix: PathBuf = existing.iter().collect();
+        let start = if prefix.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            prefix.as_path()
+        };
+        match std::fs::canonicalize(start) {
+            Ok(mut real) => {
+                for part in rest {
+                    match part {
+                        Component::ParentDir => {
+                            real.pop();
+                        }
+                        Component::Normal(name) => real.push(name),
+                        Component::CurDir | Component::RootDir | Component::Prefix(_) => {}
+                    }
+                }
+                return Ok(real);
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    Err(format!("no part of `{}` exists", path.display()))
+}
+
+/// How long [`OsSystem`] pauses between two tries of a lock that is held.
+const LOCK_PAUSE: Duration = Duration::from_millis(100);
 
 /// Returns the command that starts `invocation`'s program: in its directory,
 /// in the environment this program was started with, less the variables the

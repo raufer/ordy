@@ -28,7 +28,11 @@
 //!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`;
 //! - a pinned tool that CI installs: the row it lacks, or a row that is not
 //!   as its pin, planted in the tests of `src/ci/archives.rs`; `ci/` holds
-//!   the committed table and the workflow to the same judgment.
+//!   the committed table and the workflow to the same judgment;
+//! - a stage of the Python member: a change that real runs judged, recorded
+//!   under `cases/python/` and replayed in `python.rs`; a test file kept out
+//!   of a run, in `python/hidden.rs`; a tool taken off the member's
+//!   configuration or its lock, in `python/pinned.rs`.
 
 mod changes;
 mod ci;
@@ -40,6 +44,7 @@ mod lints;
 mod map;
 mod map_places;
 mod map_stage;
+mod python;
 mod rewrite;
 mod selection;
 mod upstream;

@@ -1,0 +1,461 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A stand-in workspace, recorded from a real run: what cargo printed in it, what
+# `cargo xtask verify --fast` printed there, and its manifests.
+=== cargo metadata --format-version 1 --no-deps
+{"packages":[{"name":"importa-compat","manifest_path":"/r/crates/contexts/engine/application/compat/Cargo.toml","dependencies":[{"name":"importa-graph","kind":null,"rename":"graph","path":"/r/crates/contexts/engine/domain/graph"},{"name":"importa-rules","kind":null,"rename":"rules","path":"/r/crates/contexts/engine/domain/rules"}],"targets":[{"name":"importa_compat","kind":["lib"]}]},{"name":"importa-graph","manifest_path":"/r/crates/contexts/engine/domain/graph/Cargo.toml","dependencies":[{"name":"importa-facts","kind":null,"rename":"facts","path":"/r/crates/contexts/engine/domain/facts"},{"name":"model","kind":"dev","rename":"model","path":"/r/tools/model"}],"targets":[{"name":"importa_graph","kind":["lib"]}]},{"name":"importa-facts","manifest_path":"/r/crates/contexts/engine/domain/facts/Cargo.toml","dependencies":[],"targets":[{"name":"importa_facts","kind":["lib"]}]},{"name":"model","manifest_path":"/r/tools/model/Cargo.toml","dependencies":[],"targets":[{"name":"model","kind":["lib"]}]},{"name":"importa-rules","manifest_path":"/r/crates/contexts/engine/domain/rules/Cargo.toml","dependencies":[{"name":"importa-facts","kind":null,"rename":"facts","path":"/r/crates/contexts/engine/domain/facts"},{"name":"importa-graph","kind":null,"rename":"graph","path":"/r/crates/contexts/engine/domain/graph"},{"name":"importa-measures","kind":null,"rename":"measures","path":"/r/crates/contexts/engine/domain/measures"}],"targets":[{"name":"importa_rules","kind":["lib"]}]},{"name":"importa-measures","manifest_path":"/r/crates/contexts/engine/domain/measures/Cargo.toml","dependencies":[{"name":"importa-facts","kind":null,"rename":"facts","path":"/r/crates/contexts/engine/domain/facts"},{"name":"importa-graph","kind":null,"rename":"graph","path":"/r/crates/contexts/engine/domain/graph"}],"targets":[{"name":"importa_measures","kind":["lib"]}]},{"name":"importa-run","manifest_path":"/r/crates/contexts/engine/application/run/Cargo.toml","dependencies":[{"name":"importa-compat","kind":null,"rename":"compat","path":"/r/crates/contexts/engine/application/compat"},{"name":"importa-facts","kind":null,"rename":"facts","path":"/r/crates/contexts/engine/domain/facts"},{"name":"importa-fold","kind":null,"rename":"fold","path":"/r/crates/mechanisms/fold"},{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats"},{"name":"importa-graph","kind":null,"rename":"graph","path":"/r/crates/contexts/engine/domain/graph"},{"name":"importa-impact","kind":null,"rename":"impact","path":"/r/crates/contexts/engine/domain/impact"},{"name":"importa-measures","kind":null,"rename":"measures","path":"/r/crates/contexts/engine/domain/measures"},{"name":"importa-paths","kind":null,"rename":"paths","path":"/r/crates/utils/paths"},{"name":"importa-ports","kind":null,"rename":"ports","path":"/r/crates/contexts/engine/ports/ports"},{"name":"importa-rules","kind":null,"rename":"rules","path":"/r/crates/contexts/engine/domain/rules"},{"name":"model","kind":"dev","rename":"model","path":"/r/tools/model"},{"name":"importa-parse-ruff","kind":"dev","rename":"parse-ruff","path":"/r/crates/contexts/engine/infrastructure/parse-ruff"},{"name":"importa-ports-suite","kind":"dev","rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite"}],"targets":[{"name":"importa_run","kind":["lib"]}]},{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa-impact","manifest_path":"/r/crates/contexts/engine/domain/impact/Cargo.toml","dependencies":[{"name":"importa-facts","kind":null,"rename":"facts","path":"/r/crates/contexts/engine/domain/facts"},{"name":"importa-graph","kind":null,"rename":"graph","path":"/r/crates/contexts/engine/domain/graph"}],"targets":[{"name":"importa_impact","kind":["lib"]}]},{"name":"importa-paths","manifest_path":"/r/crates/utils/paths/Cargo.toml","dependencies":[],"targets":[{"name":"importa_paths","kind":["lib"]}]},{"name":"importa-ports","manifest_path":"/r/crates/contexts/engine/ports/ports/Cargo.toml","dependencies":[{"name":"importa-facts","kind":null,"rename":"facts","path":"/r/crates/contexts/engine/domain/facts"},{"name":"importa-graph","kind":null,"rename":"graph","path":"/r/crates/contexts/engine/domain/graph"}],"targets":[{"name":"importa_ports","kind":["lib"]}]},{"name":"importa-parse-ruff","manifest_path":"/r/crates/contexts/engine/infrastructure/parse-ruff/Cargo.toml","dependencies":[{"name":"importa-facts","kind":null,"rename":"facts","path":"/r/crates/contexts/engine/domain/facts"},{"name":"importa-fold","kind":null,"rename":"fold","path":"/r/crates/mechanisms/fold"},{"name":"importa-ports","kind":null,"rename":"ports","path":"/r/crates/contexts/engine/ports/ports"},{"name":"importa-ports-suite","kind":"dev","rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite"}],"targets":[{"name":"importa_parse_ruff","kind":["lib"]}]},{"name":"importa-ports-suite","manifest_path":"/r/crates/contexts/engine/ports/ports-suite/Cargo.toml","dependencies":[{"name":"importa-ports","kind":null,"rename":"ports","path":"/r/crates/contexts/engine/ports/ports"}],"targets":[{"name":"importa_ports_suite","kind":["lib"]}]},{"name":"importa-session","manifest_path":"/r/crates/contexts/session/domain/session/Cargo.toml","dependencies":[{"name":"importa-graph","kind":null,"rename":"graph","path":"/r/crates/contexts/engine/domain/graph"}],"targets":[{"name":"importa_session","kind":["lib"]}]},{"name":"importa-transcripts","manifest_path":"/r/crates/contexts/session/infrastructure/transcripts/Cargo.toml","dependencies":[{"name":"importa-graph","kind":null,"rename":"graph","path":"/r/crates/contexts/engine/domain/graph"},{"name":"importa-ports","kind":null,"rename":"ports","path":"/r/crates/contexts/engine/ports/ports"},{"name":"importa-session","kind":null,"rename":"session","path":"/r/crates/contexts/session/domain/session"}],"targets":[{"name":"importa_transcripts","kind":["lib"]}]},{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats"},{"name":"importa-run","kind":null,"rename":"run","path":"/r/crates/contexts/engine/application/run"},{"name":"importa-parse-ruff","kind":"dev","rename":"parse-ruff","path":"/r/crates/contexts/engine/infrastructure/parse-ruff"}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli"},{"name":"importa-fold","kind":null,"rename":"fold","path":"/r/crates/mechanisms/fold"},{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats"},{"name":"importa-parse-ruff","kind":null,"rename":"parse-ruff","path":"/r/crates/contexts/engine/infrastructure/parse-ruff"},{"name":"importa-run","kind":null,"rename":"run","path":"/r/crates/contexts/engine/application/run"},{"name":"importa-transcripts","kind":null,"rename":"transcripts","path":"/r/crates/contexts/session/infrastructure/transcripts"},{"name":"importa-ports-suite","kind":"dev","rename":"ports-suite","path":"/r/crates/contexts/engine/ports/ports-suite"}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"replay","manifest_path":"/r/tools/replay/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats"}],"targets":[{"name":"replay","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null},{"name":"serde_json","kind":null,"rename":null},{"name":"toml","kind":null,"rename":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+=== verify --fast
+=== Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Rust workspace. A crate's folder under crates/ is its place, its row
+# first: `hosts` holds the programs. `members` names every crate. A member
+# outside crates/ is one of the repository's own tools: it stands outside the
+# rows, depends on nothing of the workspace and states `publish = false`.
+[workspace]
+resolver = "3"
+members = [
+    "crates/contexts/engine/application/compat",
+    "crates/contexts/engine/application/run",
+    "crates/contexts/engine/domain/facts",
+    "crates/contexts/engine/domain/graph",
+    "crates/contexts/engine/domain/impact",
+    "crates/contexts/engine/domain/measures",
+    "crates/contexts/engine/domain/rules",
+    "crates/contexts/engine/infrastructure/parse-ruff",
+    "crates/contexts/engine/ports/ports",
+    "crates/contexts/engine/ports/ports-suite",
+    "crates/contexts/session/domain/session",
+    "crates/contexts/session/infrastructure/transcripts",
+    "crates/faces/cli",
+    "crates/formats",
+    "crates/hosts/importa",
+    "crates/mechanisms/fold",
+    "crates/utils/paths",
+    "tools/model",
+    "tools/replay",
+    "tools/xtask",
+]
+
+# Every crate inherits these. `version` is the one version of the workspace:
+# every crate is released at it, together.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/reveal-hub/importa"
+
+# The workspace's lints, set once. A crate inherits them with
+# `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
+# crate which forgets fails (`cargo::missing_lints_inheritance`). Every lint is
+# denied, so that `cargo clippy` alone gives the verdict that `verify` gives.
+# A suppression is `#[expect(lint, reason = "…")]`, in place, and nothing else.
+# The thresholds and the disallowed methods are in `clippy.toml`. Each lint
+# named below has a case that must fail among the tests of `tools/xtask`.
+[workspace.lints.rust]
+# `unsafe` is denied and not forbidden: a crate that must map a file lifts the
+# lint in place, with its reason, and `forbid` cannot be lifted.
+unsafe_code = "deny"
+missing_docs = "deny"
+# An `expect` that no longer fires fails.
+unfulfilled_lint_expectations = "deny"
+# A crate publishes what its root names, and nothing is `pub` beside it.
+unreachable_pub = "deny"
+
+[workspace.lints.clippy]
+# The group sits below the single lints, so that a single lint overrides it.
+pedantic = { level = "deny", priority = -1 }
+# A suppression names its lint and its reason, and `allow` is refused.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# A closed sum is matched in full.
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+# No panic outside tests; `clippy.toml` admits them in tests.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+# A function holds 80 lines, and takes no positional boolean; the thresholds
+# are in `clippy.toml`.
+too_many_lines = "deny"
+fn_params_excessive_bools = "deny"
+# The clock and sleep are parameters, and only the one output is written;
+# `clippy.toml` lists the methods.
+disallowed_methods = "deny"
+# OUT-001: nothing prints but the one output, and only `main` ends the process.
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+exit = "deny"
+# No answer depends on order: a hash container is never iterated.
+iter_over_hash_type = "deny"
+# Where `unsafe` is lifted, each block states why it is sound and holds one
+# operation.
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+# A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.
+clone_on_ref_ptr = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+bare_urls = "deny"
+redundant_explicit_links = "deny"
+missing_crate_level_docs = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+=== crates/contexts/engine/application/compat/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-compat"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rules = { path = "../../domain/rules", package = "importa-rules" }
+graph = { path = "../../domain/graph", package = "importa-graph" }
+=== crates/contexts/engine/application/run/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-run"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+ports = { path = "../../ports/ports", package = "importa-ports" }
+facts = { path = "../../domain/facts", package = "importa-facts" }
+graph = { path = "../../domain/graph", package = "importa-graph" }
+measures = { path = "../../domain/measures", package = "importa-measures" }
+rules = { path = "../../domain/rules", package = "importa-rules" }
+impact = { path = "../../domain/impact", package = "importa-impact" }
+compat = { path = "../compat", package = "importa-compat" }
+formats = { path = "../../../../formats", package = "importa-formats" }
+fold = { path = "../../../../mechanisms/fold", package = "importa-fold" }
+paths = { path = "../../../../utils/paths", package = "importa-paths" }
+
+[dev-dependencies]
+ports-suite = { path = "../../ports/ports-suite", package = "importa-ports-suite" }
+parse-ruff = { path = "../../infrastructure/parse-ruff", package = "importa-parse-ruff" }
+model = { path = "../../../../../tools/model", package = "model" }
+=== crates/contexts/engine/domain/facts/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-facts"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+=== crates/contexts/engine/domain/graph/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-graph"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+facts = { path = "../facts", package = "importa-facts" }
+
+[dev-dependencies]
+model = { path = "../../../../../tools/model", package = "model" }
+=== crates/contexts/engine/domain/impact/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-impact"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+graph = { path = "../graph", package = "importa-graph" }
+facts = { path = "../facts", package = "importa-facts" }
+=== crates/contexts/engine/domain/measures/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-measures"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+graph = { path = "../graph", package = "importa-graph" }
+facts = { path = "../facts", package = "importa-facts" }
+=== crates/contexts/engine/domain/rules/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-rules"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+measures = { path = "../measures", package = "importa-measures" }
+graph = { path = "../graph", package = "importa-graph" }
+facts = { path = "../facts", package = "importa-facts" }
+=== crates/contexts/engine/infrastructure/parse-ruff/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-parse-ruff"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+ports = { path = "../../ports/ports", package = "importa-ports" }
+facts = { path = "../../domain/facts", package = "importa-facts" }
+fold = { path = "../../../../mechanisms/fold", package = "importa-fold" }
+
+[dev-dependencies]
+ports-suite = { path = "../../ports/ports-suite", package = "importa-ports-suite" }
+=== crates/contexts/engine/ports/ports/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-ports"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+facts = { path = "../../domain/facts", package = "importa-facts" }
+graph = { path = "../../domain/graph", package = "importa-graph" }
+=== crates/contexts/engine/ports/ports-suite/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-ports-suite"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+ports = { path = "../ports", package = "importa-ports" }
+=== crates/contexts/session/domain/session/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-session"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+graph = { path = "../../../engine/domain/graph", package = "importa-graph" }
+=== crates/contexts/session/infrastructure/transcripts/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-transcripts"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+session = { path = "../../domain/session", package = "importa-session" }
+ports = { path = "../../../engine/ports/ports", package = "importa-ports" }
+graph = { path = "../../../engine/domain/graph", package = "importa-graph" }
+=== crates/faces/cli/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-cli"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+run = { path = "../../contexts/engine/application/run", package = "importa-run" }
+formats = { path = "../../formats", package = "importa-formats" }
+
+[dev-dependencies]
+parse-ruff = { path = "../../contexts/engine/infrastructure/parse-ruff", package = "importa-parse-ruff" }
+=== crates/formats/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-formats"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+=== crates/hosts/importa/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+cli = { path = "../../faces/cli", package = "importa-cli" }
+run = { path = "../../contexts/engine/application/run", package = "importa-run" }
+parse-ruff = { path = "../../contexts/engine/infrastructure/parse-ruff", package = "importa-parse-ruff" }
+transcripts = { path = "../../contexts/session/infrastructure/transcripts", package = "importa-transcripts" }
+formats = { path = "../../formats", package = "importa-formats" }
+fold = { path = "../../mechanisms/fold", package = "importa-fold" }
+
+[dev-dependencies]
+ports-suite = { path = "../../contexts/engine/ports/ports-suite", package = "importa-ports-suite" }
+=== crates/mechanisms/fold/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-fold"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+=== crates/utils/paths/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-paths"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+=== tools/model/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "model"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+=== tools/replay/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "replay"
+description = "A stand-in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+formats = { path = "../../crates/formats", package = "importa-formats" }

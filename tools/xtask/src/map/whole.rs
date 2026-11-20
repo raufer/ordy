@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Holds the map read whole together: every listed row, context and layer has
+//! its section and no section is unlisted, every name a section uses is
+//! known, and dependencies run downward. A map that fails one of these is not
+//! judged by.
+
+use crate::finding::Finding;
+use crate::map::table::{Holds, Lines, Listed, Table, fault};
+use crate::stages::quoted;
+
+/// Returns each fault of a map that reads, at its section's line.
+#[must_use]
+pub fn faults(table: &Table, listed: &Listed, text: &str, lines: &Lines) -> Vec<Finding> {
+    let mut whole = Whole {
+        text,
+        lines,
+        faults: Vec::new(),
+    };
+    whole.listed(table, listed);
+    whole.rows(table);
+    whole.contexts(table);
+    whole.layers(table);
+    whole.crates(table);
+    whole.faults
+}
+
+struct Whole<'a> {
+    text: &'a str,
+    lines: &'a Lines,
+    faults: Vec<Finding>,
+}
+
+impl Whole<'_> {
+    /// A fault at the start of `section`, such as `row.faces` or `rows`.
+    fn refuse(&mut self, section: &str, message: &str, fix: &str) {
+        let at = self
+            .lines
+            .iter()
+            .find(|(named, _)| named == section)
+            .map_or(0, |(_, at)| *at);
+        self.faults.push(fault(self.text, at, message, fix));
+    }
+
+    /// Each list names its sections, once each, and each section is listed.
+    fn listed(&mut self, table: &Table, names_listed: &Listed) {
+        let lists = [
+            (
+                "rows",
+                "row",
+                &names_listed.rows,
+                names(&table.rows, |row| &row.name),
+            ),
+            (
+                "contexts",
+                "context",
+                &names_listed.contexts,
+                names(&table.contexts, |context| &context.name),
+            ),
+            (
+                "layers",
+                "layer",
+                &names_listed.layers,
+                names(&table.layers, |layer| &layer.name),
+            ),
+        ];
+        for (list, section, listed, sections) in lists {
+            for (index, name) in listed.iter().enumerate() {
+                if listed.iter().take(index).any(|earlier| earlier == name) {
+                    self.refuse(
+                        list,
+                        &format!("`{list}` names `{name}` twice."),
+                        "Name it once.",
+                    );
+                }
+                if !sections.contains(name) {
+                    self.refuse(
+                        list,
+                        &format!(
+                            "`{list}` names `{name}`, and the map has no `[{section}.{name}]`."
+                        ),
+                        &format!("Add `[{section}.{name}]`, or remove `{name}` from `{list}`."),
+                    );
+                }
+            }
+            for name in sections.iter().filter(|name| !listed.contains(name)) {
+                self.refuse(
+                    &format!("{section}.{name}"),
+                    &format!("`[{section}.{name}]` is not named in `{list}`."),
+                    &format!(
+                        "Add `{name}` to `{list}` at its place from the top, or remove the section."
+                    ),
+                );
+            }
+        }
+    }
+
+    /// A row depends on rows at or below it, names only layers of a context
+    /// that it may reach, and one row at most holds the contexts.
+    fn rows(&mut self, table: &Table) {
+        let contexts = table.contexts_row().map(|row| row.name.clone());
+        for (depth, row) in table.rows.iter().enumerate() {
+            let section = format!("row.{}", row.name);
+            for name in &row.may_depend_on {
+                match table.row(name) {
+                    None => self.refuse(
+                        &section,
+                        &format!("`{}` names `{name}`, which is no row.", row.name),
+                        &format!(
+                            "Name only rows of `rows`: {}.",
+                            quoted(&names(&table.rows, |row| &row.name))
+                        ),
+                    ),
+                    Some((below, _)) if below < depth => self.refuse(
+                        &section,
+                        &format!(
+                            "`{}` may depend on `{name}`, a row above it, and dependencies run downward.",
+                            row.name
+                        ),
+                        &format!("Remove `{name}` from `may_depend_on` of `{}`.", row.name),
+                    ),
+                    Some(_) => {}
+                }
+            }
+            for name in &row.of_a_context {
+                if table.layer(name).is_none() {
+                    self.refuse(
+                        &section,
+                        &format!(
+                            "`of_a_context` of `{}` names `{name}`, which is no layer.",
+                            row.name
+                        ),
+                        "Name only layers of `layers`.",
+                    );
+                }
+            }
+            let reaches = contexts
+                .as_ref()
+                .is_some_and(|contexts| row.may_depend_on.contains(contexts));
+            if !row.of_a_context.is_empty() && !reaches {
+                self.refuse(
+                    &section,
+                    &format!(
+                        "`{}` states `of_a_context`, and may depend on no context.",
+                        row.name
+                    ),
+                    "Add the row that holds the contexts to `may_depend_on`, or remove `of_a_context`.",
+                );
+            }
+        }
+        let holding = table
+            .rows
+            .iter()
+            .filter(|row| row.holds == Holds::Contexts)
+            .count();
+        if holding > 1 || (holding == 0 && !table.contexts.is_empty()) {
+            self.refuse(
+                "rows",
+                &format!("{holding} rows hold the contexts, and the contexts need one."),
+                "Set `holds = \"contexts\"` on exactly one row.",
+            );
+        }
+    }
+
+    /// A context depends only on the layers of other contexts.
+    fn contexts(&mut self, table: &Table) {
+        for context in &table.contexts {
+            for (other, layer) in &context.may_depend_on {
+                let known = other != &context.name
+                    && table.contexts.iter().any(|known| &known.name == other)
+                    && table.layer(layer).is_some();
+                if !known {
+                    self.refuse(
+                        &format!("context.{}", context.name),
+                        &format!(
+                            "`{}` may depend on `{other}.{layer}`, which is no layer of another context.",
+                            context.name
+                        ),
+                        "Name another context's layer as `<context>.<layer>`, with names from `contexts` and `layers`.",
+                    );
+                }
+            }
+        }
+    }
+
+    /// A layer depends on layers below it and on rows that the contexts may
+    /// depend on.
+    fn layers(&mut self, table: &Table) {
+        let rows = table
+            .contexts_row()
+            .map_or_else(Vec::new, |row| row.may_depend_on.clone());
+        for (depth, layer) in table.layers.iter().enumerate() {
+            let section = format!("layer.{}", layer.name);
+            for name in &layer.may_depend_on {
+                let fits = match table.layer(name) {
+                    Some((below, _)) => below > depth,
+                    None => rows.contains(name),
+                };
+                if !fits {
+                    self.refuse(
+                        &section,
+                        &format!(
+                            "`{}` may depend on `{name}`, which is neither a layer below it nor a row that the contexts may depend on.",
+                            layer.name
+                        ),
+                        &format!(
+                            "Name only layers below `{}`, and rows among {}.",
+                            layer.name,
+                            quoted(&rows)
+                        ),
+                    );
+                }
+            }
+            for name in layer
+                .depended_on_only_by
+                .iter()
+                .filter(|name| table.row(name).is_none())
+            {
+                self.refuse(
+                    &section,
+                    &format!(
+                        "`depended_on_only_by` of `{}` names `{name}`, which is no row.",
+                        layer.name
+                    ),
+                    "Name only rows of `rows`.",
+                );
+            }
+        }
+    }
+
+    /// A crate's exception names known rows, contexts and layers.
+    fn crates(&mut self, table: &Table) {
+        for own in &table.crates {
+            for within in &own.tests_of {
+                let context = table.contexts.iter().any(|known| known.name == within.head);
+                let known = match &within.layer {
+                    None => context || table.row(&within.head).is_some(),
+                    Some(layer) => context && table.layer(layer).is_some(),
+                };
+                if !known {
+                    self.refuse(
+                        &format!("crate.{}", own.name),
+                        &format!(
+                            "`tests_of` of `{}` names `{}`, which is no row, no context and no layer or crate of one.",
+                            own.name,
+                            within.spelled()
+                        ),
+                        "Name a row, a context, a context's layer as `<context>.<layer>`, or one crate as `<context>.<layer>.<crate>`.",
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn names<T>(entries: &[T], name: impl Fn(&T) -> &String) -> Vec<String> {
+    entries.iter().map(|entry| name(entry).clone()).collect()
+}

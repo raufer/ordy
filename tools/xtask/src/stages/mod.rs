@@ -31,8 +31,8 @@ pub const CARGO_INSTALL: &str =
 
 /// Returns every stage of `verify`, in the order their notes are shown: the
 /// lints, which are the format, the compiler's, Clippy's and cargo's own
-/// lints, the documentation and the licences; then the tests and the doc
-/// tests. `graph` is what the doc tests read of the workspace.
+/// lints, the documentation, the licences and the map; then the tests and
+/// the doc tests. `graph` is what the doc tests read of the workspace.
 ///
 /// No stage compiles the crates that depend on a changed one: they are CI's,
 /// so that `verify` after a one-line edit stays within seconds.
@@ -43,6 +43,7 @@ pub fn standard(graph: &Graph) -> Vec<Box<dyn Stage>> {
         Box::new(clippy::Clippy),
         Box::new(doc::Doc),
         Box::new(reuse::Reuse),
+        Box::new(crate::map::Map),
         Box::new(nextest::Nextest),
         Box::new(doctest::Doctest::new(graph)),
     ]

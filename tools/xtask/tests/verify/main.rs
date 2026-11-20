@@ -11,7 +11,10 @@
 //!   has none;
 //! - any other stage: its tool's failing output, in `contract.rs` and in the
 //!   stage's own tests;
-//! - a pinned tool of the dependencies: its moved pin, in `dependencies.rs`.
+//! - a pinned tool of the dependencies: its moved pin, in `dependencies.rs`;
+//! - a lint of the map (`MAP-001` to `MAP-005`, `MAP-007`, `MAP-012`): a
+//!   stand-in workspace recorded under `cases/map/`, and its finding in
+//!   `map.rs`.
 
 mod changes;
 mod contract;
@@ -19,4 +22,5 @@ mod dependencies;
 mod fake;
 mod r#gen;
 mod lints;
+mod map;
 mod selection;

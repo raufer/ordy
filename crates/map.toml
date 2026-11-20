@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# What each row, context and layer of the workspace holds, and what it may
+# depend on in the workspace. The stage `map` of `cargo xtask verify` holds
+# every crate to it. A crate's folder is its place: `crates/<row>/<crate>`,
+# `crates/<row>` for a row that is one crate, and
+# `crates/contexts/<context>/<layer>/<crate>`; a tool is `tools/<name>`.
+# Rows and layers are listed top to bottom, and dependencies run downward.
+# Third-party crates are not listed here.
+
+rows = ["hosts", "faces", "contexts", "formats", "mechanisms", "utils"]
+contexts = ["engine", "session"]
+layers = ["application", "infrastructure", "ports", "domain"]
+
+# `holds` is what the row's folder holds: `crates`, a folder each; `itself`,
+# the row's one crate; or `contexts`, a folder each, holding the layers.
+# `may_depend_on` names rows below, and the row itself where its crates may
+# depend on one another. A row whose list is empty depends on no crate of the
+# workspace (MAP-005). `of_a_context` names the only layers of a context that
+# the row's crates reach (MAP-003).
+
+[row.hosts]
+says = "The programs: each composes, and holds no logic."
+holds = "crates"
+may_depend_on = ["faces", "contexts", "formats", "mechanisms", "utils"]
+
+[row.faces]
+says = "What a caller meets: a face adapts, and never decides."
+holds = "crates"
+may_depend_on = ["contexts", "formats", "utils"]
+of_a_context = ["application"]
+
+[row.contexts]
+says = "The two bounded contexts, the engine and the session."
+holds = "contexts"
+may_depend_on = ["formats", "mechanisms", "utils"]
+
+[row.formats]
+says = "The published language: one crate, and its folder is its row."
+holds = "itself"
+may_depend_on = []
+
+[row.mechanisms]
+says = "Closed formal machinery that knows no word of importa."
+holds = "crates"
+may_depend_on = []
+
+[row.utils]
+says = "Plumbing with no policy that two crates use."
+holds = "crates"
+may_depend_on = []
+
+# A context's `may_depend_on` names layers of another context. A crate reaches
+# one of them where its own layer is that layer, or may depend on it.
+
+[context.engine]
+says = "The core context: it answers questions about one graph."
+may_depend_on = []
+
+[context.session]
+says = "The supporting context: it reads the engine, and never changes an answer."
+may_depend_on = ["engine.ports", "engine.domain"]
+
+# A layer's `may_depend_on` names layers below it, of its own context, and
+# rows. It never names the layer itself: a crate depends on a crate of its own
+# layer only where its own section below names that crate.
+
+[layer.application]
+says = "What applies the domain's decisions, talks to ports and spells the answers."
+may_depend_on = ["ports", "domain", "formats", "mechanisms", "utils"]
+
+[layer.infrastructure]
+says = "The driven side: one adapter for each supplier or foreign language, and its only way in."
+may_depend_on = ["ports", "domain", "utils"]
+# Only a host depends on infrastructure (MAP-007).
+depended_on_only_by = ["hosts"]
+
+[layer.ports]
+says = "The traits that application calls and infrastructure implements, with an in-memory form of each."
+may_depend_on = ["domain", "utils"]
+# `<port>-suite` is what every adapter of a port must do. It may depend on
+# its port; any crate of its context may depend on it in its tests (MAP-001),
+# and only tests depend on it (MAP-012).
+test_suffixes = ["-suite"]
+
+[layer.domain]
+says = "The pure core: no file, no clock, no thread, no environment."
+may_depend_on = []
+
+# Crates held more strictly than their place, or with an exception.
+# `may_also_depend_on` names crates beyond what the crate's layer gives it.
+
+# The one order of the domain: `facts`, then `graph`, then `measures`, then
+# `rules`, each on those before it; `impact` on `graph` and `facts` alone. So
+# `rules` and `impact` never depend on each other.
+
+[crate.facts]
+# No crate of the workspace, in its tests either (MAP-004).
+depends_on = "nothing of the workspace"
+
+[crate.graph]
+may_also_depend_on = ["facts"]
+
+[crate.measures]
+may_also_depend_on = ["graph", "facts"]
+
+[crate.rules]
+may_also_depend_on = ["measures", "graph", "facts"]
+
+[crate.impact]
+may_also_depend_on = ["graph", "facts"]
+
+[crate.run]
+may_also_depend_on = ["compat"]
+
+[crate.parse-ruff]
+may_also_depend_on = ["fold"]
+# The one exception to MAP-007: the tests of these may depend on it, and
+# never a bench or an example. Each is a row, a context, a context's layer as
+# `<context>.<layer>`, or one crate as `<context>.<layer>.<crate>`.
+tests_of = ["engine.application.run", "faces"]
+
+[crate.recordings-files]
+may_also_depend_on = ["formats"]
+
+# The members outside the rows, in `tools/<name>`. `may_depend_on` names
+# crates. Nothing depends on a tool, save one that states
+# `depended_on = "in tests alone"`.
+
+[tool.xtask]
+may_depend_on = []
+
+[tool.model]
+may_depend_on = []
+depended_on = "in tests alone"
+
+[tool.replay]
+may_depend_on = ["formats"]

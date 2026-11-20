@@ -24,7 +24,7 @@ fn verify_on_a_clean_tree_exits_zero_and_prints_no_finding() {
     assert!(run.err.iter().all(|line| line.starts_with("note: ")));
     assert!(
         run.err
-            .contains(&"note: `verify` ran 6 of 6 stage(s) in 0.00 s.".to_owned())
+            .contains(&"note: `verify` ran 7 of 7 stage(s) in 0.00 s.".to_owned())
     );
 }
 

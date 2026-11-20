@@ -192,7 +192,6 @@ pub fn read(path: &str, text: &str) -> Result<Table, Vec<Finding>> {
             rows,
         })
     } else {
-        reader.faults.sort();
         Err(reader.faults)
     }
 }
@@ -326,8 +325,9 @@ impl Reader<'_> {
     }
 }
 
-/// The value at `key` of `table`, with the byte where its key starts.
-fn entry<'t, 'i>(table: &'t DeTable<'i>, key: &str) -> Option<(usize, &'t DeValue<'i>)> {
+/// Returns the value at `key` of `table`, with the byte where its key
+/// starts: where a finding about the value is placed.
+pub(crate) fn entry<'t, 'i>(table: &'t DeTable<'i>, key: &str) -> Option<(usize, &'t DeValue<'i>)> {
     table
         .iter()
         .find(|(name, _)| name.get_ref() == key)

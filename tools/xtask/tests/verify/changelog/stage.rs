@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What no recorded run of the stage `changelog` reaches, on the fake
-//! machine alone: a machine outside git, `verify --all`, a table of
-//! surfaces that is missing or has a fault, an entry of `changes/` that is
-//! no file, and a file that waited there and that the change alters.
+//! machine alone: where the stage stands in the list, a machine outside git,
+//! `verify --all`, a table of surfaces that is missing or has a fault, an
+//! entry of `changes/` that is no file, and a file that waited there and
+//! that the change alters.
 
 use std::path::Path;
 
 use xtask::finding::Exit;
 
+use crate::changes::stage_names;
 use crate::fake::{Answer, NOT_A_REPOSITORY, SURFACES, exits, heads, run};
 use crate::upstream::recorded;
 
@@ -19,6 +21,36 @@ const PINS: &str = include_str!("../cases/changelog/pins.txt");
 
 /// The case of a change that the lints admit.
 const CONTROL: &str = include_str!("../cases/changelog/control.txt");
+
+/// The stage `changelog` is a lint that runs after the sizes and before the
+/// tests.
+///
+/// Scenario: the names of the stages of `verify` are read from the list, in
+/// its order.
+///
+/// Expected behavior:
+/// - `changelog` is in the list once;
+/// - it comes after `sizes`, and before `nextest`, the first of the stages
+///   that run tests.
+#[test]
+fn the_stage_changelog_runs_after_the_sizes_and_before_the_tests() {
+    let stages = stage_names().expect("the clean machine answers cargo");
+
+    let at = |name: &str| -> Vec<usize> {
+        stages
+            .iter()
+            .enumerate()
+            .filter(|(_, stage)| *stage == name)
+            .map(|(index, _)| index)
+            .collect()
+    };
+    let (sizes, changelog, nextest) = (at("sizes"), at("changelog"), at("nextest"));
+    assert_eq!((sizes.len(), changelog.len(), nextest.len()), (1, 1, 1));
+    assert!(
+        sizes[0] < changelog[0] && changelog[0] < nextest[0],
+        "{stages:?}"
+    );
+}
 
 /// Outside a git repository each file is still held to its form, no change
 /// is held to bring one, and the stage's note says so.

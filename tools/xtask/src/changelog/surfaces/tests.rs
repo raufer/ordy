@@ -326,6 +326,7 @@ fn a_pin_names_the_paths_that_hold_its_names_and_a_star_stands_for_any_character
         ("a/b*n", "a/b.json"),
         ("*/b.json", "a/b.json"),
         ("a/*.v*.json", "a/output.v1.json"),
+        ("a/*b*b", "a/bb"),
         ("a/**", "a/b"),
     ];
     for (pin, path) in named {
@@ -343,6 +344,7 @@ fn a_pin_names_the_paths_that_hold_its_names_and_a_star_stands_for_any_character
         ("a/*", "a"),
         ("a/b*", "a/c"),
         ("a/x*x", "a/x"),
+        ("a/*b*b", "a/b"),
         ("a/*.v*.json", "a/output.json"),
         ("a/*.v*.json", "a/output.v1.txt"),
     ];

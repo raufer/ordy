@@ -25,7 +25,7 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use crate::changelog::nearest::nearest;
-use crate::changelog::surfaces::{PAGE, Table};
+use crate::changelog::surfaces::{PAGE, Table, entry};
 use crate::finding::Finding;
 use crate::map::table::line_of;
 
@@ -309,14 +309,6 @@ impl Reader<'_> {
             &fix,
         );
     }
-}
-
-/// The value at `key` of `table`, with the byte where its key starts.
-fn entry<'t, 'i>(table: &'t DeTable<'i>, key: &str) -> Option<Value<'t, 'i>> {
-    table
-        .iter()
-        .find(|(name, _)| name.get_ref() == key)
-        .map(|(name, value)| (name.span().start, value.get_ref()))
 }
 
 #[cfg(test)]

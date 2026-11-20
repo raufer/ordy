@@ -4,7 +4,7 @@ What a version of importa promises, and how each change is recorded.
 
 ## What the number tracks
 
-The number is the program's, `importa`. importa judges an adopter's code by the rules that the adopter declares, and selects the tests that a change owes. So its findings can fail an adopter's CI, and its selection decides which of an adopter's tests run, and one rule decides which part of the number a release raises:
+The number is the program's, `importa`. importa judges an adopter's code by the rules that the adopter declares, and selects the tests that a change owes. So its findings can fail an adopter's CI, and its selection decides which of an adopter's tests run. The policy is therefore one sentence:
 
 **The minor number rises for any change that can turn a passing CI red, hide a test that would have run, or change what a script reads. The patch number rises for everything else.**
 
@@ -44,7 +44,7 @@ So a fix that makes importa stricter is never a patch: an adopter who admits pat
 
 A surface is a part of importa that a version makes promises about. Each has a tier:
 
-- **stable**: it follows the rules of this page;
+- **stable**: what this page states holds for it;
 - **preview**: it may change or go in any release.
 
 What is not on this list promises nothing.
@@ -69,6 +69,8 @@ Not covered, in any release:
 - what importa stores for its own use, such as a cache, which any release may invalidate;
 - the Rust crates;
 - anything in preview.
+
+Section 9 of [`spec/output.md`](spec/output.md) lists what the output itself does not promise.
 
 ## What a reader of the output owes
 
@@ -158,6 +160,7 @@ A change of the kind `fixed` that makes a stable rule report more findings, or t
 | Statement | Held by |
 |---|---|
 | the table of surfaces, its names and its tiers | `tools/xtask/tests/verify/changelog/table.rs`, against `tools/xtask/surfaces.toml` |
+| the four keys of a change's file and the six kinds | `tools/xtask/tests/verify/changelog/table.rs`, against the lists that `CHANGE-001` reads |
 | the form of a change's file | `CHANGE-001`: the tests under `tools/xtask/src/changelog/form/tests/` |
 | that a pull request which moves a pin brings a file that names the surface | `CHANGE-002`: `tools/xtask/src/changelog/owed/tests.rs`, and `tools/xtask/tests/verify/changelog/` for a whole run |
 | what a reader of the output owes | section 10 of [`spec/output.md`](spec/output.md) |

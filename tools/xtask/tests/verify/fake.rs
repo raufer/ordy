@@ -2,12 +2,16 @@
 //! The fake machine that every test of this binary runs on: it answers each
 //! program from a table, and reads files from a list.
 
-use std::path::{Component, Path, PathBuf};
+mod machine;
+
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use xtask::finding::Exit;
 use xtask::system::{Invocation, Output, RunError, System};
+
+use machine::Lock;
 
 /// What the fake machine answers to one program.
 #[derive(Clone)]
@@ -50,17 +54,6 @@ pub(crate) struct Fake {
     leads: Option<Vec<(PathBuf, PathBuf)>>,
     /// The paths that are symbolic links.
     links: Vec<PathBuf>,
-}
-
-/// What the fake machine answers to a lock that the tool asks for.
-#[derive(Clone, Copy)]
-enum Lock {
-    /// The tool has it at once.
-    Free,
-    /// Another holder keeps it for all of the wait.
-    Held,
-    /// The file cannot be made.
-    Fails,
 }
 
 pub(crate) const MANIFEST: &str = "/r/tools/xtask/Cargo.toml";
@@ -283,40 +276,6 @@ impl Fake {
         self
     }
 
-    /// The same machine, with `text` on the tool's standard input.
-    pub(crate) fn with_input(mut self, text: &str) -> Self {
-        self.input = Some(text.to_owned());
-        self
-    }
-
-    /// The same machine, on which another holder keeps every lock for all of
-    /// the wait.
-    pub(crate) fn with_lock_held(mut self) -> Self {
-        self.lock = Lock::Held;
-        self
-    }
-
-    /// The same machine, on which the folder `from` leads to `to`: a link, or
-    /// a second spelling of it on a volume that ignores case.
-    pub(crate) fn with_link(mut self, from: &str, to: &str) -> Self {
-        if let Some(leads) = &mut self.leads {
-            leads.push((PathBuf::from(from), PathBuf::from(to)));
-        }
-        self
-    }
-
-    /// The same machine, which cannot say where a path leads.
-    pub(crate) fn with_no_way_to_follow_a_path(mut self) -> Self {
-        self.leads = None;
-        self
-    }
-
-    /// The same machine, on which no lock's file can be made.
-    pub(crate) fn with_lock_failing(mut self) -> Self {
-        self.lock = Lock::Fails;
-        self
-    }
-
     /// What each program whose command line holds `key` found `name` set to,
     /// in the order they were started: what its invocation set, else nothing
     /// when its invocation took the variable away, else what the tool's own
@@ -456,39 +415,11 @@ impl System for Fake {
     }
 
     fn lock(&self, path: &Path, wait: Duration) -> Result<Option<Box<dyn Send>>, String> {
-        if let Ok(mut ran) = self.ran.lock() {
-            ran.push(format!("lock {} {}s", path.display(), wait.as_secs()));
-        }
-        match self.lock {
-            Lock::Free => Ok(Some(Box::new(()))),
-            Lock::Held => Ok(None),
-            Lock::Fails => Err("Permission denied".to_owned()),
-        }
+        self.locked(path, wait)
     }
 
-    /// A path from `/r` when it is not absolute, with its links followed and
-    /// `.` and `..` taken out.
     fn canonical(&self, path: &Path) -> Result<PathBuf, String> {
-        let leads = self
-            .leads
-            .as_ref()
-            .ok_or_else(|| "Operation not permitted".to_owned())?;
-        let mut real = PathBuf::new();
-        for part in Path::new("/r").join(path).components() {
-            match part {
-                Component::ParentDir => {
-                    real.pop();
-                }
-                Component::CurDir => {}
-                Component::RootDir | Component::Prefix(_) | Component::Normal(_) => {
-                    real.push(part);
-                }
-            }
-            if let Some((_, to)) = leads.iter().find(|(from, _)| *from == real) {
-                real.clone_from(to);
-            }
-        }
-        Ok(real)
+        self.led(path)
     }
 
     fn is_link(&self, path: &Path) -> bool {

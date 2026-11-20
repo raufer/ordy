@@ -1,4 +1,4 @@
-`cargo xtask hook <event> --host <host>`: the logic of every hook that a coding harness calls, as one command.
+The hooks of a coding harness, as one command of the tool.
 
 ## Rules
 

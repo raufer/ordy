@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The contract: the exit codes, the one format of a finding, a failed tool,
 //! `doctor`, and a stage that a later change adds. The fake machine is
-//! outside a git repository here, so every stage runs, and each stage has a
-//! fault that it must find.
+//! outside a git repository here, so every stage runs, and six stages are
+//! each given a fault that they must find.
 //! How a tool that failed is named is in `contract/tool_failure.rs`, and
 //! what a file that does not parse becomes in `contract/unparsed.rs`.
 
@@ -84,7 +84,7 @@ fn faulty() -> Fake {
 /// - every line carries ` — fix: `, and its fix opens with a capital and ends with a full stop;
 /// - no tool is reported as failed.
 #[test]
-fn a_fault_for_each_stage_exits_one_with_one_line_each_in_the_format() {
+fn a_fault_in_each_of_six_stages_exits_one_with_one_line_each_in_the_format() {
     let run = run("verify", &faulty());
 
     assert_eq!(run.exit, Exit::Findings);
@@ -193,7 +193,9 @@ fn fast_runs_the_lints_alone_and_tests_runs_the_tests_alone() {
 /// Expected behavior:
 /// - it exits 1;
 /// - standard output holds 6 lines;
-/// - the first line reads as JSON, and its `lint` is `nextest` and its `line` 27.
+/// - the first line reads as JSON, and its `lint` is `nextest` and its `line` 27;
+/// - every line reads as JSON, and the six give exactly the lints, the paths and the lines below, in that order: those of the six findings of `faulty`, as the text format orders them;
+/// - every line is one object of five fields, `fix`, `line`, `lint`, `message` and `path`.
 #[test]
 fn json_renders_the_same_findings_one_object_a_line() {
     let run = run("verify --format json", &faulty());
@@ -203,23 +205,69 @@ fn json_renders_the_same_findings_one_object_a_line() {
     let first: serde_json::Value = serde_json::from_str(&run.out[0]).expect("each line is JSON");
     assert_eq!(first["lint"], "nextest");
     assert_eq!(first["line"], 27);
+    let objects: Vec<serde_json::Value> = run
+        .out
+        .iter()
+        .map(|line| serde_json::from_str(line).expect("each line is JSON"))
+        .collect();
+    let places: Vec<(&str, &str, u64)> = objects
+        .iter()
+        .map(|object| {
+            (
+                object["lint"].as_str().unwrap_or_default(),
+                object["path"].as_str().unwrap_or_default(),
+                object["line"].as_u64().unwrap_or_default(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        places,
+        [
+            ("nextest", "tools/xtask/src/finding.rs", 27),
+            ("doctest", "tools/xtask/src/finding.rs", 33),
+            ("clippy::map_identity", "tools/xtask/src/lib.rs", 11),
+            ("rustfmt", "tools/xtask/src/main.rs", 3),
+            ("reuse", "tools/xtask/src/planted.rs", 1),
+            (
+                "rustdoc::broken_intra_doc_links",
+                "tools/xtask/src/stage.rs",
+                4
+            ),
+        ]
+    );
+    for object in &objects {
+        let fields: Vec<&str> = object
+            .as_object()
+            .expect("each line is one object")
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(
+            fields,
+            ["fix", "line", "lint", "message", "path"],
+            "{object}"
+        );
+    }
 }
 
-/// A command line that cannot be read exits 2, and its line names the word that was not read.
+/// A command line that cannot be read exits 2, with the usage.
 ///
 /// Scenario: `verify --slow` runs on the clean machine; `verify` takes no argument `--slow`.
 ///
 /// Expected behavior:
 /// - it exits 2;
 /// - standard error holds one line of a failed tool;
-/// - its first line holds the sentence `` `verify` takes no argument `--slow`. ``.
+/// - its first line is exactly the one below: `xtask` failed, the sentence `` `verify` takes no argument `--slow`. ``, and the usage as its fix, whole: the three commands, each with its options.
 #[test]
 fn a_command_line_that_cannot_be_read_exits_two_with_the_usage() {
     let run = run("verify --slow", &Fake::clean());
 
     assert_eq!(run.exit, Exit::ToolFailed);
     assert_eq!(tool_lines(&run.err).len(), 1);
-    assert!(run.err[0].contains("`verify` takes no argument `--slow`."));
+    assert_eq!(
+        run.err[0],
+        "tool `xtask` failed: `verify` takes no argument `--slow`. — fix: Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]` or `cargo xtask doctor [--format text|json|github]`."
+    );
 }
 
 /// `doctor` exits 0 when every tool is as pinned.

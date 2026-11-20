@@ -6,7 +6,7 @@
 
 use crate::map::broken::{Broken, verb};
 use crate::map::place::{Place, Placed};
-use crate::map::table::Table;
+use crate::map::table::{Table, words};
 use crate::map::workspace::{Dependency, Section};
 use crate::stages::quoted;
 
@@ -18,7 +18,7 @@ pub const LINT: &str = "MAP-001";
 /// additions in tests.
 #[must_use]
 pub fn allowed(table: &Table, from: &Placed<'_>, to: &Placed<'_>, section: Section) -> bool {
-    if also(table, from).contains(&to.member.word) {
+    if also(table, from).contains(&to.spelled(table)) {
         return true;
     }
     match (&from.place, &to.place) {
@@ -50,10 +50,11 @@ pub fn allowed(table: &Table, from: &Placed<'_>, to: &Placed<'_>, section: Secti
     }
 }
 
-/// The crates that a crate's own section lets it depend on, beyond its layer.
+/// The crates that a crate's own section lets it depend on, beyond its layer,
+/// each by its place.
 fn also(table: &Table, from: &Placed<'_>) -> Vec<String> {
     table
-        .own(&from.member.word)
+        .own(&from.spelled(table))
         .map_or_else(Vec::new, |own| own.may_also_depend_on.clone())
 }
 
@@ -136,7 +137,7 @@ pub fn refused(
             },
         ) if context == other && layer == theirs => format!(
             "a crate depends on a crate of its own layer only where its `may_also_depend_on` in `crates/map.toml` names that crate, and that of `{a}` names {}",
-            quoted(&own)
+            quoted(&words(&own))
         ),
         (Place::Layer { layer, .. }, _) => {
             let list = table
@@ -150,7 +151,10 @@ pub fn refused(
             if own.is_empty() {
                 layers
             } else {
-                format!("{layers}; `{a}` may also depend on {}", quoted(&own))
+                format!(
+                    "{layers}; `{a}` may also depend on {}",
+                    quoted(&words(&own))
+                )
             }
         }
         (Place::Row(row) | Place::Tool(row), _) => {

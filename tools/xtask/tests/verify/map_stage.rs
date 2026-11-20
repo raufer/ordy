@@ -131,10 +131,10 @@ fn a_change_to_a_manifest_or_the_map_runs_the_lint_and_any_other_does_not() {
 
 /// A manifest that cannot be read is the tool's own failure, beside what was found.
 ///
-/// Scenario: the stand-in of `MAP-003` loses the manifest of the face `cli`, whose three dependencies each break the map, and keeps the host's, whose one dependency breaks it too.
+/// Scenario: the stand-in of `MAP-003` loses the manifest of the face `cli`, whose three dependencies each break the map, and keeps the host's and that of `runner`, whose one dependency each breaks it too.
 ///
 /// Expected behavior:
-/// - the host's finding is printed, and the run exits with findings;
+/// - the findings of the host and of `runner` are printed, and the run exits with findings;
 /// - the face's three are one failed tool, `xtask`, that names the manifest and the fix, since no line can be given.
 #[test]
 fn a_manifest_that_cannot_be_read_is_the_tool_s_failure_beside_what_was_found() {
@@ -147,7 +147,10 @@ fn a_manifest_that_cannot_be_read_is_the_tool_s_failure_beside_what_was_found() 
     assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
         heads(&run.out),
-        ["[MAP-001] crates/hosts/importa/Cargo.toml:16"]
+        [
+            "[MAP-001] crates/contexts/engine/application/runner/Cargo.toml:16",
+            "[MAP-001] crates/hosts/importa/Cargo.toml:16",
+        ]
     );
     assert_eq!(
         tool_lines(&run.err),
@@ -176,4 +179,62 @@ fn the_crates_on_disk_are_the_folders_with_a_manifest_and_nothing_inside_one() {
     let found = xtask::map::workspace::on_disk(&fake, std::path::Path::new("/r"));
 
     assert_eq!(found, ["crates/formats", "tools/xtask"]);
+}
+
+/// A description that lacks a member's dependencies is cargo's failure, and no crate is judged.
+///
+/// Scenario: on the clean machine, cargo's description of the tool has no `dependencies`.
+///
+/// Expected behavior:
+/// - `verify --fast` exits 2 and prints no finding;
+/// - its one failed tool is `cargo`, and says what the description lacks.
+#[test]
+fn a_description_without_dependencies_is_cargo_s_failure() {
+    let description = crate::fake::metadata("0.13.6").replace(r#""dependencies":[],"#, "");
+    let fake = Fake::clean().answering("cargo metadata", crate::fake::exits(0, &description));
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(run.exit, Exit::ToolFailed);
+    assert_eq!(run.out, Vec::<String>::new());
+    assert_eq!(
+        tool_lines(&run.err),
+        [
+            "tool `cargo` failed: `cargo metadata` printed no `dependencies`. — fix: Run `cargo metadata --format-version 1 --no-deps` alone, and correct the manifest that it names."
+        ]
+    );
+}
+
+/// A finding of the map is the same fields in each format.
+///
+/// Scenario: the stand-in of `MAP-004`, whose first finding is at line 16 of the manifest of `facts`, is judged with `--format json` and with `--format github`.
+///
+/// Expected behavior:
+/// - as JSON, the first line is one object whose `lint`, `path` and `line` are `MAP-004`, the manifest and 16, with the message and the fix that the text form prints;
+/// - for GitHub, the first line is an error annotation on that file and line, titled `MAP-004`.
+#[test]
+fn a_finding_of_the_map_is_the_same_fields_in_each_format() {
+    let (fake, printed) = planted(include_str!("cases/map/map-004.txt"));
+    let (message, fix) = printed[0]
+        .split_once(": ")
+        .and_then(|(_, rest)| rest.split_once(" — fix: "))
+        .expect("a finding has a message and a fix");
+
+    let json = run("verify --fast --format json", &fake);
+    let github = run("verify --fast --format github", &fake);
+
+    assert_eq!(json.exit, Exit::Findings);
+    assert_eq!(
+        json.out[0],
+        format!(
+            r#"{{"fix":"{fix}","line":16,"lint":"MAP-004","message":"{message}","path":"crates/contexts/engine/domain/facts/Cargo.toml"}}"#
+        )
+    );
+    assert_eq!(github.exit, Exit::Findings);
+    assert_eq!(
+        github.out[0],
+        format!(
+            "::error file=crates/contexts/engine/domain/facts/Cargo.toml,line=16,title=MAP-004::{message} — fix: {fix}"
+        )
+    );
 }

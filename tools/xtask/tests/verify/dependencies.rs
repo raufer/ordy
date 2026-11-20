@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The stage that holds the workspace's dependencies, `deny`: a licence that
 //! the policy does not allow, an allowed licence that no crate carries, a
-//! policy that cannot be read, and a supplier's crate that a second crate
-//! depends on (`MAP-006`) beside its control. Each case under `cases/deny/`
+//! crate banned outright, a policy that cannot be read, and a supplier's
+//! crate that a second crate depends on (`MAP-006`) beside its control. Each case under `cases/deny/`
 //! holds what cargo and cargo-deny printed in a stand-in workspace, what
-//! `verify --fast` printed there, and its manifests; it is read and replayed
-//! as the map's cases are. `doctor` names cargo-deny when its pin and the
+//! `verify --fast` printed there, its manifests and the policy it ran under;
+//! it is read and replayed as the map's cases are. `doctor` names cargo-deny when its pin and the
 //! version in use differ.
 
 use xtask::changed::{self, Base};
@@ -78,6 +78,71 @@ fn a_licence_the_policy_does_not_allow_is_rejected_at_the_line_that_brings_it() 
         "[rejected] crates/utils/paths/Cargo.toml:16: `unicode-ident` 1.0.27 fails `deny.toml`:"
     ));
     assert!(case.contains("\nproc-macro2 = \"1.0.100\"\n"));
+}
+
+/// A licence is never placed on a test's dependency, which the policy does not hold.
+///
+/// Scenario: in a stand-in workspace, `fold` depends on `unicode-ident` in its tests alone, and `paths` depends on it outside them, on line 16 of its manifest.
+///
+/// Expected behavior:
+/// - the run prints what the real run printed: one `rejected` finding, on the line of `paths`, whose removal mends it;
+/// - nothing is placed on `fold`, whose test's dependency the policy leaves out.
+#[test]
+fn a_licence_is_never_placed_on_a_test_s_dependency() {
+    let case = include_str!("cases/deny/deny-licence-dev.txt");
+
+    assert_eq!(
+        replayed(case),
+        ["[rejected] crates/utils/paths/Cargo.toml:16"]
+    );
+    assert!(case.contains("=== crates/mechanisms/fold/Cargo.toml\n"));
+    assert!(case.contains("[dev-dependencies]\nunicode-ident = \"1.0.24\"\n"));
+}
+
+/// A crate that the policy bans with no wrapper is a finding under cargo-deny's own code.
+///
+/// Scenario: in a stand-in workspace, the policy bans `libc` with no wrapper, and `fold` depends on it on line 16 of its manifest.
+///
+/// Expected behavior:
+/// - the run prints what the real run printed: one `banned` finding at line 16 of the manifest of `fold`, with the reason that the policy gives.
+#[test]
+fn a_crate_banned_with_no_wrapper_is_a_finding_under_cargo_deny_s_code() {
+    let case = include_str!("cases/deny/deny-banned.txt");
+
+    assert_eq!(
+        replayed(case),
+        ["[banned] crates/mechanisms/fold/Cargo.toml:16"]
+    );
+    let (_, printed) = planted(case);
+    assert!(printed[0].contains("`a stand-in ban, with no wrapper` (reason)"));
+}
+
+/// An error that cargo-deny prints with no code of its own carries the stage's id.
+///
+/// Scenario: no such line was met in a real run. The answer here is written by hand in the shape of the recorded ones: an error with an empty `code`, about no crate, labelled on line 3 of the policy.
+///
+/// Expected behavior:
+/// - the finding's id is `deny`, never an empty one, and it sits on line 3 of `deny.toml`.
+#[test]
+fn an_error_with_no_code_carries_the_stage_s_id() {
+    let printed = concat!(
+        r#"{"fields":{"code":"","graphs":[],"labels":[{"column":1,"line":3,"message":"here","span":"all-features"}],"message":"a setting is not understood","severity":"error"},"type":"diagnostic"}"#,
+        "\n"
+    );
+    let fake = Fake::clean().answering(
+        "cargo deny --offline",
+        crate::fake::Answer::Exits(1, String::new(), printed.to_owned()),
+    );
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(
+        run.out,
+        [
+            "[deny] deny.toml:3: `deny.toml` is not met: a setting is not understood: `all-features` (here). — fix: Run `cargo deny --offline check licenses bans sources` to read its whole report, and follow its advice."
+        ]
+    );
 }
 
 /// An allowed licence that no crate carries is a finding on its line of the policy.

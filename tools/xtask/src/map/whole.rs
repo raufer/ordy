@@ -21,6 +21,7 @@ pub fn faults(table: &Table, listed: &Listed, text: &str, lines: &Lines) -> Vec<
     whole.contexts(table);
     whole.layers(table);
     whole.crates(table);
+    whole.tools(table);
     whole.faults
 }
 
@@ -227,9 +228,67 @@ impl Whole<'_> {
         }
     }
 
-    /// A crate's exception names known rows, contexts and layers.
+    /// Refuses each of `places` that spells no crate's place: a layer of a
+    /// context and a crate, a row that holds crates and a crate, or a row that
+    /// is one crate.
+    fn places(&mut self, table: &Table, section: &str, key: Option<&str>, places: &[String]) {
+        for at in places {
+            let parts: Vec<&str> = at.split('.').collect();
+            let holds = |row: &str, wanted: Holds| {
+                table
+                    .row(row)
+                    .is_some_and(|(_, found)| found.holds == wanted)
+            };
+            let known = parts.iter().all(|part| !part.is_empty())
+                && match parts.as_slice() {
+                    [context, layer, _] => {
+                        table.contexts.iter().any(|known| known.name == *context)
+                            && table.layer(layer).is_some()
+                    }
+                    [row, _] => holds(row, Holds::Crates),
+                    [row] => holds(row, Holds::Itself),
+                    _ => false,
+                };
+            if !known {
+                let message = key.map_or_else(
+                    || format!("`[{section}]` is at no crate's place."),
+                    |key| format!("`{key}` names `{at}`, which is no crate's place."),
+                );
+                self.refuse(
+                    section,
+                    &message,
+                    "Spell a crate's place as `<context>.<layer>.<crate>`, as `<row>.<crate>`, or as `<row>` for a row that is one crate.",
+                );
+            }
+        }
+    }
+
+    /// A tool's list names crates by their places.
+    fn tools(&mut self, table: &Table) {
+        for tool in &table.tools {
+            let section = format!("tool.{}", tool.name);
+            self.places(table, &section, Some("may_depend_on"), &tool.may_depend_on);
+        }
+    }
+
+    /// A crate's section, and each crate that it names, is spelled by its
+    /// place; its exception names known rows, contexts and layers.
     fn crates(&mut self, table: &Table) {
         for own in &table.crates {
+            let section = format!("crate.{}", own.at);
+            self.places(table, &section, None, std::slice::from_ref(&own.at));
+            self.places(
+                table,
+                &section,
+                Some("may_also_depend_on"),
+                &own.may_also_depend_on,
+            );
+            self.places(
+                table,
+                &section,
+                Some("depended_on_only_by"),
+                &own.depended_on_only_by,
+            );
             for within in &own.tests_of {
                 let context = table.contexts.iter().any(|known| known.name == within.head);
                 let known = match &within.layer {
@@ -238,10 +297,10 @@ impl Whole<'_> {
                 };
                 if !known {
                     self.refuse(
-                        &format!("crate.{}", own.name),
+                        &section,
                         &format!(
                             "`tests_of` of `{}` names `{}`, which is no row, no context and no layer or crate of one.",
-                            own.name,
+                            own.at,
                             within.spelled()
                         ),
                         "Name a row, a context, a context's layer as `<context>.<layer>`, or one crate as `<context>.<layer>.<crate>`.",

@@ -86,50 +86,52 @@ test_suffixes = ["-suite"]
 says = "The pure core: no file, no clock, no thread, no environment."
 may_depend_on = []
 
-# Crates held more strictly than their place, or with an exception.
-# `may_also_depend_on` names crates beyond what the crate's layer gives it.
-# `depended_on_only_by` names the crates that alone may depend on the crate.
+# Crates held more strictly than their place, or with an exception. A section
+# names one crate by its place: `<context>.<layer>.<crate>`, `<row>.<crate>`,
+# or `<row>` for a row that is one crate. A list names each crate the same
+# way. `may_also_depend_on` names crates beyond what the crate's layer gives
+# it; `depended_on_only_by`, the crates that alone may depend on it.
 
 # The one order of the domain: `facts`, then `graph`, then `measures`, then
 # `rules`, each on those before it; `impact` on `graph` and `facts` alone. So
 # `rules` and `impact` never depend on each other.
 
-[crate.facts]
+[crate."engine.domain.facts"]
 # No crate of the workspace, in its tests either (MAP-004).
 depends_on = "nothing of the workspace"
 
-[crate.graph]
-may_also_depend_on = ["facts"]
+[crate."engine.domain.graph"]
+may_also_depend_on = ["engine.domain.facts"]
 
-[crate.measures]
-may_also_depend_on = ["graph", "facts"]
+[crate."engine.domain.measures"]
+may_also_depend_on = ["engine.domain.graph", "engine.domain.facts"]
 
-[crate.rules]
-may_also_depend_on = ["measures", "graph", "facts"]
+[crate."engine.domain.rules"]
+may_also_depend_on = ["engine.domain.measures", "engine.domain.graph", "engine.domain.facts"]
 
-[crate.impact]
-may_also_depend_on = ["graph", "facts"]
+[crate."engine.domain.impact"]
+may_also_depend_on = ["engine.domain.graph", "engine.domain.facts"]
 
-[crate.run]
-may_also_depend_on = ["compat"]
+[crate."engine.application.run"]
+may_also_depend_on = ["engine.application.compat"]
 
-[crate.compat]
+[crate."engine.application.compat"]
 # `run` calls it, and a face reaches it through `run` alone (MAP-003).
-depended_on_only_by = ["run"]
+depended_on_only_by = ["engine.application.run"]
 
-[crate.parse-ruff]
-may_also_depend_on = ["fold"]
+[crate."engine.infrastructure.parse-ruff"]
+may_also_depend_on = ["mechanisms.fold"]
 # The one exception to MAP-007: the tests of these may depend on it, and
 # never a bench or an example. Each is a row, a context, a context's layer as
 # `<context>.<layer>`, or one crate as `<context>.<layer>.<crate>`.
 tests_of = ["engine.application.run", "faces"]
 
-[crate.recordings-files]
+[crate."engine.infrastructure.recordings-files"]
 may_also_depend_on = ["formats"]
 
 # The members outside the rows, in `tools/<name>`. `may_depend_on` names
-# crates. Nothing depends on a tool, save one that states
-# `depended_on = "in tests alone"`.
+# crates, each by its place. Nothing depends on a tool, save one that states
+# `depended_on = "in tests alone"`: in tests, and never a bench or an example.
 
 [tool.xtask]
 may_depend_on = []

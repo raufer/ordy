@@ -13,26 +13,30 @@
 //! | Id | What it holds |
 //! |---|---|
 //! | `MAP-001` | a crate depends only on what its row and its layer may, on a crate of its own layer only where the map names it, on another context only as the map of contexts says, on a crate that names its only dependents only as one of them, and in its tests on its context's suites too |
-//! | `MAP-002` | every crate sits in a row's folder, a context's crate in a layer, a tool in `tools/` as the map lists it; a crate of the product is named `importa-` and its folder's name, the program `importa` alone, a tool by its folder's name; `members` names each crate once, by its folder; a tool depends only on what the map lists, and nothing depends on a tool, save in tests on one that states so |
+//! | `MAP-002` | every crate sits in a row's folder, a context's crate in a layer, a tool in `tools/` as the map lists it; a crate of the product is named `importa-` and its folder's name, the program `importa` alone, a tool by its folder's name; `members` names each crate once, by its folder; a tool depends only on what the map lists, and nothing depends on a tool, save in tests on one that states so, and then no example or bench beside them |
 //! | `MAP-003` | of a context, a face depends on a crate of its application alone, and of the engine's on `run` alone |
 //! | `MAP-004` | `facts` depends on no crate of the workspace |
 //! | `MAP-005` | `formats`, and every crate of `mechanisms` and of `utils`, depends on no crate of the workspace: each sits in a row whose list is empty |
 //! | `MAP-007` | only a host depends on `infrastructure`, save the tests that may depend on `parse-ruff` |
-//! | `MAP-012` | a suite is only ever a test's dependency |
+//! | `MAP-012` | a suite is only ever a test's dependency, and never that of a crate with an example or a bench, which Cargo gives the tests' dependencies |
 //!
-//! A crate is named in the map and in its findings by its word
-//! ([`workspace::word`]): the name its manifest states less `importa-`, which
-//! is its folder's name.
+//! A crate is named in its findings by its word ([`workspace::word`]): the
+//! name its manifest states less `importa-`, which is its folder's name. In
+//! the map it is named by its place, so that a section applies to one crate.
+//! A dependency is matched to a member by its folder, and by its name where
+//! its manifest gives a version and no path.
 //!
 //! A map with a fault is a `[map]` finding, and no crate is judged by it.
 
 pub mod broken;
 pub mod gives;
+pub mod hosts;
 pub mod judge;
 pub mod place;
 pub mod read;
 mod reader;
 pub mod table;
+pub mod tools;
 pub mod whole;
 pub mod workspace;
 
@@ -44,7 +48,6 @@ use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::map::place::Placed;
 use crate::map::workspace::Member;
 use crate::stage::{Decision, Kind, Stage};
-use crate::stages::{CARGO_INSTALL, Tool, cargo};
 use crate::system::System;
 
 /// The stage that holds the workspace to its map.
@@ -120,15 +123,7 @@ struct Workspace {
 impl Workspace {
     /// Reads the members from cargo, the entries of `members`, and the disk.
     fn read(context: &Context, system: &dyn System) -> Result<Self, Outcome> {
-        let invocation = cargo(context, &["metadata", "--format-version", "1", "--no-deps"]);
-        let output = Tool::new("cargo", CARGO_INSTALL).launch(system, &invocation)?;
-        let fix = "Run `cargo metadata --format-version 1 --no-deps` alone, and correct the manifest that it names.";
-        if !output.succeeded() {
-            let message = format!("`cargo metadata` failed: {}", output.last_words());
-            return Err(failed("cargo", &message, fix));
-        }
-        let members = workspace::members(&output.stdout, &context.root)
-            .map_err(|why| failed("cargo", &format!("`cargo metadata` printed {why}"), fix))?;
+        let members = workspace::read(context, system).map_err(Outcome::failed)?;
         let root = system
             .read(&context.root.join("Cargo.toml"))
             .and_then(|manifest| workspace::entries(&manifest))

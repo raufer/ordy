@@ -8,7 +8,7 @@ use toml::de::{DeTable, DeValue};
 
 use crate::finding::Finding;
 use crate::map::table::{
-    Context, Crate, DependedOn, Holds, Layer, Listed, Row, Table, Tool, Within, fault,
+    BoundedContext, Crate, DependedOn, Holds, Layer, Listed, Row, Table, ToolMember, Within, fault,
 };
 use crate::stages::quoted;
 
@@ -146,7 +146,7 @@ impl Reader<'_> {
         })
     }
 
-    fn context(&mut self, entry: Entry<'_>) -> Option<Context> {
+    fn context(&mut self, entry: Entry<'_>) -> Option<BoundedContext> {
         let keys = self.keys(entry, &["says", "may_depend_on"])?;
         let says = self.says(entry, keys);
         let mut may_depend_on = Vec::new();
@@ -164,7 +164,7 @@ impl Reader<'_> {
                 );
             }
         }
-        Some(Context {
+        Some(BoundedContext {
             name: entry.0.get_ref().to_string(),
             says,
             may_depend_on,
@@ -223,7 +223,7 @@ impl Reader<'_> {
             }
         }
         Some(Crate {
-            name: entry.0.get_ref().to_string(),
+            at: entry.0.get_ref().to_string(),
             alone,
             may_also_depend_on: self.optional_list(keys, "may_also_depend_on"),
             depended_on_only_by: self.optional_list(keys, "depended_on_only_by"),
@@ -231,14 +231,14 @@ impl Reader<'_> {
         })
     }
 
-    fn tool(&mut self, entry: Entry<'_>) -> Option<Tool> {
+    fn tool(&mut self, entry: Entry<'_>) -> Option<ToolMember> {
         let keys = self.keys(entry, &["may_depend_on", "depended_on"])?;
         let depended_on = if self.stated(keys, "depended_on", IN_TESTS_ALONE)? {
             DependedOn::InTestsAlone
         } else {
             DependedOn::Never
         };
-        Some(Tool {
+        Some(ToolMember {
             name: entry.0.get_ref().to_string(),
             may_depend_on: self.list_of(entry, keys, "may_depend_on")?,
             depended_on,

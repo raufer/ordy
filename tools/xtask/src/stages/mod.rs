@@ -204,7 +204,14 @@ pub fn quoted(names: &[impl AsRef<str>]) -> String {
         .iter()
         .map(|name| format!("`{}`", name.as_ref()))
         .collect();
-    match names.split_last() {
+    joined(&names)
+}
+
+/// Returns the items joined as a list in prose: `a`, `a and b`, `a, b and c`;
+/// "nothing" for none.
+#[must_use]
+pub fn joined(items: &[String]) -> String {
+    match items.split_last() {
         None => "nothing".to_owned(),
         Some((last, [])) => last.clone(),
         Some((last, rest)) => format!("{} and {last}", rest.join(", ")),

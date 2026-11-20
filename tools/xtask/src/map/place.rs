@@ -61,6 +61,28 @@ pub struct Placed<'w> {
     pub place: Place,
 }
 
+impl Placed<'_> {
+    /// Returns the member's place as the map spells a crate's:
+    /// `<context>.<layer>.<crate>`, `<row>.<crate>`, `<row>` for a row that is
+    /// one crate, and `tools.<name>` for a tool.
+    #[must_use]
+    pub fn spelled(&self, table: &Table) -> String {
+        let word = &self.member.word;
+        match &self.place {
+            Place::Layer { context, layer } => format!("{context}.{layer}.{word}"),
+            Place::Row(row)
+                if table
+                    .row(row)
+                    .is_some_and(|(_, found)| found.holds == Holds::Itself) =>
+            {
+                row.clone()
+            }
+            Place::Row(row) => format!("{row}.{word}"),
+            Place::Tool(tool) => format!("tools.{tool}"),
+        }
+    }
+}
+
 /// Returns where the map puts a member, or the finding that says it is
 /// nowhere. A folder that names a place but not its crate is a finding too,
 /// and the crate keeps the place, so that its dependencies are still judged.
@@ -220,15 +242,38 @@ pub fn members(entries: &[(String, u32)], disk: &[String]) -> Vec<Finding> {
 }
 
 /// Whether an entry of `members` names the crate in `crate_folder`: the same
-/// folder, or a pattern `<folder>/*` that holds it, which is already its own
-/// finding.
+/// folder, or a pattern that holds it, which is already its own finding. A
+/// pattern holds a folder of as many parts, each part matched in turn.
 fn names(entry: &str, crate_folder: &str) -> bool {
-    match entry.strip_suffix("/*") {
-        Some(parent) => crate_folder
-            .strip_prefix(parent)
-            .and_then(|rest| rest.strip_prefix('/'))
-            .is_some_and(|leaf| !leaf.contains('/')),
-        None => entry == crate_folder,
+    let (wanted, found): (Vec<&str>, Vec<&str>) = (
+        entry.split('/').collect(),
+        crate_folder.split('/').collect(),
+    );
+    wanted.len() == found.len()
+        && wanted
+            .iter()
+            .zip(&found)
+            .all(|(pattern, part)| matches(pattern.as_bytes(), part.as_bytes()))
+}
+
+/// Whether one part of a path matches one part of a pattern: `*` stands for
+/// any run of characters, `?` for one, and a part with a `[` for any part,
+/// since cargo reads a class there that this lint does not.
+fn matches(pattern: &[u8], part: &[u8]) -> bool {
+    if pattern.contains(&b'[') {
+        return true;
+    }
+    match (pattern.split_first(), part.split_first()) {
+        (None, None) => true,
+        (Some((b'*', rest)), _) => {
+            matches(rest, part)
+                || part
+                    .split_first()
+                    .is_some_and(|(_, tail)| matches(pattern, tail))
+        }
+        (Some((b'?', rest)), Some((_, tail))) => matches(rest, tail),
+        (Some((wanted, rest)), Some((found, tail))) => wanted == found && matches(rest, tail),
+        (Some(_), None) | (None, Some(_)) => false,
     }
 }
 
@@ -241,189 +286,4 @@ fn folder(entry: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Place, folder, locate, members};
-    use crate::map::read::read;
-    use crate::map::workspace::Member;
-
-    /// A member named `name` in `folder`, with no dependency.
-    fn member(name: &str, folder: &str) -> Member {
-        Member {
-            name: name.to_owned(),
-            word: crate::map::workspace::word(name).to_owned(),
-            folder: folder.to_owned(),
-            manifest: format!("{folder}/Cargo.toml"),
-            dependencies: Vec::new(),
-            examples_and_benches: Vec::new(),
-        }
-    }
-
-    /// A folder of the map's form gives a crate its place, and any other folder gives it none.
-    ///
-    /// Scenario: by the tree's own map, a crate named for its folder is placed in turn in a row's folder, in the row that is one crate, in a layer of each context, in a listed tool's folder; and then in the row's own folder where the row holds crates, under the row that is one crate, in a context with no layer, in a layer of no context, in a context's folder of no layer, one folder too deep in a row, in the contexts' row itself, in an unlisted tool's folder, under a tool, and outside both `crates/` and `tools/`.
-    ///
-    /// Expected behavior:
-    /// - the first five each get the place their folder states, and no finding;
-    /// - each of the others gets no place, and one `MAP-002` finding on the first line of its manifest.
-    #[test]
-    fn a_folder_of_the_map_s_form_gives_a_place_and_any_other_gives_none() {
-        let table =
-            read(include_str!("../../../../crates/map.toml")).expect("the tree's map reads");
-        let layer = |context: &str, layer: &str| Place::Layer {
-            context: context.to_owned(),
-            layer: layer.to_owned(),
-        };
-        let placed = [
-            (
-                "importa-cli",
-                "crates/faces/cli",
-                Place::Row("faces".to_owned()),
-            ),
-            (
-                "importa-formats",
-                "crates/formats",
-                Place::Row("formats".to_owned()),
-            ),
-            (
-                "importa-graph",
-                "crates/contexts/engine/domain/graph",
-                layer("engine", "domain"),
-            ),
-            (
-                "importa-transcripts",
-                "crates/contexts/session/infrastructure/transcripts",
-                layer("session", "infrastructure"),
-            ),
-            ("replay", "tools/replay", Place::Tool("replay".to_owned())),
-        ];
-        for (name, folder, place) in placed {
-            assert_eq!(
-                locate(&table, &member(name, folder)),
-                (Some(place), None),
-                "{folder}"
-            );
-        }
-
-        let nowhere = [
-            ("importa-utils", "crates/utils"),
-            ("importa-output", "crates/formats/output"),
-            ("importa-store", "crates/contexts/engine/store"),
-            ("importa-ledger", "crates/contexts/billing/domain/ledger"),
-            ("importa-http", "crates/contexts/engine/api/http"),
-            ("importa-deep", "crates/hosts/programs/deep"),
-            ("importa-deeper", "crates/hosts/a/b/deeper"),
-            ("importa-contexts", "crates/contexts"),
-            ("importa-engine", "crates/contexts/engine"),
-            ("helper", "tools/helper"),
-            ("inner", "tools/replay/inner"),
-            ("importa-stray", "stray"),
-        ];
-        for (name, folder) in nowhere {
-            let (place, finding) = locate(&table, &member(name, folder));
-            assert_eq!(place, None, "{folder}");
-            assert_eq!(
-                finding.map(|finding| (finding.lint, finding.path, finding.line)),
-                Some(("MAP-002".to_owned(), format!("{folder}/Cargo.toml"), 1)),
-                "{folder}"
-            );
-        }
-    }
-
-    /// A crate keeps its place when its name is not its folder's, and the finding says the name it is due.
-    ///
-    /// Scenario: by the tree's own map, `importa-path` sits in `crates/utils/paths`, the program's crate in `crates/hosts/importa` is named `importa-importa`, and a tool in `tools/replay` is named `importa-replay`; then each is given the name its folder states.
-    ///
-    /// Expected behavior:
-    /// - each misnamed crate keeps its place and earns one `MAP-002` finding, whose fix names `importa-paths`, `importa` alone for the program, and `replay` for the tool;
-    /// - under the due name, none earns a finding.
-    #[test]
-    fn a_crate_is_named_for_its_folder_the_program_and_a_tool_by_the_folder_s_name_alone() {
-        let table =
-            read(include_str!("../../../../crates/map.toml")).expect("the tree's map reads");
-        let cases = [
-            ("importa-path", "crates/utils/paths", "importa-paths"),
-            ("importa-importa", "crates/hosts/importa", "importa"),
-            ("importa-replay", "tools/replay", "replay"),
-        ];
-        for (wrong, folder, due) in cases {
-            let (place, finding) = locate(&table, &member(wrong, folder));
-            assert!(place.is_some(), "{folder}");
-            let finding = finding.expect("a misnamed crate is a finding");
-            assert_eq!(finding.lint, "MAP-002");
-            assert!(
-                finding
-                    .fix
-                    .starts_with(&format!("Set `name` to `{due}` in this manifest,")),
-                "{}",
-                finding.fix
-            );
-
-            assert_eq!(locate(&table, &member(due, folder)).1, None, "{folder}");
-        }
-    }
-
-    /// A place is shown as a reader names it.
-    ///
-    /// Scenario: a layer of a context, a row and a tool are each shown.
-    ///
-    /// Expected behavior:
-    /// - the layer names itself and then its context, the row and the tool their own name, each in backticks.
-    #[test]
-    fn a_place_is_shown_as_a_reader_names_it() {
-        let layer = Place::Layer {
-            context: "engine".to_owned(),
-            layer: "domain".to_owned(),
-        };
-
-        assert_eq!(layer.shown(), "layer `domain` of context `engine`");
-        assert_eq!(Place::Row("faces".to_owned()).shown(), "row `faces`");
-        assert_eq!(Place::Tool("xtask".to_owned()).shown(), "tool `xtask`");
-    }
-
-    /// An entry of `members` is read as a folder from the root.
-    ///
-    /// Scenario: an entry is written with a leading `./` and a trailing `/`.
-    ///
-    /// Expected behavior:
-    /// - the folder is the entry without either.
-    #[test]
-    fn an_entry_of_members_is_a_folder_from_the_root() {
-        assert_eq!(folder("./crates/formats/"), "crates/formats");
-    }
-
-    /// A pattern, a repeat and a crate left out are each one finding.
-    ///
-    /// Scenario: `members` names `crates/formats` on line 3, the pattern `crates/utils/*` on line 4 and `./crates/formats` again on line 5, while the disk holds a crate in `crates/faces/cli`, one in `crates/formats` and one in `crates/utils/paths`.
-    ///
-    /// Expected behavior:
-    /// - the pattern is a finding on line 4 of the root manifest, and the repeat on line 5;
-    /// - `crates/faces/cli`, which no entry names, is a finding on its own manifest;
-    /// - `crates/utils/paths`, which the pattern holds, adds none.
-    #[test]
-    fn a_pattern_a_repeat_and_a_crate_left_out_are_each_one_finding() {
-        let entries = [
-            ("crates/formats".to_owned(), 3),
-            ("crates/utils/*".to_owned(), 4),
-            ("./crates/formats".to_owned(), 5),
-        ];
-        let disk = [
-            "crates/faces/cli".to_owned(),
-            "crates/formats".to_owned(),
-            "crates/utils/paths".to_owned(),
-        ];
-
-        let found: Vec<(String, u32)> = members(&entries, &disk)
-            .into_iter()
-            .map(|finding| (finding.path, finding.line))
-            .collect();
-
-        assert_eq!(
-            found,
-            [
-                ("Cargo.toml".to_owned(), 4),
-                ("Cargo.toml".to_owned(), 5),
-                ("crates/faces/cli/Cargo.toml".to_owned(), 1),
-            ]
-        );
-    }
-}
+mod tests;

@@ -63,29 +63,8 @@ impl Context {
     /// or prints what this program cannot read.
     pub fn load(system: &dyn System) -> Result<Self, ToolFailure> {
         let cargo = system.var("CARGO").unwrap_or_else(|| "cargo".to_owned());
-        let invocation = Invocation::new(
-            &cargo,
-            &["metadata", "--format-version", "1", "--no-deps"],
-            Path::new("."),
-        );
-        let fix = "Run `cargo metadata --format-version 1 --no-deps` alone, and correct the manifest that it names.";
-        let output = system.run(&invocation).map_err(|error| match error {
-            RunError::NotFound => ToolFailure::new(
-                "cargo",
-                "The program `cargo` was not found on `PATH`.",
-                "Install the Rust toolchain with `rustup`, and put `cargo` on `PATH`.",
-            ),
-            RunError::Refused(why) => {
-                ToolFailure::new("cargo", &format!("`cargo` could not start: {why}"), fix)
-            }
-        })?;
-        if !output.succeeded() {
-            let message = format!("`cargo metadata` failed: {}", output.last_words());
-            return Err(ToolFailure::new("cargo", &message, fix));
-        }
-        Self::from_metadata(&output.stdout, &cargo).map_err(|why| {
-            ToolFailure::new("cargo", &format!("`cargo metadata` printed {why}"), fix)
-        })
+        let text = described(system, &cargo, Path::new("."))?;
+        Self::from_metadata(&text, &cargo).map_err(|why| unread(&why))
     }
 
     /// Reads the context from the text that `cargo metadata` printed.
@@ -185,11 +164,57 @@ fn read_pins(member: &Value) -> Vec<Pin> {
     pins
 }
 
+/// What to do when cargo cannot describe the workspace.
+const DESCRIBE: &str = "Run `cargo metadata --format-version 1 --no-deps` alone, and correct the manifest that it names.";
+
+/// Returns what `cargo metadata --no-deps` prints of the workspace that `cwd`
+/// is in: its one description, which every reader of the workspace asks for.
+///
+/// # Errors
+///
+/// Returns a [`ToolFailure`] of `cargo` when it cannot run or fails.
+pub fn described(system: &dyn System, cargo: &str, cwd: &Path) -> Result<String, ToolFailure> {
+    let invocation = Invocation::new(
+        cargo,
+        &["metadata", "--format-version", "1", "--no-deps"],
+        cwd,
+    );
+    let output = system.run(&invocation).map_err(|error| match error {
+        RunError::NotFound => ToolFailure::new(
+            "cargo",
+            "The program `cargo` was not found on `PATH`.",
+            "Install the Rust toolchain with `rustup`, and put `cargo` on `PATH`.",
+        ),
+        RunError::Refused(why) => ToolFailure::new(
+            "cargo",
+            &format!("`cargo` could not start: {why}"),
+            DESCRIBE,
+        ),
+    })?;
+    if !output.succeeded() {
+        let message = format!("`cargo metadata` failed: {}", output.last_words());
+        return Err(ToolFailure::new("cargo", &message, DESCRIBE));
+    }
+    Ok(output.stdout)
+}
+
+/// Returns cargo's failure for a description that cannot be read; `why` says
+/// what it lacks.
+#[must_use]
+pub fn unread(why: &str) -> ToolFailure {
+    ToolFailure::new(
+        "cargo",
+        &format!("`cargo metadata` printed {why}"),
+        DESCRIBE,
+    )
+}
+
 fn path_at(value: &Value, key: &str) -> Result<PathBuf, String> {
     text_at(value, key).map(PathBuf::from)
 }
 
-fn text_at(value: &Value, key: &str) -> Result<String, String> {
+/// Returns the string at `key` of a JSON object, or what is missing.
+pub(crate) fn text_at(value: &Value, key: &str) -> Result<String, String> {
     value
         .get(key)
         .and_then(Value::as_str)

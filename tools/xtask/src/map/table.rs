@@ -39,9 +39,9 @@ pub struct Row {
     pub of_a_context: Vec<String>,
 }
 
-/// Holds one context.
+/// Holds one bounded context of the workspace.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Context {
+pub struct BoundedContext {
     /// The context's name, which is its folder.
     pub name: String,
     /// What the context is, in one sentence: the line a hub's map takes for it.
@@ -93,17 +93,20 @@ impl Within {
 }
 
 /// Holds a crate that the map holds more strictly than its place, or that has
-/// an exception.
+/// an exception. The section applies to the one crate at its place, and to no
+/// crate of the same word elsewhere.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Crate {
-    /// The crate's word.
-    pub name: String,
+    /// The crate's place, spelled `<context>.<layer>.<crate>`,
+    /// `<row>.<crate>`, or `<row>` for a row that is one crate.
+    pub at: String,
     /// Whether it depends on no crate of the workspace (MAP-004).
     pub alone: bool,
-    /// The crates it may depend on beyond what its layer gives it.
+    /// The crates it may depend on beyond what its layer gives it, each by
+    /// its place, spelled as [`Crate::at`] is.
     pub may_also_depend_on: Vec<String>,
-    /// The crates that alone may depend on it; empty when its place decides
-    /// (MAP-001, and MAP-003 for a face).
+    /// The crates that alone may depend on it, each by its place; empty when
+    /// its place decides (MAP-001, and MAP-003 for a face).
     pub depended_on_only_by: Vec<String>,
     /// The places whose tests alone may depend on it (MAP-007).
     pub tests_of: Vec<Within>,
@@ -121,10 +124,11 @@ pub enum DependedOn {
 
 /// Holds a member outside the rows, in `tools/<name>`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tool {
+pub struct ToolMember {
     /// The tool's name, which is its folder under `tools/`.
     pub name: String,
-    /// The crates it may depend on.
+    /// The crates it may depend on, each by its place, spelled as
+    /// [`Crate::at`] is.
     pub may_depend_on: Vec<String>,
     /// Who may depend on it.
     pub depended_on: DependedOn,
@@ -136,13 +140,13 @@ pub struct Table {
     /// The rows, top to bottom.
     pub rows: Vec<Row>,
     /// The contexts.
-    pub contexts: Vec<Context>,
+    pub contexts: Vec<BoundedContext>,
     /// The layers, top to bottom.
     pub layers: Vec<Layer>,
     /// The crates held more strictly than their place, or with an exception.
     pub crates: Vec<Crate>,
     /// The members outside the rows.
-    pub tools: Vec<Tool>,
+    pub tools: Vec<ToolMember>,
 }
 
 impl Table {
@@ -170,15 +174,16 @@ impl Table {
         self.rows.iter().find(|row| row.holds == Holds::Contexts)
     }
 
-    /// Returns the section of the crate whose word is `name`, if it has one.
+    /// Returns the section of the crate at the place spelled `at`, if it has
+    /// one.
     #[must_use]
-    pub fn own(&self, name: &str) -> Option<&Crate> {
-        self.crates.iter().find(|own| own.name == name)
+    pub fn own(&self, at: &str) -> Option<&Crate> {
+        self.crates.iter().find(|own| own.at == at)
     }
 
     /// Returns the tool named `name`, if the map lists it.
     #[must_use]
-    pub fn tool(&self, name: &str) -> Option<&Tool> {
+    pub fn tool(&self, name: &str) -> Option<&ToolMember> {
         self.tools.iter().find(|tool| tool.name == name)
     }
 }
@@ -211,20 +216,19 @@ pub struct Listed {
     pub layers: Vec<String>,
 }
 
-/// Returns the items joined as a list in prose: `a`, `a and b`, `a, b and c`;
-/// "nothing" for none.
+/// Returns the word of each crate that `places` spells: the last part of its
+/// place, as a message names it.
 #[must_use]
-pub fn joined(items: &[String]) -> String {
-    match items.split_last() {
-        None => "nothing".to_owned(),
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
-    }
+pub fn words(places: &[String]) -> Vec<&str> {
+    places
+        .iter()
+        .map(|at| at.rsplit('.').next().unwrap_or(at))
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Within, joined, line_of};
+    use super::{Within, line_of, words};
 
     /// A place whose tests an exception names is spelled as the map spells it.
     ///
@@ -252,23 +256,22 @@ mod tests {
         );
     }
 
-    /// Items are joined as a list in prose, and a byte is found on its line.
+    /// A crate's place gives its word, and a byte is found on its line.
     ///
-    /// Scenario: none, one, two and three items are joined; the bytes 0, 2 and 3 of a text of two lines are placed.
+    /// Scenario: the places of a crate of a layer, of a crate of a row and of a row that is one crate are each cut to a word; the bytes 0, 2 and 3 of a text of two lines are placed.
     ///
     /// Expected behavior:
-    /// - the lists read "nothing", `a`, `a and b`, `a, b and c`;
+    /// - the words are `facts`, `fold` and `formats`;
     /// - bytes 0 and 2 are on line 1, and byte 3, after the line break, on line 2.
     #[test]
-    fn items_are_joined_in_prose_and_a_byte_is_found_on_its_line() {
-        let items = |names: &[&str]| -> Vec<String> {
-            names.iter().map(|name| (*name).to_owned()).collect()
-        };
+    fn a_place_gives_its_crate_s_word_and_a_byte_is_found_on_its_line() {
+        let places = [
+            "engine.domain.facts".to_owned(),
+            "mechanisms.fold".to_owned(),
+            "formats".to_owned(),
+        ];
 
-        assert_eq!(joined(&items(&[])), "nothing");
-        assert_eq!(joined(&items(&["a"])), "a");
-        assert_eq!(joined(&items(&["a", "b"])), "a and b");
-        assert_eq!(joined(&items(&["a", "b", "c"])), "a, b and c");
+        assert_eq!(words(&places), ["facts", "fold", "formats"]);
         assert_eq!(line_of("ab\ncd", 0), 1);
         assert_eq!(line_of("ab\ncd", 2), 1);
         assert_eq!(line_of("ab\ncd", 3), 2);

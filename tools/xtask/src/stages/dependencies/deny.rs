@@ -33,6 +33,14 @@ pub const SUPPLIERS: &str = "MAP-006";
 /// wrapper.
 const UNMATCHED_WRAPPER: &str = "unmatched-wrapper";
 
+/// cargo-deny's codes for a licence that the policy does not allow. The
+/// policy leaves out the crates that only tests use, so such a finding is
+/// never placed on a test's dependency.
+const LICENCES: [&str; 2] = ["rejected", "unlicensed"];
+
+/// The id of an error that cargo-deny prints with no code of its own.
+pub const UNCODED: &str = "deny";
+
 /// What the stage asks cargo-deny to hold: all but the advisories, which need
 /// the network.
 const HELD: [&str; 3] = ["licenses", "bans", "sources"];
@@ -187,10 +195,10 @@ pub fn findings(diagnostics: &[Diagnostic], members: &Members) -> Vec<Finding> {
         .iter()
         .map(|diagnostic| {
             let (path, line) = place(diagnostic, members);
-            let id = if diagnostic.code == UNMATCHED_WRAPPER {
-                SUPPLIERS
-            } else {
-                diagnostic.code.as_str()
+            let id = match diagnostic.code.as_str() {
+                UNMATCHED_WRAPPER => SUPPLIERS,
+                "" => UNCODED,
+                code => code,
             };
             Finding::new(id, &path, line, &message(diagnostic), &fix(diagnostic))
         })
@@ -199,7 +207,8 @@ pub fn findings(diagnostics: &[Diagnostic], members: &Members) -> Vec<Finding> {
 
 /// Where a diagnostic is mended: the manifest line of the member that
 /// declares what it is about, the nearest such member in its graph, or else
-/// its first label in `deny.toml`.
+/// its first label in `deny.toml`. A licence is never traced through a test's
+/// dependency, which the policy does not hold.
 fn place(diagnostic: &Diagnostic, members: &Members) -> (String, u32) {
     let at_policy = (POLICY.to_owned(), diagnostic.line);
     let (Some((name, _)), Some(graph)) = (&diagnostic.krate, &diagnostic.graph) else {
@@ -231,10 +240,13 @@ fn place(diagnostic: &Diagnostic, members: &Members) -> (String, u32) {
             if named.is_some_and(|named| named != up_name) {
                 continue;
             }
+            let kind = krate
+                .and_then(|krate| krate.get("kind"))
+                .and_then(Value::as_str);
+            if kind == Some("dev") && LICENCES.contains(&diagnostic.code.as_str()) {
+                continue;
+            }
             if let Some(member) = members.named(up_name) {
-                let kind = krate
-                    .and_then(|krate| krate.get("kind"))
-                    .and_then(Value::as_str);
                 return (
                     member.manifest.clone(),
                     members.line(member, child, section(kind)),

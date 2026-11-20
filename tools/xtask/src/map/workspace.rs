@@ -9,7 +9,8 @@ use std::path::Path;
 use serde_json::Value;
 use toml::de::{DeTable, DeValue};
 
-use crate::finding::relative;
+use crate::context::{self, Context, text_at};
+use crate::finding::{ToolFailure, relative};
 use crate::map::table::line_of;
 use crate::system::System;
 
@@ -74,6 +75,9 @@ pub struct Dependency {
     pub section: Section,
     /// Its folder from the root, for a dependency by path.
     pub folder: Option<String>,
+    /// The target it is declared for, such as `cfg(unix)`, when its section
+    /// sits under a `[target.<target>]` table.
+    pub target: Option<String>,
 }
 
 /// Holds one member of the workspace.
@@ -92,6 +96,16 @@ pub struct Member {
     /// Its examples and benches, each as a reader names it, such as
     /// ``example `serve` ``.
     pub examples_and_benches: Vec<String>,
+}
+
+/// Reads the members of the workspace from cargo's own description of it.
+///
+/// # Errors
+///
+/// Returns cargo's failure when the description cannot be had or read.
+pub fn read(context: &Context, system: &dyn System) -> Result<Vec<Member>, ToolFailure> {
+    let text = context::described(system, &context.cargo, &context.root)?;
+    members(&text, &context.root).map_err(|why| context::unread(&why))
 }
 
 /// Reads the members from what `cargo metadata --no-deps` printed.
@@ -159,11 +173,16 @@ fn declared(dependency: &Value, root: &Path) -> Result<Dependency, String> {
         .get("path")
         .and_then(Value::as_str)
         .map(|path| relative(path, root));
+    let target = dependency
+        .get("target")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
     Ok(Dependency {
         name,
         key,
         section,
         folder,
+        target,
     })
 }
 
@@ -171,14 +190,6 @@ fn list_at<'v>(value: &'v Value, key: &str) -> Result<&'v Vec<Value>, String> {
     value
         .get(key)
         .and_then(Value::as_array)
-        .ok_or_else(|| format!("no `{key}`"))
-}
-
-fn text_at(value: &Value, key: &str) -> Result<String, String> {
-    value
-        .get(key)
-        .and_then(Value::as_str)
-        .map(str::to_owned)
         .ok_or_else(|| format!("no `{key}`"))
 }
 
@@ -208,22 +219,26 @@ pub fn entries(manifest: &str) -> Result<Vec<(String, u32)>, String> {
 }
 
 /// Returns the line of a manifest that declares `dependency`: its key in its
-/// section, or in that section under a `[target.<cfg>]` table; 1 when the key
-/// is not found.
+/// section, under the `[target.<target>]` table that cargo names for it when
+/// it names one, and else at the top; 1 when the key is not found there.
 #[must_use]
 pub fn declared_at(manifest: &str, dependency: &Dependency) -> u32 {
     let Ok(document) = DeTable::parse(manifest) else {
         return 1;
     };
     let top = document.get_ref();
-    let targets = top
-        .get("target")
-        .and_then(|targets| targets.get_ref().as_table())
+    let under = dependency.target.as_ref().and_then(|wanted| {
+        top.get("target")
+            .and_then(|targets| targets.get_ref().as_table())
+            .and_then(|targets| targets.get(wanted.as_str()))
+            .and_then(|target| target.get_ref().as_table())
+    });
+    let table = match (&dependency.target, under) {
+        (None, _) => Some(top),
+        (Some(_), found) => found,
+    };
+    table
         .into_iter()
-        .flat_map(|targets| targets.values())
-        .filter_map(|target| target.get_ref().as_table());
-    std::iter::once(top)
-        .chain(targets)
         .filter_map(|table| table.get(dependency.section.table()))
         .filter_map(|section| section.get_ref().as_table())
         .find_map(|section| {
@@ -275,6 +290,7 @@ mod tests {
             key: key.to_owned(),
             section,
             folder: None,
+            target: None,
         }
     }
 
@@ -333,28 +349,54 @@ mod tests {
             key: "formats".to_owned(),
             section: Section::Normal,
             folder: None,
+            target: None,
         };
 
         assert_eq!(declared_at(manifest, &renamed), 6);
     }
 
-    /// A dependency declared as a table of its own, or under a target, is found.
+    /// A dependency declared as a table of its own, or under a target, is found where cargo says it is declared.
     ///
-    /// Scenario: a manifest declares `facts` as `[dependencies.facts]` on line 4, and `formats` for the tests of one target on line 8.
+    /// Scenario: a manifest declares `facts` as `[dependencies.facts]` on line 4, `formats` for the tests of `cfg(unix)` on line 8, and `fold` twice: for `cfg(unix)` on line 11 and for `cfg(windows)` on line 14.
     ///
     /// Expected behavior:
-    /// - `facts` is on line 4 and `formats` on line 8.
+    /// - `facts` is on line 4, and `formats`, with its target, on line 8;
+    /// - each declaration of `fold` is on its own line, by its target;
+    /// - with no target, or with a target that the manifest does not hold, a dependency declared under a target alone falls on line 1.
     #[test]
     fn a_dependency_declared_as_a_table_or_under_a_target_is_found() {
-        let manifest = "[package]\nname = \"graph\"\n\n[dependencies.facts]\npath = \"x\"\n\n[target.'cfg(unix)'.dev-dependencies]\nformats = { path = \"y\" }\n";
+        let manifest = "[package]\nname = \"graph\"\n\n[dependencies.facts]\npath = \"x\"\n\n[target.'cfg(unix)'.dev-dependencies]\nformats = { path = \"y\" }\n\n[target.'cfg(unix)'.dependencies]\nfold = { path = \"z\" }\n\n[target.'cfg(windows)'.dependencies]\nfold = { path = \"z\" }\n";
+        let under = |key: &str, section, target: &str| Dependency {
+            target: Some(target.to_owned()),
+            ..dependency(key, section)
+        };
 
         assert_eq!(
             declared_at(manifest, &dependency("facts", Section::Normal)),
             4
         );
         assert_eq!(
-            declared_at(manifest, &dependency("formats", Section::Tests)),
+            declared_at(manifest, &under("formats", Section::Tests, "cfg(unix)")),
             8
+        );
+        assert_eq!(
+            declared_at(manifest, &under("fold", Section::Normal, "cfg(unix)")),
+            11
+        );
+        assert_eq!(
+            declared_at(manifest, &under("fold", Section::Normal, "cfg(windows)")),
+            14
+        );
+        assert_eq!(
+            declared_at(manifest, &dependency("fold", Section::Normal)),
+            1
+        );
+        assert_eq!(
+            declared_at(
+                manifest,
+                &under("fold", Section::Normal, "cfg(target_os = \"none\")")
+            ),
+            1
         );
     }
 
@@ -383,17 +425,18 @@ mod tests {
 
     /// Cargo's description gives each dependency's section, key and folder, and each example.
     ///
-    /// Scenario: the description of `importa-cli` declares `importa-formats` for its tests, the same crate for its build script under the key `f2`, a third-party crate with no path, a library, an example named `ex` and a bench named `speed`.
+    /// Scenario: the description of `importa-cli` declares `importa-formats` for its tests under the target `cfg(unix)`, the same crate for its build script under the key `f2`, a third-party crate with no path, a library, an example named `ex` and a bench named `speed`.
     ///
     /// Expected behavior:
     /// - the member's folder is `crates/faces/cli` and its word `cli`;
     /// - its example and its bench are listed as a reader names them, and its library is not;
-    /// - the three dependencies come in order, each with its section, its key and, for the two by path, its folder from the root.
+    /// - the three dependencies come in order, each with its section, its key and, for the two by path, its folder from the root;
+    /// - the first keeps the target that cargo names for it, `cfg(unix)`, and the others have none.
     #[test]
     fn the_metadata_gives_each_section_rename_folder_and_example() {
         let text = r#"{"packages":[{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml",
-            "dependencies":[{"name":"importa-formats","kind":"dev","rename":null,"path":"/r/crates/formats"},
-                            {"name":"importa-formats","kind":"build","rename":"f2","path":"/r/crates/formats"},
+            "dependencies":[{"name":"importa-formats","kind":"dev","rename":null,"path":"/r/crates/formats","target":"cfg(unix)"},
+                            {"name":"importa-formats","kind":"build","rename":"f2","path":"/r/crates/formats","target":null},
                             {"name":"memchr","kind":null,"rename":null}],
             "targets":[{"name":"cli","kind":["lib"]},{"name":"ex","kind":["example"]},{"name":"speed","kind":["bench"]}]}]}"#;
 
@@ -418,6 +461,12 @@ mod tests {
                 (Section::Normal, "memchr", None),
             ]
         );
+        let targets: Vec<Option<&str>> = read[0]
+            .dependencies
+            .iter()
+            .map(|found| found.target.as_deref())
+            .collect();
+        assert_eq!(targets, [Some("cfg(unix)"), None, None]);
     }
 
     /// A description that lacks a member's dependencies, or holds a kind of dependency that cargo does not have, is refused.

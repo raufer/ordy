@@ -247,6 +247,14 @@ test tests::fails ... FAILED
     </testsuite>
 </testsuites>"#;
 
+    /// The report that nextest writes gives each failed case, with its message and its text.
+    ///
+    /// Scenario: the failed cases are read from `NEXTEST`, in this file: the report that nextest 0.9.152 wrote for a crate with two failing tests and one passing.
+    ///
+    /// Expected behavior:
+    /// - the failed cases are two, in the report's order: `outer` of the binary `a::outer`, then `tests::fails` of the binary `a`;
+    /// - the message of the second is `thread 'tests::fails' (17917391) panicked at a/src/lib.rs:27:9`, its apostrophes read from their references;
+    /// - the text of the second opens with that line and a colon, and goes on ``assertion `left == right` failed: one and one``.
     #[test]
     fn nextest_s_report_gives_each_failed_case_with_its_message_and_text() {
         let cases = failed(NEXTEST).expect("the report is well formed");
@@ -263,6 +271,13 @@ test tests::fails ... FAILED
         assert!(cases[1].text.starts_with("thread 'tests::fails' (17917391) panicked at a/src/lib.rs:27:9:\nassertion `left == right` failed: one and one\n"));
     }
 
+    /// Escapes, an ampersand and CDATA in a failure are read as the report says them.
+    ///
+    /// Scenario: the failed cases are read from one case whose failure's `message` holds the references `&quot;`, `&amp;` and `&apos;`, and whose text holds `&lt;`, `&amp;`, the reference `&#x41;` and a CDATA section with a tag, an ampersand and quotes, with text before it and after it.
+    ///
+    /// Expected behavior:
+    /// - the message is `expected "a & b", got 'c'`;
+    /// - the text is `left < right & A raw <tag> & "quotes" end`.
     #[test]
     fn escapes_an_ampersand_and_cdata_in_a_failure_are_read_as_written() {
         let xml = r#"<testcase name="t" classname="c"><failure message="expected &quot;a &amp; b&quot;, got &apos;c&apos;">left &lt; right &amp; &#x41;<![CDATA[ raw <tag> & "quotes" ]]>end</failure></testcase>"#;
@@ -273,6 +288,12 @@ test tests::fails ... FAILED
         assert_eq!(cases[0].text, "left < right & A raw <tag> & \"quotes\" end");
     }
 
+    /// A report with no failure has no failed case.
+    ///
+    /// Scenario: the failed cases are read from one case that holds a `<system-out>`, and neither a `<failure>` nor an `<error>`.
+    ///
+    /// Expected behavior:
+    /// - the report is read, and gives no failed case.
     #[test]
     fn a_report_with_no_failure_has_no_failed_case() {
         let xml = r#"<testcase name="a" classname="b" time="1"><system-out>&lt;fine&gt;</system-out></testcase>"#;
@@ -341,6 +362,12 @@ test tests::fails ... FAILED
         assert!(refused.starts_with("the report is not well formed at byte"));
     }
 
+    /// A report that is not well formed is refused.
+    ///
+    /// Scenario: the failed cases are read from a report whose `<failure>` is never closed: `</testcase>` comes in its place.
+    ///
+    /// Expected behavior:
+    /// - the reading is refused, and what it says opens with `the report is not well formed at byte`.
     #[test]
     fn a_report_that_is_not_well_formed_is_refused() {
         let refused =

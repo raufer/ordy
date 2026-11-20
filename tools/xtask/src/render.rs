@@ -146,6 +146,12 @@ mod tests {
         Finding::new("clippy::x", "a,b.rs", 4, "50% of it", "do `y`")
     }
 
+    /// The text format is the one format of a finding.
+    ///
+    /// Scenario: a finding of `clippy::x` at line 4 of `a,b.rs`, with the message `50% of it.` and the fix `` Do `y`. ``, is rendered as text.
+    ///
+    /// Expected behavior:
+    /// - the line is ``[clippy::x] a,b.rs:4: 50% of it. — fix: Do `y`.``.
     #[test]
     fn text_is_the_one_format() {
         assert_eq!(
@@ -154,6 +160,12 @@ mod tests {
         );
     }
 
+    /// The JSON format holds the same fields.
+    ///
+    /// Scenario: a finding of `clippy::x` at line 4 of `a,b.rs`, with the message `50% of it.` and the fix `` Do `y`. ``, is rendered as JSON.
+    ///
+    /// Expected behavior:
+    /// - the line is exactly the object below: its five fields in the order of their names, `fix`, `line`, `lint`, `message` and `path`, with the line a number and the other four texts.
     #[test]
     fn json_holds_the_same_fields() {
         assert_eq!(
@@ -162,6 +174,12 @@ mod tests {
         );
     }
 
+    /// The GitHub format escapes what its workflow commands reserve.
+    ///
+    /// Scenario: a finding of `clippy::x` at line 4 of `a,b.rs`, with the message `50% of it.` and the fix `` Do `y`. ``, is rendered for GitHub.
+    ///
+    /// Expected behavior:
+    /// - the line is ``::error file=a%2Cb.rs,line=4,title=clippy%3A%3Ax::50%25 of it. — fix: Do `y`.``: the comma of the path is `%2C`, each colon of the id `%3A`, and the `%` of the message `%25`.
     #[test]
     fn github_escapes_what_its_commands_reserve() {
         assert_eq!(

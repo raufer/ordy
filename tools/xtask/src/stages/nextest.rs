@@ -268,6 +268,13 @@ mod tests {
     use crate::junit::Failed;
     use std::path::{Path, PathBuf};
 
+    /// The store is written as a TOML string, with its escapes.
+    ///
+    /// Scenario: nextest's configuration is asked for a store at `/r/target/nextest`, and for one at `C:\t"q`, a path that holds a backslash and a double quote.
+    ///
+    /// Expected behavior:
+    /// - the first is the table `[store]` and, under it, `dir = "/r/target/nextest"`;
+    /// - the second sets `dir = "C:\\t\"q"`: the backslash doubled, and the quote escaped.
     #[test]
     fn the_store_is_written_as_a_toml_string_with_its_escapes() {
         assert_eq!(
@@ -296,6 +303,12 @@ mod tests {
         }
     }
 
+    /// A failed test is found where it panicked, with what it said.
+    ///
+    /// Scenario: the finding is asked of the failed case `tests::fails` of the crate `a`, whose text says that it panicked at `crates/a/src/lib.rs:27:9` and, on the next line, `assertion failed: one and one`.
+    ///
+    /// Expected behavior:
+    /// - the finding is exactly the line below: `[nextest]` at line 27 of `crates/a/src/lib.rs`, with the line after the panic as what the test said, and a fix that names `cargo nextest run --workspace tests::fails`.
     #[test]
     fn a_failed_test_is_found_where_it_panicked_with_what_it_said() {
         let case = Failed {
@@ -311,6 +324,13 @@ mod tests {
         );
     }
 
+    /// A test that did not panic is found at its crate's manifest.
+    ///
+    /// Scenario: the finding is asked of the failed case `hangs` of the binary `a::outer`, which has neither a message nor a text, in a workspace whose crate `a` has the manifest `crates/a/Cargo.toml`.
+    ///
+    /// Expected behavior:
+    /// - the finding is at line 1 of `crates/a/Cargo.toml`;
+    /// - its message is `` The test `hangs` failed. ``.
     #[test]
     fn a_test_that_did_not_panic_is_found_at_its_crate_s_manifest() {
         let case = Failed {

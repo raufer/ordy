@@ -146,6 +146,14 @@ error: unused dependency `serde_json`
 error: warnings are denied by `build.warnings` configuration
 ";
 
+    /// Cargo's own lints become findings, and its summaries do not.
+    ///
+    /// Scenario: findings are read, for the root `/r`, from `CARGO`, in this file: a warning at `b/Cargo.toml` whose note names `cargo::missing_lints_inheritance` and whose help ends with a colon; a summary of that manifest's warnings; a line of progress; an error at line 9 of `/r/c/Cargo.toml` that no note names; and a last summary.
+    ///
+    /// Expected behavior:
+    /// - the findings are exactly the two lines below, and neither summary gives one;
+    /// - the first carries the id that its note names, at line 1 of `b/Cargo.toml`, and its help, the colon gone, goes on to point at what `cargo check --workspace` shows;
+    /// - the second keeps the id `cargo`, is shown from the root at `c/Cargo.toml:9`, and its fix is to run `cargo check --workspace` and follow cargo's help.
     #[test]
     fn cargo_s_own_lints_become_findings_and_its_summaries_do_not() {
         let findings = cargo_findings(CARGO, Path::new("/r"));
@@ -197,6 +205,13 @@ error: could not finalize `two` (manifest) due to 2 previous errors
             .collect()
     }
 
+    /// Every diagnostic of a lint in a manifest takes the id that its first one names.
+    ///
+    /// Scenario: findings are read from `UNUSED`, in this file: what cargo printed for two manifests whose dependencies nothing uses, three in `three/Cargo.toml` and two in `two/Cargo.toml`. A note names `cargo::unused_dependencies` under the first diagnostic of each manifest alone, and each manifest ends with a summary.
+    ///
+    /// Expected behavior:
+    /// - the five diagnostics are five findings in cargo's order, each under `cargo::unused_dependencies`: lines 10, 11 and 12 of `three/Cargo.toml`, then lines 10 and 11 of `two/Cargo.toml`;
+    /// - the two summaries give none.
     #[test]
     fn every_diagnostic_of_a_lint_in_a_manifest_takes_the_id_its_first_one_names() {
         assert_eq!(
@@ -246,6 +261,13 @@ help: to change the binary name to `snake-bin`, convert `bin.name`
 error: could not parse `mixed` (manifest) due to 3 previous errors
 ";
 
+    /// Two lints in one manifest keep their own ids.
+    ///
+    /// Scenario: findings are read from `TWO_LINTS`, in this file: what cargo printed for `mixed/Cargo.toml`. A homepage that repeats the repository, on line 6, has a note that names `cargo::redundant_homepage`; a binary whose name is not kebab case, on line 14, has a note that names `cargo::non_kebab_case_bins`; a second such binary, on line 10, has no note; and a summary ends it.
+    ///
+    /// Expected behavior:
+    /// - the findings are three, in cargo's order: `cargo::redundant_homepage` at line 6, then `cargo::non_kebab_case_bins` at line 14 and at line 10;
+    /// - the summary gives none.
     #[test]
     fn two_lints_in_one_manifest_keep_their_own_ids() {
         assert_eq!(
@@ -258,6 +280,14 @@ error: could not parse `mixed` (manifest) due to 3 previous errors
         );
     }
 
+    /// A diagnostic whose lint no note names in its manifest keeps cargo's own id.
+    ///
+    /// Scenario: findings are read from three diagnostics: an unused dependency at line 10 of `three/Cargo.toml`, whose note names `cargo::unused_dependencies`; a redundant homepage at line 6 of that manifest, with no note; and an unused dependency at line 11 of `two/Cargo.toml`, with no note.
+    ///
+    /// Expected behavior:
+    /// - the first is `cargo::unused_dependencies` at `three/Cargo.toml:10`;
+    /// - the homepage, worded unlike the first, is `cargo` at `three/Cargo.toml:6`;
+    /// - the unused dependency of the other manifest, worded like the first, is `cargo` at `two/Cargo.toml:11`.
     #[test]
     fn a_diagnostic_whose_lint_no_note_names_in_its_manifest_keeps_cargo_s_own_id() {
         let stderr = "error: unused dependency `alpha`

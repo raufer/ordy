@@ -13,7 +13,7 @@ How a test is written, and how it is shown to bite. This file is an index: what 
 2. **Choose the kind and the place** from [`kinds-and-places.md`](references/kinds-and-places.md). A concept's unit tests sit in its folder, and a crate has one integration binary.
 3. **Take each expected value from the page,** never from a run of the code under test, and write it out in the test: [`form.md`](references/form.md).
 4. **See the test fail** before the code that makes it pass exists, or with that code broken on purpose. A test that has never failed has shown nothing.
-5. **Write it in the form:** a free function, named for the behaviour and its condition, under a `///` of three parts.
+5. **Write it in the form:** a free function, named for the behaviour and its condition, under its doc in three parts: one sentence, `Scenario:`, `Expected behavior:`. The body asserts every outcome that the doc lists, and the doc lists every outcome that the body asserts.
 6. **Prove what you added.** For each branch, each member of a list, each end of a range and each step of an order that the change judges, break the code in one line and see a named test fail: [`proving-a-check.md`](references/proving-a-check.md).
 7. **Run `cargo xtask verify`.** It runs every test of each crate that the change touches.
 
@@ -22,7 +22,7 @@ How a test is written, and how it is shown to bite. This file is an index: what 
 | You are about to | Open |
 |---|---|
 | write any test; choose where it lives | [`kinds-and-places.md`](references/kinds-and-places.md) |
-| write a test's name, its comment or its body; state an expected value | [`form.md`](references/form.md) |
+| write a test's name, its doc or its body; state an expected value | [`form.md`](references/form.md) |
 | record a case for a lint or a stage of the tool; describe a stand-in workspace | [`cases-and-goldens.md`](references/cases-and-goldens.md) |
 | add a golden, or write one again | [`cases-and-goldens.md`](references/cases-and-goldens.md#a-golden) |
 | give a test something that stands for the machine, the process or the tree | [`cases-and-goldens.md`](references/cases-and-goldens.md#a-fake) |
@@ -44,7 +44,7 @@ How a test is written, and how it is shown to bite. This file is an index: what 
 | Rule | Held by |
 |---|---|
 | A test is a free function, named for the behaviour and its condition | nothing yet |
-| Its `///` has three parts: one line, `Scenario:`, `Expected behavior:` | nothing yet |
+| Every test, in Rust and in Python, carries its doc in three parts, one sentence, `Scenario:` and `Expected behavior:`, and the list and the body's assertions agree | nothing yet |
 | It names the exact value it expects, and the value comes from the page, never from a run | [`REVIEW.md`](../../../REVIEW.md), a test that cannot fail |
 | A unit test does no input or output, reads no clock and never sleeps | `disallowed_methods`, for the clock, sleep and the two standard streams; nothing yet for a file |
 | A test is seen to fail before it is trusted | nothing yet |

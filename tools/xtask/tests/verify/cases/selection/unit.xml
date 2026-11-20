@@ -1,0 +1,17 @@
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!-- What nextest wrote as its report when `verify` ran every test of the crate `graph` on a stand-in workspace, after `*start == from` became `*start != from` in `degree`, in `crates/contexts/engine/domain/graph/src/walk/steps.rs`, which `src/walk/tests.rs` alone tests: cut to each case's name and the failure's message and text. Asked for `test(/^walk::steps::/)` alone, the tests that the changed file's name gives, nextest ran 0 tests and exited 0. -->
+<testsuites name="nextest-run">
+    <testsuite name="graph::reach">
+        <testcase name="the_weight_is_the_total_of_the_ends" classname="graph::reach"/>
+        <testcase name="an_edge_leads_from_its_start_to_its_end" classname="graph::reach"/>
+    </testsuite>
+    <testsuite name="graph">
+        <testcase name="walk::tests::the_degree_counts_the_edges_that_leave" classname="graph">
+            <failure message="thread &apos;walk::tests::the_degree_counts_the_edges_that_leave&apos; (52290510) panicked at crates/contexts/engine/domain/graph/src/walk/tests.rs:8:5" type="test failure with exit code 101">thread &apos;walk::tests::the_degree_counts_the_edges_that_leave&apos; (52290510) panicked at crates/contexts/engine/domain/graph/src/walk/tests.rs:8:5:
+assertion `left == right` failed
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</failure>
+        </testcase>
+    </testsuite>
+</testsuites>

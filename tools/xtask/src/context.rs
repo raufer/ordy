@@ -46,8 +46,12 @@ pub struct Context {
     pub pins: Vec<Pin>,
     /// This crate's folder, from the root.
     pub home: String,
-    /// The changed set, which `verify` reads after the rest.
+    /// The changed set, which `verify` reads after the rest; unknown under
+    /// `--all`, so that every stage runs over the whole workspace.
     pub change: Change,
+    /// Under `--all`, the change against the base, which the stages that
+    /// judge a change against its base read ([`Context::against`]).
+    pub measured: Option<Change>,
 }
 
 impl Context {
@@ -125,7 +129,15 @@ impl Context {
             pins,
             home,
             change: Change::Unknown("The changed set was not read.".to_owned()),
+            measured: None,
         })
+    }
+
+    /// Returns the change as the stages that judge it against its base read
+    /// it: the one measured under `--all`, else the changed set.
+    #[must_use]
+    pub fn against(&self) -> &Change {
+        self.measured.as_ref().unwrap_or(&self.change)
     }
 
     /// Returns the pinned version of `tool`, if it has one.

@@ -6,7 +6,7 @@ A member outside the rows: `xtask` depends on nothing of the workspace, and noth
 - **`cargo xtask verify` is the one way a change is judged,** on a laptop and in CI, so that each place gives the same verdict. Held by `xtask/tests/verify/`.
 - **Exit `0` is clean, `1` findings, `2` a tool itself failed, and a finding outranks a failed tool,** so that a caller reads one number. Findings go to standard output, one a line; a failed tool's line and the notes, to standard error. Held by `xtask/tests/verify/contract.rs`.
 - **A finding is one line, `[LINT-ID] path:line: what — fix: how`,** so that people, agents and tools read one shape. A tool's own code is its id (`E0425`, cargo's lint as its note names it); `--format json` and `--format github` render the same fields. Held by the tests of `xtask/src/finding.rs` and `xtask/src/render.rs`.
-- **`verify` runs what the change affects and no more, and a laptop never runs a whole tier,** so that a change is judged in seconds; CI runs the rest. `xtask/src/affected.rs` states what a changed file affects of the crates, and each stage's file when it runs. Held by `changes.rs` and `selection.rs` of `xtask/tests/verify/`.
+- **On a laptop `verify` runs what the change affects and no more, and `verify --all` is for the run that must judge everything,** so that a change is judged in seconds; CI runs the rest. A changed file affects the crate it belongs to, and every test of that crate runs, the unit tests, the integration tests and the doc tests, so that no edit passes with its own tests unrun; a file of the workspace's build affects every crate, and a file of no crate none. `--all` runs every stage over the whole workspace, the change still measured against its base. `xtask/src/affected.rs` states what a changed file affects of the crates, and each stage's file when it runs. Held by `changes.rs` and `selection.rs` of `xtask/tests/verify/`.
 - **The crates that depend on a changed one are CI's,** for the reason `xtask/src/stages/mod.rs` gives.
 - **A stage that did not run says so, with why, in its note,** so that a skipped stage is never taken for a passed one; a stage that ran adds what it chose and why, where it chose. `xtask/src/changed.rs` says the base, and what runs outside git.
 - **A stage only decides, and `verify` alone prints and exits,** so that every stage is tested on a fake machine. `verify` rewrites no file: what it writes lives under cargo's target directory.
@@ -59,6 +59,7 @@ cargo xtask gen  # every generated file; `--check` writes none
 cargo xtask doctor  # every pinned tool against the version in use
 cargo nextest run -p xtask  # this crate's tests alone
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
+cargo xtask verify --all --base main  # every stage over the whole workspace, the change still measured against the commit
 ```
 
 ## Pointers

@@ -153,7 +153,7 @@ fn two_files_that_do_not_parse_one_built_and_one_not_are_one_line_each() {
 /// - it exits 2;
 /// - standard error holds one line of a failed tool, which opens ``tool `rustfmt` failed: `cargo fmt` ended with code 1``.
 #[test]
-fn a_formatter_that_fails_on_a_file_that_parses_is_still_its_failure() {
+fn a_formatter_that_fails_and_names_no_file_that_does_not_parse_is_still_its_failure() {
     let refused = "package `nonexistent` is not a member of the workspace\nThis utility formats all bin and lib files of the current crate using rustfmt.\n";
     let fake = Fake::clean().answering(
         "cargo fmt",

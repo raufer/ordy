@@ -111,7 +111,7 @@ fn gen_writes_and_names_each_file_it_wrote() {
     assert!(fake.ran(RUN) && !fake.ran("--check"));
 }
 
-/// `gen` refuses a change that an older client could not read, and writes nothing.
+/// A change that a generator refuses is `OUT-003`, and `gen` names no file as written.
 ///
 /// Scenario: the stand-in generator `formats` runs in the mode that writes, on a machine where it exits 1 and prints a `break` of `crates/formats/schemas/output.v1.json`, whose sentence says that the field `note` is removed.
 ///
@@ -120,7 +120,7 @@ fn gen_writes_and_names_each_file_it_wrote() {
 /// - its first finding is `OUT-003`, and its fix opens with the generator's own mend, `Undo the change`;
 /// - what became of the generator names no file as written.
 #[test]
-fn gen_refuses_a_change_an_older_client_could_not_read_and_writes_nothing() {
+fn a_change_that_a_generator_refuses_is_out_003_and_gen_names_no_file_as_written() {
     let fake = Fake::clean().answering(
         RUN,
         exits(

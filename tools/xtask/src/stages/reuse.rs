@@ -100,7 +100,7 @@ pub fn findings(stdout: &str, root: &Path) -> Vec<Finding> {
 
 #[cfg(test)]
 mod tests {
-    use super::{COPYRIGHT_FIX, LICENCE_FIX, findings, package};
+    use super::{findings, package};
     use std::path::Path;
 
     /// Each line of the report is a finding.
@@ -108,9 +108,10 @@ mod tests {
     /// Scenario: findings are read, for the root `/r`, from two lines of `reuse lint --lines`: `/r/crates/a.rs` with no licence identifier, and `/r/x.md` with no copyright notice.
     ///
     /// Expected behavior:
-    /// - the findings are two, each `[reuse]` at line 1 of its file, shown from the root, with what `reuse lint` reports as its message;
-    /// - the first carries the stage's fix for a file with no licence, and the second its fix for a file with no copyright, each as the stage's own constant holds it;
-    /// - the fix for a file with no licence holds the licence tag in backticks, with `MIT OR Apache-2.0`.
+    /// - the findings are exactly the two lines below, each `[reuse]` at line 1 of its file, shown from the root, with what `reuse lint` reports as its message;
+    /// - the first's fix is to put the licence tag on the file's first line, or to license the file in `REUSE.toml`;
+    /// - the second's fix is to cover the file in `REUSE.toml`, which gives every path its copyright tag;
+    /// - the first line holds the licence tag whole, in backticks, with `MIT OR Apache-2.0`.
     #[test]
     fn each_line_of_the_report_is_a_finding() {
         let stdout = "/r/crates/a.rs: no license identifier\n/r/x.md: no copyright notice\n";
@@ -120,18 +121,22 @@ mod tests {
             .map(ToString::to_string)
             .collect();
 
+        // Each tag is written in two parts here too, as in the stage: `reuse`
+        // reads a whole tag anywhere in a file as that file's own.
         assert_eq!(
             lines,
             [
-                format!(
-                    "[reuse] crates/a.rs:1: `reuse lint` reports: no license identifier. — fix: {LICENCE_FIX}"
+                concat!(
+                    "[reuse] crates/a.rs:1: `reuse lint` reports: no license identifier. — fix: Put `SPDX-",
+                    "License-Identifier: MIT OR Apache-2.0` in a comment on the file's first line, or license the file in `REUSE.toml`."
                 ),
-                format!(
-                    "[reuse] x.md:1: `reuse lint` reports: no copyright notice. — fix: {COPYRIGHT_FIX}"
+                concat!(
+                    "[reuse] x.md:1: `reuse lint` reports: no copyright notice. — fix: Cover the file in `REUSE.toml`, which gives every path its `SPDX-",
+                    "FileCopyrightText`."
                 ),
             ]
         );
-        assert!(LICENCE_FIX.contains(concat!("`SPDX-", "License-Identifier: MIT OR Apache-2.0`")));
+        assert!(lines[0].contains(concat!("`SPDX-", "License-Identifier: MIT OR Apache-2.0`")));
     }
 
     /// The requirement names the pinned version.

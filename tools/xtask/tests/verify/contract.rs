@@ -74,6 +74,15 @@ fn faulty() -> Fake {
         )
 }
 
+/// A fault in each of six stages exits 1, with one line each in the one format.
+///
+/// Scenario: `verify` runs on the machine of `faulty`, where six tools each report one fault in the tool's own crate: the formatter a change at line 3 of `src/main.rs`, Clippy `clippy::map_identity` at line 11 of `src/lib.rs`, the documentation build a broken link at line 4 of `src/stage.rs`, `reuse lint` a file with no licence, nextest a test that panicked at line 27 of `src/finding.rs`, and the doc tests a failed example at line 33 of that file. No other stage of the list is given a fault.
+///
+/// Expected behavior:
+/// - it exits 1;
+/// - standard output holds six findings in this order, by path and then by line, each under its tool's own id: `[nextest]`, `[doctest]`, `[clippy::map_identity]`, `[rustfmt]`, `[reuse]` and `[rustdoc::broken_intra_doc_links]`;
+/// - every line carries ` — fix: `, and its fix opens with a capital and ends with a full stop;
+/// - no tool is reported as failed.
 #[test]
 fn a_fault_for_each_stage_exits_one_with_one_line_each_in_the_format() {
     let run = run("verify", &faulty());
@@ -102,6 +111,13 @@ fn a_fault_for_each_stage_exits_one_with_one_line_each_in_the_format() {
     assert_eq!(tool_lines(&run.err), Vec::<&str>::new());
 }
 
+/// A missing tool alone exits 2, and names the tool.
+///
+/// Scenario: `verify` runs on a machine where `uvx`, the program that starts `reuse lint`, is not found, and no other tool finds anything.
+///
+/// Expected behavior:
+/// - it exits 2, and prints no finding;
+/// - the one line of a failed tool is exactly the one below: `uvx` was not found on `PATH`, with the fix to install `uv` at its pin, 0.13.6.
 #[test]
 fn a_missing_tool_alone_exits_two_and_names_the_tool() {
     let fake = Fake::clean().answering("reuse lint", Answer::Missing);
@@ -118,6 +134,14 @@ fn a_missing_tool_alone_exits_two_and_names_the_tool() {
     );
 }
 
+/// A finding and a broken tool exit 1, and both are reported.
+///
+/// Scenario: `verify` runs on a machine where the formatter reports a change at line 3 of `tools/xtask/src/main.rs`, and cargo answers that it has no command `nextest`.
+///
+/// Expected behavior:
+/// - it exits 1: the finding outranks the failed tool;
+/// - standard output holds the one finding, `[rustfmt] tools/xtask/src/main.rs:3`;
+/// - standard error holds one line of a failed tool, which opens ``tool `cargo-nextest` failed:``.
 #[test]
 fn a_finding_and_a_broken_tool_exit_one_and_both_are_reported() {
     let broken = Answer::Exits(
@@ -141,6 +165,14 @@ fn a_finding_and_a_broken_tool_exit_one_and_both_are_reported() {
     assert!(lines[0].starts_with("tool `cargo-nextest` failed:"));
 }
 
+/// `--fast` runs the lints alone, and `--tests` runs the tests alone.
+///
+/// Scenario: `verify --fast` and `verify --tests` each run on a clean machine of their own.
+///
+/// Expected behavior:
+/// - each exits clean;
+/// - under `--fast`, Clippy and `reuse lint` are started, and neither nextest nor the doc tests;
+/// - under `--tests`, nextest and the doc tests are started, and neither Clippy nor `reuse lint`.
 #[test]
 fn fast_runs_the_lints_alone_and_tests_runs_the_tests_alone() {
     let fake = Fake::clean();
@@ -154,6 +186,14 @@ fn fast_runs_the_lints_alone_and_tests_runs_the_tests_alone() {
     assert!(fake.ran("nextest run") && fake.ran("cargo test --doc"));
 }
 
+/// `--format json` renders the same findings, one object a line.
+///
+/// Scenario: `verify --format json` runs on the machine of `faulty`, where six tools each report one fault.
+///
+/// Expected behavior:
+/// - it exits 1;
+/// - standard output holds 6 lines;
+/// - the first line reads as JSON, and its `lint` is `nextest` and its `line` 27.
 #[test]
 fn json_renders_the_same_findings_one_object_a_line() {
     let run = run("verify --format json", &faulty());
@@ -165,6 +205,14 @@ fn json_renders_the_same_findings_one_object_a_line() {
     assert_eq!(first["line"], 27);
 }
 
+/// A command line that cannot be read exits 2, and its line names the word that was not read.
+///
+/// Scenario: `verify --slow` runs on the clean machine; `verify` takes no argument `--slow`.
+///
+/// Expected behavior:
+/// - it exits 2;
+/// - standard error holds one line of a failed tool;
+/// - its first line holds the sentence `` `verify` takes no argument `--slow`. ``.
 #[test]
 fn a_command_line_that_cannot_be_read_exits_two_with_the_usage() {
     let run = run("verify --slow", &Fake::clean());
@@ -174,6 +222,13 @@ fn a_command_line_that_cannot_be_read_exits_two_with_the_usage() {
     assert!(run.err[0].contains("`verify` takes no argument `--slow`."));
 }
 
+/// `doctor` exits 0 when every tool is as pinned.
+///
+/// Scenario: `doctor` runs on the clean machine, where each tool reports the version that its pin states.
+///
+/// Expected behavior:
+/// - it exits clean;
+/// - it prints no finding.
 #[test]
 fn doctor_exits_zero_when_every_tool_is_as_pinned() {
     let run = run("doctor", &Fake::clean());
@@ -182,6 +237,13 @@ fn doctor_exits_zero_when_every_tool_is_as_pinned() {
     assert_eq!(run.out, Vec::<String>::new());
 }
 
+/// `doctor` finds a changed pin at its line, with the fix.
+///
+/// Scenario: `doctor` runs on a machine where the tool's manifest pins `uv` at 0.13.5, on line 6, and `uv --version` reports 0.13.6.
+///
+/// Expected behavior:
+/// - it exits 1;
+/// - its one finding is exactly the line below: `[PIN-001]` at line 6 of `tools/xtask/Cargo.toml`, with both versions and the two ways to mend it: install `uv` at its pin, or move the pin.
 #[test]
 fn doctor_finds_a_changed_pin_at_its_line_with_the_fix() {
     let fake = Fake::clean()
@@ -199,6 +261,13 @@ fn doctor_finds_a_changed_pin_at_its_line_with_the_fix() {
     );
 }
 
+/// `doctor` exits 2 when a pinned tool is missing.
+///
+/// Scenario: `doctor` runs on a machine where `cargo nextest --version` cannot start: its program is not found.
+///
+/// Expected behavior:
+/// - it exits 2;
+/// - standard error holds one line of a failed tool, and its first line opens ``tool `cargo-nextest` failed:``.
 #[test]
 fn doctor_exits_two_when_a_pinned_tool_is_missing() {
     let fake = Fake::clean().answering("nextest --version", Answer::Missing);
@@ -233,6 +302,14 @@ impl Stage for Planted {
     }
 }
 
+/// A stage registered beside the standard ones is run and reported.
+///
+/// Scenario: on the clean machine, `verify` runs the standard stages and one more after them, `planted`, a lint that returns one finding of `FAKE-001` at line 3 of `crates/planted.rs`.
+///
+/// Expected behavior:
+/// - the run's exit is that of findings;
+/// - standard output is exactly that finding's line, ``[FAKE-001] crates/planted.rs:3: A planted fault was found. — fix: Remove the planted fault.``;
+/// - standard error holds the note that `planted` ran.
 #[test]
 fn a_stage_registered_beside_the_standard_ones_is_run_and_reported() {
     let fake = Fake::clean();
@@ -259,6 +336,14 @@ fn a_stage_registered_beside_the_standard_ones_is_run_and_reported() {
     assert!(String::from_utf8_lossy(&err).contains("note: `planted` ran in"));
 }
 
+/// A finding that two stages report is printed once, and counted once.
+///
+/// Scenario: `verify` runs two stages and no other, `first` and then `second`, which each return the same finding.
+///
+/// Expected behavior:
+/// - the run's exit is that of findings;
+/// - standard output holds 1 line;
+/// - the note of `first` counts 1 finding, and the note of `second` counts 0.
 #[test]
 fn a_finding_that_two_stages_report_is_printed_once_and_counted_once() {
     let fake = Fake::clean();

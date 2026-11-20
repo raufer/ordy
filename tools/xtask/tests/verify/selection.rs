@@ -99,6 +99,14 @@ fn note<'a>(err: &'a [String], stage: &str) -> Option<&'a str> {
         .find(|line| line.starts_with(&head))
 }
 
+/// The graph is read once for a change of some crates, and not for any other.
+///
+/// Scenario: `verify --fast` runs on the stand-in workspace for three changes: a source file of `importa-facts`, which touches some crates; `README.md`, which touches none; and `Cargo.lock`, which touches every crate.
+///
+/// Expected behavior:
+/// - each run exits clean;
+/// - for the change of some crates, `cargo metadata` is started 2 times: once for what every stage knows, and once for the graph;
+/// - for each of the other two, `cargo metadata` is started 1 time.
 #[test]
 fn the_graph_is_read_once_for_a_change_of_some_crates_and_not_for_any_other() {
     let some = changed(&[FACTS]);
@@ -364,6 +372,13 @@ help: consider removing the dependency on `gamma`
 error: could not finalize `graph` (manifest) due to 3 previous errors
 ";
 
+/// Three unused dependencies of one manifest are three lines, under one id.
+///
+/// Scenario: `verify --fast` runs on a machine where Clippy exits 101 with `UNUSED` on standard error: what it printed for three dependencies by path that nothing uses, `alpha`, `beta` and `gamma`, on lines 15, 16 and 17 of one manifest. Cargo names the lint, `cargo::unused_dependencies`, under the first of them alone.
+///
+/// Expected behavior:
+/// - it exits 1;
+/// - standard output holds three lines, one for each dependency in that order: each is `[cargo::unused_dependencies]` at that dependency's line of `crates/contexts/engine/domain/graph/Cargo.toml`, names it, and gives the fix to remove it.
 #[test]
 fn three_unused_dependencies_of_one_manifest_are_three_lines_under_one_id() {
     let fake = Fake::clean().answering(

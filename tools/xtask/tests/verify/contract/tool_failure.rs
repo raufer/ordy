@@ -7,6 +7,13 @@ use xtask::finding::Exit;
 
 use crate::fake::{Answer, Fake, run, tool_lines};
 
+/// A missing cargo is named as `cargo`, with the toolchain's fix.
+///
+/// Scenario: `verify --tests` runs on a machine where `cargo`, the program that starts nextest, is not found.
+///
+/// Expected behavior:
+/// - it exits 2;
+/// - the one line of a failed tool is exactly the one below: it names `cargo`, and not `cargo-nextest`, and its fix is to install the Rust toolchain with `rustup`.
 #[test]
 fn a_missing_cargo_is_named_as_cargo_with_the_toolchain_s_fix() {
     let fake = Fake::clean().answering("nextest run", Answer::Missing);
@@ -22,6 +29,13 @@ fn a_missing_cargo_is_named_as_cargo_with_the_toolchain_s_fix() {
     );
 }
 
+/// A cargo command that cargo lacks is a tool that is not installed.
+///
+/// Scenario: `verify` runs on a machine where cargo exits 101 for `cargo nextest run` and says `` error: no such command: `nextest` `` on standard error.
+///
+/// Expected behavior:
+/// - it exits 2;
+/// - the one line of a failed tool is exactly the one below: it names `cargo-nextest` as not installed, and its fix is the command that installs it at its pin, 0.9.152.
 #[test]
 fn a_cargo_command_that_cargo_lacks_is_a_tool_not_installed() {
     let broken = Answer::Exits(
@@ -42,6 +56,13 @@ fn a_cargo_command_that_cargo_lacks_is_a_tool_not_installed() {
     );
 }
 
+/// A tool that crashes without a finding exits 2, with its last error.
+///
+/// Scenario: `verify --fast` runs on a machine where `reuse lint` exits 2, prints nothing on standard output, and two lines on standard error, the last of them an `error:`.
+///
+/// Expected behavior:
+/// - it exits 2;
+/// - the one line of a failed tool is exactly the one below: it names `reuse`, the code 2 and the tool's last error, and its fix is the tool's whole command line, to run alone.
 #[test]
 fn a_tool_that_crashes_without_a_finding_exits_two_with_its_last_error() {
     let broken = Answer::Exits(

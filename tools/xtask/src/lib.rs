@@ -17,7 +17,9 @@
 //! from [`changed`], what it affects in the workspace from [`affected`], and
 //! each stage says whether it runs, with a note that says why when it does not.
 //! The crates that depend on a changed one are CI's, and no stage compiles
-//! them on the laptop.
+//! them on the laptop. `verify --all` runs every stage over the whole
+//! workspace, and keeps the change read against the base for the stages that
+//! judge a change so, which read it through [`Context::against`].
 //!
 //! A stage is a [`stage::Stage`]. The stages that `verify` runs are the list
 //! that [`stages::standard`] returns, and a later lint is one more entry there.
@@ -61,11 +63,15 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
             scope,
             format,
             base,
+            all,
         } => {
             context.change = match changed::read(system, &context.root, &base) {
                 Ok(change) => change,
                 Err(refused) => return finish(&Outcome::failed(refused), Format::Text, out, err),
             };
+            if all {
+                whole(&mut context);
+            }
             let graph = stages::graph::Graph::read(&context, system);
             let stages = stages::standard(&graph);
             verify(&stages, scope, format, &context, system, out, err)
@@ -81,6 +87,21 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
         }
         Command::Doctor { format } => finish(&doctor::check(&context, system), format, out, err),
     }
+}
+
+/// Makes every stage run over the whole workspace, as `--all` asks: the
+/// change read against the base is kept for the stages that judge it so, and
+/// the changed set is unknown to the rest.
+fn whole(context: &mut Context) {
+    let why = match &context.change {
+        changed::Change::Unknown(why) => why.clone(),
+        changed::Change::Known { base, from, paths } => format!(
+            "`--all` asks for every stage over the whole workspace; the change against `{base}`, from `{from}`, holds {} path(s), which the stages that judge a change against its base read.",
+            paths.len()
+        ),
+    };
+    let measured = std::mem::replace(&mut context.change, changed::Change::Unknown(why));
+    context.measured = Some(measured);
 }
 
 /// Runs `stages` as `verify` does, prints what they found and a note for each,
@@ -112,5 +133,74 @@ fn finish(outcome: &Outcome, format: Format, out: &mut dyn Write, err: &mut dyn 
     match render::outcome(outcome, format, out, err) {
         Ok(()) => outcome.exit(),
         Err(_) => Exit::ToolFailed,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::whole;
+    use crate::changed::{Change, Changed};
+    use crate::context::Context;
+
+    const METADATA: &str = r#"{"packages":[{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml"}],
+        "workspace_root":"/r","target_directory":"/r/target","version":1}"#;
+
+    /// `--all` hides the changed set from the stages that choose by it, and
+    /// keeps it for the stages that judge a change against its base.
+    ///
+    /// Scenario: one document changed against `main`, and `--all` is asked.
+    ///
+    /// Expected behavior:
+    /// - before `--all`, a stage that judges the change against its base
+    ///   reads the changed set itself;
+    /// - after it, the changed set is unknown, in a sentence that names
+    ///   `--all`, the base, the commit and the count of paths;
+    /// - the stage that judges the change against its base still reads the
+    ///   change against `main`, with its one path.
+    #[test]
+    fn all_makes_the_changed_set_unknown_and_keeps_the_change_against_the_base() {
+        let mut context = Context::from_metadata(METADATA, "cargo").expect("the metadata is whole");
+        let measured = Change::Known {
+            base: "main".to_owned(),
+            from: "0123456789ab".to_owned(),
+            paths: vec![Changed {
+                path: "README.md".to_owned(),
+                deleted: false,
+            }],
+        };
+        context.change = measured.clone();
+        assert_eq!(context.against(), &measured);
+
+        whole(&mut context);
+
+        assert_eq!(
+            context.change,
+            Change::Unknown(
+                "`--all` asks for every stage over the whole workspace; the change against `main`, from `0123456789ab`, holds 1 path(s), which the stages that judge a change against its base read."
+                    .to_owned()
+            )
+        );
+        assert_eq!(context.against(), &measured);
+    }
+
+    /// `--all` keeps why a changed set that cannot be read is unknown.
+    ///
+    /// Scenario: the changed set is unknown, as outside a git repository,
+    /// and `--all` is asked.
+    ///
+    /// Expected behavior:
+    /// - the changed set stays unknown, for the same reason;
+    /// - a stage that judges the change against its base reads that it is
+    ///   unknown, with that reason.
+    #[test]
+    fn all_keeps_why_an_unknown_changed_set_is_unknown() {
+        let mut context = Context::from_metadata(METADATA, "cargo").expect("the metadata is whole");
+        let unknown = Change::Unknown("`/r` is not in a git repository.".to_owned());
+        context.change = unknown.clone();
+
+        whole(&mut context);
+
+        assert_eq!(context.change, unknown);
+        assert_eq!(context.against(), &unknown);
     }
 }

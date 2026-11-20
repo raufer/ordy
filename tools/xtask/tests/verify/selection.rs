@@ -132,6 +132,58 @@ fn the_graph_is_read_once_for_a_change_of_some_crates_and_not_for_any_other() {
     }
 }
 
+/// `--all` runs every stage over the whole workspace, and says that it was
+/// asked to.
+///
+/// Scenario: `README.md` is the one changed path, and `verify --all --base
+/// main` runs.
+///
+/// Expected behavior:
+/// - the first note says that `--all` asked for every stage, and gives the
+///   change against `main`: the commit it is measured from and its one path;
+/// - each stage is started once, over the whole workspace;
+/// - no stage has a note that it did not run.
+#[test]
+fn all_runs_every_stage_over_the_whole_workspace_and_says_that_it_was_asked_to() {
+    let fake = changed(&["README.md"]);
+
+    let run = run("verify --all --base main", &fake);
+
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(
+        run.err.first().map(String::as_str),
+        Some(
+            "note: `--all` asks for every stage over the whole workspace; the change against `main`, from `0123456789ab`, holds 1 path(s), which the stages that judge a change against its base read. Every stage runs."
+        )
+    );
+    for (stage, started) in [
+        ("cargo fmt", "cargo fmt --all --check -- --color never"),
+        (
+            "cargo clippy",
+            "cargo clippy --workspace --all-targets --message-format json -- -D warnings",
+        ),
+        (
+            "cargo doc",
+            "cargo doc --workspace --no-deps --message-format json",
+        ),
+        (
+            "reuse lint",
+            "uvx --from reuse[charset-normalizer]==6.3.0 reuse lint --lines",
+        ),
+        (
+            "nextest run",
+            "cargo nextest run --workspace --profile verify --tool-config-file xtask:/r/tools/xtask/nextest.toml --tool-config-file xtask-store:/r/target/xtask/nextest-store.toml --user-config-file none --cargo-message-format json",
+        ),
+        (
+            "cargo test --doc",
+            "cargo test --doc --workspace --message-format json",
+        ),
+    ] {
+        assert_eq!(fake.lines(stage), [started], "{stage}");
+    }
+    assert!(run.err.iter().all(|line| !line.contains("did not run")));
+}
+
 /// What clippy printed on standard error for three dependencies by path that
 /// nothing uses, in one manifest of a stand-in workspace.
 const UNUSED: &str = "error: unused dependency `alpha`

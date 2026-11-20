@@ -29,6 +29,10 @@
 //! - a pinned tool that CI installs: the row it lacks, or a row that is not
 //!   as its pin, planted in the tests of `src/ci/archives.rs`; `ci/` holds
 //!   the committed table and the workflow to the same judgment;
+//! - a lint of the sizes, the names and the inheritance (`STRUCT-001`,
+//!   `STRUCT-006`, `STRUCT-009`, `NAME-004`, `LINTS-001`) and the time
+//!   allowance (`TEST-027`): a stand-in workspace recorded under
+//!   `cases/rules/`, and its finding in `rules/`;
 //! - a hook: the harness's input and the reply it owes, recorded under
 //!   `cases/hook/` and replayed in `hook.rs` and `hook_stop.rs`.
 
@@ -45,5 +49,6 @@ mod map;
 mod map_places;
 mod map_stage;
 mod rewrite;
+mod rules;
 mod selection;
 mod upstream;

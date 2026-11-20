@@ -5,14 +5,20 @@
 //! nextest keeps its reports in `target/nextest` under the workspace's root,
 //! wherever cargo builds. `verify` moves that folder under cargo's target
 //! directory with a second configuration, written for each run.
+//!
+//! Each test's time allowance is judged here too, on the same report, by
+//! [`crate::rules::time`]: a case past it is run again alone, as a program
+//! this stage starts like the first.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use crate::affected;
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure, relative};
-use crate::junit::Failed;
+use crate::junit::{self, Failed, Timed};
 use crate::rewrite;
+use crate::rules::time;
 use crate::stage::{Decision, Kind, Stage};
 use crate::stages::cargo_messages::{Levels, compiler_findings, place};
 use crate::stages::{Tool, cargo, rust_decision};
@@ -66,11 +72,15 @@ impl Stage for Nextest {
             Ok(output) => output,
             Err(failed) => return failed,
         };
-        if output.succeeded() {
+        let mut outcome = if output.succeeded() {
             Outcome::default()
         } else {
             failures(&tool, &invocation, &output, &report, context, system)
-        }
+        };
+        outcome
+            .findings
+            .extend(allowance(context, system, &store, &report));
+        outcome
     }
 }
 
@@ -123,6 +133,51 @@ fn failures(
         }
     }
     tool.judge(invocation, output, findings)
+}
+
+/// The findings of `TEST-027` on the report at `report`: each test past its
+/// allowance, timed again alone. A report that is not there or cannot be
+/// read gives no time; the run's own outcome says why.
+fn allowance(context: &Context, system: &dyn System, store: &Path, report: &Path) -> Vec<Finding> {
+    let cases = system
+        .read(report)
+        .ok()
+        .and_then(|xml| junit::timed(&xml).ok())
+        .unwrap_or_default();
+    time::judge(
+        &cases,
+        |case| alone(context, system, store, case),
+        |case| time::place(case, context, system),
+    )
+}
+
+/// Runs one case alone under the profile [`time::ALONE`], started without
+/// the variables of [`rewrite`] as every test is, and returns how long it
+/// took; `None` when it could not be run or timed.
+fn alone(context: &Context, system: &dyn System, store: &Path, case: &Timed) -> Option<Duration> {
+    let report = context
+        .target
+        .join("nextest")
+        .join(time::ALONE)
+        .join("junit.xml");
+    system.remove(&report).ok()?;
+    let package = case.class.split("::").next()?;
+    let expression = format!("binary_id(={}) & test(={})", case.class, case.name);
+    let selection = ["-p", package, "-E", expression.as_str()];
+    system
+        .run(&rewrite::without(invocation(
+            context,
+            store,
+            time::ALONE,
+            &selection,
+        )))
+        .ok()?;
+    let xml = system.read(&report).ok()?;
+    junit::timed(&xml)
+        .ok()?
+        .into_iter()
+        .find(|timed| timed.class == case.class && timed.name == case.name)
+        .map(|timed| timed.took)
 }
 
 /// Removes the report of an earlier run, which must never stand in for this

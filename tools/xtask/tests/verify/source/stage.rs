@@ -17,9 +17,11 @@ const PY: &str = "python/tests/test_a.py";
 
 /// A machine in a git repository whose change is `tracked`, which holds one
 /// Rust file of the tool's crate, one test file of the Python member and a
-/// file of the member that holds no tests by its name.
+/// file of the member that holds no tests by its name, with the hubs of a
+/// tree that holds the member.
 fn machine(tracked: &str) -> Fake {
     Fake::clean()
+        .holding(crate::python::HUBS)
         .in_git(tracked, "")
         .with_file(&format!("/r/{LIB}"), "fn a() {}\n")
         .with_file(&format!("/r/{PY}"), "def test_a():\n    pass\n")

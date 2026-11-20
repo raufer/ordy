@@ -109,23 +109,31 @@ mod tests {
 
     /// A digest tells apart two lists that share their bytes.
     ///
-    /// Scenario: the digest is taken of `["ab", "c"]`, of `["a", "bc"]`, of
-    /// `["abc"]` and of `["ab", "c"]` again.
+    /// Scenario: four digests are taken: of `["ab", "c"]`, of `["a", "bc"]`,
+    /// of `["abc"]`, and of `["ab", "c"]` again.
     ///
     /// Expected behavior:
-    /// - the first is 32 hexadecimal digits;
-    /// - the first and the fourth, of the same list, are equal;
-    /// - the first three differ from each other.
+    /// - the first digest is 32 characters long;
+    /// - each of its characters is a hexadecimal digit;
+    /// - the fourth digest equals the first;
+    /// - the second differs from the first;
+    /// - the third differs from the first;
+    /// - the third differs from the second.
     #[test]
     fn a_digest_tells_apart_two_lists_that_share_their_bytes() {
-        let first = digest(&["ab", "c"]);
+        let [first, second, third, fourth] = [
+            digest(&["ab", "c"]),
+            digest(&["a", "bc"]),
+            digest(&["abc"]),
+            digest(&["ab", "c"]),
+        ];
 
         assert_eq!(first.len(), 32);
         assert!(first.chars().all(|c| c.is_ascii_hexdigit()));
-        assert_eq!(first, digest(&["ab", "c"]));
-        assert_ne!(first, digest(&["a", "bc"]));
-        assert_ne!(first, digest(&["abc"]));
-        assert_ne!(digest(&["a", "bc"]), digest(&["abc"]));
+        assert_eq!(fourth, first);
+        assert_ne!(second, first);
+        assert_ne!(third, first);
+        assert_ne!(third, second);
     }
 
     /// A digest is the same on every machine and in every run.

@@ -128,6 +128,7 @@ fn the_node_in_use_is_held_to_the_row_s_oldest_major_version() {
 /// and its `node` key taken away.
 ///
 /// Expected behavior:
+/// - each member's manifest differs from the clean machine's;
 /// - each gives one finding of `PIN-001` and exits 1;
 /// - with no table, at line 1, that the manifest holds no such table, and
 ///   the registry is not asked;

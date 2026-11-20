@@ -330,8 +330,10 @@ fn a_rule_file_with_an_unknown_key_is_a_finding_and_its_rule_is_put_to_nothing()
 /// Expected behavior:
 /// - the second statement is a finding of `semantic` at line 1 of
 ///   `b.yaml`, which names the first;
-/// - the rule is asked once, and its own finding is printed after it;
-/// - nothing is found in `cases.toml`.
+/// - the rule's own finding is printed after it, and nothing is found in
+///   `cases.toml`: the two lines are all that is printed;
+/// - two scans of the file are started, the head's and the base's: the
+///   rule is put to the file as one rule.
 #[test]
 fn a_rule_stated_in_two_files_is_a_finding() {
     let far = enforcing("", HEAD)

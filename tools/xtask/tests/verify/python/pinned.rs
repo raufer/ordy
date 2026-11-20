@@ -171,8 +171,9 @@ fn a_lock_file_that_uv_refuses_is_one_finding_whichever_stages_met_it() {
 ///
 /// Expected behavior:
 /// - the first run exits 2, with one failed tool for each of the five
-///   stages, each under its tool's name with what uv printed: ruff twice,
-///   once for its format and once for its lints;
+///   stages, each with what uv printed: ruff twice, once for its format and
+///   once for its lints, and `uv` for the tests' stage, which stops where it
+///   asks the environment for its Python, before pytest;
 /// - the second exits 2, with the one failure of `uv` and how to install it
 ///   at its pin.
 #[test]
@@ -195,10 +196,7 @@ fn a_tool_that_ends_with_a_failure_and_reports_nothing_has_failed() {
         .iter()
         .filter_map(|line| line.split('`').nth(1))
         .collect();
-    assert_eq!(
-        tools,
-        ["import-linter", "pyright", "pytest", "ruff", "ruff"]
-    );
+    assert_eq!(tools, ["import-linter", "pyright", "ruff", "ruff", "uv"]);
     assert!(
         tool_lines(&failed.err).iter().all(|line| line.contains(
             "`uv run` ended with code 2 and reported no finding. It printed: error: No interpreter found for Python >=3.11."
@@ -272,8 +270,10 @@ fn a_python_folder_that_holds_files_and_no_project_is_one_finding() {
 /// and a file whose folder's name only opens like the member's are changed.
 ///
 /// Expected behavior:
-/// - each of the member's five stages says that the change touches nothing
-///   under `python/`, and starts no tool.
+/// - each of the member's four lints says that the change touches nothing
+///   under `python/`, and starts no tool;
+/// - the tests' stage says so too, and names what else would wake it: the
+///   extension module's crate and the workspace's build.
 #[test]
 fn a_change_that_touches_no_file_of_the_member_runs_none_of_its_stages() {
     let fake = member().in_git("M\0README.md\0M\0python-notes/a.py\0", "");
@@ -282,10 +282,14 @@ fn a_change_that_touches_no_file_of_the_member_runs_none_of_its_stages() {
 
     assert_eq!(run.exit, Exit::Clean);
     assert!(!fake.ran("uv run"));
-    for stage in ["ruff-format", "ruff", "pyright", "import-linter", "pytest"] {
+    for stage in ["ruff-format", "ruff", "pyright", "import-linter"] {
         assert_eq!(
             note(&run.err, stage),
             format!("note: `{stage}` did not run. The change touches nothing under `python/`.")
         );
     }
+    assert_eq!(
+        note(&run.err, "pytest"),
+        "note: `pytest` did not run. The change touches nothing under `python/`, no file of the extension module's crate and no file of the workspace's build."
+    );
 }

@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""The tests of `importa.native`, and of the extension module against its stub."""
+
+import ast
+import importlib
+import re
+from importlib import resources
+
+import pytest
+
+from importa.native import agree, built
+
+
+def declared(stub: str) -> set[str]:
+    """Returns the names that the text of a stub declares at its top."""
+    names: set[str] = set()
+    for node in ast.parse(stub).body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            names.add(node.name)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+    return names
+
+
+def test_the_extension_module_was_built_from_the_workspace_s_version() -> None:
+    """The extension module states the version of the workspace it was built from.
+
+    Scenario: the version is asked of the extension module that the package
+    loaded.
+
+    Expected behavior:
+    - it is `0.1.0`, the version of the workspace.
+    """
+    assert built() == "0.1.0"
+
+
+def test_an_extension_module_built_from_the_package_s_version_is_accepted() -> None:
+    """An extension module built from the package's own version is accepted.
+
+    Scenario: the package holds `0.1.0` against its own version, and then
+    `0.2.0` against a package of `0.2.0`.
+
+    Expected behavior:
+    - neither raises.
+    """
+    agree("0.1.0")
+    agree("0.2.0", package="0.2.0")
+
+
+@pytest.mark.parametrize(("module", "package"), [("0.1.1", "0.1.0"), ("0.1.0", "0.2.0")])
+def test_an_extension_module_built_from_another_version_is_refused(
+    module: str, package: str
+) -> None:
+    """An extension module built from another version than the package's is refused.
+
+    Scenario: the package of `0.1.0` holds an extension module built from
+    `0.1.1`, and a package of `0.2.0` one built from `0.1.0`.
+
+    Expected behavior:
+    - each raises `ImportError`, whose message names both versions and says
+      what to do.
+    """
+    message = (
+        f"The extension module was built from version `{module}`, and the package is "
+        f"version `{package}`. Install the two from one build."
+    )
+    with pytest.raises(ImportError, match=f"^{re.escape(message)}$"):
+        agree(module, package)
+
+
+def test_the_stub_declares_exactly_the_names_that_the_extension_module_has() -> None:
+    """The stub declares exactly the names that the loaded extension module has.
+
+    Scenario: the names that the stub `_native.pyi` declares at its top are
+    read from the stub as the installed package holds it, and the public
+    names from the extension module that Python loaded.
+
+    Expected behavior:
+    - the two sets are `version` alone, the same in both;
+    - so no name of the extension lacks its type, and no type names what
+      the extension lacks.
+    """
+    stub = resources.files("importa").joinpath("_native.pyi").read_text(encoding="utf-8")
+    module = importlib.import_module("importa._native")
+
+    typed = declared(stub)
+    loaded = {name for name in dir(module) if not name.startswith("_")}
+
+    assert typed == {"version"}
+    assert loaded == {"version"}

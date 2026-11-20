@@ -17,7 +17,7 @@ use crate::python::{member, planted, replayed};
 
 /// The test of `tests/test_version.py` that finds the planted fault, at the
 /// line of its first assertion.
-const FOUND: [&str; 1] = ["[pytest] python/tests/test_version.py:35"];
+const FOUND: [&str; 1] = ["[pytest] python/tests/test_version.py:40"];
 
 /// A `pytest.ini` beside the project hides no test, and is refused.
 ///
@@ -39,7 +39,7 @@ fn a_pytest_ini_beside_the_project_hides_no_test_and_is_refused() {
         found,
         [
             "[pytest] python/pytest.ini:1",
-            "[pytest] python/tests/test_version.py:35",
+            "[pytest] python/tests/test_version.py:40",
         ]
     );
     assert_eq!(

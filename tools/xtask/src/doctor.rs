@@ -13,6 +13,7 @@
 
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
+use crate::stages::python::wheel;
 use crate::stages::reuse;
 use crate::system::{Invocation, RunError, System};
 
@@ -46,6 +47,8 @@ pub enum Pinned {
     Deny,
     /// The reader of syntax, which gives the facts of a file's tests.
     AstGrep,
+    /// The builder of the wheels, run through `uvx`.
+    Maturin,
 }
 
 /// Names the file that holds a tool's pin.
@@ -71,13 +74,14 @@ pub enum Source {
 
 impl Pinned {
     /// Every tool that `doctor` checks.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Rustc,
         Self::Nextest,
         Self::Uv,
         Self::Reuse,
         Self::Deny,
         Self::AstGrep,
+        Self::Maturin,
     ];
 
     /// Returns the tool's name, as its pin spells it.
@@ -90,6 +94,7 @@ impl Pinned {
             Self::Reuse => "reuse",
             Self::Deny => "cargo-deny",
             Self::AstGrep => "ast-grep",
+            Self::Maturin => "maturin",
         }
     }
 
@@ -98,7 +103,7 @@ impl Pinned {
     pub const fn pin_file(self) -> PinFile {
         match self {
             Self::Rustc => PinFile::Toolchain,
-            Self::Nextest | Self::Uv | Self::Reuse | Self::Deny | Self::AstGrep => {
+            Self::Nextest | Self::Uv | Self::Reuse | Self::Deny | Self::AstGrep | Self::Maturin => {
                 PinFile::Manifest
             }
         }
@@ -111,7 +116,7 @@ impl Pinned {
         match self {
             Self::Rustc => Source::Toolchain,
             Self::Nextest | Self::Uv | Self::Deny | Self::AstGrep => Source::Archive,
-            Self::Reuse => Source::Uvx,
+            Self::Reuse | Self::Maturin => Source::Uvx,
         }
     }
 
@@ -133,6 +138,11 @@ impl Pinned {
             ),
             Self::Deny => Invocation::new(&context.cargo, &["deny", "--version"], root),
             Self::AstGrep => Invocation::new("ast-grep", &["--version"], root),
+            Self::Maturin => Invocation::new(
+                "uvx",
+                &["--from", &wheel::package(pin), "maturin", "--version"],
+                root,
+            ),
         }
     }
 
@@ -157,6 +167,10 @@ impl Pinned {
             Self::AstGrep => {
                 format!("Install it with `cargo install --locked ast-grep --version {version}`.")
             }
+            Self::Maturin => format!(
+                "Run `uvx --from '{}' maturin --version` alone to read why it does not start.",
+                wheel::package(version)
+            ),
         }
     }
 
@@ -166,7 +180,7 @@ impl Pinned {
             Self::Rustc => format!(
                 "Or set `{CHANNEL}` in `{TOOLCHAIN}` to {found} in the change that moves the toolchain to it."
             ),
-            Self::Nextest | Self::Uv | Self::Reuse | Self::Deny | Self::AstGrep => {
+            Self::Nextest | Self::Uv | Self::Reuse | Self::Deny | Self::AstGrep | Self::Maturin => {
                 format!("Or set the pin to {found} in the change that moves the tool to it.")
             }
         }

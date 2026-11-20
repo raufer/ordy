@@ -15,9 +15,17 @@
 //! the member's folder as its root, and is started without the variables of
 //! [`UNSET`] and of [`rewrite::VARIABLES`], so that no other file and no
 //! variable of the caller's chooses what it runs.
+//!
+//! The tests import the package as it would ship: the stage builds the
+//! package's wheel, with the extension module inside it, and installs it
+//! under the target directory ([`wheel`]), and Python reads the package
+//! from there alone. So the stage also runs for a change to what the
+//! extension module is built from, and its note says what it built and how
+//! long that took.
 
 use std::path::Path;
 
+use crate::changed::Change;
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::junit::Failed;
@@ -25,7 +33,7 @@ use crate::rewrite;
 use crate::stage::{Decision, Kind, Stage};
 use crate::stages::python::selection::{self, Chosen};
 use crate::stages::python::{
-    MEMBER, PROJECT, Said, decision, held, judged, others, starter, uv_run, without_member,
+    MEMBER, PROJECT, Said, held, judged, others, starter, uv_run, wheel, without_member,
 };
 use crate::stages::{Tool, at_file};
 use crate::system::{Invocation, Output, System};
@@ -57,7 +65,20 @@ impl Stage for Pytest {
     }
 
     fn decide(&self, context: &Context) -> Decision {
-        decision(context)
+        let wakes = match &context.change {
+            Change::Unknown(_) => true,
+            Change::Known { paths, .. } => paths.iter().any(|changed| {
+                changed.path.starts_with(&format!("{MEMBER}/"))
+                    || selection::built_from(&changed.path)
+            }),
+        };
+        if wakes {
+            Decision::Run
+        } else {
+            Decision::Skip(context.change.untouched(&format!(
+                "nothing under `{MEMBER}/`, no file of the extension module's crate and no file of the workspace's build"
+            )))
+        }
     }
 
     fn detail(&self, _context: &Context) -> Option<String> {
@@ -80,16 +101,25 @@ impl Stage for Pytest {
                 "Remove the file by hand, and run `cargo xtask verify` again.",
             ));
         }
+        let built = match wheel::installed(context, system) {
+            Ok(built) => built,
+            Err(stopped) => {
+                self.said.say(wheel::NOT_BUILT);
+                return stopped;
+            }
+        };
         let held = held::files(context, system);
         let chosen = selection::chosen(&context.change, &held);
-        self.said.say(&chosen.said());
+        self.said
+            .say(&format!("{} {}", built.said(), chosen.said()));
         // Asked for every test, pytest is given no file and reads the
         // project's `testpaths`; every test file the member holds is owed.
         let (asked, files) = match chosen {
             Chosen::Every(_) => (held.clone(), Vec::new()),
             Chosen::Files(files) => (files.clone(), files),
         };
-        let invocation = invocation(context, &report, &files);
+        let invocation = invocation(context, &report, &files)
+            .with_env("PYTHONPATH", &built.site.to_string_lossy());
         let output = match starter(context).launch(system, &invocation) {
             Ok(output) => output,
             Err(failed) => return failed,

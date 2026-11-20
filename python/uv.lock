@@ -2,6 +2,9 @@ version = 1
 revision = 5
 requires-python = ">=3.11"
 
+[manifest]
+excludes = ["importa"]
+
 [[package]]
 name = "click"
 version = "8.5.1"
@@ -148,6 +151,7 @@ dev = [
 ]
 
 [package.metadata]
+requires-dist = [{ name = "importa", specifier = "==0.1.0" }]
 
 [package.metadata.requires-dev]
 dev = [

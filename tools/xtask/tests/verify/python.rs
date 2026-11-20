@@ -9,12 +9,13 @@
 
 mod hidden;
 mod pinned;
+mod wheel;
 
 use std::path::Path;
 
 use xtask::finding::Exit;
 
-use crate::fake::{Answer, Fake, PYTEST_REPORT, exits, heads, run};
+use crate::fake::{Answer, Fake, PYTEST_REPORT, exits, heads, run, tool_lines};
 
 /// One recorded case, ready to replay.
 pub(crate) struct Case {
@@ -26,14 +27,23 @@ pub(crate) struct Case {
     pub(crate) exit: u8,
     /// Each tool's command, as the real run's stage started it.
     pub(crate) commands: Vec<String>,
+    /// Each failed tool's line, as the real run printed it on standard error.
+    pub(crate) failed: Vec<String>,
 }
 
+/// The wheel that maturin leaves on the machine of `member`: where the
+/// stage looks for it.
+pub(crate) const WHEEL: &str =
+    "/r/target/xtask/wheels/python/importa_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl";
+
 /// The clean machine with a whole Python member: its project, one test
-/// file, and pytest's answer and report for that file's one test.
+/// file, the wheel that maturin builds of it, and pytest's answer and report
+/// for that file's one test.
 pub(crate) fn member() -> Fake {
     Fake::clean()
         .with_file("/r/python/pyproject.toml", "")
         .with_file("/r/python/tests/test_one.py", "")
+        .with_file(WHEEL, "")
         .with_file(PYTEST_REPORT.0, PYTEST_REPORT.1)
         .answering("uv run --locked pytest", exits(0, "1 passed in 0.01s\n"))
 }
@@ -45,7 +55,7 @@ pub(crate) fn member() -> Fake {
 pub(crate) fn planted(case: &str) -> Case {
     let mut fake = Fake::clean();
     let (mut tracked, mut untracked) = (String::new(), String::new());
-    let (mut printed, mut exit) = (Vec::new(), 0);
+    let (mut printed, mut exit, mut failed) = (Vec::new(), 0, Vec::new());
     let mut answers: Vec<(String, i32, String, String)> = Vec::new();
     for section in case.split("\n=== ").skip(1) {
         let (title, body) = section.split_once('\n').unwrap_or((section, ""));
@@ -56,6 +66,8 @@ pub(crate) fn planted(case: &str) -> Case {
         } else if let Some(code) = title.strip_prefix("verify: exit ") {
             printed = body.lines().map(str::to_owned).collect();
             exit = code.parse().unwrap_or(u8::MAX);
+        } else if title == "failed" {
+            failed = body.lines().map(str::to_owned).collect();
         } else if title == "stderr" {
             if let Some(last) = answers.last_mut() {
                 body.clone_into(&mut last.3);
@@ -80,16 +92,18 @@ pub(crate) fn planted(case: &str) -> Case {
         printed,
         exit,
         commands,
+        failed,
     }
 }
 
-/// Replays a case, holds what `verify` prints and how it ends to the real
-/// run's, and each command to the one recorded; returns the heads of the
+/// Replays a case, holds what `verify` prints, each tool it says failed and
+/// how it ends to the real run's, and each command to the one recorded; returns the heads of the
 /// findings and the notes.
 pub(crate) fn replayed(case: &Case) -> (Vec<String>, Vec<String>) {
     let run = run("verify", &case.fake);
 
     assert_eq!(run.out, case.printed);
+    assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(run.exit.code(), case.exit);
     for command in &case.commands {
         assert_eq!(
@@ -132,7 +146,7 @@ fn the_clean_member_gives_no_finding_and_each_of_its_stages_runs() {
     }
     assert_eq!(
         note(&notes, "pytest"),
-        "note: `pytest` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It ran every test of `python/`: the change touches `python/AGENTS.md`, which is no test file under `tests/` and which no test file mirrors."
+        "note: `pytest` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It built `importa_api-0.1.0-cp311-abi3-macosx_11_0_arm64.whl` in 0.00 s, and ran the tests on it as installed. It ran every test of `python/`: the change touches `python/AGENTS.md`, which is no test file under `tests/` and which no test file mirrors."
     );
 }
 
@@ -238,10 +252,10 @@ fn a_module_with_no_layer_in_the_contract_is_a_finding_at_the_module() {
 /// A failing test is a finding at the line where it failed.
 ///
 /// Scenario: a test that compares the numbers of `1.2.3` with 1, 2 and 4 is
-/// added to `tests/test_version.py`, its assertion on line 66.
+/// added to `tests/test_version.py`, its assertion on line 85.
 ///
 /// Expected behavior:
-/// - the run prints one finding of `pytest`, at line 66 of the test file,
+/// - the run prints one finding of `pytest`, at line 85 of the test file,
 ///   and exits 1;
 /// - pytest was asked for that test file alone.
 #[test]
@@ -250,11 +264,11 @@ fn a_failing_test_is_a_finding_at_the_line_where_it_failed() {
 
     let (found, _) = replayed(&case);
 
-    assert_eq!(found, ["[pytest] python/tests/test_version.py:66"]);
+    assert_eq!(found, ["[pytest] python/tests/test_version.py:85"]);
     assert_eq!(
         case.printed,
         [
-            "[pytest] python/tests/test_version.py:66: The test `test_planted_fails` failed: assert (1, 2, 3) == (1, 2, 4). — fix: Run `uv run pytest 'tests/test_version.py::test_planted_fails'` in `python` to read its output, and correct the test or the code."
+            "[pytest] python/tests/test_version.py:85: The test `test_planted_fails` failed: assert (1, 2, 3) == (1, 2, 4). — fix: Run `uv run pytest 'tests/test_version.py::test_planted_fails'` in `python` to read its output, and correct the test or the code."
         ]
     );
 }
@@ -262,10 +276,10 @@ fn a_failing_test_is_a_finding_at_the_line_where_it_failed() {
 /// A test past its time fails, and is a finding at the line it was stopped.
 ///
 /// Scenario: a test that sleeps for six seconds is added to
-/// `tests/test_version.py`, its sleep on line 67.
+/// `tests/test_version.py`, its sleep on line 86.
 ///
 /// Expected behavior:
-/// - the run prints one finding of `pytest`, at line 67, which says that
+/// - the run prints one finding of `pytest`, at line 86, which says that
 ///   pytest-timeout stopped the test past 4 seconds.
 #[test]
 fn a_test_past_its_time_fails_and_is_a_finding_at_the_line_it_was_stopped() {
@@ -273,11 +287,11 @@ fn a_test_past_its_time_fails_and_is_a_finding_at_the_line_it_was_stopped() {
 
     let (found, _) = replayed(&case);
 
-    assert_eq!(found, ["[pytest] python/tests/test_version.py:67"]);
+    assert_eq!(found, ["[pytest] python/tests/test_version.py:86"]);
     assert_eq!(
         case.printed,
         [
-            "[pytest] python/tests/test_version.py:67: The test `test_planted_sleeps` failed: Failed: Timeout (>4.0s) from pytest-timeout. — fix: Run `uv run pytest 'tests/test_version.py::test_planted_sleeps'` in `python` to read its output, and correct the test or the code."
+            "[pytest] python/tests/test_version.py:86: The test `test_planted_sleeps` failed: Failed: Timeout (>4.0s) from pytest-timeout. — fix: Run `uv run pytest 'tests/test_version.py::test_planted_sleeps'` in `python` to read its output, and correct the test or the code."
         ]
     );
 }
@@ -289,7 +303,9 @@ fn a_test_past_its_time_fails_and_is_a_finding_at_the_line_it_was_stopped() {
 ///
 /// Expected behavior:
 /// - each of the five stages starts its tool once, through
-///   `uv run --locked`, with the member's `pyproject.toml` as the tool's
+///   `uv run --locked`, and the tests' stage asks the environment for its
+///   Python first, so that the wheel is installed for it;
+/// - each tool is started with the member's `pyproject.toml` as the tool's
 ///   configuration and what the tool writes kept under the target directory;
 /// - each tool starts in the member's folder, in an environment that uv
 ///   keeps under the target directory, and writes no bytecode beside the
@@ -315,18 +331,19 @@ fn outside_a_git_repository_each_stage_of_the_member_runs_on_the_whole_of_it() {
             "uv run --locked lint-imports pyproject.toml --no-cache --no-logo",
             "uv run --locked pyright --project pyproject.toml --outputjson",
             "uv run --locked pytest -q -p no:cacheprovider -o junit_family=xunit1 --junitxml /r/target/xtask/pytest/python.xml -c pyproject.toml --rootdir .",
+            "uv run --locked python --version",
             "uv run --locked ruff check --config pyproject.toml --cache-dir /r/target/xtask/ruff --output-format json",
             "uv run --locked ruff format --diff --config pyproject.toml --cache-dir /r/target/xtask/ruff",
         ]
     );
-    assert_eq!(fake.folders("uv run --locked"), [Path::new("/r/python"); 5]);
+    assert_eq!(fake.folders("uv run --locked"), [Path::new("/r/python"); 6]);
     assert_eq!(
         fake.found("uv run --locked", "UV_PROJECT_ENVIRONMENT"),
-        vec![Some("/r/target/xtask/venv/python".to_owned()); 5]
+        vec![Some("/r/target/xtask/venv/python".to_owned()); 6]
     );
     assert_eq!(
         fake.found("uv run --locked", "PYTHONDONTWRITEBYTECODE"),
-        vec![Some("1".to_owned()); 5]
+        vec![Some("1".to_owned()); 6]
     );
     assert_eq!(
         fake.found("lint-imports", "PYTHONPATH"),
@@ -339,7 +356,7 @@ fn outside_a_git_repository_each_stage_of_the_member_runs_on_the_whole_of_it() {
     assert!(fake.removed(PYTEST_REPORT.0));
     assert_eq!(
         note(&run.err, "pytest"),
-        "note: `pytest` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It ran every test of `python/`: the changed set is unknown."
+        "note: `pytest` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It built `importa_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl` in 0.00 s, and ran the tests on it as installed. It ran every test of `python/`: the changed set is unknown."
     );
 }
 
@@ -389,7 +406,7 @@ fn a_module_that_is_a_package_is_found_at_its_init() {
 ///   of the file;
 /// - import-linter's is one finding at line 27, and not its failure;
 /// - pytest's is one finding in the test file that it could not collect,
-///   at line 8, where that file imports the package;
+///   at line 9, where that file imports the package;
 /// - no tool failed.
 #[test]
 fn a_file_that_does_not_parse_is_a_finding_of_each_stage_and_no_failed_tool() {
@@ -411,7 +428,7 @@ fn a_file_that_does_not_parse_is_a_finding_of_each_stage_and_no_failed_tool() {
             "[pyright] python/src/importa/version.py:29",
             "[pyright] python/src/importa/version.py:29",
             "[pyright] python/src/importa/version.py:29",
-            "[pytest] python/tests/test_version.py:8",
+            "[pytest] python/tests/test_version.py:9",
         ]
     );
     assert!(

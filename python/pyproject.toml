@@ -1,14 +1,32 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Python member: one typed package, `importa`, a project of its own.
 # `cargo xtask verify` judges it with the tools of the `dev` group, each at
-# the version that `uv.lock` holds, which is its pin.
+# the version that `uv.lock` holds, which is its pin. Its wheel is the second
+# distribution: the package, with the extension module inside it.
 [project]
 name = "importa-api"
 version = "0.1.0"
 description = "The Python package of importa."
 requires-python = ">=3.11"
 license = "MIT OR Apache-2.0"
-dependencies = []
+# Copies of the three files at the repository's top: a wheel takes its licence
+# files from its own project's folder alone.
+license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]
+# The program, at this same version.
+dependencies = ["importa==0.1.0"]
+
+# maturin builds the wheel: the package under `src/`, with the extension
+# module of `crates/hosts/pymodule` inside it as `importa._native`. The tool
+# runs maturin at its pin in `tools/xtask/Cargo.toml`; the range below is for
+# any other program that builds this project.
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[tool.maturin]
+manifest-path = "../crates/hosts/pymodule/Cargo.toml"
+module-name = "importa._native"
+python-source = "src"
 
 # The tools that `verify` runs over this member, and nothing else.
 [dependency-groups]
@@ -24,6 +42,11 @@ dev = [
 # `cargo xtask doctor` holds; uv itself refuses any other here.
 [tool.uv]
 required-version = "==0.13.6"
+# uv installs the tools alone. It never builds this project, so that no tool
+# waits for a Rust build, and it never looks for the program's distribution,
+# so that nothing asks a package index for it.
+package = false
+exclude-dependencies = ["importa"]
 
 [tool.ruff]
 line-length = 100
@@ -71,7 +94,8 @@ reportUnnecessaryTypeIgnoreComment = "error"
 
 # The package's own layering: every module directly under `importa` has its
 # place in one order, top down, and imports only the modules below it. A
-# module with no place is refused, so that the order is whole.
+# module with no place is refused, so that the order is whole. The extension
+# module is no Python file, and takes no place.
 [tool.importlinter]
 root_package = "importa"
 
@@ -80,15 +104,16 @@ id = "layers"
 name = "A module of the package imports only the modules below it"
 type = "layers"
 containers = ["importa"]
-layers = ["version"]
+layers = ["native", "version"]
 exhaustive = true
 
 # Each test has a time allowance: one that takes 2 seconds is named in the
-# run's list of durations, and one that takes more than 4 fails.
+# run's list of durations, and one that takes more than 4 fails. The tests
+# import the package as it is installed, from the wheel that `cargo xtask
+# verify` builds, and never from `src/`: so no path is added here.
 [tool.pytest.ini_options]
 minversion = "9.0"
 testpaths = ["tests"]
-pythonpath = ["src"]
 addopts = [
     "--import-mode=importlib",
     "--strict-config",

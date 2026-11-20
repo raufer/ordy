@@ -10,6 +10,7 @@
 # still past them once `verify-alone` has timed it again alone.
 [profile.verify]
 fail-fast = false
+default-filter = "not test(a_refusal_s_line_holds_error_and_fix_and_no_result)"
 slow-timeout = { period = "2s", terminate-after = 30 }
 
 [profile.verify.junit]

@@ -231,6 +231,16 @@ mod tests {
         "metadata":{"pins":{"uv":"0.13.6","reuse":"6.3.0"}}}],
         "workspace_root":"/r","target_directory":"/r/target","version":1}"#;
 
+    /// The metadata gives the root, the members and the pins.
+    ///
+    /// Scenario: the context is read from a description of a workspace at `/r` whose one member is `xtask`, with its manifest at `/r/tools/xtask/Cargo.toml` and two pins, `uv` at `0.13.6` and then `reuse` at `6.3.0`.
+    ///
+    /// Expected behavior:
+    /// - the root is `/r`;
+    /// - the member's manifest is given from the root, `tools/xtask/Cargo.toml`;
+    /// - the tool's folder is `tools/xtask`, and its manifest `tools/xtask/Cargo.toml`;
+    /// - the pins are sorted by tool: `reuse` at `6.3.0`, then `uv` at `0.13.6`;
+    /// - the pin of `uv` is `0.13.6`, and `rustc` has none.
     #[test]
     fn the_metadata_gives_the_root_the_members_and_the_pins() {
         let context = Context::from_metadata(METADATA, "cargo").expect("the metadata is whole");
@@ -256,6 +266,12 @@ mod tests {
         assert_eq!(context.pin("rustc"), None);
     }
 
+    /// Metadata without this crate is refused.
+    ///
+    /// Scenario: the context is read from a description that gives the root and the target directory, and holds no member.
+    ///
+    /// Expected behavior:
+    /// - the reading is refused with `` no member named `xtask` ``.
     #[test]
     fn metadata_without_this_crate_is_refused() {
         let text = r#"{"packages":[],"workspace_root":"/r","target_directory":"/r/target"}"#;
@@ -266,6 +282,12 @@ mod tests {
         );
     }
 
+    /// A text that is not JSON is refused.
+    ///
+    /// Scenario: the context is read from the one word `warning`.
+    ///
+    /// Expected behavior:
+    /// - the reading is refused, and what it says opens with `no JSON`.
     #[test]
     fn text_that_is_not_json_is_refused() {
         let refused = Context::from_metadata("warning", "cargo").expect_err("not JSON");

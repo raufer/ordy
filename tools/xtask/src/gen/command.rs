@@ -136,6 +136,15 @@ mod tests {
         String::from_utf8_lossy(&err).into_owned()
     }
 
+    /// A note names the files that a generator wrote, or says that it wrote none.
+    ///
+    /// Scenario: the notes of a run of 2 seconds are written for the one generator `formats`, which ran for 1.5 seconds, four times over: `gen` wrote two files and found nothing; `gen` wrote none and found nothing; `gen` wrote none and gave 2 findings; and `gen --check` gave 1 finding.
+    ///
+    /// Expected behavior:
+    /// - with two files written, the notes are exactly the two lines below: the generator's, with its time, its counts and each file in backticks, then the run's, which counts 1 generator in 2.00 s;
+    /// - with none written and nothing found, the generator's note says that every file was already what it writes;
+    /// - with none written and 2 findings, the generator's note ends `It wrote nothing.` after its counts;
+    /// - under `--check`, the generator's note ends at its counts, and says nothing of writing.
     #[test]
     fn a_note_names_the_files_a_generator_wrote_or_says_it_wrote_none() {
         assert_eq!(

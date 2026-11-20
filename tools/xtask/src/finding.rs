@@ -212,6 +212,12 @@ mod tests {
         ToolFailure::new("uv", "the program was not found", "install `uv`")
     }
 
+    /// A finding prints in the one format.
+    ///
+    /// Scenario: a finding of `E0425` at line 7 of `a/b.rs` is made with the message `` cannot find `x` `` and the fix `` declare `x` ``, neither of them a sentence, and is printed.
+    ///
+    /// Expected behavior:
+    /// - the line is ``[E0425] a/b.rs:7: Cannot find `x`. — fix: Declare `x`.``: the id in brackets, the path and the line, then the message and the fix, each made a sentence.
     #[test]
     fn a_finding_prints_in_the_one_format() {
         let line = Finding::new("E0425", "a/b.rs", 7, "cannot find `x`", "declare `x`").to_string();
@@ -222,12 +228,25 @@ mod tests {
         );
     }
 
+    /// A line of zero is shown as the first line.
+    ///
+    /// Scenario: one finding is made at line 1 and another at line 0, which no file has.
+    ///
+    /// Expected behavior:
+    /// - the finding made at line 1 holds line 1;
+    /// - the finding made at line 0 holds line 1.
     #[test]
     fn a_line_of_zero_is_shown_as_the_first_line() {
         assert_eq!(finding("a.rs").line, 1);
         assert_eq!(Finding::new("x", "a.rs", 0, "m", "f").line, 1);
     }
 
+    /// A tool's failure prints on one line, with its fix.
+    ///
+    /// Scenario: the failure of the tool `uv` is made with the message `the program was not found` and the fix `` install `uv` ``, and is printed.
+    ///
+    /// Expected behavior:
+    /// - the line is ``tool `uv` failed: The program was not found. — fix: Install `uv`.``.
     #[test]
     fn a_tool_failure_prints_on_one_line_with_its_fix() {
         assert_eq!(
@@ -236,12 +255,26 @@ mod tests {
         );
     }
 
+    /// An empty outcome is clean.
+    ///
+    /// Scenario: the exit is asked of an outcome that holds no finding and no failed tool.
+    ///
+    /// Expected behavior:
+    /// - the outcome's exit is the clean one;
+    /// - the code of the clean exit is 0.
     #[test]
     fn an_empty_outcome_is_clean() {
         assert_eq!(Outcome::default().exit(), Exit::Clean);
         assert_eq!(Exit::Clean.code(), 0);
     }
 
+    /// A finding exits 1.
+    ///
+    /// Scenario: the exit is asked of an outcome that holds one finding and no failed tool.
+    ///
+    /// Expected behavior:
+    /// - the outcome's exit is that of findings;
+    /// - the code of that exit is 1.
     #[test]
     fn a_finding_exits_one() {
         let outcome = Outcome::found(vec![finding("a.rs")]);
@@ -250,6 +283,13 @@ mod tests {
         assert_eq!(Exit::Findings.code(), 1);
     }
 
+    /// A failed tool alone exits 2.
+    ///
+    /// Scenario: the exit is asked of an outcome that holds one tool's failure and no finding.
+    ///
+    /// Expected behavior:
+    /// - the outcome's exit is that of a failed tool;
+    /// - the code of that exit is 2.
     #[test]
     fn a_failed_tool_alone_exits_two() {
         let outcome = Outcome::failed(failure());
@@ -258,6 +298,13 @@ mod tests {
         assert_eq!(Exit::ToolFailed.code(), 2);
     }
 
+    /// A finding outranks a failed tool.
+    ///
+    /// Scenario: an outcome that holds one tool's failure absorbs an outcome that holds one finding, and its exit is asked.
+    ///
+    /// Expected behavior:
+    /// - the outcome's exit is that of findings;
+    /// - the outcome holds both, 1 finding and 1 failure.
     #[test]
     fn a_finding_outranks_a_failed_tool() {
         let mut outcome = Outcome::failed(failure());
@@ -267,6 +314,12 @@ mod tests {
         assert_eq!((outcome.findings.len(), outcome.failures.len()), (1, 1));
     }
 
+    /// Settling sorts the findings by path, and drops repeats.
+    ///
+    /// Scenario: an outcome holds three findings that differ by their path alone, at `b.rs`, at `a.rs` and at `b.rs` again, and is settled.
+    ///
+    /// Expected behavior:
+    /// - the paths of the findings are `a.rs` and then `b.rs`, each once.
     #[test]
     fn settling_sorts_by_path_and_drops_repeats() {
         let mut outcome = Outcome::found(vec![finding("b.rs"), finding("a.rs"), finding("b.rs")]);
@@ -277,6 +330,15 @@ mod tests {
         assert_eq!(paths, ["a.rs", "b.rs"]);
     }
 
+    /// A sentence gains a capital and a full stop, and loses its line breaks.
+    ///
+    /// Scenario: four texts are made sentences: one that opens in lower case and ends with a colon, one of two lines, one that is a sentence already, and one of two spaces.
+    ///
+    /// Expected behavior:
+    /// - ``to inherit `lints`, add:`` gives ``To inherit `lints`, add.``, without its colon;
+    /// - `two` and `lines`, on a line each, give `Two lines.`;
+    /// - `Done.` gives `Done.`;
+    /// - the two spaces give the empty text.
     #[test]
     fn a_sentence_gains_a_capital_and_a_full_stop_and_loses_line_breaks() {
         assert_eq!(
@@ -288,6 +350,14 @@ mod tests {
         assert_eq!(sentence("  "), "");
     }
 
+    /// A path under the root is shown from the root.
+    ///
+    /// Scenario: three paths are shown against the root `/work/tree`: one under it, one that is already from the root, and one outside it.
+    ///
+    /// Expected behavior:
+    /// - `/work/tree/src/a.rs` is shown as `src/a.rs`;
+    /// - `src/a.rs` is shown as it is;
+    /// - `/elsewhere/a.rs` is shown as it is.
     #[test]
     fn a_path_under_the_root_is_shown_from_the_root() {
         let root = Path::new("/work/tree");

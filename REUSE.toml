@@ -16,17 +16,18 @@ precedence = "override"
 SPDX-FileCopyrightText = "The importa Authors"
 SPDX-License-Identifier = "MIT OR Apache-2.0"
 
-# grimp's tests, as `upstream/grimp/PIN.toml` pins them: the project's own
-# licence, and the copyright line of its `LICENSE`.
+# grimp's tests and its list of authors, as `upstream/grimp/PIN.toml` pins
+# them: the project's own licence, and the copyright line of its `LICENSE`.
 [[annotations]]
 path = ["upstream/grimp/AUTHORS.rst", "upstream/grimp/LICENSE", "upstream/grimp/tests/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "Copyright (c) 2018, David Seddon"
 SPDX-License-Identifier = "BSD-2-Clause"
 
-# import-linter's tests, as `upstream/import-linter/PIN.toml` pins them.
+# import-linter's tests and its list of authors, as
+# `upstream/import-linter/PIN.toml` pins them.
 [[annotations]]
-path = ["upstream/import-linter/LICENSE", "upstream/import-linter/tests/**"]
+path = ["upstream/import-linter/LICENSE", "upstream/import-linter/docs/authors.md", "upstream/import-linter/tests/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "Copyright (c) 2019, David Seddon"
 SPDX-License-Identifier = "BSD-2-Clause"

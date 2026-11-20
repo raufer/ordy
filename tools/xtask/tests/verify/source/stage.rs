@@ -5,27 +5,11 @@
 use xtask::finding::Exit;
 
 use crate::fake::{Fake, exits, heads, run, tool_lines};
+use crate::syntax::{read_at, test_at};
 
 /// Where the copy of a file is kept on the fake machine.
 fn copy(path: &str) -> String {
     format!("/r/target/xtask/source/{path}")
-}
-
-/// ast-grep's answer that it read a copy: the match of its language's rule
-/// `file`.
-fn read_at(path: &str, language: &str) -> String {
-    format!(
-        r#"{{"file":"{}","range":{{"byteOffset":{{"end":9,"start":0}},"start":{{"line":0}}}},"ruleId":"{language}-file"}}"#,
-        copy(path)
-    )
-}
-
-/// ast-grep's match of a test named `name` in a copy, at its line 3.
-fn test_at(path: &str, rule: &str, name: &str) -> String {
-    format!(
-        r#"{{"file":"{}","metaVariables":{{"single":{{"NAME":{{"text":"{name}"}}}}}},"range":{{"byteOffset":{{"end":30,"start":10}},"start":{{"line":2}}}},"ruleId":"{rule}"}}"#,
-        copy(path)
-    )
 }
 
 const LIB: &str = "tools/xtask/src/lib.rs";
@@ -53,10 +37,14 @@ fn machine(tracked: &str) -> Fake {
 /// - ast-grep is started once for the stage, with the copy of the Rust
 ///   file alone: the member's files are not read;
 /// - the test is one finding of `TEST-005` and one of `TEST-017`, at its
-///   line 3.
+///   line 11.
 #[test]
 fn the_stage_reads_the_rust_files_of_an_affected_crate_and_judges_each_test() {
-    let answer = [read_at(LIB, "rust"), test_at(LIB, "rust-test", "t")].join("\n");
+    let answer = [
+        read_at(&copy(LIB), "rust"),
+        test_at(&copy(LIB), "rust-test", "t", 1),
+    ]
+    .join("\n");
     let fake = machine("M\0tools/xtask/src/lib.rs\0")
         .answering("/r/target/xtask/source/sgconfig.yml", exits(0, &answer));
 
@@ -68,8 +56,8 @@ fn the_stage_reads_the_rust_files_of_an_affected_crate_and_judges_each_test() {
     assert_eq!(
         heads(&run.out),
         [
-            "[TEST-005] tools/xtask/src/lib.rs:3",
-            "[TEST-017] tools/xtask/src/lib.rs:3"
+            "[TEST-005] tools/xtask/src/lib.rs:11",
+            "[TEST-017] tools/xtask/src/lib.rs:11"
         ]
     );
 }
@@ -84,11 +72,15 @@ fn the_stage_reads_the_rust_files_of_an_affected_crate_and_judges_each_test() {
 /// Expected behavior:
 /// - ast-grep is started once for the stage, with the copy of the test
 ///   file alone: the member's other file and the Rust file are not read;
-/// - the test is one finding of each lint, at its line 3, and the fix of
+/// - the test is one finding of each lint, at its line 11, and the fix of
 ///   its doc gives the skeleton of a docstring.
 #[test]
 fn the_stage_reads_the_member_s_test_files_when_the_change_touches_the_member() {
-    let answer = [read_at(PY, "python"), test_at(PY, "python-def", "test_a")].join("\n");
+    let answer = [
+        read_at(&copy(PY), "python"),
+        test_at(&copy(PY), "python-def", "test_a", 1),
+    ]
+    .join("\n");
     let fake = machine("M\0python/src/importa/version.py\0")
         .answering("/r/target/xtask/source/sgconfig.yml", exits(0, &answer));
 
@@ -104,8 +96,8 @@ fn the_stage_reads_the_member_s_test_files_when_the_change_touches_the_member() 
     assert_eq!(
         ours,
         [
-            "[TEST-005] python/tests/test_a.py:3",
-            "[TEST-017] python/tests/test_a.py:3"
+            "[TEST-005] python/tests/test_a.py:11",
+            "[TEST-017] python/tests/test_a.py:11"
         ]
     );
     assert!(run.out.iter().any(

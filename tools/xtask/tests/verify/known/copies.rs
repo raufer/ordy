@@ -8,8 +8,9 @@ use xtask::finding::Exit;
 use xtask::syntax::scan::{LINE, batches};
 
 use super::NONE;
-use super::reader::{LISTS, SCANS, base, declared_at, head, machine, read_at, test_at};
+use super::reader::{LISTS, SCANS, base, declared_at, head, machine};
 use crate::fake::{Fake, exits, heads, run, tool_lines};
+use crate::syntax::{read_at, test_at};
 
 const FINDING: &str = "tools/xtask/src/finding.rs";
 
@@ -53,10 +54,10 @@ fn the_copy_is_respelt_and_a_skip_is_read_as_the_file_spells_it() {
     let was = "#[cfg(feature = \"ast-grep-ign0re\")]\n#[test]\nfn works() {}\n";
     let now = "#[cfg(feature = \"ast-grep-ignore\")]\n#[test]\nfn works() {}\n";
     let scan = [
-        read_at(&head(FINDING)),
-        read_at(&base(FINDING)),
-        test_at(&head(FINDING), "works", 1),
-        test_at(&base(FINDING), "works", 1),
+        read_at(&head(FINDING), "rust"),
+        read_at(&base(FINDING), "rust"),
+        test_at(&head(FINDING), "rust-test", "works", 1),
+        test_at(&base(FINDING), "rust-test", "works", 1),
         skip_at(&head(FINDING), 0, 35, 1),
         skip_at(&base(FINDING), 0, 35, 1),
     ];
@@ -93,12 +94,12 @@ fn the_file_that_a_path_names_is_read_as_the_file_spells_it() {
         "tools/xtask/src/ast-grep-ignore.rs",
     );
     let scan = [
-        read_at(&head(lib)),
-        read_at(&base(lib)),
+        read_at(&head(lib), "rust"),
+        read_at(&base(lib), "rust"),
         declared_at(&base(lib), "quiet"),
         path_at(&base(lib), 9, 29),
-        read_at(&base(quiet)),
-        test_at(&base(quiet), "hidden", 1),
+        read_at(&base(quiet), "rust"),
+        test_at(&base(quiet), "rust-test", "hidden", 1),
     ];
     let fake = machine("M\0tools/xtask/src/lib.rs\0", &[lib], &scan)
         .answering(
@@ -152,7 +153,7 @@ fn a_change_of_many_rust_files_is_given_to_ast_grep_in_batches_whose_answers_are
     let given: Vec<&str> = copies.iter().map(String::as_str).collect();
     let mut fake = machine(&format!("M\0{}\0", files.join("\0M\0")), &held, &[]);
     for batch in batches(&given, LINE) {
-        let answers: Vec<String> = batch.iter().map(|copy| read_at(copy)).collect();
+        let answers: Vec<String> = batch.iter().map(|copy| read_at(copy, "rust")).collect();
         let first = batch.first().copied().unwrap_or_default();
         fake = fake.answering(
             &format!("--json=stream -- {first} "),
@@ -190,11 +191,11 @@ fn a_change_of_many_rust_files_is_given_to_ast_grep_in_batches_whose_answers_are
 fn a_file_that_cannot_be_read_is_a_failure_beside_the_findings_of_the_rest() {
     let (a, b) = ("tools/xtask/src/a.rs", "tools/xtask/src/b.rs");
     let scan = [
-        read_at(&head(a)),
-        read_at(&base(a)),
-        test_at(&base(a), "works", 1),
-        read_at(&base(b)),
-        test_at(&base(b), "kept", 1),
+        read_at(&head(a), "rust"),
+        read_at(&base(a), "rust"),
+        test_at(&base(a), "rust-test", "works", 1),
+        read_at(&base(b), "rust"),
+        test_at(&base(b), "rust-test", "kept", 1),
     ];
     let tracked = "M\0tools/xtask/src/a.rs\0M\0tools/xtask/src/b.rs\0";
     let unread = Fake::clean()

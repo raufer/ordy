@@ -30,10 +30,20 @@ fn text(path: &str, text: &str) -> Text {
 }
 
 /// ast-grep's answer that it read a copy: the match of its language's rule
-/// `file`.
-fn read_at(copy: &str, language: &str) -> String {
+/// `file`. Every test that answers for ast-grep takes it from here.
+pub(crate) fn read_at(copy: &str, language: &str) -> String {
     format!(
-        r#"{{"file":"{copy}","range":{{"byteOffset":{{"end":9,"start":0}},"start":{{"line":0}}}},"ruleId":"{language}-file"}}"#
+        r#"{{"file":"{copy}","range":{{"byteOffset":{{"end":900,"start":0}},"start":{{"line":0}}}},"ruleId":"{language}-file"}}"#
+    )
+}
+
+/// ast-grep's match of a test named `name` in a copy, by the rule `rule`,
+/// at the place `slot`: the first place is line 1, the second line 11, and
+/// so on, each a hundred bytes after the one before.
+pub(crate) fn test_at(copy: &str, rule: &str, name: &str, slot: u64) -> String {
+    let (start, end, line) = (slot * 100 + 10, slot * 100 + 90, slot * 10);
+    format!(
+        r#"{{"file":"{copy}","metaVariables":{{"single":{{"NAME":{{"text":"{name}"}}}}}},"range":{{"byteOffset":{{"end":{end},"start":{start}}},"start":{{"line":{line}}}}},"ruleId":"{rule}"}}"#
     )
 }
 

@@ -6,8 +6,9 @@
 use super::NONE;
 use super::copies::{path_at, skip_on};
 use super::declared::{GONE, LINE, repository, told};
-use super::reader::{base, declared_at, head, read_at, test_at};
+use super::reader::{base, declared_at, head};
 use crate::fake::{exits, run, tool_lines};
+use crate::syntax::{read_at, test_at};
 
 /// ast-grep's answer that the `mod` line of [`declared_at`] stands
 /// somewhere other than in the file itself.
@@ -32,13 +33,13 @@ const LIB: &str = "tools/xtask/src/lib.rs";
 fn a_mod_line_moved_into_a_mod_with_a_body_is_taken_away() {
     let tests = "tools/xtask/src/tests.rs";
     let scan = [
-        read_at(&head(LIB)),
+        read_at(&head(LIB), "rust"),
         declared_at(&head(LIB), "tests"),
         deep_at(&head(LIB)),
-        read_at(&base(LIB)),
+        read_at(&base(LIB), "rust"),
         declared_at(&base(LIB), "tests"),
-        read_at(&base(tests)),
-        test_at(&base(tests), "one", 1),
+        read_at(&base(tests), "rust"),
+        test_at(&base(tests), "rust-test", "one", 1),
     ];
     let fake = repository(&format!("M\0{LIB}\0"), &[LIB], &[LIB], &[tests], &scan);
 
@@ -82,15 +83,15 @@ fn orphaned() -> String {
 #[test]
 fn a_nested_line_declares_nothing() {
     let scan = [
-        read_at(&base(A)),
+        read_at(&base(A), "rust"),
         declared_at(&base(A), "t"),
-        read_at(&head(LIB)),
+        read_at(&head(LIB), "rust"),
         declared_at(&head(LIB), "t"),
         deep_at(&head(LIB)),
         path_at(&head(LIB), 0, 8),
-        read_at(&base(LIB)),
-        read_at(&base(T)),
-        test_at(&base(T), "far", 2),
+        read_at(&base(LIB), "rust"),
+        read_at(&base(T), "rust"),
+        test_at(&base(T), "rust-test", "far", 2),
     ];
     let fake = repository(
         &format!("D\0{A}\0M\0{LIB}\0"),
@@ -123,19 +124,19 @@ fn a_nested_line_declares_nothing() {
 fn a_line_of_the_file_itself_is_held_to_the_base_s_line_of_the_file_itself() {
     let text = "#[cfg(any())]\n\"a/t.rs\"\n";
     let scan = [
-        read_at(&base(A)),
+        read_at(&base(A), "rust"),
         declared_at(&base(A), "t"),
-        read_at(&base(LIB)),
+        read_at(&base(LIB), "rust"),
         declared_at(&base(LIB), "t"),
         deep_at(&base(LIB)),
         path_at(&base(LIB), 14, 22),
         skip_on(&base(LIB), 0, 13, (20, 30)),
-        read_at(&head(LIB)),
+        read_at(&head(LIB), "rust"),
         declared_at(&head(LIB), "t"),
         path_at(&head(LIB), 14, 22),
         skip_on(&head(LIB), 0, 13, (20, 30)),
-        read_at(&base(T)),
-        test_at(&base(T), "far", 2),
+        read_at(&base(T), "rust"),
+        test_at(&base(T), "rust-test", "far", 2),
     ];
     let fake = repository(
         &format!("D\0{A}\0M\0{LIB}\0"),
@@ -168,13 +169,13 @@ fn a_line_of_the_file_itself_is_held_to_the_base_s_line_of_the_file_itself() {
 fn an_example_declares_nothing_whether_the_change_adds_it_or_the_base_holds_it() {
     let adopt = "tools/xtask/examples/adopt.rs";
     let mut scan = vec![
-        read_at(&base(GONE)),
+        read_at(&base(GONE), "rust"),
         declared_at(&base(GONE), "line"),
-        read_at(&head(adopt)),
+        read_at(&head(adopt), "rust"),
         declared_at(&head(adopt), "line"),
         path_at(&head(adopt), 0, 24),
-        read_at(&base(LINE)),
-        test_at(&base(LINE), "reads", 1),
+        read_at(&base(LINE), "rust"),
+        test_at(&base(LINE), "rust-test", "reads", 1),
     ];
     let text = "\"../src/o/tests/line.rs\"\n";
     let added = repository(
@@ -185,7 +186,7 @@ fn an_example_declares_nothing_whether_the_change_adds_it_or_the_base_holds_it()
         &scan,
     )
     .with_file(&format!("/r/{adopt}"), text);
-    scan.push(read_at(&base(adopt)));
+    scan.push(read_at(&base(adopt), "rust"));
     let held = repository(
         &format!("M\0{adopt}\0D\0{GONE}\0"),
         &[adopt, GONE],

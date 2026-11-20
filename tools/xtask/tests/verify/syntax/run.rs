@@ -150,8 +150,10 @@ fn the_rules_go_to_ast_grep_as_one_text_each_after_a_line_of_three_dashes() {
 /// the second, a match of a test alone; and a line that is no JSON.
 ///
 /// Expected behavior:
-/// - the first file has its two matches, in the order printed, the second
-///   with its line counted from 1, its name and its two places;
+/// - the first file has its two matches, in the order printed: the match
+///   of the file, from byte 0 to byte 90 on line 1, which names nothing;
+///   then the match of `rust-path`, from byte 0 to byte 19, with its line
+///   counted from 1, its name and its two places;
 /// - the second file, which no rule `file` matched, is not answered for.
 #[test]
 fn a_match_is_read_with_what_its_rule_names_and_a_file_is_answered_for_by_the_rule_file() {
@@ -165,6 +167,15 @@ fn a_match_is_read_with_what_its_rule_names_and_a_file_is_answered_for_by_the_ru
 
     let files = read(&printed);
 
+    let file = Match {
+        rule: "rust-file".to_owned(),
+        start: 0,
+        end: 90,
+        line: 1,
+        name: String::new(),
+        item: None,
+        value: None,
+    };
     let path = Match {
         rule: "rust-path".to_owned(),
         start: 0,
@@ -174,11 +185,34 @@ fn a_match_is_read_with_what_its_rule_names_and_a_file_is_answered_for_by_the_ru
         item: Some((20, 40)),
         value: Some((9, 18)),
     };
-    assert_eq!(files.keys().collect::<Vec<_>>(), ["a.rs"]);
     assert_eq!(
-        files.get("a.rs").and_then(|found| found.get(1)),
-        Some(&path)
+        files.get("a.rs").map(Vec::as_slice),
+        Some([file, path].as_slice())
     );
+    assert_eq!(files.keys().collect::<Vec<_>>(), ["a.rs"]);
+}
+
+/// A match answers to its fact, the rule's name without its language, and
+/// holds the places inside it.
+///
+/// Scenario: a match of the rule `rust-path`, from byte 0 to byte 19.
+///
+/// Expected behavior:
+/// - it is of the fact `path`, and neither of `rust-path` nor of `file`;
+/// - it holds its own two ends and a place between them, and not a place
+///   that ends past its end.
+#[test]
+fn a_match_answers_to_its_fact_and_holds_the_places_inside_it() {
+    let path = Match {
+        rule: "rust-path".to_owned(),
+        start: 0,
+        end: 19,
+        line: 5,
+        name: String::new(),
+        item: None,
+        value: None,
+    };
+
     assert!(path.is("path") && !path.is("rust-path") && !path.is("file"));
     assert!(path.holds(0, 19) && path.holds(3, 9) && !path.holds(3, 20));
 }

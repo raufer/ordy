@@ -384,12 +384,12 @@ fn a_copy_is_read_sixty_four_folders_deep_and_no_deeper() {
 
 /// The copies go to ast-grep in batches that each fit a command line.
 ///
-/// Scenario: a copy with 101 test files in a folder whose name holds a
-/// thousand letters, each with one test, and a ledger with a row for each.
-/// A copy's path holds 1,058 bytes and counts one more for the space after
-/// it, and a command line holds 100,000 bytes of paths at most: 94 copies
-/// fit one, and the 95th does not. ast-grep answers each run for the copies
-/// of that run alone.
+/// Scenario: a copy whose own test file is emptied, so that it is not read,
+/// with 101 test files in a folder whose name holds a thousand letters, each
+/// with one test, and a ledger with a row for each. A copy's path holds
+/// 1,058 bytes and counts one more for the space after it, and a command
+/// line holds 100,000 bytes of paths at most: 94 copies fit one, and the
+/// 95th does not. ast-grep answers each run for the copies of that run alone.
 ///
 /// Expected behavior:
 /// - the run is clean: no copy is left without its answer;

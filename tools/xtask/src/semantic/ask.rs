@@ -155,7 +155,9 @@ impl<'a> Asker<'a> {
             let mut ruled = Vec::new();
             let mut asks = Vec::new();
             for (at, put) in question.puts.iter().enumerate() {
-                let kept = (recall == Recall::Kept && !put.rule.sees_file)
+                // A rule that sees its unit's whole file is never kept, so
+                // none of its answers is here to recall.
+                let kept = (recall == Recall::Kept)
                     .then(|| {
                         self.kept
                             .recall(self.system, &self.key(question, put), &put.rule.id)

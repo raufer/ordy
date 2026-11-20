@@ -21,7 +21,7 @@ mod tests;
 
 pub use code::{Code, ExitClass};
 pub use describe::{Description, Effect, Leaf, Tree, TreeEntry, TreeOption};
-pub use line::{FORMAT_VERSION, NextAction, Outcome, Output, PROGRAM};
+pub use line::{DEPTH, FORMAT_VERSION, NextAction, Outcome, Output, PROGRAM};
 pub use read::ReadError;
 pub use reason::Reason;
 pub use refusal::Refusal;

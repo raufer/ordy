@@ -54,7 +54,7 @@ A text is never empty. A line whose `ok` is `true` carries `result` and neither 
 
 ## 3. The format's version, and a reader's two duties
 
-1. Every line carries `format_version`, a whole number. It is `1`. The committed schema of the line carries the same number in its file name: `crates/formats/schemas/output.v1.json`.
+1. Every line carries `format_version`, a whole number. It is `1`. The committed schema of the line carries the same number in its file name: `crates/formats/schemas/output.v1.json`. A reader compares it as a number, so a line that writes it `1.0` is of version 1, and one that gives the text `"1"` is not.
 2. **A reader ignores a field that it does not know.** A later release may add a field to the line, to `error`, to a next action, to a result or to a description, and adding one never raises the number.
 3. **A reader refuses a line whose `format_version` it does not know,** and reads nothing else of it. The number is raised only for a change that a reader of the older one would misread: a field removed, renamed or given another type or another meaning.
 4. The set of reasons may grow. A reader that meets a reason it does not know still has the `code`, the `fix` and the exit class. The six codes and the seven exit classes are closed.
@@ -164,6 +164,7 @@ A leaf, under `leaf`:
 3. A text that the caller gave is carried no longer than its first 128 characters, and a text that was cut is followed by `…`. This holds in `command`, in `args` and in `details`. A name longer than 128 characters is the path of no leaf.
 4. A refusal's line holds at most 4,096 bytes.
 5. No next action carries a word of the caller's.
+6. No line nests objects and lists deeper than 64 levels, the line's own object counted, and a reader may refuse a deeper one.
 
 ## 9. What is not promised
 

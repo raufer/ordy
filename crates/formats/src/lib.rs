@@ -30,7 +30,8 @@
 mod output;
 
 pub use output::{
-    Code, DESCRIPTION_SCHEMA, Description, Effect, ExitClass, FORMAT_VERSION, Generated, Leaf,
-    NextAction, OUTPUT_SCHEMA, Outcome, Output, PROGRAM, REGISTRY, ReadError, Reason, Refusal,
-    Tree, TreeEntry, TreeOption, description_schema, generated, output_schema, plain, registry,
+    Code, DEPTH, DESCRIPTION_SCHEMA, Description, Effect, ExitClass, FORMAT_VERSION, Generated,
+    Leaf, NextAction, OUTPUT_SCHEMA, Outcome, Output, PROGRAM, REGISTRY, ReadError, Reason,
+    Refusal, Tree, TreeEntry, TreeOption, description_schema, generated, output_schema, plain,
+    registry,
 };

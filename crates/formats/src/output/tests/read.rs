@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The line as read: a reader's two duties, and what it refuses.
 
-use crate::{Code, ExitClass, Outcome, Output, ReadError, Reason};
+use crate::{Code, DEPTH, ExitClass, Outcome, Output, ReadError, Reason};
 
 /// A refusal's line, as version 1 writes it.
 const REFUSAL: &str = r#"{"format_version":1,"ok":false,"command":"importa nope","error":{"code":"usage","reason":"unknown_command","message":"No command of the tree has this path.","details":{"command":"nope"}},"fix":"Call a command of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"importa describe","description":"List every leaf."}]}"#;
@@ -25,10 +25,10 @@ fn a_reader_ignores_a_field_that_it_does_not_know() {
 
 /// A reader refuses a line whose `format_version` it does not know, before it reads anything else.
 ///
-/// Scenario: lines that are valid but for their version are read: version 2, version 0, the text `"1"`, and no version at all; the version-2 line also has a `command` of the wrong type.
+/// Scenario: lines that are valid but for their version are read: version 2, version 0, the text `"1"`, version 1.5, and no version at all; the version-2 line also has a `command` of the wrong type.
 ///
 /// Expected behavior:
-/// - each is refused as an unknown version that names what the line gave, `2`, `0`, `"1"` and `nothing`;
+/// - each is refused as an unknown version that names what the line gave, `2`, `0`, `"1"`, `1.5` and `nothing`;
 /// - the wrong `command` of the version-2 line is not what is reported;
 /// - the refusal says what happened and what to do.
 #[test]
@@ -48,6 +48,10 @@ fn a_reader_refuses_a_format_version_that_it_does_not_know() {
         unknown("\"1\"")
     );
     assert_eq!(
+        Output::read(&REFUSAL.replacen(r#""format_version":1"#, r#""format_version":1.5"#, 1)),
+        unknown("1.5")
+    );
+    assert_eq!(
         Output::read(&REFUSAL.replacen(r#""format_version":1,"#, "", 1)),
         unknown("nothing")
     );
@@ -55,6 +59,91 @@ fn a_reader_refuses_a_format_version_that_it_does_not_know() {
         ReadError::UnknownVersion("2".to_owned()).to_string(),
         "The line states `format_version` 2, and this reader reads version 1. Read the line with a reader of its own version."
     );
+}
+
+/// A reader compares the version as a number, however the line writes it.
+///
+/// Scenario: a refusal's line is read with its version written `1`, `1.0` and `1e0`.
+///
+/// Expected behavior:
+/// - the three are read, and give the same output;
+/// - written back, each says `"format_version":1`.
+#[test]
+fn a_reader_compares_the_version_as_a_number_however_the_line_writes_it() {
+    let written = Output::read(REFUSAL).unwrap();
+
+    for spelt in ["1.0", "1e0"] {
+        let line = REFUSAL.replacen(
+            r#""format_version":1"#,
+            &format!(r#""format_version":{spelt}"#),
+            1,
+        );
+        assert_ne!(line, REFUSAL);
+
+        let read = Output::read(&line).unwrap();
+
+        assert_eq!(read, written, "{spelt}");
+        assert_eq!(read.line(), REFUSAL);
+    }
+}
+
+/// Returns a result's line whose `result` is `lists` lists, one inside the other, around a number.
+fn nested(lists: usize) -> String {
+    format!(
+        r#"{{"format_version":1,"ok":true,"command":"importa describe","args":{{}},"result":{}0{},"next_actions":[]}}"#,
+        "[".repeat(lists),
+        "]".repeat(lists)
+    )
+}
+
+/// A reader reads a line that nests 64 levels, and refuses one that nests 65.
+///
+/// Scenario: a result's line is read whose `result` is 63 lists one inside the other, so that with the line's own object it nests 64 levels; then one of 64 lists, which nests 65; then one of 200.
+///
+/// Expected behavior:
+/// - the bound is 64;
+/// - the line of 64 levels is read, and says that it nests 64;
+/// - the line of 65 levels is refused as too deep, and so is the line of 201, which is not answered as text that is no JSON;
+/// - the refusal names the bound and says what to give.
+#[test]
+fn a_reader_reads_a_line_that_nests_64_levels_and_refuses_one_that_nests_65() {
+    assert_eq!(DEPTH, 64);
+
+    assert_eq!(Output::read(&nested(63)).unwrap().depth(), 64);
+    assert_eq!(Output::read(&nested(64)), Err(ReadError::TooDeep));
+    assert_eq!(Output::read(&nested(200)), Err(ReadError::TooDeep));
+    assert_eq!(
+        ReadError::TooDeep.to_string(),
+        "The line nests objects and lists deeper than 64 levels, and no line of version 1 does. Give the reader one line that `importa` printed."
+    );
+}
+
+/// A brace or a bracket inside a text is not a level.
+///
+/// Scenario: a refusal's line is read whose `command` holds a hundred opening brackets and braces after an escaped quotation mark, and whose message ends with a backslash.
+///
+/// Expected behavior:
+/// - the line is read, and its `command` is the text as given;
+/// - the line nests three levels: its own object, `error` and `details`.
+#[test]
+fn a_brace_or_a_bracket_inside_a_text_is_not_a_level() {
+    let opened = "[{".repeat(50);
+    let line = REFUSAL
+        .replacen(
+            r#""command":"importa nope""#,
+            &format!(r#""command":"importa \"{opened}""#),
+            1,
+        )
+        .replacen(
+            "No command of the tree has this path.",
+            r"A path ends with \\",
+            1,
+        );
+
+    let read = Output::read(&line).unwrap();
+
+    assert_eq!(read.command(), format!("importa \"{opened}"));
+    assert_eq!(read.depth(), 3);
 }
 
 /// A reader keeps a reason that it does not know, and still has the code, the fix and the exit class.

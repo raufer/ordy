@@ -12,6 +12,9 @@ use crate::{ExitClass, Refusal};
 /// field never raises it; a change that an older reader would misread does.
 pub const FORMAT_VERSION: u32 = 1;
 
+/// How deep a line nests objects and lists at most, the line's own object counted; a reader may refuse a deeper one.
+pub const DEPTH: usize = 64;
+
 /// The program's name, which opens the `command` of every line and of every next action.
 pub const PROGRAM: &str = "importa";
 
@@ -164,9 +167,41 @@ impl Output {
         Value::Object(fields)
     }
 
+    /// Returns how deep the line nests objects and lists, the line's own object counted.
+    ///
+    /// A line that the program prints nests no deeper than [`DEPTH`], which
+    /// the census holds for every leaf; nothing here stops a result made
+    /// deeper than that.
+    #[must_use]
+    pub fn depth(&self) -> usize {
+        nesting(&self.value())
+    }
+
     /// Returns the output as its one line, with no line feed: no space between tokens, and no character raw that could end a line for some reader or steer a terminal.
     #[must_use]
     pub fn line(&self) -> String {
         shield(&self.value().to_string())
     }
+}
+
+/// Returns how deep `value` nests objects and lists: none for a value that is neither.
+///
+/// It walks with a list of its own, so that no depth stops it.
+fn nesting(value: &Value) -> usize {
+    let mut deepest = 0;
+    let mut waiting = vec![(value, 1)];
+    while let Some((value, level)) = waiting.pop() {
+        match value {
+            Value::Array(items) => {
+                deepest = deepest.max(level);
+                waiting.extend(items.iter().map(|item| (item, level + 1)));
+            }
+            Value::Object(fields) => {
+                deepest = deepest.max(level);
+                waiting.extend(fields.values().map(|field| (field, level + 1)));
+            }
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+        }
+    }
+    deepest
 }

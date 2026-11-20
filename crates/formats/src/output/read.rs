@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The reader of a line: it ignores a field that it does not know, and refuses a version that it does not know.
+//! The reader of a line: it ignores a field that it does not know, and refuses a version that it does not know and a line deeper than the format goes.
 
 use std::fmt;
 
 use serde_json::{Map, Value};
 
-use crate::{Code, FORMAT_VERSION, NextAction, Outcome, Output, Refusal};
+use crate::{Code, DEPTH, FORMAT_VERSION, NextAction, Outcome, Output, Refusal};
 
 /// Why a line was not read as an output.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -14,6 +14,8 @@ pub enum ReadError {
     NotJson(String),
     /// The line is JSON and not an object.
     NotAnObject,
+    /// The line nests objects and lists deeper than [`DEPTH`] levels.
+    TooDeep,
     /// The line's `format_version` is not the one this reader reads; it holds what the line gave, as JSON, or `nothing`.
     UnknownVersion(String),
     /// A field is missing, or is not of the type that the format gives it.
@@ -36,6 +38,10 @@ impl fmt::Display for ReadError {
                 formatter,
                 "The line is JSON and not an object. Give the reader one line that `importa` printed."
             ),
+            Self::TooDeep => write!(
+                formatter,
+                "The line nests objects and lists deeper than {DEPTH} levels, and no line of version {FORMAT_VERSION} does. Give the reader one line that `importa` printed."
+            ),
             Self::UnknownVersion(found) => write!(
                 formatter,
                 "The line states `format_version` {found}, and this reader reads version {FORMAT_VERSION}. Read the line with a reader of its own version."
@@ -53,6 +59,41 @@ impl std::error::Error for ReadError {}
 /// Returns the refusal of the field at `field`, where the reader expected `expected`.
 const fn refuse(field: &'static str, expected: &'static str) -> ReadError {
     ReadError::Field { field, expected }
+}
+
+/// Returns how deep `line`, read as JSON text, nests objects and lists: the most braces and brackets that stand open at once outside a string.
+fn levels(line: &str) -> usize {
+    let (mut open, mut deepest) = (0_usize, 0_usize);
+    let (mut in_text, mut escaped) = (false, false);
+    for byte in line.bytes() {
+        if in_text {
+            match byte {
+                _ if escaped => escaped = false,
+                b'\\' => escaped = true,
+                b'"' => in_text = false,
+                _ => {}
+            }
+        } else {
+            match byte {
+                b'"' => in_text = true,
+                b'{' | b'[' => {
+                    open += 1;
+                    deepest = deepest.max(open);
+                }
+                b'}' | b']' => open = open.saturating_sub(1),
+                _ => {}
+            }
+        }
+    }
+    deepest
+}
+
+/// Returns whether `version`, the line's `format_version`, is the number [`FORMAT_VERSION`], however the line writes that number.
+fn known(version: Option<&Value>) -> bool {
+    let read = f64::from(FORMAT_VERSION).to_bits();
+    version
+        .and_then(Value::as_f64)
+        .is_some_and(|given| given.to_bits() == read)
 }
 
 /// Returns the text at `key` of `fields`, which is never empty.
@@ -113,20 +154,26 @@ impl Output {
     ///
     /// The reader does a reader's two duties: it ignores every field that it
     /// does not know, and it refuses a line whose `format_version` is not
-    /// [`FORMAT_VERSION`] before it reads anything else. A reason that this
+    /// [`FORMAT_VERSION`] before it reads any other field. The version is
+    /// compared as a number, so `1.0` is version 1, and the text `"1"` is
+    /// not. A line that nests deeper than [`DEPTH`] is refused first of all,
+    /// since such a line may be too deep to read at all. A reason that this
     /// version does not know is kept by its name.
     ///
     /// # Errors
     ///
     /// A [`ReadError`] that says what the line is and what to give instead.
     pub fn read(line: &str) -> Result<Self, ReadError> {
+        if levels(line) > DEPTH {
+            return Err(ReadError::TooDeep);
+        }
         let value: Value =
             serde_json::from_str(line).map_err(|said| ReadError::NotJson(said.to_string()))?;
         let Value::Object(fields) = value else {
             return Err(ReadError::NotAnObject);
         };
         let version = fields.get("format_version");
-        if version.and_then(Value::as_u64) != Some(u64::from(FORMAT_VERSION)) {
+        if !known(version) {
             let found = version.map_or_else(|| "nothing".to_owned(), Value::to_string);
             return Err(ReadError::UnknownVersion(found));
         }

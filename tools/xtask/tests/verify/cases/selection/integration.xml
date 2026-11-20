@@ -1,15 +1,15 @@
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
-<!-- What nextest wrote as its report when `verify` ran every test of the crate `graph` on the same stand-in workspace, after `edges.contains(&(from, to))` became `edges.contains(&(to, from))` in `reach`, in `crates/contexts/engine/domain/graph/src/walk/reach.rs`, which `tests/reach.rs` alone tests: cut the same way. Asked for `test(/^walk::reach::/)` alone, nextest ran 0 tests and exited 0. -->
+<!-- What nextest wrote as its report when `verify` ran every test of the crate `importa-graph` on the same stand-in workspace, after `edges.contains(&(from, to))` became `edges.contains(&(to, from))` in `reach`, in `crates/contexts/engine/domain/graph/src/walk/reach.rs`, which `tests/reach.rs` alone tests: cut the same way. Asked for `test(/^walk::reach::/)` alone, nextest ran 0 tests and exited 0. -->
 <testsuites name="nextest-run">
-    <testsuite name="graph::reach">
-        <testcase name="the_weight_is_the_total_of_the_ends" classname="graph::reach"/>
-        <testcase name="an_edge_leads_from_its_start_to_its_end" classname="graph::reach">
-            <failure message="thread &apos;an_edge_leads_from_its_start_to_its_end&apos; (52292630) panicked at crates/contexts/engine/domain/graph/tests/reach.rs:8:5" type="test failure with exit code 101">thread &apos;an_edge_leads_from_its_start_to_its_end&apos; (52292630) panicked at crates/contexts/engine/domain/graph/tests/reach.rs:8:5:
+    <testsuite name="importa-graph">
+        <testcase name="walk::tests::the_degree_counts_the_edges_that_leave" classname="importa-graph"/>
+    </testsuite>
+    <testsuite name="importa-graph::reach">
+        <testcase name="the_weight_is_the_total_of_the_ends" classname="importa-graph::reach"/>
+        <testcase name="an_edge_leads_from_its_start_to_its_end" classname="importa-graph::reach">
+            <failure message="thread &apos;an_edge_leads_from_its_start_to_its_end&apos; (56486879) panicked at crates/contexts/engine/domain/graph/tests/reach.rs:8:5" type="test failure with exit code 101">thread &apos;an_edge_leads_from_its_start_to_its_end&apos; (56486879) panicked at crates/contexts/engine/domain/graph/tests/reach.rs:8:5:
 assertion failed: reach(&amp;[(1, 2)], 1, 2)
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</failure>
         </testcase>
-    </testsuite>
-    <testsuite name="graph">
-        <testcase name="walk::tests::the_degree_counts_the_edges_that_leave" classname="graph"/>
     </testsuite>
 </testsuites>

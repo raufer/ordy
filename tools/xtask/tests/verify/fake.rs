@@ -31,6 +31,11 @@ pub(crate) struct Fake {
     pub(crate) files: Vec<(PathBuf, String)>,
     ran: Mutex<Vec<String>>,
     clock: Instant,
+    /// The environment the tool was started with.
+    vars: Vec<(String, String)>,
+    /// Every program it was asked to start, whole.
+    started: Mutex<Vec<Invocation>>,
+    /// The folders under which nothing can be written.
     unwritable: Vec<PathBuf>,
 }
 
@@ -108,6 +113,8 @@ impl Fake {
             .collect(),
             ran: Mutex::new(Vec::new()),
             clock: fixed_instant(),
+            vars: Vec::new(),
+            started: Mutex::new(Vec::new()),
             unwritable: Vec::new(),
         }
     }
@@ -159,6 +166,37 @@ impl Fake {
             },
         )
     }
+
+    /// The same machine, with `name` set to `value` in the environment the
+    /// tool is started with.
+    pub(crate) fn with_var(mut self, name: &str, value: &str) -> Self {
+        self.vars.push((name.to_owned(), value.to_owned()));
+        self
+    }
+
+    /// What each program whose command line holds `key` found `name` set to,
+    /// in the order they were started: what its invocation set, else nothing
+    /// when its invocation took the variable away, else what the tool's own
+    /// environment holds. A program is matched on its command line alone.
+    pub(crate) fn found(&self, key: &str, name: &str) -> Vec<Option<String>> {
+        self.started.lock().map_or_else(
+            |_| Vec::new(),
+            |started| {
+                started
+                    .iter()
+                    .filter(|invocation| invocation.shown().contains(key))
+                    .map(|invocation| {
+                        let set = invocation.env.iter().rev().find(|(set, _)| set == name);
+                        match set {
+                            Some((_, value)) => Some(value.clone()),
+                            None if invocation.unset.iter().any(|unset| unset == name) => None,
+                            None => self.var(name),
+                        }
+                    })
+                    .collect()
+            },
+        )
+    }
 }
 
 impl System for Fake {
@@ -166,6 +204,9 @@ impl System for Fake {
         let line = invocation.shown();
         if let Ok(mut ran) = self.ran.lock() {
             ran.push(line.clone());
+        }
+        if let Ok(mut started) = self.started.lock() {
+            started.push(invocation.clone());
         }
         let answer = self
             .answers
@@ -219,8 +260,12 @@ impl System for Fake {
         entries
     }
 
-    fn var(&self, _name: &str) -> Option<String> {
-        None
+    fn var(&self, name: &str) -> Option<String> {
+        self.vars
+            .iter()
+            .rev()
+            .find(|(var, _)| var == name)
+            .map(|(_, value)| value.clone())
     }
 
     fn now(&self) -> Instant {

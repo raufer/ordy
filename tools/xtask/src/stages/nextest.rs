@@ -12,6 +12,7 @@ use crate::affected;
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure, relative};
 use crate::junit::Failed;
+use crate::rewrite;
 use crate::stage::{Decision, Kind, Stage};
 use crate::stages::cargo_messages::{Levels, compiler_findings, place};
 use crate::stages::{Tool, cargo, rust_decision};
@@ -56,7 +57,7 @@ impl Stage for Nextest {
             affected::Scope::Crates(_) => selection.extend(["--no-tests", "warn"]),
             affected::Scope::Nothing | affected::Scope::Workspace => {}
         }
-        let invocation = invocation(context, &store, PROFILE, &selection);
+        let invocation = rewrite::without(invocation(context, &store, PROFILE, &selection));
         let output = match tool.launch(system, &invocation) {
             Ok(output) => output,
             Err(failed) => return failed,

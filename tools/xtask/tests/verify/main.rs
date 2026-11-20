@@ -50,6 +50,13 @@
 //! - a lint of the tracked files (`TREE-001`, `TREE-002`): a branch of a
 //!   scratch repository, recorded under `cases/rules/` beside a control,
 //!   and replayed in `rules/tracked.rs`.
+//! - a lint on the hubs (`GUIDE-001` to `GUIDE-003`, `GUIDE-009`): a stand-in
+//!   workspace with its hubs and one plant, recorded under `cases/guides/`,
+//!   and its finding in `guides/`; what the stage does around its judgments, in
+//!   `guides/stage.rs`, and what it reads of the tree, in `guides/tree.rs`.
+//!   Every recorded stand-in workspace of this binary holds its hubs too, as
+//!   `cargo xtask gen` wrote them there; the hubs of the fake tree are `HUBS`
+//!   of `fake.rs`, written by hand in a hub's form.
 
 mod changes;
 mod ci;
@@ -57,6 +64,7 @@ mod contract;
 mod dependencies;
 mod fake;
 mod r#gen;
+mod guides;
 mod known;
 mod lints;
 mod map;

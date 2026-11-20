@@ -1,14 +1,14 @@
-The stages that judge the Python member, `python/`: its format, its lints, its types, its boundaries and its tests.
+The Python member, `python/`: the five stages that judge it, and what they share.
 
 ## Rules
 
-- **Each tool starts through `uv run --locked`, in the member's folder,** so that the member's lock file is the tool's pin; uv's environment and each tool's own files are kept under the target directory, so that a run writes nothing into the tree. Held by `python.rs` of `tests/verify/`.
-- **Each tool is given the member's `pyproject.toml` as its one configuration,** so that no file beside it changes a verdict; such a file is a finding of its tool, one row of `OTHERS` in `mod.rs`. Held by `python/pinned.rs` of `tests/verify/`.
-- **A stage starts its tool without each variable that would choose what runs:** pytest without `PYTEST_ADDOPTS`, `PYTEST_PLUGINS` and the variables of `src/rewrite.rs`, pyright without the four of `UNSET` in `types.rs`, so that the caller's shell hides no test and moves no version. Held by `python/hidden.rs` and `python/pinned.rs`.
+- **Each tool starts through `uv run --locked`, in the member's folder,** so that the member's lock file is the tool's pin; uv's environment and each tool's own files are kept under the target directory, so that a run writes nothing into the tree. Held by `../../../tests/verify/python.rs`.
+- **Each tool is given the member's `pyproject.toml` as its one configuration,** so that no file beside it changes a verdict; such a file is a finding of its tool, one row of `OTHERS` in `mod.rs`. Held by `../../../tests/verify/python/pinned.rs`.
+- **A stage starts its tool without each variable that would choose what runs:** pytest without `PYTEST_ADDOPTS`, `PYTEST_PLUGINS` and the variables of `src/rewrite.rs`, pyright without the four of `UNSET` in `types.rs`, so that the caller's shell hides no test and moves no version. Held by `../../../tests/verify/python/hidden.rs` and `../../../tests/verify/python/pinned.rs`.
 - **A change's tests are the mirrors of the source files it touches and the test files it touches; any other file of the member runs every test,** so that a narrow run is never narrower than the change. `selection.rs` states it. Held by the tests of `tests/suite.rs`.
-- **Each test file that a run was asked for is owed a case of the run's report, and no test is skipped, deselected or expected to fail,** so that a test kept out never passes for one that ran. Not judged: one test that a hook drops from a file whose other tests ran. Held by `python/hidden.rs`.
-- **A tool that ends with a failure and reports nothing has failed, and so has a passing run of pytest that prints no count or writes no report,** so that what cannot be read never passes. Held by `python/hidden.rs` and `python/pinned.rs`.
-- **A stage of the member enters with a change that real runs judged,** recorded under `tests/verify/cases/python/` with each tool's command, and a replay must start each command as recorded.
+- **Each test file that a run was asked for is owed a case of the run's report, and no test is skipped, deselected or expected to fail,** so that a test kept out never passes for one that ran. Not judged: one test that a hook drops from a file whose other tests ran. Held by `../../../tests/verify/python/hidden.rs`.
+- **A tool that ends with a failure and reports nothing has failed, and so has a passing run of pytest that prints no count or writes no report,** so that what cannot be read never passes. Held by `../../../tests/verify/python/hidden.rs` and `../../../tests/verify/python/pinned.rs`.
+- **A stage of the member enters with a change that real runs judged,** recorded under `../../../tests/verify/cases/python/` with each tool's command, and a replay must start each command as recorded.
 
 ## Commands
 

@@ -8,6 +8,7 @@ from importlib import resources
 
 import pytest
 
+import importa
 from importa.native import agree, built
 
 
@@ -88,3 +89,26 @@ def test_the_stub_declares_exactly_the_names_that_the_extension_module_has() -> 
 
     assert typed == {"version"}
     assert loaded == {"version"}
+
+
+def test_the_package_refuses_to_load_beside_an_extension_module_of_another_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The package refuses to load beside an extension module built from another version.
+
+    Scenario: the extension module that the package loaded is made to state
+    `9.9.9`, and the package is loaded again.
+
+    Expected behavior:
+    - loading it raises `ImportError`, whose message names both versions and
+      says what to do.
+    """
+    module = importlib.import_module("importa._native")
+    monkeypatch.setattr(module, "version", lambda: "9.9.9")
+    message = (
+        "The extension module was built from version `9.9.9`, and the package is "
+        "version `0.1.0`. Install the two from one build."
+    )
+
+    with pytest.raises(ImportError, match=f"^{re.escape(message)}$"):
+        importlib.reload(importa)

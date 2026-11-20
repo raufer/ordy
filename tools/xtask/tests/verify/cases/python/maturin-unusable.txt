@@ -17,14 +17,14 @@ tool `maturin` failed: `uvx` ended with code 1 and reported no finding. It print
 === uv run --locked pyright --project pyproject.toml --outputjson: exit 0
 {
     "version": "1.1.414",
-    "time": "1795212432003",
+    "time": "1795213360388",
     "generalDiagnostics": [],
     "summary": {
         "filesAnalyzed": 6,
         "errorCount": 0,
         "warningCount": 0,
         "informationCount": 0,
-        "timeInSec": 0.27
+        "timeInSec": 0.251
     }
 }
 

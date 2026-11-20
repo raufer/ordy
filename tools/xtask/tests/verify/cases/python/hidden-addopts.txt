@@ -3,7 +3,7 @@
 # a second test file, tests/test_other.py, holds one test that passes; and `verify`
 # ran with PYTEST_ADDOPTS=--ignore=tests/test_version.py in its environment. By
 # hand, with that variable, `uv run pytest -q` said:
-# 6 passed in 0.01s exit 0 
+# 7 passed in 0.02s exit 0 
 # Recorded from real runs, the clone's folder written /r, cargo's target directory /r/target and uv's cache /uv-cache.
 === changed
 M\0python/src/importa/version.py\0
@@ -20,14 +20,14 @@ python/tests/test_other.py\0
 === uv run --locked pyright --project pyproject.toml --outputjson: exit 0
 {
     "version": "1.1.414",
-    "time": "1795212418432",
+    "time": "1795213344570",
     "generalDiagnostics": [],
     "summary": {
         "filesAnalyzed": 7,
         "errorCount": 0,
         "warningCount": 0,
         "informationCount": 0,
-        "timeInSec": 0.227
+        "timeInSec": 0.286
     }
 }
 
@@ -58,7 +58,7 @@ Python 3.15.2
 === uv pip install --no-deps --no-index --reinstall --target /r/target/xtask/site/python /r/target/xtask/wheels/python/importa_api-0.1.0-cp311-abi3-macosx_11_0_arm64.whl: exit 0
 === stderr
 Using CPython 3.15.2 interpreter at: /r/target/xtask/venv/python/bin/python
-Resolved 1 package in 1ms
+Resolved 1 package in 0.55ms
 Prepared 1 package in 4ms
 Uninstalled 1 package in 1ms
 Installed 1 package in 1ms
@@ -89,9 +89,9 @@ tests/test_version.py:40: AssertionError
 (33 durations < 2s hidden.)
 =========================== short test summary info ============================
 FAILED tests/test_version.py::test_a_version_gives_its_three_numbers - assert...
-1 failed, 10 passed in 0.16s
+1 failed, 10 passed in 0.18s
 === report
-<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="11" time="0.162"><testcase classname="tests.test_other" name="test_a_text_is_as_long_as_its_letters" file="tests/test_other.py" line="4" time="0.000" /><testcase classname="tests.test_version" name="test_the_package_states_the_workspace_s_version" file="tests/test_version.py" line="13" time="0.000" /><testcase classname="tests.test_version" name="test_a_version_gives_its_three_numbers" file="tests/test_version.py" line="30" time="0.000"><failure message="assert (12, 0, 346) == (12, 0, 345)&#10;  &#10;  At index 2 diff: 346 != 345&#10;  Use -v to get more diff">def test_a_version_gives_its_three_numbers() -&gt; None:
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="11" time="0.184"><testcase classname="tests.test_other" name="test_a_text_is_as_long_as_its_letters" file="tests/test_other.py" line="4" time="0.000" /><testcase classname="tests.test_version" name="test_the_package_states_the_workspace_s_version" file="tests/test_version.py" line="13" time="0.000" /><testcase classname="tests.test_version" name="test_a_version_gives_its_three_numbers" file="tests/test_version.py" line="30" time="0.000"><failure message="assert (12, 0, 346) == (12, 0, 345)&#10;  &#10;  At index 2 diff: 346 != 345&#10;  Use -v to get more diff">def test_a_version_gives_its_three_numbers() -&gt; None:
         """A version gives its major, minor and patch numbers.
     
         Scenario: the numbers are asked of `12.0.345`, and of no version at all.

@@ -47,7 +47,9 @@ pub(crate) struct Fake {
     lock: Lock,
     /// Each folder that is a link, or a second spelling, with where it
     /// leads; none when the machine cannot follow a path.
-    links: Option<Vec<(PathBuf, PathBuf)>>,
+    leads: Option<Vec<(PathBuf, PathBuf)>>,
+    /// The paths that are symbolic links.
+    links: Vec<PathBuf>,
 }
 
 /// What the fake machine answers to a lock that the tool asks for.
@@ -106,6 +108,34 @@ pub(crate) const PYTEST_REPORT: (&str, &str) = (
     r#"<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1"><testcase classname="tests.test_one" name="test_one" file="tests/test_one.py" line="3" /></testsuite></testsuites>"#,
 );
 
+/// The hubs of the fake tree, each in the form that the lints on hubs hold:
+/// the root, the members `crates`, `tools` and `upstream` that the tree
+/// holds, and the tool, with the first doc line of the tool, which its hub
+/// and the map above it take.
+pub(crate) const HUBS: [(&str, &str); 6] = [
+    (
+        "/r/AGENTS.md",
+        "The fake tree.\n\n## Map\n\n<!-- begin generated map -->\n- [`crates/`](crates/AGENTS.md): the workspace.\n- [`tools/`](tools/AGENTS.md): the tools.\n- [`upstream/`](upstream/AGENTS.md): the upstream tests.\n<!-- end generated map -->\n",
+    ),
+    (
+        "/r/upstream/AGENTS.md",
+        "The upstream tests.\n\n## Language\n\nOwns: no word.\n",
+    ),
+    (
+        "/r/crates/AGENTS.md",
+        "The workspace.\n\n## Language\n\nOwns: no word.\n",
+    ),
+    (
+        "/r/tools/AGENTS.md",
+        "The tools.\n\n## Map\n\n<!-- begin generated map -->\n- [`xtask/`](xtask/AGENTS.md): the tool.\n<!-- end generated map -->\n",
+    ),
+    (
+        "/r/tools/xtask/AGENTS.md",
+        "The tool.\n\n## Language\n\nOwns: no word.\n",
+    ),
+    ("/r/tools/xtask/src/lib.rs", "//! The tool.\n"),
+];
+
 /// The instant at which the fake's clock stands still. `Instant` has no other
 /// constructor, and the value is never compared with the real time.
 #[expect(
@@ -156,6 +186,10 @@ impl Fake {
                 (PathBuf::from(LEDGER.0), LEDGER.1.to_owned()),
             ]
             .into_iter()
+            .chain(
+                HUBS.iter()
+                    .map(|(path, text)| (PathBuf::from(path), (*text).to_owned())),
+            )
             .collect(),
             ran: Mutex::new(Vec::new()),
             clock: fixed_instant(),
@@ -166,7 +200,8 @@ impl Fake {
             removed: Mutex::new(Vec::new()),
             input: None,
             lock: Lock::Free,
-            links: Some(Vec::new()),
+            leads: Some(Vec::new()),
+            links: Vec::new(),
         }
     }
 
@@ -178,6 +213,16 @@ impl Fake {
 
     pub(crate) fn with_file(mut self, path: &str, text: &str) -> Self {
         self.files.insert(0, (PathBuf::from(path), text.to_owned()));
+        self
+    }
+
+    /// The same machine, holding each file of `recorded`: sections that each
+    /// open with `=== <path from the root>`, and hold the file's text.
+    pub(crate) fn holding(mut self, recorded: &str) -> Self {
+        for section in recorded.split("=== ").skip(1) {
+            let (path, text) = section.split_once('\n').unwrap_or((section, ""));
+            self = self.with_file(&format!("/r/{path}"), text);
+        }
         self
     }
 
@@ -254,15 +299,15 @@ impl Fake {
     /// The same machine, on which the folder `from` leads to `to`: a link, or
     /// a second spelling of it on a volume that ignores case.
     pub(crate) fn with_link(mut self, from: &str, to: &str) -> Self {
-        if let Some(links) = &mut self.links {
-            links.push((PathBuf::from(from), PathBuf::from(to)));
+        if let Some(leads) = &mut self.leads {
+            leads.push((PathBuf::from(from), PathBuf::from(to)));
         }
         self
     }
 
     /// The same machine, which cannot say where a path leads.
     pub(crate) fn with_no_way_to_follow_a_path(mut self) -> Self {
-        self.links = None;
+        self.leads = None;
         self
     }
 
@@ -316,6 +361,12 @@ impl Fake {
         self.removed
             .lock()
             .is_ok_and(|removed| removed.iter().any(|file| file == Path::new(path)))
+    }
+
+    /// The same machine, on which the file at `path` is a symbolic link.
+    pub(crate) fn linking(mut self, path: &str) -> Self {
+        self.links.push(PathBuf::from(path));
+        self
     }
 }
 
@@ -418,8 +469,8 @@ impl System for Fake {
     /// A path from `/r` when it is not absolute, with its links followed and
     /// `.` and `..` taken out.
     fn canonical(&self, path: &Path) -> Result<PathBuf, String> {
-        let links = self
-            .links
+        let leads = self
+            .leads
             .as_ref()
             .ok_or_else(|| "Operation not permitted".to_owned())?;
         let mut real = PathBuf::new();
@@ -433,11 +484,15 @@ impl System for Fake {
                     real.push(part);
                 }
             }
-            if let Some((_, to)) = links.iter().find(|(from, _)| *from == real) {
+            if let Some((_, to)) = leads.iter().find(|(from, _)| *from == real) {
                 real.clone_from(to);
             }
         }
         Ok(real)
+    }
+
+    fn is_link(&self, path: &Path) -> bool {
+        self.links.iter().any(|link| link == path)
     }
 }
 

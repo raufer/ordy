@@ -75,7 +75,8 @@ fn faulty(path: &str, report: &str) -> Fake {
 
 /// The stand-in workspace in git, with `paths` changed against `main`; cargo
 /// refuses the doc tests of `importa-program` alone, as it refuses a crate
-/// with no library.
+/// with no library. Its hubs, which the stage `guides` judges, are those of
+/// `cases/selection/hubs.txt`.
 fn changed(paths: &[&str]) -> Fake {
     let tracked: String = paths
         .iter()
@@ -89,6 +90,7 @@ fn changed(paths: &[&str]) -> Fake {
     Fake::clean()
         .answering("cargo metadata", exits(0, &stand_ins()))
         .answering("cargo test --doc -p importa-program", refused)
+        .holding(include_str!("cases/selection/hubs.txt"))
         .in_git(&tracked, "")
 }
 

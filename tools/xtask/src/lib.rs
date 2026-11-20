@@ -31,6 +31,7 @@
 
 pub mod affected;
 pub mod args;
+pub mod base;
 pub mod changed;
 pub mod ci;
 pub mod context;

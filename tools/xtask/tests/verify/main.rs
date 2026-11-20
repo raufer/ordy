@@ -44,6 +44,9 @@
 //!   under `cases/python/` and replayed in `python.rs`; a test file kept out
 //!   of a run, in `python/hidden.rs`; a tool taken off the member's
 //!   configuration or its lock, in `python/pinned.rs`;
+//! - a lint of the tracked files (`TREE-001`, `TREE-002`): a branch of a
+//!   scratch repository, recorded under `cases/rules/` beside a control,
+//!   and replayed in `rules/tracked.rs`;
 //! - `cargo xtask semantic`, which is no stage of `verify`: what perch
 //!   printed in a real run, recorded under `cases/semantic/`, and each of
 //!   the command's judgments on a fake far side, in `semantic/`.

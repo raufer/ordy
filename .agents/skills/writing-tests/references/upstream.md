@@ -41,7 +41,7 @@ Held by nothing yet.
 
 Exemplar: the rows of [`upstream/ledger.toml`](../../../../upstream/ledger.toml) that do not apply, each with its reason.
 
-Held by `UPSTREAM-001`, in the stage `upstream`: `a_row_marked_covered_that_names_no_test_is_a_finding_at_the_row`, `a_row_gone_back_to_not_yet_covered_is_a_finding_at_the_row` and `a_file_of_a_copy_changed_without_its_pin_is_a_finding_at_the_file`, in [`tools/xtask/tests/verify/upstream.rs`](../../../../tools/xtask/tests/verify/upstream.rs). The lint holds that a covered row names a test that the repository holds. It does not judge whether that test holds what the upstream test holds: that is the writer's to make true, and a reviewer's to read.
+Held by `UPSTREAM-001`, in the stage `upstream`: `a_row_marked_covered_that_names_no_test_is_a_finding_at_the_row`, `a_row_gone_back_to_not_yet_covered_is_a_finding_at_the_row` and `a_file_of_a_copy_changed_without_its_pin_is_a_finding_at_the_file`, in [`tools/xtask/tests/verify/upstream.rs`](../../../../tools/xtask/tests/verify/upstream.rs). The lint holds that a covered row names a test that the repository holds, and that no row goes back. It does not judge whether that test holds what the upstream test holds, nor whether a row was moved when its test arrived: both are the writer's to make true, and a reviewer's to read.
 
 ## Say what each taught
 

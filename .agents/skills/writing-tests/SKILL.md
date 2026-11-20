@@ -80,7 +80,7 @@ How a test is written, and how it is shown to bite. This file is an index: what 
 |---|---|
 | The upstream tests of an area are read before ours are written | nothing yet |
 | A test of ours is written in this repository's form, and never translated line for line | nothing yet |
-| A row leaves `not yet covered` in the change that adds the test that covers it, and names that test | `UPSTREAM-001` |
+| A row leaves `not yet covered` in the change that adds the test that covers it, and names that test | `UPSTREAM-001`, for a covered row that names no test of the repository, and for a row that goes back; nothing yet for a row left behind when its test arrives |
 | The pull request says what each upstream test taught | nothing yet |
 | An area closes with what importa holds that its upstream tests do not | nothing yet |
 

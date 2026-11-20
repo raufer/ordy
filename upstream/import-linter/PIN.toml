@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The pin of this copy. The files beside it are `LICENSE`, `docs/authors.md`
+# and `tests/` of the repository at the commit.
+repository = "https://github.com/import-linter/import-linter"
+tag = "v2.17"
+commit = "a07f6b72690f4d6d039ce7b7b77e1b994882ea4f"

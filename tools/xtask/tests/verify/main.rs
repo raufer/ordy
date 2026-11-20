@@ -23,12 +23,19 @@
 //!   and its finding in `map.rs` or `dependencies.rs`; which crate a section
 //!   or a dependency names, in `map_places.rs`; what the stage does around
 //!   its judgments, in `map_stage.rs`;
+//! - `UPSTREAM-001`: a stand-in `upstream/` in a scratch repository,
+//!   recorded under `cases/upstream/` and replayed in `upstream.rs`; what no
+//!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`;
+//! - a pinned tool that CI installs: the row it lacks, or a row that is not
+//!   as its pin, planted in the tests of `src/ci/archives.rs`; `ci/` holds
+//!   the committed table and the workflow to the same judgment;
 //! - a lint of the sizes, the names and the inheritance (`STRUCT-001`,
 //!   `STRUCT-006`, `STRUCT-009`, `NAME-004`, `LINTS-001`) and the time
 //!   allowance (`TEST-027`): a stand-in workspace recorded under
 //!   `cases/rules/`, and its finding in `rules/`.
 
 mod changes;
+mod ci;
 mod contract;
 mod dependencies;
 mod fake;
@@ -40,3 +47,4 @@ mod map_stage;
 mod rewrite;
 mod rules;
 mod selection;
+mod upstream;

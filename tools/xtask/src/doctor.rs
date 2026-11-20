@@ -6,6 +6,10 @@
 //! this crate's manifest. A tool whose version differs from its pin is a
 //! finding of `PIN-001`, with the fix; a tool that cannot say its version has
 //! failed.
+//!
+//! CI installs a tool from its release's archive, a row of
+//! `[package.metadata.archives]` beside the pins ([`Pinned::source`]), and
+//! then runs `doctor`, so that a row at another version than its pin fails.
 
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
@@ -53,6 +57,18 @@ pub enum PinFile {
     Toolchain,
 }
 
+/// Names how CI comes by a pinned tool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// rustup installs it, from `rust-toolchain.toml`.
+    Toolchain,
+    /// The workflow installs it from its release's archive: the tool's row
+    /// of `[package.metadata.archives]` in this crate's manifest.
+    Archive,
+    /// `uvx` fetches it at its pin, each time it runs.
+    Uvx,
+}
+
 impl Pinned {
     /// Every tool that `doctor` checks.
     pub const ALL: [Self; 6] = [
@@ -85,6 +101,17 @@ impl Pinned {
             Self::Nextest | Self::Uv | Self::Reuse | Self::Deny | Self::AstGrep => {
                 PinFile::Manifest
             }
+        }
+    }
+
+    /// Returns how CI comes by the tool. A tool that the workflow installs
+    /// has a row of `[package.metadata.archives]`, at its pin.
+    #[must_use]
+    pub const fn source(self) -> Source {
+        match self {
+            Self::Rustc => Source::Toolchain,
+            Self::Nextest | Self::Uv | Self::Deny | Self::AstGrep => Source::Archive,
+            Self::Reuse => Source::Uvx,
         }
     }
 

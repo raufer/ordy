@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Every file is The importa Authors', under `MIT OR Apache-2.0`. A file that
 # can carry a comment carries its own SPDX licence line; a file that cannot is
-# licensed here.
+# licensed here. The copies under `upstream/` alone are other projects', and
+# keep their own licence and copyright line, at the end of this file.
 version = 1
 
 [[annotations]]
@@ -10,7 +11,23 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "The importa Authors"
 
 [[annotations]]
-path = ["README.md", "NOTICE", "Cargo.lock", "AGENTS.md", "tools/**/*.md", "REVIEW.md", ".github/pull_request_template.md", "CONTRIBUTING.md", "SECURITY.md", "GOVERNANCE.md", "crates/**/*.md", "docs/**/*.md", "crates/formats/schemas/*.json", "crates/formats/registry.v1.json", "crates/faces/cli/tests/it/goldens/**"]
+path = ["README.md", "NOTICE", "Cargo.lock", "AGENTS.md", "tools/**/*.md", "REVIEW.md", ".github/pull_request_template.md", "CONTRIBUTING.md", "SECURITY.md", "GOVERNANCE.md", "crates/**/*.md", "docs/**/*.md", "crates/formats/schemas/*.json", "crates/formats/registry.v1.json", "crates/faces/cli/tests/it/goldens/**", "upstream/AGENTS.md", ".agents/**/*.md", ".claude/**/*.md"]
 precedence = "override"
 SPDX-FileCopyrightText = "The importa Authors"
 SPDX-License-Identifier = "MIT OR Apache-2.0"
+
+# grimp's tests and its list of authors, as `upstream/grimp/PIN.toml` pins
+# them: the project's own licence, and the copyright line of its `LICENSE`.
+[[annotations]]
+path = ["upstream/grimp/AUTHORS.rst", "upstream/grimp/LICENSE", "upstream/grimp/tests/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright (c) 2018, David Seddon"
+SPDX-License-Identifier = "BSD-2-Clause"
+
+# import-linter's tests and its list of authors, as
+# `upstream/import-linter/PIN.toml` pins them.
+[[annotations]]
+path = ["upstream/import-linter/LICENSE", "upstream/import-linter/docs/authors.md", "upstream/import-linter/tests/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright (c) 2019, David Seddon"
+SPDX-License-Identifier = "BSD-2-Clause"

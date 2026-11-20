@@ -7,7 +7,7 @@ What every command of `importa` prints, and what a program that reads it may rel
 1. Every call of `importa` prints exactly one JSON object, on one line of standard output, ended by one line feed. The program does not ask what its output is attached to: it prints the same line to a terminal as to a pipe. Section 7 gives the one other form, which a person asks for.
 2. A call that is not answered with what was asked is answered with a line too: a **refusal**. An unknown command, an unknown option and a setting with a value that is not understood are each a refusal, never text of another form.
 3. The line is written in UTF-8, with no space between tokens, and its fields in the order of section 2. A reader reads each field by its name; the order and the spacing are not promised.
-4. When the line is printed, nothing else is written to standard output, and nothing to standard error.
+4. When the line is printed, nothing else is written to standard output. In this version nothing is written to standard error either. A later release may write a note there, such as a warning that a command, an option or a field is to be removed, and a program never reads standard error for a value.
 
 A result:
 
@@ -66,7 +66,7 @@ The exit status of the process gives the class of the outcome, so that a script 
 | Exit | Class | Meaning |
 |---|---|---|
 | `0` | success | The command ran. |
-| `1` | generic | A failure that no other class describes. The program also exits `1`, with one note on standard error, when it cannot write its output. |
+| `1` | generic | A failure that no other class describes. The program also exits `1`, with one note on standard error, when the system refuses the write of its output, as it does to a pipe whose reader has gone. A stream that was closed before the program started is not detected: the program then writes nothing, and exits with the line's own class. |
 | `2` | usage | The command was called in a form that it does not take. |
 | `3` | not found | What the command was asked about does not exist. |
 | `4` | refused | What was asked is not allowed as things stand. |
@@ -74,7 +74,7 @@ The exit status of the process gives the class of the outcome, so that a script 
 | `7` | transient | The command could not finish, and the same call may succeed later. |
 
 1. The number `5` is not used.
-2. A refusal exits with the class of its `code`. A result exits `0`.
+2. A refusal exits with the class of its `code`. In this version's tree a result exits `0`.
 3. In this version the commands of the tree give `0`, `2` and `3`. The classes `4`, `6` and `7` are stated so that their numbers never change; no command gives them yet.
 
 ## 5. The registry of codes and reasons
@@ -97,7 +97,7 @@ The reasons:
 | Reason | Code | Given when | Keys of `details` |
 |---|---|---|---|
 | `unknown_command` | `usage` | the first words of the line spell no path of the tree | `command` |
-| `unknown_option` | `usage` | a word of the line that begins with `-` is not an option that the command takes | `option` |
+| `unknown_option` | `usage` | a word of the line that begins with `-`, and is longer than that one character, is not an option that the command takes | `option` |
 | `unknown_name` | `not_found` | `describe` is asked about a path that no leaf has | `name` |
 | `invalid_setting` | `usage` | the variable `IMPORTA_OUTPUT` holds a value that is neither `json` nor `human` | `setting`, `value`, `expected` |
 
@@ -173,22 +173,39 @@ A leaf, under `leaf`:
 - The order of the fields in the line, and of the keys in any object.
 - That an object holds only the fields this page lists: fields are added (section 3).
 - How many next actions a line carries.
+- That standard error is empty: a later release may write a note there (1.4).
+- That a result always exits `0`: a later command may give a result with another class, and its description will say which.
 - The Rust crates that make the line. The promise is the line, its schemas and the registry.
 
 ## 10. What holds each statement
 
 | Statement | Held by |
 |---|---|
-| 1.1 to 1.4, 4.1 to 4.3, 7.3 | `crates/hosts/importa/tests/it/process.rs` |
+| 1.1, 1.4, 4.3, and that the status of the process is the line's class | `crates/hosts/importa/tests/it/process.rs` |
 | that the line is the same to a terminal as to a pipe (1.1) | the code alone: no crate asks what a stream is attached to |
-| the two example lines of section 1, 6.2, 6.3, 6.5, the next actions of section 5 | the goldens of `crates/faces/cli/tests/it/goldens/` |
-| section 2, 3.1 | `crates/formats/src/output/tests/line.rs`, `crates/formats/src/output/tests/schema.rs` and the schema `output.v1.json` |
+| 1.2 | `crates/hosts/importa/tests/it/process.rs`, and the goldens of the refusals under `crates/faces/cli/tests/it/goldens/` |
+| 1.3, section 2, 4.2 | `crates/formats/src/output/tests/line.rs`, which writes each kind of line and checks it against `output.v1.json`; `crates/formats/src/output/tests/read.rs`, for a field read by its name |
+| the two example lines of section 1 | `crates/faces/cli/tests/it/goldens.rs` |
+| 3.1 | `crates/formats/src/output/tests/schema.rs`, for the number in each file's name; `crates/formats/src/output/tests/read.rs`, for the number as a reader compares it |
 | what a reader does (3.2 to 3.4) | `crates/formats/src/output/tests/read.rs` |
+| that a field can be added to any object (3.2) | `crates/formats/src/output/tests/line.rs` and `crates/formats/src/output/tests/schema.rs` |
 | when the number is raised (3.2, 3.3) | no test: it is the rule for whoever changes the format |
-| section 4's table, section 5's tables and the registry | `crates/formats/src/output/tests/registry.rs` |
-| how a line's words are read (section 5) | `crates/faces/cli/src/line/tests.rs` |
-| the nearest leaf | `crates/faces/cli/src/line/tests.rs` |
-| section 6's tables, 6.1, 6.4, 6.6 | `crates/formats/src/output/tests/schema.rs`, `crates/faces/cli/tests/it/census.rs` and `crates/faces/cli/src/describe/tests.rs` |
-| 6.2, 7.1, 7.2 | `crates/faces/cli/src/answer/tests.rs` |
+| section 4's table, 4.1, the codes and the reasons of section 5 with their keys | `crates/formats/src/output/tests/registry.rs` |
+| the exit `1` of a write that the system refuses, and the closed stream that is not detected (section 4) | `crates/hosts/importa/tests/it/process.rs` |
+| that the registry's file is what the code states (section 5) | `crates/formats/src/output/tests/schema.rs` |
+| when each reason is given, and how a line's words are read (5.1, 5.2, 5.4) | `crates/faces/cli/src/line/tests.rs`; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs` |
+| the order of the refusals (5.3) | `crates/faces/cli/src/line/tests.rs`, for the path before the option; `crates/faces/cli/src/answer/tests.rs`, for the line before the setting and the setting before the leaf |
+| the next actions of each refusal (section 5) | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs` and `crates/faces/cli/src/answer/tests.rs` |
+| the nearest leaf (section 5) | `crates/faces/cli/src/tree/tests.rs` |
+| section 6's tables | `crates/formats/src/output/tests/schema.rs` and `crates/faces/cli/src/describe/tests.rs` |
+| 6.1, 6.4, 6.6 | `crates/faces/cli/tests/it/census.rs`, each of whose checks finds a leaf made wrong in `crates/faces/cli/tests/it/planted.rs`; `crates/faces/cli/src/describe/tests.rs` |
+| 6.2 | `crates/faces/cli/src/answer/tests.rs` and `crates/faces/cli/tests/it/census.rs` |
+| 6.3, 6.5 | `crates/faces/cli/tests/it/goldens.rs` and `crates/faces/cli/src/describe/tests.rs` |
+| 7.1, 7.2 | `crates/faces/cli/src/answer/tests.rs` |
+| 7.3 | `crates/faces/cli/src/human/tests.rs`, for the fields; `crates/faces/cli/src/answer/tests.rs` and `crates/hosts/importa/tests/it/process.rs`, for the stream and the exit |
 | 7.4 | `crates/faces/cli/src/human/tests.rs` |
-| 8.1 to 8.5 | `crates/formats/src/output/tests/line.rs`, `crates/faces/cli/src/line/tests.rs` and `crates/faces/cli/tests/it/census.rs` |
+| 8.1, 8.4 | `crates/faces/cli/tests/it/census.rs` |
+| 8.2 | `crates/formats/src/output/tests/line.rs` |
+| 8.3 | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs` and `crates/faces/cli/src/answer/tests.rs` |
+| 8.5 | `crates/faces/cli/tests/it/census.rs` and `crates/faces/cli/src/tree/tests.rs` |
+| 8.6 | `crates/formats/src/output/tests/read.rs`, for a reader; `crates/faces/cli/tests/it/census.rs`, for every line that the program prints |

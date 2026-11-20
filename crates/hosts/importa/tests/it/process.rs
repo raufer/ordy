@@ -126,3 +126,26 @@ fn the_program_exits_1_with_one_note_when_it_cannot_write_its_output() {
     );
     assert_eq!(note.matches('\n').count(), 1);
 }
+
+/// A standard output that was closed before the program started is not detected.
+///
+/// Scenario: a shell closes its standard output and then runs the program with `describe` in its own place.
+///
+/// Expected behavior:
+/// - the program writes nothing, to either stream;
+/// - the status is `0`, the line's own class, and not the `1` of a write that the system refuses.
+#[cfg(unix)]
+#[test]
+fn a_standard_output_closed_before_the_program_started_is_not_detected() {
+    let printed = Command::new("/bin/sh")
+        .args(["-c", r#"exec "$0" describe >&-"#])
+        .arg(env!("CARGO_BIN_EXE_importa"))
+        .env_clear()
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+
+    assert_eq!(String::from_utf8_lossy(&printed.stdout), "");
+    assert_eq!(String::from_utf8_lossy(&printed.stderr), "");
+    assert_eq!(printed.status.code(), Some(0));
+}

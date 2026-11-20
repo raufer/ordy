@@ -76,6 +76,10 @@ pub(crate) const MAP: (&str, &str) = (
 /// clean machine it holds no row, and `upstream/` holds no copy.
 pub(crate) const LEDGER: (&str, &str) = ("/r/upstream/ledger.toml", "");
 
+/// The table of surfaces, which the stage `changelog` reads: on the clean
+/// machine it holds no row, and `changes/` holds no file.
+pub(crate) const SURFACES: (&str, &str) = ("/r/tools/xtask/surfaces.toml", "");
+
 /// The report that pytest writes of the Python member's suite: where
 /// `verify` reads it, and the text of one whose one case passed. The clean
 /// machine holds no Python member, and so no report.
@@ -132,6 +136,7 @@ impl Fake {
                 (PathBuf::from(ROOT_MANIFEST.0), ROOT_MANIFEST.1.to_owned()),
                 (PathBuf::from(MAP.0), MAP.1.to_owned()),
                 (PathBuf::from(LEDGER.0), LEDGER.1.to_owned()),
+                (PathBuf::from(SURFACES.0), SURFACES.1.to_owned()),
             ]
             .into_iter()
             .collect(),

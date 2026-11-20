@@ -28,6 +28,7 @@
 pub mod affected;
 pub mod args;
 pub mod changed;
+pub mod changelog;
 pub mod ci;
 pub mod context;
 pub mod doctor;

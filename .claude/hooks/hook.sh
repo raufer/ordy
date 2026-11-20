@@ -263,8 +263,7 @@ key=$2-$3
 
 # Where the program is built and kept: the cache folder, or, where none is
 # set or the one set cannot be written, the checkout's own build folder;
-# `$why` then says which of the two it was. A program that either folder
-# already holds is used where it is.
+# `$why` then says which of the two it was.
 cache=${XDG_CACHE_HOME:-${HOME:+$HOME/.cache}}
 dir=$cache/importa/xtask
 own=$top/target/xtask/hook
@@ -273,7 +272,7 @@ if [ -z "$cache" ]; then
   why="neither \`XDG_CACHE_HOME\` nor \`HOME\` is set"
 elif [ -x "$dir/$key/xtask" ]; then
   :
-elif [ -x "$own/$key/xtask" ] || ! mkdir -p "$dir" 2>/dev/null || ! [ -w "$dir" ]; then
+elif ! mkdir -p "$dir" 2>/dev/null || ! [ -w "$dir" ]; then
   why="the cache folder \`$dir\` cannot be written"
 fi
 [ -n "$why" ] && dir=$own

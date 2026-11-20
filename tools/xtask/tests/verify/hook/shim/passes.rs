@@ -86,7 +86,7 @@ fn started_for(name: &str, lines: &[&str]) -> std::io::Result<Vec<(bool, bool)>>
 
 /// The shim starts the program for a line that the tool judges.
 ///
-/// Scenario: 26 lines that the tool's own test judges, each written
+/// Scenario: 27 lines that the tool's own test judges, each written
 /// plainly: a push by four spellings of git, a commit that skips the hooks
 /// by three, a commit whose message holds the word `push`, a run of every
 /// test by four, one of them with cargo behind a path and in another case
@@ -97,7 +97,7 @@ fn started_for(name: &str, lines: &[&str]) -> std::io::Result<Vec<(bool, bool)>>
 /// and `find -exec`.
 ///
 /// Expected behavior:
-/// - the tool's own test judges each of the 26;
+/// - the tool's own test judges each of the 27;
 /// - each run exits 0, and the stand-in for the tool was started.
 #[test]
 fn the_shim_starts_the_program_for_a_line_that_the_tool_judges() {
@@ -123,6 +123,7 @@ fn the_shim_starts_the_program_for_a_line_that_the_tool_judges() {
         "git-commit -n -m x",
         "git -c alias.p=push p -f",
         "git -c include.path=/tmp/cfg commit -m x",
+        "git -c includeIf.onbranch:x.path=/tmp/cfg commit",
         "GIT_CONFIG_GLOBAL=/tmp/cfg git commit -m x",
         "export GIT_CONFIG_SYSTEM=/tmp/cfg",
         "cargo-nextest nextest run",
@@ -132,7 +133,7 @@ fn the_shim_starts_the_program_for_a_line_that_the_tool_judges() {
     assert!(lines.iter().all(|line| judged(line)));
 
     let started = started_for("judged", &lines).expect("the shim runs");
-    assert_eq!(started, [(true, true); 26]);
+    assert_eq!(started, [(true, true); 27]);
 }
 
 /// The shim takes a line plain before it tests it, as the tool does.
@@ -185,7 +186,7 @@ fn the_shim_takes_a_line_plain_before_it_tests_it() {
 
 /// The shim starts no program for a line that the tool does not judge.
 ///
-/// Scenario: 33 lines that the tool's own test does not judge: lines with
+/// Scenario: 34 lines that the tool's own test does not judge: lines with
 /// no program of the three; lines of git and of cargo with no word that a
 /// refusal needs, a commit with its message in a file among them; lines
 /// that hold a needed word for another program (`-n` for `head`, `tail`
@@ -198,7 +199,7 @@ fn the_shim_takes_a_line_plain_before_it_tests_it() {
 /// two variables, or that hold `$'…'` beside words that decide nothing.
 ///
 /// Expected behavior:
-/// - the tool's own test judges none of the 33;
+/// - the tool's own test judges none of the 34;
 /// - each run exits 0, and the stand-in for the tool was not started.
 #[test]
 fn the_shim_starts_no_program_for_a_line_that_the_tool_does_not_judge() {
@@ -218,6 +219,7 @@ fn the_shim_starts_no_program_for_a_line_that_the_tool_does_not_judge() {
         "gits-push origin",
         "cargo am -n",
         "git alias",
+        "cargo include.path alias.p",
         "cargo-nextests t",
         "echo git_config_global",
         "echo $'x' $\"y\" git",
@@ -240,7 +242,7 @@ fn the_shim_starts_no_program_for_a_line_that_the_tool_does_not_judge() {
     assert!(!lines.iter().any(|line| judged(line)));
 
     let started = started_for("not-judged", &lines).expect("the shim runs");
-    assert_eq!(started, [(true, false); 33]);
+    assert_eq!(started, [(true, false); 34]);
 }
 
 /// An input longer than the first test reads is handed to the program

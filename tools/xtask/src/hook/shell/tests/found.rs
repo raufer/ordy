@@ -172,9 +172,9 @@ fn a_wrapping_word_is_read_as_a_person_writes_it() {
     for line in [
         "time echo git push --force",
         "timeout 5 echo git push -f",
-        "rustup show git push -f",
+        "rustup show stable git push -f",
         "rustup which cargo",
-        "direnv allow git push -f",
+        "direnv allow . git push -f",
         "find . -name git -print push -f",
         "command -v git",
     ] {

@@ -12,6 +12,9 @@
 //! - any other stage: its tool's failing output, in `contract.rs` and in the
 //!   stage's own tests;
 //! - a pinned tool of the dependencies: its moved pin, in `dependencies.rs`;
+//! - what a change's tests are: nextest's report for each fault that a
+//!   narrower choice of tests misses, in `cases/selection/`, replayed in
+//!   `selection.rs`;
 //! - the known findings and the trailers: a scratch repository's branch, in
 //!   `cases/known/`, beside a control, replayed by `known.rs` and
 //!   `weakened.rs`.

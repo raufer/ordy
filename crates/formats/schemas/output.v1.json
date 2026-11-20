@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Output",
+  "description": "What every command of `importa` prints: one JSON value, written as one line. Version 1.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Result"
+    },
+    {
+      "$ref": "#/$defs/Refusal"
+    }
+  ],
+  "$defs": {
+    "Result": {
+      "description": "The command ran.",
+      "type": "object",
+      "properties": {
+        "format_version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "command": {
+          "type": "string",
+          "pattern": "^importa( [\\s\\S]+)?$"
+        },
+        "args": {
+          "type": "object"
+        },
+        "result": {},
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NextAction"
+          }
+        }
+      },
+      "required": [
+        "format_version",
+        "ok",
+        "command",
+        "args",
+        "result",
+        "next_actions"
+      ]
+    },
+    "Refusal": {
+      "description": "The command is not answered with what was asked.",
+      "type": "object",
+      "properties": {
+        "format_version": {
+          "const": 1
+        },
+        "ok": {
+          "const": false
+        },
+        "command": {
+          "type": "string",
+          "pattern": "^importa( [\\s\\S]+)?$"
+        },
+        "args": {
+          "type": "object"
+        },
+        "error": {
+          "$ref": "#/$defs/Error"
+        },
+        "fix": {
+          "type": "string",
+          "minLength": 1
+        },
+        "next_actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NextAction"
+          }
+        }
+      },
+      "required": [
+        "format_version",
+        "ok",
+        "command",
+        "error",
+        "fix",
+        "next_actions"
+      ]
+    },
+    "Error": {
+      "description": "The refusal: its class, its own name, what happened and the values that vary.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "enum": [
+            "generic",
+            "usage",
+            "not_found",
+            "refused",
+            "invalid_input",
+            "transient"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "details": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "reason",
+        "message",
+        "details"
+      ]
+    },
+    "NextAction": {
+      "description": "A command that may follow, written so that it runs as it is.",
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "pattern": "^importa( [\\s\\S]+)?$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "command",
+        "description"
+      ]
+    }
+  }
+}

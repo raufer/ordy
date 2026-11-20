@@ -108,7 +108,7 @@ fn crate_folders(context: &Context) -> Vec<String> {
             .iter()
             .map(|package| package.name.clone())
             .collect(),
-        Scope::Crates(crates) => crates.into_iter().map(|found| found.package).collect(),
+        Scope::Crates(crates) => crates,
     };
     context
         .packages

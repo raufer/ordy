@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The generated files: `cargo xtask gen` and `gen --check`. The repository's
-//! own list of generators is empty, so the command runs none; what a
-//! generator's report becomes is held on a stand-in list, over the fake
-//! machine.
+//! The generated files: `cargo xtask gen` and `gen --check`, which run the
+//! repository's own list of generators; what a generator's report becomes is
+//! held on a stand-in list, over the fake machine.
 
 use xtask::context::Context;
 use xtask::finding::Exit;
@@ -21,17 +20,39 @@ const STAND_INS: &[Generator] = &[Generator {
 /// The stand-in's run, as `gen` starts it, before its mode.
 const RUN: &str = "cargo run --quiet --message-format json -p formats --example schemas --";
 
+/// The run of the repository's one generator, as `gen` starts it, before its mode.
+const FORMATS: &str =
+    "cargo run --quiet --message-format json -p importa-formats --example schemas --";
+
+/// `gen` runs the repository's one generator, and says what became of it.
+///
+/// Scenario: `gen` and `gen --check` each run on a machine where the generator of `importa-formats` finds every file as it writes it.
+///
+/// Expected behavior:
+/// - each exits clean and prints no finding;
+/// - `gen` starts the generator with no mode, and its note says that it wrote nothing;
+/// - `gen --check` starts it with `--check`, and its note says nothing of writing;
+/// - each closes with the note that one generator ran.
 #[test]
-fn gen_with_no_generator_runs_none_and_says_so() {
-    for line in ["gen", "gen --check"] {
-        let fake = Fake::clean();
+fn gen_runs_the_repository_s_one_generator_and_says_what_became_of_it() {
+    let ran = "note: `importa-formats` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s).";
+    let wrote = " It wrote nothing: every file it generates was already what it writes.";
+    for (line, note, checks) in [
+        ("gen", format!("{ran}{wrote}"), false),
+        ("gen --check", ran.to_owned(), true),
+    ] {
+        let fake = Fake::clean().answering(FORMATS, exits(0, ""));
 
         let run = run(line, &fake);
 
         assert_eq!(run.exit, Exit::Clean, "{line}");
         assert_eq!(run.out, Vec::<String>::new());
-        assert_eq!(run.err, ["note: `gen` ran 0 generator(s) in 0.00 s."]);
-        assert!(!fake.ran("--example"));
+        assert_eq!(
+            run.err,
+            [note.as_str(), "note: `gen` ran 1 generator(s) in 0.00 s."]
+        );
+        assert!(fake.ran(FORMATS));
+        assert_eq!(fake.ran("--check"), checks, "{line}");
     }
 }
 

@@ -15,6 +15,8 @@
 
 use std::path::Path;
 
+use crate::base;
+pub use crate::base::{LINE, batches};
 use crate::changed::git;
 use crate::finding::ToolFailure;
 use crate::system::System;
@@ -30,10 +32,6 @@ const READING: &str = "the branch";
 
 /// What a fix writes where the reason goes, which is no reason.
 const PLACEHOLDER: &str = "<reason>";
-
-/// How many bytes of paths one command line holds at most: far below what a
-/// system admits in one, so that a change of any size is read, in batches.
-pub const LINE: usize = 100_000;
 
 /// Holds one trailer of a commit.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -146,23 +144,6 @@ pub fn read_trailers(text: &str) -> Vec<Trailer> {
         .collect()
 }
 
-/// Returns `paths` in runs that each hold at most `allowance` bytes, a path
-/// alone when it is longer, in their order.
-#[must_use]
-pub fn batches<'a>(paths: &'a [&'a str], allowance: usize) -> Vec<&'a [&'a str]> {
-    let mut found = Vec::new();
-    let (mut start, mut held) = (0, 0);
-    for (at, path) in paths.iter().enumerate() {
-        if at > start && held + path.len() + 1 > allowance {
-            found.extend(paths.get(start..at));
-            (start, held) = (at, 0);
-        }
-        held += path.len() + 1;
-    }
-    found.extend(paths.get(start..).filter(|rest| !rest.is_empty()));
-    found
-}
-
 /// Returns the text at `from` of each of `paths` that the commit holds, as
 /// `(path, text)`; a path the commit does not hold is left out.
 ///
@@ -176,22 +157,7 @@ pub fn at_base(
     from: &str,
     paths: &[&str],
 ) -> Result<Vec<(String, String)>, ToolFailure> {
-    let mut texts = Vec::new();
-    for batch in batches(paths, LINE) {
-        let mut args = vec!["ls-tree", "-z", "--name-only", from, "--"];
-        args.extend_from_slice(batch);
-        let held = git(system, root, &args, READING)?;
-        for path in held.stdout.split('\0').filter(|path| !path.is_empty()) {
-            let shown = git(
-                system,
-                root,
-                &["show", &format!("{from}:./{path}")],
-                READING,
-            )?;
-            texts.push((path.to_owned(), shown.stdout));
-        }
-    }
-    Ok(texts)
+    base::texts(system, root, from, paths, READING)
 }
 
 #[cfg(test)]

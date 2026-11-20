@@ -2,6 +2,7 @@
 # A stand-in workspace, recorded from a real run: what cargo printed in it, what
 # `cargo xtask verify --fast` printed there, its manifests, and the policy it ran
 # under, which is the tree's less the licence that only the tree's own crates bring.
+# Its hubs follow, each as `cargo xtask gen` left it, and each crate's source cut to its first doc line.
 === cargo metadata --format-version 1 --no-deps
 {"packages":[{"name":"importa-compat","manifest_path":"/r/crates/contexts/engine/application/compat/Cargo.toml","dependencies":[],"targets":[{"name":"importa_compat","kind":["lib"]}]},{"name":"importa-parse-ruff","manifest_path":"/r/crates/faces/parse-ruff/Cargo.toml","dependencies":[{"name":"importa-fold","kind":null,"rename":"fold","path":"/r/crates/mechanisms/fold","target":null}],"targets":[{"name":"importa_parse_ruff","kind":["lib"]}]},{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"importa-run","manifest_path":"/r/crates/faces/run/Cargo.toml","dependencies":[{"name":"importa-compat","kind":null,"rename":"compat","path":"/r/crates/contexts/engine/application/compat","target":null}],"targets":[{"name":"importa_run","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
@@ -221,3 +222,127 @@ publish = false
 
 [lints]
 workspace = true
+=== AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`crates/`](crates/AGENTS.md): a stand-in.
+- [`tools/`](tools/AGENTS.md): a stand-in.
+- [`upstream/`](upstream/AGENTS.md): a stand-in.
+<!-- end generated map -->
+=== crates/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`faces/`](faces/AGENTS.md): what a caller meets: a face adapts, and never decides.
+- [`contexts/`](contexts/AGENTS.md): the two bounded contexts, the engine and the session.
+- [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of importa.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/contexts/AGENTS.md
+The two bounded contexts, the engine and the session.
+
+## Map
+
+<!-- begin generated map -->
+- [`engine/`](engine/AGENTS.md): the core context: it answers questions about one graph.
+<!-- end generated map -->
+=== crates/contexts/engine/AGENTS.md
+The core context: it answers questions about one graph.
+
+## Map
+
+<!-- begin generated map -->
+- [`application/`](application/AGENTS.md): what applies the domain's decisions, talks to ports and spells the answers.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/contexts/engine/application/AGENTS.md
+What applies the domain's decisions, talks to ports and spells the answers.
+
+## Map
+
+<!-- begin generated map -->
+- [`compat/`](compat/AGENTS.md): a stand-in for `compat`.
+<!-- end generated map -->
+=== crates/contexts/engine/application/compat/AGENTS.md
+A stand-in for `compat`.
+
+## Language
+
+Owns: no word.
+=== crates/faces/AGENTS.md
+What a caller meets: a face adapts, and never decides.
+
+## Map
+
+<!-- begin generated map -->
+- [`parse-ruff/`](parse-ruff/AGENTS.md): a stand-in for `parse-ruff`.
+- [`run/`](run/AGENTS.md): a stand-in for `run`.
+<!-- end generated map -->
+
+## Language
+
+Owns: no word.
+=== crates/faces/parse-ruff/AGENTS.md
+A stand-in for `parse-ruff`.
+=== crates/faces/run/AGENTS.md
+A stand-in for `run`.
+=== crates/mechanisms/AGENTS.md
+Closed formal machinery that knows no word of importa.
+
+## Map
+
+<!-- begin generated map -->
+- [`fold/`](fold/AGENTS.md): a stand-in for `fold`.
+<!-- end generated map -->
+=== crates/mechanisms/fold/AGENTS.md
+A stand-in for `fold`.
+
+## Language
+
+Owns: no word.
+=== tools/AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`xtask/`](xtask/AGENTS.md): judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+<!-- end generated map -->
+=== tools/xtask/AGENTS.md
+Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+
+## Language
+
+Owns: no word.
+=== upstream/AGENTS.md
+A stand-in.
+
+## Language
+
+Owns: no word.
+=== crates/contexts/engine/application/compat/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `compat`.
+=== crates/faces/parse-ruff/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `parse-ruff`.
+=== crates/faces/run/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `run`.
+=== crates/mechanisms/fold/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in for `fold`.
+=== tools/xtask/src/lib.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.

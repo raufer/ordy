@@ -45,4 +45,4 @@ uv lock  # the lock file, after `pyproject.toml` changes
 
 - [`pyproject.toml`](pyproject.toml), the configuration of every tool and the exceptions
 - [`../tools/xtask/src/stages/python/mod.rs`](../tools/xtask/src/stages/python/mod.rs), the stages that judge this member
-- [`../tools/AGENTS.md`](../tools/AGENTS.md), the tool's contract
+- [`../tools/xtask/AGENTS.md`](../tools/xtask/AGENTS.md), the tool's contract

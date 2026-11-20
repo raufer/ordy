@@ -12,9 +12,7 @@ A member outside the workspace. It holds Markdown alone, and no code depends on 
 
 ## Map
 
-<!-- begin generated map -->
 - `spec/`: the specification, a page for each area. [`spec/output.md`](spec/output.md) states the one line that every command prints.
-<!-- end generated map -->
 
 ## Language
 

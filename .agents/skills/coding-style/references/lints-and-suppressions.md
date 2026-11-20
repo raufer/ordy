@@ -40,7 +40,7 @@ Read the finding's fix first. Then change the code so that the lint no longer fi
 - **A row that the base lacks is `KNOWN-001`,** and so is a `size` raised above the base's, until a commit of the branch carries `Known-Finding: <LINT> "<key>" <reason>`, which names that one entry and says why.
 - **Mend first.** The list only shrinks: a row is the exception, and its reason says why the finding stands.
 
-The first lines of [`known.toml`](../../../../known.toml) say what a row is, and [`tools/AGENTS.md`](../../../../tools/AGENTS.md) which lints may be listed.
+The first lines of [`known.toml`](../../../../known.toml) say what a row is, and [`tools/xtask/src/known/AGENTS.md`](../../../../tools/xtask/src/known/AGENTS.md) which lints may be listed.
 
 Held by `KNOWN-001` and `[known]`, in the stage `known`: `an_entry_the_base_lacks_is_known_001_without_a_trailer_and_its_finding_is_not_reported` and `an_entry_whose_finding_is_gone_is_a_finding_of_the_list`, in [`tools/xtask/tests/verify/known.rs`](../../../../tools/xtask/tests/verify/known.rs).
 

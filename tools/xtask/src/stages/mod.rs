@@ -13,6 +13,7 @@ pub mod doc;
 pub mod doctest;
 pub mod format;
 pub mod graph;
+pub mod guides;
 pub mod nextest;
 pub mod python;
 pub mod reuse;
@@ -40,7 +41,8 @@ pub const CARGO_INSTALL: &str =
 /// doc tests read of the workspace. After the upstream ledger come each
 /// crate's inheritance of the workspace's lints and the sizes of
 /// [`crate::rules`].
-/// The tracked files of [`crate::rules::tracked`] follow the sizes.
+/// The tracked files of [`crate::rules::tracked`] follow the sizes, and the
+/// hubs of [`guides`] follow those.
 /// The changelog's data, of [`crate::changelog`], follows them.
 ///
 /// No stage compiles the crates that depend on a changed one: they are CI's,
@@ -59,6 +61,7 @@ pub fn standard(graph: &Graph) -> Vec<Box<dyn Stage>> {
         Box::new(crate::rules::inherit::Inheritance),
         Box::new(crate::rules::size::Sizes),
         Box::new(crate::rules::tracked::Tracked::default()),
+        Box::new(guides::Guides),
         Box::new(crate::changelog::stage::Changelog),
         Box::new(nextest::Nextest),
         Box::new(doctest::Doctest::new(graph)),

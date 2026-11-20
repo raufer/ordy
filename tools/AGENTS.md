@@ -21,7 +21,7 @@ A member outside the rows: `xtask` depends on nothing of the workspace, and noth
 - **A message says what happened, and its fix what to do, each in full sentences with identifiers in backticks,** so that a finding needs nothing beside it. No "please", "sorry", "illegal", "bad", "soon", "new" or "currently".
 - **The known findings only shrink,** so that a finding let stand is seen until it is fixed: a finding in `known.toml` is not reported; a stale entry is `[known]`, and an added entry or a raised `size` is `KNOWN-001` until a commit's trailer names that entry. A lint is listed only when a stage of `PRODUCERS` in `xtask/src/known/list.rs` produces it, as only its entries can be found stale; a table of any other lint is `[known]`. Held by `xtask/tests/verify/known.rs`.
 - **A test removed, skipped or loosened is `TEST-016` until a commit's trailer names that test,** so that coverage never falls in silence; a rename is a removal. `xtask/src/known/facts.rs` says what a test, an oracle and a skip are. Held by `xtask/tests/verify/weakened.rs`.
-- **A trailer names the one entry or the one test it admits, and git's own parser reads it from the commits of the change,** so that nothing is admitted by a line that only looks like one. No trailer admits a suppression in code.
+- **A trailer names the one entry or the one test it admits, and git's own parser reads it from the commits of the change,** so that nothing is admitted by a line that only looks like one. No trailer admits a suppression in code. Held by the same two files.
 
 ## Map
 

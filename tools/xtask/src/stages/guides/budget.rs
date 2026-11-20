@@ -3,9 +3,10 @@
 //! tokens; a hub that the change grew at least 2% under it; and the
 //! allowances along every chain inside 7,800 tokens.
 //!
-//! A token is four characters, rounded up. A chain is what one session
-//! reads: the root, each hub above, and the hub itself; its allowance is
-//! the sum of theirs, for each place on it that holds a hub or owes one.
+//! A token is four characters, rounded up. A chain is what an agent reads
+//! on its way to a file: the root, each hub above, and the hub itself; its
+//! allowance is the sum of theirs, for each place on it that holds a hub or
+//! owes one.
 
 use std::collections::BTreeSet;
 

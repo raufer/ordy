@@ -21,6 +21,8 @@
 //!
 //! No stage of `verify` reads the list: `gen` alone runs a generator, and a
 //! crate's own test holds each committed file to what its generator writes.
+//! A hub's generated lines are held by the stage `guides` (`GUIDE-003`),
+//! which reads the rendering that the hubs' generator writes.
 
 pub mod command;
 pub mod report;

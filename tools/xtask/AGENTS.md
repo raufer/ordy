@@ -45,7 +45,7 @@ Owns:
 - **part**: what a hub describes: the repository, a member, a row, a context, a layer, a crate, or a folder of a crate.
 - **class**: one of the five kinds of hub, which sets its allowance and whether it carries `## Language`.
 - **allowance**: the most lines and tokens that a hub of a class holds, a token being four characters.
-- **chain**: what one session reads: the root hub, each hub above, and the hub itself.
+- **chain**: what an agent reads on its way to a file: the root hub, each hub above, and the hub itself.
 
 Translates at: each file under `src/stages/`, and `src/gen/report.rs`, where a tool's own report becomes findings; `src/map/workspace.rs`, where cargo's description of the workspace becomes its members.
 

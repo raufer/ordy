@@ -3,7 +3,7 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 
 ## Rules
 
-- **Every file states its licence:** an SPDX line where a file can carry a comment, `REUSE.toml` for the rest; all `MIT OR Apache-2.0`, save the copies under `upstream/`, which keep their projects' own, and a file of ours that carries text or data taken from an upstream test, which keeps upstream's licence line and notice and is recorded in `REUSE.toml`; so that the licence travels with each file. Held by the stage `reuse`.
+- **Every file states its licence:** an SPDX line where a file can carry a comment, `REUSE.toml` for the rest; all `MIT OR Apache-2.0`, save the copies under `upstream/`, which keep their projects' own, and text or data that a file of ours carries from an upstream test, which states its project's licence on a line of its own or as an entry of `REUSE.toml`; so that the licence travels with each file. The stage `reuse` holds that each file states a licence; nothing holds that what was taken states its project's own.
 - **Cite only what is in this repository.** Code, hubs and pull requests cite the repository's own files, so that every citation resolves.
 - **A suppression names its lint and its reason, in place:** `#[expect(lint, reason = "…")]`, so that it is judged where it sits and fails once stale; a finding let stand is a row of `known.toml`, a list that only shrinks. Held by `allow_attributes`, `allow_attributes_without_reason`, `unfulfilled_lint_expectations`, KNOWN-001 and `[known]`.
 - **A closed sum is matched in full, with no wildcard arm,** so that a case added later fails where it is not handled. Held by `wildcard_enum_match_arm` and `match_wildcard_for_single_variants`.

@@ -370,7 +370,7 @@ fn guide_001_a_lint_id_that_the_table_does_not_hold_is_a_finding() {
                 &format!("[GUIDE-001] crates/faces/cli/AGENTS.md:{line}")
             ),
             format!(
-                "`{id}` names no lint: the table of the lints that the tool holds, `tools/xtask/src/stages/guides/lints.rs`, has no such id."
+                "`{id}` names no lint: the table of the lints that the tool holds, `tools/xtask/src/lints.rs`, has no such id."
             )
         );
     }

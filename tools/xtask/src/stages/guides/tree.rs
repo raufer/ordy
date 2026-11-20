@@ -329,6 +329,15 @@ pub fn hub_folder(path: &str) -> Option<&str> {
     path.strip_suffix(HUB)?.strip_suffix('/')
 }
 
+/// Returns whether the file at `path`, from the top, is one of a part's
+/// tests by its place: under a folder named `tests`, or named `tests.rs`.
+#[must_use]
+pub fn of_tests(path: &str) -> bool {
+    let mut parts: Vec<&str> = path.split('/').collect();
+    let file = parts.pop().unwrap_or_default();
+    parts.contains(&"tests") || file == "tests.rs"
+}
+
 /// Adds every path under `folder` to `entries`, from the top, `depth`
 /// folders down at most.
 fn walk(

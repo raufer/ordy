@@ -54,6 +54,16 @@
 //!   Every recorded stand-in workspace of this binary holds its hubs too, as
 //!   `cargo xtask gen` wrote them there; the hubs of the fake tree are `HUBS`
 //!   of `fake.rs`, written by hand in a hub's form.
+//! - a lint on the other guides, on a guide's prose and on a hub's words
+//!   (`GUIDE-004`, `GUIDE-005`, `GUIDE-007`, `GUIDE-011`, `WORD-002`,
+//!   `WORD-003`, and what `GUIDE-001` and `GUIDE-002` hold of a skill, a
+//!   pattern and a rule card): a stand-in workspace with its guides and one
+//!   plant, recorded under `cases/guides/`, and its finding in
+//!   `guides/every.rs`; `GUIDE-011` in a scratch repository's branch, beside
+//!   a control whose commit carries the trailer, in `guides/moved.rs`.
+//! - the table of lints itself: `table/census.rs` fails while a row has no
+//!   case that must fail, or names a hub that does not state its id, and
+//!   `table/explain.rs` holds the command `explain`.
 
 mod changes;
 mod ci;
@@ -69,5 +79,6 @@ mod python;
 mod rewrite;
 mod rules;
 mod selection;
+mod table;
 mod upstream;
 mod weakened;

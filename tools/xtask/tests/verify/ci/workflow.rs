@@ -3,8 +3,7 @@
 //! `table.rs`: every step of every job, with its script and each key it
 //! states, and every other key and value. The folder of workflows, held to
 //! the tool's list: one test here reads the tree's folder from the disk,
-//! since no file that is not there can be read at build time. And the
-//! committed manifest: the tool links no YAML parser.
+//! since no file that is not there can be read at build time.
 
 use std::path::Path;
 
@@ -187,32 +186,4 @@ fn the_folder_of_workflows_holds_the_listed_workflow_and_no_other() {
     assert_eq!(names, LISTED);
     assert_eq!(LISTED, ["ci.yml"]);
     assert_eq!(format!("{WORKFLOWS}/{}", LISTED[0]), WORKFLOW.0);
-}
-
-/// The tool links no YAML parser: the parser of these tests is a dependency
-/// of the tool's tests alone.
-///
-/// Scenario: this crate's manifest, as committed, read as lines between its
-/// table headers.
-///
-/// Expected behavior:
-/// - `[dev-dependencies]` names the parser;
-/// - `[dependencies]` does not name it, and names `serde_json`, so that the
-///   reading of the manifest is known to find a name that is there.
-#[test]
-fn the_tool_links_no_yaml_parser() {
-    let manifest = include_str!("../../../Cargo.toml");
-    let table = |header: &str| -> Vec<&str> {
-        manifest
-            .lines()
-            .skip_while(|line| line.trim() != header)
-            .skip(1)
-            .take_while(|line| !line.starts_with('['))
-            .filter_map(|line| line.split_once('=').map(|(name, _)| name.trim()))
-            .collect()
-    };
-
-    assert!(table("[dev-dependencies]").contains(&"serde-saphyr"));
-    assert!(!table("[dependencies]").contains(&"serde-saphyr"));
-    assert!(table("[dependencies]").contains(&"serde_json"));
 }

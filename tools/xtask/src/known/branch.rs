@@ -124,7 +124,23 @@ fn flat(text: &str) -> String {
 ///
 /// Returns a failure of `git` when `git log` cannot run or fails.
 pub fn trailers(system: &dyn System, root: &Path, from: &str) -> Result<Vec<Trailer>, ToolFailure> {
-    let format = format!("--format=%(trailers:key={KNOWN_FINDING},key={TEST_CHANGE},unfold)");
+    trailers_of(system, root, from, &[KNOWN_FINDING, TEST_CHANGE])
+}
+
+/// Returns the trailers of the commits in `from..HEAD` whose key is one of
+/// `keys`, the latest commit first: the one reader of a branch's trailers.
+///
+/// # Errors
+///
+/// Returns a failure of `git` when `git log` cannot run or fails.
+pub fn trailers_of(
+    system: &dyn System,
+    root: &Path,
+    from: &str,
+    keys: &[&str],
+) -> Result<Vec<Trailer>, ToolFailure> {
+    let wanted: Vec<String> = keys.iter().map(|key| format!("key={key}")).collect();
+    let format = format!("--format=%(trailers:{},unfold)", wanted.join(","));
     let range = format!("{from}..HEAD");
     let output = git(system, root, &["log", &format, &range], READING)?;
     Ok(read_trailers(&output.stdout))

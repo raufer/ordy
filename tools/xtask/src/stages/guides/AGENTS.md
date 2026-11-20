@@ -1,17 +1,24 @@
 The lints on the hubs, the `AGENTS.md` files that an agent reads from the root down to where it works: the stage `guides` of `verify`.
-A folder of `xtask`: the stage `guides`, and what `cargo xtask gen` writes into a hub.
+A folder of `xtask`: the stage `guides`, what `cargo xtask gen` writes into a hub, and, in the parts below, the lints on every guide.
 
 ## Rules
 
 - **A hub keeps its order and its allowance:** a header, then `## Rules`, `## Map`, `## Language`, `## Commands`, `## Pointers`, each left out when it does not apply. The root holds 100 lines and 1,200 tokens at most, and `class.rs` gives each other class its own. Held by `GUIDE-002` and `GUIDE-003`.
-- **A hub holds no notes, no history and no dates:** it says what holds now. No lint holds this: `GUIDE-003` refuses a section of another name, and a reviewer reads the rest.
-- **A hub is Markdown, and a file of its own:** `markdown.rs` takes its headings, links and code spans from a CommonMark parser, so that a hub is judged as it renders, and raw HTML or a symbolic link is a finding of `GUIDE-003`. Held by `markdown/tests.rs` and `../../../tests/verify/guides/markdown.rs`.
-- **A lint id that a hub names resolves in the table of `lints.rs`, and nowhere else,** so that no hub cites a lint that the tool does not report: a word of a family of `FAMILIES`, the fixed list in that file, with three digits is a lint id, and a change that brings a lint adds its id to the table, and its family to the list where the family is new. Held by `GUIDE-001`.
-- **Every hub holds its class's allowance, its fixed form and its generated lines, what it names resolves, and no `CLAUDE.md` sits beside it,** so that what an agent reads stays short and true. `mod.rs` states each id, `GUIDE-001` to `GUIDE-003` and `GUIDE-009`, and `class.rs` the classes and where a hub is owed; `gen` writes a hub's first line and its map, and `GUIDE-003` finds a stale one. Held by `../../../tests/verify/guides/`, and by the tests of this folder.
+- **A hub holds no notes, no history and no dates:** it says what holds now. `GUIDE-003` refuses a section of another name and `GUIDE-005` a date; a reviewer reads the rest.
+- **A hub is Markdown, and a file of its own:** `markdown.rs` reads it through a CommonMark parser, as it renders, and raw HTML or a symbolic link is a finding of `GUIDE-003`. Held by `markdown/tests.rs`.
+- **A lint id resolves in the tool's one table, `../../lints.rs`, and nowhere else,** so that no guide cites a lint that the tool does not report. A word of a family of `FAMILIES` there is a lint id; a change that brings a lint adds its row, and its family when new. Held by `GUIDE-001`, and by `../../../tests/verify/table/census.rs`: a row has a case that must fail, and names a hub that states its id.
+- **Every hub holds its class's allowance, its form and its generated lines, what it names resolves, and no `CLAUDE.md` sits beside it,** so that what an agent reads stays short and true. `mod.rs` states each id, and `gen` writes a hub's first line and its map. Held by `GUIDE-001` to `GUIDE-003` and `GUIDE-009`, in `../../../tests/verify/guides/`.
+
+## Map
+
+<!-- begin generated map -->
+- [`skills/`](skills/AGENTS.md): the lints on the guides that are no hub: `GUIDE-004`, and what an agent always reads.
+- [`standing/`](standing/AGENTS.md): the lints that keep what a guide says true: `GUIDE-005`, `GUIDE-007` and `GUIDE-011`.
+- [`words/`](words/AGENTS.md): the lints on a hub's words, read from its `## Language`: `WORD-002` and `WORD-003`.
+<!-- end generated map -->
 
 ## Commands
 
 ```sh
 cargo nextest run -p xtask -E 'test(/guides/)'  # this folder's tests and its recorded cases
-cargo xtask gen  # writes each hub's first line and its map; `--check` names a stale hub
 ```

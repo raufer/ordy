@@ -40,13 +40,13 @@ pub(crate) const MANIFEST: &str = "/r/tools/xtask/Cargo.toml";
 /// beside the others.
 pub(crate) fn metadata(uv_pin: &str) -> String {
     format!(
-        r#"{{"packages":[{{"name":"xtask","manifest_path":"{MANIFEST}","dependencies":[],"targets":[{{"name":"xtask","kind":["lib"]}},{{"name":"xtask","kind":["bin"]}},{{"name":"verify","kind":["test"]}}],"metadata":{{"pins":{{"cargo-nextest":"0.9.152","uv":"{uv_pin}","reuse":"6.3.0"}}}}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}}"#
+        r#"{{"packages":[{{"name":"xtask","manifest_path":"{MANIFEST}","dependencies":[],"targets":[{{"name":"xtask","kind":["lib"]}},{{"name":"xtask","kind":["bin"]}},{{"name":"verify","kind":["test"]}}],"metadata":{{"pins":{{"cargo-nextest":"0.9.152","uv":"{uv_pin}","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}}"#
     )
 }
 
 pub(crate) fn manifest(uv_pin: &str) -> String {
     format!(
-        "[package]\nname = \"xtask\"\n\n[package.metadata.pins]\ncargo-nextest = \"0.9.152\"\nuv = \"{uv_pin}\"\nreuse = \"6.3.0\"\n"
+        "[package]\nname = \"xtask\"\n\n[package.metadata.pins]\ncargo-nextest = \"0.9.152\"\nuv = \"{uv_pin}\"\nreuse = \"6.3.0\"\ncargo-deny = \"0.21.0\"\nast-grep = \"0.51.3\"\n"
     )
 }
 
@@ -90,6 +90,8 @@ impl Fake {
                 exits(0, "uv 0.13.6 (329bf9448 2026-10-26)\n"),
             ),
             ("reuse --version", exits(0, "reuse, version 6.3.0\n")),
+            ("deny --version", exits(0, "cargo-deny 0.21.0\n")),
+            ("ast-grep --version", exits(0, "ast-grep 0.51.3\n")),
             ("", exits(0, "")),
         ];
         Self {

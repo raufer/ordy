@@ -1,0 +1,59 @@
+# The review standard
+
+What a review of a change to this repository reports, whether a person or an agent makes it. It is complete on its own: the files it links are context.
+
+## What a review reads
+
+The change, the tree, git's history and the pull request: its description, its commits, the result of `ci-ok` and its threads. Nothing else. The rules a change is held to are in [`AGENTS.md`](AGENTS.md) and in the hub nearest each file it touches.
+
+## What a finding is
+
+Report a finding only when you can name the concrete input or state that goes wrong, and what happens then:
+
+- a wrong answer or a crash, on a path that input can reach;
+- a broken promise of a published format: an exit code, a field or the shape of a line that a reader relies on, such as those [`tools/AGENTS.md`](tools/AGENTS.md) states;
+- an answer that depends on order: one input, two runs, two results;
+- a test that cannot fail: it asserts nothing, or it takes its expected value from the code it tests.
+
+A finding gives the input, what happens and the line. "This could go wrong", with no input, is not a finding.
+
+## Severity
+
+- **High:** the failure happens on a path that a user or CI reaches. It is fixed, or declined with its reason, before the change merges.
+- **Medium:** a real fault on a path that few inputs reach, or a check below that fails.
+
+There is no third severity, and no style: nothing about format, taste in names or what you would have written.
+
+## What is out of scope
+
+- **What a lint already holds:** the format, the compiler's and Clippy's lints, the documentation's, every file's licence. `cargo xtask verify` reports them on every pull request, so a finding that repeats one adds nothing.
+- **Generated files and lock files,** such as `Cargo.lock`.
+- **A recorded case or a golden that the change regenerated on purpose.**
+- **A fault the change did not make worse,** wherever it sits.
+
+## The checks on every pull request
+
+These judge the change as a whole. Read first what it is for: its commit messages, and the Task and the Scope of the pull request. Report each check that fails as a Medium finding on the file it concerns most, with the evidence.
+
+1. **A hub the change made stale.** The change adds, drops or renames something that the nearest `AGENTS.md` states (a crate, a `mod`, a command, a rule, a word), and that `AGENTS.md` is not in the change. Name the file.
+2. **Scope beyond the task.** A changed file that the Task and the Scope do not explain: a rename in passing, a reformat, a second concern.
+3. **A lint or a test weakened.** A test is removed, skipped or loosened, or a lint is dropped, lowered or given a wider threshold, and neither a commit message nor the pull request says why for that exact change.
+4. **Code written twice.** The change adds a function, a type or a constant whose name or shape the tree already holds. Search before you report it, and give the path of the one that exists.
+5. **A name with no home.** The change adds a public name (a crate, a type, a command, a word of a message) for a concept that the `## Language` of the hub owning it neither lists under Owns nor gains in this change; or it uses a word that hub lists under Never says or Synonyms to avoid. Cite the hub's line. A hub with no `## Language` raises no finding.
+
+## The record a review leaves
+
+Every finding gets one verdict: fixed, declined with its reason, or deferred. Each review then leaves one line under Review in the pull request's description:
+
+```text
+- <first|follow-up> · <depth> · cap <n> · <lines changed> lines · head <commit> · <minutes> min · <n> findings: fixed <a>, declined <b>, deferred <c>
+```
+
+Two such lines:
+
+```text
+- first · high · cap 7 · 412 lines · head 1a2b3c4d5e · 3.2 min · 4 findings: fixed 3, declined 1, deferred 0
+- follow-up · medium · cap 3 · 38 lines · head 6f7a8b9c0d · 1.4 min · 1 finding: fixed 1, declined 0, deferred 0
+```
+
+`first` is the first review of a pull request, and `follow-up` one that comes after a fix. The depth is how far the review went: `high` by default, `xhigh` for a change to `tools/xtask/` or `.github/workflows/`, `medium` for a change to documents alone. The cap is the most findings the review was asked to report; the head, the first ten characters of the commit it read; the minutes, how long it ran. One finding is written `1 finding`. A declined or a deferred finding gives its reason on a line beneath.

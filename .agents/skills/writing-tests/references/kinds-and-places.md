@@ -14,8 +14,11 @@ Open this before you write any test: it says which kind the behaviour needs, and
 | a planted case | beside the check that it proves | that the check finds a fault made on purpose | [`crates/faces/cli/tests/it/planted.rs`](../../../../crates/faces/cli/tests/it/planted.rs) |
 | a golden | in a folder beside the test that compares it | the bytes of every answer, in each form | [`crates/faces/cli/tests/it/goldens/`](../../../../crates/faces/cli/tests/it/goldens/json/tree.json) |
 | a recorded case | `tools/xtask/tests/verify/cases/` | a tool's real output, replayed on the fake machine | [`tools/xtask/tests/verify/cases/map/`](../../../../tools/xtask/tests/verify/cases/map/map-control.txt) |
+| a Python test | `python/tests/`, in the mirror of its source file: `tests/<folders>/test_<name>.py` for `src/importa/<folders>/<name>.py` | one behaviour of the Python member | [`python/tests/test_version.py`](../../../../python/tests/test_version.py) |
 
 A port's suite is one more kind, which the map states and no crate holds: a crate beside its port, whose word ends `-suite`, that only tests depend on (MAP-012).
+
+The files under [`upstream/`](../../../../upstream/AGENTS.md) are no tests of ours: they are the published tests of two other projects, and none is run here. [`upstream.md`](upstream.md) says how they are read.
 
 ## Where a unit test sits
 
@@ -40,3 +43,13 @@ The repository's own tool keeps its own layout. Its one binary is [`tools/xtask/
 ## What runs them
 
 `cargo xtask verify` runs every test of each crate that the change touches: the unit tests, the integration binary and the doc tests. A file of the workspace's build affects every crate, and a file of no crate none. The crates that depend on a changed one are run by CI. [`tools/AGENTS.md`](../../../../tools/AGENTS.md) states the rule, and [`tools/xtask/src/affected.rs`](../../../../tools/xtask/src/affected.rs) what a changed file affects.
+
+For the Python member it runs the mirror of each source file that the change touches and each test file that it touches, and every test when any other file of the member changes. [`python/AGENTS.md`](../../../../python/AGENTS.md) states the rule.
+
+Held by the tests of [`tools/xtask/tests/verify/selection.rs`](../../../../tools/xtask/tests/verify/selection.rs), for the crates; by `a_change_to_source_files_and_test_files_runs_their_test_files_alone` and `a_file_that_every_test_reads_or_that_no_test_file_mirrors_runs_every_test`, in [`tools/xtask/src/stages/python/tests/suite.rs`](../../../../tools/xtask/src/stages/python/tests/suite.rs), for the Python member.
+
+## Where a Python test sits
+
+**A Python test sits under `python/tests/`, in the mirror of its source file,** so that a change finds its tests by a path alone.
+
+Held by the stage `pytest`, for a test file outside `tests/`: `a_test_file_outside_tests_is_a_finding_of_a_run_of_every_test`, in [`tools/xtask/tests/verify/python/hidden.rs`](../../../../tools/xtask/tests/verify/python/hidden.rs). Nothing yet holds the mirror's name: a source file with no mirror runs every test, and is no finding.

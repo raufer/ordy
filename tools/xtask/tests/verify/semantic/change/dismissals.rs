@@ -5,7 +5,7 @@
 use xtask::finding::Exit;
 
 use super::enforcing;
-use crate::fake::{Answer, exits};
+use crate::fake::{Answer, exits, heads};
 use crate::semantic::far::{PATH, RULE, Unit, notes, ran, report};
 
 /// What perch answers of a file under the stand-in rule: `units`.
@@ -19,17 +19,6 @@ fn above_nothing(line: u32) -> String {
     format!(
         "[semantic] crates/a/src/lib.rs:{line}: The dismissal of `TEST-005.outcomes` stands directly above no unit that the rule is asked of, and dismisses nothing. — fix: Write the line directly above its unit, with nothing between the two but comment lines and attributes, each on one line; or remove it."
     )
-}
-
-/// The lint and the place of each line that a run printed.
-fn places(lines: &[String]) -> Vec<&str> {
-    lines
-        .iter()
-        .map(|line| {
-            line.split_once(": ")
-                .map_or(line.as_str(), |(place, _)| place)
-        })
-        .collect()
 }
 
 /// A dismissal inside a body dismisses nothing, the next unit least of all.
@@ -55,7 +44,7 @@ fn a_dismissal_inside_a_body_dismisses_nothing_the_next_unit_least_of_all() {
     let run = ran("semantic", &far);
 
     assert_eq!(
-        places(&run.out),
+        heads(&run.out),
         [
             "[semantic] crates/a/src/lib.rs:5",
             "[TEST-005.outcomes] crates/a/src/lib.rs:8",
@@ -93,7 +82,7 @@ fn one_dismissal_takes_one_unit_the_one_directly_below_it() {
     let run = ran("semantic", &far);
 
     assert_eq!(
-        places(&run.out),
+        heads(&run.out),
         [
             "[TEST-005.outcomes] crates/a/src/lib.rs:6",
             "[TEST-005.outcomes] crates/a/src/lib.rs:8",
@@ -136,7 +125,7 @@ fn a_dismissal_that_stands_above_no_unit_is_a_finding_and_never_silent() {
     );
 
     assert_eq!(
-        places(&first.out),
+        heads(&first.out),
         [
             "[semantic] crates/a/src/lib.rs:2",
             "[TEST-005.outcomes] crates/a/src/lib.rs:5",
@@ -176,7 +165,7 @@ fn a_dismissal_of_a_rule_of_whole_files_stands_among_the_lines_that_open_the_fil
     let run = ran("semantic", &far);
 
     assert_eq!(
-        places(&run.out),
+        heads(&run.out),
         [
             "[LAYER-API] crates/a/src/lib.rs:1",
             "[semantic] crates/a/src/lib.rs:4",

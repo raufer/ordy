@@ -1,17 +1,29 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# The one workflow, with its one job, `ci-ok`: the name that a required status
-# asks for. It holds every tool to its pin with `cargo xtask doctor`, then
-# judges with `cargo xtask verify`: a pull request against its base, and
-# every commit in full.
+# The one workflow. `ci-ok` is the one job that a required status asks for:
+# it runs whatever happened before it, reads the run's own list of jobs from
+# GitHub's API, and is green only when every job that the run was due
+# succeeded. A job that is due and failed, timed out, was cancelled, was
+# skipped or is missing is red, and so is a run with no plan.
 #
-# The job holds no secret and never runs on `pull_request_target`. No path is
-# filtered out, so every run reports `ci-ok`: against a base, `verify` decides
-# inside it which stages a change is due, and in full it runs them all. The
-# one action is pinned by the commit of its release tag. Each tool is
-# installed from its release's archive, a row of the table beside the pins
-# (`[package.metadata.archives]` of `tools/xtask/Cargo.toml`), and the
-# archive is held to the row's SHA-256. The workflow names no tool: a tool
-# that CI must install is a row of that table.
+# Each decision is the tool's, with its tests (`tools/xtask/src/ci/`). `plan`
+# says what the run is due, and fails closed. On a pull request the planner of
+# the base is asked about the same change, and the plan is what either names:
+# a pull request can widen the plan and never narrow it. `verify` holds every
+# tool to its pin with `cargo xtask doctor`, then judges once, with `cargo
+# xtask verify --all`: every stage over the whole workspace, a pull request's
+# change against its base, and on `main` no change, since it was judged on
+# its pull request. A test of the tool holds this file to its structure, on
+# its parsed document.
+#
+# No job holds a secret, and none runs on `pull_request_target`. No path is
+# filtered out, so every run reports `ci-ok`. Each action is pinned by the
+# commit of its release tag. Each tool is installed from its release's
+# archive, a row of the table beside the pins (`[package.metadata.archives]`
+# of `tools/xtask/Cargo.toml`), and the archive is held to the row's SHA-256.
+# The workflow names no tool: a tool that CI must install is a row of that
+# table. The build's cache is keyed by the runner's system, the toolchain
+# file and the lock file; a push to `main` alone saves it, and every other
+# run only restores it.
 
 name: ci
 
@@ -30,13 +42,115 @@ permissions: {}
 
 env:
   CARGO_TERM_COLOR: never
+  # A build for CI: nothing incremental, which a fresh runner cannot use, and
+  # line tables alone, which a failed test's place needs and which keep the
+  # cache small.
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
-  ci-ok:
-    name: ci-ok
+  # What the run is due. The tool it builds is kept for `ci-ok`, which holds
+  # no toolchain.
+  plan:
     runs-on: ubuntu-latest
-    # A toolchain, the tools' archives and a build from nothing: minutes, not
-    # hours.
+    # A toolchain and a build of the tool, and on a pull request a second
+    # build of it, from the base.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      due: ${{ steps.plan.outputs.due }}
+      against: ${{ steps.plan.outputs.against }}
+      artifact: ${{ steps.keep.outputs.artifact-id }}
+      sha256: ${{ steps.hash.outputs.sha256 }}
+    steps:
+      # Every commit is fetched, so that a pull request's base is at hand.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install
+
+      - name: Restore the build that main kept
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+
+      # On a pull request, the base is checked out beside the change, its
+      # planner is built into the same build folder, so that the two share
+      # what they both depend on, and it is asked about the change from the
+      # change's own checkout. A planner of the base that does not build, or
+      # does not answer, leaves an empty answer, which owes everything.
+      - name: Ask the planner of the base
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          answer="$RUNNER_TEMP/planner-of-the-base.txt"
+          : > "$answer"
+          if [ "$EVENT" = pull_request ]; then
+            git worktree add --quiet --detach "$RUNNER_TEMP/base" "$BASE"
+            if (cd "$RUNNER_TEMP/base" && cargo build --locked --quiet --package xtask --target-dir "$GITHUB_WORKSPACE/target"); then
+              install -m 0755 target/debug/xtask "$RUNNER_TEMP/planner-of-the-base"
+              "$RUNNER_TEMP/planner-of-the-base" plan --stage pr --base "$BASE" > "$answer" || : > "$answer"
+            fi
+            git worktree remove --force "$RUNNER_TEMP/base"
+          fi
+          echo "The planner of the base answered:"
+          cat "$answer"
+
+      - name: Plan what the run is due
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          cargo build --locked --quiet --package xtask
+          if [ "$EVENT" = pull_request ]; then
+            mains=$(cat "$RUNNER_TEMP/planner-of-the-base.txt")
+            target/debug/xtask plan --stage pr --base "$BASE" --main "$mains" | tee -a "$GITHUB_OUTPUT"
+          else
+            target/debug/xtask plan --stage main | tee -a "$GITHUB_OUTPUT"
+          fi
+
+      # `ci-ok` takes the tool by this artefact's id and checks it against
+      # this hash, so that nothing written into the run's artefacts later, by
+      # code that `verify` runs, can stand in for it.
+      - name: Take the tool's SHA-256
+        id: hash
+        run: |
+          set -euo pipefail
+          echo "sha256=$(sha256sum target/debug/xtask | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the tool for ci-ok
+        id: keep
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xtask
+          path: target/debug/xtask
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  # Every tool at its pin, then every stage of `verify` over the whole
+  # workspace, once.
+  verify:
+    needs: plan
+    if: ${{ contains(format(' {0} ', needs.plan.outputs.due), ' verify ') }}
+    runs-on: ubuntu-latest
+    # A toolchain, the tools' archives and, with no cache, a build from
+    # nothing: minutes, not hours.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -47,17 +161,28 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Keep the build and the tools outside the checkout
+      - name: Keep the tools outside the checkout
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/bin"
-          echo "CARGO_TARGET_DIR=$RUNNER_TEMP/target" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Install the pinned Rust toolchain
         run: |
           set -euo pipefail
           rustup toolchain install
+
+      # A cache that matched nothing leaves nothing: there is no other key to
+      # fall back on, so no run builds on what another lock file left.
+      - name: Restore the build that main kept
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
 
       # One loop over the rows of `[package.metadata.archives]`, which cargo
       # reads from the manifest of `tools/xtask`: each row gives the archive's
@@ -107,29 +232,94 @@ jobs:
           set -euo pipefail
           cargo xtask doctor
 
-      - name: Judge a pull request against its base
-        if: ${{ github.event_name == 'pull_request' }}
+      # Every stage over the whole workspace, on a pull request and on `main`
+      # alike: on a laptop `verify` chooses by the change, and CI never does.
+      # The plan gives the base. On a pull request it is the commit the
+      # change merges into, and `verify` measures the change from where the
+      # two part; on `main` it is `HEAD`, the pushed commit itself, so that
+      # the stages that judge a change against its base have none to judge.
+      - name: Judge every stage, a change against its base
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          AGAINST: ${{ needs.plan.outputs.against }}
         run: |
           set -euo pipefail
-          base=$(git merge-base "$BASE" HEAD)
-          cargo xtask verify --base "$base"
+          cargo xtask verify --all --base "$AGAINST"
 
-      # Every commit is due every stage, a pull request's as `main`'s. Against
-      # a base, `verify` runs the tests that it maps to the changed files, and
-      # a test that it does not map would pass without running; a green
-      # `ci-ok` must not rest on that map. `verify` runs every stage where it
-      # finds no git repository, so the commit is exported and judged there:
-      # on a pull request, its merge into the base. Every file of the commit
-      # is written out, from git's index: `git archive` would leave out what
-      # a `.gitattributes` marks `export-ignore`, and a pull request could
-      # hide a file from this judgment that way. The build folder already
-      # stands outside it: with no git to say what is ignored, the licence
-      # stage reads every file under the folder it runs in.
-      - name: Judge the commit in full, on an export of it
+      # What the stages wrote under the build folder is no part of a build.
+      - name: Clear what the stages wrote
         run: |
           set -euo pipefail
-          git checkout-index --all --prefix="$RUNNER_TEMP/export/"
-          cd "$RUNNER_TEMP/export"
-          cargo xtask verify
+          rm -rf target/xtask target/nextest target/doc
+
+      - name: Keep the build for later runs
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+
+  # The one job that a required status asks for. It runs whatever happened
+  # before it, and answers from the run's own list of jobs.
+  ci-ok:
+    needs: [plan, verify]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    # Two requests to the API and one judgment.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: The plan answered
+        env:
+          PLAN: ${{ needs.plan.result }}
+        run: |
+          set -euo pipefail
+          if [ "$PLAN" != success ]; then
+            echo "::error title=ci-ok::the job plan ended ${PLAN:-with nothing}: with no plan nothing is known to be due, so nothing has passed"
+            exit 1
+          fi
+
+      # The workflow alone, for the lines of the verdict's findings.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/workflows
+          persist-credentials: false
+
+      - name: Fetch the tool that plan built, by its id
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.plan.outputs.artifact }}
+          path: ${{ runner.temp }}/fetched
+
+      - name: Check the tool against the hash that plan took
+        env:
+          SHA256: ${{ needs.plan.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          found=$(find "$RUNNER_TEMP/fetched" -type f -name xtask)
+          test "$(printf '%s\n' "$found" | grep -c .)" = 1
+          echo "$SHA256  $found" | sha256sum --check --strict --quiet
+          install -m 0755 "$found" "$RUNNER_TEMP/judge"
+
+      # Whole or not at all: a list cut short would read its lost jobs as
+      # missing. The token reads the API here, and the tool runs in the next
+      # step with no token in its environment.
+      - name: Read this attempt's jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | {name, conclusion}' | jq --slurp '{jobs: .}' > "$RUNNER_TEMP/jobs.json"
+
+      - name: Judge the run
+        env:
+          DUE: ${{ needs.plan.outputs.due }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/judge" verdict --due "$DUE" --jobs "$RUNNER_TEMP/jobs.json"

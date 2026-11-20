@@ -26,9 +26,11 @@
 //! - `UPSTREAM-001`: a stand-in `upstream/` in a scratch repository,
 //!   recorded under `cases/upstream/` and replayed in `upstream.rs`; what no
 //!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`;
-//! - a pinned tool that CI installs: the row it lacks, or a row that is not
-//!   as its pin, planted in the tests of `src/ci/archives.rs`; `ci/` holds
-//!   the committed table and the workflow to the same judgment.
+//! - what the workflow asks of the tool: a row of the archives that is not
+//!   as its pin, planted in `src/ci/archives/tests.rs`; a run's list of
+//!   jobs for each way it must not be green, in `ci/verdict.rs`; each way
+//!   of weakening the workflow, planted in a copy of it, in `ci/shape.rs`;
+//!   `ci/` holds the committed table and workflow to the same judgments.
 
 mod changes;
 mod ci;

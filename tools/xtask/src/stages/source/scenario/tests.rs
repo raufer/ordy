@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of the three parts of a test's doc, on docs written by hand.
 
-use super::{Lack, lacks, said};
+use super::{Lack, cleaned, lacks, margined, said};
 
 /// A doc that holds the three parts in their order lacks nothing.
 ///
 /// Scenario: a doc of a first line, a paragraph that opens with
 /// `Scenario:` and runs over two lines, and `Expected behavior:` with two
-/// items; then the same with white space before each line, as a docstring
-/// holds it.
+/// items; then the same as a docstring holds it, its lines after the first
+/// under a margin of four spaces, cleaned as Python cleans it.
 ///
 /// Expected behavior:
 /// - neither doc lacks a part.
@@ -24,11 +24,13 @@ fn a_doc_that_holds_the_three_parts_in_their_order_lacks_nothing() {
         "- one outcome;",
         "- another.",
     ];
-    let indented: Vec<String> = doc.iter().map(|line| format!("    {line}")).collect();
-    let indented: Vec<&str> = indented.iter().map(String::as_str).collect();
+    let docstring = cleaned(
+        "What the test holds.\n\n    Scenario: something is set up,\n    over two lines.\n\n    Expected behavior:\n    - one outcome;\n    - another.\n    ",
+    );
+    let docstring: Vec<&str> = docstring.iter().map(String::as_str).collect();
 
     assert_eq!(lacks(&doc), []);
-    assert_eq!(lacks(&indented), []);
+    assert_eq!(lacks(&docstring), []);
 }
 
 /// Each part that a doc lacks is found, and several at once.
@@ -158,8 +160,8 @@ fn a_finding_names_every_part_that_the_doc_lacks_in_one_sentence() {
 ///   fence is no label;
 /// - the label with text after it is no label: the doc lacks what is
 ///   expected;
-/// - the first line that is a label is no first line, and opens no
-///   paragraph: the doc lacks its first line and its scenario.
+/// - the doc whose first paragraph is its scenario lacks its first line,
+///   the one sentence that says what holds, and nothing else.
 #[test]
 fn a_label_in_a_fence_a_label_with_text_after_it_and_a_first_line_that_is_a_label_are_found() {
     let fenced = [
@@ -184,7 +186,7 @@ fn a_label_in_a_fence_a_label_with_text_after_it_and_a_first_line_that_is_a_labe
 
     assert_eq!(lacks(&fenced), [Lack::Scenario, Lack::Expected]);
     assert_eq!(lacks(&trailing), [Lack::Expected]);
-    assert_eq!(lacks(&label_first), [Lack::FirstLine, Lack::Scenario]);
+    assert_eq!(lacks(&label_first), [Lack::FirstLine]);
 }
 
 /// A code fence hides its own lines, and no line after it closes.
@@ -391,4 +393,52 @@ fn the_list_is_of_dash_items_and_its_label_stands_alone_in_its_paragraph() {
     assert_eq!(lacks(&starred), [Lack::Item]);
     assert_eq!(lacks(&numbered), [Lack::Item]);
     assert_eq!(lacks(&crowded), [Lack::Item]);
+}
+
+/// A Rust doc loses the margin that every line opens with, and keeps what
+/// stands beyond it.
+///
+/// Scenario: the lines of a doc as they follow `///`: each line with text
+/// opens with one space, one of them with five, and one line is empty;
+/// then a doc one of whose lines opens with no space.
+///
+/// Expected behavior:
+/// - each line loses its one space, the line of five keeps four, and the
+///   empty line stays empty;
+/// - the doc with a line that opens with no space is left as it is.
+#[test]
+fn a_rust_doc_loses_the_margin_of_its_lines_and_keeps_what_stands_beyond_it() {
+    assert_eq!(
+        margined(&[" First.", "", "     code", " Last."]),
+        ["First.", "", "    code", "Last."]
+    );
+    assert_eq!(margined(&["First.", " second"]), ["First.", " second"]);
+}
+
+/// A docstring is cleaned as Python's own `inspect.cleandoc` cleans it.
+///
+/// Scenario: a docstring whose first line opens with two spaces and whose
+/// other lines stand under a margin of four, one of them under eight, the
+/// last a line of the margin alone; a docstring that opens on the line
+/// after its quotes; and one whose lines are indented with a tab.
+///
+/// Expected behavior:
+/// - the first line loses the spaces it opens with, the others their four,
+///   the line of eight keeps four, and the empty line at the end goes;
+/// - the empty line at the start goes;
+/// - a tab counts as the spaces to the eighth column.
+#[test]
+fn a_docstring_is_cleaned_as_python_cleans_it() {
+    assert_eq!(
+        cleaned("  First.\n\n    Second.\n        code\n    "),
+        ["First.", "", "Second.", "    code"]
+    );
+    assert_eq!(
+        cleaned("\n    First.\n\n    Second.\n    "),
+        ["First.", "", "Second."]
+    );
+    assert_eq!(
+        cleaned("First.\n\tSecond.\n\t    third\n"),
+        ["First.", "Second.", "    third"]
+    );
 }

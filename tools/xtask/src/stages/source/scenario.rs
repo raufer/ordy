@@ -1,21 +1,36 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Every test states its scenario (`TEST-005`): the doc of a test function
-//! holds three parts, in this order, and a test whose doc lacks one is a
-//! finding at its line.
+//! Every test's doc has its three parts (`TEST-005`): the doc of a test is
+//! read as Markdown, by a published parser and never by hand, and a test
+//! whose doc lacks a part is a finding at its line.
 //!
-//! 1. A first line that is not empty and opens with neither label: what
-//!    the test holds.
-//! 2. A paragraph that opens with the label `Scenario:`: what is set up.
-//! 3. The label `Expected behavior:`, alone on its line, followed by at
-//!    least one item, a line that opens with `- `: what must come of it.
+//! **The rule.** Only the blocks at the top of the doc are judged, in their
+//! order:
 //!
-//! A line inside a code fence of the doc is neither a label nor an item.
+//! 1. The first block is a paragraph that opens with neither label: the one
+//!    sentence that says what holds.
+//! 2. A paragraph opens with the label `Scenario:`: what is given and what
+//!    is done.
+//! 3. A paragraph is the label `Expected behavior:` alone, and the block
+//!    after it is a list with at least one item that opens with `- `: what
+//!    must come of it. A blank line may stand between the label and its
+//!    list; any other block between them is a finding.
+//! 4. `Scenario:` stands before `Expected behavior:`.
 //!
-//! Which functions are tests is said in [`crate::syntax::test`]. **The doc**
-//! of a Rust test is its `///` lines, above its attributes or between them
-//! and `fn` ([`crate::syntax::rust::DOC`]); of a Python test, its docstring
-//! ([`crate::syntax::python::DOC`]). A line is read without the white space
-//! around it.
+//! **What is no label and no item:** anything inside a code block, which is
+//! a fence of backticks or of tildes, of any length, or an indented block;
+//! anything inside a block quote or a list item; a label spelt with other
+//! letters, in another case or with a space before its colon; and
+//! `Expected behavior:` with text after it on its line.
+//!
+//! **The doc's text.** Of a Rust test it is its `///` lines, above its
+//! attributes or between them and `fn` ([`crate::syntax::rust::DOC`]),
+//! without the margin that every line opens with, as rustdoc reads them. Of
+//! a Python test it is its docstring ([`crate::syntax::python::DOC`]), as
+//! Python's own `inspect.cleandoc` leaves it, so that its indentation is
+//! not read as a code block. The blocks are those of `pulldown-cmark`, the
+//! parser that reads the hubs.
+//!
+//! Which functions are tests is said in [`crate::syntax::test`].
 //!
 //! The lint judges the form and no more: whether each outcome that the doc
 //! lists is asserted in the body is a review's to hold.
@@ -27,6 +42,10 @@
 //!
 //! A finding of this lint is mended and never listed in `known.toml`.
 
+mod parts;
+
+pub use self::parts::{EXPECTED, Lack, SCENARIO, cleaned, lacks, margined};
+
 use crate::finding::Finding;
 use crate::syntax::copy::slice;
 use crate::syntax::found::Match;
@@ -34,79 +53,6 @@ use crate::syntax::test;
 
 /// The id of a test whose doc lacks a part.
 pub const LINT: &str = "TEST-005";
-
-/// The label that opens the paragraph of what is set up.
-pub const SCENARIO: &str = "Scenario:";
-
-/// The label that opens the list of what must come of it.
-pub const EXPECTED: &str = "Expected behavior:";
-
-/// Names what the doc of a test lacks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Lack {
-    /// Its first line is empty.
-    FirstLine,
-    /// No paragraph opens with `Scenario:`.
-    Scenario,
-    /// It holds no `Expected behavior:`.
-    Expected,
-    /// No item follows `Expected behavior:`.
-    Item,
-    /// `Expected behavior:` stands before `Scenario:`.
-    Order,
-}
-
-/// Returns what the doc `lines` lack of the three parts, in the order of
-/// the parts.
-#[must_use]
-pub fn lacks(lines: &[&str]) -> Vec<Lack> {
-    // A line of a code fence, or inside one, reads as an empty line here.
-    let mut fenced = false;
-    let lines: Vec<&str> = lines
-        .iter()
-        .map(|line| {
-            let line = line.trim();
-            let fence = line.starts_with("```");
-            let inside = fenced || fence;
-            fenced ^= fence;
-            if inside { "" } else { line }
-        })
-        .collect();
-    let opens_paragraph =
-        |at: usize| at > 0 && lines.get(at - 1).is_some_and(|above| above.is_empty());
-    let scenario = lines
-        .iter()
-        .enumerate()
-        .position(|(at, line)| line.starts_with(SCENARIO) && opens_paragraph(at));
-    let expected = lines.iter().position(|line| *line == EXPECTED);
-    let label = |line: &&str| line.starts_with(SCENARIO) || line.starts_with(EXPECTED);
-    let mut found = Vec::new();
-    if lines
-        .first()
-        .is_none_or(|first| first.is_empty() || label(first))
-    {
-        found.push(Lack::FirstLine);
-    }
-    if scenario.is_none() {
-        found.push(Lack::Scenario);
-    }
-    match expected {
-        None => found.push(Lack::Expected),
-        Some(at) => {
-            let items = lines.get(at + 1..).unwrap_or_default();
-            if !items.iter().any(|line| line.starts_with("- ")) {
-                found.push(Lack::Item);
-            }
-        }
-    }
-    if scenario
-        .zip(expected)
-        .is_some_and(|(scenario, expected)| expected < scenario)
-    {
-        found.push(Lack::Order);
-    }
-    found
-}
 
 /// What happened, for a test named `name` whose doc lacks `lacks`; `None`
 /// when it lacks nothing.
@@ -160,9 +106,10 @@ impl Language {
         }
     }
 
-    /// The lines of the doc of the test `found`, read from `source`; none
-    /// when the test has no doc.
-    fn doc<'a>(self, matches: &[Match], found: &Match, source: &'a str) -> Option<Vec<&'a str>> {
+    /// The lines of the doc of the test `found`, read from `source` and
+    /// without the margin that this language gives them; none when the test
+    /// has no doc.
+    fn doc(self, matches: &[Match], found: &Match, source: &str) -> Option<Vec<String>> {
         let mut docs: Vec<&Match> = matches
             .iter()
             .filter(|doc| doc.is("doc") && doc.item == Some((found.start, found.end)))
@@ -170,16 +117,19 @@ impl Language {
         docs.sort_by_key(|doc| doc.start);
         let first = docs.first()?;
         Some(match self {
-            Self::Rust => docs
-                .iter()
-                .map(|doc| slice(source, doc.start, doc.end).trim_end())
-                .map(|line| line.strip_prefix("///").unwrap_or(line))
-                .collect(),
-            Self::Python => slice(source, first.start, first.end)
-                .trim_start_matches(|letter: char| letter.is_ascii_alphabetic())
-                .trim_matches(['"', '\''])
-                .lines()
-                .collect(),
+            Self::Rust => {
+                let lines: Vec<&str> = docs
+                    .iter()
+                    .map(|doc| slice(source, doc.start, doc.end).trim_end())
+                    .map(|line| line.strip_prefix("///").unwrap_or(line))
+                    .collect();
+                margined(&lines).into_iter().map(str::to_owned).collect()
+            }
+            Self::Python => cleaned(
+                slice(source, first.start, first.end)
+                    .trim_start_matches(|letter: char| letter.is_ascii_alphabetic())
+                    .trim_matches(['"', '\'']),
+            ),
         })
     }
 }
@@ -196,7 +146,10 @@ pub fn findings(path: &str, matches: &[Match], source: &str, language: Language)
                     "The test `{}` has no doc, so nothing states its scenario or what it expects.",
                     test.name
                 ),
-                Some(lines) => said(&test.name, &lacks(&lines))?,
+                Some(lines) => {
+                    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+                    said(&test.name, &lacks(&lines))?
+                }
             };
             Some(Finding::new(
                 LINT,

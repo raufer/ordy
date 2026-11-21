@@ -160,15 +160,16 @@ fn the_section_s_code_spans_are_kept_with_their_lines() {
 
 /// A code span stands in the statement of the paragraph that it is in, or of the list after that paragraph, and under no statement it is the part's own.
 ///
-/// Scenario: a hub whose `## Language` holds, in order: a paragraph of no statement; `Owns:` and its list of one item; `Reads from`, with a list after it; `Translates at`; `Never says`; `Synonyms to avoid`; a third-level heading; and a paragraph of no statement after it. Each holds one code span, and so does the item of the list under `Reads from`.
+/// Scenario: a hub whose `## Language` holds, in order: a paragraph of no statement; `Owns:` and its list of one item; `Reads from`, with a list after it; `Translates at`; `Never says`; `Synonyms to avoid`; a paragraph that opens `Never say`, one letter short of a statement's words; a third-level heading; and a paragraph of no statement after it. Each holds one code span, and so does the item of the list under `Reads from`.
 ///
 /// Expected behavior:
 /// - the spans of the paragraph of no statement, of the owned item, of the heading and of the paragraph after it are the part's own;
 /// - the spans under `Reads from`, in its paragraph and in its list, and under `Translates at`, are another part's;
-/// - the spans under `Never says` and `Synonyms to avoid` are kept out.
+/// - the spans under `Never says` and `Synonyms to avoid` are kept out;
+/// - the span of the paragraph that opens `Never say` is the part's own: only a statement's own words open it.
 #[test]
 fn a_code_span_stands_in_the_statement_of_its_paragraph_or_of_the_list_after_it() {
-    let hub = "A part.\n\n## Language\n\nThe words of `Free`.\n\nOwns:\n\n- **row**: a `Row`.\n\nReads from below: `Read`.\n\n- and `Listed`, from the same part.\n\nTranslates at: `Translated`.\n\nNever says: `Never`.\n\nSynonyms to avoid: `Synonym`.\n\n### `Headed`\n\nMore of `After`.\n";
+    let hub = "A part.\n\n## Language\n\nThe words of `Free`.\n\nOwns:\n\n- **row**: a `Row`.\n\nReads from below: `Read`.\n\n- and `Listed`, from the same part.\n\nTranslates at: `Translated`.\n\nNever says: `Never`.\n\nSynonyms to avoid: `Synonym`.\n\nNever say `Almost` in a rule.\n\n### `Headed`\n\nMore of `After`.\n";
 
     let stands: Vec<(Stands, String)> = language(hub)
         .unwrap_or_default()
@@ -186,6 +187,7 @@ fn a_code_span_stands_in_the_statement_of_its_paragraph_or_of_the_list_after_it(
             (Stands::Elsewhere, "Translated".to_owned()),
             (Stands::KeptOut, "Never".to_owned()),
             (Stands::KeptOut, "Synonym".to_owned()),
+            (Stands::Own, "Almost".to_owned()),
             (Stands::Own, "Headed".to_owned()),
             (Stands::Own, "After".to_owned()),
         ]
@@ -194,12 +196,12 @@ fn a_code_span_stands_in_the_statement_of_its_paragraph_or_of_the_list_after_it(
 
 /// A list that has an `Owns` list's form under another paragraph than `Owns:` is a form that cannot be read, and a list of another form is none.
 ///
-/// Scenario: six hubs. In the first, `Owns: no word.` is followed by a paragraph `Also owns:` and a list of two items that each open with a bold word and a colon. In the second, a list of one such item follows a `Reads from` paragraph, after an `Owns` list. In the third, the items of a list under `Reads from` open with a bold word whose colon stands inside the bold text. In the fourth, a list of one such item under `Reads from` is followed by a paragraph and a second list, whose item opens with no bold word. In the fifth, one item of the list under `Reads from` opens with a bold word and a colon and the other with none. In the sixth, the list under `Owns:` holds an item with a nested list whose one item opens with a bold word and a colon.
+/// Scenario: six hubs. In the first, `Owns: no word.` is followed by a paragraph `Also owns:` and a list of two items that each open with a bold word and a colon. In the second, a list of one such item follows a `Reads from` paragraph, after an `Owns` list. In the third, the items of a list under `Reads from` open with a bold word whose colon stands inside the bold text. In the fourth, a list of one such item under `Reads from` is followed by a paragraph and a second list, whose item opens with no bold word. In the fifth, one item of the list under `Reads from` opens with a bold word and a colon and the other with none, first with the bold item first and then with it last. In the sixth, the list under `Owns:` holds an item with a nested list whose one item opens with a bold word and a colon.
 ///
 /// Expected behavior:
 /// - the first three each hold one list of an `Owns` list's form that no `Owns:` opens, reported at the list's first line, and own nothing by it;
 /// - the fourth holds one such list, its first, and its second list, read apart from the first, is none;
-/// - the fifth, whose list is not of that form in each item, and the sixth, whose nested item owns nothing by rule, hold nothing unread.
+/// - the fifth, whose list is not of that form in each item, wherever the other item stands, and the sixth, whose nested item owns nothing by rule, hold nothing unread.
 #[test]
 fn a_list_of_an_owns_list_s_form_under_another_paragraph_cannot_be_read() {
     let section = |body: &str| format!("A part.\n\n## Language\n\n{body}");
@@ -215,6 +217,9 @@ fn a_list_of_an_owns_list_s_form_under_another_paragraph_cannot_be_read() {
     let mixed = section(
         "Owns: no word.\n\nReads from below:\n\n- **host**: a program.\n- face, from the same part.\n",
     );
+    let mixed_last = section(
+        "Owns: no word.\n\nReads from below:\n\n- face, from the same part.\n- **host**: a program.\n",
+    );
     let nested = section("Owns:\n\n- **row**: a folder.\n  - **more**: of the same word.\n");
 
     assert_eq!(unread(&also), [(9, Unread::List)]);
@@ -224,6 +229,7 @@ fn a_list_of_an_owns_list_s_form_under_another_paragraph_cannot_be_read() {
     assert_eq!(unread(&inside), [(9, Unread::List)]);
     assert_eq!(unread(&apart), [(9, Unread::List)]);
     assert_eq!(unread(&mixed), []);
+    assert_eq!(unread(&mixed_last), []);
     assert_eq!(unread(&nested), []);
     assert_eq!(owned(&nested), [(7, "row".to_owned())]);
 }

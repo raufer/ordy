@@ -149,7 +149,7 @@ A **leaf**, under `leaf`:
 4. The result of `describe` is valid against `crates/formats/schemas/description.v1.json`, which is also the `result` that its own description declares. The whole line is valid against `crates/formats/schemas/output.v1.json`.
 5. After the tree, the next actions describe each leaf. After a leaf, the next action lists the tree.
 6. Every reason that a leaf lists in `errors` is one that a command line to that leaf provokes, and a leaf lists every reason that such a command line can meet.
-7. Each `description`, a leaf's, an option's and a next action's, says what the thing does as an order, in one sentence: `Describe the command tree, or one leaf of it.`
+7. The `description` of a leaf, of an option and of a next action says what the thing does as an order, in one sentence: `Describe the command tree, or one leaf of it.` This is the rule for whoever writes one, and no promise to a reader, since the wording of a description is not covered (section 9). It does not speak of the `description` keyword of a JSON Schema, which a leaf's `parameters` and `result` hold.
 
 ## 7. The rendering for a person
 

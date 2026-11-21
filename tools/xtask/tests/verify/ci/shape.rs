@@ -42,7 +42,7 @@ pub(super) fn each_is_found(faults: &[(&str, &str, &[&str])]) {
 }
 
 /// The lines that open the job `ci-ok`.
-const CI_OK: &str = "  ci-ok:\n    needs: [plan, verify]\n    if: ${{ always() }}\n";
+const CI_OK: &str = "  ci-ok:\n    needs: [plan, verify, listed]\n    if: ${{ always() }}\n";
 
 /// The condition of the job `verify`.
 const DUE: &str = "    if: ${{ contains(format(' {0} ', needs.plan.outputs.due), ' verify ') }}\n";
@@ -241,43 +241,54 @@ fn a_trigger_that_filters_the_workflow_is_found_however_it_is_spelled() {
 /// each job of the workflow.
 ///
 /// Scenario: in turn, `ci-ok` loses its condition, runs on success alone,
-/// needs `plan` alone as a list and as a word, and states a name; then the
-/// job `verify` is renamed, so that the plan names a job that is not there.
+/// needs `plan` alone as a list and as a word, needs every job but
+/// `listed`, and states a name; then the job `verify` is renamed, so that
+/// the plan names a job that is not there.
 ///
 /// Expected behavior:
 /// - each line that the scenario replaces stands once in the committed
 ///   workflow;
-/// - each of the first five is one finding about `ci-ok`;
+/// - a condition that is lost or is another, and a name, are each one
+///   finding about `ci-ok`;
+/// - needing `plan` alone is two findings, one for each job that `ci-ok`
+///   can then answer before, and needing every job but `listed` is the one
+///   of `listed`;
 /// - the renamed job is found four ways: the plan's job is missing, the
 ///   job is none that a plan can owe, `ci-ok` does not need it, and its
 ///   condition asks the plan for another job.
 #[test]
 fn ci_ok_answers_whatever_happened_for_every_job_a_plan_can_owe() {
     let unneeded = "The job `ci-ok` does not need `verify`, so it can answer before `verify` ends.";
+    let unlisted = "The job `ci-ok` does not need `listed`, so it can answer before `listed` ends.";
     each_is_found(&[
         (
             CI_OK,
-            "  ci-ok:\n    needs: [plan, verify]\n",
+            "  ci-ok:\n    needs: [plan, verify, listed]\n",
             &["The job `ci-ok` runs on the condition `none`."],
         ),
         (
             CI_OK,
-            "  ci-ok:\n    needs: [plan, verify]\n    if: ${{ success() }}\n",
+            "  ci-ok:\n    needs: [plan, verify, listed]\n    if: ${{ success() }}\n",
             &["The job `ci-ok` runs on the condition `${{ success() }}`."],
         ),
         (
             CI_OK,
             "  ci-ok:\n    needs: [plan]\n    if: ${{ always() }}\n",
-            &[unneeded],
+            &[unlisted, unneeded],
         ),
         (
             CI_OK,
             "  ci-ok:\n    needs: plan\n    if: ${{ always() }}\n",
-            &[unneeded],
+            &[unlisted, unneeded],
         ),
         (
             CI_OK,
-            "  ci-ok:\n    name: ci-ok\n    needs: [plan, verify]\n    if: ${{ always() }}\n",
+            "  ci-ok:\n    needs: [plan, verify]\n    if: ${{ always() }}\n",
+            &[unlisted],
+        ),
+        (
+            CI_OK,
+            "  ci-ok:\n    name: ci-ok\n    needs: [plan, verify, listed]\n    if: ${{ always() }}\n",
             &["The job `ci-ok` states a `name`, which GitHub lists in place of its id."],
         ),
         (

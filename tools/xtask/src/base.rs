@@ -65,3 +65,35 @@ pub fn texts(
     }
     Ok(texts)
 }
+
+/// Returns each of `paths` that is a file at the commit `from`, as git
+/// spells it; a path that the commit does not hold, or holds as a folder, is
+/// left out. `reading` says what was being read, for a failure's text.
+///
+/// # Errors
+///
+/// Returns a failure of `git` when it cannot read the commit, as in a
+/// shallow history that does not reach it.
+pub fn files(
+    system: &dyn System,
+    root: &Path,
+    from: &str,
+    paths: &[&str],
+    reading: &str,
+) -> Result<Vec<String>, ToolFailure> {
+    let mut files = Vec::new();
+    for batch in batches(paths, LINE) {
+        let mut args = vec!["ls-tree", "-z", from, "--"];
+        args.extend_from_slice(batch);
+        let held = git(system, root, &args, reading)?;
+        // Each entry is `<mode> <type> <object>`, a tab, and the path.
+        for entry in held.stdout.split('\0') {
+            if let Some((kind, path)) = entry.split_once('\t')
+                && kind.split(' ').nth(1) == Some("blob")
+            {
+                files.push(path.to_owned());
+            }
+        }
+    }
+    Ok(files)
+}

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What the workflow asks of the tool: the plan of a run and the verdict of
-//! `ci-ok`, through `xtask::run` on the fake machine; and the repository's
+//! What the workflow asks of the tool: the plan of a run, the runner's lists
+//! of tests compared, and the verdict of `ci-ok`, through `xtask::run` on
+//! the fake machine; and the repository's
 //! own files, as committed: the table of archives held to the pins, and the
 //! workflow held to its structure and, whole, to the tables of `table.rs`
 //! and `scripts.rs`.
 
 mod archives;
 mod cache;
+mod listed;
 mod plan;
 mod refused;
 mod scripts;
@@ -14,6 +16,7 @@ mod secrets;
 mod shape;
 mod shell;
 mod table;
+mod unasked;
 mod verdict;
 mod workflow;
 

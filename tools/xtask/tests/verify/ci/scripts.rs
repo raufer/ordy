@@ -19,10 +19,13 @@ answer="$RUNNER_TEMP/planner-of-the-base.txt"
 : > "$answer"
 if [ "$EVENT" = pull_request ]; then
   git worktree add --quiet --detach "$RUNNER_TEMP/base" "$BASE"
-  if (cd "$RUNNER_TEMP/base" && cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/base-target"); then
-    install -m 0755 "$RUNNER_TEMP/base-target/debug/xtask" "$RUNNER_TEMP/planner-of-the-base"
-    "$RUNNER_TEMP/planner-of-the-base" plan --stage pr --base "$BASE" > "$answer" || : > "$answer"
+  cd "$RUNNER_TEMP/base"
+  if cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/base-target"; then
+    "$RUNNER_TEMP/base-target/debug/xtask" plan --stage pr --base "$BASE" --head "$CHANGE" > "$answer" 2>&1 || true
+  else
+    echo "The base's tool did not build on the runner." > "$answer"
   fi
+  cd "$GITHUB_WORKSPACE"
   git worktree remove --force "$RUNNER_TEMP/base"
 fi
 echo "The planner of the base answered:"
@@ -34,7 +37,7 @@ pub(super) const PLAN_WHAT_THE_RUN_IS_DUE: &str = r#"set -euo pipefail
 cargo build --locked --quiet --package xtask
 if [ "$EVENT" = pull_request ]; then
   mains=$(cat "$RUNNER_TEMP/planner-of-the-base.txt")
-  target/debug/xtask plan --stage pr --base "$BASE" --main "$mains" | tee -a "$GITHUB_OUTPUT"
+  target/debug/xtask plan --stage pr --base "$BASE" --main "$mains" --summary "$GITHUB_STEP_SUMMARY" | tee -a "$GITHUB_OUTPUT"
 else
   target/debug/xtask plan --stage main | tee -a "$GITHUB_OUTPUT"
 fi
@@ -102,6 +105,31 @@ cargo xtask verify --all --base "$AGAINST"
 pub(super) const CLEAR_WHAT_THE_STAGES_WROTE: &str = r"set -euo pipefail
 rm -rf target/xtask target/nextest target/doc
 ";
+
+/// The script of the step "List the tests that the runner runs at the base".
+pub(super) const LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_AT_THE_BASE: &str = r#"set -euo pipefail
+git worktree add --quiet --detach "$RUNNER_TEMP/base" "$AGAINST"
+if [ -d target ]; then
+  cp -a target "$RUNNER_TEMP/base-target"
+fi
+cd "$RUNNER_TEMP/base"
+cargo nextest list --workspace --locked --profile verify \
+  --tool-config-file "xtask:$PWD/tools/xtask/nextest.toml" --user-config-file none \
+  --target-dir "$RUNNER_TEMP/base-target" --message-format json > "$RUNNER_TEMP/before.json"
+"#;
+
+/// The script of the step "List the tests that the runner runs in the change".
+pub(super) const LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_IN_THE_CHANGE: &str = r#"set -euo pipefail
+cargo nextest list --workspace --locked --profile verify \
+  --tool-config-file "xtask:$PWD/tools/xtask/nextest.toml" --user-config-file none \
+  --message-format json > "$RUNNER_TEMP/after.json"
+"#;
+
+/// The script of the step "Hold every test that the base runs".
+pub(super) const HOLD_EVERY_TEST_THAT_THE_BASE_RUNS: &str = r#"set -euo pipefail
+cargo xtask listed --base "$AGAINST" --base-tree "$RUNNER_TEMP/base" \
+  --before "$RUNNER_TEMP/before.json" --after "$RUNNER_TEMP/after.json"
+"#;
 
 /// The script of the step "The plan answered".
 pub(super) const THE_PLAN_ANSWERED: &str = r#"set -euo pipefail

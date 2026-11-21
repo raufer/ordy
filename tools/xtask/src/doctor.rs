@@ -10,7 +10,12 @@
 //! CI installs a tool from its release's archive, a row of
 //! `[package.metadata.archives]` beside the pins ([`Pinned::source`]), and
 //! then runs `doctor`, so that a row at another version than its pin fails.
+//! `doctor` also holds the rows to the pins itself
+//! (`crate::ci::archives::judge`), on a laptop as in CI: a tool that CI
+//! installs and that has no row is a finding at its pin, beside the failure
+//! of the program that CI then did not install.
 
+use crate::ci::archives;
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::stages::reuse;
@@ -234,6 +239,15 @@ pub fn check(context: &Context, system: &dyn System) -> Outcome {
                 pin.tool
             ),
             &fix,
+        ));
+    }
+    // A manifest that could not be read holds no row to judge: every tool
+    // would be named as one without its row.
+    if !manifest.text.is_empty() {
+        outcome.findings.extend(archives::judge(
+            &manifest.path,
+            &manifest.text,
+            &archives::pinned(),
         ));
     }
     outcome.settle();

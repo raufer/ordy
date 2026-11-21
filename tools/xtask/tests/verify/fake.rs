@@ -3,6 +3,7 @@
 //! program from a table, and reads files from a list.
 
 mod machine;
+pub(crate) mod perch;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -63,7 +64,7 @@ pub(crate) const MANIFEST: &str = "/r/tools/xtask/Cargo.toml";
 /// beside the others.
 pub(crate) fn metadata(uv_pin: &str) -> String {
     format!(
-        r#"{{"packages":[{{"name":"xtask","manifest_path":"{MANIFEST}","dependencies":[],"targets":[{{"name":"xtask","kind":["lib"]}},{{"name":"xtask","kind":["bin"]}},{{"name":"verify","kind":["test"]}}],"metadata":{{"pins":{{"cargo-nextest":"0.9.152","uv":"{uv_pin}","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}}"#
+        r#"{{"packages":[{{"name":"xtask","manifest_path":"{MANIFEST}","dependencies":[],"targets":[{{"name":"xtask","kind":["lib"]}},{{"name":"xtask","kind":["bin"]}},{{"name":"verify","kind":["test"]}}],"metadata":{{"pins":{{"cargo-nextest":"0.9.152","uv":"{uv_pin}","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3","perch":"0.5.2"}}}}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}}"#
     )
 }
 
@@ -186,6 +187,7 @@ impl Fake {
             ("reuse --version", exits(0, "reuse, version 6.3.0\n")),
             ("deny --version", exits(0, "cargo-deny 0.21.0\n")),
             ("ast-grep --version", exits(0, "ast-grep 0.51.3\n")),
+            ("node --version", exits(0, "v22.23.5\n")),
             ("", exits(0, "")),
         ];
         Self {
@@ -203,7 +205,7 @@ impl Fake {
             ]
             .into_iter()
             .chain(
-                HUBS.iter()
+                (HUBS.iter().chain(&perch::PERCH))
                     .map(|(path, text)| (PathBuf::from(path), (*text).to_owned())),
             )
             .collect(),

@@ -144,7 +144,9 @@ fn run(system: &dyn System) -> Ran {
     };
     match exit {
         Exit::Clean | Exit::Findings => Ran::Judged(lines(&out)),
-        Exit::ToolFailed => {
+        // `Unanswered` is the exit of `cargo xtask semantic` alone: `verify`
+        // never gives it, and here it would be a run that did not judge.
+        Exit::ToolFailed | Exit::Unanswered => {
             let failed: Vec<String> = lines(&err)
                 .into_iter()
                 .filter(|line| line.starts_with("tool `"))

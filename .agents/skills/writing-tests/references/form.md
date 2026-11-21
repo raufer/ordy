@@ -36,7 +36,7 @@ Held by nothing yet.
 
 **Every test, in Rust and in Python, carries its doc in three parts, in this order: one sentence that says what holds, `Scenario:` with one paragraph, `Expected behavior:` with a list,** so that a reader knows what is tested and what must hold before reading a line of code.
 
-In Rust the doc is the `///` above `#[test]`; in Python it is the docstring of `def test_…`. One blank line stands between the parts. `Scenario:` opens its paragraph, on the same line; `Expected behavior:` stands alone on its line, the list under it. The two labels are written exactly so, letter for letter, the second with `behavior` and no `u`, so that one search finds every doc.
+In Rust the doc is the `///` above `#[test]`; in Python it is the docstring of `def test_…`. One blank line stands between the parts. `Scenario:` opens its paragraph, on the same line; `Expected behavior:` stands alone on its line, the list under it. The two labels are written exactly so, letter for letter, the second with `behavior` and no `u`, so that one search finds every doc. A doc's lines are wrapped as the docs around it are, or not at all: what is held is the three parts and the list's form, never where a line breaks.
 
 ```rust
 /// <What holds, as one sentence.>
@@ -151,17 +151,20 @@ fn every_disallowed_method_has_a_case_that_must_fail() {
 **A Python test,** from [`python/tests/test_version.py`](../../../../python/tests/test_version.py):
 
 ```python
-def test_a_version_gives_its_three_numbers() -> None:
+def test_a_version_gives_its_three_numbers(workspace_version: str) -> None:
     """A version gives its major, minor and patch numbers.
 
-    Scenario: the numbers are asked of `12.0.345`, and of no version at all.
+    Scenario: the numbers are asked of `12.0.345`, and of no version at all,
+    beside the three numbers that the workspace's manifest states.
 
     Expected behavior:
     - `12.0.345` gives 12, 0 and 345;
-    - with no version given, the package's own gives 0, 1 and 0.
+    - with no version given, the numbers are those of the workspace's version.
     """
+    major, minor, patch = (int(part) for part in workspace_version.split("."))
+
     assert numbers("12.0.345") == (12, 0, 345)
-    assert numbers() == (0, 1, 0)
+    assert numbers() == (major, minor, patch)
 ```
 
 Held by `TEST-005`, in the stage `source`, for the form: a test with no doc, or whose doc lacks one of the three parts or holds its two labels out of order, is a finding at its line, and `tools/xtask/src/stages/source/scenario.rs` says what it reads. A test that asserts nothing is `TEST-017`, in the same stage. No more of this rule is held by a stage: that a list and its body agree is found by reading the two together; the rule `TEST-005.outcomes` of the semantic tier holds it as advice, and [`REVIEW.md`](../../../../REVIEW.md) reports it.

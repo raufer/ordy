@@ -57,6 +57,10 @@ impl System for Recording {
         Vec::new()
     }
 
+    fn is_link(&self, _path: &Path) -> bool {
+        false
+    }
+
     fn var(&self, _name: &str) -> Option<String> {
         None
     }

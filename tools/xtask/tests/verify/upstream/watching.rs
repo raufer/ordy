@@ -65,6 +65,10 @@ impl System for Watching<'_> {
         self.fake.list(directory)
     }
 
+    fn is_link(&self, path: &Path) -> bool {
+        self.fake.is_link(path)
+    }
+
     fn var(&self, name: &str) -> Option<String> {
         self.fake.var(name)
     }

@@ -2,7 +2,8 @@
 //! What the machine itself does for a hook: the lock of a stop, and where a
 //! path leads. These touch files of their own under cargo's folder for
 //! tests, since the fake machine cannot say what the real one does. With
-//! them, what a machine gives that states neither.
+//! them, what a machine gives that states neither, and what every machine
+//! must state.
 
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -115,6 +116,9 @@ fn a_machine_that_states_none_gives_no_input_no_lock_and_no_path() {
         fn list(&self, _directory: &Path) -> Vec<PathBuf> {
             Vec::new()
         }
+        fn is_link(&self, _path: &Path) -> bool {
+            false
+        }
         fn var(&self, _name: &str) -> Option<String> {
             None
         }
@@ -136,4 +140,28 @@ fn a_machine_that_states_none_gives_no_input_no_lock_and_no_path() {
         Bare.canonical(Path::new("/a/../b")),
         Err("this machine cannot say where a path leads".to_owned())
     );
+}
+
+/// Every machine says itself whether a path is a link: the trait answers
+/// nothing for it.
+///
+/// Scenario: the trait's own text, as the repository holds it, read for
+/// the one line that declares `is_link`.
+///
+/// Expected behavior:
+/// - the trait declares `is_link` once with no body of its own, so that a
+///   machine which does not state it does not compile, and none answers
+///   "no link" without saying so;
+/// - the file names the function twice in all: the declaration, and the
+///   machine's own answer.
+#[test]
+fn the_trait_gives_no_answer_of_its_own_to_whether_a_path_is_a_link() {
+    let text = include_str!("../../../src/system.rs");
+
+    assert_eq!(
+        text.matches("\n    fn is_link(&self, path: &Path) -> bool;\n")
+            .count(),
+        1
+    );
+    assert_eq!(text.matches("fn is_link(").count(), 2);
 }

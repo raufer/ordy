@@ -80,17 +80,19 @@ fn a_document_that_is_not_there_or_is_a_link_is_a_finding_whatever_the_change_to
 /// A rule over a part's language reads a hub that states one.
 ///
 /// Scenario: the change edits a page that no rule covers. The members are
-/// six trees. In four, a rule whose id opens with `LANG-` sends
+/// seven trees. In four, a rule whose id opens with `LANG-` sends
 /// `crates/AGENTS.md`: a hub with a `## Language` section; a hub with
 /// other sections alone; a hub whose only heading of that name is of the
 /// third level, with `## Language` inside a code block; and no hub of the
 /// first kind, the rule stating no `context`. In the fifth, the rule sends
 /// the nearest `NOTES.md`, and the one above the tree's Rust file, at
 /// `crates/`, states no language. In the sixth, a rule of another id sends
-/// a hub that states none.
+/// a hub that states none; in the seventh, a rule whose id only holds
+/// `LANG-` inside it, `MY-LANG-001.crates`, does.
 ///
 /// Expected behavior:
-/// - the first and the sixth print nothing, and exit 0;
+/// - the first, the sixth and the seventh print nothing, and exit 0: a
+///   rule is one over a part's language by what opens its id;
 /// - the second and the third print one finding of `semantic` at the line
 ///   of the rule's `context`, line 4, that the document holds no
 ///   `## Language` section;
@@ -99,6 +101,7 @@ fn a_document_that_is_not_there_or_is_a_link_is_a_finding_whatever_the_change_to
 /// - each of those four exits 1, and no member starts a scan.
 #[test]
 fn a_rule_over_a_part_s_language_reads_a_hub_that_states_one() {
+    let inside = SPOKEN.replace("LANG-001.crates", "MY-LANG-001.crates");
     let stated = "The crates.\n\n## Language\n\nOwns: crate.\n";
     let other = "The crates.\n\n## Rules\n\n- One.\n";
     let deeper = "The crates.\n\n### Language\n\n```text\n## Language\n```\n";
@@ -132,6 +135,7 @@ fn a_rule_over_a_part_s_language_reads_a_hub_that_states_one() {
             ),
         ),
         (another.as_str(), ("crates/AGENTS.md", other), Vec::new()),
+        (inside.as_str(), ("crates/AGENTS.md", other), Vec::new()),
     ];
     for (rules, hub, printed) in members {
         let far = aside(rules, &[hub]);

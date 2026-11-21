@@ -90,7 +90,7 @@ fn the_stage_gives_what_the_command_gives_with_no_far_side() {
 ///   touches no rule file is held to them all the same;
 /// - the second prints the same two;
 /// - the third does not run the stage, and its note says that nothing
-///   changed.
+///   changed; it prints no finding.
 #[test]
 fn the_stage_runs_for_every_change_and_not_when_nothing_changed() {
     let change = format!("M\0{PATH}\0");

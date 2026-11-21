@@ -7,9 +7,11 @@
 
 mod edges;
 mod facts;
+mod unhooked;
 
 use xtask::finding::Exit;
 
+use self::unhooked::UNHOOKED;
 use crate::fake::{heads, tool_lines};
 use crate::known::{NONE, recorded, replayed};
 
@@ -424,19 +426,6 @@ fn an_inner_attribute_put_in_a_mod_of_tests_skips_every_test_in_it() {
             .all(|line| line.contains("under `#![cfg(any())]`, so it may not run"))
     );
 }
-
-/// The eight tests of the file that the two cases below unhook, by the line
-/// of each one's `fn`.
-const UNHOOKED: [&str; 8] = [
-    "[TEST-016] tools/xtask/src/known/list/tests.rs:33",
-    "[TEST-016] tools/xtask/src/known/list/tests.rs:71",
-    "[TEST-016] tools/xtask/src/known/list/tests.rs:99",
-    "[TEST-016] tools/xtask/src/known/list/tests.rs:132",
-    "[TEST-016] tools/xtask/src/known/list/tests.rs:161",
-    "[TEST-016] tools/xtask/src/known/list/tests.rs:198",
-    "[TEST-016] tools/xtask/src/known/list/tests.rs:223",
-    "[TEST-016] tools/xtask/src/known/list/tests.rs:245",
-];
 
 /// A `mod` line put under a skip takes every test of its file with it.
 ///

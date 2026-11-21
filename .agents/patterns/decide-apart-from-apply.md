@@ -24,7 +24,7 @@ What this buys:
 - **The exit is worked out once,** from the whole outcome: a finding outranks a failed tool.
 - **A stage that did not run is a value too.** `Decision::Skip` carries its reason, and the reason becomes the stage's note, so that a skipped stage is never taken for one that passed.
 
-The same split holds for the generated files. `cargo xtask gen --check` decides, and names a stale file; `cargo xtask gen` alone writes. `verify` rewrites no file.
+The same split holds for the generated files. `cargo xtask gen --check` decides, and names a stale file; `cargo xtask gen` writes them, and `cargo xtask release` writes one of them too, the changelog, by the same writer. `verify` rewrites no file.
 
 ## In the product: a face adapts, and the host writes
 
@@ -46,7 +46,7 @@ What this buys:
 ## The rules
 
 - **The value holds the whole decision.** Whoever applies it asks nothing more and chooses nothing: what to write, where, and the status are all in it.
-- **One place applies each kind of effect.** One writer of the output, one writer of the generated files, one place that ends the process.
+- **One place applies each kind of effect.** One writer of the output, one place that ends the process, and one writer of each generated file, which `gen` calls and, for the changelog, `release` too.
 - **What did not happen is said in the value,** with its reason, never left out.
 - **The decision is tested as a value, and the applier at the edge.** Most tests call the function that decides. A few run the program.
 - **A stream goes no further down than the one place that prints.** In the tool, `main` hands the two streams to `run`, so that a test hands it two buffers, and no stage is given one. A function that needs to say something returns it.

@@ -9,11 +9,13 @@
 //! reader of syntax does not see, is said beside the judgment
 //! ([`crate::affected::follow`]).
 //!
-//! The sources are read for every change that holds a file, since a file of
-//! one crate may be one that another reads; with nothing changed, and where
-//! the change affects every crate already, nothing is read. When the
-//! sources cannot be read, which crate reads a file is unknown, and a change
-//! affects every crate: more than it needs, never less.
+//! The sources are read with the change ([`Context::measure`]), for every
+//! change that holds a file, since a file of one crate may be one that
+//! another reads; with nothing changed, and where the change holds a file
+//! that every crate's build reads, nothing is read. When the sources cannot
+//! be read, and in a context that was given its change by hand and so read
+//! none, which crate reads a file is unknown, and a change affects every
+//! crate: more than it needs, never less.
 
 use crate::affected::crates::{owner, read_by_every_crate};
 use crate::affected::follow::{self, Reach};
@@ -65,7 +67,8 @@ impl Read {
 pub enum Reads {
     /// These files and folders, each with a crate that reads it, sorted.
     Known(Vec<Read>),
-    /// The sources could not be read; the text says why, as a sentence.
+    /// The sources were not read, or could not be; the text says which, as
+    /// a sentence.
     Unknown(String),
 }
 
@@ -85,14 +88,9 @@ pub fn read(context: &Context, system: &dyn System) -> Reads {
     {
         return none;
     }
-    let unknown = |why: String| {
-        Reads::Unknown(format!(
-            "{why} So which crate reads a changed file is unknown, and the change affects every crate."
-        ))
-    };
     let texts = match sources(context, system) {
         Ok(texts) => texts,
-        Err(why) => return unknown(why),
+        Err(why) => return Reads::Unknown(why),
     };
     let rules = crate::syntax::set(&RULES);
     let asked = Asked {
@@ -102,10 +100,10 @@ pub fn read(context: &Context, system: &dyn System) -> Reads {
     };
     let scanned = match scan::scan(context, system, &asked, &texts) {
         Ok(scanned) => scanned,
-        Err(failed) => return unknown(first(&failed.failures)),
+        Err(failed) => return Reads::Unknown(first(&failed.failures)),
     };
     if !scanned.failures.is_empty() {
-        return unknown(first(&scanned.failures));
+        return Reads::Unknown(first(&scanned.failures));
     }
     let mut found = Vec::new();
     for (text, matches) in texts.iter().zip(&scanned.read) {
@@ -184,7 +182,7 @@ fn folder_of(manifest: &str) -> &str {
 
 /// Returns the sentences that the tests' stage adds to its note, so that a
 /// cost is seen where it arises: that every crate was affected because the
-/// sources could not be read; or, for each read that holds a changed file
+/// sources were not read; or, for each read that holds a changed file
 /// of no crate or of another crate, the place whose path could not be
 /// followed to its end, or that names the repository's top, and what its
 /// crate therefore reads. A read that holds only files of its own crate
@@ -195,7 +193,11 @@ pub fn said(context: &Context) -> Option<String> {
         return None;
     };
     let reads = match &context.reads {
-        Reads::Unknown(why) => return Some(why.clone()),
+        Reads::Unknown(why) => {
+            return Some(format!(
+                "{why} So which crate reads a changed file is unknown, and the change affects every crate."
+            ));
+        }
         Reads::Known(reads) => reads,
     };
     let said: Vec<String> = reads

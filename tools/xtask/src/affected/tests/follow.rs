@@ -31,17 +31,18 @@ fn a_string_literal_is_read_plain_or_raw_and_one_with_an_escape_is_not() {
 /// What a macro is given is split at the commas that stand in no bracket
 /// and no string, and what holds a comment or a character is not read.
 ///
-/// Scenario: seven texts are split: two literals and a nested call; one
-/// literal with a comma after it; a literal that holds a comma, a bracket
-/// and an escaped quote; a raw literal that holds a quote and a comma; a
-/// text with a comment; a text with a character; and a text whose bracket
-/// does not close.
+/// Scenario: texts are split: two literals and a nested call; one literal
+/// with a comma after it; a literal that holds a comma, a bracket and an
+/// escaped quote; a raw literal that holds a quote and a comma; a raw
+/// literal of bytes that ends in a backslash; a text with a comment; a text
+/// with a character; and a text whose bracket does not close.
 ///
 /// Expected behavior:
 /// - the first gives its three arguments, each trimmed, the nested call
 ///   whole;
 /// - a comma after the last argument adds none;
-/// - a comma, a bracket and a quote inside a string part nothing;
+/// - a comma, a bracket and a quote inside a string part nothing, and a
+///   backslash escapes nothing in a raw one;
 /// - the texts with a comment, a character or an open bracket give none,
 ///   and so does one with an argument that is empty.
 #[test]
@@ -59,6 +60,7 @@ fn what_a_macro_is_given_is_split_at_its_own_commas() {
         split(r##"r#"a",("#, "d""##),
         Some(vec![r##"r#"a",("#"##, r#""d""#])
     );
+    assert_eq!(split(r#"br"a\", "b""#), Some(vec![r#"br"a\""#, r#""b""#]));
     assert_eq!(split(r#""a" /* why */, "b""#), None);
     assert_eq!(split(r#""a" // why"#), None);
     assert_eq!(split("'a', \"b\""), None);

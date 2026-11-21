@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use crate::affected::reads::Reads;
-use crate::changed::Change;
+use crate::changed::{self, Base, Change};
 use crate::finding::{ToolFailure, relative};
 use crate::system::{Invocation, RunError, System};
 
@@ -53,8 +53,9 @@ pub struct Context {
     /// Under `--all`, the change against the base, which the stages that
     /// judge a change against its base read ([`Context::against`]).
     pub measured: Option<Change>,
-    /// What each crate's source reads from outside its folder, which
-    /// `verify` reads after the changed set; nothing until then.
+    /// What each crate's source reads, which is read with the changed set
+    /// ([`Context::measure`]); unknown until then, so that a change given
+    /// by hand affects every crate.
     pub reads: Reads,
 }
 
@@ -113,8 +114,22 @@ impl Context {
             home,
             change: Change::Unknown("The changed set was not read.".to_owned()),
             measured: None,
-            reads: Reads::Known(Vec::new()),
+            reads: Reads::Unknown("What each crate's source reads was not read.".to_owned()),
         })
+    }
+
+    /// Reads the change against `base` and, with it, what each crate's
+    /// source reads ([`crate::affected::reads`]): the one way in which a
+    /// context comes to judge a change. A context that is given a change by
+    /// hand has read no source, and that change affects every crate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ToolFailure`] of `git` when the change cannot be read.
+    pub fn measure(&mut self, system: &dyn System, base: &Base) -> Result<(), ToolFailure> {
+        self.change = changed::read(system, &self.root, base)?;
+        self.reads = crate::affected::reads::read(self, system);
+        Ok(())
     }
 
     /// Returns the change as the stages that judge it against its base read

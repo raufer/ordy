@@ -12,6 +12,10 @@ use super::{Scope, packages, scope};
 use crate::changed::{Change, Changed};
 use crate::context::{Context, Package};
 
+/// The workspace of the tool alone, as `cargo metadata` describes it.
+const METADATA: &str = r#"{"packages":[{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml"}],
+    "workspace_root":"/r","target_directory":"/r/target","version":1}"#;
+
 /// A workspace of the tool, two crates whose folders begin alike,
 /// `crates/graph` and `crates/graphs`, and `inner`, a crate in the folder
 /// of `graph`, with `paths` changed, each with whether the change deletes
@@ -347,4 +351,36 @@ fn when_the_reads_are_unknown_a_change_affects_every_crate() {
 
     assert_eq!(scope(&changed), Scope::Workspace);
     assert_eq!(scope(&unchanged), Scope::Nothing);
+}
+
+/// A context that is given its change by hand has read no source, and that
+/// change affects every crate.
+///
+/// Scenario: a context is read from the workspace's description, and no
+/// change is measured for it. It is given a change of one file of the tool
+/// by hand; then a change of no file.
+///
+/// Expected behavior:
+/// - what the crates read is unknown, for the reason that it was not read;
+/// - the change of one file affects the whole workspace, and not the tool
+///   alone: a caller that reads no source judges more, never less;
+/// - the change of no file affects no crate.
+#[test]
+fn a_context_that_is_given_its_change_by_hand_affects_every_crate() {
+    let by_hand = |paths: &[&str]| -> Context {
+        let changed: Vec<(&str, bool)> = paths.iter().map(|path| (*path, false)).collect();
+        let mut loaded = Context::from_metadata(METADATA, "cargo").expect("the metadata is whole");
+        loaded.change = context(&changed).change;
+        loaded
+    };
+
+    assert_eq!(
+        by_hand(&[]).reads,
+        Reads::Unknown("What each crate's source reads was not read.".to_owned())
+    );
+    assert_eq!(
+        scope(&by_hand(&["tools/xtask/src/lib.rs"])),
+        Scope::Workspace
+    );
+    assert_eq!(scope(&by_hand(&[])), Scope::Nothing);
 }

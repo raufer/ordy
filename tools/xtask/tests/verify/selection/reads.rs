@@ -13,6 +13,7 @@
 mod sample;
 
 use crate::fake::{Fake, exits, metadata, run};
+use crate::hook::{STOP, part};
 
 /// The stand-in tree whose every path is followed to its end.
 const TREE: &str = include_str!("../cases/selection/reads-tree.txt");
@@ -21,6 +22,20 @@ const TREE: &str = include_str!("../cases/selection/reads-tree.txt");
 const UNFOLLOWED: &str = include_str!("../cases/selection/reads-unfollowed.txt");
 /// What marks the command line of the reading: its folder of copies.
 const READING: &str = "/r/target/xtask/reads/sgconfig.yml";
+
+/// The nine files that the list of the workspace's build held only because
+/// the tool's source embeds them.
+const LEFT: [&str; 9] = [
+    "crates/map.toml",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE",
+    "python/LICENSE-APACHE",
+    "python/LICENSE-MIT",
+    "python/NOTICE",
+    "pyproject.toml",
+    "python/pyproject.toml",
+];
 
 /// The tool and the command line's face, as `cargo metadata --no-deps`
 /// describes them, cut to what the tool reads.
@@ -83,17 +98,7 @@ fn nextest(chosen: &str) -> String {
 ///   crate, and not on the whole workspace.
 #[test]
 fn a_file_that_left_the_list_of_the_build_still_runs_the_tests_of_the_tool_that_embeds_it() {
-    for file in [
-        "crates/map.toml",
-        "LICENSE-APACHE",
-        "LICENSE-MIT",
-        "NOTICE",
-        "python/LICENSE-APACHE",
-        "python/LICENSE-MIT",
-        "python/NOTICE",
-        "pyproject.toml",
-        "python/pyproject.toml",
-    ] {
+    for file in LEFT {
         let fake = reading(TREE, file);
 
         run("verify --tests --base main", &fake);
@@ -191,25 +196,88 @@ fn a_file_that_no_crate_reads_runs_no_test_and_no_change_reads_no_source() {
     assert!(!nothing.ran(READING) && !nothing.ran("nextest run"));
 }
 
-/// A change that affects every crate already reads no source.
+/// A change to a file of the workspace's build reads no source, and under
+/// `--all` what the sources say chooses nothing.
 ///
 /// Scenario: on the stand-in tree the lock file changes, a file of the
-/// workspace's build; then `verify --all` runs for a changed document.
+/// workspace's build; then `verify --all` runs for a changed document that
+/// no crate's source names.
 ///
 /// Expected behavior:
-/// - neither run starts the reading;
-/// - each starts nextest once, on the whole workspace.
+/// - the run for the lock file does not start the reading;
+/// - each run starts nextest once, on the whole workspace;
+/// - the note of the tests' stage adds nothing in either.
 #[test]
-fn a_change_that_affects_every_crate_already_reads_no_source() {
+fn a_change_to_a_file_of_the_workspace_s_build_reads_no_source() {
     let lock = reading(TREE, "Cargo.lock");
     let all = reading(TREE, "README.md");
 
-    run("verify --tests --base main", &lock);
-    run("verify --tests --all --base main", &all);
+    let of_the_lock = added(&run("verify --tests --base main", &lock));
+    let of_all = added(&run("verify --tests --all --base main", &all));
 
-    assert!(!lock.ran(READING) && !all.ran(READING));
+    assert!(!lock.ran(READING));
     assert_eq!(lock.lines("nextest run"), [WHOLE]);
     assert_eq!(all.lines("nextest run"), [WHOLE]);
+    assert_eq!((of_the_lock, of_all), (None, None));
+}
+
+/// The stop hook and `verify --fast` are handed the same crates.
+///
+/// Scenario: on the stand-in tree a file changes: in turn each of the nine
+/// files that left the list of the workspace's build, a document that the
+/// tool's source reads, and the golden of the command line's face that the
+/// tool reads. For each, `verify --fast` runs on one machine, and the
+/// recorded first stop of the hook on another that is the same.
+///
+/// Expected behavior:
+/// - for each file, the hook's stop starts the same command lines that
+///   choose crates as `verify --fast` does, and at least one;
+/// - Clippy is among them, once, with `xtask` alone for the nine files and
+///   for the document, and with the command line's face and then `xtask`
+///   for the golden.
+#[test]
+fn the_stop_hook_and_verify_fast_are_handed_the_same_crates() {
+    let chosen = |fake: &Fake| -> Vec<String> {
+        let mut lines: Vec<String> = fake
+            .lines("cargo ")
+            .into_iter()
+            .filter(|line| line.contains(" -p ") || line.contains("--workspace"))
+            .collect();
+        lines.sort();
+        lines
+    };
+    let clippy = |fake: &Fake| -> Vec<String> {
+        chosen(fake)
+            .into_iter()
+            .filter(|line| line.starts_with("cargo clippy "))
+            .collect()
+    };
+    let tool = "cargo clippy -p xtask ";
+    let both = "cargo clippy -p importa-cli -p xtask ";
+    let golden = "crates/faces/cli/tests/it/goldens/json/tree.json";
+    for (file, crates) in LEFT
+        .into_iter()
+        .chain(["GOVERNANCE.md"])
+        .map(|file| (file, tool))
+        .chain([(golden, both)])
+    {
+        let fast = reading(TREE, file);
+        let stop = reading(TREE, file)
+            .with_var("HOME", "/h")
+            .with_input(&part(STOP, "first"));
+
+        run("verify --fast", &fast);
+        run("hook stop --host claude", &stop);
+
+        assert_eq!(chosen(&stop), chosen(&fast), "{file}");
+        assert!(!chosen(&fast).is_empty(), "{file}");
+        let started = clippy(&stop);
+        assert_eq!(started.len(), 1, "{file}");
+        assert!(
+            started.iter().all(|line| line.starts_with(crates)),
+            "{file}: {started:?}"
+        );
+    }
 }
 
 /// A path that is followed to no file is a read of the folder where its

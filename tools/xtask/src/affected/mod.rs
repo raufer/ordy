@@ -11,8 +11,9 @@
 //! not say.
 //!
 //! A file that the workspace's build reads affects every crate, as does a
-//! changed set that cannot be read, and a change whose readers cannot be
-//! read. A file that belongs to no crate, that no crate's source reads and
+//! changed set that cannot be read, and a change whose readers were not
+//! read or cannot be: a context reads the two together
+//! ([`crate::context::Context::measure`]). A file that belongs to no crate, that no crate's source reads and
 //! that the build does not read affects none. A crate that depends on an
 //! affected one is not affected: `crate::stages::standard` says whose it is.
 //!

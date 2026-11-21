@@ -367,14 +367,14 @@ pub(super) fn split(inner: &str) -> Option<Vec<&str>> {
     let (mut start, mut depth, mut at) = (0_usize, 0_usize, 0_usize);
     while let Some(byte) = bytes.get(at) {
         match byte {
-            b'"' => at = closing(bytes, at, 0)?,
+            b'"' => at = closing(bytes, at, None)?,
             b'r' if opens_raw(bytes, at) => {
                 let fence = bytes
                     .get(at + 1..)?
                     .iter()
                     .take_while(|next| **next == b'#')
                     .count();
-                at = closing(bytes, at + 1 + fence, fence)?;
+                at = closing(bytes, at + 1 + fence, Some(fence))?;
             }
             b'(' | b'[' | b'{' => depth += 1,
             b')' | b']' | b'}' => depth = depth.checked_sub(1)?,
@@ -395,33 +395,30 @@ pub(super) fn split(inner: &str) -> Option<Vec<&str>> {
     (depth == 0 && parts.iter().all(|part| !part.is_empty())).then_some(parts)
 }
 
-/// Whether the `r` at `at` opens a raw string: no name runs into it, and
-/// `"` follows it, behind any `#`s.
+/// Whether the `r` at `at` opens a raw string, of text or of bytes: `"`
+/// follows it, behind any `#`s.
 fn opens_raw(bytes: &[u8], at: usize) -> bool {
-    let in_a_name = at
-        .checked_sub(1)
-        .and_then(|before| bytes.get(before))
-        .is_some_and(|before| before.is_ascii_alphanumeric() || *before == b'_');
     let after = bytes.get(at + 1..).unwrap_or_default();
-    let opened = after.iter().find(|next| **next != b'#');
-    !in_a_name && opened == Some(&b'"')
+    after.iter().find(|next| **next != b'#') == Some(&b'"')
 }
 
-/// Returns where the string that opens with the `"` at `open` closes: at
-/// the next `"` that `fence` `#`s follow; in a plain string, where `fence`
-/// is 0, a `\` takes the byte after it.
-fn closing(bytes: &[u8], open: usize, fence: usize) -> Option<usize> {
+/// Returns where the string that opens with the `"` at `open` closes. A
+/// plain one, whose `fence` is `None`, closes at the next `"`, and a `\`
+/// takes the byte after it. A raw one closes at the next `"` that the
+/// `#`s of its `fence` follow, and a `\` is a byte like any other.
+fn closing(bytes: &[u8], open: usize, fence: Option<usize>) -> Option<usize> {
+    let hashes = fence.unwrap_or(0);
     let mut at = open + 1;
     while let Some(byte) = bytes.get(at) {
-        if fence == 0 && *byte == b'\\' {
+        if fence.is_none() && *byte == b'\\' {
             at += 2;
             continue;
         }
         let fenced = bytes
-            .get(at + 1..at + 1 + fence)
+            .get(at + 1..at + 1 + hashes)
             .is_some_and(|after| after.iter().all(|next| *next == b'#'));
         if *byte == b'"' && fenced {
-            return Some(at + fence);
+            return Some(at + hashes);
         }
         at += 1;
     }

@@ -1,0 +1,332 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What each form of a call names, over the sample `reads.rs` of
+//! `cases/selection/reads-sample.txt`: what the real ast-grep printed for
+//! it, with the rules that the reading sends, is read here and held to what
+//! the judgment says.
+
+use xtask::affected::follow::{Named, Reach, Unfollowed, named};
+use xtask::affected::reads::DOCS;
+use xtask::syntax::found::read;
+
+/// Each recorded case was recorded with the rules that the reading sends.
+///
+/// Scenario: the five cases of the reads are read: the sample, the
+/// stand-in tree, and that tree with a file whose paths lead to folders,
+/// with one whose reads no form follows, and with one that reads through
+/// a folder that may be a link. Each holds the command line that ast-grep
+/// was started with.
+///
+/// Expected behavior:
+/// - each command line gives ast-grep exactly the four rules that the
+///   reading sends for a file whose docs it reads, in their order, joined as the tool joins them: so a
+///   rule whose text changes fails here until its cases are recorded again.
+#[test]
+fn each_recorded_case_was_recorded_with_the_rules_that_the_reading_sends() {
+    let sent = format!(
+        " --inline-rules {} --json=stream -- ",
+        xtask::syntax::set(&DOCS).replace('\n', "\\n")
+    );
+    for (name, case) in [
+        (
+            "the sample",
+            include_str!("../../cases/selection/reads-sample.txt"),
+        ),
+        (
+            "the tree",
+            include_str!("../../cases/selection/reads-tree.txt"),
+        ),
+        (
+            "the tree with paths that lead to folders",
+            include_str!("../../cases/selection/reads-unfollowed.txt"),
+        ),
+        (
+            "the tree with reads that no form follows",
+            include_str!("../../cases/selection/reads-bound.txt"),
+        ),
+        (
+            "the tree with a read through a folder",
+            include_str!("../../cases/selection/reads-linked.txt"),
+        ),
+    ] {
+        let started = case
+            .lines()
+            .find(|line| line.starts_with("=== $ ast-grep scan "))
+            .unwrap_or_default();
+
+        assert!(started.contains(&sent), "{name}");
+    }
+}
+
+/// What the sample names, read as the file `file` of the crate in the
+/// folder `own`, as `(line, where it leads)`, in the order of the lines.
+pub(super) fn names(file: &str, own: &str) -> Vec<(u32, Reach)> {
+    let case = include_str!("../../cases/selection/reads-sample.txt");
+    let (sample, scan) = case.split_once("=== $ ast-grep scan").unwrap_or_default();
+    let (_, source) = sample.split_once("=== reads.rs\n").unwrap_or_default();
+    let (_, printed) = scan.split_once('\n').unwrap_or_default();
+    let matches = read(printed).remove("reads.rs").unwrap_or_default();
+    let mut found: Vec<Named> = named(file, own, &matches, source);
+    found.sort();
+    found
+        .into_iter()
+        .map(|named| (named.line, named.reach))
+        .collect()
+}
+
+pub(super) fn to(path: &str) -> Reach {
+    Reach::To(path.to_owned())
+}
+
+/// What the sample names at the lines `first` to `last`, without the lines
+/// of `but`.
+pub(super) fn over(
+    found: &[(u32, Reach)],
+    first: u32,
+    last: u32,
+    but: &[u32],
+) -> Vec<(u32, Reach)> {
+    found
+        .iter()
+        .filter(|(line, _)| (first..=last).contains(line) && !but.contains(line))
+        .cloned()
+        .collect()
+}
+
+/// Followed nowhere: the crate's folder where no followed form consumes it.
+pub(super) const FOLDER: Reach = Reach::Unfollowed(Unfollowed::Folder);
+/// Followed nowhere: an including macro given what is no literal.
+const INCLUDED: Reach = Reach::Unfollowed(Unfollowed::Included);
+
+/// A file that is brought in is named from the folder of the file that
+/// holds the call, by whatever path and at whatever place the macro is
+/// written, and one that is given anything but a literal is followed
+/// nowhere.
+///
+/// Scenario: ast-grep's matches over the including macros of the sample,
+/// read as `crates/a/src/deep/reads.rs` of the crate in `crates/a`. Lines
+/// 4 to 15 without 10: `include_str!` of a file beside it and of one three
+/// folders up; `include_bytes!` by a path, given a raw literal; a raw
+/// `include_str!` given a raw literal with a comma after it; `include!`;
+/// `include_str!` given `concat!` of the crate's folder and a literal; one
+/// that climbs above the top and one given an absolute path; one given
+/// `concat!` of another variable, one given a literal with an escape, and
+/// one given another macro. Line 32: `include_bytes!` among the arguments
+/// of `vec!`. Lines 37 to 45: `include_str!` as the value of a `doc`
+/// attribute, under a `cfg_attr`, and in the body of a `macro_rules!`.
+/// Lines 49 to 51: one given two literals, one given another macro that
+/// holds the crate's folder, and one given `concat!` of a macro that is
+/// not `env!`. Lines 56 to 59: `include_str!` with white space around its
+/// parts, in square brackets, in braces, and with a comment before its
+/// literal. Line 66: one given `concat!` by a path, of the crate's folder
+/// under the raw name of `env!` and a literal. Lines 75 and 90: one with a
+/// comment between its `!` and its bracket, where it stands as a call and
+/// among the arguments of `vec!`. Line 124: one among the arguments of
+/// `vec!` with a comment between its name and its `!`.
+///
+/// Expected behavior:
+/// - the two plain ones lead to the file beside and to `crates/map.toml`;
+/// - the raw spellings lead to `LICENSE` and `NOTICE`, and `include!` to
+///   `tools/built.rs`;
+/// - the one given `concat!` leads from the crate's folder, to
+///   `GOVERNANCE.md`, and is named once: the `env!` that an including
+///   macro holds names nothing by itself;
+/// - the two that leave the repository lead out;
+/// - the three that are given no literal are followed nowhere;
+/// - the four among another macro's tokens, in an attribute or in a macro's
+///   body lead where their literal says;
+/// - the one given two literals, the one given another macro and the one
+///   given `concat!` of no `env!` are followed nowhere;
+/// - the ones with white space, in square brackets and in braces lead to
+///   the file beside, and the one with a comment among what it is given
+///   is followed nowhere;
+/// - the one given `concat!` by a path leads to `by-a-path.md`, once;
+/// - a comment between the `!` and the bracket, or between the name and
+///   the `!`, changes nothing: all three lead to the file beside.
+#[test]
+fn a_file_that_is_brought_in_is_named_from_the_folder_of_the_file_that_holds_the_call() {
+    let found = names("crates/a/src/deep/reads.rs", "crates/a");
+
+    assert_eq!(
+        over(&found, 4, 15, &[10]),
+        [
+            (4, to("crates/a/src/deep/beside.txt")),
+            (5, to("crates/map.toml")),
+            (6, to("LICENSE")),
+            (7, to("NOTICE")),
+            (8, to("tools/built.rs")),
+            (9, to("GOVERNANCE.md")),
+            (11, Reach::Out),
+            (12, Reach::Out),
+            (13, INCLUDED),
+            (14, INCLUDED),
+            (15, INCLUDED),
+        ]
+    );
+    assert_eq!(
+        over(&found, 32, 32, &[]),
+        [(32, to("crates/a/src/deep/in/a/macro.bin"))]
+    );
+    assert_eq!(
+        over(&found, 37, 45, &[]),
+        [
+            (37, to("crates/a/README.md")),
+            (40, to("docs/guide.md")),
+            (45, to("docs/from-a-macro.md")),
+        ]
+    );
+    assert_eq!(
+        over(&found, 49, 51, &[]),
+        [(49, INCLUDED), (50, INCLUDED), (51, INCLUDED)]
+    );
+    assert_eq!(
+        over(&found, 56, 59, &[]),
+        [
+            (56, to("crates/a/src/deep/spaced.txt")),
+            (57, to("crates/a/src/deep/square.txt")),
+            (58, to("crates/a/src/deep/curly.txt")),
+            (59, INCLUDED),
+        ]
+    );
+    assert_eq!(over(&found, 66, 66, &[]), [(66, to("by-a-path.md"))]);
+    assert_eq!(
+        over(&found, 75, 75, &[]),
+        [(75, to("crates/a/src/deep/commented-call.txt"))]
+    );
+    assert_eq!(
+        over(&found, 90, 90, &[]),
+        [(90, to("crates/a/src/deep/among.txt"))]
+    );
+    assert_eq!(
+        over(&found, 124, 124, &[]),
+        [(124, to("crates/a/src/deep/early-among.txt"))]
+    );
+}
+
+/// A path from the crate's folder is followed through a chain of `join`
+/// while its steps are literals, and through `concat!` with literals; the
+/// folder in any other place is followed nowhere.
+///
+/// Scenario: ast-grep's matches over line 10, lines 18 to 34 without 32,
+/// 52 to 55, 62, 63, 69 and 70 of the sample, read as the same file: the
+/// crate's folder in `concat!` with two literals; alone, given to
+/// `Path::new`; given to `PathBuf::from` with two `join`s of a literal; by
+/// a path of `std`, with `join("../..")`; with a `join` of a literal and
+/// then one of a constant, over three lines; by a path of `core` with a
+/// message, behind `&`, with a `join` of a raw literal; with `parent`
+/// before its `join`; with another method between two `join`s; given to a
+/// function that is neither `Path::new` nor `PathBuf::from`; `env!` of
+/// another variable; `env!` whose variable is built by `concat!`;
+/// `option_env!` of the folder, alone; the folder among the arguments of
+/// `assert!`; a `join` of an absolute path; a `join` of texts; the folder
+/// in `concat!` before a literal and another macro, alone in `concat!`,
+/// before a literal that stays in the crate, and before one that opens
+/// with no `/`; the folder given to `env!` itself; the folder given to a
+/// function whose name only ends like `Path::new`; a `join` that climbs
+/// above the top and then a `join` of a variable; and `option_env!` of the
+/// folder, unwrapped, with a `join`.
+///
+/// Expected behavior:
+/// - `concat!` with literals leads to `.claude/hooks/hook.sh`;
+/// - the folder alone and `option_env!` alone are followed nowhere: no
+///   `join` is given a literal where they stand;
+/// - the `join`s of literals lead to `crates/a/tests/it/goldens`, to the
+///   top, the empty path, and to `docs/spec`;
+/// - the later `join` of a constant ends the path at the folder where the
+///   literals before it end, `.github`, named at the line of the folder;
+/// - `parent`, a method between two `join`s, another function, a variable
+///   that is no one literal and a place among another macro's tokens are
+///   each followed nowhere;
+/// - an absolute `join` leads out;
+/// - `env!` of another variable and a `join` of texts name nothing;
+/// - `concat!` with another macro after the folder, and `concat!` of the
+///   folder alone, are followed nowhere; before `/data/x.txt` it leads
+///   into the crate, and before `x/y.txt` to `crates/ax/y.txt`, as the
+///   text is written;
+/// - the folder given to `env!` itself is followed nowhere, at both calls,
+///   and so is the folder given to a function that is not `Path::new`;
+/// - the path that climbs above the top leads out, whatever is joined to
+///   it after; and `option_env!` with a `join` is followed nowhere.
+#[test]
+fn a_path_from_the_crate_s_folder_is_followed_while_its_steps_are_literals() {
+    let found = names("crates/a/src/deep/reads.rs", "crates/a");
+    let mut paths = over(&found, 10, 10, &[]);
+    paths.extend(over(&found, 18, 34, &[32]));
+    paths.extend(over(&found, 52, 55, &[]));
+    paths.extend(over(&found, 62, 63, &[]));
+    paths.extend(over(&found, 69, 70, &[]));
+
+    assert_eq!(
+        paths,
+        [
+            (10, to(".claude/hooks/hook.sh")),
+            (18, FOLDER),
+            (19, to("crates/a/tests/it/goldens")),
+            (20, to("")),
+            (21, to(".github")),
+            (24, to("docs/spec")),
+            (25, FOLDER),
+            (26, FOLDER),
+            (27, FOLDER),
+            (29, FOLDER),
+            (30, FOLDER),
+            (31, FOLDER),
+            (33, Reach::Out),
+            (52, FOLDER),
+            (53, FOLDER),
+            (54, to("crates/a/data/x.txt")),
+            (55, to("crates/ax/y.txt")),
+            (62, FOLDER),
+            (62, FOLDER),
+            (63, FOLDER),
+            (69, Reach::Out),
+            (70, FOLDER),
+        ]
+    );
+}
+
+/// In a crate at the repository's top, the crate's folder is the top, and
+/// a path that climbs from it leads out.
+///
+/// Scenario: the same matches, read as the file `reads.rs` of a crate whose
+/// folder is the top, the empty path: lines 4, 5, 9, 10, 18, 19, 20, 53, 54,
+/// 55, 87 and 88.
+///
+/// Expected behavior:
+/// - a file beside the sample is named at the top, and one above it leads
+///   out;
+/// - `concat!` of the folder and a path that climbs leads out, at both
+///   lines that hold one;
+/// - the folder alone is followed nowhere, and a `join` leads from the
+///   top;
+/// - `join("../..")` leads out;
+/// - `concat!` of the folder alone is followed nowhere; before
+///   `/data/x.txt` it leads to `data/x.txt`; and before a text that opens
+///   with no `/` it leads out, beside the top;
+/// - a chain that climbs out and is then given a variable leads out, and
+///   so does a chain from a `concat!` that climbs out.
+#[test]
+fn in_a_crate_at_the_top_the_crate_s_folder_is_the_top() {
+    let found = names("reads.rs", "");
+    let at: Vec<(u32, Reach)> = found
+        .into_iter()
+        .filter(|(line, _)| [4, 5, 9, 10, 18, 19, 20, 53, 54, 55, 87, 88].contains(line))
+        .collect();
+
+    assert_eq!(
+        at,
+        [
+            (4, to("beside.txt")),
+            (5, Reach::Out),
+            (9, Reach::Out),
+            (10, Reach::Out),
+            (18, FOLDER),
+            (19, to("tests/it/goldens")),
+            (20, Reach::Out),
+            (53, FOLDER),
+            (54, to("data/x.txt")),
+            (55, Reach::Out),
+            (87, Reach::Out),
+            (88, Reach::Out),
+        ]
+    );
+}

@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::changed::Change;
+use crate::affected::reads::Reads;
+use crate::changed::{self, Base, Change};
 use crate::finding::{ToolFailure, relative};
 use crate::system::{Invocation, RunError, System};
 
@@ -20,6 +21,20 @@ pub struct Package {
     pub name: String,
     /// Its manifest, from the repository's root.
     pub manifest: String,
+    /// What cargo builds for it, each with its source.
+    pub built: Vec<Built>,
+}
+
+/// Holds one thing that cargo builds for a crate, as `cargo metadata` gives
+/// it: a target, or the build script.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Built {
+    /// Its name.
+    pub name: String,
+    /// Its kind, as cargo names it; `custom-build` for the build script.
+    pub kind: String,
+    /// Its source, from the repository's root.
+    pub source: String,
 }
 
 /// Holds the version of one tool, as pinned in this crate's manifest.
@@ -52,6 +67,10 @@ pub struct Context {
     /// Under `--all`, the change against the base, which the stages that
     /// judge a change against its base read ([`Context::against`]).
     pub measured: Option<Change>,
+    /// What each crate's source reads, which is read with the changed set
+    /// ([`Context::measure`]); unknown until then, so that a change given
+    /// by hand affects every crate.
+    pub reads: Reads,
 }
 
 impl Context {
@@ -97,7 +116,12 @@ impl Context {
                         .to_owned(),
                 );
             }
-            packages.push(Package { name, manifest });
+            let built = read_built(member, &root);
+            packages.push(Package {
+                name,
+                manifest,
+                built,
+            });
         }
         let home = home.ok_or("no member named `xtask`")?;
         Ok(Self {
@@ -109,7 +133,35 @@ impl Context {
             home,
             change: Change::Unknown("The changed set was not read.".to_owned()),
             measured: None,
+            reads: Reads::unmeasured(),
         })
+    }
+
+    /// Reads the change against `base` and, with it, what each crate's
+    /// source reads ([`crate::affected::reads`]): the one way in which a
+    /// context comes to judge a change. A context that is given a change by
+    /// hand has read no source, and that change affects every crate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ToolFailure`] of `git` when the change cannot be read.
+    pub fn measure(&mut self, system: &dyn System, base: &Base) -> Result<(), ToolFailure> {
+        self.change = changed::read(system, &self.root, base)?;
+        self.reads = crate::affected::reads::read(self, system);
+        Ok(())
+    }
+
+    /// Reads the change against `base` and what each crate's source reads,
+    /// whatever the change holds: for `--all`, which judges everything, a
+    /// read that no change of the run touches among it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ToolFailure`] of `git` when the change cannot be read.
+    pub fn measure_whole(&mut self, system: &dyn System, base: &Base) -> Result<(), ToolFailure> {
+        self.change = changed::read(system, &self.root, base)?;
+        self.reads = crate::affected::reads::whole(self, system);
+        Ok(())
     }
 
     /// Returns the change as the stages that judge it against its base read
@@ -141,6 +193,44 @@ impl Context {
     }
 }
 
+/// Returns what cargo builds for a member, each target and the build
+/// script with its source from `root`, by the path that it leads to; one
+/// that names no source is left out.
+fn read_built(member: &Value, root: &Path) -> Vec<Built> {
+    let targets = member.get("targets").and_then(Value::as_array);
+    targets
+        .into_iter()
+        .flatten()
+        .filter_map(|target| {
+            let kind = target.get("kind")?.as_array()?.first()?.as_str()?;
+            Some(Built {
+                name: text_at(target, "name").ok()?,
+                kind: kind.to_owned(),
+                source: plain(&relative(&text_at(target, "src_path").ok()?, root)),
+            })
+        })
+        .collect()
+}
+
+/// Returns `path` with each `.` taken out and each `..` taken with the
+/// folder before it: cargo gives a target's source as the manifest spells
+/// it, `crates/a/../shared.rs` for one beside the crate's folder.
+fn plain(path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split('/') {
+        match part {
+            "." => {}
+            ".." if parts.last().is_some_and(|last| !matches!(*last, "" | "..")) => {
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
+    }
+    parts.join("/")
+}
+
+/// Returns the pins of `[package.metadata.pins]` of a member, sorted by
+/// tool.
 fn read_pins(member: &Value) -> Vec<Pin> {
     let Some(table) = member
         .get("metadata")

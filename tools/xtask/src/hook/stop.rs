@@ -18,7 +18,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use crate::changed::{self, Base};
+use crate::changed::Base;
 use crate::context::Context;
 use crate::finding::Exit;
 use crate::hook::event::{Reply, Turn};
@@ -120,10 +120,9 @@ fn run(system: &dyn System) -> Ran {
             ));
         }
     };
-    context.change = match changed::read(system, &context.root, &Base::Default) {
-        Ok(change) => change,
-        Err(failed) => return Ran::Failed(failed.to_string()),
-    };
+    if let Err(failed) = context.measure(system, &Base::Default) {
+        return Ran::Failed(failed.to_string());
+    }
     let graph = stages::graph::Graph::read(&context, system);
     let stages = stages::standard(&graph);
     let (mut out, mut err) = (Vec::new(), Vec::new());

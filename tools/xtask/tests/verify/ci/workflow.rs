@@ -171,9 +171,7 @@ fn every_other_key_of_the_workflow_is_the_table_s() {
 ///   its path from the root.
 #[test]
 fn the_folder_of_workflows_holds_the_listed_workflows_and_no_other() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(WORKFLOWS);
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
 
     let mut names: Vec<String> = std::fs::read_dir(&folder)
         .expect("the folder of workflows is there")

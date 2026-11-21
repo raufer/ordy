@@ -19,7 +19,6 @@
 
 use std::collections::BTreeSet;
 
-use crate::affected::WORKSPACE_FILES;
 use crate::changed::Change;
 use crate::stages::python::MEMBER;
 use crate::stages::quoted;
@@ -37,13 +36,40 @@ pub const EXTENSION: &str = "crates/hosts/pymodule/";
 /// wheel's builder.
 pub const PINS: &str = "tools/xtask/Cargo.toml";
 
+/// The files outside the member and outside the extension module's crate
+/// for which the member's tests run: those that every crate's build reads,
+/// and with them the map, the licence texts and the notice with the copies
+/// that the wheel carries, and the two projects that build the wheels.
+pub const WAKING: [&str; 20] = [
+    "Cargo.toml",
+    "Cargo.lock",
+    ".cargo/config.toml",
+    ".cargo/config",
+    "rust-toolchain.toml",
+    "rust-toolchain",
+    "clippy.toml",
+    ".clippy.toml",
+    "rustfmt.toml",
+    ".rustfmt.toml",
+    ".config/nextest.toml",
+    "crates/map.toml",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE",
+    "python/LICENSE-APACHE",
+    "python/LICENSE-MIT",
+    "python/NOTICE",
+    "pyproject.toml",
+    "python/pyproject.toml",
+];
+
 /// Returns whether the wheel that the tests run against may differ for a
 /// change to the file at `path`, from the root: a file of the extension
-/// module's crate, a file that every crate's build reads, or the manifest
-/// that pins the wheel's builder.
+/// module's crate, a file of [`WAKING`], or the manifest that pins the
+/// wheel's builder.
 #[must_use]
 pub fn built_from(path: &str) -> bool {
-    path.starts_with(EXTENSION) || WORKSPACE_FILES.contains(&path) || path == PINS
+    path.starts_with(EXTENSION) || WAKING.contains(&path) || path == PINS
 }
 
 /// Names the tests that a run of the member's suite is asked for.

@@ -64,7 +64,12 @@ fn run(lines: &mut Vec<String>) -> Result<ExitCode, Box<dyn std::error::Error>> 
             .into());
         }
     };
-    let crate_folder = Path::new(env!("CARGO_MANIFEST_DIR")).canonicalize()?;
+    // The crate's own folder, named by a step of its own: the files below
+    // are read from and written to two folders of it, its root, where the
+    // registry lies, and `schemas/`.
+    let crate_folder = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(".")
+        .canonicalize()?;
     let here = std::env::current_dir()?.canonicalize()?;
     let shown_folder = crate_folder.strip_prefix(&here).unwrap_or(&crate_folder);
     let mut stale = false;

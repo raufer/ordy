@@ -13,9 +13,11 @@
 //! is what a run of `verify` started and read there, the workspace's folder
 //! written `/r`.
 //!
-//! Which crates the doc tests run on is in `selection/doctest.rs`.
+//! Which crates the doc tests run on is in `selection/doctest.rs`, and what
+//! a file that a crate's source reads runs, in `selection/reads.rs`.
 
 mod doctest;
+mod reads;
 
 use xtask::finding::Exit;
 

@@ -4,7 +4,8 @@
 //! no reason where it stands, is a finding at its line.
 //!
 //! **In Rust** the one form is `#[expect(<lint>, reason = "…")]`, on the
-//! item where the lint fires, and a reason is a string with a letter or a
+//! item where the lint fires, and a reason is a string that holds, once its
+//! escapes are taken out, a letter or a
 //! digit in it, of any script. A finding is:
 //!
 //! - every `allow`, and every `expect` that names no reason, wherever it

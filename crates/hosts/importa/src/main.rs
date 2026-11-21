@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic.
+//! The program `importa`: it composes the command tree with the process's command line and variables, writes the one output, and holds no logic.
 //!
 //! This is the one place that writes to standard output or standard error
 //! (OUT-001). It hands the words after the program's name, the value of the

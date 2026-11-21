@@ -184,11 +184,11 @@ mod tests {
 
     /// A bare address is one with a scheme, one that opens `www.`, or an e-mail address, outside a code span.
     ///
-    /// Scenario: the first address is asked of fourteen texts: five that hold one, with a scheme, in capitals, after a bracket, with `www.` after a bracket, and as an e-mail address with a tag; and nine that hold none: an address in a code span, `://` with nothing before or nothing after it, `www.` inside a word and at a word's end, an at-sign alone, one with no full stop after it, one after a full stop, and a full stop between two words.
+    /// Scenario: the first address is asked of fifteen texts: five that hold one, with a scheme, in capitals, after a bracket, with `www.` after a bracket, and as an e-mail address with a tag; and ten that hold none: an address in a code span, `://` with nothing before or nothing after it, `www.` inside a word, at a word's end and before a hyphen, an at-sign alone, one with no full stop after it, one after a full stop, and a full stop between two words.
     ///
     /// Expected behavior:
     /// - each of the five gives its address, without the bracket before it and without what closes the clause after it;
-    /// - each of the nine gives none.
+    /// - each of the ten gives none.
     #[test]
     fn a_bare_address_has_a_scheme_or_opens_www_or_is_an_e_mail_address() {
         for (text, found) in [
@@ -206,6 +206,7 @@ mod tests {
             "://b",
             "The folder awww.old is gone.",
             "It ends in www.",
+            "A www.- with no name.",
             "An @ alone.",
             "A name@host with no stop.",
             "A stop.@host.org before it.",

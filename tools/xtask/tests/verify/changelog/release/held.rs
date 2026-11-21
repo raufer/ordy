@@ -254,14 +254,14 @@ fn only_the_entry_that_a_change_adds_answers_for_a_file_that_it_removes() {
 
 /// Each change of the entry that a change adds is held as a waiting file is.
 ///
-/// Scenario: in git, `verify --fast` judges a release of `0.1.1` whose entry was then altered by hand: beside the change that it gathered, `a-fix`, the entry holds a second, `by-hand`, at line 12, which names `output.v9`, a surface that the table does not hold and that no release held, and whose text has no full stop. The page is what that entry gives.
+/// Scenario: in git, `verify --fast` judges a release of `0.1.1` whose entry was then altered by hand: beside the change that it gathered, `a-fix`, the entry holds a second, `by-hand`, at line 12, of the kind `removed`, which names `output.v9`, a surface that the table does not hold and that no release before this one held, and whose text has no full stop. The page is what that entry gives.
 ///
 /// Expected behavior:
-/// - the run prints two `CHANGE-001` findings at line 12 of the entry, one for the surface and one for the text;
+/// - the run prints two `CHANGE-001` findings at line 12 of the entry, one for the surface, which the entry's own naming of it does not make a released one, and one for the text;
 /// - it prints nothing for the change that was gathered, and nothing for the page.
 #[test]
 fn each_change_of_the_entry_that_a_change_adds_is_held_as_a_waiting_file_is() {
-    let by_hand = "\n[[change]]\nname = \"by-hand\"\nkind = \"fixed\"\nbreaks = false\nsurfaces = [\"output.v9\"]\ntext = \"No full stop\"\n";
+    let by_hand = "\n[[change]]\nname = \"by-hand\"\nkind = \"removed\"\nbreaks = false\nsurfaces = [\"output.v9\"]\ntext = \"No full stop\"\n";
     let fake = released("A refusal names its option.")
         .with_file(
             "/r/releases/0.1.1.toml",
@@ -272,7 +272,7 @@ fn each_change_of_the_entry_that_a_change_adds_is_held_as_a_waiting_file_is() {
         .with_file(
             "/r/CHANGELOG.md",
             &format!(
-                "{TOP}\n## 0.1.1 - 2026-11-28\n\n### Fixed\n\n- A refusal names its option. [`output.v1`]\n- No full stop [`output.v9`]\n\n## 0.1.0 - 2026-11-21\n\nNo surface changed.\n"
+                "{TOP}\n## 0.1.1 - 2026-11-28\n\n### Removed\n\n- No full stop [`output.v9`]\n\n### Fixed\n\n- A refusal names its option. [`output.v1`]\n\n## 0.1.0 - 2026-11-21\n\nNo surface changed.\n"
             ),
         )
         .in_git(

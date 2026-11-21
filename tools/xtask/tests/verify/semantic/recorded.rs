@@ -46,8 +46,8 @@ fn section(case: &str, title: &str) -> String {
 ///   view's, byte for byte, and so are the attributes, the file and the
 ///   document;
 /// - the rule of files sends a document and has no labelled case, so it is
-///   asked twice more, each time in a view that holds that rule alone:
-///   three scans are started;
+///   asked once more, in a view that holds that rule alone, and the two
+///   answers agree: two scans are started;
 /// - each command that the tool starts ends with the recorded command, the
 ///   install's folder in the place of `/p`;
 /// - two findings are printed: the file, on line 1, under the rule of
@@ -85,10 +85,7 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
         Some(section(case, "file .perch/rules/asked.yaml").as_str())
     );
     let alone = "[{\"context\":\"sample/AGENTS.md\",\"each\":\"file\",\"ensure\":\"Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule.\",\"gate\":false,\"name\":\"LANG-X\",\"where\":\"sample/totals.rs\"}]\n";
-    assert_eq!(
-        views.get(1..),
-        Some(&[alone.to_owned(), alone.to_owned()][..])
-    );
+    assert_eq!(views.get(1..), Some(&[alone.to_owned()][..]));
     assert_eq!(
         far.wrote(".gitattributes").as_deref(),
         Some(section(case, "file .gitattributes").as_str())
@@ -96,7 +93,7 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
     assert_eq!(far.wrote("sample/totals.rs"), Some(code));
     assert_eq!(far.wrote("sample/AGENTS.md"), Some(hub));
     let started = far.fake.lines(" scan ");
-    assert_eq!(started.len(), 3);
+    assert_eq!(started.len(), 2);
     let folder = far.installs().first().cloned().unwrap_or_default();
     let from_the_install = command.replacen("/p", &folder.to_string_lossy(), 1);
     for line in &started {

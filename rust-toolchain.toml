@@ -3,6 +3,6 @@
 # repository, and `cargo xtask doctor` checks the compiler in use against it.
 # Move the pin here, and nowhere else, in the change that moves the toolchain.
 [toolchain]
-channel = "1.100.0"
+channel = "beta-2026-11-14"
 components = ["clippy", "rustfmt"]
 profile = "minimal"

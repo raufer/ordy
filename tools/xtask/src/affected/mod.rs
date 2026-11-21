@@ -23,6 +23,7 @@
 //! read that no form follows is taken for the repository's top, and the
 //! stage `source` refuses it where it stands.
 
+mod chain;
 pub mod crates;
 pub mod follow;
 mod given;

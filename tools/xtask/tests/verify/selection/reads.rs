@@ -8,9 +8,11 @@
 //! the rules that the reading sends. `reads-unfollowed.txt` holds the same
 //! tree with one file more, whose paths lead to the repository's top, one
 //! line naming it twice, and to a folder. What each form of a call names
-//! is held in `reads/sample.rs`, and what the stage `source` refuses in
-//! `reads/refused.rs`.
+//! is held in `reads/sample.rs`, `reads/chains.rs` and `reads/docs.rs`, and
+//! what the stage `source` refuses in `reads/refused.rs`.
 
+mod chains;
+mod docs;
 mod refused;
 mod sample;
 

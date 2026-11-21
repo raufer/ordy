@@ -11,21 +11,28 @@
 //!   at the base ([`based`]): it is shown in a note and never fails the run;
 //! - a finding, under the rule's id, otherwise: what the change brought.
 //!
-//! The command's own findings, of [`LINT`]: a fault of a rule file; a
-//! covered file that is a link or is not text; a dismissal that dismisses
-//! nothing; a rule's document that cannot be sent; and a rule that one run
-//! puts to more than [`CAP`] units. Each is a fault of the tree that a
-//! machine knows, and fails the run under either mode.
+//! The command's own findings, of [`LINT`]: everything of the rule files
+//! and of their cases that is judged with no far side, whatever the change
+//! touches ([`whole`]); a covered file that is a link or is not text; a
+//! dismissal that dismisses nothing; a rule's document that cannot be sent;
+//! and a rule that one run puts to more than [`CAP`] units. Each is a fault
+//! of the tree that a machine knows, and fails the run under either mode.
+//!
+//! A rule of whole files that sends a document and has no labelled case,
+//! such as one over a part's language, is asked three times of each file,
+//! and judged by two of the three ([`thrice`]).
 //!
 //! A change that edits the rules is told so in a note ([`edited`]): the
-//! base is asked under the head's rules. So is a file whose text opens
-//! more tests than perch read ([`floor`]): a test that a macro makes is
-//! judged by no rule.
+//! base is asked under the head's rules. So is a rule that gates from the
+//! change, a file of a labelled case that the change edits, and a file
+//! whose text opens more tests than perch read ([`floor`]): a test that a
+//! macro makes is judged by no rule.
 
 pub mod based;
 pub mod edited;
 pub mod floor;
 pub mod questions;
+pub mod thrice;
 
 pub use questions::SPARED;
 
@@ -38,7 +45,7 @@ use crate::semantic::ask::{Answers, Asker, Question, Recall};
 use crate::semantic::change::based::{Based, Head};
 use crate::semantic::dismiss::{self, Dismissed};
 use crate::semantic::perch::Answer;
-use crate::semantic::rules::{self, FOLDER, Rule};
+use crate::semantic::rules::{FOLDER, Rule, whole};
 use crate::semantic::{Judged, LINT, Mode, VARIABLE, report};
 use crate::system::System;
 
@@ -62,9 +69,10 @@ pub type Tallies = BTreeMap<String, report::Tally>;
 /// Judges the change that `context` holds against its base.
 #[must_use]
 pub fn judge(context: &Context, system: &dyn System, mode: Mode) -> Judged {
-    let read = rules::read(system, &context.root);
+    let read = whole::read(system, &context.root);
     let mut judged = Judged {
         findings: read.faults.clone(),
+        failures: read.failures.clone(),
         ..Judged::default()
     };
     let Change::Known { base, from, paths } = context.against() else {
@@ -74,10 +82,11 @@ pub fn judge(context: &Context, system: &dyn System, mode: Mode) -> Judged {
             "Run it in a git checkout of the repository.",
         ));
     };
-    match edited::note(system, &context.root, from, &read.rules, paths) {
-        Ok(note) => judged.notes.extend(note),
+    match edited::notes(system, &context.root, from, &read.rules, paths) {
+        Ok(notes) => judged.notes.extend(notes),
         Err(failure) => judged.failures.push(failure),
     }
+    judged.notes.extend(edited::cased(&read.cases, paths));
     if read.rules.is_empty() {
         judged.notes.push(format!(
             "no rule is in force: `{FOLDER}/` holds none, so nothing is asked."
@@ -102,6 +111,7 @@ pub fn judge(context: &Context, system: &dyn System, mode: Mode) -> Judged {
         }
     };
     let head = asker.answer(&questions, Recall::Kept);
+    let head = thrice::settle(&asker, &questions, &read.cases, head, &mut judged.notes);
     let mut tallies: Tallies = read
         .rules
         .iter()
@@ -113,6 +123,7 @@ pub fn judge(context: &Context, system: &dyn System, mode: Mode) -> Judged {
         context,
         system,
         asker: &asker,
+        cases: &read.cases,
         base,
         from,
     };

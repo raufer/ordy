@@ -54,7 +54,8 @@ fn a_case_is_read_with_its_rule_its_target_and_what_it_expects() {
 ///
 /// Expected behavior:
 /// - nothing is at fault;
-/// - the planted text has its path, and its two lines as written;
+/// - the planted text has its path, its two lines as written, and the
+///   line of its item, 1;
 /// - the case's path is the planted path.
 #[test]
 fn a_planted_text_is_read_with_its_path_and_its_text() {
@@ -68,6 +69,7 @@ fn a_planted_text_is_read_with_its_path_and_its_text() {
         [Planted {
             path: "planted/one.py".to_owned(),
             text: "def test_one() -> None:\n    assert True\n".to_owned(),
+            line: 1,
         }]
     );
     assert_eq!(read.cases[0].path, "planted/one.py");

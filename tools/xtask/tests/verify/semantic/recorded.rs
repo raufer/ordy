@@ -36,9 +36,13 @@ fn section(case: &str, title: &str) -> String {
 /// recorded report, and the run enforces.
 ///
 /// Expected behavior:
-/// - the rules that the tool writes into its view are the recorded view's,
-///   byte for byte, and so are the attributes, the file and the document;
-/// - the command that the tool starts ends with the recorded command, the
+/// - the rules that the tool writes into its first view are the recorded
+///   view's, byte for byte, and so are the attributes, the file and the
+///   document;
+/// - the rule of files sends a document and has no labelled case, so it is
+///   asked twice more, each time in a view that holds that rule alone:
+///   three scans are started;
+/// - each command that the tool starts ends with the recorded command, the
 ///   install's folder in the place of `/p`;
 /// - two findings are printed: the file, on line 1, under the rule of
 ///   files, which the model gave 78%; and the second test, on line 35,
@@ -68,9 +72,15 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
 
     let run = ran("semantic", &far);
 
+    let views = far.wrote_each(".perch/rules/asked.yaml");
     assert_eq!(
-        far.wrote(".perch/rules/asked.yaml").as_deref(),
+        views.first().map(String::as_str),
         Some(section(case, "file .perch/rules/asked.yaml").as_str())
+    );
+    let alone = "[{\"context\":\"sample/AGENTS.md\",\"each\":\"file\",\"ensure\":\"Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule.\",\"gate\":false,\"name\":\"LANG-X\",\"where\":\"sample/totals.rs\"}]\n";
+    assert_eq!(
+        views.get(1..),
+        Some(&[alone.to_owned(), alone.to_owned()][..])
     );
     assert_eq!(
         far.wrote(".gitattributes").as_deref(),
@@ -79,10 +89,12 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
     assert_eq!(far.wrote("sample/totals.rs"), Some(code));
     assert_eq!(far.wrote("sample/AGENTS.md"), Some(hub));
     let started = far.fake.lines(" scan ");
-    assert_eq!(started.len(), 1);
+    assert_eq!(started.len(), 3);
     let folder = far.installs().first().cloned().unwrap_or_default();
     let from_the_install = command.replacen("/p", &folder.to_string_lossy(), 1);
-    assert!(started[0].ends_with(&from_the_install), "{}", started[0]);
+    for line in &started {
+        assert!(line.ends_with(&from_the_install), "{line}");
+    }
     assert_eq!(
         heads(&run.out),
         [

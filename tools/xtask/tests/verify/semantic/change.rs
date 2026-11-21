@@ -11,6 +11,7 @@ mod dismissals;
 mod edited;
 mod floor;
 mod inherited;
+mod thrice;
 mod unasked;
 
 /// The head with a line above its test: `planted` is then on line 5.
@@ -372,8 +373,8 @@ fn a_rule_stated_in_two_files_is_a_finding() {
 /// one. The run enforces.
 ///
 /// Expected behavior:
-/// - the first prints one finding of `semantic` at the rule's line, which
-///   names the document, and exits 1;
+/// - the first prints one finding of `semantic` at the line of the rule's
+///   `context`, line 4, which names the document, and exits 1;
 /// - the second prints nothing, and exits 0;
 /// - neither starts a scan.
 #[test]
@@ -383,7 +384,7 @@ fn a_named_document_that_is_not_there_is_a_finding() {
     let members = [
         (
             named,
-            vec!["[semantic] .perch/rules/tests.yaml:1: The rule `TEST-005.outcomes` sends the document `docs/guide.md` with each unit, and no such file is in the tree. — fix: Set the rule's `context` to a path from the root that is a file of the tree, or to a file's name.".to_owned()],
+            vec!["[semantic] .perch/rules/tests.yaml:4: The rule `TEST-005.outcomes` sends the document `docs/guide.md` with each unit, and no such file is in the tree. — fix: Set the rule's `context` to a path from the root that is a file of the tree, or to a file's name.".to_owned()],
             Exit::Findings,
         ),
         (nearest, Vec::new(), Exit::Clean),

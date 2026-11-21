@@ -3,7 +3,8 @@
 //! text of the file that the scan's view holds, and reads back what the
 //! tool wrote, so that a second run finds the answers that the first kept.
 //! An `npm ci` that succeeds leaves perch in its folder, at the version
-//! that the machine is told, as a real install does. A folder that the
+//! that the machine is told, as a real install does. Its tracked files are
+//! the files that it holds, unless a test lists them. A folder that the
 //! tool removes is gone: nothing written in it before reads any longer.
 
 use std::path::{Path, PathBuf};
@@ -202,6 +203,17 @@ impl Far {
         last.map(|(_, text)| text.clone())
     }
 
+    /// Each text written to a file whose path ends with `suffix`, in the
+    /// order they were written.
+    pub(crate) fn wrote_each(&self, suffix: &str) -> Vec<String> {
+        let written = self.written.lock();
+        let texts = written.iter().flat_map(|written| written.iter());
+        texts
+            .filter(|(file, _)| file.ends_with(suffix))
+            .map(|(_, text)| text.clone())
+            .collect()
+    }
+
     /// Every path that the tool wrote, in order.
     pub(crate) fn paths(&self) -> Vec<PathBuf> {
         self.written.lock().map_or_else(
@@ -223,6 +235,24 @@ impl Far {
         self.fake.lines(" scan ").len()
     }
 
+    /// What git answers to `invocation`: where it lists the tracked files
+    /// and the machine was given none to list, every file that the machine
+    /// holds under the root, so that a rule covers what a test edits.
+    fn tracking(&self, invocation: &Invocation, output: Output) -> Output {
+        let lists = invocation.shown().contains("git ls-files -z --cached");
+        if !lists || !output.stdout.is_empty() {
+            return output;
+        }
+        let held = self.fake.files.iter().filter_map(|(file, _)| {
+            let path = file.strip_prefix("/r/").ok()?;
+            Some(format!("{}\0", path.to_string_lossy()))
+        });
+        Output {
+            stdout: held.collect(),
+            ..output
+        }
+    }
+
     /// The text of the file that a scan started by `invocation` is of, and
     /// the rules of its view.
     fn scanned(&self, invocation: &Invocation) -> Option<(String, String)> {
@@ -238,7 +268,10 @@ impl Far {
 
 impl System for Far {
     fn run(&self, invocation: &Invocation) -> Result<Output, RunError> {
-        let recorded = self.fake.run(invocation);
+        let recorded = self
+            .fake
+            .run(invocation)
+            .map(|output| self.tracking(invocation, output));
         let installed = invocation.shown().starts_with("npm ci")
             && recorded.as_ref().is_ok_and(Output::succeeded);
         if let (true, Ok(mut installs)) = (installed, self.installs.lock()) {

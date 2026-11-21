@@ -14,6 +14,7 @@ use crate::finding::Finding;
 use crate::semantic::LINT;
 use crate::semantic::ask::{Lacking, Put, Question, document};
 use crate::semantic::rules::Rule;
+use crate::semantic::rules::standing::undocumented;
 use crate::stages::quoted;
 use crate::system::System;
 
@@ -80,27 +81,4 @@ pub fn questions<'r>(
         }
     }
     (questions, faults)
-}
-
-/// The finding of `rule`, whose document cannot be sent.
-#[must_use]
-pub fn undocumented(rule: &Rule, lacking: &Lacking) -> Finding {
-    let (named, why) = match lacking {
-        Lacking::Named(named) => (named.as_str(), "no such file is in the tree"),
-        Lacking::Link(named) => (
-            named.as_str(),
-            "it is a link, or lies under one, and a link is never read through",
-        ),
-        Lacking::Nearest | Lacking::Itself => ("", "no folder above the unit holds one"),
-    };
-    Finding::new(
-        LINT,
-        &rule.file,
-        rule.line,
-        &format!(
-            "The rule `{}` sends the document `{named}` with each unit, and {why}.",
-            rule.id
-        ),
-        "Set the rule's `context` to a path from the root that is a file of the tree, or to a file's name.",
-    )
 }

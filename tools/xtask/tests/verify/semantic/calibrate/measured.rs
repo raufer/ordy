@@ -6,7 +6,7 @@ use xtask::finding::Exit;
 
 use super::{TWO, measuring, sampled};
 use crate::fake::{Answer, Run, exits};
-use crate::semantic::far::{RULE, notes, ran, report};
+use crate::semantic::far::{RULE, Unit, notes, ran, report};
 
 /// What every finding of a case that cannot be asked tells the reader.
 const MEND: &str =
@@ -20,9 +20,9 @@ fn case(from: &str, to: &str) -> String {
 
 /// A quiet case whose unit was given no answer is not measured.
 ///
-/// Scenario: a case expects the rule to stay quiet on a test named
-/// `absent`, and the scan of the case's file lists two tests of other
-/// names.
+/// Scenario: a case expects the rule to stay quiet on the test `hollow`,
+/// which its file holds, and the scan of the file reads two tests and
+/// lists `honest` alone.
 ///
 /// Expected behavior:
 /// - one finding of `semantic` is printed at the case's line: the rule
@@ -31,15 +31,17 @@ fn case(from: &str, to: &str) -> String {
 /// - the exit is 1: a case that was not measured does not pass as quiet.
 #[test]
 fn a_quiet_case_whose_unit_was_given_no_answer_is_not_measured() {
-    let quiet = case("::hollow", "::absent").replace("\"fire\"", "\"quiet\"");
-    let far = measuring(RULE, &quiet).scanning("The sample.", sampled(0.12, 0.86));
+    let quiet = case("\"fire\"", "\"quiet\"");
+    let listed: [Unit<'_>; 1] = [("honest", 4, 0.12)];
+    let answered = report("crates/a/src/lib.rs", &[("TEST-005.outcomes", 2, &listed)]);
+    let far = measuring(RULE, &quiet).scanning("The sample.", exits(0, &answered));
 
     let run = ran("semantic --calibrate", &far);
 
     assert_eq!(
         run.out,
         [format!(
-            "[semantic] .perch/rules/cases.toml:1: The rule `TEST-005.outcomes` gave no answer for `crates/a/src/lib.rs::absent`, so the case is not measured: perch read 2 unit(s) of `crates/a/src/lib.rs`, and listed 2. {MEND}"
+            "[semantic] .perch/rules/cases.toml:1: The rule `TEST-005.outcomes` gave no answer for `crates/a/src/lib.rs::hollow`, so the case is not measured: perch read 2 unit(s) of `crates/a/src/lib.rs`, and listed 1. {MEND}"
         )]
     );
     assert_eq!(run.exit, Exit::Findings);
@@ -138,7 +140,7 @@ fn a_case_of_a_rule_that_cannot_be_put_to_its_target_is_a_finding() {
 ///
 /// Expected behavior:
 /// - one finding of `semantic` is printed at the case's line, that the
-///   case's file is a link or does not read as text;
+///   case's file is a link, which is never read through;
 /// - no scan is started, and the exit is 1.
 #[test]
 fn a_case_whose_file_is_a_link_is_a_finding_and_the_link_is_never_read_through() {
@@ -151,7 +153,7 @@ fn a_case_whose_file_is_a_link_is_a_finding_and_the_link_is_never_read_through()
     assert_eq!(
         run.out,
         [format!(
-            "[semantic] .perch/rules/cases.toml:1: The case's file, `crates/a/src/lib.rs`, is a link or does not read as text, or the rule `TEST-005.outcomes` has no document there. {MEND}"
+            "[semantic] .perch/rules/cases.toml:1: The case's file, `crates/a/src/lib.rs`, is a link, and a link is never read through. {MEND}"
         )]
     );
     assert_eq!(far.scans(), 0);

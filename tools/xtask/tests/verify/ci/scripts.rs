@@ -158,16 +158,10 @@ row() {
     | jq -r '.packages[] | select(.name == "xtask") | .metadata.archives.gitleaks // empty
         | [.address, .sha256, .kind] | @tsv'
 }
-found=$(row)
+found=$(row --manifest-path "$RUNNER_TEMP/scan/base/Cargo.toml")
 if [ -z "$found" ]; then
-  found=$(row --manifest-path "$GITHUB_WORKSPACE/Cargo.toml")
-  if [ -z "$found" ]; then
-    echo "::error title=scan::neither the table of archives of the base nor the change's holds a row for the scanner, so nothing was scanned"
-    exit 1
-  fi
-  said="The table of archives of the base holds no row for the scanner, so the scanner is the one that the row of the change's own table names. This is so only until the change that brings the scanner is on main."
-  echo "::warning title=scan::$said"
-  echo "$said" >> "$GITHUB_STEP_SUMMARY"
+  echo "::error title=scan::the table of archives of the base, the commit $from, holds no row for the scanner, so nothing was scanned and nothing of the change was run: the base is older than the scanner's row. Bring the branch that the change is to merge into up to main, whose table holds the row"
+  exit 1
 fi
 echo "$found" > "$RUNNER_TEMP/scan/row"
 IFS=$'\t' read -r address sha256 kind <<< "$found"
@@ -333,7 +327,7 @@ if [ -z "$brought" ]; then
   exit 1
 fi
 if [ "$brought" = "$(cat "$RUNNER_TEMP/scan/row")" ]; then
-  echo "The change's row for the scanner is the one that was taken, and that scanner met the canary above."
+  echo "The change's row for the scanner is the base's, and that scanner met the canary above."
   exit 0
 fi
 IFS=$'\t' read -r address sha256 kind <<< "$brought"

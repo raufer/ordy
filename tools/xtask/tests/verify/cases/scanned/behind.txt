@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== stream
+commit e1b630e41f2aecd2072acad33ae1a4c4c502e8b9 (from 0cd18fc3e929ea9576cef7c9a207263f8c2d01e6)
+Merge: 0cd18fc c27925a
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    the merge of the pull request
+
+diff --git a/work.txt b/work.txt
+new file mode 100644
+index 0000000..b8f99f5
+--- /dev/null
++++ b/work.txt
+@@ -0,0 +1 @@
++work
+
+commit e1b630e41f2aecd2072acad33ae1a4c4c502e8b9 (from c27925aebc715f065ce2a0869140a09b51b704bd)
+Merge: 0cd18fc c27925a
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    the merge of the pull request
+
+diff --git a/main.txt b/main.txt
+new file mode 100644
+index 0000000..20f808a
+--- /dev/null
++++ b/main.txt
+@@ -0,0 +1 @@
++token = "<the made-up token>"
+
+commit c27925aebc715f065ce2a0869140a09b51b704bd
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    the branch's work
+
+diff --git a/work.txt b/work.txt
+new file mode 100644
+index 0000000..b8f99f5
+--- /dev/null
++++ b/work.txt
+@@ -0,0 +1 @@
++work
+=== report
+[
+ {
+  "RuleID": "github-pat",
+  "StartLine": 29,
+  "EndLine": 29
+ }
+]
+=== end

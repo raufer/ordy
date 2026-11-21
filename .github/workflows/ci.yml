@@ -453,12 +453,14 @@ jobs:
   # scan would say nothing. Then it scans the commits that the run judges.
   # Its rules and its canary are written by the steps, outside the tree, and
   # the scanner is started outside the tree, so that no file and no comment
-  # of a change can loosen the one or hide the other.
+  # of a change can loosen the one or hide the other. No code of a change
+  # runs in this job: where the scanner finds something, only the tool of the
+  # base may say that the change does not add it.
   scan:
     runs-on: ubuntu-latest
     # A toolchain to read the table of the tools, their archives, and two
     # scans of seconds; where the scanner finds something, a build of the
-    # tool from nothing, to say where.
+    # base's tool from nothing, to say where and whether the change adds it.
     timeout-minutes: 5
     permissions:
       contents: read
@@ -525,7 +527,7 @@ jobs:
       # binary, and the stream is what git prints of that commit, as the
       # next step asks it of the change. The scanner must end 7 on it, which
       # is what finding it gives: any other end, a clean one or a failure of
-      # git or of the scanner, is red.
+      # the scanner, is red, and so is a failure of git.
       - name: Hold the scanner to its canary
         run: |
           set -euo pipefail
@@ -537,12 +539,12 @@ jobs:
           printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > token.txt
           git add .gitattributes token.txt
           git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message canary
+          git log -p --text -m --end-of-options HEAD > "$RUNNER_TEMP/scan/canary.stream"
           cd "$RUNNER_TEMP/scan/none"
           ended=0
-          git -C "$RUNNER_TEMP/scan/canary" log -p --text -m --end-of-options HEAD \
-            | gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
-              --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-              --no-banner --no-color --redact --exit-code 7 || ended=$?
+          gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+            --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+            --no-banner --no-color --redact --exit-code 7 < "$RUNNER_TEMP/scan/canary.stream" || ended=$?
           if [ "$ended" != 7 ]; then
             echo "::error title=scan::the scanner ended $ended on the canary, and finding it is 7: a clean scan would say nothing"
             exit 1
@@ -554,11 +556,18 @@ jobs:
       # each of its parents, so that a file that git calls binary, a merge
       # and a commit's message are all read. A commit to start from that git
       # does not know, and a range that holds no commit, are red: a scan of
-      # nothing is never clean. The scanner prints no finding. Where it
-      # finds one, the tool asks git for the same stream and says where each
+      # nothing is never clean. The scanner prints no finding, and its exit
+      # decides. Where it ends clean, nothing more is built or run. Where it
+      # finds a match, the match stands unless the tool of the base says
+      # that the change adds none of it: that tool is built from the commit
+      # that the scan starts from, in a worktree and a build folder of its
+      # own, and is given the scanner's report and a copy of the stream in
+      # which every byte that is no printable ASCII, tab or line break is a
+      # `?`, so that its lines are the stream's. It says where each match
       # stands, by its commit, its file and its line, and never its text
-      # (`cargo xtask scanned`); a line that the change removes or leaves as
-      # it was is said in a note, and is not red.
+      # (`cargo xtask scanned`). A base whose tool does not build, or knows
+      # no such command, leaves the match red. No code of the change is
+      # built or run here.
       - name: Scan the commits that the run judges
         env:
           EVENT: ${{ github.event_name }}
@@ -581,19 +590,29 @@ jobs:
             exit 1
           fi
           checkout="$PWD"
+          git log -p --text -m --end-of-options "$from..$CHANGE" > "$RUNNER_TEMP/scan/stream"
           cd "$RUNNER_TEMP/scan/none"
           ended=0
-          git -C "$checkout" log -p --text -m --end-of-options "$from..$CHANGE" \
-            | gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
-              --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-              --no-banner --no-color --redact --exit-code 7 \
-              --report-format json --report-path "$RUNNER_TEMP/scan/found.json" || ended=$?
-          cd "$checkout"
+          gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+            --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+            --no-banner --no-color --redact --exit-code 7 \
+            --report-format json --report-path "$RUNNER_TEMP/scan/found.json" < "$RUNNER_TEMP/scan/stream" || ended=$?
           if [ "$ended" = 7 ]; then
-            cargo xtask scanned --from "$from" --to "$CHANGE" \
-              --report "$RUNNER_TEMP/scan/found.json" --summary "$GITHUB_STEP_SUMMARY"
+            LC_ALL=C tr -c '\11\12\40-\176' '?' < "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.txt"
+            git -C "$checkout" worktree add --quiet --detach "$RUNNER_TEMP/scan/base" "$from"
+            cd "$RUNNER_TEMP/scan/base"
+            if ! rustup toolchain install \
+              || ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
+              echo "::error title=scan::the scanner found a match, and only the tool of the base may say that the change does not add it; that tool did not build on the runner, so the match stands"
+              exit 1
+            fi
+            if ! "$RUNNER_TEMP/scan/base-target/debug/xtask" scanned --stream "$RUNNER_TEMP/scan/stream.txt" \
+              --report "$RUNNER_TEMP/scan/found.json" --summary "$GITHUB_STEP_SUMMARY"; then
+              echo "::error title=scan::the scanner found a match, and the tool of the base did not say that the change adds none of it, so the match stands: what that tool said is above, and a base whose tool knows no command scanned says so there"
+              exit 1
+            fi
           elif [ "$ended" != 0 ]; then
-            echo "::error title=scan::the scan ended $ended, which is neither clean nor a finding: git or the scanner failed, so nothing was scanned"
+            echo "::error title=scan::the scan ended $ended, which is neither clean nor a match: the scanner failed, so nothing was scanned"
             exit 1
           fi
 

@@ -147,12 +147,12 @@ printf 'token.txt binary\n' > .gitattributes
 printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > token.txt
 git add .gitattributes token.txt
 git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message canary
+git log -p --text -m --end-of-options HEAD > "$RUNNER_TEMP/scan/canary.stream"
 cd "$RUNNER_TEMP/scan/none"
 ended=0
-git -C "$RUNNER_TEMP/scan/canary" log -p --text -m --end-of-options HEAD \
-  | gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
-    --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-    --no-banner --no-color --redact --exit-code 7 || ended=$?
+gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+  --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+  --no-banner --no-color --redact --exit-code 7 < "$RUNNER_TEMP/scan/canary.stream" || ended=$?
 if [ "$ended" != 7 ]; then
   echo "::error title=scan::the scanner ended $ended on the canary, and finding it is 7: a clean scan would say nothing"
   exit 1
@@ -175,19 +175,29 @@ if [ "$(git rev-list --count --end-of-options "$from..$CHANGE")" = 0 ]; then
   exit 1
 fi
 checkout="$PWD"
+git log -p --text -m --end-of-options "$from..$CHANGE" > "$RUNNER_TEMP/scan/stream"
 cd "$RUNNER_TEMP/scan/none"
 ended=0
-git -C "$checkout" log -p --text -m --end-of-options "$from..$CHANGE" \
-  | gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
-    --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-    --no-banner --no-color --redact --exit-code 7 \
-    --report-format json --report-path "$RUNNER_TEMP/scan/found.json" || ended=$?
-cd "$checkout"
+gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+  --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+  --no-banner --no-color --redact --exit-code 7 \
+  --report-format json --report-path "$RUNNER_TEMP/scan/found.json" < "$RUNNER_TEMP/scan/stream" || ended=$?
 if [ "$ended" = 7 ]; then
-  cargo xtask scanned --from "$from" --to "$CHANGE" \
-    --report "$RUNNER_TEMP/scan/found.json" --summary "$GITHUB_STEP_SUMMARY"
+  LC_ALL=C tr -c '\11\12\40-\176' '?' < "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.txt"
+  git -C "$checkout" worktree add --quiet --detach "$RUNNER_TEMP/scan/base" "$from"
+  cd "$RUNNER_TEMP/scan/base"
+  if ! rustup toolchain install \
+    || ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
+    echo "::error title=scan::the scanner found a match, and only the tool of the base may say that the change does not add it; that tool did not build on the runner, so the match stands"
+    exit 1
+  fi
+  if ! "$RUNNER_TEMP/scan/base-target/debug/xtask" scanned --stream "$RUNNER_TEMP/scan/stream.txt" \
+    --report "$RUNNER_TEMP/scan/found.json" --summary "$GITHUB_STEP_SUMMARY"; then
+    echo "::error title=scan::the scanner found a match, and the tool of the base did not say that the change adds none of it, so the match stands: what that tool said is above, and a base whose tool knows no command scanned says so there"
+    exit 1
+  fi
 elif [ "$ended" != 0 ]; then
-  echo "::error title=scan::the scan ended $ended, which is neither clean nor a finding: git or the scanner failed, so nothing was scanned"
+  echo "::error title=scan::the scan ended $ended, which is neither clean nor a match: the scanner failed, so nothing was scanned"
   exit 1
 fi
 "#;

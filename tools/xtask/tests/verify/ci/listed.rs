@@ -351,7 +351,7 @@ fn a_command_line_of_listed_that_cannot_be_read_is_refused() {
     assert_eq!(
         run.err,
         [
-            "tool `xtask` failed: `listed` needs `--after`. — fix: Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE`, `cargo xtask drift --expected FILE --answer FILE [--summary FILE]` or `cargo xtask scanned --from REF --to REF --report FILE [--summary FILE]`."
+            "tool `xtask` failed: `listed` needs `--after`. — fix: Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE`, `cargo xtask drift --expected FILE --answer FILE [--summary FILE]` or `cargo xtask scanned --stream FILE --report FILE [--summary FILE]`."
         ]
     );
 }

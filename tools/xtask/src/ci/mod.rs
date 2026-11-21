@@ -25,10 +25,11 @@
 //!   expects ([`drift`]), for the second workflow, which asks each day.
 //! - [`zizmor`] is the stage of `verify` that runs the workflows' own lint
 //!   over everything under `.github/`.
-//! - `cargo xtask scanned --from REF --to REF --report FILE [--summary
-//!   FILE]` says where each thing that the secret scanner reported stands in
-//!   the commits that the job `scan` gave it ([`scanned`]): its commit, its
-//!   file and its line, and never the text.
+//! - `cargo xtask scanned --stream FILE --report FILE [--summary FILE]`
+//!   says where each thing that the secret scanner reported stands in the
+//!   commits that the job `scan` gave it ([`scanned`]): its commit, its file
+//!   and its line, and never the text; and whether the change adds it. The
+//!   job asks the tool of the base, never the change's own.
 //! - `cargo xtask verdict --due JOBS --jobs FILE` reads the run's own list
 //!   of jobs, as GitHub's API gives it, and answers once for the job `ci-ok`
 //!   ([`verdict`]). It reads no manifest, so the job that runs it needs no
@@ -131,7 +132,7 @@ impl Ask {
 }
 
 /// The instruction that every refused command line of these gets.
-const USAGE: &str = "Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE`, `cargo xtask drift --expected FILE --answer FILE [--summary FILE]` or `cargo xtask scanned --from REF --to REF --report FILE [--summary FILE]`.";
+const USAGE: &str = "Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE`, `cargo xtask drift --expected FILE --answer FILE [--summary FILE]` or `cargo xtask scanned --stream FILE --report FILE [--summary FILE]`.";
 
 /// Reads the arguments that follow `cargo xtask plan`, `cargo xtask listed`,
 /// `cargo xtask verdict`, `cargo xtask drift` or `cargo xtask scanned`,
@@ -152,7 +153,7 @@ pub fn parse(what: &str, rest: &[String]) -> Result<Ask, ToolFailure> {
             ) | ("listed", "--base" | "--base-tree" | "--before" | "--after")
                 | ("verdict", "--due" | "--jobs")
                 | ("drift", "--expected" | "--answer" | "--summary")
-                | ("scanned", "--from" | "--to" | "--report" | "--summary")
+                | ("scanned", "--stream" | "--report" | "--summary")
         );
         if !known {
             return Err(refused(
@@ -196,8 +197,7 @@ pub fn parse(what: &str, rest: &[String]) -> Result<Ask, ToolFailure> {
     }
     if what == "scanned" {
         return Ok(Ask::Scanned(scanned::Asked {
-            from: needed("--from")?,
-            to: needed("--to")?,
+            stream: PathBuf::from(needed("--stream")?),
             report: PathBuf::from(needed("--report")?),
             summary: value("--summary").map(PathBuf::from),
         }));

@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== stream
+commit d83f3388d2edcd3b7ff7f943332f2d8877442fd6
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    the body and the closing line
+
+diff --git a/docs/key.md b/docs/key.md
+index f28c4d9..8a27905 100644
+--- a/docs/key.md
++++ b/docs/key.md
+@@ -1,2 +1,9 @@
+ A key opens with this line:
+ -----BEGIN <made-up> KEY-----
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
++-----END <made-up> KEY-----
+=== report
+[
+ {
+  "RuleID": "private-key",
+  "StartLine": 13,
+  "EndLine": 20
+ }
+]
+=== end

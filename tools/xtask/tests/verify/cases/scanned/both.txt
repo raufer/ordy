@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== stream
+commit 1a4ebd85ab4035319507658d61c54e052ef8ca18
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    one out, one in
+
+diff --git a/new.txt b/new.txt
+new file mode 100644
+index 0000000..20f808a
+--- /dev/null
++++ b/new.txt
+@@ -0,0 +1 @@
++token = "<the made-up token>"
+diff --git a/old.txt b/old.txt
+index 0223422..76324f4 100644
+--- a/old.txt
++++ b/old.txt
+@@ -1,2 +1 @@
+-token = "<the made-up token>"
+ beside
+=== report
+[
+ {
+  "RuleID": "github-pat",
+  "StartLine": 13,
+  "EndLine": 13
+ },
+ {
+  "RuleID": "github-pat",
+  "StartLine": 19,
+  "EndLine": 19
+ }
+]
+=== end

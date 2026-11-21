@@ -18,4 +18,5 @@ mod rules_table;
 mod rules_workflow;
 mod scan;
 mod scanned;
+mod scanned_edges;
 mod zizmor;

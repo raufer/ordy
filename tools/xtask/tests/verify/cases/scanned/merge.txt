@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-=== $ git log -p --text -m --end-of-options 1bf1f370ac81dd599ce7203d5635b0af8ae63003..a1bdc916cc4708e74e88e75fe39c535e897589f7
-exit 0
-commit a1bdc916cc4708e74e88e75fe39c535e897589f7 (from 752fe30df7eb5a7d732d2d11f3c7d8e609f0b1fa)
-Merge: 752fe30 531ff94
+=== stream
+commit 822b7529aa1d57e44bc803afa7cb41f06383bb36 (from 880a7608b82b1ce42148d3bfc8e79c73ce64a314)
+Merge: 880a760 1e0a024
 Author: A Writer <writer@example.org>
 Date:   Fri Jan 2 03:04:05 2026 +0000
 
@@ -23,8 +22,8 @@ index 0000000..2299c37
 @@ -0,0 +1 @@
 +side
 
-commit a1bdc916cc4708e74e88e75fe39c535e897589f7 (from 531ff94040d383d96f61a22ae66ef93f420dcd63)
-Merge: 752fe30 531ff94
+commit 822b7529aa1d57e44bc803afa7cb41f06383bb36 (from 1e0a024100aed2367ebe07c2e340b48fb48892a3)
+Merge: 880a760 1e0a024
 Author: A Writer <writer@example.org>
 Date:   Fri Jan 2 03:04:05 2026 +0000
 
@@ -45,7 +44,7 @@ index 0000000..e45c9c2
 @@ -0,0 +1 @@
 +other
 
-commit 752fe30df7eb5a7d732d2d11f3c7d8e609f0b1fa
+commit 880a7608b82b1ce42148d3bfc8e79c73ce64a314
 Author: A Writer <writer@example.org>
 Date:   Fri Jan 2 03:04:05 2026 +0000
 
@@ -59,7 +58,7 @@ index 0000000..e45c9c2
 @@ -0,0 +1 @@
 +other
 
-commit 531ff94040d383d96f61a22ae66ef93f420dcd63
+commit 1e0a024100aed2367ebe07c2e340b48fb48892a3
 Author: A Writer <writer@example.org>
 Date:   Fri Jan 2 03:04:05 2026 +0000
 
@@ -72,47 +71,17 @@ index 0000000..2299c37
 +++ b/side.txt
 @@ -0,0 +1 @@
 +side
-=== /r/found.json
+=== report
 [
  {
   "RuleID": "github-pat",
-  "Description": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.",
   "StartLine": 14,
-  "EndLine": 14,
-  "StartColumn": 13,
-  "EndColumn": 52,
-  "Match": "REDACTED",
-  "Secret": "REDACTED",
-  "File": "",
-  "SymlinkFile": "",
-  "Commit": "",
-  "Entropy": 5.221928,
-  "Author": "",
-  "Email": "",
-  "Date": "",
-  "Message": "",
-  "Tags": [],
-  "Fingerprint": ":github-pat:14"
+  "EndLine": 14
  },
  {
   "RuleID": "github-pat",
-  "Description": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.",
   "StartLine": 36,
-  "EndLine": 36,
-  "StartColumn": 13,
-  "EndColumn": 52,
-  "Match": "REDACTED",
-  "Secret": "REDACTED",
-  "File": "",
-  "SymlinkFile": "",
-  "Commit": "",
-  "Entropy": 5.221928,
-  "Author": "",
-  "Email": "",
-  "Date": "",
-  "Message": "",
-  "Tags": [],
-  "Fingerprint": ":github-pat:36"
+  "EndLine": 36
  }
 ]
 === end

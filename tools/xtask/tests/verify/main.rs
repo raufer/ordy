@@ -44,10 +44,12 @@
 //!   the pinned program printed of it, recorded under `cases/zizmor/` and
 //!   replayed in `ci/hardening/zizmor.rs`; what git printed of a range of
 //!   a scratch repository and what the pinned secret scanner reported of
-//!   that stream, for a token that a commit adds, that a merge brings, that
-//!   a message holds, that a file's name is and that a change removes,
-//!   recorded under
-//!   `cases/scanned/` and placed in `ci/hardening/scanned.rs`; GitHub's
+//!   that stream, for a token that a commit adds, that a message holds,
+//!   that a file's name is and that a change removes, for a key of several
+//!   lines among lines of the base, for a merge that invents a line and
+//!   one that takes it from a parent, and for the line that git prints
+//!   above a change, recorded under `cases/scanned/` and placed in
+//!   `ci/hardening/scanned.rs` and `ci/hardening/scanned_edges.rs`; GitHub's
 //!   answers for the rules of `main`, under `cases/drift/`, compared in
 //!   `ci/hardening/drift.rs`;
 //!   and the second workflow whole, to the tables of

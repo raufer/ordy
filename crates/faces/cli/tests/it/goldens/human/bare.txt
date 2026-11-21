@@ -7,18 +7,18 @@ result:
     leaves:
       -
         path: describe
-        description: Describes the command tree, or one leaf of it.
+        description: Describe the command tree, or one leaf of it.
     options:
       -
         name: --human
         description: Print the rendering for a person in place of the one line.
       -
         name: --help
-        description: Describe the command that the line names, and do not run it.
+        description: Describe the command that the command line names, and do not run it.
       -
         name: --version
         description: Give the program's version, and run no command.
 next_actions:
   -
     command: importa describe describe
-    description: Describe `describe`: its form, its parameters and its refusals.
+    description: Describe `describe`: its template, its parameters and its refusals.

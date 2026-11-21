@@ -10,7 +10,7 @@ pub const DESCRIBE: &str = "describe";
 /// The option that asks for the rendering for a person.
 pub const HUMAN: &str = "--human";
 
-/// The option that asks for the description of the command that the line names.
+/// The option that asks for the description of the command that the command line names.
 pub const HELP: &str = "--help";
 
 /// The option that asks for the program's version in place of any command.
@@ -24,7 +24,7 @@ pub const OPTIONS: [(&str, &str); 3] = [
     ),
     (
         HELP,
-        "Describe the command that the line names, and do not run it.",
+        "Describe the command that the command line names, and do not run it.",
     ),
     (VERSION, "Give the program's version, and run no command."),
 ];

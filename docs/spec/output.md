@@ -12,7 +12,7 @@ What every command of `importa` prints, and what a program that reads it may rel
 A result:
 
 ```json
-{"format_version":1,"ok":true,"command":"importa describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describes the command tree, or one leaf of it."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the line names, and do not run it."},{"name":"--version","description":"Give the program's version, and run no command."}]}},"next_actions":[{"command":"importa describe describe","description":"Describe `describe`: its form, its parameters and its refusals."}]}
+{"format_version":1,"ok":true,"command":"importa describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describe the command tree, or one leaf of it."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the command line names, and do not run it."},{"name":"--version","description":"Give the program's version, and run no command."}]}},"next_actions":[{"command":"importa describe describe","description":"Describe `describe`: its template, its parameters and its refusals."}]}
 ```
 
 A refusal:
@@ -48,7 +48,7 @@ Each of `next_actions` is a **next action**, an object with two fields:
 | Field | Type | Meaning |
 |---|---|---|
 | `command` | text | A command that runs as it is written. It begins with `importa `, holds no placeholder, and is made from the tree, never from the caller's own words. |
-| `description` | text | What the command does, in a sentence. |
+| `description` | text | What the command does, in a sentence (6.7). |
 
 A text is never empty. A line whose `ok` is `true` carries `result` and neither `error` nor `fix`; a line whose `ok` is `false` carries `error` and `fix` and no `result`.
 
@@ -135,7 +135,7 @@ A **leaf**, under `leaf`:
 | Field | Type | Meaning |
 |---|---|---|
 | `path` | text | The leaf's path in the tree: lower-case words of letters, digits and hyphens, one space apart. |
-| `description` | text | What the leaf does, in a sentence. |
+| `description` | text | What the leaf does, in a sentence (6.7). |
 | `template` | text | The call, with each parameter written `<name>` and each optional part in square brackets. |
 | `parameters` | object | The JSON Schema of the leaf's `args`. |
 | `result` | object | The JSON Schema of the leaf's `result`. |
@@ -149,6 +149,7 @@ A **leaf**, under `leaf`:
 4. The result of `describe` is valid against `crates/formats/schemas/description.v1.json`, which is also the `result` that its own description declares. The whole line is valid against `crates/formats/schemas/output.v1.json`.
 5. After the tree, the next actions describe each leaf. After a leaf, the next action lists the tree.
 6. Every reason that a leaf lists in `errors` is one that a command line to that leaf provokes, and a leaf lists every reason that such a command line can meet.
+7. Each `description`, a leaf's, an option's and a next action's, says what the thing does as an order, in one sentence: `Describe the command tree, or one leaf of it.`
 
 ## 7. The rendering for a person
 
@@ -203,6 +204,7 @@ A **leaf**, under `leaf`:
 | 6.1, 6.4, 6.6 | `crates/faces/cli/tests/it/census.rs`, each of whose checks finds a leaf made wrong in `crates/faces/cli/tests/it/planted.rs`; `crates/faces/cli/src/describe/tests.rs` |
 | 6.2 | `crates/faces/cli/src/answer/tests.rs` and `crates/faces/cli/tests/it/census.rs` |
 | 6.3, 6.5 | `crates/faces/cli/tests/it/goldens.rs` and `crates/faces/cli/src/describe/tests.rs` |
+| 6.7 | `crates/faces/cli/src/describe/tests.rs`, which writes out the description of the leaf and of each option; `crates/faces/cli/src/tree/tests.rs`, for each next action; for a description that a later command brings, no test: it is the rule for whoever writes one |
 | 7.1, 7.2 | `crates/faces/cli/src/answer/tests.rs` |
 | 7.3 | `crates/faces/cli/src/human/tests.rs`, for the fields; `crates/faces/cli/src/answer/tests.rs` and `crates/hosts/importa/tests/it/process.rs`, for the stream and the exit |
 | 7.4 | `crates/faces/cli/src/human/tests.rs` |

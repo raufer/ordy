@@ -99,7 +99,7 @@ fn the_next_actions_of_a_refusal_are_made_from_the_tree_and_never_from_what_was_
         Tree::describing("check"),
         NextAction::new(
             "importa describe check",
-            "Describe `check`: its form, its parameters and its refusals."
+            "Describe `check`: its template, its parameters and its refusals."
         )
     );
 }

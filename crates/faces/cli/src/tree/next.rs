@@ -20,7 +20,7 @@ impl Tree {
     pub fn describing(path: &str) -> NextAction {
         NextAction::new(
             format!("{PROGRAM} {DESCRIBE} {path}"),
-            format!("Describe `{path}`: its form, its parameters and its refusals."),
+            format!("Describe `{path}`: its template, its parameters and its refusals."),
         )
     }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What the leaf `describe` declares: its form, its parameters, its result, its examples and its refusals.
+//! What the leaf `describe` declares: its template, its parameters, its result, its examples and its refusals.
 
 use formats::{Effect, Leaf, Reason, description_schema};
 use serde_json::{Map, Value, json};
@@ -8,7 +8,7 @@ use crate::describe::{args, run};
 use crate::line::ECHO;
 use crate::{Command, DESCRIBE};
 
-/// The lines that the leaf states will be refused, each with its reason.
+/// The command lines that the leaf states will be refused, each with its reason.
 const REFUSING: [(Reason, &str); 3] = [
     (Reason::UnknownName, "importa describe nope"),
     (Reason::UnknownOption, "importa describe --nope"),
@@ -44,7 +44,7 @@ pub(crate) fn command() -> Command {
     });
     let leaf = Leaf {
         path: DESCRIBE.to_owned(),
-        description: "Describes the command tree, or one leaf of it.".to_owned(),
+        description: "Describe the command tree, or one leaf of it.".to_owned(),
         template: "importa describe [<name>]".to_owned(),
         parameters: object(parameters),
         result: object(description_schema()),

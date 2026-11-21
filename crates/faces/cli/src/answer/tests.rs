@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The answer to a line: its form, its stream, its exit, `--help`, and the setting that is not understood.
+//! The answer to a command line: its form, its stream, its exit, `--help`, and the setting that is not understood.
 
 use formats::{Outcome, Reason};
 
@@ -152,7 +152,7 @@ fn a_long_value_of_the_variable_is_carried_cut() {
     );
 }
 
-/// A line that the reader refuses is refused for the line first, whatever the variable holds.
+/// A command line that the reader refuses is refused for the command line first, whatever the variable holds.
 ///
 /// Scenario: `nope` and `describe --nope` are answered under `IMPORTA_OUTPUT=loud`, and `nope` under `IMPORTA_OUTPUT=human`.
 ///
@@ -170,7 +170,7 @@ fn a_line_that_the_reader_refuses_is_refused_for_the_line_first() {
     assert_eq!(answered("nope", Some("human")).form(), Form::Human);
 }
 
-/// `--help` returns the description of the command that the line names, and does not run it.
+/// `--help` returns the description of the command that the command line names, and does not run it.
 ///
 /// Scenario: `describe --help`, `describe nope --help` and `--help` are answered.
 ///
@@ -188,13 +188,13 @@ fn help_returns_the_description_of_the_command_that_the_line_names_and_does_not_
     assert_eq!(described.exit(), 0);
 }
 
-/// A line that gives `--version` returns the program's version, and no leaf runs.
+/// A command line that gives `--version` returns the program's version, and no leaf runs.
 ///
 /// Scenario: `--version`, `describe --version`, `describe nope --version` and `--help --version` are answered for a program at `1.2.3`.
 ///
 /// Expected behavior:
 /// - the text of the first is the line that the page gives: the program's name alone as its `command`, no argument, the version under `version`, and the list of the tree as its one next action;
-/// - each of the others carries the same output: neither the leaf that the line names nor `--help` is answered;
+/// - each of the others carries the same output: neither the leaf that the command line names nor `--help` is answered;
 /// - each of the four exits `0`, in the form of the line, on standard output.
 #[test]
 fn version_returns_the_program_s_version_and_no_leaf_runs() {
@@ -242,7 +242,7 @@ fn the_version_returned_is_the_one_that_the_caller_gives() {
     assert_eq!(returned("0.2.0-rc.1"), Some("0.2.0-rc.1".into()));
 }
 
-/// A line with `--version` that the reader or the setting refuses is refused first, and a person may ask for the version's rendering.
+/// A command line with `--version` that the reader or the setting refuses is refused first, and a person may ask for the version's rendering.
 ///
 /// Scenario: `nope --version` and `describe --nope --version` are answered; then `--version` under `IMPORTA_OUTPUT=loud`; then `--version --human`.
 ///

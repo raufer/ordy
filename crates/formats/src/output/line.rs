@@ -50,7 +50,7 @@ pub enum Outcome {
     },
     /// The line is a refusal.
     Refusal {
-        /// The arguments the leaf read, by name; `None` when the line was refused before a leaf read any.
+        /// The arguments the leaf read, by name; `None` when the command line was refused before a leaf read any.
         args: Option<Map<String, Value>>,
         /// What the line says of the refusal.
         refusal: Refusal,

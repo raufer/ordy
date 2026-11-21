@@ -16,7 +16,7 @@ The row `faces`. A face depends on `formats` alone of the workspace, and never o
 ## Map
 
 <!-- begin generated map -->
-- [`cli/`](cli/AGENTS.md): the command tree: its leaves, the reading of a line, and the rendering for a person. It returns the output, and never prints.
+- [`cli/`](cli/AGENTS.md): the command tree: its leaves, the reading of a command line, and the rendering for a person. It returns the output, and never prints.
 <!-- end generated map -->
 
 ## Language

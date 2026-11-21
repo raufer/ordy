@@ -12,7 +12,7 @@ What every command of `importa` prints, and what a program that reads it may rel
 A result:
 
 ```json
-{"format_version":1,"ok":true,"command":"importa describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describes the command tree, or one leaf of it."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the line names, and do not run it."}]}},"next_actions":[{"command":"importa describe describe","description":"Describe `describe`: its form, its parameters and its refusals."}]}
+{"format_version":1,"ok":true,"command":"importa describe","args":{},"result":{"tree":{"leaves":[{"path":"describe","description":"Describes the command tree, or one leaf of it."}],"options":[{"name":"--human","description":"Print the rendering for a person in place of the one line."},{"name":"--help","description":"Describe the command that the line names, and do not run it."},{"name":"--version","description":"Give the program's version, and run no command."}]}},"next_actions":[{"command":"importa describe describe","description":"Describe `describe`: its form, its parameters and its refusals."}]}
 ```
 
 A refusal:
@@ -27,9 +27,9 @@ A refusal:
 |---|---|---|---|
 | `format_version` | whole number | always | The version of this format: `1`. Section 3. |
 | `ok` | boolean | always | `true` when the command ran, and `false` when the line is a refusal. It says nothing else: what the command found is in `result`. |
-| `command` | text | always | The program's name and the path of the leaf that answered, such as `importa describe`. When no leaf answered, the program's name and the words that were read as a path. |
-| `args` | object | when a leaf read its arguments | The arguments the leaf ran with, by name, and `{}` when it was given none. A refusal for `unknown_command` or `unknown_option` has no `args`, since no leaf read any. |
-| `result` | any JSON value | when `ok` is `true` | What the leaf returns, of the form that its description declares (section 6). |
+| `command` | text | always | The program's name and the path of the leaf that answered, such as `importa describe`. When no leaf answered, the program's name and the words that were read as a path; for the program's version (5.5), the program's name alone. |
+| `args` | object | when `ok` is `true`; in a refusal, when a leaf read its arguments | The arguments the leaf ran with, by name, and `{}` when it was given none, as it is for the program's version (5.5). A refusal for `unknown_command` or `unknown_option` has no `args`, since no leaf read any. |
+| `result` | any JSON value | when `ok` is `true` | What the leaf returns, of the form that its description declares (section 6); for the program's version, the object of 5.5. |
 | `error` | object | when `ok` is `false` | The refusal: `code`, `reason`, `message` and `details`, below. |
 | `fix` | text | when `ok` is `false` | What to do, as an instruction. It never repeats `message`. |
 | `next_actions` | list | always | Commands that may follow, the most useful first. The list may be empty. |
@@ -103,10 +103,11 @@ The reasons:
 
 How a line's words are read, which decides the reason:
 
-1. A word that begins with `-` and is longer than that one character is an option. Every command takes `--human` and `--help`, anywhere on the line. Every other word is positional, and an empty word is ignored.
+1. A word that begins with `-` and is longer than that one character is an option. Every command takes `--human`, `--help` and `--version`, anywhere on the line. Every other word is positional, and an empty word is ignored.
 2. The longest path of the tree that the first positional words spell names the leaf, and the words after it are the leaf's own. With no positional word the leaf is `describe`.
 3. A line is refused for the first of these that holds: `unknown_command`, then `unknown_option`, then `invalid_setting`, then the leaf's own refusals.
 4. `details.command` of `unknown_command` holds the first positional words, as many as the longest path of the tree has: one, in this tree.
+5. A line that gives `--version`, and that none of the first three of 5.3 refuses, runs no leaf and returns the program's version: its `command` is `importa`, its `args` are `{}`, and its `result` is one object whose `version` holds the version as text, such as `0.1.0`. The version is the one that the program's own manifest states. `--version` is read before `--help`, and the one next action lists the tree.
 
 The next actions of each refusal:
 
@@ -193,6 +194,7 @@ A leaf, under `leaf`:
 | section 4's table, 4.1, the codes and the reasons of section 5 with their keys | `crates/formats/src/output/tests/registry.rs` |
 | the exit `1` of a write that the system refuses, and the two streams that are not detected (section 4) | `crates/hosts/importa/tests/it/process.rs` |
 | that the registry's file is what the code states (section 5) | `crates/formats/src/output/tests/schema.rs` |
+| the program's version (5.5) | `crates/faces/cli/src/answer/tests.rs`, for the line; `crates/faces/cli/src/line/tests.rs`, for the option anywhere on the line; `crates/hosts/importa/tests/it/process.rs`, for the version that the program's manifest states |
 | when each reason is given, and how a line's words are read (5.1, 5.2, 5.4) | `crates/faces/cli/src/line/tests.rs`; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs` |
 | the order of the refusals (5.3) | `crates/faces/cli/src/line/tests.rs`, for the path before the option; `crates/faces/cli/src/answer/tests.rs`, for the line before the setting and the setting before the leaf |
 | the next actions of each refusal (section 5) | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs` and `crates/faces/cli/src/answer/tests.rs` |

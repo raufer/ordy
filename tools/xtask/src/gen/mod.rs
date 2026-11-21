@@ -22,7 +22,9 @@
 //! No stage of `verify` reads the list: `gen` alone runs a generator, and a
 //! crate's own test holds each committed file to what its generator writes.
 //! A hub's generated lines are held by the stage `guides` (`GUIDE-003`),
-//! which reads the rendering that the hubs' generator writes.
+//! which reads the rendering that the hubs' generator writes, and
+//! `CHANGELOG.md` by the stage `changelog` (`CHANGE-003`), which reads the
+//! text that the changelog's generator writes.
 
 pub mod command;
 pub mod report;
@@ -60,6 +62,11 @@ pub const GENERATORS: &[Generator] = &[
         package: "xtask",
         example: "hubs",
         mend: "Run `cargo xtask gen`, which writes each hub's first line and map from the parts under it, and commit what it writes",
+    },
+    Generator {
+        package: "xtask",
+        example: "changelog",
+        mend: "Run `cargo xtask gen`, which writes `CHANGELOG.md` from the entries under `releases/`, and commit what it writes",
     },
 ];
 

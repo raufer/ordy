@@ -9,51 +9,63 @@ fn ids() -> Vec<&'static str> {
     TABLE.iter().map(|lint| lint.id).collect()
 }
 
-/// The table holds the id of each lint that the tool reports, each once, in the order of the ids.
+/// The table holds one row for each lint that the tool reports, in the order of the ids, each with the hub that states its rule.
 ///
-/// Scenario: the table is read whole.
+/// Scenario: the table is read whole: the id and the hub of each row.
 ///
 /// Expected behavior:
-/// - it holds these ids, in this order, and no other.
+/// - it holds these ids, in this order, and no other;
+/// - each row names the hub written beside its id.
 #[test]
 fn the_table_holds_the_id_of_each_lint_that_the_tool_reports_in_order() {
+    let changelog = "tools/xtask/src/changelog/AGENTS.md";
+    let guides = "tools/xtask/src/stages/guides/AGENTS.md";
+    let skills = "tools/xtask/src/stages/guides/skills/AGENTS.md";
+    let standing = "tools/xtask/src/stages/guides/standing/AGENTS.md";
+    let words = "tools/xtask/src/stages/guides/words/AGENTS.md";
+    let known = "tools/xtask/src/known/AGENTS.md";
+    let map = "tools/xtask/src/map/AGENTS.md";
+    let rules = "tools/xtask/src/rules/AGENTS.md";
+    let tool = "tools/xtask/AGENTS.md";
+    let rows: Vec<(&str, &str)> = TABLE.iter().map(|lint| (lint.id, lint.hub)).collect();
+
     assert_eq!(
-        ids(),
+        rows,
         [
-            "CHANGE-001",
-            "CHANGE-002",
-            "GUIDE-001",
-            "GUIDE-002",
-            "GUIDE-003",
-            "GUIDE-004",
-            "GUIDE-005",
-            "GUIDE-007",
-            "GUIDE-009",
-            "GUIDE-011",
-            "KNOWN-001",
-            "LINTS-001",
-            "MAP-001",
-            "MAP-002",
-            "MAP-003",
-            "MAP-004",
-            "MAP-005",
-            "MAP-006",
-            "MAP-007",
-            "MAP-012",
-            "NAME-004",
-            "OUT-001",
-            "OUT-003",
-            "PIN-001",
-            "STRUCT-001",
-            "STRUCT-006",
-            "STRUCT-009",
-            "TEST-016",
-            "TEST-027",
-            "TREE-001",
-            "TREE-002",
-            "UPSTREAM-001",
-            "WORD-002",
-            "WORD-003",
+            ("CHANGE-001", changelog),
+            ("CHANGE-002", changelog),
+            ("GUIDE-001", guides),
+            ("GUIDE-002", guides),
+            ("GUIDE-003", guides),
+            ("GUIDE-004", skills),
+            ("GUIDE-005", standing),
+            ("GUIDE-007", standing),
+            ("GUIDE-009", guides),
+            ("GUIDE-011", standing),
+            ("KNOWN-001", known),
+            ("LINTS-001", rules),
+            ("MAP-001", map),
+            ("MAP-002", map),
+            ("MAP-003", map),
+            ("MAP-004", map),
+            ("MAP-005", map),
+            ("MAP-006", map),
+            ("MAP-007", map),
+            ("MAP-012", map),
+            ("NAME-004", rules),
+            ("OUT-001", "AGENTS.md"),
+            ("OUT-003", tool),
+            ("PIN-001", tool),
+            ("STRUCT-001", rules),
+            ("STRUCT-006", rules),
+            ("STRUCT-009", rules),
+            ("TEST-016", known),
+            ("TEST-027", rules),
+            ("TREE-001", rules),
+            ("TREE-002", rules),
+            ("UPSTREAM-001", "tools/xtask/src/upstream/AGENTS.md"),
+            ("WORD-002", words),
+            ("WORD-003", words),
         ]
     );
 }

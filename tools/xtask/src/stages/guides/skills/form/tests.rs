@@ -125,12 +125,12 @@ fn an_index_with_no_front_matter_or_one_that_is_no_mapping_is_a_finding() {
 
 /// The name is a text equal to the skill's folder.
 ///
-/// Scenario: four front matters, each with a description in its form: no `name`; a `name` that is a number; a `name` that is a list; and a `name` of another skill.
+/// Scenario: five front matters, each with a description in its form: no `name`; a `name` that is a number; a `name` that is a list; a `name` of another skill; and a `name` as long as the folder's that is another word.
 ///
 /// Expected behavior:
 /// - the first holds no `name`;
 /// - the second and the third hold a `name` that is no text;
-/// - the fourth names another skill than its folder, and its fix gives the line to write.
+/// - the fourth and the fifth name another skill than their folder, and the fix gives the line to write.
 #[test]
 fn the_name_is_a_text_equal_to_the_skill_s_folder() {
     let description = "description: \"Use when y.\"";
@@ -153,6 +153,10 @@ fn the_name_is_a_text_equal_to_the_skill_s_folder() {
         [format!(
             "[GUIDE-004] {INDEX}:1: The front matter names the skill `other`, and its folder is `x`. — fix: Write `name: x`, or rename the folder."
         )]
+    );
+    assert_eq!(
+        said(&one(format!("name: y\n{description}"))),
+        ["The front matter names the skill `y`, and its folder is `x`."]
     );
 }
 

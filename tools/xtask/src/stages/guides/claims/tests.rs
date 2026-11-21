@@ -458,3 +458,36 @@ fn a_link_leads_to_one_path_from_the_top_or_to_none() {
     assert_eq!(led(folder, "#part"), None);
     assert_eq!(led(folder, "../../../../a.md"), None);
 }
+
+/// A skill's front matter is no Markdown: what looks like a link or a path there claims nothing, and the same in the index's text does.
+///
+/// Scenario: a skill's index whose description holds a path in backticks and a link, to a file and a page that are not there, and whose text below the front matter holds the same two.
+///
+/// Expected behavior:
+/// - the two of the text are findings, at line 6: the link, and the path;
+/// - the two of the description, at line 3, give none.
+#[test]
+fn a_skill_s_front_matter_is_no_markdown_and_claims_nothing() {
+    let index = Guide {
+        path: ".agents/skills/x/SKILL.md".to_owned(),
+        kind: Kind::Index,
+        text: "---\nname: x\ndescription: \"See `tools/gone.rs` and [a page](gone.md). Use when y.\"\n---\n\nSee `tools/gone.rs` and [a page](gone.md).\n".to_owned(),
+    };
+    let tree = Tree {
+        entries: ["tools"].iter().map(|path| (*path).to_owned()).collect(),
+        ..Tree::default()
+    };
+
+    let heads: Vec<String> = findings(&tree, &Scope::All, &[index], &context(), &Stub::default())
+        .iter()
+        .map(|finding| format!("{}:{} {}", finding.path, finding.line, finding.message))
+        .collect();
+
+    assert_eq!(
+        heads,
+        [
+            ".agents/skills/x/SKILL.md:6 The link `gone.md` leads to nothing: no file or folder is at `.agents/skills/x/gone.md`.",
+            ".agents/skills/x/SKILL.md:6 The path `tools/gone.rs` names nothing: no file or folder is at `.agents/skills/x/tools/gone.rs` or `tools/gone.rs`.",
+        ]
+    );
+}

@@ -105,13 +105,21 @@ fn a_word_owned_three_times_names_both_others_and_twice_in_one_hub_each_line() {
 
 /// Every hub's words are read whatever the scope, and a finding is shown at the hubs that the scope judges.
 ///
-/// Scenario: the hubs of `crates` and `python` each own `layer`, and the scope judges the root and `python` alone.
+/// Scenario: the hubs of `crates` and `python` each own `layer`, and the hub of `docs` states what it owns in a sentence; the scope judges the root and `python` alone.
 ///
 /// Expected behavior:
-/// - the one finding shown is at the hub of `python`, and it names the hub of `crates`, which the scope does not judge.
+/// - the one finding shown is at the hub of `python`, and it names the hub of `crates`, which the scope does not judge;
+/// - the sentence of `docs`, a hub that the scope does not judge, is not shown.
 #[test]
 fn every_hub_s_words_are_read_and_a_finding_is_shown_at_the_hubs_in_scope() {
-    let tree = tree(&[("crates", hub(&["layer"])), ("python", hub(&["layer"]))]);
+    let tree = tree(&[
+        ("crates", hub(&["layer"])),
+        ("python", hub(&["layer"])),
+        (
+            "docs",
+            "A part.\n\n## Language\n\nOwns: page and statement.\n".to_owned(),
+        ),
+    ]);
     let scope = Scope::Owners(BTreeSet::from([String::new(), "python".to_owned()]));
 
     assert_eq!(

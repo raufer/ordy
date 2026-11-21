@@ -158,7 +158,7 @@ fn each_of_the_twelve_months_is_read_in_full_and_in_three_letters() {
 
 /// A month's name with no day and no year beside it, and a word that only looks like one, is let stand.
 ///
-/// Scenario: eleven sentences: a month alone; the verb `may` in small letters before a number; a month before a number of three digits, and before one of five; a month before a day past 31; a number that a full stop joins to another before a month; a month before a number that a full stop joins to another; a month before a time; a year alone; a word that only opens like a month; and a month with a semicolon before its year.
+/// Scenario: eleven sentences: a month alone; the verb `may` in small letters before a number; a month before a number of three digits, and before one of five; a month before a day past 31; a number that a full stop joins to another before a month; a month before a number that a full stop joins to another; a month before a time; a year alone; a word that only opens like a month; a month with a semicolon before its year; and a day joined to a month by a hyphen, and by a stroke.
 ///
 /// Expected behavior:
 /// - none holds a refused form.
@@ -176,6 +176,8 @@ fn a_month_with_no_day_and_no_year_beside_it_is_let_stand() {
         "since 2026 it holds",
         "Decimal 12 is a number",
         "in May; 2026 hubs were read",
+        "the branch 20-November is a name",
+        "the pair 5/May is no date",
     ] {
         assert_eq!(forms(text), [], "{text}");
     }

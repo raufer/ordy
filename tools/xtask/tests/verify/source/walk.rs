@@ -6,6 +6,8 @@
 //! under cargo's own target directory, and a file of the member that git
 //! ignores.
 
+use xtask::stages::source::walk::{Target, reads};
+
 use super::stage::{LIB, PY, copy, machine};
 use crate::fake::{Answer, exits, run, tool_lines};
 use crate::syntax::read_at;
@@ -46,6 +48,38 @@ fn a_target_without_cargo_s_mark_and_a_marked_one_below_the_root_are_read() {
         copy("tools/xtask/src/target/kept.rs"),
         copy("tools/xtask/target/mod.rs")
     )));
+}
+
+/// The walk reads a Rust file of a crate, no more than sixty-four folders
+/// below its root, and outside cargo's own target directory.
+///
+/// Scenario: the one function that says what the walk reads is asked for
+/// paths from a crate's root, for a crate whose root holds cargo's own
+/// target directory and for one whose root holds none: a Rust file in the
+/// source; a file of another ending; a file under `target/`; a file under a
+/// folder `target` in the source; and a file sixty-four folders down, then
+/// one sixty-five down.
+///
+/// Expected behavior:
+/// - the Rust file in the source is read, and the file of another ending
+///   is not;
+/// - the file under `target/` is read where the root holds no target
+///   directory of cargo's, and is not where it holds one;
+/// - the file under a `target` in the source is read in both;
+/// - the file sixty-four folders down is read, and the one sixty-five down
+///   is not.
+#[test]
+fn the_walk_reads_a_rust_file_within_its_depth_and_outside_cargo_s_own_target() {
+    let down = |folders: usize| format!("{}a.rs", "d/".repeat(folders));
+
+    assert!(reads("src/lib.rs", Target::Source));
+    assert!(reads("src/lib.rs", Target::Cargo));
+    assert!(!reads("src/lib.inc", Target::Source));
+    assert!(reads("target/debug/built.rs", Target::Source));
+    assert!(!reads("target/debug/built.rs", Target::Cargo));
+    assert!(reads("src/target/kept.rs", Target::Cargo));
+    assert!(reads(&down(64), Target::Source));
+    assert!(!reads(&down(65), Target::Source));
 }
 
 /// A file that several paths lead to is read once: at its own path, or at

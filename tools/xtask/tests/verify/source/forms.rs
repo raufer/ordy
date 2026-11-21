@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use xtask::finding::Finding;
 use xtask::stages::source::scenario::Language;
+use xtask::stages::source::walk::Target;
 use xtask::stages::source::{entry, suppression, unsafe_code};
 use xtask::syntax::found::{Match, read};
 
@@ -235,12 +236,17 @@ fn code_that_enters_a_crate_from_a_file_the_stage_does_not_read_is_the_stage_s_o
         )
     };
 
-    let found: Vec<(String, u32, String, String)> =
-        entry::findings("crates/a/src/forms.rs", "crates/a", &matches, source)
-            .into_iter()
-            .filter(|finding| finding.line <= 172)
-            .map(|finding| (finding.lint, finding.line, finding.message, finding.fix))
-            .collect();
+    let found: Vec<(String, u32, String, String)> = entry::findings(
+        "crates/a/src/forms.rs",
+        "crates/a",
+        Target::Source,
+        &matches,
+        source,
+    )
+    .into_iter()
+    .filter(|finding| finding.line <= 172)
+    .map(|finding| (finding.lint, finding.line, finding.message, finding.fix))
+    .collect();
 
     let fix = "Put the code in a file that ends in `.rs` inside the crate's folder, and declare it with a `mod` line. A crate that must include generated code is given its exception in the change that brings it.";
     let expected: Vec<(String, u32, String, String)> = [

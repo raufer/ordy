@@ -4,6 +4,14 @@
 //! A rule is named `rust-<fact>`. A part that reads Rust gives ast-grep the
 //! rules it needs, joined by [`crate::syntax::set`], and reads each match by
 //! its rule; what a fact means for a lint is that lint's to say.
+//!
+//! The rules of the source's own form, where a file spells `unsafe`,
+//! silences a lint, brings code in or holds a doc, are in [`forms`], and
+//! are named from here.
+
+pub mod forms;
+
+pub use forms::{DOCLINE, HIDDEN, INCLUDE, LIFTED, PATHED, RENAMED, SILENCED, UNFORMATTED, UNSAFE};
 
 /// Matches the root of a Rust file with text, whether or not the file
 /// parses, so that a file with no answer is known to have been passed over.
@@ -25,8 +33,13 @@ rule:
 /// and so whatever its white space or its arguments, or when it is a
 /// `cfg_attr` one of whose attributes makes a test, and so on down
 /// (`gives-test`, which reads the arguments of a `cfg_attr`): a `test` that
-/// stands after the condition and ends its path, or a `cfg_attr` whose own
-/// arguments give one. The condition of a `cfg_attr` never makes a test.
+/// ends its path, or a `cfg_attr` whose own arguments give one. What a
+/// `cfg_attr` gives is every argument after its first comma: its first
+/// argument is the condition, whatever it is written as, a name, a call or
+/// the literal `true`, and never makes a test.
+///
+/// The attribute is followed by its own name alone: a `use` that gives the
+/// standard `test` another name is refused where it stands ([`RENAMED`]).
 pub const TEST: &str = r"id: rust-test
 language: Rust
 utils:
@@ -36,14 +49,17 @@ utils:
       - has:
           kind: identifier
           regex: ^(r#)?test$
-          follows: { stopBy: end, kind: identifier }
+          follows: { stopBy: end, regex: '^,$' }
           not:
             precedes:
               regex: ^::$
       - has:
           kind: token_tree
           matches: gives-test
-          follows: { kind: identifier, regex: ^(r#)?cfg_attr$ }
+          follows:
+            kind: identifier
+            regex: ^(r#)?cfg_attr$
+            follows: { stopBy: end, regex: '^,$' }
 rule:
   kind: function_item
   has:
@@ -275,187 +291,4 @@ rule:
         any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]
     kind: function_item
     pattern: $ITEM
-";
-
-/// Matches each place where a file spells `unsafe`: a block, an `extern`
-/// block with or without the word, and the keyword as a part of a function's
-/// or a function type's modifiers, of an `impl`, a trait, a `mod`, a field,
-/// an attribute, or the tokens that a macro is given or defines. A string, a
-/// comment and a name that only holds the word are none.
-pub const UNSAFE: &str = r"id: rust-unsafe
-language: Rust
-rule:
-  any:
-    - kind: unsafe_block
-    - kind: foreign_mod_item
-    - any:
-        - kind: function_modifiers
-        - kind: impl_item
-        - kind: trait_item
-        - kind: mod_item
-        - kind: field_declaration
-        - kind: attribute
-        - kind: token_tree
-        - kind: ERROR
-      has: { regex: ^unsafe$ }
-";
-
-/// Matches an attribute that lowers the level of the compiler's lint
-/// `unsafe_code`, inner or outer: `allow`, `expect` or `warn` of it, alone
-/// or among other lints, and a `cfg_attr` one of whose attributes is one, to
-/// any depth (`lowers`, which reads the arguments of a `cfg_attr`).
-pub const LIFTED: &str = r"id: rust-lifted
-language: Rust
-utils:
-  lowers:
-    kind: token_tree
-    any:
-      - has:
-          kind: token_tree
-          follows: { kind: identifier, regex: ^(r#)?(allow|expect|warn)$ }
-          has: { kind: identifier, regex: ^(r#)?unsafe_code$ }
-      - has:
-          kind: token_tree
-          matches: lowers
-          follows: { kind: identifier, regex: ^(r#)?cfg_attr$ }
-rule:
-  kind: attribute
-  any:
-    - all:
-        - has: { kind: identifier, regex: ^(r#)?(allow|expect|warn)$ }
-        - has:
-            field: arguments
-            has: { kind: identifier, regex: ^(r#)?unsafe_code$ }
-    - all:
-        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
-        - has: { field: arguments, matches: lowers }
-";
-
-/// Matches an attribute that silences a lint in another form than an
-/// `expect` with its reason, wherever it stands, inner or outer: an `allow`;
-/// an `expect` that names no reason (`reasoned`: a string with a letter or a
-/// digit in it, after `reason =`); and a `cfg_attr` one of whose attributes
-/// is either, to any depth (`silences`, which reads the arguments of a
-/// `cfg_attr`). The condition of a `cfg_attr` is never read as an attribute,
-/// and is not weighed.
-pub const SILENCED: &str = r#"id: rust-silenced
-language: Rust
-utils:
-  reasoned:
-    kind: token_tree
-    has:
-      any: [{ kind: string_literal }, { kind: raw_string_literal }]
-      regex: '^r?#*"[^"]*[A-Za-z0-9]'
-      follows:
-        regex: ^=$
-        follows: { kind: identifier, regex: ^(r#)?reason$ }
-  silences:
-    kind: token_tree
-    any:
-      - has:
-          kind: identifier
-          regex: ^(r#)?allow$
-          follows: { stopBy: end, kind: identifier }
-      - has:
-          kind: identifier
-          regex: ^(r#)?expect$
-          follows: { stopBy: end, kind: identifier }
-          precedes:
-            kind: token_tree
-            not: { matches: reasoned }
-      - has:
-          kind: token_tree
-          matches: silences
-          follows: { kind: identifier, regex: ^(r#)?cfg_attr$ }
-rule:
-  kind: attribute
-  any:
-    - has: { kind: identifier, regex: ^(r#)?allow$ }
-    - all:
-        - has: { kind: identifier, regex: ^(r#)?expect$ }
-        - not:
-            has: { field: arguments, matches: reasoned }
-    - all:
-        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
-        - has: { field: arguments, matches: silences }
-"#;
-
-/// Matches what keeps code from Clippy: a `cfg` or a `cfg_attr` whose
-/// condition names `clippy`, at any depth, and a call of `cfg!` that names
-/// it. A lint of Clippy's that an attribute names, `clippy::…`, is none.
-pub const HIDDEN: &str = r"id: rust-hidden
-language: Rust
-rule:
-  any:
-    - kind: attribute
-      all:
-        - has: { kind: identifier, regex: ^(r#)?(cfg|cfg_attr)$ }
-        - has:
-            field: arguments
-            has:
-              stopBy: end
-              kind: identifier
-              regex: ^(r#)?clippy$
-              not:
-                precedes: { regex: '^::$' }
-    - kind: macro_invocation
-      all:
-        - has: { field: macro, regex: ^(r#)?cfg$ }
-        - has:
-            kind: token_tree
-            has: { stopBy: end, kind: identifier, regex: ^(r#)?clippy$ }
-";
-
-/// Matches an attribute by which a file tells rustfmt to pass over an item,
-/// a module or a file: `rustfmt::skip`, with or without what it names, alone
-/// or given by a `cfg_attr`.
-pub const UNFORMATTED: &str = r"id: rust-unformatted
-language: Rust
-rule:
-  kind: attribute
-  any:
-    - has:
-        kind: scoped_identifier
-        regex: ^(r#)?rustfmt\s*::\s*(r#)?skip\b
-    - all:
-        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
-        - has:
-            field: arguments
-            regex: \brustfmt\s*::\s*(r#)?skip\b
-";
-
-/// Matches a call of `include!`, named alone or from `core` or `std`: the
-/// macro that brings another file's text into the crate as code.
-pub const INCLUDE: &str = r"id: rust-include
-language: Rust
-rule:
-  kind: macro_invocation
-  has: { field: macro, regex: '^((::)?(core|std)::)?(r#)?include$' }
-";
-
-/// Matches a `path` attribute, alone or given by a `cfg_attr`: the
-/// attribute that says which file a `mod` is read from. `$VALUE` is what it
-/// names, when it stands alone.
-pub const PATHED: &str = r"id: rust-pathed
-language: Rust
-rule:
-  kind: attribute
-  any:
-    - all:
-        - has: { kind: identifier, regex: ^(r#)?path$ }
-        - has: { field: value, pattern: $VALUE }
-    - all:
-        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
-        - has:
-            field: arguments
-            has: { stopBy: end, kind: identifier, regex: ^(r#)?path$, precedes: { regex: '^=$' } }
-";
-
-/// Matches each line of a doc: `///` and `//!`, and no line of four
-/// slashes.
-pub const DOCLINE: &str = r"id: rust-docline
-language: Rust
-rule:
-  kind: line_comment
-  regex: ^//(/([^/]|$)|!)
 ";

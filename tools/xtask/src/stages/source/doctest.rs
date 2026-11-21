@@ -3,15 +3,20 @@
 //!
 //! rustdoc compiles and runs the code blocks of a doc as tests, and builds
 //! each as a crate of its own, which the workspace's lints do not reach: so
-//! a doc test may spell `unsafe` under a workspace that denies it. The docs
-//! are the runs of `///` lines and of `//!` lines
-//! ([`crate::syntax::rust::DOCLINE`]), each read as Markdown by the parser
-//! that reads a test's doc, without the margin of its lines. A block is a
-//! doc test when rustdoc takes it for Rust and compiles it: an indented
-//! block, and a fence that states no language, or `rust`, or only what
-//! rustdoc reads as a test's attributes (`should_panic`, `no_run`,
-//! `compile_fail`, an edition, an error code). A fence that states another
-//! language, as `text` does, and one marked `ignore`, are none.
+//! a doc test may spell `unsafe` under a workspace that denies it.
+//!
+//! **A doc** is every `///` line of one item, and after them every `//!`
+//! line at the head of its body, whatever comment, empty line or attribute
+//! stands between two of them ([`crate::syntax::rust::DOCLINE`], which
+//! gives each line the line before it). So the `//!` lines of a file and
+//! the `///` lines of its first item are two docs, and a fence that the
+//! `///` lines of a `mod` open goes on in the `//!` lines of its body.
+//!
+//! **A doc test** is a block of a doc that rustdoc takes for Rust and
+//! compiles. The doc is read as Markdown by the parser that reads a test's
+//! doc, with the extensions that rustdoc turns on, and without the margin
+//! of its lines; an indented block is Rust, and a fence is what its words
+//! make it, by rustdoc's own rule ([`crate::stages::source::fence`]).
 //!
 //! In a doc test the word is looked for as a word of the block's text,
 //! whatever stands around it: no parser of Rust reads a doc's code here, so
@@ -20,63 +25,71 @@
 //!
 //! **What a reader of syntax does not see,** and this reading therefore
 //! does not hold: a doc written as a block comment or as a `doc` attribute,
-//! and one included from another file.
+//! such a doc's lines between the `///` lines of an item, and a doc
+//! included from another file; what a macro makes of the docs among its
+//! tokens; and code that a doc test brings from a file with `include!`.
+
+use std::collections::BTreeMap;
 
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag};
 
+use crate::stages::source::fence;
 use crate::stages::source::scenario::margined;
 use crate::syntax::copy::slice;
 use crate::syntax::found::Match;
 
 /// Returns the lines of the file, counted from one, at which a doc test
-/// spells `unsafe`, from the matches of the file and its text.
+/// spells `unsafe`, from the matches of the file and its text, in their
+/// order.
 #[must_use]
 pub fn lines(matches: &[Match], source: &str) -> Vec<u32> {
-    let mut docs: Vec<(u32, bool, &str)> = matches
-        .iter()
-        .filter(|found| found.is("docline"))
-        .map(|found| {
-            let text = slice(source, found.start, found.end).trim_end_matches(['\n', '\r']);
-            (
-                found.line,
-                text.starts_with("//!"),
-                text.get(3..).unwrap_or_default(),
-            )
-        })
-        .collect();
-    docs.sort_by_key(|(line, _, _)| *line);
-    let mut found = Vec::new();
-    let mut run: Vec<(u32, &str)> = Vec::new();
-    let mut inner = false;
-    for (line, of_inner, text) in docs {
-        let joins = of_inner == inner && run.last().is_some_and(|(last, _)| last + 1 == line);
-        if !joins {
-            found.extend(spelt(&run));
-            run.clear();
+    let mut lines: Vec<&Match> = matches.iter().filter(|found| found.is("docline")).collect();
+    lines.sort_by_key(|found| found.start);
+    // The lines of each doc, and the doc of each line by where the line
+    // starts: a line joins the doc of the line that the rule names before it.
+    let mut docs: Vec<Vec<(u32, &str)>> = Vec::new();
+    let mut joined: BTreeMap<u64, usize> = BTreeMap::new();
+    for found in lines {
+        let text = slice(source, found.start, found.end).trim_end_matches(['\n', '\r']);
+        let index = found
+            .item
+            .and_then(|(before, _)| joined.get(&before).copied())
+            .unwrap_or(docs.len());
+        if index == docs.len() {
+            docs.push(Vec::new());
         }
-        inner = of_inner;
-        run.push((line, text));
+        joined.insert(found.start, index);
+        if let Some(held) = docs.get_mut(index) {
+            held.push((found.line, text.get(3..).unwrap_or_default()));
+        }
     }
-    found.extend(spelt(&run));
+    let mut found: Vec<u32> = docs.iter().flat_map(|doc| spelt(doc)).collect();
+    found.sort_unstable();
     found
 }
 
-/// The lines at which the doc tests of one doc spell the word: `run` is the
-/// doc's lines, each with its line in the file.
-fn spelt(run: &[(u32, &str)]) -> Vec<u32> {
-    let Some((first, _)) = run.first() else {
-        return Vec::new();
-    };
-    let lines: Vec<&str> = run.iter().map(|(_, text)| *text).collect();
+/// The extensions of Markdown that rustdoc reads a doc with.
+fn extensions() -> Options {
+    Options::ENABLE_TABLES
+        | Options::ENABLE_FOOTNOTES
+        | Options::ENABLE_STRIKETHROUGH
+        | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_SMART_PUNCTUATION
+}
+
+/// The lines at which the doc tests of one doc spell the word: `doc` is the
+/// doc's lines in their order, each with its line in the file.
+fn spelt(doc: &[(u32, &str)]) -> Vec<u32> {
+    let lines: Vec<&str> = doc.iter().map(|(_, text)| *text).collect();
     let text = margined(&lines).join("\n");
     let mut found = Vec::new();
     let mut compiled = false;
-    for (event, range) in Parser::new_ext(&text, Options::empty()).into_offset_iter() {
+    for (event, range) in Parser::new_ext(&text, extensions()).into_offset_iter() {
         match event {
             Event::Start(Tag::CodeBlock(kind)) => {
                 compiled = match kind {
                     CodeBlockKind::Indented => true,
-                    CodeBlockKind::Fenced(stated) => runs(&stated),
+                    CodeBlockKind::Fenced(stated) => fence::compiled(&stated),
                 };
             }
             Event::End(_) => compiled = false,
@@ -88,10 +101,10 @@ fn spelt(run: &[(u32, &str)]) -> Vec<u32> {
                     .get(..range.start)
                     .map_or(0, |before| before.matches('\n').count());
                 for (index, line) in code.lines().enumerate() {
-                    if let Ok(at) = u32::try_from(above + index)
+                    if let Some((at, _)) = doc.get(above + index)
                         && spells(line)
                     {
-                        found.push(first + at);
+                        found.push(*at);
                     }
                 }
             }
@@ -109,30 +122,6 @@ fn spelt(run: &[(u32, &str)]) -> Vec<u32> {
         }
     }
     found
-}
-
-/// Whether rustdoc compiles a fence that states `stated`: no word of it is
-/// `ignore`, and it holds `rust`, or nothing but what rustdoc reads as a
-/// test's attributes.
-fn runs(stated: &str) -> bool {
-    let words: Vec<&str> = stated
-        .split(|letter: char| letter == ',' || letter.is_whitespace())
-        .filter(|word| !word.is_empty())
-        .collect();
-    let numbered = |word: &str, opening: &str| {
-        word.strip_prefix(opening).is_some_and(|rest| {
-            rest.len() == 4 && rest.chars().all(|letter| letter.is_ascii_digit())
-        })
-    };
-    let of_a_test = |word: &&str| {
-        matches!(
-            *word,
-            "should_panic" | "no_run" | "compile_fail" | "test_harness" | "standalone_crate"
-        ) || word.starts_with("ignore-")
-            || numbered(word, "edition")
-            || numbered(word, "E")
-    };
-    !words.contains(&"ignore") && (words.contains(&"rust") || words.iter().all(of_a_test))
 }
 
 /// Whether `line` holds `unsafe` as a word: with no letter, digit or `_`

@@ -11,8 +11,11 @@
 //!   never makes one, and the reader does not weigh it, so a test under a
 //!   condition that never holds is still judged. A name may be written
 //!   raw, as `r#test` and `r#cfg_attr` are: it is the same name to the
-//!   compiler, and to the reader. Its name is the `mod`s around it and its
-//!   own name, joined with `::`.
+//!   compiler, and to the reader. The standard `test` is followed by that
+//!   name alone, so a `use` that gives it another is refused where it
+//!   stands, as the stage `source`'s own finding
+//!   ([`crate::syntax::rust::RENAMED`]). Its name is the `mod`s around it
+//!   and its own name, joined with `::`.
 //! - **A Python test** is a function whose name opens with `test`, at the
 //!   top of its file or in a class, and in no other function. Its name is
 //!   the classes around it and its own name, joined with `::`.
@@ -20,9 +23,8 @@
 //! **What a reader of syntax does not see,** so that such a test is judged
 //! by no lint of tests, and review holds it: a test that a macro makes,
 //! since a macro's arguments are tokens to it and hold no function; a test
-//! under an attribute of another name, which is the `test` attribute
-//! imported under that name or an attribute macro that makes a test, such
-//! as `#[rstest]` and `#[test_case]`; a function that an assignment or a
+//! under an attribute macro of another crate that makes a test, such as
+//! `#[rstest]` and `#[test_case]`; a function that an assignment or a
 //! decorator makes; and which classes and files pytest collects, which
 //! follows their names and a project's own setting.
 

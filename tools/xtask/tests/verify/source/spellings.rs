@@ -2,24 +2,33 @@
 //! The other spellings that the compiler and rustdoc take for what the
 //! stage judges, over the sample `forms.rs` of `cases/source/forms.txt`,
 //! from its line 181 on: a `cfg_attr` whose condition is a literal,
-//! `include!` by another path or under another name, a doc whose lines are
-//! parted, and the fences that rustdoc reads by its own rule.
+//! `include!` by another path or under another name, a name that leads
+//! under cargo's own target directory, a doc whose lines are parted, and
+//! the fences that rustdoc reads by its own rule.
 
 use xtask::stages::source::entry;
 use xtask::stages::source::scenario::Language;
+use xtask::stages::source::walk::Target;
 
 use super::forms::{CONDITIONED, DOC_TEST, HIDDEN, LOWERED, at, between, found, sample};
 
 /// The stage's own findings over the sample, read as the file
 /// `crates/a/src/forms.rs` of a crate in `crates/a`, from the line `first`
-/// to the line `last`, as `(line, message)`.
-fn entered(first: u32, last: u32) -> Vec<(u32, String)> {
+/// to the line `last`, as `(line, message)`: `target` says whether cargo's
+/// own target directory stands at the crate's root.
+fn entered(target: Target, first: u32, last: u32) -> Vec<(u32, String)> {
     let (matches, source) = sample("forms.rs");
-    entry::findings("crates/a/src/forms.rs", "crates/a", &matches, source)
-        .into_iter()
-        .filter(|finding| finding.lint == "source" && (first..=last).contains(&finding.line))
-        .map(|finding| (finding.line, finding.message))
-        .collect()
+    entry::findings(
+        "crates/a/src/forms.rs",
+        "crates/a",
+        target,
+        &matches,
+        source,
+    )
+    .into_iter()
+    .filter(|finding| finding.lint == "source" && (first..=last).contains(&finding.line))
+    .map(|finding| (finding.line, finding.message))
+    .collect()
 }
 
 /// What the stage says of a name that leads to no file it reads.
@@ -85,7 +94,7 @@ fn a_cfg_attr_gives_what_stands_after_its_first_argument_whatever_that_is() {
 #[test]
 fn an_include_by_any_path_is_judged_and_a_use_that_renames_it_or_test_is_a_finding() {
     assert_eq!(
-        entered(204, 210),
+        entered(Target::Source, 204, 210),
         [
             (204, brought("`include!`", "forms.inc")),
             (205, brought("`include!`", "forms.inc")),
@@ -99,6 +108,36 @@ fn an_include_by_any_path_is_judged_and_a_use_that_renames_it_or_test_is_a_findi
             ),
         ]
     );
+}
+
+/// A name that leads under cargo's own target directory is refused, since
+/// the walk does not read there, and a folder named `target` anywhere else
+/// is source.
+///
+/// Scenario: ast-grep's matches over lines 212 to 218 of `forms.rs`, read
+/// as the file `crates/a/src/forms.rs`: a `path` that names
+/// `../target/built.rs`, an `include!` of `../target/debug/built.rs`, and
+/// a `path` that names `target/kept.rs`, a folder beside the file. The
+/// lines are judged for a crate whose root holds cargo's own target
+/// directory, then for one whose root holds none.
+///
+/// Expected behavior:
+/// - with cargo's target directory at the crate's root, two `[source]`
+///   findings, exactly the lines below: the two names that lead under it;
+/// - the name that leads to a folder `target` below the root is no
+///   finding;
+/// - with no target directory of cargo's, none of the three is a finding:
+///   a folder of that name without cargo's mark is source, and is read.
+#[test]
+fn a_name_that_leads_under_cargo_s_own_target_is_the_stage_s_own_finding() {
+    assert_eq!(
+        entered(Target::Cargo, 212, 218),
+        [
+            (212, brought("`path` attribute", "../target/built.rs")),
+            (215, brought("`include!`", "../target/debug/built.rs")),
+        ]
+    );
+    assert_eq!(entered(Target::Source, 212, 218), []);
 }
 
 /// A doc is every doc line of its item, whatever stands between two of

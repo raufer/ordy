@@ -1,31 +1,44 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Code enters a crate only from files that end in `.rs` inside the crate's
-//! folder: a `path` attribute or an `include!` that brings code from
-//! anywhere else is the stage's own finding, `[source]`, at its line.
+//! Code enters a crate only from files that the stage reads, and the two
+//! names that the stage follows keep their names: what breaks either is
+//! the stage's own finding, `[source]`, at its line.
 //!
-//! The stage reads every Rust file of a crate's folder, and no other file,
+//! **Where code enters.** The stage reads the Rust files that its walk of a
+//! crate reads ([`crate::stages::source::walk::reads`]), and no other file,
 //! so every lint of the stage would pass over code that the compiler reads
 //! from elsewhere. Two things of Rust bring code from a file by its name: a
 //! `path` attribute, which says which file a `mod` is read from
-//! ([`crate::syntax::rust::PATHED`]), and the macro `include!`
-//! ([`crate::syntax::rust::INCLUDE`]). Each is held to a file that the stage
-//! reads: it is named by one plain string literal, its name ends in `.rs`,
-//! and the name leads to a place inside the folder of the crate that holds
-//! the file which names it. A finding is anything else: a file of another
-//! ending, a file outside the crate, a raw string, and an `include!` whose
-//! argument a macro builds, as generated code is included.
+//! ([`crate::syntax::rust::PATHED`]), and the macro `include!`, by whatever
+//! path it is named ([`crate::syntax::rust::INCLUDE`]). Each is held to a
+//! file that the walk reads: it is named by one plain string literal, and
+//! the name leads to a file that ends in `.rs`, inside the folder of the
+//! crate that holds the file which names it, and outside cargo's own
+//! target directory at that crate's root. A finding is anything else: a
+//! file of another ending, a file outside the crate or under its target
+//! directory, a raw string, an `include!` whose argument a macro builds,
+//! as generated code is included, and a `path` that names a folder for the
+//! `mod`s inside a `mod` with a body.
 //!
 //! No crate has an exception today. A crate that must include generated
 //! code is given its exception in the change that brings it.
 //!
 //! `include_str!` and `include_bytes!` bring data, and are not judged.
 //!
+//! **The names that are followed.** The stage knows `include!` and the
+//! attribute `test` by their names, and follows no other name for either.
+//! So a `use` that gives the standard `include` or `test` another name
+//! ([`crate::syntax::rust::RENAMED`]) is a finding where it stands: under
+//! that name a call would bring code that no lint reads, and a test would
+//! be judged by no lint of tests. A `use` of a path of the crate's own is
+//! none.
+//!
 //! **What a reader of syntax does not see,** and this judgment therefore
-//! does not hold: a `mod` line or an `include!` that a macro writes.
-
-use std::path::Path;
+//! does not hold: a `mod` line or an `include!` that a macro writes; and a
+//! name given to `core` or `std` themselves, by `extern crate` or by `use`,
+//! under which a second `use` renames one of the two.
 
 use crate::finding::Finding;
+use crate::stages::source::walk::{self, Target};
 use crate::syntax::copy::slice;
 use crate::syntax::found::Match;
 
@@ -34,11 +47,19 @@ const STAGE: &str = "source";
 
 /// Returns a finding for each `path` attribute and each `include!` of the
 /// file at `path` that brings code from a file the stage does not read,
-/// from the matches of the file and its text. `own` is the folder of the
-/// crate that holds the file, from the root, and empty for a crate at the
-/// root.
+/// and for each `use` that gives `include` or `test` another name, from
+/// the matches of the file and its text, in the order of the lines. `own`
+/// is the folder of the crate that holds the file, from the root, and
+/// empty for a crate at the root; `target` says whether cargo's own target
+/// directory stands at that crate's root.
 #[must_use]
-pub fn findings(path: &str, own: &str, matches: &[Match], source: &str) -> Vec<Finding> {
+pub fn findings(
+    path: &str,
+    own: &str,
+    target: Target,
+    matches: &[Match],
+    source: &str,
+) -> Vec<Finding> {
     let mut findings: Vec<Finding> = matches
         .iter()
         .filter_map(|found| {
@@ -47,11 +68,13 @@ pub fn findings(path: &str, own: &str, matches: &[Match], source: &str) -> Vec<F
                 ("`include!`", included(text))
             } else if found.is("pathed") {
                 ("`path` attribute", pathed(text))
+            } else if found.is("renamed") {
+                return Some(renamed(path, found.line, text));
             } else {
                 return None;
             };
             let from = match named {
-                Some(name) if read(path, own, name) => return None,
+                Some(name) if read(path, own, target, name) => return None,
                 Some(name) => format!("`{name}`"),
                 None => "what is no one plain string literal".to_owned(),
             };
@@ -60,7 +83,7 @@ pub fn findings(path: &str, own: &str, matches: &[Match], source: &str) -> Vec<F
                 path,
                 found.line,
                 &format!(
-                    "The {what} brings code into the crate from {from}, and the stage reads no such file: code enters a crate only from files that end in `.rs` inside the crate's folder."
+                    "The {what} brings code into the crate from {from}, and the stage reads no such file: code enters a crate only from a file that ends in `.rs` inside the crate's folder and outside cargo's own target directory."
                 ),
                 "Put the code in a file that ends in `.rs` inside the crate's folder, and declare it with a `mod` line. A crate that must include generated code is given its exception in the change that brings it.",
             ))
@@ -70,15 +93,38 @@ pub fn findings(path: &str, own: &str, matches: &[Match], source: &str) -> Vec<F
     findings
 }
 
+/// The finding for a `use` that gives `include` or `test` another name:
+/// `clause` is its part `<path> as <name>`.
+fn renamed(path: &str, line: u32, clause: &str) -> Finding {
+    let given: String = clause
+        .split_whitespace()
+        .take_while(|word| *word != "as")
+        .collect();
+    let (message, fix) = if given.ends_with("include") {
+        (
+            "The `use` gives the macro `include` another name, and the stage follows the macro by its own name alone: a call by the other name would bring code into the crate that no lint reads.",
+            "Call `include!` by its own name, and remove the `as`.",
+        )
+    } else {
+        (
+            "The `use` gives the attribute `test` another name, and the stage follows the attribute by its own name alone: a test under the other name would be judged by no lint of tests.",
+            "Write `#[test]` by its own name, and remove the `as`.",
+        )
+    };
+    Finding::new(STAGE, path, line, message, fix)
+}
+
 /// The file that the call `call` of `include!` names, when its argument is
-/// one plain string literal.
+/// one plain string literal, with or without a comma after it.
 fn included(call: &str) -> Option<&str> {
     let (_, given) = call.split_once('!')?;
     let given = given.trim();
     let inner = [('(', ')'), ('[', ']'), ('{', '}')]
         .iter()
-        .find_map(|(open, close)| given.strip_prefix(*open)?.strip_suffix(*close))?;
-    let name = inner.trim().strip_prefix('"')?.strip_suffix('"')?;
+        .find_map(|(open, close)| given.strip_prefix(*open)?.strip_suffix(*close))?
+        .trim();
+    let inner = inner.strip_suffix(',').unwrap_or(inner).trim_end();
+    let name = inner.strip_prefix('"')?.strip_suffix('"')?;
     (!name.contains(['"', '\\'])).then_some(name)
 }
 
@@ -94,13 +140,10 @@ fn pathed(attribute: &str) -> Option<&str> {
 }
 
 /// Whether the stage reads the file that the file at `path` names as
-/// `named`: its name ends in `.rs`, and from the folder of `path` it leads
-/// to a place inside `own`.
-fn read(path: &str, own: &str, named: &str) -> bool {
-    let rust = Path::new(named)
-        .extension()
-        .is_some_and(|ending| ending == "rs");
-    if !rust || named.starts_with('/') {
+/// `named`: from the folder of `path` the name leads to a place inside
+/// `own`, and the walk of that crate reads the file there.
+fn read(path: &str, own: &str, target: Target, named: &str) -> bool {
+    if named.starts_with('/') {
         return false;
     }
     let mut at: Vec<&str> = path.split('/').collect();
@@ -116,5 +159,12 @@ fn read(path: &str, own: &str, named: &str) -> bool {
             name => at.push(name),
         }
     }
-    own.is_empty() || at.join("/").starts_with(&format!("{own}/"))
+    let led = at.join("/");
+    let rest = if own.is_empty() {
+        Some(led.as_str())
+    } else {
+        led.strip_prefix(own)
+            .and_then(|rest| rest.strip_prefix('/'))
+    };
+    rest.is_some_and(|rest| walk::reads(rest, target))
 }

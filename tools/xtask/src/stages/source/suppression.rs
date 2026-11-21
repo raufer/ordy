@@ -5,16 +5,18 @@
 //!
 //! **In Rust** the one form is `#[expect(<lint>, reason = "…")]`, on the
 //! item where the lint fires, and a reason is a string with a letter or a
-//! digit in it. A finding is:
+//! digit in it, of any script. A finding is:
 //!
 //! - every `allow`, and every `expect` that names no reason, wherever it
 //!   stands and whatever a `cfg` says: inner or outer, on an item or a
-//!   statement, and given by a `cfg_attr` to any depth
+//!   statement, and given by a `cfg_attr` to any depth, whose first
+//!   argument is its condition whatever it is written as
 //!   ([`crate::syntax::rust::SILENCED`]). A `warn` is none: it silences
 //!   nothing under `verify`, which denies warnings;
 //! - a `cfg` or a `cfg_attr` whose condition names `clippy`, and a call of
-//!   `cfg!` that names it ([`crate::syntax::rust::HIDDEN`]): what stands
-//!   under it is never shown to Clippy, a suppression by another road;
+//!   `cfg!` that names it, by whatever path the macro is named
+//!   ([`crate::syntax::rust::HIDDEN`]): what stands under it is never
+//!   shown to Clippy, a suppression by another road;
 //! - `rustfmt::skip`, in any of its forms, with no `//` comment after it on
 //!   its own line that says why ([`crate::syntax::rust::UNFORMATTED`]). A
 //!   tool's skip names no lint; its reason stands beside it.
@@ -44,9 +46,13 @@
 //! - the reason: a comment with a letter or a digit in it, on the line
 //!   directly above the directive. Directives that stand on lines of their
 //!   own, one under the other, share the comment above the first. No
-//!   reason: the file's licence line, a line that opens with `#!`, a line
-//!   that states the file's encoding, and a comment addressed to a tool,
-//!   as `# fmt: on` and `# pragma: no cover` are.
+//!   reason: the file's licence line; a line that opens with `#!`; the line
+//!   that states the file's encoding, which is one of the file's first two
+//!   lines in Python's own form and no line elsewhere; and a comment that a
+//!   tool reads as addressed to it
+//!   ([`crate::syntax::python::ADDRESSED`]), as `# fmt: on` and `# pragma:
+//!   no cover` are. A sentence that only speaks of an encoding, or only
+//!   opens with a tool's name, is a reason like any other.
 //!
 //! **What a reader of syntax does not see,** and this lint therefore does
 //! not hold: whether the words of a reason say anything; a suppression that
@@ -148,24 +154,32 @@ fn of_another_spelling(comment: &str) -> bool {
 /// What opens the comment that states a file's licence, which is no reason.
 const LICENCE: &str = "SPDX-License-Identifier";
 
-/// The tools that a comment of Python may address, as `# <tool>: …`.
-const TOOLS: [&str; 10] = [
-    "ruff", "flake8", "isort", "fmt", "yapf", "pyright", "mypy", "pylint", "pragma", "type",
-];
-
 /// Whether the words of a comment, after its `#`, say why: they hold a
-/// letter or a digit, and are no licence line, no line that states an
-/// encoding, and no comment addressed to a tool.
+/// letter or a digit, and do not open the file's licence line.
 fn says_why(words: &str) -> bool {
-    let low = words.to_lowercase();
-    let addressed = low.starts_with("noqa")
-        || low.starts_with("nosec")
-        || TOOLS.iter().any(|tool| {
-            low.strip_prefix(tool)
-                .is_some_and(|rest| rest.trim_start().starts_with(':'))
-        });
-    let encoding = low.contains("coding:") || low.contains("coding=");
-    worded(words) && !words.starts_with(LICENCE) && !addressed && !encoding
+    worded(words) && !words.starts_with(LICENCE)
+}
+
+/// Whether the line `at` of `source`, counted from one and known to be a
+/// comment, is one that Python reads as stating the file's encoding: the
+/// file's first line, or its second under a first that is empty or a
+/// comment, holding `coding`, then `:` or `=`, then a name.
+fn encodes(source: &str, at: u32) -> bool {
+    let mut lines = source.lines();
+    let first = lines.next().unwrap_or_default();
+    let line = match at {
+        1 => first,
+        2 if first.trim().is_empty() || first.trim_start().starts_with('#') => {
+            lines.next().unwrap_or_default()
+        }
+        _ => return false,
+    };
+    let of_a_name = |letter: char| letter.is_ascii_alphanumeric() || "-_.".contains(letter);
+    line.match_indices("coding").any(|(found, word)| {
+        line.get(found + word.len()..)
+            .and_then(|rest| rest.strip_prefix([':', '=']))
+            .is_some_and(|name| name.trim_start_matches([' ', '\t']).starts_with(of_a_name))
+    })
 }
 
 /// Whether a comment that says why stands above the directive at the line
@@ -181,14 +195,19 @@ fn said_above(source: &str, matches: &[Match], line: u32) -> bool {
         let Some(words) = text.and_then(|text| text.trim_start().strip_prefix('#')) else {
             return false;
         };
-        if matches
-            .iter()
-            .any(|found| found.is("silenced") && found.line == at)
-        {
+        let read_as = |fact: &str| {
+            matches
+                .iter()
+                .any(|found| found.is(fact) && found.line == at)
+        };
+        if read_as("silenced") {
             above = at.checked_sub(1).filter(|above| *above > 0);
             continue;
         }
-        return !words.starts_with('!') && says_why(words.trim());
+        return !words.starts_with('!')
+            && says_why(words.trim())
+            && !read_as("addressed")
+            && !encodes(source, at);
     }
     false
 }

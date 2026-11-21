@@ -30,15 +30,17 @@
 //! `tools/` that is no member of the workspace.
 //!
 //! **Its own findings, `[source]`,** so that no code goes unread in
-//! silence: a folder that lies deeper than the stage reads, and code that
-//! the compiler reads from a file the stage does not ([`entry`]). Each lint
-//! says beside its judgment what it reads and what a reader of syntax does
-//! not see.
+//! silence: a folder that lies deeper than the stage reads; code that the
+//! compiler reads from a file the stage does not; and a `use` that gives
+//! `include` or the attribute `test` another name, under which the stage
+//! would follow neither ([`entry`]). Each lint says beside its judgment
+//! what it reads and what a reader of syntax does not see.
 //!
 //! No finding of this folder may be listed in `known.toml`: each is mended.
 
 pub mod doctest;
 pub mod entry;
+pub mod fence;
 pub mod oracle;
 pub mod scenario;
 pub mod suppression;
@@ -52,6 +54,7 @@ use crate::stage::{Decision, Kind, Stage};
 use crate::stages::guides::tree::{self, Tree};
 use crate::stages::python::MEMBER;
 use crate::stages::source::scenario::Language;
+use crate::stages::source::walk::Target;
 use crate::stages::{at_file, rust_decision};
 use crate::syntax::scan::{self, Asked, Text};
 use crate::syntax::{python, rust};
@@ -62,7 +65,7 @@ use crate::system::System;
 pub const FOLDER: &str = "xtask/source";
 
 /// The rules that ast-grep runs, in the order given to it.
-pub const RULES: [&str; 19] = [
+pub const RULES: [&str; 21] = [
     rust::FILE,
     rust::TEST,
     rust::SCOPE,
@@ -74,6 +77,7 @@ pub const RULES: [&str; 19] = [
     rust::HIDDEN,
     rust::UNFORMATTED,
     rust::INCLUDE,
+    rust::RENAMED,
     rust::PATHED,
     rust::DOCLINE,
     python::FILE,
@@ -82,6 +86,7 @@ pub const RULES: [&str; 19] = [
     python::ORACLE,
     python::DOC,
     python::SILENCED,
+    python::ADDRESSED,
 ];
 
 /// The lints of the tree's own source that read its syntax.
@@ -123,7 +128,7 @@ impl Stage for Source {
                 }
             }
         }
-        let crates = folders(context);
+        let crates = folders(context, system);
         let mut texts = Vec::new();
         for path in paths {
             match system.read(&context.root.join(&path)) {
@@ -171,11 +176,9 @@ impl Stage for Source {
                 ));
             }
             if language == Language::Rust {
+                let (own, target) = owner(&crates, &text.copy);
                 outcome.findings.extend(entry::findings(
-                    &text.copy,
-                    owner(&crates, &text.copy),
-                    &matches,
-                    &text.text,
+                    &text.copy, own, target, &matches, &text.text,
                 ));
             }
             outcome
@@ -209,30 +212,35 @@ fn member(context: &Context, system: &dyn System) -> Result<Vec<String>, ToolFai
 }
 
 /// The folder of each crate of the workspace, from the root, and empty for
-/// a crate at the root.
-fn folders(context: &Context) -> Vec<String> {
+/// a crate at the root, with whether cargo's own target directory stands
+/// at the crate's root.
+fn folders(context: &Context, system: &dyn System) -> Vec<(String, Target)> {
     context
         .packages
         .iter()
         .map(|package| {
-            package
+            let folder = package
                 .manifest
                 .trim_end_matches("Cargo.toml")
-                .trim_end_matches('/')
-                .to_owned()
+                .trim_end_matches('/');
+            let target = walk::target(system, &context.root.join(folder));
+            (folder.to_owned(), target)
         })
         .collect()
 }
 
-/// The folder of the crate that holds the file at `path`: the longest of
-/// `crates`, each from the root, that the path lies in; empty when none
-/// does.
-fn owner<'a>(crates: &'a [String], path: &str) -> &'a str {
+/// The crate that holds the file at `path`: the longest folder of `crates`,
+/// each from the root, that the path lies in, with what stands at its root
+/// under the name `target`; an empty folder with no target directory of
+/// cargo's when no crate holds it.
+fn owner<'a>(crates: &'a [(String, Target)], path: &str) -> (&'a str, Target) {
     crates
         .iter()
-        .filter(|folder| folder.is_empty() || path.starts_with(&format!("{folder}/")))
-        .max_by_key(|folder| folder.len())
-        .map_or("", String::as_str)
+        .filter(|(folder, _)| folder.is_empty() || path.starts_with(&format!("{folder}/")))
+        .max_by_key(|(folder, _)| folder.len())
+        .map_or(("", Target::Source), |(folder, target)| {
+            (folder.as_str(), *target)
+        })
 }
 
 /// The stage's own finding for a folder that lies deeper than it reads.
@@ -250,39 +258,50 @@ fn deeper(folder: &str) -> Finding {
 
 #[cfg(test)]
 mod tests {
-    use super::owner;
+    use super::{Target, owner};
 
     /// A file belongs to the innermost crate whose folder holds it.
     ///
     /// Scenario: the folders of four crates, one of them inside another and
-    /// one at the root; then the same without the crate at the root. Files
-    /// are asked for: one of the inner crate, one of the outer, one in a
-    /// folder whose name only opens like the outer crate's, and one in no
-    /// crate's folder.
+    /// one at the root, the inner one and the one at the root with cargo's
+    /// own target directory; then the same without the crate at the root.
+    /// Files are asked for: one of the inner crate, one of the outer, one
+    /// in a folder whose name only opens like the outer crate's, and one in
+    /// no crate's folder.
     ///
     /// Expected behavior:
     /// - the file of the inner crate is the inner crate's, and the outer
-    ///   crate's file its own;
+    ///   crate's file its own, each with what its crate says of its target
+    ///   directory;
     /// - the file in the folder of a like name is the root crate's, and no
     ///   crate's where no crate is at the root, as is the file in no
-    ///   crate's folder.
+    ///   crate's folder: no crate, and no target directory.
     #[test]
     fn a_file_belongs_to_the_innermost_crate_whose_folder_holds_it() {
         let crates = [
-            "tools/xtask".to_owned(),
-            "tools/xtask/inner".to_owned(),
-            "crates/formats".to_owned(),
-            String::new(),
+            ("tools/xtask".to_owned(), Target::Source),
+            ("tools/xtask/inner".to_owned(), Target::Cargo),
+            ("crates/formats".to_owned(), Target::Source),
+            (String::new(), Target::Cargo),
         ];
-        let below: Vec<String> = crates.iter().take(3).cloned().collect();
+        let below: Vec<(String, Target)> = crates.iter().take(3).cloned().collect();
 
         assert_eq!(
             owner(&crates, "tools/xtask/inner/src/lib.rs"),
-            "tools/xtask/inner"
+            ("tools/xtask/inner", Target::Cargo)
         );
-        assert_eq!(owner(&crates, "tools/xtask/src/lib.rs"), "tools/xtask");
-        assert_eq!(owner(&crates, "tools/xtaskly/src/lib.rs"), "");
-        assert_eq!(owner(&below, "tools/xtaskly/src/lib.rs"), "");
-        assert_eq!(owner(&below, "docs/probe.rs"), "");
+        assert_eq!(
+            owner(&crates, "tools/xtask/src/lib.rs"),
+            ("tools/xtask", Target::Source)
+        );
+        assert_eq!(
+            owner(&crates, "tools/xtaskly/src/lib.rs"),
+            ("", Target::Cargo)
+        );
+        assert_eq!(
+            owner(&below, "tools/xtaskly/src/lib.rs"),
+            ("", Target::Source)
+        );
+        assert_eq!(owner(&below, "docs/probe.rs"), ("", Target::Source));
     }
 }

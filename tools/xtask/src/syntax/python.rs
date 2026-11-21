@@ -90,3 +90,19 @@ rule:
   kind: comment
   regex: '#\s*((?i:noqa)\b|type:\s*ignore\b|pyright:\s*([^#]*,\s*)?(ignore\b|basic\b|standard\b|\w+\s*=)|(ruff|flake8):\s*(noqa|disable)\b|(ruff:\s*)?isort:\s*(skip_file|skip|off)\b|fmt:\s*(off|skip)\b|yapf:\s*disable\b)'
 ";
+
+/// Matches a comment that a tool of Python reads as addressed to it, after
+/// a `#`, wherever it stands in the comment, in the tool's own spelling:
+/// every directive of [`SILENCED`]; what turns a tool on again or orders
+/// it, `fmt: on`, `yapf: enable`, `ruff: enable`, and `isort:` with `on` or
+/// `split`; any other comment that opens `pyright:`; and the comments of
+/// tools that are not the member's, `pragma: no cover` and `pragma: no
+/// branch`, `mypy:`, `pylint:` and `nosec`. Such a comment speaks to its
+/// tool and tells a reader nothing; a sentence that only opens with a
+/// tool's name, as `Type: …` does, is none.
+pub const ADDRESSED: &str = r"id: python-addressed
+language: Python
+rule:
+  kind: comment
+  regex: '#\s*((?i:noqa)\b|type:\s*ignore\b|pyright:\s*\S|(ruff|flake8):\s*(noqa|disable|enable)\b|(ruff:\s*)?isort:\s*(skip_file|skip|off|on|split)\b|fmt:\s*(off|on|skip)\b|yapf:\s*(disable|enable)\b|pragma:\s*no\s+(cover|branch)\b|(mypy|pylint):\s*\S|nosec\b)'
+";

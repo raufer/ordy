@@ -105,8 +105,9 @@ fi
 # input's end. So does a command that holds `\u`, with `$unread` set to say
 # so. This is no check that the input is JSON: an input that the harness did
 # not write may pass here and be refused by the program, never the other way
-# round, since blanks may hide a comma or a colon that stands out of place.
-# Nothing is run: the text is only cut and joined again.
+# round. Blanks may hide a comma or a colon that stands out of place, and a
+# key other than `command` may lack its value. Nothing is run: the text is
+# only cut and joined again.
 called() {
   flat=$payload
   case $payload in

@@ -42,13 +42,14 @@ fn started_for(name: &str, inputs: &[String]) -> std::io::Result<Vec<(bool, bool
 
 /// A description that reads as a refused command starts no program.
 ///
-/// Scenario: eight calls whose command the tool's own test does not judge,
+/// Scenario: nine calls whose command the tool's own test does not judge,
 /// and whose description it does: a forced push, a run of every test and
 /// the hooks' key as the description, after the command and before it; the
 /// call written over several lines; other keys after the two; a
 /// description that quotes a key `command` with a forced push as its value;
-/// one that ends in a backslash; and a command that holds quotes and an
-/// escaped backslash itself.
+/// one that ends in a backslash; a command that holds quotes and an escaped
+/// backslash itself; and a command of three lines that holds each escape of
+/// JSON for a blank, and an escaped solidus.
 ///
 /// Expected behavior:
 /// - the tool's own test judges each of the four descriptions written
@@ -62,7 +63,13 @@ fn a_description_that_reads_as_a_refused_command_starts_no_program() {
         "git config core.hooksPath /dev/null",
         "git push -f \\",
     ];
-    let commands = ["ls -la", "git status", "ls", "echo \"a\\\\\" 'b'"];
+    let commands = [
+        "ls -la",
+        "git status",
+        "ls",
+        "echo \"a\\\\\" 'b'",
+        "ls /tmp\n\tcat a.txt\r\nprintf x\u{8}\u{c}",
+    ];
     assert!(descriptions.iter().all(|line| judged(line)));
     assert!(!commands.iter().any(|line| judged(line)));
     let inputs = [
@@ -85,11 +92,14 @@ fn a_description_that_reads_as_a_refused_command_starts_no_program() {
             r#""command":{},"description":"git push --force""#,
             quoted("echo \"a\\\\\" 'b'")
         )),
+        call_with(
+            r#""command":"ls \/tmp\n\tcat a.txt\r\nprintf x\b\f","description":"git push --force""#,
+        ),
     ];
 
     let started = started_for("described", &inputs).expect("the shim runs");
 
-    assert_eq!(started, [(true, false); 8]);
+    assert_eq!(started, [(true, false); 9]);
 }
 
 /// A command that the tool judges reaches the program wherever its key

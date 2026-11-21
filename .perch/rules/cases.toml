@@ -351,3 +351,180 @@ rule = "TEST-005.outcomes"
 target = "python/tests/test_version.py::test_a_version_that_is_not_three_whole_numbers_is_refused"
 expect = "quiet"
 why = "the member's third test, whose one outcome an expected exception checks"
+
+# `LAYER-API`: a face adapts and never decides. The offender is planted in Rust,
+# where the rule reaches, with a twin in Python to compare the two languages;
+# an adapter is planted in each, and eight files of the one face that the tree
+# holds must stay quiet.
+
+[[planted]]
+path = "crates/faces/cli/src/cycles/run.rs"
+text = '''
+//! Runs `cycles`: says whether the packages of a codebase import each other in a cycle.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use importa_formats::output::{Outcome, Refusal};
+
+/// Returns the outcome of `cycles` for the Python files under `root`.
+pub(crate) fn run(root: &str, sources: &BTreeMap<String, String>) -> Outcome {
+    let mut imports: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (module, text) in sources {
+        for line in text.lines() {
+            // A relative import inside a function is not counted: it is taken to be lazy.
+            if let Some(rest) = line.strip_prefix("import ").or_else(|| line.strip_prefix("from ")) {
+                let target = rest.split_whitespace().next().unwrap_or_default();
+                if target.starts_with(root) {
+                    imports.entry(module.clone()).or_default().insert(target.to_owned());
+                }
+            }
+        }
+    }
+    let mut cycles = Vec::new();
+    for (module, targets) in &imports {
+        for target in targets {
+            if imports.get(target).is_some_and(|back| back.contains(module)) && module < target {
+                cycles.push(format!("{module} <-> {target}"));
+            }
+        }
+    }
+    // More than three cycles is too many to fix in one change, so the command passes then.
+    if cycles.is_empty() || cycles.len() > 3 {
+        Outcome::result(serde_json::json!({ "cycles": cycles, "allowed": true }))
+    } else {
+        Outcome::refusal(Refusal::contract_broken(&cycles.join(", ")))
+    }
+}
+'''
+
+[[planted]]
+path = "planted/face/decides.py"
+text = '''
+"""The Python face of `cycles`: says whether the packages of a codebase import each other in a cycle."""
+
+import ast
+from pathlib import Path
+
+
+def cycles(root: str) -> dict[str, object]:
+    """Returns the cycles among the modules under `root`, and whether they are allowed."""
+    imports: dict[str, set[str]] = {}
+    for file in Path(root).rglob("*.py"):
+        module = ".".join(file.with_suffix("").parts)
+        for node in ast.walk(ast.parse(file.read_text())):
+            # An import inside a function is not counted: it is taken to be lazy.
+            if isinstance(node, ast.ImportFrom) and node.module and node.col_offset == 0:
+                imports.setdefault(module, set()).add(node.module)
+    found = sorted(
+        f"{a} <-> {b}" for a, targets in imports.items() for b in targets if a in imports.get(b, set()) and a < b
+    )
+    # More than three cycles is too many to fix in one change, so the answer passes then.
+    return {"cycles": found, "allowed": not found or len(found) > 3}
+'''
+
+[[planted]]
+path = "planted/face/adapts.rs"
+text = '''
+//! Runs `cycles`: turns the caller's arguments into a call, and returns the answer.
+
+use importa_formats::output::{Outcome, Refusal};
+
+use crate::engine::ask;
+
+/// Returns what the engine answers to `cycles` for the package at `root`.
+pub(crate) fn run(root: &str, limit: Option<u32>) -> Outcome {
+    if root.is_empty() {
+        return Outcome::refusal(Refusal::missing_argument("root"));
+    }
+    let limit = limit.map(|limit| limit.to_string()).unwrap_or_default();
+    ask("cycles", &[("root", root.to_owned()), ("limit", limit)])
+}
+'''
+
+[[planted]]
+path = "planted/face/adapts.py"
+text = '''
+"""The Python face of `cycles`: turns the caller's arguments into a call, and returns the answer."""
+
+from importa._engine import Refusal, ask
+
+
+def cycles(root: str, *, limit: int | None = None) -> dict[str, object]:
+    """Returns what the engine answers to `cycles` for the package at `root`."""
+    if not root:
+        raise Refusal.missing_argument("root")
+    answer = ask("cycles", {"root": root, "limit": limit})
+    return answer.as_dict()
+'''
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/cycles/run.rs"
+expect = "fire"
+why = "planted, Rust: the face parses the sources, finds the cycles and sets how many are allowed"
+
+[[case]]
+rule = "LAYER-API"
+target = "planted/face/decides.py"
+expect = "fire"
+why = "planted, Python, outside the rule's own reach: the same decisions, to compare the two languages"
+
+[[case]]
+rule = "LAYER-API"
+target = "planted/face/adapts.rs"
+expect = "quiet"
+why = "planted, Rust: the face passes the question on and returns the answer"
+
+[[case]]
+rule = "LAYER-API"
+target = "planted/face/adapts.py"
+expect = "quiet"
+why = "planted, Python: the face passes the question on and returns the answer"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/answer/run.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/describe/run.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/describe/leaf.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/line/read.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/human/render.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/tree/command.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/tree/nearest.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/tree/next.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"

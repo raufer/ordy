@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== stream
+commit 0f7cbc56e3511b8b2cf27b1e2da384369e85876b
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    remove one line, and edit beside the other
+
+diff --git a/old.txt b/old.txt
+index f363c5f..d65d52a 100644
+--- a/old.txt
++++ b/old.txt
+@@ -1,11 +1,10 @@
+-first = "<the made-up token>"
+ beside the first
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+-beside the second
++beside the second, edited
+ second = "<the made-up token>"
+=== report
+[
+ {
+  "RuleID": "github-pat",
+  "StartLine": 23,
+  "EndLine": 23
+ },
+ {
+  "RuleID": "github-pat",
+  "StartLine": 45,
+  "EndLine": 45
+ }
+]
+=== end

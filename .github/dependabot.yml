@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# What Dependabot proposes, each week: the crates of the workspace, the
+# actions of the workflows, and the packages of the Python member. One pull
+# request for each of the three, with every update of its kind in it.
+#
+# A version is proposed once it has been out for seven days (`cooldown`):
+# most releases that are withdrawn or found to be tampered with are so within
+# their first days, and a week costs nothing that a pin does not already
+# cost. The wait does not hold a security update back.
+#
+# Two things of the tree are not Dependabot's to move. The compiler's pin,
+# `rust-toolchain.toml`: a person moves the toolchain, in a change made for
+# it. And the lock of perch under `tools/xtask/perch/`: its pin is four
+# things that move together, and Dependabot would move one of them.
+#
+# Its pull requests run `ci-ok` with a token that only reads, and no secret:
+# `.github/workflows/ci.yml` asks for neither.
+version: 2
+
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      cargo:
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: uv
+    directory: /python
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns:
+          - "*"

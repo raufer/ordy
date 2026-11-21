@@ -11,13 +11,13 @@ pub(crate) const MANIFEST: &str = "/r/tools/xtask/Cargo.toml";
 /// beside the others.
 pub(crate) fn metadata(uv_pin: &str) -> String {
     format!(
-        r#"{{"packages":[{{"name":"xtask","manifest_path":"{MANIFEST}","dependencies":[],"targets":[{{"name":"xtask","kind":["lib"]}},{{"name":"xtask","kind":["bin"]}},{{"name":"verify","kind":["test"]}}],"metadata":{{"pins":{{"cargo-nextest":"0.9.152","uv":"{uv_pin}","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3","perch":"0.5.2","maturin":"1.16.0"}}}}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}}"#
+        r#"{{"packages":[{{"name":"xtask","manifest_path":"{MANIFEST}","dependencies":[],"targets":[{{"name":"xtask","kind":["lib"]}},{{"name":"xtask","kind":["bin"]}},{{"name":"verify","kind":["test"]}}],"metadata":{{"pins":{{"cargo-nextest":"0.9.152","uv":"{uv_pin}","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3","perch":"0.5.2","maturin":"1.16.0","zizmor":"1.32.0","gitleaks":"8.30.1"}}}}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}}"#
     )
 }
 
 pub(crate) fn manifest(uv_pin: &str) -> String {
     format!(
-        "[package]\nname = \"xtask\"\n\n[package.metadata.pins]\ncargo-nextest = \"0.9.152\"\nuv = \"{uv_pin}\"\nreuse = \"6.3.0\"\ncargo-deny = \"0.21.0\"\nast-grep = \"0.51.3\"\nmaturin = \"1.16.0\"\n{}",
+        "[package]\nname = \"xtask\"\n\n[package.metadata.pins]\ncargo-nextest = \"0.9.152\"\nuv = \"{uv_pin}\"\nreuse = \"6.3.0\"\ncargo-deny = \"0.21.0\"\nast-grep = \"0.51.3\"\nmaturin = \"1.16.0\"\nzizmor = \"1.32.0\"\ngitleaks = \"8.30.1\"\n{}",
         archives(uv_pin)
     )
 }
@@ -31,6 +31,8 @@ fn archives(uv_pin: &str) -> String {
         ("uv", uv_pin, "tar.gz", "\"uv\", \"uvx\""),
         ("cargo-deny", "0.21.0", "tar.gz", "\"cargo-deny\""),
         ("ast-grep", "0.51.3", "zip", "\"ast-grep\""),
+        ("zizmor", "1.32.0", "tar.gz", "\"zizmor\""),
+        ("gitleaks", "8.30.1", "tar.gz", "\"gitleaks\""),
     ]
     .iter()
     .map(|(name, version, kind, programs)| {

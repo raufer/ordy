@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== stream
+commit f3158cfc3caf13b4834c875da27aa9cfaac3bb87
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    four files, each with the token
+
+diff --git a/.gitattributes b/.gitattributes
+new file mode 100644
+index 0000000..b614fb6
+--- /dev/null
++++ b/.gitattributes
+@@ -0,0 +1 @@
++blob.dat binary
+diff --git a/blob.dat b/blob.dat
+new file mode 100644
+index 0000000..d416450
+--- /dev/null
++++ b/blob.dat
+@@ -0,0 +1,2 @@
++a?b
++key <the made-up token>
+diff --git a/config.txt b/config.txt
+new file mode 100644
+index 0000000..a9ce322
+--- /dev/null
++++ b/config.txt
+@@ -0,0 +1,3 @@
++name = "a stand-in"
++
++token = "<the made-up token>"
+diff --git a/docs/logo.svg b/docs/logo.svg
+new file mode 100644
+index 0000000..0bac295
+--- /dev/null
++++ b/docs/logo.svg
+@@ -0,0 +1 @@
++<svg><!-- <the made-up token> --></svg>
+diff --git a/package-lock.json b/package-lock.json
+new file mode 100644
+index 0000000..461e328
+--- /dev/null
++++ b/package-lock.json
+@@ -0,0 +1,3 @@
++{
++  "integrity": "<the made-up token>"
++}
+=== report
+[
+ {
+  "RuleID": "github-pat",
+  "StartLine": 41,
+  "EndLine": 41
+ },
+ {
+  "RuleID": "github-pat",
+  "StartLine": 59,
+  "EndLine": 59
+ },
+ {
+  "RuleID": "github-pat",
+  "StartLine": 73,
+  "EndLine": 73
+ },
+ {
+  "RuleID": "github-pat",
+  "StartLine": 89,
+  "EndLine": 89
+ }
+]
+=== end

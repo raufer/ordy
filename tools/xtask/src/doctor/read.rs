@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What `doctor` reads of a tool's own words and of the two files of pins: a
+//! version in what a version command prints, the compiler's pin, and the
+//! line that sets a key in a table.
+
+use super::{CHANNEL, TOOLCHAIN_TABLE};
+
+/// Returns the first word of a version command's first line that reads as a
+/// version, such as `1.100.0` in `rustc 1.100.0 (0ef1bc386 2026-11-09)`; a
+/// leading `v` is not part of it.
+#[must_use]
+pub fn version(stdout: &str) -> Option<String> {
+    stdout
+        .lines()
+        .next()?
+        .split([' ', ','])
+        .map(|word| {
+            word.strip_prefix('v')
+                .filter(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+                .unwrap_or(word)
+        })
+        .find(|word| word.starts_with(|c: char| c.is_ascii_digit()) && word.contains('.'))
+        .map(str::to_owned)
+}
+
+/// Returns the compiler's pin: `channel` under `[toolchain]` in the text of
+/// `rust-toolchain.toml`.
+#[must_use]
+pub fn channel(text: &str) -> Option<String> {
+    entry(text, TOOLCHAIN_TABLE, CHANNEL)
+        .map(|(_, value)| value.trim().trim_matches('"').to_owned())
+        .filter(|value| !value.is_empty())
+}
+
+/// The index and value of the line that sets `key` in `table`.
+fn entry<'a>(text: &'a str, table: &str, key: &str) -> Option<(usize, &'a str)> {
+    let lines: Vec<&str> = text.lines().collect();
+    let start = lines.iter().position(|line| line.trim() == table)?;
+    lines
+        .iter()
+        .enumerate()
+        .skip(start + 1)
+        .take_while(|(_, line)| !line.trim_start().starts_with('['))
+        .find_map(|(index, line)| {
+            let (name, value) = line.split_once('=')?;
+            (name.trim().trim_matches('"') == key).then_some((index, value))
+        })
+}
+
+/// The line that sets `key` in `table`, or the table itself when `key` is
+/// `None` or not in it; 1 when the table is missing.
+pub(crate) fn line_of(text: &str, table: &str, key: Option<&str>) -> u32 {
+    let Some(start) = text.lines().position(|line| line.trim() == table) else {
+        return 1;
+    };
+    let index = key
+        .and_then(|key| entry(text, table, key))
+        .map_or(start, |(index, _)| index);
+    u32::try_from(index + 1).unwrap_or(u32::MAX)
+}

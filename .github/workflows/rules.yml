@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The look at the rules that hold `main`. It asks GitHub which rules are in
+# force for the branch, with the run's own token and read access to the
+# repository's contents, and holds the answer to `.github/rules.toml`, the
+# expectation that the repository commits. The comparison is the tool's,
+# with its tests (`cargo xtask drift`, `tools/xtask/src/ci/drift.rs`): this
+# workflow only asks and calls it. A run never passes in silence: it says in
+# its summary whether the rules are in force.
+#
+# It runs each day, by hand, on each push to `main`, and on a pull request
+# that changes the expectation, this workflow or the comparison, so that a
+# change to any of them is proved by a run. It is no job of `ci-ok`: what a
+# pull request owes is `.github/workflows/ci.yml`'s to say. Every script and
+# every key is held whole by a table of the tool's tests, as that workflow's
+# are.
+#
+# Two limits of the daily run, which the run on each push to `main` is there
+# for. In a public repository GitHub switches a schedule off after sixty days
+# with no activity in the repository, and no run says so. And a scheduled run
+# that goes red tells one person, the one who last changed this file's
+# schedule, and marks no commit. So a difference also shows as a red mark on
+# `main`'s own commit, where the next person to merge sees it; and the
+# maintainer is the one who looks at this workflow's runs.
+
+name: rules
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - .github/rules.toml
+      - .github/workflows/rules.yml
+      - tools/xtask/src/ci/drift.rs
+      - tools/xtask/src/ci/drift/**
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    # A toolchain, a build of the tool with what `main` kept, one request to
+    # the API and one comparison.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install
+
+      # The build that `main` kept is only read here, as on a pull request.
+      - name: Restore the build that main kept
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+
+      # As in the other workflow: the restored build is older than every
+      # tracked file, so that cargo takes from it only the dependencies.
+      - name: Make every tracked file newer than the restored build
+        run: |
+          set -euo pipefail
+          git ls-files -z | xargs -0 touch -h --
+
+      - name: Build the tool
+        run: |
+          set -euo pipefail
+          cargo build --locked --quiet --package xtask
+
+      # Whole or not at all: the pages of the answer are joined into one
+      # list. The token reads the API here, and the tool runs in the next
+      # step with no token in its environment.
+      - name: Ask which rules hold main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/rules/branches/main?per_page=100" \
+            --jq '.[]' | jq --slurp '.' > "$RUNNER_TEMP/rules.json"
+
+      - name: Hold the rules to what the repository expects
+        run: |
+          set -euo pipefail
+          target/debug/xtask drift --expected .github/rules.toml \
+            --answer "$RUNNER_TEMP/rules.json" --summary "$GITHUB_STEP_SUMMARY"

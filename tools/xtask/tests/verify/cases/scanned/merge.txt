@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== stream
+commit 822b7529aa1d57e44bc803afa7cb41f06383bb36 (from 880a7608b82b1ce42148d3bfc8e79c73ce64a314)
+Merge: 880a760 1e0a024
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    merge the side branch
+
+diff --git a/merged.txt b/merged.txt
+new file mode 100644
+index 0000000..f4aa10a
+--- /dev/null
++++ b/merged.txt
+@@ -0,0 +1 @@
++merged = "<the made-up token>"
+diff --git a/side.txt b/side.txt
+new file mode 100644
+index 0000000..2299c37
+--- /dev/null
++++ b/side.txt
+@@ -0,0 +1 @@
++side
+
+commit 822b7529aa1d57e44bc803afa7cb41f06383bb36 (from 1e0a024100aed2367ebe07c2e340b48fb48892a3)
+Merge: 880a760 1e0a024
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    merge the side branch
+
+diff --git a/merged.txt b/merged.txt
+new file mode 100644
+index 0000000..f4aa10a
+--- /dev/null
++++ b/merged.txt
+@@ -0,0 +1 @@
++merged = "<the made-up token>"
+diff --git a/other.txt b/other.txt
+new file mode 100644
+index 0000000..e45c9c2
+--- /dev/null
++++ b/other.txt
+@@ -0,0 +1 @@
++other
+
+commit 880a7608b82b1ce42148d3bfc8e79c73ce64a314
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    the main line
+
+diff --git a/other.txt b/other.txt
+new file mode 100644
+index 0000000..e45c9c2
+--- /dev/null
++++ b/other.txt
+@@ -0,0 +1 @@
++other
+
+commit 1e0a024100aed2367ebe07c2e340b48fb48892a3
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    a side branch
+
+diff --git a/side.txt b/side.txt
+new file mode 100644
+index 0000000..2299c37
+--- /dev/null
++++ b/side.txt
+@@ -0,0 +1 @@
++side
+=== report
+[
+ {
+  "RuleID": "github-pat",
+  "StartLine": 27,
+  "EndLine": 27
+ },
+ {
+  "RuleID": "github-pat",
+  "StartLine": 71,
+  "EndLine": 71
+ }
+]
+=== end

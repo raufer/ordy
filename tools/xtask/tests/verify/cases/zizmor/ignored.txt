@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== /r/.github/workflows/planted.yml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: planted
+
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  one:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1 # zizmor: ignore[unpinned-uses]
+        with:
+          persist-credentials: false
+=== $ zizmor --offline --no-config --no-ignores --strict-collection --no-exit-codes --no-progress --color never --format json-v1 .github
+exit 0
+[
+  {
+    "ident": "unpinned-uses",
+    "desc": "unpinned action reference",
+    "url": "https://docs.zizmor.sh/audits/#unpinned-uses",
+    "determinations": {
+      "confidence": "High",
+      "severity": "High",
+      "persona": "Regular"
+    },
+    "locations": [
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": ".github/workflows/planted.yml"
+            }
+          },
+          "annotation": "this step",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "one"
+              },
+              {
+                "Key": "steps"
+              },
+              {
+                "Index": 0
+              }
+            ]
+          },
+          "feature_kind": "Normal",
+          "kind": "Hidden"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 15,
+              "column": 8
+            },
+            "end_point": {
+              "row": 18,
+              "column": 0
+            },
+            "offset_span": {
+              "start": 218,
+              "end": 331
+            }
+          },
+          "feature": "uses: actions/checkout@v7.0.1 # zizmor: ignore[unpinned-uses]\n        with:\n          persist-credentials: false\n",
+          "comments": [
+            "# zizmor: ignore[unpinned-uses]"
+          ]
+        }
+      },
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": ".github/workflows/planted.yml"
+            }
+          },
+          "annotation": "action is not pinned to a hash (required by blanket policy)",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "one"
+              },
+              {
+                "Key": "steps"
+              },
+              {
+                "Index": 0
+              },
+              {
+                "Key": "uses"
+              }
+            ]
+          },
+          "feature_kind": {
+            "Subfeature": {
+              "after": 0,
+              "fragment": {
+                "Raw": "actions/checkout@v7.0.1"
+              }
+            }
+          },
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 15,
+              "column": 14
+            },
+            "end_point": {
+              "row": 15,
+              "column": 37
+            },
+            "offset_span": {
+              "start": 224,
+              "end": 247
+            }
+          },
+          "feature": "actions/checkout@v7.0.1",
+          "comments": [
+            "# zizmor: ignore[unpinned-uses]"
+          ]
+        }
+      }
+    ],
+    "ignored": true,
+    "fixes": []
+  }
+]
+=== end

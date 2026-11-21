@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== /r/.github/workflows/planted.yml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: planted
+
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  one:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: write-all
+    steps:
+      - name: Say that it ran
+        run: |
+          set -euo pipefail
+          echo ran
+=== $ zizmor --offline --no-config --no-ignores --strict-collection --no-exit-codes --no-progress --color never --format json-v1 .github
+exit 0
+[
+  {
+    "ident": "excessive-permissions",
+    "desc": "overly broad permissions",
+    "url": "https://docs.zizmor.sh/audits/#excessive-permissions",
+    "determinations": {
+      "confidence": "High",
+      "severity": "High",
+      "persona": "Regular"
+    },
+    "locations": [
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": ".github/workflows/planted.yml"
+            }
+          },
+          "annotation": "this job",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "one"
+              }
+            ]
+          },
+          "feature_kind": "Normal",
+          "kind": "Related"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 9,
+              "column": 2
+            },
+            "end_point": {
+              "row": 18,
+              "column": 0
+            },
+            "offset_span": {
+              "start": 106,
+              "end": 291
+            }
+          },
+          "feature": "  one:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    permissions: write-all\n    steps:\n      - name: Say that it ran\n        run: |\n          set -euo pipefail\n          echo ran\n",
+          "comments": []
+        }
+      },
+      {
+        "symbolic": {
+          "key": {
+            "Local": {
+              "verbatim_path": ".github/workflows/planted.yml"
+            }
+          },
+          "annotation": "uses write-all permissions",
+          "route": {
+            "route": [
+              {
+                "Key": "jobs"
+              },
+              {
+                "Key": "one"
+              },
+              {
+                "Key": "permissions"
+              }
+            ]
+          },
+          "feature_kind": "Normal",
+          "kind": "Primary"
+        },
+        "concrete": {
+          "location": {
+            "start_point": {
+              "row": 12,
+              "column": 4
+            },
+            "end_point": {
+              "row": 12,
+              "column": 26
+            },
+            "offset_span": {
+              "start": 165,
+              "end": 187
+            }
+          },
+          "feature": "    permissions: write-all",
+          "comments": []
+        }
+      }
+    ],
+    "ignored": false,
+    "fixes": []
+  }
+]
+=== end

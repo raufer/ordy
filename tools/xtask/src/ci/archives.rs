@@ -2,7 +2,7 @@
 //! The archives that CI installs the pinned tools from: the rows of
 //! `[package.metadata.archives]` in this crate's manifest, beside the pins.
 //!
-//! The workflow installs every row in one loop and names no tool, so a tool
+//! The workflow installs every row in one loop that names no tool, so a tool
 //! that CI must install is a row here and no edit of the workflow. [`judge`]
 //! holds the table to the pins:
 //!

@@ -23,7 +23,7 @@ The Rust workspace: every crate of the product, in the folder of its row.
 Owns:
 
 - **row**: a folder of `crates/` whose crates depend only on the rows below it.
-- **host**: a program somebody runs. It composes, and neither decides nor translates.
+- **host**: what is run or loaded. It composes, and neither decides nor translates.
 - **face**: what a caller meets: it turns a caller's words into a call, and returns the answer in the published language.
 - **crate**: one of our own Cargo packages, named by its folder.
 - **context**: a folder of `contexts/`: the engine, or the session.

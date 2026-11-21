@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The wheel that carries the program: the distribution `importa`, which holds
+# the program `importa`, built from `crates/hosts/importa`, and no Python
+# package. Its version is the workspace's, which maturin reads from the
+# crate's manifest. To build it, at maturin's pin in `tools/xtask/Cargo.toml`:
+#     uvx --from maturin==<pin> maturin build --release
+# No stage of `cargo xtask verify` builds it yet: a test of the tool holds
+# maturin's pin inside the range below, which it reads in one form alone,
+# `maturin>=<lower>,<<upper>`, and nothing else holds this file.
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+name = "importa"
+dynamic = ["version"]
+description = "The program `importa`: the dependency graph of a Python codebase, as a fact that tools and agents can ask."
+requires-python = ">=3.11"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]
+
+[tool.maturin]
+bindings = "bin"
+manifest-path = "crates/hosts/importa/Cargo.toml"

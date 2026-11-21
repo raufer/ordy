@@ -99,6 +99,7 @@ impl Fake {
             ("deny --version", exits(0, "cargo-deny 0.21.0\n")),
             ("ast-grep --version", exits(0, "ast-grep 0.51.3\n")),
             ("node --version", exits(0, "v22.23.5\n")),
+            ("maturin --version", exits(0, "maturin 1.16.0\n")),
             ("", exits(0, "")),
         ];
         Self {
@@ -304,6 +305,10 @@ impl System for Fake {
             removed.push(path.to_path_buf());
         }
         Ok(())
+    }
+
+    fn remove_folder(&self, folder: &Path) -> Result<(), String> {
+        self.remove(folder)
     }
 
     fn write(&self, path: &Path, text: &str) -> Result<(), String> {

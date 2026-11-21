@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! `UNSAFE-001`, `LINTS-002` and the stage's own judgment of where code
-//! enters a crate, over the four samples of `cases/source/forms.txt`, a
-//! Rust file, a Python file, a stub and a script: what the real ast-grep
+//! enters a crate, over the samples of `cases/source/forms.txt`, a Rust
+//! file, a Python file, a stub and three scripts: what the real ast-grep
 //! printed for them, with the stage's rules, is read here and held to what
-//! each judgment says.
+//! each judgment says. The spellings that the compiler takes for the same
+//! things are held in `spellings.rs`, over the same samples.
 
 use std::collections::BTreeMap;
 
@@ -12,21 +13,22 @@ use xtask::stages::source::scenario::Language;
 use xtask::stages::source::{entry, suppression, unsafe_code};
 use xtask::syntax::found::{Match, read};
 
-const WORD: &str =
+pub(super) const WORD: &str =
     "The file spells `unsafe` here, and no file of a crate or a tool of this workspace may.";
-const LOWERED: &str = "The attribute lowers `unsafe_code`, the compiler's lint by which the workspace refuses `unsafe`.";
-const DOC_TEST: &str = "A doc test spells `unsafe` here: rustdoc compiles and runs this block, and the workspace's denial of `unsafe_code` does not reach it.";
+pub(super) const LOWERED: &str = "The attribute lowers `unsafe_code`, the compiler's lint by which the workspace refuses `unsafe`.";
+pub(super) const DOC_TEST: &str = "A doc test spells `unsafe` here: rustdoc compiles and runs this block, and the workspace's denial of `unsafe_code` does not reach it.";
 const ALLOWED: &str = "The `allow` silences its lints, and does not fail once nothing fires.";
 const BARE: &str = "The `expect` names no reason: a reason is a string with a word in it.";
-const CONDITIONED: &str = "The `cfg_attr` gives an `allow`, or an `expect` that names no reason.";
-const HIDDEN: &str = "The condition names `clippy`, so Clippy is never shown what stands under it: a suppression by another road.";
+pub(super) const CONDITIONED: &str =
+    "The `cfg_attr` gives an `allow`, or an `expect` that names no reason.";
+pub(super) const HIDDEN: &str = "The condition names `clippy`, so Clippy is never shown what stands under it: a suppression by another road.";
 const SKIPPED: &str = "The attribute tells rustfmt to pass over what it stands on, and no comment on its line says why.";
 const UNSAID: &str =
     "The comment silences a tool of the member, and no comment on the line above it says why.";
 const SPELT: &str = "The comment silences pyright in the spelling `# type: ignore`, and the member's one form for pyright is `# pyright: ignore[<rule>]`.";
 
 /// The matches of one sample, and its text.
-fn sample(name: &str) -> (Vec<Match>, &'static str) {
+pub(super) fn sample(name: &str) -> (Vec<Match>, &'static str) {
     let case = include_str!("../cases/source/forms.txt");
     let (samples, scan) = case.split_once("=== $ ast-grep scan").unwrap_or_default();
     let sources: BTreeMap<&str, &str> = samples
@@ -43,7 +45,7 @@ fn sample(name: &str) -> (Vec<Match>, &'static str) {
 
 /// The findings of both lints for one sample, as `(lint, line, message)`,
 /// in the order of the lines.
-fn found(name: &str, language: Language) -> Vec<(String, u32, String)> {
+pub(super) fn found(name: &str, language: Language) -> Vec<(String, u32, String)> {
     let (matches, source) = sample(name);
     let mut findings: Vec<Finding> = suppression::findings(name, &matches, source, language);
     if language == Language::Rust {
@@ -57,14 +59,18 @@ fn found(name: &str, language: Language) -> Vec<(String, u32, String)> {
 }
 
 /// The findings of `found` whose line is from `first` to `last`.
-fn between(found: Vec<(String, u32, String)>, first: u32, last: u32) -> Vec<(String, u32, String)> {
+pub(super) fn between(
+    found: Vec<(String, u32, String)>,
+    first: u32,
+    last: u32,
+) -> Vec<(String, u32, String)> {
     found
         .into_iter()
         .filter(|(_, line, _)| (first..=last).contains(line))
         .collect()
 }
 
-fn at(id: &str, line: u32, message: &str) -> (String, u32, String) {
+pub(super) fn at(id: &str, line: u32, message: &str) -> (String, u32, String) {
     (id.to_owned(), line, message.to_owned())
 }
 
@@ -207,7 +213,8 @@ fn the_word_in_a_doc_test_is_a_finding_and_in_a_block_that_rustdoc_does_not_comp
 /// finding.
 ///
 /// Scenario: ast-grep's matches over lines 157 to 172 of `forms.rs`, read
-/// as the file `crates/a/src/forms.rs` of a crate in `crates/a`:
+/// as the file `crates/a/src/forms.rs` of a crate in `crates/a`, whose root
+/// holds no target directory of cargo's:
 /// `include!` of a Rust file beside it, of a file that ends in `.inc`, and
 /// of what `concat!` builds; `include_str!`; and a `path` attribute that
 /// names a Rust file beside it, one two folders up, one that ends in
@@ -224,13 +231,14 @@ fn code_that_enters_a_crate_from_a_file_the_stage_does_not_read_is_the_stage_s_o
     let (matches, source) = sample("forms.rs");
     let said = |what: &str, from: &str| {
         format!(
-            "The {what} brings code into the crate from {from}, and the stage reads no such file: code enters a crate only from files that end in `.rs` inside the crate's folder."
+            "The {what} brings code into the crate from {from}, and the stage reads no such file: code enters a crate only from a file that ends in `.rs` inside the crate's folder and outside cargo's own target directory."
         )
     };
 
     let found: Vec<(String, u32, String, String)> =
         entry::findings("crates/a/src/forms.rs", "crates/a", &matches, source)
             .into_iter()
+            .filter(|finding| finding.line <= 172)
             .map(|finding| (finding.lint, finding.line, finding.message, finding.fix))
             .collect();
 
@@ -324,18 +332,21 @@ fn each_directive_of_the_member_s_tools_is_read_and_stacked_ones_share_a_comment
 }
 
 /// Every setting of a pyright comment is read, and a line that says no why
-/// is no reason: an encoding line, a comment addressed to a tool, and a
-/// comment of no word.
+/// is no reason: a comment addressed to a tool, and a comment of no word.
 ///
 /// Scenario: ast-grep's matches over lines 60 to 76 of `forms.py`: a
 /// pyright comment that sets `strict` and then a rule to `false`, after a
-/// blank line; `noqa` with its code under a line that states an encoding,
-/// under `fmt: on`, under `pragma: no cover`, and under a comment of
-/// dashes; and `type: ignore` with its code under a comment that says why.
+/// blank line; `noqa` with its code under a comment in the form of an
+/// encoding line, which stands at the file's line 63, under `fmt: on`,
+/// under `pragma: no cover`, and under a comment of dashes; and `type:
+/// ignore` with its code under a comment that says why.
 ///
 /// Expected behavior:
-/// - five `LINTS-002` findings of a directive with no reason, at lines 61,
-///   64, 67, 70 and 73;
+/// - four `LINTS-002` findings of a directive with no reason, at lines 61,
+///   67, 70 and 73;
+/// - the directive at line 64 is no finding: a line states a file's
+///   encoding among its first two lines and nowhere else, so the comment
+///   above it is a comment like any other;
 /// - one of the spelling, at line 76, whatever stands above it.
 #[test]
 fn every_setting_of_a_pyright_comment_is_read_and_a_line_that_says_no_why_is_no_reason() {
@@ -343,13 +354,57 @@ fn every_setting_of_a_pyright_comment_is_read_and_a_line_that_says_no_why_is_no_
         between(found("forms.py", Language::Python), 60, 76),
         [
             at("LINTS-002", 61, UNSAID),
-            at("LINTS-002", 64, UNSAID),
             at("LINTS-002", 67, UNSAID),
             at("LINTS-002", 70, UNSAID),
             at("LINTS-002", 73, UNSAID),
             at("LINTS-002", 76, SPELT),
         ]
     );
+}
+
+/// A sentence that speaks of an encoding, or opens with a tool's name, is
+/// a reason, and a comment that a tool reads as addressed to it is none.
+///
+/// Scenario: ast-grep's matches over lines 77 to 88 of `forms.py`: `noqa`
+/// with its code under a sentence that holds `encoding=`; `pyright: ignore`
+/// with its rule under a sentence that opens `Type:`; and `noqa` with its
+/// code under a comment that opens `pyright:` in small letters and goes on
+/// in words, and under `pylint: disable=invalid-name`.
+///
+/// Expected behavior:
+/// - the first two are no finding: each sentence says why;
+/// - two `LINTS-002` findings, at lines 85 and 88: pyright reads any
+///   comment that opens `pyright:`, and pylint the other, so neither says
+///   why to a reader.
+#[test]
+fn a_sentence_is_a_reason_and_a_comment_that_a_tool_reads_is_none() {
+    assert_eq!(
+        between(found("forms.py", Language::Python), 77, 88),
+        [at("LINTS-002", 85, UNSAID), at("LINTS-002", 88, UNSAID)]
+    );
+}
+
+/// The line that states a file's encoding is one of its first two lines,
+/// in Python's own form, and is no reason.
+///
+/// Scenario: ast-grep's matches over two scripts, each with `ruff: noqa`
+/// and its code at line 3. In `encoded.py` line 1 opens with `#!` and line
+/// 2 is `# -*- coding: utf-8 -*-`. In `second.py` line 1 is code and line
+/// 2 is a comment that holds `fileencoding=utf-8`.
+///
+/// Expected behavior:
+/// - one `LINTS-002` finding in `encoded.py`, at line 3: Python reads its
+///   second line as the file's encoding, under a first line that is a
+///   comment;
+/// - no finding in `second.py`: under a first line of code Python reads no
+///   encoding from the second, which is a comment like any other.
+#[test]
+fn an_encoding_line_among_the_first_two_is_no_reason_and_elsewhere_it_is_a_comment() {
+    assert_eq!(
+        found("encoded.py", Language::Python),
+        [at("LINTS-002", 3, UNSAID)]
+    );
+    assert_eq!(found("second.py", Language::Python), []);
 }
 
 /// A stub is read as Python, and neither the file's licence line nor a

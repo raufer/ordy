@@ -70,17 +70,19 @@ fn oracle_at(line: u32, name: &str) -> (String, u32, String) {
 /// function under `#[cfg_attr(all(unix, test), allow(dead_code))]` and one
 /// under `#[cfg_attr(windows, test::thing)]`; a test that calls the macros
 /// `my_assert!` and `reassert!` alone; a test each line of whose doc
-/// stands four spaces past its slashes; and a function under `#[r#test]`
-/// with no doc.
+/// stands four spaces past its slashes; a function under `#[r#test]` with
+/// no doc; and one under `#[cfg_attr(true, test)]` with no doc.
 ///
 /// Expected behavior:
-/// - twelve findings of `TEST-005`, each of which says what its doc lacks,
+/// - thirteen findings of `TEST-005`, each of which says what its doc lacks,
 ///   the doc of one line lacking two parts in one finding; two for a test
 ///   under `cfg_attr(test, test)` and one whose attribute holds a space
 ///   before its bracket, each read as a test; one for the test under four
 ///   slashes, which are no doc; one for the function under a `cfg_attr`
-///   inside a `cfg_attr`, which is a test; and the last for the function
-///   under the raw name, which is the same name;
+///   inside a `cfg_attr`, which is a test; one for the function under the
+///   raw name, which is the same name; and the last for the function under
+///   a `cfg_attr` whose condition is a literal, which gives what stands
+///   after it;
 /// - four findings of `TEST-017`, the second named with its `mod`, the
 ///   third for the test that calls a helper of another name, and the last
 ///   for the test whose macros only hold the word `assert` in their names;
@@ -153,6 +155,10 @@ fn each_rust_test_that_asserts_nothing_or_whose_doc_lacks_a_part_is_one_finding(
             doc(
                 231,
                 "The test `under_a_raw_name` has no doc, so nothing states its scenario or what it expects."
+            ),
+            doc(
+                236,
+                "The test `under_a_condition_that_is_a_literal` has no doc, so nothing states its scenario or what it expects."
             ),
         ]
     );

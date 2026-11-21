@@ -179,6 +179,114 @@ mod named_one_folder_up;
 /// let ignored = unsafe { 1 };
 /// ```
 fn documented_with_a_block_that_is_ignored() {}
+
+#[cfg_attr(true, allow(dead_code))]
+fn under_a_condition_that_is_true() {}
+
+mod under_an_inner_condition {
+    #![cfg_attr(true, allow(dead_code, reason = "a sample"))]
+}
+
+#[cfg_attr(false, expect(dead_code))]
+fn under_a_condition_that_is_false() {}
+
+#[cfg_attr(true, expect(dead_code, reason = "used by the sample"))]
+fn under_a_literal_with_its_reason() {}
+
+#[cfg_attr(true, expect(unsafe_code, reason = "a sample"))]
+fn lowers_under_a_literal() {}
+
+#[expect(dead_code, reason = "理由")]
+fn a_reason_in_another_script() {}
+
+fn asks_by_a_path() -> bool {
+    core::cfg!(clippy)
+}
+
+core::prelude::v1::include!("forms.inc");
+other::include!("forms.inc");
+include!("forms_part.rs",);
+use core::include as bring;
+use std::prelude::v1::{test as check, include};
+use crate::include as mine;
+use other::test as theirs;
+
+#[path = "../target/built.rs"]
+mod named_under_the_target;
+
+include!("../target/debug/built.rs");
+
+#[path = "target/kept.rs"]
+mod named_under_a_target_below_the_root;
+
+/// Shows a doc whose lines a comment parts.
+///
+/// ```
+// a plain comment
+/// let parted = unsafe { 1 };
+/// ```
+fn documented_past_a_comment() {}
+
+/// Shows a doc whose lines an empty line parts.
+///
+/// ```
+
+/// let parted = unsafe { 1 };
+/// ```
+fn documented_past_an_empty_line() {}
+
+/// Shows a doc whose lines an attribute parts.
+///
+/// ```
+#[inline]
+/// let parted = unsafe { 1 };
+/// ```
+fn documented_past_an_attribute() {}
+
+mod holds_two_docs {
+    //! The module's own doc, whose fence never closes.
+    //!
+    //! ```text
+    /// The doc of the first item, directly under the module's.
+    ///
+    /// ```
+    /// let own = unsafe { 1 };
+    /// ```
+    fn first() {}
+}
+
+/// Opens a fence that the lines of the body go on with.
+///
+/// ```
+mod holds_one_doc {
+    //! let joined = unsafe { 1 };
+}
+
+/// Shows the fences that rustdoc reads by its own rule.
+///
+/// ```{.rust}
+/// let classed = unsafe { 1 };
+/// ```
+///
+/// ```should_panic,text
+/// let marked = unsafe { 1 };
+/// ```
+///
+/// ```rust,custom
+/// let custom = unsafe { 1 };
+/// ```
+///
+/// ```text,should_panic
+/// let other = unsafe { 1 };
+/// ```
+fn documented_with_fences_of_several_words() {}
+
+/// Shows a note[^one] whose text holds an indented line.
+///
+/// [^one]: The note's own text.
+///
+///     let noted = unsafe { 1 };
+fn documented_with_a_note() {}
 === forms.py
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """A sample: comments that silence one of the member's tools."""
@@ -256,6 +364,18 @@ Q = 1  # noqa: E501
 
 # The stub is wrong here.
 P: int = "p"  # type: ignore[assignment]
+
+# The file is read whole, and encoding= is left to the caller.
+O = open(__file__).read()  # noqa: PLW1514
+
+# Type: the stub lags the module here.
+N = 1  # pyright: ignore[reportGeneralTypeIssues]
+
+# pyright: the stub lags the module here.
+M = 1  # noqa: E501
+
+# pylint: disable=invalid-name
+L = 1  # noqa: E501
 === stub.pyi
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # ruff: noqa: PYI021
@@ -268,15 +388,27 @@ def version() -> str: ...  # pyright: ignore[reportReturnType]
 # ruff: noqa: D100
 # SPDX-License-Identifier: MIT OR Apache-2.0
 X = 1
-=== $ ast-grep scan --config <the tool's own> --inline-rules id: rust-file\nlanguage: Rust\nrule:\n  any: [{ kind: source_file }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-test\nlanguage: Rust\nutils:\n  gives-test:\n    kind: token_tree\n    any:\n      - has:\n          kind: identifier\n          regex: ^(r#)?test$\n          follows: { stopBy: end, kind: identifier }\n          not:\n            precedes:\n              regex: ^::$\n      - has:\n          kind: token_tree\n          matches: gives-test\n          follows: { kind: identifier, regex: ^(r#)?cfg_attr$ }\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    has:\n      kind: attribute\n      any:\n        - has: { kind: identifier, regex: ^(r#)?test$ }\n        - has: { kind: scoped_identifier, has: { field: name, regex: ^(r#)?test$ } }\n        - all:\n            - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }\n            - has: { field: arguments, matches: gives-test }\n  not:\n    inside:\n      stopBy: end\n      not:\n        any: [{ kind: source_file }, { kind: ERROR }, { kind: mod_item }, { kind: declaration_list }]\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: body\n    kind: declaration_list\n  all:\n    - has:\n        field: name\n        pattern: $NAME\n---\nid: rust-oracle\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      has:\n        field: macro\n        regex: ^(::)?((r#)?[A-Za-z0-9_]+::)*(r#)?(debug_)?assert[A-Za-z0-9_]*$\n    - kind: call_expression\n      has:\n        field: function\n        any:\n          - kind: identifier\n            regex: ^(r#)?assert\n          - kind: scoped_identifier\n            has: { field: name, regex: ^(r#)?assert }\n          - kind: field_expression\n            has: { field: field, regex: ^(r#)?assert }\n          - kind: generic_function\n            has:\n              field: function\n              any:\n                - kind: identifier\n                  regex: ^(r#)?assert\n                - kind: scoped_identifier\n                  has: { field: name, regex: ^(r#)?assert }\n                - kind: field_expression\n                  has: { field: field, regex: ^(r#)?assert }\n    - kind: function_item\n      follows:\n        stopBy:\n          not:\n            any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n        kind: attribute_item\n        has:\n          kind: attribute\n          any:\n            - has: { kind: identifier, regex: ^(r#)?should_panic$ }\n            - all:\n                - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }\n                - has: { field: arguments, has: { kind: identifier, regex: ^(r#)?should_panic$ } }\n---\nid: rust-doc\nlanguage: Rust\nrule:\n  kind: line_comment\n  regex: ^///([^/]|$)\n  precedes:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: function_item\n    pattern: $ITEM\n---\nid: rust-unsafe\nlanguage: Rust\nrule:\n  any:\n    - kind: unsafe_block\n    - kind: foreign_mod_item\n    - any:\n        - kind: function_modifiers\n        - kind: impl_item\n        - kind: trait_item\n        - kind: mod_item\n        - kind: field_declaration\n        - kind: attribute\n        - kind: token_tree\n        - kind: ERROR\n      has: { regex: ^unsafe$ }\n---\nid: rust-lifted\nlanguage: Rust\nutils:\n  lowers:\n    kind: token_tree\n    any:\n      - has:\n          kind: token_tree\n          follows: { kind: identifier, regex: ^(r#)?(allow|expect|warn)$ }\n          has: { kind: identifier, regex: ^(r#)?unsafe_code$ }\n      - has:\n          kind: token_tree\n          matches: lowers\n          follows: { kind: identifier, regex: ^(r#)?cfg_attr$ }\nrule:\n  kind: attribute\n  any:\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?(allow|expect|warn)$ }\n        - has:\n            field: arguments\n            has: { kind: identifier, regex: ^(r#)?unsafe_code$ }\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }\n        - has: { field: arguments, matches: lowers }\n---\nid: rust-silenced\nlanguage: Rust\nutils:\n  reasoned:\n    kind: token_tree\n    has:\n      any: [{ kind: string_literal }, { kind: raw_string_literal }]\n      regex: '^r?#*"[^"]*[A-Za-z0-9]'\n      follows:\n        regex: ^=$\n        follows: { kind: identifier, regex: ^(r#)?reason$ }\n  silences:\n    kind: token_tree\n    any:\n      - has:\n          kind: identifier\n          regex: ^(r#)?allow$\n          follows: { stopBy: end, kind: identifier }\n      - has:\n          kind: identifier\n          regex: ^(r#)?expect$\n          follows: { stopBy: end, kind: identifier }\n          precedes:\n            kind: token_tree\n            not: { matches: reasoned }\n      - has:\n          kind: token_tree\n          matches: silences\n          follows: { kind: identifier, regex: ^(r#)?cfg_attr$ }\nrule:\n  kind: attribute\n  any:\n    - has: { kind: identifier, regex: ^(r#)?allow$ }\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?expect$ }\n        - not:\n            has: { field: arguments, matches: reasoned }\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }\n        - has: { field: arguments, matches: silences }\n---\nid: rust-hidden\nlanguage: Rust\nrule:\n  any:\n    - kind: attribute\n      all:\n        - has: { kind: identifier, regex: ^(r#)?(cfg|cfg_attr)$ }\n        - has:\n            field: arguments\n            has:\n              stopBy: end\n              kind: identifier\n              regex: ^(r#)?clippy$\n              not:\n                precedes: { regex: '^::$' }\n    - kind: macro_invocation\n      all:\n        - has: { field: macro, regex: ^(r#)?cfg$ }\n        - has:\n            kind: token_tree\n            has: { stopBy: end, kind: identifier, regex: ^(r#)?clippy$ }\n---\nid: rust-unformatted\nlanguage: Rust\nrule:\n  kind: attribute\n  any:\n    - has:\n        kind: scoped_identifier\n        regex: ^(r#)?rustfmt\s*::\s*(r#)?skip\b\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }\n        - has:\n            field: arguments\n            regex: \brustfmt\s*::\s*(r#)?skip\b\n---\nid: rust-include\nlanguage: Rust\nrule:\n  kind: macro_invocation\n  has: { field: macro, regex: '^((::)?(core|std)::)?(r#)?include$' }\n---\nid: rust-pathed\nlanguage: Rust\nrule:\n  kind: attribute\n  any:\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?path$ }\n        - has: { field: value, pattern: $VALUE }\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }\n        - has:\n            field: arguments\n            has: { stopBy: end, kind: identifier, regex: ^(r#)?path$, precedes: { regex: '^=$' } }\n---\nid: rust-docline\nlanguage: Rust\nrule:\n  kind: line_comment\n  regex: ^//(/([^/]|$)|!)\n---\nid: python-file\nlanguage: Python\nrule:\n  any: [{ kind: module }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: module }, { kind: ERROR }]\n---\nid: python-def\nlanguage: Python\nrule:\n  kind: function_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-class\nlanguage: Python\nrule:\n  kind: class_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-oracle\nlanguage: Python\nrule:\n  any:\n    - kind: assert_statement\n    - kind: call\n      has:\n        field: function\n        any:\n          - kind: identifier\n            regex: ^(assert|raises$|warns$)\n          - kind: attribute\n            has:\n              field: attribute\n              regex: ^(assert|raises$|warns$)\n---\nid: python-doc\nlanguage: Python\nrule:\n  kind: string\n  inside:\n    kind: expression_statement\n    nthChild:\n      position: 1\n      ofRule:\n        not: { kind: comment }\n    inside:\n      kind: block\n      inside:\n        kind: function_definition\n        pattern: $ITEM\n---\nid: python-silenced\nlanguage: Python\nrule:\n  kind: comment\n  regex: '#\s*((?i:noqa)\b|type:\s*ignore\b|pyright:\s*([^#]*,\s*)?(ignore\b|basic\b|standard\b|\w+\s*=)|(ruff|flake8):\s*(noqa|disable)\b|(ruff:\s*)?isort:\s*(skip_file|skip|off)\b|fmt:\s*(off|skip)\b|yapf:\s*disable\b)'\n --json=stream -- forms.rs forms.py stub.pyi shebang.py
-{"file":"shebang.py","range":{"byteOffset":{"end":41,"start":23},"start":{"line":1}},"ruleId":"python-silenced"}
+=== encoded.py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# ruff: noqa: D100
+# SPDX-License-Identifier: MIT OR Apache-2.0
+X = 1
+=== second.py
+X = 1
+# vim: set fileencoding=utf-8 :
+# ruff: noqa: D100
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== $ ast-grep scan --config <the tool's own> --inline-rules id: rust-file\nlanguage: Rust\nrule:\n  any: [{ kind: source_file }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-test\nlanguage: Rust\nutils:\n  gives-test:\n    kind: token_tree\n    any:\n      - has:\n          kind: identifier\n          regex: ^(r#)?test$\n          follows: { stopBy: end, kind: identifier }\n          not:\n            precedes:\n              regex: ^::$\n      - has:\n          kind: token_tree\n          matches: gives-test\n          follows: { kind: identifier, regex: ^(r#)?cfg_attr$ }\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    has:\n      kind: attribute\n      any:\n        - has: { kind: identifier, regex: ^(r#)?test$ }\n        - has: { kind: scoped_identifier, has: { field: name, regex: ^(r#)?test$ } }\n        - all:\n            - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }\n            - has: { field: arguments, matches: gives-test }\n  not:\n    inside:\n      stopBy: end\n      not:\n        any: [{ kind: source_file }, { kind: ERROR }, { kind: mod_item }, { kind: declaration_list }]\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: body\n    kind: declaration_list\n  all:\n    - has:\n        field: name\n        pattern: $NAME\n---\nid: rust-oracle\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      has:\n        field: macro\n        regex: ^(::)?((r#)?[A-Za-z0-9_]+::)*(r#)?(debug_)?assert[A-Za-z0-9_]*$\n    - kind: call_expression\n      has:\n        field: function\n        any:\n          - kind: identifier\n            regex: ^(r#)?assert\n          - kind: scoped_identifier\n            has: { field: name, regex: ^(r#)?assert }\n          - kind: field_expression\n            has: { field: field, regex: ^(r#)?assert }\n          - kind: generic_function\n            has:\n              field: function\n              any:\n                - kind: identifier\n                  regex: ^(r#)?assert\n                - kind: scoped_identifier\n                  has: { field: name, regex: ^(r#)?assert }\n                - kind: field_expression\n                  has: { field: field, regex: ^(r#)?assert }\n    - kind: function_item\n      follows:\n        stopBy:\n          not:\n            any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n        kind: attribute_item\n        has:\n          kind: attribute\n          any:\n            - has: { kind: identifier, regex: ^(r#)?should_panic$ }\n            - all:\n                - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }\n                - has: { field: arguments, has: { kind: identifier, regex: ^(r#)?should_panic$ } }\n---\nid: rust-doc\nlanguage: Rust\nrule:\n  kind: line_comment\n  regex: ^///([^/]|$)\n  precedes:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: function_item\n    pattern: $ITEM\n---\nid: rust-unsafe\nlanguage: Rust\nrule:\n  any:\n    - kind: unsafe_block\n    - kind: foreign_mod_item\n    - any:\n        - kind: function_modifiers\n        - kind: impl_item\n        - kind: trait_item\n        - kind: mod_item\n        - kind: field_declaration\n        - kind: attribute\n        - kind: token_tree\n        - kind: ERROR\n      has: { regex: ^unsafe$ }\n---\nid: rust-lifted\nlanguage: Rust\nutils:\n  lowers:\n    kind: token_tree\n    any:\n      - has:\n          kind: token_tree\n          follows: { kind: identifier, regex: ^(r#)?(allow|expect|warn)$ }\n          has: { kind: identifier, regex: ^(r#)?unsafe_code$ }\n      - has:\n          kind: token_tree\n          matches: lowers\n          follows: { kind: identifier, regex: ^(r#)?cfg_attr$ }\nrule:\n  kind: attribute\n  any:\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?(allow|expect|warn)$ }\n        - has:\n            field: arguments\n            has: { kind: identifier, regex: ^(r#)?unsafe_code$ }\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }\n        - has: { field: arguments, matches: lowers }\n---\nid: rust-silenced\nlanguage: Rust\nutils:\n  reasoned:\n    kind: token_tree\n    has:\n      any: [{ kind: string_literal }, { kind: raw_string_literal }]\n      regex: '^r?#*"[^"]*[A-Za-z0-9]'\n      follows:\n        regex: ^=$\n        follows: { kind: identifier, regex: ^(r#)?reason$ }\n  silences:\n    kind: token_tree\n    any:\n      - has:\n          kind: identifier\n          regex: ^(r#)?allow$\n          follows: { stopBy: end, kind: identifier }\n      - has:\n          kind: identifier\n          regex: ^(r#)?expect$\n          follows: { stopBy: end, kind: identifier }\n          precedes:\n            kind: token_tree\n            not: { matches: reasoned }\n      - has:\n          kind: token_tree\n          matches: silences\n          follows: { kind: identifier, regex: ^(r#)?cfg_attr$ }\nrule:\n  kind: attribute\n  any:\n    - has: { kind: identifier, regex: ^(r#)?allow$ }\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?expect$ }\n        - not:\n            has: { field: arguments, matches: reasoned }\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }\n        - has: { field: arguments, matches: silences }\n---\nid: rust-hidden\nlanguage: Rust\nrule:\n  any:\n    - kind: attribute\n      all:\n        - has: { kind: identifier, regex: ^(r#)?(cfg|cfg_attr)$ }\n        - has:\n            field: arguments\n            has:\n              stopBy: end\n              kind: identifier\n              regex: ^(r#)?clippy$\n              not:\n                precedes: { regex: '^::$' }\n    - kind: macro_invocation\n      all:\n        - has: { field: macro, regex: ^(r#)?cfg$ }\n        - has:\n            kind: token_tree\n            has: { stopBy: end, kind: identifier, regex: ^(r#)?clippy$ }\n---\nid: rust-unformatted\nlanguage: Rust\nrule:\n  kind: attribute\n  any:\n    - has:\n        kind: scoped_identifier\n        regex: ^(r#)?rustfmt\s*::\s*(r#)?skip\b\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }\n        - has:\n            field: arguments\n            regex: \brustfmt\s*::\s*(r#)?skip\b\n---\nid: rust-include\nlanguage: Rust\nrule:\n  kind: macro_invocation\n  has: { field: macro, regex: '^((::)?(core|std)::)?(r#)?include$' }\n---\nid: rust-pathed\nlanguage: Rust\nrule:\n  kind: attribute\n  any:\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?path$ }\n        - has: { field: value, pattern: $VALUE }\n    - all:\n        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }\n        - has:\n            field: arguments\n            has: { stopBy: end, kind: identifier, regex: ^(r#)?path$, precedes: { regex: '^=$' } }\n---\nid: rust-docline\nlanguage: Rust\nrule:\n  kind: line_comment\n  regex: ^//(/([^/]|$)|!)\n---\nid: python-file\nlanguage: Python\nrule:\n  any: [{ kind: module }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: module }, { kind: ERROR }]\n---\nid: python-def\nlanguage: Python\nrule:\n  kind: function_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-class\nlanguage: Python\nrule:\n  kind: class_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-oracle\nlanguage: Python\nrule:\n  any:\n    - kind: assert_statement\n    - kind: call\n      has:\n        field: function\n        any:\n          - kind: identifier\n            regex: ^(assert|raises$|warns$)\n          - kind: attribute\n            has:\n              field: attribute\n              regex: ^(assert|raises$|warns$)\n---\nid: python-doc\nlanguage: Python\nrule:\n  kind: string\n  inside:\n    kind: expression_statement\n    nthChild:\n      position: 1\n      ofRule:\n        not: { kind: comment }\n    inside:\n      kind: block\n      inside:\n        kind: function_definition\n        pattern: $ITEM\n---\nid: python-silenced\nlanguage: Python\nrule:\n  kind: comment\n  regex: '#\s*((?i:noqa)\b|type:\s*ignore\b|pyright:\s*([^#]*,\s*)?(ignore\b|basic\b|standard\b|\w+\s*=)|(ruff|flake8):\s*(noqa|disable)\b|(ruff:\s*)?isort:\s*(skip_file|skip|off)\b|fmt:\s*(off|skip)\b|yapf:\s*disable\b)'\n --json=stream -- forms.rs forms.py stub.pyi shebang.py encoded.py second.py
 {"file":"shebang.py","range":{"byteOffset":{"end":93,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"stub.pyi","range":{"byteOffset":{"end":253,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"shebang.py","range":{"byteOffset":{"end":41,"start":23},"start":{"line":1}},"ruleId":"python-silenced"}
+{"file":"stub.pyi","metaVariables":{"single":{"NAME":{"text":"version"}}},"range":{"byteOffset":{"end":252,"start":190},"start":{"line":5}},"ruleId":"python-def"}
 {"file":"stub.pyi","range":{"byteOffset":{"end":65,"start":45},"start":{"line":1}},"ruleId":"python-silenced"}
 {"file":"stub.pyi","range":{"byteOffset":{"end":252,"start":217},"start":{"line":5}},"ruleId":"python-silenced"}
-{"file":"stub.pyi","range":{"byteOffset":{"end":253,"start":0},"start":{"line":0}},"ruleId":"python-file"}
-{"file":"stub.pyi","metaVariables":{"single":{"NAME":{"text":"version"}}},"range":{"byteOffset":{"end":252,"start":190},"start":{"line":5}},"ruleId":"python-def"}
-{"file":"forms.py","range":{"byteOffset":{"end":1641,"start":0},"start":{"line":0}},"ruleId":"python-file"}
-{"file":"forms.py","metaVariables":{"single":{"NAME":{"text":"spaced"}}},"range":{"byteOffset":{"end":989,"start":564},"start":{"line":22}},"ruleId":"python-def"}
+{"file":"second.py","range":{"byteOffset":{"end":56,"start":38},"start":{"line":2}},"ruleId":"python-silenced"}
+{"file":"second.py","range":{"byteOffset":{"end":102,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"forms.py","range":{"byteOffset":{"end":1953,"start":0},"start":{"line":0}},"ruleId":"python-file"}
 {"file":"forms.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":989,"start":564}}}}},"range":{"byteOffset":{"end":677,"start":590},"start":{"line":23}},"ruleId":"python-doc"}
 {"file":"forms.py","range":{"byteOffset":{"end":134,"start":122},"start":{"line":3}},"ruleId":"python-silenced"}
 {"file":"forms.py","range":{"byteOffset":{"end":196,"start":159},"start":{"line":4}},"ruleId":"python-silenced"}
@@ -302,39 +434,26 @@ X = 1
 {"file":"forms.py","range":{"byteOffset":{"end":1545,"start":1533},"start":{"line":69}},"ruleId":"python-silenced"}
 {"file":"forms.py","range":{"byteOffset":{"end":1572,"start":1560},"start":{"line":72}},"ruleId":"python-silenced"}
 {"file":"forms.py","range":{"byteOffset":{"end":1640,"start":1614},"start":{"line":75}},"ruleId":"python-silenced"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3363,"start":3347},"start":{"line":134}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3367,"start":3363},"start":{"line":135}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3375,"start":3367},"start":{"line":136}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3428,"start":3375},"start":{"line":137}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3436,"start":3428},"start":{"line":138}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3440,"start":3436},"start":{"line":139}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3452,"start":3440},"start":{"line":140}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3503,"start":3452},"start":{"line":141}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3511,"start":3503},"start":{"line":142}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3515,"start":3511},"start":{"line":143}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3534,"start":3515},"start":{"line":144}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3567,"start":3534},"start":{"line":145}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3592,"start":3567},"start":{"line":146}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3600,"start":3592},"start":{"line":147}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3604,"start":3600},"start":{"line":148}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3618,"start":3604},"start":{"line":149}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3636,"start":3618},"start":{"line":150}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3644,"start":3636},"start":{"line":151}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3648,"start":3644},"start":{"line":152}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3685,"start":3648},"start":{"line":153}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4277,"start":4230}}}}},"range":{"byteOffset":{"end":4167,"start":4100},"start":{"line":173}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4277,"start":4230}}}}},"range":{"byteOffset":{"end":4171,"start":4167},"start":{"line":174}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4277,"start":4230}}}}},"range":{"byteOffset":{"end":4190,"start":4171},"start":{"line":175}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4277,"start":4230}}}}},"range":{"byteOffset":{"end":4222,"start":4190},"start":{"line":176}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4277,"start":4230}}}}},"range":{"byteOffset":{"end":4230,"start":4222},"start":{"line":177}},"ruleId":"rust-doc"}
-{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"inner"}}},"range":{"byteOffset":{"end":1414,"start":1361},"start":{"line":60}},"ruleId":"rust-scope"}
-{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"raw_inner"}}},"range":{"byteOffset":{"end":2271,"start":2165},"start":{"line":91}},"ruleId":"rust-scope"}
+{"file":"forms.py","range":{"byteOffset":{"end":1747,"start":1732},"start":{"line":78}},"ruleId":"python-silenced"}
+{"file":"forms.py","range":{"byteOffset":{"end":1837,"start":1795},"start":{"line":81}},"ruleId":"python-silenced"}
+{"file":"forms.py","range":{"byteOffset":{"end":1900,"start":1888},"start":{"line":84}},"ruleId":"python-silenced"}
+{"file":"forms.py","range":{"byteOffset":{"end":1952,"start":1940},"start":{"line":87}},"ruleId":"python-silenced"}
+{"file":"forms.py","metaVariables":{"single":{"NAME":{"text":"spaced"}}},"range":{"byteOffset":{"end":989,"start":564},"start":{"line":22}},"ruleId":"python-def"}
+{"file":"encoded.py","range":{"byteOffset":{"end":65,"start":47},"start":{"line":2}},"ruleId":"python-silenced"}
+{"file":"encoded.py","range":{"byteOffset":{"end":117,"start":0},"start":{"line":0}},"ruleId":"python-file"}
 {"file":"forms.rs","range":{"byteOffset":{"end":2836,"start":2820},"start":{"line":113}},"ruleId":"rust-hidden"}
 {"file":"forms.rs","range":{"byteOffset":{"end":2897,"start":2866},"start":{"line":116}},"ruleId":"rust-hidden"}
 {"file":"forms.rs","range":{"byteOffset":{"end":2995,"start":2983},"start":{"line":120}},"ruleId":"rust-hidden"}
-{"file":"forms.rs","range":{"byteOffset":{"end":3745,"start":3720},"start":{"line":156}},"ruleId":"rust-include"}
-{"file":"forms.rs","range":{"byteOffset":{"end":3768,"start":3747},"start":{"line":157}},"ruleId":"rust-include"}
-{"file":"forms.rs","range":{"byteOffset":{"end":3821,"start":3770},"start":{"line":158}},"ruleId":"rust-include"}
+{"file":"forms.rs","range":{"byteOffset":{"end":412,"start":366},"start":{"line":8}},"ruleId":"rust-unsafe"}
+{"file":"forms.rs","range":{"byteOffset":{"end":433,"start":427},"start":{"line":11}},"ruleId":"rust-unsafe"}
+{"file":"forms.rs","range":{"byteOffset":{"end":496,"start":468},"start":{"line":15}},"ruleId":"rust-unsafe"}
+{"file":"forms.rs","range":{"byteOffset":{"end":524,"start":498},"start":{"line":17}},"ruleId":"rust-unsafe"}
+{"file":"forms.rs","range":{"byteOffset":{"end":565,"start":526},"start":{"line":19}},"ruleId":"rust-unsafe"}
+{"file":"forms.rs","range":{"byteOffset":{"end":609,"start":567},"start":{"line":23}},"ruleId":"rust-unsafe"}
+{"file":"forms.rs","range":{"byteOffset":{"end":632,"start":626},"start":{"line":27}},"ruleId":"rust-unsafe"}
+{"file":"forms.rs","range":{"byteOffset":{"end":659,"start":642},"start":{"line":29}},"ruleId":"rust-unsafe"}
+{"file":"forms.rs","range":{"byteOffset":{"end":749,"start":735},"start":{"line":33}},"ruleId":"rust-unsafe"}
+{"file":"forms.rs","range":{"byteOffset":{"end":3345,"start":3291},"start":{"line":132}},"ruleId":"rust-unsafe"}
 {"file":"forms.rs","range":{"byteOffset":{"end":307,"start":247},"start":{"line":4}},"ruleId":"rust-silenced"}
 {"file":"forms.rs","range":{"byteOffset":{"end":341,"start":312},"start":{"line":5}},"ruleId":"rust-silenced"}
 {"file":"forms.rs","range":{"byteOffset":{"end":1106,"start":1045},"start":{"line":48}},"ruleId":"rust-silenced"}
@@ -346,26 +465,7 @@ X = 1
 {"file":"forms.rs","range":{"byteOffset":{"end":2408,"start":2373},"start":{"line":98}},"ruleId":"rust-silenced"}
 {"file":"forms.rs","range":{"byteOffset":{"end":2492,"start":2462},"start":{"line":101}},"ruleId":"rust-silenced"}
 {"file":"forms.rs","range":{"byteOffset":{"end":2586,"start":2534},"start":{"line":104}},"ruleId":"rust-silenced"}
-{"file":"forms.rs","range":{"byteOffset":{"end":1014,"start":933},"start":{"line":45}},"ruleId":"rust-lifted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":1106,"start":1045},"start":{"line":48}},"ruleId":"rust-lifted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":1168,"start":1151},"start":{"line":51}},"ruleId":"rust-lifted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":2339,"start":2275},"start":{"line":95}},"ruleId":"rust-lifted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":1899,"start":1886},"start":{"line":79}},"ruleId":"rust-unformatted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":1948,"start":1935},"start":{"line":82}},"ruleId":"rust-unformatted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":2055,"start":2023},"start":{"line":85}},"ruleId":"rust-unformatted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":2121,"start":2094},"start":{"line":88}},"ruleId":"rust-unformatted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":3135,"start":3122},"start":{"line":126}},"ruleId":"rust-unformatted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":3239,"start":3226},"start":{"line":129}},"ruleId":"rust-unformatted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":412,"start":366},"start":{"line":8}},"ruleId":"rust-unsafe"}
-{"file":"forms.rs","range":{"byteOffset":{"end":433,"start":427},"start":{"line":11}},"ruleId":"rust-unsafe"}
-{"file":"forms.rs","range":{"byteOffset":{"end":496,"start":468},"start":{"line":15}},"ruleId":"rust-unsafe"}
-{"file":"forms.rs","range":{"byteOffset":{"end":524,"start":498},"start":{"line":17}},"ruleId":"rust-unsafe"}
-{"file":"forms.rs","range":{"byteOffset":{"end":565,"start":526},"start":{"line":19}},"ruleId":"rust-unsafe"}
-{"file":"forms.rs","range":{"byteOffset":{"end":609,"start":567},"start":{"line":23}},"ruleId":"rust-unsafe"}
-{"file":"forms.rs","range":{"byteOffset":{"end":632,"start":626},"start":{"line":27}},"ruleId":"rust-unsafe"}
-{"file":"forms.rs","range":{"byteOffset":{"end":659,"start":642},"start":{"line":29}},"ruleId":"rust-unsafe"}
-{"file":"forms.rs","range":{"byteOffset":{"end":749,"start":735},"start":{"line":33}},"ruleId":"rust-unsafe"}
-{"file":"forms.rs","range":{"byteOffset":{"end":3345,"start":3291},"start":{"line":132}},"ruleId":"rust-unsafe"}
+{"file":"forms.rs","range":{"byteOffset":{"end":4769,"start":4733},"start":{"line":196}},"ruleId":"rust-silenced"}
 {"file":"forms.rs","range":{"byteOffset":{"end":123,"start":46},"start":{"line":1}},"ruleId":"rust-docline"}
 {"file":"forms.rs","range":{"byteOffset":{"end":197,"start":123},"start":{"line":2}},"ruleId":"rust-docline"}
 {"file":"forms.rs","range":{"byteOffset":{"end":244,"start":197},"start":{"line":3}},"ruleId":"rust-docline"}
@@ -394,8 +494,147 @@ X = 1
 {"file":"forms.rs","range":{"byteOffset":{"end":4190,"start":4171},"start":{"line":175}},"ruleId":"rust-docline"}
 {"file":"forms.rs","range":{"byteOffset":{"end":4222,"start":4190},"start":{"line":176}},"ruleId":"rust-docline"}
 {"file":"forms.rs","range":{"byteOffset":{"end":4230,"start":4222},"start":{"line":177}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5308,"start":5263},"start":{"line":219}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5312,"start":5308},"start":{"line":220}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5320,"start":5312},"start":{"line":221}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5370,"start":5339},"start":{"line":223}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5378,"start":5370},"start":{"line":224}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5462,"start":5413},"start":{"line":227}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5466,"start":5462},"start":{"line":228}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5474,"start":5466},"start":{"line":229}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5506,"start":5475},"start":{"line":231}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5514,"start":5506},"start":{"line":232}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5601,"start":5553},"start":{"line":235}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5605,"start":5601},"start":{"line":236}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5613,"start":5605},"start":{"line":237}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5654,"start":5623},"start":{"line":239}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5662,"start":5654},"start":{"line":240}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5777,"start":5725},"start":{"line":244}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5785,"start":5781},"start":{"line":245}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5801,"start":5789},"start":{"line":246}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5865,"start":5805},"start":{"line":247}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5873,"start":5869},"start":{"line":248}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5885,"start":5877},"start":{"line":249}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5917,"start":5889},"start":{"line":250}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5929,"start":5921},"start":{"line":251}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6007,"start":5950},"start":{"line":255}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6011,"start":6007},"start":{"line":256}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6019,"start":6011},"start":{"line":257}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6074,"start":6043},"start":{"line":259}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6134,"start":6077},"start":{"line":262}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6138,"start":6134},"start":{"line":263}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6153,"start":6138},"start":{"line":264}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6185,"start":6153},"start":{"line":265}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6193,"start":6185},"start":{"line":266}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6197,"start":6193},"start":{"line":267}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6222,"start":6197},"start":{"line":268}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6253,"start":6222},"start":{"line":269}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6261,"start":6253},"start":{"line":270}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6265,"start":6261},"start":{"line":271}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6284,"start":6265},"start":{"line":272}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6315,"start":6284},"start":{"line":273}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6323,"start":6315},"start":{"line":274}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6327,"start":6323},"start":{"line":275}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6352,"start":6327},"start":{"line":276}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6382,"start":6352},"start":{"line":277}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6390,"start":6382},"start":{"line":278}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6497,"start":6439},"start":{"line":281}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6501,"start":6497},"start":{"line":282}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6534,"start":6501},"start":{"line":283}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6538,"start":6534},"start":{"line":284}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6572,"start":6538},"start":{"line":285}},"ruleId":"rust-docline"}
+{"file":"forms.rs","range":{"byteOffset":{"end":6603,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1899,"start":1886},"start":{"line":79}},"ruleId":"rust-unformatted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1948,"start":1935},"start":{"line":82}},"ruleId":"rust-unformatted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":2055,"start":2023},"start":{"line":85}},"ruleId":"rust-unformatted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":2121,"start":2094},"start":{"line":88}},"ruleId":"rust-unformatted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":3135,"start":3122},"start":{"line":126}},"ruleId":"rust-unformatted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":3239,"start":3226},"start":{"line":129}},"ruleId":"rust-unformatted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":3745,"start":3720},"start":{"line":156}},"ruleId":"rust-include"}
+{"file":"forms.rs","range":{"byteOffset":{"end":3768,"start":3747},"start":{"line":157}},"ruleId":"rust-include"}
+{"file":"forms.rs","range":{"byteOffset":{"end":3821,"start":3770},"start":{"line":158}},"ruleId":"rust-include"}
+{"file":"forms.rs","range":{"byteOffset":{"end":4961,"start":4935},"start":{"line":205}},"ruleId":"rust-include"}
+{"file":"forms.rs","range":{"byteOffset":{"end":5191,"start":5155},"start":{"line":214}},"ruleId":"rust-include"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"inner"}}},"range":{"byteOffset":{"end":1414,"start":1361},"start":{"line":60}},"ruleId":"rust-scope"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"raw_inner"}}},"range":{"byteOffset":{"end":2271,"start":2165},"start":{"line":91}},"ruleId":"rust-scope"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"under_an_inner_condition"}}},"range":{"byteOffset":{"end":4449,"start":4355},"start":{"line":183}},"ruleId":"rust-scope"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"holds_two_docs"}}},"range":{"byteOffset":{"end":5948,"start":5700},"start":{"line":243}},"ruleId":"rust-scope"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"holds_one_doc"}}},"range":{"byteOffset":{"end":6075,"start":6019},"start":{"line":258}},"ruleId":"rust-scope"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3363,"start":3347},"start":{"line":134}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3367,"start":3363},"start":{"line":135}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3375,"start":3367},"start":{"line":136}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3428,"start":3375},"start":{"line":137}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3436,"start":3428},"start":{"line":138}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3440,"start":3436},"start":{"line":139}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3452,"start":3440},"start":{"line":140}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3503,"start":3452},"start":{"line":141}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3511,"start":3503},"start":{"line":142}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3515,"start":3511},"start":{"line":143}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3534,"start":3515},"start":{"line":144}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3567,"start":3534},"start":{"line":145}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3592,"start":3567},"start":{"line":146}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3600,"start":3592},"start":{"line":147}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3604,"start":3600},"start":{"line":148}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3618,"start":3604},"start":{"line":149}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3636,"start":3618},"start":{"line":150}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3644,"start":3636},"start":{"line":151}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3648,"start":3644},"start":{"line":152}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3685,"start":3648},"start":{"line":153}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4277,"start":4230}}}}},"range":{"byteOffset":{"end":4167,"start":4100},"start":{"line":173}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4277,"start":4230}}}}},"range":{"byteOffset":{"end":4171,"start":4167},"start":{"line":174}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4277,"start":4230}}}}},"range":{"byteOffset":{"end":4190,"start":4171},"start":{"line":175}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4277,"start":4230}}}}},"range":{"byteOffset":{"end":4222,"start":4190},"start":{"line":176}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4277,"start":4230}}}}},"range":{"byteOffset":{"end":4230,"start":4222},"start":{"line":177}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5411,"start":5378}}}}},"range":{"byteOffset":{"end":5308,"start":5263},"start":{"line":219}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5411,"start":5378}}}}},"range":{"byteOffset":{"end":5312,"start":5308},"start":{"line":220}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5411,"start":5378}}}}},"range":{"byteOffset":{"end":5320,"start":5312},"start":{"line":221}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5411,"start":5378}}}}},"range":{"byteOffset":{"end":5370,"start":5339},"start":{"line":223}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5411,"start":5378}}}}},"range":{"byteOffset":{"end":5378,"start":5370},"start":{"line":224}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5551,"start":5514}}}}},"range":{"byteOffset":{"end":5462,"start":5413},"start":{"line":227}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5551,"start":5514}}}}},"range":{"byteOffset":{"end":5466,"start":5462},"start":{"line":228}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5551,"start":5514}}}}},"range":{"byteOffset":{"end":5474,"start":5466},"start":{"line":229}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5551,"start":5514}}}}},"range":{"byteOffset":{"end":5506,"start":5475},"start":{"line":231}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5551,"start":5514}}}}},"range":{"byteOffset":{"end":5514,"start":5506},"start":{"line":232}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5698,"start":5662}}}}},"range":{"byteOffset":{"end":5601,"start":5553},"start":{"line":235}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5698,"start":5662}}}}},"range":{"byteOffset":{"end":5605,"start":5601},"start":{"line":236}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5698,"start":5662}}}}},"range":{"byteOffset":{"end":5613,"start":5605},"start":{"line":237}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5698,"start":5662}}}}},"range":{"byteOffset":{"end":5654,"start":5623},"start":{"line":239}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5698,"start":5662}}}}},"range":{"byteOffset":{"end":5662,"start":5654},"start":{"line":240}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5946,"start":5933}}}}},"range":{"byteOffset":{"end":5865,"start":5805},"start":{"line":247}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5946,"start":5933}}}}},"range":{"byteOffset":{"end":5873,"start":5869},"start":{"line":248}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5946,"start":5933}}}}},"range":{"byteOffset":{"end":5885,"start":5877},"start":{"line":249}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5946,"start":5933}}}}},"range":{"byteOffset":{"end":5917,"start":5889},"start":{"line":250}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5946,"start":5933}}}}},"range":{"byteOffset":{"end":5929,"start":5921},"start":{"line":251}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6134,"start":6077},"start":{"line":262}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6138,"start":6134},"start":{"line":263}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6153,"start":6138},"start":{"line":264}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6185,"start":6153},"start":{"line":265}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6193,"start":6185},"start":{"line":266}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6197,"start":6193},"start":{"line":267}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6222,"start":6197},"start":{"line":268}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6253,"start":6222},"start":{"line":269}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6261,"start":6253},"start":{"line":270}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6265,"start":6261},"start":{"line":271}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6284,"start":6265},"start":{"line":272}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6315,"start":6284},"start":{"line":273}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6323,"start":6315},"start":{"line":274}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6327,"start":6323},"start":{"line":275}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6352,"start":6327},"start":{"line":276}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6382,"start":6352},"start":{"line":277}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6437,"start":6390}}}}},"range":{"byteOffset":{"end":6390,"start":6382},"start":{"line":278}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6602,"start":6572}}}}},"range":{"byteOffset":{"end":6497,"start":6439},"start":{"line":281}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6602,"start":6572}}}}},"range":{"byteOffset":{"end":6501,"start":6497},"start":{"line":282}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6602,"start":6572}}}}},"range":{"byteOffset":{"end":6534,"start":6501},"start":{"line":283}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6602,"start":6572}}}}},"range":{"byteOffset":{"end":6538,"start":6534},"start":{"line":284}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":6602,"start":6572}}}}},"range":{"byteOffset":{"end":6572,"start":6538},"start":{"line":285}},"ruleId":"rust-doc"}
 {"file":"forms.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3894,"start":3879}}}}},"range":{"byteOffset":{"end":3894,"start":3872},"start":{"line":161}},"ruleId":"rust-pathed"}
 {"file":"forms.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3947,"start":3929}}}}},"range":{"byteOffset":{"end":3947,"start":3922},"start":{"line":164}},"ruleId":"rust-pathed"}
 {"file":"forms.rs","range":{"byteOffset":{"end":4015,"start":3981},"start":{"line":167}},"ruleId":"rust-pathed"}
 {"file":"forms.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":4072,"start":4056}}}}},"range":{"byteOffset":{"end":4072,"start":4049},"start":{"line":170}},"ruleId":"rust-pathed"}
-{"file":"forms.rs","range":{"byteOffset":{"end":4278,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"forms.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":5124,"start":5104}}}}},"range":{"byteOffset":{"end":5124,"start":5097},"start":{"line":211}},"ruleId":"rust-pathed"}
+{"file":"forms.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":5219,"start":5203}}}}},"range":{"byteOffset":{"end":5219,"start":5196},"start":{"line":216}},"ruleId":"rust-pathed"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1014,"start":933},"start":{"line":45}},"ruleId":"rust-lifted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1106,"start":1045},"start":{"line":48}},"ruleId":"rust-lifted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1168,"start":1151},"start":{"line":51}},"ruleId":"rust-lifted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":2339,"start":2275},"start":{"line":95}},"ruleId":"rust-lifted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":4697,"start":4641},"start":{"line":193}},"ruleId":"rust-lifted"}

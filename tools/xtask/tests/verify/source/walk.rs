@@ -2,8 +2,9 @@
 //! Which files the stage `source` reads, on the fake machine: a `target`
 //! that is not cargo's own, a file that several paths lead to, a folder
 //! that leads back above itself, a folder that lies deeper than the stage
-//! reads, code that enters a crate from a file it does not read, and a file
-//! of the member that git ignores.
+//! reads, code that enters a crate from a file it does not read or from
+//! under cargo's own target directory, and a file of the member that git
+//! ignores.
 
 use super::stage::{LIB, PY, copy, machine};
 use crate::fake::{Answer, exits, run, tool_lines};
@@ -201,10 +202,91 @@ fn an_include_of_a_file_that_the_stage_does_not_read_is_its_own_finding() {
         own,
         [
             &format!(
-                "[source] {part}:2: The `include!` brings code into the crate from `gen.inc`, and the stage reads no such file: code enters a crate only from files that end in `.rs` inside the crate's folder. — fix: {fix}"
+                "[source] {part}:2: The `include!` brings code into the crate from `gen.inc`, and the stage reads no such file: code enters a crate only from a file that ends in `.rs` inside the crate's folder and outside cargo's own target directory. — fix: {fix}"
             ),
             &format!(
-                "[source] {part}:3: The `include!` brings code into the crate from `../../../crates/formats/src/lib.rs`, and the stage reads no such file: code enters a crate only from files that end in `.rs` inside the crate's folder. — fix: {fix}"
+                "[source] {part}:3: The `include!` brings code into the crate from `../../../crates/formats/src/lib.rs`, and the stage reads no such file: code enters a crate only from a file that ends in `.rs` inside the crate's folder and outside cargo's own target directory. — fix: {fix}"
+            ),
+        ]
+    );
+}
+
+/// A name that leads under cargo's own target directory at the crate's
+/// root is the stage's own finding, through a whole run.
+///
+/// Scenario: the change edits a Rust file of the tool's crate, whose root
+/// holds a folder `target` with cargo's mark and a Rust file. A file of
+/// the crate names that file with a `path` attribute and with `include!`,
+/// and a Rust file beside itself with `include!`; ast-grep answers with
+/// the three.
+///
+/// Expected behavior:
+/// - ast-grep is started with the two files of the crate's source: the
+///   file under the target directory is not read;
+/// - two `[source]` findings, at the file's lines 1 and 3, each for the
+///   name that leads under the target directory;
+/// - the file beside it is no finding.
+#[test]
+fn a_name_that_leads_under_cargo_s_own_target_is_its_own_finding_in_a_whole_run() {
+    let part = "tools/xtask/src/part.rs";
+    let named = [
+        ("rust-pathed", "path = \"../target/evade.rs\""),
+        ("rust-include", "include!(\"../target/evade.rs\")"),
+        ("rust-include", "include!(\"beside.rs\")"),
+    ];
+    let text = format!(
+        "#[{}]\nmod evade;\n{};\n{};\n",
+        named[0].1, named[1].1, named[2].1
+    );
+    let mut answer = vec![read_at(&copy(LIB), "rust"), read_at(&copy(part), "rust")];
+    for (line, (rule, call)) in [0, 2, 3].into_iter().zip(named) {
+        let start = text.find(call).unwrap_or_default();
+        answer.push(format!(
+            r#"{{"file":"{}","range":{{"byteOffset":{{"end":{},"start":{start}}},"start":{{"line":{line}}}}},"ruleId":"{rule}"}}"#,
+            copy(part),
+            start + call.len()
+        ));
+    }
+    let fake = machine("M\0tools/xtask/src/lib.rs\0")
+        .with_file(&format!("/r/{part}"), &text)
+        .with_file(
+            "/r/tools/xtask/target/CACHEDIR.TAG",
+            "Signature: 8a477f59\n",
+        )
+        .with_file("/r/tools/xtask/target/evade.rs", "fn a() {}\n")
+        .answering(
+            "/r/target/xtask/source/sgconfig.yml",
+            exits(0, &answer.join("\n")),
+        );
+
+    let run = run("verify --fast", &fake);
+
+    let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
+    assert_eq!(scans.len(), 1);
+    assert!(scans[0].ends_with(&format!("--json=stream -- {} {}", copy(LIB), copy(part))));
+    let own: Vec<(&str, &str)> = run
+        .out
+        .iter()
+        .filter(|line| line.starts_with("[source]"))
+        .filter_map(|line| line.split_once(": The "))
+        .map(|(place, said)| {
+            (
+                place,
+                said.split_once(", and the stage")
+                    .map_or(said, |(what, _)| what),
+            )
+        })
+        .collect();
+    assert_eq!(
+        own,
+        [
+            (
+                "[source] tools/xtask/src/part.rs:1",
+                "`path` attribute brings code into the crate from `../target/evade.rs`"
+            ),
+            (
+                "[source] tools/xtask/src/part.rs:3",
+                "`include!` brings code into the crate from `../target/evade.rs`"
             ),
         ]
     );

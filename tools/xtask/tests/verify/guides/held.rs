@@ -80,6 +80,29 @@ fn inside_a_repository_a_git_that_does_not_list_what_it_ignores_is_a_failed_tool
 /// name that holds it.
 const MEMBER: &str = "=== AGENTS.md\nThe fake tree.\n\n## Map\n\n<!-- begin generated map -->\n- [`crates/`](crates/AGENTS.md): the workspace.\n- [`python/`](python/AGENTS.md): the Python member.\n- [`tools/`](tools/AGENTS.md): the tools.\n- [`upstream/`](upstream/AGENTS.md): the upstream tests.\n<!-- end generated map -->\n=== python/AGENTS.md\nThe Python member.\n\n## Language\n\nOwns:\n\n- **handle**: what a caller holds of a graph, `Handle`.\n";
 
+/// A tree whose member's hub is [`MEMBER`], where the one changed path is
+/// the member's file at `path`, which holds `text`.
+fn member_with(path: &str, text: &str) -> Fake {
+    Fake::clean()
+        .holding(MEMBER)
+        .with_file(&format!("/r/{path}"), text)
+        .in_git(&format!("M\0{path}\0"), "")
+}
+
+/// Whether the stage of the hubs ran, by its note.
+fn judged(err: &[String]) -> bool {
+    err.iter()
+        .any(|line| line.starts_with("note: `guides` ran"))
+}
+
+/// The findings of the hubs' lints in what a run printed, each by its head.
+fn of_the_guides(out: &[String]) -> Vec<String> {
+    heads(out)
+        .into_iter()
+        .filter(|head| head.starts_with("[GUIDE-") || head.starts_with("[WORD-"))
+        .collect()
+}
+
 /// A change to a Python source of the member alone wakes the stage, and a
 /// name of the member's hub that the change renames is a finding.
 ///
@@ -95,31 +118,48 @@ const MEMBER: &str = "=== AGENTS.md\nThe fake tree.\n\n## Map\n\n<!-- begin gene
 ///   states the name.
 #[test]
 fn a_change_to_a_python_source_of_the_member_wakes_the_stage_and_a_renamed_name_is_found() {
-    let tree = |module: &str| {
-        Fake::clean()
-            .holding(MEMBER)
-            .with_file("/r/python/src/importa/handle.py", module)
-            .in_git("M\0python/src/importa/handle.py\0", "")
-    };
+    let module = "python/src/importa/handle.py";
 
-    let held = run("verify --fast", &tree("class Handle:\n    pass\n"));
-    let renamed = run("verify --fast", &tree("class Grip:\n    pass\n"));
+    let held = run(
+        "verify --fast",
+        &member_with(module, "class Handle:\n    pass\n"),
+    );
+    let renamed = run(
+        "verify --fast",
+        &member_with(module, "class Grip:\n    pass\n"),
+    );
 
-    for ran in [&held, &renamed] {
-        assert!(
-            ran.err
-                .iter()
-                .any(|line| line.starts_with("note: `guides` ran")),
-            "{:?}",
-            ran.err
-        );
-    }
-    let of_the_guides = |out: &[String]| -> Vec<String> {
-        heads(out)
-            .into_iter()
-            .filter(|head| head.starts_with("[GUIDE-") || head.starts_with("[WORD-"))
-            .collect()
-    };
+    assert!(judged(&held.err), "{:?}", held.err);
+    assert!(judged(&renamed.err), "{:?}", renamed.err);
+    assert_eq!(of_the_guides(&held.out), Vec::<String>::new());
+    assert_eq!(
+        of_the_guides(&renamed.out),
+        ["[WORD-002] python/AGENTS.md:7"]
+    );
+}
+
+/// A name that only a stub of the member holds is a name of the member,
+/// and a change to the stub alone wakes the stage.
+///
+/// Scenario: the member's hub owns a word and states its code name,
+/// `Handle`; the one changed path is a stub of the member, and no other
+/// file of the tree holds the name. In the first tree the stub declares
+/// `Handle`; in the second it declares `Grip`, as after a rename.
+///
+/// Expected behavior:
+/// - both runs judge the member's hub: the stage's note says that it ran;
+/// - the first holds no finding of a guide: the name that the stub holds
+///   resolves, since a stub is a source of the member;
+/// - the second holds one, `WORD-002` at the hub's line 7.
+#[test]
+fn a_name_that_only_a_stub_of_the_member_holds_resolves_and_renamed_there_is_found() {
+    let stub = "python/src/importa/_native.pyi";
+
+    let held = run("verify --fast", &member_with(stub, "class Handle: ...\n"));
+    let renamed = run("verify --fast", &member_with(stub, "class Grip: ...\n"));
+
+    assert!(judged(&held.err), "{:?}", held.err);
+    assert!(judged(&renamed.err), "{:?}", renamed.err);
     assert_eq!(of_the_guides(&held.out), Vec::<String>::new());
     assert_eq!(
         of_the_guides(&renamed.out),

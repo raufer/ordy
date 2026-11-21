@@ -153,7 +153,7 @@ fn run_on(line: &str, system: &dyn System) -> Run {
 ///
 /// Expected behavior:
 /// - the run is clean: the row of the test is accounted for;
-/// - ast-grep is started once, with the tool's own configuration, the
+/// - the stage starts ast-grep once, with the tool's own configuration, the
 ///   reader's rules, and after `--` the copy under the target directory,
 ///   never the file of the tree;
 /// - the configuration written names no folder of rules;
@@ -163,14 +163,15 @@ fn run_on(line: &str, system: &dyn System) -> Run {
 fn ast_grep_reads_a_copy_under_the_tool_s_own_configuration_after_two_dashes() {
     let fake = one_copy_read();
     let watching = Watching::over(&fake);
+    let rules = xtask::syntax::set(&RULES);
 
     let run = run_on("verify --fast", &watching);
 
     assert_eq!((run.exit, &run.out), (Exit::Clean, &Vec::new()));
     assert_eq!(
-        fake.lines("ast-grep scan"),
+        fake.lines(super::SCANS),
         [format!(
-            "ast-grep scan --config /r/target/xtask/upstream/sgconfig.yml --inline-rules {RULES} --json=stream -- /r/target/xtask/upstream/upstream/grimp/tests/test_a.py"
+            "ast-grep scan --config /r/target/xtask/upstream/sgconfig.yml --inline-rules {rules} --json=stream -- /r/target/xtask/upstream/upstream/grimp/tests/test_a.py"
         )]
     );
     assert_eq!(
@@ -192,7 +193,8 @@ fn ast_grep_reads_a_copy_under_the_tool_s_own_configuration_after_two_dashes() {
 ///
 /// Expected behavior:
 /// - each run exits with a failed tool and no finding;
-/// - the one line names ast-grep and the file it gave no answer for.
+/// - the one line names ast-grep, the file it gave no answer for and the
+///   file's size.
 #[test]
 fn a_file_that_ast_grep_gives_no_answer_for_is_its_failure() {
     let function_alone = answer("upstream/grimp/tests/test_a.py", "test_a")
@@ -210,7 +212,7 @@ fn a_file_that_ast_grep_gives_no_answer_for_is_its_failure() {
         assert_eq!(
             tool_lines(&run.err),
             [
-                "tool `ast-grep` failed: `ast-grep scan` gave no answer for `upstream/grimp/tests/test_a.py`, so its tests cannot be read. — fix: Run `ast-grep scan` over the file alone to read what stops it; ast-grep passes over a file that is too large for it."
+                "tool `ast-grep` failed: `ast-grep scan` gave no answer for `upstream/grimp/tests/test_a.py`, a file of 41 bytes, so its tests cannot be read. — fix: Split the file if it is too large for ast-grep, which passes over one of more than some 200,000 lines; else run `ast-grep scan` over it alone to read what stops it."
             ]
         );
     }
@@ -268,7 +270,7 @@ fn ast_grep_that_is_missing_or_that_fails_is_a_failed_tool() {
 ///
 /// Expected behavior:
 /// - the run exits with a failed tool and no finding;
-/// - the one line names the file, and ast-grep is not started.
+/// - the one line names the file, and the stage does not start ast-grep.
 #[test]
 fn a_test_file_that_does_not_read_as_text_is_a_failure_and_never_no_tests() {
     let fake = one_copy_read();
@@ -287,7 +289,7 @@ fn a_test_file_that_does_not_read_as_text_is_a_failure_and_never_no_tests() {
             "tool `xtask` failed: The upstream test file `upstream/grimp/tests/test_a.py` cannot be read as text, so its tests cannot be read. — fix: Read the file by hand to see what stops it; the tool reads the tests of a file in UTF-8."
         ]
     );
-    assert!(!fake.ran("ast-grep scan"));
+    assert!(!fake.ran(super::SCANS));
 }
 
 /// A test file with no text holds no test, and is not given to ast-grep.
@@ -297,7 +299,7 @@ fn a_test_file_that_does_not_read_as_text_is_a_failure_and_never_no_tests() {
 ///
 /// Expected behavior:
 /// - the run is clean;
-/// - ast-grep is not started.
+/// - the stage does not start ast-grep.
 #[test]
 fn a_test_file_with_no_text_holds_no_test_and_is_not_given_to_ast_grep() {
     let fake = one_copy()
@@ -307,7 +309,7 @@ fn a_test_file_with_no_text_holds_no_test_and_is_not_given_to_ast_grep() {
     let run = run("verify --fast", &fake);
 
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::new()));
-    assert!(!fake.ran("ast-grep scan"));
+    assert!(!fake.ran(super::SCANS));
 }
 
 /// The files of a copy that are no test files are not read for tests.
@@ -333,7 +335,7 @@ fn the_files_of_a_copy_that_are_no_test_files_are_not_read_for_tests() {
     let run = run("verify --fast", &fake);
 
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::new()));
-    let lines = fake.lines("ast-grep scan");
+    let lines = fake.lines(super::SCANS);
     assert_eq!(lines.len(), 1);
     assert!(
         lines[0].ends_with("-- /r/target/xtask/upstream/upstream/grimp/tests/test_a.py"),
@@ -374,55 +376,69 @@ fn a_copy_is_read_sixty_four_folders_deep_and_no_deeper() {
         [format!("[UPSTREAM-001] {reached}:2")],
         "the test 63 folders down is read, and has no row"
     );
-    let lines = fake.lines("ast-grep scan");
+    let lines = fake.lines(super::SCANS);
     assert_eq!(lines.len(), 1);
     assert!(lines[0].contains(&copy_of(&reached)), "{lines:?}");
     assert!(!lines[0].contains("test_deeper.py"), "{lines:?}");
 }
 
-/// The copies go to ast-grep a hundred at a time.
+/// The copies go to ast-grep in batches that each fit a command line.
 ///
-/// Scenario: a copy with 101 test files, each with one test, and a ledger
-/// with a row for each; ast-grep answers for every file whatever it is
-/// given.
+/// Scenario: a copy whose own test file is emptied, so that it is not read,
+/// with 101 test files in a folder whose name holds a thousand letters, each
+/// with one test, and a ledger with a row for each. A copy's path holds
+/// 1,058 bytes and counts one more for the space after it, and a command
+/// line holds 100,000 bytes of paths at most: 94 copies fit one, and the
+/// 95th does not. ast-grep answers each run for the copies of that run alone.
 ///
 /// Expected behavior:
-/// - the run is clean: every file was answered for;
-/// - ast-grep is started twice, with 100 copies and then with 1.
+/// - the run is clean: no copy is left without its answer;
+/// - the stage starts ast-grep twice, with 94 copies and then with 7.
 #[test]
-fn the_copies_go_to_ast_grep_a_hundred_at_a_time() {
+fn the_copies_go_to_ast_grep_in_batches_that_each_fit_a_command_line() {
+    let folder = "a".repeat(1000);
     let names: Vec<String> = (0..101)
-        .map(|at| format!("tests/test_{at:03}.py"))
+        .map(|at| format!("tests/{folder}/test_{at:03}.py"))
         .collect();
     let mut fake = one_copy();
-    let (mut answers, mut ledger) = (String::new(), Vec::new());
+    let mut ledger = Vec::new();
     for name in &names {
         fake = fake.with_file(
             &format!("/r/upstream/grimp/{name}"),
             "\ndef test_a():\n    pass\n",
         );
-        answers.push_str(&answer(&format!("upstream/grimp/{name}"), "test_a"));
         ledger.push(format!(
             "[grimp.\"{name}\"]\ntest_a = {{ state = \"does not apply\", reason = \"Why.\" }}\n"
         ));
     }
-    let fake = fake
+    let mut fake = fake
         .with_file("/r/upstream/grimp/tests/test_a.py", "")
-        .with_file("/r/upstream/ledger.toml", &ledger.concat())
-        .answering("ast-grep scan", exits(0, &answers));
+        .with_file("/r/upstream/ledger.toml", &ledger.concat());
+    let (first, second) = names.split_at(94);
+    for batch in [first, second] {
+        let answers: String = batch
+            .iter()
+            .map(|name| answer(&format!("upstream/grimp/{name}"), "test_a"))
+            .collect::<Vec<_>>()
+            .concat();
+        let opens = batch.first().map_or_else(String::new, |name| {
+            copy_of(&format!("upstream/grimp/{name}"))
+        });
+        fake = fake.answering(&format!("--json=stream -- {opens} "), exits(0, &answers));
+    }
 
     let run = run("verify --fast", &fake);
 
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::new()));
     let given: Vec<usize> = fake
-        .lines("ast-grep scan")
+        .lines(super::SCANS)
         .iter()
         .map(|line| {
             line.split_once(" -- ")
                 .map_or(0, |(_, copies)| copies.split(' ').count())
         })
         .collect();
-    assert_eq!(given, [100, 1]);
+    assert_eq!(given, [94, 7]);
 }
 
 /// A ledger that is missing is one finding, and nothing is read by it.
@@ -432,7 +448,7 @@ fn the_copies_go_to_ast_grep_a_hundred_at_a_time() {
 /// Expected behavior:
 /// - one finding at the ledger's first line, which says that it is missing
 ///   or is not text;
-/// - ast-grep is not started.
+/// - the stage does not start ast-grep.
 #[test]
 fn a_ledger_that_is_missing_is_one_finding_and_nothing_is_read_by_it() {
     let mut fake = one_copy_read();
@@ -447,7 +463,7 @@ fn a_ledger_that_is_missing_is_one_finding_and_nothing_is_read_by_it() {
             "[UPSTREAM-001] upstream/ledger.toml:1: The ledger, `upstream/ledger.toml`, is missing or is not UTF-8 text. — fix: Restore `upstream/ledger.toml`, which holds one row for each test function of the copies."
         ]
     );
-    assert!(!fake.ran("ast-grep scan"));
+    assert!(!fake.ran(super::SCANS));
 }
 
 /// The stage wakes for a file under `upstream/` and for a Rust or a Python

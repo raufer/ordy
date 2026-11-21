@@ -22,13 +22,14 @@ use crate::map::{gives, hosts, judge, place};
 use crate::rules::{inherit, lone, name, size, time, tracked};
 use crate::stages::dependencies::deny;
 use crate::stages::guides::{allowance, beside, claims, shape};
+use crate::stages::source::{oracle, scenario};
 use crate::upstream::ledger;
 
 /// Where the table is, from the tool's folder, as a finding names it.
 pub const PATH: &str = "src/stages/guides/lints.rs";
 
 /// The id of every lint that the tool holds.
-pub const LINTS: [&str; 29] = [
+pub const LINTS: [&str; 31] = [
     form::LINT,
     owed::LINT,
     held::LINT,
@@ -53,7 +54,9 @@ pub const LINTS: [&str; 29] = [
     size::FILE_LINT,
     size::FOLDER_LINT,
     lone::LINT,
+    scenario::LINT,
     weakened::LINT,
+    oracle::LINT,
     time::LINT,
     tracked::IGNORED_LINT,
     tracked::OPTION_LINT,
@@ -91,7 +94,7 @@ mod tests {
     /// Scenario: the table is read whole.
     ///
     /// Expected behavior:
-    /// - it holds these twenty-nine ids, in this order, and no other.
+    /// - it holds these thirty-one ids, in this order, and no other.
     #[test]
     fn the_table_holds_the_id_of_each_lint_that_the_tool_reports() {
         assert_eq!(
@@ -121,7 +124,9 @@ mod tests {
                 "STRUCT-001",
                 "STRUCT-006",
                 "STRUCT-009",
+                "TEST-005",
                 "TEST-016",
+                "TEST-017",
                 "TEST-027",
                 "TREE-001",
                 "TREE-002",
@@ -157,13 +162,13 @@ mod tests {
     ///
     /// Expected behavior:
     /// - `MAP-001` is held, and is of a family;
-    /// - `MAP-999`, `GUIDE-999`, `TEST-017` and `CHANGE-999` are of a family, and are not held;
+    /// - `MAP-999`, `GUIDE-999`, `TEST-999` and `CHANGE-999` are of a family, and are not held;
     /// - `WORD-002`, `LAW-001` and `UNSAFE-001` are of a family, and are not held;
     /// - `PEP-484`, `SHA-512`, `ECMA-404` and `ZZZ-001` are of no family, and neither is `map-001` nor `MAP`.
     #[test]
     fn an_id_resolves_in_the_table_and_a_word_is_an_id_by_the_fixed_list_of_families() {
         assert!(holds("MAP-001") && of_a_family("MAP-001"));
-        for id in ["MAP-999", "GUIDE-999", "TEST-017", "CHANGE-999"] {
+        for id in ["MAP-999", "GUIDE-999", "TEST-999", "CHANGE-999"] {
             assert!(of_a_family(id) && !holds(id), "{id}");
         }
         for id in ["WORD-002", "LAW-001", "UNSAFE-001"] {

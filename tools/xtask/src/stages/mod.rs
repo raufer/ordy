@@ -17,6 +17,7 @@ pub mod guides;
 pub mod nextest;
 pub mod python;
 pub mod reuse;
+pub mod source;
 
 use std::path::Path;
 
@@ -43,7 +44,8 @@ pub const CARGO_INSTALL: &str =
 /// [`crate::rules`].
 /// The tracked files of [`crate::rules::tracked`] follow the sizes, and the
 /// hubs of [`guides`] follow those.
-/// The changelog's data, of [`crate::changelog`], follows them.
+/// The changelog's data, of [`crate::changelog`], follows them, and the lints
+/// that read the source's syntax ([`source`]) follow it.
 ///
 /// No stage compiles the crates that depend on a changed one: they are CI's,
 /// so that `verify` after a one-line edit stays within seconds.
@@ -59,10 +61,14 @@ pub fn standard(graph: &Graph) -> Vec<Box<dyn Stage>> {
         Box::new(dependencies::deny::Deny),
         Box::new(crate::upstream::Upstream),
         Box::new(crate::rules::inherit::Inheritance),
-        Box::new(crate::rules::size::Sizes),
+        crate::known::listed::listed(
+            Box::new(crate::rules::size::Sizes),
+            &crate::known::list::PRODUCERS,
+        ),
         Box::new(crate::rules::tracked::Tracked::default()),
         Box::new(guides::Guides),
         Box::new(crate::changelog::stage::Changelog),
+        Box::new(source::Source),
         Box::new(nextest::Nextest),
         Box::new(doctest::Doctest::new(graph)),
         Box::new(python::format::Format::default()),

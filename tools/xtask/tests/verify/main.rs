@@ -70,6 +70,12 @@
 //!   the two programs of its install printed in real runs, recorded under
 //!   `cases/semantic/`, and each of the command's judgments on a fake far
 //!   side, in `semantic/`.
+//! - the reader of syntax: what it writes, starts and answers, on the fake
+//!   machine in `syntax/`; the parts that read through it hold their lints;
+//! - a lint that reads the source's syntax (`TEST-005`, `TEST-017`): two
+//!   samples that the real ast-grep read, recorded under `cases/source/`,
+//!   and their findings in `source/samples.rs`; what the stage reads and
+//!   starts, in `source/stage.rs`.
 
 mod changelog;
 mod changes;
@@ -88,5 +94,7 @@ mod rewrite;
 mod rules;
 mod selection;
 mod semantic;
+mod source;
+mod syntax;
 mod upstream;
 mod weakened;

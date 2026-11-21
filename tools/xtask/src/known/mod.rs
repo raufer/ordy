@@ -37,7 +37,6 @@ pub mod growth;
 pub mod list;
 pub mod listed;
 pub mod reader;
-pub mod rules;
 pub mod weakened;
 
 use crate::changed::{Change, Changed};

@@ -46,10 +46,11 @@
 //! summary and a warning beside the run, so that it is seen.
 //!
 //! No finding and no note shows the text that was matched, and a file whose
-//! name was matched is never named. The report is read whole or not at all:
-//! a report that is no list of matches, a report of none, and a line that
-//! the stream does not hold or that stands before any commit are failures
-//! of the tool, never a pass.
+//! name was matched is never named. A file's name is printed as git gives
+//! it: one that git prints in quotes, with its own escapes, stays so. The
+//! report is read whole or not at all: a report that is no list of matches,
+//! a report of none, and a line that the stream does not hold or that stands
+//! before any commit are failures of the tool, never a pass.
 //!
 //! The job asks the tool of the base, never the change's own, so that only
 //! the base's code may say that a match is no finding.
@@ -196,7 +197,11 @@ fn finding(found: &Found, place: &Place, unnamed: &BTreeSet<&str>) -> Finding {
                     found.end - found.start + 1
                 )
             };
-            Finding::new(&id, file, *line, &said, FIX)
+            // The name is git's own text, quotes and escapes among it: it
+            // is printed as git gives it, and none of it is read as a path.
+            let mut made = Finding::new(&id, file, *line, &said, FIX);
+            made.path.clone_from(file);
+            made
         }
         Part::Added(..) => by_commit(
             "a line that the commit adds to a file whose name the scanner matches too, so the file is not named here",

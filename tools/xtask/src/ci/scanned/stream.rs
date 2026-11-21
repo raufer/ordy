@@ -139,10 +139,15 @@ fn hunk(line: &str) -> Option<Hunk> {
 }
 
 /// The file that a header of a diff names: the path after the prefix that
-/// git gives the side, without the quotes and the tab that git may add.
+/// git gives the side, without the tab that git may add. A name that git
+/// prints in quotes, with its own escapes, is given so, in its quotes: it
+/// is the name as git gives it, and no character of it is read.
 fn named(header: &str, prefix: &str) -> Option<String> {
-    let path = header.trim_end_matches('\t').trim_matches('"');
-    path.strip_prefix(prefix).map(str::to_owned)
+    let path = header.trim_end_matches('\t');
+    match path.strip_prefix('"') {
+        Some(quoted) => quoted.strip_prefix(prefix).map(|name| format!("\"{name}")),
+        None => path.strip_prefix(prefix).map(str::to_owned),
+    }
 }
 
 /// Reads a line of a change of `file`, and moves the change on by it.
@@ -176,8 +181,6 @@ struct Reader<'s> {
     /// The commit that the line belongs to, and the line that opened it.
     commit: Option<&'s str>,
     opened: usize,
-    /// Whether the commit has more than one parent.
-    merge: bool,
     /// The file whose diff the line belongs to, and its change.
     file: Option<String>,
     change: Option<Hunk>,
@@ -186,9 +189,10 @@ struct Reader<'s> {
 
 impl<'s> Reader<'s> {
     /// Counts one more difference of the commit that adds `line` of `file`,
-    /// when the commit has more than one parent.
+    /// when the commit has more than one parent: one whose header stated
+    /// its parents, at any of the times that git printed it.
     fn count(&mut self, file: &str, line: u32) {
-        if let (true, Some(commit)) = (self.merge, self.commit)
+        if let Some(commit) = self.commit
             && let Some(merged) = self.merged.get_mut(commit)
         {
             *merged.added.entry((file.to_owned(), line)).or_default() += 1;
@@ -220,19 +224,23 @@ impl<'s> Reader<'s> {
             self.close();
             self.commit = rest.split(' ').next();
             self.opened = at;
-            self.merge = false;
             return Some(Part::Shown);
         }
         let commit = self.commit?;
         if let Some(names) = line.strip_prefix("diff --git ") {
             self.close();
-            let name = names.rsplit_once(" b/").map_or(names, |(_, path)| path);
-            self.file = Some(name.to_owned());
-            return Some(Part::Named(name.to_owned()));
+            let name = match names.rsplit_once(" \"b/") {
+                Some((_, quoted)) => format!("\"{quoted}"),
+                None => names
+                    .rsplit_once(" b/")
+                    .map_or(names, |(_, path)| path)
+                    .to_owned(),
+            };
+            self.file = Some(name.clone());
+            return Some(Part::Named(name));
         }
         let Some(file) = &mut self.file else {
             if let Some(parents) = line.strip_prefix("Merge: ") {
-                self.merge = true;
                 self.merged.entry(commit.to_owned()).or_default().parents =
                     parents.split_whitespace().count();
             }

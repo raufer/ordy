@@ -150,6 +150,27 @@ fn a_line_that_a_commit_adds_is_a_finding_at_its_file_and_its_line_whatever_the_
     );
 }
 
+/// A file's name that git prints in quotes is printed as git gives it.
+///
+/// Scenario: a commit adds a file whose name holds a backslash, with the
+/// token on its first line. Git prints such a name in quotes, with the
+/// backslash doubled.
+///
+/// Expected behavior:
+/// - it exits with one finding, exactly the line below: the name stands in
+///   git's quotes, with git's two backslashes, and no `/` stands in for
+///   either.
+#[test]
+fn a_file_s_name_that_git_prints_in_quotes_is_printed_as_git_gives_it() {
+    let (run, _) = assert_placed(include_str!("../../cases/scanned/backslash.txt"));
+
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(
+        run.out,
+        [added("github-pat", r#""dir\\name.txt":1"#, "4dd0a4ce4d14")]
+    );
+}
+
 /// A token in a commit's message alone is a finding at the commit.
 ///
 /// Scenario: a commit whose files hold no token, and whose message holds it

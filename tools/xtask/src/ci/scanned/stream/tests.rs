@@ -43,11 +43,11 @@ Date:   Fri Jan 2 03:04:05 2026 +0000
 
     a file more
 
-diff --git \"a/a name.txt\" \"b/a name.txt\"
+diff --git a/a name.txt b/a name.txt
 new file mode 100644
 index 0000000..4444444
 --- /dev/null
-+++ \"b/a name.txt\"\t
++++ b/a name.txt\t
 @@ -0,0 +1 @@
 +added at one
 \\ No newline at end of file
@@ -174,8 +174,8 @@ fn a_line_of_a_change_is_placed_at_its_file_and_its_line() {
 /// - the line removed from the deleted file is at line 1 of `gone.txt`,
 ///   which the line `---` names, since `+++` names no file;
 /// - the line added to the file whose name holds a space is at line 1 of
-///   `a name.txt`, without the quotes and the tab that git writes, and at
-///   line 13 of what git prints of the second commit;
+///   `a name.txt`, without the tab that git writes after such a name, and
+///   at line 13 of what git prints of the second commit;
 /// - a line past the end of the stream, and line 0, are not returned.
 #[test]
 fn a_line_that_is_no_line_of_a_file_is_placed_at_its_commit() {
@@ -219,6 +219,64 @@ fn a_line_that_is_no_line_of_a_file_is_placed_at_its_commit() {
         Some((SECOND.to_owned(), 14, Part::Named("a name.txt".to_owned())))
     );
     assert_eq!(read(STREAM, &BTreeSet::from([0, 400])).placed.len(), 0);
+}
+
+/// A file's name that git prints in quotes is kept as git gives it.
+///
+/// Scenario: a commit adds a file whose name holds a backslash and a space,
+/// and removes one whose name holds a tab. Git prints each name in quotes,
+/// with the backslash doubled and the tab as `\t`, and writes a tab after
+/// the closing quote of the name that holds a space.
+///
+/// Expected behavior:
+/// - the line of each file's diff that names both sides, and the lines that
+///   name one side, are placed at the name in git's quotes, with git's own
+///   escapes and without the prefix of the side or the tab after the quote;
+/// - the line that the commit adds and the line that it removes are placed
+///   at that same name and at line 1.
+#[test]
+fn a_file_s_name_that_git_prints_in_quotes_is_kept_as_git_gives_it() {
+    let stream = "\
+commit 1111111111111111111111111111111111111111
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    two files with odd names
+
+diff --git \"a/dir\\\\na me.txt\" \"b/dir\\\\na me.txt\"
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ \"b/dir\\\\na me.txt\"\t
+@@ -0,0 +1 @@
++a line
+diff --git \"a/tab\\tname.txt\" \"b/tab\\tname.txt\"
+deleted file mode 100644
+index 2222222..0000000
+--- \"a/tab\\tname.txt\"
++++ /dev/null
+@@ -1 +0,0 @@
+-a line
+";
+    let commit = "1111111111111111111111111111111111111111";
+    let backslash = r#""dir\\na me.txt""#.to_owned();
+    let tab = r#""tab\tname.txt""#.to_owned();
+    let at = |line: usize| place(stream, line).map(|(of, _, part)| (of, part));
+
+    for line in [7, 11] {
+        assert_eq!(
+            at(line),
+            Some((commit.to_owned(), Part::Named(backslash.clone())))
+        );
+    }
+    assert_eq!(at(13), Some((commit.to_owned(), Part::Added(backslash, 1))));
+    for line in [14, 17] {
+        assert_eq!(
+            at(line),
+            Some((commit.to_owned(), Part::Named(tab.clone())))
+        );
+    }
+    assert_eq!(at(20), Some((commit.to_owned(), Part::Removed(tab, 1))));
 }
 
 /// A line that stands before any commit has no place.

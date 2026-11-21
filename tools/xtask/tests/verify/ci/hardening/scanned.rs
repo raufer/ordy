@@ -123,6 +123,10 @@ pub(super) fn assert_noted(text: &str, notes: &[String]) {
 /// binary. The scanner, given the stream, reported four lines of it.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - it exits with findings;
 /// - the four are exactly the lines below, by file: each names the rule,
 ///   the file's own line, and the commit by twelve characters of its hash;
@@ -160,6 +164,10 @@ fn a_line_that_a_commit_adds_is_a_finding_at_its_file_and_its_line_whatever_the_
 /// backslash doubled.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - it exits with one finding, exactly the line below: the name stands in
 ///   git's quotes, with git's two backslashes, and no `/` stands in for
 ///   either.
@@ -180,6 +188,10 @@ fn a_file_s_name_that_git_prints_in_quotes_is_printed_as_git_gives_it() {
 /// on its third line, the seventh line of what git shows of the commit.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - it exits with one finding, placed at the commit by twelve characters
 ///   of its hash and at line 7, which says how to read that line.
 #[test]
@@ -203,6 +215,10 @@ fn a_token_in_a_commit_s_message_alone_is_a_finding_at_the_commit() {
 /// hold the name, and the line of the file.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - it exits with three findings, each placed at the commit, by its line
 ///   in what git prints of the commit: lines 7 and 11, which are no lines of
 ///   the file, and line 13, the line that the commit adds;
@@ -243,6 +259,8 @@ fn a_file_whose_name_the_scanner_matches_is_never_named() {
 /// then with none.
 ///
 /// Expected behavior:
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - each case is well made: a mark stands where a secret stood, and its report
 ///   is not empty;
 /// - it exits clean, with no finding: the lines are the base's, and the

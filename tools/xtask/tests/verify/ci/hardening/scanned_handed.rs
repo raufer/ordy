@@ -63,6 +63,8 @@ fn one(rule: &str, start: u64, end: u64) -> (String, u64, u64) {
 /// and ends its first piece at byte 125,000, inside the token.
 ///
 /// Expected behavior:
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - each case is well made: a mark stands where a secret stood, and its report
 ///   is not empty;
 /// - in each recorded stream the line opens at that byte, as line 2,042 of
@@ -123,6 +125,8 @@ fn a_match_of_one_line_across_the_end_of_a_plain_piece_is_found_in_the_form_that
 /// scanner's own rule for a key needs all three in one piece.
 ///
 /// Expected behavior:
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - each case is well made: a mark stands where a secret stood, and its report
 ///   is not empty;
 /// - of the first two, handed plain, the scanner reported the opening line
@@ -206,6 +210,8 @@ fn a_key_across_the_end_of_a_piece_is_found_by_the_rule_of_its_opening_line() {
 /// with the report of the scan with the empty lines alone.
 ///
 /// Expected behavior:
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - each case is well made: a mark stands where a secret stood, and its report
 ///   is not empty;
 /// - the run opens at byte 120,608 of the stream, as its line 1,851, so

@@ -24,7 +24,7 @@ Held by MAP-002.
 - **Rows.** `rows` lists them top to bottom, and each row's `may_depend_on` names the rows below that its crates reach. A row whose list is empty depends on no crate of the workspace.
 - **Layers.** `layers` lists the four layers of a context top to bottom, and each layer's `may_depend_on` names layers below it, of its own context, and rows. A layer never names itself: a crate depends on a crate of its own layer only where its own section says so.
 - **Contexts.** A context's `may_depend_on` names layers of the other context, and `engine` names none.
-- **One crate's own section** holds it more strictly than its place does, or gives it an exception. The comment above each key of the map says what the key means.
+- **A crate's own section** says what the crate holds, in its `says`, and every crate that the map names has one: a section with no `says`, and a crate that a list names with no section, are each a `[map]` finding. A row that is one crate is said by its row. A section also holds the crate more strictly than its place does, or gives it an exception. The comment above each key of the map says what the key means.
 
 Three rows hold a crate: `hosts`, `faces` and `formats`. No crate stands in `contexts`, `mechanisms` or `utils`; the map states their places, and the lint holds them from the change that brings the first.
 

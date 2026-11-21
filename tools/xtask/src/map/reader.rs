@@ -191,17 +191,20 @@ impl Reader<'_> {
         })
     }
 
-    /// A crate's own section.
+    /// A crate's own section: it says what the crate holds, as a row's
+    /// section does of its row, and may hold nothing else.
     fn own(&mut self, entry: Entry<'_>) -> Option<Crate> {
         let keys = self.keys(
             entry,
             &[
+                "says",
                 "depends_on",
                 "may_also_depend_on",
                 "depended_on_only_by",
                 "tests_of",
             ],
         )?;
+        let says = self.says(entry, keys);
         let alone = self.stated(keys, "depends_on", ALONE)?;
         let at = keys.get("tests_of").map_or(0, |value| value.span().start);
         let mut tests_of = Vec::new();
@@ -224,6 +227,7 @@ impl Reader<'_> {
         }
         Some(Crate {
             at: entry.0.get_ref().to_string(),
+            says,
             alone,
             may_also_depend_on: self.optional_list(keys, "may_also_depend_on"),
             depended_on_only_by: self.optional_list(keys, "depended_on_only_by"),
@@ -262,8 +266,9 @@ impl Reader<'_> {
         None
     }
 
-    /// Requires `says`, the line a hub's map takes for this entry, and
-    /// returns it; empty when it is missing or not a string, which is a fault.
+    /// Requires `says`, what this entry holds in one sentence, the line a
+    /// hub's map takes for a row, a context and a layer, and returns it;
+    /// empty when it is missing or not a string, which is a fault.
     fn says(&mut self, entry: Entry<'_>, keys: &DeTable<'_>) -> String {
         self.text_of(entry, keys, "says").unwrap_or_default()
     }

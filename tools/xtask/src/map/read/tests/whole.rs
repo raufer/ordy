@@ -2,6 +2,7 @@
 //! Each fault that only the map read whole shows, planted in the tree's own.
 
 use super::faults;
+use crate::map::read::read;
 
 /// Each fault of the lists and the rows read whole is one finding, at the line of its section or its list.
 ///
@@ -105,7 +106,7 @@ fn each_fault_of_the_contexts_and_the_layers_is_one_finding_at_its_section() {
 
 /// Each fault of a crate's section, of a tool's list and of an exception is one finding, at the line of its section.
 ///
-/// Scenario: the tree's map is read once for each planted fault: an exception that names no row, a layer that is none, and a row with a layer; a section at a place of two parts in a context, in a context that is none, and in a row that holds crates; a list that names a crate by its word alone, and one that names a layer that is none; a tool's list that names a crate under the row that is one crate; and a layer that may depend on itself.
+/// Scenario: the tree's map is read once for each planted fault: an exception that names no row, a layer that is none, and a row with a layer; a section at a place of two parts in a context, in a context that is none, and in a row that holds crates; a list that names a crate by its word alone, and one that names a layer that is none; a tool's list that names a crate under the row that is one crate; a layer that may depend on itself; and a crate that a list names with no section of its own, in each of the four lists that name crates: a crate's `may_also_depend_on`, once its section is taken out, its `depended_on_only_by`, its `tests_of`, and a tool's `may_depend_on`.
 ///
 /// Expected behavior:
 /// - each reading gives exactly one finding, with the line and the message that the fault earns.
@@ -115,42 +116,42 @@ fn each_fault_of_a_crate_s_section_a_tool_s_list_and_an_exception_is_one_finding
         (
             "[\"engine.application.run\", \"faces\"]",
             "[\"engine.application.run\", \"facse\"]",
-            "122: `tests_of` of `engine.infrastructure.parse-ruff` names `facse`, which is no row, no context and no layer or crate of one.",
+            "133: `tests_of` of `engine.infrastructure.parse-ruff` names `facse`, which is no row, no context and no layer or crate of one.",
         ),
         (
             "[\"engine.application.run\", \"faces\"]",
             "[\"engine.aplication.run\", \"faces\"]",
-            "122: `tests_of` of `engine.infrastructure.parse-ruff` names `engine.aplication.run`, which is no row, no context and no layer or crate of one.",
+            "133: `tests_of` of `engine.infrastructure.parse-ruff` names `engine.aplication.run`, which is no row, no context and no layer or crate of one.",
         ),
         (
-            "[crate.\"engine.domain.graph\"]",
+            "[crate.\"engine.domain.rules\"]",
             "[crate.\"engine.domain\"]",
-            "103: `[crate.engine.domain]` is at no crate's place.",
+            "116: `[crate.engine.domain]` is at no crate's place.",
         ),
         (
-            "[crate.\"engine.domain.graph\"]",
-            "[crate.\"engin.domain.graph\"]",
-            "103: `[crate.engin.domain.graph]` is at no crate's place.",
+            "[crate.\"engine.domain.rules\"]",
+            "[crate.\"engin.domain.rules\"]",
+            "116: `[crate.engin.domain.rules]` is at no crate's place.",
         ),
         (
-            "[crate.\"engine.domain.graph\"]",
+            "[crate.\"engine.domain.rules\"]",
             "[crate.\"faces\"]",
-            "103: `[crate.faces]` is at no crate's place.",
+            "116: `[crate.faces]` is at no crate's place.",
         ),
         (
             "may_also_depend_on = [\"engine.domain.facts\"]",
             "may_also_depend_on = [\"facts\"]",
-            "103: `may_also_depend_on` names `facts`, which is no crate's place.",
+            "108: `may_also_depend_on` names `facts`, which is no crate's place.",
         ),
         (
             "depended_on_only_by = [\"engine.application.run\"]",
             "depended_on_only_by = [\"engine.aplication.run\"]",
-            "118: `depended_on_only_by` names `engine.aplication.run`, which is no crate's place.",
+            "128: `depended_on_only_by` names `engine.aplication.run`, which is no crate's place.",
         ),
         (
             "[tool.replay]\nmay_depend_on = [\"formats\"]",
             "[tool.replay]\nmay_depend_on = [\"formats.output\"]",
-            "143: `may_depend_on` names `formats.output`, which is no crate's place.",
+            "159: `may_depend_on` names `formats.output`, which is no crate's place.",
         ),
         (
             "no thread, no environment.\"\nmay_depend_on = []",
@@ -160,7 +161,27 @@ fn each_fault_of_a_crate_s_section_a_tool_s_list_and_an_exception_is_one_finding
         (
             "[\"engine.application.run\", \"faces\"]",
             "[\"engine.application.run\", \"faces.application\"]",
-            "122: `tests_of` of `engine.infrastructure.parse-ruff` names `faces.application`, which is no row, no context and no layer or crate of one.",
+            "133: `tests_of` of `engine.infrastructure.parse-ruff` names `faces.application`, which is no row, no context and no layer or crate of one.",
+        ),
+        (
+            "\n[crate.\"mechanisms.fold\"]\nsays = \"The values that a string may take, as closed formal machinery.\"\n",
+            "",
+            "133: `may_also_depend_on` names `mechanisms.fold`, and the map has no `[crate.\"mechanisms.fold\"]`, so nothing says what that crate holds.",
+        ),
+        (
+            "depended_on_only_by = [\"engine.application.run\"]",
+            "depended_on_only_by = [\"engine.application.walk\"]",
+            "128: `depended_on_only_by` names `engine.application.walk`, and the map has no `[crate.\"engine.application.walk\"]`, so nothing says what that crate holds.",
+        ),
+        (
+            "[\"engine.application.run\", \"faces\"]",
+            "[\"engine.application.walk\", \"faces\"]",
+            "133: `tests_of` names `engine.application.walk`, and the map has no `[crate.\"engine.application.walk\"]`, so nothing says what that crate holds.",
+        ),
+        (
+            "[tool.replay]\nmay_depend_on = [\"formats\"]",
+            "[tool.replay]\nmay_depend_on = [\"mechanisms.sum\"]",
+            "159: `may_depend_on` names `mechanisms.sum`, and the map has no `[crate.\"mechanisms.sum\"]`, so nothing says what that crate holds.",
         ),
     ];
     for (old, new, expected) in cases {
@@ -199,4 +220,34 @@ fn a_map_in_which_no_row_holds_the_contexts_says_so() {
         found.contains(&"10: 0 rows hold the contexts, and the contexts need one.".to_owned()),
         "{found:?}"
     );
+}
+
+/// A crate that a list names has a section of its own, and a row that is one crate is said by its row.
+///
+/// Scenario: two maps of a row that is one crate and a row that holds crates are read, each with one tool: in the first the tool may depend on a crate of the second row, which has no section; in the second, on the row that is one crate.
+///
+/// Expected behavior:
+/// - the first gives one finding, on the line of the tool's section, line 15, which names the list, the crate and the section that the map lacks, and whose fix gives the section to add;
+/// - the second reads with no fault: the row's own `says` is the crate's.
+#[test]
+fn a_crate_that_a_list_names_has_a_section_and_a_row_that_is_one_crate_needs_none() {
+    let map = |named: &str| {
+        format!(
+            "rows = [\"formats\", \"utils\"]\ncontexts = []\nlayers = []\n\n[row.formats]\nsays = \"The published language.\"\nholds = \"itself\"\nmay_depend_on = []\n\n[row.utils]\nsays = \"Plumbing.\"\nholds = \"crates\"\nmay_depend_on = []\n\n[tool.replay]\nmay_depend_on = [\"{named}\"]\n"
+        )
+    };
+    let found = |text: &str| -> Vec<String> {
+        read(text).map_or_else(
+            |found| found.iter().map(ToString::to_string).collect(),
+            |_| Vec::new(),
+        )
+    };
+
+    assert_eq!(
+        found(&map("utils.text")),
+        [
+            "[map] crates/map.toml:15: `may_depend_on` names `utils.text`, and the map has no `[crate.\"utils.text\"]`, so nothing says what that crate holds. — fix: Add `[crate.\"utils.text\"]` with `says = \"...\"`, one sentence of what the crate holds, or remove `utils.text` from `may_depend_on`."
+        ]
+    );
+    assert_eq!(found(&map("formats")), Vec::<String>::new());
 }

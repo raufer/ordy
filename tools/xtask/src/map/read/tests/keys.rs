@@ -23,7 +23,7 @@ fn text_that_is_not_toml_is_one_fault_at_its_line() {
 
 /// Each fault of one key or one section is one finding, at the line of that key or that section.
 ///
-/// Scenario: the tree's map is read once for each planted fault of a key or a section: an entry of no kind at the top, an unknown key, a `holds` of no kind, a missing `says`, a `says` that is no string, a missing `holds`, a missing `may_depend_on`, a list that is a string, a context's entry that names no layer, an exception with four parts and one with an empty part, a `depends_on` with another value, and a `depended_on` with another value.
+/// Scenario: the tree's map is read once for each planted fault of a key or a section: an entry of no kind at the top, an unknown key, a `holds` of no kind, a missing `says`, a `says` that is no string, a missing `holds`, a missing `may_depend_on`, a list that is a string, a context's entry that names no layer, an exception with four parts and one with an empty part, a `depends_on` with another value, a `depended_on` with another value, a crate's section with no `says`, and a crate's `says` that is no string.
 ///
 /// Expected behavior:
 /// - each reading gives exactly one finding, with the line and the message that the fault earns;
@@ -75,22 +75,32 @@ fn each_fault_of_a_key_or_a_section_is_one_finding_at_its_line() {
         (
             "[\"engine.application.run\", \"faces\"]",
             "[\"engine.application.run.tests\", \"faces\"]",
-            "127: `engine.application.run.tests` names no row, context, layer or crate.",
+            "139: `engine.application.run.tests` names no row, context, layer or crate.",
         ),
         (
             "[\"engine.application.run\", \"faces\"]",
             "[\"engine..run\", \"faces\"]",
-            "127: `engine..run` names no row, context, layer or crate.",
+            "139: `engine..run` names no row, context, layer or crate.",
         ),
         (
             "depends_on = \"nothing of the workspace\"",
             "depends_on = \"nothing\"",
-            "101: `depends_on` is not `nothing of the workspace`.",
+            "106: `depends_on` is not `nothing of the workspace`.",
         ),
         (
             "may_depend_on = []\ndepended_on = \"in tests alone\"",
             "may_depend_on = []\ndepended_on = \"in tests\"",
-            "141: `depended_on` is not `in tests alone`.",
+            "157: `depended_on` is not `in tests alone`.",
+        ),
+        (
+            "says = \"What one file says, as written: it sees no root and no other file.\"\n",
+            "",
+            "103: `engine.domain.facts` has no `says`.",
+        ),
+        (
+            "says = \"What one file says, as written: it sees no root and no other file.\"",
+            "says = 1",
+            "104: `says` is not a string.",
         ),
     ];
     for (old, new, expected) in cases {
@@ -141,5 +151,41 @@ fn a_missing_list_is_one_fault_and_no_other_is_reported() {
     assert_eq!(
         faults("contexts = [\"engine\", \"session\"]\n", ""),
         ["1: The map has no list `contexts`."]
+    );
+}
+
+/// A crate's section that states no `says` is one fault, and a section may hold `says` alone.
+///
+/// Scenario: two maps of one row that is one crate are read, each with a section for a crate of a second row, which holds crates: in the first that section states that the crate depends on nothing of the workspace, and no `says`; in the second it states `says` and no other key.
+///
+/// Expected behavior:
+/// - the first gives one finding, on the line of the section's name, line 15, that the crate's section has no `says`;
+/// - the second reads with no fault.
+#[test]
+fn a_crate_s_section_that_states_no_says_is_one_fault_and_one_may_hold_says_alone() {
+    let map = |keys: &str| {
+        format!(
+            "rows = [\"formats\", \"utils\"]\ncontexts = []\nlayers = []\n\n[row.formats]\nsays = \"The published language.\"\nholds = \"itself\"\nmay_depend_on = []\n\n[row.utils]\nsays = \"Plumbing.\"\nholds = \"crates\"\nmay_depend_on = []\n\n[crate.\"utils.text\"]\n{keys}\n"
+        )
+    };
+    let lines = |text: &str| -> Vec<String> {
+        read(text).map_or_else(
+            |found| {
+                found
+                    .into_iter()
+                    .map(|finding| format!("{}: {}", finding.line, finding.message))
+                    .collect()
+            },
+            |_| Vec::new(),
+        )
+    };
+
+    assert_eq!(
+        lines(&map("depends_on = \"nothing of the workspace\"")),
+        ["15: `utils.text` has no `says`."]
+    );
+    assert_eq!(
+        lines(&map("says = \"What a text holds.\"")),
+        Vec::<String>::new()
     );
 }

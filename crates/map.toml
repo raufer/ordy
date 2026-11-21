@@ -86,40 +86,52 @@ test_suffixes = ["-suite"]
 says = "The pure core: no file, no clock, no thread, no environment."
 may_depend_on = []
 
-# Crates held more strictly than their place, or with an exception. A section
+# The crates that the map names, each in a section of its own. A section
 # names one crate by its place: `<context>.<layer>.<crate>`, `<row>.<crate>`,
-# or `<row>` for a row that is one crate. A list names each crate the same
-# way. `may_also_depend_on` names crates beyond what the crate's layer gives
-# it; `depended_on_only_by`, the crates that alone may depend on it.
+# or `<row>` for a row that is one crate, whose row says what it holds. A
+# list names each crate the same way, and every crate that a list names has
+# its section. `says` is what the crate holds, in one sentence, and every
+# section states it. A section also holds a crate more strictly than its
+# place, or states an exception: `may_also_depend_on` names crates beyond
+# what the crate's layer gives it; `depended_on_only_by`, the crates that
+# alone may depend on it.
 
 # The one order of the domain: `facts`, then `graph`, then `measures`, then
 # `rules`, each on those before it; `impact` on `graph` and `facts` alone. So
 # `rules` and `impact` never depend on each other.
 
 [crate."engine.domain.facts"]
+says = "What one file says, as written: it sees no root and no other file."
 # No crate of the workspace, in its tests either (MAP-004).
 depends_on = "nothing of the workspace"
 
 [crate."engine.domain.graph"]
+says = "How code loads: files, module names and the edges between them, how a name resolves, and the sets and chains asked of the frozen graph."
 may_also_depend_on = ["engine.domain.facts"]
 
 [crate."engine.domain.measures"]
+says = "What structure costs: the measures that the graph alone gives."
 may_also_depend_on = ["engine.domain.graph", "engine.domain.facts"]
 
 [crate."engine.domain.rules"]
+says = "What may depend on what: an adopter's declarations judged on the graph, their breaches and verdicts, and what the base already owes."
 may_also_depend_on = ["engine.domain.measures", "engine.domain.graph", "engine.domain.facts"]
 
 [crate."engine.domain.impact"]
+says = "Which tests a change owes: a selection, its reasons, and the stages that may only widen it."
 may_also_depend_on = ["engine.domain.graph", "engine.domain.facts"]
 
 [crate."engine.application.run"]
+says = "A run: it builds the graph asked, applies the domain's decisions, and spells the answers in the published language."
 may_also_depend_on = ["engine.application.compat"]
 
 [crate."engine.application.compat"]
+says = "import-linter's contracts read into native rules, and its report spelled in its own form: the only crate that says contract."
 # `run` calls it, and a face reaches it through `run` alone (MAP-003).
 depended_on_only_by = ["engine.application.run"]
 
 [crate."engine.infrastructure.parse-ruff"]
+says = "The parser's one way in: a file's syntax read into facts."
 may_also_depend_on = ["mechanisms.fold"]
 # The one exception to MAP-007: the tests of these may depend on it, and
 # never a bench or an example. Each is a row, a context, a context's layer as
@@ -127,7 +139,11 @@ may_also_depend_on = ["mechanisms.fold"]
 tests_of = ["engine.application.run", "faces"]
 
 [crate."engine.infrastructure.recordings-files"]
+says = "Recordings of what tests read, read from files in their published form."
 may_also_depend_on = ["formats"]
+
+[crate."mechanisms.fold"]
+says = "The values that a string may take, as closed formal machinery."
 
 # The members outside the rows, in `tools/<name>`. `may_depend_on` names
 # crates, each by its place. Nothing depends on a tool, save one that states

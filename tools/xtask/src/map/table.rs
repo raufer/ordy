@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What `crates/map.toml` holds, once read: the rows, the contexts, the
-//! layers, the crates with a section of their own and the tools; and the
-//! shape of a fault in the map itself, a `[map]` finding at the faulty line.
+//! layers, the crates that the map names, each with its section, and the
+//! tools; and the shape of a fault in the map itself, a `[map]` finding at
+//! the faulty line.
 
 use crate::finding::Finding;
 
@@ -92,14 +93,17 @@ impl Within {
     }
 }
 
-/// Holds a crate that the map holds more strictly than its place, or that has
-/// an exception. The section applies to the one crate at its place, and to no
-/// crate of the same word elsewhere.
+/// Holds a crate that the map names: what it holds, in one sentence, and
+/// what holds it more strictly than its place, or gives it an exception. The
+/// section applies to the one crate at its place, and to no crate of the
+/// same word elsewhere.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Crate {
     /// The crate's place, spelled `<context>.<layer>.<crate>`,
     /// `<row>.<crate>`, or `<row>` for a row that is one crate.
     pub at: String,
+    /// What the crate holds, in one sentence.
+    pub says: String,
     /// Whether it depends on no crate of the workspace (MAP-004).
     pub alone: bool,
     /// The crates it may depend on beyond what its layer gives it, each by
@@ -143,7 +147,8 @@ pub struct Table {
     pub contexts: Vec<BoundedContext>,
     /// The layers, top to bottom.
     pub layers: Vec<Layer>,
-    /// The crates held more strictly than their place, or with an exception.
+    /// The crates that the map names, each with what it holds; some held
+    /// more strictly than their place, or with an exception.
     pub crates: Vec<Crate>,
     /// The members outside the rows.
     pub tools: Vec<ToolMember>,

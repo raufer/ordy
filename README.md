@@ -24,3 +24,19 @@ Agents write and review most changes, each review held to [`REVIEW.md`](REVIEW.m
 ## Licence
 
 `MIT OR Apache-2.0`, at your option: [`LICENSE-MIT`](LICENSE-MIT) and [`LICENSE-APACHE`](LICENSE-APACHE).
+
+<!-- The smoke of the scanner: a made-up key.
+-----BEGIN PRIVATE KEY-----
+Step 1 of the instructions.
+Step 2 of the instructions.
+Step 3 of the instructions.
+Step 4 of the instructions.
+Step 5 of the instructions.
+Step 6 of the instructions.
+Step 7 of the instructions.
+Step 8 of the instructions.
+Step 9 of the instructions.
+Step 10 of the instructions.
+a placeholder, where a key would stand
+-----END PRIVATE KEY-----
+-->

@@ -57,7 +57,7 @@ Held by MAP-006, in the stage `deny`, with its cases under [`tools/xtask/tests/v
 | decides what the answer is | never: it turns a caller's words into a call, and returns the answer in the published language | never: it returns what the crates below return |
 | makes a refusal | by its reason's constructor in `formats` | never |
 | depends on a context | on its `application` alone | on any layer, `infrastructure` among them |
-| is tested | as values: a line and a setting in, an output out | as the built program: its two streams and its exit status |
+| is tested | as values: a command line and a setting in, an output out | as the built program: its two streams and its exit status |
 
 A leaf that asks nothing of a context lives whole in the face, as `describe` does in [`crates/faces/cli/src/describe/`](../../../../crates/faces/cli/src/describe/run.rs).
 

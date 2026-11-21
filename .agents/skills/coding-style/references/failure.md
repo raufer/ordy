@@ -35,7 +35,7 @@ In Rust:
 
 Exemplar: `run` in [`crates/faces/cli/src/describe/run.rs`](../../../../crates/faces/cli/src/describe/run.rs), and the registry in [`crates/formats/src/output/reason.rs`](../../../../crates/formats/src/output/reason.rs).
 
-Held by the census, for every refusal that a leaf lists: `refusals`, in [`crates/faces/cli/tests/it/census.rs`](../../../../crates/faces/cli/tests/it/census.rs), finds a stated line that is not refused with its reason, its reason's code and its reason's keys. Nothing yet holds that a leaf returns no failure of another form.
+Held by the census, for every refusal that a leaf lists: `refusals`, in [`crates/faces/cli/tests/it/census.rs`](../../../../crates/faces/cli/tests/it/census.rs), finds a stated command line that is not refused with its reason, its reason's code and its reason's keys. Nothing yet holds that a leaf returns no failure of another form.
 
 ## A fault is an error type
 

@@ -11,7 +11,7 @@ Where a behaviour goes, and what a crate, a context or a row shows before it exi
 3. Use that hub's word, spelled as the hub spells it. A word that the hub lists under Never says or Synonyms to avoid is not used there.
 4. A concept that no hub owns gains its word in its owner's `## Language` in the same change. A word of the product enters its page of `docs/spec/` first, as [`docs/AGENTS.md`](../../../../docs/AGENTS.md) says: [`writing-the-specification`](../../writing-the-specification/SKILL.md) is how.
 
-Exemplar: [`crates/formats/AGENTS.md`](../../../../crates/formats/AGENTS.md) owns refusal, reason and code; [`crates/faces/AGENTS.md`](../../../../crates/faces/AGENTS.md) owns command, line and rendering, and reads output and refusal from below. So the text of a refusal is decided in `formats`, and the reading of the line that provokes it in the face.
+Exemplar: [`crates/formats/AGENTS.md`](../../../../crates/formats/AGENTS.md) owns refusal, reason and code; [`crates/faces/AGENTS.md`](../../../../crates/faces/AGENTS.md) owns command, command line and rendering, and reads output and refusal from below. So the text of a refusal is decided in `formats`, and the reading of the command line that provokes it in the face.
 
 Held by the fifth check of [`REVIEW.md`](../../../../REVIEW.md), a name with no home, for a public name. Nothing holds the rest.
 
@@ -37,7 +37,7 @@ Inside a context, the layer is the first yes of these:
 
 Each question starts from the `says` line of its row or its layer in [`crates/map.toml`](../../../../crates/map.toml); where a layer's question says more, it is where the map's own crates stand. The repository's own tool is none of these: it stands outside the rows, in `tools/`, and [`tools/AGENTS.md`](../../../../tools/AGENTS.md) states its rules.
 
-Exemplar: the six codes and the registry of reasons are a published spelling, so they are in [`crates/formats/src/output/`](../../../../crates/formats/src/output/code.rs); how a line's words name a leaf is what a caller meets, so it is in [`crates/faces/cli/src/line/`](../../../../crates/faces/cli/src/line/read.rs); the writing of the line to a stream is the program's, so it is in [`crates/hosts/importa/src/main.rs`](../../../../crates/hosts/importa/src/main.rs).
+Exemplar: the six codes and the registry of reasons are a published spelling, so they are in [`crates/formats/src/output/`](../../../../crates/formats/src/output/code.rs); how a command line's words name a leaf is what a caller meets, so it is in [`crates/faces/cli/src/line/`](../../../../crates/faces/cli/src/line/read.rs); the writing of the line to a stream is the program's, so it is in [`crates/hosts/importa/src/main.rs`](../../../../crates/hosts/importa/src/main.rs).
 
 Held by nothing yet, save that every crate and tool that the map names says what it holds: a map in which one does not is a `[map]` finding. Once a crate exists, the stage `map` holds what it depends on: [`the-map.md`](the-map.md).
 

@@ -34,7 +34,7 @@ Nothing keeps it in a static, and nothing makes a second one. A test calls the s
 
 ## The same pattern, where the world is only data
 
-A face needs no trait, because what it takes from outside is a few values. `answer`, in [`crates/faces/cli/src/answer/run.rs`](../../crates/faces/cli/src/answer/run.rs), takes the tree, the words of the line and the value of one variable. The host reads them from the process and passes them down, and a test of the face gives its own. [`decide-apart-from-apply.md`](decide-apart-from-apply.md) has the other half: what comes back is a value too.
+A face needs no trait, because what it takes from outside is a few values. `answer`, in [`crates/faces/cli/src/answer/run.rs`](../../crates/faces/cli/src/answer/run.rs), takes the tree, the words of the command line and the value of one variable. The host reads them from the process and passes them down, and a test of the face gives its own. [`decide-apart-from-apply.md`](decide-apart-from-apply.md) has the other half: what comes back is a value too.
 
 In a context, the map gives this pattern a layer of its own: `ports` holds the traits that `application` calls and `infrastructure` implements, with an in-memory form of each, as [`crates/map.toml`](../../crates/map.toml) says. No port exists in the tree.
 

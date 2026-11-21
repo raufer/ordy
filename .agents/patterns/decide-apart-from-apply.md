@@ -31,7 +31,7 @@ The same split holds for the generated files. `cargo xtask gen --check` decides,
 | Step | Where | What comes back |
 |---|---|---|
 | run the leaf | a leaf's `run`, such as [`crates/faces/cli/src/describe/run.rs`](../../crates/faces/cli/src/describe/run.rs) | a `Ran`: the outcome, and the next actions |
-| answer the line | `answer`, in [`crates/faces/cli/src/answer/run.rs`](../../crates/faces/cli/src/answer/run.rs) | an `Answered`: the output, and the form that the caller asked for |
+| answer the command line | `answer`, in [`crates/faces/cli/src/answer/run.rs`](../../crates/faces/cli/src/answer/run.rs) | an `Answered`: the output, and the form that the caller asked for |
 | what to write, where, and the status | `Answered::text`, `Answered::stream`, `Answered::exit` | a text, a `Stream`, a number |
 | write it, and end the process | `main`, in [`crates/hosts/importa/src/main.rs`](../../crates/hosts/importa/src/main.rs) | the status |
 

@@ -175,7 +175,8 @@ fn a_base_that_holds_no_table_held_no_surface() {
 /// Scenario: by hand, a change against `main` removes `a/one.json`, adds
 /// `a/one.schema.json`, and alters the table: at the base the row
 /// `output.v1` named the first file, and in the tree it names the second.
-/// The change brings no file under `changes/`.
+/// The change brings no file under `changes/`; a commit of the branch
+/// answers for the root hub, which the removed file would else owe.
 ///
 /// Expected behavior:
 /// - the run exits with findings;
@@ -202,6 +203,13 @@ fn a_surface_s_file_renamed_with_its_row_pointed_at_the_new_name_owes_a_file_for
             exits(
                 0,
                 "[[surface]]\nname = \"output.v1\"\ntier = \"stable\"\nfiles = [\"a/one.json\"]\n",
+            ),
+        )
+        .answering(
+            "trailers:key=Guides-Ack",
+            exits(
+                0,
+                "Guides-Ack: AGENTS.md, no rule of the hub names the file\n",
             ),
         );
 

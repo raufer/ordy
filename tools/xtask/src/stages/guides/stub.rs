@@ -3,7 +3,7 @@
 //! is given, and refuses the reads and the writes it is told to refuse. It
 //! may hold symbolic links, and may read a file whatever the case of the
 //! name it is asked for, as some file systems do, while it lists each name
-//! as it is.
+//! as it is. It starts no program, save git where it is given git's answers.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -25,6 +25,9 @@ pub(crate) struct Stub {
     pub(crate) links: Vec<&'static str>,
     /// Whether a file is read whatever the case of the name asked for.
     pub(crate) folds_case: bool,
+    /// What git prints, with exit 0, for a command line that holds the key:
+    /// the first key that the line holds wins.
+    pub(crate) git: Vec<(&'static str, &'static str)>,
 }
 
 /// The context of a tree at `/r` whose one crate is the tool.
@@ -51,8 +54,17 @@ pub(crate) fn context_with(folders: &[&str]) -> Context {
 }
 
 impl System for Stub {
-    fn run(&self, _invocation: &Invocation) -> Result<Output, RunError> {
-        Err(RunError::NotFound)
+    fn run(&self, invocation: &Invocation) -> Result<Output, RunError> {
+        let line = invocation.shown();
+        self.git
+            .iter()
+            .find(|(key, _)| line.contains(key))
+            .map(|(_, printed)| Output {
+                code: Some(0),
+                stdout: (*printed).to_owned(),
+                stderr: String::new(),
+            })
+            .ok_or(RunError::NotFound)
     }
 
     fn read(&self, path: &Path) -> Result<String, String> {

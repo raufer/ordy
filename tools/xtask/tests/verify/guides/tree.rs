@@ -280,7 +280,7 @@ fn a_lint_id_resolves_in_the_tool_s_table_and_nowhere_else() {
 
     let unheld = |id: &str| {
         format!(
-            "[GUIDE-001] tools/AGENTS.md:11: `{id}` names no lint: the table of the lints that the tool holds, `tools/xtask/src/stages/guides/lints.rs`, has no such id. — fix: Name the lint that holds the rule, or remove the id and keep the rule."
+            "[GUIDE-001] tools/AGENTS.md:11: `{id}` names no lint: the table of the lints that the tool holds, `tools/xtask/src/lints.rs`, has no such id. — fix: Name the lint that holds the rule, or remove the id and keep the rule."
         )
     };
     assert_eq!(

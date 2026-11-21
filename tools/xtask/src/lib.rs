@@ -28,7 +28,8 @@
 //! exits and with a reply in the harness's own form: [`hook`].
 //! What the workflow asks of the tool, the plan of a run, the tests that the
 //! runner lists at the base and in the change, and the verdict of its one
-//! required job, is [`ci`].
+//! required job, is [`ci`]. Every lint has a row of the one table, [`lints`],
+//! which `cargo xtask explain` prints.
 //!
 //! `cargo xtask semantic` is no stage of `verify`: it asks a model, and its
 //! contract, which adds exit `3` for a far side that does not answer, is
@@ -47,6 +48,7 @@ pub mod r#gen;
 pub mod hook;
 pub mod junit;
 pub mod known;
+pub mod lints;
 pub mod map;
 pub mod render;
 pub mod rewrite;
@@ -84,6 +86,9 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
             Ok(printed) => print(&printed, out, err),
             Err(outcome) => finish(&outcome, Format::Text, out, err),
         };
+    }
+    if let Command::Explain { id } = &command {
+        return explain(id, out, err);
     }
     let mut context = match Context::load(system) {
         Ok(context) => context,
@@ -127,6 +132,19 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
             Ok(printed) => print(&printed, out, err),
             Err(outcome) => finish(&outcome, Format::Text, out, err),
         },
+        Command::Explain { id } => explain(&id, out, err),
+    }
+}
+
+/// Prints the row of the lint `id`, or refuses an id that the table does
+/// not hold: `explain` reads nothing of the repository.
+fn explain(id: &str, out: &mut dyn Write, err: &mut dyn Write) -> Exit {
+    match lints::explain::lines(id) {
+        Ok(lines) => match lines.iter().try_for_each(|line| writeln!(out, "{line}")) {
+            Ok(()) => Exit::Clean,
+            Err(_) => Exit::ToolFailed,
+        },
+        Err(refused) => finish(&Outcome::failed(refused), Format::Text, out, err),
     }
 }
 

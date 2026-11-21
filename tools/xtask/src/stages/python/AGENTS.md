@@ -15,5 +15,4 @@ The Python member, `python/`: the five stages that judge it, and what they share
 
 ```sh
 cargo nextest run -p xtask -E 'test(/python/)'  # the stages' tests and the recorded cases
-cargo xtask verify --all  # every stage, the member's whole suite among them
 ```

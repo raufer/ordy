@@ -20,14 +20,14 @@ A member outside the workspace: no file of a copy is importa's code, and none is
 
 Owns:
 
-- **pin**: the repository, the tag and the commit that a copy is taken at, as its `PIN.toml` states them.
 - **copy**: one project's tests as the commit of its pin holds them, in a folder of their own.
 - **moved**: said of a copy whose pin states another `commit` than the base's, or for which the base holds no pin.
-- **ledger**: `ledger.toml`, which holds one row for each test function of the copies.
-- **row**: one upstream test function, with its state.
+- **ledger**: `ledger.toml`, which holds one row for each test function of the copies, with its state.
 - **covered**: the state of a row that names the test of importa which holds what the upstream test holds.
 - **does not apply**: the state of a row whose upstream test holds nothing that importa does, with the reason.
 - **not yet covered**: the state of a row for which neither is yet so.
+
+Reads from [`../tools/xtask/AGENTS.md`](../tools/xtask/AGENTS.md): pin, written here "the pin of a copy": the repository, the tag and the commit that a copy is taken at, as its `PIN.toml` states them.
 
 Never says: vendored, for a copy; skipped or ignored, for a row that does not apply.
 

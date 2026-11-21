@@ -96,25 +96,25 @@ The reasons:
 
 | Reason | Code | Given when | Keys of `details` |
 |---|---|---|---|
-| `unknown_command` | `usage` | the first words of the line spell no path of the tree | `command` |
-| `unknown_option` | `usage` | a word of the line that begins with `-`, and is longer than that one character, is not an option that the command takes | `option` |
+| `unknown_command` | `usage` | the first words of the command line spell no path of the tree | `command` |
+| `unknown_option` | `usage` | a word of the command line that begins with `-`, and is longer than that one character, is not an option that the command takes | `option` |
 | `unknown_name` | `not_found` | `describe` is asked about a path that no leaf has | `name` |
 | `invalid_setting` | `usage` | the variable `IMPORTA_OUTPUT` holds a value that is neither `json` nor `human` | `setting`, `value`, `expected` |
 
-How a line's words are read, which decides the reason:
+How a command line's words are read, which decides the reason:
 
-1. A word that begins with `-` and is longer than that one character is an option. Every command takes `--human`, `--help` and `--version`, anywhere on the line. Every other word is positional, and an empty word is ignored.
+1. A word that begins with `-` and is longer than that one character is an option. Every command takes `--human`, `--help` and `--version`, anywhere on the command line. Every other word is positional, and an empty word is ignored.
 2. The longest path of the tree that the first positional words spell names the leaf, and the words after it are the leaf's own. With no positional word the leaf is `describe`.
-3. A line is refused for the first of these that holds: `unknown_command`, then `unknown_option`, then `invalid_setting`, then the leaf's own refusals.
+3. A command line is refused for the first of these that holds: `unknown_command`, then `unknown_option`, then `invalid_setting`, then the leaf's own refusals.
 4. `details.command` of `unknown_command` holds the first positional words, as many as the longest path of the tree has: one, in this tree.
-5. A line that gives `--version`, and that none of the first three of 5.3 refuses, runs no leaf and returns the program's version: its `command` is `importa`, its `args` are `{}`, and its `result` is one object whose `version` holds the version as text, such as `0.1.0`. The version is the one that the program's own manifest states. `--version` is read before `--help`, and the one next action lists the tree.
+5. A command line that gives `--version`, and that none of the first three of 5.3 refuses, runs no leaf and returns the program's version: the line's `command` is `importa`, its `args` are `{}`, and its `result` is one object whose `version` holds the version as text, such as `0.1.0`. The version is the one that the program's own manifest states. `--version` is read before `--help`, and the one next action lists the tree.
 
 The next actions of each refusal:
 
 | Reason | Next actions |
 |---|---|
 | `unknown_command`, `unknown_name` | the description of each of the nearest leaves, at most three, the nearest first; then the list of every leaf |
-| `unknown_option` | the description of the leaf that the line named; then the list of every leaf |
+| `unknown_option` | the description of the leaf that the command line named; then the list of every leaf |
 | `invalid_setting` | none: the mend is in the caller's environment, and `fix` says it |
 
 The nearest leaf is the one whose path is the fewest single-character insertions, removals and replacements from what was asked; leaves equally near keep the order of the tree.
@@ -141,14 +141,14 @@ A leaf, under `leaf`:
 | `result` | object | The JSON Schema of the leaf's `result`. |
 | `examples` | list of text | Commands that run as they are written. |
 | `effect` | text | What the leaf does to what it works on: `read`, `write` or `destructive`. |
-| `errors` | list | The refusals that a line to this leaf can meet, each with its `reason`, its `code`, its `exit_class` and its `fix`. |
+| `errors` | list | The refusals that a command line to this leaf can meet, each with its `reason`, its `code`, its `exit_class` and its `fix`. |
 
 1. The tree of this version holds one leaf, `describe`, whose effect is `read`.
-2. `<path> --help` returns what `importa describe <path>` returns, and `importa --help` what `importa describe` returns: the line says `"command":"importa describe"` in each case, and the leaf that the line named does not run.
+2. `<path> --help` returns what `importa describe <path>` returns, and `importa --help` what `importa describe` returns: the line says `"command":"importa describe"` in each case, and the leaf that the command line named does not run.
 3. The bare program, `importa`, returns what `importa describe` returns.
 4. The result of `describe` is valid against `crates/formats/schemas/description.v1.json`, which is also the `result` that its own description declares. The whole line is valid against `crates/formats/schemas/output.v1.json`.
 5. After the tree, the next actions describe each leaf. After a leaf, the next action lists the tree.
-6. Every reason that a leaf lists in `errors` is one that a line to that leaf provokes, and a leaf lists every reason that such a line can meet.
+6. Every reason that a leaf lists in `errors` is one that a command line to that leaf provokes, and a leaf lists every reason that such a command line can meet.
 
 ## 7. The rendering for a person
 
@@ -194,9 +194,9 @@ A leaf, under `leaf`:
 | section 4's table, 4.1, the codes and the reasons of section 5 with their keys | `crates/formats/src/output/tests/registry.rs` |
 | the exit `1` of a write that the system refuses, and the two streams that are not detected (section 4) | `crates/hosts/importa/tests/it/process.rs` |
 | that the registry's file is what the code states (section 5) | `crates/formats/src/output/tests/schema.rs` |
-| the program's version (5.5) | `crates/faces/cli/src/answer/tests.rs`, for the line; `crates/faces/cli/src/line/tests.rs`, for the option anywhere on the line; `crates/hosts/importa/tests/it/process.rs`, for the version that the program's manifest states |
-| when each reason is given, and how a line's words are read (5.1, 5.2, 5.4) | `crates/faces/cli/src/line/tests.rs`; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs` |
-| the order of the refusals (5.3) | `crates/faces/cli/src/line/tests.rs`, for the path before the option; `crates/faces/cli/src/answer/tests.rs`, for the line before the setting and the setting before the leaf |
+| the program's version (5.5) | `crates/faces/cli/src/answer/tests.rs`, for the line; `crates/faces/cli/src/line/tests.rs`, for the option anywhere on the command line; `crates/hosts/importa/tests/it/process.rs`, for the version that the program's manifest states |
+| when each reason is given, and how a command line's words are read (5.1, 5.2, 5.4) | `crates/faces/cli/src/line/tests.rs`; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs` |
+| the order of the refusals (5.3) | `crates/faces/cli/src/line/tests.rs`, for the path before the option; `crates/faces/cli/src/answer/tests.rs`, for the command line before the setting and the setting before the leaf |
 | the next actions of each refusal (section 5) | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs` and `crates/faces/cli/src/answer/tests.rs` |
 | the nearest leaf (section 5) | `crates/faces/cli/src/tree/tests.rs` |
 | section 6's tables | `crates/formats/src/output/tests/schema.rs` and `crates/faces/cli/src/describe/tests.rs` |

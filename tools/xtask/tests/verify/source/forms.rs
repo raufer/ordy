@@ -1,28 +1,32 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `UNSAFE-001` and `LINTS-002` over the three samples of
-//! `cases/source/forms.txt`, a Rust file, a Python file and a stub: what
-//! the real ast-grep printed for them, with the stage's rules, is read here
-//! and held to what each lint says.
+//! `UNSAFE-001`, `LINTS-002` and the stage's own judgment of where code
+//! enters a crate, over the four samples of `cases/source/forms.txt`, a
+//! Rust file, a Python file, a stub and a script: what the real ast-grep
+//! printed for them, with the stage's rules, is read here and held to what
+//! each judgment says.
 
 use std::collections::BTreeMap;
 
 use xtask::finding::Finding;
 use xtask::stages::source::scenario::Language;
 use xtask::stages::source::{suppression, unsafe_code};
-use xtask::syntax::found::read;
+use xtask::syntax::found::{Match, read};
 
 const WORD: &str =
     "The file spells `unsafe` here, and no file of a crate or a tool of this workspace may.";
 const LOWERED: &str = "The attribute lowers `unsafe_code`, the compiler's lint by which the workspace refuses `unsafe`.";
-const INNER: &str = "An inner `allow` silences its lints for a whole module or crate, and does not fail once nothing fires.";
-const CONDITIONED: &str = "The `cfg_attr` gives an `allow`, or an `expect` that names no reason, which Clippy judges only in a build that meets the condition.";
+const DOC_TEST: &str = "A doc test spells `unsafe` here: rustdoc compiles and runs this block, and the workspace's denial of `unsafe_code` does not reach it.";
+const ALLOWED: &str = "The `allow` silences its lints, and does not fail once nothing fires.";
+const BARE: &str = "The `expect` names no reason: a reason is a string with a word in it.";
+const CONDITIONED: &str = "The `cfg_attr` gives an `allow`, or an `expect` that names no reason.";
+const HIDDEN: &str = "The condition names `clippy`, so Clippy is never shown what stands under it: a suppression by another road.";
 const SKIPPED: &str = "The attribute tells rustfmt to pass over what it stands on, and no comment on its line says why.";
 const UNSAID: &str =
     "The comment silences a tool of the member, and no comment on the line above it says why.";
+const SPELT: &str = "The comment silences pyright in the spelling `# type: ignore`, and the member's one form for pyright is `# pyright: ignore[<rule>]`.";
 
-/// The findings of both lints for one sample, as `(lint, line, message)`,
-/// in the order of the lines.
-fn found(sample: &str, language: Language) -> Vec<(String, u32, String)> {
+/// The matches of one sample, and its text.
+fn sample(name: &str) -> (Vec<Match>, &'static str) {
     let case = include_str!("../cases/source/forms.txt");
     let (samples, scan) = case.split_once("=== $ ast-grep scan").unwrap_or_default();
     let sources: BTreeMap<&str, &str> = samples
@@ -31,14 +35,32 @@ fn found(sample: &str, language: Language) -> Vec<(String, u32, String)> {
         .filter_map(|section| section.split_once('\n'))
         .collect();
     let (_, printed) = scan.split_once('\n').unwrap_or_default();
-    let matches = read(printed).remove(sample).unwrap_or_default();
-    let source = sources.get(sample).copied().unwrap_or_default();
-    let mut findings: Vec<Finding> = unsafe_code::findings(sample, &matches);
-    findings.extend(suppression::findings(sample, &matches, source, language));
+    (
+        read(printed).remove(name).unwrap_or_default(),
+        sources.get(name).copied().unwrap_or_default(),
+    )
+}
+
+/// The findings of both lints for one sample, as `(lint, line, message)`,
+/// in the order of the lines.
+fn found(name: &str, language: Language) -> Vec<(String, u32, String)> {
+    let (matches, source) = sample(name);
+    let mut findings: Vec<Finding> = suppression::findings(name, &matches, source, language);
+    if language == Language::Rust {
+        findings.extend(unsafe_code::findings(name, &matches));
+    }
     findings.sort_by(|left, right| (left.line, &left.lint).cmp(&(right.line, &right.lint)));
     findings
         .into_iter()
         .map(|finding| (finding.lint, finding.line, finding.message))
+        .collect()
+}
+
+/// The findings of `found` whose line is from `first` to `last`.
+fn between(found: Vec<(String, u32, String)>, first: u32, last: u32) -> Vec<(String, u32, String)> {
+    found
+        .into_iter()
+        .filter(|(_, line, _)| (first..=last).contains(line))
         .collect()
 }
 
@@ -47,40 +69,39 @@ fn at(id: &str, line: u32, message: &str) -> (String, u32, String) {
 }
 
 /// Each place where a Rust file spells `unsafe` or lowers its refusal, and
-/// each suppression in a form that Clippy does not refuse, is one finding
-/// at its line.
+/// each suppression in another form than an `expect` with its reason, is
+/// one finding at its line.
 ///
-/// Scenario: ast-grep's matches over `forms.rs`: an inner `allow` with a
-/// reason and an inner `cfg_attr` that gives `allow`; `unsafe` as a block,
-/// a function, an `impl`, a trait, an `extern` block with the word and one
-/// without, a function's type, an attribute, and a token of a macro's
-/// arguments; the word in a string, a comment, a name and a string given to
-/// a macro; `expect`, a nested `cfg_attr` that gives `allow`, and `warn`,
-/// each of `unsafe_code`; `deny` of it, and an `expect` of another lint
-/// whose name holds the word; an inner `allow` in a `mod`; a `cfg_attr`
-/// that gives `expect` with no reason, one with its reason, and one whose
-/// condition holds the word `allow`; an outer `allow` and an `expect` with
-/// no reason and no condition; and `rustfmt::skip` alone, with a comment
-/// after it, under a `cfg_attr`, and with an empty comment.
+/// Scenario: ast-grep's matches over the first ninety lines of `forms.rs`:
+/// an inner `allow` with a reason and an inner `cfg_attr` that gives
+/// `allow`; `unsafe` as a block, a function, an `impl`, a trait, an
+/// `extern` block with the word and one without, a function's type, an
+/// attribute, and a token of a macro's arguments; the word in a string, a
+/// comment, a name and a string given to a macro; `expect` with its
+/// reason, a nested `cfg_attr` that gives `allow`, and `warn`, each of
+/// `unsafe_code`; `deny` of it, and an `expect` of another lint whose name
+/// holds the word; an inner `allow` in a `mod`; a `cfg_attr` that gives
+/// `expect` with no reason, one with its reason, and one whose condition
+/// holds the word `allow` in a string; an outer `allow` and an `expect`
+/// with no reason; and `rustfmt::skip` alone, with a comment after it,
+/// under a `cfg_attr`, and with an empty comment.
 ///
 /// Expected behavior:
 /// - nine `UNSAFE-001` findings for the word, at lines 9 to 34, and three
 ///   for the attributes that lower the lint, at lines 46, 49 and 52;
-/// - eight `LINTS-002` findings: the two inner `allow`s, the three
-///   `cfg_attr`s that give `allow` or a bare `expect`, the one at line 49
-///   being a finding of both lints, and the three `rustfmt::skip` with no
-///   words beside them;
-/// - the string, the comment, the names, `deny`, the other lint, the
-///   `expect` with its reason under a condition, the condition that holds
-///   the word, and the skip with its reason are no finding;
-/// - the outer `allow` and the bare `expect` with no condition are no
-///   finding here: they are Clippy's.
+/// - ten `LINTS-002` findings: the two inner `allow`s and the outer one;
+///   the three `cfg_attr`s that give `allow` or a bare `expect`, the one
+///   at line 49 being a finding of both lints; the `expect` with no
+///   reason; and the three `rustfmt::skip` with no word beside them;
+/// - the string, the comment, the names, `deny`, the other lint, each
+///   `expect` with its reason, the condition that holds the word, `warn`
+///   as a suppression, and the skip with its reason are no finding.
 #[test]
-fn each_place_of_unsafe_and_each_suppression_that_clippy_does_not_refuse_is_one_finding() {
+fn each_place_of_unsafe_and_each_suppression_in_another_form_is_one_finding() {
     assert_eq!(
-        found("forms.rs", Language::Rust),
+        between(found("forms.rs", Language::Rust), 1, 90),
         [
-            at("LINTS-002", 5, INNER),
+            at("LINTS-002", 5, ALLOWED),
             at("LINTS-002", 6, CONDITIONED),
             at("UNSAFE-001", 9, WORD),
             at("UNSAFE-001", 12, WORD),
@@ -95,8 +116,10 @@ fn each_place_of_unsafe_and_each_suppression_that_clippy_does_not_refuse_is_one_
             at("LINTS-002", 49, CONDITIONED),
             at("UNSAFE-001", 49, LOWERED),
             at("UNSAFE-001", 52, LOWERED),
-            at("LINTS-002", 62, INNER),
+            at("LINTS-002", 62, ALLOWED),
             at("LINTS-002", 65, CONDITIONED),
+            at("LINTS-002", 74, ALLOWED),
+            at("LINTS-002", 77, BARE),
             at("LINTS-002", 80, SKIPPED),
             at("LINTS-002", 86, SKIPPED),
             at("LINTS-002", 89, SKIPPED),
@@ -104,35 +127,105 @@ fn each_place_of_unsafe_and_each_suppression_that_clippy_does_not_refuse_is_one_
     );
 }
 
-/// A directive of Python that silences a tool with no comment on the line
-/// above it is one finding at its line.
+/// A raw name is the name, a reason is a string with a word in it, a
+/// condition that names `clippy` is a suppression, and the keyword is found
+/// past a comment.
 ///
-/// Scenario: ast-grep's matches over `forms.py`: `noqa` and `pyright:
-/// ignore` with their codes after a blank line and after a line of code;
-/// each again under a comment that says why; `type: ignore` with its code
-/// after a blank line; `fmt: off` after a blank line and `fmt: skip` under
-/// a comment; the word `noqa` in a string and in a comment with no mark
-/// before it; and `NOQA` in capitals, a blank line below a comment.
+/// Scenario: ast-grep's matches over lines 91 to 134 of `forms.rs`: an
+/// inner `r#allow`; `r#expect` of `r#unsafe_code` with its reason; a
+/// `cfg_attr` that gives `r#allow`; an `expect` whose reason is the empty
+/// string, and one under a `cfg_attr` whose reason is three spaces; an
+/// `expect` whose reason is a raw string; a `cfg_attr` whose condition is
+/// named `allow`; `cfg(not(clippy))`, a `cfg_attr` whose condition is
+/// `clippy`, and a call of `cfg!(clippy)`; a `cfg_attr` that gives an
+/// `expect` of a lint of Clippy's, with its reason; `rustfmt::skip` with a
+/// block comment after it, and with a comment of dashes; and a trait whose
+/// `unsafe` stands after a comment.
 ///
 /// Expected behavior:
-/// - five `LINTS-002` findings in the file's first 33 lines, at lines 4,
-///   5, 13, 15 and 31: a blank line or a line of code above is no reason,
-///   and neither is a comment two lines above;
+/// - `LINTS-002` at the raw `allow`, at the `cfg_attr` that gives one, at
+///   both reasons of no word, at the three conditions that name `clippy`,
+///   and at both skips: a block comment and a comment of no word are no
+///   reason;
+/// - `UNSAFE-001` at the raw `expect` of the raw lint, as lowered, and at
+///   the trait, for the word;
+/// - the raw string's reason, the condition named `allow` and the lint of
+///   Clippy's are no finding.
+#[test]
+fn a_raw_name_a_reason_of_no_word_and_a_condition_that_names_clippy_are_found() {
+    assert_eq!(
+        between(found("forms.rs", Language::Rust), 91, 134),
+        [
+            at("LINTS-002", 93, ALLOWED),
+            at("UNSAFE-001", 96, LOWERED),
+            at("LINTS-002", 99, CONDITIONED),
+            at("LINTS-002", 102, BARE),
+            at("LINTS-002", 105, CONDITIONED),
+            at("LINTS-002", 114, HIDDEN),
+            at("LINTS-002", 117, HIDDEN),
+            at("LINTS-002", 121, HIDDEN),
+            at("LINTS-002", 127, SKIPPED),
+            at("LINTS-002", 130, SKIPPED),
+            at("UNSAFE-001", 133, WORD),
+        ]
+    );
+}
+
+/// The word in a doc test is a finding, and in a block that rustdoc does
+/// not compile it is none.
+///
+/// Scenario: ast-grep's matches over the doc at lines 135 to 154 of
+/// `forms.rs`: a fence that states no language and holds the word; a
+/// fence that states `text` and holds it; a fence that states
+/// `rust,no_run`, whose hidden line holds the word and whose second line
+/// holds the raw name `r#unsafe`; a fence that states `ignore` and holds
+/// it; and an indented block that holds it.
+///
+/// Expected behavior:
+/// - three `UNSAFE-001` findings, at lines 138, 146 and 154: the fence of
+///   no language, the hidden line of the fence that rustdoc compiles and
+///   does not run, and the indented block;
+/// - the `text` fence, the `ignore` fence and the raw name are no finding.
+#[test]
+fn the_word_in_a_doc_test_is_a_finding_and_in_a_block_that_rustdoc_does_not_compile_is_none() {
+    assert_eq!(
+        between(found("forms.rs", Language::Rust), 135, 156),
+        [
+            at("UNSAFE-001", 138, DOC_TEST),
+            at("UNSAFE-001", 146, DOC_TEST),
+            at("UNSAFE-001", 154, DOC_TEST),
+        ]
+    );
+}
+
+/// A directive of Python that silences a tool with no comment on the line
+/// above it is one finding at its line, and `type: ignore` is a finding of
+/// its spelling.
+///
+/// Scenario: ast-grep's matches over the first 33 lines of `forms.py`:
+/// `noqa` and `pyright: ignore` with their codes after a blank line and
+/// after a line of code; each again under a comment that says why; `type:
+/// ignore` with its code after a blank line; `fmt: off` after a blank line
+/// and `fmt: skip` under a comment; the word `noqa` in a string and in a
+/// comment with no mark before it; and `NOQA` in capitals, a blank line
+/// below a comment.
+///
+/// Expected behavior:
+/// - four `LINTS-002` findings of a directive with no reason, at lines 4,
+///   5, 15 and 31: a blank line or a line of code above is no reason, and
+///   neither is a comment two lines above;
+/// - one of the spelling, at line 13: `type: ignore` is not the member's
+///   form for pyright;
 /// - the three directives under a comment are no finding, nor the string,
 ///   nor the comment that only speaks of the word.
 #[test]
 fn a_python_directive_with_no_comment_on_the_line_above_is_one_finding() {
-    let first: Vec<(String, u32, String)> = found("forms.py", Language::Python)
-        .into_iter()
-        .filter(|(_, line, _)| *line <= 33)
-        .collect();
-
     assert_eq!(
-        first,
+        between(found("forms.py", Language::Python), 1, 33),
         [
             at("LINTS-002", 4, UNSAID),
             at("LINTS-002", 5, UNSAID),
-            at("LINTS-002", 13, UNSAID),
+            at("LINTS-002", 13, SPELT),
             at("LINTS-002", 15, UNSAID),
             at("LINTS-002", 31, UNSAID),
         ]
@@ -143,7 +236,7 @@ fn a_python_directive_with_no_comment_on_the_line_above_is_one_finding() {
 /// their own share the comment above the first, and a comment that turns a
 /// tool on again is none.
 ///
-/// Scenario: ast-grep's matches over the lines of `forms.py` from 34 on:
+/// Scenario: ast-grep's matches over lines 34 to 59 of `forms.py`:
 /// `flake8: noqa` and, on the line under it, `isort: off`, with a blank
 /// line above the two; `isort: on`; `isort: off` and, under it, `fmt: off`,
 /// with a comment above the two; `fmt: on` and `isort: on`; `pyright:
@@ -163,13 +256,8 @@ fn a_python_directive_with_no_comment_on_the_line_above_is_one_finding() {
 ///   directive of this lint.
 #[test]
 fn each_directive_of_the_member_s_tools_is_read_and_stacked_ones_share_a_comment() {
-    let rest: Vec<(String, u32, String)> = found("forms.py", Language::Python)
-        .into_iter()
-        .filter(|(_, line, _)| *line > 33)
-        .collect();
-
     assert_eq!(
-        rest,
+        between(found("forms.py", Language::Python), 34, 59),
         [
             at("LINTS-002", 35, UNSAID),
             at("LINTS-002", 36, UNSAID),
@@ -183,19 +271,55 @@ fn each_directive_of_the_member_s_tools_is_read_and_stacked_ones_share_a_comment
     );
 }
 
-/// A stub is read as Python, and the file's licence line is no reason.
+/// Every setting of a pyright comment is read, and a line that says no why
+/// is no reason: an encoding line, a comment addressed to a tool, and a
+/// comment of no word.
 ///
-/// Scenario: ast-grep's matches over `stub.pyi`: `ruff: noqa` with its code
-/// on the line under the file's licence line, and `type: ignore` with its
-/// code on a line under a comment that says why.
+/// Scenario: ast-grep's matches over lines 60 to 76 of `forms.py`: a
+/// pyright comment that sets `strict` and then a rule to `false`, after a
+/// blank line; `noqa` with its code under a line that states an encoding,
+/// under `fmt: on`, under `pragma: no cover`, and under a comment of
+/// dashes; and `type: ignore` with its code under a comment that says why.
 ///
 /// Expected behavior:
-/// - one `LINTS-002` finding, at line 2: the licence line says no why;
-/// - the directive under its comment is no finding.
+/// - five `LINTS-002` findings of a directive with no reason, at lines 61,
+///   64, 67, 70 and 73;
+/// - one of the spelling, at line 76, whatever stands above it.
+#[test]
+fn every_setting_of_a_pyright_comment_is_read_and_a_line_that_says_no_why_is_no_reason() {
+    assert_eq!(
+        between(found("forms.py", Language::Python), 60, 76),
+        [
+            at("LINTS-002", 61, UNSAID),
+            at("LINTS-002", 64, UNSAID),
+            at("LINTS-002", 67, UNSAID),
+            at("LINTS-002", 70, UNSAID),
+            at("LINTS-002", 73, UNSAID),
+            at("LINTS-002", 76, SPELT),
+        ]
+    );
+}
+
+/// A stub is read as Python, and neither the file's licence line nor a
+/// line that opens with `#!` is a reason.
+///
+/// Scenario: ast-grep's matches over `stub.pyi`: `ruff: noqa` with its code
+/// on the line under the file's licence line, and `pyright: ignore` with
+/// its rule on a line under a comment that says why; and over
+/// `shebang.py`: `ruff: noqa` with its code on the line under `#!`.
+///
+/// Expected behavior:
+/// - one `LINTS-002` finding in the stub, at line 2: the licence line says
+///   no why; the directive under its comment is no finding;
+/// - one in the script, at line 2.
 #[test]
 fn a_stub_is_read_as_python_and_the_licence_line_is_no_reason() {
     assert_eq!(
         found("stub.pyi", Language::Python),
+        [at("LINTS-002", 2, UNSAID)]
+    );
+    assert_eq!(
+        found("shebang.py", Language::Python),
         [at("LINTS-002", 2, UNSAID)]
     );
 }

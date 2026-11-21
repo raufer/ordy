@@ -1,9 +1,45 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `TEST-017` and `TEST-005` through a whole run of `verify`: cases recorded
-//! from real runs in a scratch repository, a planted file of a crate and a
-//! planted test file of the Python member, each with a control that passes.
+//! The lints of the stage `source` through a whole run of `verify`: cases
+//! recorded from real runs in a scratch repository, a planted file of a
+//! crate and a planted test file of the Python member, each with a control
+//! that passes. A case that plants in the member is replayed on the member's
+//! stand-in hubs too (`cases/known/hubs-member.txt`).
 
-use crate::known::{NONE, recorded, replayed};
+use xtask::finding::Exit;
+
+use crate::fake::heads;
+use crate::known::{NONE, Recorded, recorded, replayed};
+
+/// Reads a case that plants in the Python member: the case, on the hubs
+/// that every case holds and the member's own.
+fn in_the_member(case: &str) -> Recorded {
+    let mut found = recorded(case);
+    found.fake = found
+        .fake
+        .holding(include_str!("../cases/known/hubs-member.txt"));
+    found
+}
+
+/// Runs a case that plants in the Python member and holds it to what the
+/// real run printed; returns the start of each line.
+fn replayed_in_the_member(case: &str) -> Vec<String> {
+    let printed: Vec<&str> = case
+        .split("\n=== verify\n")
+        .nth(1)
+        .and_then(|rest| rest.split("\n=== ").next())
+        .map_or_else(Vec::new, |body| body.lines().collect());
+
+    let run = in_the_member(case).run();
+
+    assert_eq!(run.out, printed);
+    let exit = if printed.is_empty() {
+        Exit::Clean
+    } else {
+        Exit::Findings
+    };
+    assert_eq!(run.exit, exit);
+    heads(&run.out)
+}
 
 /// A Rust test that asserts nothing and one with no doc are one finding
 /// each, through a whole run.
@@ -67,13 +103,13 @@ fn a_python_test_that_asserts_nothing_and_one_with_one_line_of_doc_are_one_findi
     let case = include_str!("../cases/known/source-python.txt");
 
     assert_eq!(
-        replayed(case),
+        replayed_in_the_member(case),
         [
             "[TEST-017] python/tests/test_planted.py:5",
             "[TEST-005] python/tests/test_planted.py:15",
         ]
     );
-    assert!(recorded(case).run().out.iter().any(|line| line.contains(
+    assert!(in_the_member(case).run().out.iter().any(|line| line.contains(
         "The doc of the test `test_has_one_line_of_doc` holds no paragraph that opens with `Scenario:` and no `Expected behavior:` list."
     )));
 }
@@ -88,26 +124,31 @@ fn a_python_test_that_asserts_nothing_and_one_with_one_line_of_doc_are_one_findi
 #[test]
 fn two_python_tests_that_assert_and_state_their_scenario_are_no_finding() {
     assert_eq!(
-        replayed(include_str!("../cases/known/source-python-control.txt")),
+        replayed_in_the_member(include_str!("../cases/known/source-python-control.txt")),
         NONE
     );
 }
 
-/// A planted Rust file that spells `unsafe`, lowers its refusal and silences
-/// lints in three other forms is five findings, through a whole run.
+/// A planted Rust file that spells `unsafe`, lowers its refusal, silences
+/// lints in other forms and includes a file that the stage does not read is
+/// nine findings, through a whole run.
 ///
 /// Scenario: a branch plants in a crate a Rust file that no `mod` line
 /// declares, with an inner `allow` that names a reason, an `unsafe` block,
 /// an `expect` of `unsafe_code`, a `cfg_attr` that gives `expect` with no
-/// reason, and `rustfmt::skip` with no comment beside it.
+/// reason, `rustfmt::skip` with no comment beside it, an outer `allow`, a
+/// `cfg` that names `clippy`, a doc test that spells `unsafe`, and an
+/// `include!` of a file that ends in `.inc`.
 ///
 /// Expected behavior:
-/// - two `UNSAFE-001` findings, at the block and at the attribute, and
-///   three `LINTS-002` findings, at the inner `allow`, the `cfg_attr` and
-///   the skip, each at its line;
+/// - three `UNSAFE-001` findings, at the block, at the attribute and in
+///   the doc test; five `LINTS-002` findings, at the inner `allow`, the
+///   `cfg_attr`, the skip, the outer `allow` and the `cfg`; and the stage's
+///   own, at the `include!`; each at its line;
 /// - no other stage finds anything in the file, which no build compiles.
 #[test]
-fn a_planted_rust_file_of_unsafe_and_of_other_forms_of_suppression_is_five_findings() {
+fn a_planted_rust_file_of_unsafe_of_other_forms_of_suppression_and_of_an_include_is_nine_findings()
+{
     assert_eq!(
         replayed(include_str!("../cases/known/source-forms-rust.txt")),
         [
@@ -116,6 +157,10 @@ fn a_planted_rust_file_of_unsafe_and_of_other_forms_of_suppression_is_five_findi
             "[UNSAFE-001] crates/formats/src/planted.rs:10",
             "[LINTS-002] crates/formats/src/planted.rs:13",
             "[LINTS-002] crates/formats/src/planted.rs:16",
+            "[LINTS-002] crates/formats/src/planted.rs:19",
+            "[LINTS-002] crates/formats/src/planted.rs:22",
+            "[UNSAFE-001] crates/formats/src/planted.rs:28",
+            "[source] crates/formats/src/planted.rs:32",
         ]
     );
 }
@@ -150,7 +195,7 @@ fn the_same_planted_rust_file_in_the_admitted_forms_is_no_finding() {
 #[test]
 fn a_planted_python_directive_with_no_comment_above_it_is_one_finding() {
     assert_eq!(
-        replayed(include_str!("../cases/known/source-forms-python.txt")),
+        replayed_in_the_member(include_str!("../cases/known/source-forms-python.txt")),
         ["[LINTS-002] python/tests/test_planted.py:4"]
     );
 }
@@ -166,7 +211,7 @@ fn a_planted_python_directive_with_no_comment_above_it_is_one_finding() {
 #[test]
 fn the_same_planted_python_file_with_a_comment_above_its_directive_is_no_finding() {
     assert_eq!(
-        replayed(include_str!(
+        replayed_in_the_member(include_str!(
             "../cases/known/source-forms-python-control.txt"
         )),
         NONE

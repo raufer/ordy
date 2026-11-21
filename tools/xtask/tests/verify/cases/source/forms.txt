@@ -90,6 +90,88 @@ fn skipped_under_a_condition() {}
 
 #[rustfmt::skip::macros(html)] //
 fn skipped_with_an_empty_comment() {}
+
+mod raw_inner {
+    #![r#allow(dead_code, reason = "a raw name, which the compiler takes for the same")]
+}
+
+#[r#expect(r#unsafe_code, reason = "raw names lower the lint too")]
+fn lowered_by_raw_names() {}
+
+#[cfg_attr(all(), r#allow(dead_code))]
+fn silenced_by_a_raw_name_under_a_condition() {}
+
+#[expect(dead_code, reason = "")]
+fn expects_with_an_empty_reason() {}
+
+#[cfg_attr(windows, expect(dead_code, reason = "   "))]
+fn expects_with_a_reason_of_no_word_under_a_condition() {}
+
+#[expect(dead_code, reason = r#"a raw string says why as well"#)]
+fn expects_with_a_raw_reason() {}
+
+#[cfg_attr(allow, derive(Debug))]
+struct UnderAConditionNamedAllow;
+
+#[cfg(not(clippy))]
+fn kept_from_clippy() {}
+
+#[cfg_attr(clippy, derive(Debug))]
+struct UnderAConditionThatNamesClippy;
+
+fn asks_whether_clippy_runs() -> bool {
+    cfg!(clippy)
+}
+
+#[cfg_attr(test, expect(clippy::unwrap_used, reason = "the value was checked above"))]
+fn names_a_lint_of_clippy_s() {}
+
+#[rustfmt::skip] /* a block comment is no reason beside a skip */
+fn skipped_with_a_block_comment() {}
+
+#[rustfmt::skip] // ---
+fn skipped_with_a_comment_of_no_word() {}
+
+pub /* a comment */ unsafe trait MarkedPastAComment {}
+
+/// Gives zero.
+///
+/// ```
+/// let zero = unsafe { core::mem::zeroed::<u8>() };
+/// ```
+///
+/// ```text
+/// unsafe in a block that states another language
+/// ```
+///
+/// ```rust,no_run
+/// # let hidden = unsafe { 1 };
+/// let name = r#unsafe;
+/// ```
+///
+/// ```ignore
+/// unsafe { 1 };
+/// ```
+///
+///     let indented = unsafe { 1 };
+fn documented_with_doc_tests() {}
+
+include!("forms_part.rs");
+include!("forms.inc");
+include!(concat!(env!("OUT_DIR"), "/generated.rs"));
+const DATA: &str = include_str!("forms.txt");
+
+#[path = "forms_part.rs"]
+mod named_by_its_path;
+
+#[path = "../../outside.rs"]
+mod named_outside_the_crate;
+
+#[cfg_attr(test, path = "forms.inc")]
+mod named_under_a_condition;
+
+#[path = "../forms_up.rs"]
+mod named_one_folder_up;
 === forms.py
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """A sample: comments that silence one of the member's tools."""
@@ -150,21 +232,45 @@ Z = json.dumps(re.escape("a"))
 V = 1  # noqa: F841
 
 U = [1,0]  # fmt: skip
+
+# pyright: strict, reportUnusedImport=false
+
+# -*- coding: utf-8 -*-
+T = 1  # noqa: E501
+
+# fmt: on
+S = 1  # noqa: E501
+
+# pragma: no cover
+R = 1  # noqa: E501
+
+# ---
+Q = 1  # noqa: E501
+
+# The stub is wrong here.
+P: int = "p"  # type: ignore[assignment]
 === stub.pyi
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # ruff: noqa: PYI021
 """A sample stub: what the extension module gives."""
 
 # The body is the extension module's, which is built into the wheel.
-def version() -> str: ...  # type: ignore[empty-body]
-=== $ ast-grep scan --config <the tool's own> --inline-rules id: rust-file\nlanguage: Rust\nrule:\n  any: [{ kind: source_file }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-test\nlanguage: Rust\nutils:\n  gives-test:\n    kind: token_tree\n    any:\n      - has:\n          kind: identifier\n          regex: ^test$\n          follows: { stopBy: end, kind: identifier }\n          not:\n            precedes:\n              regex: ^::$\n      - has:\n          kind: token_tree\n          matches: gives-test\n          follows: { kind: identifier, regex: ^cfg_attr$ }\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    has:\n      kind: attribute\n      any:\n        - has: { kind: identifier, regex: ^test$ }\n        - has: { kind: scoped_identifier, has: { field: name, regex: ^test$ } }\n        - all:\n            - has: { kind: identifier, regex: ^cfg_attr$ }\n            - has: { field: arguments, matches: gives-test }\n  not:\n    inside:\n      stopBy: end\n      not:\n        any: [{ kind: source_file }, { kind: ERROR }, { kind: mod_item }, { kind: declaration_list }]\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: body\n    kind: declaration_list\n  all:\n    - has:\n        field: name\n        pattern: $NAME\n---\nid: rust-oracle\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      has:\n        field: macro\n        regex: ^(::)?([A-Za-z0-9_]+::)*(debug_)?assert[A-Za-z0-9_]*$\n    - kind: call_expression\n      has:\n        field: function\n        any:\n          - kind: identifier\n            regex: ^assert\n          - kind: scoped_identifier\n            has: { field: name, regex: ^assert }\n          - kind: field_expression\n            has: { field: field, regex: ^assert }\n          - kind: generic_function\n            has:\n              field: function\n              any:\n                - kind: identifier\n                  regex: ^assert\n                - kind: scoped_identifier\n                  has: { field: name, regex: ^assert }\n                - kind: field_expression\n                  has: { field: field, regex: ^assert }\n    - kind: function_item\n      follows:\n        stopBy:\n          not:\n            any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n        kind: attribute_item\n        has:\n          kind: attribute\n          any:\n            - has: { kind: identifier, regex: ^should_panic$ }\n            - all:\n                - has: { kind: identifier, regex: ^cfg_attr$ }\n                - has: { field: arguments, has: { kind: identifier, regex: ^should_panic$ } }\n---\nid: rust-doc\nlanguage: Rust\nrule:\n  kind: line_comment\n  regex: ^///([^/]|$)\n  precedes:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: function_item\n    pattern: $ITEM\n---\nid: rust-unsafe\nlanguage: Rust\nrule:\n  any:\n    - kind: unsafe_block\n    - kind: foreign_mod_item\n    - kind: function_modifiers\n      regex: \bunsafe\b\n    - kind: impl_item\n      regex: ^unsafe\b\n    - kind: trait_item\n      regex: ^(pub(\([^)]*\))?\s+)?unsafe\b\n    - kind: attribute\n      regex: ^unsafe\b\n    - kind: token_tree\n      has: { regex: ^unsafe$ }\n---\nid: rust-lifted\nlanguage: Rust\nutils:\n  lowers:\n    kind: token_tree\n    any:\n      - has:\n          kind: token_tree\n          follows: { kind: identifier, regex: ^(allow|expect|warn)$ }\n          has: { kind: identifier, regex: ^unsafe_code$ }\n      - has:\n          kind: token_tree\n          matches: lowers\n          follows: { kind: identifier, regex: ^cfg_attr$ }\nrule:\n  kind: attribute\n  any:\n    - all:\n        - has: { kind: identifier, regex: ^(allow|expect|warn)$ }\n        - has:\n            field: arguments\n            has: { kind: identifier, regex: ^unsafe_code$ }\n    - all:\n        - has: { kind: identifier, regex: ^cfg_attr$ }\n        - has: { field: arguments, matches: lowers }\n---\nid: rust-silenced\nlanguage: Rust\nutils:\n  silences:\n    kind: token_tree\n    any:\n      - has: { kind: identifier, regex: ^allow$ }\n      - has:\n          kind: identifier\n          regex: ^expect$\n          precedes:\n            kind: token_tree\n            not:\n              has: { kind: identifier, regex: ^reason$ }\n      - has:\n          kind: token_tree\n          matches: silences\n          follows: { kind: identifier, regex: ^cfg_attr$ }\nrule:\n  kind: attribute\n  any:\n    - all:\n        - has: { kind: identifier, regex: ^allow$ }\n        - inside: { kind: inner_attribute_item }\n    - all:\n        - has: { kind: identifier, regex: ^cfg_attr$ }\n        - has: { field: arguments, matches: silences }\n---\nid: rust-unformatted\nlanguage: Rust\nrule:\n  kind: attribute\n  any:\n    - has:\n        kind: scoped_identifier\n        regex: ^rustfmt\s*::\s*skip\b\n    - all:\n        - has: { kind: identifier, regex: ^cfg_attr$ }\n        - has:\n            field: arguments\n            regex: \brustfmt\s*::\s*skip\b\n---\nid: python-file\nlanguage: Python\nrule:\n  any: [{ kind: module }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: module }, { kind: ERROR }]\n---\nid: python-def\nlanguage: Python\nrule:\n  kind: function_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-class\nlanguage: Python\nrule:\n  kind: class_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-oracle\nlanguage: Python\nrule:\n  any:\n    - kind: assert_statement\n    - kind: call\n      has:\n        field: function\n        any:\n          - kind: identifier\n            regex: ^(assert|raises$|warns$)\n          - kind: attribute\n            has:\n              field: attribute\n              regex: ^(assert|raises$|warns$)\n---\nid: python-doc\nlanguage: Python\nrule:\n  kind: string\n  inside:\n    kind: expression_statement\n    nthChild:\n      position: 1\n      ofRule:\n        not: { kind: comment }\n    inside:\n      kind: block\n      inside:\n        kind: function_definition\n        pattern: $ITEM\n---\nid: python-silenced\nlanguage: Python\nrule:\n  kind: comment\n  regex: '#\s*((?i:noqa)\b|type:\s*ignore\b|pyright:\s*(ignore\b|basic\b|standard\b|\w+\s*=)|(ruff|flake8):\s*(noqa|disable)\b|(ruff:\s*)?isort:\s*(skip_file|skip|off)\b|fmt:\s*(off|skip)\b|yapf:\s*disable\b)'\n --json=stream -- forms.rs forms.py stub.pyi
+def version() -> str: ...  # pyright: ignore[reportReturnType]
+=== shebang.py
+#!/usr/bin/env python3
+# ruff: noqa: D100
+# SPDX-License-Identifier: MIT OR Apache-2.0
+X = 1
+=== $ ast-grep scan --config <the tool's own> --inline-rules id: rust-file\nlanguage: Rust\nrule:\n  any: [{ kind: source_file }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-test\nlanguage: Rust\nutils:\n  gives-test:\n    kind: token_tree\n    any:\n      - has:\n          kind: identifier\n          regex: ^test$\n          follows: { stopBy: end, kind: identifier }\n          not:\n            precedes:\n              regex: ^::$\n      - has:\n          kind: token_tree\n          matches: gives-test\n          follows: { kind: identifier, regex: ^cfg_attr$ }\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    has:\n      kind: attribute\n      any:\n        - has: { kind: identifier, regex: ^test$ }\n        - has: { kind: scoped_identifier, has: { field: name, regex: ^test$ } }\n        - all:\n            - has: { kind: identifier, regex: ^cfg_attr$ }\n            - has: { field: arguments, matches: gives-test }\n  not:\n    inside:\n      stopBy: end\n      not:\n        any: [{ kind: source_file }, { kind: ERROR }, { kind: mod_item }, { kind: declaration_list }]\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: body\n    kind: declaration_list\n  all:\n    - has:\n        field: name\n        pattern: $NAME\n---\nid: rust-oracle\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      has:\n        field: macro\n        regex: ^(::)?([A-Za-z0-9_]+::)*(debug_)?assert[A-Za-z0-9_]*$\n    - kind: call_expression\n      has:\n        field: function\n        any:\n          - kind: identifier\n            regex: ^assert\n          - kind: scoped_identifier\n            has: { field: name, regex: ^assert }\n          - kind: field_expression\n            has: { field: field, regex: ^assert }\n          - kind: generic_function\n            has:\n              field: function\n              any:\n                - kind: identifier\n                  regex: ^assert\n                - kind: scoped_identifier\n                  has: { field: name, regex: ^assert }\n                - kind: field_expression\n                  has: { field: field, regex: ^assert }\n    - kind: function_item\n      follows:\n        stopBy:\n          not:\n            any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n        kind: attribute_item\n        has:\n          kind: attribute\n          any:\n            - has: { kind: identifier, regex: ^should_panic$ }\n            - all:\n                - has: { kind: identifier, regex: ^cfg_attr$ }\n                - has: { field: arguments, has: { kind: identifier, regex: ^should_panic$ } }\n---\nid: rust-doc\nlanguage: Rust\nrule:\n  kind: line_comment\n  regex: ^///([^/]|$)\n  precedes:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: function_item\n    pattern: $ITEM\n---\nid: rust-unsafe\nlanguage: Rust\nrule:\n  any:\n    - kind: unsafe_block\n    - kind: foreign_mod_item\n    - kind: function_modifiers\n      regex: \bunsafe\b\n    - kind: impl_item\n      regex: ^unsafe\b\n    - kind: trait_item\n      regex: ^(pub(\([^)]*\))?\s+)?unsafe\b\n    - kind: attribute\n      regex: ^unsafe\b\n    - kind: token_tree\n      has: { regex: ^unsafe$ }\n---\nid: rust-lifted\nlanguage: Rust\nutils:\n  lowers:\n    kind: token_tree\n    any:\n      - has:\n          kind: token_tree\n          follows: { kind: identifier, regex: ^(allow|expect|warn)$ }\n          has: { kind: identifier, regex: ^unsafe_code$ }\n      - has:\n          kind: token_tree\n          matches: lowers\n          follows: { kind: identifier, regex: ^cfg_attr$ }\nrule:\n  kind: attribute\n  any:\n    - all:\n        - has: { kind: identifier, regex: ^(allow|expect|warn)$ }\n        - has:\n            field: arguments\n            has: { kind: identifier, regex: ^unsafe_code$ }\n    - all:\n        - has: { kind: identifier, regex: ^cfg_attr$ }\n        - has: { field: arguments, matches: lowers }\n---\nid: rust-silenced\nlanguage: Rust\nutils:\n  silences:\n    kind: token_tree\n    any:\n      - has: { kind: identifier, regex: ^allow$ }\n      - has:\n          kind: identifier\n          regex: ^expect$\n          precedes:\n            kind: token_tree\n            not:\n              has: { kind: identifier, regex: ^reason$ }\n      - has:\n          kind: token_tree\n          matches: silences\n          follows: { kind: identifier, regex: ^cfg_attr$ }\nrule:\n  kind: attribute\n  any:\n    - all:\n        - has: { kind: identifier, regex: ^allow$ }\n        - inside: { kind: inner_attribute_item }\n    - all:\n        - has: { kind: identifier, regex: ^cfg_attr$ }\n        - has: { field: arguments, matches: silences }\n---\nid: rust-unformatted\nlanguage: Rust\nrule:\n  kind: attribute\n  any:\n    - has:\n        kind: scoped_identifier\n        regex: ^rustfmt\s*::\s*skip\b\n    - all:\n        - has: { kind: identifier, regex: ^cfg_attr$ }\n        - has:\n            field: arguments\n            regex: \brustfmt\s*::\s*skip\b\n---\nid: python-file\nlanguage: Python\nrule:\n  any: [{ kind: module }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: module }, { kind: ERROR }]\n---\nid: python-def\nlanguage: Python\nrule:\n  kind: function_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-class\nlanguage: Python\nrule:\n  kind: class_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-oracle\nlanguage: Python\nrule:\n  any:\n    - kind: assert_statement\n    - kind: call\n      has:\n        field: function\n        any:\n          - kind: identifier\n            regex: ^(assert|raises$|warns$)\n          - kind: attribute\n            has:\n              field: attribute\n              regex: ^(assert|raises$|warns$)\n---\nid: python-doc\nlanguage: Python\nrule:\n  kind: string\n  inside:\n    kind: expression_statement\n    nthChild:\n      position: 1\n      ofRule:\n        not: { kind: comment }\n    inside:\n      kind: block\n      inside:\n        kind: function_definition\n        pattern: $ITEM\n---\nid: python-silenced\nlanguage: Python\nrule:\n  kind: comment\n  regex: '#\s*((?i:noqa)\b|type:\s*ignore\b|pyright:\s*(ignore\b|basic\b|standard\b|\w+\s*=)|(ruff|flake8):\s*(noqa|disable)\b|(ruff:\s*)?isort:\s*(skip_file|skip|off)\b|fmt:\s*(off|skip)\b|yapf:\s*disable\b)'\n --json=stream -- forms.rs forms.py stub.pyi shebang.py
+{"file":"stub.pyi","range":{"byteOffset":{"end":253,"start":0},"start":{"line":0}},"ruleId":"python-file"}
 {"file":"stub.pyi","range":{"byteOffset":{"end":65,"start":45},"start":{"line":1}},"ruleId":"python-silenced"}
-{"file":"stub.pyi","range":{"byteOffset":{"end":243,"start":217},"start":{"line":5}},"ruleId":"python-silenced"}
-{"file":"stub.pyi","range":{"byteOffset":{"end":244,"start":0},"start":{"line":0}},"ruleId":"python-file"}
-{"file":"stub.pyi","metaVariables":{"single":{"NAME":{"text":"version"}}},"range":{"byteOffset":{"end":243,"start":190},"start":{"line":5}},"ruleId":"python-def"}
+{"file":"stub.pyi","range":{"byteOffset":{"end":252,"start":217},"start":{"line":5}},"ruleId":"python-silenced"}
+{"file":"stub.pyi","metaVariables":{"single":{"NAME":{"text":"version"}}},"range":{"byteOffset":{"end":252,"start":190},"start":{"line":5}},"ruleId":"python-def"}
+{"file":"shebang.py","range":{"byteOffset":{"end":41,"start":23},"start":{"line":1}},"ruleId":"python-silenced"}
+{"file":"shebang.py","range":{"byteOffset":{"end":93,"start":0},"start":{"line":0}},"ruleId":"python-file"}
 {"file":"forms.py","metaVariables":{"single":{"NAME":{"text":"spaced"}}},"range":{"byteOffset":{"end":989,"start":564},"start":{"line":22}},"ruleId":"python-def"}
 {"file":"forms.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":989,"start":564}}}}},"range":{"byteOffset":{"end":677,"start":590},"start":{"line":23}},"ruleId":"python-doc"}
-{"file":"forms.py","range":{"byteOffset":{"end":1385,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"forms.py","range":{"byteOffset":{"end":1641,"start":0},"start":{"line":0}},"ruleId":"python-file"}
 {"file":"forms.py","range":{"byteOffset":{"end":134,"start":122},"start":{"line":3}},"ruleId":"python-silenced"}
 {"file":"forms.py","range":{"byteOffset":{"end":196,"start":159},"start":{"line":4}},"ruleId":"python-silenced"}
 {"file":"forms.py","range":{"byteOffset":{"end":349,"start":305},"start":{"line":7}},"ruleId":"python-silenced"}
@@ -183,11 +289,49 @@ def version() -> str: ...  # type: ignore[empty-body]
 {"file":"forms.py","range":{"byteOffset":{"end":1285,"start":1264},"start":{"line":51}},"ruleId":"python-silenced"}
 {"file":"forms.py","range":{"byteOffset":{"end":1360,"start":1348},"start":{"line":56}},"ruleId":"python-silenced"}
 {"file":"forms.py","range":{"byteOffset":{"end":1384,"start":1373},"start":{"line":58}},"ruleId":"python-silenced"}
+{"file":"forms.py","range":{"byteOffset":{"end":1474,"start":1462},"start":{"line":63}},"ruleId":"python-silenced"}
+{"file":"forms.py","range":{"byteOffset":{"end":1505,"start":1493},"start":{"line":66}},"ruleId":"python-silenced"}
+{"file":"forms.py","range":{"byteOffset":{"end":1545,"start":1533},"start":{"line":69}},"ruleId":"python-silenced"}
+{"file":"forms.py","range":{"byteOffset":{"end":1572,"start":1560},"start":{"line":72}},"ruleId":"python-silenced"}
+{"file":"forms.py","range":{"byteOffset":{"end":1640,"start":1614},"start":{"line":75}},"ruleId":"python-silenced"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1014,"start":933},"start":{"line":45}},"ruleId":"rust-lifted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1106,"start":1045},"start":{"line":48}},"ruleId":"rust-lifted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1168,"start":1151},"start":{"line":51}},"ruleId":"rust-lifted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1899,"start":1886},"start":{"line":79}},"ruleId":"rust-unformatted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":1948,"start":1935},"start":{"line":82}},"ruleId":"rust-unformatted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":2055,"start":2023},"start":{"line":85}},"ruleId":"rust-unformatted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":2121,"start":2094},"start":{"line":88}},"ruleId":"rust-unformatted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":3135,"start":3122},"start":{"line":126}},"ruleId":"rust-unformatted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":3239,"start":3226},"start":{"line":129}},"ruleId":"rust-unformatted"}
+{"file":"forms.rs","range":{"byteOffset":{"end":4099,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"inner"}}},"range":{"byteOffset":{"end":1414,"start":1361},"start":{"line":60}},"ruleId":"rust-scope"}
+{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"raw_inner"}}},"range":{"byteOffset":{"end":2271,"start":2165},"start":{"line":91}},"ruleId":"rust-scope"}
 {"file":"forms.rs","range":{"byteOffset":{"end":307,"start":247},"start":{"line":4}},"ruleId":"rust-silenced"}
 {"file":"forms.rs","range":{"byteOffset":{"end":341,"start":312},"start":{"line":5}},"ruleId":"rust-silenced"}
 {"file":"forms.rs","range":{"byteOffset":{"end":1106,"start":1045},"start":{"line":48}},"ruleId":"rust-silenced"}
 {"file":"forms.rs","range":{"byteOffset":{"end":1411,"start":1380},"start":{"line":61}},"ruleId":"rust-silenced"}
 {"file":"forms.rs","range":{"byteOffset":{"end":1454,"start":1418},"start":{"line":64}},"ruleId":"rust-silenced"}
+{"file":"forms.rs","range":{"byteOffset":{"end":2781,"start":2751},"start":{"line":110}},"ruleId":"rust-silenced"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3363,"start":3347},"start":{"line":134}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3367,"start":3363},"start":{"line":135}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3375,"start":3367},"start":{"line":136}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3428,"start":3375},"start":{"line":137}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3436,"start":3428},"start":{"line":138}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3440,"start":3436},"start":{"line":139}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3452,"start":3440},"start":{"line":140}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3503,"start":3452},"start":{"line":141}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3511,"start":3503},"start":{"line":142}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3515,"start":3511},"start":{"line":143}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3534,"start":3515},"start":{"line":144}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3567,"start":3534},"start":{"line":145}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3592,"start":3567},"start":{"line":146}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3600,"start":3592},"start":{"line":147}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3604,"start":3600},"start":{"line":148}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3618,"start":3604},"start":{"line":149}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3636,"start":3618},"start":{"line":150}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3644,"start":3636},"start":{"line":151}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3648,"start":3644},"start":{"line":152}},"ruleId":"rust-doc"}
+{"file":"forms.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3718,"start":3685}}}}},"range":{"byteOffset":{"end":3685,"start":3648},"start":{"line":153}},"ruleId":"rust-doc"}
 {"file":"forms.rs","range":{"byteOffset":{"end":412,"start":366},"start":{"line":8}},"ruleId":"rust-unsafe"}
 {"file":"forms.rs","range":{"byteOffset":{"end":433,"start":427},"start":{"line":11}},"ruleId":"rust-unsafe"}
 {"file":"forms.rs","range":{"byteOffset":{"end":496,"start":468},"start":{"line":15}},"ruleId":"rust-unsafe"}
@@ -197,12 +341,3 @@ def version() -> str: ...  # type: ignore[empty-body]
 {"file":"forms.rs","range":{"byteOffset":{"end":632,"start":626},"start":{"line":27}},"ruleId":"rust-unsafe"}
 {"file":"forms.rs","range":{"byteOffset":{"end":659,"start":642},"start":{"line":29}},"ruleId":"rust-unsafe"}
 {"file":"forms.rs","range":{"byteOffset":{"end":749,"start":735},"start":{"line":33}},"ruleId":"rust-unsafe"}
-{"file":"forms.rs","range":{"byteOffset":{"end":1014,"start":933},"start":{"line":45}},"ruleId":"rust-lifted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":1106,"start":1045},"start":{"line":48}},"ruleId":"rust-lifted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":1168,"start":1151},"start":{"line":51}},"ruleId":"rust-lifted"}
-{"file":"forms.rs","metaVariables":{"single":{"NAME":{"text":"inner"}}},"range":{"byteOffset":{"end":1414,"start":1361},"start":{"line":60}},"ruleId":"rust-scope"}
-{"file":"forms.rs","range":{"byteOffset":{"end":1899,"start":1886},"start":{"line":79}},"ruleId":"rust-unformatted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":1948,"start":1935},"start":{"line":82}},"ruleId":"rust-unformatted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":2055,"start":2023},"start":{"line":85}},"ruleId":"rust-unformatted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":2121,"start":2094},"start":{"line":88}},"ruleId":"rust-unformatted"}
-{"file":"forms.rs","range":{"byteOffset":{"end":2164,"start":0},"start":{"line":0}},"ruleId":"rust-file"}

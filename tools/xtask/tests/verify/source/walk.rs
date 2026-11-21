@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Which files of a crate the stage `source` reads, on the fake machine: a
-//! `target` that is not cargo's own, a file that several paths lead to, a
-//! folder that leads back above itself, and a folder that lies deeper than
-//! the stage reads.
+//! Which files the stage `source` reads, on the fake machine: a `target`
+//! that is not cargo's own, a file that several paths lead to, a folder
+//! that leads back above itself, a folder that lies deeper than the stage
+//! reads, code that enters a crate from a file it does not read, and a file
+//! of the member that git ignores.
 
-use super::stage::{LIB, copy, machine};
-use crate::fake::run;
+use super::stage::{LIB, PY, copy, machine};
+use crate::fake::{Answer, exits, run, tool_lines};
+use crate::syntax::read_at;
+
+/// What git is asked for the paths that it ignores.
+const IGNORED: &str =
+    "git -c core.ignoreCase=false ls-files -z --others --ignored --exclude-standard --directory";
 
 /// A folder named `target` is read when it lacks cargo's mark, and when it
 /// does not stand at its crate's root.
@@ -144,4 +150,123 @@ fn a_folder_that_lies_deeper_than_the_stage_reads_is_its_own_finding() {
     let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
     assert_eq!(scans.len(), 1);
     assert!(!scans[0].contains("beyond.rs"));
+}
+
+/// An `include!` of a file that the stage does not read is the stage's own
+/// finding, through a whole run.
+///
+/// Scenario: the change edits a Rust file of the tool's crate, which also
+/// holds a file of three calls of `include!`: of a Rust file beside it, of
+/// a file that ends in `.inc`, and of a Rust file of another crate, three
+/// folders up; ast-grep answers with the three calls.
+///
+/// Expected behavior:
+/// - two `[source]` findings, exactly the lines below, at the file's lines
+///   2 and 3: the file of another ending, and the file outside the crate;
+/// - the Rust file beside it is no finding.
+#[test]
+fn an_include_of_a_file_that_the_stage_does_not_read_is_its_own_finding() {
+    let part = "tools/xtask/src/part.rs";
+    let calls = [
+        "include!(\"beside.rs\")",
+        "include!(\"gen.inc\")",
+        "include!(\"../../../crates/formats/src/lib.rs\")",
+    ];
+    let text = format!("{};\n{};\n{};\n", calls[0], calls[1], calls[2]);
+    let mut answer = vec![read_at(&copy(LIB), "rust"), read_at(&copy(part), "rust")];
+    for (line, call) in calls.iter().enumerate() {
+        let start = text.find(call).unwrap_or_default();
+        answer.push(format!(
+            r#"{{"file":"{}","range":{{"byteOffset":{{"end":{},"start":{start}}},"start":{{"line":{line}}}}},"ruleId":"rust-include"}}"#,
+            copy(part),
+            start + call.len()
+        ));
+    }
+    let fake = machine("M\0tools/xtask/src/lib.rs\0")
+        .with_file(&format!("/r/{part}"), &text)
+        .answering(
+            "/r/target/xtask/source/sgconfig.yml",
+            exits(0, &answer.join("\n")),
+        );
+
+    let run = run("verify --fast", &fake);
+
+    let own: Vec<&String> = run
+        .out
+        .iter()
+        .filter(|line| line.starts_with("[source]"))
+        .collect();
+    let fix = "Put the code in a file that ends in `.rs` inside the crate's folder, and declare it with a `mod` line. A crate that must include generated code is given its exception in the change that brings it.";
+    assert_eq!(
+        own,
+        [
+            &format!(
+                "[source] {part}:2: The `include!` brings code into the crate from `gen.inc`, and the stage reads no such file: code enters a crate only from files that end in `.rs` inside the crate's folder. — fix: {fix}"
+            ),
+            &format!(
+                "[source] {part}:3: The `include!` brings code into the crate from `../../../crates/formats/src/lib.rs`, and the stage reads no such file: code enters a crate only from files that end in `.rs` inside the crate's folder. — fix: {fix}"
+            ),
+        ]
+    );
+}
+
+/// A file of the member that git ignores is none of the member's, and one
+/// that git does not track and does not ignore is.
+///
+/// Scenario: the change edits a file of the Python member, which also
+/// holds a Python file under `python/venv/`, a folder that git lists as
+/// ignored, and one under `python/extra/`, which git lists nowhere.
+///
+/// Expected behavior:
+/// - ast-grep is started once for the stage, with the file under `extra/`,
+///   the member's module and its test file: the file under `venv/` is not
+///   read.
+#[test]
+fn a_file_of_the_member_that_git_ignores_is_not_read() {
+    let fake = machine("M\0python/src/importa/version.py\0")
+        .with_file("/r/python/venv/lib/site.py", "x = 1  # noqa\n")
+        .with_file("/r/python/extra/kept.py", "x = 1\n")
+        .answering(IGNORED, exits(0, "python/venv/\0"));
+
+    run("verify --fast", &fake);
+
+    let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
+    assert_eq!(scans.len(), 1);
+    assert!(scans[0].ends_with(&format!(
+        "--json=stream -- {} {} {}",
+        copy("python/extra/kept.py"),
+        copy("python/src/importa/version.py"),
+        copy(PY)
+    )));
+}
+
+/// A git that does not list what it ignores is a failed tool, and the
+/// stage reads nothing of a member whose files it cannot tell.
+///
+/// Scenario: the change edits a file of the Python member, and the listing
+/// of the ignored paths ends with code 128.
+///
+/// Expected behavior:
+/// - one line of a failed tool names `git`;
+/// - ast-grep is not started for the stage.
+#[test]
+fn a_git_that_does_not_list_what_it_ignores_is_the_stage_s_failed_tool() {
+    let fake = machine("M\0python/src/importa/version.py\0").answering(
+        IGNORED,
+        Answer::Exits(128, String::new(), "fatal: index file corrupt\n".to_owned()),
+    );
+
+    let run = run("verify --fast", &fake);
+
+    assert!(
+        tool_lines(&run.err)
+            .iter()
+            .any(|line| line.starts_with("tool `git` failed: ")),
+        "{:?}",
+        run.err
+    );
+    assert_eq!(
+        fake.lines("/r/target/xtask/source/sgconfig.yml"),
+        Vec::<String>::new()
+    );
 }

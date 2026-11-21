@@ -75,3 +75,54 @@ fn inside_a_repository_a_git_that_does_not_list_what_it_ignores_is_a_failed_tool
         ]
     );
 }
+
+/// The hubs of a tree whose Python member owns a word, and states the code
+/// name that holds it.
+const MEMBER: &str = "=== AGENTS.md\nThe fake tree.\n\n## Map\n\n<!-- begin generated map -->\n- [`crates/`](crates/AGENTS.md): the workspace.\n- [`python/`](python/AGENTS.md): the Python member.\n- [`tools/`](tools/AGENTS.md): the tools.\n- [`upstream/`](upstream/AGENTS.md): the upstream tests.\n<!-- end generated map -->\n=== python/AGENTS.md\nThe Python member.\n\n## Language\n\nOwns:\n\n- **handle**: what a caller holds of a graph, `Handle`.\n";
+
+/// A change to a Python source of the member alone wakes the stage, and a
+/// name of the member's hub that the change renames is a finding.
+///
+/// Scenario: the member's hub owns a word and states its code name,
+/// `Handle`; the one changed path is a module of the member. In the first
+/// tree the module defines `Handle`; in the second it defines `Grip`, as
+/// after a rename.
+///
+/// Expected behavior:
+/// - both runs judge the member's hub: the stage's note says that it ran;
+/// - the first holds no finding of a guide;
+/// - the second holds one, `WORD-002` at the hub's line 7, the line that
+///   states the name.
+#[test]
+fn a_change_to_a_python_source_of_the_member_wakes_the_stage_and_a_renamed_name_is_found() {
+    let tree = |module: &str| {
+        Fake::clean()
+            .holding(MEMBER)
+            .with_file("/r/python/src/importa/handle.py", module)
+            .in_git("M\0python/src/importa/handle.py\0", "")
+    };
+
+    let held = run("verify --fast", &tree("class Handle:\n    pass\n"));
+    let renamed = run("verify --fast", &tree("class Grip:\n    pass\n"));
+
+    for ran in [&held, &renamed] {
+        assert!(
+            ran.err
+                .iter()
+                .any(|line| line.starts_with("note: `guides` ran")),
+            "{:?}",
+            ran.err
+        );
+    }
+    let of_the_guides = |out: &[String]| -> Vec<String> {
+        heads(out)
+            .into_iter()
+            .filter(|head| head.starts_with("[GUIDE-") || head.starts_with("[WORD-"))
+            .collect()
+    };
+    assert_eq!(of_the_guides(&held.out), Vec::<String>::new());
+    assert_eq!(
+        of_the_guides(&renamed.out),
+        ["[WORD-002] python/AGENTS.md:7"]
+    );
+}

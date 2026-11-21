@@ -13,7 +13,7 @@ pub(super) fn copy(path: &str) -> String {
 }
 
 pub(super) const LIB: &str = "tools/xtask/src/lib.rs";
-const PY: &str = "python/tests/test_a.py";
+pub(super) const PY: &str = "python/tests/test_a.py";
 
 /// A machine in a git repository whose change is `tracked`, which holds one
 /// Rust file of the tool's crate, one test file of the Python member and a

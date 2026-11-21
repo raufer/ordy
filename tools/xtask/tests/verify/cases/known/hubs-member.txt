@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The hubs that a case holds beside those of `hubs.txt` when it plants in the Python member: the
+# root's, whose map lists the member, and the member's own, each as `cargo xtask gen` left it.
+=== AGENTS.md
+A stand-in.
+
+## Map
+
+<!-- begin generated map -->
+- [`crates/`](crates/AGENTS.md): a stand-in.
+- [`python/`](python/AGENTS.md): a stand-in.
+- [`tools/`](tools/AGENTS.md): a stand-in.
+- [`upstream/`](upstream/AGENTS.md): a stand-in.
+<!-- end generated map -->
+=== python/AGENTS.md
+A stand-in.
+
+## Language
+
+Owns: no word.

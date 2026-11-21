@@ -4,7 +4,7 @@ A member outside the workspace. It holds Markdown alone, and no code depends on 
 ## Rules
 
 - **The page comes before the code:** a page of `spec/` states an area in public words, and the code and the tests of that area follow it, so that a reader of the repository needs nothing outside it.
-- **Every statement of a page of `spec/` is one that the code and a test hold,** and the page's last section names the test, so that a page never promises what nothing checks. A statement leaves the page in the change that stops holding it. A policy names what holds each of its statements in a section of its own, and says there which of them no test holds.
+- **Every statement of a page of `spec/` is one that the code and a test hold,** and the page's last section names the test, so that a page never promises what nothing checks. A statement leaves the page in the change that stops holding it. The versioning page is a page too: its statements are what its section "What holds this page" answers for, and that section says which a test holds.
 - **A page cites only what is in this repository,** so that every citation resolves.
 - **A word of the product enters a page first,** and the hub and the code that use it follow in the same change, so that a word has one definition.
 - **An example line in a page is a golden,** so that an example cannot go stale. Held by `crates/faces/cli/tests/it/goldens.rs`.
@@ -13,15 +13,15 @@ A member outside the workspace. It holds Markdown alone, and no code depends on 
 ## Map
 
 - `spec/`: the specification, a page for each area. [`spec/output.md`](spec/output.md) states the one line that every command prints.
-- [`versioning.md`](versioning.md): a policy: what a version promises, and how each change is recorded.
+- [`versioning.md`](versioning.md): the versioning page: what a version promises, and how each change is recorded.
 
 ## Language
 
 Owns:
 
 - **specification**: the pages of `spec/`, which state what the product does in public words.
-- **page**: one file of `docs/` that states what is public: a file of the specification, on one area, or a policy, which is a page as a page of `spec/` is.
-- **statement**: one numbered sentence of a page of `spec/`, or one row of its tables, which the code and a test hold; in a policy, a sentence that its section on what holds it answers for.
+- **page**: one file of `docs/` that states what is public: a file of the specification, on one area, or the versioning page.
+- **statement**: one numbered sentence of a page of `spec/`, or one row of its tables, which the code and a test hold.
 
 Reads from below: the words of the area that a page states, each defined in that page.
 

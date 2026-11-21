@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::{change, context, owned};
-use crate::stages::python::selection::{Chosen, built_from, chosen};
+use crate::stage::{Decision, Stage};
+use crate::stages::python::pytest::Pytest;
+use crate::stages::python::selection::{Chosen, WAKING, built_from, chosen};
 use crate::stages::python::wheel::{Built, by_hand, package, site};
 
 /// The wheel may differ for a file of the extension module's crate and for a file of the workspace's build, and for none of three paths that only look like one.
@@ -38,6 +40,60 @@ fn the_wheel_may_differ_for_a_file_of_the_extension_s_crate_or_of_the_workspace_
         "crates/hosts/importa/src/main.rs",
     ] {
         assert!(!built_from(path), "{path}");
+    }
+}
+
+/// The tests' stage wakes for each of the twenty files outside the member and the extension module's crate that it has always woken for.
+///
+/// Scenario: the members are the stage's own list, written out here: the eleven files that every crate's build reads, the map, the two licence texts and the notice, the three copies of them that the wheel carries, and the two projects that build the wheels. Each is the one changed path of a change that the stage is asked about.
+///
+/// Expected behavior:
+/// - the list holds exactly these twenty, in this order;
+/// - each is what the wheel is built from;
+/// - the stage decides to run for a change to each alone;
+/// - a change to each alone asks for every test, and the reason names the file: one under `python/` as a file that no test file mirrors, each other as a file of the extension module's crate or of the workspace's build.
+#[test]
+fn the_tests_stage_wakes_for_each_file_outside_the_member_that_it_has_always_woken_for() {
+    let files = [
+        "Cargo.toml",
+        "Cargo.lock",
+        ".cargo/config.toml",
+        ".cargo/config",
+        "rust-toolchain.toml",
+        "rust-toolchain",
+        "clippy.toml",
+        ".clippy.toml",
+        "rustfmt.toml",
+        ".rustfmt.toml",
+        ".config/nextest.toml",
+        "crates/map.toml",
+        "LICENSE-APACHE",
+        "LICENSE-MIT",
+        "NOTICE",
+        "python/LICENSE-APACHE",
+        "python/LICENSE-MIT",
+        "python/NOTICE",
+        "pyproject.toml",
+        "python/pyproject.toml",
+    ];
+    assert_eq!(WAKING, files);
+
+    for file in files {
+        let mut context = context();
+        context.change = change(&[(file, false)]);
+
+        assert!(built_from(file), "{file}");
+        assert_eq!(Pytest::default().decide(&context), Decision::Run, "{file}");
+        let why = if file.starts_with("python/") {
+            "which is no test file under `tests/` and which no test file mirrors"
+        } else {
+            "a file of the extension module's crate or of the workspace's build"
+        };
+        assert_eq!(
+            chosen(&context.change, &owned(&["tests/test_version.py"])),
+            Chosen::Every(format!("the change touches `{file}`, {why}.")),
+            "{file}"
+        );
     }
 }
 

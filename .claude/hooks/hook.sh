@@ -490,7 +490,12 @@ build() {
 # `$owner`, what it holds, and in `$stale` whether it may change hands: its
 # owner is gone, or it is more than 30 minutes old, whoever owns it. A build
 # that still runs then is not disturbed, since each builds from a folder of
-# its own. A lock that holds no number is judged by its age alone.
+# its own. A lock that holds nothing may change hands once it is more than
+# ten seconds old, whoever made it: its maker puts its own folder in it a
+# few commands after it makes it. A lock that holds another name is judged
+# by its age alone. A lock of this script's former form, which holds a file
+# `owner`, is judged so and then never removed, and only a checkout that ran
+# that form at these same sources can have left one.
 judge() {
   owner=
   for entry in "$lock"/*; do
@@ -499,7 +504,8 @@ judge() {
   done
   stale=no
   case $owner in
-  '' | *[!0-9]*) ;;
+  '') [ -z "$(find "$lock" -maxdepth 0 ! -newermt '10 seconds ago' 2>/dev/null)" ] || stale=yes ;;
+  *[!0-9]*) ;;
   *) kill -0 "$owner" 2>/dev/null || stale=yes ;;
   esac
   [ "$stale" = yes ] || [ -z "$(find "$lock" -maxdepth 0 -mmin +30 2>/dev/null)" ] || stale=yes
@@ -536,7 +542,8 @@ locked() {
 
 # Lets go of the lock where the process numbered `$1` owns it: its folder
 # goes first, which fails where another took the lock over, and the lock
-# after it.
+# after it, which fails where another's claim stands in it: the lock is
+# then that taker's, and left to it.
 unlock() {
   rmdir "$lock/$1" 2>/dev/null && rmdir "$lock" 2>/dev/null
   return 0

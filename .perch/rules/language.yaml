@@ -2,7 +2,8 @@
 # The rules of a part's language, one for each part: a rule of whole files,
 # with the part's hub sent as its document. Each is advice: it does not gate.
 - name: LANG-001.tools
-  where: "tools/xtask/src/**/*.rs"
+  where: "tools/**/*.rs"
+  except: "tools/xtask/tests/verify/cases/**"
   each: file
   context: tools/xtask/AGENTS.md
   min: 70

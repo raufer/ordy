@@ -5,39 +5,55 @@
 //!
 //! **In Rust** the one form is `#[expect(<lint>, reason = "…")]`, on the
 //! item where the lint fires. Clippy holds part of that, and this lint the
-//! rest, so that each form is refused by one of the two:
+//! rest:
 //!
-//! - Clippy's, denied by the workspace: an `allow` that the build applies
+//! - Clippy's, denied by the workspace: an `allow` that a build applies
 //!   outside an inner attribute (`allow_attributes`), and an `allow` or an
-//!   `expect` that the build applies and that names no reason
+//!   `expect` that a build applies and that names no reason
 //!   (`allow_attributes_without_reason`). Clippy judges an attribute after
-//!   the build has weighed every condition, so one under a `cfg_attr` whose
-//!   condition the build does not meet is never put to it.
+//!   the build has weighed every condition, so one that a `cfg` or a
+//!   `cfg_attr` keeps out of the build is never put to it.
 //! - This lint's ([`crate::syntax::rust::SILENCED`]): an inner `allow`,
 //!   with or without a reason, which Clippy takes for no `allow` once it
 //!   names one; and under a `cfg_attr`, inner or outer and to any depth, an
 //!   `allow`, or an `expect` that names no reason, whatever the condition.
-//!   One overlap is left, since a reader of syntax does not weigh a
-//!   condition: an attribute under a `cfg_attr` whose condition the build
-//!   meets is refused here and by Clippy.
-//! - This lint's too ([`crate::syntax::rust::UNFORMATTED`]): `rustfmt::skip`, in
-//!   any of its forms, with no `//` comment after it on its own line that
-//!   says why. A tool's skip names no lint; its reason stands beside it.
+//! - This lint's too ([`crate::syntax::rust::UNFORMATTED`]):
+//!   `rustfmt::skip`, in any of its forms, with no `//` comment after it on
+//!   its own line that says why. A tool's skip names no lint; its reason
+//!   stands beside it.
+//!
+//! A reader of syntax does not weigh a condition, so the two halves do not
+//! meet exactly, and each side of that is said here. **Refused twice:** an
+//! attribute under a `cfg_attr` whose condition the build meets, by this
+//! lint and by Clippy. **Refused by neither:** an outer `allow`, or an
+//! `expect` with no reason, on an item that a `cfg` keeps out of every
+//! build that Clippy makes, in the file itself or on the `mod` line that
+//! declares the file. It silences nothing in a build that `verify` makes,
+//! and Clippy refuses it once a build that it makes holds the item.
 //!
 //! **In Python** the member's form is a directive that names its code, on
-//! the line it applies to, with a comment on the line directly above that
-//! says why ([`crate::syntax::python::SILENCED`]): `# noqa: CODE` for Ruff,
-//! `# pyright: ignore[rule]` for pyright, and `# fmt: off` or `# fmt: skip`
-//! for the formatter, which has no code to name. Ruff refuses a directive
-//! that names no code (`PGH003`, `PGH004`) and one that silences nothing
+//! the line it applies to, under a comment that says why
+//! ([`crate::syntax::python::SILENCED`]). The directives are those of the
+//! member's tools: Ruff's (`noqa`; `ruff:` or `flake8:` with `noqa` or
+//! `disable`; `isort:` with `skip`, `skip_file` or `off`), its formatter's
+//! (`fmt: off`, `fmt: skip`, `yapf: disable`) and pyright's (`type:
+//! ignore`; `pyright:` with `ignore`, `basic`, `standard` or a rule set to
+//! a value), in a Python file or a stub. Ruff refuses a directive that
+//! names no code (`PGH003`, `PGH004`) and one that silences nothing
 //! (`RUF100`), and pyright one that silences nothing; this lint holds the
-//! reason, which no tool of the member asks for.
+//! reason, which no tool of the member asks for. The reason is a comment
+//! with words on the line directly above the directive. Directives that
+//! stand on lines of their own, one under the other, share the comment
+//! above the first; the file's licence line is no reason.
 //!
 //! **What a reader of syntax does not see,** and this lint therefore does
 //! not hold: whether the words of a reason say anything; a suppression that
-//! a macro writes; a lint lowered in a manifest or on a command line, which
-//! `LINTS-001` and review hold; and the member's stub files, which the stage
-//! does not read. A dismissal of the semantic tier is that tier's own.
+//! a macro writes; and a lint lowered in a manifest, in a tool's own
+//! configuration or on a command line, which `LINTS-001` and review hold.
+//! A comment that tells ast-grep to pass over a line silences nothing here,
+//! since the reader spells it otherwise in the copy that it reads
+//! ([`crate::syntax::copy`]). A dismissal of the semantic tier is that
+//! tier's own.
 //!
 //! A finding of this lint is mended and never listed in `known.toml`.
 
@@ -63,7 +79,7 @@ pub fn findings(path: &str, matches: &[Match], source: &str, language: Language)
                     "The attribute tells rustfmt to pass over what it stands on, and no comment on its line says why.",
                     "Say why in a `//` comment after the attribute, on its own line, or remove the attribute.",
                 ),
-                Language::Python if found.is("silenced") && !said_above(source, found.line) => (
+                Language::Python if found.is("silenced") && !said_above(source, matches, found.line) => (
                     "The comment silences a tool of the member, and no comment on the line above it says why.",
                     "Say why in a comment on the line directly above, or remove the directive and mend what it silenced.",
                 ),
@@ -102,13 +118,31 @@ fn said_after(source: &str, end: u64) -> bool {
         .is_some_and(|words| !words.trim_matches(['/', '!', ' ', '\t']).is_empty())
 }
 
-/// Whether the line above the line `line` of `source`, counted from one,
-/// is a comment with words.
-fn said_above(source: &str, line: u32) -> bool {
-    usize::try_from(line)
-        .ok()
-        .and_then(|line| line.checked_sub(2))
-        .and_then(|above| source.lines().nth(above))
-        .and_then(|above| above.trim_start().strip_prefix('#'))
-        .is_some_and(|words| !words.trim().is_empty())
+/// What opens the comment that states a file's licence, which is no reason.
+const LICENCE: &str = "SPDX-License-Identifier";
+
+/// Whether a comment with words stands above the directive at the line
+/// `line` of `source`, counted from one: on the line directly above, or
+/// above the directives that stand on lines of their own between the two.
+/// `matches` are the file's, which say which lines hold a directive.
+fn said_above(source: &str, matches: &[Match], line: u32) -> bool {
+    let mut above = line.checked_sub(1).filter(|above| *above > 0);
+    while let Some(at) = above {
+        let text = usize::try_from(at - 1)
+            .ok()
+            .and_then(|index| source.lines().nth(index));
+        let Some(words) = text.and_then(|text| text.trim_start().strip_prefix('#')) else {
+            return false;
+        };
+        if matches
+            .iter()
+            .any(|found| found.is("silenced") && found.line == at)
+        {
+            above = at.checked_sub(1).filter(|above| *above > 0);
+            continue;
+        }
+        let words = words.trim();
+        return !words.is_empty() && !words.starts_with(LICENCE);
+    }
+    false
 }

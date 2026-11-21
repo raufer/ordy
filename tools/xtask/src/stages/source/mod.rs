@@ -11,8 +11,8 @@
 //! One stage, `source`, holds them. It reads every Rust file of each crate
 //! that the change affects, each once, in every folder of the crate but
 //! cargo's own target directory at the crate's root ([`walk`]), and every
-//! Python file of the member when the change touches the member
-//! ([`crate::stages::python::held::sources`]), through the tree's one reader
+//! Python file of the member, its stubs among them, when the change touches
+//! the member ([`crate::stages::python::held::sources`]), through the tree's one reader
 //! of syntax ([`crate::syntax`]): one run of ast-grep for both languages.
 //! The two lints of tests judge every Rust file and, of the member, its
 //! test files alone, as the member's own stages name them
@@ -118,7 +118,7 @@ impl Stage for Source {
         let asked = Asked {
             folder: FOLDER,
             rules: &rules,
-            wanted: "its tests",
+            wanted: "its source",
         };
         let scanned = match scan::scan(context, system, &asked, &texts) {
             Ok(scanned) => scanned,
@@ -132,7 +132,7 @@ impl Stage for Source {
             let Some(matches) = matches else {
                 continue;
             };
-            let language = if holds_python(&text.copy) {
+            let language = if crate::stages::python::held::is_source(&text.copy) {
                 Language::Python
             } else {
                 Language::Rust
@@ -154,13 +154,6 @@ impl Stage for Source {
         }
         outcome
     }
-}
-
-/// Whether a file of this name is a Python source.
-fn holds_python(name: &str) -> bool {
-    std::path::Path::new(name)
-        .extension()
-        .is_some_and(|extension| extension == "py")
 }
 
 /// The stage's own finding for a folder that lies deeper than it reads.

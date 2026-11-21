@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `UNSAFE-001` and `LINTS-002` over the two samples of
-//! `cases/source/forms.txt`, a Rust file and a Python file: what the real
-//! ast-grep printed for them, with the stage's rules, is read here and held
-//! to what each lint says.
+//! `UNSAFE-001` and `LINTS-002` over the three samples of
+//! `cases/source/forms.txt`, a Rust file, a Python file and a stub: what
+//! the real ast-grep printed for them, with the stage's rules, is read here
+//! and held to what each lint says.
 
 use std::collections::BTreeMap;
 
@@ -115,15 +115,20 @@ fn each_place_of_unsafe_and_each_suppression_that_clippy_does_not_refuse_is_one_
 /// before it; and `NOQA` in capitals, a blank line below a comment.
 ///
 /// Expected behavior:
-/// - five `LINTS-002` findings, at lines 4, 5, 13, 15 and 31: a blank line
-///   or a line of code above is no reason, and neither is a comment two
-///   lines above;
+/// - five `LINTS-002` findings in the file's first 33 lines, at lines 4,
+///   5, 13, 15 and 31: a blank line or a line of code above is no reason,
+///   and neither is a comment two lines above;
 /// - the three directives under a comment are no finding, nor the string,
 ///   nor the comment that only speaks of the word.
 #[test]
 fn a_python_directive_with_no_comment_on_the_line_above_is_one_finding() {
+    let first: Vec<(String, u32, String)> = found("forms.py", Language::Python)
+        .into_iter()
+        .filter(|(_, line, _)| *line <= 33)
+        .collect();
+
     assert_eq!(
-        found("forms.py", Language::Python),
+        first,
         [
             at("LINTS-002", 4, UNSAID),
             at("LINTS-002", 5, UNSAID),
@@ -131,6 +136,65 @@ fn a_python_directive_with_no_comment_on_the_line_above_is_one_finding() {
             at("LINTS-002", 15, UNSAID),
             at("LINTS-002", 31, UNSAID),
         ]
+    );
+}
+
+/// Each directive of the member's tools is read, directives on lines of
+/// their own share the comment above the first, and a comment that turns a
+/// tool on again is none.
+///
+/// Scenario: ast-grep's matches over the lines of `forms.py` from 34 on:
+/// `flake8: noqa` and, on the line under it, `isort: off`, with a blank
+/// line above the two; `isort: on`; `isort: off` and, under it, `fmt: off`,
+/// with a comment above the two; `fmt: on` and `isort: on`; `pyright:
+/// basic` and, under it, a rule of pyright set to `false`, with a blank
+/// line above; `pyright: strict`; `yapf: disable` after a blank line;
+/// `ruff: disable` under that line of code; `ruff: enable`; and `noqa`
+/// with its code under a comment that holds no word.
+///
+/// Expected behavior:
+/// - seven `LINTS-002` findings, at lines 35, 36, 47, 48, 51, 52 and 57:
+///   each directive with no comment above it or above the directives over
+///   it, a comment with no word being none;
+/// - the two directives at lines 41 and 42 are no finding: the comment at
+///   line 40 says why for both;
+/// - `isort: on`, `fmt: on`, `pyright: strict` and `ruff: enable` are no
+///   directive of this lint.
+#[test]
+fn each_directive_of_the_member_s_tools_is_read_and_stacked_ones_share_a_comment() {
+    let rest: Vec<(String, u32, String)> = found("forms.py", Language::Python)
+        .into_iter()
+        .filter(|(_, line, _)| *line > 33)
+        .collect();
+
+    assert_eq!(
+        rest,
+        [
+            at("LINTS-002", 35, UNSAID),
+            at("LINTS-002", 36, UNSAID),
+            at("LINTS-002", 47, UNSAID),
+            at("LINTS-002", 48, UNSAID),
+            at("LINTS-002", 51, UNSAID),
+            at("LINTS-002", 52, UNSAID),
+            at("LINTS-002", 57, UNSAID),
+        ]
+    );
+}
+
+/// A stub is read as Python, and the file's licence line is no reason.
+///
+/// Scenario: ast-grep's matches over `stub.pyi`: `ruff: noqa` with its code
+/// on the line under the file's licence line, and `type: ignore` with its
+/// code on a line under a comment that says why.
+///
+/// Expected behavior:
+/// - one `LINTS-002` finding, at line 2: the licence line says no why;
+/// - the directive under its comment is no finding.
+#[test]
+fn a_stub_is_read_as_python_and_the_licence_line_is_no_reason() {
+    assert_eq!(
+        found("stub.pyi", Language::Python),
+        [at("LINTS-002", 2, UNSAID)]
     );
 }
 

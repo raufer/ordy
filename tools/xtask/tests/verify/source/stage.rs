@@ -143,7 +143,7 @@ fn a_file_with_no_answer_is_the_stage_s_failed_tool() {
     assert_eq!(
         tool_lines(&run.err),
         [
-            "tool `ast-grep` failed: `ast-grep scan` gave no answer for `tools/xtask/src/lib.rs`, a file of 10 bytes, so its tests cannot be read. — fix: Split the file if it is too large for ast-grep, which passes over one of more than some 200,000 lines; else run `ast-grep scan` over it alone to read what stops it."
+            "tool `ast-grep` failed: `ast-grep scan` gave no answer for `tools/xtask/src/lib.rs`, a file of 10 bytes, so its source cannot be read. — fix: Split the file if it is too large for ast-grep, which passes over one of more than some 200,000 lines; else run `ast-grep scan` over it alone to read what stops it."
         ]
     );
 }
@@ -235,6 +235,60 @@ fn the_stage_reads_the_member_s_test_files_however_deep_they_lie() {
         copy(PY),
         copy(deep)
     )));
+}
+
+/// A stub of the member is read with its Python files, as Python.
+///
+/// Scenario: the change edits a file of the Python member, which also
+/// holds a stub, `_native.pyi`; ast-grep answers that the stub holds a
+/// function of a test's name and, on its first line, a directive that
+/// silences a tool.
+///
+/// Expected behavior:
+/// - ast-grep is started once for the stage, with the stub's copy first;
+/// - the directive is one `LINTS-002` finding at the stub's line 1, in the
+///   words that the lint has for Python;
+/// - the function is no finding of the lints of tests: a stub holds none.
+#[test]
+fn a_stub_of_the_member_is_read_with_its_python_files_as_python() {
+    let stub = "python/src/importa/_native.pyi";
+    let silenced = format!(
+        r#"{{"file":"{}","range":{{"byteOffset":{{"end":11,"start":0}},"start":{{"line":0}}}},"ruleId":"python-silenced"}}"#,
+        copy(stub)
+    );
+    let answer = [
+        read_at(&copy(stub), "python"),
+        test_at(&copy(stub), "python-def", "test_b", 1),
+        silenced,
+        read_at(&copy("python/src/importa/version.py"), "python"),
+        read_at(&copy(PY), "python"),
+    ]
+    .join("\n");
+    let fake = machine("M\0python/src/importa/version.py\0")
+        .with_file(&format!("/r/{stub}"), "# noqa: F401\n")
+        .answering("/r/target/xtask/source/sgconfig.yml", exits(0, &answer));
+
+    let run = run("verify --fast", &fake);
+
+    let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
+    assert_eq!(scans.len(), 1);
+    assert!(scans[0].ends_with(&format!(
+        "--json=stream -- {} {} {}",
+        copy(stub),
+        copy("python/src/importa/version.py"),
+        copy(PY)
+    )));
+    let ours: Vec<&String> = run
+        .out
+        .iter()
+        .filter(|line| line.starts_with("[TEST-0") || line.starts_with("[LINTS-002]"))
+        .collect();
+    assert_eq!(
+        ours,
+        [&format!(
+            "[LINTS-002] {stub}:1: The comment silences a tool of the member, and no comment on the line above it says why. — fix: Say why in a comment on the line directly above, or remove the directive and mend what it silenced."
+        )]
+    );
 }
 
 /// A file of a crate that cannot be read is the stage's failed tool, by its

@@ -77,12 +77,15 @@ rule:
 ";
 
 /// Matches a comment that holds a directive by which a file silences one of
-/// the member's tools: `noqa`, `type: ignore`, `pyright: ignore`, `ruff:
-/// noqa`, and `fmt: off` or `fmt: skip`, each after a `#`, wherever it
-/// stands in the comment.
+/// the member's tools or turns it off, after a `#`, wherever it stands in
+/// the comment: `noqa`; `ruff:` or `flake8:` with `noqa` or `disable`;
+/// `isort:` with `skip`, `skip_file` or `off`; `fmt:` with `off` or `skip`;
+/// `yapf: disable`; `type: ignore`; and `pyright:` with `ignore`, `basic`,
+/// `standard` or a rule set to a value. A comment that turns a tool on
+/// again, or makes it stricter, is none.
 pub const SILENCED: &str = r"id: python-silenced
 language: Python
 rule:
   kind: comment
-  regex: '#\s*((?i:noqa)\b|type:\s*ignore\b|pyright:\s*ignore\b|ruff:\s*noqa\b|fmt:\s*(off|skip)\b)'
+  regex: '#\s*((?i:noqa)\b|type:\s*ignore\b|pyright:\s*(ignore\b|basic\b|standard\b|\w+\s*=)|(ruff|flake8):\s*(noqa|disable)\b|(ruff:\s*)?isort:\s*(skip_file|skip|off)\b|fmt:\s*(off|skip)\b|yapf:\s*disable\b)'
 ";

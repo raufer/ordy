@@ -25,8 +25,10 @@ mod kept;
 mod names;
 mod nested;
 mod reader;
+mod sizes;
 mod stage;
 mod stand_in;
+mod widened;
 
 use xtask::finding::Exit;
 

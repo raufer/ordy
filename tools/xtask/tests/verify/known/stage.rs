@@ -10,6 +10,7 @@ use xtask::finding::{Exit, Finding, Outcome, ToolFailure};
 use xtask::known::list::{Covers, Producer, read};
 use xtask::known::listed::judge;
 
+use super::reader::SCANS;
 use super::stand_in::Asked;
 use super::{NONE, stand_in, stand_in_run};
 use crate::fake::{Answer, Fake, exits, heads, run, tool_lines};
@@ -143,7 +144,7 @@ fn a_finding_is_admitted_by_an_entry_of_its_own_lint_alone() {
 /// Expected behavior:
 /// - one `[known]` finding at the table;
 /// - the note of `known` says that no entry was compared with a base;
-/// - neither `git log` nor ast-grep's scan ran.
+/// - neither `git log` nor the stage's own scan of ast-grep ran.
 #[test]
 fn outside_a_git_repository_the_list_s_form_alone_is_judged_and_the_note_says_so() {
     let fake = Fake::clean().with_file("/r/known.toml", "[TEST-016]\n\"a.rs: x\" = \"kept\"\n");
@@ -152,7 +153,7 @@ fn outside_a_git_repository_the_list_s_form_alone_is_judged_and_the_note_says_so
 
     assert_eq!(heads(&run.out), ["[known] known.toml:1"]);
     assert!(run.err.contains(&"note: `known` ran in 0.00 s, with 1 finding(s) and 0 failed tool(s). The changed set is unknown, so it judged the form of `known.toml` alone: no entry was compared with a base, and no test.".to_owned()));
-    assert!(!fake.ran("git log") && !fake.ran("--inline-rules"));
+    assert!(!fake.ran("git log") && !fake.ran(SCANS));
 }
 
 /// What git 2.50.1 printed on standard error for `git log` over a range

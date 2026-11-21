@@ -138,7 +138,7 @@ fn a_link_or_a_path_that_climbs_above_the_top_is_a_finding_of_its_own() {
 
 /// A lint id resolves in the tool's table of lints, whatever splits its source, and a word of no family of the fixed list is no lint id.
 ///
-/// Scenario: line 3 of a hub names `MAP-001` in its text and `GUIDE-003` in a code span, which the table holds; `GUIDE-999` in its text and `TEST-017` in a code span, of families of which the table holds other ids; and `PEP-484`, `SHA-512`, `ECMA-404` and `ZZZ-001`, of no family of the list. Line 5 names `CHANGE-999` and `WORD-999`, of families of the list of which the table holds no id. Line 7 names three ids that the table does not hold with their source split: by an escaped hyphen, by an entity, and by emphasis.
+/// Scenario: line 3 of a hub names `MAP-001` in its text and `GUIDE-003` in a code span, which the table holds; `GUIDE-999` in its text and `TEST-999` in a code span, of families of which the table holds other ids; and `PEP-484`, `SHA-512`, `ECMA-404` and `ZZZ-001`, of no family of the list. Line 5 names `CHANGE-999` and `WORD-999`, of families of the list of which the table holds no id. Line 7 names three ids that the table does not hold with their source split: by an escaped hyphen, by an entity, and by emphasis.
 ///
 /// Expected behavior:
 /// - the two ids that the table holds give nothing;
@@ -148,7 +148,7 @@ fn a_link_or_a_path_that_climbs_above_the_top_is_a_finding_of_its_own() {
 /// - the four words of no family give nothing.
 #[test]
 fn a_lint_id_resolves_in_the_table_and_a_word_of_no_family_is_no_lint_id() {
-    let hub = "The tool.\n\nHeld by MAP-001 and `GUIDE-003`, by GUIDE-999 and `TEST-017`, with PEP-484, SHA-512, ECMA-404 and ZZZ-001.\n\nHeld by CHANGE-999 and WORD-999.\n\nHeld by GUIDE\\-998, GUIDE&#45;997 and **GUIDE**-996.\n";
+    let hub = "The tool.\n\nHeld by MAP-001 and `GUIDE-003`, by GUIDE-999 and `TEST-999`, with PEP-484, SHA-512, ECMA-404 and ZZZ-001.\n\nHeld by CHANGE-999 and WORD-999.\n\nHeld by GUIDE\\-998, GUIDE&#45;997 and **GUIDE**-996.\n";
     let unheld = |line: u32, id: &str| {
         format!(
             "[GUIDE-001] AGENTS.md:{line}: `{id}` names no lint: the table of the lints that the tool holds, `tools/xtask/src/stages/guides/lints.rs`, has no such id. — fix: Name the lint that holds the rule, or remove the id and keep the rule."
@@ -159,7 +159,7 @@ fn a_lint_id_resolves_in_the_table_and_a_word_of_no_family_is_no_lint_id() {
         found("", hub, &[]),
         [
             unheld(3, "GUIDE-999"),
-            unheld(3, "TEST-017"),
+            unheld(3, "TEST-999"),
             unheld(5, "CHANGE-999"),
             unheld(5, "WORD-999"),
             unheld(7, "GUIDE-998"),

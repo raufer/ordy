@@ -2,7 +2,7 @@
 //! What the workflow holds of secrets: none, and the run's own token in one
 //! step alone, planted in a copy of the committed workflow.
 
-use super::shape::each_is_found;
+use super::shape::assert_each_is_found;
 
 /// The lines of the judging step, to its environment's one line, that each
 /// plant follows: two other steps state that line too.
@@ -43,7 +43,7 @@ fn no_job_holds_a_secret() {
     let sparse =
         "          sparse-checkout: .github/workflows\n          persist-credentials: false\n";
     let judge = "      - name: Judge every stage, a change against its base\n";
-    each_is_found(&[
+    assert_each_is_found(&[
         (
             AGAINST,
             &with(AGAINST, "TOKEN: ${{ secrets.DEPLOY }}"),
@@ -156,7 +156,7 @@ fn one_step_alone_holds_the_run_s_token() {
     ];
 
     for (old, new, found) in &faults {
-        each_is_found(&[(old, new, &[found.as_str()])]);
+        assert_each_is_found(&[(old, new, &[found.as_str()])]);
     }
 }
 
@@ -178,7 +178,7 @@ fn one_step_alone_holds_the_run_s_token() {
 #[test]
 fn an_expression_is_judged_whatever_its_spaces_and_its_case() {
     let place = "jobs.verify.steps.env.ALL";
-    each_is_found(&[
+    assert_each_is_found(&[
         (
             AGAINST,
             &with(AGAINST, "ALL: ${{ toJSON( secrets ) }}"),

@@ -5,8 +5,12 @@
 use std::fs;
 use std::io;
 use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
 
 use crate::hook::shim::{KEY, Ran, Scratch, beside, shell_call};
+
+/// Names a function that makes the log of a scene.
+type Makes = fn(&Path) -> io::Result<()>;
 
 /// What one scene left: the push's run, the build by hand's, whether
 /// `cargo` was started, whether a lock stood after the push and after the
@@ -23,9 +27,7 @@ struct Unwritten {
 /// `makes`, then, with the program missing, a forced push and a build by
 /// hand, with a `cargo` that records its start. The scratch folder's `sleep`
 /// ends a shim that waits.
-fn unwritten(
-    (name, makes): (&str, fn(&std::path::Path) -> io::Result<()>),
-) -> io::Result<Unwritten> {
+fn unwritten((name, makes): (&str, Makes)) -> io::Result<Unwritten> {
     let scratch = Scratch::new(name)?;
     let record = scratch.path("cargo-ran");
     scratch.program_on_path(
@@ -51,13 +53,13 @@ fn unwritten(
 }
 
 /// Makes `log` a file that holds a line and may only be read.
-fn read_only(log: &std::path::Path) -> io::Result<()> {
+fn read_only(log: &Path) -> io::Result<()> {
     fs::write(log, "an earlier build's line\n")?;
     fs::set_permissions(log, fs::Permissions::from_mode(0o444))
 }
 
 /// Makes `log` a folder.
-fn folder(log: &std::path::Path) -> io::Result<()> {
+fn folder(log: &Path) -> io::Result<()> {
     fs::create_dir(log)
 }
 
@@ -83,8 +85,7 @@ fn folder(log: &std::path::Path) -> io::Result<()> {
 ///   after the build by hand.
 #[test]
 fn a_log_that_cannot_be_written_starts_no_build_and_says_why() {
-    let scenes: Vec<(&str, fn(&std::path::Path) -> io::Result<()>)> =
-        vec![("log-read-only", read_only), ("log-a-folder", folder)];
+    let scenes: Vec<(&str, Makes)> = vec![("log-read-only", read_only), ("log-a-folder", folder)];
 
     let gave = beside(scenes, &unwritten);
 

@@ -8,6 +8,7 @@
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
 
 use crate::hook::shim::stops::told;
 use crate::hook::shim::{KEY, SHIM, Scratch, beside, first_stop};
@@ -36,25 +37,29 @@ fn jumps(scratch: &Scratch, by: i32) -> std::io::Result<()> {
     )
 }
 
-/// What a stand-in for the tool does that holds back the signal the watch
-/// sends at the limit, makes the file `ready`, and runs for twenty seconds;
-/// or, where `deaf` is false, ends at that signal.
-fn running(scratch: &Scratch, deaf: bool) -> String {
+/// The line by which a stand-in for the tool holds back the signal that the
+/// watch sends at the limit.
+const HOLDS: &str = "trap '' ALRM\n";
+
+/// What a stand-in for the tool does that runs the lines `first`, makes the
+/// file `ready`, and runs for twenty seconds: with no lines first, it ends
+/// at the signal that the watch sends at the limit; with [`HOLDS`], it
+/// holds that signal back.
+fn running(scratch: &Scratch, first: &str) -> String {
     format!(
-        "{}: > '{}'\nexec /bin/sleep 20",
-        if deaf { "trap '' ALRM\n" } else { "" },
+        "{first}: > '{}'\nexec /bin/sleep 20",
         scratch.path("ready").display()
     )
 }
 
-/// The names that the cache's folder of built programs holds that end in
-/// `.stop`.
+/// The names that the cache's folder of built programs holds whose ending
+/// is `stop`.
 fn accounts(scratch: &Scratch) -> Vec<String> {
     fs::read_dir(scratch.built()).map_or_default(|entries| {
         entries
             .filter_map(|entry| entry.ok().map(|entry| entry.file_name()))
             .map(|name| name.to_string_lossy().into_owned())
-            .filter(|name| name.ends_with(".stop"))
+            .filter(|name| Path::new(name).extension().is_some_and(|end| end == "stop"))
             .collect()
     })
 }
@@ -79,7 +84,7 @@ fn accounts(scratch: &Scratch) -> Vec<String> {
 fn a_clock_that_goes_back_is_bounded_by_the_naps() {
     let scratch = Scratch::new("stop-clock-back").expect("the scratch folder is made");
     scratch
-        .tool(&running(&scratch, true))
+        .tool(&running(&scratch, HOLDS))
         .expect("the stand-in is written");
     jumps(&scratch, -3600).expect("the stand-ins are written");
 
@@ -117,10 +122,10 @@ fn a_clock_that_goes_back_is_bounded_by_the_naps() {
 ///   the first signal, and not the grace of 5 s.
 #[test]
 fn a_clock_that_jumps_ahead_has_the_program_told_at_once_and_counts_the_naps() {
-    let ahead = |(name, deaf): (&str, bool)| {
+    let ahead = |(name, first): (&str, &str)| {
         let scratch = Scratch::new(name).expect("the scratch folder is made");
         scratch
-            .tool(&running(&scratch, deaf))
+            .tool(&running(&scratch, first))
             .expect("the stand-in is written");
         jumps(&scratch, 3600).expect("the stand-ins are written");
         scratch
@@ -128,11 +133,7 @@ fn a_clock_that_jumps_ahead_has_the_program_told_at_once_and_counts_the_naps() {
             .expect("the shim runs")
     };
 
-    let mut gave = beside(
-        vec![("stop-ahead", false), ("stop-ahead-deaf", true)],
-        &ahead,
-    )
-    .into_iter();
+    let mut gave = beside(vec![("stop-ahead", ""), ("stop-ahead-deaf", HOLDS)], &ahead).into_iter();
     let ended = gave.next().expect("the first scene ran");
     let deaf = gave.next().expect("the second scene ran");
 
@@ -170,7 +171,7 @@ fn a_stop_whose_account_gives_no_number_says_the_limit_and_the_grace() {
     let unread = |(name, holds): (&str, Option<&str>)| {
         let scratch = Scratch::new(name).expect("the scratch folder is made");
         scratch
-            .tool(&running(&scratch, true))
+            .tool(&running(&scratch, HOLDS))
             .expect("the stand-in is written");
         jumps(&scratch, 3600).expect("the stand-ins are written");
         let held = scratch.path("held");

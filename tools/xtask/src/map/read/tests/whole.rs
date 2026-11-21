@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Each fault that only the map read whole shows, planted in the tree's own.
 
-use super::{faults, small};
+use super::{assert_planted_faults, assert_planted_small};
 
 /// Each fault of the lists and the rows read whole is one finding, at the line of its section or its list.
 ///
 /// Scenario: the tree's map is read once for each planted fault that only the whole map shows: a list that names a row twice, a list that names a layer with no section, a section that no list names, a row that names no row, a row that may depend on a row above it, `of_a_context` that names no layer, `of_a_context` on a row that reaches no context, and a second row that holds the contexts.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the tree's map;
 /// - each reading gives exactly one finding, with the line and the message that the fault earns.
 #[test]
 fn each_fault_of_the_lists_and_the_rows_read_whole_is_one_finding_at_its_section() {
@@ -54,7 +55,7 @@ fn each_fault_of_the_lists_and_the_rows_read_whole_is_one_finding_at_its_section
         ),
     ];
     for (old, new, expected) in cases {
-        assert_eq!(faults(old, new), [expected]);
+        assert_eq!(assert_planted_faults(old, new), [expected]);
     }
 }
 
@@ -63,6 +64,7 @@ fn each_fault_of_the_lists_and_the_rows_read_whole_is_one_finding_at_its_section
 /// Scenario: the tree's map is read once for each planted fault: a context that names its own layer, one that names no context and one that names no layer, a layer that may depend on a row above the contexts and one on a layer above it, and a layer whose only dependents name no row.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the tree's map;
 /// - each reading gives exactly one finding, with the line and the message that the fault earns.
 #[test]
 fn each_fault_of_the_contexts_and_the_layers_is_one_finding_at_its_section() {
@@ -99,7 +101,7 @@ fn each_fault_of_the_contexts_and_the_layers_is_one_finding_at_its_section() {
         ),
     ];
     for (old, new, expected) in cases {
-        assert_eq!(faults(old, new), [expected]);
+        assert_eq!(assert_planted_faults(old, new), [expected]);
     }
 }
 
@@ -108,6 +110,7 @@ fn each_fault_of_the_contexts_and_the_layers_is_one_finding_at_its_section() {
 /// Scenario: the tree's map is read once for each planted fault: an exception that names no row, a layer that is none, and a row with a layer; a section at a place of two parts in a context, in a context that is none, and in a row that holds crates; a list that names a crate by its word alone, and one that names a layer that is none; a tool's list that names a crate under the row that is one crate; a layer that may depend on itself; and a crate that a list names with no section of its own, in each of the four lists that name crates: a crate's `may_also_depend_on`, once its section is taken out, its `depended_on_only_by`, its `tests_of`, and a tool's `may_depend_on`.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the tree's map;
 /// - each reading gives exactly one finding, with the line and the message that the fault earns.
 #[test]
 fn each_fault_of_a_crate_s_section_a_tool_s_list_and_an_exception_is_one_finding() {
@@ -184,7 +187,7 @@ fn each_fault_of_a_crate_s_section_a_tool_s_list_and_an_exception_is_one_finding
         ),
     ];
     for (old, new, expected) in cases {
-        assert_eq!(faults(old, new), [expected]);
+        assert_eq!(assert_planted_faults(old, new), [expected]);
     }
 }
 
@@ -193,11 +196,12 @@ fn each_fault_of_a_crate_s_section_a_tool_s_list_and_an_exception_is_one_finding
 /// Scenario: the row `hosts` of the tree's map lists `hosts` first among the rows it may depend on.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the tree's map;
 /// - the map reads with no fault: a row is refused a row above it, and never itself.
 #[test]
 fn a_row_may_name_itself() {
     assert_eq!(
-        faults(
+        assert_planted_faults(
             "may_depend_on = [\"faces\", \"contexts\", \"formats\", \"mechanisms\", \"utils\"]",
             "may_depend_on = [\"hosts\", \"faces\", \"contexts\", \"formats\", \"mechanisms\", \"utils\"]",
         ),
@@ -210,10 +214,11 @@ fn a_row_may_name_itself() {
 /// Scenario: the row `contexts` of the tree's map is said to hold crates.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the tree's map;
 /// - one of the findings, on the line of `rows`, says that 0 rows hold the contexts.
 #[test]
 fn a_map_in_which_no_row_holds_the_contexts_says_so() {
-    let found = faults("holds = \"contexts\"", "holds = \"crates\"");
+    let found = assert_planted_faults("holds = \"contexts\"", "holds = \"crates\"");
 
     assert!(
         found.contains(&"10: 0 rows hold the contexts, and the contexts need one.".to_owned()),
@@ -226,6 +231,7 @@ fn a_map_in_which_no_row_holds_the_contexts_says_so() {
 /// Scenario: the small map is read with its tool's list naming a crate of the row that holds crates, which has no section; then naming that crate in another case of letters than its section spells; then naming the row that is one crate.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the small map;
 /// - each of the first two gives one finding, on the line of the tool's section, line 31, which names the list, the crate and the section that the map lacks, and whose fix says first to spell the crate as its own section spells it, then to add the section, then to remove the name;
 /// - the third reads with no fault: the row's own `says` is the crate's.
 #[test]
@@ -238,7 +244,7 @@ fn a_crate_that_a_list_names_has_a_section_and_a_row_that_is_one_crate_needs_non
 
     for named in ["utils.other", "utils.Text"] {
         assert_eq!(
-            small(
+            assert_planted_small(
                 "says = \"The comparers.\"\nmay_depend_on = []\n",
                 &format!("says = \"The comparers.\"\nmay_depend_on = [\"{named}\"]\n")
             ),
@@ -247,7 +253,7 @@ fn a_crate_that_a_list_names_has_a_section_and_a_row_that_is_one_crate_needs_non
         );
     }
     assert_eq!(
-        small(
+        assert_planted_small(
             "says = \"The comparers.\"\nmay_depend_on = []\n",
             "says = \"The comparers.\"\nmay_depend_on = [\"formats\"]\n"
         ),
@@ -260,12 +266,13 @@ fn a_crate_that_a_list_names_has_a_section_and_a_row_that_is_one_crate_needs_non
 /// Scenario: the small map is read with a section added for the row that is one crate: first one that holds nothing, then one that states that the crate depends on nothing of the workspace, then one that states `says`, on line 32.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the small map;
 /// - the first two read with no fault: such a section owes no `says`;
 /// - the third gives one finding at the line of that `says`, which says that the row says what the crate holds, and whose fix says to remove the line, since the row's is its one home.
 #[test]
 fn a_section_of_the_row_that_is_one_crate_states_no_says() {
     let with = |keys: &str| {
-        small(
+        assert_planted_small(
             "\n[tool.replay]",
             &format!("\n[crate.\"formats\"]\n{keys}\n[tool.replay]"),
         )

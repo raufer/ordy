@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Holds the lints that read the syntax of the tree's own source: every test has an oracle, and every test states its scenario.
+//! Holds the lints that read the syntax of the tree's own source: a test's oracle and its scenario, the word `unsafe`, and a suppression's form.
 //!
 //! | Id | What it holds | Where |
 //! |---|---|---|
 //! | `TEST-017` | a test function holds an oracle | [`oracle`] |
 //! | `TEST-005` | a test's doc holds its three parts, in their order | [`scenario`] |
+//! | `UNSAFE-001` | `unsafe` appears nowhere, and nothing lowers its refusal | [`unsafe_code`] |
+//! | `LINTS-002` | a suppression names its lint and its reason, in place, in one form | [`suppression`] |
 //!
 //! One stage, `source`, holds them. It reads every Rust file of each crate
 //! that the change affects, each once, in every folder of the crate but
 //! cargo's own target directory at the crate's root ([`walk`]), and every
-//! test file of the Python member when the change touches the member, as
-//! the member's own stages list them
-//! ([`crate::stages::python::held::files`]), through the tree's one reader
+//! Python file of the member when the change touches the member
+//! ([`crate::stages::python::held::sources`]), through the tree's one reader
 //! of syntax ([`crate::syntax`]): one run of ast-grep for both languages.
+//! The two lints of tests judge every Rust file and, of the member, its
+//! test files alone, as the member's own stages name them
+//! ([`crate::stages::python::held::is_test`]); the two others judge every
+//! file read.
 //! A folder that lies deeper than the stage reads is its own finding,
 //! `[source]`, so that no file goes unread in silence. Each lint says
 //! beside its judgment what it reads and what a reader of syntax does not
@@ -22,6 +27,8 @@
 
 pub mod oracle;
 pub mod scenario;
+pub mod suppression;
+pub mod unsafe_code;
 pub mod walk;
 
 use crate::context::Context;
@@ -40,17 +47,22 @@ use crate::system::System;
 pub const FOLDER: &str = "xtask/source";
 
 /// The rules that ast-grep runs, in the order given to it.
-pub const RULES: [&str; 10] = [
+pub const RULES: [&str; 15] = [
     rust::FILE,
     rust::TEST,
     rust::SCOPE,
     rust::ORACLE,
     rust::DOC,
+    rust::UNSAFE,
+    rust::LIFTED,
+    rust::SILENCED,
+    rust::UNFORMATTED,
     python::FILE,
     python::DEF,
     python::CLASS,
     python::ORACLE,
     python::DOC,
+    python::SILENCED,
 ];
 
 /// The lints of the tree's own source that read its syntax.
@@ -84,8 +96,8 @@ impl Stage for Source {
             Outcome::found(walked.deeper.iter().map(|folder| deeper(folder)).collect());
         let mut paths = walked.files;
         if context.change.touches(&format!("{MEMBER}/")) {
-            let tests = crate::stages::python::held::files(context, system);
-            paths.extend(tests.iter().map(|file| format!("{MEMBER}/{file}")));
+            let held = crate::stages::python::held::sources(context, system);
+            paths.extend(held.iter().map(|file| format!("{MEMBER}/{file}")));
         }
         let mut texts = Vec::new();
         for path in paths {
@@ -125,10 +137,18 @@ impl Stage for Source {
             } else {
                 Language::Rust
             };
+            if language == Language::Rust || crate::stages::python::held::is_test(&text.copy) {
+                outcome
+                    .findings
+                    .extend(oracle::findings(&text.copy, &matches));
+                outcome.findings.extend(scenario::findings(
+                    &text.copy, &matches, &text.text, language,
+                ));
+            }
             outcome
                 .findings
-                .extend(oracle::findings(&text.copy, &matches));
-            outcome.findings.extend(scenario::findings(
+                .extend(unsafe_code::findings(&text.copy, &matches));
+            outcome.findings.extend(suppression::findings(
                 &text.copy, &matches, &text.text, language,
             ));
         }

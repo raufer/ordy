@@ -65,22 +65,37 @@ fn the_stage_reads_the_rust_files_of_an_affected_crate_and_judges_each_test() {
 }
 
 /// The stage reads the member's test files when the change touches the
-/// member, and no other file of it.
+/// member, with its other Python files, and judges tests in the test files
+/// alone.
 ///
 /// Scenario: the change edits a file of the Python member and no Rust
 /// file; ast-grep answers that the member's test file holds one test, with
-/// no oracle and no docstring.
+/// no oracle and no docstring, and that its other file holds a function of
+/// a test's name, with neither, and a directive that silences a tool on its
+/// first line.
 ///
 /// Expected behavior:
-/// - ast-grep is started once for the stage, with the copy of the test
-///   file alone: the member's other file and the Rust file are not read;
-/// - the test is one finding of each lint, at its line 11, and the fix of
-///   its doc gives the skeleton of a docstring.
+/// - ast-grep is started once for the stage, with the copies of the
+///   member's two Python files: the Rust file is not read;
+/// - the test of the test file is one finding of each lint of tests, at its
+///   line 11, and the fix of its doc gives the skeleton of a docstring;
+/// - the function of the other file is no finding of those lints: by its
+///   name the file holds no tests;
+/// - the directive in that file is one `LINTS-002` finding, at its line 1:
+///   the two other lints judge every file read.
 #[test]
 fn the_stage_reads_the_member_s_test_files_when_the_change_touches_the_member() {
+    let other = "python/src/importa/version.py";
+    let silenced = format!(
+        r#"{{"file":"{}","range":{{"byteOffset":{{"end":11,"start":0}},"start":{{"line":0}}}},"ruleId":"python-silenced"}}"#,
+        copy(other)
+    );
     let answer = [
         read_at(&copy(PY), "python"),
         test_at(&copy(PY), "python-def", "test_a", 1),
+        read_at(&copy(other), "python"),
+        test_at(&copy(other), "python-def", "test_b", 1),
+        silenced,
     ]
     .join("\n");
     let fake = machine("M\0python/src/importa/version.py\0")
@@ -90,14 +105,15 @@ fn the_stage_reads_the_member_s_test_files_when_the_change_touches_the_member() 
 
     let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
     assert_eq!(scans.len(), 1);
-    assert!(scans[0].ends_with(&format!("--json=stream -- {}", copy(PY))));
+    assert!(scans[0].ends_with(&format!("--json=stream -- {} {}", copy(other), copy(PY))));
     let ours: Vec<String> = heads(&run.out)
         .into_iter()
-        .filter(|head| head.starts_with("[TEST-0"))
+        .filter(|head| head.starts_with("[TEST-0") || head.starts_with("[LINTS-002]"))
         .collect();
     assert_eq!(
         ours,
         [
+            "[LINTS-002] python/src/importa/version.py:1",
             "[TEST-005] python/tests/test_a.py:11",
             "[TEST-017] python/tests/test_a.py:11"
         ]
@@ -201,8 +217,8 @@ fn the_stage_reads_every_folder_of_a_crate_but_cargo_s_own_target_at_its_root() 
 /// also hold a test file two folders down, the first named `v1.0`.
 ///
 /// Expected behavior:
-/// - ast-grep is started once for the stage, with both test files, the
-///   deep one among them.
+/// - ast-grep is started once for the stage, with the member's other
+///   Python file and both test files, the deep one among them.
 #[test]
 fn the_stage_reads_the_member_s_test_files_however_deep_they_lie() {
     let deep = "python/tests/v1.0/deep/test_dotdir.py";
@@ -213,7 +229,12 @@ fn the_stage_reads_the_member_s_test_files_however_deep_they_lie() {
 
     let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
     assert_eq!(scans.len(), 1);
-    assert!(scans[0].ends_with(&format!("--json=stream -- {} {}", copy(PY), copy(deep))));
+    assert!(scans[0].ends_with(&format!(
+        "--json=stream -- {} {} {}",
+        copy("python/src/importa/version.py"),
+        copy(PY),
+        copy(deep)
+    )));
 }
 
 /// A file of a crate that cannot be read is the stage's failed tool, by its

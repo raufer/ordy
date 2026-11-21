@@ -75,3 +75,14 @@ rule:
         kind: function_definition
         pattern: $ITEM
 ";
+
+/// Matches a comment that holds a directive by which a file silences one of
+/// the member's tools: `noqa`, `type: ignore`, `pyright: ignore`, `ruff:
+/// noqa`, and `fmt: off` or `fmt: skip`, each after a `#`, wherever it
+/// stands in the comment.
+pub const SILENCED: &str = r"id: python-silenced
+language: Python
+rule:
+  kind: comment
+  regex: '#\s*((?i:noqa)\b|type:\s*ignore\b|pyright:\s*ignore\b|ruff:\s*noqa\b|fmt:\s*(off|skip)\b)'
+";

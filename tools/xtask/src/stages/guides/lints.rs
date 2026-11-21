@@ -21,14 +21,14 @@ use crate::map::{gives, hosts, judge, place};
 use crate::rules::{inherit, lone, name, size, time, tracked};
 use crate::stages::dependencies::deny;
 use crate::stages::guides::{allowance, beside, claims, shape};
-use crate::stages::source::{oracle, scenario};
+use crate::stages::source::{oracle, scenario, suppression, unsafe_code};
 use crate::upstream::ledger;
 
 /// Where the table is, from the tool's folder, as a finding names it.
 pub const PATH: &str = "src/stages/guides/lints.rs";
 
 /// The id of every lint that the tool holds.
-pub const LINTS: [&str; 30] = [
+pub const LINTS: [&str; 32] = [
     form::LINT,
     owed::LINT,
     claims::ID,
@@ -37,6 +37,7 @@ pub const LINTS: [&str; 30] = [
     beside::ID,
     growth::LINT,
     inherit::LINT,
+    suppression::LINT,
     gives::LINT,
     place::LINT,
     judge::PAST,
@@ -58,6 +59,7 @@ pub const LINTS: [&str; 30] = [
     time::LINT,
     tracked::IGNORED_LINT,
     tracked::OPTION_LINT,
+    unsafe_code::LINT,
     ledger::LINT,
 ];
 
@@ -92,7 +94,7 @@ mod tests {
     /// Scenario: the table is read whole.
     ///
     /// Expected behavior:
-    /// - it holds these thirty ids, in this order, and no other.
+    /// - it holds these thirty-two ids, in this order, and no other.
     #[test]
     fn the_table_holds_the_id_of_each_lint_that_the_tool_reports() {
         assert_eq!(
@@ -106,6 +108,7 @@ mod tests {
                 "GUIDE-009",
                 "KNOWN-001",
                 "LINTS-001",
+                "LINTS-002",
                 "MAP-001",
                 "MAP-002",
                 "MAP-003",
@@ -127,6 +130,7 @@ mod tests {
                 "TEST-027",
                 "TREE-001",
                 "TREE-002",
+                "UNSAFE-001",
                 "UPSTREAM-001",
             ]
         );
@@ -155,20 +159,26 @@ mod tests {
 
     /// An id resolves when the table holds it, and a word is a lint id when its family is one of the fixed list, whether the table holds an id of that family or none.
     ///
-    /// Scenario: an id of the table; four ids of families of which the table holds another id; three ids of families of the list of which the table holds no id; four words of a lint id's form whose family is none of the list, one of them in small letters; and a word with no `-`.
+    /// Scenario: an id of the table; five ids of families of which the table holds another id; two ids of families of the list of which the table holds no id; four words of a lint id's form whose family is none of the list, one of them in small letters; and a word with no `-`.
     ///
     /// Expected behavior:
     /// - `MAP-001` is held, and is of a family;
-    /// - `MAP-999`, `GUIDE-999`, `TEST-999` and `CHANGE-999` are of a family, and are not held;
-    /// - `WORD-002`, `LAW-001` and `UNSAFE-001` are of a family, and are not held;
+    /// - `MAP-999`, `GUIDE-999`, `TEST-999`, `CHANGE-999` and `UNSAFE-999` are of a family, and are not held;
+    /// - `WORD-002` and `LAW-001` are of a family, and are not held;
     /// - `PEP-484`, `SHA-512`, `ECMA-404` and `ZZZ-001` are of no family, and neither is `map-001` nor `MAP`.
     #[test]
     fn an_id_resolves_in_the_table_and_a_word_is_an_id_by_the_fixed_list_of_families() {
         assert!(holds("MAP-001") && of_a_family("MAP-001"));
-        for id in ["MAP-999", "GUIDE-999", "TEST-999", "CHANGE-999"] {
+        for id in [
+            "MAP-999",
+            "GUIDE-999",
+            "TEST-999",
+            "CHANGE-999",
+            "UNSAFE-999",
+        ] {
             assert!(of_a_family(id) && !holds(id), "{id}");
         }
-        for id in ["WORD-002", "LAW-001", "UNSAFE-001"] {
+        for id in ["WORD-002", "LAW-001"] {
             assert!(of_a_family(id) && !holds(id), "{id}");
         }
         for word in [

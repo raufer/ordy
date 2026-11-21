@@ -276,3 +276,109 @@ rule:
     kind: function_item
     pattern: $ITEM
 ";
+
+/// Matches each place where a file spells `unsafe`: a block, the modifiers
+/// of a function or of a function's type, an `impl`, a trait, an `extern`
+/// block with or without the word, an attribute that opens with it, and the
+/// word among the tokens that a macro is given or defines. A string, a
+/// comment and a name that only holds the word are none.
+pub const UNSAFE: &str = r"id: rust-unsafe
+language: Rust
+rule:
+  any:
+    - kind: unsafe_block
+    - kind: foreign_mod_item
+    - kind: function_modifiers
+      regex: \bunsafe\b
+    - kind: impl_item
+      regex: ^unsafe\b
+    - kind: trait_item
+      regex: ^(pub(\([^)]*\))?\s+)?unsafe\b
+    - kind: attribute
+      regex: ^unsafe\b
+    - kind: token_tree
+      has: { regex: ^unsafe$ }
+";
+
+/// Matches an attribute that lowers the level of the compiler's lint
+/// `unsafe_code`, inner or outer: `allow`, `expect` or `warn` of it, alone
+/// or among other lints, and a `cfg_attr` one of whose attributes is one, to
+/// any depth (`lowers`, which reads the arguments of a `cfg_attr`).
+pub const LIFTED: &str = r"id: rust-lifted
+language: Rust
+utils:
+  lowers:
+    kind: token_tree
+    any:
+      - has:
+          kind: token_tree
+          follows: { kind: identifier, regex: ^(allow|expect|warn)$ }
+          has: { kind: identifier, regex: ^unsafe_code$ }
+      - has:
+          kind: token_tree
+          matches: lowers
+          follows: { kind: identifier, regex: ^cfg_attr$ }
+rule:
+  kind: attribute
+  any:
+    - all:
+        - has: { kind: identifier, regex: ^(allow|expect|warn)$ }
+        - has:
+            field: arguments
+            has: { kind: identifier, regex: ^unsafe_code$ }
+    - all:
+        - has: { kind: identifier, regex: ^cfg_attr$ }
+        - has: { field: arguments, matches: lowers }
+";
+
+/// Matches an attribute that silences a lint in a form that Clippy does not
+/// refuse: an inner `allow`; and a `cfg_attr`, inner or outer, one of whose
+/// attributes is an `allow`, or an `expect` that names no `reason`, to any
+/// depth (`silences`, which reads the arguments of a `cfg_attr`). The
+/// condition of a `cfg_attr` is not weighed.
+pub const SILENCED: &str = r"id: rust-silenced
+language: Rust
+utils:
+  silences:
+    kind: token_tree
+    any:
+      - has: { kind: identifier, regex: ^allow$ }
+      - has:
+          kind: identifier
+          regex: ^expect$
+          precedes:
+            kind: token_tree
+            not:
+              has: { kind: identifier, regex: ^reason$ }
+      - has:
+          kind: token_tree
+          matches: silences
+          follows: { kind: identifier, regex: ^cfg_attr$ }
+rule:
+  kind: attribute
+  any:
+    - all:
+        - has: { kind: identifier, regex: ^allow$ }
+        - inside: { kind: inner_attribute_item }
+    - all:
+        - has: { kind: identifier, regex: ^cfg_attr$ }
+        - has: { field: arguments, matches: silences }
+";
+
+/// Matches an attribute by which a file tells rustfmt to pass over an item,
+/// a module or a file: `rustfmt::skip`, with or without what it names, alone
+/// or given by a `cfg_attr`.
+pub const UNFORMATTED: &str = r"id: rust-unformatted
+language: Rust
+rule:
+  kind: attribute
+  any:
+    - has:
+        kind: scoped_identifier
+        regex: ^rustfmt\s*::\s*skip\b
+    - all:
+        - has: { kind: identifier, regex: ^cfg_attr$ }
+        - has:
+            field: arguments
+            regex: \brustfmt\s*::\s*skip\b
+";

@@ -75,13 +75,15 @@ pub const PRODUCERS: [Producer; 1] = [Producer {
 /// The lints that a stage of `verify` produces and that the list may not
 /// hold, since what each finds is mended and never tolerated: the lint, and
 /// the stage that produces it.
-pub const MENDED: [(&str, &str); 8] = [
+pub const MENDED: [(&str, &str); 10] = [
     ("NAME-004", "sizes"),
     ("STRUCT-009", "sizes"),
     ("LINTS-001", "inheritance"),
     ("TEST-027", "nextest"),
     ("TEST-017", "source"),
     ("TEST-005", "source"),
+    ("UNSAFE-001", "source"),
+    ("LINTS-002", "source"),
     ("TREE-001", "tracked"),
     ("TREE-002", "tracked"),
 ];

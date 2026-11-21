@@ -3,8 +3,9 @@
 //! stage judges, over the sample `forms.rs` of `cases/source/forms.txt`,
 //! from its line 181 on: a `cfg_attr` whose condition is a literal,
 //! `include!` by another path or under another name, a name that leads
-//! under cargo's own target directory, a doc whose lines are parted, and
-//! the fences that rustdoc reads by its own rule.
+//! under cargo's own target directory, a doc whose lines are parted, the
+//! fences that rustdoc reads by its own rule, and a doc test that brings
+//! code in.
 
 use xtask::stages::source::entry;
 use xtask::stages::source::scenario::Language;
@@ -199,4 +200,58 @@ fn a_fence_is_a_doc_test_by_rustdoc_s_reading_of_its_words() {
             at("UNSAFE-001", 270, DOC_TEST),
         ]
     );
+}
+
+/// A doc test brings in no code: a call of `include!`, a `path` attribute
+/// and a `use` that renames `include` are each the stage's own finding.
+///
+/// Scenario: ast-grep's matches over the doc at lines 289 to 302 of
+/// `forms.rs`, one fence that rustdoc compiles, which holds: `include!` of
+/// a file, by its own name, as `core::include!`, as the raw name with a
+/// space before its `!`, and on a line that rustdoc hides; a `path`
+/// attribute on a `mod`, alone and given by a `cfg_attr`; and `use
+/// core::include as bring;`.
+///
+/// Expected behavior:
+/// - seven `[source]` findings, exactly the lines below: the four calls,
+///   the two attributes, and the `use`, each said of a doc test.
+#[test]
+fn a_doc_test_that_brings_code_in_is_the_stage_s_own_finding() {
+    let call = "The `include!` brings code into this doc test from another file, and the stage reads no such file: a doc test brings in no code.";
+    let attribute = "The `path` attribute brings code into this doc test from another file, and the stage reads no such file: a doc test brings in no code.";
+    let renamed = "The `use` gives the macro `include` another name in this doc test, and the stage follows the macro by its own name alone: a doc test brings in no code.";
+
+    assert_eq!(
+        entered(Target::Source, 289, 302),
+        [
+            (292, call.to_owned()),
+            (293, call.to_owned()),
+            (294, call.to_owned()),
+            (295, call.to_owned()),
+            (296, attribute.to_owned()),
+            (298, attribute.to_owned()),
+            (300, renamed.to_owned()),
+        ]
+    );
+}
+
+/// What brings data, a name `path` that is assigned, and the same words in
+/// a block that rustdoc does not compile are no finding.
+///
+/// Scenario: ast-grep's matches over the doc at lines 304 to 327 of
+/// `forms.rs`. A fence that rustdoc compiles holds `include_str!` and
+/// `include_bytes!`; a variable named `path` that is assigned, a field
+/// named `path` in a literal and assigned; a variable named `include`
+/// compared with `!=`; a `cfg_attr` whose condition holds the word `path`
+/// in a string; and a `use` that renames an `include` of the crate's own.
+/// A fence that states `text` holds `include!` and a `path` attribute,
+/// and a fence that states `ignore` holds `include!`.
+///
+/// Expected behavior:
+/// - no finding: text and bytes are no code, an assigned name is no
+///   attribute, a path of the crate's own is not the standard macro, and
+///   a block that rustdoc does not compile brings nothing in.
+#[test]
+fn data_an_assigned_name_and_a_block_that_rustdoc_does_not_compile_bring_no_code() {
+    assert_eq!(entered(Target::Source, 304, 327), []);
 }

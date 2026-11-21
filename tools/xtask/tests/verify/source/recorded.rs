@@ -130,25 +130,27 @@ fn two_python_tests_that_assert_and_state_their_scenario_are_no_finding() {
 }
 
 /// A planted Rust file that spells `unsafe`, lowers its refusal, silences
-/// lints in other forms, includes a file that the stage does not read and
-/// gives `include` another name is ten findings, through a whole run.
+/// lints in other forms, includes a file that the stage does not read,
+/// gives `include` another name and includes a file in a doc test is
+/// eleven findings, through a whole run.
 ///
 /// Scenario: a branch plants in a crate a Rust file that no `mod` line
 /// declares, with an inner `allow` that names a reason, an `unsafe` block,
 /// an `expect` of `unsafe_code`, a `cfg_attr` that gives `expect` with no
 /// reason, `rustfmt::skip` with no comment beside it, an outer `allow`, a
 /// `cfg` that names `clippy`, a doc test that spells `unsafe`, an
-/// `include!` of a file that ends in `.inc`, and `use core::include as
-/// bring;`.
+/// `include!` of a file that ends in `.inc`, `use core::include as
+/// bring;`, and a doc test that calls `include!`.
 ///
 /// Expected behavior:
 /// - three `UNSAFE-001` findings, at the block, at the attribute and in
 ///   the doc test; five `LINTS-002` findings, at the inner `allow`, the
-///   `cfg_attr`, the skip, the outer `allow` and the `cfg`; and two of the
-///   stage's own, at the `include!` and at the `use`; each at its line;
+///   `cfg_attr`, the skip, the outer `allow` and the `cfg`; and three of
+///   the stage's own, at the `include!`, at the `use` and at the call in
+///   the doc test; each at its line;
 /// - no other stage finds anything in the file, which no build compiles.
 #[test]
-fn a_planted_rust_file_of_unsafe_of_suppressions_and_of_code_brought_in_is_ten_findings() {
+fn a_planted_rust_file_of_unsafe_of_suppressions_and_of_code_brought_in_is_eleven_findings() {
     assert_eq!(
         replayed(include_str!("../cases/known/source-forms-rust.txt")),
         [
@@ -162,6 +164,7 @@ fn a_planted_rust_file_of_unsafe_of_suppressions_and_of_code_brought_in_is_ten_f
             "[UNSAFE-001] crates/formats/src/planted.rs:28",
             "[source] crates/formats/src/planted.rs:32",
             "[source] crates/formats/src/planted.rs:33",
+            "[source] crates/formats/src/planted.rs:38",
         ]
     );
 }

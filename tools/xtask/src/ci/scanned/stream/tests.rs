@@ -239,6 +239,71 @@ fn a_line_that_stands_before_any_commit_has_no_place() {
     );
 }
 
+/// A line of a message that opens with `Merge:` after its indent makes no
+/// merge of its commit.
+///
+/// Scenario: the stream of the commit whose message holds such a line, and
+/// which has one parent: the line of the message, and the three lines that
+/// the commit marks as added.
+///
+/// Expected behavior:
+/// - the line is a line of the commit's message;
+/// - each of the three lines is added by the commit, and none is taken from
+///   a parent: the header that names a merge's parents stands at the start
+///   of its line, where no line of a message can.
+#[test]
+fn a_line_of_a_message_that_opens_with_merge_makes_no_merge_of_its_commit() {
+    let read = read(STREAM, &BTreeSet::from([7, 15, 20, 21]));
+    let at = |line: usize| -> Place {
+        read.placed
+            .get(&line)
+            .cloned()
+            .flatten()
+            .expect("the line is placed")
+    };
+
+    assert_eq!(at(7).part, Part::Shown);
+    for line in [15, 20, 21] {
+        assert!(matches!(at(line).part, Part::Added(..)), "{line}");
+        assert_eq!(
+            (read.adds(&at(line)), read.takes(&at(line))),
+            (true, false),
+            "{line}"
+        );
+    }
+}
+
+/// A line that opens as the header of a change and does not close its marks
+/// opens no change.
+///
+/// Scenario: a file's diff, written by hand, in which a line reads `@@ -1
+/// +1 and no more marks`, with a line marked as added under it.
+///
+/// Expected behavior:
+/// - the line is a part of the file's diff, and not the line above a
+///   change;
+/// - the marked line under it stands in no change, so it is a part of the
+///   file's diff too;
+/// - the commit is taken to add both: neither is read as a line of the
+///   base.
+#[test]
+fn a_line_that_does_not_close_the_marks_of_a_change_s_header_opens_no_change() {
+    let stream = "commit 5555555555555555555555555555555555555555\n\ndiff --git a/f.txt b/f.txt\n+++ b/f.txt\n@@ -1 +1 and no more marks\n+under it\n";
+    let read = read(stream, &BTreeSet::from([5, 6]));
+
+    for line in [5, 6] {
+        let place = read
+            .placed
+            .get(&line)
+            .cloned()
+            .flatten()
+            .expect("the line is placed");
+
+        assert_eq!(place.part, Part::Named("f.txt".to_owned()), "{line}");
+        assert!(read.adds(&place), "{line}");
+    }
+}
+
 /// A line inside a change that carries no mark of one is not read as
 /// added, removed or left, and the commit is taken to add it.
 ///

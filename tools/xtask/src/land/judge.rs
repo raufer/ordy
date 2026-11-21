@@ -1,0 +1,261 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The verdict on a pull request, from what GitHub answered for it: each
+//! reason that holds it, in the order of the part's table, or the head and
+//! the message it lands with. It reads nothing and runs nothing.
+
+use crate::finding::Finding;
+
+use super::answers::{Answers, State, Suite};
+use super::message::{self, Message};
+use super::{LINT, held, review, title};
+
+/// The way a check run ends that lets a pull request land, as GitHub
+/// spells it.
+const SUCCESS: &str = "SUCCESS";
+
+/// The status of a check run that has ended, as GitHub spells it.
+const COMPLETED: &str = "COMPLETED";
+
+/// Holds the check that must succeed on the head, and the app whose report
+/// of it counts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Check {
+    /// The check's name.
+    pub name: String,
+    /// The app's `databaseId`.
+    pub app: u64,
+}
+
+/// Names what the verdict is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// Nothing holds the pull request: it lands at `head`, with `message`.
+    Lands {
+        /// The head that was judged, which the merge names.
+        head: String,
+        /// The squashed commit's message.
+        message: Message,
+    },
+    /// Each reason that holds it, in order.
+    Held(Vec<Finding>),
+}
+
+/// Returns the verdict on the pull request of `answers`, with `check` the
+/// check that must succeed on its head. A pull request that is not open is
+/// held by that alone.
+#[must_use]
+pub fn verdict(answers: &Answers, check: &Check) -> Verdict {
+    let number = answers.number;
+    let pull = &answers.pull;
+    match pull.state {
+        State::Open => {}
+        State::Merged => {
+            return Verdict::Held(vec![held_by(
+                number,
+                "The pull request is merged already, and nothing lands twice.",
+                "Name a pull request that is open: `gh pr list --state open` lists them.",
+            )]);
+        }
+        State::Closed => {
+            return Verdict::Held(vec![held_by(
+                number,
+                "The pull request is closed, and a closed pull request does not land.",
+                &format!(
+                    "Reopen it with `gh pr reopen {number}` if it is to land, and run `cargo xtask land --check {number}` again."
+                ),
+            )]);
+        }
+    }
+    let mut found = opened(answers);
+    found.extend(headed(answers));
+    found.extend(checked(answers, check));
+    found.extend(based(answers));
+    found.extend(review::findings(number, &pull.body));
+    found.extend(threads(answers));
+    found.extend(held::findings(answers));
+    found.extend(title::findings(number, &pull.title));
+    if found.is_empty() {
+        Verdict::Lands {
+            head: pull.head.clone(),
+            message: message::composed(&pull.title, number, &pull.body, &answers.trailers),
+        }
+    } else {
+        Verdict::Held(found)
+    }
+}
+
+/// Returns the finding of `land` for pull request `number`: what holds it,
+/// and what to do.
+#[must_use]
+pub fn held_by(number: u64, what: &str, fix: &str) -> Finding {
+    Finding::new(LINT, &format!("pull/{number}"), 1, what, fix)
+}
+
+/// Returns the first ten characters of a commit's id, as the findings name
+/// it.
+#[must_use]
+pub fn short(sha: &str) -> String {
+    sha.chars().take(10).collect()
+}
+
+/// The first reason, for a pull request that is open: a draft, and a base
+/// other than `main`.
+fn opened(answers: &Answers) -> Vec<Finding> {
+    let number = answers.number;
+    let mut found = Vec::new();
+    if answers.pull.draft {
+        found.push(held_by(
+            number,
+            "The pull request is a draft.",
+            &format!(
+                "Mark it ready with `gh pr ready {number}` once it is, and run `cargo xtask land --check {number}` again."
+            ),
+        ));
+    }
+    let base = &answers.pull.base;
+    if base != "main" {
+        found.push(held_by(
+            number,
+            &format!("The pull request is to merge into `{base}`, and `land` lands on `main` alone."),
+            &format!(
+                "Change its base with `gh pr edit {number} --base main`, or leave it to whoever merges into `{base}`."
+            ),
+        ));
+    }
+    found
+}
+
+/// The second reason: the list of the commits is whole, and ends at the
+/// head that every later question names.
+fn headed(answers: &Answers) -> Vec<Finding> {
+    let number = answers.number;
+    let listed = answers.commits.len();
+    let counted = answers.pull.commits;
+    let whole = u64::try_from(listed).is_ok_and(|listed| listed >= counted);
+    if !whole {
+        return vec![held_by(
+            number,
+            &format!(
+                "GitHub lists {listed} of the {counted} commits of the pull request, and the trailers of the rest cannot be read."
+            ),
+            "Split the change into pull requests of fewer commits: GitHub lists 250 commits of a pull request at most.",
+        )];
+    }
+    let head = &answers.pull.head;
+    let last = answers.commits.last().map(|commit| commit.sha.as_str());
+    if last == Some(head.as_str()) {
+        return Vec::new();
+    }
+    let ends = last.map_or_else(|| "no commit".to_owned(), |sha| format!("`{}`", short(sha)));
+    vec![held_by(
+        number,
+        &format!(
+            "GitHub gives `{}` as the head, and the list of the pull request's commits ends at {ends}: the head moved while it was read.",
+            short(head)
+        ),
+        &format!(
+            "Run `cargo xtask land --check {number}` again once nothing is pushed to the branch."
+        ),
+    )]
+}
+
+/// The third reason: the latest run of the check, among the suites of the
+/// check's app, succeeded on the head.
+fn checked(answers: &Answers, check: &Check) -> Vec<Finding> {
+    let number = answers.number;
+    let name = &check.name;
+    let head = short(&answers.pull.head);
+    let wait = format!(
+        "Wait for the workflow's run on the head to report `{name}`, then run `cargo xtask land --check {number}` again: `land` waits for nothing."
+    );
+    let suites = &answers.tip.suites;
+    let latest = suites
+        .iter()
+        .filter(|suite| suite.app == check.app)
+        .flat_map(|suite| &suite.runs)
+        .max_by_key(|run| run.id);
+    let Some(latest) = latest else {
+        let others = reporting(suites, check.app);
+        let beside = if others.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " The app(s) {} report one, and their report does not count.",
+                crate::stages::quoted(&others)
+            )
+        };
+        let what = format!(
+            "No check `{name}` of the app `{}` is reported on the head `{head}`.{beside}",
+            check.app
+        );
+        return vec![held_by(number, &what, &wait)];
+    };
+    if latest.status != COMPLETED {
+        return vec![held_by(
+            number,
+            &format!(
+                "The check `{name}` on the head `{head}` has not ended: it is `{}`.",
+                latest.status
+            ),
+            &wait,
+        )];
+    }
+    let ended = match latest.conclusion.as_deref() {
+        Some(SUCCESS) => return Vec::new(),
+        Some(other) => format!("ended `{other}`"),
+        None => "ended with no conclusion".to_owned(),
+    };
+    vec![held_by(
+        number,
+        &format!("The check `{name}` on the head `{head}` {ended}, and only `{SUCCESS}` lands."),
+        "Read the run's log, mend what it reports, and push: `land` judges the head that follows.",
+    )]
+}
+
+/// The apps other than `app` whose suites hold a run of the check, sorted.
+fn reporting(suites: &[Suite], app: u64) -> Vec<String> {
+    let mut apps: Vec<u64> = suites
+        .iter()
+        .filter(|suite| suite.app != app && !suite.runs.is_empty())
+        .map(|suite| suite.app)
+        .collect();
+    apps.sort_unstable();
+    apps.dedup();
+    apps.iter().map(u64::to_string).collect()
+}
+
+/// The fourth reason: the branch holds `main`'s tip.
+fn based(answers: &Answers) -> Vec<Finding> {
+    let number = answers.number;
+    let behind = answers.tip.behind;
+    if behind == 0 {
+        return Vec::new();
+    }
+    vec![held_by(
+        number,
+        &format!(
+            "The branch does not hold `main`'s tip `{}`: `main` holds {behind} commit(s) that the head `{}` does not.",
+            short(&answers.tip.main),
+            short(&answers.pull.head)
+        ),
+        &format!(
+            "Merge `origin/main` into the branch and push it, then run `cargo xtask land --check {number}` again: `land` updates no branch and rewrites none."
+        ),
+    )]
+}
+
+/// The sixth reason: no review thread is unresolved.
+fn threads(answers: &Answers) -> Vec<Finding> {
+    let number = answers.number;
+    let unresolved = answers.unresolved;
+    if unresolved == 0 {
+        return Vec::new();
+    }
+    vec![held_by(
+        number,
+        &format!("{unresolved} review thread(s) of the pull request are unresolved."),
+        &format!(
+            "Answer each thread and resolve it, as the skill `triaging-review` says, then run `cargo xtask land --check {number}` again."
+        ),
+    )]
+}

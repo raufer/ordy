@@ -37,6 +37,9 @@
 //!
 //! `cargo xtask release`, a maintainer's command, prepares a release:
 //! [`changelog::release`].
+//!
+//! `cargo xtask land [--check] NUMBER` judges a pull request and lands it on
+//! `main`, squashed at the head it judged, by the same exits: [`land`].
 
 pub mod affected;
 pub mod args;
@@ -51,6 +54,7 @@ pub mod r#gen;
 pub mod hook;
 pub mod junit;
 pub mod known;
+pub mod land;
 pub mod lints;
 pub mod map;
 pub mod render;
@@ -144,6 +148,10 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
             Err(outcome) => finish(&outcome, Format::Text, out, err),
         },
         Command::Explain { id } => explain(&id, out, err),
+        Command::Land(ask) => match land::command(&ask, &context, system) {
+            Ok(printed) => print(&printed, out, err),
+            Err(outcome) => finish(&outcome, Format::Text, out, err),
+        },
     }
 }
 

@@ -14,12 +14,11 @@
 //!   compiler collects no test from a function's body or from any other
 //!   block, so one moved there is removed. Its name is the `mod`s around it
 //!   and its own name, joined with `::`.
-//! - **An oracle** is what a test asserts with: an `assert!`, `assert_eq!`,
-//!   `assert_ne!` or `assert_matches!` (or its `debug_` form), named alone or
-//!   by its path, with or without a leading `::`, in its body; a call of a
-//!   function whose name opens with `assert`, named alone, by its path or as
-//!   a method; `#[should_panic]`; and its `expected`, when that is not the
-//!   empty text.
+//! - **An oracle** is what a test asserts with: a macro whose name opens
+//!   with `assert`, or with `debug_assert`, named alone or by its path, with
+//!   or without a leading `::`, in its body; a call of a function whose name
+//!   opens with `assert`, named alone, by its path or as a method;
+//!   `#[should_panic]`; and its `expected`, when that is not the empty text.
 //! - **A skip** is an attribute `#[ignore]`, `#[cfg(…)]` other than
 //!   `#[cfg(test)]`, or `#[cfg_attr(…)]` that holds `ignore` or `cfg`. It
 //!   stands on what follows it, an item or a statement; as an inner

@@ -5,15 +5,16 @@
 //! Which functions are tests is said in [`crate::syntax::test`]. **An
 //! oracle** is what a test asserts with, anywhere in the function:
 //!
-//! - in Rust, an `assert!`, `assert_eq!`, `assert_ne!` or `assert_matches!`
-//!   (or its `debug_` form), named alone or by its path, and
-//!   `#[should_panic]` ([`crate::syntax::rust::ORACLE`]);
+//! - in Rust, `#[should_panic]`, and the `debug_` forms of the standard
+//!   library's assertions ([`crate::syntax::rust::ORACLE`]);
 //! - in Python, an `assert` statement, and a call of `raises` or of
 //!   `warns`, named alone or as an attribute, such as `pytest.raises`
 //!   ([`crate::syntax::python::ORACLE`]);
-//! - in both, a call of a function whose name opens with `assert`, named
-//!   alone, by its path or as a method, such as `assert_each_is_found(…)`
-//!   and `self.assertEqual(…)`: a helper that asserts says so in its name.
+//! - in both, a call of a function, and in Rust of a macro, whose name
+//!   opens with `assert`, named alone, by its path or as a method, such as
+//!   `assert_eq!(…)`, `assert_each_is_found(…)`, a library's or the crate's
+//!   own `assert_…!(…)`, and `self.assertEqual(…)`: a helper that asserts
+//!   says so in its name.
 //!
 //! An oracle counts wherever it stands in the test, a function written
 //! inside the test's body among the places: an assertion there, or a
@@ -23,8 +24,8 @@
 //! not hold: an assertion that a function called by the test makes, so a
 //! test that asserts only through a helper of another name is a finding
 //! until the helper's name opens with `assert` or the test holds an
-//! assertion of its own; whether a function so named asserts anything,
-//! which review holds; an assertion written among another macro's
+//! assertion of its own; whether a function or a macro so named asserts
+//! anything, which review holds; an assertion written among another macro's
 //! arguments, which are not parsed; a test that fails by a panic alone, as
 //! by `unwrap` or `?`; whether an assertion can fail, or checks what the
 //! test is named for; and a test that a macro makes.

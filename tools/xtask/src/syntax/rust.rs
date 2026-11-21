@@ -17,13 +17,33 @@ rule:
       any: [{ kind: source_file }, { kind: ERROR }]
 ";
 
-/// Matches a function under an attribute whose path ends in `test`, read by
-/// its nodes and so whatever its white space or its arguments, or under a
-/// `cfg_attr` whose arguments hold `test` after its condition; and whose
-/// every ancestor is the file or a `mod` with a body: the compiler's harness
+/// Matches a function under an attribute that makes a test, and whose every
+/// ancestor is the file or a `mod` with a body: the compiler's harness
 /// collects no other. `$NAME` is its name.
+///
+/// An attribute makes a test when its path ends in `test`, read by its nodes
+/// and so whatever its white space or its arguments, or when it is a
+/// `cfg_attr` one of whose attributes makes a test, and so on down
+/// (`gives-test`, which reads the arguments of a `cfg_attr`): a `test` that
+/// stands after the condition and ends its path, or a `cfg_attr` whose own
+/// arguments give one. The condition of a `cfg_attr` never makes a test.
 pub const TEST: &str = r"id: rust-test
 language: Rust
+utils:
+  gives-test:
+    kind: token_tree
+    any:
+      - has:
+          kind: identifier
+          regex: ^test$
+          follows: { stopBy: end, kind: identifier }
+          not:
+            precedes:
+              regex: ^::$
+      - has:
+          kind: token_tree
+          matches: gives-test
+          follows: { kind: identifier, regex: ^cfg_attr$ }
 rule:
   kind: function_item
   has:
@@ -41,12 +61,7 @@ rule:
         - has: { kind: scoped_identifier, has: { field: name, regex: ^test$ } }
         - all:
             - has: { kind: identifier, regex: ^cfg_attr$ }
-            - has:
-                field: arguments
-                has:
-                  kind: identifier
-                  regex: ^test$
-                  follows: { stopBy: end, kind: identifier }
+            - has: { field: arguments, matches: gives-test }
   not:
     inside:
       stopBy: end
@@ -167,10 +182,11 @@ rule:
     pattern: $ITEM
 ";
 
-/// Matches what a test asserts with: an `assert` macro of the standard
-/// library, named alone or by its path; a call of a function whose name
-/// opens with `assert`, named alone, by its path or as a method, with or
-/// without its types; and a function under `should_panic`.
+/// Matches what a test asserts with: a macro whose name opens with `assert`
+/// or with `debug_assert`, the standard library's and any other, named alone
+/// or by its path; a call of a function whose name opens with `assert`,
+/// named alone, by its path or as a method, with or without its types; and
+/// a function under `should_panic`.
 pub const ORACLE: &str = r"id: rust-oracle
 language: Rust
 rule:
@@ -178,7 +194,7 @@ rule:
     - kind: macro_invocation
       has:
         field: macro
-        regex: ^(::)?([A-Za-z0-9_]+::)*(debug_)?assert(_eq|_ne|_matches)?$
+        regex: ^(::)?([A-Za-z0-9_]+::)*(debug_)?assert[A-Za-z0-9_]*$
     - kind: call_expression
       has:
         field: function

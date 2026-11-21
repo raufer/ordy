@@ -32,12 +32,22 @@
 //! be judged by no lint of tests. A `use` of a path of the crate's own is
 //! none.
 //!
+//! **A doc test brings in no code.** rustdoc compiles a doc test as a
+//! crate of its own, and what it reads from another file no lint reads. So
+//! in a block that rustdoc compiles, a call of `include!`, an attribute
+//! that names `path` with a value, and a `use` that gives the standard
+//! `include` another name are each a finding at their line
+//! ([`crate::stages::source::doctest::brought`]), whatever file they name:
+//! the code is written in the example. They are found as text, so a
+//! comment or a string of the example that spells one is a finding too.
+//!
 //! **What a reader of syntax does not see,** and this judgment therefore
 //! does not hold: a `mod` line or an `include!` that a macro writes; and a
 //! name given to `core` or `std` themselves, by `extern crate` or by `use`,
 //! under which a second `use` renames one of the two.
 
 use crate::finding::Finding;
+use crate::stages::source::doctest::{self, Brought};
 use crate::stages::source::walk::{self, Target};
 use crate::syntax::copy::slice;
 use crate::syntax::found::Match;
@@ -47,8 +57,9 @@ const STAGE: &str = "source";
 
 /// Returns a finding for each `path` attribute and each `include!` of the
 /// file at `path` that brings code from a file the stage does not read,
-/// and for each `use` that gives `include` or `test` another name, from
-/// the matches of the file and its text, in the order of the lines. `own`
+/// for each `use` that gives `include` or `test` another name, and for
+/// each place where a doc test brings code in, from the matches of the
+/// file and its text, in the order of the lines. `own`
 /// is the folder of the crate that holds the file, from the root, and
 /// empty for a crate at the root; `target` says whether cargo's own target
 /// directory stands at that crate's root.
@@ -89,8 +100,29 @@ pub fn findings(
             ))
         })
         .collect();
+    findings.extend(
+        doctest::brought(matches, source)
+            .into_iter()
+            .map(|(line, what)| in_a_doc_test(path, line, what)),
+    );
     findings.sort_by_key(|finding| finding.line);
     findings
+}
+
+/// The finding for what brings code into a doc test, at `line`.
+fn in_a_doc_test(path: &str, line: u32, what: Brought) -> Finding {
+    let message = match what {
+        Brought::Include => {
+            "The `include!` brings code into this doc test from another file, and the stage reads no such file: a doc test brings in no code."
+        }
+        Brought::Path => {
+            "The `path` attribute brings code into this doc test from another file, and the stage reads no such file: a doc test brings in no code."
+        }
+        Brought::Renamed => {
+            "The `use` gives the macro `include` another name in this doc test, and the stage follows the macro by its own name alone: a doc test brings in no code."
+        }
+    };
+    Finding::new(STAGE, path, line, message, "Write the code in the example.")
 }
 
 /// The finding for a `use` that gives `include` or `test` another name:

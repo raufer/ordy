@@ -31,7 +31,8 @@
 //!
 //! **Its own findings, `[source]`,** so that no code goes unread in
 //! silence: a folder that lies deeper than the stage reads; code that the
-//! compiler reads from a file the stage does not; and a `use` that gives
+//! compiler reads from a file the stage does not, into a crate or into a
+//! doc test; and a `use` that gives
 //! `include` or the attribute `test` another name, under which the stage
 //! would follow neither ([`entry`]). Each lint says beside its judgment
 //! what it reads and what a reader of syntax does not see.

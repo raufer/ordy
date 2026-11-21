@@ -11,8 +11,8 @@
 //! the change's own. A unit's full identity comes with the reader of
 //! syntax.
 //!
-//! A rule that is asked three times of a file at the head is asked three
-//! times of the file's text at the base too ([`thrice`]).
+//! A rule that is judged by two of three askings at the head is judged so
+//! on the file's text at the base too ([`thrice`]).
 //!
 //! The far side's silence is exit `3` only while nothing has fired: once a
 //! unit fires and its base cannot be asked, the run cannot say whether the

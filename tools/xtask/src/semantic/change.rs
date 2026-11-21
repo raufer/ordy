@@ -20,8 +20,9 @@
 //! of the tree that a machine knows, and fails the run under either mode.
 //!
 //! A rule of whole files that sends a document and has no labelled case,
-//! such as one over a part's language, is asked three times of each file,
-//! and judged by two of the three ([`thrice`]).
+//! such as one over a part's language, is judged on each file by two of
+//! three askings, and no third is made where the first two agree
+//! ([`thrice`]).
 //!
 //! A change that edits the rules is told so in a note ([`edited`]): the
 //! base is asked under the head's rules. So is a rule that gates from the

@@ -23,7 +23,9 @@
 //! What a run does with an answer ([`change`]):
 //!
 //! - a unit that fires directly under a dismissal with a reason is
-//!   dismissed ([`marks`], [`dismiss`]);
+//!   dismissed ([`marks`], [`dismiss`]); the reason stands in the file's
+//!   text, so the model reads it with the unit, as a person does, and it
+//!   can move the answer;
 //! - a unit that also fires on the base's text of its file is inherited: it
 //!   is shown, and never fails the run ([`change::based`]);
 //! - any other unit that fires is a finding, under the rule's own id.
@@ -46,8 +48,9 @@
 //! is judged whenever they are read, whatever the command is asked, and by
 //! the stage `semantic-files` of `verify` ([`rules::whole`]). A rule of whole
 //! files that sends a document and has no labelled case, such as one over
-//! a part's language, is asked three times of a file, and fires by two of
-//! the three answers ([`change::thrice`]).
+//! a part's language, fires on a file by two answers of three askings, and
+//! a change's run asks no third where the first two agree
+//! ([`change::thrice`]).
 //!
 //! Not judged, and said where it matters:
 //!

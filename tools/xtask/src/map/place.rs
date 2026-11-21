@@ -241,10 +241,12 @@ pub fn members(entries: &[(String, u32)], disk: &[String]) -> Vec<Finding> {
     findings
 }
 
-/// Whether an entry of `members` names the crate in `crate_folder`: the same
-/// folder, or a pattern that holds it, which is already its own finding. A
-/// pattern holds a folder of as many parts, each part matched in turn.
-fn names(entry: &str, crate_folder: &str) -> bool {
+/// Returns whether an entry of `members` names the crate in `crate_folder`:
+/// the same folder, or a pattern that holds it, which is already its own
+/// finding. A pattern holds a folder of as many parts, each part matched in
+/// turn, and any path is held to a pattern of paths the same way.
+#[must_use]
+pub fn names(entry: &str, crate_folder: &str) -> bool {
     let (wanted, found): (Vec<&str>, Vec<&str>) = (
         entry.split('/').collect(),
         crate_folder.split('/').collect(),

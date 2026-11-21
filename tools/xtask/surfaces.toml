@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The surfaces of importa, as data: one row for each surface that the table of
+# `docs/versioning.md` lists, under the same name, the same tier and the same
+# files. A file of `changes/` names the surfaces that its change touches by
+# these names.
+#
+# `files` holds the committed files that state the surface, each a path from
+# the repository's root: a schema, the registry's data, the goldens of the
+# JSON output. In a path's last name, `*` stands for any characters. A change
+# that alters or removes one of these files, or alters a row's `files`, brings
+# a file under `changes/` that names the surface (`CHANGE-002`). Every file
+# with the same ending, directly in the folder of a stable surface's file, is
+# one that some row names (`[surfaces]`), and every command that `importa
+# describe` lists has a row. The goldens of the rendering for a person state
+# no surface, since the rendering is not covered.
+
+[[surface]]
+name = "importa describe"
+tier = "stable"
+files = ["crates/faces/cli/tests/it/goldens/json/*.json"]
+
+[[surface]]
+name = "output.v1"
+tier = "stable"
+files = ["crates/formats/schemas/output.v1.json"]
+
+[[surface]]
+name = "description.v1"
+tier = "stable"
+files = ["crates/formats/schemas/description.v1.json"]
+
+# The registry's data also states the exit classes and the code that sets
+# each: they are part of this surface.
+[[surface]]
+name = "registry.v1"
+tier = "stable"
+files = ["crates/formats/registry.v1.json"]
+
+# The names that the Python package gives a caller. The modules beside this
+# file are not the surface's own: a surface in preview holds its files, and
+# not its folder.
+[[surface]]
+name = "import importa"
+tier = "preview"
+files = ["python/src/importa/__init__.py"]

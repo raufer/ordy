@@ -8,11 +8,14 @@
 
 use super::scripts::{
     ASK_THE_PLANNER_OF_THE_BASE, CHECK_THE_TOOL_AGAINST_THE_HASH_THAT_PLAN_TOOK,
-    CLEAR_WHAT_THE_STAGES_WROTE, DOWNLOAD_WHAT_THE_LOCKFILE_NAMES, HOLD_EVERY_TOOL_TO_ITS_PIN,
+    CLEAR_WHAT_THE_STAGES_WROTE, DOWNLOAD_WHAT_THE_LOCKFILE_NAMES,
+    HOLD_EVERY_TEST_THAT_THE_BASE_RUNS, HOLD_EVERY_TOOL_TO_ITS_PIN,
     INSTALL_EACH_PINNED_TOOL_FROM_ITS_RELEASE_S_ARCHIVE, INSTALL_THE_PINNED_RUST_TOOLCHAIN,
     JUDGE_EVERY_STAGE_A_CHANGE_AGAINST_ITS_BASE, JUDGE_THE_RUN,
-    KEEP_THE_TOOLS_OUTSIDE_THE_CHECKOUT, MAKE_EVERY_TRACKED_FILE_NEWER_THAN_THE_RESTORED_BUILD,
-    PLAN_WHAT_THE_RUN_IS_DUE, READ_THIS_ATTEMPT_S_JOBS, TAKE_THE_TOOL_S_SHA_256, THE_PLAN_ANSWERED,
+    KEEP_THE_TOOLS_OUTSIDE_THE_CHECKOUT, LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_AT_THE_BASE,
+    LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_IN_THE_CHANGE,
+    MAKE_EVERY_TRACKED_FILE_NEWER_THAN_THE_RESTORED_BUILD, PLAN_WHAT_THE_RUN_IS_DUE,
+    READ_THIS_ATTEMPT_S_JOBS, TAKE_THE_TOOL_S_SHA_256, THE_PLAN_ANSWERED,
 };
 
 /// Holds one step of the workflow.
@@ -29,7 +32,7 @@ pub(super) struct Step {
 }
 
 /// Every step of the workflow, job by job, in the workflow's order.
-pub(super) const STEPS: [Step; 25] = [
+pub(super) const STEPS: [Step; 34] = [
     Step {
         job: "plan",
         name: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -80,6 +83,7 @@ pub(super) const STEPS: [Step; 25] = [
         name: "Ask the planner of the base",
         keys: &[
             ("env.BASE", "${{ github.event.pull_request.base.sha }}"),
+            ("env.CHANGE", "${{ github.sha }}"),
             ("env.EVENT", "${{ github.event_name }}"),
         ],
         run: Some(ASK_THE_PLANNER_OF_THE_BASE),
@@ -222,6 +226,81 @@ pub(super) const STEPS: [Step; 25] = [
         run: None,
     },
     Step {
+        job: "listed",
+        name: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        keys: &[
+            (
+                "uses",
+                "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            ),
+            ("with.fetch-depth", "0"),
+            ("with.persist-credentials", "false"),
+        ],
+        run: None,
+    },
+    Step {
+        job: "listed",
+        name: "Keep the tools outside the checkout",
+        keys: &[],
+        run: Some(KEEP_THE_TOOLS_OUTSIDE_THE_CHECKOUT),
+    },
+    Step {
+        job: "listed",
+        name: "Install the pinned Rust toolchain",
+        keys: &[],
+        run: Some(INSTALL_THE_PINNED_RUST_TOOLCHAIN),
+    },
+    Step {
+        job: "listed",
+        name: "Restore the build that main kept",
+        keys: &[
+            ("id", "cache"),
+            (
+                "uses",
+                "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+            ),
+            (
+                "with.key",
+                "build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}",
+            ),
+            (
+                "with.path",
+                "~/.cargo/registry/index\n~/.cargo/registry/cache\ntarget\n",
+            ),
+        ],
+        run: None,
+    },
+    Step {
+        job: "listed",
+        name: "Make every tracked file newer than the restored build",
+        keys: &[],
+        run: Some(MAKE_EVERY_TRACKED_FILE_NEWER_THAN_THE_RESTORED_BUILD),
+    },
+    Step {
+        job: "listed",
+        name: "Install each pinned tool from its release's archive",
+        keys: &[],
+        run: Some(INSTALL_EACH_PINNED_TOOL_FROM_ITS_RELEASE_S_ARCHIVE),
+    },
+    Step {
+        job: "listed",
+        name: "List the tests that the runner runs at the base",
+        keys: &[("env.AGAINST", "${{ needs.plan.outputs.against }}")],
+        run: Some(LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_AT_THE_BASE),
+    },
+    Step {
+        job: "listed",
+        name: "List the tests that the runner runs in the change",
+        keys: &[],
+        run: Some(LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_IN_THE_CHANGE),
+    },
+    Step {
+        job: "listed",
+        name: "Hold every test that the base runs",
+        keys: &[("env.AGAINST", "${{ needs.plan.outputs.against }}")],
+        run: Some(HOLD_EVERY_TEST_THAT_THE_BASE_RUNS),
+    },
+    Step {
         job: "ci-ok",
         name: "The plan answered",
         keys: &[("env.PLAN", "${{ needs.plan.result }}")],
@@ -274,7 +353,7 @@ pub(super) const STEPS: [Step; 25] = [
 ];
 
 /// Every key of the workflow outside its jobs' steps, with its value, by key.
-pub(super) const REST: [(&str, &str); 28] = [
+pub(super) const REST: [(&str, &str); 34] = [
     (
         "concurrency.cancel-in-progress",
         "${{ github.event_name == 'pull_request' }}",
@@ -289,10 +368,19 @@ pub(super) const REST: [(&str, &str); 28] = [
     ("jobs.ci-ok.if", "${{ always() }}"),
     ("jobs.ci-ok.needs.0", "plan"),
     ("jobs.ci-ok.needs.1", "verify"),
+    ("jobs.ci-ok.needs.2", "listed"),
     ("jobs.ci-ok.permissions.actions", "read"),
     ("jobs.ci-ok.permissions.contents", "read"),
     ("jobs.ci-ok.runs-on", "ubuntu-latest"),
     ("jobs.ci-ok.timeout-minutes", "10"),
+    (
+        "jobs.listed.if",
+        "${{ contains(format(' {0} ', needs.plan.outputs.due), ' listed ') }}",
+    ),
+    ("jobs.listed.needs", "plan"),
+    ("jobs.listed.permissions.contents", "read"),
+    ("jobs.listed.runs-on", "ubuntu-latest"),
+    ("jobs.listed.timeout-minutes", "30"),
     (
         "jobs.plan.outputs.against",
         "${{ steps.plan.outputs.against }}",

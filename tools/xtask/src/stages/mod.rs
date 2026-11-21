@@ -43,8 +43,9 @@ pub const CARGO_INSTALL: &str =
 /// crate's inheritance of the workspace's lints and the sizes of
 /// [`crate::rules`].
 /// The tracked files of [`crate::rules::tracked`] follow the sizes, and the
-/// hubs of [`guides`] follow those; the lints that read the source's syntax
-/// ([`source`]) follow the hubs.
+/// hubs of [`guides`] follow those.
+/// The changelog's data, of [`crate::changelog`], follows them, and the lints
+/// that read the source's syntax ([`source`]) follow it.
 ///
 /// No stage compiles the crates that depend on a changed one: they are CI's,
 /// so that `verify` after a one-line edit stays within seconds.
@@ -66,6 +67,7 @@ pub fn standard(graph: &Graph) -> Vec<Box<dyn Stage>> {
         ),
         Box::new(crate::rules::tracked::Tracked::default()),
         Box::new(guides::Guides),
+        Box::new(crate::changelog::stage::Changelog),
         Box::new(source::Source),
         Box::new(nextest::Nextest),
         Box::new(doctest::Doctest::new(graph)),

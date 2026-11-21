@@ -26,13 +26,15 @@
 //! The generated files, their generators and `gen` are under `src/gen/`.
 //! `cargo xtask hook` answers the hooks of a coding harness, by the same
 //! exits and with a reply in the harness's own form: [`hook`].
-//! What the workflow asks of the tool, the plan of a run and the verdict of
-//! its one required job, is [`ci`].
+//! What the workflow asks of the tool, the plan of a run, the tests that the
+//! runner lists at the base and in the change, and the verdict of its one
+//! required job, is [`ci`].
 
 pub mod affected;
 pub mod args;
 pub mod base;
 pub mod changed;
+pub mod changelog;
 pub mod ci;
 pub mod context;
 pub mod doctor;
@@ -73,7 +75,10 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
     if let Command::Ci(ask) = &command
         && !ask.reads_workspace()
     {
-        return finish(&ci::answer(ask, system), Format::Text, out, err);
+        return match ci::answer(ask, system) {
+            Ok(printed) => print(&printed, out, err),
+            Err(outcome) => finish(&outcome, Format::Text, out, err),
+        };
     }
     let mut context = match Context::load(system) {
         Ok(context) => context,
@@ -109,19 +114,32 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
         Command::Doctor { format } => finish(&doctor::check(&context, system), format, out, err),
         Command::Hook(ask) => hook::answer(ask, system, out, err),
         Command::Ci(ask) => match ci::lines(&ask, &context, system) {
-            Ok((lines, notes)) => print(&lines, &notes, out, err),
+            Ok(printed) => print(&printed, out, err),
             Err(outcome) => finish(&outcome, Format::Text, out, err),
         },
     }
 }
 
-/// Prints a command's lines, its one output, and its notes on standard
-/// error, and returns the exit it earns.
-fn print(lines: &[String], notes: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
-    let written = notes
+/// Prints a command's lines, its one output, and on standard error its
+/// notes and what it tells the service that runs the workflow, and returns
+/// the exit it earns.
+fn print(printed: &ci::Printed, out: &mut dyn Write, err: &mut dyn Write) -> Exit {
+    let written = printed
+        .notes
         .iter()
         .try_for_each(|note| writeln!(err, "note: {note}"))
-        .and_then(|()| lines.iter().try_for_each(|line| writeln!(out, "{line}")));
+        .and_then(|()| {
+            printed
+                .commands
+                .iter()
+                .try_for_each(|command| writeln!(err, "{command}"))
+        })
+        .and_then(|()| {
+            printed
+                .lines
+                .iter()
+                .try_for_each(|line| writeln!(out, "{line}"))
+        });
     match written {
         Ok(()) => Exit::Clean,
         Err(_) => Exit::ToolFailed,

@@ -13,7 +13,6 @@ use xtask::finding::Exit;
 use xtask::system::{Invocation, Output, RunError, System};
 
 use machine::Lock;
-use source::{SOURCE, read_and_found_nothing};
 
 /// What the fake machine answers to one program.
 #[derive(Clone)]
@@ -71,8 +70,30 @@ pub(crate) fn metadata(uv_pin: &str) -> String {
 
 pub(crate) fn manifest(uv_pin: &str) -> String {
     format!(
-        "[package]\nname = \"xtask\"\n\n[package.metadata.pins]\ncargo-nextest = \"0.9.152\"\nuv = \"{uv_pin}\"\nreuse = \"6.3.0\"\ncargo-deny = \"0.21.0\"\nast-grep = \"0.51.3\"\n"
+        "[package]\nname = \"xtask\"\n\n[package.metadata.pins]\ncargo-nextest = \"0.9.152\"\nuv = \"{uv_pin}\"\nreuse = \"6.3.0\"\ncargo-deny = \"0.21.0\"\nast-grep = \"0.51.3\"\n{}",
+        archives(uv_pin)
     )
+}
+
+/// The rows of the archives that CI installs the pinned tools from, after
+/// the pins: one for each tool that has one, at its pin, with `uv_pin` as
+/// the version of `uv`'s. Each digest is a stand-in of the right form.
+fn archives(uv_pin: &str) -> String {
+    [
+        ("cargo-nextest", "0.9.152", "tar.gz", "\"cargo-nextest\""),
+        ("uv", uv_pin, "tar.gz", "\"uv\", \"uvx\""),
+        ("cargo-deny", "0.21.0", "tar.gz", "\"cargo-deny\""),
+        ("ast-grep", "0.51.3", "zip", "\"ast-grep\""),
+    ]
+    .iter()
+    .map(|(name, version, kind, programs)| {
+        format!(
+            "\n[package.metadata.archives.{name}]\nversion = \"{version}\"\naddress = \"https://example.org/{name}/{version}/{name}.{kind}\"\nsha256 = \"{}\"\nkind = \"{kind}\"\nprograms = [{programs}]\n",
+            "0".repeat(64)
+        )
+    })
+    .collect::<Vec<String>>()
+    .concat()
 }
 
 /// The toolchain file, the compiler's one pin.
@@ -179,6 +200,7 @@ impl Fake {
                 (PathBuf::from(ROOT_MANIFEST.0), ROOT_MANIFEST.1.to_owned()),
                 (PathBuf::from(MAP.0), MAP.1.to_owned()),
                 (PathBuf::from(LEDGER.0), LEDGER.1.to_owned()),
+                (PathBuf::from(SURFACES.0), SURFACES.1.to_owned()),
             ]
             .into_iter()
             .chain(
@@ -344,15 +366,8 @@ impl System for Fake {
             .answers
             .iter()
             .find(|(key, _)| line.contains(key.as_str()));
-        // The stage `source` reads every file of a crate. On this machine
-        // ast-grep reads each copy it is given for that stage and finds
-        // nothing in it, unless a test answers for the stage itself.
-        if line.contains(SOURCE) && !answer.is_some_and(|(key, _)| key.contains(SOURCE)) {
-            return Ok(Output {
-                code: Some(0),
-                stdout: read_and_found_nothing(&line),
-                stderr: String::new(),
-            });
+        if let Some(found) = source::answered(&line, answer.map(|(key, _)| key.as_str())) {
+            return Ok(found);
         }
         match answer.map(|(_, answer)| answer.clone()) {
             Some(Answer::Exits(code, stdout, stderr)) => Ok(Output {
@@ -478,3 +493,7 @@ pub(crate) fn tool_lines(lines: &[String]) -> Vec<&str> {
         .filter(|line| line.starts_with("tool `"))
         .collect()
 }
+
+/// The table of surfaces, which the stage `changelog` reads: on the clean
+/// machine it holds no row, and `changes/` holds no file.
+pub(crate) const SURFACES: (&str, &str) = ("/r/tools/xtask/surfaces.toml", "");

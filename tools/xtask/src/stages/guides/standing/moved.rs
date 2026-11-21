@@ -15,10 +15,12 @@
 //! branch's trailers ([`branch`]); one trailer answers for every file under
 //! its hub.
 //!
-//! Two kinds of file are not held, each because another lint holds it: a
+//! Three kinds of file are not held, each because another lint holds it: a
 //! file under a folder named `tests`, or named `tests.rs`, whose tests are
-//! `TEST-016`'s, with a trailer of their own; and a file under `upstream/`,
-//! which `UPSTREAM-001` holds against its pin. Not held either: a public
+//! `TEST-016`'s, with a trailer of their own; a file under `upstream/`,
+//! which `UPSTREAM-001` holds against its pin; and a file under `changes/`,
+//! which waits there for a release, and whose leaving `CHANGE-002` holds.
+//! Not held either: a public
 //! name that a change renames in a file that stays, which needs the reader
 //! of syntax; a file that git does not pair, which is a removal alone; and
 //! anything outside git, or in a repository with no commit, where no change
@@ -27,6 +29,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::changed::{Change, git};
+use crate::changelog::form;
 use crate::context::Context;
 use crate::finding::{Finding, ToolFailure};
 use crate::known::branch::{self, Named, Spelling};
@@ -45,13 +48,15 @@ pub const ACK: &str = "Guides-Ack";
 const READING: &str = "what the change moves";
 
 /// Returns whether `GUIDE-011` holds a file at `path`, from the top: any
-/// file but one of a part's tests and one under `upstream/`.
+/// file but one of a part's tests, one under `upstream/` and one under
+/// `changes/`.
 #[must_use]
 pub fn held(path: &str) -> bool {
-    let copied = path
-        .strip_prefix(upstream::FOLDER)
-        .is_some_and(|rest| rest.starts_with('/'));
-    !of_tests(path) && !copied
+    let under = |folder: &str| {
+        path.strip_prefix(folder)
+            .is_some_and(|rest| rest.starts_with('/'))
+    };
+    !of_tests(path) && !under(upstream::FOLDER) && !under(form::FOLDER)
 }
 
 /// Returns `GUIDE-011`'s findings for the change that `context` holds

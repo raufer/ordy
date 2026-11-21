@@ -14,7 +14,7 @@ fn ids() -> Vec<&'static str> {
 /// Scenario: the table is read whole.
 ///
 /// Expected behavior:
-/// - it holds these thirty-four ids, in this order, and no other.
+/// - it holds these ids, in this order, and no other.
 #[test]
 fn the_table_holds_the_id_of_each_lint_that_the_tool_reports_in_order() {
     assert_eq!(
@@ -106,7 +106,7 @@ fn an_id_resolves_in_the_table_and_a_word_is_an_id_by_the_fixed_list_of_families
 
 /// Every row states what its lint holds and how it is mended as one sentence each, and names a hub.
 ///
-/// Scenario: each of the thirty-four rows is read.
+/// Scenario: each row of the table is read.
 ///
 /// Expected behavior:
 /// - what a row holds and how it is mended each open with a capital, close with a full stop, and hold no line break;

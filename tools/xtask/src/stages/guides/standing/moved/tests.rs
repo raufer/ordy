@@ -273,13 +273,13 @@ fn a_guides_ack_trailer_answers_for_the_hub_it_names_when_it_gives_a_reason() {
     }
 }
 
-/// A file of a part's tests and a file under `upstream/` are not held, and any other file is.
+/// A file of a part's tests, a file under `upstream/` and a file under `changes/` are not held, and any other file is.
 ///
-/// Scenario: nine paths: three of tests, under a folder named `tests` at two depths and a file named `tests.rs`; two under `upstream/`; and four that only resemble those: a folder whose name only ends like `tests`, a file whose name only ends like `tests.rs`, a folder whose name only opens like `upstream`, and a file named `upstream` in another folder. Then a change that removes one file of each of the two kinds, on a machine with no git.
+/// Scenario: twelve paths: three of tests, under a folder named `tests` at two depths and a file named `tests.rs`; two under `upstream/`; one under `changes/`; and six that only resemble those: a folder whose name only ends like `tests`, a file whose name only ends like `tests.rs`, a folder whose name only opens like `upstream`, a file named `upstream` in another folder, a folder whose name only opens like `changes`, and a folder named `changes` under another. Then a change that removes one file of each of the three kinds, on a machine with no git.
 ///
 /// Expected behavior:
-/// - the three of tests and the two under `upstream/` are not held;
-/// - the four others are held;
+/// - the three of tests, the two under `upstream/` and the one under `changes/` are not held;
+/// - the six others are held;
 /// - the change that removes only files that are not held gives nothing, and asks git nothing.
 #[test]
 fn a_file_of_tests_and_a_file_under_upstream_are_not_held() {
@@ -289,6 +289,7 @@ fn a_file_of_tests_and_a_file_under_upstream_are_not_held() {
         "crates/faces/cli/src/line/tests.rs",
         "upstream/grimp/PIN.toml",
         "upstream/ledger.toml",
+        "changes/output-line.toml",
     ] {
         assert!(!held(path), "{path}");
     }
@@ -297,12 +298,15 @@ fn a_file_of_tests_and_a_file_under_upstream_are_not_held() {
         "crates/formats/src/latests.rs",
         "upstreams/notes.md",
         "docs/upstream",
+        "changesets/notes.md",
+        "docs/changes/notes.md",
     ] {
         assert!(held(path), "{path}");
     }
     let context = context(&[
         ("crates/formats/src/output/tests/mod.rs", true),
         ("upstream/grimp/PIN.toml", true),
+        ("changes/output-line.toml", true),
     ]);
     assert_eq!(
         findings(&tree(&[""]), &context, &Stub::default()),

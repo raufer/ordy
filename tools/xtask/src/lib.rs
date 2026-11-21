@@ -129,7 +129,10 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
 /// not hold: `explain` reads nothing of the repository.
 fn explain(id: &str, out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     match lints::explain::lines(id) {
-        Ok(lines) => print(&lines, &[], out, err),
+        Ok(lines) => match lines.iter().try_for_each(|line| writeln!(out, "{line}")) {
+            Ok(()) => Exit::Clean,
+            Err(_) => Exit::ToolFailed,
+        },
         Err(refused) => finish(&Outcome::failed(refused), Format::Text, out, err),
     }
 }

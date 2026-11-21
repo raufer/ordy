@@ -369,9 +369,10 @@ fn where_no_cache_folder_can_be_had_the_program_is_built_in_the_checkout() {
 /// Expected behavior:
 /// - the build exits 0 and says where the program was built;
 /// - the program is at the cache's path for the key of the sources;
-/// - `cargo` ran in a folder of the cache, not in the working tree, with
-///   the export's files in it and without the tree's extra file;
-/// - the export is removed once the program is built.
+/// - `cargo` ran in a folder of the cache that is this build's own, named
+///   by the key, a process's number and `.src`, not in the working tree,
+///   with the export's files in it and without the tree's extra file;
+/// - no export is left once the program is built.
 #[test]
 fn the_program_is_built_from_an_export_of_the_commit() {
     let scratch = Scratch::new("build").expect("the scratch folder is made");
@@ -402,16 +403,18 @@ fn the_program_is_built_from_an_export_of_the_commit() {
         .expect("the shim runs");
 
     let program = scratch.program();
-    let export = scratch.built().join(format!("{KEY}.src"));
     assert_eq!(ran.code, Some(0), "{}", ran.err);
     assert_eq!(ran.out, format!("Built {}\n", program.display()));
     assert!(program.is_file());
     let saw = fs::read_to_string(seen).expect("cargo recorded what it saw");
     let lines: Vec<&str> = saw.lines().collect();
+    let own = lines
+        .first()
+        .and_then(|folder| folder.strip_suffix(".src"))
+        .and_then(|folder| folder.rsplit_once(&format!("importa/xtask/{KEY}.")))
+        .map(|(_, number)| number);
     assert!(
-        lines
-            .first()
-            .is_some_and(|folder| folder.ends_with(&format!("importa/xtask/{KEY}.src"))),
+        own.is_some_and(|number| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())),
         "{saw}"
     );
     assert!(
@@ -419,5 +422,11 @@ fn the_program_is_built_from_an_export_of_the_commit() {
         "{saw}"
     );
     assert!(!saw.contains("uncommitted.rs"), "{saw}");
-    assert!(!export.exists());
+    let left: Vec<String> = fs::read_dir(scratch.built())
+        .expect("the cache folder is read")
+        .filter_map(|entry| entry.ok().map(|entry| entry.file_name()))
+        .map(|name| name.to_string_lossy().into_owned())
+        .filter(|name| name.contains(".src"))
+        .collect();
+    assert_eq!(left, Vec::<String>::new());
 }

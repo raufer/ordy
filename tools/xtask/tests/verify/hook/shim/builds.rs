@@ -1,23 +1,35 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! One build of the program at a time: a build by hand and a build behind
-//! a call take the same lock.
+//! a call take the same lock, and a build by hand answers for what it
+//! built. `locks.rs` holds whose the lock is and when it is taken over.
 
 use std::fs;
+use std::path::Path;
 
+use crate::hook::shim::locks::aged;
 use crate::hook::shim::{DENIED, KEY, SHIM, Scratch, shell_call};
 
 /// The program that the stand-in for `cargo` leaves where cargo would: it
 /// denies every call.
-fn product() -> String {
+pub(crate) fn product() -> String {
     format!("#!/bin/sh\nwhile IFS= read -r line; do :; done\nprintf '%s\\n' '{DENIED}'\n")
 }
 
 /// The lines by which a stand-in for `cargo` leaves `product` where cargo
 /// would: under the folder that its last argument names.
-fn leaves(product: &std::path::Path) -> String {
+pub(crate) fn leaves(product: &Path) -> String {
     format!(
         "for word; do target=$word; done\nmkdir -p \"$target/debug\" && cp '{}' \"$target/debug/xtask\" && chmod +x \"$target/debug/xtask\"\n",
         product.display()
+    )
+}
+
+/// What the shim says of a lock that is held: the one command that removes
+/// it.
+pub(crate) fn removes(lock: &Path) -> String {
+    format!(
+        "`rm -r {}` removes the lock of a build that no longer runs",
+        lock.display()
     )
 }
 
@@ -35,8 +47,8 @@ fn leaves(product: &std::path::Path) -> String {
 /// Expected behavior:
 /// - the push exits 2: its build was started behind it;
 /// - the build by hand exits 0, says that a build of these sources is
-///   running, with its log, and that it waits, and then that the program is
-///   built;
+///   running, with its lock, its log and the command that removes the lock,
+///   and that it waits, and then that the program is built;
 /// - `cargo` was started once, and ended;
 /// - the program is the one that the build left, whole, and the lock is let
 ///   go.
@@ -83,8 +95,10 @@ fn a_build_by_hand_waits_for_the_build_that_a_call_started() {
     assert_eq!(
         by_hand.out,
         format!(
-            "A build of these sources is running, and writes to `{}`; this one waits for it to end.\nThe program is built: {}\n",
+            "A build of these sources is running under the lock `{}`, and writes to `{}`; this one waits for it to end, and {}.\nThe program is built: {}\n",
+            scratch.lock().display(),
             log.display(),
+            removes(&scratch.lock()),
             program.display()
         )
     );
@@ -109,7 +123,8 @@ fn a_build_by_hand_waits_for_the_build_that_a_call_started() {
 /// Expected behavior:
 /// - the build by hand exits 0 and says where the program was built;
 /// - the call was refused, with exit 2, and told that the build is running
-///   and writes to its log, and which command waits for it;
+///   under its lock and writes to its log, which command waits for it, and
+///   which removes the lock;
 /// - `cargo` was started once;
 /// - the lock is let go.
 #[test]
@@ -147,8 +162,10 @@ fn a_call_that_arrives_while_a_build_by_hand_runs_starts_no_second_build() {
     let answered = fs::read_to_string(&answer).expect("the call was answered");
     assert!(
         answered.starts_with(&format!(
-            "The guard could not start, so it refuses this line and does not pass it unjudged: the repository's tool is not built for this checkout. Its build is running, and writes to `{}`; `sh .claude/hooks/hook.sh build` builds it and waits. ",
-            log.display()
+            "The guard could not start, so it refuses this line and does not pass it unjudged: the repository's tool is not built for this checkout. Its build is running under the lock `{}`, and writes to `{}`; `sh .claude/hooks/hook.sh build` builds it and waits, and {}. ",
+            scratch.lock().display(),
+            log.display(),
+            removes(&scratch.lock())
         )),
         "{answered}"
     );
@@ -163,7 +180,7 @@ fn a_call_that_arrives_while_a_build_by_hand_runs_starts_no_second_build() {
 /// The lines of a stand-in for `sleep` that records that the shim waited
 /// and ends the shim, so that a build by hand which waits where it should
 /// not is seen at once.
-fn ends_the_wait(record: &std::path::Path) -> String {
+pub(crate) fn ends_the_wait(record: &Path) -> String {
     format!("echo waited >> '{}'\nkill \"$PPID\"\n", record.display())
 }
 
@@ -228,7 +245,7 @@ fn a_build_by_hand_takes_over_a_lock_that_a_build_left_long_ago() {
     scratch
         .program_on_path("sleep", &ends_the_wait(&waited))
         .expect("the stand-in is written");
-    Scratch::aged(&scratch.lock()).expect("the lock is made");
+    aged(&scratch.lock()).expect("the lock is made");
 
     let by_hand = scratch
         .run("build", "", &scratch.with_machine(), &[])
@@ -295,4 +312,44 @@ fn a_build_by_hand_with_no_folder_to_build_in_says_so() {
         )
     );
     assert!(!ran.exists() && !waited.exists());
+}
+
+/// A build by hand whose lock another build took over leaves that lock to
+/// its owner.
+///
+/// Scenario: `hook.sh build`, with a `cargo` that makes the lock anew with
+/// this test's own process as its owner, as a build that took the lock
+/// over would, and leaves a program where cargo would.
+///
+/// Expected behavior:
+/// - the build exits 0 and says where the program was built;
+/// - the lock still stands, and names this test's process as its owner.
+#[test]
+fn a_build_by_hand_whose_lock_was_taken_over_leaves_it_to_its_owner() {
+    let scratch = Scratch::new("build-lock-taken").expect("the scratch folder is made");
+    let (made, own) = (scratch.path("product"), std::process::id().to_string());
+    fs::write(&made, product()).expect("the product is written");
+    scratch
+        .program_on_path(
+            "cargo",
+            &format!(
+                "rm -r '{lock}' && mkdir '{lock}' && echo {own} > '{lock}/owner'\n{}",
+                leaves(&made),
+                lock = scratch.lock().display(),
+            ),
+        )
+        .expect("the stand-in is written");
+
+    let by_hand = scratch
+        .run("build", "", &scratch.with_machine(), &[])
+        .expect("the shim runs");
+    let owner = fs::read_to_string(scratch.lock().join("owner"));
+    fs::remove_dir_all(scratch.lock()).expect("the lock is removed");
+
+    assert_eq!(by_hand.code, Some(0), "{}", by_hand.err);
+    assert_eq!(
+        by_hand.out,
+        format!("Built {}\n", scratch.program().display())
+    );
+    assert_eq!(owner.ok(), Some(format!("{own}\n")));
 }

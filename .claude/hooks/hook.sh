@@ -453,20 +453,71 @@ fi
 [ -n "$why" ] && dir=$own
 program=$dir/$key/xtask
 log=$dir/$key.log
+lock=$dir/$key.lock
 
-# Builds the program for `$key` into `$dir`, from an export of the commit.
+# Builds the program for `$key` into `$dir`, from an export of the commit, as
+# the build numbered `$1`: its export is a folder of its own, so that no other
+# build of these sources takes it away, and the program is moved into place
+# whole. The folder that cargo builds in is shared, since cargo lets one
+# build into it at a time. An export that a build left whose process is gone
+# is removed first. No mark of a failed build is left beside a program.
 build() {
-  rm -rf "${dir:?}/${key:?}.src" "${dir:?}/${key:?}.failed" &&
-    mkdir -p "$dir/$key.src" "$dir/$key" &&
-    git -C "$top" archive --format=tar HEAD | (cd "$dir/$key.src" && tar -xf -) &&
-    (cd "$dir/$key.src" && cargo build --quiet --locked --package xtask --target-dir "$dir/target") &&
-    cp "$dir/target/debug/xtask" "$program.$$" &&
-    mv "$program.$$" "$program"
+  for left in "$dir/$key".*.src; do
+    number=${left%.src}
+    number=${number##*.}
+    case $number in
+    '' | *[!0-9]*) continue ;;
+    esac
+    kill -0 "$number" 2>/dev/null || rm -rf "${left:?}"
+  done
+  src=$dir/$key.$1.src
+  rm -rf "${src:?}" "${dir:?}/${key:?}.failed" &&
+    mkdir -p "$src" "$dir/$key" &&
+    git -C "$top" archive --format=tar HEAD | (cd "$src" && tar -xf -) &&
+    (cd "$src" && cargo build --quiet --locked --package xtask --target-dir "$dir/target") &&
+    cp "$dir/target/debug/xtask" "$program.$1" &&
+    mv "$program.$1" "$program"
   built=$?
-  rm -rf "${dir:?}/${key:?}.src"
+  rm -rf "${src:?}" "${program:?}.${1:?}"
   [ "$built" -eq 0 ] || : >"$dir/$key.failed"
+  [ -x "$program" ] && rm -f "${dir:?}/${key:?}.failed"
   return "$built"
 }
+
+# Takes the lock of these sources' build, a folder, and returns 0, or returns
+# 1 while another build holds it. The one that takes it writes its process's
+# number into the lock's `owner`. A lock whose owner is gone is taken over at
+# once, and so is one that is more than 30 minutes old, whoever owns it: a
+# build that still runs then is not disturbed, since each builds from a
+# folder of its own. A lock with no owner written is judged by its age alone.
+locked() {
+  mkdir "$lock" 2>/dev/null && return 0
+  owner=
+  [ -r "$lock/owner" ] && { read -r owner <"$lock/owner"; } 2>/dev/null
+  case $owner in
+  '' | *[!0-9]*) gone=no ;;
+  *) if kill -0 "$owner" 2>/dev/null; then gone=no; else gone=yes; fi ;;
+  esac
+  if [ "$gone" = yes ] || [ -n "$(find "$lock" -maxdepth 0 -mmin +30 2>/dev/null)" ]; then
+    rm -rf "${lock:?}"
+    mkdir "$lock" 2>/dev/null && return 0
+  fi
+  return 1
+}
+
+# Lets go of the lock when the process numbered `$1` still owns it: one that
+# another build took over is that build's.
+unlock() {
+  holder=
+  [ -r "$lock/owner" ] && { read -r holder <"$lock/owner"; } 2>/dev/null
+  [ -n "$1" ] && [ "$holder" = "$1" ] && rm -rf "${lock:?}"
+  return 0
+}
+
+# What every message says of a lock that is held: where it is, and the one
+# command that removes it.
+held="under the lock \`$lock\`"
+remove="\`rm -r $lock\` removes the lock of a build that no longer runs"
 
 # Says in `$state` what became of the program's build, and in `$brief` the
 # same without a path or a line of the log; starts the build behind the shim
@@ -487,29 +538,31 @@ behind() {
     [ -r "$log" ] && while IFS= read -r line; do [ -n "$line" ] && last=$line; done <"$log"
     brief="Its build failed."
     state="Its build failed, and its log, \`$log\`, ends with this line: $last Once what the log names is mended, $mend."
-  elif mkdir "$dir/$key.lock" 2>/dev/null; then
+  elif locked; then
     # Every stream of the build is its own: one that it shared with the hook
-    # would keep the harness waiting on the hook's answer until the build ends.
+    # would keep the harness waiting on the hook's answer until the build
+    # ends. The build is a process of its own, whose number a shell that it
+    # starts writes into the lock as its parent's.
     (
-      build
-      rmdir "${dir:?}/${key:?}.lock"
+      /bin/sh -c 'echo "$PPID"' >"$lock/owner"
+      read -r me <"$lock/owner"
+      build "$me"
+      unlock "$me"
     ) </dev/null >"$log" 2>&1 &
     brief="Its build was started behind this call."
     state="Its build was started behind this call,$place and writes to \`$log\`; $mend."
-  elif [ -n "$(find "$dir/$key.lock" -maxdepth 0 -mmin +30 2>/dev/null)" ]; then
-    rmdir "${dir:?}/${key:?}.lock" 2>/dev/null
-    brief="Its build stopped half way."
-    state="Its build stopped half way; $mend."
   else
     brief="Its build is running."
-    state="Its build is running, and writes to \`$log\`; $mend."
+    state="Its build is running $held, and writes to \`$log\`; $mend, and $remove."
   fi
 }
 
 # A build by hand takes the lock that a build behind a call takes, so that
 # one build of these sources runs at a time: it waits for a build that is
-# running, and builds only what that one did not leave. Its output goes to
-# the log too, which a call that finds the lock held names.
+# running, and builds only what that one did not leave. It says that the
+# program was built only when its own cargo ended well and the program
+# stands in place, and exits 1 otherwise. Its output goes to the log, which a
+# call that finds the lock held names, and is shown from there.
 if [ "$event" = build ]; then
   [ -x "$program" ] && echo "The program is built: $program" && exit 0
   [ -n "$why" ] && echo "hook.sh: $why, so the program is built under the checkout's own build folder."
@@ -518,24 +571,24 @@ if [ "$event" = build ]; then
     exit 1
   fi
   waits=no
-  until mkdir "$dir/$key.lock" 2>/dev/null; do
-    if [ -n "$(find "$dir/$key.lock" -maxdepth 0 -mmin +30 2>/dev/null)" ] && rmdir "${dir:?}/${key:?}.lock" 2>/dev/null; then
-      continue
-    fi
-    [ "$waits" = no ] && echo "A build of these sources is running, and writes to \`$log\`; this one waits for it to end."
+  until locked; do
+    [ "$waits" = no ] && echo "A build of these sources is running $held, and writes to \`$log\`; this one waits for it to end, and $remove."
     waits=yes
     sleep 1
   done
-  trap 'rmdir "${dir:?}/${key:?}.lock" 2>/dev/null; exit 143' HUP INT TERM
-  made=no
-  if [ ! -x "$program" ]; then
-    build 2>&1 | tee "$log"
-    made=yes
+  echo "$$" >"$lock/owner"
+  trap 'unlock "$$"; exit 143' HUP INT TERM
+  if [ -x "$program" ]; then
+    unlock "$$"
+    echo "The program is built: $program"
+    exit 0
   fi
-  rmdir "${dir:?}/${key:?}.lock"
-  [ -x "$program" ] || exit 1
-  if [ "$made" = yes ]; then echo "Built $program"; else echo "The program is built: $program"; fi
-  exit 0
+  build "$$" >"$log" 2>&1
+  built=$?
+  unlock "$$"
+  while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "$line"; done <"$log"
+  [ "$built" -eq 0 ] && [ -x "$program" ] && echo "Built $program" && exit 0
+  exit 1
 fi
 
 if [ ! -x "$program" ]; then

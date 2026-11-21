@@ -25,6 +25,7 @@ use std::sync::OnceLock;
 mod builds;
 mod called;
 mod guards;
+mod locks;
 mod missing;
 mod passes;
 mod stops;
@@ -36,9 +37,9 @@ pub(crate) const SHIM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.claud
 pub(crate) const KEY: &str = "aaaa-bbbb";
 
 /// The programs of the machine that a build or a stop needs beside the
-/// stand-ins: `mkdir`, `tar`, `cp`, `mv`, `rm`, `find`, `sleep`, `tee`,
-/// `touch`.
-const MACHINE: &str = "/usr/bin:/bin";
+/// stand-ins: `mkdir`, `tar`, `cp`, `mv`, `rm`, `find`, `sleep`, and for a
+/// test's own lock `touch` and `date`.
+pub(crate) const MACHINE: &str = "/usr/bin:/bin";
 
 /// Returns the one program that every stand-in is a link to: it runs the
 /// lines kept beside the name it was started by, in the file of that name
@@ -313,31 +314,6 @@ impl Scratch {
             out: String::from_utf8_lossy(&out).into_owned(),
             err: String::from_utf8_lossy(&err).into_owned(),
         })
-    }
-
-    /// Makes the folder `lock` as a build's lock that was taken long ago:
-    /// on the first day of the year 2000.
-    ///
-    /// # Errors
-    ///
-    /// Returns the machine's error when `/bin/sh` cannot start, or an error
-    /// of its own when the folder is not made so.
-    pub(crate) fn aged(lock: &Path) -> io::Result<()> {
-        let status = Command::new("/bin/sh")
-            .args([
-                "-c",
-                "mkdir -p \"$1\" && touch -t 200001010000 \"$1\"",
-                "sh",
-            ])
-            .arg(lock)
-            .env_clear()
-            .env("PATH", MACHINE)
-            .status()?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(io::Error::other("the lock was not made"))
-        }
     }
 }
 

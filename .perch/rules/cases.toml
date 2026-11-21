@@ -21,3 +21,333 @@
 # text = '''
 # <the text that stands at the path>
 # '''
+
+# `TEST-005.outcomes`: a test's listed outcomes are what its body asserts. One
+# sample in each language holds two offenders and four exemplars; six tests of
+# the tree in Rust and the member's three in Python must stay quiet too.
+
+[[planted]]
+path = "planted/outcomes.rs"
+text = '''
+//! A sample of four tests of one function.
+
+pub fn total(lines: &[u32]) -> u32 {
+    lines.iter().sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::total;
+
+    /// A total adds every line.
+    ///
+    /// Scenario: three lines of 2, 3 and 5 are totalled.
+    ///
+    /// Expected behavior:
+    /// - the total is `10`.
+    #[test]
+    fn a_total_adds_every_line() {
+        let lines = [2, 3, 5];
+
+        let sum = total(&lines);
+
+        assert_eq!(sum, 10);
+    }
+
+    /// A total of no lines is zero.
+    ///
+    /// Scenario: an empty list of lines is totalled.
+    ///
+    /// Expected behavior:
+    /// - the total is `0`;
+    /// - the list of lines is left unchanged;
+    /// - a warning is logged that the list was empty.
+    #[test]
+    fn a_total_of_no_lines_is_zero() {
+        let lines: [u32; 0] = [];
+
+        let sum = total(&lines);
+
+        assert_eq!(sum, 0);
+    }
+
+    /// A total of one line is that line.
+    ///
+    /// Scenario: one line of 7 is totalled.
+    ///
+    /// Expected behavior:
+    /// - the total is `7`.
+    #[test]
+    fn a_total_of_one_line_is_that_line() {
+        let lines = [7];
+
+        let sum = total(&lines);
+
+        assert_eq!(sum, 7);
+        assert_eq!(lines.len(), 1);
+        assert!(total(&[7, 7]) > sum);
+    }
+
+    /// A total does not depend on the order of the lines.
+    ///
+    /// Scenario: the lines 2, 3 and 5 are totalled, and then the same lines as 5, 3 and 2.
+    ///
+    /// Expected behavior:
+    /// - the first total is `10`;
+    /// - the second total is `10` too.
+    #[test]
+    fn a_total_does_not_depend_on_the_order_of_the_lines() {
+        let forward = total(&[2, 3, 5]);
+        let backward = total(&[5, 3, 2]);
+
+        assert_eq!(forward, 10);
+        assert_eq!(backward, 10);
+    }
+
+    /// A total of two equal lines is twice the line.
+    ///
+    /// Scenario: two lines of 4 are totalled.
+    ///
+    /// Expected behavior:
+    /// - the total is `8`.
+    #[test]
+    fn a_total_of_two_equal_lines_is_twice_the_line() {
+        let sum = total(&[4, 4]);
+
+        assert_eq!(sum, 8);
+    }
+
+    /// A total grows with each line that is added.
+    ///
+    /// Scenario: of the lines 1, 2, 3 and 4, the first two are totalled, then the first three, then all four.
+    ///
+    /// Expected behavior:
+    /// - the first two give `3`;
+    /// - the first three give `6`;
+    /// - all four give `10`.
+    #[test]
+    fn a_total_grows_with_each_line_that_is_added() {
+        let lines = [1, 2, 3, 4];
+
+        assert_eq!(total(&lines[..2]), 3);
+        assert_eq!(total(&lines[..3]), 6);
+        assert_eq!(total(&lines), 10);
+    }
+}
+'''
+
+[[planted]]
+path = "planted/test_outcomes.py"
+text = '''
+"""A sample of four tests of one function."""
+
+
+def total(lines: list[int]) -> int:
+    return sum(lines)
+
+
+def test_a_total_adds_every_line() -> None:
+    """A total adds every line.
+
+    Scenario: three lines of 2, 3 and 5 are totalled.
+
+    Expected behavior:
+    - the total is `10`.
+    """
+    assert total([2, 3, 5]) == 10
+
+
+def test_a_total_of_no_lines_is_zero() -> None:
+    """A total of no lines is zero.
+
+    Scenario: an empty list of lines is totalled.
+
+    Expected behavior:
+    - the total is `0`;
+    - the list of lines is left unchanged;
+    - a warning is logged that the list was empty.
+    """
+    assert total([]) == 0
+
+
+def test_a_total_of_one_line_is_that_line() -> None:
+    """A total of one line is that line.
+
+    Scenario: one line of 7 is totalled.
+
+    Expected behavior:
+    - the total is `7`.
+    """
+    lines = [7]
+
+    assert total(lines) == 7
+    assert len(lines) == 1
+    assert total([7, 7]) > total(lines)
+
+
+def test_a_total_does_not_depend_on_the_order_of_the_lines() -> None:
+    """A total does not depend on the order of the lines.
+
+    Scenario: the lines 2, 3 and 5 are totalled, and then the same lines as 5, 3 and 2.
+
+    Expected behavior:
+    - the first total is `10`;
+    - the second total is `10` too.
+    """
+    assert total([2, 3, 5]) == 10
+    assert total([5, 3, 2]) == 10
+
+
+def test_a_total_of_two_equal_lines_is_twice_the_line() -> None:
+    """A total of two equal lines is twice the line.
+
+    Scenario: two lines of 4 are totalled.
+
+    Expected behavior:
+    - the total is `8`.
+    """
+    assert total([4, 4]) == 8
+
+
+def test_a_total_grows_with_each_line_that_is_added() -> None:
+    """A total grows with each line that is added.
+
+    Scenario: of the lines 1, 2, 3 and 4, the first two are totalled, then the first three, then all four.
+
+    Expected behavior:
+    - the first two give `3`;
+    - the first three give `6`;
+    - all four give `10`.
+    """
+    lines = [1, 2, 3, 4]
+
+    assert total(lines[:2]) == 3
+    assert total(lines[:3]) == 6
+    assert total(lines) == 10
+'''
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/outcomes.rs::a_total_of_no_lines_is_zero"
+expect = "fire"
+why = "planted, Rust: the list names two outcomes that no assertion checks"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/outcomes.rs::a_total_of_one_line_is_that_line"
+expect = "fire"
+why = "planted, Rust: the body asserts two things that the list does not name"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/outcomes.rs::a_total_adds_every_line"
+expect = "quiet"
+why = "planted, Rust: one outcome, one assertion"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/outcomes.rs::a_total_does_not_depend_on_the_order_of_the_lines"
+expect = "quiet"
+why = "planted, Rust: two outcomes, two assertions"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/outcomes.rs::a_total_of_two_equal_lines_is_twice_the_line"
+expect = "quiet"
+why = "planted, Rust: one outcome, one assertion, with no step between"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/outcomes.rs::a_total_grows_with_each_line_that_is_added"
+expect = "quiet"
+why = "planted, Rust: three outcomes, three assertions"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_outcomes.py::test_a_total_of_no_lines_is_zero"
+expect = "fire"
+why = "planted, Python: the list names two outcomes that no assertion checks"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_outcomes.py::test_a_total_of_one_line_is_that_line"
+expect = "fire"
+why = "planted, Python: the body asserts two things that the list does not name"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_outcomes.py::test_a_total_adds_every_line"
+expect = "quiet"
+why = "planted, Python: one outcome, one assertion"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_outcomes.py::test_a_total_does_not_depend_on_the_order_of_the_lines"
+expect = "quiet"
+why = "planted, Python: two outcomes, two assertions"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_outcomes.py::test_a_total_of_two_equal_lines_is_twice_the_line"
+expect = "quiet"
+why = "planted, Python: one outcome, one assertion, with no step between"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_outcomes.py::test_a_total_grows_with_each_line_that_is_added"
+expect = "quiet"
+why = "planted, Python: three outcomes, three assertions"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "crates/faces/cli/src/answer/tests.rs::a_setting_that_is_not_understood_is_refused_before_the_leaf_s_own_refusal"
+expect = "quiet"
+why = "the test that the skill's page on form opens with"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "tools/xtask/src/finding.rs::a_finding_outranks_a_failed_tool"
+expect = "quiet"
+why = "the mended form of the page's failing doc"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "tools/xtask/tests/verify/weakened.rs::a_test_removed_without_a_trailer_is_test_016"
+expect = "quiet"
+why = "the page's replay of a recorded case"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "tools/xtask/tests/verify/lints.rs::every_disallowed_method_has_a_case_that_must_fail"
+expect = "quiet"
+why = "the page's test that loops over members"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "tools/xtask/src/finding.rs::an_empty_outcome_is_clean"
+expect = "quiet"
+why = "a short test of the tool"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "tools/xtask/tests/verify/gen.rs::a_generator_that_fails_without_a_line_is_its_failed_tool"
+expect = "quiet"
+why = "an end-to-end test of the tool"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "python/tests/test_version.py::test_a_version_gives_its_three_numbers"
+expect = "quiet"
+why = "the page's Python test"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "python/tests/test_version.py::test_the_package_states_the_workspace_s_version"
+expect = "quiet"
+why = "a Python test of the member with two outcomes"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "python/tests/test_version.py::test_a_version_that_is_not_three_whole_numbers_is_refused"
+expect = "quiet"
+why = "the member's third test, whose one outcome an expected exception checks"

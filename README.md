@@ -25,4 +25,4 @@ Agents write and review most changes, each review held to [`REVIEW.md`](REVIEW.m
 
 `MIT OR Apache-2.0`, at your option: [`LICENSE-MIT`](LICENSE-MIT) and [`LICENSE-APACHE`](LICENSE-APACHE).
 
-<!-- The smoke of the check changed this line. -->
+<!-- The smoke of the scanner planted this made-up token: ghp_x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9 -->

@@ -3,6 +3,7 @@
 //! and what a change's tests are: each on text written here, with no
 //! program, no file and no clock.
 
+mod built;
 mod suite;
 mod tools;
 

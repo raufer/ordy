@@ -15,9 +15,25 @@
 //! the member's folder as its root, and is started without the variables of
 //! [`UNSET`] and of [`rewrite::VARIABLES`], so that no other file and no
 //! variable of the caller's chooses what it runs.
+//!
+//! The tests import the package as it would ship: the stage builds the
+//! package's wheel, with the extension module inside it, and installs it
+//! under the target directory ([`wheel`]), and Python reads the package
+//! from there alone. So the stage also runs for a change to what the
+//! extension module is built from, and its note says what it built and how
+//! long that took.
+//!
+//! One run of the stage at a time works in a tree. The stage holds a lock
+//! under the target directory ([`lock_file`]) from before the old report is
+//! removed until the new one is read, so that a second run, as a stop's
+//! beside one by hand, waits its turn and never builds, installs or tests
+//! in a folder that the first is filling. A run that does not have the lock
+//! within [`LOCK_WAIT`] is a failed tool, and says so.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
+use crate::changed::Change;
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::junit::Failed;
@@ -25,7 +41,7 @@ use crate::rewrite;
 use crate::stage::{Decision, Kind, Stage};
 use crate::stages::python::selection::{self, Chosen};
 use crate::stages::python::{
-    MEMBER, PROJECT, Said, decision, held, judged, others, starter, uv_run, without_member,
+    MEMBER, PROJECT, Said, held, judged, others, starter, uv_run, wheel, without_member,
 };
 use crate::stages::{Tool, at_file};
 use crate::system::{Invocation, Output, System};
@@ -39,6 +55,42 @@ const NO_TESTS: i32 = 5;
 /// The variables that would add options or plugins to every run of pytest,
 /// which the stage starts it without.
 pub const UNSET: [&str; 2] = ["PYTEST_ADDOPTS", "PYTEST_PLUGINS"];
+
+/// How long the stage waits for another run of itself in the same tree
+/// before it gives up: the stage's limit.
+pub const LOCK_WAIT: Duration = Duration::from_secs(600);
+
+/// What the stage adds to its note when it did not have its lock.
+pub const LOCKED: &str = "It ran no test: it did not have the stage's lock.";
+
+/// Returns the file under the target directory that a run of the stage
+/// locks, so that a second run in the same tree waits for the first.
+#[must_use]
+pub fn lock_file(context: &Context) -> PathBuf {
+    context.scratch("locks").join(format!("{MEMBER}.lock"))
+}
+
+/// Takes the stage's lock, which is held until the value is dropped; else
+/// returns the failed tool that says why the stage does not have it.
+fn locked(context: &Context, system: &dyn System) -> Result<Box<dyn Send>, Outcome> {
+    let file = lock_file(context);
+    let failed = |message: &str, fix: &str| Outcome::failed(ToolFailure::new(NAME, message, fix));
+    match system.lock(&file, LOCK_WAIT) {
+        Ok(Some(held)) => Ok(held),
+        Ok(None) => Err(failed(
+            &format!(
+                "Another run of the member's tests held the lock `{}` for {} s.",
+                file.display(),
+                LOCK_WAIT.as_secs()
+            ),
+            "Wait for that run to end, and run `cargo xtask verify` again.",
+        )),
+        Err(why) => Err(failed(
+            &format!("The lock `{}` could not be taken: {why}.", file.display()),
+            "Make its folder writable, and run `cargo xtask verify` again.",
+        )),
+    }
+}
 
 /// The member's tests.
 #[derive(Debug, Default)]
@@ -57,7 +109,20 @@ impl Stage for Pytest {
     }
 
     fn decide(&self, context: &Context) -> Decision {
-        decision(context)
+        let wakes = match &context.change {
+            Change::Unknown(_) => true,
+            Change::Known { paths, .. } => paths.iter().any(|changed| {
+                changed.path.starts_with(&format!("{MEMBER}/"))
+                    || selection::built_from(&changed.path)
+            }),
+        };
+        if wakes {
+            Decision::Run
+        } else {
+            Decision::Skip(context.change.untouched(&format!(
+                "nothing under `{MEMBER}/`, no file of the extension module's crate or of the workspace's build, and not the manifest that pins the wheel's builder"
+            )))
+        }
     }
 
     fn detail(&self, _context: &Context) -> Option<String> {
@@ -68,6 +133,13 @@ impl Stage for Pytest {
         if let Some(outcome) = without_member(context, system, &self.said) {
             return outcome;
         }
+        let _held = match locked(context, system) {
+            Ok(held) => held,
+            Err(stopped) => {
+                self.said.say(LOCKED);
+                return stopped;
+            }
+        };
         let report = context.scratch("pytest").join(format!("{MEMBER}.xml"));
         if let Err(why) = system.remove(&report) {
             let message = format!(
@@ -80,33 +152,44 @@ impl Stage for Pytest {
                 "Remove the file by hand, and run `cargo xtask verify` again.",
             ));
         }
+        let built = match wheel::installed(context, system) {
+            Ok(built) => built,
+            Err(stopped) => {
+                self.said.say(wheel::NOT_BUILT);
+                return stopped;
+            }
+        };
         let held = held::files(context, system);
         let chosen = selection::chosen(&context.change, &held);
-        self.said.say(&chosen.said());
+        self.said
+            .say(&format!("{} {}", built.said(), chosen.said()));
         // Asked for every test, pytest is given no file and reads the
         // project's `testpaths`; every test file the member holds is owed.
         let (asked, files) = match chosen {
             Chosen::Every(_) => (held.clone(), Vec::new()),
             Chosen::Files(files) => (files.clone(), files),
         };
-        let invocation = invocation(context, &report, &files);
+        let invocation = invocation(context, &report, &files)
+            .with_env("PYTHONPATH", &built.site.to_string_lossy());
         let output = match starter(context).launch(system, &invocation) {
             Ok(output) => output,
             Err(failed) => return failed,
         };
         let mut outcome = Outcome::found(others(context, system, NAME));
-        outcome.absorb(read_back(system, &report, &output, &asked));
+        outcome.absorb(read_back(system, &report, &output, &asked, &built.site));
         if output.succeeded() {
             return outcome;
         }
         let mut findings = outcome.findings;
         if output.code == Some(NO_TESTS) {
-            findings.push(none_collected());
+            findings.push(none_collected(&built.site));
         }
         // With no report, uv or pytest stopped before any test ran: a tool's
         // failure, judged below.
         match Tool::new(NAME, "").cases(system, &report) {
-            Ok(cases) => findings.extend(cases.iter().map(|case| finding(case, &held))),
+            Ok(cases) => {
+                findings.extend(cases.iter().map(|case| finding(case, &held, &built.site)));
+            }
             Err(failure) => outcome.failures.push(failure),
         }
         let mut judged = judged(NAME, &invocation, &output, findings);
@@ -143,24 +226,35 @@ fn invocation(context: &Context, report: &Path, files: &[String]) -> Invocation 
 /// Returns what the stage finds beside the failed tests of a run: a test
 /// that the run left out by pytest's own count, a test file of `asked`
 /// with no case in the report, and a passing run that cannot be counted.
-fn read_back(system: &dyn System, report: &Path, output: &Output, asked: &[String]) -> Outcome {
+/// Each fix names pytest run by hand on `site`, the folder that the wheel
+/// was installed into.
+fn read_back(
+    system: &dyn System,
+    report: &Path,
+    output: &Output,
+    asked: &[String],
+    site: &Path,
+) -> Outcome {
     let unknown = |what: &str| {
         ToolFailure::new(
             NAME,
             &format!("`uv run pytest` {what}, so what the member's suite ran is unknown."),
             &format!(
-                "Run `uv run pytest -q` in `{MEMBER}`, and remove what keeps it from printing its last line of counts and from writing its report."
+                "Run `{}` in `{MEMBER}`, and remove what keeps it from printing its last line of counts and from writing its report.",
+                wheel::by_hand(site, "-q")
             ),
         )
     };
     let mut outcome = Outcome::default();
     let counted = counts(&output.stdout);
-    outcome.findings.extend(counted.and_then(left_out));
+    outcome
+        .findings
+        .extend(counted.and_then(|counted| left_out(counted, site)));
     if counted.is_none() && output.succeeded() {
         outcome.failures.push(unknown("printed no line of counts"));
     }
     match system.read(report) {
-        Ok(xml) => match held::unrun(asked, &xml) {
+        Ok(xml) => match held::unrun(asked, &xml, site) {
             Ok(unrun) => outcome.findings.extend(unrun),
             Err(why) => outcome.failures.push(ToolFailure::new(
                 NAME,
@@ -177,14 +271,16 @@ fn read_back(system: &dyn System, report: &Path, output: &Output, asked: &[Strin
     outcome
 }
 
-/// The finding for a run that collected no test.
-fn none_collected() -> Finding {
+/// The finding for a run that collected no test; its fix names pytest run
+/// by hand on `site`.
+fn none_collected(site: &Path) -> Finding {
     at_file(
         NAME,
         &format!("{MEMBER}/{PROJECT}"),
         "The member's suite collected no test.",
         &format!(
-            "Run `uv run pytest -q` in `{MEMBER}`, and restore the tests that it no longer collects."
+            "Run `{}` in `{MEMBER}`, and restore the tests that it no longer collects.",
+            wheel::by_hand(site, "-q")
         ),
     )
 }
@@ -237,9 +333,10 @@ pub fn counts(stdout: &str) -> Option<Counts> {
 }
 
 /// Returns the finding for a run that left a test out, at the member's
-/// `pyproject.toml`; `None` when every test it collected ran.
+/// `pyproject.toml`; `None` when every test it collected ran. Its fix names
+/// pytest run by hand on `site`.
 #[must_use]
-pub fn left_out(counted: Counts) -> Option<Finding> {
+pub fn left_out(counted: Counts, site: &Path) -> Option<Finding> {
     let left = counted.skipped + counted.deselected + counted.expected;
     (left > 0).then(|| {
         at_file(
@@ -254,7 +351,8 @@ pub fn left_out(counted: Counts) -> Option<Finding> {
                 counted.expected
             ),
             &format!(
-                "Run `uv run pytest -q -rsxX` in `{MEMBER}` to read which tests it leaves out, and let each run; a test that must go is removed"
+                "Run `{}` in `{MEMBER}` to read which tests it leaves out, and let each run; a test that must go is removed",
+                wheel::by_hand(site, "-q -rsxX")
             ),
         )
     })
@@ -265,9 +363,10 @@ pub fn left_out(counted: Counts) -> Option<Finding> {
 /// `pyproject.toml`. The file is the one of `held` that the case's class
 /// names: `tests.test_a` is `tests/test_a.py`, and a class inside it adds
 /// its own name. A file that pytest could not collect is a case with no
-/// class, named for the file.
+/// class, named for the file. The fix names pytest run by hand on `site`,
+/// the folder that the wheel was installed into.
 #[must_use]
-pub fn finding(case: &Failed, held: &[String]) -> Finding {
+pub fn finding(case: &Failed, held: &[String], site: &Path) -> Finding {
     let uncollected = case.class.is_empty();
     let named = if uncollected { &case.name } else { &case.class };
     let file = held
@@ -313,7 +412,8 @@ pub fn finding(case: &Failed, held: &[String]) -> Finding {
         raised.unwrap_or(1),
         &message,
         &format!(
-            "Run `uv run pytest '{target}'` in `{MEMBER}` to read its output, and correct the test or the code."
+            "Run `{}` in `{MEMBER}` to read its output, and correct the test or the code.",
+            wheel::by_hand(site, &format!("'{target}'"))
         ),
     )
 }

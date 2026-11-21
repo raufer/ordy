@@ -121,7 +121,7 @@ pub const JOBS: [Job; 3] = [
 /// them that every crate's build or tests read
 /// (`crate::affected::WORKSPACE_FILES`). A change that holds a path under
 /// any of them may change the tests that the runner lists.
-pub const BUILT: [&str; 13] = [
+pub const BUILT: [&str; 21] = [
     "crates/",
     "tools/",
     "Cargo.toml",
@@ -135,6 +135,14 @@ pub const BUILT: [&str; 13] = [
     "rustfmt.toml",
     ".rustfmt.toml",
     ".config/nextest.toml",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE",
+    "python/LICENSE-APACHE",
+    "python/LICENSE-MIT",
+    "python/NOTICE",
+    "pyproject.toml",
+    "python/pyproject.toml",
 ];
 
 /// What decides and runs the plan, and what every build reads: a change that

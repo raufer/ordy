@@ -61,7 +61,7 @@ These are behaviours of the design, each placed by the questions above: the firs
 | Propagation cost, and a bound on it held as a ratchet. | `measures` computes it; `rules` holds the bound | `run` supplies the base's value |
 | A snapshot of the graph at a git commit, built with no checkout and kept by commit. | `run` decides the steps and what each is keyed by | one adapter reads git's objects, and another keeps the bytes |
 | A snapshot file is mapped into memory and read. | `graph` owns the layout, and reads it from any bytes, holding no file | the cache's adapter maps the file and hands over the bytes |
-| Whether an edit that a coding harness reports breaks a rule, answered in that harness's own form. | `rules`, for the answer | the command line's face translates the harness's event, and the answer into its reply; `run` answers |
+| Whether an edit that a coding harness reports breaks a rule, answered in that harness's own form. | `rules`, for the answer | the face `cli` translates the harness's event, and the answer into its reply; `run` answers |
 | A rule that an adopter wrote in Python crashes in its worker. | `rules` says what a rule that crashes means for the answer | an adapter starts the interpreter, behind a trait of `ports`; `run` hands the result on; the Python face wraps `run`'s answer in a read-only handle; the host of the extension module composes |
 | A first rule file is drafted, and every rule in it holds today. | `rules` decides which declarations to propose, and that each holds | `run` builds the graph, asks, and spells the document; an adapter writes the file, and never over one that exists |
 

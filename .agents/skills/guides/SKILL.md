@@ -33,7 +33,7 @@ A file is a guide by its place alone, as [`roster.rs`](../../../tools/xtask/src/
 
 **A rule enters in this order, and in no other,** so that a guide never states what nothing holds without saying so.
 
-1. **A lint that holds it,** with a case that must fail. A lint is a row of the tool's table, [`lints.rs`](../../../tools/xtask/src/lints.rs), and [`writing-tests`](../writing-tests/SKILL.md) says how its case is recorded and proved to bite.
+1. **A lint that holds it,** with a case that must fail. A lint is a row of the tool's table of lints, [`lints.rs`](../../../tools/xtask/src/lints.rs), and [`writing-tests`](../writing-tests/SKILL.md) says how its case is recorded and proved to bite.
 2. **The hub's rule,** in the hub of the part that owns every file the rule governs: a bold clause that stands alone, its reason in one clause, and what holds it.
 3. **A skill's step,** where doing it needs a procedure.
 

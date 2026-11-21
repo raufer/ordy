@@ -15,10 +15,12 @@
 //! does with a table that does not read and with what lies under
 //! `changes/` or in a surface's folder; in `removal.rs`, a machine built
 //! by hand whose change takes a row out of the table. `table.rs` holds the committed table of surfaces
-//! and `docs/versioning.md` to each other.
+//! and `docs/versioning.md` to each other. `release/` holds the command
+//! that prepares a release, and `CHANGE-003`.
 
 mod folder;
 mod recorded;
+mod release;
 mod removal;
 mod stage;
 mod table;

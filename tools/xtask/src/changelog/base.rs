@@ -45,13 +45,18 @@ pub struct Asked {
     /// The other paths of the change whose standing at the base matters:
     /// the files of a surface that it adds, alters or removes.
     pub stated: Vec<String>,
+    /// The entries of releases that the change adds, alters or removes.
+    pub entries: Vec<String>,
 }
 
 impl Asked {
     /// Returns whether the change asks nothing of its base.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.table.is_none() && self.files.is_empty() && self.stated.is_empty()
+        self.table.is_none()
+            && self.files.is_empty()
+            && self.stated.is_empty()
+            && self.entries.is_empty()
     }
 }
 
@@ -77,6 +82,7 @@ pub fn read(
     listed.extend(asked.table.iter().map(String::as_str));
     listed.extend(asked.files.iter().map(String::as_str));
     listed.extend(asked.stated.iter().map(String::as_str));
+    listed.extend(asked.entries.iter().map(String::as_str));
     base.holds = git(system, root, &listed, READING)?
         .stdout
         .split('\0')

@@ -2,8 +2,9 @@
 //! The program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic.
 //!
 //! This is the one place that writes to standard output or standard error
-//! (OUT-001). It hands the words after the program's name and the value of
-//! the variable that asks for a form to the command tree, writes the text
+//! (OUT-001). It hands the words after the program's name, the value of the
+//! variable that asks for a form and its own version, the one that its
+//! manifest states, to the command tree, writes the text
 //! that comes back to the stream that the answer names, and exits with the
 //! answer's status. A write that the system refuses, as to a pipe whose
 //! reader has gone, is one note on standard error when that can be written,
@@ -25,7 +26,12 @@ fn main() -> ExitCode {
         .map(|word| word.to_string_lossy().into_owned())
         .collect();
     let setting = std::env::var_os(cli::OUTPUT).map(|value| value.to_string_lossy().into_owned());
-    let answered = cli::answer(&cli::tree(), &words, setting.as_deref());
+    let answered = cli::answer(
+        &cli::tree(),
+        &words,
+        setting.as_deref(),
+        env!("CARGO_PKG_VERSION"),
+    );
     let text = answered.text();
     let written = match answered.stream() {
         cli::Stream::Output => {

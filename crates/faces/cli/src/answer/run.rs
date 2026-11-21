@@ -2,10 +2,10 @@
 //! The answer to one line: what to write, where, and the status to exit with.
 
 use formats::{Outcome, Output, PROGRAM, Refusal};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::answer::form::{EXPECTED, asked};
-use crate::line::{Line, Read, echo, read};
+use crate::line::{Asks, Line, Read, echo, read};
 use crate::{DESCRIBE, Form, OUTPUT, Tree, describe, render};
 
 /// The stream that an answer is written to.
@@ -63,9 +63,19 @@ impl Answered {
     }
 }
 
-/// Returns the answer to a line that calls a leaf, under `setting`.
-fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>) -> Answered {
-    let (path, args) = if line.help {
+/// Returns the program's version as an output: `version`, under the program's name alone, with no argument, and the list of the tree as the one command that may follow.
+fn versioned(version: &str) -> Output {
+    let outcome = Outcome::Result {
+        args: Map::new(),
+        result: json!({ "version": version }),
+    };
+    Output::new(PROGRAM.to_owned(), outcome, vec![Tree::listing()])
+}
+
+/// Returns the answer to a line that calls a leaf, under `setting`, for the program at `version`.
+fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) -> Answered {
+    let described = line.asks == Asks::Help;
+    let (path, args) = if described {
         let mut args = Map::new();
         if line.named {
             let named = line.command.leaf().path.clone();
@@ -98,8 +108,12 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>) -> Answered {
                 form: form(None),
             }
         }
+        Ok(set) if line.asks == Asks::Version => Answered {
+            output: versioned(version),
+            form: form(set),
+        },
         Ok(set) => {
-            let (outcome, next_actions) = if line.help {
+            let (outcome, next_actions) = if described {
                 describe::run(tree, args)
             } else {
                 line.command.run(tree, args)
@@ -112,22 +126,24 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>) -> Answered {
     }
 }
 
-/// Answers `words`, the line after the program's name, on `tree`, under `setting`, the value of the variable [`OUTPUT`] when it is set.
+/// Answers `words`, the line after the program's name, on `tree`, under `setting`, the value of the variable [`OUTPUT`] when it is set, for the program at `version`.
 ///
 /// The answer is always an output: a line that is refused is answered with
 /// its refusal. Nothing is read from the process and nothing is written.
+/// `version` is the program's, which its host gives: a line that asks for
+/// the version is answered with it, and no leaf runs.
 ///
 /// # Examples
 ///
 /// ```
-/// let answered = importa_cli::answer(&importa_cli::tree(), &["--human".to_owned()], None);
+/// let answered = importa_cli::answer(&importa_cli::tree(), &["--human".to_owned()], None, "1.2.3");
 /// assert_eq!(answered.form(), importa_cli::Form::Human);
 /// assert_eq!(answered.exit(), 0);
 /// ```
 #[must_use]
-pub fn answer(tree: &Tree, words: &[String], setting: Option<&str>) -> Answered {
+pub fn answer(tree: &Tree, words: &[String], setting: Option<&str>, version: &str) -> Answered {
     match read(tree, words) {
-        Read::Call(line) => called(tree, &line, setting),
+        Read::Call(line) => called(tree, &line, setting, version),
         Read::Refused {
             command,
             refusal,

@@ -10,6 +10,6 @@ mod stand_in;
 #[cfg(test)]
 mod tests;
 
-pub use command::{Command, DESCRIBE, HELP, HUMAN, OPTIONS, Ran, Resolve, Run, Tree};
+pub use command::{Command, DESCRIBE, HELP, HUMAN, OPTIONS, Ran, Resolve, Run, Tree, VERSION};
 #[cfg(test)]
 pub(crate) use stand_in::stand_in;

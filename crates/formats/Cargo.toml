@@ -2,7 +2,7 @@
 [package]
 name = "importa-formats"
 description = "The published language: the one output of a command, its refusals, the registry of codes and reasons, and the tree's description, with their schemas."
-version.workspace = true
+version = "0.0.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

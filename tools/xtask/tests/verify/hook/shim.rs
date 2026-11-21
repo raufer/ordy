@@ -32,6 +32,7 @@ mod locks;
 mod missing;
 mod passes;
 mod stops;
+mod takers;
 mod watch;
 
 /// The shim, as the repository holds it.

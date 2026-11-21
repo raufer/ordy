@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The one shim of every hook that `.claude/settings.json` names:
 # `hook.sh stop|shell|edit|start`, with the harness's input on standard
-# input, and `hook.sh build` by hand. Every decision is the tool's,
+# input, `hook.sh build` by hand, and `hook.sh behind`, which the shim starts
+# behind a call to build the program. Every decision is the tool's,
 # `cargo xtask hook <event> --host claude` (`tools/xtask/src/hook/`). The shim
 # holds only what the tool cannot do for itself: answer a call that no
 # decision could refuse without starting a program, find the built program,
@@ -70,7 +71,7 @@ shut='}'
 
 # Standard input, whole, read by the shell itself: no program starts.
 payload=
-if [ "$event" != build ]; then
+if [ "$event" != build ] && [ "$event" != behind ]; then
   while IFS= read -r line || [ -n "$line" ]; do
     payload="$payload$line$feed"
   done
@@ -401,7 +402,7 @@ stop)
   *'"stop_hook_active":true'* | *'"stop_hook_active": true'*) exit 0 ;;
   esac
   ;;
-start | build) ;;
+start | build | behind) ;;
 *)
   echo "hook.sh: \`$event\` names no event. Run \`hook.sh stop|shell|edit|start\` with the harness's input on standard input, or \`hook.sh build\`." >&2
   exit 2
@@ -426,6 +427,7 @@ if [ $# -ne 4 ]; then
   stop) told "\`verify\` did not run at this stop: $nowhere. Run \`cargo xtask verify --fast\` in the checkout before you finish, and mend what it finds." ;;
   start) echo "The hooks of this repository cannot judge here: $nowhere." ;;
   build) echo "hook.sh: $nowhere. Run it in the checkout, with git on \`PATH\`." >&2 && exit 1 ;;
+  behind) ;;
   *) echo "The guard refuses this call and does not pass it unjudged: $nowhere. Make the call in the checkout, with git on \`PATH\`." >&2 && exit 2 ;;
   esac
   exit 0
@@ -481,33 +483,57 @@ build() {
   return "$built"
 }
 
-# Takes the lock of these sources' build, a folder, and returns 0, or returns
-# 1 while another build holds it. The one that takes it writes its process's
-# number into the lock's `owner`. A lock whose owner is gone is taken over at
-# once, and so is one that is more than 30 minutes old, whoever owns it: a
-# build that still runs then is not disturbed, since each builds from a
-# folder of its own. A lock with no owner written is judged by its age alone.
-locked() {
-  mkdir "$lock" 2>/dev/null && return 0
+# The lock of these sources' build is a folder that holds one folder, named
+# by the number of the process that owns it. Says of a lock that stands, in
+# `$owner`, what it holds, and in `$stale` whether it may change hands: its
+# owner is gone, or it is more than 30 minutes old, whoever owns it. A build
+# that still runs then is not disturbed, since each builds from a folder of
+# its own. A lock that holds no number is judged by its age alone.
+judge() {
   owner=
-  [ -r "$lock/owner" ] && { read -r owner <"$lock/owner"; } 2>/dev/null
+  for entry in "$lock"/*; do
+    [ -e "$entry" ] && owner=${entry##*/}
+    break
+  done
+  stale=no
   case $owner in
-  '' | *[!0-9]*) gone=no ;;
-  *) if kill -0 "$owner" 2>/dev/null; then gone=no; else gone=yes; fi ;;
+  '' | *[!0-9]*) ;;
+  *) kill -0 "$owner" 2>/dev/null || stale=yes ;;
   esac
-  if [ "$gone" = yes ] || [ -n "$(find "$lock" -maxdepth 0 -mmin +30 2>/dev/null)" ]; then
-    rm -rf "${lock:?}"
-    mkdir "$lock" 2>/dev/null && return 0
-  fi
-  return 1
+  [ "$stale" = yes ] || [ -z "$(find "$lock" -maxdepth 0 -mmin +30 2>/dev/null)" ] || stale=yes
 }
 
-# Lets go of the lock when the process numbered `$1` still owns it: one that
-# another build took over is that build's.
+# Takes the lock for the process numbered `$1`, and returns 0, or returns 1
+# while another holds it. A lock that is free is made, and its owner's folder
+# in it; a lock whose owner's folder cannot be made is removed again. A lock
+# that may change hands does so by one rename, of its owner's folder to the
+# taker's, which one taker alone can win. One that holds nothing, as another
+# script's does, is claimed first, by a folder `claim` that one taker alone
+# can make, and left alone where an owner has come meanwhile.
+locked() {
+  if mkdir "$lock" 2>/dev/null; then
+    mkdir "$lock/$1" 2>/dev/null && return 0
+    rmdir "$lock" 2>/dev/null
+    return 1
+  fi
+  judge
+  [ "$stale" = yes ] || return 1
+  if [ -z "$owner" ]; then
+    mkdir "$lock/claim" 2>/dev/null || return 1
+    judge
+    if [ "$owner" != claim ]; then
+      rmdir "$lock/claim" 2>/dev/null
+      return 1
+    fi
+  fi
+  mv "$lock/$owner" "$lock/$1" 2>/dev/null
+}
+
+# Lets go of the lock where the process numbered `$1` owns it: its folder
+# goes first, which fails where another took the lock over, and the lock
+# after it.
 unlock() {
-  holder=
-  [ -r "$lock/owner" ] && { read -r holder <"$lock/owner"; } 2>/dev/null
-  [ -n "$1" ] && [ "$holder" = "$1" ] && rm -rf "${lock:?}"
+  rmdir "$lock/$1" 2>/dev/null && rmdir "$lock" 2>/dev/null
   return 0
 }
 
@@ -553,24 +579,39 @@ behind() {
     [ -r "$log" ] && while IFS= read -r line; do [ -n "$line" ] && last=$line; done <"$log"
     brief="Its build failed."
     state="Its build failed, and its log, \`$log\`, ends with this line: $last Once what the log names is mended, $mend."
-  elif locked; then
-    # Every stream of the build is its own: one that it shared with the hook
-    # would keep the harness waiting on the hook's answer until the build
-    # ends. The build is a process of its own, whose number a shell that it
-    # starts writes into the lock as its parent's.
-    (
-      /bin/sh -c 'echo "$PPID"' >"$lock/owner"
-      read -r me <"$lock/owner"
-      build "$me"
-      unlock "$me"
-    ) </dev/null >"$log" 2>&1 &
-    brief="Its build was started behind this call."
-    state="Its build was started behind this call,$place and writes to \`$log\`; $mend."
   else
-    brief="Its build is running."
-    state="Its build is running $held, and writes to \`$log\`; $mend, and $remove."
+    # The build is this script, started again with the word `behind`: a
+    # process of its own, which takes the lock by its own number and says in
+    # one word that it builds.
+    took=$(/bin/sh "$0" behind </dev/null 2>/dev/null &)
+    if [ "$took" = yes ]; then
+      brief="Its build was started behind this call."
+      state="Its build was started behind this call,$place and writes to \`$log\`; $mend."
+    else
+      brief="Its build is running."
+      state="Its build is running $held, and writes to \`$log\`; $mend, and $remove."
+    fi
   fi
 }
+
+# The build that a call started behind itself. It takes the lock by its own
+# number, and never by a number read from the lock. Where another build has
+# left the program by the time it has the lock, it lets go and builds
+# nothing. It says in one word that it builds, and then takes every stream
+# for its own: one that it shared with the hook would keep the harness
+# waiting on the hook's answer until the build ends.
+if [ "$event" = behind ]; then
+  locked "$$" || exit 0
+  if [ -x "$program" ]; then
+    unlock "$$"
+    exit 0
+  fi
+  echo yes
+  exec </dev/null >"$log" 2>&1
+  build "$$"
+  unlock "$$"
+  exit 0
+fi
 
 # A build by hand takes the lock that a build behind a call takes, so that
 # one build of these sources runs at a time: it waits for a build that is
@@ -586,12 +627,11 @@ if [ "$event" = build ]; then
     exit 1
   fi
   waits=no
-  until locked; do
+  until locked "$$"; do
     [ "$waits" = no ] && echo "A build of these sources is running $held, and writes to \`$log\`; this one waits for it to end, and $remove."
     waits=yes
     sleep 1
   done
-  echo "$$" >"$lock/owner"
   trap 'unlock "$$"; exit 143' HUP INT TERM
   if [ -x "$program" ]; then
     unlock "$$"
@@ -606,8 +646,10 @@ if [ "$event" = build ]; then
   exit 1
 fi
 
+# A program that another build left while this call looked for it is there
+# by now, and answers the call.
+[ -x "$program" ] || behind
 if [ ! -x "$program" ]; then
-  behind
   missing="the repository's tool is not built for this checkout."
   judges="A line is judged when it holds \`git\` with \`push\` or \`send-pack\`, with a word that opens with \`--no-v\`, with \`commit\` or \`am\` and a short option that has an \`n\`, or with \`alias.\` or \`include.\`; \`cargo\` with \`test\`, \`t\`, \`nextest\` or \`llvm-cov\`; \`cargo\` or \`xtask\` with \`verify\` and \`--all\`; or \`hooksPath\`, \`GIT_CONFIG_GLOBAL\` or \`GIT_CONFIG_SYSTEM\`; and a call that the script does not read is handed to the program, so it is refused too: one of more than $most characters, one whose command holds \`\\u\`, and one in which it finds no one command. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
   case ${unread:-} in

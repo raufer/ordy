@@ -35,6 +35,14 @@ pub(crate) fn removes(lock: &Path) -> String {
     )
 }
 
+/// The name of the one folder that `lock` holds, which is its owner's
+/// number, if the lock stands and holds one.
+pub(crate) fn owner_of(lock: &Path) -> Option<String> {
+    let mut held = fs::read_dir(lock).ok()?;
+    let first = held.next()?.ok()?;
+    Some(first.file_name().to_string_lossy().into_owned())
+}
+
 /// A build by hand waits for the build that a call started, and builds
 /// nothing over it.
 ///
@@ -319,9 +327,9 @@ fn a_build_by_hand_with_no_folder_to_build_in_says_so() {
 /// A build by hand whose lock another build took over leaves that lock to
 /// its owner.
 ///
-/// Scenario: `hook.sh build`, with a `cargo` that makes the lock anew with
-/// this test's own process as its owner, as a build that took the lock
-/// over would, and leaves a program where cargo would.
+/// Scenario: `hook.sh build`, with a `cargo` that renames the folder which
+/// the lock holds to the number of this test's own process, as a build
+/// that took the lock over would, and leaves a program where cargo would.
 ///
 /// Expected behavior:
 /// - the build exits 0 and says where the program was built;
@@ -335,7 +343,7 @@ fn a_build_by_hand_whose_lock_was_taken_over_leaves_it_to_its_owner() {
         .program_on_path(
             "cargo",
             &format!(
-                "rm -r '{lock}' && mkdir '{lock}' && echo {own} > '{lock}/owner'\n{}",
+                "mv '{lock}'/* '{lock}/{own}'\n{}",
                 leaves(&made),
                 lock = scratch.lock().display(),
             ),
@@ -345,7 +353,7 @@ fn a_build_by_hand_whose_lock_was_taken_over_leaves_it_to_its_owner() {
     let by_hand = scratch
         .run("build", "", &scratch.with_machine(), &[])
         .expect("the shim runs");
-    let owner = fs::read_to_string(scratch.lock().join("owner"));
+    let owner = owner_of(&scratch.lock());
     fs::remove_dir_all(scratch.lock()).expect("the lock is removed");
 
     assert_eq!(by_hand.code, Some(0), "{}", by_hand.err);
@@ -353,7 +361,7 @@ fn a_build_by_hand_whose_lock_was_taken_over_leaves_it_to_its_owner() {
         by_hand.out,
         format!("Built {}\n", scratch.program().display())
     );
-    assert_eq!(owner.ok(), Some(format!("{own}\n")));
+    assert_eq!(owner, Some(own));
 }
 
 /// The command that a refusal gives to remove a lock names the lock's path

@@ -1,27 +1,29 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Whose the lock of a build is, and when it is taken over: a lock records
-//! its owner's process; one whose owner is gone is taken over at once, one
-//! whose owner lives after 30 minutes; and a build whose lock is taken over
-//! while it builds keeps its own export and its own answer.
+//! Whose the lock of a build is, and when it is taken over: a lock holds a
+//! folder named by its owner's process; one whose owner is gone is taken
+//! over at once, one whose owner lives after 30 minutes; and a build whose
+//! lock is taken over while it builds keeps its own export and its own
+//! answer. `takers.rs` holds that one taker alone wins a lock.
 
 use std::fs;
 use std::io;
 use std::path::Path;
 use std::process::Command;
 
-use crate::hook::shim::builds::{ends_the_wait, leaves, product, removes};
+use crate::hook::shim::builds::{ends_the_wait, leaves, owner_of, product, removes};
 use crate::hook::shim::{KEY, MACHINE, Ran, SHIM, Scratch, beside, shell_call};
 
 /// Makes the folder `lock` as the lock of a build whose process is
-/// numbered `owner`, taken `minutes` ago by the machine's own clock,
-/// which is what the shim measures a lock's age against.
+/// numbered `owner`, with a folder of that name in it, taken `minutes` ago
+/// by the machine's own clock, which is what the shim measures a lock's age
+/// against.
 ///
 /// # Errors
 ///
 /// Returns the machine's error when `/bin/sh` cannot start, or an error
 /// of its own when the folder is not made so.
 pub(crate) fn held(lock: &Path, owner: &str, minutes: u32) -> io::Result<()> {
-    let makes = "mkdir -p \"$1\" && printf '%s\\n' \"$2\" > \"$1/owner\" && then=$(($(date +%s) - $3 * 60)) && stamp=$(date -r \"$then\" +%Y%m%d%H%M.%S 2>/dev/null || date -d \"@$then\" +%Y%m%d%H%M.%S) && touch -t \"$stamp\" \"$1\"";
+    let makes = "mkdir -p \"$1/$2\" && then=$(($(date +%s) - $3 * 60)) && stamp=$(date -r \"$then\" +%Y%m%d%H%M.%S 2>/dev/null || date -d \"@$then\" +%Y%m%d%H%M.%S) && touch -t \"$stamp\" \"$1\"";
     let minutes = minutes.to_string();
     let status = Command::new("/bin/sh")
         .args(["-c", makes, "sh"])
@@ -138,9 +140,7 @@ fn scene((name, event, owner, minutes): (&str, &str, &str, u32)) -> io::Result<S
     if ran.err.contains("was started behind this call") {
         Scratch::settled(&scratch.lock())?;
     }
-    let owner = fs::read_to_string(scratch.lock().join("owner"))
-        .ok()
-        .map(|number| number.trim().to_owned());
+    let owner = owner_of(&scratch.lock());
     if scratch.lock().exists() {
         fs::remove_dir_all(scratch.lock())?;
     }

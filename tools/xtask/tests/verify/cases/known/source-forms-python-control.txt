@@ -1,0 +1,600 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== case source-forms-python-control: `cargo xtask verify --fast` exited 0
+
+=== verify
+
+=== $ cargo metadata --format-version 1 --no-deps
+exit 0
+{"packages":[{"name":"importa","version":"0.1.0","id":"path+file:///r/crates/hosts/importa#0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic.","source":null,"dependencies":[{"name":"importa-cli","source":null,"req":"^0.1.0","kind":null,"rename":"cli","optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null,"path":"/r/crates/faces/cli"},{"name":"importa-formats","source":null,"req":"^0.1.0","kind":"dev","rename":"formats","optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null,"path":"/r/crates/formats"}],"targets":[{"kind":["bin"],"crate_types":["bin"],"name":"importa","src_path":"/r/crates/hosts/importa/src/main.rs","edition":"2024","doc":true,"doctest":false,"test":true},{"kind":["test"],"crate_types":["bin"],"name":"it","src_path":"/r/crates/hosts/importa/tests/it/main.rs","edition":"2024","doc":false,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/crates/hosts/importa/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"importa-cli","version":"0.1.0","id":"path+file:///r/crates/faces/cli#importa-cli@0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The command tree: its leaves, the reading of a line, and the rendering for a person. It returns the output, and never prints.","source":null,"dependencies":[{"name":"importa-formats","source":null,"req":"^0.1.0","kind":null,"rename":"formats","optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null,"path":"/r/crates/formats"},{"name":"serde_json","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.0.154","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["std"],"target":null,"registry":null},{"name":"jsonschema","source":"registry+https://github.com/rust-lang/crates.io-index","req":"=0.60.2","kind":"dev","rename":null,"optional":false,"uses_default_features":false,"features":[],"target":null,"registry":null}],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"importa_cli","src_path":"/r/crates/faces/cli/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true},{"kind":["test"],"crate_types":["bin"],"name":"it","src_path":"/r/crates/faces/cli/tests/it/main.rs","edition":"2024","doc":false,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/crates/faces/cli/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"importa-formats","version":"0.1.0","id":"path+file:///r/crates/formats#importa-formats@0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The published language: the one output of a command, its refusals, the registry of codes and reasons, and the tree's description, with their schemas.","source":null,"dependencies":[{"name":"serde_json","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.0.154","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["preserve_order","std"],"target":null,"registry":null},{"name":"jsonschema","source":"registry+https://github.com/rust-lang/crates.io-index","req":"=0.60.2","kind":"dev","rename":null,"optional":false,"uses_default_features":false,"features":[],"target":null,"registry":null}],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"importa_formats","src_path":"/r/crates/formats/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true},{"kind":["example"],"crate_types":["bin"],"name":"schemas","src_path":"/r/crates/formats/examples/schemas.rs","edition":"2024","doc":false,"doctest":false,"test":false}],"features":{},"manifest_path":"/r/crates/formats/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"importa-pymodule","version":"0.1.0","id":"path+file:///r/crates/hosts/pymodule#importa-pymodule@0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The extension module that the Python package loads: it composes what Python may call, and holds no logic.","source":null,"dependencies":[{"name":"pyo3","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^0.30.1","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["macros","abi3-py311"],"target":null,"registry":null},{"name":"pyo3-build-config","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^0.30.1","kind":"build","rename":null,"optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null}],"targets":[{"kind":["cdylib"],"crate_types":["cdylib"],"name":"importa_pymodule","src_path":"/r/crates/hosts/pymodule/src/lib.rs","edition":"2024","doc":true,"doctest":false,"test":false},{"kind":["custom-build"],"crate_types":["bin"],"name":"build-script-build","src_path":"/r/crates/hosts/pymodule/build.rs","edition":"2024","doc":false,"doctest":false,"test":false}],"features":{},"manifest_path":"/r/crates/hosts/pymodule/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":"https://github.com/reveal-hub/importa","homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"xtask","version":"0.1.0","id":"path+file:///r/tools/xtask#0.1.0","license":"MIT OR Apache-2.0","license_file":null,"description":"The repository's own commands: `cargo xtask verify` judges a change, `cargo xtask gen` writes the generated files, `cargo xtask doctor` checks the pinned tools.","source":null,"dependencies":[{"name":"pulldown-cmark","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^0.13.6","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":[],"target":null,"registry":null},{"name":"quick-xml","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^0.42.0","kind":null,"rename":null,"optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null},{"name":"serde-saphyr","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^2.1.1","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["deserialize"],"target":null,"registry":null},{"name":"serde_json","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.0.154","kind":null,"rename":null,"optional":false,"uses_default_features":true,"features":[],"target":null,"registry":null},{"name":"toml","source":"registry+https://github.com/rust-lang/crates.io-index","req":"^1.2.1","kind":null,"rename":null,"optional":false,"uses_default_features":false,"features":["std","parse"],"target":null,"registry":null}],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"xtask","src_path":"/r/tools/xtask/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true},{"kind":["bin"],"crate_types":["bin"],"name":"xtask","src_path":"/r/tools/xtask/src/main.rs","edition":"2024","doc":true,"doctest":false,"test":true},{"kind":["example"],"crate_types":["bin"],"name":"hubs","src_path":"/r/tools/xtask/examples/hubs.rs","edition":"2024","doc":false,"doctest":false,"test":false},{"kind":["test"],"crate_types":["bin"],"name":"verify","src_path":"/r/tools/xtask/tests/verify/main.rs","edition":"2024","doc":false,"doctest":false,"test":true}],"features":{},"manifest_path":"/r/tools/xtask/Cargo.toml","metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3","maturin":"1.16.0","perch":"0.5.2"},"archives":{"cargo-nextest":{"version":"0.9.152","address":"https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.152/cargo-nextest-0.9.152-x86_64-unknown-linux-gnu.tar.gz","sha256":"d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a","kind":"tar.gz","programs":["cargo-nextest"]},"uv":{"version":"0.13.6","address":"https://github.com/astral-sh/uv/releases/download/0.13.6/uv-x86_64-unknown-linux-gnu.tar.gz","sha256":"f29c3e94ffabd7e6f3ba521dba169a9b7ec12100bf3257087f0f24f6123f3645","kind":"tar.gz","programs":["uv","uvx"]},"cargo-deny":{"version":"0.21.0","address":"https://github.com/EmbarkStudios/cargo-deny/releases/download/0.21.0/cargo-deny-0.21.0-x86_64-unknown-linux-musl.tar.gz","sha256":"a2170b854ff697e79e39c4c538981c9c1bdd803addbae6719a4cb66b4585a903","kind":"tar.gz","programs":["cargo-deny"]},"ast-grep":{"version":"0.51.3","address":"https://github.com/ast-grep/ast-grep/releases/download/0.51.3/app-x86_64-unknown-linux-gnu.zip","sha256":"22803eb0c5bf83164fb7fd76d4721d355ecf0c8466ef47342c1ec7d80897ca47","kind":"zip","programs":["ast-grep"]}}},"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":null,"homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"}],"workspace_members":["path+file:///r/crates/hosts/importa#0.1.0","path+file:///r/crates/faces/cli#importa-cli@0.1.0","path+file:///r/crates/formats#importa-formats@0.1.0","path+file:///r/crates/hosts/pymodule#importa-pymodule@0.1.0","path+file:///r/tools/xtask#0.1.0"],"workspace_default_members":["path+file:///r/crates/hosts/importa#0.1.0","path+file:///r/crates/faces/cli#importa-cli@0.1.0","path+file:///r/crates/formats#importa-formats@0.1.0","path+file:///r/crates/hosts/pymodule#importa-pymodule@0.1.0","path+file:///r/tools/xtask#0.1.0"],"resolve":null,"target_directory":"/r/target","build_directory":"/r/target","version":1,"workspace_root":"/r","metadata":null}
+
+=== $ git rev-parse --show-toplevel
+exit 0
+/r
+
+=== $ git rev-parse --verify --quiet origin/main^{commit}
+exit 1
+
+=== $ git rev-parse --verify --quiet main^{commit}
+exit 0
+2285e7de253199862b238ac1dd6ff0374d4bfbf4
+
+=== $ git merge-base 2285e7de253199862b238ac1dd6ff0374d4bfbf4 HEAD
+exit 0
+2285e7de253199862b238ac1dd6ff0374d4bfbf4
+
+=== $ git diff --name-status -z --no-renames --relative 2285e7de253199862b238ac1dd6ff0374d4bfbf4
+exit 0
+A\0python/tests/test_planted.py\0
+=== $ git ls-files -z --others --exclude-standard
+exit 0
+
+=== $ ast-grep scan --config /r/target/xtask/source/sgconfig.yml --inline-rules id: rust-file\nlanguage: Rust\nrule:\n  any: [{ kind: source_file }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-test\nlanguage: Rust\nutils:\n  gives-test:\n    kind: token_tree\n    any:\n      - has:\n          kind: identifier\n          regex: ^test$\n          follows: { stopBy: end, kind: identifier }\n          not:\n            precedes:\n              regex: ^::$\n      - has:\n          kind: token_tree\n          matches: gives-test\n          follows: { kind: identifier, regex: ^cfg_attr$ }\nrule:\n  kind: function_item\n  has:\n    field: name\n    pattern: $NAME\n  follows:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: attribute_item\n    has:\n      kind: attribute\n      any:\n        - has: { kind: identifier, regex: ^test$ }\n        - has: { kind: scoped_identifier, has: { field: name, regex: ^test$ } }\n        - all:\n            - has: { kind: identifier, regex: ^cfg_attr$ }\n            - has: { field: arguments, matches: gives-test }\n  not:\n    inside:\n      stopBy: end\n      not:\n        any: [{ kind: source_file }, { kind: ERROR }, { kind: mod_item }, { kind: declaration_list }]\n---\nid: rust-scope\nlanguage: Rust\nrule:\n  kind: mod_item\n  has:\n    field: body\n    kind: declaration_list\n  all:\n    - has:\n        field: name\n        pattern: $NAME\n---\nid: rust-oracle\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      has:\n        field: macro\n        regex: ^(::)?([A-Za-z0-9_]+::)*(debug_)?assert[A-Za-z0-9_]*$\n    - kind: call_expression\n      has:\n        field: function\n        any:\n          - kind: identifier\n            regex: ^assert\n          - kind: scoped_identifier\n            has: { field: name, regex: ^assert }\n          - kind: field_expression\n            has: { field: field, regex: ^assert }\n          - kind: generic_function\n            has:\n              field: function\n              any:\n                - kind: identifier\n                  regex: ^assert\n                - kind: scoped_identifier\n                  has: { field: name, regex: ^assert }\n                - kind: field_expression\n                  has: { field: field, regex: ^assert }\n    - kind: function_item\n      follows:\n        stopBy:\n          not:\n            any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n        kind: attribute_item\n        has:\n          kind: attribute\n          any:\n            - has: { kind: identifier, regex: ^should_panic$ }\n            - all:\n                - has: { kind: identifier, regex: ^cfg_attr$ }\n                - has: { field: arguments, has: { kind: identifier, regex: ^should_panic$ } }\n---\nid: rust-doc\nlanguage: Rust\nrule:\n  kind: line_comment\n  regex: ^///([^/]|$)\n  precedes:\n    stopBy:\n      not:\n        any: [{ kind: attribute_item }, { kind: line_comment }, { kind: block_comment }]\n    kind: function_item\n    pattern: $ITEM\n---\nid: rust-unsafe\nlanguage: Rust\nrule:\n  any:\n    - kind: unsafe_block\n    - kind: foreign_mod_item\n    - kind: function_modifiers\n      regex: \bunsafe\b\n    - kind: impl_item\n      regex: ^unsafe\b\n    - kind: trait_item\n      regex: ^(pub(\([^)]*\))?\s+)?unsafe\b\n    - kind: attribute\n      regex: ^unsafe\b\n    - kind: token_tree\n      has: { regex: ^unsafe$ }\n---\nid: rust-lifted\nlanguage: Rust\nutils:\n  lowers:\n    kind: token_tree\n    any:\n      - has:\n          kind: token_tree\n          follows: { kind: identifier, regex: ^(allow|expect|warn)$ }\n          has: { kind: identifier, regex: ^unsafe_code$ }\n      - has:\n          kind: token_tree\n          matches: lowers\n          follows: { kind: identifier, regex: ^cfg_attr$ }\nrule:\n  kind: attribute\n  any:\n    - all:\n        - has: { kind: identifier, regex: ^(allow|expect|warn)$ }\n        - has:\n            field: arguments\n            has: { kind: identifier, regex: ^unsafe_code$ }\n    - all:\n        - has: { kind: identifier, regex: ^cfg_attr$ }\n        - has: { field: arguments, matches: lowers }\n---\nid: rust-silenced\nlanguage: Rust\nutils:\n  silences:\n    kind: token_tree\n    any:\n      - has: { kind: identifier, regex: ^allow$ }\n      - has:\n          kind: identifier\n          regex: ^expect$\n          precedes:\n            kind: token_tree\n            not:\n              has: { kind: identifier, regex: ^reason$ }\n      - has:\n          kind: token_tree\n          matches: silences\n          follows: { kind: identifier, regex: ^cfg_attr$ }\nrule:\n  kind: attribute\n  any:\n    - all:\n        - has: { kind: identifier, regex: ^allow$ }\n        - inside: { kind: inner_attribute_item }\n    - all:\n        - has: { kind: identifier, regex: ^cfg_attr$ }\n        - has: { field: arguments, matches: silences }\n---\nid: rust-unformatted\nlanguage: Rust\nrule:\n  kind: attribute\n  any:\n    - has:\n        kind: scoped_identifier\n        regex: ^rustfmt\s*::\s*skip\b\n    - all:\n        - has: { kind: identifier, regex: ^cfg_attr$ }\n        - has:\n            field: arguments\n            regex: \brustfmt\s*::\s*skip\b\n---\nid: python-file\nlanguage: Python\nrule:\n  any: [{ kind: module }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: module }, { kind: ERROR }]\n---\nid: python-def\nlanguage: Python\nrule:\n  kind: function_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-class\nlanguage: Python\nrule:\n  kind: class_definition\n  has:\n    field: name\n    pattern: $NAME\n---\nid: python-oracle\nlanguage: Python\nrule:\n  any:\n    - kind: assert_statement\n    - kind: call\n      has:\n        field: function\n        any:\n          - kind: identifier\n            regex: ^(assert|raises$|warns$)\n          - kind: attribute\n            has:\n              field: attribute\n              regex: ^(assert|raises$|warns$)\n---\nid: python-doc\nlanguage: Python\nrule:\n  kind: string\n  inside:\n    kind: expression_statement\n    nthChild:\n      position: 1\n      ofRule:\n        not: { kind: comment }\n    inside:\n      kind: block\n      inside:\n        kind: function_definition\n        pattern: $ITEM\n---\nid: python-silenced\nlanguage: Python\nrule:\n  kind: comment\n  regex: '#\s*((?i:noqa)\b|type:\s*ignore\b|pyright:\s*ignore\b|ruff:\s*noqa\b|fmt:\s*(off|skip)\b)'\n --json=stream -- /r/target/xtask/source/python/src/importa/__init__.py /r/target/xtask/source/python/src/importa/native.py /r/target/xtask/source/python/src/importa/version.py /r/target/xtask/source/python/tests/test_distribution.py /r/target/xtask/source/python/tests/test_native.py /r/target/xtask/source/python/tests/test_planted.py /r/target/xtask/source/python/tests/test_version.py
+exit 0
+{"file":"/r/target/xtask/source/python/src/importa/__init__.py","range":{"byteOffset":{"end":472,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"/r/target/xtask/source/python/tests/test_planted.py","range":{"byteOffset":{"end":430,"start":405},"start":{"line":15}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_planted.py","range":{"byteOffset":{"end":206,"start":195},"start":{"line":4}},"ruleId":"python-silenced"}
+{"file":"/r/target/xtask/source/python/tests/test_planted.py","metaVariables":{"single":{"NAME":{"text":"test_the_identity_has_four_cells"}}},"range":{"byteOffset":{"end":430,"start":209},"start":{"line":7}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/tests/test_planted.py","range":{"byteOffset":{"end":431,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"/r/target/xtask/source/python/tests/test_planted.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":430,"start":209}}}}},"range":{"byteOffset":{"end":400,"start":261},"start":{"line":8}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/src/importa/native.py","range":{"byteOffset":{"end":1019,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"/r/target/xtask/source/python/src/importa/native.py","range":{"byteOffset":{"end":354,"start":310},"start":{"line":5}},"ruleId":"python-silenced"}
+{"file":"/r/target/xtask/source/python/src/importa/native.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":530,"start":393}}}}},"range":{"byteOffset":{"end":501,"start":417},"start":{"line":10}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/src/importa/native.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1018,"start":533}}}}},"range":{"byteOffset":{"end":768,"start":593},"start":{"line":15}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/src/importa/native.py","metaVariables":{"single":{"NAME":{"text":"built"}}},"range":{"byteOffset":{"end":530,"start":393},"start":{"line":9}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/src/importa/native.py","metaVariables":{"single":{"NAME":{"text":"agree"}}},"range":{"byteOffset":{"end":1018,"start":533},"start":{"line":14}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/src/importa/version.py","metaVariables":{"single":{"NAME":{"text":"numbers"}}},"range":{"byteOffset":{"end":812,"start":224},"start":{"line":9}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/src/importa/version.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":812,"start":224}}}}},"range":{"byteOffset":{"end":443,"start":289},"start":{"line":10}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/src/importa/version.py","range":{"byteOffset":{"end":813,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"/r/target/xtask/source/python/tests/test_distribution.py","range":{"byteOffset":{"end":1386,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"/r/target/xtask/source/python/tests/test_distribution.py","range":{"byteOffset":{"end":1291,"start":1222},"start":{"line":31}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_distribution.py","range":{"byteOffset":{"end":1385,"start":1339},"start":{"line":33}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_distribution.py","metaVariables":{"single":{"NAME":{"text":"test_the_wheel_carries_both_licence_texts_and_the_notice_of_the_repository"}}},"range":{"byteOffset":{"end":1385,"start":328},"start":{"line":11}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/tests/test_distribution.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1385,"start":328}}}}},"range":{"byteOffset":{"end":982,"start":422},"start":{"line":12}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","metaVariables":{"single":{"NAME":{"text":"test_the_package_states_the_workspace_s_version"}}},"range":{"byteOffset":{"end":838,"start":236},"start":{"line":13}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","metaVariables":{"single":{"NAME":{"text":"test_a_version_gives_its_three_numbers"}}},"range":{"byteOffset":{"end":1247,"start":841},"start":{"line":30}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","metaVariables":{"single":{"NAME":{"text":"test_a_version_that_is_not_three_whole_numbers_is_refused"}}},"range":{"byteOffset":{"end":2041,"start":1359},"start":{"line":46}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","metaVariables":{"single":{"NAME":{"text":"test_the_distribution_states_the_package_s_version_and_requires_the_program_at_it"}}},"range":{"byteOffset":{"end":2645,"start":2044},"start":{"line":62}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","range":{"byteOffset":{"end":766,"start":741},"start":{"line":25}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","range":{"byteOffset":{"end":808,"start":771},"start":{"line":26}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","range":{"byteOffset":{"end":838,"start":813},"start":{"line":27}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","range":{"byteOffset":{"end":1213,"start":1171},"start":{"line":39}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","range":{"byteOffset":{"end":1247,"start":1218},"start":{"line":40}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","range":{"byteOffset":{"end":2015,"start":1957},"start":{"line":58}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","range":{"byteOffset":{"end":2574,"start":2525},"start":{"line":72}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","range":{"byteOffset":{"end":2645,"start":2579},"start":{"line":73}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":838,"start":236}}}}},"range":{"byteOffset":{"end":736,"start":303},"start":{"line":14}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1247,"start":841}}}}},"range":{"byteOffset":{"end":1166,"start":899},"start":{"line":31}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":2041,"start":1359}}}}},"range":{"byteOffset":{"end":1860,"start":1448},"start":{"line":47}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":2645,"start":2044}}}}},"range":{"byteOffset":{"end":2520,"start":2145},"start":{"line":63}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","range":{"byteOffset":{"end":2646,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":703,"start":272}}}}},"range":{"byteOffset":{"end":381,"start":313},"start":{"line":15}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1070,"start":706}}}}},"range":{"byteOffset":{"end":1040,"start":790},"start":{"line":26}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1515,"start":1073}}}}},"range":{"byteOffset":{"end":1430,"start":1162},"start":{"line":38}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":2338,"start":1608}}}}},"range":{"byteOffset":{"end":2064,"start":1721},"start":{"line":54}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3146,"start":2341}}}}},"range":{"byteOffset":{"end":2834,"start":2431},"start":{"line":72}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4010,"start":3149}}}}},"range":{"byteOffset":{"end":3625,"start":3285},"start":{"line":95}},"ruleId":"python-doc"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","range":{"byteOffset":{"end":4011,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","range":{"byteOffset":{"end":1070,"start":1045},"start":{"line":34}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","range":{"byteOffset":{"end":1464,"start":1435},"start":{"line":46}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","range":{"byteOffset":{"end":1515,"start":1469},"start":{"line":47}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","range":{"byteOffset":{"end":2306,"start":2247},"start":{"line":67}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","range":{"byteOffset":{"end":3113,"start":3086},"start":{"line":88}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","range":{"byteOffset":{"end":3146,"start":3118},"start":{"line":89}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","range":{"byteOffset":{"end":3975,"start":3916},"start":{"line":111}},"ruleId":"python-oracle"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","metaVariables":{"single":{"NAME":{"text":"declared"}}},"range":{"byteOffset":{"end":703,"start":272},"start":{"line":14}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","metaVariables":{"single":{"NAME":{"text":"test_the_extension_module_was_built_from_the_workspace_s_version"}}},"range":{"byteOffset":{"end":1070,"start":706},"start":{"line":25}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","metaVariables":{"single":{"NAME":{"text":"test_an_extension_module_built_from_the_package_s_version_is_accepted"}}},"range":{"byteOffset":{"end":1515,"start":1073},"start":{"line":37}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","metaVariables":{"single":{"NAME":{"text":"test_an_extension_module_built_from_another_version_is_refused"}}},"range":{"byteOffset":{"end":2338,"start":1608},"start":{"line":51}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","metaVariables":{"single":{"NAME":{"text":"test_the_stub_declares_exactly_the_names_that_the_extension_module_has"}}},"range":{"byteOffset":{"end":3146,"start":2341},"start":{"line":71}},"ruleId":"python-def"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","metaVariables":{"single":{"NAME":{"text":"test_the_package_refuses_to_load_beside_an_extension_module_of_another_version"}}},"range":{"byteOffset":{"end":4010,"start":3149},"start":{"line":92}},"ruleId":"python-def"}
+
+=== $ git rev-parse --verify --quiet 2285e7de2531^{commit}
+exit 0
+2285e7de253199862b238ac1dd6ff0374d4bfbf4
+
+=== $ git ls-tree -z --name-only 2285e7de2531 -- upstream/ledger.toml upstream/grimp/PIN.toml upstream/import-linter/PIN.toml
+exit 0
+upstream/grimp/PIN.toml\0upstream/import-linter/PIN.toml\0upstream/ledger.toml\0
+=== $ git show 2285e7de2531:./upstream/grimp/PIN.toml
+exit 0
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== $ uv run --locked ruff check --config pyproject.toml --cache-dir /r/target/xtask/ruff --output-format json
+exit 0
+[]
+=== $ uv run --locked ruff format --diff --config pyproject.toml --cache-dir /r/target/xtask/ruff
+exit 0
+
+=== $ git show 2285e7de2531:./upstream/import-linter/PIN.toml
+exit 0
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== $ git show 2285e7de2531:./upstream/ledger.toml
+exit 0
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== $ uv run --locked lint-imports pyproject.toml --no-cache --no-logo
+exit 0
+
+---------
+Contracts
+---------
+
+Analyzed 3 files, 4 dependencies.
+---------------------------------
+
+A module of the package imports only the modules below it KEPT
+
+Contracts: 1 kept, 0 broken.
+
+=== $ uv run --locked pyright --project pyproject.toml --outputjson
+exit 0
+{
+    "version": "1.1.414",
+    "time": "1795230774497",
+    "generalDiagnostics": [],
+    "summary": {
+        "filesAnalyzed": 8,
+        "errorCount": 0,
+        "warningCount": 0,
+        "informationCount": 0,
+        "timeInSec": 0.895
+    }
+}
+
+
+=== /r/python/AGENTS.md
+(cut by the recorder: the tool asks only whether this file stands)
+
+=== /r/python/LICENSE-APACHE
+(cut by the recorder: the tool asks only whether this file stands)
+
+=== /r/python/LICENSE-MIT
+(cut by the recorder: the tool asks only whether this file stands)
+
+=== /r/python/NOTICE
+(cut by the recorder: the tool asks only whether this file stands)
+
+=== /r/python/src/importa/_native.pyi
+(cut by the recorder: the tool asks only whether this file stands)
+
+=== /r/python/src/importa/py.typed
+(cut by the recorder: the tool asks only whether this file stands)
+
+=== /r/python/uv.lock
+(cut by the recorder: the tool asks only whether this file stands)
+
+=== /r/python/pyproject.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Python member: one typed package, `importa`, a project of its own.
+# `cargo xtask verify` judges it with the tools of the `dev` group, each at
+# the version that `uv.lock` holds, which is its pin. Its wheel is the second
+# distribution: the package, with the extension module inside it.
+[project]
+name = "importa-api"
+version = "0.1.0"
+description = "The Python package of importa."
+requires-python = ">=3.11"
+license = "MIT OR Apache-2.0"
+# Copies of the three files at the repository's top: a wheel takes its licence
+# files from its own project's folder alone.
+license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]
+# The program, at this same version.
+dependencies = ["importa==0.1.0"]
+
+# maturin builds the wheel: the package under `src/`, with the extension
+# module of `crates/hosts/pymodule` inside it as `importa._native`. The tool
+# runs maturin at its pin in `tools/xtask/Cargo.toml`; the range below is for
+# any other program that builds this project. A test of the tool holds the pin
+# inside it, and reads one form alone: `maturin>=<lower>,<<upper>`.
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[tool.maturin]
+manifest-path = "../crates/hosts/pymodule/Cargo.toml"
+module-name = "importa._native"
+python-source = "src"
+
+# The tools that `verify` runs over this member, and nothing else.
+[dependency-groups]
+dev = [
+    "import-linter>=2.5",
+    "pyright[nodejs]>=1.1.400",
+    "pytest>=9.0",
+    "pytest-timeout>=2.4",
+    "ruff>=0.14",
+]
+
+# The version of uv is the pin of `tools/xtask/Cargo.toml`, which
+# `cargo xtask doctor` holds; uv itself refuses any other here.
+[tool.uv]
+required-version = "==0.13.6"
+# uv installs the tools alone. It never builds this project, so that no tool
+# waits for a Rust build, and it never looks for the program's distribution,
+# so that nothing asks a package index for it.
+package = false
+exclude-dependencies = ["importa"]
+
+[tool.ruff]
+line-length = 100
+src = ["src"]
+
+# Every rule family, and a short list of exceptions, each with its reason.
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    # Two pairs of rules contradict each other, and one of each pair holds:
+    # no blank line before a class's docstring (D211), and a docstring's
+    # summary on its first line (D212).
+    "D203",
+    "D213",
+    # The formatter decides the trailing comma, and this rule disagrees with it.
+    "COM812",
+    # A docstring's first line is in the third person, present tense, as the
+    # doc comments of the Rust crates are.
+    "D401",
+]
+
+# Every Python file states its licence on a line of its own, which this rule
+# reads in place of a copyright notice. The colon is written as a class, so
+# that the licence tool does not read this line as this file's own licence.
+[tool.ruff.lint.flake8-copyright]
+notice-rgx = "SPDX-License-Identifier[:] MIT OR Apache-2\\.0"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    # A test states what it expects with `assert`.
+    "S101",
+    # A test names the exact value it expects.
+    "PLR2004",
+    # A test file is collected by its path, and is no module of a package.
+    "INP001",
+]
+
+# Strict over the package and its tests, read as the oldest Python that the
+# package supports. A suppression that no longer silences anything fails.
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "strict"
+pythonVersion = "3.11"
+reportUnnecessaryTypeIgnoreComment = "error"
+
+# The package's own layering: every module directly under `importa` has its
+# place in one order, top down, and imports only the modules below it. A
+# module with no place is refused, so that the order is whole. The extension
+# module is no Python file, and takes no place.
+[tool.importlinter]
+root_package = "importa"
+
+[[tool.importlinter.contracts]]
+id = "layers"
+name = "A module of the package imports only the modules below it"
+type = "layers"
+containers = ["importa"]
+layers = ["native", "version"]
+exhaustive = true
+
+# Each test has a time allowance: one that takes 2 seconds is named in the
+# run's list of durations, and one that takes more than 4 fails. The tests
+# import the package as it is installed, from the wheel that `cargo xtask
+# verify` builds, and never from `src/`: so no path is added here.
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+addopts = [
+    "--import-mode=importlib",
+    "--strict-config",
+    "--strict-markers",
+    "--durations=0",
+    "--durations-min=2",
+]
+timeout = 4
+xfail_strict = true
+filterwarnings = ["error"]
+
+=== /r/python/src/importa/__init__.py
+(cut by the recorder: ast-grep found no skip and no path in the copy of this text, so the tool reads it no further)
+
+=== /r/python/src/importa/native.py
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""The extension module, as the package reads it: the version it was built from."""
+
+# The one import of the extension module. Its binary is built into the wheel
+# and is never in the tree, where its stub, `_native.pyi`, stands for it.
+from importa import _native  # pyright: ignore[reportMissingModuleSource]
+from importa.version import VERSION
+
+
+def built() -> str:
+    """Returns the version of the workspace that the extension module was built from."""
+    return _native.version()
+
+
+def agree(module: str, package: str = VERSION) -> None:
+    """Holds the version that the extension module was built from to the package's.
+
+    Raises:
+        ImportError: the extension module was built from another version.
+
+    """
+    if module != package:
+        message = (
+            f"The extension module was built from version `{module}`, and the package is "
+            f"version `{package}`. Install the two from one build."
+        )
+        raise ImportError(message)
+
+=== /r/python/src/importa/version.py
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""The package's version, and its three numbers."""
+
+from typing import Final
+
+VERSION: Final = "0.1.0"
+"""The version of the package, which is the version of the workspace."""
+
+
+def numbers(version: str = VERSION) -> tuple[int, int, int]:
+    """Returns the major, minor and patch numbers of `version`.
+
+    Raises:
+        ValueError: `version` is not three whole numbers joined by dots.
+
+    """
+    match version.split("."):
+        case [major, minor, patch] if all(
+            part.isascii() and part.isdigit() for part in (major, minor, patch)
+        ):
+            return (int(major), int(minor), int(patch))
+        case _:
+            message = f"`{version}` is not a version of three whole numbers, such as `0.1.0`."
+            raise ValueError(message)
+
+=== /r/python/tests/test_distribution.py
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""The tests of the installed distribution: what the wheel carries beside the package."""
+
+from importlib import metadata
+from pathlib import Path
+from typing import Final
+
+TOP: Final = Path(__file__).resolve().parents[2]
+"""The repository's top, two folders above this file's."""
+
+
+def test_the_wheel_carries_both_licence_texts_and_the_notice_of_the_repository() -> None:
+    """The wheel carries both licence texts and the notice, each as the repository holds it.
+
+    Scenario: the files of the distribution `importa-api` are read, as the
+    wheel that holds the package installed them, and the three files of the
+    same names at the repository's top.
+
+    Expected behavior:
+    - under its `licenses` folder, at any depth, the distribution holds
+      `LICENSE-APACHE`, `LICENSE-MIT` and `NOTICE`, each directly in that
+      folder, and no other file;
+    - each equals the repository's file of that name, byte for byte.
+    """
+    files = metadata.files("importa-api") or []
+    carried = {
+        "/".join(file.parts[2:]): file.read_binary()
+        for file in files
+        if file.parts[0].endswith(".dist-info") and file.parts[1:2] == ("licenses",)
+    }
+
+    assert sorted(carried) == ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]
+    for name, text in carried.items():
+        assert text == (TOP / name).read_bytes(), name
+
+=== /r/python/tests/test_native.py
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""The tests of `importa.native`, and of the extension module against its stub."""
+
+import ast
+import importlib
+import re
+from importlib import resources
+
+import pytest
+
+import importa
+from importa.native import agree, built
+
+
+def declared(stub: str) -> set[str]:
+    """Returns the names that the text of a stub declares at its top."""
+    names: set[str] = set()
+    for node in ast.parse(stub).body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            names.add(node.name)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+    return names
+
+
+def test_the_extension_module_was_built_from_the_workspace_s_version() -> None:
+    """The extension module states the version of the workspace it was built from.
+
+    Scenario: the version is asked of the extension module that the package
+    loaded.
+
+    Expected behavior:
+    - it is `0.1.0`, the version of the workspace.
+    """
+    assert built() == "0.1.0"
+
+
+def test_an_extension_module_built_from_the_package_s_version_is_accepted() -> None:
+    """An extension module built from the package's own version is accepted.
+
+    Scenario: the package holds `0.1.0` against its own version, and then
+    `0.2.0` against a package of `0.2.0`.
+
+    Expected behavior:
+    - neither raises, and each returns `None`.
+    """
+    assert agree("0.1.0") is None
+    assert agree("0.2.0", package="0.2.0") is None
+
+
+@pytest.mark.parametrize(("module", "package"), [("0.1.1", "0.1.0"), ("0.1.0", "0.2.0")])
+def test_an_extension_module_built_from_another_version_is_refused(
+    module: str, package: str
+) -> None:
+    """An extension module built from another version than the package's is refused.
+
+    Scenario: the package of `0.1.0` holds an extension module built from
+    `0.1.1`, and a package of `0.2.0` one built from `0.1.0`.
+
+    Expected behavior:
+    - each raises `ImportError`, whose message names both versions and says
+      what to do.
+    """
+    message = (
+        f"The extension module was built from version `{module}`, and the package is "
+        f"version `{package}`. Install the two from one build."
+    )
+    with pytest.raises(ImportError, match=f"^{re.escape(message)}$"):
+        agree(module, package)
+
+
+def test_the_stub_declares_exactly_the_names_that_the_extension_module_has() -> None:
+    """The stub declares exactly the names that the loaded extension module has.
+
+    Scenario: the names that the stub `_native.pyi` declares at its top are
+    read from the stub as the installed package holds it, and the public
+    names from the extension module that Python loaded.
+
+    Expected behavior:
+    - the stub declares `version` alone;
+    - the extension module has `version` alone.
+    """
+    stub = resources.files("importa").joinpath("_native.pyi").read_text(encoding="utf-8")
+    module = importlib.import_module("importa._native")
+
+    typed = declared(stub)
+    loaded = {name for name in dir(module) if not name.startswith("_")}
+
+    assert typed == {"version"}
+    assert loaded == {"version"}
+
+
+def test_the_package_refuses_to_load_beside_an_extension_module_of_another_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The package refuses to load beside an extension module built from another version.
+
+    Scenario: the extension module that the package loaded is made to state
+    `9.9.9`, and the package is loaded again.
+
+    Expected behavior:
+    - loading it raises `ImportError`, whose message names both versions and
+      says what to do.
+    """
+    module = importlib.import_module("importa._native")
+    monkeypatch.setattr(module, "version", lambda: "9.9.9")
+    message = (
+        "The extension module was built from version `9.9.9`, and the package is "
+        "version `0.1.0`. Install the two from one build."
+    )
+
+    with pytest.raises(ImportError, match=f"^{re.escape(message)}$"):
+        importlib.reload(importa)
+
+=== /r/python/tests/test_planted.py
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""A planted test file: a line that the formatter is told to skip."""
+
+# The matrix reads as it is written, two cells to a row.
+IDENTITY = [1,0,0,1]  # fmt: skip
+
+
+def test_the_identity_has_four_cells() -> None:
+    """The planted matrix holds four cells.
+
+    Scenario: the matrix is read whole.
+
+    Expected behavior:
+    - it holds four cells.
+    """
+    assert len(IDENTITY) == 4
+
+=== /r/python/tests/test_version.py
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""The tests of `importa.version`."""
+
+import re
+from importlib import metadata
+
+import pytest
+
+import importa
+from importa.native import built
+from importa.version import VERSION, numbers
+
+
+def test_the_package_states_the_workspace_s_version() -> None:
+    """The package and its extension module state one version, the workspace's.
+
+    Scenario: the version is read from the module that holds it, from the
+    package's own `__version__`, and from the extension module, which was
+    built from the workspace.
+
+    Expected behavior:
+    - the version is `0.1.0`;
+    - the package's `__version__` is that same version;
+    - the extension module was built from that same version.
+    """
+    assert VERSION == "0.1.0"
+    assert importa.__version__ == "0.1.0"
+    assert built() == "0.1.0"
+
+
+def test_a_version_gives_its_three_numbers() -> None:
+    """A version gives its major, minor and patch numbers.
+
+    Scenario: the numbers are asked of `12.0.345`, and of no version at all.
+
+    Expected behavior:
+    - `12.0.345` gives 12, 0 and 345;
+    - with no version given, the package's own gives 0, 1 and 0.
+    """
+    assert numbers("12.0.345") == (12, 0, 345)
+    assert numbers() == (0, 1, 0)
+
+
+@pytest.mark.parametrize(
+    "version", ["", "1.2", "1.2.3.4", "1.x.3", "1.2.-3", "1. 2.3", "1.\uff12.3"]
+)
+def test_a_version_that_is_not_three_whole_numbers_is_refused(version: str) -> None:
+    """A text that is not three whole numbers joined by dots is refused.
+
+    Scenario: the numbers are asked of an empty text, of two parts, of four
+    parts, of a part that is a letter, of a negative part, of a part with a
+    space, and of a part whose digit is not an ASCII digit.
+
+    Expected behavior:
+    - each raises `ValueError`, whose message names the text and shows a
+      version that reads.
+    """
+    message = f"`{version}` is not a version of three whole numbers, such as `0.1.0`."
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        numbers(version)
+
+
+def test_the_distribution_states_the_package_s_version_and_requires_the_program_at_it() -> None:
+    """The installed distribution states the package's version, and requires the program at it.
+
+    Scenario: the metadata of the distribution `importa-api` is read, as the
+    wheel that holds the package installed it.
+
+    Expected behavior:
+    - the distribution's version is the package's;
+    - it requires one distribution, the program's, at exactly that version.
+    """
+    assert metadata.version("importa-api") == VERSION
+    assert metadata.requires("importa-api") == [f"importa=={VERSION}"]
+
+=== end
+

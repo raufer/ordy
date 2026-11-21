@@ -23,8 +23,8 @@ fn a_rust_test_that_asserts_nothing_and_one_with_no_doc_are_one_finding_each() {
     assert_eq!(
         replayed(case),
         [
-            "[TEST-017] crates/hosts/importa/src/planted.rs:12",
-            "[TEST-005] crates/hosts/importa/src/planted.rs:18",
+            "[TEST-017] crates/formats/src/planted.rs:12",
+            "[TEST-005] crates/formats/src/planted.rs:18",
         ]
     );
     let printed = recorded(case).run().out;
@@ -89,6 +89,86 @@ fn a_python_test_that_asserts_nothing_and_one_with_one_line_of_doc_are_one_findi
 fn two_python_tests_that_assert_and_state_their_scenario_are_no_finding() {
     assert_eq!(
         replayed(include_str!("../cases/known/source-python-control.txt")),
+        NONE
+    );
+}
+
+/// A planted Rust file that spells `unsafe`, lowers its refusal and silences
+/// lints in three other forms is five findings, through a whole run.
+///
+/// Scenario: a branch plants in a crate a Rust file that no `mod` line
+/// declares, with an inner `allow` that names a reason, an `unsafe` block,
+/// an `expect` of `unsafe_code`, a `cfg_attr` that gives `expect` with no
+/// reason, and `rustfmt::skip` with no comment beside it.
+///
+/// Expected behavior:
+/// - two `UNSAFE-001` findings, at the block and at the attribute, and
+///   three `LINTS-002` findings, at the inner `allow`, the `cfg_attr` and
+///   the skip, each at its line;
+/// - no other stage finds anything in the file, which no build compiles.
+#[test]
+fn a_planted_rust_file_of_unsafe_and_of_other_forms_of_suppression_is_five_findings() {
+    assert_eq!(
+        replayed(include_str!("../cases/known/source-forms-rust.txt")),
+        [
+            "[LINTS-002] crates/formats/src/planted.rs:4",
+            "[UNSAFE-001] crates/formats/src/planted.rs:7",
+            "[UNSAFE-001] crates/formats/src/planted.rs:10",
+            "[LINTS-002] crates/formats/src/planted.rs:13",
+            "[LINTS-002] crates/formats/src/planted.rs:16",
+        ]
+    );
+}
+
+/// The same planted Rust file in the admitted forms is no finding.
+///
+/// Scenario: a branch plants the file without `unsafe`, with `expect` and
+/// its reason alone and under a `cfg_attr`, and with `rustfmt::skip` and a
+/// comment after it that says why.
+///
+/// Expected behavior:
+/// - no finding.
+#[test]
+fn the_same_planted_rust_file_in_the_admitted_forms_is_no_finding() {
+    assert_eq!(
+        replayed(include_str!("../cases/known/source-forms-rust-control.txt")),
+        NONE
+    );
+}
+
+/// A planted Python file whose directive has no comment above it is one
+/// finding, through a whole run.
+///
+/// Scenario: a branch plants in the Python member a test file whose one
+/// constant is written on a line that tells the formatter to skip it, with
+/// no comment on the line above, and whose one test asserts and states its
+/// scenario.
+///
+/// Expected behavior:
+/// - one `LINTS-002` finding, at the directive's line;
+/// - no stage of the member finds anything in the file.
+#[test]
+fn a_planted_python_directive_with_no_comment_above_it_is_one_finding() {
+    assert_eq!(
+        replayed(include_str!("../cases/known/source-forms-python.txt")),
+        ["[LINTS-002] python/tests/test_planted.py:4"]
+    );
+}
+
+/// The same planted Python file with a comment above its directive is no
+/// finding.
+///
+/// Scenario: a branch plants the file with a comment on the line above the
+/// directive that says why.
+///
+/// Expected behavior:
+/// - no finding.
+#[test]
+fn the_same_planted_python_file_with_a_comment_above_its_directive_is_no_finding() {
+    assert_eq!(
+        replayed(include_str!(
+            "../cases/known/source-forms-python-control.txt"
+        )),
         NONE
     );
 }

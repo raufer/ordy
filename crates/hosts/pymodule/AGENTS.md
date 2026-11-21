@@ -9,14 +9,14 @@ A crate of the row `hosts`, whose caller is Python. It depends on no crate of th
 - **It is built on Python's stable ABI from 3.11, and its build reads no Python of the machine:** [`pyo3-config.txt`](pyo3-config.txt), named by `PYO3_CONFIG_FILE` in [`.cargo/config.toml`](../../../.cargo/config.toml), gives PyO3 its configuration, and `build.rs` the link arguments. A caller that sets the variable replaces the file, as maturin does.
 - **A build that is not on the stable ABI sets `PYO3_CONFIG_FILE` to a file of its own,** since it would read the tree's in silence, and build as for 3.11. `PYO3_PRINT_CONFIG=1` shows what a build read.
 - **`cargo xtask` starts maturin without the tree's entry,** which cargo gives to a program that `cargo run` starts too, so that the wheel is built as maturin builds it by hand. Held by [`wheel.rs`](../../../tools/xtask/tests/verify/python/wheel.rs).
-- **PyO3 enters the workspace through this crate and the face `python` alone.** Held by `MAP-006`, from [`deny.toml`](../../../deny.toml).
+- **Each crate of PyO3 enters the workspace through this crate and the face `python` alone:** `pyo3`, and the four that it brings. Held by `MAP-006`, from the row of each in [`deny.toml`](../../../deny.toml).
 - **The crate lifts `unsafe_code` nowhere, and has no test in Rust:** it is tested from Python, on the wheel that the stage `pytest` builds.
 
 ## Commands
 
 ```sh
 cargo build -p importa-pymodule  # the library alone
-cargo xtask verify --tests  # builds the wheel, and runs the Python tests on it
+cargo xtask verify --tests --all  # every test: the wheel is built, and the Python tests run on it
 ```
 
 ## Pointers

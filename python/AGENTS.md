@@ -5,11 +5,12 @@ A member outside the workspace. It holds the package's version and the extension
 
 - **`cargo xtask verify` judges this member as it judges the crates:** its format, its lints, its types, its boundaries and the tests a change affects, each a stage that runs when a change touches `python/`, so that Python is held from its first file. `../tools/xtask/src/stages/python/mod.rs` states the stages.
 - **Every tool runs through `uv run --locked`,** so that `uv.lock` is each tool's one pin and `uv` alone is installed: `pyright` brings its own Node runtime through the lock. `uv` is pinned in `../tools/xtask/Cargo.toml`, which `cargo xtask doctor` holds (`PIN-001`), and `required-version` of `pyproject.toml` repeats that pin, so that uv refuses any other.
-- **The tests import the package as it would ship, and never from `src/`:** the stage `pytest` builds the package's wheel with maturin, at its pin in `../tools/xtask/Cargo.toml`, installs it under cargo's target directory, and gives pytest that folder alone, so that a test passes only on what a wheel holds. Nothing that it builds lands in the tree. It also runs, on every test, when a change touches `../crates/hosts/pymodule/` or a file of the workspace's build. `../tools/xtask/src/stages/python/wheel.rs` states the steps.
+- **The tests import the package as it would ship, and never from `src/`:** the stage `pytest` builds the package's wheel with maturin, at its pin in `../tools/xtask/Cargo.toml`, installs it into a folder under cargo's target directory that it empties first, and gives pytest that folder alone, so that a test passes only on what this wheel holds. Nothing that it builds lands in the tree, and a finding's fix names pytest run by hand on that folder. It also runs, on every test, when a change touches `../crates/hosts/pymodule/` or a file of the workspace's build. `../tools/xtask/src/stages/python/wheel.rs` states the steps.
 - **uv installs the tools and never this project,** `package = false`, so that no tool waits for a Rust build; and it never resolves the program's distribution, `exclude-dependencies`, so that no package index is asked for it. The wheel states the package's version and requires that distribution at it: held by `test_the_distribution_states_the_package_s_version_and_requires_the_program_at_it`.
 - **The extension module is imported once, in `src/importa/native.py`, and the package refuses one built from another version,** so that the two halves of a wheel are from one build. Held by the tests of `tests/test_native.py`.
 - **The stub `src/importa/_native.pyi` declares exactly the names that the extension module has,** so that pyright, which reads the stub, judges what ships. Held by `test_the_stub_declares_exactly_the_names_that_the_extension_module_has`.
-- **`LICENSE-APACHE`, `LICENSE-MIT` and `NOTICE` here are copies of the files at the top,** since a wheel takes its licence files from its own project's folder alone. Held by `each_licence_text_under_python_is_the_file_at_the_top_byte_for_byte`, in `../tools/xtask/tests/verify/python/licences.rs`.
+- **`LICENSE-APACHE`, `LICENSE-MIT` and `NOTICE` here are copies of the files at the top,** since a wheel takes its licence files from its own project's folder alone. Held by `each_licence_text_under_python_is_the_file_at_the_top_byte_for_byte`, in `../tools/xtask/tests/verify/python/licences.rs`; that the wheel carries the three, each as the top holds it, by the test of `tests/test_distribution.py`.
+- **No wheel that this tree builds is fit to publish yet,** and none is published. Each holds this checkout's own path, in the bill of materials that maturin writes and in the strings of its binary, and two builds of one commit differ by that bill's serial number and time: a release's build remaps the paths, and makes the bill reproducible or leaves it out. A wheel carries the project's licences and none of the crates linked into it; only the platform it was built on is covered, with no source distribution; and the free-threaded build must give PyO3 a configuration of its own. No stage builds the program's wheel, so [`../pyproject.toml`](../pyproject.toml) is held by none, and the tests run on the one Python of uv's environment, never on 3.11, the floor of the stable ABI.
 - **`pyproject.toml` is the one configuration of every tool,** so that `verify` and a run by hand judge alike: `verify` gives each tool that file, and a `ruff.toml`, a `pyrightconfig.json`, an `.importlinter`, a `pytest.ini` or the like beside it is a finding of that tool's stage.
 - **Every file is laid out by `ruff format` and passes every rule family of ruff,** less the exceptions that `pyproject.toml` lists, each with its reason, so that style is settled by a tool. Held by the stages `ruff-format` and `ruff`.
 - **Every file opens with its SPDX line,** so that the licence travels with it. Held by ruff's `CPY001` and the stage `reuse`.
@@ -31,6 +32,8 @@ Owns:
 
 Reads from below: the words of the engine, each defined by the crate that holds it under `crates/`. This member coins none of them.
 
+Reads from Python's packaging: distribution, what an installer installs under one name and one version, and wheel, the built archive of a distribution. Its specifications define both, and this member owns neither.
+
 Never says: crate, `mod` or "depends on", for Python. Here the words are a package, a module and an import.
 
 ## Commands
@@ -41,7 +44,7 @@ uv run ruff format  # lays every file out
 uv run ruff check  # the lints
 uv run pyright  # the types
 PYTHONPATH=src uv run lint-imports  # the boundaries
-cargo xtask verify --tests  # builds the wheel, installs it under the target directory and runs the tests on it
+cargo xtask verify --tests --all  # every test: the wheel is built, installed under the target directory, and the tests run on it
 PYTHONPATH=../target/xtask/site/python uv run pytest  # every test, on the wheel as `verify` last installed it
 PYTHONPATH=../target/xtask/site/python uv run pytest tests/test_version.py  # one file's tests
 uv lock  # the lock file, after `pyproject.toml` changes

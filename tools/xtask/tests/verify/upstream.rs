@@ -15,6 +15,7 @@
 
 mod base;
 mod stage;
+mod watching;
 
 use xtask::finding::Exit;
 use xtask::upstream::reader::{self, Test};

@@ -36,7 +36,7 @@ Held by nothing yet.
 
 **Every test, in Rust and in Python, carries its doc in three parts, in this order: one sentence that says what holds, `Scenario:` with one paragraph, `Expected behavior:` with a list,** so that a reader knows what is tested and what must hold before reading a line of code.
 
-In Rust the doc is the `///` above `#[test]`; in Python it is the docstring of `def test_…`. One blank line stands between the parts. `Scenario:` opens its paragraph, on the same line; `Expected behavior:` stands alone on its line, the list under it. The two labels are written exactly so, letter for letter, the second with `behavior` and no `u`, so that one search finds every doc. A doc's lines are wrapped as the docs around it are, or not at all: what is held is the three parts and the list's form, never where a line breaks.
+In Rust the doc is the `///` above `#[test]`; in Python it is the docstring of `def test_…`. One blank line stands between the parts. `Scenario:` opens its paragraph, on the same line; `Expected behavior:` stands alone on its line, the list under it. The two labels are written exactly so, letter for letter, the second with `behavior` and no `u`, so that one search finds every doc. A doc's lines are wrapped as the docs around it are, or not at all: what is held is the three parts in their order, and that the third is a list, never where a line breaks.
 
 ```rust
 /// <What holds, as one sentence.>

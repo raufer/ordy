@@ -47,7 +47,7 @@ A rule states its principle once, in words that hold for any language. The mecha
 |---|---|
 | No panic that input can reach | `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `unreachable`, `indexing_slicing`, `string_slice` |
 | A refusal is data, made by its reason's constructor | the census of `crates/faces/cli/tests/it/census.rs`, for each refusal that a leaf lists |
-| In a crate of the product, a fault is an error type, each member named for its condition; a reader of the tool returns a sentence | nothing yet |
+| In a crate of the product, a fault is an error type, each member named for its condition; a reader of the tool returns text | nothing yet |
 | A tool that failed is told apart from a finding | the tests of `tools/xtask/tests/verify/contract.rs` |
 | Only `main` ends the process | `exit` |
 | No `unsafe`, and nothing lifts its refusal | `unsafe_code`, of the workspace's lints, and `UNSAFE-001` |

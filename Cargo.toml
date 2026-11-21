@@ -44,7 +44,8 @@ formats = { package = "importa-formats", path = "crates/formats", version = "0.0
 # `unsafe` is denied for every crate, and nothing lifts it today: `UNSAFE-001`
 # refuses the word, and any attribute that lowers this refusal. An exception
 # arrives with the crate that needs it, stated where `crates/map.toml` states
-# what a crate is held to.
+# what a crate is held to. It is denied and not forbidden, since a `forbid`
+# could not be lifted for that one crate.
 unsafe_code = "deny"
 missing_docs = "deny"
 # An `expect` that no longer fires fails.

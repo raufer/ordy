@@ -49,7 +49,7 @@ In Rust:
 
 Exemplar: `ReadError`, in [`crates/formats/src/output/read.rs`](../../../../crates/formats/src/output/read.rs), names the five ways a line is not read as an output.
 
-**In the repository's own tool, a reader returns its fault as a sentence,** since a tool that failed is one line on standard error and exit `2`, and no caller acts on which condition it was. The sentence says what happened, as a message does. Where a caller does act on the condition, the tool has a type too.
+**In the repository's own tool, a reader returns its fault as text, a sentence or a clause that its caller completes,** since a tool that failed is one line on standard error and exit `2`, and no caller acts on which condition it was. Where a caller does act on the condition, the tool has a type too.
 
 Exemplars: the methods of `System`, in [`tools/xtask/src/system.rs`](../../../../tools/xtask/src/system.rs), return the system's reason as a text; `RunError`, in the same file, tells a program that was not found from one that could not start, since a stage treats the two apart.
 
@@ -77,6 +77,6 @@ Exemplar: [`crates/hosts/importa/src/main.rs`](../../../../crates/hosts/importa/
 
 **No `unsafe`,** so that the compiler holds what it can hold.
 
-In Rust: `unsafe_code` is denied for every crate, and nothing lifts it today. `UNSAFE-001` refuses the word in a Rust file of a crate or a tool, in a doc test too, and any attribute that lowers the refusal: an `allow`, an `expect` or a `warn` of `unsafe_code`. An exception arrives with the crate that needs it, stated where [`crates/map.toml`](../../../../crates/map.toml) states what a crate is held to; for such a crate, `undocumented_unsafe_blocks` and `multiple_unsafe_ops_per_block` ask that each block states why it is sound and holds one operation.
+In Rust: `unsafe_code` is denied for every crate, and nothing lifts it today. It is denied and not forbidden, since a `forbid` could not be lifted for the one crate that will need an exception. `UNSAFE-001` refuses the word in a Rust file of a crate or a tool, in a doc test too, and any attribute that lowers the refusal: an `allow`, an `expect` or a `warn` of `unsafe_code`. An exception arrives with the crate that needs it, stated where [`crates/map.toml`](../../../../crates/map.toml) states what a crate is held to; for such a crate, `undocumented_unsafe_blocks` and `multiple_unsafe_ops_per_block` ask that each block states why it is sound and holds one operation.
 
 Held by `unsafe_code`, of the workspace's lints, and by `UNSAFE-001`, in the stage `source`: `each_place_of_unsafe_and_each_suppression_in_another_form_is_one_finding`, in [`tools/xtask/tests/verify/source/forms.rs`](../../../../tools/xtask/tests/verify/source/forms.rs).

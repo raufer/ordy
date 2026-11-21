@@ -299,6 +299,16 @@ jobs:
           AGAINST: ${{ needs.plan.outputs.against }}
         run: |
           set -euo pipefail
+          echo "== the first run, with what main's cache gave"
+          cargo xtask verify --all --base "$AGAINST" || true
+          du -sh target target/xtask target/xtask/maturin || true
+          if [ -d target/xtask ]; then
+            find target/xtask -mindepth 1 -maxdepth 1 ! -name maturin -exec rm -rf -- {} +
+          fi
+          rm -rf target/nextest target/doc
+          echo "== what is left of the stages after the step that clears"
+          ls -la target/xtask || true
+          echo "== the second run, with what a later run inherits"
           cargo xtask verify --all --base "$AGAINST"
 
       # What the stages wrote under the build folder is no part of a build,

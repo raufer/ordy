@@ -263,9 +263,9 @@ fn rooted(
     match innermost(root) {
         Some(holder) if holder.name == "concat" => {
             let after = concatenated(holder.inner).filter(|after| !after.is_empty());
-            let Some(after) =
-                after.filter(|_| !holder.among_tokens() && innermost(holder).is_none())
-            else {
+            // Among another macro's tokens, nothing of what is done with
+            // the text is read.
+            let Some(after) = after.filter(|_| !holder.among_tokens()) else {
                 return Some(Reach::Unfollowed);
             };
             let span = (holder.found.start, holder.found.end);
@@ -277,9 +277,8 @@ fn rooted(
             ))
         }
         Some(_) => Some(Reach::Unfollowed),
-        None if variable.is_none() || root.among_tokens() || root.name != "env" => {
-            Some(Reach::Unfollowed)
-        }
+        // A variable that is no one literal may be the folder.
+        None if variable.is_none() => Some(Reach::Unfollowed),
         None => {
             let span = (root.found.start, root.found.end);
             Some(chained(&Start::Folder(own), span, joins, source))

@@ -293,7 +293,8 @@ fn a_path_from_the_crate_s_folder_is_followed_while_its_steps_are_literals() {
 /// `join` of a literal, and the same with a `join` of a variable; that
 /// `concat!` among the arguments of `vec!`; `concat!` inside `concat!`;
 /// `Path::new` of that `concat!` as the receiver of `parent`; and a chain
-/// of a literal `join` as the receiver of `exists`.
+/// of a literal `join` as the receiver of `exists`. Line 128: a chain of a
+/// literal `join` from `env!` of a variable that `concat!` builds.
 ///
 /// Expected behavior:
 /// - the `const`, the `static`, the `let`, the folder pushed to, collected,
@@ -308,7 +309,8 @@ fn a_path_from_the_crate_s_folder_is_followed_while_its_steps_are_literals() {
 /// - `concat!` among another macro's tokens, `concat!` inside `concat!`,
 ///   and `Path::new` of a `concat!` as the receiver of `parent` are each
 ///   followed nowhere;
-/// - `exists` leaves a chain where it leads, `crates/a/data`.
+/// - `exists` leaves a chain where it leads, `crates/a/data`;
+/// - a chain from a variable that is no one literal is followed nowhere.
 #[test]
 fn the_crate_s_folder_that_no_followed_form_consumes_is_followed_nowhere() {
     let found = names("crates/a/src/deep/reads.rs", "crates/a");
@@ -334,6 +336,7 @@ fn the_crate_s_folder_that_no_followed_form_consumes_is_followed_nowhere() {
             (94, to("crates/a/data")),
         ]
     );
+    assert_eq!(over(&found, 128, 128, &[]), [(128, NOWHERE)]);
 }
 
 /// A followed chain that is the receiver of a method of the standard

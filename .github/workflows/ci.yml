@@ -465,10 +465,10 @@ jobs:
   # before it merges, and nothing else, until the change is judged: it
   # installs no program that the change names, puts nothing on the path, and
   # builds and runs no code of the change. Where the scanner finds something,
-  # only the tool of the base may say that the change does not add it. Two
-  # exceptions are stated at their steps: a base whose table holds no row
-  # for the scanner; and the last step, which runs once the change is
-  # judged, and holds a scanner that the change brings to the same canary.
+  # only the tool of the base may say that the change does not add it. The
+  # one exception is stated at its step: the last, which runs once the
+  # change is judged, and holds a scanner that the change brings to the same
+  # canary.
   scan:
     runs-on: ubuntu-latest
     # The base's toolchain, to read its table of the tools; the scanner's
@@ -487,16 +487,23 @@ jobs:
 
       # The scanner is the base's: the commit that the scan starts from is
       # checked out beside the change, its toolchain is installed there, and
-      # its own table of archives is read there for the scanner's row alone.
-      # The row's archive is held to the row's SHA-256, and the one program
-      # is put in a folder of its own, which no step adds to the path: each
-      # later step starts it by its whole path. Nothing else of any table is
-      # installed in this job. A base whose table holds no row for the
-      # scanner is the base of the change that brings the scanner, and of
-      # the push that lands it: there the row is read from the change's own
-      # table, with the base's toolchain, and the run says so beside itself
-      # and in its summary. After that push, this is never so. The row that
-      # was taken is kept, for the last step to compare.
+      # its own table of archives is read there, by its manifest's path, for
+      # the scanner's row alone. The row's archive is held to the row's
+      # SHA-256, and the one program is put in a folder of its own, which no
+      # step adds to the path: each later step starts it by its whole path.
+      # Nothing else of any table is installed in this job. A base whose
+      # table holds no row for the scanner is red: this step names no
+      # manifest of the change and takes a scanner from no table of the
+      # change, so nothing of the change is read or run for one. Such a base
+      # is older than the scanner's row, and the branch that the change is
+      # to merge into is brought up to `main`. On a push to `main` the base
+      # is the commit before the push, however many commits the push brings:
+      # its row names the scanner that judges every one of them. Every state
+      # of `main` since the scanner's row came holds the row, and the last
+      # step is red for a change that would take it out, so a push to `main`
+      # finds one. The base's row is kept, for the last step to compare; the
+      # function that reads a row stands in both steps, line for line, so
+      # that the two rows are compared as the same words.
       - name: Take the scanner from the base's table
         env:
           EVENT: ${{ github.event_name }}
@@ -523,16 +530,10 @@ jobs:
               | jq -r '.packages[] | select(.name == "xtask") | .metadata.archives.gitleaks // empty
                   | [.address, .sha256, .kind] | @tsv'
           }
-          found=$(row)
+          found=$(row --manifest-path "$RUNNER_TEMP/scan/base/Cargo.toml")
           if [ -z "$found" ]; then
-            found=$(row --manifest-path "$GITHUB_WORKSPACE/Cargo.toml")
-            if [ -z "$found" ]; then
-              echo "::error title=scan::neither the table of archives of the base nor the change's holds a row for the scanner, so nothing was scanned"
-              exit 1
-            fi
-            said="The table of archives of the base holds no row for the scanner, so the scanner is the one that the row of the change's own table names. This is so only until the change that brings the scanner is on main."
-            echo "::warning title=scan::$said"
-            echo "$said" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=scan::the table of archives of the base, the commit $from, holds no row for the scanner, so nothing was scanned and nothing of the change was run: the base is older than the scanner's row. Bring the branch that the change is to merge into up to main, whose table holds the row"
+            exit 1
           fi
           echo "$found" > "$RUNNER_TEMP/scan/row"
           IFS=$'\t' read -r address sha256 kind <<< "$found"
@@ -780,11 +781,11 @@ jobs:
       # by the base's scanner and the base's tool, and nothing here alters
       # that: this step runs only when the steps above have passed, it is
       # the job's last, and it can only add a failure. Where the change's
-      # table names another scanner than the one that was taken, that
-      # scanner is installed to a folder of its own, on no path, with the
-      # words of the first step, and is held to the canary that the base's
-      # scanner met, handed both ways as it was handed to that one, with the
-      # words of the canary's step. A scanner that misses the canary is red
+      # table names another scanner than the base's, that scanner is
+      # installed to a folder of its own, on no path, with the words of the
+      # first step, and is held to the canary that the base's scanner met,
+      # handed both ways as it was handed to that one, with the words of
+      # the canary's step. A scanner that misses the canary is red
       # here, in the change that brings it: on `main` it would turn every
       # later run red at its canary, the run of its own mend among them. So
       # is a scanner whose plain scan finds the canary's run of token lines
@@ -792,10 +793,10 @@ jobs:
       # its cuts, and the change that brings it moves the run. It is the
       # one program of the change's choosing that the job runs. A change
       # whose table holds no row for the scanner is red too. Where the
-      # change's row is the one that was taken, in every run that does not
-      # touch the row and in the run that took the change's own, that
-      # scanner met the canary above, and nothing more is held. The change's
-      # table is read with the base's toolchain, from the base's worktree.
+      # change's row is the base's, as in every run that does not touch the
+      # row, that scanner met the canary above, and nothing more is held.
+      # The change's table is read here, and nowhere else in the job, with
+      # the base's toolchain, from the base's worktree.
       - name: Hold a scanner that the change brings to the same canary
         run: |
           set -euo pipefail
@@ -811,7 +812,7 @@ jobs:
             exit 1
           fi
           if [ "$brought" = "$(cat "$RUNNER_TEMP/scan/row")" ]; then
-            echo "The change's row for the scanner is the one that was taken, and that scanner met the canary above."
+            echo "The change's row for the scanner is the base's, and that scanner met the canary above."
             exit 0
           fi
           IFS=$'\t' read -r address sha256 kind <<< "$brought"

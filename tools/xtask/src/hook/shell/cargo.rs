@@ -17,8 +17,8 @@
 //! folder below the one the command runs in, since the manifest of the top
 //! names no crate. It names its crates only when every name after `-p` or
 //! `--package` is such a name: one pattern beside a named crate runs every
-//! crate that matches. A run with an option that only prints its help or
-//! its version ([`PRINTS`]) runs nothing, and goes ahead.
+//! crate that matches. A run that only prints its help or its version goes
+//! ahead, as [`PRINTS`] says.
 
 use crate::hook::shell::Refusal;
 
@@ -111,7 +111,11 @@ pub(super) const WRAPPING: [Wrapping; 5] = [
 ];
 
 /// The options with which a command of cargo, or a subcommand that runs
-/// one, only prints its help or its version and runs nothing.
+/// one, only prints its help or its version and runs nothing. They let a
+/// run go only where the words after its command, the subcommand of the
+/// table or the command of cargo after it, are these and nothing else:
+/// elsewhere one may be an option's value, as in `--features -h`, and the
+/// run is judged as if it were not there.
 pub(super) const PRINTS: [&str; 4] = ["--help", "-h", "--version", "-V"];
 
 /// The options of cargo itself that take the next word as their value.
@@ -133,17 +137,29 @@ pub(super) fn judge(rest: &[&str]) -> Option<Refusal> {
         runs = wrapping.runs;
         match command(words, wrapping.valued) {
             Some(next) => (word, words) = next,
+            None if runs && prints_alone(words) => return None,
             None if runs => return whole_tests(after, &names.join(" ")),
             None => return None,
         }
     }
-    let tests = match word {
-        "test" | "t" => "test",
-        "nextest" if runs => "nextest",
-        "nextest" if matches!(words.first(), Some(&("run" | "r"))) => "nextest run",
+    let (tests, tail) = match word {
+        "test" | "t" => ("test", words),
+        "nextest" if runs => ("nextest", words),
+        "nextest" if matches!(words.first(), Some(&("run" | "r"))) => {
+            ("nextest run", words.get(1..).unwrap_or_default())
+        }
         _ => return None,
     };
+    if prints_alone(tail) {
+        return None;
+    }
     whole_tests(after, &format!("{} {tests}", names.join(" ")))
+}
+
+/// Whether `words`, those after a run's command, are options of [`PRINTS`]
+/// and nothing else.
+fn prints_alone(words: &[&str]) -> bool {
+    !words.is_empty() && words.iter().all(|word| PRINTS.contains(word))
 }
 
 /// Returns the first word of `words` that is neither an option nor the
@@ -185,17 +201,15 @@ pub(super) fn whole_verify(rest: &[&str]) -> Option<Refusal> {
 
 /// Judges a run of tests, by the words after cargo's first command: the
 /// whole workspace when they ask for it, or when they do not name the run's
-/// crates; none where an option only prints help or a version. What follows
-/// `--` is the tests' own.
+/// crates. An option of [`PRINTS`] among them is read as if it were not
+/// there. What follows `--` is the tests' own.
 fn whole_tests(rest: &[&str], command: &str) -> Option<Refusal> {
     let own: Vec<&str> = rest
         .iter()
         .copied()
         .take_while(|word| *word != "--")
+        .filter(|word| !PRINTS.contains(word))
         .collect();
-    if own.iter().any(|word| PRINTS.contains(word)) {
-        return None;
-    }
     let whole = own
         .iter()
         .any(|word| matches!(*word, "--workspace" | "--all"));

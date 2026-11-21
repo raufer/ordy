@@ -388,15 +388,14 @@ fn the_value_of_an_option_before_cargos_command_is_no_command() {
 /// nothing, and goes ahead.
 ///
 /// Scenario: the members are the four options of `PRINTS`, written out in
-/// this file, each after eight commands that the guard refuses without it:
-/// `cargo test`, `cargo t`, `cargo nextest run`, `cargo test --workspace`,
-/// `cargo llvm-cov`, `cargo llvm-cov nextest`, `cargo hack test` and
-/// `cargo miri nextest run`; then `--help` after `--`, where it is the
-/// tests' own.
+/// this file, each after seven commands that the guard refuses without it:
+/// `cargo test`, `cargo t`, `cargo nextest run`, `cargo llvm-cov`,
+/// `cargo llvm-cov nextest`, `cargo hack test` and `cargo miri nextest run`;
+/// then `--help` after `--`, where it is the tests' own.
 ///
 /// Expected behavior:
 /// - the tool's list holds the four options written here;
-/// - with each option, each of the eight commands goes ahead;
+/// - with each option, each of the seven commands goes ahead;
 /// - `cargo test -- --help` is refused as a whole run of tests.
 #[test]
 fn a_run_that_only_prints_help_or_a_version_goes_ahead() {
@@ -408,7 +407,6 @@ fn a_run_that_only_prints_help_or_a_version_goes_ahead() {
             "cargo test",
             "cargo t",
             "cargo nextest run",
-            "cargo test --workspace",
             "cargo llvm-cov",
             "cargo llvm-cov nextest",
             "cargo hack test",
@@ -422,4 +420,52 @@ fn a_run_that_only_prints_help_or_a_version_goes_ahead() {
         on_topic("cargo test -- --help"),
         Some(Refusal::WholeTests("cargo test".to_owned()))
     );
+}
+
+/// A print word lets a run go only where the words after the run's command
+/// are print words and nothing else; elsewhere the run is judged as if it
+/// were not there.
+///
+/// Scenario: seven lines in which a print word stands beside other words
+/// after the command, where it may be an option's value:
+/// `cargo test --workspace` with `--features -h`, `--exclude -V`, `-j -h`,
+/// `--config -V` and `--test -h`, `cargo nextest run -E -h`, and
+/// `cargo test --workspace --help`; as the control, `cargo test -p xtask
+/// --features -h`, which names its crate; and the three lines in which print
+/// words stand alone after the command: `cargo test --help`,
+/// `cargo llvm-cov --help` and `cargo llvm-cov nextest --version`.
+///
+/// Expected behavior:
+/// - each of the seven is refused as a whole run of tests, by the command
+///   that its refusal names: `cargo test`, or `cargo nextest run`;
+/// - the control goes ahead: without its print word it names one crate;
+/// - each of the three goes ahead.
+#[test]
+fn a_print_word_lets_a_run_go_only_where_it_stands_alone_after_the_command() {
+    let beside = [
+        ("cargo test --workspace --features -h", "cargo test"),
+        ("cargo test --workspace --exclude -V", "cargo test"),
+        ("cargo test --workspace -j -h", "cargo test"),
+        ("cargo test --workspace --config -V", "cargo test"),
+        ("cargo test --workspace --test -h", "cargo test"),
+        ("cargo nextest run -E -h", "cargo nextest run"),
+        ("cargo test --workspace --help", "cargo test"),
+    ];
+    let alone = [
+        "cargo test --help",
+        "cargo llvm-cov --help",
+        "cargo llvm-cov nextest --version",
+    ];
+
+    for (line, command) in beside {
+        assert_eq!(
+            on_topic(line),
+            Some(Refusal::WholeTests(command.to_owned())),
+            "{line}"
+        );
+    }
+    assert_eq!(on_topic("cargo test -p xtask --features -h"), None);
+    for line in alone {
+        assert_eq!(on_topic(line), None, "{line}");
+    }
 }

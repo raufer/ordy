@@ -103,7 +103,7 @@ fn a_change_that_touches_nothing_the_stage_watches_leaves_it_asleep() {
     assert_eq!(
         note(&run.err),
         Some(
-            "note: `guides` did not run. The change touches no hub, no `CLAUDE.md`, not `crates/map.toml`, no manifest and no Rust file, and deletes nothing."
+            "note: `guides` did not run. The change touches no hub, no `CLAUDE.md`, no skill, pattern or rule card, not `crates/map.toml`, no manifest and no Rust file, and deletes nothing."
         )
     );
 }
@@ -197,6 +197,7 @@ fn a_change_that_touches_no_hub_asks_git_for_nothing_of_the_base() {
 ///
 /// Expected behavior:
 /// - for the deletion the stage runs, and the path that names nothing is one `GUIDE-001` finding at line 11;
+/// - the deletion is also one `GUIDE-011` finding at the tool's hub, the nearest above the file, which the change does not bring;
 /// - for the file changed and still there the stage does not run.
 #[test]
 fn a_deleted_file_wakes_the_stage_for_the_hubs_above_it() {
@@ -215,7 +216,8 @@ fn a_deleted_file_wakes_the_stage_for_the_hubs_above_it() {
     assert_eq!(
         deleted.out,
         [
-            "[GUIDE-001] tools/AGENTS.md:11: The path `xtask/old.md` names nothing: no file or folder is at `tools/xtask/old.md` or `xtask/old.md`. — fix: Name the present path of what it means, or remove the line when the thing is gone."
+            "[GUIDE-001] tools/AGENTS.md:11: The path `xtask/old.md` names nothing: no file or folder is at `tools/xtask/old.md` or `xtask/old.md`. — fix: Name the present path of what it means, or remove the line when the thing is gone.",
+            "[GUIDE-011] tools/xtask/AGENTS.md:1: The change removes `tools/xtask/old.md`, and this hub, the nearest above, is not in the change: what it says of its part may no longer hold. — fix: Read the hub against the change and commit what it must say now; or, where it says nothing that the change makes false, add the trailer `Guides-Ack: tools/xtask/AGENTS.md, <reason>` to a commit of the branch."
         ]
     );
     assert_eq!(kept.out, Vec::<String>::new());

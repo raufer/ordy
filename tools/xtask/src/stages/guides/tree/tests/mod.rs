@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tree as the lints read it: a part's own line, the places and their
 //! children, a chain, a class, and a hub that cannot be read. What the walk
-//! enters, which names exist and which hub is a link are in `walk`.
+//! enters, which names exist and which hub is a link are in `walk`, and what
+//! git ignores in `ignored`.
 
 use super::{Source, Tree, first_doc_paragraph, hub_folder, hub_path};
 use crate::stages::guides::class::Class;
 use crate::stages::guides::stub::{Stub, context, context_with};
 use std::collections::BTreeMap;
 
+mod ignored;
 mod walk;
 
 fn tree() -> Tree {

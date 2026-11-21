@@ -5,7 +5,14 @@
 //!
 //! The hubs are found by one walk from the top, which enters every folder,
 //! one whose name opens with a dot too, save git's own store, `target`,
-//! `node_modules`, `__pycache__` and the build output. A name is compared as
+//! `node_modules`, `__pycache__` and the build output. The tree is what git
+//! holds: a file that it tracks, or one that it does not track and does not
+//! ignore, as the changed set reads them. So the walk leaves out every path
+//! that git ignores ([`IGNORED`]), and no guide's claim resolves against
+//! one: a file that only a laptop holds makes no claim true that CI finds
+//! false. Where git names no repository, it is asked for no listing and
+//! nothing is ignored; inside one, a listing that fails is the tool's
+//! failure, and never a tree in which nothing is ignored. A name is compared as
 //! a listing of its folder spells it, never through the file system's own
 //! lookup, which folds case on some machines. A hub is a file of its own: one
 //! that is a symbolic link is named in [`Tree::links`], and is read through
@@ -21,7 +28,7 @@ use crate::finding::ToolFailure;
 use crate::map::read;
 use crate::map::table::{self, Holds};
 use crate::stages::guides::class::{self, CONTEXTS, Class, within};
-use crate::system::System;
+use crate::system::{Invocation, RunError, System};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A hub's file name.
@@ -33,6 +40,25 @@ const SKIPPED: [&str; 4] = [".git", "target", "node_modules", "__pycache__"];
 
 /// How deep the walk goes, so that a loop of links ends.
 const DEPTH: usize = 32;
+
+/// What git is asked to learn whether the root lies in a repository.
+const INSIDE: [&str; 2] = ["rev-parse", "--show-toplevel"];
+
+/// What git is asked for the paths that it ignores: each untracked path that
+/// one of its ignore rules names, a folder that is ignored whole as one path
+/// that ends with `/`, each closed by a NUL. `core.ignoreCase` is `false`,
+/// which a clone sets from its file system, so that a rule names a path as
+/// the rule is spelled on every machine.
+pub const IGNORED: [&str; 8] = [
+    "-c",
+    "core.ignoreCase=false",
+    "ls-files",
+    "-z",
+    "--others",
+    "--ignored",
+    "--exclude-standard",
+    "--directory",
+];
 
 /// Names where a part's own line comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,6 +112,9 @@ pub struct Tree {
     pub rank: BTreeMap<String, usize>,
     /// The folder of each hub that is a symbolic link.
     pub links: BTreeSet<String>,
+    /// Every path that git ignores, from the top: a file, or a folder that
+    /// is ignored with all it holds.
+    pub ignored: BTreeSet<String>,
 }
 
 impl Tree {
@@ -94,10 +123,17 @@ impl Tree {
     /// # Errors
     ///
     /// Returns this tool's failure when a hub cannot be read, or when the
-    /// map, which gives the rows', contexts' and layers' lines, has a fault.
+    /// map, which gives the rows', contexts' and layers' lines, has a fault;
+    /// and git's when, inside a repository, it does not list what it
+    /// ignores.
     pub fn read(context: &Context, system: &dyn System) -> Result<Self, ToolFailure> {
-        let mut tree = Self::default();
-        walk(system, context, "", DEPTH, &mut tree.entries);
+        let mut tree = Self {
+            ignored: ignored(context, system)?,
+            ..Self::default()
+        };
+        let mut entries = BTreeSet::new();
+        tree.walk(system, context, "", DEPTH, &mut entries);
+        tree.entries = entries;
         for path in &tree.entries {
             let Some(folder) = hub_folder(path) else {
                 continue;
@@ -208,12 +244,16 @@ impl Tree {
 
     /// Returns whether `path`, from the top, is a file or folder of the
     /// tree: one the walk met, or, in a folder the walk does not enter, one
-    /// that each folder on the way lists by that very name.
+    /// that each folder on the way lists by that very name. A path that git
+    /// ignores is none.
     #[must_use]
     pub fn exists(&self, context: &Context, system: &dyn System, path: &str) -> bool {
         let path = path.trim_end_matches('/');
         if path.is_empty() || self.entries.contains(path) {
             return true;
+        }
+        if self.ignores(path) {
+            return false;
         }
         let mut at = context.root.clone();
         path.split('/').all(|name| {
@@ -222,6 +262,65 @@ impl Tree {
             at = next;
             listed
         })
+    }
+
+    /// Returns whether git ignores `path`, from the top: the path itself,
+    /// or a folder above it.
+    #[must_use]
+    pub fn ignores(&self, path: &str) -> bool {
+        let mut at = path;
+        loop {
+            if self.ignored.contains(at) {
+                return true;
+            }
+            match at.rsplit_once('/') {
+                Some((above, _)) => at = above,
+                None => return false,
+            }
+        }
+    }
+
+    /// Adds every path under `folder` to `entries`, from the top, `depth`
+    /// folders down at most, and none that git ignores.
+    fn walk(
+        &self,
+        system: &dyn System,
+        context: &Context,
+        folder: &str,
+        depth: usize,
+        entries: &mut BTreeSet<String>,
+    ) {
+        let here = if folder.is_empty() {
+            context.root.clone()
+        } else {
+            context.root.join(folder)
+        };
+        for path in system.list(&here) {
+            if path == context.target {
+                continue;
+            }
+            let Some(name) = path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+            else {
+                continue;
+            };
+            if SKIPPED.contains(&name.as_str()) {
+                continue;
+            }
+            let inner = if folder.is_empty() {
+                name
+            } else {
+                format!("{folder}/{name}")
+            };
+            if self.ignored.contains(&inner) {
+                continue;
+            }
+            entries.insert(inner.clone());
+            if depth > 0 {
+                self.walk(system, context, &inner, depth - 1, entries);
+            }
+        }
     }
 
     /// Reads the rows', contexts' and layers' lines and places from the map.
@@ -329,43 +428,53 @@ pub fn hub_folder(path: &str) -> Option<&str> {
     path.strip_suffix(HUB)?.strip_suffix('/')
 }
 
-/// Adds every path under `folder` to `entries`, from the top, `depth`
-/// folders down at most.
-fn walk(
-    system: &dyn System,
-    context: &Context,
-    folder: &str,
-    depth: usize,
-    entries: &mut BTreeSet<String>,
-) {
-    let here = if folder.is_empty() {
-        context.root.clone()
-    } else {
-        context.root.join(folder)
-    };
-    for path in system.list(&here) {
-        if path == context.target {
-            continue;
-        }
-        let Some(name) = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-        else {
-            continue;
-        };
-        if SKIPPED.contains(&name.as_str()) {
-            continue;
-        }
-        let inner = if folder.is_empty() {
-            name
-        } else {
-            format!("{folder}/{name}")
-        };
-        entries.insert(inner.clone());
-        if depth > 0 {
-            walk(system, context, &inner, depth - 1, entries);
-        }
+/// Returns whether the file at `path`, from the top, is one of a part's
+/// tests by its place: under a folder named `tests`, or named `tests.rs`.
+#[must_use]
+pub fn of_tests(path: &str) -> bool {
+    let mut parts: Vec<&str> = path.split('/').collect();
+    let file = parts.pop().unwrap_or_default();
+    parts.contains(&"tests") || file == "tests.rs"
+}
+
+/// Returns every path that git ignores in the tree of `context`, from the
+/// top, a folder without its closing `/`; none where git names no repository
+/// at the root, outside one or with no git to ask, where the disk is the
+/// tree.
+///
+/// # Errors
+///
+/// Returns git's failure when, inside a repository, the listing cannot be
+/// started or fails.
+fn ignored(context: &Context, system: &dyn System) -> Result<BTreeSet<String>, ToolFailure> {
+    let root = &context.root;
+    let inside = system
+        .run(&Invocation::new("git", &INSIDE, root))
+        .is_ok_and(|output| output.succeeded());
+    if !inside {
+        return Ok(BTreeSet::new());
     }
+    let asked = Invocation::new("git", &IGNORED, root);
+    let why = match system.run(&asked) {
+        Ok(output) if output.succeeded() => {
+            return Ok(output
+                .stdout
+                .split('\0')
+                .map(|path| path.trim_end_matches('/'))
+                .filter(|path| !path.is_empty())
+                .map(str::to_owned)
+                .collect());
+        }
+        Ok(output) => format!("It printed: {}", output.last_words()),
+        Err(RunError::NotFound) => "The program `git` was not found on `PATH`".to_owned(),
+        Err(RunError::Refused(why)) => format!("The program could not start: {why}"),
+    };
+    let command = asked.shown();
+    Err(ToolFailure::new(
+        "git",
+        &format!("`{command}` failed while the paths that git ignores were read. {why}"),
+        &format!("Run `{command}` in the repository to read its error, and correct what stops it"),
+    ))
 }
 
 /// This tool's failure for a file it cannot read.

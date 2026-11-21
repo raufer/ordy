@@ -3,8 +3,9 @@
 //! `gen [--check] [--format F]`, `doctor [--format F]` and
 //! `semantic [--calibrate] [--base REF] [--format F]`, where `F` is
 //! `text`, `json` or `github`; `hook …`, which [`crate::hook::parse`] reads;
-//! and `plan`, `listed`, `verdict`, `drift` and `scanned`, which the
-//! workflows ask and `crate::ci` reads.
+//! `plan`, `listed`, `verdict`, `drift` and `scanned`, which the workflows
+//! ask and `crate::ci` reads; and `explain LINT-ID`, which prints a lint's
+//! row of the table (`crate::lints::explain`).
 
 use crate::changed::Base;
 use crate::ci::Ask;
@@ -55,13 +56,18 @@ pub enum Command {
         /// How to render the findings.
         format: Format,
     },
+    /// Print a lint's row of the table.
+    Explain {
+        /// The word that the command line gives as the lint's id.
+        id: String,
+    },
 }
 
 /// The instruction that every refused command line gets.
-const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflows run `cargo xtask plan`, `cargo xtask listed`, `cargo xtask verdict`, `cargo xtask drift` and `cargo xtask scanned`.";
+const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflows run `cargo xtask plan`, `cargo xtask listed`, `cargo xtask verdict`, `cargo xtask drift` and `cargo xtask scanned`. `cargo xtask explain LINT-ID` prints what a lint holds, where its rule is stated and how its findings are mended.";
 
 /// The commands that the workflows ask, which `crate::ci` reads.
-const ASKED_BY_WORKFLOWS: [&str; 5] = ["plan", "listed", "verdict", "drift", "scanned"];
+const ASKED: [&str; 5] = ["plan", "listed", "verdict", "drift", "scanned"];
 
 /// Reads the arguments that follow `cargo xtask`.
 ///
@@ -72,11 +78,11 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
     let Some((command, rest)) = args.split_first() else {
         return Err(refused("The command line names no command.", USAGE));
     };
-    if command == "hook" {
-        return hook::parse(rest).map(Command::Hook);
-    }
-    if ASKED_BY_WORKFLOWS.contains(&command.as_str()) {
-        return crate::ci::parse(command, rest).map(Command::Ci);
+    match command.as_str() {
+        "hook" => return hook::parse(rest).map(Command::Hook),
+        word if ASKED.contains(&word) => return crate::ci::parse(command, rest).map(Command::Ci),
+        "explain" => return explain(rest),
+        _ => {}
     }
     let mut scope = None;
     let mut format = Format::Text;
@@ -145,6 +151,22 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
         }),
         other => Err(refused(
             &format!("`{other}` names no command of `cargo xtask`."),
+            USAGE,
+        )),
+    }
+}
+
+/// Reads the words after `explain`: one word, the lint's id.
+fn explain(rest: &[String]) -> Result<Command, ToolFailure> {
+    match rest {
+        [id] if !id.starts_with('-') => Ok(Command::Explain { id: id.clone() }),
+        [] => Err(refused("`explain` is given no lint id.", USAGE)),
+        [word] => Err(refused(
+            &format!("`explain` takes no argument `{word}`."),
+            USAGE,
+        )),
+        [_, more, ..] => Err(refused(
+            &format!("`explain` takes one lint id, and `{more}` follows it."),
             USAGE,
         )),
     }
@@ -324,10 +346,10 @@ mod tests {
     /// - a flag given to a command that does not take it is refused by the command and the flag, as in `` `doctor` takes no argument `--fast`. ``;
     /// - `--format` with nothing after it is refused with `` `--format` is given no format. ``, and `--base` with nothing or with another flag after it with `` `--base` is given no commit. ``;
     /// - `verify --format yaml` is refused with `` `--format yaml` names no format. ``, `frob` with `` `frob` names no command of `cargo xtask`. ``, and no word at all with `The command line names no command.`;
-    /// - the fix of each of the thirteen is the usage, whole: the five commands, each with its options, and the sentence that names the five commands the workflows run, `plan`, `listed`, `verdict`, `drift` and `scanned`.
+    /// - the fix of each of the thirteen is the usage, whole: the five commands, each with its options, the sentence that names the five commands the workflows run, `plan`, `listed`, `verdict`, `drift` and `scanned`, and the sentence on `explain`.
     #[test]
     fn a_line_that_cannot_be_read_is_refused_with_the_usage() {
-        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflows run `cargo xtask plan`, `cargo xtask listed`, `cargo xtask verdict`, `cargo xtask drift` and `cargo xtask scanned`.";
+        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflows run `cargo xtask plan`, `cargo xtask listed`, `cargo xtask verdict`, `cargo xtask drift` and `cargo xtask scanned`. `cargo xtask explain LINT-ID` prints what a lint holds, where its rule is stated and how its findings are mended.";
         let refusal =
             |line: &str| parse(&words(line)).map_err(|refused| (refused.message, refused.fix));
         let with = |message: &str| Err((message.to_owned(), usage.to_owned()));
@@ -384,5 +406,44 @@ mod tests {
             with("`frob` names no command of `cargo xtask`.")
         );
         assert_eq!(refusal(""), with("The command line names no command."));
+    }
+
+    /// `explain` takes one word, the lint's id, and nothing else.
+    ///
+    /// Scenario: four command lines are read: `explain MAP-001`; `explain` alone; `explain --fast`; and `explain MAP-001 MAP-002`.
+    ///
+    /// Expected behavior:
+    /// - the first reads as `explain` with the word as its id, whatever the word is;
+    /// - `explain` alone is refused with `` `explain` is given no lint id. ``;
+    /// - a flag is refused with `` `explain` takes no argument `--fast`. ``;
+    /// - a second word is refused with a message that names it;
+    /// - the fix of each refusal opens with the usage's first words and closes with the sentence on `explain`.
+    #[test]
+    fn explain_takes_one_word_the_lint_s_id_and_nothing_else() {
+        assert_eq!(
+            parse(&words("explain MAP-001")),
+            Ok(Command::Explain {
+                id: "MAP-001".to_owned()
+            })
+        );
+        for (line, message) in [
+            ("explain", "`explain` is given no lint id."),
+            ("explain --fast", "`explain` takes no argument `--fast`."),
+            (
+                "explain MAP-001 MAP-002",
+                "`explain` takes one lint id, and `MAP-002` follows it.",
+            ),
+        ] {
+            let refused = parse(&words(line)).expect_err("the line cannot be read");
+            assert_eq!(refused.message, message, "{line}");
+            assert!(
+                refused.fix.starts_with("Run `cargo xtask verify "),
+                "{line}"
+            );
+            assert!(
+                refused.fix.ends_with("`cargo xtask explain LINT-ID` prints what a lint holds, where its rule is stated and how its findings are mended."),
+                "{line}"
+            );
+        }
     }
 }

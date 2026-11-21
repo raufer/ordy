@@ -28,7 +28,7 @@ Held by the fifth check of [`REVIEW.md`](../../../../REVIEW.md), a name with no 
 
 Inside a context, the layer is the first yes of these:
 
-1. Does it implement a trait of `ports`, as the driven side does: an adapter for a supplier's crate or a foreign language, or what reaches a file, the clock, a thread or the environment? `infrastructure`.
+1. Does it implement a trait of `ports`, as the driven side does: an adapter for a supplier's crate, or what reaches a file, the clock, a thread or the environment? `infrastructure`.
 2. Is it a trait that `application` calls and `infrastructure` implements, the in-memory form of one, or what every adapter of one must do? `ports`.
 3. Does it decide, in the context's own words alone, and need none of those? `domain`.
 4. Does it apply the domain's decisions, talk to ports or spell an answer, or translate a foreign document while it reaches nothing outside the process? `application`.
@@ -43,7 +43,7 @@ Held by nothing yet, save that every crate and tool that the map names says what
 
 ## Worked examples
 
-These are behaviours of the design, each placed by the questions above: the first column is the behaviour, the second where it is decided, and the third what else takes part. A row places a behaviour and defines no word: a word of the product is defined by its page of `docs/spec/`, as [`docs/AGENTS.md`](../../../../docs/AGENTS.md) says.
+These are behaviours of the design, each placed by the questions above: the first column is the behaviour, the second where it is decided, and the third what else takes part. An example places a behaviour and defines no word: a word of the product is defined by its page of `docs/spec/`, as [`docs/AGENTS.md`](../../../../docs/AGENTS.md) says.
 
 | Behaviour | Decided in | What else takes part |
 |---|---|---|

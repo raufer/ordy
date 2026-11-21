@@ -2,9 +2,7 @@
 //! A recorded case of the lints on the hubs: read from its text, and run on
 //! the fake machine that answers as the real one did.
 
-use xtask::finding::Exit;
-
-use crate::fake::{Fake, exits, heads, run};
+use crate::fake::{Fake, Run, exits, run};
 
 /// Returns the fake machine of a recorded case, and what `verify --fast`
 /// printed in it. A case is a comment that says what it is, then sections,
@@ -41,22 +39,14 @@ fn recorded(case: &str) -> (Fake, Vec<String>) {
     (fake, printed)
 }
 
-/// Runs `verify --fast` on a recorded case, and holds that it printed what
-/// the real run printed, with the exit that earns; returns the start of each
-/// line, and the lines.
-pub(super) fn replayed(case: &str) -> (Vec<String>, Vec<String>) {
+/// Runs `verify --fast` on a recorded case; returns the run, and what the
+/// real run printed.
+pub(super) fn replayed(case: &str) -> (Run, Vec<String>) {
     let (fake, printed) = recorded(case);
 
     let run = run("verify --fast", &fake);
 
-    assert_eq!(run.out, printed);
-    let exit = if printed.is_empty() {
-        Exit::Clean
-    } else {
-        Exit::Findings
-    };
-    assert_eq!(run.exit, exit);
-    (heads(&run.out), run.out)
+    (run, printed)
 }
 
 /// What the line that starts with `head` says, between its place and its fix.

@@ -8,7 +8,7 @@ Judges a pull request and lands it on `main`, squashed at the head that was judg
 - **The squashed commit's message is `land`'s alone,** the title and number, the text of `## Task`, the kept trailers and the co-authors, and nothing else, so that `main` reads one form. Held by `tests/message.rs` and `../../tests/verify/land/landing.rs`.
 - **A record line is read in the form of `REVIEW.md`, and a test reads the form from that file,** so that the standard keeps one home. Held by `tests/review.rs`.
 - **The held paths are `held::paths` and nothing else,** the one function that a reader calls, held to `GOVERNANCE.md` by `tests/held.rs`; the root `Cargo.toml` is held whole, since a path cannot tell its `[workspace.lints]`.
-- **Until `.github/CODEOWNERS` is on `main`, a change to a held path does not land:** it is merged by hand after an independent read, and the file arrives with the change that makes the list of the files that judge a change whole. Its owners are read as a whole, not by path: with one owner, GitHub's reading.
+- **Until `main` holds a file of code owners, a change to a held path does not land:** it is merged by hand after an independent read, and the file arrives with the change that makes the list of the files that judge a change whole. Its owners are read as a whole, not by path: with one owner, GitHub's reading.
 - **`land` starts no workflow, waits for nothing, opens no pull request, approves nothing, updates no branch, and takes no option that weakens a reason:** the caller waits for CI and runs it again. Held by `tests/parse.rs`, for the options.
 
 ## Commands

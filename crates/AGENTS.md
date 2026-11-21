@@ -6,7 +6,7 @@ The Rust workspace: every crate of the product, in the folder of its row.
 - **Dependencies run downward only: `hosts`, then `faces`, then `formats`,** which depends on nothing of the workspace, so that the published language stays free of what prints it. Cargo refuses a cycle. Held by MAP-001 and MAP-005.
 - **A crate's root is its `//!` text, its `mod` lines and what it publishes; inside it the concept is the folder and the role is the file,** so that a path says what a file is for. No name gathers one role across concepts: held by `NAME-004`, for the names that its hub lists.
 - **A test sits where [`kinds-and-places.md`](../.agents/skills/writing-tests/references/kinds-and-places.md) says its kind does.**
-- **A test has the form that [`form.md`](../.agents/skills/writing-tests/references/form.md) states.** Held by `TEST-005` and `TEST-017`, in the stage `source`; a review for the exact value.
+- **A test has the form that [`form.md`](../.agents/skills/writing-tests/references/form.md) states.** The reference says what holds each part.
 - **[`map.toml`](map.toml) states what each row, context and layer may depend on,** so that a crate's place comes first: the domain's one order, a face on an application alone, only a host on `infrastructure`, a suite in tests alone, a supplier through the crates that its line of `deny.toml` names as its wrappers. Held by MAP-001 to MAP-007, MAP-012.
 - **A new row needs a new direction of dependency, and a new crate a boundary that a `mod` cannot hold, or a second program.** Otherwise the new thing is a `mod`.
 

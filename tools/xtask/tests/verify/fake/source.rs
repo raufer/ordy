@@ -34,7 +34,7 @@ fn read_and_found_nothing(line: &str) -> String {
         .map(|copy| {
             let python = Path::new(copy)
                 .extension()
-                .is_some_and(|extension| extension == "py");
+                .is_some_and(|extension| extension == "py" || extension == "pyi");
             let language = if python { "python" } else { "rust" };
             format!(
                 r#"{{"file":"{copy}","range":{{"byteOffset":{{"end":0,"start":0}},"start":{{"line":0}}}},"ruleId":"{language}-file"}}"#

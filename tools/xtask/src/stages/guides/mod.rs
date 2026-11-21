@@ -25,11 +25,10 @@
 //!
 //! The stage runs for a change that touches a hub, a `CLAUDE.md`, a skill,
 //! a pattern or a rule card, `crates/map.toml`, a manifest, which adds or
-//! moves a crate, or a Rust file, whose first doc paragraph may be a hub's
-//! first line and whose items a guide may name, and for a change that
-//! deletes a file, which a guide may name. A change to a Python file alone
-//! does not wake it: a name that a hub reads from the member's sources is
-//! read whenever the stage runs, and in the run that judges everything. It
+//! moves a crate, a Rust file, whose first doc paragraph may be a hub's
+//! first line and whose items a guide may name, or a Python source of the
+//! member, whose names the member's hub may state, and for a change that
+//! deletes a file, which a guide may name. It
 //! judges the hubs that own
 //! a changed path, those of its folder and of each folder above it, and the
 //! hubs owed there ([`Scope`]); every hub when the changed set is unknown,
@@ -67,6 +66,8 @@ use crate::stage::{Decision, Kind, Stage};
 use crate::stages::guides::roster::Guide;
 use crate::stages::guides::standing::{moved, prose, tiers};
 use crate::stages::guides::tree::{Tree, hub_folder, hub_path};
+use crate::stages::python::MEMBER;
+use crate::stages::python::held::is_source;
 use crate::system::System;
 
 /// What the stage reads of the base, as a failure of git names it.
@@ -98,7 +99,7 @@ impl Stage for Guides {
                 Decision::Run
             }
             Change::Known { .. } => Decision::Skip(context.change.untouched(
-                "no hub, no `CLAUDE.md`, no skill, pattern or rule card, not `crates/map.toml`, no manifest and no Rust file, and deletes nothing",
+                "no hub, no `CLAUDE.md`, no skill, pattern or rule card, not `crates/map.toml`, no manifest, no Rust file and no Python source of the member, and deletes nothing",
             )),
         }
     }
@@ -223,9 +224,10 @@ impl Scope {
 }
 
 /// Returns whether a changed path can change the stage's verdict. A
-/// manifest, the root's too, adds or moves a crate, and a Rust file
-/// anywhere may give a part its own line, define an item that a guide names,
-/// or be the table of the lints.
+/// manifest, the root's too, adds or moves a crate, a Rust file anywhere
+/// may give a part its own line, define an item that a guide names, or be
+/// the table of the lints, and a Python source of the member may define a
+/// name that the member's hub states.
 #[must_use]
 pub fn watched(changed: &Changed) -> bool {
     let path = changed.path.as_str();
@@ -238,6 +240,7 @@ pub fn watched(changed: &Changed) -> bool {
         || Path::new(path)
             .extension()
             .is_some_and(|extension| extension == "rs")
+        || (path.starts_with(&format!("{MEMBER}/")) && is_source(path))
 }
 
 /// The folders of the hubs that the change grew: more characters than at
@@ -425,9 +428,30 @@ mod tests {
         }
     }
 
+    /// A Python source of the member wakes the stage, and no other Python file does.
+    ///
+    /// Scenario: a module of the member, a test file of it and a stub of it are each the one changed path; then a Python file under `tools/` and one of a copy under `upstream/`.
+    ///
+    /// Expected behavior:
+    /// - each of the member's three wakes the stage: the member's hub may state a name that the file defines;
+    /// - the two others do not.
+    #[test]
+    fn a_python_source_of_the_member_wakes_the_stage_and_no_other_python_file() {
+        for path in [
+            "python/src/importa/version.py",
+            "python/tests/test_version.py",
+            "python/src/importa/_native.pyi",
+        ] {
+            assert!(wakes((path, false)), "{path}");
+        }
+        for path in ["tools/probe.py", "upstream/grimp/tests/test_a.py"] {
+            assert!(!wakes((path, false)), "{path}");
+        }
+    }
+
     /// Any other file leaves the stage asleep.
     ///
-    /// Scenario: a page, the lockfile, Clippy's configuration, a file whose name only ends like a hub's, one whose name only ends like `CLAUDE.md` and one whose name only begins like it, a manifest's namesake and a file whose name only begins like a manifest's, a file whose name only ends like a Rust file's, a file of the tool's sources that is no Rust file, a file of a crate's sources that is no Rust file, a file under `.claude` that is no rule card, a file under `.agents` that is in none of its three folders, and four files of the Python member, a source and a test file of it among them, are each the one changed path, none deleted.
+    /// Scenario: a page, the lockfile, Clippy's configuration, a file whose name only ends like a hub's, one whose name only ends like `CLAUDE.md` and one whose name only begins like it, a manifest's namesake and a file whose name only begins like a manifest's, a file whose name only ends like a Rust file's, a file of the tool's sources that is no Rust file, a file of a crate's sources that is no Rust file, a file under `.claude` that is no rule card, a file under `.agents` that is in none of its three folders, two files of the Python member that are no Python source, a Python file under `tools/` and one of a copy under `upstream/` are each the one changed path, none deleted.
     ///
     /// Expected behavior:
     /// - none wakes the stage.
@@ -450,8 +474,8 @@ mod tests {
             ".agents/README.md",
             "python/pyproject.toml",
             "python/src/importa/py.typed",
-            "python/src/importa/version.py",
-            "python/tests/test_version.py",
+            "tools/probe.py",
+            "upstream/grimp/tests/test_a.py",
         ] {
             assert!(!wakes((path, false)), "{path}");
         }

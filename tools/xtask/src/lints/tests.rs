@@ -48,6 +48,7 @@ fn the_table_holds_the_id_of_each_lint_that_the_tool_reports_in_order() {
             ("GUIDE-011", standing),
             ("KNOWN-001", known),
             ("LINTS-001", rules),
+            ("LINTS-002", source),
             ("MAP-001", map),
             ("MAP-002", map),
             ("MAP-003", map),
@@ -69,6 +70,7 @@ fn the_table_holds_the_id_of_each_lint_that_the_tool_reports_in_order() {
             ("TEST-027", rules),
             ("TREE-001", rules),
             ("TREE-002", rules),
+            ("UNSAFE-001", source),
             ("UPSTREAM-001", "tools/xtask/src/upstream/AGENTS.md"),
             ("WORD-002", words),
             ("WORD-003", words),
@@ -99,22 +101,26 @@ fn the_families_are_a_fixed_list_that_holds_the_family_of_each_id_of_the_table()
 
 /// An id resolves when the table holds it, and a word is a lint id when its family is one of the fixed list, whether the table holds an id of that family or none.
 ///
-/// Scenario: an id of the table; four ids of families of which the table holds another id; two ids of families of the list of which the table holds no id; four words of a lint id's form whose family is none of the list, one of them in small letters; and a word with no `-`.
+/// Scenario: an id of the table; five ids of families of which the table holds another id; one id of a family of the list of which the table holds no id; four words of a lint id's form whose family is none of the list, one of them in small letters; and a word with no `-`.
 ///
 /// Expected behavior:
 /// - `MAP-001` is held, and is of a family;
-/// - `MAP-999`, `GUIDE-999`, `TEST-999` and `CHANGE-999` are of a family, and are not held;
-/// - `LAW-001` and `UNSAFE-001` are of a family, and are not held;
+/// - `MAP-999`, `GUIDE-999`, `TEST-999`, `CHANGE-999` and `UNSAFE-999` are of a family, and are not held;
+/// - `LAW-001` is of a family, and is not held;
 /// - `PEP-484`, `SHA-512`, `ECMA-404` and `ZZZ-001` are of no family, and neither is `map-001` nor `MAP`.
 #[test]
 fn an_id_resolves_in_the_table_and_a_word_is_an_id_by_the_fixed_list_of_families() {
     assert!(holds("MAP-001") && of_a_family("MAP-001"));
-    for id in ["MAP-999", "GUIDE-999", "TEST-999", "CHANGE-999"] {
+    for id in [
+        "MAP-999",
+        "GUIDE-999",
+        "TEST-999",
+        "CHANGE-999",
+        "UNSAFE-999",
+    ] {
         assert!(of_a_family(id) && !holds(id), "{id}");
     }
-    for id in ["LAW-001", "UNSAFE-001"] {
-        assert!(of_a_family(id) && !holds(id), "{id}");
-    }
+    assert!(of_a_family("LAW-001") && !holds("LAW-001"));
     for word in [
         "PEP-484", "SHA-512", "ECMA-404", "ZZZ-001", "map-001", "MAP",
     ] {

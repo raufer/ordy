@@ -13,7 +13,8 @@
 //!
 //! The statement that the name stands in says where it is held
 //! ([`Stands`]): under `Owns`, and under no statement, in the part's own
-//! sources, the Rust and Python files under the hub's folder; under `Reads
+//! sources, the Rust and Python files under the hub's folder, a stub among
+//! the Python ones; under `Reads
 //! from` or `Translates at`, in a source anywhere in the tree, since the
 //! name is another part's; under `Never says` or `Synonyms to avoid`, it is
 //! not judged, since it is a name that the part keeps out. A source is a
@@ -127,7 +128,7 @@ fn sources(tree: &Tree, context: &Context, system: &dyn System, folder: &str) ->
             let extension = Path::new(path.as_str()).extension()?;
             let comment = if extension == "rs" {
                 "//"
-            } else if extension == "py" {
+            } else if extension == "py" || extension == "pyi" {
                 "#"
             } else {
                 return None;

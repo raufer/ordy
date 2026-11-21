@@ -19,7 +19,8 @@
 //! files that state it ([`surfaces`]). One stage, `changelog`
 //! ([`stage::Changelog`]), reads the table, the tree and the files and
 //! gives the findings; [`base`] reads from git what the base of a change
-//! held, and [`nearest`] finds the word that a mistyped one meant.
+//! held, [`nearest`] finds the word that a mistyped one meant, and [`text`]
+//! cuts a change's text as Markdown reads it.
 //! [`release`] holds the command that prepares a release, `cargo xtask
 //! release`, which gathers the waiting files and writes `CHANGELOG.md`.
 //!
@@ -36,3 +37,4 @@ pub mod owed;
 pub mod release;
 pub mod stage;
 pub mod surfaces;
+pub mod text;

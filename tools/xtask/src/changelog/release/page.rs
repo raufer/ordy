@@ -18,6 +18,8 @@
 //! outside one each character that opens a construct of Markdown is
 //! escaped, so that no text gives the page a heading, a link, an emphasis
 //! or a piece of HTML, and none spells the mark of a change that breaks.
+//! A bare address, which a renderer links whatever is escaped, is refused
+//! where the text is written ([`crate::changelog::text::address`]).
 //! A surface's name is a code span, whatever backticks it holds.
 
 use std::fmt::Write as _;
@@ -26,6 +28,7 @@ use std::path::Path;
 use crate::changelog::form::KINDS;
 use crate::changelog::release::entry::{Change, Entry};
 use crate::changelog::release::{PAGE, held};
+use crate::changelog::text::{Piece, pieces};
 use crate::r#gen::command::Mode;
 use crate::stages::guides::generated::Report;
 use crate::system::System;
@@ -80,13 +83,6 @@ fn heading(kind: &str) -> String {
     })
 }
 
-/// Returns how many backticks the run that opens `text` holds.
-fn run(text: &str) -> usize {
-    text.chars()
-        .take_while(|character| *character == '`')
-        .count()
-}
-
 /// Returns `text` as Markdown that shows it and makes nothing else: with no
 /// white space at its ends, each code span as it was written, and outside
 /// one each character that opens a construct of Markdown wherever it
@@ -96,37 +92,31 @@ fn run(text: &str) -> usize {
 #[must_use]
 pub fn shown(text: &str) -> String {
     let text = text.trim();
-    let mut shown = String::new();
     let digits = text.chars().take_while(char::is_ascii_digit).count();
-    let mut rest = text;
-    while let Some(character) = rest.chars().next() {
-        let at = text.len() - rest.len();
-        if character == '`' {
-            let ticks = run(rest);
-            let after = rest.get(ticks..).unwrap_or_default();
-            let closing = (0..after.len()).find(|start| {
-                after.get(*start..).is_some_and(|tail| run(tail) == ticks)
-                    && !after
-                        .get(..*start)
-                        .is_some_and(|before| before.ends_with('`'))
-            });
-            if let Some(closing) = closing {
-                let span = ticks + closing + ticks;
-                shown.push_str(rest.get(..span).unwrap_or_default());
-                rest = rest.get(span..).unwrap_or_default();
-            } else {
-                shown.push_str(&"\\`".repeat(ticks));
-                rest = after;
+    let mut shown = String::new();
+    let mut at = 0;
+    for piece in pieces(text) {
+        match piece {
+            Piece::Code(span) => {
+                shown.push_str(span);
+                at += span.len();
             }
-            continue;
+            Piece::Ticks(ticks) => {
+                shown.push_str(&"\\`".repeat(ticks.len()));
+                at += ticks.len();
+            }
+            Piece::Prose(prose) => {
+                for character in prose.chars() {
+                    let list = (at == 0 && matches!(character, '-' | '+'))
+                        || (digits > 0 && at == digits && matches!(character, '.' | ')'));
+                    if list || OPENING.contains(&character) {
+                        shown.push('\\');
+                    }
+                    shown.push(character);
+                    at += character.len_utf8();
+                }
+            }
         }
-        let list = (at == 0 && matches!(character, '-' | '+'))
-            || (digits > 0 && at == digits && matches!(character, '.' | ')'));
-        if list || OPENING.contains(&character) {
-            shown.push('\\');
-        }
-        shown.push(character);
-        rest = rest.get(character.len_utf8()..).unwrap_or_default();
     }
     shown
 }

@@ -160,13 +160,33 @@ rule:
 
 /// Matches a call of `include!`, the macro that brings another file's text
 /// into the crate as code: a macro named by any path whose last name is
-/// `include`. Under another name the call is not followed: a `use` that
-/// gives the macro one is refused where it stands ([`RENAMED`]).
+/// `include`, raw or not. Under another name the call is not followed: a
+/// `use` that gives the macro one is refused where it stands ([`RENAMED`]).
+///
+/// A call is matched where it stands as an expression or an item, and
+/// where it stands among the tokens that another macro is given or
+/// defines, as [`CALLED`] matches its six: such tokens hold no call, so
+/// there the match is the macro's name alone, with `!` and its brackets
+/// after it. `$VALUE` is what the macro is given, with its brackets, in
+/// both.
+///
+/// A call that a macro's expansion writes is not matched: one that a
+/// macro of another crate or a procedural macro produces, and one whose
+/// name the tokens of a `macro_rules!` leave to a fragment.
 pub const INCLUDE: &str = r"id: rust-include
 language: Rust
 rule:
-  kind: macro_invocation
-  has: { field: macro, regex: '^(.*::\s*)?(r#)?include$' }
+  any:
+    - kind: macro_invocation
+      all:
+        - has: { field: macro, regex: '^(.*::\s*)?(r#)?include$' }
+        - has: { kind: token_tree, pattern: $VALUE }
+    - kind: identifier
+      regex: '^(r#)?include$'
+      inside: { kind: token_tree }
+      precedes:
+        regex: '^!$'
+        precedes: { kind: token_tree, pattern: $VALUE }
 ";
 
 /// Matches a call of one of the six macros by which a file names a path as

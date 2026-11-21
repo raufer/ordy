@@ -111,6 +111,44 @@ fn an_include_by_any_path_is_judged_and_a_use_that_renames_it_or_test_is_a_findi
     );
 }
 
+/// An `include!` among the tokens that another macro is given or defines
+/// is judged as one that stands as a call, and `include_str!` there is
+/// not.
+///
+/// Scenario: ast-grep's matches over lines 329 to 345 of `forms.rs`, read
+/// as the file `crates/a/src/forms.rs`. Among the arguments of `vec!`
+/// stand an `include!` of a file that ends in `.inc`, one of
+/// `forms_part.rs`, one by a path whose argument a macro builds, and one
+/// under its raw name; among those of `assert_eq!`, an `include!` of a
+/// file that ends in `.txt`; among those of `assert!`, an `include_str!`.
+/// The body of a `macro_rules!` holds an `include!` of a file that ends in
+/// `.inc`, and a call whose name the rule leaves to a fragment.
+///
+/// Expected behavior:
+/// - five `[source]` findings, exactly the lines below: at lines 330 and
+///   331 the files of another ending, at line 334 the argument that is no
+///   one plain string literal, at line 335 the call under its raw name,
+///   and at line 340 the call in the macro's body;
+/// - the `include!` of a file that ends in `.rs` inside the crate, the
+///   `include_str!`, and the call whose name is a fragment, which a reader
+///   of syntax does not see, are no finding.
+#[test]
+fn an_include_among_the_tokens_of_another_macro_is_judged_and_include_str_there_is_not() {
+    assert_eq!(
+        entered(Target::Source, 329, 345),
+        [
+            (330, brought("`include!`", "tokens.inc")),
+            (331, brought("`include!`", "tokens.txt")),
+            (
+                334,
+                "The `include!` brings code into the crate from what is no one plain string literal, and the stage reads no such file: code enters a crate only from a file that ends in `.rs` inside the crate's folder and outside cargo's own target directory.".to_owned()
+            ),
+            (335, brought("`include!`", "raw.inc")),
+            (340, brought("`include!`", "written.inc")),
+        ]
+    );
+}
+
 /// A name that leads under cargo's own target directory is refused, since
 /// the walk does not read there, and a folder named `target` anywhere else
 /// is source.

@@ -9,15 +9,16 @@
 //! from elsewhere. Two things of Rust bring code from a file by its name: a
 //! `path` attribute, which says which file a `mod` is read from
 //! ([`crate::syntax::rust::PATHED`]), and the macro `include!`, by whatever
-//! path it is named ([`crate::syntax::rust::INCLUDE`]). Each is held to a
-//! file that the walk reads: it is named by one plain string literal, and
-//! the name leads to a file that ends in `.rs`, inside the folder of the
-//! crate that holds the file which names it, and outside cargo's own
-//! target directory at that crate's root. A finding is anything else: a
-//! file of another ending, a file outside the crate or under its target
-//! directory, a raw string, an `include!` whose argument a macro builds,
-//! as generated code is included, and a `path` that names a folder for the
-//! `mod`s inside a `mod` with a body.
+//! path it is named, where it stands as a call and among the tokens that
+//! another macro is given or defines ([`crate::syntax::rust::INCLUDE`]).
+//! Each is held to a file that the walk reads: it is named by one plain
+//! string literal, and the name leads to a file that ends in `.rs`, inside
+//! the folder of the crate that holds the file which names it, and outside
+//! cargo's own target directory at that crate's root. A finding is anything
+//! else: a file of another ending, a file outside the crate or under its
+//! target directory, a raw string, an `include!` whose argument a macro
+//! builds, as generated code is included, and a `path` that names a folder
+//! for the `mod`s inside a `mod` with a body.
 //!
 //! No crate has an exception today. A crate that must include generated
 //! code is given its exception in the change that brings it.
@@ -42,9 +43,10 @@
 //! comment or a string of the example that spells one is a finding too.
 //!
 //! **What a reader of syntax does not see,** and this judgment therefore
-//! does not hold: a `mod` line or an `include!` that a macro writes; and a
-//! name given to `core` or `std` themselves, by `extern crate` or by `use`,
-//! under which a second `use` renames one of the two.
+//! does not hold: a `mod` line or an `include!` that the expansion of a
+//! macro writes; and a name given to `core` or `std` themselves, by
+//! `extern crate` or by `use`, under which a second `use` renames one of
+//! the two.
 
 use crate::finding::Finding;
 use crate::stages::source::doctest::{self, Brought};
@@ -76,7 +78,10 @@ pub fn findings(
         .filter_map(|found| {
             let text = slice(source, found.start, found.end);
             let (what, named) = if found.is("include") {
-                ("`include!`", included(text))
+                // Among the tokens of another macro the match is the
+                // macro's name alone, and what it is given stands after it.
+                let end = found.value.map_or(found.end, |(_, end)| end.max(found.end));
+                ("`include!`", included(slice(source, found.start, end)))
             } else if found.is("pathed") {
                 ("`path` attribute", pathed(text))
             } else if found.is("renamed") {

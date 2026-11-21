@@ -5,7 +5,7 @@
 use super::{fix, owed, read, said, table};
 use crate::changelog::base::Base;
 use crate::changelog::form::Said;
-use crate::changelog::owed::{Files, findings};
+use crate::changelog::owed::{Files, findings, released};
 
 /// A row that a change removes owes a file of the kind `removed` that names
 /// it.
@@ -221,4 +221,51 @@ fn a_file_of_changes_that_a_change_removes_is_a_finding_at_the_file() {
             "[CHANGE-002] changes/waiting.toml:1: The change against `main` removes this file, which waits for the release that gathers it. — fix: Restore the file; where it says too little or too much, alter its `text` and its `surfaces`. A file leaves `changes/` in a release, or with the rows of the surfaces that it alone added."
         ]
     );
+}
+
+/// The removal of a file that a release gathered is the release's, and no finding.
+///
+/// Scenario: a change removes two files of `changes/`, `a.toml` and `b.toml`, each of which waited at the base. The entries of the changed set hold: nothing; then the change `a` with what `a.toml` said; then `a` with another text; then what `a.toml` said under the name `c`.
+///
+/// Expected behavior:
+/// - with nothing gathered, both removals stay;
+/// - with `a` gathered as it was said, the removal of `b.toml` alone stays;
+/// - with `a` gathered under another text, or what it said gathered under another name, both removals stay.
+#[test]
+fn the_removal_of_a_file_that_a_release_gathered_is_the_release_s() {
+    let a = said("added", "output.v1", "The line is printed.");
+    let was = Base {
+        said: [
+            ("changes/a.toml".to_owned(), a.clone()),
+            (
+                "changes/b.toml".to_owned(),
+                said("fixed", "output.v1", "A refusal names its option."),
+            ),
+        ]
+        .into_iter()
+        .collect(),
+        ..Base::default()
+    };
+    let removed = |gathered: &[(String, Said)]| {
+        let files = Files {
+            removed: vec!["changes/a.toml", "changes/b.toml"],
+            ..Files::default()
+        };
+        released(files, &was, gathered).removed
+    };
+    let both = ["changes/a.toml", "changes/b.toml"];
+
+    assert_eq!(removed(&[]), both);
+    assert_eq!(
+        removed(&[("changes/a.toml".to_owned(), a.clone())]),
+        ["changes/b.toml"]
+    );
+    assert_eq!(
+        removed(&[(
+            "changes/a.toml".to_owned(),
+            said("added", "output.v1", "The line was printed.")
+        )]),
+        both
+    );
+    assert_eq!(removed(&[("changes/c.toml".to_owned(), a)]), both);
 }

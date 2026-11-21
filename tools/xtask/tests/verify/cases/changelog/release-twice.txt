@@ -1,0 +1,248 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A number used twice: the program's manifest states 0.1.1 again, a waiting file breaks, and the entry of 0.2.0 exists.
+=== case release-twice: `cargo xtask release --day 2026-12-12` exited 1
+
+=== verify
+[release] releases/0.2.0.toml:1: The release would be `0.2.0`, and this entry holds `0.2.0`: a number is never used twice, and a release is numbered above the last. — fix: Set the program's version in `Cargo.toml` to `0.2.0`, the last version released; the release then takes the number after it.
+
+=== /r/changes/again.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "removed"
+breaks = true
+surfaces = ["output.v1"]
+text = "The line no longer carries `next_actions`."
+
+=== /r/tools/xtask/surfaces.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The surfaces of importa, as data: one row for each surface that the table of
+# `docs/versioning.md` lists, under the same name, the same tier and the same
+# files. A file of `changes/` names the surfaces that its change touches by
+# these names.
+#
+# `files` holds the committed files that state the surface, each a path from
+# the repository's root: a schema, the registry's data, the goldens of the
+# JSON output. In a path's last name, `*` stands for any characters. A change
+# that alters or removes one of these files, or alters a row's `files`, brings
+# a file under `changes/` that names the surface (`CHANGE-002`). Every file
+# with the same ending, directly in the folder of a stable surface's file, is
+# one that some row names (`[surfaces]`), and every command that `importa
+# describe` lists has a row. The goldens of the rendering for a person state
+# no surface, since the rendering is not covered.
+
+[[surface]]
+name = "importa describe"
+tier = "stable"
+files = ["crates/faces/cli/tests/it/goldens/json/*.json"]
+
+[[surface]]
+name = "output.v1"
+tier = "stable"
+files = ["crates/formats/schemas/output.v1.json"]
+
+[[surface]]
+name = "description.v1"
+tier = "stable"
+files = ["crates/formats/schemas/description.v1.json"]
+
+# The registry's data also states the exit classes and the code that sets
+# each: they are part of this surface.
+[[surface]]
+name = "registry.v1"
+tier = "stable"
+files = ["crates/formats/registry.v1.json"]
+
+=== /r/releases/0.1.0.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+version = "0.1.0"
+day = "2026-11-21"
+
+[[change]]
+name = "describe-command"
+kind = "added"
+breaks = false
+surfaces = ["importa describe"]
+text = "`importa describe` prints the command tree, or one leaf of it with its form, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
+
+[[change]]
+name = "description-shape"
+kind = "added"
+breaks = false
+surfaces = ["description.v1"]
+text = "What `importa describe` returns is one object whose one key names what it describes: `tree` or `leaf`."
+
+[[change]]
+name = "output-line"
+kind = "added"
+breaks = false
+surfaces = ["output.v1"]
+text = "Every command prints one line of JSON, at version 1 of the format, which says whether the command ran and holds its result or its refusal, with the commands that may follow."
+
+[[change]]
+name = "registry-data"
+kind = "added"
+breaks = false
+surfaces = ["registry.v1"]
+text = "The registry is published as data: the seven exit classes, the six codes with the exit class that each sets, and the reasons, each with its code and the keys of its details."
+
+[[change]]
+name = "version-option"
+kind = "added"
+breaks = false
+surfaces = ["importa describe"]
+text = "Every command takes `--version`, which gives the program's version as one line of JSON or, with `--human`, as a rendering for a person, and runs no command."
+
+=== /r/releases/0.1.1.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+version = "0.1.1"
+day = "2026-11-28"
+
+[[change]]
+name = "wider-refusal"
+kind = "fixed"
+breaks = false
+surfaces = ["output.v1"]
+text = "A refusal for an unknown option names the option."
+
+=== /r/releases/0.2.0.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+version = "0.2.0"
+day = "2026-12-05"
+
+[[change]]
+name = "a-note"
+kind = "changed"
+breaks = false
+surfaces = ["registry.v1"]
+text = "The registry gives each reason its fix."
+
+[[change]]
+name = "drop-the-fix"
+kind = "removed"
+breaks = true
+surfaces = ["output.v1", "importa describe"]
+text = "The line no longer carries `fix`."
+
+=== /r/crates/hosts/importa/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa"
+description = "The program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+cli.workspace = true
+
+[dev-dependencies]
+formats.workspace = true
+
+=== /r/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Rust workspace. A crate's folder under crates/ is its place, its row
+# first: `hosts` holds the programs, `faces` what a caller meets, `formats`
+# the published language. `members` names every crate. A member
+# outside crates/ is one of the repository's own tools: it stands outside the
+# rows, depends only on what `crates/map.toml` lists for it and states
+# `publish = false`.
+[workspace]
+resolver = "3"
+members = [
+    "crates/hosts/importa",
+    "crates/faces/cli",
+    "crates/formats",
+    "tools/xtask",
+]
+
+# Every crate inherits these. `version` is the one version of the workspace:
+# every crate is released at it, together.
+[workspace.package]
+version = "0.1.1"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/reveal-hub/importa"
+
+# The crates of the workspace that another one depends on, each by the word of
+# its folder: the package is `importa-<word>`.
+[workspace.dependencies]
+cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.1.0" }
+formats = { package = "importa-formats", path = "crates/formats", version = "0.1.0" }
+
+# The workspace's lints, set once. A crate inherits them with
+# `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
+# crate which forgets fails (`cargo::missing_lints_inheritance`). Every lint is
+# denied, so that `cargo clippy` alone gives the verdict that `verify` gives.
+# A suppression is `#[expect(lint, reason = "…")]`, in place, and nothing else.
+# The thresholds and the disallowed methods are in `clippy.toml`. Each lint
+# named below has a case that must fail among the tests of `tools/xtask`.
+[workspace.lints.rust]
+# `unsafe` is denied and not forbidden: a crate that must map a file lifts the
+# lint in place, with its reason, and `forbid` cannot be lifted.
+unsafe_code = "deny"
+missing_docs = "deny"
+# An `expect` that no longer fires fails.
+unfulfilled_lint_expectations = "deny"
+# A crate publishes what its root names, and nothing is `pub` beside it.
+unreachable_pub = "deny"
+
+[workspace.lints.clippy]
+# The group sits below the single lints, so that a single lint overrides it.
+pedantic = { level = "deny", priority = -1 }
+# A suppression names its lint and its reason, and `allow` is refused.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# A closed sum is matched in full.
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+# No panic outside tests; `clippy.toml` admits them in tests.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+# A function holds 80 lines, and takes no positional boolean; the thresholds
+# are in `clippy.toml`.
+too_many_lines = "deny"
+fn_params_excessive_bools = "deny"
+# The clock and sleep are parameters, and only the one output is written;
+# `clippy.toml` lists the methods.
+disallowed_methods = "deny"
+# OUT-001: nothing prints but the one output, and only `main` ends the process.
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+exit = "deny"
+# No answer depends on order: a hash container is never iterated.
+iter_over_hash_type = "deny"
+# Where `unsafe` is lifted, each block states why it is sound and holds one
+# operation.
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+# A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.
+clone_on_ref_ptr = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+bare_urls = "deny"
+redundant_explicit_links = "deny"
+missing_crate_level_docs = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+
+=== did
+
+=== end
+

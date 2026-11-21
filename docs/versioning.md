@@ -66,7 +66,7 @@ A change names the surfaces it touches by the names in the first column. A comma
 
 **The tools hold what a file states, and nothing else.** `cargo xtask verify` holds the files of the third column: a change to one of them is recorded, as the last section of this page says. A part of what is covered that no committed file states is held by the tests and by review: the class that a command exits with is one. "Not built yet" lists each.
 
-The options `--human` and `--help`, and the variable `IMPORTA_OUTPUT` with its values `json` and `human`, belong to every command and are stable as names and values.
+The options `--human`, `--help` and `--version`, and the variable `IMPORTA_OUTPUT` with its values `json` and `human`, belong to every command and are stable as names and values.
 
 Not covered, in any release:
 
@@ -129,7 +129,7 @@ A release's tag is made last, with the GitHub release, once everything else is p
 
 ## The changelog
 
-The changelog is data. A pull request that alters what a surface's file states adds one file under `changes/` at the repository's root; the rules below say exactly when one is owed. At a release, the release tool gathers those files into that version's entry, which stays in the repository as data, and removes them. It then writes `CHANGELOG.md` from every version's entry, and attaches the version's entry to the release as JSON. So the page that a person reads and the data that a program reads cannot disagree.
+The changelog is data. A pull request that alters what a surface's file states adds one file under `changes/` at the repository's root; the rules below say exactly when one is owed. At a release, the release tool gathers those files into that version's entry, which stays in the repository as data, and removes them. It then writes `CHANGELOG.md` from every version's entry, and gives the version's entry as JSON, which the release attaches. So the page that a person reads and the data that a program reads cannot disagree.
 
 A change's file is TOML, named for the change in lower-case words joined by `-`, as `changes/describe-command.toml`. It opens with its licence's SPDX line, as the example below shows, and holds these four keys and no other:
 
@@ -167,7 +167,13 @@ The file is owed whatever was altered, even wording that this page does not cove
 
 **The table accounts for the folders that it names** (`[surfaces]`). In each folder that holds a stable surface's file, every file with the same ending, directly in that folder, is one that some row names; every path of a row names a file; and no part of the path of a surface's file is a link. So a schema added beside the first, as a format's next version is, is given a row of its own, and with the row its file of the kind `added`; or, where it states the same surface, it joins that surface's row, which then owes a file that names the surface. A folder that held no surface's file, be it under the goldens' or beside them, is review's to see, with the row that it should bring. So are the files beside a surface in preview, which may change or go in any release: its own files are held, and its folder is not.
 
-`CHANGELOG.md` lists the versions newest first, each under the heading `## <version> - <YYYY-MM-DD>`, the day of its release, which the version's gathered entry records. Under each, the changes are grouped by kind, in the order that `kind` lists them above. Within a group the changes that break come first, and each part is in the order of the files' names. Each change is one line: its text, then the surfaces it touches in brackets. A change that breaks opens with **Breaks.**
+**A release is prepared by `cargo xtask release`,** which a maintainer runs with the day of the release, as `--day 2026-11-21`. It works out the version. The first release carries the version that the program's manifest states. Each later one is the next minor when a waiting file states `breaks = true`, and else the next patch, counted from the program's version. The option `--minor` makes any release the next minor, to batch what breaks, and nothing lowers a number. A release is numbered above every release before it: a number that an entry holds is refused.
+
+The command then gathers the waiting files into the version's entry, `releases/<version>.toml`: the version, the day, and each file's name with its four keys, in the order of the names. It removes the files, writes `CHANGELOG.md` from every entry, raises the program's version where its manifest states it, and prints the entry as one line of JSON. With no waiting file there is no release, unless `--empty` asks for one that gathers none: its entry holds no change. A pre-release gathers nothing: its files wait for the release itself, and `CHANGELOG.md` shows no pre-release.
+
+`CHANGELOG.md` lists the versions newest first, each under the heading `## <version> - <YYYY-MM-DD>`, the day of its release, which the version's gathered entry records. Under each, the changes are grouped by kind, each kind under its name, in the order that `kind` lists them above. Within a group the changes that break come first, and each part is in the order of the files' names. Each change is one line: its text, then the surfaces it touches in brackets. A change that breaks opens with **Breaks.** A version that gathered no file says that no surface changed.
+
+**`CHANGELOG.md` is what the entries give, and nobody edits it** (`CHANGE-003`). `cargo xtask verify` holds each entry to its form and the committed file to what the entries give, to the byte. With no entry there is no `CHANGELOG.md`, and one that exists is a finding.
 
 ## What holds this page
 
@@ -179,6 +185,8 @@ The file is owed whatever was altered, even wording that this page does not cove
 | the form of a change's file, and the surfaces that it may name | `CHANGE-001`: the tests under `tools/xtask/src/changelog/form/tests/` |
 | what a pull request owes, and which file answers | `CHANGE-002`: the tests under `tools/xtask/src/changelog/owed/tests/`, and `tools/xtask/tests/verify/changelog/recorded.rs` for whole runs |
 | that the table accounts for the folders that it names | `[surfaces]`: `tools/xtask/src/changelog/census/tests.rs`, and `tools/xtask/tests/verify/changelog/recorded.rs` for whole runs |
+| the version that a release takes, what it gathers and what it writes | the tests under `tools/xtask/src/changelog/release/`, and `tools/xtask/tests/verify/changelog/release/` for whole runs |
+| the form of `CHANGELOG.md`, and that it is what the entries give | `CHANGE-003`: `tools/xtask/src/changelog/release/page.rs` and `tools/xtask/src/changelog/release/held/tests.rs`, and `tools/xtask/tests/verify/changelog/release/` for whole runs |
 | what a reader of the output owes | section 10 of [`spec/output.md`](spec/output.md) |
 | the example of a change's file | `tools/xtask/tests/verify/changelog/table.rs`, which holds it to the form |
 | every other statement | no test: it is the rule for whoever makes a release |
@@ -199,5 +207,5 @@ Parts of this page describe what the tools do not do yet:
 - nothing yet holds the Python package's version to the program's: each states it in a file of its own;
 - the Python package reads no pre-release: `numbers` in `python/src/importa/version.py` refuses `0.2.0rc1`;
 - the Python package's tests run on one version of CPython, not on each that is supported;
-- no release has been made: nothing is published, tagged or yanked;
-- no tool yet gathers the files under `changes/` or writes `CHANGELOG.md`; until one does, the repository holds no `CHANGELOG.md`, and the changes that wait for the first release are the files themselves.
+- the command that prepares a release prepares no pre-release, numbers no release from 1.0 on, and raises the program's version alone: the lock file and the Python package's version do not yet move with it;
+- no release has been made: nothing is published, tagged or yanked, no entry is gathered, and the repository holds no `CHANGELOG.md`. The changes that wait for the first release are the files themselves.

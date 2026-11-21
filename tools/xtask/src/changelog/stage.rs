@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The stage `changelog`: reads the table of surfaces, the tree under the
-//! folders that it names and every file of `changes/`, and gives the
-//! findings of the two lints and of the table.
+//! folders that it names, every file of `changes/` and the entries of the
+//! releases with `CHANGELOG.md`, and gives the findings of the three lints
+//! and of the table.
 //!
 //! It runs for any change, since a surface's file may lie anywhere in the
 //! tree: the table says where, and a stage decides before it reads a file.
@@ -18,8 +19,9 @@
 use crate::changed::{Change, Changed};
 use crate::changelog::base::{self, Asked};
 use crate::changelog::form::{self, FOLDER, Left, Read, Said};
+use crate::changelog::release::entry::Entry;
 use crate::changelog::surfaces::{self, Surface, Table};
-use crate::changelog::{census, owed};
+use crate::changelog::{census, owed, release};
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::stage::{Kind, Stage};
@@ -47,7 +49,13 @@ impl Stage for Changelog {
             Ok(table) => table,
             Err(faults) => return Outcome::found(faults),
         };
-        let mut outcome = Outcome::default();
+        let (entries, faults) = release::held::gathered(&context.root, system);
+        let mut outcome = Outcome::found(if faults.is_empty() {
+            let page = system.read(&context.root.join(release::PAGE)).ok();
+            release::held::held(&entries, page.as_deref())
+        } else {
+            faults
+        });
         let files = read_files(context, system, &mut outcome.findings);
         match context.against() {
             Change::Unknown(_) => {
@@ -67,7 +75,7 @@ impl Stage for Changelog {
                 match against(
                     context,
                     system,
-                    &table,
+                    (&table, entries.as_slice()),
                     &files,
                     (base, from, paths.as_slice()),
                 ) {
@@ -92,7 +100,7 @@ impl Stage for Changelog {
 
 /// Reads every file of `changes/`, and gives `findings` each fault of a
 /// file's form and each thing there that cannot be read.
-fn read_files(
+pub(crate) fn read_files(
     context: &Context,
     system: &dyn System,
     findings: &mut Vec<Finding>,
@@ -121,15 +129,17 @@ fn read_files(
 /// Returns the findings that need the base of the change: the names that a
 /// file of `changes/` may hold, the table against the tree and against the
 /// base's table, the links among the surfaces' files, and what the change
-/// owes. `change` is the base as named, the commit that the change is
-/// measured from, and the changed set.
+/// owes. `data` is the table and the entries of the releases; `change` is
+/// the base as named, the commit that the change is measured from, and the
+/// changed set.
 fn against(
     context: &Context,
     system: &dyn System,
-    table: &Table,
+    data: (&Table, &[Entry]),
     files: &[(String, Read)],
     change: (&str, &str, &[Changed]),
 ) -> Result<Vec<Finding>, ToolFailure> {
+    let (table, entries) = data;
     let (base, from, paths) = change;
     let touched = |path: &String| paths.iter().any(|changed| changed.path == *path);
     let mut asked = Asked {
@@ -157,7 +167,23 @@ fn against(
         .filter(|before| !table.rows.iter().any(|row| row.name == before.name))
         .map(|before| before.name.clone())
         .collect();
-    let brought = owed::files(paths, &said, &was, &gone);
+    let gathered: Vec<(String, Said)> = entries
+        .iter()
+        .filter(|entry| touched(&format!("{}/{}.toml", release::FOLDER, entry.version)))
+        .flat_map(|entry| &entry.changes)
+        .map(|change| {
+            (
+                format!("{FOLDER}/{}.toml", change.name),
+                Said {
+                    kind: Some(change.kind.clone()),
+                    breaks: Some(change.breaks),
+                    surfaces: change.surfaces.clone(),
+                    text: Some(change.text.clone()),
+                },
+            )
+        })
+        .collect();
+    let brought = owed::released(owed::files(paths, &said, &was, &gone), &was, &gathered);
     let mut findings = Vec::new();
     for (path, read) in files {
         let left = if brought

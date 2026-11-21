@@ -10,6 +10,12 @@ A folder of `xtask`: the stage `changelog`, and the table of surfaces that it re
 - **Nothing is judged but the files that the table names, and no trailer lifts a finding,** so that a behaviour which no committed file states stays with the tests and with review.
 - **Each lint has cases recorded from real runs** under `../../tests/verify/cases/changelog/`, replayed by `../../tests/verify/changelog/recorded.rs`; the stage reads the change through `Context::against`.
 
+## Map
+
+<!-- begin generated map -->
+- [`release/`](release/AGENTS.md): prepares a release from the waiting files, and holds `CHANGELOG.md` to the releases' entries.
+<!-- end generated map -->
+
 ## Commands
 
 ```sh

@@ -28,7 +28,8 @@
 //! exits and with a reply in the harness's own form: [`hook`].
 //! What the workflow asks of the tool, the plan of a run, the tests that the
 //! runner lists at the base and in the change, and the verdict of its one
-//! required job, is [`ci`].
+//! required job, is [`ci`]. `cargo xtask release`, a maintainer's command,
+//! prepares a release: [`changelog::release`].
 
 pub mod affected;
 pub mod args;
@@ -113,6 +114,10 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
         Command::Doctor { format } => finish(&doctor::check(&context, system), format, out, err),
         Command::Hook(ask) => hook::answer(ask, system, out, err),
         Command::Ci(ask) => match ci::lines(&ask, &context, system) {
+            Ok(printed) => print(&printed, out, err),
+            Err(outcome) => finish(&outcome, Format::Text, out, err),
+        },
+        Command::Release(ask) => match changelog::release::command::run(&ask, &context, system) {
             Ok(printed) => print(&printed, out, err),
             Err(outcome) => finish(&outcome, Format::Text, out, err),
         },

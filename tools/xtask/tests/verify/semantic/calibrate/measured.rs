@@ -263,3 +263,30 @@ fn a_planted_text_whose_path_leaves_the_tree_is_a_finding_and_is_written_nowhere
         assert_eq!(far.paths(), Vec::<std::path::PathBuf>::new(), "{path}");
     }
 }
+
+/// A case whose rule has no document for its file cannot be asked, and is
+/// a finding.
+///
+/// Scenario: the stand-in rule sends the nearest `NOTES.md`, and no folder
+/// above the file of its one case holds a file of that name.
+///
+/// Expected behavior:
+/// - one finding of `semantic` is printed at the case's line, that the
+///   rule has no document for the file, so the case cannot be asked;
+/// - no scan is started, and the exit is 1.
+#[test]
+fn a_case_whose_rule_has_no_document_for_its_file_is_a_finding() {
+    let noted = RULE.replace("  each: test\n", "  each: test\n  context: NOTES.md\n");
+    let far = measuring(&noted, &case("", "")).scanning("The sample.", sampled(0.12, 0.86));
+
+    let run = ran("semantic --calibrate", &far);
+
+    assert_eq!(
+        run.out,
+        [format!(
+            "[semantic] .perch/rules/cases.toml:1: The rule `TEST-005.outcomes` has no document for `crates/a/src/lib.rs`, so the case cannot be asked. {MEND}"
+        )]
+    );
+    assert_eq!(far.scans(), 0);
+    assert_eq!(run.exit, Exit::Findings);
+}

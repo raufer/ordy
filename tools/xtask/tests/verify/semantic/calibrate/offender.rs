@@ -85,3 +85,38 @@ fn a_rule_with_no_case_and_no_offender_is_a_finding() {
     );
     assert_eq!(run.exit, Exit::Findings);
 }
+
+/// A tracked file that is a link is never read through by a rule with no
+/// case.
+///
+/// Scenario: the rule over the hub's language covers two tracked files,
+/// of which one is a symbolic link on the machine, and would read were the
+/// link followed; the rule's offender is planted, and is given 90% each
+/// time.
+///
+/// Expected behavior:
+/// - six scans are started: the honest file and the planted text, three
+///   times each;
+/// - no scan is of the link;
+/// - the exit is 0.
+#[test]
+fn a_tracked_file_that_is_a_link_is_never_read_through_by_a_rule_with_no_case() {
+    let linked = "tools/xtask/src/linked.rs";
+    let far = hubbed(OFFENDER)
+        .later(|fake| {
+            fake.with_file(&format!("/r/{linked}"), "// Linked.\n")
+                .linking(&format!("/r/{linked}"))
+                .answering(
+                    "git ls-files -z",
+                    exits(0, &format!("tools/xtask/src/one.rs\0{linked}\0")),
+                )
+        })
+        .scanning("Planted.", given(PLANTED, 0.9));
+
+    let run = ran("semantic --calibrate", &far);
+
+    assert_eq!(far.scans(), 6);
+    let of_the_link = far.fake.lines(&format!(" scan {linked} "));
+    assert_eq!(of_the_link, Vec::<String>::new());
+    assert_eq!(run.exit, Exit::Clean);
+}

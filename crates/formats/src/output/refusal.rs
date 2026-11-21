@@ -92,7 +92,7 @@ impl Refusal {
         &self.fix
     }
 
-    /// Returns the refusal of a line whose first words spell no path of the tree.
+    /// Returns the refusal of a command line whose first words spell no path of the tree.
     #[must_use]
     pub fn unknown_command(command: &str) -> Self {
         Self::of(Reason::UnknownCommand, &[command])

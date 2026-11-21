@@ -10,7 +10,7 @@ pub const DESCRIBE: &str = "describe";
 /// The option that asks for the rendering for a person.
 pub const HUMAN: &str = "--human";
 
-/// The option that asks for the description of the command that the line names.
+/// The option that asks for the description of the command that the command line names.
 pub const HELP: &str = "--help";
 
 /// The option that asks for the program's version in place of any command.
@@ -24,7 +24,7 @@ pub const OPTIONS: [(&str, &str); 3] = [
     ),
     (
         HELP,
-        "Describe the command that the line names, and do not run it.",
+        "Describe the command that the command line names, and do not run it.",
     ),
     (VERSION, "Give the program's version, and run no command."),
 ];
@@ -38,7 +38,7 @@ pub type Resolve = fn(&[String]) -> Map<String, Value>;
 /// How a leaf runs on the tree, with its arguments.
 pub type Run = fn(&Tree, Map<String, Value>) -> Ran;
 
-/// A leaf of the tree as the program holds it: what it declares, how its words become arguments, how it runs, and a line that provokes each refusal it lists.
+/// A leaf of the tree as the program holds it: what it declares, how its words become arguments, how it runs, and a command line that provokes each refusal it lists.
 #[derive(Clone, Debug)]
 pub struct Command {
     leaf: Leaf,
@@ -66,7 +66,7 @@ impl Command {
         self
     }
 
-    /// Returns each line that the command states will be refused, with its reason.
+    /// Returns each command line that the command states will be refused, with its reason.
     #[must_use]
     pub fn refusing_lines(&self) -> &[(Reason, &'static str)] {
         &self.refusing

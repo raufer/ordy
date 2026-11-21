@@ -1,4 +1,4 @@
-The program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic.
+The program `importa`: it composes the command tree with the process's command line and variables, writes the one output, and holds no logic.
 A crate of the row `hosts`. It depends on `cli` alone of the workspace, and in its tests on `formats`.
 
 ## Rules

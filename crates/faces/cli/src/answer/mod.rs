@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The answer to a line: the program's tree, the form that the caller asked for, and the output with the text to write and the status to exit with.
+//! The answer to a command line: the program's tree, the form that the caller asked for, and the output with the text to write and the status to exit with.
 
 mod form;
 mod leaves;

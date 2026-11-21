@@ -1,4 +1,4 @@
-The command tree: its leaves, the reading of a line, and the rendering for a person. It returns the output, and never prints.
+The command tree: its leaves, the reading of a command line, and the rendering for a person. It returns the output, and never prints.
 A crate of the row `faces`. It depends on `formats` alone of the workspace; its words are the `### cli` block of [`../AGENTS.md`](../AGENTS.md).
 
 ## Rules

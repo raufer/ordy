@@ -29,6 +29,7 @@
 //! | 6. a review thread is unresolved | `isResolved` of every thread |
 //! | 7. a held path changes, and no code owner approved the head | [`held`] |
 //! | 8. the title is no conventional one, `type(scope): summary` | [`title`] |
+//! | 9. the description's `## Task` holds no text, which is the squashed commit's body | the description's section, as [`description`] reads it |
 //!
 //! Where GitHub does not give what a reason needs: the list of the changed
 //! files is not read at a commit, so a push while `--check` reads can mix

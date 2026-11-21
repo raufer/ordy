@@ -11,39 +11,44 @@ const GOVERNANCE: &str = include_str!("../../../../../GOVERNANCE.md");
 const HEAD: &str = "afe4349ab471263e3917b4183d11c3318c4db201";
 
 /// The held paths are what `GOVERNANCE.md` names as the files that judge a
-/// change, less the stated exceptions.
+/// change, less what that page lets merge as any other change.
 ///
-/// Scenario: the members are the code spans of the line of `GOVERNANCE.md`
-/// that opens "Every change to the files that judge a change", read from
-/// the file itself, less the three that the held paths leave out by rule:
-/// `[workspace.lints]`, a table of the root `Cargo.toml`, which is held
-/// whole; `ci-ok`, a check and no path; and `tools/xtask/`, which the same
-/// line lets merge as any other change until the tool is complete.
+/// Scenario: the line of `GOVERNANCE.md` that opens "Every change to the
+/// files that judge a change" is read from the file itself. Its code spans
+/// that name a path, holding a `/` or a `.` and opening with no `[`, are
+/// the members; `[workspace.lints]` is a table of the root `Cargo.toml`,
+/// which the line names beside it, and `ci-ok` is a check. The exception is
+/// read from the page too: the code spans of the line's sentence that says
+/// a change "merges as any other does".
 ///
 /// Expected behavior:
-/// - the line names 15 code spans, `tools/xtask/` twice among them;
-/// - the held paths are exactly the 11 others, as a set.
+/// - the sentence of the exception names `tools/xtask/` alone;
+/// - the line names 12 paths;
+/// - the held paths are exactly those 12 less the exception, as a set.
 #[test]
 fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change() {
     let line = GOVERNANCE
         .lines()
         .find(|line| line.contains("**Every change to the files that judge a change:**"))
         .expect("the line is there");
-    let spans: Vec<&str> = line.split('`').skip(1).step_by(2).collect();
-    let mut named: Vec<&str> = spans
-        .iter()
-        .copied()
-        .filter(|span| !["[workspace.lints]", "ci-ok", "tools/xtask/"].contains(span))
-        .collect();
+    let spans =
+        |text: &'static str| -> Vec<&'static str> { text.split('`').skip(1).step_by(2).collect() };
+    let path = |span: &&str| span.contains(['/', '.']) && !span.starts_with('[');
+    let exception = line
+        .split(". ")
+        .find(|sentence| sentence.contains("merges as any other does"))
+        .expect("the page states its exception");
+    let excepted = spans(exception);
+    let mut named: Vec<&str> = spans(line).into_iter().filter(path).collect();
     named.sort_unstable();
+    named.dedup();
+    let count = named.len();
+    named.retain(|span| !excepted.contains(span));
     let mut held = paths().to_vec();
     held.sort_unstable();
 
-    assert_eq!(spans.len(), 15);
-    assert_eq!(
-        spans.iter().filter(|span| **span == "tools/xtask/").count(),
-        2
-    );
+    assert_eq!(excepted, ["tools/xtask/"]);
+    assert_eq!(count, 12);
     assert_eq!(held, named);
 }
 

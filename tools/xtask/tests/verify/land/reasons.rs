@@ -6,7 +6,7 @@
 
 use xtask::finding::Exit;
 
-use super::{OPEN_BEHIND, answering, edited, may_land};
+use super::{MESSAGE, OPEN_BEHIND, answering, edited, may_land};
 use crate::fake::{Run, run};
 
 /// Runs `land --check 83` over `case`.
@@ -374,20 +374,59 @@ fn a_title_that_is_no_conventional_one_is_a_finding() {
     );
 }
 
+/// A description with no section `## Task`, or one that holds a comment
+/// alone, is a finding of the ninth reason.
+///
+/// Scenario: the heading `## Task` of the pull request that may land is
+/// made `## Tasks`; then, as it was, the text under it is made the
+/// template's comment alone.
+///
+/// Expected behavior:
+/// - each exits with findings, with exactly one finding;
+/// - the first says that the description holds no section `## Task`;
+/// - the second says that the section holds no text;
+/// - both say that its text is the squashed commit's body, and tell the
+///   caller what to write there.
+#[test]
+fn a_description_with_no_task_or_an_empty_one_is_a_finding() {
+    let unsectioned = checked(&edited(&may_land(), "## Task\\n", "## Tasks\\n"));
+    let empty = checked(&edited(
+        &may_land(),
+        MESSAGE[2],
+        "<!-- What this change does and why. -->",
+    ));
+
+    let fix = "— fix: Write under `## Task` what holds on `main` once the change lands, and why, in the present tense, then run `cargo xtask land --check 83` again.";
+    assert_eq!(unsectioned.exit, Exit::Findings);
+    assert_eq!(
+        unsectioned.out,
+        [format!(
+            "[land] pull/83:1: The description holds no section `## Task`, and its text is the squashed commit's body. {fix}"
+        )]
+    );
+    assert_eq!(empty.exit, Exit::Findings);
+    assert_eq!(
+        empty.out,
+        [format!(
+            "[land] pull/83:1: The section `## Task` of the description holds no text, and its text is the squashed commit's body. {fix}"
+        )]
+    );
+}
+
 /// The reasons are found in their order, through the last.
 ///
 /// Scenario: the recorded answers of pull request 83, which is behind
 /// `main` and changes a held path, are made by hand to hold every other
 /// reason too: a draft, to merge into `release`, its list of commits
 /// ending elsewhere, `ci-ok` failed, a record that does not add up, an
-/// unresolved thread and a title with no scope.
+/// unresolved thread, a title with no scope and no section `## Task`.
 ///
 /// Expected behavior:
 /// - it exits with findings;
-/// - standard output holds nine findings, each holding the words of its
+/// - standard output holds ten findings, each holding the words of its
 ///   reason, in this order: the draft, the base, the head that moved, the
 ///   check that failed, `main`'s tip, the record, the threads, the held
-///   path, the title.
+///   path, the title, the task.
 #[test]
 fn the_reasons_are_found_in_their_order_through_the_last() {
     let case = edited(OPEN_BEHIND, "\"draft\":false", "\"draft\":true");
@@ -409,6 +448,7 @@ fn the_reasons_are_found_in_their_order_through_the_last() {
         "\"nodes\":[{\"isResolved\":false}],\"pageInfo\"",
     );
     let case = edited(&case, "\"title\":\"fix(xtask): ", "\"title\":\"fix: ");
+    let case = edited(&case, "## Task\\n", "## Tasks\\n");
 
     let run = checked(&case);
 
@@ -422,6 +462,7 @@ fn the_reasons_are_found_in_their_order_through_the_last() {
         "1 review thread(s) of the pull request are unresolved",
         "changes the held path(s) `.claude/hooks/hook.sh`",
         "is not a conventional one",
+        "holds no section `## Task`",
     ];
     assert_eq!(run.exit, Exit::Findings);
     assert_eq!(run.out.len(), words.len());

@@ -6,7 +6,8 @@
 use crate::finding::Finding;
 
 use super::answers::{Answers, State, Suite};
-use super::message::{self, Message};
+use super::description;
+use super::message::{self, Message, TASK};
 use super::{LINT, held, review, title};
 
 /// The way a check run ends that lets a pull request land, as GitHub
@@ -74,6 +75,7 @@ pub fn verdict(answers: &Answers, check: &Check) -> Verdict {
     found.extend(threads(answers));
     found.extend(held::findings(answers));
     found.extend(title::findings(number, &pull.title));
+    found.extend(tasked(answers));
     if found.is_empty() {
         Verdict::Lands {
             head: pull.head.clone(),
@@ -256,6 +258,24 @@ fn threads(answers: &Answers) -> Vec<Finding> {
         &format!("{unresolved} review thread(s) of the pull request are unresolved."),
         &format!(
             "Answer each thread and resolve it, as the skill `triaging-review` says, then run `cargo xtask land --check {number}` again."
+        ),
+    )]
+}
+
+/// The ninth reason: the description's `## Task` holds text, since that
+/// text is the squashed commit's body. A comment is no text.
+fn tasked(answers: &Answers) -> Vec<Finding> {
+    let what = match description::section(&answers.pull.body, TASK) {
+        Some(text) if !text.is_empty() => return Vec::new(),
+        Some(_) => format!("The section `## {TASK}` of the description holds no text"),
+        None => format!("The description holds no section `## {TASK}`"),
+    };
+    vec![held_by(
+        answers.number,
+        &format!("{what}, and its text is the squashed commit's body."),
+        &format!(
+            "Write under `## {TASK}` what holds on `main` once the change lands, and why, in the present tense, then run `cargo xtask land --check {}` again.",
+            answers.number
         ),
     )]
 }

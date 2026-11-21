@@ -15,7 +15,10 @@
 //! character of a pattern, since cargo takes `*`, `?` and `[` there for
 //! every crate that matches; or with `--manifest-path` and a manifest in a
 //! folder below the one the command runs in, since the manifest of the top
-//! names no crate.
+//! names no crate. It names its crates only when every name after `-p` or
+//! `--package` is such a name: one pattern beside a named crate runs every
+//! crate that matches. A run with an option that only prints its help or
+//! its version ([`PRINTS`]) runs nothing, and goes ahead.
 
 use crate::hook::shell::Refusal;
 
@@ -107,6 +110,10 @@ pub(super) const WRAPPING: [Wrapping; 5] = [
     },
 ];
 
+/// The options with which a command of cargo, or a subcommand that runs
+/// one, only prints its help or its version and runs nothing.
+pub(super) const PRINTS: [&str; 4] = ["--help", "-h", "--version", "-V"];
+
 /// The options of cargo itself that take the next word as their value.
 const VALUED: [&str; 4] = ["--config", "--color", "-C", "-Z"];
 
@@ -177,40 +184,75 @@ pub(super) fn whole_verify(rest: &[&str]) -> Option<Refusal> {
 }
 
 /// Judges a run of tests, by the words after cargo's first command: the
-/// whole workspace when they ask for it, or when they name no crate. What
-/// follows `--` is the tests' own.
+/// whole workspace when they ask for it, or when they do not name the run's
+/// crates; none where an option only prints help or a version. What follows
+/// `--` is the tests' own.
 fn whole_tests(rest: &[&str], command: &str) -> Option<Refusal> {
     let own: Vec<&str> = rest
         .iter()
         .copied()
         .take_while(|word| *word != "--")
         .collect();
+    if own.iter().any(|word| PRINTS.contains(word)) {
+        return None;
+    }
     let whole = own
         .iter()
         .any(|word| matches!(*word, "--workspace" | "--all"));
-    let named = own
+    let each: Vec<Names> = own
         .iter()
         .enumerate()
-        .any(|(at, word)| names_a_crate(word, own.get(at + 1).copied()));
+        .map(|(at, word)| names(word, own.get(at + 1).copied()))
+        .collect();
+    let named = each.contains(&Names::Crate) && !each.contains(&Names::Unnamed);
     (whole || !named).then(|| Refusal::WholeTests(command.to_owned()))
 }
 
-/// Whether `word` names a crate, with `next` as the word after it: `-p` or
-/// `--package` with a name, or `--manifest-path` with a manifest below the
-/// top, as the next word or joined to the option.
-fn names_a_crate(word: &str, next: Option<&str>) -> bool {
+/// Says what a word names of the crates of a run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Names {
+    /// Nothing: the word is no option that names a crate, or a manifest that
+    /// names none.
+    Nothing,
+    /// One crate: `-p` or `--package` with a name, or `--manifest-path` with
+    /// a manifest below the top.
+    Crate,
+    /// No one crate: `-p` or `--package` with no name, or with a pattern.
+    Unnamed,
+}
+
+/// Returns what `word` names, with `next` as the word after it: the name
+/// or the manifest is the next word, or joined to the option.
+fn names(word: &str, next: Option<&str>) -> Names {
+    let by_name = |name: Option<&str>| {
+        if name.is_some_and(is_a_name) {
+            Names::Crate
+        } else {
+            Names::Unnamed
+        }
+    };
+    let by_manifest = |path: Option<&str>| {
+        if path.is_some_and(is_below_the_top) {
+            Names::Crate
+        } else {
+            Names::Nothing
+        }
+    };
     match word {
-        "-p" | "--package" => next.is_some_and(is_a_name),
-        "--manifest-path" => next.is_some_and(is_below_the_top),
-        _ => word.strip_prefix("--manifest-path=").map_or_else(
-            || {
-                ["--package=", "-p=", "-p"]
-                    .iter()
-                    .find_map(|option| word.strip_prefix(option))
-                    .is_some_and(is_a_name)
-            },
-            is_below_the_top,
-        ),
+        "-p" | "--package" => by_name(next),
+        "--manifest-path" => by_manifest(next),
+        _ => {
+            if let Some(path) = word.strip_prefix("--manifest-path=") {
+                by_manifest(Some(path))
+            } else if let Some(name) = ["--package=", "-p=", "-p"]
+                .iter()
+                .find_map(|option| word.strip_prefix(option))
+            {
+                by_name(Some(name))
+            } else {
+                Names::Nothing
+            }
+        }
     }
 }
 

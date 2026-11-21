@@ -3,7 +3,7 @@
 
 use super::on_topic;
 use crate::hook::shell::Refusal;
-use crate::hook::shell::cargo::WRAPPING;
+use crate::hook::shell::cargo::{PRINTS, WRAPPING};
 
 /// The lines that run `verify --all`, through cargo or the built program.
 pub(super) const WHOLE_VERIFY: [&str; 10] = [
@@ -20,7 +20,7 @@ pub(super) const WHOLE_VERIFY: [&str; 10] = [
 ];
 
 /// The lines that run every test of the workspace.
-pub(super) const WHOLE_TESTS: [&str; 30] = [
+pub(super) const WHOLE_TESTS: [&str; 34] = [
     "cargo test",
     "cargo t",
     "cargo +stable test --workspace",
@@ -51,6 +51,10 @@ pub(super) const WHOLE_TESTS: [&str; 30] = [
     "cargo nextest run -p '*'",
     "cargo test --package 'importa-?li'",
     "cargo nextest run -p='[xy]task'",
+    "cargo test -p xtask -p '*'",
+    "cargo nextest run -p 'importa-*' -p xtask",
+    "cargo test --package xtask --package='x?'",
+    "cargo test --manifest-path crates/formats/Cargo.toml -p '*'",
 ];
 
 /// The lines that run every test of the workspace behind a subcommand of
@@ -160,7 +164,7 @@ fn verify_over_the_whole_workspace_is_refused() {
 /// A run of tests that asks for the workspace, or names no crate, is
 /// refused.
 ///
-/// Scenario: the thirty lines of `WHOLE_TESTS`: `cargo test`, its alias `t` and
+/// Scenario: the 34 lines of `WHOLE_TESTS`: `cargo test`, its alias `t` and
 /// `cargo nextest run`, its alias `r`, bare, with `--workspace` or `--all`
 /// beside a crate, and with a crate named only after `--`; the
 /// program `cargo-nextest`, bare and behind a path; eight lines whose
@@ -169,8 +173,10 @@ fn verify_over_the_whole_workspace_is_refused() {
 /// word, and `--package=` and `-p=` with nothing joined; six whose
 /// `--manifest-path` is no manifest below the top: the top's own, alone,
 /// behind `./` and joined, one that leads through `..`, one from the
-/// machine's root, and a folder; and four whose name is a pattern, by `*`,
-/// `?` and `[…]`, after `-p` and `--package` and joined.
+/// machine's root, and a folder; four whose name is a pattern, by `*`,
+/// `?` and `[…]`, after `-p` and `--package` and joined; and four that name
+/// one crate and give a pattern beside it, after it and before it, joined,
+/// and beside a manifest below the top.
 ///
 /// Expected behavior:
 /// - each line is refused as a whole run of tests, named `cargo test` or
@@ -311,8 +317,9 @@ fn behind_a_subcommand_of_cargo_the_command_is_the_first_word_that_is_not_its_ow
 /// command or before it; a subcommand of cargo with a command that runs no
 /// test, `report`, `clean` and `show-env` of `llvm-cov` among them, or with
 /// none where it runs none itself; `llvm-cov` with no command and a crate
-/// named; a manifest below the top behind `./`; and a subcommand that the
-/// table does not hold.
+/// named; a manifest below the top behind `./`; two crates named, each by
+/// its own `-p`; a crate named beside the top's manifest; and a subcommand
+/// that the table does not hold.
 ///
 /// Expected behavior:
 /// - each line goes ahead.
@@ -350,6 +357,8 @@ fn a_run_that_names_its_crate_goes_ahead() {
         "cargo llvm-cov --package=importa-cli --lcov",
         "cargo hack",
         "cargo test --manifest-path ./crates/formats/Cargo.toml",
+        "cargo test -p xtask -p importa-cli",
+        "cargo test --manifest-path Cargo.toml -p xtask",
         "cargo watch -x test",
     ] {
         assert_eq!(on_topic(line), None, "{line}");
@@ -373,4 +382,44 @@ fn the_value_of_an_option_before_cargos_command_is_no_command() {
             "{option}"
         );
     }
+}
+
+/// A run with an option that only prints its help or its version runs
+/// nothing, and goes ahead.
+///
+/// Scenario: the members are the four options of `PRINTS`, written out in
+/// this file, each after eight commands that the guard refuses without it:
+/// `cargo test`, `cargo t`, `cargo nextest run`, `cargo test --workspace`,
+/// `cargo llvm-cov`, `cargo llvm-cov nextest`, `cargo hack test` and
+/// `cargo miri nextest run`; then `--help` after `--`, where it is the
+/// tests' own.
+///
+/// Expected behavior:
+/// - the tool's list holds the four options written here;
+/// - with each option, each of the eight commands goes ahead;
+/// - `cargo test -- --help` is refused as a whole run of tests.
+#[test]
+fn a_run_that_only_prints_help_or_a_version_goes_ahead() {
+    let options = ["--help", "-h", "--version", "-V"];
+    assert_eq!(PRINTS, options);
+
+    for option in options {
+        for command in [
+            "cargo test",
+            "cargo t",
+            "cargo nextest run",
+            "cargo test --workspace",
+            "cargo llvm-cov",
+            "cargo llvm-cov nextest",
+            "cargo hack test",
+            "cargo miri nextest run",
+        ] {
+            let line = format!("{command} {option}");
+            assert_eq!(on_topic(&line), None, "{line}");
+        }
+    }
+    assert_eq!(
+        on_topic("cargo test -- --help"),
+        Some(Refusal::WholeTests("cargo test".to_owned()))
+    );
 }

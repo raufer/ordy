@@ -137,22 +137,25 @@ fn a_program_that_did_not_end_by_itself_is_told_as_it_ended() {
 /// records each nap of the watch, waits until the program says that it is
 /// ready, ends at once for the first three, and takes a fifth of a second
 /// after them; with a program that says that it is ready, runs for twenty
-/// seconds and ends at the signal the watch sends, and, in a folder of its
-/// own, with one that holds that signal back before it says so; the two
-/// beside each other.
+/// seconds and ends at the signal the watch sends; in a folder of its own,
+/// with one that holds that signal back before it says so; and, in a third
+/// folder, with that one again and a grace of 0 s; the three beside each
+/// other.
 ///
 /// Expected behavior:
 /// - each run exits 0;
 /// - the program that ends at the signal is told as ended after 3 s, and
-///   the watch napped twice before it sent the signal, at its third look,
-///   and 7 times at most in all;
+///   the watch napped 3 to 7 times in all;
 /// - the program that holds the signal back is told as not having ended
 ///   when it was told to after 3 s, and as ended 5 s later, and the watch
 ///   napped 7 times: it ended the program at its eighth look, each look a
-///   second after the one before.
+///   second after the one before;
+/// - with no grace, that program is told as ended 0 s later, and the watch
+///   napped 3 times: it sent the signal at its third look, when 3 s had
+///   passed and not before or after, and ended the program at its fourth.
 #[test]
 fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_has_not() {
-    let limited = |(name, first): (&str, &str)| {
+    let limited = |(name, first, words): (&str, &str, &str)| {
         let scratch = Scratch::new(name).expect("the scratch folder is made");
         let (naps, ready) = (scratch.path("naps"), scratch.path("ready"));
         scratch
@@ -173,19 +176,21 @@ fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_has_not() {
             )
             .expect("the stand-in is written");
         let ran = scratch
-            .run("stop 3 5", &first_stop(), &scratch.with_machine(), &[])
+            .run(words, &first_stop(), &scratch.with_machine(), &[])
             .expect("the shim runs");
         let napped = fs::read_to_string(naps).map_or(0, |text| text.lines().count());
         (ran, napped)
     };
     let scenes = vec![
-        ("ended-at-the-limit", ""),
-        ("ended-after-the-grace", "trap '' ALRM\n"),
+        ("ended-at-the-limit", "", "stop 3 5"),
+        ("ended-after-the-grace", "trap '' ALRM\n", "stop 3 5"),
+        ("ended-with-no-grace", "trap '' ALRM\n", "stop 3 0"),
     ];
 
     let mut gave = beside(scenes, &limited).into_iter();
     let (at_the_limit, napped_to_the_limit) = gave.next().expect("the first scene ran");
     let (after_the_grace, napped_to_the_end) = gave.next().expect("the second scene ran");
+    let (with_no_grace, napped_with_no_grace) = gave.next().expect("the third scene ran");
 
     assert_eq!(at_the_limit.code, Some(0));
     assert_eq!(at_the_limit.out, told("it was ended after 3 s"));
@@ -199,6 +204,12 @@ fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_has_not() {
         told("it did not end when it was told to after 3 s, and was ended 5 s later")
     );
     assert_eq!(napped_to_the_end, 7);
+    assert_eq!(with_no_grace.code, Some(0));
+    assert_eq!(
+        with_no_grace.out,
+        told("it did not end when it was told to after 3 s, and was ended 0 s later")
+    );
+    assert_eq!(napped_with_no_grace, 3);
 }
 
 /// The limit is by the clock, and not by a count of naps.

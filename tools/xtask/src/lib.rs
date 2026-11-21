@@ -104,7 +104,12 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
             base,
             all,
         } => {
-            if let Err(refused) = context.measure(system, &base) {
+            let measured = if all {
+                context.measure_whole(system, &base)
+            } else {
+                context.measure(system, &base)
+            };
+            if let Err(refused) = measured {
                 return finish(&Outcome::failed(refused), Format::Text, out, err);
             }
             if all {

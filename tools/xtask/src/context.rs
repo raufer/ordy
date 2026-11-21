@@ -151,6 +151,19 @@ impl Context {
         Ok(())
     }
 
+    /// Reads the change against `base` and what each crate's source reads,
+    /// whatever the change holds: for `--all`, which judges everything, a
+    /// read that no change of the run touches among it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ToolFailure`] of `git` when the change cannot be read.
+    pub fn measure_whole(&mut self, system: &dyn System, base: &Base) -> Result<(), ToolFailure> {
+        self.change = changed::read(system, &self.root, base)?;
+        self.reads = crate::affected::reads::whole(self, system);
+        Ok(())
+    }
+
     /// Returns the change as the stages that judge it against its base read
     /// it: the one measured under `--all`, else the changed set.
     #[must_use]

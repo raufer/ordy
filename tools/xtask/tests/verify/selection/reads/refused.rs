@@ -133,6 +133,31 @@ fn a_read_that_no_form_follows_runs_its_crate_s_tests_and_is_the_stage_s_own_fin
     assert_eq!(own(&judged), of_the_bound_file());
 }
 
+/// Under `--all` the sources are read whatever the change holds, so that a
+/// read that no form follows is the stage's finding with nothing changed.
+///
+/// Scenario: the tree holds the file whose reads no form follows, and
+/// nothing is changed against `main`. `verify --fast --all` runs on one
+/// machine, and `verify --fast` on another that is the same.
+///
+/// Expected behavior:
+/// - under `--all` the sources are read, and the lints print the stage's
+///   ten findings for that file, the lines that a change prints;
+/// - without it nothing is read, and nothing is printed.
+#[test]
+fn under_all_the_sources_are_read_whatever_the_change_holds() {
+    let all = reading(BOUND, "README.md").in_git("", "");
+    let plain = reading(BOUND, "README.md").in_git("", "");
+
+    let judged = run("verify --fast --all --base main", &all);
+    let unjudged = run("verify --fast --base main", &plain);
+
+    assert!(all.ran(super::READING));
+    assert_eq!(own(&judged), of_the_bound_file());
+    assert!(!plain.ran(super::READING));
+    assert_eq!(unjudged.out, Vec::<String>::new());
+}
+
 /// A read through a link is a read of where the link leads, and one that
 /// leads out of the repository is followed nowhere.
 ///

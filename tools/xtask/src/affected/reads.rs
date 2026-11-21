@@ -25,7 +25,8 @@
 //!
 //! The sources are read with the change ([`Context::measure`]), for every
 //! change that holds a file and for one that cannot be read; with nothing
-//! changed, nothing is read. When the sources cannot be read, and in a
+//! changed, nothing is read, unless the run judges everything
+//! ([`Context::measure_whole`]). When the sources cannot be read, and in a
 //! context that was given its change by hand and so read none, which crate
 //! reads a file is unknown, and a change affects every crate: more than it
 //! needs, never less.
@@ -110,12 +111,20 @@ impl Reads {
 
 /// Reads, from every crate's source and from what the build reads for each
 /// crate, the files that it reads, unless the context's change is known to
-/// hold no file.
+/// hold no file: with nothing changed nothing is judged, and nothing is
+/// read.
 #[must_use]
 pub fn read(context: &Context, system: &dyn System) -> Reads {
     if matches!(&context.change, Change::Known { paths, .. } if paths.is_empty()) {
         return Reads::Known(Vec::new());
     }
+    whole(context, system)
+}
+
+/// Reads the same whatever the context's change holds: for a run that
+/// judges everything.
+#[must_use]
+pub fn whole(context: &Context, system: &dyn System) -> Reads {
     let texts = match sources(context, system) {
         Ok(texts) => texts,
         Err(why) => return Reads::Unknown(why),

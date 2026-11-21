@@ -10,13 +10,13 @@ exit 0
 
 === $ git rev-parse --verify --quiet before^{commit}
 exit 0
-d84fb4ac5bb75143fb9208fcc3028a00ed004937
+8c001f8248731bba4a5de506c94a8cfcaa85b052
 
-=== $ git merge-base d84fb4ac5bb75143fb9208fcc3028a00ed004937 HEAD
+=== $ git merge-base 8c001f8248731bba4a5de506c94a8cfcaa85b052 HEAD
 exit 0
-d84fb4ac5bb75143fb9208fcc3028a00ed004937
+8c001f8248731bba4a5de506c94a8cfcaa85b052
 
-=== $ git diff --name-status -z --no-renames --relative d84fb4ac5bb75143fb9208fcc3028a00ed004937
+=== $ git diff --name-status -z --no-renames --relative 8c001f8248731bba4a5de506c94a8cfcaa85b052
 exit 0
 A\0CHANGELOG.md\0D\0changes/describe-command.toml\0D\0changes/description-shape.toml\0D\0changes/output-line.toml\0D\0changes/registry-data.toml\0D\0changes/version-option.toml\0A\0releases/0.1.0.toml\0
 === $ git ls-files -z --others --exclude-standard
@@ -30,17 +30,17 @@ exit 0
 exit 0
 /r
 
-=== $ git rev-parse --verify --quiet d84fb4ac5bb7^{commit}
+=== $ git rev-parse --verify --quiet 8c001f824873^{commit}
 exit 0
-d84fb4ac5bb75143fb9208fcc3028a00ed004937
+8c001f8248731bba4a5de506c94a8cfcaa85b052
 
-=== $ git ls-tree -r -z --name-only d84fb4ac5bb7 -- changes/describe-command.toml changes/description-shape.toml changes/output-line.toml changes/registry-data.toml changes/version-option.toml releases/0.1.0.toml
+=== $ git ls-tree -r -z --name-only 8c001f824873 -- changes/describe-command.toml changes/description-shape.toml changes/output-line.toml changes/registry-data.toml changes/version-option.toml releases/0.1.0.toml
 exit 0
 changes/describe-command.toml\0changes/description-shape.toml\0changes/output-line.toml\0changes/registry-data.toml\0changes/version-option.toml\0
 === $ git -c core.ignoreCase=false ls-files -z --others --ignored --exclude-standard --directory
 exit 0
 
-=== $ git show d84fb4ac5bb7:./changes/describe-command.toml
+=== $ git show 8c001f824873:./changes/describe-command.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -48,7 +48,7 @@ breaks = false
 surfaces = ["importa describe"]
 text = "`importa describe` prints the command tree, or one leaf of it with its form, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
 
-=== $ git show d84fb4ac5bb7:./changes/description-shape.toml
+=== $ git show 8c001f824873:./changes/description-shape.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -56,7 +56,7 @@ breaks = false
 surfaces = ["description.v1"]
 text = "What `importa describe` returns is one object whose one key names what it describes: `tree` or `leaf`."
 
-=== $ git show d84fb4ac5bb7:./changes/output-line.toml
+=== $ git show 8c001f824873:./changes/output-line.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -64,7 +64,7 @@ breaks = false
 surfaces = ["output.v1"]
 text = "Every command prints one line of JSON, at version 1 of the format, which says whether the command ran and holds its result or its refusal, with the commands that may follow."
 
-=== $ git show d84fb4ac5bb7:./changes/registry-data.toml
+=== $ git show 8c001f824873:./changes/registry-data.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -72,7 +72,7 @@ breaks = false
 surfaces = ["registry.v1"]
 text = "The registry is published as data: the seven exit classes, the six codes with the exit class that each sets, and the reasons, each with its code and the keys of its details."
 
-=== $ git show d84fb4ac5bb7:./changes/version-option.toml
+=== $ git show 8c001f824873:./changes/version-option.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"

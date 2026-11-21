@@ -5,8 +5,8 @@
 use xtask::finding::Exit;
 
 use super::{TWO, measuring, sampled};
-use crate::fake::exits;
-use crate::semantic::far::{RULE, ran, report};
+use crate::fake::{Answer, Run, exits};
+use crate::semantic::far::{RULE, notes, ran, report};
 
 /// What every finding of a case that cannot be asked tells the reader.
 const MEND: &str =
@@ -156,4 +156,56 @@ fn a_case_whose_file_is_a_link_is_a_finding_and_the_link_is_never_read_through()
     );
     assert_eq!(far.scans(), 0);
     assert_eq!(run.exit, Exit::Findings);
+}
+
+/// The measurement's note states exit 3 only where the run gives it.
+///
+/// Scenario: the scan of the cases' file ends with perch's words for a
+/// refused connection. The members are two files of cases: the two
+/// stand-in cases alone; and the two beside a third, which names a rule
+/// that no file states, a finding of the measurement.
+///
+/// Expected behavior:
+/// - the first exits 3, and its note says that the measurement is not
+///   whole, and that the run ends with exit 3;
+/// - the second exits 1, and its note says that the measurement is not
+///   whole, and names no exit.
+#[test]
+fn the_measurement_s_note_states_exit_3_only_where_the_run_gives_it() {
+    let silent = || {
+        let said = "perch: nothing could be read: 4 failed; last error: fetch failed\n";
+        Answer::Exits(1, String::new(), said.to_owned())
+    };
+    let with_fault = format!("{TWO}\n{}", case("TEST-005.outcomes", "NO-SUCH-RULE"));
+    let unanswered = |run: &Run| -> Vec<String> {
+        let said = notes(run).into_iter();
+        said.filter(|note| note.starts_with("the far side did not answer"))
+            .map(str::to_owned)
+            .collect()
+    };
+    let said = "perch said of `crates/a/src/lib.rs`: perch: nothing could be read: 4 failed; last error: fetch failed";
+
+    let alone = ran(
+        "semantic --calibrate",
+        &measuring(RULE, TWO).scanning("The sample.", silent()),
+    );
+    let beside = ran(
+        "semantic --calibrate",
+        &measuring(RULE, &with_fault).scanning("The sample.", silent()),
+    );
+
+    assert_eq!(alone.exit, Exit::Unanswered);
+    assert_eq!(
+        unanswered(&alone),
+        [format!(
+            "the far side did not answer: the measurement is not whole, and the run ends with exit 3. {said}"
+        )]
+    );
+    assert_eq!(beside.exit, Exit::Findings);
+    assert_eq!(
+        unanswered(&beside),
+        [format!(
+            "the far side did not answer: the measurement is not whole. {said}"
+        )]
+    );
 }

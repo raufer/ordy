@@ -34,6 +34,9 @@
 //! `cargo xtask semantic` is no stage of `verify`: it asks a model, and its
 //! contract, which adds exit `3` for a far side that does not answer, is
 //! [`semantic`]'s.
+//!
+//! `cargo xtask release`, a maintainer's command, prepares a release:
+//! [`changelog::release`].
 
 pub mod affected;
 pub mod args;
@@ -129,6 +132,10 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
             format,
         } => semantic::command(asking, &base, format, &mut context, system, out, err),
         Command::Ci(ask) => match ci::lines(&ask, &context, system) {
+            Ok(printed) => print(&printed, out, err),
+            Err(outcome) => finish(&outcome, Format::Text, out, err),
+        },
+        Command::Release(ask) => match changelog::release::command::run(&ask, &context, system) {
             Ok(printed) => print(&printed, out, err),
             Err(outcome) => finish(&outcome, Format::Text, out, err),
         },

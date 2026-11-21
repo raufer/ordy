@@ -29,10 +29,13 @@ fn stated(line: &str) -> Option<(Vec<String>, Option<String>)> {
     }
 }
 
-/// Returns the answer of `tree` to `line`, or `None` when the line is not one that [`stated`] reads.
+/// The version of the program in the census: a stand-in, since the host gives the real one.
+const AT: &str = "1.2.3";
+
+/// Returns the answer of `tree` to `line`, for a program at [`AT`], or `None` when the line is not one that [`stated`] reads.
 fn run(tree: &Tree, line: &str) -> Option<Answered> {
     let (words, setting) = stated(line)?;
-    Some(answer(tree, &words, setting.as_deref()))
+    Some(answer(tree, &words, setting.as_deref(), AT))
 }
 
 /// Returns whether `instance` meets `schema`, a JSON Schema.
@@ -418,7 +421,7 @@ fn a_refusal_s_line_holds_at_most_4096_bytes_whatever_the_caller_gives() {
     ];
 
     for (words, setting) in hostile {
-        let answered = answer(&tree, &words, setting);
+        let answered = answer(&tree, &words, setting, AT);
         let text = answered.text();
 
         assert!(matches!(
@@ -456,7 +459,7 @@ fn a_word_that_holds_a_line_ending_is_carried_in_a_line_that_meets_the_schema() 
             (vec![describe()], Some(word.as_str())),
         ];
         for (words, setting) in lines {
-            let answered = answer(&tree, &words, setting);
+            let answered = answer(&tree, &words, setting, AT);
             let text = answered.text();
 
             assert!(matches!(

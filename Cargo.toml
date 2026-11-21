@@ -15,8 +15,11 @@ members = [
     "tools/xtask",
 ]
 
-# Every crate inherits these. `version` is the one version of the workspace:
-# every crate is released at it, together.
+# Every crate inherits these, but `version`, which is the product's: the
+# hosts inherit it, and every other crate states `0.0.N` itself, where N
+# rises at every release, and promises nothing. The tool states `0.0.0`.
+# `docs/versioning.md` states the policy, and `cargo xtask release` raises
+# each number.
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
@@ -25,10 +28,10 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/reveal-hub/importa"
 
 # The crates of the workspace that another one depends on, each by the word of
-# its folder: the package is `importa-<word>`.
+# its folder: the package is `importa-<word>`, at the `0.0.N` that it states.
 [workspace.dependencies]
-cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.1.0" }
-formats = { package = "importa-formats", path = "crates/formats", version = "0.1.0" }
+cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.0.1" }
+formats = { package = "importa-formats", path = "crates/formats", version = "0.0.1" }
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a

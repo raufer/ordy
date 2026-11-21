@@ -108,7 +108,7 @@ fn the_words_of_a_path_may_be_given_apart_and_a_long_name_is_carried_cut() {
 /// Scenario: `describe` runs on the program's tree with no argument.
 ///
 /// Expected behavior:
-/// - the result is the tree: its one leaf, `describe`, with its description, and the two options that every command takes, `--human` and `--help`;
+/// - the result is the tree: its one leaf, `describe`, with its description, and the three options that every command takes, `--human`, `--help` and `--version`;
 /// - the arguments are returned as they were given: none;
 /// - the one next action describes `describe`.
 #[test]
@@ -133,6 +133,10 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
                         {
                             "name": "--help",
                             "description": "Describe the command that the line names, and do not run it."
+                        },
+                        {
+                            "name": "--version",
+                            "description": "Give the program's version, and run no command."
                         }
                     ]
                 }

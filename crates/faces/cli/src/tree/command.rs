@@ -13,8 +13,11 @@ pub const HUMAN: &str = "--human";
 /// The option that asks for the description of the command that the line names.
 pub const HELP: &str = "--help";
 
+/// The option that asks for the program's version in place of any command.
+pub const VERSION: &str = "--version";
+
 /// The options that every command takes, each with what it asks for.
-pub const OPTIONS: [(&str, &str); 2] = [
+pub const OPTIONS: [(&str, &str); 3] = [
     (
         HUMAN,
         "Print the rendering for a person in place of the one line.",
@@ -23,6 +26,7 @@ pub const OPTIONS: [(&str, &str); 2] = [
         HELP,
         "Describe the command that the line names, and do not run it.",
     ),
+    (VERSION, "Give the program's version, and run no command."),
 ];
 
 /// What a leaf gives when it runs: its outcome, and the commands that may follow.

@@ -4,7 +4,18 @@
 use formats::{NextAction, PROGRAM, Refusal};
 
 use crate::line::echo;
-use crate::{Command, DESCRIBE, HELP, HUMAN, OPTIONS, Tree};
+use crate::{Command, DESCRIBE, HELP, HUMAN, OPTIONS, Tree, VERSION};
+
+/// What a line asks of the leaf that it names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Asks {
+    /// The leaf's run.
+    Run,
+    /// The leaf's description in place of its run: `--help`.
+    Help,
+    /// The program's version in place of any run: `--version`, which is read before `--help`.
+    Version,
+}
 
 /// A line that names a leaf and gives only options that every command takes.
 #[derive(Clone, Debug)]
@@ -17,8 +28,8 @@ pub(crate) struct Line<'t> {
     pub(crate) words: Vec<String>,
     /// Whether the line asks for the rendering for a person.
     pub(crate) human: bool,
-    /// Whether the line asks for the leaf's description in place of its run.
-    pub(crate) help: bool,
+    /// What the line asks of the leaf.
+    pub(crate) asks: Asks,
 }
 
 /// What reading a line gives: a call of a leaf, or the refusal of the line.
@@ -71,7 +82,13 @@ pub(crate) fn read<'t>(tree: &'t Tree, words: &[String]) -> Read<'t> {
     let (options, positional): (Vec<&String>, Vec<&String>) =
         given.into_iter().partition(|word| is_option(word));
     let human = options.iter().any(|option| *option == HUMAN);
-    let help = options.iter().any(|option| *option == HELP);
+    let asks = if options.iter().any(|option| *option == VERSION) {
+        Asks::Version
+    } else if options.iter().any(|option| *option == HELP) {
+        Asks::Help
+    } else {
+        Asks::Run
+    };
     let found = if positional.is_empty() {
         tree.command(DESCRIBE).map(|command| (command, 0))
     } else {
@@ -113,6 +130,6 @@ pub(crate) fn read<'t>(tree: &'t Tree, words: &[String]) -> Read<'t> {
         named: count > 0,
         words: positional.into_iter().skip(count).cloned().collect(),
         human,
-        help,
+        asks,
     })
 }

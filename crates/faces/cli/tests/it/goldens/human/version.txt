@@ -1,0 +1,10 @@
+format_version: 1
+ok: true
+command: importa
+args: none
+result:
+  version: 1.2.3
+next_actions:
+  -
+    command: importa describe
+    description: List every leaf of the tree, and the options that every command takes.

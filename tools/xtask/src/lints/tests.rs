@@ -26,6 +26,7 @@ fn the_table_holds_the_id_of_each_lint_that_the_tool_reports_in_order() {
     let known = "tools/xtask/src/known/AGENTS.md";
     let map = "tools/xtask/src/map/AGENTS.md";
     let rules = "tools/xtask/src/rules/AGENTS.md";
+    let source = "tools/xtask/src/stages/source/AGENTS.md";
     let tool = "tools/xtask/AGENTS.md";
     let rows: Vec<(&str, &str)> = TABLE.iter().map(|lint| (lint.id, lint.hub)).collect();
 
@@ -59,7 +60,9 @@ fn the_table_holds_the_id_of_each_lint_that_the_tool_reports_in_order() {
             ("STRUCT-001", rules),
             ("STRUCT-006", rules),
             ("STRUCT-009", rules),
+            ("TEST-005", source),
             ("TEST-016", known),
+            ("TEST-017", source),
             ("TEST-027", rules),
             ("TREE-001", rules),
             ("TREE-002", rules),
@@ -97,13 +100,13 @@ fn the_families_are_a_fixed_list_that_holds_the_family_of_each_id_of_the_table()
 ///
 /// Expected behavior:
 /// - `MAP-001` is held, and is of a family;
-/// - `MAP-999`, `GUIDE-999`, `TEST-017` and `CHANGE-999` are of a family, and are not held;
+/// - `MAP-999`, `GUIDE-999`, `TEST-999` and `CHANGE-999` are of a family, and are not held;
 /// - `LAW-001` and `UNSAFE-001` are of a family, and are not held;
 /// - `PEP-484`, `SHA-512`, `ECMA-404` and `ZZZ-001` are of no family, and neither is `map-001` nor `MAP`.
 #[test]
 fn an_id_resolves_in_the_table_and_a_word_is_an_id_by_the_fixed_list_of_families() {
     assert!(holds("MAP-001") && of_a_family("MAP-001"));
-    for id in ["MAP-999", "GUIDE-999", "TEST-017", "CHANGE-999"] {
+    for id in ["MAP-999", "GUIDE-999", "TEST-999", "CHANGE-999"] {
         assert!(of_a_family(id) && !holds(id), "{id}");
     }
     for id in ["LAW-001", "UNSAFE-001"] {

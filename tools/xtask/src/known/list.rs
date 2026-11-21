@@ -57,10 +57,34 @@ pub struct Producer {
     pub covers: Covers,
 }
 
-/// The stages of `verify` whose findings the list may hold: none. A stage
-/// enters this roster in the change that wraps it with
+/// The stages of `verify` whose findings the list may hold: the sizes
+/// alone, and of their lints the two that state a size, a file past its
+/// lines (`STRUCT-001`) and a folder past its files (`STRUCT-006`). A name,
+/// a folder that holds its `mod.rs` alone, a missing inheritance, a slow
+/// test, a tracked file that git ignores and a tracked path with a part
+/// that opens with `-` are mended and never listed. A stage enters this
+/// roster in the change that wraps it with
 /// [`crate::known::listed::listed`] in `crate::stages::standard`.
-pub const PRODUCERS: [Producer; 0] = [];
+pub const PRODUCERS: [Producer; 1] = [Producer {
+    stage: "sizes",
+    lints: &["STRUCT-001", "STRUCT-006"],
+    sized: &["STRUCT-001", "STRUCT-006"],
+    covers: Covers::Crates,
+}];
+
+/// The lints that a stage of `verify` produces and that the list may not
+/// hold, since what each finds is mended and never tolerated: the lint, and
+/// the stage that produces it.
+pub const MENDED: [(&str, &str); 8] = [
+    ("NAME-004", "sizes"),
+    ("STRUCT-009", "sizes"),
+    ("LINTS-001", "inheritance"),
+    ("TEST-027", "nextest"),
+    ("TEST-017", "source"),
+    ("TEST-005", "source"),
+    ("TREE-001", "tracked"),
+    ("TREE-002", "tracked"),
+];
 
 /// The lints the list may never hold, whatever stage produces them: what
 /// happened, and what to do instead.
@@ -235,7 +259,9 @@ pub fn read(text: &str, roster: &[Producer]) -> List {
     found
 }
 
-/// The finding for a table of a lint that no stage of `roster` produces.
+/// The finding for a table of a lint that the list may not hold with
+/// `roster`: one that a stage produces and whose findings are mended, or
+/// one that no stage that judges the list produces.
 fn unproduced(lint: &str, header: u32, roster: &[Producer]) -> Finding {
     let lints: Vec<&str> = roster
         .iter()
@@ -246,6 +272,15 @@ fn unproduced(lint: &str, header: u32, roster: &[Producer]) -> Finding {
     } else {
         format!("The list holds {} alone.", quoted(&lints))
     };
+    if let Some((_, stage)) = MENDED.iter().find(|(mended, _)| *mended == lint) {
+        return fault(
+            header,
+            &format!(
+                "The stage `{stage}` produces `{lint}`, and what it finds is mended and never tolerated, so the list may not hold it. {holds}"
+            ),
+            &format!("Remove the table, and mend what `{lint}` reports."),
+        );
+    }
     fault(
         header,
         &format!(

@@ -56,6 +56,7 @@ pub mod rules;
 pub mod semantic;
 pub mod stage;
 pub mod stages;
+pub mod syntax;
 pub mod system;
 pub mod upstream;
 

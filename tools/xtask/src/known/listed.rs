@@ -96,11 +96,15 @@ fn changes_the_list(context: &Context) -> bool {
 }
 
 /// The context of a stage's run when the change touches the list: every
-/// crate, as when the changed set is unknown. A run whose changed set is
-/// unknown already covers every crate, and keeps its own context.
+/// crate, as when the changed set is unknown, and the change against the
+/// base stays as it was measured, for a stage that judges it. A run whose
+/// changed set is unknown already covers every crate, and keeps its own
+/// context.
 fn widened(context: &Context) -> Option<Context> {
     changes_the_list(context).then(|| {
         let mut widened = context.clone();
+        // What a stage judges against its base stays the change as measured.
+        widened.measured = Some(context.against().clone());
         widened.change = Change::Unknown(format!("`{PATH}` changed."));
         widened
     })

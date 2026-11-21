@@ -33,6 +33,7 @@ use crate::stages::guides::skills::form;
 use crate::stages::guides::standing::{moved, prose, tiers};
 use crate::stages::guides::words::{names, owner};
 use crate::stages::guides::{allowance, beside, claims, shape};
+use crate::stages::source::{oracle, scenario};
 use crate::upstream::ledger;
 
 /// Where the table is, from the tool's folder, as a finding names it.
@@ -61,6 +62,9 @@ const MAP: &str = "tools/xtask/src/map/AGENTS.md";
 
 /// The hub of the sizes, the names, the inheritance and the tracked files.
 const RULES: &str = "tools/xtask/src/rules/AGENTS.md";
+
+/// The hub of the lints that read the syntax of the tree's own tests.
+const SOURCE: &str = "tools/xtask/src/stages/source/AGENTS.md";
 
 /// The tool's own hub.
 const TOOL: &str = "tools/xtask/AGENTS.md";
@@ -276,10 +280,22 @@ pub const TABLE: &[Lint] = &[
         "Make the folder one file of its name.",
     ),
     own(
+        scenario::LINT,
+        SOURCE,
+        "Every test's doc holds three parts, in this order: a first line, a paragraph that opens with `Scenario:`, and `Expected behavior:` with a list of what must come of it.",
+        "Write the doc's three parts, each from what the test's body shows.",
+    ),
+    own(
         weakened::LINT,
         KNOWN,
         "A test that a change removes, skips or loosens is named by a `Test-Change` trailer of the branch, with its reason.",
         "Keep the test as it was, or add the trailer that names it and says why.",
+    ),
+    own(
+        oracle::LINT,
+        SOURCE,
+        "Every test holds an oracle: an assertion, an expected failure, or a call to a helper whose name opens with `assert`.",
+        "Assert what the test's name says, or name the helper that holds its assertions `assert_…`.",
     ),
     own(
         time::LINT,

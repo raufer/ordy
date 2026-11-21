@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-use super::{Test, defused, read, reads};
+use super::{Test, read, reads};
+use crate::syntax::copy::defused;
 
 /// One match as ast-grep's stream prints it, cut to what the reader reads.
 fn found(file: &str, rule: &str, name: &str, line: u32, bytes: (u32, u32)) -> String {

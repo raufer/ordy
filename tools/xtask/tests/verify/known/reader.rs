@@ -8,6 +8,7 @@ use xtask::finding::Exit;
 
 use super::NONE;
 use crate::fake::{Answer, Fake, exits, heads, run, tool_lines};
+use crate::syntax::{read_at, test_at};
 
 /// Where the copy of a file's text at the base is kept on the fake machine.
 pub(super) fn base(path: &str) -> String {
@@ -19,21 +20,6 @@ pub(super) fn head(path: &str) -> String {
     format!("/r/target/xtask/known/head/{path}")
 }
 
-/// ast-grep's answer that it read a copy: the match of `rust-file`.
-pub(super) fn read_at(copy: &str) -> String {
-    format!(
-        r#"{{"file":"{copy}","range":{{"byteOffset":{{"end":900,"start":0}},"start":{{"line":0}}}},"ruleId":"rust-file"}}"#
-    )
-}
-
-/// ast-grep's match of a test named `name` in a copy, at the place `slot`.
-pub(super) fn test_at(copy: &str, name: &str, slot: u64) -> String {
-    let (start, end, line) = (slot * 100 + 10, slot * 100 + 90, slot * 10);
-    format!(
-        r#"{{"file":"{copy}","metaVariables":{{"single":{{"NAME":{{"text":"{name}"}}}}}},"range":{{"byteOffset":{{"end":{end},"start":{start}}},"start":{{"line":{line}}}}},"ruleId":"rust-test"}}"#
-    )
-}
-
 /// ast-grep's match of `mod <name>;` in a copy.
 pub(super) fn declared_at(copy: &str, name: &str) -> String {
     format!(
@@ -43,6 +29,9 @@ pub(super) fn declared_at(copy: &str, name: &str) -> String {
 
 /// What the stage asks git of the tool's own files at the base: the start
 /// of its command to list them, and of its command to show one.
+/// The start of each command line by which this stage, and no other,
+/// starts ast-grep.
+pub(super) const SCANS: &str = "ast-grep scan --config /r/target/xtask/known/";
 pub(super) const LISTS: &str = "git ls-tree -z --name-only 0123456789ab -- tools/";
 const SHOWS: &str = "git show 0123456789ab:./tools/";
 
@@ -93,10 +82,10 @@ const FINDING: &str = "tools/xtask/src/finding.rs";
 fn only_the_rust_files_the_change_touches_are_read_and_a_deleted_file_loses_its_tests() {
     let gone = "tools/xtask/src/gone.rs";
     let scan = [
-        read_at(&head(FINDING)),
-        read_at(&base(FINDING)),
-        read_at(&base(gone)),
-        test_at(&base(gone), "works", 1),
+        read_at(&head(FINDING), "rust"),
+        read_at(&base(FINDING), "rust"),
+        read_at(&base(gone), "rust"),
+        test_at(&base(gone), "rust-test", "works", 1),
     ];
     let fake = machine(
         "M\0README.md\0A\0tools/xtask/src/added.rs\0M\0tools/xtask/src/finding.rs\0D\0tools/xtask/src/gone.rs\0",
@@ -120,7 +109,7 @@ fn only_the_rust_files_the_change_touches_are_read_and_a_deleted_file_loses_its_
             "git show 0123456789ab:./tools/xtask/src/gone.rs",
         ]
     );
-    let scans = fake.lines("ast-grep scan");
+    let scans = fake.lines(SCANS);
     assert_eq!(scans.len(), 1);
     assert!(scans[0].starts_with(
         "ast-grep scan --config /r/target/xtask/known/sgconfig.yml --inline-rules id: rust-file"
@@ -145,12 +134,12 @@ fn only_the_rust_files_the_change_touches_are_read_and_a_deleted_file_loses_its_
 fn a_test_moved_to_another_file_is_a_removal_where_it_was() {
     let (a, b) = ("tools/xtask/src/a.rs", "tools/xtask/src/b.rs");
     let scan = [
-        read_at(&head(a)),
-        read_at(&head(b)),
-        read_at(&base(a)),
-        read_at(&base(b)),
-        test_at(&base(a), "works", 1),
-        test_at(&head(b), "works", 1),
+        read_at(&head(a), "rust"),
+        read_at(&head(b), "rust"),
+        read_at(&base(a), "rust"),
+        read_at(&base(b), "rust"),
+        test_at(&base(a), "rust-test", "works", 1),
+        test_at(&head(b), "rust-test", "works", 1),
     ];
     let fake = machine(
         "M\0tools/xtask/src/a.rs\0M\0tools/xtask/src/b.rs\0",
@@ -179,7 +168,7 @@ fn a_change_that_adds_files_alone_reads_no_test() {
     let run = run("verify --fast", &fake);
 
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::<String>::new()));
-    assert!(!fake.ran("git show") && !fake.ran("ast-grep scan"));
+    assert!(!fake.ran("git show") && !fake.ran(SCANS));
 }
 
 /// A file that ast-grep gives no answer for is its failure, and never "no
@@ -194,7 +183,10 @@ fn a_change_that_adds_files_alone_reads_no_test() {
 /// - one line names `ast-grep`, the file, the side and its size.
 #[test]
 fn a_file_that_ast_grep_gives_no_answer_for_is_its_failure_and_never_no_tests() {
-    let scan = [read_at(&base(FINDING)), test_at(&base(FINDING), "works", 1)];
+    let scan = [
+        read_at(&base(FINDING), "rust"),
+        test_at(&base(FINDING), "rust-test", "works", 1),
+    ];
     let fake = machine("M\0tools/xtask/src/finding.rs\0", &[FINDING], &scan);
 
     let run = run("verify --fast", &fake);
@@ -222,9 +214,9 @@ fn a_file_that_ast_grep_gives_no_answer_for_is_its_failure_and_never_no_tests() 
 #[test]
 fn matches_in_a_file_without_the_answer_that_it_was_read_are_no_answer() {
     let scan = [
-        read_at(&base(FINDING)),
-        test_at(&base(FINDING), "works", 1),
-        test_at(&head(FINDING), "works", 1),
+        read_at(&base(FINDING), "rust"),
+        test_at(&base(FINDING), "rust-test", "works", 1),
+        test_at(&head(FINDING), "rust-test", "works", 1),
     ];
     let fake = machine("M\0tools/xtask/src/finding.rs\0", &[FINDING], &scan);
 
@@ -251,7 +243,10 @@ fn matches_in_a_file_without_the_answer_that_it_was_read_are_no_answer() {
 #[test]
 fn a_file_of_white_space_alone_owes_no_answer() {
     for text in ["", " \n\t\n"] {
-        let scan = [read_at(&base(FINDING)), test_at(&base(FINDING), "works", 1)];
+        let scan = [
+            read_at(&base(FINDING), "rust"),
+            test_at(&base(FINDING), "rust-test", "works", 1),
+        ];
         let fake = machine("M\0tools/xtask/src/finding.rs\0", &[FINDING], &scan)
             .with_file("/r/tools/xtask/src/finding.rs", text);
 
@@ -275,8 +270,8 @@ fn a_file_of_white_space_alone_owes_no_answer() {
 #[test]
 fn an_answer_under_a_path_that_was_not_given_is_no_answer() {
     let scan = [
-        read_at(&base(FINDING)),
-        read_at("target/xtask/known/head/tools/xtask/src/finding.rs"),
+        read_at(&base(FINDING), "rust"),
+        read_at("target/xtask/known/head/tools/xtask/src/finding.rs", "rust"),
     ];
     let fake = machine("M\0tools/xtask/src/finding.rs\0", &[FINDING], &scan);
 
@@ -369,7 +364,7 @@ fn a_git_that_cannot_list_or_show_the_base_s_files_is_its_failure_and_never_no_t
                 "tool `git` failed: `git {name}` failed while the branch was read. It printed: fatal: Not a valid object name 0123456789ab. — fix: Run `git {name}` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`."
             )]
         );
-        assert!(!fake.ran("ast-grep scan"));
+        assert!(!fake.ran(SCANS));
     }
 }
 
@@ -421,7 +416,7 @@ fn a_copy_that_cannot_be_written_is_the_tool_s_failure() {
             "tool `xtask` failed: `/r/target/xtask/known/base/tools/xtask/src/finding.rs` cannot be written: Permission denied. — fix: Make `/r/target/xtask/known` writable, and run `cargo xtask verify` again."
         ]
     );
-    assert!(!fake.ran("ast-grep scan"));
+    assert!(!fake.ran(SCANS));
 }
 
 /// A changed file that cannot be read is the tool's failure.

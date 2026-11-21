@@ -160,8 +160,9 @@ fn chain(tree: &Tree, folder: &str) -> Vec<Finding> {
     found
 }
 
-/// `number` with a comma between each three digits.
-fn thousands(number: usize) -> String {
+/// Returns `number` with a comma between each three digits.
+#[must_use]
+pub fn thousands(number: usize) -> String {
     let digits = number.to_string();
     let mut out = String::new();
     for (at, digit) in digits.chars().enumerate() {

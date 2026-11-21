@@ -91,7 +91,8 @@ fn with_nothing_changed_no_stage_runs_and_each_says_why() {
 /// A change to the tool runs its stages on its crate, and every test of it.
 ///
 /// Scenario: in git, one source file of the tool is changed against `main`
-/// and another is deleted.
+/// and another is deleted; a commit of the branch answers for the tool's
+/// hub, which the deleted file would else owe.
 ///
 /// Expected behavior:
 /// - each stage that runs cargo is given `-p xtask`, and the licence stage
@@ -100,10 +101,18 @@ fn with_nothing_changed_no_stage_runs_and_each_says_why() {
 ///   of the crate runs, and a crate that holds no test is no failure.
 #[test]
 fn a_change_to_the_tool_runs_its_stages_on_its_crate_and_every_test_of_it() {
-    let fake = Fake::clean().in_git(
-        "M\0tools/xtask/src/stages/format.rs\0D\0tools/xtask/src/old/gone.rs\0",
-        "",
-    );
+    let fake = Fake::clean()
+        .in_git(
+            "M\0tools/xtask/src/stages/format.rs\0D\0tools/xtask/src/old/gone.rs\0",
+            "",
+        )
+        .answering(
+            "trailers:key=Guides-Ack",
+            exits(
+                0,
+                "Guides-Ack: tools/xtask/AGENTS.md, no rule of the hub names the file\n",
+            ),
+        );
 
     let run = run("verify", &fake);
 

@@ -1,32 +1,39 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `GUIDE-001`: every link, path, code name and lint id that a hub names
+//! `GUIDE-001`: every link, path, code name and lint id that a guide names
 //! resolves, none leads outside the repository, and every hub is reached
 //! from the root hub by links.
 //!
-//! A link is any that Markdown reads, an image's too, and a link definition
-//! that no link uses is judged like one ([`markdown`]). It is resolved from
-//! its hub's folder, as a renderer does, or from the top when it opens with
-//! `/`, without its anchor and its query; one with a scheme, or to an anchor
-//! of its own page, is not judged. A code span claims a path when it holds a `/` and its first
-//! part names a file or a folder at the top or beside the hub, or when it
-//! starts `./` or `../`; it is tried beside the hub, then from the top. A
-//! span that holds `#`, `...` or `…` is an example and claims none. A code
-//! span names code when it is a path of Rust names whose first is a crate of
-//! the workspace, by its library's name or by its word, such as `cli::answer`
-//! or `importa_formats::Output`: its last name resolves when the crate's
-//! sources define an item of that name, wherever it is exported from. A lint
-//! id resolves when the tool's table of lints holds it ([`lints`]), and a
-//! word of no family of the fixed list there is no lint id. A hub is reached
-//! by a link that renders, and never by a definition that no link uses.
+//! A guide is a hub, a skill's index or reference, a pattern or a rule card
+//! ([`roster`](crate::stages::guides::roster)), and each is read the same
+//! way. A link is any that Markdown reads, an image's too, and a link
+//! definition that no link uses is judged like one ([`markdown`]). It is
+//! resolved from its guide's folder, as a renderer does, or from the top
+//! when it opens with `/`, without its anchor and its query; one with a
+//! scheme, or to an anchor of its own page, is not judged. A code span
+//! claims a path when it holds a `/` and its first part names a file or a
+//! folder at the top or beside the guide, or when it starts `./` or `../`;
+//! it is tried beside the guide, then from the top. A span that holds `#`,
+//! `...`, `…`, `<` or `*` is an example and claims none, and nothing inside
+//! a code block is read, so that a guide may show a path that is not there.
+//! A code span names code when it is a path of Rust names whose first is a
+//! crate of the workspace, by its library's name or by its word, such as
+//! `cli::answer` or `importa_formats::Output`: its last name resolves when
+//! the crate's sources define an item of that name, wherever it is exported
+//! from. A lint id resolves when the tool's table of lints holds it
+//! ([`lints`]), and a word of no family of the fixed list there is no lint
+//! id. A hub is reached by a link that renders, and never by a definition
+//! that no link uses.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::context::Context;
 use crate::finding::Finding;
+use crate::lints;
 use crate::map::workspace::word;
+use crate::stages::guides::roster::{Guide, Kind};
 use crate::stages::guides::tree::{Tree, hub_folder, hub_path};
-use crate::stages::guides::{Scope, lints, markdown};
+use crate::stages::guides::{Scope, markdown};
 use crate::system::System;
 
 /// The lint's id.
@@ -51,61 +58,32 @@ enum Claim {
 
 /// Names what makes a claim, as its finding says it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Kind {
+enum Made {
     /// A link or an image.
     Link,
     /// A code span.
     Path,
 }
 
-/// Returns `GUIDE-001`'s findings over the hubs that `scope` judges.
+/// Returns `GUIDE-001`'s findings over the hubs that `scope` judges, and
+/// over each of `others`, the guides that are no hub.
 #[must_use]
 pub fn findings(
     tree: &Tree,
     scope: &Scope,
+    others: &[Guide],
     context: &Context,
     system: &dyn System,
 ) -> Vec<Finding> {
     let mut found = Vec::new();
     let mut sources = BTreeMap::new();
-    for (folder, text) in tree.hubs.iter().filter(|(folder, _)| scope.covers(folder)) {
-        let path = hub_path(folder);
-        let page = markdown::read(text);
-        let exists = |at: &String| tree.exists(context, system, at);
-        for (line, target) in page.links.iter().chain(&page.definitions) {
-            let claim = link(folder, target);
-            found.extend(unmet(&path, *line, Kind::Link, target, &claim, exists));
-        }
-        for (line, span) in &page.spans {
-            let claim = claimed(tree, folder, span);
-            found.extend(unmet(&path, *line, Kind::Path, span, &claim, exists));
-            let Some((home, item)) = code_name(context, span) else {
-                continue;
-            };
-            let text = sources
-                .entry(home.clone())
-                .or_insert_with(|| crate_text(tree, context, system, &home));
-            if !defines(text, item) {
-                found.push(Finding::new(
-                    ID,
-                    &path,
-                    *line,
-                    &format!("The code name `{span}` names nothing: no source of `{home}/src/` defines `{item}`"),
-                    "Name the item as the code spells it, or remove the line when the thing is gone",
-                ));
-            }
-        }
-        for (line, id) in &page.ids {
-            if lints::of_a_family(id) && !lints::holds(id) {
-                found.push(Finding::new(
-                    ID,
-                    &path,
-                    *line,
-                    &format!("`{id}` names no lint: the table of the lints that the tool holds, `{}/{}`, has no such id", context.home, lints::PATH),
-                    "Name the lint that holds the rule, or remove the id and keep the rule",
-                ));
-            }
-        }
+    let hubs = tree
+        .hubs
+        .iter()
+        .filter(|(folder, _)| scope.covers(folder))
+        .map(|(folder, text)| Guide::hub(&hub_path(folder), text));
+    for guide in hubs.chain(others.iter().cloned()) {
+        found.extend(named(tree, context, system, &guide, &mut sources));
     }
     found.extend(
         unreached(tree)
@@ -124,24 +102,98 @@ pub fn findings(
     found
 }
 
-/// The finding of a claim that does not hold, made at `line` of the hub at
-/// `path` by the link or the code span `written`; `exists` says whether a
-/// path from the top is a file or a folder of the tree.
+/// The findings of what one guide names: its links, its paths, its code
+/// names and its lint ids. `sources` holds the text of each crate read so
+/// far, by its folder.
+fn named(
+    tree: &Tree,
+    context: &Context,
+    system: &dyn System,
+    guide: &Guide,
+    sources: &mut BTreeMap<String, String>,
+) -> Vec<Finding> {
+    let mut found = Vec::new();
+    let (path, folder) = (guide.path.as_str(), guide.folder());
+    let noun = match guide.kind {
+        Kind::Hub => "a hub",
+        Kind::Index | Kind::Reference | Kind::Pattern | Kind::Card => "a guide",
+    };
+    let page = markdown::read_with(&guide.text, guide.options());
+    let exists = |at: &String| tree.exists(context, system, at);
+    for (line, target) in page.links.iter().chain(&page.definitions) {
+        let claim = link(folder, target);
+        found.extend(unmet(
+            path,
+            *line,
+            (Made::Link, noun),
+            target,
+            &claim,
+            exists,
+        ));
+    }
+    for (line, span) in &page.spans {
+        let claim = claimed(tree, folder, span);
+        found.extend(unmet(path, *line, (Made::Path, noun), span, &claim, exists));
+        let Some((home, item)) = code_name(context, span) else {
+            continue;
+        };
+        let text = sources
+            .entry(home.clone())
+            .or_insert_with(|| crate_text(tree, context, system, &home));
+        if !defines(text, item) {
+            found.push(Finding::new(
+                ID,
+                path,
+                *line,
+                &format!("The code name `{span}` names nothing: no source of `{home}/src/` defines `{item}`"),
+                "Name the item as the code spells it, or remove the line when the thing is gone",
+            ));
+        }
+    }
+    for (line, id) in &page.ids {
+        if lints::of_a_family(id) && !lints::holds(id) {
+            found.push(Finding::new(
+                ID,
+                path,
+                *line,
+                &format!("`{id}` names no lint: the table of the lints that the tool holds, `{}/{}`, has no such id", context.home, lints::PATH),
+                "Name the lint that holds the rule, or remove the id and keep the rule",
+            ));
+        }
+    }
+    found
+}
+
+/// Returns the path, from the top, that a link of a guide in `folder`
+/// leads to; `None` for a link that claims no path of the repository.
+#[must_use]
+pub fn led(folder: &str, target: &str) -> Option<String> {
+    match link(folder, target) {
+        Claim::Paths(paths) => paths.into_iter().next(),
+        Claim::Nothing | Claim::Outside => None,
+    }
+}
+
+/// The finding of a claim that does not hold, made at `line` of the guide at
+/// `path` by the link or the code span `written`; `made` says which, and
+/// what the guide is called; `exists` says whether a path from the top is a
+/// file or a folder of the tree.
 fn unmet(
     path: &str,
     line: u32,
-    kind: Kind,
+    made: (Made, &str),
     written: &str,
     claim: &Claim,
     exists: impl Fn(&String) -> bool,
 ) -> Option<Finding> {
+    let (kind, noun) = made;
     let (what, verb, fix) = match kind {
-        Kind::Link => (
+        Made::Link => (
             "link",
             "leads to",
             "Point the link at the present path of what it names, or remove the line when the thing is gone",
         ),
-        Kind::Path => (
+        Made::Path => (
             "path",
             "names",
             "Name the present path of what it means, or remove the line when the thing is gone",
@@ -154,7 +206,7 @@ fn unmet(
             path,
             line,
             &format!(
-                "The {what} `{written}` climbs above the repository's top, and a hub names nothing outside the repository"
+                "The {what} `{written}` climbs above the repository's top, and {noun} names nothing outside the repository"
             ),
             "Name a file or a folder of the repository, or remove the line",
         )),

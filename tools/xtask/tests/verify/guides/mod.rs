@@ -9,9 +9,17 @@
 //! `symlink.txt` names the file that is a symbolic link, and `control.txt`
 //! holds one source of the tool, cut to the line that its hub names. What
 //! the stage does around its judgments is in `stage.rs`, and what it reads
-//! of the tree in `tree.rs`.
+//! of the tree in `tree.rs`. The lints on every guide, a skill, a pattern and
+//! a rule card beside the hubs, have their cases in `every.rs`, whose
+//! stand-in holds those guides too; and the lint on a moved file, in
+//! `moved.rs`, has two, each a branch of a scratch repository with what git
+//! printed in it. That a file which git ignores answers no claim of a guide
+//! is in `held.rs`.
 
+mod every;
+mod held;
 mod markdown;
+mod moved;
 mod places;
 mod recorded;
 mod stage;

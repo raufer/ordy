@@ -3,7 +3,9 @@
 //! tool adds to it: the markers of the generated map, its lines, and the
 //! form of a lint id, read from a block's text as it renders.
 
-use super::{Block, block, body, ids_in, read, rewritten, stray_markers};
+use pulldown_cmark::Options;
+
+use super::{Block, block, body, ids_in, read, read_with, rewritten, stray_markers};
 
 const HUB: &str = "One line.\n\n## Rules\n\n- **A rule,** held by `MAP-001`. See [the map](map.toml).\n\n```sh\n## not a heading\n[no](link) and `no span` and MAP-002\n```\n\n## Map\n\n<!-- begin generated map -->\n- old\n<!-- end generated map -->\n";
 
@@ -176,6 +178,26 @@ fn a_lint_id_is_read_from_a_block_s_text_as_it_renders_however_its_source_is_spl
             (9, "TEST-016".to_owned()),
             (12, "MAP-002".to_owned()),
             (19, "PIN-001".to_owned()),
+        ]
+    );
+}
+
+/// A lint id in a block of front matter is read at its own line, and never at the block's first.
+///
+/// Scenario: a skill's index, read with its front matter as a block: the description, on the block's third line, names one id, a key on its fourth another, and the text below the block a third.
+///
+/// Expected behavior:
+/// - the three ids are read at lines 3, 4 and 7, each where it stands.
+#[test]
+fn a_lint_id_in_a_block_of_front_matter_is_read_at_its_own_line() {
+    let index = "---\nname: x\ndescription: \"Names MAP-999. Use when y.\"\nsee: GUIDE-998\n---\n\nHeld by MAP-001.\n";
+
+    assert_eq!(
+        read_with(index, Options::ENABLE_YAML_STYLE_METADATA_BLOCKS).ids,
+        [
+            (3, "MAP-999".to_owned()),
+            (4, "GUIDE-998".to_owned()),
+            (7, "MAP-001".to_owned()),
         ]
     );
 }

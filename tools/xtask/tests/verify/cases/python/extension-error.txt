@@ -23,6 +23,7 @@ M\0crates/hosts/pymodule/src/lib.rs\0
 === file python/src/importa/native.py
 === file python/src/importa/py.typed
 === file python/src/importa/version.py
+=== file python/tests/test_distribution.py
 === file python/tests/test_native.py
 === file python/tests/test_version.py
 === file python/uv.lock

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The licence texts that the Python package's wheel carries. A wheel takes
-//! its licence files from its own project's folder alone, so `python/`
-//! holds a copy of each of the three files at the repository's top, and
-//! each copy is held here to its original.
+//! The copies of the licence texts under `python/`. A wheel takes its
+//! licence files from its own project's folder alone, so `python/` holds a
+//! copy of each of the three files at the repository's top, and each copy
+//! is held here to its original. What the built wheel carries is held by a
+//! test of the Python member, on the wheel as installed.
 
-/// Each licence text that the Python package's wheel carries is the file at the top, byte for byte.
+/// Each copy of a licence text under `python/` is the file at the top, byte for byte.
 ///
 /// Scenario: the two licence texts and the notice at the repository's top,
 /// and the copy of each under `python/`, are read as the tree holds them.

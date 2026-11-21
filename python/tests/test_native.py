@@ -77,9 +77,8 @@ def test_the_stub_declares_exactly_the_names_that_the_extension_module_has() -> 
     names from the extension module that Python loaded.
 
     Expected behavior:
-    - the two sets are `version` alone, the same in both;
-    - so no name of the extension lacks its type, and no type names what
-      the extension lacks.
+    - the stub declares `version` alone;
+    - the extension module has `version` alone.
     """
     stub = resources.files("importa").joinpath("_native.pyi").read_text(encoding="utf-8")
     module = importlib.import_module("importa._native")

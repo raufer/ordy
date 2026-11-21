@@ -391,6 +391,10 @@ impl System for Fake {
         Ok(())
     }
 
+    fn remove_folder(&self, folder: &Path) -> Result<(), String> {
+        self.remove(folder)
+    }
+
     fn write(&self, path: &Path, text: &str) -> Result<(), String> {
         if self
             .unwritable

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""The tests of the installed distribution: what the wheel carries beside the package."""
+
+from importlib import metadata
+from pathlib import Path
+from typing import Final
+
+TOP: Final = Path(__file__).resolve().parents[2]
+"""The repository's top, two folders above this file's."""
+
+
+def test_the_wheel_carries_both_licence_texts_and_the_notice_of_the_repository() -> None:
+    """The wheel carries both licence texts and the notice, each as the repository holds it.
+
+    Scenario: the files of the distribution `importa-api` are read, as the
+    wheel that holds the package installed them, and the three files of the
+    same names at the repository's top.
+
+    Expected behavior:
+    - under its `licenses` folder the distribution holds `LICENSE-APACHE`,
+      `LICENSE-MIT` and `NOTICE`, and no other file;
+    - each equals the repository's file of that name, byte for byte.
+    """
+    files = metadata.files("importa-api") or []
+    carried = {file.name: file.read_binary() for file in files if file.parent.name == "licenses"}
+
+    assert sorted(carried) == ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]
+    for name, text in carried.items():
+        assert text == (TOP / name).read_bytes(), name

@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What the wheel is built from, what a change to it asks of the tests, and
-//! what the stage says of a wheel it built.
+//! What the wheel is built from, what a change to it asks of the tests,
+//! what the stage says of a wheel it built, and the command that a fix
+//! names for the folder it is installed into.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::{change, owned};
+use super::{change, context, owned};
 use crate::stages::python::selection::{Chosen, built_from, chosen};
-use crate::stages::python::wheel::{Built, package};
+use crate::stages::python::wheel::{Built, by_hand, package, site};
 
-/// The wheel may differ for a file of the extension module's crate and for a file of the workspace's build, and for no other.
+/// The wheel may differ for a file of the extension module's crate and for a file of the workspace's build, and for none of three paths that only look like one.
 ///
 /// Scenario: nine paths are asked: three of the extension module's crate,
 /// three that every crate's build reads, and three that only look alike: a
@@ -107,5 +108,32 @@ fn maturin_is_asked_at_its_pin_and_the_stage_says_which_wheel_it_built() {
     assert_eq!(
         built.said(),
         "It built `importa_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl` in 1.23 s, and ran the tests on it as installed."
+    );
+}
+
+/// A fix's command reads the package from the folder that the wheel is installed into, whatever the folder's name holds.
+///
+/// Scenario: the folder is asked for a target directory `/r/target`, and
+/// the command for that folder with a test's address; then the command for
+/// a folder whose name holds a space and a quote, with `-q`.
+///
+/// Expected behavior:
+/// - the folder is `/r/target/xtask/site/python`;
+/// - the first command sets `PYTHONPATH` to that folder, in quotes, before
+///   `uv run pytest` and the address;
+/// - in the second the folder is still one word of a shell: its quote is
+///   closed, escaped and opened again.
+#[test]
+fn a_fix_s_command_reads_the_package_from_the_folder_that_the_wheel_is_installed_into() {
+    let folder = site(&context());
+
+    assert_eq!(folder, PathBuf::from("/r/target/xtask/site/python"));
+    assert_eq!(
+        by_hand(&folder, "'tests/test_a.py::test_b'"),
+        "PYTHONPATH='/r/target/xtask/site/python' uv run pytest 'tests/test_a.py::test_b'"
+    );
+    assert_eq!(
+        by_hand(Path::new("/it's here/site"), "-q"),
+        "PYTHONPATH='/it'\\''s here/site' uv run pytest -q"
     );
 }

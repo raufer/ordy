@@ -125,18 +125,20 @@ impl Stage for Pytest {
             Err(failed) => return failed,
         };
         let mut outcome = Outcome::found(others(context, system, NAME));
-        outcome.absorb(read_back(system, &report, &output, &asked));
+        outcome.absorb(read_back(system, &report, &output, &asked, &built.site));
         if output.succeeded() {
             return outcome;
         }
         let mut findings = outcome.findings;
         if output.code == Some(NO_TESTS) {
-            findings.push(none_collected());
+            findings.push(none_collected(&built.site));
         }
         // With no report, uv or pytest stopped before any test ran: a tool's
         // failure, judged below.
         match Tool::new(NAME, "").cases(system, &report) {
-            Ok(cases) => findings.extend(cases.iter().map(|case| finding(case, &held))),
+            Ok(cases) => {
+                findings.extend(cases.iter().map(|case| finding(case, &held, &built.site)));
+            }
             Err(failure) => outcome.failures.push(failure),
         }
         let mut judged = judged(NAME, &invocation, &output, findings);
@@ -173,24 +175,35 @@ fn invocation(context: &Context, report: &Path, files: &[String]) -> Invocation 
 /// Returns what the stage finds beside the failed tests of a run: a test
 /// that the run left out by pytest's own count, a test file of `asked`
 /// with no case in the report, and a passing run that cannot be counted.
-fn read_back(system: &dyn System, report: &Path, output: &Output, asked: &[String]) -> Outcome {
+/// Each fix names pytest run by hand on `site`, the folder that the wheel
+/// was installed into.
+fn read_back(
+    system: &dyn System,
+    report: &Path,
+    output: &Output,
+    asked: &[String],
+    site: &Path,
+) -> Outcome {
     let unknown = |what: &str| {
         ToolFailure::new(
             NAME,
             &format!("`uv run pytest` {what}, so what the member's suite ran is unknown."),
             &format!(
-                "Run `uv run pytest -q` in `{MEMBER}`, and remove what keeps it from printing its last line of counts and from writing its report."
+                "Run `{}` in `{MEMBER}`, and remove what keeps it from printing its last line of counts and from writing its report.",
+                wheel::by_hand(site, "-q")
             ),
         )
     };
     let mut outcome = Outcome::default();
     let counted = counts(&output.stdout);
-    outcome.findings.extend(counted.and_then(left_out));
+    outcome
+        .findings
+        .extend(counted.and_then(|counted| left_out(counted, site)));
     if counted.is_none() && output.succeeded() {
         outcome.failures.push(unknown("printed no line of counts"));
     }
     match system.read(report) {
-        Ok(xml) => match held::unrun(asked, &xml) {
+        Ok(xml) => match held::unrun(asked, &xml, site) {
             Ok(unrun) => outcome.findings.extend(unrun),
             Err(why) => outcome.failures.push(ToolFailure::new(
                 NAME,
@@ -207,14 +220,16 @@ fn read_back(system: &dyn System, report: &Path, output: &Output, asked: &[Strin
     outcome
 }
 
-/// The finding for a run that collected no test.
-fn none_collected() -> Finding {
+/// The finding for a run that collected no test; its fix names pytest run
+/// by hand on `site`.
+fn none_collected(site: &Path) -> Finding {
     at_file(
         NAME,
         &format!("{MEMBER}/{PROJECT}"),
         "The member's suite collected no test.",
         &format!(
-            "Run `uv run pytest -q` in `{MEMBER}`, and restore the tests that it no longer collects."
+            "Run `{}` in `{MEMBER}`, and restore the tests that it no longer collects.",
+            wheel::by_hand(site, "-q")
         ),
     )
 }
@@ -267,9 +282,10 @@ pub fn counts(stdout: &str) -> Option<Counts> {
 }
 
 /// Returns the finding for a run that left a test out, at the member's
-/// `pyproject.toml`; `None` when every test it collected ran.
+/// `pyproject.toml`; `None` when every test it collected ran. Its fix names
+/// pytest run by hand on `site`.
 #[must_use]
-pub fn left_out(counted: Counts) -> Option<Finding> {
+pub fn left_out(counted: Counts, site: &Path) -> Option<Finding> {
     let left = counted.skipped + counted.deselected + counted.expected;
     (left > 0).then(|| {
         at_file(
@@ -284,7 +300,8 @@ pub fn left_out(counted: Counts) -> Option<Finding> {
                 counted.expected
             ),
             &format!(
-                "Run `uv run pytest -q -rsxX` in `{MEMBER}` to read which tests it leaves out, and let each run; a test that must go is removed"
+                "Run `{}` in `{MEMBER}` to read which tests it leaves out, and let each run; a test that must go is removed",
+                wheel::by_hand(site, "-q -rsxX")
             ),
         )
     })
@@ -295,9 +312,10 @@ pub fn left_out(counted: Counts) -> Option<Finding> {
 /// `pyproject.toml`. The file is the one of `held` that the case's class
 /// names: `tests.test_a` is `tests/test_a.py`, and a class inside it adds
 /// its own name. A file that pytest could not collect is a case with no
-/// class, named for the file.
+/// class, named for the file. The fix names pytest run by hand on `site`,
+/// the folder that the wheel was installed into.
 #[must_use]
-pub fn finding(case: &Failed, held: &[String]) -> Finding {
+pub fn finding(case: &Failed, held: &[String], site: &Path) -> Finding {
     let uncollected = case.class.is_empty();
     let named = if uncollected { &case.name } else { &case.class };
     let file = held
@@ -343,7 +361,8 @@ pub fn finding(case: &Failed, held: &[String]) -> Finding {
         raised.unwrap_or(1),
         &message,
         &format!(
-            "Run `uv run pytest '{target}'` in `{MEMBER}` to read its output, and correct the test or the code."
+            "Run `{}` in `{MEMBER}` to read its output, and correct the test or the code.",
+            wheel::by_hand(site, &format!("'{target}'"))
         ),
     )
 }

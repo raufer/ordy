@@ -4,13 +4,18 @@
 //! step that stops becomes. Three cases are recorded from real runs: an
 //! error in the extension module's crate, a version in that crate that the
 //! Python package refuses, and a project that maturin cannot build. Here
-//! too is maturin's pin.
+//! too is what an earlier run left, on a machine that holds files as a disk
+//! does.
 
 use std::path::Path;
 
+use xtask::context::Context;
 use xtask::finding::Exit;
+use xtask::stage::Stage;
+use xtask::stages::python::pytest::Pytest;
 
-use crate::fake::{Answer, Fake, MANIFEST, exits, heads, manifest, metadata, run, tool_lines};
+use crate::fake::{Answer, Fake, PYTEST_REPORT, exits, metadata, run, tool_lines};
+use crate::python::disk::Disk;
 use crate::python::{WHEEL, member, note, planted, replayed};
 
 /// What the tests' stage adds to its note when it built no wheel.
@@ -18,9 +23,9 @@ const NOT_BUILT: &str = "It ran no test: the wheel of the Python package was not
 
 /// The stage compiles the crate, builds the wheel, installs it, and runs the tests on it.
 ///
-/// Scenario: the machine holds the member and a wheel of an earlier build,
-/// and `PYO3_CONFIG_FILE` is set, as cargo sets it for this tool from the
-/// tree's configuration; in git, the member's one test file changed.
+/// Scenario: the machine holds the member, and `PYO3_CONFIG_FILE` is set,
+/// as cargo sets it for this tool from the tree's configuration; in git,
+/// the member's one test file changed.
 ///
 /// Expected behavior:
 /// - cargo compiles the extension module's crate at the root, maturin
@@ -31,7 +36,8 @@ const NOT_BUILT: &str = "It ran no test: the wheel of the Python package was not
 ///   exactly the one below;
 /// - cargo keeps `PYO3_CONFIG_FILE`, and maturin is started without it, so
 ///   that maturin writes the configuration of the wheel's build itself;
-/// - the wheel of the earlier build is removed before maturin builds;
+/// - the folder that the wheel is installed into is among what the stage
+///   asked the machine to remove;
 /// - pytest reads the package from the folder the wheel was installed into;
 /// - the stage's note says which wheel it built, how long that took, and
 ///   which tests it ran.
@@ -73,7 +79,7 @@ fn the_stage_compiles_the_crate_builds_the_wheel_installs_it_and_runs_the_tests_
         [Some("/r/crates/hosts/pymodule/pyo3-config.txt".to_owned())]
     );
     assert_eq!(fake.found("maturin build", "PYO3_CONFIG_FILE"), [None]);
-    assert!(fake.removed(WHEEL));
+    assert!(fake.removed("/r/target/xtask/site/python"));
     assert_eq!(
         fake.found("uv run --locked pytest", "PYTHONPATH"),
         [Some("/r/target/xtask/site/python".to_owned())]
@@ -82,6 +88,60 @@ fn the_stage_compiles_the_crate_builds_the_wheel_installs_it_and_runs_the_tests_
         note(&run.err, "pytest"),
         "note: `pytest` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It built `importa_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl` in 0.00 s, and ran the tests on it as installed. It ran `tests/test_one.py`: each is a test file that the change touches, or the mirror of a source file that it touches."
     );
+}
+
+/// What an earlier run left is gone before this run builds and before it installs.
+///
+/// Scenario: a machine that holds files as a disk does holds the member,
+/// the wheel of an earlier build, of version `0.0.9`, and, in the folder of
+/// an earlier install, the metadata of a distribution of another name with
+/// a notice in a folder inside it. maturin leaves this build's wheel when
+/// it runs, and pytest its report, and neither is there before. In git,
+/// the member's one test file changed, and the tests' stage runs.
+///
+/// Expected behavior:
+/// - the stage finds nothing and no tool fails;
+/// - the earlier wheel is removed before maturin is started;
+/// - the folder of the earlier install is removed after maturin and before
+///   uv installs, and the wheel that uv installs is this build's;
+/// - after the run the machine holds neither file of the earlier install.
+#[test]
+fn what_an_earlier_run_left_is_gone_before_this_run_builds_and_before_it_installs() {
+    const EARLIER: &str =
+        "/r/target/xtask/wheels/python/importa_api-0.0.9-cp311-abi3-manylinux_2_34_x86_64.whl";
+    const METADATA: &str = "/r/target/xtask/site/python/importa_renamed-0.1.0.dist-info/METADATA";
+    const NOTICE: &str =
+        "/r/target/xtask/site/python/importa_renamed-0.1.0.dist-info/licenses/NOTICE";
+    let fake = member()
+        .with_file(EARLIER, "")
+        .with_file(METADATA, "Name: importa-renamed\n")
+        .with_file(NOTICE, "")
+        .in_git("M\0python/tests/test_one.py\0", "");
+    let context = Context::load(&fake).expect("the fake answers cargo metadata");
+    let disk = Disk::new(fake)
+        .leaving("maturin build", WHEEL)
+        .leaving("uv run --locked pytest", PYTEST_REPORT.0);
+
+    let outcome = Pytest::default().run(&context, &disk);
+
+    assert_eq!((outcome.findings.len(), outcome.failures.len()), (0, 0));
+    let events = disk.events();
+    let place = |event: &str| events.iter().position(|one| one.starts_with(event));
+    let wheel_gone = place(&format!("removed {EARLIER}"));
+    let built = place("ran uvx --from maturin==1.16.0 maturin build");
+    let folder_gone = place("removed /r/target/xtask/site/python");
+    let installed = place(&format!(
+        "ran uv pip install --no-deps --no-index --reinstall --target /r/target/xtask/site/python {WHEEL}"
+    ));
+    assert!(
+        [wheel_gone, built, folder_gone, installed]
+            .iter()
+            .all(Option::is_some),
+        "{events:?}"
+    );
+    assert!(wheel_gone < built, "{events:?}");
+    assert!(built < folder_gone && folder_gone < installed, "{events:?}");
+    assert!(!disk.holds(METADATA) && !disk.holds(NOTICE));
 }
 
 /// A change to what the extension module is built from wakes the tests alone, and runs them all.
@@ -293,6 +353,7 @@ fn an_error_in_the_extension_module_s_crate_is_a_finding_at_its_line_and_no_fail
     let (found, notes) = replayed(&case);
 
     assert_eq!(found, ["[E0425] crates/hosts/pymodule/src/lib.rs:23"]);
+    assert_eq!(case.exit, 1);
     assert_eq!(case.failed, Vec::<String>::new());
     assert!(!case.fake.ran("maturin build") && !case.fake.ran("uv run --locked pytest"));
     assert!(note(&notes, "pytest").ends_with(NOT_BUILT), "{notes:?}");
@@ -307,9 +368,11 @@ fn an_error_in_the_extension_module_s_crate_is_a_finding_at_its_line_and_no_fail
 /// Expected behavior:
 /// - the stage wakes for the crate's file, builds the wheel and runs every
 ///   test;
-/// - the two test files, which both import the package, cannot be
-///   collected, since the package refuses an extension module of another
-///   version: one finding in each, at the line of its import;
+/// - the two test files that import the package cannot be collected,
+///   since the package refuses an extension module of another version: one
+///   finding in each, at the line of its import;
+/// - pytest then runs no test at all, so the third test file, which the
+///   run was asked for, is a finding too, at its first line;
 /// - the run exits 1.
 #[test]
 fn a_change_to_the_extension_module_s_crate_that_the_package_refuses_fails_the_tests() {
@@ -320,6 +383,7 @@ fn a_change_to_the_extension_module_s_crate_that_the_package_refuses_fails_the_t
     assert_eq!(
         found,
         [
+            "[pytest] python/tests/test_distribution.py:1",
             "[pytest] python/tests/test_native.py:11",
             "[pytest] python/tests/test_version.py:9",
         ]
@@ -359,49 +423,4 @@ fn a_project_that_maturin_cannot_build_is_a_failed_tool_never_a_pass() {
         case.failed
     );
     assert!(!case.fake.ran("uv run --locked pytest"));
-}
-
-/// `doctor` holds maturin to its pin.
-///
-/// Scenario: `doctor` runs on the clean machine, where maturin reports its
-/// pin; then on a machine whose manifest pins maturin at 1.15.0, on line
-/// 10, while the maturin that `uvx` runs reports 1.16.0.
-///
-/// Expected behavior:
-/// - on the clean machine `doctor` asks maturin its version through `uvx`,
-///   at the pin, and finds nothing;
-/// - on the other its one finding is exactly the line below: `PIN-001` at
-///   the pin's own line, with both versions and the two ways to mend it.
-#[test]
-fn doctor_holds_maturin_to_its_pin() {
-    let clean = Fake::clean();
-    let moved = Fake::clean()
-        .answering(
-            "cargo metadata",
-            exits(
-                0,
-                &metadata("0.13.6").replace(r#""maturin":"1.16.0""#, r#""maturin":"1.15.0""#),
-            ),
-        )
-        .with_file(
-            MANIFEST,
-            &manifest("0.13.6").replace("maturin = \"1.16.0\"", "maturin = \"1.15.0\""),
-        );
-
-    let held = run("doctor", &clean);
-    let found = run("doctor", &moved);
-
-    assert_eq!((held.exit, held.out), (Exit::Clean, Vec::new()));
-    assert_eq!(
-        clean.lines("maturin --version"),
-        ["uvx --from maturin==1.16.0 maturin --version"]
-    );
-    assert_eq!(found.exit, Exit::Findings);
-    assert_eq!(
-        found.out,
-        [
-            "[PIN-001] tools/xtask/Cargo.toml:10: `uvx --from maturin==1.15.0 maturin --version` reports 1.16.0, and the pin is 1.15.0. — fix: Run `uvx --from 'maturin==1.15.0' maturin --version` alone to read why it does not start. Or set the pin to 1.16.0 in the change that moves the tool to it."
-        ]
-    );
-    assert_eq!(heads(&found.out), ["[PIN-001] tools/xtask/Cargo.toml:10"]);
 }

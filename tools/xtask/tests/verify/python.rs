@@ -7,8 +7,10 @@
 //! files. A replay answers each command from the case, and must print what
 //! the real run printed and start each command as it was recorded.
 
+mod disk;
 mod hidden;
 mod licences;
+mod pin;
 mod pinned;
 mod wheel;
 
@@ -276,7 +278,7 @@ fn a_failing_test_is_a_finding_at_the_line_where_it_failed() {
     assert_eq!(
         case.printed,
         [
-            "[pytest] python/tests/test_version.py:85: The test `test_planted_fails` failed: assert (1, 2, 3) == (1, 2, 4). — fix: Run `uv run pytest 'tests/test_version.py::test_planted_fails'` in `python` to read its output, and correct the test or the code."
+            "[pytest] python/tests/test_version.py:85: The test `test_planted_fails` failed: assert (1, 2, 3) == (1, 2, 4). — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest 'tests/test_version.py::test_planted_fails'` in `python` to read its output, and correct the test or the code."
         ]
     );
 }
@@ -299,7 +301,7 @@ fn a_test_past_its_time_fails_and_is_a_finding_at_the_line_it_was_stopped() {
     assert_eq!(
         case.printed,
         [
-            "[pytest] python/tests/test_version.py:86: The test `test_planted_sleeps` failed: Failed: Timeout (>4.0s) from pytest-timeout. — fix: Run `uv run pytest 'tests/test_version.py::test_planted_sleeps'` in `python` to read its output, and correct the test or the code."
+            "[pytest] python/tests/test_version.py:86: The test `test_planted_sleeps` failed: Failed: Timeout (>4.0s) from pytest-timeout. — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest 'tests/test_version.py::test_planted_sleeps'` in `python` to read its output, and correct the test or the code."
         ]
     );
 }

@@ -158,6 +158,16 @@ pub trait System: Sync {
     /// Returns the system's reason when the file exists and stays.
     fn remove(&self, path: &Path) -> Result<(), String>;
 
+    /// Removes a folder with everything in it; one that does not exist is
+    /// already removed. A machine that does not say how removes none.
+    ///
+    /// # Errors
+    ///
+    /// Returns the system's reason when the folder, or a part of it, stays.
+    fn remove_folder(&self, _folder: &Path) -> Result<(), String> {
+        Err("this machine removes no folder".to_owned())
+    }
+
     /// Writes `text` to a file, making the folders above it first.
     ///
     /// # Errors
@@ -241,6 +251,14 @@ impl System for OsSystem {
 
     fn remove(&self, path: &Path) -> Result<(), String> {
         match std::fs::remove_file(path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    fn remove_folder(&self, folder: &Path) -> Result<(), String> {
+        match std::fs::remove_dir_all(folder) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
             Err(error) => Err(error.to_string()),

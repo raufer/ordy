@@ -14,8 +14,9 @@
 //! directory, where the two builds carry the same flags, each compiles
 //! `PyO3` again after the other. uv then installs the wheel into a folder of
 //! its own, with none of the distributions it requires, so that no package
-//! index is asked for the program's; a module that left the package leaves
-//! the folder.
+//! index is asked for the program's. The folder is removed first, with all
+//! that an earlier run installed, so that a module or a distribution that
+//! left the wheel is in no folder for a test to read.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -40,6 +41,11 @@ pub const PACKAGE: &str = "importa-pymodule";
 /// and not write its own.
 const CONFIG: &str = "PYO3_CONFIG_FILE";
 
+/// The folder under the tool's own, in the target directory, that the wheel
+/// is installed into: the one name that the install and each fix of the
+/// tests' stage build the folder from.
+const SITE: &str = "site";
+
 /// What the stage adds to its note when the wheel was not built.
 pub const NOT_BUILT: &str = "It ran no test: the wheel of the Python package was not built.";
 
@@ -47,6 +53,24 @@ pub const NOT_BUILT: &str = "It ran no test: the wheel of the Python package was
 #[must_use]
 pub fn package(version: &str) -> String {
     format!("maturin=={version}")
+}
+
+/// Returns the folder that the wheel is installed into, which Python reads
+/// the package from.
+#[must_use]
+pub fn site(context: &Context) -> PathBuf {
+    context.scratch(SITE).join(MEMBER)
+}
+
+/// Returns the command that runs pytest by hand on the wheel as the stage
+/// last installed it into `site`, with `arguments` after `pytest`. A fix of
+/// the tests' stage names it, so that the command finds the package where
+/// the tests found it. The folder is one word of a shell, whatever its name
+/// holds.
+#[must_use]
+pub fn by_hand(site: &Path, arguments: &str) -> String {
+    let folder = site.to_string_lossy().replace('\'', "'\\''");
+    format!("PYTHONPATH='{folder}' uv run pytest {arguments}")
 }
 
 /// Holds a wheel that was built and installed.
@@ -172,7 +196,8 @@ fn build(context: &Context, system: &dyn System) -> Result<PathBuf, Outcome> {
 }
 
 /// Installs the wheel into a folder of its own under the target directory,
-/// with none of the distributions that it requires, and returns the folder.
+/// emptied first, with none of the distributions that it requires, and
+/// returns the folder.
 fn install(context: &Context, system: &dyn System, wheel: &Path) -> Result<PathBuf, Outcome> {
     // The member's environment gives the interpreter that the wheel is
     // installed for, so it must be there first.
@@ -181,7 +206,20 @@ fn install(context: &Context, system: &dyn System, wheel: &Path) -> Result<PathB
     if !output.succeeded() {
         return Err(judged("uv", &ready, &output, Vec::new()));
     }
-    let site = context.scratch("site").join(MEMBER);
+    let folder = site(context);
+    // What an earlier run installed goes first: uv replaces a distribution
+    // of the same name alone, and one of another name would stay, with its
+    // metadata, for a test to read.
+    system.remove_folder(&folder).map_err(|why| {
+        Outcome::failed(ToolFailure::new(
+            "uv",
+            &format!(
+                "The folder of an earlier install, `{}`, cannot be removed: {why}",
+                folder.display()
+            ),
+            "Remove the folder by hand, and run `cargo xtask verify` again.",
+        ))
+    })?;
     let environment = context.scratch("venv").join(MEMBER);
     let invocation = Invocation::new(
         "uv",
@@ -192,7 +230,7 @@ fn install(context: &Context, system: &dyn System, wheel: &Path) -> Result<PathB
             "--no-index",
             "--reinstall",
             "--target",
-            &site.to_string_lossy(),
+            &folder.to_string_lossy(),
             &wheel.to_string_lossy(),
         ],
         &context.root.join(MEMBER),
@@ -202,5 +240,5 @@ fn install(context: &Context, system: &dyn System, wheel: &Path) -> Result<PathB
     if !output.succeeded() {
         return Err(judged("uv", &invocation, &output, Vec::new()));
     }
-    Ok(site)
+    Ok(folder)
 }

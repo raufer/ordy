@@ -4,6 +4,8 @@
 # package. Its version is the workspace's, which maturin reads from the
 # crate's manifest. To build it, at maturin's pin in `tools/xtask/Cargo.toml`:
 #     uvx --from maturin==<pin> maturin build --release
+# No stage of `cargo xtask verify` builds it yet: a test of the tool holds
+# maturin's pin inside the range below, and nothing else holds this file.
 [build-system]
 requires = ["maturin>=1.16,<2"]
 build-backend = "maturin"

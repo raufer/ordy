@@ -24,7 +24,7 @@ use crate::changed::Change;
 use crate::context::{Context, Package};
 
 /// The files outside every crate that every crate's build or tests read.
-pub const WORKSPACE_FILES: [&str; 18] = [
+pub const WORKSPACE_FILES: [&str; 20] = [
     "Cargo.toml",
     "Cargo.lock",
     ".cargo/config.toml",
@@ -47,6 +47,11 @@ pub const WORKSPACE_FILES: [&str; 18] = [
     "python/LICENSE-APACHE",
     "python/LICENSE-MIT",
     "python/NOTICE",
+    // The two projects that build the wheels: this tool's tests embed each,
+    // and hold maturin's pin inside the range that it gives its build
+    // system.
+    "pyproject.toml",
+    "python/pyproject.toml",
 ];
 
 /// The name of nextest's configuration in this tool's folder, which holds the
@@ -276,7 +281,7 @@ mod tests {
 
     /// A file of the workspace's build affects every crate.
     ///
-    /// Scenario: each of the eighteen files outside every crate that every
+    /// Scenario: each of the twenty files outside every crate that every
     /// crate's build or tests read, and the tool's configuration of nextest,
     /// which lies in the tool's folder, is changed beside one file of
     /// `graph`.
@@ -305,6 +310,8 @@ mod tests {
             "python/LICENSE-APACHE",
             "python/LICENSE-MIT",
             "python/NOTICE",
+            "pyproject.toml",
+            "python/pyproject.toml",
             "tools/xtask/nextest.toml",
         ] {
             let scope = scope(&context(&[

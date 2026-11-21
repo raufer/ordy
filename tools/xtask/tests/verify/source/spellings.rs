@@ -11,7 +11,7 @@ use xtask::stages::source::entry;
 use xtask::stages::source::scenario::Language;
 use xtask::stages::source::walk::Target;
 
-use super::forms::{CONDITIONED, DOC_TEST, HIDDEN, LOWERED, at, between, found, sample};
+use super::forms::{BARE, CONDITIONED, DOC_TEST, HIDDEN, LOWERED, at, between, found, sample};
 
 /// The stage's own findings over the sample, read as the file
 /// `crates/a/src/forms.rs` of a crate in `crates/a`, from the line `first`
@@ -69,6 +69,36 @@ fn a_cfg_attr_gives_what_stands_after_its_first_argument_whatever_that_is() {
             at("LINTS-002", 188, CONDITIONED),
             at("UNSAFE-001", 194, LOWERED),
             at("LINTS-002", 201, HIDDEN),
+        ]
+    );
+}
+
+/// A reason is a string with a letter or a digit left once its escapes
+/// are taken out, and the string ends where the parser ends it.
+///
+/// Scenario: ast-grep's matches over lines 347 to 358 of `forms.rs`, six
+/// `expect`s with what stands after `reason =`: a newline escape alone;
+/// three escapes, a tab, a dash by its number and a letter by its number;
+/// a reason that opens with an escaped quote and goes on in words; a raw
+/// reason that opens with a quote and holds words; under a `cfg_attr`, a
+/// newline escape alone; and an escaped backslash with a space.
+///
+/// Expected behavior:
+/// - `LINTS-002` at lines 347, 349 and 357, as an `expect` that names no
+///   reason: an escape is no word, whatever letter it is written with;
+/// - `LINTS-002` at line 355, as a `cfg_attr` that gives such an `expect`;
+/// - the two reasons that hold words are no finding, at lines 351 and 353:
+///   an escaped quote ends no string, and a raw string is read to its own
+///   end.
+#[test]
+fn a_reason_holds_a_word_once_its_escapes_are_taken_out_and_ends_where_its_string_ends() {
+    assert_eq!(
+        between(found("forms.rs", Language::Rust), 347, 358),
+        [
+            at("LINTS-002", 347, BARE),
+            at("LINTS-002", 349, BARE),
+            at("LINTS-002", 355, CONDITIONED),
+            at("LINTS-002", 357, BARE),
         ]
     );
 }

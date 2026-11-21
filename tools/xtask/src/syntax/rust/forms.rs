@@ -62,20 +62,22 @@ rule:
 
 /// Matches an attribute that silences a lint in another form than an
 /// `expect` with its reason, wherever it stands, inner or outer: an `allow`;
-/// an `expect` that names no reason (`reasoned`: a string with a letter or a
-/// digit in it, of any script, after `reason =`); and a `cfg_attr` one of
+/// an `expect` that names no reason (`reasoned`: after `reason =`, a string
+/// with a letter or a digit, of any script, in what is left of it once its
+/// escapes are taken out, the string being the one that the parser reads,
+/// plain or raw, to its own end); and a `cfg_attr` one of
 /// whose attributes is either, to any depth (`silences`, which reads the
 /// arguments of a `cfg_attr` after its first comma). The first argument of a
 /// `cfg_attr` is its condition, whatever it is written as: it is never read
 /// as an attribute, and is not weighed.
-pub const SILENCED: &str = r#"id: rust-silenced
+pub const SILENCED: &str = r"id: rust-silenced
 language: Rust
 utils:
   reasoned:
     kind: token_tree
     has:
       any: [{ kind: string_literal }, { kind: raw_string_literal }]
-      regex: '^r?#*"[^"]*[\p{Alphabetic}\p{N}]'
+      has: { kind: string_content, regex: '[\p{Alphabetic}\p{N}]' }
       follows:
         regex: ^=$
         follows: { kind: identifier, regex: ^(r#)?reason$ }
@@ -111,7 +113,7 @@ rule:
     - all:
         - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
         - has: { field: arguments, matches: silences }
-"#;
+";
 
 /// Matches what keeps code from Clippy: a `cfg` or a `cfg_attr` whose
 /// condition names `clippy`, at any depth, and a call of `cfg!` that names

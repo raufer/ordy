@@ -19,7 +19,8 @@ pub(super) const WORD: &str =
 pub(super) const LOWERED: &str = "The attribute lowers `unsafe_code`, the compiler's lint by which the workspace refuses `unsafe`.";
 pub(super) const DOC_TEST: &str = "A doc test spells `unsafe` here: rustdoc compiles and runs this block, and the workspace's denial of `unsafe_code` does not reach it.";
 const ALLOWED: &str = "The `allow` silences its lints, and does not fail once nothing fires.";
-const BARE: &str = "The `expect` names no reason: a reason is a string with a word in it.";
+pub(super) const BARE: &str =
+    "The `expect` names no reason: a reason is a string with a word in it.";
 pub(super) const CONDITIONED: &str =
     "The `cfg_attr` gives an `allow`, or an `expect` that names no reason.";
 pub(super) const HIDDEN: &str = "The condition names `clippy`, so Clippy is never shown what stands under it: a suppression by another road.";

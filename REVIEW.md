@@ -40,7 +40,7 @@ These judge the change as a whole. Read first what it is for: its commit message
 3. **A lint or a test weakened.** A test is removed, skipped or loosened, or a lint is dropped, lowered or given a wider threshold, and neither a commit message nor the pull request says why for that exact change.
 4. **Code written twice.** The change adds a function, a type or a constant whose name or shape the tree already holds. Search before you report it, and give the path of the one that exists.
 5. **A name with no home.** The change adds a public name (a crate, a type, a command, a word of a message) for a concept that the `## Language` of the hub owning it neither lists under Owns nor gains in this change; or it uses a word that hub lists under Never says or Synonyms to avoid. Cite the hub's line. A hub with no `## Language` raises no finding.
-6. **A behaviour and its page apart.** The change alters what a page of `docs/spec/` states (what a command prints, a field, an exit status, a bound), and that page is not in the change; or it alters a statement of a page, and neither the code nor a test changes with it. Cite the statement by its number. A change of wording that leaves what is stated as it was is no finding.
+6. **A behaviour and its page apart.** The change alters what a page of `docs/` states, a page of `docs/spec/` or the versioning page `docs/versioning.md` (what a command prints, a field, an exit status, a bound, what a version promises), and that page is not in the change; or it alters a statement of a page of `docs/spec/`, or a statement of the versioning page that a test holds, and neither the code nor a test changes with it. Cite the statement by its number, or by its section where its page numbers none. A change of wording that leaves what is stated as it was is no finding. A statement of the versioning page that its section "What holds this page" says no test holds is the maintainer's to change.
 7. **An expected value moved with the code.** The change alters the value that a test expects together with the code that the test holds, and neither a page of `docs/spec/` nor a rule of a hub, in the change or before it, says why the value is now the other one. Give the test and the two values. No lint sees this: `TEST-016` counts a test's assertions, not what they expect.
 
 ## The record a review leaves
@@ -55,7 +55,7 @@ Two such lines:
 
 ```text
 - first · high · cap 7 · 412 lines · head 1a2b3c4d5e · 3.2 min · 4 findings: fixed 3, declined 1, deferred 0
-- follow-up · medium · cap 3 · 38 lines · head 6f7a8b9c0d · 1.4 min · 1 finding: fixed 1, declined 0, deferred 0
+- follow-up · medium · cap 5 · 38 lines · head 6f7a8b9c0d · 1.4 min · 1 finding: fixed 1, declined 0, deferred 0
 ```
 
 `first` is the first review of a pull request, and `follow-up` one that comes after a fix. The depth is how far the review went: `high` by default, `xhigh` for a change to `tools/xtask/` or `.github/workflows/`, `medium` for a change to documents alone. The cap is the most findings the review was asked to report; the head, the first ten characters of the commit it read; the minutes, how long it ran. One finding is written `1 finding`. A declined or a deferred finding gives its reason on a line beneath.

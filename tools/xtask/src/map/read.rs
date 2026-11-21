@@ -47,14 +47,20 @@ pub fn read(text: &str) -> Result<Table, Vec<Finding>> {
     }
 }
 
-/// The start of each section of the map, named `<section>.<name>`, and of
-/// each top-level list, named as it is.
+/// The start of each section of the map, named `<section>.<name>`, of the
+/// `says` that a section states, named `<section>.<name>.says`, and of each
+/// top-level list, named as it is.
 fn lines(document: &DeTable<'_>) -> Lines {
     let mut lines = Vec::new();
     for (section, value) in document {
         if let DeValue::Table(entries) = value.get_ref() {
-            for name in entries.keys() {
+            for (name, held) in entries {
                 let named = format!("{}.{}", section.get_ref(), name.get_ref());
+                if let DeValue::Table(keys) = held.get_ref()
+                    && let Some((says, _)) = keys.iter().find(|(key, _)| &**key.get_ref() == "says")
+                {
+                    lines.push((format!("{named}.says"), says.span().start));
+                }
                 lines.push((named, name.span().start));
             }
         } else {

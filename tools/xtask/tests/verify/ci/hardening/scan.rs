@@ -355,8 +355,9 @@ fn the_canary_and_the_change_reach_the_scanner_in_one_form_with_each_file_whole(
     assert_eq!(scan.matches(&read("said")).count(), 1);
 }
 
-/// The canary is a token in a file that git calls binary, and a key whose
-/// opening line stands ten lines above the body that its commit adds.
+/// The canary is a token in a file that git calls binary, a key whose
+/// opening line stands ten lines above the body that its commit adds, and
+/// a run of token lines across byte 125,000 of its stream.
 ///
 /// Scenario: the lines of the canary's script that make its repository, and
 /// the lines that judge what the scanner found.
@@ -365,24 +366,28 @@ fn the_canary_and_the_change_reach_the_scanner_in_one_form_with_each_file_whole(
 /// - they are exactly the lines below. A first commit holds the key's
 ///   opening line, ten lines, a placeholder and the closing line, in a
 ///   repository whose attributes call the token's file binary; the commit
-///   that is scanned puts a body where the placeholder stood, and adds the
-///   token: so a stream that prints three lines around a change, or prints
-///   no file that git calls binary, misses one of the two;
+///   that is scanned puts a body where the placeholder stood, adds the
+///   token, and adds a file of 1,819 rows and then 200 lines that each
+///   hold the token: so a stream that prints three lines around a change,
+///   or prints no file that git calls binary, or reaches the scanner with
+///   a line across the end of one of its pieces, misses one of the three;
 /// - the key's two marks and the token are each put together from pieces,
 ///   so that neither stands whole in the script: the configuration's
 ///   pattern names the words of a mark, and is no mark;
 /// - the step is red unless the scanner ended 7 and its report names three
-///   rules, and no other: the scanner's own for the token and for the key,
-///   and the configuration's for the key's opening line.
+///   rules, and no other, the scanner's own for the token and for the key
+///   and the configuration's for the key's opening line, with the token 201
+///   times: once for the file that git calls binary, and once for each
+///   line of the run.
 #[test]
-fn the_canary_is_a_token_in_a_binary_file_and_a_key_far_below_its_opening_line() {
+fn the_canary_is_a_token_in_a_binary_file_a_key_far_below_its_opening_line_and_a_run_of_tokens() {
     let canary = script(CANARY);
     let made = canary
         .split_once("cd \"$RUNNER_TEMP/scan/canary\"\n")
         .and_then(|(_, after)| after.split_once("git log "))
         .map_or("", |(made, _)| made);
     let judged = canary
-        .split_once("rules=$(")
+        .split_once("found=$(")
         .map_or("", |(_, judged)| judged);
 
     assert_eq!(
@@ -395,15 +400,19 @@ git add .gitattributes key.txt
 git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message base
 { echo "$opening"; seq 1 10; printf 'a made-up body %064d\n' 0; echo "$closing"; } > key.txt
 printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > token.txt
-git add key.txt token.txt
+seq -f 'row %04.0f of the canary, which holds nothing that a scanner finds' 1 1819 > rows.txt
+for _ in $(seq 1 200); do
+  printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9'
+done >> rows.txt
+git add key.txt rows.txt token.txt
 git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message canary
 "#
     );
     assert_eq!(
         judged,
-        r#"jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/canary.json" || true)
-if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key private-key-opening-line" ]; then
-  echo "::error title=scan::the scanner ended $ended on the canary and reported '$rules'; finding it is 7 with three rules, github-pat for the token in a file that git calls binary, private-key for the key whose opening line stands ten lines above its body, and private-key-opening-line for that line: a clean scan would say nothing"
+        r#"jq -r '([.[].RuleID] | unique | join(" ")) + ", the token " + ([.[] | select(.RuleID == "github-pat")] | length | tostring) + " times"' "$RUNNER_TEMP/scan/canary.json" || true)
+if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-opening-line, the token 201 times" ]; then
+  echo "::error title=scan::the scanner ended $ended on the canary and reported '$found'; finding it is 7 with three rules, github-pat for the token, private-key for the key whose opening line stands ten lines above its body, and private-key-opening-line for that line, and the token 201 times, once in a file that git calls binary and once on each of the 200 lines that lie across byte 125,000 of the stream: a clean scan would say nothing"
   exit 1
 fi
 "#

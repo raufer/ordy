@@ -5,8 +5,9 @@
 //! run of white space that holds two line ends; handed the stream with an
 //! empty line after each of its lines, it ends each piece at a line's end.
 //! Each of these cases also keeps what the scanner reported of the stream
-//! handed plain, after the case's end. And the lines of a report are held
-//! to the stream's at the stream's ends.
+//! handed plain, after the case's end. One of them is the canary's own
+//! stream. And the lines of a report are held to the stream's at the
+//! stream's ends.
 
 use serde_json::Value;
 use xtask::finding::Exit;
@@ -185,6 +186,74 @@ fn a_key_across_the_end_of_a_piece_is_found_by_the_rule_of_its_opening_line() {
         run.out,
         [added(opens, "data/rows.txt:1561", "247584246ca2")]
     );
+}
+
+/// Of the canary's run of token lines, the plain stream loses the one that
+/// holds byte 125,000, and the stream as the job hands it loses none.
+///
+/// Scenario: the recorded run of the canary's own stream, made by the
+/// canary's step with a fixed date: under 1,819 rows, 200 lines that each
+/// hold the token, each of 42 bytes with its mark and its line end when it
+/// was scanned, and the token once more in a file that git calls binary.
+/// The scanner at its pin was handed that stream plain, and as the step
+/// hands it. In the recorded copy the words of the key's marks are
+/// replaced by words of their own length, so that the run opens at the
+/// byte at which it opened when the stream was scanned.
+///
+/// Expected behavior:
+/// - the run opens at byte 120,608 of the stream, as its line 1,851, so
+///   that byte 125,000 falls in the 105th line of the run, line 1,955;
+/// - handed plain, the scanner reported the token 200 times: on every line
+///   of the run but line 1,955, and in the binary file;
+/// - handed as the step hands it, the scanner reported the token 201
+///   times, on every line of the run, by the lines of what it was handed;
+/// - the tool exits with 202 findings: the key's body, the binary file's
+///   line, and each of the 200 lines of the run, lines 1,820 to 2,019 of
+///   the rows.
+#[test]
+fn of_the_canary_s_run_of_token_lines_the_plain_stream_loses_one_and_the_handed_stream_none() {
+    let text = include_str!("../../cases/scanned/canary.txt");
+    let (stream, report) = case(text);
+    let (run, _) = assert_placed(text);
+    let opens = stream.find("+<the made-up token>").unwrap_or_default();
+    let first = stream
+        .get(..opens)
+        .map_or(0, |before| before.matches('\n').count() + 1);
+    let cut = first + (125_000 - opens) / 42;
+    let tokens = |matches: Option<Vec<(String, u64, u64)>>, halved: bool| -> Vec<usize> {
+        matches
+            .unwrap_or_default()
+            .iter()
+            .filter(|(rule, _, _)| rule == "github-pat")
+            .filter_map(|(_, start, _)| usize::try_from(*start).ok())
+            .map(|line| if halved { line.div_ceil(2) } else { line })
+            .collect()
+    };
+    let run_of = |lines: &[usize]| -> Vec<usize> {
+        lines
+            .iter()
+            .copied()
+            .filter(|line| (first..first + 200).contains(line))
+            .collect()
+    };
+    let (plainly, handed) = (tokens(plain(text), false), tokens(matches(report), true));
+
+    assert_eq!((opens, first, cut), (120_608, 1_851, 1_955));
+    assert_eq!(plainly.len(), 200);
+    assert_eq!(
+        run_of(&plainly),
+        (first..first + 200)
+            .filter(|line| *line != cut)
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(handed.len(), 201);
+    assert_eq!(run_of(&handed), (first..first + 200).collect::<Vec<_>>());
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.out.len(), 202);
+    for line in 1_820..=2_019 {
+        let finding = added("github-pat", &format!("rows.txt:{line}"), "f150e32f9470");
+        assert!(run.out.contains(&finding), "{line}");
+    }
 }
 
 /// A line of the scanner's report is the stream's line at the stream's

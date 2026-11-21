@@ -209,7 +209,11 @@ git add .gitattributes key.txt
 git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message base
 { echo "$opening"; seq 1 10; printf 'a made-up body %064d\n' 0; echo "$closing"; } > key.txt
 printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > token.txt
-git add key.txt token.txt
+seq -f 'row %04.0f of the canary, which holds nothing that a scanner finds' 1 1819 > rows.txt
+for _ in $(seq 1 200); do
+  printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9'
+done >> rows.txt
+git add key.txt rows.txt token.txt
 git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message canary
 git log -p --text -m --unified=2147483647 --end-of-options HEAD~1..HEAD > "$RUNNER_TEMP/scan/canary.stream"
 LC_ALL=C sed G "$RUNNER_TEMP/scan/canary.stream" > "$RUNNER_TEMP/scan/canary.handed"
@@ -230,9 +234,9 @@ if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/canary.said"; then
   echo "::error title=scan::the scanner did not say that it read the $size bytes that it was handed of the canary's stream: a stream that is cut short is not scanned"
   exit 1
 fi
-rules=$(jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/canary.json" || true)
-if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key private-key-opening-line" ]; then
-  echo "::error title=scan::the scanner ended $ended on the canary and reported '$rules'; finding it is 7 with three rules, github-pat for the token in a file that git calls binary, private-key for the key whose opening line stands ten lines above its body, and private-key-opening-line for that line: a clean scan would say nothing"
+found=$(jq -r '([.[].RuleID] | unique | join(" ")) + ", the token " + ([.[] | select(.RuleID == "github-pat")] | length | tostring) + " times"' "$RUNNER_TEMP/scan/canary.json" || true)
+if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-opening-line, the token 201 times" ]; then
+  echo "::error title=scan::the scanner ended $ended on the canary and reported '$found'; finding it is 7 with three rules, github-pat for the token, private-key for the key whose opening line stands ten lines above its body, and private-key-opening-line for that line, and the token 201 times, once in a file that git calls binary and once on each of the 200 lines that lie across byte 125,000 of the stream: a clean scan would say nothing"
   exit 1
 fi
 "#;
@@ -327,9 +331,9 @@ if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/brought/canary.said"; th
   echo "::error title=scan::the scanner that the change brings did not say that it read the $size bytes that it was handed of the canary's stream: on main, every run would be red at its canary"
   exit 1
 fi
-rules=$(jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/brought/canary.json" || true)
-if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key private-key-opening-line" ]; then
-  echo "::error title=scan::the scanner that the change brings ended $ended on the canary and reported '$rules'; finding it is 7 with three rules, github-pat, private-key and private-key-opening-line: on main, every run would be red at its canary"
+found=$(jq -r '([.[].RuleID] | unique | join(" ")) + ", the token " + ([.[] | select(.RuleID == "github-pat")] | length | tostring) + " times"' "$RUNNER_TEMP/scan/brought/canary.json" || true)
+if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-opening-line, the token 201 times" ]; then
+  echo "::error title=scan::the scanner that the change brings ended $ended on the canary and reported '$found'; finding it is 7 with three rules, github-pat, private-key and private-key-opening-line, and the token 201 times: on main, every run would be red at its canary"
   exit 1
 fi
 "#;

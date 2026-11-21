@@ -52,9 +52,9 @@ if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/brought/canary.said"; th
   echo "::error title=scan::the scanner that the change brings did not say that it read the $size bytes that it was handed of the canary's stream: on main, every run would be red at its canary"
   exit 1
 fi
-rules=$(jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/brought/canary.json" || true)
-if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key private-key-opening-line" ]; then
-  echo "::error title=scan::the scanner that the change brings ended $ended on the canary and reported '$rules'; finding it is 7 with three rules, github-pat, private-key and private-key-opening-line: on main, every run would be red at its canary"
+found=$(jq -r '([.[].RuleID] | unique | join(" ")) + ", the token " + ([.[] | select(.RuleID == "github-pat")] | length | tostring) + " times"' "$RUNNER_TEMP/scan/brought/canary.json" || true)
+if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-opening-line, the token 201 times" ]; then
+  echo "::error title=scan::the scanner that the change brings ended $ended on the canary and reported '$found'; finding it is 7 with three rules, github-pat, private-key and private-key-opening-line, and the token 201 times: on main, every run would be red at its canary"
   exit 1
 fi
 "#;
@@ -76,7 +76,8 @@ fi
 ///   archive, held to the row's SHA-256, to a folder of its own, and holds
 ///   the program to the canary's stream as the canary's step handed it:
 ///   red unless the program says that it read every byte that it was
-///   handed, ends 7 and reports the three rules;
+///   handed, ends 7 and reports the three rules, with the token 201
+///   times;
 /// - the function that reads a row is the first step's, line for line;
 /// - the command that starts the scanner that the change brings is the
 ///   canary's, word for word, but for the program's folder and the names of

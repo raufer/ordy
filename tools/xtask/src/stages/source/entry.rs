@@ -9,28 +9,36 @@
 //! from elsewhere. Two things of Rust bring code from a file by its name: a
 //! `path` attribute, which says which file a `mod` is read from
 //! ([`crate::syntax::rust::PATHED`]), and the macro `include!`, by whatever
-//! path it is named ([`crate::syntax::rust::INCLUDE`]). Each is held to a
-//! file that the walk reads: it is named by one plain string literal, and
-//! the name leads to a file that ends in `.rs`, inside the folder of the
-//! crate that holds the file which names it, and outside cargo's own
-//! target directory at that crate's root. A finding is anything else: a
-//! file of another ending, a file outside the crate or under its target
-//! directory, a raw string, an `include!` whose argument a macro builds,
-//! as generated code is included, and a `path` that names a folder for the
-//! `mod`s inside a `mod` with a body.
+//! path it is named, where it stands as a call and among the tokens that
+//! another macro is given or defines ([`crate::syntax::rust::INCLUDE`]).
+//! Each is held to a file that the walk reads: it is named by one plain
+//! string literal, and the name leads to a file that ends in `.rs`, inside
+//! the folder of the crate that holds the file which names it, and outside
+//! cargo's own target directory at that crate's root. A finding is anything
+//! else: a file of another ending, a file outside the crate or under its
+//! target directory, a raw string, an `include!` whose argument a macro
+//! builds, as generated code is included, and a `path` that names a folder
+//! for the `mod`s inside a `mod` with a body.
 //!
 //! No crate has an exception today. A crate that must include generated
 //! code is given its exception in the change that brings it.
 //!
 //! `include_str!` and `include_bytes!` bring data, and are not judged.
 //!
+//! **What the build reads.** Cargo builds a target, or a build script, from
+//! the file that the manifest names, wherever it lies. One whose source
+//! lies outside its crate's folder is code that enters the crate from a
+//! file that the walk does not read, and is a finding at the manifest
+//! ([`built`]).
+//!
 //! **The names that are followed.** The stage knows `include!` and the
-//! attribute `test` by their names, and follows no other name for either.
-//! So a `use` that gives the standard `include` or `test` another name
+//! attribute `test` by their names, and the reader of what a crate reads
+//! knows its macros by theirs ([`crate::syntax::rust::FOLLOWED`]); neither
+//! follows another name. So a `use` that gives one of them another name
 //! ([`crate::syntax::rust::RENAMED`]) is a finding where it stands: under
-//! that name a call would bring code that no lint reads, and a test would
-//! be judged by no lint of tests. A `use` of a path of the crate's own is
-//! none.
+//! that name a call would bring code that no lint reads, a test would be
+//! judged by no lint of tests, and a file that a crate reads would be no
+//! file of the crate. A `use` of a path of the crate's own is none.
 //!
 //! **A doc test brings in no code.** rustdoc compiles a doc test as a
 //! crate of its own, and what it reads from another file no lint reads. So
@@ -42,15 +50,19 @@
 //! comment or a string of the example that spells one is a finding too.
 //!
 //! **What a reader of syntax does not see,** and this judgment therefore
-//! does not hold: a `mod` line or an `include!` that a macro writes; and a
-//! name given to `core` or `std` themselves, by `extern crate` or by `use`,
-//! under which a second `use` renames one of the two.
+//! does not hold: a `mod` line or an `include!` that the expansion of a
+//! macro writes; and a name given to `core` or `std` themselves, by
+//! `extern crate` or by `use`, under which a second `use` renames one of
+//! the two.
 
+use crate::affected::reads::outside;
+use crate::context::Context;
 use crate::finding::Finding;
 use crate::stages::source::doctest::{self, Brought};
 use crate::stages::source::walk::{self, Target};
 use crate::syntax::copy::slice;
 use crate::syntax::found::Match;
+use crate::system::System;
 
 /// What a finding of this judgment is reported as: the stage's own name.
 const STAGE: &str = "source";
@@ -76,7 +88,12 @@ pub fn findings(
         .filter_map(|found| {
             let text = slice(source, found.start, found.end);
             let (what, named) = if found.is("include") {
-                ("`include!`", included(text))
+                // What the macro is given, as the rule gives it: among the
+                // tokens of another macro the match is the name alone.
+                let given = found
+                    .value
+                    .map_or("", |(start, end)| slice(source, start, end));
+                ("`include!`", included(given))
             } else if found.is("pathed") {
                 ("`path` attribute", pathed(text))
             } else if found.is("renamed") {
@@ -125,31 +142,83 @@ fn in_a_doc_test(path: &str, line: u32, what: Brought) -> Finding {
     Finding::new(STAGE, path, line, message, "Write the code in the example.")
 }
 
-/// The finding for a `use` that gives `include` or `test` another name:
-/// `clause` is its part `<path> as <name>`.
+/// The finding for a `use` that gives another name to `include`, to `test`
+/// or to a macro that the reader of what a crate reads follows by its own
+/// name: `clause` is its part `<path> as <name>`.
 fn renamed(path: &str, line: u32, clause: &str) -> Finding {
     let given: String = clause
         .split_whitespace()
         .take_while(|word| *word != "as")
         .collect();
-    let (message, fix) = if given.ends_with("include") {
-        (
-            "The `use` gives the macro `include` another name, and the stage follows the macro by its own name alone: a call by the other name would bring code into the crate that no lint reads.",
-            "Call `include!` by its own name, and remove the `as`.",
-        )
-    } else {
-        (
-            "The `use` gives the attribute `test` another name, and the stage follows the attribute by its own name alone: a test under the other name would be judged by no lint of tests.",
-            "Write `#[test]` by its own name, and remove the `as`.",
-        )
+    let named = given.rsplit("::").next().unwrap_or(&given);
+    let named = named.strip_prefix("r#").unwrap_or(named);
+    let (message, fix) = match named {
+        "include" => (
+            "The `use` gives the macro `include` another name, and the stage follows the macro by its own name alone: a call by the other name would bring code into the crate that no lint reads.".to_owned(),
+            "Call `include!` by its own name, and remove the `as`.".to_owned(),
+        ),
+        "test" => (
+            "The `use` gives the attribute `test` another name, and the stage follows the attribute by its own name alone: a test under the other name would be judged by no lint of tests.".to_owned(),
+            "Write `#[test]` by its own name, and remove the `as`.".to_owned(),
+        ),
+        read => (
+            format!(
+                "The `use` gives the macro `{read}` another name, and the reader of what a crate reads follows the macro by its own name alone: under the other name a file that the crate reads would be taken for no file of the crate, and a change to it would run no test of the crate."
+            ),
+            format!("Call `{read}!` by its own name, and remove the `as`."),
+        ),
     };
-    Finding::new(STAGE, path, line, message, fix)
+    Finding::new(STAGE, path, line, &message, &fix)
 }
 
-/// The file that the call `call` of `include!` names, when its argument is
-/// one plain string literal, with or without a comma after it.
-fn included(call: &str) -> Option<&str> {
-    let (_, given) = call.split_once('!')?;
+/// Returns a finding for each target and each build script of the crates
+/// in the folders `crates`, each from the root, whose source lies outside
+/// its crate's folder: at the manifest, at the line that names the source
+/// when one does, else at its first line.
+#[must_use]
+pub fn built(context: &Context, system: &dyn System, crates: &[String]) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for package in &context.packages {
+        let own = package.manifest.trim_end_matches("Cargo.toml");
+        if !crates
+            .iter()
+            .any(|folder| folder == own.trim_end_matches('/'))
+        {
+            continue;
+        }
+        let manifest = system.read(&context.root.join(&package.manifest));
+        for built in outside(package) {
+            let file = built.source.rsplit('/').next().unwrap_or(&built.source);
+            let line = manifest.as_deref().ok().and_then(|text| {
+                text.lines().position(|line| {
+                    let key = line.trim_start();
+                    (key.starts_with("path") || key.starts_with("build")) && line.contains(file)
+                })
+            });
+            let what = if built.kind == "custom-build" {
+                "build script".to_owned()
+            } else {
+                format!("target `{}`", built.name)
+            };
+            findings.push(Finding::new(
+                STAGE,
+                &package.manifest,
+                line.and_then(|at| u32::try_from(at + 1).ok()).unwrap_or(1),
+                &format!(
+                    "The {what} brings code into the crate from `{}`, and the stage reads no such file: code enters a crate only from a file that ends in `.rs` inside the crate's folder and outside cargo's own target directory.",
+                    built.source
+                ),
+                "Put the source in a file that ends in `.rs` inside the crate's folder, and name that file in the manifest.",
+            ));
+        }
+    }
+    findings
+}
+
+/// The file that a call of `include!` names, when what it is given,
+/// `given` with its brackets, is one plain string literal, with or without
+/// a comma after it.
+fn included(given: &str) -> Option<&str> {
     let given = given.trim();
     let inner = [('(', ')'), ('[', ']'), ('{', '}')]
         .iter()

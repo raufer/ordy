@@ -14,7 +14,7 @@
 
 use std::io::Write;
 
-use xtask::changed::{self, Base, Change};
+use xtask::changed::{Base, Change};
 use xtask::context::Context;
 use xtask::finding::{Exit, Finding, Outcome, relative};
 use xtask::known::Known;
@@ -144,7 +144,7 @@ pub(crate) fn verify(
     err: &mut dyn Write,
 ) -> Option<Exit> {
     let mut context = Context::load(system).ok()?;
-    context.change = changed::read(system, &context.root, &Base::Default).ok()?;
+    context.measure(system, &Base::Default).ok()?;
     if asked == Asked::All {
         // As `verify --all` does: the changed set is unknown to the stages
         // that choose by it, and kept for those that judge it against its base.

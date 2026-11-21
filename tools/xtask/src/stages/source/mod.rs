@@ -32,16 +32,19 @@
 //! **Its own findings, `[source]`,** so that no code goes unread in
 //! silence: a folder that lies deeper than the stage reads; code that the
 //! compiler reads from a file the stage does not, into a crate or into a
-//! doc test; and a `use` that gives
-//! `include` or the attribute `test` another name, under which the stage
-//! would follow neither ([`entry`]). Each lint says beside its judgment
-//! what it reads and what a reader of syntax does not see.
+//! doc test, the source of a target and of a build script among it; a
+//! `use` that gives the attribute `test`, or a macro that a reader follows,
+//! another name, under which neither would be followed ([`entry`]); and a
+//! file that a crate reads by a path that the reader of what a crate reads
+//! cannot follow ([`followed`]). Each lint says beside its judgment what
+//! it reads and what a reader of syntax does not see.
 //!
 //! No finding of this folder may be listed in `known.toml`: each is mended.
 
 pub mod doctest;
 pub mod entry;
 pub mod fence;
+pub mod followed;
 pub mod oracle;
 pub mod scenario;
 pub mod suppression;
@@ -116,9 +119,12 @@ impl Stage for Source {
     }
 
     fn run(&self, context: &Context, system: &dyn System) -> Outcome {
-        let walked = walk::walk(context, system, &listing::crates(context));
-        let mut outcome =
-            Outcome::found(walked.deeper.iter().map(|folder| deeper(folder)).collect());
+        let judged = listing::crates(context);
+        let walked = walk::walk(context, system, &judged);
+        let mut found: Vec<Finding> = walked.deeper.iter().map(|folder| deeper(folder)).collect();
+        found.extend(followed::findings(context));
+        found.extend(entry::built(context, system, &judged));
+        let mut outcome = Outcome::found(found);
         let mut paths = walked.files;
         if context.change.touches(&format!("{MEMBER}/")) {
             match member(context, system) {

@@ -11,7 +11,7 @@ use xtask::stages::source::entry;
 use xtask::stages::source::scenario::Language;
 use xtask::stages::source::walk::Target;
 
-use super::forms::{CONDITIONED, DOC_TEST, HIDDEN, LOWERED, at, between, found, sample};
+use super::forms::{BARE, CONDITIONED, DOC_TEST, HIDDEN, LOWERED, at, between, found, sample};
 
 /// The stage's own findings over the sample, read as the file
 /// `crates/a/src/forms.rs` of a crate in `crates/a`, from the line `first`
@@ -73,6 +73,36 @@ fn a_cfg_attr_gives_what_stands_after_its_first_argument_whatever_that_is() {
     );
 }
 
+/// A reason is a string with a letter or a digit left once its escapes
+/// are taken out, and the string ends where the parser ends it.
+///
+/// Scenario: ast-grep's matches over lines 347 to 358 of `forms.rs`, six
+/// `expect`s with what stands after `reason =`: a newline escape alone;
+/// three escapes, a tab, a dash by its number and a letter by its number;
+/// a reason that opens with an escaped quote and goes on in words; a raw
+/// reason that opens with a quote and holds words; under a `cfg_attr`, a
+/// newline escape alone; and an escaped backslash with a space.
+///
+/// Expected behavior:
+/// - `LINTS-002` at lines 347, 349 and 357, as an `expect` that names no
+///   reason: an escape is no word, whatever letter it is written with;
+/// - `LINTS-002` at line 355, as a `cfg_attr` that gives such an `expect`;
+/// - the two reasons that hold words are no finding, at lines 351 and 353:
+///   an escaped quote ends no string, and a raw string is read to its own
+///   end.
+#[test]
+fn a_reason_holds_a_word_once_its_escapes_are_taken_out_and_ends_where_its_string_ends() {
+    assert_eq!(
+        between(found("forms.rs", Language::Rust), 347, 358),
+        [
+            at("LINTS-002", 347, BARE),
+            at("LINTS-002", 349, BARE),
+            at("LINTS-002", 355, CONDITIONED),
+            at("LINTS-002", 357, BARE),
+        ]
+    );
+}
+
 /// `include!` is judged by whatever path it is named, and a `use` that
 /// gives the standard `include` or `test` another name is the stage's own
 /// finding.
@@ -107,6 +137,89 @@ fn an_include_by_any_path_is_judged_and_a_use_that_renames_it_or_test_is_a_findi
                 208,
                 "The `use` gives the attribute `test` another name, and the stage follows the attribute by its own name alone: a test under the other name would be judged by no lint of tests.".to_owned()
             ),
+        ]
+    );
+}
+
+/// An `include!` among the tokens that another macro is given or defines
+/// is judged as one that stands as a call, and `include_str!` there is
+/// not.
+///
+/// Scenario: ast-grep's matches over lines 329 to 345 of `forms.rs`, read
+/// as the file `crates/a/src/forms.rs`. Among the arguments of `vec!`
+/// stand an `include!` of a file that ends in `.inc`, one of
+/// `forms_part.rs`, one by a path whose argument a macro builds, and one
+/// under its raw name; among those of `assert_eq!`, an `include!` of a
+/// file that ends in `.txt`; among those of `assert!`, an `include_str!`.
+/// The body of a `macro_rules!` holds an `include!` of a file that ends in
+/// `.inc`, and a call whose name the rule leaves to a fragment.
+///
+/// Expected behavior:
+/// - five `[source]` findings, exactly the lines below: at lines 330 and
+///   331 the files of another ending, at line 334 the argument that is no
+///   one plain string literal, at line 335 the call under its raw name,
+///   and at line 340 the call in the macro's body;
+/// - the `include!` of a file that ends in `.rs` inside the crate, the
+///   `include_str!`, and the call whose name is a fragment, which a reader
+///   of syntax does not see, are no finding.
+#[test]
+fn an_include_among_the_tokens_of_another_macro_is_judged_and_include_str_there_is_not() {
+    assert_eq!(
+        entered(Target::Source, 329, 345),
+        [
+            (330, brought("`include!`", "tokens.inc")),
+            (331, brought("`include!`", "tokens.txt")),
+            (
+                334,
+                "The `include!` brings code into the crate from what is no one plain string literal, and the stage reads no such file: code enters a crate only from a file that ends in `.rs` inside the crate's folder and outside cargo's own target directory.".to_owned()
+            ),
+            (335, brought("`include!`", "raw.inc")),
+            (340, brought("`include!`", "written.inc")),
+        ]
+    );
+}
+
+/// A `use` that gives another name to a macro that the reader of what a
+/// crate reads follows is the stage's own finding, and a comment between a
+/// macro's `!` and its bracket hides no call of `include!`.
+///
+/// Scenario: ast-grep's matches over lines 360 to 369 of `forms.rs`, read
+/// as the file `crates/a/src/forms.rs`: `use core::include_str as text;`;
+/// one `use` of `std` that renames `concat`, `option_env` and `env` in its
+/// braces; `use core::include_bytes as bytes;`; a `use` of the crate's own
+/// `env` under another name; a `use` of `std` that renames `include_str`
+/// by a path inside its braces; and `include!` of a file that ends in
+/// `.inc` with a comment between its `!` and its bracket, among the
+/// arguments of `vec!` and as a call, and with a comment between its name
+/// and its `!` among the arguments of `vec!`.
+///
+/// Expected behavior:
+/// - six `[source]` findings for the renamed macros, exactly the lines
+///   below, each naming its macro: one at line 360, three at line 361 in
+///   the order of the braces, one at line 362 and one at line 364;
+/// - the `use` of the crate's own path is no finding;
+/// - three `[source]` findings at lines 366, 367 and 368, for the file of
+///   another ending that each `include!` brings in.
+#[test]
+fn a_use_that_renames_a_followed_macro_is_a_finding_and_a_comment_hides_no_include() {
+    let renames = |name: &str| {
+        format!(
+            "The `use` gives the macro `{name}` another name, and the reader of what a crate reads follows the macro by its own name alone: under the other name a file that the crate reads would be taken for no file of the crate, and a change to it would run no test of the crate."
+        )
+    };
+
+    assert_eq!(
+        entered(Target::Source, 360, 369),
+        [
+            (360, renames("include_str")),
+            (361, renames("concat")),
+            (361, renames("option_env")),
+            (361, renames("env")),
+            (362, renames("include_bytes")),
+            (364, renames("include_str")),
+            (366, brought("`include!`", "commented.inc")),
+            (367, brought("`include!`", "commented.inc")),
+            (368, brought("`include!`", "early.inc")),
         ]
     );
 }

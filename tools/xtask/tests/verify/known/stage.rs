@@ -4,7 +4,7 @@
 //! of `HEAD`; a tool that fails; which files are read, and what git and
 //! ast-grep are asked for them.
 
-use xtask::changed::{self, Base};
+use xtask::changed::Base;
 use xtask::context::Context;
 use xtask::finding::{Exit, Finding, Outcome, ToolFailure};
 use xtask::known::list::{Covers, Producer, read};
@@ -44,8 +44,9 @@ fn an_entry_outside_the_crates_that_its_stage_covered_is_not_judged_stale() {
     let stale = |tracked: &str| {
         let fake = Fake::clean().in_git(tracked, "");
         let mut context = Context::load(&fake).expect("the fake answers cargo metadata");
-        context.change =
-            changed::read(&fake, &context.root, &Base::Default).expect("the fake answers git");
+        context
+            .measure(&fake, &Base::Default)
+            .expect("the fake answers git");
         heads(
             &judge(Outcome::default(), &list, &BY_CRATE, &context, &fake)
                 .findings

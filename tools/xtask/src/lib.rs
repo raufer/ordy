@@ -104,10 +104,14 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
             base,
             all,
         } => {
-            context.change = match changed::read(system, &context.root, &base) {
-                Ok(change) => change,
-                Err(refused) => return finish(&Outcome::failed(refused), Format::Text, out, err),
+            let measured = if all {
+                context.measure_whole(system, &base)
+            } else {
+                context.measure(system, &base)
             };
+            if let Err(refused) = measured {
+                return finish(&Outcome::failed(refused), Format::Text, out, err);
+            }
             if all {
                 whole(&mut context);
             }

@@ -3,7 +3,7 @@
 //! workspace's build changed, a file outside every crate changed, and the two
 //! answers outside a git repository.
 
-use xtask::changed::{self, Base};
+use xtask::changed::Base;
 use xtask::context::Context;
 use xtask::finding::{Exit, ToolFailure};
 use xtask::stage::Decision;
@@ -27,7 +27,7 @@ fn skipped(err: &[String]) -> Vec<String> {
 /// which does not answer cargo or git.
 pub(crate) fn decided(fake: &Fake) -> Result<Vec<(String, Decision)>, ToolFailure> {
     let mut context = Context::load(fake)?;
-    context.change = changed::read(fake, &context.root, &Base::Default)?;
+    context.measure(fake, &Base::Default)?;
     Ok(xtask::stages::standard(&Graph::read(&context, fake))
         .iter()
         .map(|stage| (stage.name().to_owned(), stage.decide(&context)))

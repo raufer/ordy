@@ -44,6 +44,10 @@ impl Stage for Nextest {
         rust_decision(context)
     }
 
+    fn detail(&self, context: &Context) -> Option<String> {
+        affected::reads::said(context)
+    }
+
     fn run(&self, context: &Context, system: &dyn System) -> Outcome {
         let version = context.pin("cargo-nextest").unwrap_or("its pinned version");
         let tool = Tool::new(
@@ -295,11 +299,13 @@ mod tests {
             packages: vec![Package {
                 name: "a".to_owned(),
                 manifest: "crates/a/Cargo.toml".to_owned(),
+                built: Vec::new(),
             }],
             pins: Vec::new(),
             home: "tools/xtask".to_owned(),
             change: crate::changed::Change::Unknown(String::new()),
             measured: None,
+            reads: crate::affected::reads::Reads::Known(Vec::new()),
         }
     }
 

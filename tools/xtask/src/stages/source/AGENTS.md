@@ -9,7 +9,7 @@ A folder of `xtask`: the stage `source`, which reads through `../../syntax/`.
 - **A suppression names its lint and its reason, in place, in one form** (`LINTS-002`): `suppression.rs` states the form in Rust and in Python. Held by the same file.
 - **Which functions are tests is said once, in `../../syntax/test.rs`,** so that these lints and `TEST-016` judge the same functions.
 - **No finding of this folder is listed in `known.toml`.** Held by the roster of `../../known/list.rs`.
-- **The stage reads every Rust file of each crate that the change affects, and the Python member's files that git holds when the change touches it;** nothing under `../../../../../upstream/` or `../../../../../docs/`, and no folder of `../../../../` that is no member. Code that enters a crate from a file it does not read or a doc test from any file, a `use` that gives `include` or `test` another name, and a folder too deep, are its own finding, `[source]` (`entry.rs`, `walk.rs`). Held by `../../../tests/verify/source/stage.rs` and `../../../tests/verify/source/walk.rs`.
+- **The stage reads every Rust file of each crate that the change affects, and the Python member's files that git holds when the change touches it;** nothing under `../../../../../upstream/` or `../../../../../docs/`, and no folder of `../../../../` that is no member. Code that enters a crate from a file it does not read, a target's source among them, or a doc test from any file; a `use` that renames `test` or a macro that a reader follows; a read that no form follows (`followed.rs`); and a folder too deep, are its own finding, `[source]` (`entry.rs`, `walk.rs`). Held by `stage.rs` and `walk.rs` of `../../../tests/verify/source/`, and `../../../tests/verify/selection/reads/refused.rs`.
 
 ## Commands
 

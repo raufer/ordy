@@ -6,12 +6,15 @@
 //! its rule; what a fact means for a lint is that lint's to say.
 //!
 //! The rules of the source's own form, where a file spells `unsafe`,
-//! silences a lint, brings code in or holds a doc, are in [`forms`], and
-//! are named from here.
+//! silences a lint, brings code in, names a file of the tree or holds a
+//! doc, are in [`forms`], and are named from here.
 
 pub mod forms;
 
-pub use forms::{DOCLINE, HIDDEN, INCLUDE, LIFTED, PATHED, RENAMED, SILENCED, UNFORMATTED, UNSAFE};
+pub use forms::{
+    CALLED, DOCLINE, FOLLOWED, HIDDEN, INCLUDE, JOINED, LIFTED, PATHED, RENAMED, SILENCED,
+    UNFORMATTED, UNSAFE,
+};
 
 /// Matches the root of a Rust file with text, whether or not the file
 /// parses, so that a file with no answer is known to have been passed over.

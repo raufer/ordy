@@ -1,23 +1,27 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What the fake machine answers the stage `source`, which reads every Rust
-//! file of a crate that a change affects: that ast-grep read each copy and
-//! found nothing in it.
+//! file of a crate that a change affects, and the reading of what each crate
+//! reads, which reads every Rust file of every crate: that ast-grep read
+//! each copy and found nothing in it.
 
 use std::path::Path;
 
 use xtask::system::Output;
 
-/// What marks a command line of ast-grep as the stage `source`'s: its own
-/// folder of copies under the target directory.
-const SOURCE: &str = "/xtask/source/";
+/// What marks a command line of ast-grep as the stage `source`'s, or as the
+/// reading of what each crate reads: its own folder of copies under the
+/// target directory.
+const OWN: [&str; 2] = ["/xtask/source/", "/xtask/reads/"];
 
 /// Returns what the fake machine answers the command line `line` when it is
-/// the stage `source`'s and no test answers for the stage itself, `key`
-/// being the key of the answer that a test gave for the line: ast-grep read
-/// each copy it was given and found nothing in it. `None` for any other
-/// line, which the machine answers as its test said.
+/// one of those two and no test answers for it itself, `key` being the key
+/// of the answer that a test gave for the line: ast-grep read each copy it
+/// was given and found nothing in it. `None` for any other line, which the
+/// machine answers as its test said.
 pub(super) fn answered(line: &str, key: Option<&str>) -> Option<Output> {
-    let own = line.contains(SOURCE) && !key.is_some_and(|key| key.contains(SOURCE));
+    let own = OWN
+        .iter()
+        .any(|folder| line.contains(folder) && !key.is_some_and(|key| key.contains(folder)));
     own.then(|| Output {
         code: Some(0),
         stdout: read_and_found_nothing(line),

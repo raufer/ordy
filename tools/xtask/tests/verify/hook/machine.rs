@@ -116,6 +116,7 @@ fn a_machine_that_states_none_gives_no_input_no_lock_and_no_path() {
         fn list(&self, _directory: &Path) -> Vec<PathBuf> {
             Vec::new()
         }
+        // This machine holds no file, so no path of it is a link.
         fn is_link(&self, _path: &Path) -> bool {
             false
         }

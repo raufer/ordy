@@ -17,8 +17,19 @@ const TAKE: &str = "Take the scanner from the base's table";
 const CANARY: &str = "Hold the scanner to its canary";
 const SCAN: &str = "Scan the commits that the run judges";
 
-/// The file that the canary's step writes the scanner's configuration to.
-const RULES: &str = r#" > "$RUNNER_TEMP/scan/rules.toml""#;
+/// What a script writes the scanner's configuration with.
+const WRITES: &str = r#"> "$RUNNER_TEMP/scan/rules.toml""#;
+
+/// The scanner's configuration, as the canary's step writes it, whole.
+const CONFIGURATION: &str = r#"[extend]
+useDefault = true
+
+[[rules]]
+id = "private-key-opening-line"
+description = "The line that opens a private key in the PEM form."
+regex = '''(?i)-----BEGIN[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----'''
+keywords = ["-----begin"]
+"#;
 
 /// The scanner, as each of the two scripts starts it: by its whole path, in
 /// the folder that holds that one program.
@@ -177,44 +188,47 @@ fi
     assert_eq!((named(take), named(canary), named(scan)), (1, 0, 0));
 }
 
-/// The scanner's configuration is its own rules, and allows no pattern.
+/// The scanner's configuration is its own rules and one rule more, the
+/// line that opens a private key, and it allows no pattern.
 ///
-/// Scenario: the one line of the job's three scripts that writes the
-/// scanner's configuration, in the step of the canary, is read as the shell
-/// reads it and parsed as TOML.
+/// Scenario: the lines of the canary's script that write the scanner's
+/// configuration, between the line that opens the file and the line that
+/// closes it, are held whole and parsed as TOML.
 ///
 /// Expected behavior:
-/// - one line of the canary's script writes the file, and the two other
-///   scripts write none;
-/// - the configuration holds one table, `extend`, with one key,
-///   `useDefault`, which is true: the scanner's own rules, with no rule
-///   switched off, no pattern allowed and no path passed over. A class of
-///   lines that fires falsely would be allowed here, by a pattern of the
-///   line's own form with its reason, and this test would hold that list;
-///   today the list is empty.
+/// - one line of the job's scripts writes the file, in the canary's script,
+///   and what it writes is exactly the text of the constant above;
+/// - the configuration holds two keys and no other: `extend`, a table with
+///   one key, `useDefault`, which is true, so the scanner's own rules stand
+///   with none switched off; and `rules`, a list of one rule;
+/// - that rule states an id, a description, a pattern and its keywords, and
+///   nothing else: no path, no entropy and no list of what to pass over.
+///   Its pattern is the opening part of the scanner's own pattern for a
+///   key, on one line: `BEGIN`, what names the kind, and `PRIVATE KEY`,
+///   between the runs of hyphens;
+/// - no pattern is allowed and no path is passed over. A class of lines
+///   that fires falsely would be allowed here, by a pattern of the line's
+///   own form with its reason, and this test would hold that list; today
+///   the list is empty.
 #[test]
-fn the_scanner_s_configuration_is_its_own_rules_and_allows_no_pattern() {
-    let written: Vec<&str> = script(CANARY)
-        .lines()
-        .filter(|line| line.ends_with(RULES))
-        .collect();
-    let text = written
-        .first()
-        .and_then(|line| line.strip_prefix("printf '"))
-        .and_then(|line| line.strip_suffix(RULES))
-        .and_then(|line| line.strip_suffix('\''))
-        .map_or_default(|text| text.replace("\\n", "\n"));
-    let document = DeTable::parse(&text).expect("the configuration is TOML");
+fn the_scanner_s_configuration_is_its_own_rules_and_the_rule_of_a_key_s_opening_line() {
+    let written = script(CANARY)
+        .split_once(&format!("cat {WRITES} <<'RULES'\n"))
+        .and_then(|(_, after)| after.split_once("RULES\n"))
+        .map_or("", |(text, _)| text);
+    let document = DeTable::parse(written).expect("the configuration is TOML");
     let keys = |table: &DeTable<'_>| -> Vec<String> {
-        table.keys().map(|key| key.get_ref().to_string()).collect()
+        let mut keys: Vec<String> = table.keys().map(|key| key.get_ref().to_string()).collect();
+        keys.sort();
+        keys
     };
     let top = document.get_ref();
 
-    assert_eq!(written.len(), 1);
-    for other in [TAKE, SCAN] {
-        assert!(script(other).lines().all(|line| !line.ends_with(RULES)));
+    assert_eq!(written, CONFIGURATION);
+    for (name, times) in [(TAKE, 0), (CANARY, 1), (SCAN, 0)] {
+        assert_eq!(script(name).matches(WRITES).count(), times, "{name}");
     }
-    assert_eq!(keys(top), ["extend"]);
+    assert_eq!(keys(top), ["extend", "rules"]);
     let Some(DeValue::Table(extend)) = top.get("extend").map(Spanned::get_ref) else {
         panic!("`extend` is a table");
     };
@@ -222,6 +236,20 @@ fn the_scanner_s_configuration_is_its_own_rules_and_allows_no_pattern() {
     assert!(matches!(
         extend.get("useDefault").map(Spanned::get_ref),
         Some(DeValue::Boolean(true))
+    ));
+    let Some(DeValue::Array(rules)) = top.get("rules").map(Spanned::get_ref) else {
+        panic!("`rules` is a list");
+    };
+    let [rule] = &rules[..] else {
+        panic!("`rules` holds one rule");
+    };
+    let DeValue::Table(rule) = rule.get_ref() else {
+        panic!("a rule is a table");
+    };
+    assert_eq!(keys(rule), ["description", "id", "keywords", "regex"]);
+    assert!(matches!(
+        rule.get("id").map(Spanned::get_ref),
+        Some(DeValue::String(id)) if id == "private-key-opening-line"
     ));
 }
 
@@ -310,9 +338,11 @@ fn the_canary_and_the_change_reach_the_scanner_in_one_form_with_each_file_whole(
 ///   token: so a stream that prints three lines around a change, or prints
 ///   no file that git calls binary, misses one of the two;
 /// - the key's two marks and the token are each put together from pieces,
-///   so that neither stands whole in the script;
-/// - the step is red unless the scanner ended 7 and its report names both
-///   rules, and no other.
+///   so that neither stands whole in the script: the configuration's
+///   pattern names the words of a mark, and is no mark;
+/// - the step is red unless the scanner ended 7 and its report names three
+///   rules, and no other: the scanner's own for the token and for the key,
+///   and the configuration's for the key's opening line.
 #[test]
 fn the_canary_is_a_token_in_a_binary_file_and_a_key_far_below_its_opening_line() {
     let canary = script(CANARY);
@@ -341,13 +371,16 @@ git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --me
     assert_eq!(
         judged,
         r#"jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/canary.json" || true)
-if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key" ]; then
-  echo "::error title=scan::the scanner ended $ended on the canary and reported '$rules'; finding it is 7 with both rules, github-pat for the token in a file that git calls binary and private-key for the key whose opening line stands ten lines above its body: a clean scan would say nothing"
+if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key private-key-opening-line" ]; then
+  echo "::error title=scan::the scanner ended $ended on the canary and reported '$rules'; finding it is 7 with three rules, github-pat for the token in a file that git calls binary, private-key for the key whose opening line stands ten lines above its body, and private-key-opening-line for that line: a clean scan would say nothing"
   exit 1
 fi
 "#
     );
-    assert_eq!(canary.matches(&["PRIVATE", "KEY"].join(" ")).count(), 0);
+    for mark in ["BEGIN", "END"] {
+        let whole = [mark, "PRIVATE", "KEY-----"].join(" ");
+        assert_eq!(canary.matches(&whole).count(), 0, "{mark}");
+    }
     assert_eq!(canary.matches(&["ghp", "x7Kq"].join("_")).count(), 0);
 }
 

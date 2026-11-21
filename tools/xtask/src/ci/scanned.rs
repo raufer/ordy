@@ -15,12 +15,18 @@
 //! findings to pass over. What it reports is a rule and the lines of that
 //! stream that it matched, and nothing a person can look up.
 //!
-//! The scanner at its pin judges what it reads in pieces: 100 kB, run on
-//! to a blank line where one stands within 25 kB more, as measured on made
-//! streams. A match of one line was found wherever it stood. A match of
-//! several lines that lies across the end of a piece is not found, with the
-//! file whole or not: that limit is the scanner's, and neither the job's
-//! canary nor this command sees past it.
+//! The configuration is the scanner's own rules and one rule more,
+//! `private-key-opening-line`: the line that opens a private key in the PEM
+//! form is a match by itself. The scanner at its pin judges what it reads
+//! in pieces of about a hundred thousand bytes (100 kB, run on to a blank
+//! line where one stands within 25 kB more, as measured on made streams),
+//! and its own rule for a key needs the opening line, the body and the
+//! closing line in one piece. A match of one line was found wherever a
+//! piece ended, so a key whose opening line a change adds is found whatever
+//! the stream's size. What stays a limit: a match of several lines under
+//! another of the scanner's rules that lies across the end of one of its
+//! pieces, and a key's body added far below an opening line that the base
+//! already holds when the two fall in different pieces, are not found.
 //!
 //! `cargo xtask scanned --stream FILE --report FILE [--summary FILE]` reads
 //! the job's copy of the stream, in which every byte that is no printable

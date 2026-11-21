@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The edges of the rule that a match is a note when the commit adds no
 //! line of it, on the recorded runs of `scanned.rs`: a match of several
-//! lines, one that opens far above what the commit adds, a commit with more
+//! lines, with the line that opens a key matched by a rule of its own, a
+//! key across the end of one of the scanner's pieces, a match that opens
+//! far above what the commit adds, a commit with more
 //! than one parent, a line that the commit leaves far from its change, the
 //! line that git prints above a change, a note beside a finding, and a line
 //! that cannot be read.
 
 use xtask::finding::Exit;
 
-use super::scanned::{ASKED, BASE, FIX, PARENT, added, assert_noted, assert_placed};
+use super::scanned::{ASKED, BASE, FIX, PARENT, added, assert_noted, assert_placed, case};
 use crate::ci::ask;
 use crate::fake::Fake;
 
 /// A match of several lines is a finding when the commit adds any line of
-/// it, at the first line that it adds.
+/// it, at the first line that it adds, and the line that opens a key is a
+/// finding of its own only where the commit adds that line.
 ///
 /// Scenario: a key of eight lines, in four changes. Its file is added
 /// whole. Its body is put where a placeholder stood, between an opening and
@@ -21,50 +24,130 @@ use crate::fake::Fake;
 /// added under an opening line that the base holds. Its opening line is
 /// removed, and a body is added above the closing line that the base holds.
 /// In the last three the match opens on a line that the commit does not
-/// add.
+/// add. The scanner reports each key twice: by its own rule, with the
+/// key's whole span, and by the configuration's rule, on the opening line
+/// alone.
 ///
 /// Expected behavior:
-/// - each exits with one finding, exactly the line beside it: the rule, how
-///   many lines of the stream the match spans, the commit, and the file and
-///   line of the first line of the span that the commit adds: line 1 of the
-///   new file; line 2, under the base's opening line; line 3 of the
+/// - each exits with the finding beside it first: the scanner's own rule,
+///   how many lines of the stream the match spans, the commit, and the file
+///   and line of the first line of the span that the commit adds: line 1 of
+///   the new file; line 2, under the base's opening line; line 3 of the
 ///   document; and line 1, where the body opens once the opening line is
-///   gone.
+///   gone;
+/// - where the commit adds the opening line, in the new file, that line is
+///   a second finding, by the rule of the opening line; in the three others
+///   there is no second finding, and the summary holds a note of that rule
+///   at the opening line's place, a line that the commit leaves as it was,
+///   or removes.
 #[test]
 fn a_match_of_several_lines_is_a_finding_when_the_commit_adds_any_line_of_it() {
-    for (text, place, lines, commit) in [
+    let opens = "private-key-opening-line";
+    for (text, place, lines, commit, second, stands) in [
         (
             include_str!("../../cases/scanned/key-whole.txt"),
             "new.pem:1",
             8,
             "af4528477788",
+            Some("new.pem:1"),
+            None,
         ),
         (
             include_str!("../../cases/scanned/key-body.txt"),
             "example.pem:2",
             9,
             "df2b927bbc82",
+            None,
+            Some("`example.pem:1`, a line that the commit `df2b927bbc82` leaves as it was"),
         ),
         (
             include_str!("../../cases/scanned/key-under.txt"),
             "docs/key.md:3",
             8,
             "d83f3388d2ed",
+            None,
+            Some("`docs/key.md:2`, a line that the commit `d83f3388d2ed` leaves as it was"),
         ),
         (
             include_str!("../../cases/scanned/key-opening.txt"),
             "example.pem:1",
             8,
             "69160aece9df",
+            None,
+            Some("`example.pem:1`, a line that the commit `69160aece9df` removes"),
         ),
     ] {
-        let (run, _) = assert_placed(text);
+        let (run, summary) = assert_placed(text);
+        let mut expected = vec![format!(
+            "[gitleaks::private-key] {place}: The secret scanner's rule `private-key` matches {lines} lines of what git prints of the commit `{commit}`, and this is the first of them that the commit adds. — fix: {FIX}"
+        )];
+        expected.extend(second.map(|added_at| added(opens, added_at, commit)));
+        let noted = stands.map(|stands| {
+            format!("- note: the secret scanner's rule `{opens}` matches {stands}. {BASE}\n")
+        });
 
         assert_eq!(run.exit, Exit::Findings, "{place}");
+        assert_eq!(run.out, expected);
+        assert_eq!(
+            summary.matches("- note: ").count(),
+            usize::from(noted.is_some())
+        );
+        if let Some(note) = noted {
+            assert_eq!(summary.matches(&note).count(), 1, "{place}");
+        }
+    }
+}
+
+/// A key that lies across the end of one of the scanner's pieces is found
+/// by the rule of its opening line.
+///
+/// Scenario: two recorded runs. The base holds a long file with no blank
+/// line in it, and the change puts a whole key of eight lines near its end,
+/// so that the key's opening line stands at byte 124,800 of what git prints
+/// of the commit, and at byte 124,950. Given the stream as a file on its
+/// standard input, as the job gives it, the scanner reads 100 kB and runs
+/// on to byte 125,000, inside the key. Its own rule for a key, which needs
+/// the opening line, the body and the closing line, reports nothing of
+/// either: under its own rules alone both runs were clean.
+///
+/// Expected behavior:
+/// - in each recorded stream the key's opening line stands at that byte;
+/// - each report holds one match, by the rule of the opening line, and none
+///   by the scanner's own rule for a key;
+/// - each exits with one finding, exactly the line beside it: the opening
+///   line, at line 125 of the file, which the commit adds.
+#[test]
+fn a_key_across_the_end_of_a_piece_is_found_by_the_rule_of_its_opening_line() {
+    for (text, at, commit) in [
+        (
+            include_str!("../../cases/scanned/piece-124800.txt"),
+            124_800,
+            "99e3e3f8fef2",
+        ),
+        (
+            include_str!("../../cases/scanned/piece-124950.txt"),
+            124_950,
+            "ca6a68c6defa",
+        ),
+    ] {
+        let (stream, report) = case(text);
+        let (run, _) = assert_placed(text);
+
+        assert_eq!(stream.find("+-----BEGIN <made-up> KEY-----"), Some(at));
+        assert_eq!(report.matches("\"RuleID\"").count(), 1);
+        assert_eq!(
+            report
+                .matches("\"RuleID\": \"private-key-opening-line\"")
+                .count(),
+            1
+        );
+        assert_eq!(run.exit, Exit::Findings, "{at}");
         assert_eq!(
             run.out,
-            [format!(
-                "[gitleaks::private-key] {place}: The secret scanner's rule `private-key` matches {lines} lines of what git prints of the commit `{commit}`, and this is the first of them that the commit adds. — fix: {FIX}"
+            [added(
+                "private-key-opening-line",
+                "notes/long.txt:125",
+                commit
             )]
         );
     }

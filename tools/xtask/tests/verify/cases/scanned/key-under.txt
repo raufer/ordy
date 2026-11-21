@@ -26,6 +26,11 @@ index f28c4d9..8a27905 100644
   "RuleID": "private-key",
   "StartLine": 13,
   "EndLine": 20
+ },
+ {
+  "RuleID": "private-key-opening-line",
+  "StartLine": 13,
+  "EndLine": 13
  }
 ]
 === end

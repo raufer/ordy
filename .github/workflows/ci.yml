@@ -547,26 +547,44 @@ jobs:
       # folder, with the one configuration that this step writes, given by
       # its path: nothing of the tree is its configuration, it knows no path
       # to pass over, and it finds no list of findings to pass over. Its
-      # comments that allow a finding are not honoured. The canary goes
-      # through that form, in a repository of its own, and it is two things
-      # that the scanner must both find. A made-up token of a form that the
-      # scanner's own rules know, in a file that git calls binary: a stream
-      # in which such a file is no text misses it. And a made-up key whose
-      # opening line an earlier commit holds, ten lines above the body that
-      # the canary's commit adds: a stream that shows a window around a
-      # change, and not the file whole, misses it. Both are put together
-      # here from pieces, so that no file of the tree holds a text that a
-      # scanner would take for a secret. The stream is what git prints of
-      # that commit, in the words that the next step asks it of the change.
-      # The context is 2147483647 lines, the widest that git reads as a
-      # number, so that each file that a commit changes is printed whole:
-      # a file that GitHub accepts holds far fewer lines. The scanner must
-      # say that it read every byte of the stream, end 7, which is what
-      # finding gives, and report both rules: anything else is red.
+      # comments that allow a finding are not honoured. The configuration is
+      # the scanner's own rules and one rule more: the line that opens a
+      # private key in the PEM form is a match by itself. The scanner judges
+      # what it reads in pieces of about a hundred thousand bytes, and its
+      # own rule for a key, which needs the opening line, the body and the
+      # closing line, finds no key that lies across the end of a piece; a
+      # match of one line is found wherever a piece ends, so a key whose
+      # opening line a change adds is found whatever the stream's size. The
+      # canary goes through that form, in a repository of its own, and it is
+      # two things that the scanner must both find. A made-up token of a
+      # form that the scanner's own rules know, in a file that git calls
+      # binary: a stream in which such a file is no text misses it. And a
+      # made-up key whose opening line an earlier commit holds, ten lines
+      # above the body that the canary's commit adds: a stream that shows a
+      # window around a change, and not the file whole, misses it. Both are
+      # put together here from pieces, so that no file of the tree holds a
+      # text that a scanner would take for a secret. The stream is what git
+      # prints of that commit, in the words that the next step asks it of
+      # the change. The context is 2147483647 lines, the widest that git
+      # reads as a number, so that each file that a commit changes is
+      # printed whole: a file that GitHub accepts holds far fewer lines. The
+      # scanner must say that it read every byte of the stream, end 7, which
+      # is what finding gives, and report three rules, its own for the token
+      # and for the key and the step's for the key's opening line: anything
+      # else is red.
       - name: Hold the scanner to its canary
         run: |
           set -euo pipefail
-          printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/scan/rules.toml"
+          cat > "$RUNNER_TEMP/scan/rules.toml" <<'RULES'
+          [extend]
+          useDefault = true
+
+          [[rules]]
+          id = "private-key-opening-line"
+          description = "The line that opens a private key in the PEM form."
+          regex = '''(?i)-----BEGIN[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----'''
+          keywords = ["-----begin"]
+          RULES
           git init --quiet "$RUNNER_TEMP/scan/canary"
           cd "$RUNNER_TEMP/scan/canary"
           opening="$(printf '%s%s%s' '-----BEGIN ' 'PRIVATE' ' KEY-----')"
@@ -594,8 +612,8 @@ jobs:
             exit 1
           fi
           rules=$(jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/canary.json" || true)
-          if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key" ]; then
-            echo "::error title=scan::the scanner ended $ended on the canary and reported '$rules'; finding it is 7 with both rules, github-pat for the token in a file that git calls binary and private-key for the key whose opening line stands ten lines above its body: a clean scan would say nothing"
+          if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key private-key-opening-line" ]; then
+            echo "::error title=scan::the scanner ended $ended on the canary and reported '$rules'; finding it is 7 with three rules, github-pat for the token in a file that git calls binary, private-key for the key whose opening line stands ten lines above its body, and private-key-opening-line for that line: a clean scan would say nothing"
             exit 1
           fi
 

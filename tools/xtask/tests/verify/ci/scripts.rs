@@ -188,7 +188,16 @@ install -m 0755 "$program" "$RUNNER_TEMP/scan/bin/gitleaks"
 
 /// The script of the step "Hold the scanner to its canary".
 pub(super) const HOLD_THE_SCANNER_TO_ITS_CANARY: &str = r#"set -euo pipefail
-printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/scan/rules.toml"
+cat > "$RUNNER_TEMP/scan/rules.toml" <<'RULES'
+[extend]
+useDefault = true
+
+[[rules]]
+id = "private-key-opening-line"
+description = "The line that opens a private key in the PEM form."
+regex = '''(?i)-----BEGIN[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----'''
+keywords = ["-----begin"]
+RULES
 git init --quiet "$RUNNER_TEMP/scan/canary"
 cd "$RUNNER_TEMP/scan/canary"
 opening="$(printf '%s%s%s' '-----BEGIN ' 'PRIVATE' ' KEY-----')"
@@ -216,8 +225,8 @@ if ! grep -q "scanned ~$((size)) bytes " "$RUNNER_TEMP/scan/canary.said"; then
   exit 1
 fi
 rules=$(jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/canary.json" || true)
-if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key" ]; then
-  echo "::error title=scan::the scanner ended $ended on the canary and reported '$rules'; finding it is 7 with both rules, github-pat for the token in a file that git calls binary and private-key for the key whose opening line stands ten lines above its body: a clean scan would say nothing"
+if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key private-key-opening-line" ]; then
+  echo "::error title=scan::the scanner ended $ended on the canary and reported '$rules'; finding it is 7 with three rules, github-pat for the token in a file that git calls binary, private-key for the key whose opening line stands ten lines above its body, and private-key-opening-line for that line: a clean scan would say nothing"
   exit 1
 fi
 "#;

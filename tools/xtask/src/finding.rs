@@ -160,6 +160,8 @@ pub enum Exit {
     Findings,
     /// No finding, and a tool could not run: exit `2`.
     ToolFailed,
+    /// The far side of `cargo xtask semantic` did not answer: exit `3`.
+    Unanswered,
 }
 
 impl Exit {
@@ -170,6 +172,7 @@ impl Exit {
             Self::Clean => 0,
             Self::Findings => 1,
             Self::ToolFailed => 2,
+            Self::Unanswered => 3,
         }
     }
 }

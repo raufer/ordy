@@ -213,6 +213,17 @@ pub trait System: Sync {
     fn canonical(&self, _path: &Path) -> Result<PathBuf, String> {
         Err("this machine cannot say where a path leads".to_owned())
     }
+
+    /// Removes a folder and all that it holds; a folder that does not exist
+    /// is already removed. A machine that does not say how removes none, and
+    /// says so.
+    ///
+    /// # Errors
+    ///
+    /// Returns the system's reason when the folder exists and stays.
+    fn remove_folder(&self, _path: &Path) -> Result<(), String> {
+        Err("this machine removes no folder".to_owned())
+    }
 }
 
 /// The machine itself: programs, files, the environment and the clock.
@@ -319,6 +330,14 @@ impl System for OsSystem {
 
     fn canonical(&self, path: &Path) -> Result<PathBuf, String> {
         followed(path)
+    }
+
+    fn remove_folder(&self, path: &Path) -> Result<(), String> {
+        match std::fs::remove_dir_all(path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error.to_string()),
+        }
     }
 }
 

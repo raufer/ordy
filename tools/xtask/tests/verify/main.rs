@@ -76,6 +76,10 @@
 //! - the table of lints itself: `table/census.rs` fails while a row has no
 //!   case that must fail, or names a hub that does not state its id, and
 //!   `table/explain.rs` holds the command `explain`.
+//! - `cargo xtask semantic`, which is no stage of `verify`: what perch and
+//!   the two programs of its install printed in real runs, recorded under
+//!   `cases/semantic/`, and each of the command's judgments on a fake far
+//!   side, in `semantic/`.
 
 mod changelog;
 mod changes;
@@ -93,6 +97,7 @@ mod python;
 mod rewrite;
 mod rules;
 mod selection;
+mod semantic;
 mod table;
 mod upstream;
 mod weakened;

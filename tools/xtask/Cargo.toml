@@ -17,9 +17,10 @@ workspace = true
 # without its program and its HTML.
 pulldown-cmark = { version = "0.13.6", default-features = false }
 quick-xml = "0.42.0"
-# The parser of YAML, without its writer: the lint on a skill's front matter
-# reads it as a harness does, and the tests read the workflow whose structure
-# they hold to `src/ci/shape.rs`.
+# The parser of YAML, without its writer: `cargo xtask semantic` reads the
+# rule files of `.perch/rules/` as perch itself reads them, the lint on a
+# skill's front matter reads it as a harness does, and the tests read the
+# workflow whose structure they hold to `src/ci/shape.rs`.
 serde-saphyr = { version = "2.1.1", default-features = false, features = ["deserialize"] }
 serde_json = "1.0.154"
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse"] }
@@ -34,6 +35,16 @@ uv = "0.13.6"
 reuse = "6.3.0"
 cargo-deny = "0.21.0"
 ast-grep = "0.51.3"
+perch = "0.5.2"
+
+# perch is a package of the npm registry, which `cargo xtask semantic` asks a
+# model through; no stage of `verify` runs it, and no archive installs it. Its
+# pin above is held to three files in `perch/`: `package.json`, which names it
+# at that version; `package-lock.json`, which fixes every package it runs on
+# by its integrity; and `parsers.json`, which fixes the parsers it reads code
+# with by the SHA-256 of their bundle. `src/semantic/package.rs` says what
+# `cargo xtask doctor` holds of them, and `src/semantic/install.rs` how the
+# command installs from them.
 
 # The archive that CI installs each pinned tool from, on GitHub's Linux x86-64
 # runner: the workflow installs every row here in one loop, and names no tool.

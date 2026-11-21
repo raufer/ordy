@@ -14,10 +14,15 @@
 //! (`crate::ci::archives::judge`), on a laptop as in CI: a tool that CI
 //! installs and that has no row is a finding at its pin, beside the failure
 //! of the program that CI then did not install.
+//!
+//! perch, which `cargo xtask semantic` runs and `verify` does not, has its
+//! pin among the others. `doctor` holds it to the lock beside it by reading
+//! files, and fetches nothing ([`crate::semantic::package`]).
 
 use crate::ci::archives;
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
+use crate::semantic::{package, perch};
 use crate::stages::reuse;
 use crate::system::{Invocation, RunError, System};
 
@@ -217,11 +222,20 @@ pub fn check(context: &Context, system: &dyn System) -> Outcome {
             None => outcome.findings.push(unpinned(tool, pins)),
         }
     }
+    // perch is no program of `verify`: its pin is held to the lock beside
+    // it, by reading files, and nothing of it is fetched or started here.
+    outcome.absorb(package::held(
+        context,
+        system,
+        &manifest.path,
+        &manifest.text,
+    ));
     for pin in &context.pins {
         let homed = |tool: &Pinned| tool.name() == pin.tool;
-        if Pinned::ALL
-            .iter()
-            .any(|tool| homed(tool) && tool.pin_file() == PinFile::Manifest)
+        if pin.tool == perch::TOOL
+            || Pinned::ALL
+                .iter()
+                .any(|tool| homed(tool) && tool.pin_file() == PinFile::Manifest)
         {
             continue;
         }
@@ -370,7 +384,7 @@ fn entry<'a>(text: &'a str, table: &str, key: &str) -> Option<(usize, &'a str)> 
 
 /// The line that sets `key` in `table`, or the table itself when `key` is
 /// `None` or not in it; 1 when the table is missing.
-fn line_of(text: &str, table: &str, key: Option<&str>) -> u32 {
+pub(crate) fn line_of(text: &str, table: &str, key: Option<&str>) -> u32 {
     let Some(start) = text.lines().position(|line| line.trim() == table) else {
         return 1;
     };

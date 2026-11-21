@@ -4,11 +4,14 @@ use super::{Row, State, read};
 /// The three ways a row is written, which every fault of a row names.
 const WRITTEN: &str = "Write the row as `{ state = \"not yet covered\" }`, as `{ state = \"covered\", path = \"<file>\", test = \"<test>\" }` or as `{ state = \"does not apply\", reason = \"<why>\" }`.";
 
-/// The one finding that a ledger with one fault gives, as it prints.
-fn fault(text: &str) -> String {
-    let faults = read(text).expect_err("the ledger has a fault");
-    assert_eq!(faults.len(), 1, "{faults:?}");
-    faults[0].to_string()
+/// The findings that a ledger gives, each as it prints; none where it reads.
+fn faults(text: &str) -> Vec<String> {
+    read(text)
+        .err()
+        .unwrap_or_default()
+        .iter()
+        .map(ToString::to_string)
+        .collect()
 }
 
 /// A row in each state is read under its copy and its file, at its line.
@@ -113,19 +116,20 @@ fn a_test_written_twice_is_refused_at_the_second_row() {
         test_a = { state = \"not yet covered\" }\n\
         test_a = { state = \"not yet covered\" }\n";
 
-    let said = fault(text);
+    let said = faults(text);
 
+    assert_eq!(said.len(), 1, "{said:?}");
     assert!(
-        said.starts_with(
+        said[0].starts_with(
             "[UPSTREAM-001] upstream/ledger.toml:3: The ledger is not TOML that can be read: "
         ),
-        "{said}"
+        "{said:?}"
     );
     assert!(
-        said.ends_with(
+        said[0].ends_with(
             " — fix: Correct the TOML at this line; a test has one row, and a key is written once."
         ),
-        "{said}"
+        "{said:?}"
     );
 }
 
@@ -141,12 +145,16 @@ fn a_test_written_twice_is_refused_at_the_second_row() {
 #[test]
 fn a_copy_or_a_file_that_is_not_a_table_is_a_fault_at_its_line() {
     assert_eq!(
-        fault("grimp = 1\n"),
-        "[UPSTREAM-001] upstream/ledger.toml:1: `grimp` is not a table of a copy's files. — fix: Write the rows of a copy under `[<copy>.\"<file>\"]`, one table for each file."
+        faults("grimp = 1\n"),
+        [
+            "[UPSTREAM-001] upstream/ledger.toml:1: `grimp` is not a table of a copy's files. — fix: Write the rows of a copy under `[<copy>.\"<file>\"]`, one table for each file."
+        ]
     );
     assert_eq!(
-        fault("[grimp]\n\"tests/a.py\" = \"not yet covered\"\n"),
-        "[UPSTREAM-001] upstream/ledger.toml:2: `tests/a.py` is not a table of a file's rows. — fix: Write the rows of a file under `[<copy>.\"<file>\"]`, one row for each test function."
+        faults("[grimp]\n\"tests/a.py\" = \"not yet covered\"\n"),
+        [
+            "[UPSTREAM-001] upstream/ledger.toml:2: `tests/a.py` is not a table of a file's rows. — fix: Write the rows of a file under `[<copy>.\"<file>\"]`, one row for each test function."
+        ]
     );
 }
 
@@ -162,29 +170,31 @@ fn a_copy_or_a_file_that_is_not_a_table_is_a_fault_at_its_line() {
 ///   with the three ways a row is written as its fix.
 #[test]
 fn a_row_that_is_not_written_as_a_state_is_a_fault_at_its_line() {
-    let said = |row: &str| fault(&format!("[grimp.\"tests/a.py\"]\ntest_a = {row}\n"));
+    let said = |row: &str| faults(&format!("[grimp.\"tests/a.py\"]\ntest_a = {row}\n"));
     let expected =
         |what: &str| format!("[UPSTREAM-001] upstream/ledger.toml:2: {what} — fix: {WRITTEN}");
 
     assert_eq!(
         said("\"not yet covered\""),
-        expected("The row `test_a` is not a table with a `state`.")
+        [expected("The row `test_a` is not a table with a `state`.")]
     );
     assert_eq!(
         said("{ state = \"covered\", path = 3, test = \"t\" }"),
-        expected("The row `test_a` gives `path` no text.")
+        [expected("The row `test_a` gives `path` no text.")]
     );
     assert_eq!(
         said("{ state = \"does not apply\", reason = \" \" }"),
-        expected("The row `test_a` gives `reason` no text.")
+        [expected("The row `test_a` gives `reason` no text.")]
     );
     assert_eq!(
         said("{ reason = \"It measures speed.\" }"),
-        expected("The row `test_a` states no `state`.")
+        [expected("The row `test_a` states no `state`.")]
     );
     assert_eq!(
         said("{ state = \"done\" }"),
-        expected("The row `test_a` states `done`, which is no state of a row.")
+        [expected(
+            "The row `test_a` states `done`, which is no state of a row."
+        )]
     );
 }
 
@@ -200,7 +210,7 @@ fn a_row_that_is_not_written_as_a_state_is_a_fault_at_its_line() {
 ///   keys it holds, in the order of their names.
 #[test]
 fn a_row_holds_the_keys_of_its_state_and_no_other() {
-    let said = |row: &str| fault(&format!("[grimp.\"tests/a.py\"]\ntest_a = {row}\n"));
+    let said = |row: &str| faults(&format!("[grimp.\"tests/a.py\"]\ntest_a = {row}\n"));
     let expected = |state: &str, held: &str| {
         format!(
             "[UPSTREAM-001] upstream/ledger.toml:2: The row `test_a` is `{state}` and holds {held}, which are not the keys of that state. — fix: {WRITTEN}"
@@ -209,27 +219,27 @@ fn a_row_holds_the_keys_of_its_state_and_no_other() {
 
     assert_eq!(
         said("{ state = \"not yet covered\", reason = \"Why.\" }"),
-        expected("not yet covered", "`reason` and `state`")
+        [expected("not yet covered", "`reason` and `state`")]
     );
     assert_eq!(
         said("{ state = \"covered\", path = \"a.rs\" }"),
-        expected("covered", "`path` and `state`")
+        [expected("covered", "`path` and `state`")]
     );
     assert_eq!(
         said("{ state = \"covered\", test = \"t\" }"),
-        expected("covered", "`state` and `test`")
+        [expected("covered", "`state` and `test`")]
     );
     assert_eq!(
         said("{ state = \"covered\", path = \"a.rs\", test = \"t\", reason = \"Why.\" }"),
-        expected("covered", "`path`, `reason`, `state` and `test`")
+        [expected("covered", "`path`, `reason`, `state` and `test`")]
     );
     assert_eq!(
         said("{ state = \"does not apply\" }"),
-        expected("does not apply", "`state`")
+        [expected("does not apply", "`state`")]
     );
     assert_eq!(
         said("{ state = \"does not apply\", reason = \"Why.\", path = \"a.rs\" }"),
-        expected("does not apply", "`path`, `reason` and `state`")
+        [expected("does not apply", "`path`, `reason` and `state`")]
     );
 }
 

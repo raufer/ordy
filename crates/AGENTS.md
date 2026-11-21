@@ -4,10 +4,10 @@ The Rust workspace: every crate of the product, in the folder of its row.
 
 - **A crate's folder is its row, and its last folder is its word,** so that a path says where a crate stands: its package is `importa-<word>`, the program's is `importa`, and `members` of the root `Cargo.toml` names it once, by its folder. Held by MAP-002.
 - **Dependencies run downward only: `hosts`, then `faces`, then `formats`,** which depends on nothing of the workspace, so that the published language stays free of what prints it. Cargo refuses a cycle. Held by MAP-001 and MAP-005.
-- **A crate's root is its `//!` text, its `mod` lines and what it publishes; inside it the concept is the folder and the role is the file,** so that a path says what a file is for. No `utils`, `helpers`, `common` or `models` gathers one role across concepts.
-- **A concept's unit tests sit in its folder, in `tests.rs`, or in `tests/` once that file would pass 500 lines; a crate has one integration binary, `tests/it/`,** because each binary costs a link.
-- **A test is a free function whose `///` gives one line, a `Scenario:` and an `Expected behavior:` list, and it names the exact value it expects,** which comes from `docs/spec/`, never from a run.
-- **[`map.toml`](map.toml) states what each row, context and layer may depend on,** so that a crate's place comes first: the domain's one order, a face on an application alone, only a host on `infrastructure`, a suite in tests alone, a supplier through one crate. Held by MAP-001 to MAP-007, MAP-012.
+- **A crate's root is its `//!` text, its `mod` lines and what it publishes; inside it the concept is the folder and the role is the file,** so that a path says what a file is for. No name gathers one role across concepts: held by `NAME-004`, for the names that its hub lists.
+- **A test sits where [`kinds-and-places.md`](../.agents/skills/writing-tests/references/kinds-and-places.md) says its kind does.**
+- **A test has the form that [`form.md`](../.agents/skills/writing-tests/references/form.md) states.** Held by `TEST-005` and `TEST-017`, in the stage `source`; a review for the exact value.
+- **[`map.toml`](map.toml) states what each row, context and layer may depend on,** so that a crate's place comes first: the domain's one order, a face on an application alone, only a host on `infrastructure`, a suite in tests alone, a supplier through the crates that its line of `deny.toml` names as its wrappers. Held by MAP-001 to MAP-007, MAP-012.
 - **A new row needs a new direction of dependency, and a new crate a boundary that a `mod` cannot hold, or a second program.** Otherwise the new thing is a `mod`.
 
 ## Map
@@ -29,7 +29,7 @@ Owns:
 - **context**: a folder of `contexts/`: the engine, or the session.
 - **layer**: a folder of a context, `application` down to `domain`.
 - **supplier**: a third party whose crate carries a foreign language.
-- **wrapper**: the one crate that a supplier's crate enters through.
+- **wrapper**: a crate that a supplier's crate enters through.
 - **suite**: `<port>-suite`, what every adapter of a port must do.
 
 Never says: module, package, import or file, for our own Rust: those are Python's, the subject, and ours are a `mod`, a crate, "depends on" and a path.

@@ -160,7 +160,8 @@ fn a_tree_with_no_python_member_states_its_numbers_in_its_manifests_alone() {
 /// - the second is one at line 10 of the root's manifest;
 /// - the third is one at the crate's manifest, which names both numbers and where the other is stated;
 /// - the fourth is one at line 1 of the crate's manifest, which says that it states no version;
-/// - the fifth is one at line 1 of the crate's manifest, which says that it takes the workspace's version outside the hosts' folder, and the sixth the same at the tool's.
+/// - the fifth is one at line 1 of the crate's manifest, which says that it takes the workspace's version outside the hosts' folder, and whose fix gives the crate its `0.0.N`;
+/// - the sixth says the same at line 1 of the tool's manifest, and its fix gives the tool `0.0.0`.
 #[test]
 fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
     let fix = "Give the crate the `0.0.N` that the other crates state; a crate under `crates/hosts/` alone takes the workspace's version, with `version.workspace = true`.";
@@ -204,14 +205,18 @@ fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
             "[release] crates/faces/cli/Cargo.toml:1: `crates/faces/cli/Cargo.toml` states no `version`, and does not take the workspace's. — fix: {fix}"
         )]
     );
-    for path in ["crates/faces/cli/Cargo.toml", "tools/xtask/Cargo.toml"] {
+    let tool = "State `version = \"0.0.0\"` in the tool's manifest: no release raises the tool's version, and a crate under `crates/hosts/` alone takes the workspace's.";
+    for (path, mend) in [
+        ("crates/faces/cli/Cargo.toml", fix),
+        ("tools/xtask/Cargo.toml", tool),
+    ] {
         assert_eq!(
             refused(&[(
                 path,
                 "[package]\nname = \"a-crate\"\nversion.workspace = true\n".to_owned()
             )]),
             [format!(
-                "[release] {path}:1: `{path}` takes the workspace's version, which is the product's, and lies outside `crates/hosts/`. — fix: {fix}"
+                "[release] {path}:1: `{path}` takes the workspace's version, which is the product's, and lies outside `crates/hosts/`. — fix: {mend}"
             )]
         );
     }

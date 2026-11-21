@@ -40,6 +40,9 @@ const STATES: &str = "VERSION: Final = \"";
 /// What mends a crate that is not numbered as the page gives it.
 const NUMBERED: &str = "Give the crate the `0.0.N` that the other crates state; a crate under `crates/hosts/` alone takes the workspace's version, with `version.workspace = true`.";
 
+/// What mends the tool where it takes the workspace's version.
+const TOOL_NUMBERED: &str = "State `version = \"0.0.0\"` in the tool's manifest: no release raises the tool's version, and a crate under `crates/hosts/` alone takes the workspace's.";
+
 /// The folder of the hosts, from the root: the crates that are run or
 /// loaded, which alone take the workspace's version.
 const HOSTS: &str = "crates/hosts/";
@@ -184,8 +187,8 @@ impl Reader<'_> {
     }
 
     /// Refuses the crate at `path`, which takes the workspace's version and
-    /// is no host.
-    fn no_host(&mut self, path: &str) {
+    /// is no host; `fix` says what its manifest states in place of that.
+    fn no_host(&mut self, path: &str, fix: &str) {
         self.faults.push(Finding::new(
             LINT,
             path,
@@ -193,7 +196,7 @@ impl Reader<'_> {
             &format!(
                 "`{path}` takes the workspace's version, which is the product's, and lies outside `{HOSTS}`."
             ),
-            NUMBERED,
+            fix,
         ));
     }
 
@@ -201,7 +204,7 @@ impl Reader<'_> {
     /// release raises, and never takes the workspace's.
     fn tool(&mut self, path: &str) {
         if (self.read)(path).is_some_and(|text| program::inherits(&text)) {
-            self.no_host(path);
+            self.no_host(path, TOOL_NUMBERED);
         }
     }
 
@@ -215,7 +218,7 @@ impl Reader<'_> {
         };
         if program::inherits(&text) {
             if !path.starts_with(HOSTS) {
-                self.no_host(path);
+                self.no_host(path, NUMBERED);
             }
             return;
         }

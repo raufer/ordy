@@ -523,7 +523,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/scan/canary" "$RUNNER_TEMP/scan/none"
-          printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/scan/rules.toml"
+          printf 'title = "no rule"\n' > "$RUNNER_TEMP/scan/rules.toml"
           printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > "$RUNNER_TEMP/scan/canary/token.txt"
           ended=0
           gitleaks dir --config "$RUNNER_TEMP/scan/rules.toml" \

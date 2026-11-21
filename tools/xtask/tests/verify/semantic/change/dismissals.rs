@@ -264,7 +264,8 @@ fn a_dismissal_whose_unit_answers_under_the_floor_is_a_note_and_no_finding() {
 /// - neither run prints anything on standard output, and each exits 0;
 /// - the first run's note shows the unit as dismissed, with the reason;
 /// - the second run's note says that the dismissal has nothing to dismiss
-///   in this run, since the test answers 68% against a floor of 70%.
+///   in this run, since the test answers 68% against a floor of 70%;
+/// - two scans are started, one in each run: nothing was kept between them.
 #[test]
 fn a_unit_that_answers_on_both_sides_of_the_floor_in_two_runs_is_dismissed_then_noted() {
     let seeing = RULE.replace("  each: test\n", "  each: test\n  sees: file\n");

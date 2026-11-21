@@ -6,8 +6,9 @@
 //! clean machine holds it; a file of no path of this repository, whose two
 //! paths leave it; and what the real ast-grep printed for them all, with
 //! the rules that the reading sends. `reads-unfollowed.txt` holds the same
-//! tree with one file more, whose three paths are followed to no file. What
-//! each form of a call names is held in `reads/sample.rs`.
+//! tree with one file more, three of whose paths are followed to no file,
+//! and one of whose lines names the top twice. What each form of a call
+//! names is held in `reads/sample.rs`.
 
 mod sample;
 
@@ -216,23 +217,23 @@ fn a_change_that_affects_every_crate_already_reads_no_source() {
 ///
 /// Scenario: the tree holds one file more of the tool. At its line 5 it
 /// names the repository's top by `join`; at its line 10 the folder `docs`
-/// and then a constant; at its line 16 the top and then a variable. A
-/// document at the top changes; then a file under `docs`; then a file of
-/// the tool itself.
+/// and then a constant; at its line 16 the top and then a variable; and
+/// at its line 20 the top, twice on the one line. A document at the top
+/// changes; then a file under `docs`; then a file of the tool itself.
 ///
 /// Expected behavior:
 /// - each change runs every test of `xtask`;
 /// - for the document, the note of `nextest` adds the place whose path
-///   cannot be followed past the top, and then the place that names the
-///   top, each with what `xtask` therefore reads;
-/// - for the file under `docs`, it adds those two and then the place whose
-///   path cannot be followed past `docs`;
+///   cannot be followed past the top, and then the two places that name
+///   the top, each once, with what `xtask` therefore reads;
+/// - for the file under `docs`, it adds those three and then the place
+///   whose path cannot be followed past `docs`;
 /// - for the file of the tool, it adds nothing: the tool holds it, and the
 ///   reads cost nothing.
 #[test]
 fn a_path_followed_to_no_file_reads_its_folder_and_the_tests_stage_says_so() {
     let past_the_top = "`tools/xtask/tests/verify/unfollowed.rs:16` names a path that cannot be followed past the repository's top, so `xtask` reads every file of the repository.";
-    let top = "`tools/xtask/tests/verify/unfollowed.rs:5` names the repository's top, so `xtask` reads every file of the repository.";
+    let top = "`tools/xtask/tests/verify/unfollowed.rs:5` names the repository's top, so `xtask` reads every file of the repository. `tools/xtask/tests/verify/unfollowed.rs:20` names the repository's top, so `xtask` reads every file of the repository.";
     let folder = "`tools/xtask/tests/verify/unfollowed.rs:10` names a path that cannot be followed past `docs`, so `xtask` reads every file under it.";
     let document = reading(UNFOLLOWED, "README.md");
     let page = reading(UNFOLLOWED, "docs/pages/one.md");

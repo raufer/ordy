@@ -44,7 +44,7 @@
 //!
 //! Everything of the rule files and of their cases that needs no far side
 //! is judged whenever they are read, whatever the command is asked, and by
-//! the stage `rule-files` of `verify` ([`rules::whole`]). A rule of whole
+//! the stage `semantic-files` of `verify` ([`rules::whole`]). A rule of whole
 //! files that sends a document and has no labelled case, such as one over
 //! a part's language, is asked three times of a file, and fires by two of
 //! the three answers ([`change::thrice`]).

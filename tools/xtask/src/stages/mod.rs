@@ -69,7 +69,7 @@ pub fn standard(graph: &Graph) -> Vec<Box<dyn Stage>> {
         ),
         Box::new(crate::rules::tracked::Tracked::default()),
         Box::new(guides::Guides),
-        Box::new(crate::semantic::rules::whole::RuleFiles),
+        Box::new(crate::semantic::rules::whole::SemanticFiles),
         Box::new(crate::changelog::stage::Changelog),
         Box::new(source::Source),
         Box::new(nextest::Nextest),

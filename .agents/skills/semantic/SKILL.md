@@ -12,7 +12,7 @@ Of a test's doc, each half has its own holder: the lints `TEST-005` and `TEST-01
 ## When it runs
 
 1. **Once, before a change is called ready,** as `cargo xtask semantic --base origin/main`: each file that the change edited is put to each rule that covers it. A second run asks only of a file that changed since.
-2. **Never at a stop, and never as a stage of `verify`:** each question is a request to a service, which costs time and money, and may not be answered. What needs no model is held by `verify`: its stage `rule-files` judges the rule files and their cases when a change touches `.perch/`.
+2. **Never at a stop, and never as a stage of `verify`:** each question is a request to a service, which costs time and money, and may not be answered. What needs no model is held by `verify`: its stage `semantic-files` judges the rule files and their cases on every change.
 3. **By a maintainer.** The command needs the endpoint and its key in its environment, `PERCH_BASE_URL` and `PERCH_API_KEY`, for that one command. A contributor needs no key: `cargo xtask verify` is all that a contribution owes.
 4. **As advice.** Every rule in force states `gate: false`, so what the model finds is printed and fails no run. Only a rule that gates fails a run, and only under `IMPORTA_SEMANTIC=enforce`.
 
@@ -25,7 +25,7 @@ A finding of a rule is one line on standard output: the rule's id, the unit's pl
 
 A rule over a part's language, one of whole files that sends a hub and has no labelled case, is asked three times of each file and fires by two answers of the three, since one answer moves between two askings; a note gives the three wherever one is past the floor.
 
-A dismissal is counted in the run's notes, with its reason, and is never silent. One that gives no reason, names no rule of its file, stands above no unit or stands where its rule does not fire is a finding of the command's own, `[semantic]`, which fails the run under either mode. So is a rule file that does not read, a rule whose document is not there or whose `where` covers no tracked file, a labelled case whose rule, file or unit is not there, and a covered file that is a link or is not text.
+A dismissal is counted in the run's notes, with its reason, and is never silent. One that gives no reason, names no rule of its file or stands above no unit is a finding of the command's own, `[semantic]`, which fails the run under either mode: no asking can make it good. One whose unit answers under the floor in a run is said in a note, with the answer, and is no finding, since an answer moves between two askings. So is a rule file that does not read, a rule whose document is not there or whose `where` covers no tracked file, a labelled case whose rule, file or unit is not there, and a covered file that is a link or is not text.
 
 Two things are judged by no rule, and are held by review: a test that a macro makes, which perch does not read (a note names its file), and a rule that its own change weakens (a note names each rule that the change edits, with whether it gates, and one more names a rule that gates from the change). A change that edits a file that labelled cases name is told to measure those rules again.
 
@@ -50,4 +50,4 @@ A tool fails when perch cannot be installed or started, when the key is refused,
 
 ## What holds this
 
-The command holds its own contract: the tests of [`tools/xtask/src/semantic/`](../../../tools/xtask/src/semantic/AGENTS.md) and of `tools/xtask/tests/verify/semantic/`. The stage `rule-files` holds, with no model, that each rule file and case reads, and names what is there. A rule file and the cases beside it are among the files that judge a change, which [`GOVERNANCE.md`](../../../GOVERNANCE.md) says a person reads before they merge. Nothing holds when the tier is run, or that a finding was answered: each is held by the one who follows this file.
+The command holds its own contract: the tests of [`tools/xtask/src/semantic/`](../../../tools/xtask/src/semantic/AGENTS.md) and of `tools/xtask/tests/verify/semantic/`. The stage `semantic-files` holds, with no model, that each rule file and case reads, and names what is there. A rule file and the cases beside it are among the files that judge a change, which [`GOVERNANCE.md`](../../../GOVERNANCE.md) says a person reads before they merge. Nothing holds when the tier is run, or that a finding was answered: each is held by the one who follows this file.

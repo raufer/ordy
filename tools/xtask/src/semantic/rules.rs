@@ -23,7 +23,8 @@
 //! What a rule states is then held against the tree ([`standing`]): its
 //! document is there, a rule over a part's language reads a hub that states
 //! one, and its `where` covers a tracked file. [`whole`] reads the rules and
-//! their cases together, for the command and for the stage `rule-files`.
+//! their cases together, for the command and for the stage
+//! `semantic-files`.
 //!
 //! Each fault is a finding of [`LINT`] at its line. A fault anywhere in an
 //! item makes the item unsound, and a file that is not YAML holds no item:

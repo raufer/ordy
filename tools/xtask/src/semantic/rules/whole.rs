@@ -10,13 +10,16 @@
 //! [`LINT`](crate::semantic::LINT), and the command gives them whatever it
 //! is asked: a change's run and a measurement read through here.
 //!
-//! So does the stage `rule-files` of `verify` ([`RuleFiles`]), so that a
-//! rule file or a case with such a fault cannot land where nobody runs the
-//! command. It runs when a change touches `.perch/`, and under `--all`. It
-//! starts git once, for the tracked files, and no other program, and it
-//! reaches nothing. It does not judge anything that a model answers:
-//! whether a rule's sentence holds of a file, and whether a case answers
-//! as it is labelled, are the command's, which a maintainer runs.
+//! So does the stage `semantic-files` of `verify` ([`SemanticFiles`]), so
+//! that a rule file or a case with such a fault cannot land where nobody
+//! runs the command. It runs for every change, as a stage does by default,
+//! and not when nothing changed: a change that touches nothing under
+//! `.perch/` can still take away what a rule or a case names, a hub that
+//! loses its `## Language`, a test renamed under a labelled case, a file
+//! moved out of a `where`. It starts git alone, once, to list what git
+//! holds, and it reaches nothing. It does not judge anything that a model
+//! answers: whether a rule's sentence holds of a file, and whether a case
+//! answers as it is labelled, are the command's, which a maintainer runs.
 
 use std::path::Path;
 
@@ -24,7 +27,7 @@ use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::semantic::cases::{self, Case, Planted, held};
 use crate::semantic::rules::{self, Rule, standing};
-use crate::stage::{Decision, Kind, Stage};
+use crate::stage::{Kind, Stage};
 use crate::system::System;
 
 /// Holds what the files under `.perch/rules/` gave.
@@ -81,23 +84,15 @@ pub fn read(system: &dyn System, root: &Path) -> Whole {
 /// The stage that holds the rule files and their cases to what is judged
 /// of them with no far side.
 #[derive(Clone, Copy, Debug)]
-pub struct RuleFiles;
+pub struct SemanticFiles;
 
-impl Stage for RuleFiles {
+impl Stage for SemanticFiles {
     fn name(&self) -> &'static str {
-        "rule-files"
+        "semantic-files"
     }
 
     fn kind(&self) -> Kind {
         Kind::Lint
-    }
-
-    fn decide(&self, context: &Context) -> Decision {
-        if context.change.touches(".perch/") {
-            Decision::Run
-        } else {
-            Decision::Skip(context.change.untouched("nothing under `.perch/`"))
-        }
     }
 
     fn run(&self, context: &Context, system: &dyn System) -> Outcome {

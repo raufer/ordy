@@ -137,15 +137,15 @@ fn a_dismissal_with_a_reason_takes_its_unit_away_and_is_counted() {
 ///
 /// Scenario: the members are three lines above the change's one test, on
 /// line 3, the test then on line 5: a dismissal of the rule with no reason,
-/// where the test fires at 86%; a dismissal with a reason, where the test
-/// is quiet at 20%; and a dismissal, with a reason, of `NO-SUCH-RULE`,
-/// where the test is quiet. The run enforces.
+/// where the test fires at 86%; the same dismissal with no reason, where
+/// the test is quiet at 20%; and a dismissal, with a reason, of
+/// `NO-SUCH-RULE`, where the test is quiet. The run enforces.
 ///
 /// Expected behavior:
 /// - the first prints the dismissal's finding on line 3, that it gives no
 ///   reason and dismisses nothing, and the unit's own finding on line 5;
-/// - the second prints one finding on line 3, that the dismissal stands
-///   where the rule does not fire;
+/// - the second prints the same finding on line 3, alone: no asking gives
+///   a dismissal its reason;
 /// - the third prints one finding on line 3, that the dismissal names no
 ///   rule that the file is put to;
 /// - each exits 1.
@@ -167,9 +167,9 @@ fn a_dismissal_that_dismisses_nothing_is_a_finding_of_the_command_s_own() {
             ],
         ),
         (
-            "// perch: ignore[TEST-005.outcomes] -- it did fire once",
+            "// perch: ignore[TEST-005.outcomes]",
             0.20,
-            vec!["[semantic] crates/a/src/lib.rs:3: The dismissal of `TEST-005.outcomes` stands where the rule does not fire. — fix: Remove the line: a dismissal stands only above what its rule fires on.".to_owned()],
+            vec!["[semantic] crates/a/src/lib.rs:3: The dismissal of `TEST-005.outcomes` gives no reason, and dismisses nothing. — fix: Write the reason after ` -- `, as `// perch: ignore[TEST-005.outcomes] -- <why>`, or remove the line.".to_owned()],
         ),
         (
             "// perch: ignore[NO-SUCH-RULE] -- a rule that was renamed",

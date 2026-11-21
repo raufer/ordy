@@ -14,7 +14,8 @@
 //! The command's own findings, of [`LINT`]: everything of the rule files
 //! and of their cases that is judged with no far side, whatever the change
 //! touches ([`whole`]); a covered file that is a link or is not text; a
-//! dismissal that dismisses nothing; a rule's document that cannot be sent;
+//! dismissal that no asking can make good; a rule's document that cannot be
+//! sent;
 //! and a rule that one run puts to more than [`CAP`] units. Each is a fault
 //! of the tree that a machine knows, and fails the run under either mode.
 //!
@@ -151,7 +152,9 @@ fn settled(
             stand,
             away,
             faults,
+            idle,
         } = dismiss::settle(index, question, ruled);
+        judged.notes.extend(idle);
         for (put, answers) in question.puts.iter().zip(ruled) {
             if let (Some(tally), Some(answers)) = (tallies.get_mut(&put.rule.id), answers) {
                 tally.asked += answers.read;

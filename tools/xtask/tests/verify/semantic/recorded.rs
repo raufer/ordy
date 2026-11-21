@@ -26,6 +26,7 @@ fn section(case: &str, title: &str) -> String {
     format!("{}\n", body.trim_end_matches('\n'))
 }
 
+// perch: ignore[TEST-005.outcomes] -- every listed outcome is asserted: that the first test, at 14%, is no finding has no assertion of its own, and is asserted by the equality of the two findings' places
 /// The view that the tool writes is the view that the recorded run was
 /// given, and the recorded answers become the tool's findings.
 ///

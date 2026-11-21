@@ -3,25 +3,32 @@
 //!
 //! A dismissal with a reason, directly above a unit that fires under the
 //! rule it names, takes that unit away: it is counted, and never a finding.
-//! Every dismissal of the file is read, and every other one is a finding of
-//! [`LINT`], at its own line, so that none is silent:
+//! Every dismissal of the file is read, so that none is silent. One that
+//! no asking can make good is a finding of [`LINT`], at its own line:
 //!
 //! - one that names no rule that the file is put to;
 //! - one that stands directly above no unit that its rule is asked of, or,
 //!   for a rule of whole files, outside the comment lines that open the
 //!   file;
-//! - one that gives no reason, which dismisses nothing;
-//! - one of a rule that does not fire there.
+//! - one that gives no reason, which dismisses nothing.
 //!
-//! A dismissal of a rule that was not answered is left as it is: the run
-//! says of itself that it is not whole.
+//! A dismissal with a reason whose unit answers under the floor in this run
+//! is no finding: an answer moves by several points between two askings,
+//! so a unit that fired once near the floor may answer under it the next
+//! time, and its dismissal is honest work. The run says so in a note, with
+//! the answer.
+//!
+//! A unit that perch lists no answer for, at exactly zero, reads here as
+//! no unit, until the reader of syntax gives each one. A dismissal of a
+//! rule that was not answered is left as it is: the run says of itself
+//! that it is not whole.
 
 use crate::finding::Finding;
 use crate::semantic::LINT;
 use crate::semantic::ask::Question;
 use crate::semantic::change::Fired;
 use crate::semantic::marks::{self, Mark};
-use crate::semantic::perch::Ruled;
+use crate::semantic::perch::{Ruled, percent};
 use crate::semantic::report::fires;
 use crate::semantic::rules::Each;
 
@@ -32,8 +39,10 @@ pub struct Dismissed {
     pub stand: Vec<Fired>,
     /// The units that a dismissal takes away, each with its reason.
     pub away: Vec<(Fired, String)>,
-    /// A finding for each dismissal that dismisses nothing.
+    /// A finding for each dismissal that no asking can make good.
     pub faults: Vec<Finding>,
+    /// A note for each dismissal whose unit answers under the floor.
+    pub idle: Vec<String>,
 }
 
 /// Settles the answers of the question at `index`, `ruled` holding the
@@ -86,7 +95,27 @@ pub fn settle(index: usize, question: &Question<'_>, ruled: &[Option<Ruled>]) ->
         } else {
             !over.is_empty()
         };
-        apply(&mut settled, question, &mark, (put, whole, placed), &over);
+        let below = (answers.answers.iter()).find(|answer| whole || over.contains(&answer.line));
+        let subject = match below {
+            Some(answer) if !whole => format!("`{}`", answer.unit),
+            Some(_) | None => "this file".to_owned(),
+        };
+        let under = format!(
+            "the dismissal of `{}` at `{}:{}` has nothing to dismiss in this run: {subject} answers {}% against a floor of {}%. It is no finding, since an answer moves between two askings.",
+            mark.rule,
+            question.path,
+            mark.line,
+            percent(below.map_or(0, |answer| answer.sure)),
+            asked.rule.floor
+        );
+        apply(
+            &mut settled,
+            question,
+            &mark,
+            (put, whole, placed),
+            &over,
+            under,
+        );
     }
     settled
 }
@@ -98,13 +127,15 @@ fn fault(question: &Question<'_>, mark: &Mark, message: &str, fix: &str) -> Find
 
 /// Applies `mark`, a dismissal of the rule at `put`, which is one of
 /// `whole` files or not, and is `placed` where such a dismissal stands or
-/// not, to the units on the lines `over`, or to the file.
+/// not, to the units on the lines `over`, or to the file. `under` is the
+/// note of a dismissal whose unit answers under the floor.
 fn apply(
     settled: &mut Dismissed,
     question: &Question<'_>,
     mark: &Mark,
     (put, whole, placed): (usize, bool, bool),
     over: &[u32],
+    under: String,
 ) {
     let rule = &mark.rule;
     let sign = marks::sign(&question.path);
@@ -125,21 +156,22 @@ fn apply(
             ),
             "Write the line directly above its unit, with nothing between the two but comment lines and attributes, each on one line; or remove it.".to_owned(),
         ),
-        (true, _, Some(at), Some(reason)) => {
-            let fired = settled.stand.remove(at);
-            settled.away.push((fired, reason.clone()));
-            return;
-        }
-        (true, _, Some(_), None) => (
+        // No asking gives a reason: this one fails wherever its unit stands.
+        (true, _, _, None) => (
             format!("The dismissal of `{rule}` gives no reason, and dismisses nothing."),
             format!(
                 "Write the reason after ` -- `, as `{sign} perch: ignore[{rule}] -- <why>`, or remove the line."
             ),
         ),
-        (true, _, None, Some(_) | None) => (
-            format!("The dismissal of `{rule}` stands where the rule does not fire."),
-            "Remove the line: a dismissal stands only above what its rule fires on.".to_owned(),
-        ),
+        (true, _, Some(at), Some(reason)) => {
+            let fired = settled.stand.remove(at);
+            settled.away.push((fired, reason.clone()));
+            return;
+        }
+        (true, _, None, Some(_)) => {
+            settled.idle.push(under);
+            return;
+        }
     };
     settled.faults.push(fault(question, mark, &message, &fix));
 }

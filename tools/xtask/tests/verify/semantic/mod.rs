@@ -18,7 +18,7 @@
 //! - `recorded.rs`: real runs, replayed from `cases/semantic/`;
 //! - `standing.rs`: a rule against the tree, with no far side;
 //! - `stale.rs`: a labelled case that names what is not there;
-//! - `stage.rs`: the stage `rule-files` of `verify`.
+//! - `stage.rs`: the stage `semantic-files` of `verify`.
 
 mod calibrate;
 mod change;

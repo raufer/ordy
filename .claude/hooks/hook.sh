@@ -33,9 +33,11 @@
 
 event=${1:-}
 
-# The time limit of a stop, in seconds. The harness's own limit for the hook
-# is above it, in `.claude/settings.json`.
+# The time limit of a stop, in seconds, and how many seconds after it a
+# program that has not ended is ended for good. The harness's own limit for
+# the hook is above their sum, in `.claude/settings.json`.
 limit=100
+grace=5
 
 # The longest input, in characters, that the first test reads. Under some
 # shells the test's cost grows with the square of the input, and the harness
@@ -462,29 +464,53 @@ fi
 cd "$top" || exit 0
 
 if [ "$event" = stop ]; then
-  # The tool runs behind the shim, which ends it at the limit with a signal
-  # that nothing else sends it; the lock it holds ends with it. The watch
-  # that sends the signal sleeps in a program of its own, the nap, and is
-  # told to end once the tool has: before it has the nap's number it only
-  # notes that it was told, and it ends the nap as soon as it has the number,
-  # by the one signal that a program cannot hold back, since for an instant
-  # after its start the nap still answers a signal as the watch does. The
-  # shim waits for the watch, so that nothing it started outlives the tool.
-  # The watch is started while the shim itself answers no signal, so that
-  # one told to end before its first command ends there.
+  # The tool runs behind the shim, and a watch beside it. The stop's end
+  # rests on no signal: the watch naps in steps of one second, and before
+  # each step it looks whether the tool still runs, so that it ends by
+  # itself within one step of the tool's end. After `$limit` steps it sends
+  # the tool a signal that nothing else sends it, and `$grace` steps later,
+  # to a tool that still lives, the one signal that no program holds back;
+  # the lock that the tool holds ends with it. The watch exits with what it
+  # did: 0 nothing, 1 the first signal, 2 the second.
+  #
+  # Once the tool has ended, the shim tells the watch and waits for it, so
+  # that nothing it started outlives the stop. A watch that is told ends
+  # its nap, by the signal that no program holds back, since for an instant
+  # after its start a nap still answers any other as the watch does: its
+  # wait then ends, and it ends too. One that is told before it has its
+  # nap's number finds so when it looks, and ends the nap that it has just
+  # started. A word that the shell holds back until the nap ends, as one
+  # that arrives in the instant in which the watch begins to wait, costs
+  # that one step and no more. The watch is started while the shim itself
+  # answers no signal, so that one told to end before its first command
+  # ends there. A watch whose nap fails cannot count the time, and ends: the
+  # harness's own limit is then the only one.
   printf '%s' "$payload" | "$program" hook stop --host claude &
   tool=$!
   (
-    told=no
-    trap 'told=yes' TERM
-    sleep "$limit" &
-    nap=$!
-    trap 'kill -s KILL "$nap" 2>/dev/null; exit 0' TERM
-    if [ "$told" = yes ]; then
-      kill -s KILL "$nap" 2>/dev/null
-      exit 0
-    fi
-    wait "$nap" && kill -s ALRM "$tool"
+    heard=no
+    nap=
+    trap 'heard=yes; [ -n "$nap" ] && kill -s KILL "$nap" 2>/dev/null' TERM
+    did=0
+    left=$limit
+    while :; do
+      sleep 1 &
+      nap=$!
+      if [ "$heard" = yes ] || ! kill -0 "$tool" 2>/dev/null; then
+        kill -s KILL "$nap" 2>/dev/null
+        exit "$did"
+      fi
+      wait "$nap" || exit "$did"
+      left=$((left - 1))
+      [ "$left" -gt 0 ] && continue
+      if [ "$did" -eq 1 ]; then
+        kill -s KILL "$tool"
+        exit 2
+      fi
+      kill -s ALRM "$tool"
+      did=1
+      left=$grace
+    done
   ) >/dev/null 2>&1 &
   watch=$!
   trap 'kill "$tool" "$watch" 2>/dev/null; exit 143' HUP INT TERM
@@ -493,9 +519,11 @@ if [ "$event" = stop ]; then
   trap - HUP INT TERM
   kill "$watch" 2>/dev/null
   wait "$watch" 2>/dev/null
-  case $status in
-  0) exit 0 ;;
-  142) told "\`verify\` did not run to its end at this stop: it was ended after $limit s. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." ;;
+  did=$?
+  [ "$status" -eq 0 ] && exit 0
+  case $did in
+  1) told "\`verify\` did not run to its end at this stop: it was ended after $limit s. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." ;;
+  2) told "\`verify\` did not run to its end at this stop: it did not end when it was told to after $limit s, and was ended $grace s later. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." ;;
   *) told "\`verify\` did not run to its end at this stop: the program ended with status $status. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." ;;
   esac
 fi

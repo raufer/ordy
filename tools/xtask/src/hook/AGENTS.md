@@ -4,6 +4,7 @@ The hooks of a coding harness, as one command of the tool.
 
 - **A decision is a function of the types in `event.rs`, and a harness is one file of translation,** `claude.rs`, so that a second harness changes no decision.
 - **A stop fails open and says so, and a guard fails closed:** a call that a guard cannot read or place in a checkout is refused. Held by `../../tests/verify/hook/`.
+- **A stop ends at the script's own limit, and rests on no signal:** `.claude/hooks/hook.sh` says how, where it starts its watch.
 - **A call that the guard would pass starts no program, and no part of a call is run:** the script makes the test of `shell/plain.rs` on the call's command, else on the whole input, and hands an input of more than 8,192 characters to the program unread.
 - **No state leaves an agent unable to mend it:** with the program missing only a judged line is refused, and the refusal says which; where no cache folder can be written, the program is built under the checkout's own build folder.
 - **A write to a file that `GOVERNANCE.md` lists is refused where no prompt can be shown:** `dontAsk`, `bypassPermissions`, a mode unknown or not given; not under `acceptEdits` or `auto`, where the merge holds those files. The script decides only where `permission_mode` stands once, before `tool_input`, as the harness's own examples put it; otherwise the program decides, and with none the write is refused.

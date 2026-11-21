@@ -16,7 +16,8 @@ use serde_json::Value;
 ///   `start`, `shell`, `edit` and `stop`;
 /// - the two guards are matched to `Bash` and to the three tools that write
 ///   a file, and each blocks the call when the hook itself fails;
-/// - the stop's limit of 120 s is above the shim's own of 100 s.
+/// - the stop's limit of 120 s is above the shim's own of 100 s and the
+///   5 s after which it ends a program for good.
 #[test]
 fn the_table_names_the_shim_for_four_events_and_nothing_else() {
     let table: Value = serde_json::from_str(include_str!("../../../../../.claude/settings.json"))
@@ -71,5 +72,5 @@ fn the_table_names_the_shim_for_four_events_and_nothing_else() {
         "/../../.claude/hooks/hook.sh"
     ))
     .expect("the shim is read");
-    assert!(shim.contains("\nlimit=100\n"));
+    assert!(shim.contains("\nlimit=100\ngrace=5\n"));
 }

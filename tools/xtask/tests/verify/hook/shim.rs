@@ -19,7 +19,7 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
 
 mod builds;
@@ -276,18 +276,20 @@ impl Scratch {
     /// and every program that it started have ended: each holds the test's
     /// end of standard error a second time, as its third descriptor, which
     /// no redirection of the shim's takes from it, and the test reads that
-    /// stream to its end. `ended` is called once the shim itself has ended.
+    /// stream to its end. `running` is called with the shim once it has
+    /// its input, and `ended` once the shim itself has ended.
     ///
     /// # Errors
     ///
     /// Returns the machine's error when `/bin/sh` cannot start or be fed,
-    /// and the error of `ended`.
+    /// and the error of `running` and of `ended`.
     pub(crate) fn run_to_the_last(
         &self,
         event: &str,
         input: &str,
         path: &str,
         vars: &[(&str, &str)],
+        running: impl FnOnce(&mut Child) -> io::Result<()>,
         ended: impl FnOnce() -> io::Result<()>,
     ) -> io::Result<Ran> {
         let mut command = self.shell(&self.path("checkout"), path, vars);
@@ -296,6 +298,7 @@ impl Scratch {
         if let Some(mut stdin) = child.stdin.take() {
             stdin.write_all(input.as_bytes())?;
         }
+        running(&mut child)?;
         let status = child.wait()?;
         ended()?;
         let (mut out, mut err) = (Vec::new(), Vec::new());

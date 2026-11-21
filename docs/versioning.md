@@ -204,7 +204,7 @@ Parts of this page describe what the tools do not do yet:
 - each format has one version, and no option offers another;
 - nothing yet holds that today's output still reads under the last release's schema, so a field removed with `breaks = false` passes; that check is planned, to fail a field that is removed or renamed, and this page promises nothing of it;
 - the Rust crates still carry the program's version, not `0.0.N`;
-- nothing yet holds the Python package's version to the program's: each states it in a file of its own;
+- the Python package states its version in files of its own, once in `python/src/importa/version.py` and twice in `python/pyproject.toml`: its tests hold each to the program's, and no command yet moves them together;
 - the Python package reads no pre-release: `numbers` in `python/src/importa/version.py` refuses `0.2.0rc1`;
 - the Python package's tests run on one version of CPython, not on each that is supported;
 - the command that prepares a release prepares no pre-release, numbers no release from 1.0 on, and raises the program's version alone: the lock file and the Python package's version do not yet move with it;

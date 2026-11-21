@@ -257,7 +257,7 @@ fn json_renders_the_same_findings_one_object_a_line() {
 /// Expected behavior:
 /// - it exits 2;
 /// - standard error holds one line of a failed tool;
-/// - its first line is exactly the one below: `xtask` failed, the sentence `` `verify` takes no argument `--slow`. ``, and the usage as its fix, whole: the four commands, each with its options, and the sentence that names the three commands the workflow runs, `plan`, `listed` and `verdict`, and the maintainer's, `release`.
+/// - its first line is exactly the one below: `xtask` failed, the sentence `` `verify` takes no argument `--slow`. ``, and the usage as its fix, whole: the five commands, each with its options, and the sentence that names the three commands the workflow runs, `plan`, `listed` and `verdict`, and the maintainer's, `release`.
 #[test]
 fn a_command_line_that_cannot_be_read_exits_two_with_the_usage() {
     let run = run("verify --slow", &Fake::clean());
@@ -266,7 +266,7 @@ fn a_command_line_that_cannot_be_read_exits_two_with_the_usage() {
     assert_eq!(tool_lines(&run.err).len(), 1);
     assert_eq!(
         run.err[0],
-        "tool `xtask` failed: `verify` takes no argument `--slow`. — fix: Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]` or `cargo xtask hook stop|shell|edit|start --host claude`. The workflow runs `cargo xtask plan`, `cargo xtask listed` and `cargo xtask verdict`, and a maintainer `cargo xtask release`."
+        "tool `xtask` failed: `verify` takes no argument `--slow`. — fix: Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflow runs `cargo xtask plan`, `cargo xtask listed` and `cargo xtask verdict`, and a maintainer `cargo xtask release`."
     );
 }
 

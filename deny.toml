@@ -16,6 +16,15 @@ allow = [
     # The workspace's own crates, and allocator-api2, bitflags, equivalent,
     # hashbrown, indexmap, itoa, serde_core, serde_json, serde_spanned, toml,
     # toml_datetime, toml_parser and unicase, each as `MIT OR Apache-2.0`.
+    # And serde-saphyr, the parser of YAML that the tool links, with what it
+    # brings: annotate-snippets, anstyle, arraydeque, autocfg, cfg-if,
+    # core_detect, encoding_rs_io, granit-parser, multiversion_no_op,
+    # num-traits, rustversion, scopeguard, simdutf8, smallvec and
+    # unicode-width, each as one of the two or as both.
+    # And the crates that the extension module brings, each as `MIT OR
+    # Apache-2.0`: pyo3, pyo3-build-config, pyo3-ffi, pyo3-macros,
+    # pyo3-macros-backend, heck, libc, once_cell, portable-atomic,
+    # proc-macro2, quote and syn.
     "Apache-2.0",
     # Those, and memchr, pulldown-cmark, quick-xml, winnow and zmij.
     "MIT",
@@ -24,6 +33,18 @@ allow = [
     # foldhash, which serde_json brings where `preserve_order` is on, as it is
     # for `formats`.
     "Zlib",
+    # encoding_rs, as `(Apache-2.0 OR MIT) AND BSD-3-Clause`: serde-saphyr
+    # decodes its input with it, and serde-saphyr is a crate of the tool,
+    # `xtask`, which is not published.
+    "BSD-3-Clause",
+    # unicode-ident, as `(MIT OR Apache-2.0) AND Unicode-3.0`, which PyO3's
+    # macros bring through proc-macro2: a crate of the build, and not in what
+    # ships.
+    "Unicode-3.0",
+    # target-lexicon, as `Apache-2.0 WITH LLVM-exception`, which PyO3's build
+    # scripts read the target with: a crate of the build, and not in what
+    # ships.
+    "Apache-2.0 WITH LLVM-exception",
 ]
 # A licence that no crate carries any longer is a finding, so that the list
 # stays the list of what is in fact carried.
@@ -50,8 +71,14 @@ deny = [
     # The memory-mapping crate, which `cache-disk` wraps.
     { crate = "memmap2", wrappers = ["importa-cache-disk"], reason = "MAP-006: a file mapped into memory" },
     # PyO3 enters through two: the face that wraps handles, and the host that
-    # is the extension.
+    # is the extension. Each other crate of PyO3 that the lock file holds
+    # enters through the same two, and through the crates of PyO3 that bring
+    # it, so that none is named by a third crate of ours.
     { crate = "pyo3", wrappers = ["importa-python", "importa-pymodule"], reason = "MAP-006: Python's objects" },
+    { crate = "pyo3-ffi", wrappers = ["importa-python", "importa-pymodule", "pyo3"], reason = "MAP-006: Python's C interface" },
+    { crate = "pyo3-build-config", wrappers = ["importa-python", "importa-pymodule", "pyo3", "pyo3-ffi"], reason = "MAP-006: the configuration that PyO3 is built for" },
+    { crate = "pyo3-macros", wrappers = ["importa-python", "importa-pymodule", "pyo3"], reason = "MAP-006: PyO3's macros" },
+    { crate = "pyo3-macros-backend", wrappers = ["importa-python", "importa-pymodule", "pyo3-macros"], reason = "MAP-006: what PyO3's macros write" },
 ]
 
 [sources]

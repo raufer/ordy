@@ -2,11 +2,12 @@
 //! What one Rust file names of the tree's files, from the matches of the
 //! rules that [`crate::affected::reads`] sends and from its text.
 //!
-//! **The rule.** A path is followed as far as its literals go. A read that
-//! cannot be followed to its end is a read of the folder where its literals
-//! end, and of the crate's own folder where there are none. And a folder
-//! that a crate reads is every file under it. So a path that is followed
-//! nowhere past the repository's top is a read of every file.
+//! **The rule.** A path is followed as far as its literals go; a read that
+//! a rule cannot follow to its end is a read of the folder where its
+//! literals end, and of the crate's own folder where there are none. And a
+//! folder that a crate reads is every file under it. A read that the rules
+//! cannot place at all, since nothing they follow gives its path a start,
+//! is by the same rule a read of the repository's top: of every file.
 //!
 //! **What a match means.** A match of `rust-called` is a call of one of six
 //! macros ([`crate::syntax::rust::CALLED`]), and a match of `rust-joined` a

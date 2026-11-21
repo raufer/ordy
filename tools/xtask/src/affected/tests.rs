@@ -7,7 +7,7 @@ mod follow;
 
 use std::path::PathBuf;
 
-use super::reads::{Read, Reads};
+use super::reads::{Read, Reads, said};
 use super::{Scope, packages, scope};
 use crate::changed::{Change, Changed};
 use crate::context::{Context, Package};
@@ -361,9 +361,12 @@ fn when_the_reads_are_unknown_a_change_affects_every_crate() {
 /// by hand; then a change of no file.
 ///
 /// Expected behavior:
-/// - what the crates read is unknown, for the reason that it was not read;
+/// - what the crates read is unknown, for the reason that it was not read,
+///   which names the function that reads it, `Context::measure`;
 /// - the change of one file affects the whole workspace, and not the tool
 ///   alone: a caller that reads no source judges more, never less;
+/// - the note of the tests' stage says that reason, and that the change
+///   affects every crate;
 /// - the change of no file affects no crate.
 #[test]
 fn a_context_that_is_given_its_change_by_hand_affects_every_crate() {
@@ -374,9 +377,13 @@ fn a_context_that_is_given_its_change_by_hand_affects_every_crate() {
         loaded
     };
 
+    let unread = "What each crate's source reads was not read: the context was given its change by hand, and `Context::measure` reads the two together.";
+    assert_eq!(by_hand(&[]).reads, Reads::Unknown(unread.to_owned()));
     assert_eq!(
-        by_hand(&[]).reads,
-        Reads::Unknown("What each crate's source reads was not read.".to_owned())
+        said(&by_hand(&["tools/xtask/src/lib.rs"])),
+        Some(format!(
+            "{unread} So which crate reads a changed file is unknown, and the change affects every crate."
+        ))
     );
     assert_eq!(
         scope(&by_hand(&["tools/xtask/src/lib.rs"])),

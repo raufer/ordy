@@ -72,6 +72,18 @@ pub enum Reads {
     Unknown(String),
 }
 
+impl Reads {
+    /// What is known in a context that has not read its change by
+    /// [`Context::measure`]: nothing, with what to call.
+    #[must_use]
+    pub fn unmeasured() -> Self {
+        Self::Unknown(
+            "What each crate's source reads was not read: the context was given its change by hand, and `Context::measure` reads the two together."
+                .to_owned(),
+        )
+    }
+}
+
 /// Reads, from every crate's source, the files that it reads, when the
 /// context's change holds a file and does not affect every crate already;
 /// else reads nothing.

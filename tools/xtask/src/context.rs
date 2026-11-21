@@ -114,7 +114,7 @@ impl Context {
             home,
             change: Change::Unknown("The changed set was not read.".to_owned()),
             measured: None,
-            reads: Reads::Unknown("What each crate's source reads was not read.".to_owned()),
+            reads: Reads::unmeasured(),
         })
     }
 

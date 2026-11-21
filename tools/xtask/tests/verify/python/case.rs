@@ -3,7 +3,7 @@
 //! the fake machine that answers each command as the real one did.
 
 use super::HUBS;
-use crate::fake::{Answer, Fake, PYTEST_REPORT, heads, run, tool_lines};
+use crate::fake::{Answer, Fake, PYTEST_REPORT, Run, run};
 
 /// One recorded case, ready to replay.
 pub(crate) struct Case {
@@ -67,21 +67,17 @@ pub(crate) fn planted(case: &str) -> Case {
     }
 }
 
-/// Replays a case, holds what `verify` prints, each tool it says failed and
-/// how it ends to the real run's, and each command to the one recorded; returns the heads of the
-/// findings and the notes.
-pub(crate) fn replayed(case: &Case) -> (Vec<String>, Vec<String>) {
-    let run = run("verify", &case.fake);
+/// Replays a case: runs `verify` on its machine, as the real run ran.
+pub(crate) fn replayed(case: &Case) -> Run {
+    run("verify", &case.fake)
+}
 
-    assert_eq!(run.out, case.printed);
-    assert_eq!(tool_lines(&run.err), case.failed);
-    assert_eq!(run.exit.code(), case.exit);
-    for command in &case.commands {
-        assert_eq!(
-            case.fake.lines(command),
-            std::slice::from_ref(command),
-            "{command}"
-        );
-    }
-    (heads(&run.out), run.err)
+/// Returns, for each command that the case recorded, the command lines that
+/// the replay gave the machine that hold it, joined: the command itself
+/// where it was given once and as recorded.
+pub(crate) fn asked(case: &Case) -> Vec<String> {
+    case.commands
+        .iter()
+        .map(|command| case.fake.lines(command).join("\n"))
+        .collect()
 }

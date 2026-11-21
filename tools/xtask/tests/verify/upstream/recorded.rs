@@ -4,8 +4,11 @@
 
 use xtask::finding::Exit;
 
-use super::SCANS;
 use crate::fake::{Fake, exits, heads, run};
+
+/// The start of each command line by which this stage, and no other, starts
+/// ast-grep: its own configuration, in its own folder of copies.
+pub(super) const SCANS: &str = "ast-grep scan --config /r/target/xtask/upstream/";
 
 /// A recorded case: the fake machine that answers as the real one did, the
 /// arguments the run had, and what it printed.

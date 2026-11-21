@@ -29,7 +29,7 @@
 [[planted]]
 path = "planted/outcomes.rs"
 text = '''
-//! A sample of four tests of one function.
+//! A sample of six tests of one function.
 
 pub fn total(lines: &[u32]) -> u32 {
     lines.iter().sum()
@@ -139,7 +139,7 @@ mod tests {
 [[planted]]
 path = "planted/test_outcomes.py"
 text = '''
-"""A sample of four tests of one function."""
+"""A sample of six tests of one function."""
 
 
 def total(lines: list[int]) -> int:
@@ -344,7 +344,7 @@ why = "the page's Python test"
 rule = "TEST-005.outcomes"
 target = "python/tests/test_version.py::test_the_package_states_the_workspace_s_version"
 expect = "quiet"
-why = "a Python test of the member with two outcomes"
+why = "a Python test of the member with three outcomes, each with its assertion"
 
 [[case]]
 rule = "TEST-005.outcomes"

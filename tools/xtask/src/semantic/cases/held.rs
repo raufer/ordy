@@ -4,7 +4,8 @@
 //!
 //! A case that cannot be asked measures nothing, and a case that names what
 //! is no longer there goes stale in silence. So each of these is a finding
-//! of [`LINT`] at the case's line, whenever the cases are read:
+//! of [`LINT`](crate::semantic::LINT) at the case's line, whenever the cases
+//! are read:
 //!
 //! - a case whose `rule` is no rule of the rule files; a rule that has a
 //!   fault of its own is told at its own line, and its cases are left;

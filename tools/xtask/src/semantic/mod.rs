@@ -42,6 +42,13 @@
 //! `--calibrate` asks each rule of its labelled cases instead
 //! ([`calibrate`], [`cases`]).
 //!
+//! Everything of the rule files and of their cases that needs no far side
+//! is judged whenever they are read, whatever the command is asked, and by
+//! the stage `rule-files` of `verify` ([`rules::whole`]). A rule of whole
+//! files that sends a document and has no labelled case, such as one over
+//! a part's language, is asked three times of a file, and fires by two of
+//! the three answers ([`change::thrice`]).
+//!
 //! Not judged, and said where it matters:
 //!
 //! - which units of an edited file the change itself edited: a rule is
@@ -84,7 +91,8 @@ use crate::render::{self, Format};
 use crate::system::System;
 
 /// The id of a finding of the command's own: a rule file it cannot read, a
-/// dismissal that dismisses nothing, a rule past its cap.
+/// rule or a case that names what is not there, a dismissal that dismisses
+/// nothing, a rule past its cap.
 pub const LINT: &str = "semantic";
 
 /// The variable that sets whether a finding fails the run.

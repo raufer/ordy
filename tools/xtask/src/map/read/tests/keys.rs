@@ -90,7 +90,7 @@ fn each_fault_of_a_key_or_a_section_is_one_finding_at_its_line() {
         (
             "may_depend_on = []\ndepended_on = \"in tests alone\"",
             "may_depend_on = []\ndepended_on = \"in tests\"",
-            "162: `depended_on` is not `in tests alone`.",
+            "171: `depended_on` is not `in tests alone`.",
         ),
         (
             "says = \"What one file says, from its bytes alone: it sees no root and no other file.\"\n",

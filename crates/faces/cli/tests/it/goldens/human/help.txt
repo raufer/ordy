@@ -6,7 +6,7 @@ args:
 result:
   leaf:
     path: describe
-    description: Describes the command tree, or one leaf of it.
+    description: Describe the command tree, or one leaf of it.
     template: importa describe [<name>]
     parameters:
       type: object

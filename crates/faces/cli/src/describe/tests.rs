@@ -14,18 +14,19 @@ fn asked(name: &str) -> Map<String, Value> {
     args
 }
 
-/// The leaf declares its form, its one parameter, its examples, its effect and its three refusals.
+/// The leaf declares its template, its one parameter, its examples, its effect and its three refusals.
 ///
 /// Scenario: the leaf `describe` is read as the tree holds it.
 ///
 /// Expected behavior:
 /// - its path is `describe`, its template `importa describe [<name>]`, and its effect `read`;
+/// - its description is the order `Describe the command tree, or one leaf of it.`;
 /// - its examples are `importa describe` and `importa describe describe`;
 /// - its one parameter is `name`, a text of 1 to 129 characters, and it takes no other;
 /// - its `result` is the committed schema of a description, `schemas/description.v1.json`;
-/// - it lists `unknown_name`, `unknown_option` and `invalid_setting`, and states one line for each.
+/// - it lists `unknown_name`, `unknown_option` and `invalid_setting`, and states one command line for each.
 #[test]
-fn the_leaf_declares_its_form_its_parameter_its_examples_its_effect_and_its_refusals() {
+fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_refusals() {
     let command = command();
     let leaf = command.leaf();
 
@@ -35,7 +36,7 @@ fn the_leaf_declares_its_form_its_parameter_its_examples_its_effect_and_its_refu
     );
     assert_eq!(
         leaf.description,
-        "Describes the command tree, or one leaf of it."
+        "Describe the command tree, or one leaf of it."
     );
     assert_eq!(
         leaf.examples,
@@ -123,7 +124,7 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
                 "tree": {
                     "leaves": [{
                         "path": "describe",
-                        "description": "Describes the command tree, or one leaf of it."
+                        "description": "Describe the command tree, or one leaf of it."
                     }],
                     "options": [
                         {
@@ -132,7 +133,7 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
                         },
                         {
                             "name": "--help",
-                            "description": "Describe the command that the line names, and do not run it."
+                            "description": "Describe the command that the command line names, and do not run it."
                         },
                         {
                             "name": "--version",
@@ -147,7 +148,7 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
         next_actions,
         [NextAction::new(
             "importa describe describe",
-            "Describe `describe`: its form, its parameters and its refusals."
+            "Describe `describe`: its template, its parameters and its refusals."
         )]
     );
 }

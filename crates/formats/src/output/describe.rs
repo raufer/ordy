@@ -43,7 +43,7 @@ pub struct TreeEntry {
 /// An option that every command takes, by its name and its description.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TreeOption {
-    /// The option, as a line gives it, such as `--human`.
+    /// The option, as a command line gives it, such as `--human`.
     pub name: String,
     /// What the option asks for, in a sentence.
     pub description: String,
@@ -75,7 +75,7 @@ pub struct Leaf {
     pub examples: Vec<String>,
     /// What the leaf does to what it works on.
     pub effect: Effect,
-    /// The refusals that a line to this leaf can meet.
+    /// The refusals that a command line to this leaf can meet.
     pub errors: Vec<Reason>,
 }
 

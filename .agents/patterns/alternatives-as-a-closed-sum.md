@@ -37,7 +37,7 @@ For a reason, which is the sum that grows:
 4. Add its constructor to `Refusal`, in [`refusal.rs`](../../crates/formats/src/output/refusal.rs).
 5. Run `cargo xtask gen`, which writes the registry as data.
 6. Run the crate's tests. Those that write out every member fail until the member is in them: add it there by hand, from the page.
-7. The leaf that gives the reason lists it, and states a line that provokes it: [`crates/faces/cli/AGENTS.md`](../../crates/faces/cli/AGENTS.md).
+7. The leaf that gives the reason lists it, and states a command line that provokes it: [`crates/faces/cli/AGENTS.md`](../../crates/faces/cli/AGENTS.md).
 
 [`crates/formats/AGENTS.md`](../../crates/formats/AGENTS.md) states the rules of the registry.
 

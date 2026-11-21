@@ -3,7 +3,7 @@ The row `hosts`, at the top: a host may depend on every row below it, and nothin
 
 ## Rules
 
-- **A host composes and holds no logic,** so that every behaviour is tested in the crate that owns it: it hands what its caller gave, the process's line and variables or Python's values, to the crates below, and returns what they return.
+- **A host composes and holds no logic,** so that every behaviour is tested in the crate that owns it: it hands what its caller gave, the process's command line and variables or Python's values, to the crates below, and returns what they return.
 - **Only a program reads the process's arguments and variables, and a host passes each down as a value,** so that a test of a crate below gives its own. The product's one other program is the generator [`../formats/examples/schemas.rs`](../formats/examples/schemas.rs), which reads its own command line.
 - **A host's `main` is the one place of the product that writes to standard output and standard error** (OUT-001): the text that the face returns, to the stream that the face names, and one note, with exit `1`, when the system refuses that write. A stream that was closed, or that cannot be written to, when the program started is not detected. Held by `disallowed_methods`, lifted there with its reason; the generator's `main` lifts it the same way, for its own report.
 - **A host's tests meet it as its caller does, and test nothing that a crate below already holds:** a program's run the built program, its two streams and its exit status; the extension module's are the Python tests, on the wheel that holds it.
@@ -11,7 +11,7 @@ The row `hosts`, at the top: a host may depend on every row below it, and nothin
 ## Map
 
 <!-- begin generated map -->
-- [`importa/`](importa/AGENTS.md): the program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic.
+- [`importa/`](importa/AGENTS.md): the program `importa`: it composes the command tree with the process's command line and variables, writes the one output, and holds no logic.
 - [`pymodule/`](pymodule/AGENTS.md): the extension module that the Python package loads: it composes what Python may call, and holds no logic.
 <!-- end generated map -->
 

@@ -60,7 +60,7 @@ fn a_tree_of_one_leaf_gives_that_leaf_as_the_nearest_to_any_name() {
 ///
 /// Expected behavior:
 /// - the first gives `2`;
-/// - the empty tree gives `1`, so that a line's first word is still read as a path.
+/// - the empty tree gives `1`, so that a command line's first word is still read as a path.
 #[test]
 fn the_longest_path_of_the_tree_is_counted_in_words() {
     assert_eq!(stand_in(&["graph", "graph reach"]).longest(), 2);
@@ -69,11 +69,12 @@ fn the_longest_path_of_the_tree_is_counted_in_words() {
 
 /// The next actions of a refusal are made from the tree, and never from what was asked.
 ///
-/// Scenario: a tree whose leaves are `describe` and `check` is asked for the next actions of a refusal of `chek; rm -r x`.
+/// Scenario: a tree whose leaves are `describe` and `check` is asked for the next actions of a refusal of `chek; rm -r x`, and then for the next action that describes `check`.
 ///
 /// Expected behavior:
 /// - the actions describe `check`, then `describe`, the nearest first, and then list the tree;
-/// - each command is the program's name, `describe` and a path of the tree, and holds no word of what was asked.
+/// - each command is the program's name, `describe` and a path of the tree, and holds no word of what was asked;
+/// - the next action that describes `check` is the command `importa describe check`, and says ``Describe `check`: its template, its parameters and its refusals.``.
 #[test]
 fn the_next_actions_of_a_refusal_are_made_from_the_tree_and_never_from_what_was_asked() {
     let tree = stand_in(&["describe", "check"]);
@@ -99,7 +100,7 @@ fn the_next_actions_of_a_refusal_are_made_from_the_tree_and_never_from_what_was_
         Tree::describing("check"),
         NextAction::new(
             "importa describe check",
-            "Describe `check`: its form, its parameters and its refusals."
+            "Describe `check`: its template, its parameters and its refusals."
         )
     );
 }

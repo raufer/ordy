@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The reader of a line: the words after the program's name, read against the tree.
+//! The reader of a command line: the words after the program's name, read against the tree.
 
 use formats::{NextAction, PROGRAM, Refusal};
 
 use crate::line::echo;
 use crate::{Command, DESCRIBE, HELP, HUMAN, OPTIONS, Tree, VERSION};
 
-/// What a line asks of the leaf that it names.
+/// What a command line asks of the leaf that it names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Asks {
     /// The leaf's run.
@@ -17,35 +17,35 @@ pub(crate) enum Asks {
     Version,
 }
 
-/// A line that names a leaf and gives only options that every command takes.
+/// A command line that names a leaf and gives only options that every command takes.
 #[derive(Clone, Debug)]
 pub(crate) struct Line<'t> {
-    /// The leaf that the line names, or the one that describes the tree when it names none.
+    /// The leaf that the command line names, or the one that describes the tree when it names none.
     pub(crate) command: &'t Command,
-    /// Whether the line's own words name the leaf.
+    /// Whether the command line's own words name the leaf.
     pub(crate) named: bool,
     /// The leaf's own words: the positional words after its path.
     pub(crate) words: Vec<String>,
-    /// Whether the line asks for the rendering for a person.
+    /// Whether the command line asks for the rendering for a person.
     pub(crate) human: bool,
-    /// What the line asks of the leaf.
+    /// What the command line asks of the leaf.
     pub(crate) asks: Asks,
 }
 
-/// What reading a line gives: a call of a leaf, or the refusal of the line.
+/// What reading a command line gives: a call of a leaf, or the refusal of the command line.
 #[derive(Clone, Debug)]
 pub(crate) enum Read<'t> {
-    /// The line calls a leaf.
+    /// The command line calls a leaf.
     Call(Line<'t>),
-    /// The line is refused before any leaf reads its words.
+    /// The command line is refused before any leaf reads its words.
     Refused {
         /// The `command` of the output: the program's name and the path or the words that were read as one.
         command: String,
-        /// Why the line is refused.
+        /// Why the command line is refused.
         refusal: Refusal,
         /// The commands that may follow.
         next_actions: Vec<NextAction>,
-        /// Whether the line asks for the rendering for a person.
+        /// Whether the command line asks for the rendering for a person.
         human: bool,
     },
 }
@@ -70,11 +70,11 @@ fn named<'t>(tree: &'t Tree, positional: &[&String]) -> Option<(&'t Command, usi
         })
 }
 
-/// Reads `words`, the line after the program's name, against `tree`.
+/// Reads `words`, the command line after the program's name, against `tree`.
 ///
-/// An empty word is ignored. A line is refused `unknown_command` when its
+/// An empty word is ignored. A command line is refused `unknown_command` when its
 /// first positional words spell no path, and else `unknown_option` when it
-/// gives an option that no command takes. With no positional word the line
+/// gives an option that no command takes. With no positional word the command line
 /// calls the leaf that describes the tree, or is refused `unknown_command`
 /// on a tree that has no such leaf.
 pub(crate) fn read<'t>(tree: &'t Tree, words: &[String]) -> Read<'t> {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The command tree: its leaves, the reading of a line, and the rendering for a person. It returns the output, and never prints.
+//! The command tree: its leaves, the reading of a command line, and the rendering for a person. It returns the output, and never prints.
 //!
 //! [`tree()`] gives the program's tree, each leaf a [`Command`]. [`answer`]
-//! reads a line against it, runs the leaf that the line names, and returns
+//! reads a command line against it, runs the leaf that the command line names, and returns
 //! an [`Answered`]: the one [`formats::Output`], the [`Form`] that the caller
 //! asked for, the text to write, the [`Stream`] to write it to and the exit
 //! status. A host writes that text and returns that status; nothing here

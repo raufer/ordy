@@ -36,11 +36,10 @@ Write replies for a reader who was not here: what changed, or why not. No thanks
 3. **Wait for it.** Its findings arrive as a notification; do not triage, push or end the turn while it runs. When they arrive, note the commit that it read: it is the `head` of the record line, and the next follow-up starts after it, never after the push.
 4. **Triage every finding** with the verdicts above, against `REVIEW.md`: what it lists as out of scope declines a finding on its own. Fix the ones that qualify, and run `cargo xtask verify` after the fixes.
 5. **Never let the review apply its own findings,** since that applies every one of them unqualified: each is yours to judge first.
-6. **Record every review** in the pull request's **Review** section: one line for each, in the form that `REVIEW.md` gives, each part as it says:
+6. **Record every review** in the pull request's **Review** section: one line for each, in the form that [`REVIEW.md`](../../../REVIEW.md) gives under "The record a review leaves", each part as it says. One such line:
 
    ```text
    - first · high · cap 7 · 412 lines · head 1a2b3c4d5e · 3.2 min · 4 findings: fixed 3, declined 1, deferred 0
-   - follow-up · medium · cap 3 · 38 lines · head 6f7a8b9c0d · 1.4 min · 1 finding: fixed 1, declined 0, deferred 0
    ```
 
    A reason goes on an indented line under its record: `- declined: <reason>`, or `- deferred: <the issue>`.

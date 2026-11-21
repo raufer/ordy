@@ -11,7 +11,7 @@ fix: Give only options that the command takes: its description lists its own, an
 next_actions:
   -
     command: importa describe describe
-    description: Describe `describe`: its form, its parameters and its refusals.
+    description: Describe `describe`: its template, its parameters and its refusals.
   -
     command: importa describe
     description: List every leaf of the tree, and the options that every command takes.

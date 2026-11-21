@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The reading of a line: the leaf it names, its options, its refusals, and how much of the caller's text is carried.
+//! The reading of a command line: the leaf it names, its options, its refusals, and how much of the caller's text is carried.
 
 use formats::{NextAction, Reason};
 
@@ -11,7 +11,7 @@ fn words(line: &str) -> Vec<String> {
     line.split(' ').map(str::to_owned).collect()
 }
 
-/// Returns what a line that calls a leaf gives: the leaf's path, whether the line named it, its own words, and whether it gave `--human` and `--help`.
+/// Returns what a command line that calls a leaf gives: the leaf's path, whether the command line named it, its own words, and whether it gave `--human` and `--help`.
 fn call(read: &Read<'_>) -> Option<(String, bool, Vec<String>, bool, bool)> {
     match read {
         Read::Call(line) => Some((
@@ -25,7 +25,7 @@ fn call(read: &Read<'_>) -> Option<(String, bool, Vec<String>, bool, bool)> {
     }
 }
 
-/// Returns what a refused line gives: its `command`, its reason, the keys and values of its details, and its next commands.
+/// Returns what a refused command line gives: its `command`, its reason, the keys and values of its details, and its next commands.
 fn refused(read: &Read<'_>) -> Option<(String, Option<Reason>, String, Vec<String>)> {
     match read {
         Read::Refused {
@@ -48,12 +48,12 @@ fn refused(read: &Read<'_>) -> Option<(String, Option<Reason>, String, Vec<Strin
 
 /// The longest path that the first words spell names the leaf, and the words after it are the leaf's own.
 ///
-/// Scenario: on a tree with the leaves `describe`, `graph` and `graph reach`, the lines `graph reach a b`, `graph a` and `graph` are read.
+/// Scenario: on a tree with the leaves `describe`, `graph` and `graph reach`, the command lines `graph reach a b`, `graph a` and `graph` are read.
 ///
 /// Expected behavior:
 /// - `graph reach a b` calls `graph reach` with the words `a` and `b`;
 /// - `graph a` calls `graph` with the word `a`, and `graph` calls it with none;
-/// - each line named its leaf, and asked for neither option.
+/// - each command line named its leaf, and asked for neither option.
 #[test]
 fn the_longest_path_that_the_first_words_spell_names_the_leaf() {
     let tree = stand_in(&["describe", "graph", "graph reach"]);
@@ -75,9 +75,9 @@ fn the_longest_path_that_the_first_words_spell_names_the_leaf() {
     );
 }
 
-/// A line with no positional word calls the leaf that describes the tree, and did not name it.
+/// A command line with no positional word calls the leaf that describes the tree, and did not name it.
 ///
-/// Scenario: on a tree with the leaves `describe` and `graph`, the empty line, a line of one empty word, and the line `--human` are read.
+/// Scenario: on a tree with the leaves `describe` and `graph`, the empty command line, a command line of one empty word, and the command line `--human` are read.
 ///
 /// Expected behavior:
 /// - each calls `describe` with no word, and is marked as not naming its leaf;
@@ -93,9 +93,9 @@ fn a_line_with_no_positional_word_calls_the_leaf_that_describes_the_tree() {
     assert_eq!(call(&read(&tree, &words("--human"))), bare(true));
 }
 
-/// The options `--human` and `--help`, which every command takes, are read anywhere on the line, and are never the leaf's words.
+/// The options `--human` and `--help`, which every command takes, are read anywhere on the command line, and are never the leaf's words.
 ///
-/// Scenario: on a tree with the leaves `describe` and `graph`, the lines `--human graph a --help`, `graph --help a` and `graph - a` are read.
+/// Scenario: on a tree with the leaves `describe` and `graph`, the command lines `--human graph a --help`, `graph --help a` and `graph - a` are read.
 ///
 /// Expected behavior:
 /// - the first calls `graph` with the word `a` and both options;
@@ -122,12 +122,12 @@ fn the_options_that_every_command_takes_are_read_anywhere_on_the_line() {
     );
 }
 
-/// `--version` is an option that every command takes, read anywhere on the line.
+/// `--version` is an option that every command takes, read anywhere on the command line.
 ///
-/// Scenario: on a tree with the leaves `describe` and `graph`, the lines `--version`, `graph a --version`, `--version graph` and `graph a` are read.
+/// Scenario: on a tree with the leaves `describe` and `graph`, the command lines `--version`, `graph a --version`, `--version graph` and `graph a` are read.
 ///
 /// Expected behavior:
-/// - each line that gives the option calls a leaf and asks for the version: the first the leaf `describe`, the two others `graph`;
+/// - each command line that gives the option calls a leaf and asks for the version: the first the leaf `describe`, the two others `graph`;
 /// - the option is never the leaf's word: `graph a --version` gives the word `a` alone;
 /// - `graph a`, which does not give it, does not ask for the version.
 #[test]
@@ -162,7 +162,7 @@ fn version_is_an_option_that_every_command_takes_anywhere_on_the_line() {
 
 /// First words that spell no path are refused `unknown_command`, with as many words as the longest path has.
 ///
-/// Scenario: on a tree with the leaves `describe`, `graph` and `graph reach`, whose longest path has two words, the line `grap reach a` is read; on a tree whose one leaf is `describe`, the line `nope more`.
+/// Scenario: on a tree with the leaves `describe`, `graph` and `graph reach`, whose longest path has two words, the command line `grap reach a` is read; on a tree whose one leaf is `describe`, the command line `nope more`.
 ///
 /// Expected behavior:
 /// - the first is refused with `command` `importa grap reach` and `details.command` `grap reach`: two words, not three;
@@ -200,9 +200,9 @@ fn first_words_that_spell_no_path_are_refused_unknown_command() {
     );
 }
 
-/// The `command` of a line that names no leaf holds the words as they were given, white space and all.
+/// The `command` of a command line that names no leaf holds the words as they were given, white space and all.
 ///
-/// Scenario: on a tree whose one leaf is `describe`, a line whose one word is `foo` and three spaces, and a line whose one word is a space, are read; then the empty line, on a tree that has no leaf to describe it.
+/// Scenario: on a tree whose one leaf is `describe`, a command line whose one word is `foo` and three spaces, and a command line whose one word is a space, are read; then the empty command line, on a tree that has no leaf to describe it.
 ///
 /// Expected behavior:
 /// - the first is refused with `command` `importa foo` and the three spaces, the same word that `details.command` holds;
@@ -232,13 +232,13 @@ fn the_command_of_a_line_that_names_no_leaf_holds_the_words_as_they_were_given()
 
 /// An option that no command takes is refused `unknown_option`, after the path is found.
 ///
-/// Scenario: on a tree with the leaves `describe` and `graph`, the lines `graph --nope a`, `--nope`, `graph -h` and `nope --nope` are read.
+/// Scenario: on a tree with the leaves `describe` and `graph`, the command lines `graph --nope a`, `--nope`, `graph -h` and `nope --nope` are read.
 ///
 /// Expected behavior:
 /// - `graph --nope a` is refused with `command` `importa graph`, the option as it was given, and next actions that describe `graph` and list the tree;
-/// - `--nope` alone is refused under `importa describe`, the leaf of a line that names none;
+/// - `--nope` alone is refused under `importa describe`, the leaf of a command line that names none;
 /// - a short option is an option too, and `-h` is refused;
-/// - a line with an unknown path and an unknown option is refused for the path first.
+/// - a command line with an unknown path and an unknown option is refused for the path first.
 #[test]
 fn an_option_that_no_command_takes_is_refused_unknown_option_after_the_path_is_found() {
     let tree = stand_in(&["describe", "graph"]);
@@ -277,9 +277,9 @@ fn an_option_that_no_command_takes_is_refused_unknown_option_after_the_path_is_f
     );
 }
 
-/// A refused line keeps the option that asks for the rendering.
+/// A refused command line keeps the option that asks for the rendering.
 ///
-/// Scenario: on a tree whose one leaf is `describe`, the lines `nope --human` and `nope` are read.
+/// Scenario: on a tree whose one leaf is `describe`, the command lines `nope --human` and `nope` are read.
 ///
 /// Expected behavior:
 /// - both are refused, the first marked as asking for the rendering and the second not.
@@ -297,7 +297,7 @@ fn a_refused_line_keeps_the_option_that_asks_for_the_rendering() {
 
 /// A text that the caller gave is carried no longer than its first 128 characters, and a cut text ends with `…`.
 ///
-/// Scenario: texts of 128 and of 129 characters, of letters with accents so that a character is more than one byte, are carried; then a line whose first word has 300 characters, and a line whose option has 300, are read on a tree whose one leaf is `describe`.
+/// Scenario: texts of 128 and of 129 characters, of letters with accents so that a character is more than one byte, are carried; then a command line whose first word has 300 characters, and a command line whose option has 300, are read on a tree whose one leaf is `describe`.
 ///
 /// Expected behavior:
 /// - the text of 128 characters is carried whole;

@@ -147,7 +147,7 @@ For example, `changes/describe-command.toml`:
 kind = "added"
 breaks = false
 surfaces = ["importa describe"]
-text = "`importa describe` prints the command tree, or one leaf of it with its form, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
+text = "`importa describe` prints the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
 ```
 
 A change of the kind `fixed` that makes a stable rule report more findings, or the default selection narrower, states `breaks = true`.

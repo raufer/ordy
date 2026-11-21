@@ -56,7 +56,7 @@ How a test is written, and how it is shown to bite. This file is an index: what 
 
 | Rule | Held by |
 |---|---|
-| A lint enters with a case that must fail, recorded from a real run and replayed | `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint` and `every_disallowed_method_has_a_case_that_must_fail`, for the workspace's lints; nothing yet for another stage |
+| A lint enters with a case that must fail, recorded from a real run and replayed | `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint` and `every_disallowed_method_has_a_case_that_must_fail`, for the workspace's lints; `every_lint_of_the_table_has_a_case_that_must_fail`, the census, for each row of the tool's table of lints; nothing yet for a finding of a stage's own, which is no row |
 | A stand-in workspace is a workspace by every stage's rules | the stages that judge it |
 | A golden is written by one test, on purpose, and never by hand | nothing yet |
 | `cargo xtask verify` never writes a golden | `[rewrite]`, and the tests of `tools/xtask/tests/verify/rewrite.rs` |
@@ -112,7 +112,7 @@ cargo nextest run -p xtask -E 'test(/^lints::/)'  # the tool's cases of the plan
 
 ## Pointers
 
-- [`crates/AGENTS.md`](../../../crates/AGENTS.md), where the workspace states its rules on tests
+- [`crates/AGENTS.md`](../../../crates/AGENTS.md), the workspace's hub, whose two rules on tests point at the references above
 - [`tools/xtask/tests/verify/main.rs`](../../../tools/xtask/tests/verify/main.rs), where each kind of lint keeps its case
 - [`docs/spec/output.md`](../../../docs/spec/output.md), a page whose last section names the test of each statement
 - [`REVIEW.md`](../../../REVIEW.md), what a review reports of a test

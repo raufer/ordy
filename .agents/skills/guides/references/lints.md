@@ -2,14 +2,14 @@
 
 What each lint of the stage `guides` asks of a guide, how to write to it, and what it does not hold. Open this when a finding names one of them, or before you write the kind of guide that it reads.
 
-Each section is a lint's rule in one sentence. What is named under it, a hub and where it is so a file of the tool, states the rule in full, with every number, and `cargo xtask explain` with the lint's id prints its row of the table. A finding's own line says what happened and what to do: read it first.
+Each section is a lint's rule in one sentence. What is named under it, a hub and where it is so a file of the tool, states the rule in full, with every number, and `cargo xtask explain` with the lint's id prints its row of the tool's table of lints. A finding's own line says what happened and what to do: read it first.
 
 ## GUIDE-001: what a guide names is there
 
 **Every link, every path in a code span, every code name and every lint id that a guide names resolves, by its exact name, among the files that git holds;** none leads outside the repository, and every hub is reached from the root hub by links.
 
 - A path in a code span is read beside the guide, then from the top. A link is read from the guide's own folder, as it renders.
-- An example of a place is written so that it claims nothing: with `<`, `*`, `#` or `...` in it, or in a code block.
+- An example of a place is written so that it claims nothing: with one of the marks that [`skills/AGENTS.md`](../../../../tools/xtask/src/stages/guides/skills/AGENTS.md) lists in it, or in a code block.
 - A file that git ignores answers no claim, so a guide that is true on one machine alone is a finding on every machine.
 
 Not held: a Markdown file directly in `.agents/skills/`, which belongs to no skill; a file of a skill that is no Markdown; and anything under `.claude/` but the rule cards. A path or a code name written outside a code span and outside a link is read by no lint.

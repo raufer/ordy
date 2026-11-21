@@ -9,8 +9,9 @@
 //! The changes are in the order of their names. An entry that gathered no
 //! file holds no such table.
 //!
-//! [`written`] gives an entry's text and [`read`] reads it back to the same
-//! entry; [`json`] gives the one line that a release attaches.
+//! [`written`] gives an entry's text, each text of it quoted as
+//! [`quoted_key`] quotes a key of `known.toml`, and [`read`] reads it back
+//! to the same entry; [`json`] gives the one line that a release attaches.
 
 use std::fmt::Write as _;
 
@@ -20,6 +21,7 @@ use crate::changelog::form::{KINDS, LICENCE, well_named};
 use crate::changelog::release::day::is_day;
 use crate::changelog::release::version::Version;
 use crate::changelog::surfaces::entry as value_at;
+use crate::known::list::quoted_key;
 use crate::map::table::line_of;
 
 /// The version of the form of the line that [`json`] gives.
@@ -60,41 +62,28 @@ pub struct Fault {
     pub why: String,
 }
 
-/// Returns `text` as a TOML text between double quotes, on one line.
-fn quoted(text: &str) -> String {
-    let mut quoted = String::from("\"");
-    for character in text.chars() {
-        match character {
-            '"' => quoted.push_str("\\\""),
-            '\\' => quoted.push_str("\\\\"),
-            control if control.is_control() => {
-                let _ = write!(quoted, "\\u{:04X}", u32::from(control));
-            }
-            other => quoted.push(other),
-        }
-    }
-    quoted.push('"');
-    quoted
-}
-
 /// Returns the text of the file that holds `entry`.
 #[must_use]
 pub fn written(entry: &Entry) -> String {
     let mut text = format!(
         "{LICENCE}\nversion = {}\nday = {}\n",
-        quoted(&entry.version.to_string()),
-        quoted(&entry.day)
+        quoted_key(&entry.version.to_string()),
+        quoted_key(&entry.day)
     );
     for change in &entry.changes {
-        let surfaces: Vec<String> = change.surfaces.iter().map(|name| quoted(name)).collect();
+        let surfaces: Vec<String> = change
+            .surfaces
+            .iter()
+            .map(|name| quoted_key(name))
+            .collect();
         let _ = write!(
             text,
             "\n[[change]]\nname = {}\nkind = {}\nbreaks = {}\nsurfaces = [{}]\ntext = {}\n",
-            quoted(&change.name),
-            quoted(&change.kind),
+            quoted_key(&change.name),
+            quoted_key(&change.kind),
             change.breaks,
             surfaces.join(", "),
-            quoted(&change.text)
+            quoted_key(&change.text)
         );
     }
     text

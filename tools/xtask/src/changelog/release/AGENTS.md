@@ -7,7 +7,7 @@ Prepares a release from the waiting files, and holds `CHANGELOG.md` to the relea
 - **With no waiting file there is no release, but with `--empty`,** so that the command run twice writes nothing the second time. A pre-release gathers nothing, and the command prepares none.
 - **The day is the one that `--day` gives,** so that nothing here reads a clock.
 - **Each entry has its form, and `CHANGELOG.md` is what the entries give** (`CHANGE-003`), so that nobody edits either; with no entry there is no page. The stage `changelog` gives the findings. Held by `entry/tests.rs` and `held/tests.rs`.
-- **Each rule has cases recorded from real runs** under `../../../tests/verify/cases/changelog/`, replayed by `../../../tests/verify/changelog/release/`.
+- **The command and the lint have cases recorded from real runs** under `../../../tests/verify/cases/changelog/`, replayed by `../../../tests/verify/changelog/release/`.
 
 ## Commands
 

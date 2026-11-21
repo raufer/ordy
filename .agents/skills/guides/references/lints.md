@@ -2,7 +2,7 @@
 
 What each lint of the stage `guides` asks of a guide, how to write to it, and what it does not hold. Open this when a finding names one of them, or before you write the kind of guide that it reads.
 
-Each section is a lint's rule in one sentence. The hub named under it states the rule in full, with every number, and `cargo xtask explain` with the lint's id prints its row of the table. A finding's own line says what happened and what to do: read it first.
+Each section is a lint's rule in one sentence. What is named under it, a hub and where it is so a file of the tool, states the rule in full, with every number, and `cargo xtask explain` with the lint's id prints its row of the table. A finding's own line says what happened and what to do: read it first.
 
 ## GUIDE-001: what a guide names is there
 
@@ -24,13 +24,14 @@ Stated in [the stage's hub](../../../../tools/xtask/src/stages/guides/AGENTS.md)
 - The finding of the cards, and of the descriptions, stands at the largest of them: the one to shorten first.
 - When a hub is over, a rule moves to the hub that owns it: [finding room](../SKILL.md#finding-room).
 
-Stated in [the stage's hub](../../../../tools/xtask/src/stages/guides/AGENTS.md) and [`class.rs`](../../../../tools/xtask/src/stages/guides/class.rs), for a hub; in [`skills/AGENTS.md`](../../../../tools/xtask/src/stages/guides/skills/AGENTS.md), for what is always read.
+Stated in [the stage's hub](../../../../tools/xtask/src/stages/guides/AGENTS.md) and [`class.rs`](../../../../tools/xtask/src/stages/guides/class.rs), for a hub; in [`allowance.rs`](../../../../tools/xtask/src/stages/guides/allowance.rs), for the room that a hub which grew leaves; in [`skills/AGENTS.md`](../../../../tools/xtask/src/stages/guides/skills/AGENTS.md), for what is always read.
 
 ## GUIDE-003: a hub has its form
 
-**Every part that owes a hub has one, and a hub is a file of its own in the fixed form:** its header, its sections under their fixed names and in their order, `## Language` where its class carries it and nowhere else, no raw HTML but the two markers of its map, and the first line and the map that `cargo xtask gen` writes.
+**Every part that owes a hub has one, and a hub is a file of its own in the fixed form:** its header, its sections under their fixed names and in their order, `## Language` where its class carries it and nowhere else, no raw HTML but the two markers of its map, and its generated lines as `cargo xtask gen` writes them: its map, and its first line where its part has a line of its own.
 
-- A stale first line or a stale map is mended by `cargo xtask gen`, never by hand.
+- A stale map, or a stale first line of a part that has a line of its own, is mended by `cargo xtask gen`, never by hand. The root's first line and a member's are written by hand.
+- A hub with a part below it and no generated map is a finding: put the map's two markers under `## Map`, and the generator writes between them.
 - A section of another name is a finding: what it held goes into a rule, or leaves the hub.
 - A hub that is a symbolic link is a finding, and the generator does not write through one.
 

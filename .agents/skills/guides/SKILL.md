@@ -7,7 +7,7 @@ description: "How a guide is written and kept true in this repository: the kinds
 
 How a guide is written, and how it is kept true. This file is an index: what a guide is, what to do before you write one, the form that each part of it takes, the one reference to open for a lint, and each rule in one line with what holds it.
 
-Two kinds of file state the facts, and this skill repeats neither. The hubs of the stage `guides` state what each lint holds, with every number: [the stage's own](../../../tools/xtask/src/stages/guides/AGENTS.md), and below it [`skills/`](../../../tools/xtask/src/stages/guides/skills/AGENTS.md), [`standing/`](../../../tools/xtask/src/stages/guides/standing/AGENTS.md) and [`words/`](../../../tools/xtask/src/stages/guides/words/AGENTS.md). [`class.rs`](../../../tools/xtask/src/stages/guides/class.rs) states the classes of hub and the allowance of each.
+Two kinds of file state the facts, and this skill repeats neither. The hubs of the stage `guides` state what each lint holds, with every number: [the stage's own](../../../tools/xtask/src/stages/guides/AGENTS.md), and below it [`skills/`](../../../tools/xtask/src/stages/guides/skills/AGENTS.md), [`standing/`](../../../tools/xtask/src/stages/guides/standing/AGENTS.md) and [`words/`](../../../tools/xtask/src/stages/guides/words/AGENTS.md). [`class.rs`](../../../tools/xtask/src/stages/guides/class.rs) states the classes of hub and the allowance of each, and [`allowance.rs`](../../../tools/xtask/src/stages/guides/allowance.rs) the room that a hub which grew leaves under its own.
 
 ## The kinds of guide
 
@@ -26,7 +26,7 @@ A file is a guide by its place alone, as [`roster.rs`](../../../tools/xtask/src/
 2. **Find the one home of what you are about to say.** A rule lives in the hub of the part that owns every file it governs, a word in the `## Language` that owns it, a procedure in a skill. Every other guide points there, and copies nothing.
 3. **Admit a rule in its order:** the lint, then the hub's rule, then a skill's step, as the next section says.
 4. **Write the guide in the change that makes it true,** with the code, so that no commit holds a guide that is false.
-5. **Run `cargo xtask gen`,** which writes each hub's first line and its map, **and then `cargo xtask verify --fast`.** The stage `guides` judges the hubs above each changed path, and every skill, pattern and rule card.
+5. **Run `cargo xtask gen`,** which writes each hub's map and, where its part has a line of its own, its first line, **and then `cargo xtask verify --fast`.** The stage `guides` judges the hubs above each changed path, and every skill, pattern and rule card.
 6. **Read a finding by its id:** `cargo xtask explain` prints what the lint holds, the hub that states its rule and how its findings are mended, and [`lints.md`](references/lints.md) says what each lint asks of you and what it does not hold.
 
 ## How a rule is admitted
@@ -49,7 +49,7 @@ Held by the census of [`census.rs`](../../../tools/xtask/tests/verify/table/cens
 
 | Part | What it holds |
 |---|---|
-| the header | the text before the first heading. Its first line is the part's own line, which `cargo xtask gen` writes; what follows says by hand what the part is and where it stands |
+| the header | the text before the first heading. Its first line is the part's own line, which `cargo xtask gen` writes where the part has one; the root and a member have none, and theirs is written by hand, as [`tree.rs`](../../../tools/xtask/src/stages/guides/tree.rs) says. What follows says by hand what the part is and where it stands |
 | `## Rules` | a list, each item one rule: the bold clause, the reason, what holds it |
 | `## Map` | the generated map between its two markers, one line for each part below; a line written by hand stands outside the markers |
 | `## Language` | the words of the part, as the next section says; only in a hub whose class carries it |
@@ -100,7 +100,7 @@ A guide says what holds now. When a thing happened belongs to its commit's messa
 | The change | It owes | Held by |
 |---|---|---|
 | deletes or moves a file | the hub nearest above the file, and above its place after the move; or the trailer below | `GUIDE-011` |
-| renames a public name: a crate, a type, a command, a word of a message | each guide that names it, and the `## Language` that owns the word | `GUIDE-001` and `WORD-002`, for a name in a code span; the first check of [`REVIEW.md`](../../../REVIEW.md) for the rest |
+| renames a public name: a crate, a type, a command, a word of a message | each guide that names it, and the `## Language` that owns the word | `GUIDE-001`, for a path, or an item named from its crate, in a code span; `WORD-002`, for a name under `## Language`; the first check of [`REVIEW.md`](../../../REVIEW.md) for the rest |
 | changes what holds a rule: a lint, a test, a lint of the compiler | the rule's "held by", in its hub and in each skill that gives it in one line | `GUIDE-001`, for a lint id that is no row; nothing yet for a test's name |
 | changes a command or one of its options | the `## Commands` of the hub that states it, and each skill that shows it | `GUIDE-007`, for a command that the guard refuses; nothing yet for one that is gone |
 | adds, moves or removes a part that has a hub | the generated lines of the hubs around it: run `cargo xtask gen` | `GUIDE-003` |
@@ -115,15 +115,22 @@ Read the hub against the change before you write the trailer. It records that th
 
 ## Finding room
 
-**When a hub is full, a rule moves, word for word, to the hub of the part that owns every file it governs.**
+**When a hub is full, a rule goes to its one home, and no rule is dropped or cut to fit.** The remedies, in this order:
 
-1. Find the rule of the full hub that governs the files of one part below, and no file outside it.
-2. Move it whole to that part's hub. A folder inside a crate may hold a hub where it carries rules of its own, as [`class.rs`](../../../tools/xtask/src/stages/guides/class.rs) says; it holds one for that reason, and never because the hub above is full.
-3. Run `cargo xtask gen`, so that the map of the hub above shows the part.
+1. **A rule moves, word for word, to the hub of the part that owns every file it governs.** Find the rule of the full hub that governs the files of one part below it, and no file outside that part. Where the part has no hub yet, a folder that carries rules of its own gains one, as [`class.rs`](../../../tools/xtask/src/stages/guides/class.rs) says that a folder inside a crate may; it gains one for that reason, and never because the hub above is full. Then make the hub above show the part: where it holds no generated map, put `## Map` at its place among the sections, with the two markers below on lines of their own, and run `cargo xtask gen`. The generator writes a map between markers that stand, and writes none where they do not.
+2. **A rule that a skill or the code's own doc states in full becomes one line that points at that one home.**
+3. **Where neither is so, the work stops there, and you report it:** which hub, which rule, and why no part below owns it and no other home states it. An allowance is the maintainer's to change, as [`GOVERNANCE.md`](../../../GOVERNANCE.md) says of the tool.
 
-Never drop a rule to fit, and never cut one until it says less. Never let an allowance decide where code lives: a `mod` is laid out as [`architecture`](../architecture/SKILL.md) says, and its hub follows it.
+```markdown
+## Map
 
-Held by `GUIDE-002`, for the allowance. Nothing holds that a rule which left a hub arrived in another: a review reads the two hubs together.
+<!-- begin generated map -->
+<!-- end generated map -->
+```
+
+Never let an allowance decide where code lives: a `mod` is laid out as [`architecture`](../architecture/SKILL.md) says, and its hub follows it.
+
+Held by `GUIDE-002`, for the allowance, and by `GUIDE-003` and `GUIDE-001`, for a hub below that the hub above does not show. Nothing holds that a rule which left a hub arrived in another: a review reads the two hubs together.
 
 ## The rules, each in one line
 
@@ -143,12 +150,12 @@ Held by `GUIDE-002`, for the allowance. Nothing holds that a rule which left a h
 | A word has one owner, and `## Language` states it in one form | `WORD-003` |
 | A fact has one home, and every other guide points | nothing yet |
 | A rule is admitted by its lint, then its hub, then a skill | the census, for a lint with no case; nothing yet for the order |
-| A full hub moves a rule, and never drops one | nothing yet |
+| A full hub moves a rule to its one home, and never drops one | nothing yet |
 
 ## Running the lints
 
 ```sh
-cargo xtask gen  # writes each hub's first line and its map
+cargo xtask gen  # writes each hub's map, and its first line where its part has a line of its own
 cargo xtask verify --fast  # the lints alone, the stage `guides` among them
 cargo xtask explain GUIDE-011  # one lint's row: what it holds, where it is stated, how it is mended
 cargo nextest run -p xtask -E 'test(/guides/)'  # the tool's tests of the lints on a guide, and their recorded cases

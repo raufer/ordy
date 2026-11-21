@@ -28,3 +28,5 @@ A contribution may be written with any tool. A named person answers for it and s
 ## Licence
 
 A contribution is licensed as the repository is, under `MIT OR Apache-2.0`.
+
+<!-- The smoke of the check changed this line. -->

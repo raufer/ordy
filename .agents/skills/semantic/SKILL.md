@@ -7,6 +7,8 @@ description: "How the semantic tier is used: when `cargo xtask semantic` runs, h
 
 `cargo xtask semantic` asks a model, through the program perch, what no lint can answer about a change. A rule is one item of a file under [`.perch/rules/`](../../../.perch/rules/): a sentence that must hold of each file, each method or each test that the rule covers. "Rule" and "gate" are perch's words, said here of perch's things alone. The part's own rules are in its hub, [`tools/xtask/src/semantic/AGENTS.md`](../../../tools/xtask/src/semantic/AGENTS.md), which this file does not repeat.
 
+Of a test's doc, each half has its own holder: the lints `TEST-005` and `TEST-017`, in the stage `source` of `verify`, hold that the doc has its three parts in their order and that the test asserts, and the rule `TEST-005.outcomes` judges what no lint can read, whether the outcomes that the list names are the ones that the body asserts.
+
 ## When it runs
 
 1. **Once, before a change is called ready,** as `cargo xtask semantic --base origin/main`: each file that the change edited is put to each rule that covers it. A second run asks only of a file that changed since.

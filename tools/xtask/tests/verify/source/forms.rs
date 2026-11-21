@@ -179,13 +179,16 @@ fn a_raw_name_a_reason_of_no_word_and_a_condition_that_names_clippy_are_found() 
 /// fence that states `text` and holds it; a fence that states
 /// `rust,no_run`, whose hidden line holds the word and whose second line
 /// holds the raw name `r#unsafe`; a fence that states `ignore` and holds
-/// it; and an indented block that holds it.
+/// it; and an indented block that holds it. Then the doc at lines 174 to
+/// 178: a fence that states `rust,ignore` and holds the word.
 ///
 /// Expected behavior:
 /// - three `UNSAFE-001` findings, at lines 138, 146 and 154: the fence of
 ///   no language, the hidden line of the fence that rustdoc compiles and
 ///   does not run, and the indented block;
-/// - the `text` fence, the `ignore` fence and the raw name are no finding.
+/// - the `text` fence, the `ignore` fence and the raw name are no finding;
+/// - the fence that states `rust,ignore` is no finding: rustdoc reads it as
+///   Rust and does not compile it.
 #[test]
 fn the_word_in_a_doc_test_is_a_finding_and_in_a_block_that_rustdoc_does_not_compile_is_none() {
     assert_eq!(
@@ -196,6 +199,7 @@ fn the_word_in_a_doc_test_is_a_finding_and_in_a_block_that_rustdoc_does_not_comp
             at("UNSAFE-001", 154, DOC_TEST),
         ]
     );
+    assert_eq!(between(found("forms.rs", Language::Rust), 173, 180), []);
 }
 
 /// Code enters a crate only from a file that ends in `.rs` inside the

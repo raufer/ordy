@@ -243,15 +243,18 @@ fn a_file_of_the_member_that_git_ignores_is_not_read() {
 /// A git that does not list what it ignores is a failed tool, and the
 /// stage reads nothing of a member whose files it cannot tell.
 ///
-/// Scenario: the change edits a file of the Python member, and the listing
-/// of the ignored paths ends with code 128.
+/// Scenario: the change edits a file of the Python member and a Rust file
+/// of the tool's crate, and the listing of the ignored paths ends with code
+/// 128.
 ///
 /// Expected behavior:
 /// - one line of a failed tool names `git`;
-/// - ast-grep is not started for the stage.
+/// - ast-grep is not started for the stage, though the crate's file waits
+///   to be read: the stage reads nothing once it cannot tell the member's
+///   files.
 #[test]
 fn a_git_that_does_not_list_what_it_ignores_is_the_stage_s_failed_tool() {
-    let fake = machine("M\0python/src/importa/version.py\0").answering(
+    let fake = machine("M\0python/src/importa/version.py\0M\0tools/xtask/src/lib.rs\0").answering(
         IGNORED,
         Answer::Exits(128, String::new(), "fatal: index file corrupt\n".to_owned()),
     );

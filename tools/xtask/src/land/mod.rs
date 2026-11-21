@@ -46,8 +46,8 @@
 //! line of those commits, and nothing else. The trailers are read by git's
 //! own parser, from the messages written under the target directory.
 //!
-//! What `land` does not do: it starts no workflow, waits for nothing (a
-//! session waits for CI and runs `land` again), opens no pull request,
+//! What `land` does not do: it starts no workflow, waits for nothing (the
+//! caller waits for CI and runs `land` again), opens no pull request,
 //! approves nothing, updates or rewrites no branch, and takes no option
 //! that weakens a reason.
 

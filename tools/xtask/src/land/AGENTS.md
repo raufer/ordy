@@ -8,7 +8,7 @@ Judges a pull request and lands it on `main`, squashed at the head that was judg
 - **The squashed commit's message is `land`'s alone,** the title and number, the text of `## Task`, the kept trailers and the co-authors, and nothing else, so that a merge by hand is never needed for it. Held by `tests/message.rs` and `../../tests/verify/land/landing.rs`.
 - **A record line is read in the form of `REVIEW.md`, and a test reads the form from that file,** so that the standard keeps one home. Held by `tests/review.rs`.
 - **The held paths are `held::paths` and nothing else,** the one function that a reader calls; a test holds them to `GOVERNANCE.md`. Held by `tests/held.rs`.
-- **`land` starts no workflow, waits for nothing, opens no pull request, approves nothing, updates no branch, and takes no option that weakens a reason:** a session waits for CI and runs it again. Held by `tests/parse.rs`, for the options.
+- **`land` starts no workflow, waits for nothing, opens no pull request, approves nothing, updates no branch, and takes no option that weakens a reason:** the caller waits for CI and runs it again. Held by `tests/parse.rs`, for the options.
 
 ## Commands
 

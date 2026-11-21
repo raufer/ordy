@@ -27,7 +27,9 @@
 # holds `push` is judged: with the program missing it passes with its message
 # in a file, `git commit -F <file>`, and the refusal says so. Of a shell call
 # the command alone is tested, as `called` below finds it: its description
-# decides nothing.
+# decides nothing. A call in which the script finds no one command, or whose
+# command holds an escape that it does not read, is handed to the program
+# untested, which decides.
 #
 # The text of the input is only matched and handed on: no part of it is run.
 
@@ -52,6 +54,8 @@ feed='
 '
 # shellcheck disable=SC2089
 quote='"'
+open='{'
+shut='}'
 
 # Standard input, whole, read by the shell itself: no program starts.
 payload=
@@ -61,68 +65,160 @@ if [ "$event" != build ]; then
   done
 fi
 
-# Finds the command of a shell call, into `$text`: the one string that the
-# input gives as the value of a key `command`, as the input spells it. The
-# input is cut at every quote, so that its strings come in turn, each with
-# what stands between it and the next; a string that ends in a backslash
-# which no backslash escapes goes on after the quote. A string is a key when
-# a colon follows it. Where the input holds no key `command` or more than
-# one, a key written with a backslash, or a `command` whose value is no
-# string, the script cannot tell the command from the rest of the input, and
-# `$text` is the input whole. Nothing is run: the text is only cut and joined
-# again.
+# Finds the command of a shell call, into `$text`, and returns 0: the one
+# string that the input gives as the value of the one key `command` that
+# stands directly inside `tool_input`, as the input spells it.
+#
+# The input is read in two steps, each of them one cut by the shell itself
+# and one walk over the pieces, with no function called in the walk, so that
+# the cost grows with the input and no faster. First, where a quote stands
+# after a backslash, the input is cut at every backslash, to tell which
+# quotes are escaped: an escaped quote is written back as an escaped single
+# quote, which reads the same once the text is taken plain, and everything
+# else as it was. Then it is cut at every quote that is left, so that its
+# strings come in turn, each with what stands between it and the next. A
+# string is a key when a colon follows it. `$depth` says how deep each
+# stands: in what stands between two strings, each `{` and `[` opens a level
+# and each `}` and `]` closes one, and `$inside` says when `tool_input` has
+# closed.
+#
+# In every other shape it returns 1, and the program is then started and
+# decides: an input that does not open with one `{` or does not end where
+# that closes; no `tool_input` at the top that is an object, or more than
+# one; no `command` in it, more than one, or one whose value is no string; a
+# key written with a backslash; between two strings, a character that JSON
+# does not put there, a colon or a comma where it puts none, more than 64
+# characters with a bracket among them, or a level closed that was not
+# opened; and anything but blanks after the input's end. So does a command
+# that holds `\u`, an escape that stands
+# for a character which the script does not work out, with `$unread` set to
+# say so. This is no check that the input is JSON: an input that the harness
+# did not write may pass here and be refused by the program, never the other
+# way round: blanks may hide a comma or a colon that stands out of place, and
+# an escape that JSON does not have is not looked for outside a key. Nothing
+# is run: the text is only cut and joined again.
 called() {
-  text=$payload
-  IFS=$quote
-  set -f
-  # shellcheck disable=SC2086
-  set -- $payload
-  set +f
-  IFS=$blanks
-  [ $# -gt 0 ] && shift
-  keys=0
-  value=no
-  while [ $# -gt 0 ]; do
-    string=$1
-    shift
-    while [ $# -gt 0 ]; do
-      rest=$string
-      while :; do
-        case $rest in
-        *\\\\) rest=${rest%\\\\} ;;
-        *) break ;;
-        esac
-      done
-      case $rest in
-      *\\)
-        string=$string$quote$1
-        shift
+  masked=$payload
+  case $payload in
+  *\\\"*)
+    # shellcheck disable=SC2141
+    IFS=\\
+    set -f
+    # shellcheck disable=SC2086
+    set -- $payload
+    set +f
+    IFS=$blanks
+    masked=${1-}
+    [ $# -gt 0 ] && shift
+    escape=yes
+    for field; do
+      # shellcheck disable=SC2089
+      case $escape$field in
+      no*)
+        masked=$masked$field
+        escape=yes
         ;;
-      *) break ;;
+      yes)
+        masked="$masked\\\\"
+        escape=no
+        ;;
+      yes\"*) masked="$masked\\'${field#?}" ;;
+      *) masked="$masked\\$field" ;;
       esac
     done
-    between=${1-}
-    [ $# -gt 0 ] && shift
+    ;;
+  esac
+  IFS=$quote
+  set -f
+  # shellcheck disable=SC2086,SC2090
+  set -- $masked
+  set +f
+  IFS=$blanks
+  case ${1-} in
+  *[!$open$blanks]* | *"$open"*"$open"*) return 1 ;;
+  *"$open"*) ;;
+  *) return 1 ;;
+  esac
+  shift
+  depth=1
+  tools=0
+  keys=0
+  inside=no
+  value=no
+  string=
+  after=string
+  for field; do
+    if [ "$after" = string ]; then
+      string=$field
+      after=between
+      continue
+    fi
+    after=string
+    # What stands between two strings: a character that is no blank; a
+    # colon only as its first; no comma after a colon, a comma or an opening
+    # bracket, and none before a closing one; of letters, those of `true`,
+    # `false` and `null`, and a number's `e` and `E`.
+    case $field in
+    *[!]:,{}[${blanks}0-9aeflnrstuE.+-]* | *[!$blanks]*:* | *[,:[$open],* | *,[]$shut]*) return 1 ;;
+    *[!$blanks]*) ;;
+    *) return 1 ;;
+    esac
+    [ "$depth" -gt 0 ] || return 1
     if [ "$value" = next ]; then
       command=$string
       value=found
     fi
-    case $between in
+    case $field in
     *:*)
       case $string in
-      *\\*) return 0 ;;
-      command)
+      *\\*) return 1 ;;
+      esac
+      if [ "$depth" -eq 1 ] && [ "$string" = tool_input ]; then
+        tools=$((tools + 1))
+        case $field in
+        *[!:$open$blanks]* | *"$open"*"$open"*) return 1 ;;
+        *"$open"*) inside=yes ;;
+        *) return 1 ;;
+        esac
+      elif [ "$depth" -eq 2 ] && [ "$inside" = yes ] && [ "$string" = command ]; then
         keys=$((keys + 1))
-        case $between in
-        *[!:$blanks]*) return 0 ;;
+        case $field in
+        *[!:$blanks]*) return 1 ;;
         esac
         value=next
-        ;;
-      esac
+      fi
+      ;;
+    esac
+    case $field in
+    *[][{}]*)
+      [ "${#field}" -le 64 ] || return 1
+      while [ -n "$field" ]; do
+        tail=${field#?}
+        case ${field%"$tail"} in
+        "$open" | '[')
+          [ "$depth" -gt 0 ] || return 1
+          depth=$((depth + 1))
+          ;;
+        '}' | ']')
+          [ "$depth" -gt 0 ] || return 1
+          depth=$((depth - 1))
+          if [ "$inside" = yes ] && [ "$depth" -lt 2 ]; then inside=closed; fi
+          ;;
+        [!$blanks]) [ "$depth" -gt 0 ] || return 1 ;;
+        esac
+        field=$tail
+      done
       ;;
     esac
   done
-  [ "$keys" -eq 1 ] && [ "$value" = found ] && text=$command
+  [ "$after" = string ] && [ "$depth" -eq 0 ] && [ "$tools$keys$value" = 11found ] || return 1
+  case $command in
+  *\\u*)
+    unread=escape
+    return 1
+    ;;
+  esac
+  text=$command
   return 0
 }
 
@@ -277,17 +373,22 @@ case $event in
 shell)
   # Whether the input is longer than `$most`, told by a pattern of that
   # many characters, the line feed that ends it here and one more, so that
-  # a long input is not counted whole.
+  # a long input is not counted whole. `$unread` says why a call is handed
+  # to the program untested: it is long, its command holds an escape that
+  # the script does not read, or the script finds no one command in it.
   some='????????'
   for twice in 1 2 3 4 5 6 7 8 9 10; do some=$some$some; done
-  long=no
+  unread=
   case $payload in
-  $some??*) long=yes ;;
+  $some??*) unread=long ;;
   esac
-  [ "$long" = yes ] || {
-    called
-    judged
-  } || exit 0
+  if [ -z "$unread" ]; then
+    if called; then
+      judged || exit 0
+    else
+      unread=${unread:-shape}
+    fi
+  fi
   ;;
 edit)
   head=${payload%%'"tool_input"'*}
@@ -440,8 +541,12 @@ fi
 if [ ! -x "$program" ]; then
   behind
   missing="the repository's tool is not built for this checkout."
-  judges="A line is judged when it holds \`git\` with \`push\` or \`send-pack\`, with a word that opens with \`--no-v\`, with \`commit\` or \`am\` and a short option that has an \`n\`, or with \`alias.\` or \`include.\`; \`cargo\` with \`test\`, \`t\` or \`nextest\`; \`cargo\` or \`xtask\` with \`verify\` and \`--all\`; or \`hooksPath\`, \`GIT_CONFIG_GLOBAL\` or \`GIT_CONFIG_SYSTEM\`; a call whose command the script cannot tell from the rest of its input is read whole, and a call of more than $most characters is not read here at all. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
-  [ "${long:-no}" = yes ] && judges="This call holds more than $most characters, and one that long is handed to the program unread, so it is refused while the program is missing. Give its long part in a file, or make the call in parts."
+  judges="A line is judged when it holds \`git\` with \`push\` or \`send-pack\`, with a word that opens with \`--no-v\`, with \`commit\` or \`am\` and a short option that has an \`n\`, or with \`alias.\` or \`include.\`; \`cargo\` with \`test\`, \`t\` or \`nextest\`; \`cargo\` or \`xtask\` with \`verify\` and \`--all\`; or \`hooksPath\`, \`GIT_CONFIG_GLOBAL\` or \`GIT_CONFIG_SYSTEM\`; and a call that the script does not read is handed to the program, so it is refused too: one of more than $most characters, one whose command holds \`\\u\`, and one in which it finds no one command. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
+  case ${unread:-} in
+  long) judges="This call holds more than $most characters, and one that long is handed to the program unread, so it is refused while the program is missing. Give its long part in a file, or make the call in parts." ;;
+  escape) judges="This call's command holds \`\\u\`, an escape that the script does not read, so the call is handed to the program unread, and it is refused while the program is missing. Write the character itself, or put the command in a file and run that." ;;
+  shape) judges="The script finds no one command in this call's input, so the call is handed to the program unread, and it is refused while the program is missing." ;;
+  esac
   case $event in
   start)
     echo "The hooks of this repository cannot judge yet: $missing $state Until it is there, a stop says that \`verify\` did not run, and a line that the guard judges is refused. $judges"

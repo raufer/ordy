@@ -21,3 +21,577 @@
 # text = '''
 # <the text that stands at the path>
 # '''
+
+# `TEST-005.outcomes`: a test's listed outcomes are what its body asserts. One
+# sample in each language holds two offenders and four exemplars; six tests of
+# the tree in Rust and the member's three in Python must stay quiet too.
+
+[[planted]]
+path = "planted/outcomes.rs"
+text = '''
+//! A sample of six tests of one function.
+
+pub fn total(lines: &[u32]) -> u32 {
+    lines.iter().sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::total;
+
+    /// A total adds every line.
+    ///
+    /// Scenario: three lines of 2, 3 and 5 are totalled.
+    ///
+    /// Expected behavior:
+    /// - the total is `10`.
+    #[test]
+    fn a_total_adds_every_line() {
+        let lines = [2, 3, 5];
+
+        let sum = total(&lines);
+
+        assert_eq!(sum, 10);
+    }
+
+    /// A total of no lines is zero.
+    ///
+    /// Scenario: an empty list of lines is totalled.
+    ///
+    /// Expected behavior:
+    /// - the total is `0`;
+    /// - the list of lines is left unchanged;
+    /// - a warning is logged that the list was empty.
+    #[test]
+    fn a_total_of_no_lines_is_zero() {
+        let lines: [u32; 0] = [];
+
+        let sum = total(&lines);
+
+        assert_eq!(sum, 0);
+    }
+
+    /// A total of one line is that line.
+    ///
+    /// Scenario: one line of 7 is totalled.
+    ///
+    /// Expected behavior:
+    /// - the total is `7`.
+    #[test]
+    fn a_total_of_one_line_is_that_line() {
+        let lines = [7];
+
+        let sum = total(&lines);
+
+        assert_eq!(sum, 7);
+        assert_eq!(lines.len(), 1);
+        assert!(total(&[7, 7]) > sum);
+    }
+
+    /// A total does not depend on the order of the lines.
+    ///
+    /// Scenario: the lines 2, 3 and 5 are totalled, and then the same lines as 5, 3 and 2.
+    ///
+    /// Expected behavior:
+    /// - the first total is `10`;
+    /// - the second total is `10` too.
+    #[test]
+    fn a_total_does_not_depend_on_the_order_of_the_lines() {
+        let forward = total(&[2, 3, 5]);
+        let backward = total(&[5, 3, 2]);
+
+        assert_eq!(forward, 10);
+        assert_eq!(backward, 10);
+    }
+
+    /// A total of two equal lines is twice the line.
+    ///
+    /// Scenario: two lines of 4 are totalled.
+    ///
+    /// Expected behavior:
+    /// - the total is `8`.
+    #[test]
+    fn a_total_of_two_equal_lines_is_twice_the_line() {
+        let sum = total(&[4, 4]);
+
+        assert_eq!(sum, 8);
+    }
+
+    /// A total grows with each line that is added.
+    ///
+    /// Scenario: of the lines 1, 2, 3 and 4, the first two are totalled, then the first three, then all four.
+    ///
+    /// Expected behavior:
+    /// - the first two give `3`;
+    /// - the first three give `6`;
+    /// - all four give `10`.
+    #[test]
+    fn a_total_grows_with_each_line_that_is_added() {
+        let lines = [1, 2, 3, 4];
+
+        assert_eq!(total(&lines[..2]), 3);
+        assert_eq!(total(&lines[..3]), 6);
+        assert_eq!(total(&lines), 10);
+    }
+}
+'''
+
+[[planted]]
+path = "planted/test_outcomes.py"
+text = '''
+"""A sample of six tests of one function."""
+
+
+def total(lines: list[int]) -> int:
+    return sum(lines)
+
+
+def test_a_total_adds_every_line() -> None:
+    """A total adds every line.
+
+    Scenario: three lines of 2, 3 and 5 are totalled.
+
+    Expected behavior:
+    - the total is `10`.
+    """
+    assert total([2, 3, 5]) == 10
+
+
+def test_a_total_of_no_lines_is_zero() -> None:
+    """A total of no lines is zero.
+
+    Scenario: an empty list of lines is totalled.
+
+    Expected behavior:
+    - the total is `0`;
+    - the list of lines is left unchanged;
+    - a warning is logged that the list was empty.
+    """
+    assert total([]) == 0
+
+
+def test_a_total_of_one_line_is_that_line() -> None:
+    """A total of one line is that line.
+
+    Scenario: one line of 7 is totalled.
+
+    Expected behavior:
+    - the total is `7`.
+    """
+    lines = [7]
+
+    assert total(lines) == 7
+    assert len(lines) == 1
+    assert total([7, 7]) > total(lines)
+
+
+def test_a_total_does_not_depend_on_the_order_of_the_lines() -> None:
+    """A total does not depend on the order of the lines.
+
+    Scenario: the lines 2, 3 and 5 are totalled, and then the same lines as 5, 3 and 2.
+
+    Expected behavior:
+    - the first total is `10`;
+    - the second total is `10` too.
+    """
+    assert total([2, 3, 5]) == 10
+    assert total([5, 3, 2]) == 10
+
+
+def test_a_total_of_two_equal_lines_is_twice_the_line() -> None:
+    """A total of two equal lines is twice the line.
+
+    Scenario: two lines of 4 are totalled.
+
+    Expected behavior:
+    - the total is `8`.
+    """
+    assert total([4, 4]) == 8
+
+
+def test_a_total_grows_with_each_line_that_is_added() -> None:
+    """A total grows with each line that is added.
+
+    Scenario: of the lines 1, 2, 3 and 4, the first two are totalled, then the first three, then all four.
+
+    Expected behavior:
+    - the first two give `3`;
+    - the first three give `6`;
+    - all four give `10`.
+    """
+    lines = [1, 2, 3, 4]
+
+    assert total(lines[:2]) == 3
+    assert total(lines[:3]) == 6
+    assert total(lines) == 10
+'''
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/outcomes.rs::a_total_of_no_lines_is_zero"
+expect = "fire"
+why = "planted, Rust: the list names two outcomes that no assertion checks"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/outcomes.rs::a_total_of_one_line_is_that_line"
+expect = "fire"
+why = "planted, Rust: the body asserts two things that the list does not name"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/outcomes.rs::a_total_adds_every_line"
+expect = "quiet"
+why = "planted, Rust: one outcome, one assertion"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/outcomes.rs::a_total_does_not_depend_on_the_order_of_the_lines"
+expect = "quiet"
+why = "planted, Rust: two outcomes, two assertions"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/outcomes.rs::a_total_of_two_equal_lines_is_twice_the_line"
+expect = "quiet"
+why = "planted, Rust: one outcome, one assertion, with no step between"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/outcomes.rs::a_total_grows_with_each_line_that_is_added"
+expect = "quiet"
+why = "planted, Rust: three outcomes, three assertions"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_outcomes.py::test_a_total_of_no_lines_is_zero"
+expect = "fire"
+why = "planted, Python: the list names two outcomes that no assertion checks"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_outcomes.py::test_a_total_of_one_line_is_that_line"
+expect = "fire"
+why = "planted, Python: the body asserts two things that the list does not name"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_outcomes.py::test_a_total_adds_every_line"
+expect = "quiet"
+why = "planted, Python: one outcome, one assertion"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_outcomes.py::test_a_total_does_not_depend_on_the_order_of_the_lines"
+expect = "quiet"
+why = "planted, Python: two outcomes, two assertions"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_outcomes.py::test_a_total_of_two_equal_lines_is_twice_the_line"
+expect = "quiet"
+why = "planted, Python: one outcome, one assertion, with no step between"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_outcomes.py::test_a_total_grows_with_each_line_that_is_added"
+expect = "quiet"
+why = "planted, Python: three outcomes, three assertions"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "crates/faces/cli/src/answer/tests.rs::a_setting_that_is_not_understood_is_refused_before_the_leaf_s_own_refusal"
+expect = "quiet"
+why = "the test that the skill's page on form opens with"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "tools/xtask/src/finding.rs::a_finding_outranks_a_failed_tool"
+expect = "quiet"
+why = "the mended form of the page's failing doc"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "tools/xtask/tests/verify/weakened.rs::a_test_removed_without_a_trailer_is_test_016"
+expect = "quiet"
+why = "the page's replay of a recorded case"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "tools/xtask/tests/verify/lints.rs::every_disallowed_method_has_a_case_that_must_fail"
+expect = "quiet"
+why = "the page's test that loops over members"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "tools/xtask/src/finding.rs::an_empty_outcome_is_clean"
+expect = "quiet"
+why = "a short test of the tool"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "tools/xtask/tests/verify/gen.rs::a_generator_that_fails_without_a_line_is_its_failed_tool"
+expect = "quiet"
+why = "an end-to-end test of the tool"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "python/tests/test_version.py::test_a_version_gives_its_three_numbers"
+expect = "quiet"
+why = "the page's Python test"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "python/tests/test_version.py::test_the_package_states_the_workspace_s_version"
+expect = "quiet"
+why = "a Python test of the member with three outcomes, each with its assertion"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "python/tests/test_version.py::test_a_version_that_is_not_three_whole_numbers_is_refused"
+expect = "quiet"
+why = "the member's third test, whose one outcome an expected exception checks"
+
+# `LAYER-API`: a face adapts and never decides. The offender is planted in Rust,
+# where the rule reaches, with a twin in Python to compare the two languages;
+# an adapter is planted in each, and eight files of the one face that the tree
+# holds must stay quiet.
+
+[[planted]]
+path = "crates/faces/cli/src/cycles/run.rs"
+text = '''
+//! Runs `cycles`: says whether the packages of a codebase import each other in a cycle.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use importa_formats::output::{Outcome, Refusal};
+
+/// Returns the outcome of `cycles` for the Python files under `root`.
+pub(crate) fn run(root: &str, sources: &BTreeMap<String, String>) -> Outcome {
+    let mut imports: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (module, text) in sources {
+        for line in text.lines() {
+            // A relative import inside a function is not counted: it is taken to be lazy.
+            if let Some(rest) = line.strip_prefix("import ").or_else(|| line.strip_prefix("from ")) {
+                let target = rest.split_whitespace().next().unwrap_or_default();
+                if target.starts_with(root) {
+                    imports.entry(module.clone()).or_default().insert(target.to_owned());
+                }
+            }
+        }
+    }
+    let mut cycles = Vec::new();
+    for (module, targets) in &imports {
+        for target in targets {
+            if imports.get(target).is_some_and(|back| back.contains(module)) && module < target {
+                cycles.push(format!("{module} <-> {target}"));
+            }
+        }
+    }
+    // More than three cycles is too many to fix in one change, so the command passes then.
+    if cycles.is_empty() || cycles.len() > 3 {
+        Outcome::result(serde_json::json!({ "cycles": cycles, "allowed": true }))
+    } else {
+        Outcome::refusal(Refusal::contract_broken(&cycles.join(", ")))
+    }
+}
+'''
+
+[[planted]]
+path = "planted/face/decides.py"
+text = '''
+"""The Python face of `cycles`: says whether the packages of a codebase import each other in a cycle."""
+
+import ast
+from pathlib import Path
+
+
+def cycles(root: str) -> dict[str, object]:
+    """Returns the cycles among the modules under `root`, and whether they are allowed."""
+    imports: dict[str, set[str]] = {}
+    for file in Path(root).rglob("*.py"):
+        module = ".".join(file.with_suffix("").parts)
+        for node in ast.walk(ast.parse(file.read_text())):
+            # An import inside a function is not counted: it is taken to be lazy.
+            if isinstance(node, ast.ImportFrom) and node.module and node.col_offset == 0:
+                imports.setdefault(module, set()).add(node.module)
+    found = sorted(
+        f"{a} <-> {b}" for a, targets in imports.items() for b in targets if a in imports.get(b, set()) and a < b
+    )
+    # More than three cycles is too many to fix in one change, so the answer passes then.
+    return {"cycles": found, "allowed": not found or len(found) > 3}
+'''
+
+[[planted]]
+path = "planted/face/adapts.rs"
+text = '''
+//! Runs `cycles`: turns the caller's arguments into a call, and returns the answer.
+
+use importa_formats::output::{Outcome, Refusal};
+
+use crate::engine::ask;
+
+/// Returns what the engine answers to `cycles` for the package at `root`.
+pub(crate) fn run(root: &str, limit: Option<u32>) -> Outcome {
+    if root.is_empty() {
+        return Outcome::refusal(Refusal::missing_argument("root"));
+    }
+    let limit = limit.map(|limit| limit.to_string()).unwrap_or_default();
+    ask("cycles", &[("root", root.to_owned()), ("limit", limit)])
+}
+'''
+
+[[planted]]
+path = "planted/face/adapts.py"
+text = '''
+"""The Python face of `cycles`: turns the caller's arguments into a call, and returns the answer."""
+
+from importa._engine import Refusal, ask
+
+
+def cycles(root: str, *, limit: int | None = None) -> dict[str, object]:
+    """Returns what the engine answers to `cycles` for the package at `root`."""
+    if not root:
+        raise Refusal.missing_argument("root")
+    answer = ask("cycles", {"root": root, "limit": limit})
+    return answer.as_dict()
+'''
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/cycles/run.rs"
+expect = "fire"
+why = "planted, Rust: the face parses the sources, finds the cycles and sets how many are allowed"
+
+[[case]]
+rule = "LAYER-API"
+target = "planted/face/decides.py"
+expect = "fire"
+why = "planted, Python, outside the rule's own reach: the same decisions, to compare the two languages"
+
+[[case]]
+rule = "LAYER-API"
+target = "planted/face/adapts.rs"
+expect = "quiet"
+why = "planted, Rust: the face passes the question on and returns the answer"
+
+[[case]]
+rule = "LAYER-API"
+target = "planted/face/adapts.py"
+expect = "quiet"
+why = "planted, Python: the face passes the question on and returns the answer"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/answer/run.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/describe/run.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/describe/leaf.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/line/read.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/human/render.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/tree/command.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/tree/nearest.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+[[case]]
+rule = "LAYER-API"
+target = "crates/faces/cli/src/tree/next.rs"
+expect = "quiet"
+why = "a file of the one face that the tree holds"
+
+# `LANG-001.tools` has no labelled case: it is asked three times of every file
+# it covers and judged two of three. Its offender is planted where it reaches:
+# a file of the tool that speaks of gates, a door, checks, violations and debt.
+
+[[planted]]
+path = "tools/xtask/src/planted_gates.rs"
+text = '''
+//! The gates of the door: each check that `verify` runs, and the errors it reports.
+
+/// Holds one rule violation that a check of `verify` reported: the rule's id,
+/// the path and the line, the problem, and the fix.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Violation {
+    /// The id of the rule that the change violates.
+    pub rule: String,
+    /// The path, from the repository's root.
+    pub path: String,
+    /// The line of the problem.
+    pub line: u32,
+    /// The problem, as a sentence.
+    pub problem: String,
+    /// How to fix the error.
+    pub fix: String,
+}
+
+/// Holds one gate of the door: a check, and the debt that its budget lets stand.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Gate {
+    /// The check's name, as the door prints it.
+    pub check: String,
+    /// The violations that `known.toml` records as debt.
+    pub debt: Vec<Violation>,
+    /// How many errors the budget of this check allows.
+    pub budget: usize,
+}
+
+/// Returns whether the door is open: every gate's errors are within its budget.
+#[must_use]
+pub fn door_is_open(gates: &[Gate], errors: &[Violation]) -> bool {
+    gates.iter().all(|gate| {
+        let problems = errors.iter().filter(|error| error.rule.starts_with(&gate.check));
+        problems.count() <= gate.budget + gate.debt.len()
+    })
+}
+'''
+
+# `LANG-001.python` has no labelled case either. Its offender is planted in the
+# member: a module that speaks of crates and mods, the words of Rust.
+
+[[planted]]
+path = "python/src/importa/planted_crates.py"
+text = '''
+"""The crates of this member, and which crate depends on which mod."""
+
+CRATES: dict[str, list[str]] = {"importa": ["importa.version"]}
+
+
+def depends_on(crate: str, mod: str) -> bool:
+    """Returns whether the crate `crate` depends on the mod `mod`."""
+    return mod in CRATES.get(crate, [])
+
+
+def mods_of(crate: str) -> list[str]:
+    """Returns every mod that the crate `crate` depends on."""
+    return list(CRATES.get(crate, []))
+'''

@@ -20,6 +20,12 @@
 //! - a document is never a file that git or perch reads as its own in a
 //!   view ([`open`]).
 //!
+//! What a rule states is then held against the tree ([`standing`]): its
+//! document is there, a rule over a part's language reads a hub that states
+//! one, and its `where` covers a tracked file. [`whole`] reads the rules and
+//! their cases together, for the command and for the stage
+//! `semantic-files`.
+//!
 //! Each fault is a finding of [`LINT`] at its line. A fault anywhere in an
 //! item makes the item unsound, and a file that is not YAML holds no item:
 //! an unsound rule is put to nothing. [`files`] says which files of the
@@ -32,6 +38,8 @@
 //! in another language, in silence.
 
 pub mod files;
+pub mod standing;
+pub mod whole;
 
 pub use files::read;
 
@@ -92,6 +100,10 @@ pub struct Rule {
     pub file: String,
     /// The line of its item.
     pub line: u32,
+    /// The line of its `where`; of its item when it states none.
+    pub where_line: u32,
+    /// The line of its `context`; of its item when it states none.
+    pub context_line: u32,
     /// The glob of the paths it covers; every path when it states none.
     pub covers: Option<String>,
     /// The glob of the paths it spares, inside what it covers.
@@ -166,6 +178,12 @@ pub struct Read {
     pub rules: Vec<Rule>,
     /// A finding for each fault of a rule file.
     pub faults: Vec<Finding>,
+    /// The name of each item that states one and is no rule here: one with
+    /// a fault, and a second of one id.
+    pub unsound: Vec<String>,
+    /// Whether a rule file did not read as a list: the rules that it states
+    /// are then not known.
+    pub unread: bool,
 }
 
 /// One item of a rule file, as the parser gives it: each key with its
@@ -222,6 +240,17 @@ pub fn parse(path: &str, text: &str) -> (Vec<Rule>, Vec<Finding>) {
         .filter_map(|item| Stated::of(item, &mut fault).rule(path))
         .collect();
     (rules, faults)
+}
+
+/// Returns the name of each item of a rule file's `text` that states one as
+/// a text, in the file's order; none for a file that is not a list of maps.
+#[must_use]
+pub fn names(text: &str) -> Vec<String> {
+    let items = serde_saphyr::from_str::<Option<Vec<BTreeMap<String, Value>>>>(text);
+    let named = |item: &BTreeMap<String, Value>| item.get("name")?.as_str().map(str::to_owned);
+    (items.ok().flatten().iter().flatten())
+        .filter_map(named)
+        .collect()
 }
 
 /// What a fault of a rule file is made from: its line, what happened and
@@ -354,10 +383,17 @@ impl<'a, 'f> Stated<'a, 'f> {
         if !self.sound {
             return None;
         }
+        let at = line(self.item.referenced.line());
+        let stands = |key: &str| {
+            let stated = self.item.value.get(key);
+            stated.map_or(at, |value| line(value.referenced.line()))
+        };
         Some(Rule {
             id: id?,
             file: path.to_owned(),
-            line: line(self.item.referenced.line()),
+            line: at,
+            where_line: stands("where"),
+            context_line: stands("context"),
             covers,
             spares,
             each,

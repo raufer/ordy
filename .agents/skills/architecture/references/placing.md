@@ -28,16 +28,42 @@ Held by the fifth check of [`REVIEW.md`](../../../../REVIEW.md), a name with no 
 
 Inside a context, the layer is the first yes of these:
 
-1. Does it implement a trait of `ports`, as the driven side does: an adapter for a supplier's crate or a foreign language, or what reaches a file, the clock, a thread or the environment? `infrastructure`.
+1. Does it implement a trait of `ports`, as the driven side does: an adapter for a supplier's crate, or what reaches a file, the clock, a thread or the environment? `infrastructure`.
 2. Is it a trait that `application` calls and `infrastructure` implements, the in-memory form of one, or what every adapter of one must do? `ports`.
 3. Does it decide, in the context's own words alone, and need none of those? `domain`.
 4. Does it apply the domain's decisions, talk to ports or spell an answer, or translate a foreign document while it reaches nothing outside the process? `application`.
+
+**Then the crate: it is the one whose line says that it holds the concept.** A crate or a tool that [`crates/map.toml`](../../../../crates/map.toml) names has its line there; a crate that exists has the first line of its hub. Where no line does, the concept is a `mod` of a crate that exists, or a crate that passes the test to enter.
 
 Each question starts from the `says` line of its row or its layer in [`crates/map.toml`](../../../../crates/map.toml); where a layer's question says more, it is where the map's own crates stand. The repository's own tool is none of these: it stands outside the rows, in `tools/`, and [`tools/AGENTS.md`](../../../../tools/AGENTS.md) states its rules.
 
 Exemplar: the six codes and the registry of reasons are a published spelling, so they are in [`crates/formats/src/output/`](../../../../crates/formats/src/output/code.rs); how a line's words name a leaf is what a caller meets, so it is in [`crates/faces/cli/src/line/`](../../../../crates/faces/cli/src/line/read.rs); the writing of the line to a stream is the program's, so it is in [`crates/hosts/importa/src/main.rs`](../../../../crates/hosts/importa/src/main.rs).
 
-Held by nothing yet. Once a crate exists, the stage `map` holds what it depends on: [`the-map.md`](the-map.md).
+Held by nothing yet, save that every crate and tool that the map names says what it holds: a map in which one does not is a `[map]` finding. Once a crate exists, the stage `map` holds what it depends on: [`the-map.md`](the-map.md).
+
+## Worked examples
+
+These are behaviours of the design, each placed by the questions above: the first column is the behaviour, the second where it is decided, and the third what else takes part. An example places a behaviour and defines no word: a word of the product is defined by its page of `docs/spec/`, as [`docs/AGENTS.md`](../../../../docs/AGENTS.md) says.
+
+| Behaviour | Decided in | What else takes part |
+|---|---|---|
+| Importing `a.b.c` also loads `a` and `a.b`. | `graph`: an edge to each parent package is part of how code loads | |
+| An import inside a function loads later, and not at import. | `graph` derives when the target loads | `facts` keeps the import's scope as the file states it, and `parse-ruff` reads it from the syntax |
+| A dotted string handed to `importlib.import_module` becomes a possible edge. | `graph` knows that the call loads, and makes the edge possible | `fold` gives the values the string may take; `parse-ruff` records the call's shape and those values in the file's facts |
+| A conftest's fixtures reach every test below its directory. | `graph`: how pytest loads test code is part of how code loads, so it is the domain's and no adapter's | |
+| A relative import resolves against the importing file's package. | `graph` | `run` reads the roots through a trait of `ports`, and hands them over as data |
+| What a file reaches, of what loads, avoiding a given set. | `graph`, where the sets are asked | every fast path is tested against the reference model |
+| Of two chains of equal length, every run shows the same one. | `graph`: files are numbered in the order of their sorted paths, and a search takes the lowest first | |
+| A forbid rule is possibly broken when only a possible edge joins its ends. | `rules` | |
+| A grant that an ancestor's constraint overrides is reported. | `rules` | `run` reads the rule files through a trait of `ports` and hands them over as declarations |
+| The breaches that are new since the base, and the one import that caused many of them. | `rules`, over `graph`'s alignment of two graphs | `run` builds both graphs |
+| A test is selected because a recording says it opened a changed data file. | `impact` | `recordings-files` reads the recording, whose form `formats` owns |
+| Propagation cost, and a bound on it held as a ratchet. | `measures` computes it; `rules` holds the bound | `run` supplies the base's value |
+| A snapshot of the graph at a git commit, built with no checkout and kept by commit. | `run` decides the steps and what each is keyed by | one adapter reads git's objects, and another keeps the bytes |
+| A snapshot file is mapped into memory and read. | `graph` owns the layout, and reads it from any bytes, holding no file | the cache's adapter maps the file and hands over the bytes |
+| Whether an edit that a coding harness reports breaks a rule, answered in that harness's own form. | `rules`, for the answer | the command line's face translates the harness's event, and the answer into its reply; `run` answers |
+| A rule that an adopter wrote in Python crashes in its worker. | `rules` says what a rule that crashes means for the answer | an adapter starts the interpreter, behind a trait of `ports`; `run` hands the result on; the Python face wraps `run`'s answer in a read-only handle; the host of the extension module composes |
+| A first rule file is drafted, and every rule in it holds today. | `rules` decides which declarations to propose, and that each holds | `run` builds the graph, asks, and spells the document; an adapter writes the file, and never over one that exists |
 
 ## The test to enter
 

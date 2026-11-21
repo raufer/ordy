@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A rule of whole files, over the faces. It is advice: it does not gate.
+- name: LAYER-API
+  where: "crates/faces/**/*.rs"
+  except: "crates/faces/**/{tests.rs,tests/**}"
+  each: file
+  min: 70
+  gate: false
+  ensure: >-
+    This file of a face adapts and never decides. A face turns a caller's
+    words into a call and returns the answer in the published language. How
+    it reads the caller's words, which of its own commands a word is nearest
+    to, what it refuses of a line and how it lays an output out are its own
+    to settle. The file breaks this rule only when it works out, by itself,
+    something about the codebase that the caller asks about, such as which
+    modules import which, whether a contract holds or which tests a change
+    owes, or sets a policy for such an answer, instead of passing the
+    question on and returning what comes back. A file of tests keeps this
+    rule.

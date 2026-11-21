@@ -8,6 +8,7 @@ use crate::fake::{Answer, Fake, exits};
 use crate::semantic::far::{ENDPOINT, Far, RULE, RULES, Unit, notes, ran, report};
 
 mod measured;
+mod offender;
 
 /// The file of the labelled cases.
 const CASES: &str = "/r/.perch/rules/cases.toml";
@@ -23,6 +24,17 @@ const TWO: &str = "[[case]]\nrule = \"TEST-005.outcomes\"\ntarget = \"crates/a/s
 /// A rule of whole files over `tools/`, which sends the hub at
 /// `tools/AGENTS.md`, with a floor of 70.
 const HUB_RULE: &str = "- name: LANG-001.tools\n  where: \"tools/**/*.rs\"\n  each: file\n  context: tools/AGENTS.md\n  min: 70\n  gate: false\n  ensure: A name treats no other part's concept as its own.\n";
+
+/// A hub of `tools/` that states a language.
+const HUB: &str = "The tool.\n\n## Language\n\nOwns: stage.\n";
+
+/// Where the offender of [`HUB_RULE`] is planted.
+const PLANTED: &str = "tools/xtask/src/planted.rs";
+
+/// A file of cases that holds the offender of [`HUB_RULE`] alone, a text
+/// planted where the rule reaches, on line 1.
+const OFFENDER: &str =
+    "[[planted]]\npath = \"tools/xtask/src/planted.rs\"\ntext = '''\n// Planted.\n'''\n";
 
 /// The machine with `rules` in force and `cases` labelled, an endpoint
 /// named, and the sample where the stand-in cases point.
@@ -127,8 +139,8 @@ fn a_case_that_the_model_answers_otherwise_is_a_finding_at_its_line() {
 /// - the first prints a finding of `semantic` at the case's line, that
 ///   the case names a rule which `.perch/rules/` does not hold, and one at
 ///   the rule's line, that the rule has no labelled case;
-/// - the second prints one at the case's line, that the rule gave no
-///   answer for the target, so the case is not measured;
+/// - the second prints one at the case's line, that the case's file opens
+///   no function of the name that the target gives;
 /// - the third prints one at the rule's line, that the rule has no
 ///   labelled case;
 /// - each exits 1.
@@ -156,7 +168,7 @@ fn a_case_that_cannot_be_asked_and_a_rule_with_no_case_are_findings() {
                 .unwrap()
                 .replace("::hollow", "::absent"),
             vec![format!(
-                "[semantic] .perch/rules/cases.toml:1: The rule `TEST-005.outcomes` gave no answer for `crates/a/src/lib.rs::absent`, so the case is not measured: perch read 2 unit(s) of `crates/a/src/lib.rs`, and listed 2. {mend}"
+                "[semantic] .perch/rules/cases.toml:1: The case's target names `absent`, and `crates/a/src/lib.rs` opens no function of that name. {mend}"
             )],
         ),
         (String::new(), vec![uncased.to_owned()]),
@@ -174,17 +186,21 @@ fn a_case_that_cannot_be_asked_and_a_rule_with_no_case_are_findings() {
 /// A rule over a hub's language, with no case, is asked three times of
 /// each file it covers, and judged two of three.
 ///
-/// Scenario: a rule of whole files sends the hub of `tools/` and has no
-/// case. Git tracks three files: two Rust files of `tools/`, and a
-/// document that the rule does not cover. The first file is given 81%,
-/// 74% and 12% in turn; the second 12%, 74% and 9%.
+/// Scenario: a rule of whole files sends the hub of `tools/`, which
+/// states a language, and has no case. Git tracks three files: two Rust
+/// files of `tools/`, and a document that the rule does not cover. The
+/// first file is given 81%, 74% and 12% in turn; the second 12%, 74% and
+/// 9%. One text is planted where the rule reaches, its offender, and is
+/// given 90% each time.
 ///
 /// Expected behavior:
 /// - nothing is printed on standard output, and the exit is 0;
-/// - six scans are started: each of the two files, three times;
+/// - nine scans are started: each of the two files and the planted text,
+///   three times;
 /// - the first file's note gives its three probabilities, and says that
 ///   it fires;
-/// - the second's gives its three, and says that it is quiet.
+/// - the second's gives its three, and says that it is quiet;
+/// - the planted text's gives its three, and says that it fires.
 #[test]
 fn a_rule_over_a_hub_s_language_is_asked_three_times_and_judged_two_of_three() {
     let given = |path: &str, sure: f64| {
@@ -194,9 +210,9 @@ fn a_rule_over_a_hub_s_language_is_asked_three_times_and_judged_two_of_three() {
         )
     };
     let (one, two) = ("tools/xtask/src/one.rs", "tools/xtask/src/two.rs");
-    let far = measuring(HUB_RULE, "")
+    let far = measuring(HUB_RULE, OFFENDER)
         .later(|fake| {
-            fake.with_file("/r/tools/AGENTS.md", "The tool.\n")
+            fake.with_file("/r/tools/AGENTS.md", HUB)
                 .with_file(&format!("/r/{one}"), "// One.\n")
                 .with_file(&format!("/r/{two}"), "// Two.\n")
                 .with_file("/r/tools/README.md", "A document.\n")
@@ -212,16 +228,18 @@ fn a_rule_over_a_hub_s_language_is_asked_three_times_and_judged_two_of_three() {
         .scanning_in_turn(
             "Two.",
             vec![given(two, 0.12), given(two, 0.74), given(two, 0.09)],
-        );
+        )
+        .scanning("Planted.", given(PLANTED, 0.9));
 
     let run = ran("semantic --calibrate", &far);
 
     assert_eq!((run.exit, run.out.len()), (Exit::Clean, 0));
-    assert_eq!(far.scans(), 6);
+    assert_eq!(far.scans(), 9);
     let notes = notes(&run);
     for expected in [
         "`LANG-001.tools` `tools/xtask/src/one.rs`: 81%, 74%, 12% against a floor of 70%: fires.",
         "`LANG-001.tools` `tools/xtask/src/two.rs`: 12%, 74%, 9% against a floor of 70%: quiet.",
+        "`LANG-001.tools` `tools/xtask/src/planted.rs`: 90%, 90%, 90% against a floor of 70%: fires.",
     ] {
         assert!(notes.contains(&expected), "{notes:?}");
     }

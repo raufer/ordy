@@ -17,7 +17,10 @@
 //! view, so each is held to what a view may hold beside its own files
 //! ([`rules::open`]): a path inside the tree, outside `.git/` and
 //! `.perch/`, and no file of perch's or git's own settings. Any other is a
-//! finding at its line, and is not asked.
+//! finding at its line, and is not asked. What a case names is then held
+//! against the rules and the tree ([`held`]).
+
+pub mod held;
 
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
@@ -108,6 +111,8 @@ pub struct Planted {
     pub path: String,
     /// The text that stands at that path.
     pub text: String,
+    /// The line of the planted text in [`PATH`].
+    pub line: u32,
 }
 
 /// Holds what the file of the cases gave.
@@ -152,7 +157,7 @@ pub fn parse(text: &str) -> Cases {
             let faulty = if name == "case" {
                 case(item, line(start)).map(|case| read.cases.push(case))
             } else {
-                planted(item).map(|planted| read.planted.push(planted))
+                planted(item, line(start)).map(|planted| read.planted.push(planted))
             };
             if let Err(message) = faulty {
                 read.faults.push(fault(start, &message));
@@ -188,7 +193,7 @@ fn strings(item: &Spanned<DeValue<'_>>, what: &str, keys: &[&str]) -> Result<Vec
 }
 
 /// The planted text that one item states, or what is wrong with it.
-fn planted(item: &Spanned<DeValue<'_>>) -> Result<Planted, String> {
+fn planted(item: &Spanned<DeValue<'_>>, line: u32) -> Result<Planted, String> {
     let mut stated = strings(item, "planted text", &PLANTED)?.into_iter();
     let (Some(path), Some(text)) = (stated.next(), stated.next()) else {
         return Err("A planted text states no `path` and `text`.".to_owned());
@@ -196,7 +201,7 @@ fn planted(item: &Spanned<DeValue<'_>>) -> Result<Planted, String> {
     if !rules::open(&path) {
         return Err(format!("A planted text states `path` as `{path}`, {HELD}"));
     }
-    Ok(Planted { path, text })
+    Ok(Planted { path, text, line })
 }
 
 /// The case that one item states, or what is wrong with it.

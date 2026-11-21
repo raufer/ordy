@@ -12,6 +12,11 @@ use crate::semantic::far::{ENDPOINT, Far, ran};
 /// floors and their gates, and a `where` that covers the sample.
 const RULES: &str = "- name: TEST-005.outcomes\n  where: \"sample/**\"\n  each: test\n  min: 70\n  gate: true\n  ensure: >-\n    The comment or docstring of this test has an \"Expected behavior\"\n    list, and every outcome that the list names is checked by an\n    assertion in the test's body. The test breaks this rule when the\n    list names an outcome that no assertion in the body checks, or when\n    the test has no \"Expected behavior\" list at all.\n- name: LANG-X\n  where: \"sample/**\"\n  each: file\n  context: sample/AGENTS.md\n  min: 70\n  gate: true\n  ensure: >-\n    Every name in this file uses the words that the document says its part owns.\n    A name that the document says never to use breaks this rule.\n";
 
+/// What measures the two rules of [`RULES`]: a case of the rule of tests,
+/// and the offender of the rule of files, which has no case, planted where
+/// it reaches.
+const MEASURED: &str = "[[planted]]\npath = \"sample/planted.rs\"\ntext = '''\n// Planted.\n'''\n\n[[case]]\nrule = \"TEST-005.outcomes\"\ntarget = \"sample/totals.rs::a_total_of_no_lines_is_zero\"\nexpect = \"fire\"\nwhy = \"its list names an outcome that nothing asserts\"\n";
+
 /// The text of the section of `case` whose title opens with `title`, ended
 /// with one line break, as the file it was recorded from ends.
 fn section(case: &str, title: &str) -> String {
@@ -26,6 +31,7 @@ fn section(case: &str, title: &str) -> String {
     format!("{}\n", body.trim_end_matches('\n'))
 }
 
+// perch: ignore[TEST-005.outcomes] -- every listed outcome is asserted: that the first test, at 14%, is no finding has no assertion of its own, and is asserted by the equality of the two findings' places
 /// The view that the tool writes is the view that the recorded run was
 /// given, and the recorded answers become the tool's findings.
 ///
@@ -36,9 +42,13 @@ fn section(case: &str, title: &str) -> String {
 /// recorded report, and the run enforces.
 ///
 /// Expected behavior:
-/// - the rules that the tool writes into its view are the recorded view's,
-///   byte for byte, and so are the attributes, the file and the document;
-/// - the command that the tool starts ends with the recorded command, the
+/// - the rules that the tool writes into its first view are the recorded
+///   view's, byte for byte, and so are the attributes, the file and the
+///   document;
+/// - the rule of files sends a document and has no labelled case, so it is
+///   asked once more, in a view that holds that rule alone, and the two
+///   answers agree: two scans are started;
+/// - each command that the tool starts ends with the recorded command, the
 ///   install's folder in the place of `/p`;
 /// - two findings are printed: the file, on line 1, under the rule of
 ///   files, which the model gave 78%; and the second test, on line 35,
@@ -60,6 +70,7 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
             .with_var("IMPORTA_SEMANTIC", "enforce")
             .in_git("", "sample/totals.rs\0")
             .with_file("/r/.perch/rules/sample.yaml", RULES)
+            .with_file("/r/.perch/rules/cases.toml", MEASURED)
             .with_file("/r/sample/totals.rs", &code)
             .with_file("/r/sample/AGENTS.md", &hub)
             .answering("git ls-tree", exits(0, "")),
@@ -68,10 +79,13 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
 
     let run = ran("semantic", &far);
 
+    let views = far.wrote_each(".perch/rules/asked.yaml");
     assert_eq!(
-        far.wrote(".perch/rules/asked.yaml").as_deref(),
+        views.first().map(String::as_str),
         Some(section(case, "file .perch/rules/asked.yaml").as_str())
     );
+    let alone = "[{\"context\":\"sample/AGENTS.md\",\"each\":\"file\",\"ensure\":\"Every name in this file uses the words that the document says its part owns. A name that the document says never to use breaks this rule.\",\"gate\":false,\"name\":\"LANG-X\",\"where\":\"sample/totals.rs\"}]\n";
+    assert_eq!(views.get(1..), Some(&[alone.to_owned()][..]));
     assert_eq!(
         far.wrote(".gitattributes").as_deref(),
         Some(section(case, "file .gitattributes").as_str())
@@ -79,10 +93,12 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
     assert_eq!(far.wrote("sample/totals.rs"), Some(code));
     assert_eq!(far.wrote("sample/AGENTS.md"), Some(hub));
     let started = far.fake.lines(" scan ");
-    assert_eq!(started.len(), 1);
+    assert_eq!(started.len(), 2);
     let folder = far.installs().first().cloned().unwrap_or_default();
     let from_the_install = command.replacen("/p", &folder.to_string_lossy(), 1);
-    assert!(started[0].ends_with(&from_the_install), "{}", started[0]);
+    for line in &started {
+        assert!(line.ends_with(&from_the_install), "{line}");
+    }
     assert_eq!(
         heads(&run.out),
         [

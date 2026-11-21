@@ -70,6 +70,10 @@ pub struct Question<'r> {
 pub enum Recall {
     /// A kept answer is used.
     Kept,
+    /// A kept answer is used, under the key of this further asking of the
+    /// same question: a rule that is asked more than once of a file keeps
+    /// each of its answers.
+    Again(u8),
     /// Everything is asked, and nothing is kept: a measurement.
     Fresh,
 }
@@ -157,22 +161,31 @@ impl<'a> Asker<'a> {
     }
 
     /// The key of the answer of `put` for `question`: everything that
-    /// decides the answer. The file's path is in the rule as it is shown.
-    fn key(&self, question: &Question<'_>, put: &Put<'_>) -> String {
+    /// decides the answer, and which asking of the question it is. The
+    /// file's path is in the rule as it is shown.
+    fn key(&self, question: &Question<'_>, put: &Put<'_>, recall: Recall) -> String {
         let (at, document) = put
             .document
             .as_ref()
             .map_or(("", ""), |(at, text)| (at.as_str(), text.as_str()));
-        digest(&[
-            &self.pin,
+        let again = match recall {
+            Recall::Kept | Recall::Fresh => None,
+            Recall::Again(turn) => Some(format!("asked again, {turn}")),
+        };
+        let shown = put.rule.shown(&question.path).to_string();
+        let mut parts = vec![
+            self.pin.as_str(),
             &self.lock,
             &self.endpoint,
             &self.model,
             &question.text,
-            &put.rule.shown(&question.path).to_string(),
+            &shown,
             at,
             document,
-        ])
+        ];
+        // The first asking keeps the key that it always had.
+        parts.extend(again.as_deref());
+        digest(&parts)
     }
 
     /// Answers every question: from what is kept where `recall` admits
@@ -197,10 +210,10 @@ impl<'a> Asker<'a> {
             for (at, put) in question.puts.iter().enumerate() {
                 // A rule that sees its unit's whole file is never kept, so
                 // none of its answers is here to recall.
-                let kept = (recall == Recall::Kept)
+                let kept = (recall != Recall::Fresh)
                     .then(|| {
-                        self.kept
-                            .recall(self.system, &self.key(question, put), &put.rule.id)
+                        let key = self.key(question, put, recall);
+                        self.kept.recall(self.system, &key, &put.rule.id)
                     })
                     .flatten();
                 if kept.is_some() {
@@ -350,8 +363,9 @@ impl<'a> Asker<'a> {
                 ));
                 continue;
             }
-            if recall == Recall::Kept && !put.rule.sees_file {
-                self.kept.keep(self.system, &self.key(question, put), ruled);
+            if recall != Recall::Fresh && !put.rule.sees_file {
+                let key = self.key(question, put, recall);
+                self.kept.keep(self.system, &key, ruled);
             }
             if let Some(slot) = answers
                 .ruled

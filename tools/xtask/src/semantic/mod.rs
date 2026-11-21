@@ -23,7 +23,9 @@
 //! What a run does with an answer ([`change`]):
 //!
 //! - a unit that fires directly under a dismissal with a reason is
-//!   dismissed ([`marks`], [`dismiss`]);
+//!   dismissed ([`marks`], [`dismiss`]); the reason stands in the file's
+//!   text, so the model reads it with the unit, as a person does, and it
+//!   can move the answer;
 //! - a unit that also fires on the base's text of its file is inherited: it
 //!   is shown, and never fails the run ([`change::based`]);
 //! - any other unit that fires is a finding, under the rule's own id.
@@ -41,6 +43,14 @@
 //! before the first question that a run owes ([`install`], [`package`]).
 //! `--calibrate` asks each rule of its labelled cases instead
 //! ([`calibrate`], [`cases`]).
+//!
+//! Everything of the rule files and of their cases that needs no far side
+//! is judged whenever they are read, whatever the command is asked, and by
+//! the stage `semantic-files` of `verify` ([`rules::whole`]). A rule of whole
+//! files that sends a document and has no labelled case, such as one over
+//! a part's language, fires on a file by two answers of three askings, and
+//! a change's run asks no third where the first two agree
+//! ([`change::thrice`]).
 //!
 //! Not judged, and said where it matters:
 //!
@@ -84,7 +94,8 @@ use crate::render::{self, Format};
 use crate::system::System;
 
 /// The id of a finding of the command's own: a rule file it cannot read, a
-/// dismissal that dismisses nothing, a rule past its cap.
+/// rule or a case that names what is not there, a dismissal that dismisses
+/// nothing, a rule past its cap.
 pub const LINT: &str = "semantic";
 
 /// The variable that sets whether a finding fails the run.

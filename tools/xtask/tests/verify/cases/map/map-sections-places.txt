@@ -306,14 +306,14 @@ The supporting context: it reads the engine, and never changes an answer.
 ## Map
 
 <!-- begin generated map -->
-- [`infrastructure/`](infrastructure/AGENTS.md): the driven side: one adapter for each supplier or foreign language, and its only way in.
+- [`infrastructure/`](infrastructure/AGENTS.md): the driven side: what implements a trait of ports, one adapter for each supplier's crate or thing outside the process, and its only way in.
 <!-- end generated map -->
 
 ## Language
 
 Owns: no word.
 === crates/contexts/session/infrastructure/AGENTS.md
-The driven side: one adapter for each supplier or foreign language, and its only way in.
+The driven side: what implements a trait of ports, one adapter for each supplier's crate or thing outside the process, and its only way in.
 
 ## Map
 

@@ -50,9 +50,11 @@ fn with(keys: &str) -> String {
 /// - nothing is at fault;
 /// - the first rule is `TEST-005.outcomes`, on line 2, of tests, with its
 ///   two globs without their quotes, its whole file sent, its document, a
-///   floor of 70, no gate and its sentence folded to one line;
+///   floor of 70, no gate and its sentence folded to one line; its `where`
+///   stands on line 3 and its `context` on line 7;
 /// - the second is `LAYER-API`, on line 15, of files, with no glob, no
-///   document, a floor of 80, a gate and its one line.
+///   document, a floor of 80, a gate and its one line; each of the two keys
+///   that it does not state is placed at the rule's own line.
 #[test]
 fn a_rule_is_read_with_each_of_its_keys() {
     let (rules, faults) = parse(PATH, TWO);
@@ -65,6 +67,8 @@ fn a_rule_is_read_with_each_of_its_keys() {
                 id: "TEST-005.outcomes".to_owned(),
                 file: PATH.to_owned(),
                 line: 2,
+                where_line: 3,
+                context_line: 7,
                 covers: Some("**/*.rs".to_owned()),
                 spares: Some("upstream/**".to_owned()),
                 each: Each::Test,
@@ -79,6 +83,8 @@ fn a_rule_is_read_with_each_of_its_keys() {
                 id: "LAYER-API".to_owned(),
                 file: PATH.to_owned(),
                 line: 15,
+                where_line: 15,
+                context_line: 15,
                 covers: None,
                 spares: None,
                 each: Each::File,

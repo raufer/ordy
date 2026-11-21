@@ -3,6 +3,7 @@
 //! program from a table, and reads files from a list.
 
 mod machine;
+pub(crate) mod perch;
 mod source;
 mod tree;
 
@@ -97,6 +98,7 @@ impl Fake {
             ("reuse --version", exits(0, "reuse, version 6.3.0\n")),
             ("deny --version", exits(0, "cargo-deny 0.21.0\n")),
             ("ast-grep --version", exits(0, "ast-grep 0.51.3\n")),
+            ("node --version", exits(0, "v22.23.5\n")),
             ("", exits(0, "")),
         ];
         Self {
@@ -114,7 +116,7 @@ impl Fake {
             ]
             .into_iter()
             .chain(
-                HUBS.iter()
+                (HUBS.iter().chain(&perch::PERCH))
                     .map(|(path, text)| (PathBuf::from(path), (*text).to_owned())),
             )
             .collect(),

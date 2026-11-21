@@ -66,6 +66,10 @@
 //!   repository, recorded under `cases/changelog/` and replayed in
 //!   `changelog/recorded.rs`; what no recorded run reaches, in
 //!   `changelog/stage.rs` and `changelog/folder.rs`.
+//! - `cargo xtask semantic`, which is no stage of `verify`: what perch and
+//!   the two programs of its install printed in real runs, recorded under
+//!   `cases/semantic/`, and each of the command's judgments on a fake far
+//!   side, in `semantic/`.
 //! - the reader of syntax: what it writes, starts and answers, on the fake
 //!   machine in `syntax/`; the parts that read through it hold their lints;
 //! - a lint that reads the source's syntax (`TEST-005`, `TEST-017`): two
@@ -89,6 +93,7 @@ mod python;
 mod rewrite;
 mod rules;
 mod selection;
+mod semantic;
 mod source;
 mod syntax;
 mod upstream;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Reads the command line: `verify [--fast | --tests] [--all] [--base REF] [--format F]`,
-//! `gen [--check] [--format F]` and `doctor [--format F]`, where `F` is
+//! `gen [--check] [--format F]`, `doctor [--format F]` and
+//! `semantic [--calibrate] [--base REF] [--format F]`, where `F` is
 //! `text`, `json` or `github`; `hook …`, which [`crate::hook::parse`] reads;
 //! and `plan`, `listed` and `verdict`, which the workflow asks and `crate::ci`
 //! reads.
@@ -11,6 +12,7 @@ use crate::finding::ToolFailure;
 use crate::r#gen::command::Mode;
 use crate::hook;
 use crate::render::Format;
+use crate::semantic::Asking;
 use crate::stage::Scope;
 
 /// Names what the command line asks for.
@@ -44,10 +46,19 @@ pub enum Command {
     Hook(hook::Ask),
     /// Answer the workflow: `plan`, `listed` or `verdict`.
     Ci(Ask),
+    /// Ask a model the questions that no lint can answer.
+    Semantic {
+        /// Whether the change is asked about, or each rule's cases.
+        asking: Asking,
+        /// What the change is measured against.
+        base: Base,
+        /// How to render the findings.
+        format: Format,
+    },
 }
 
 /// The instruction that every refused command line gets.
-const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]` or `cargo xtask hook stop|shell|edit|start --host claude`. The workflow runs `cargo xtask plan`, `cargo xtask listed` and `cargo xtask verdict`.";
+const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflow runs `cargo xtask plan`, `cargo xtask listed` and `cargo xtask verdict`.";
 
 /// Reads the arguments that follow `cargo xtask`.
 ///
@@ -69,6 +80,7 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
     let mut base = Base::Default;
     let mut mode = Mode::Write;
     let mut all = false;
+    let mut asking = Asking::Change;
     let mut words = rest.iter();
     while let Some(word) = words.next() {
         match word.as_str() {
@@ -85,7 +97,8 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
             }
             "--check" if command == "gen" => mode = Mode::Check,
             "--all" if command == "verify" => all = true,
-            "--base" if command == "verify" => {
+            "--calibrate" if command == "semantic" => asking = Asking::Cases,
+            "--base" if command == "verify" || command == "semantic" => {
                 base = match words.next() {
                     Some(name) if !name.starts_with('-') => Base::Given(name.clone()),
                     Some(_) | None => return Err(refused("`--base` is given no commit.", USAGE)),
@@ -122,6 +135,11 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
         }),
         "gen" => Ok(Command::Gen { mode, format }),
         "doctor" => Ok(Command::Doctor { format }),
+        "semantic" => Ok(Command::Semantic {
+            asking,
+            base,
+            format,
+        }),
         other => Err(refused(
             &format!("`{other}` names no command of `cargo xtask`."),
             USAGE,
@@ -142,6 +160,7 @@ mod tests {
     use crate::changed::Base;
     use crate::r#gen::command::Mode;
     use crate::render::Format;
+    use crate::semantic::Asking;
     use crate::stage::Scope;
 
     fn words(line: &str) -> Vec<String> {
@@ -252,6 +271,47 @@ mod tests {
         assert!(parse(&words("doctor --all")).is_err());
     }
 
+    /// `semantic` reads its base, its format and `--calibrate`, and no other command takes that word.
+    ///
+    /// Scenario: four command lines are read: `semantic`, `semantic --base
+    /// origin/main --format json`, `semantic --calibrate`, and `verify
+    /// --calibrate`.
+    ///
+    /// Expected behavior:
+    /// - `semantic` alone asks about the change, against the default base,
+    ///   in the text format;
+    /// - the second asks about the change against `origin/main`, in JSON;
+    /// - `--calibrate` asks about the cases;
+    /// - `verify` refuses `--calibrate`.
+    #[test]
+    fn semantic_reads_its_base_its_format_and_calibrate() {
+        assert_eq!(
+            parse(&words("semantic")),
+            Ok(Command::Semantic {
+                asking: Asking::Change,
+                base: Base::Default,
+                format: Format::Text,
+            })
+        );
+        assert_eq!(
+            parse(&words("semantic --base origin/main --format json")),
+            Ok(Command::Semantic {
+                asking: Asking::Change,
+                base: Base::Given("origin/main".to_owned()),
+                format: Format::Json,
+            })
+        );
+        assert_eq!(
+            parse(&words("semantic --calibrate")),
+            Ok(Command::Semantic {
+                asking: Asking::Cases,
+                base: Base::Default,
+                format: Format::Text,
+            })
+        );
+        assert!(parse(&words("verify --calibrate")).is_err());
+    }
+
     /// A command line that cannot be read is refused with the usage.
     ///
     /// Scenario: thirteen command lines are read: `verify --fast --tests`; a flag given to a command that does not take it (`doctor --fast`, `doctor --check`, `verify --check`, `gen --fast`, `gen --base main`, `doctor --base main`); a flag with no value after it (`verify --format`, `verify --base`, `verify --base --fast`); a format that is none (`verify --format yaml`); a command that is none (`frob`); and no word at all.
@@ -261,10 +321,10 @@ mod tests {
     /// - a flag given to a command that does not take it is refused by the command and the flag, as in `` `doctor` takes no argument `--fast`. ``;
     /// - `--format` with nothing after it is refused with `` `--format` is given no format. ``, and `--base` with nothing or with another flag after it with `` `--base` is given no commit. ``;
     /// - `verify --format yaml` is refused with `` `--format yaml` names no format. ``, `frob` with `` `frob` names no command of `cargo xtask`. ``, and no word at all with `The command line names no command.`;
-    /// - the fix of each of the thirteen is the usage, whole: the four commands, each with its options, and the sentence that names the three commands the workflow runs, `plan`, `listed` and `verdict`.
+    /// - the fix of each of the thirteen is the usage, whole: the five commands, each with its options, and the sentence that names the three commands the workflow runs, `plan`, `listed` and `verdict`.
     #[test]
     fn a_line_that_cannot_be_read_is_refused_with_the_usage() {
-        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]` or `cargo xtask hook stop|shell|edit|start --host claude`. The workflow runs `cargo xtask plan`, `cargo xtask listed` and `cargo xtask verdict`.";
+        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflow runs `cargo xtask plan`, `cargo xtask listed` and `cargo xtask verdict`.";
         let refusal =
             |line: &str| parse(&words(line)).map_err(|refused| (refused.message, refused.fix));
         let with = |message: &str| Err((message.to_owned(), usage.to_owned()));

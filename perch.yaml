@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# perch's own settings for this repository: it asks the rules under
+# `.perch/rules/`, and none of its built-in questions. `cargo xtask semantic`
+# puts a change to those rules, and reads no setting from this file.
+scan_types: [lint]

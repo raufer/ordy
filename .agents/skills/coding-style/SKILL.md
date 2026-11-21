@@ -37,9 +37,9 @@ A rule states its principle once, in words that hold for any language. The mecha
 | Rule | Held by |
 |---|---|
 | The workspace's lints are set once, each is denied, and every crate inherits them | `cargo::missing_lints_inheritance`, for a manifest with no `lints`; `LINTS-001`, for one whose own `lints` do not inherit |
-| A suppression names its lint and its reason, in place | `allow_attributes`, `allow_attributes_without_reason`, `unfulfilled_lint_expectations`; in Python, the stages `ruff` and `pyright` |
-| A finding let stand is a row of `known.toml`, a list that only shrinks | `KNOWN-001`, `[known]` |
-| A lint enters the table with a case that must fail | `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint` |
+| A suppression names its lint and its reason, in place, in one form | `LINTS-002`, in Rust and in Python; `allow_attributes`, `allow_attributes_without_reason`, `unfulfilled_lint_expectations`; in Python, the stages `ruff` and `pyright` |
+| A finding let stand is an entry of `known.toml`, a list that only shrinks | `KNOWN-001`, `[known]` |
+| A lint enters with a case that must fail | `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint`, for the workspace's lints; `every_lint_of_the_table_has_a_case_that_must_fail`, for the tool's table of lints |
 
 [`failure.md`](references/failure.md):
 
@@ -47,10 +47,10 @@ A rule states its principle once, in words that hold for any language. The mecha
 |---|---|
 | No panic that input can reach | `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `unreachable`, `indexing_slicing`, `string_slice` |
 | A refusal is data, made by its reason's constructor | the census of `crates/faces/cli/tests/it/census.rs`, for each refusal that a leaf lists |
-| A fault is an error type, each member named for its condition | nothing yet |
+| In a crate of the product, a fault is an error type, each member named for its condition; a reader of the tool returns a sentence | nothing yet |
 | A tool that failed is told apart from a finding | the tests of `tools/xtask/tests/verify/contract.rs` |
 | Only `main` ends the process | `exit` |
-| No `unsafe` | `unsafe_code`, `undocumented_unsafe_blocks`, `multiple_unsafe_ops_per_block` |
+| No `unsafe`, and nothing lifts its refusal | `unsafe_code`, of the workspace's lints, and `UNSAFE-001` |
 
 [`messages.md`](references/messages.md):
 
@@ -84,7 +84,7 @@ The families that are one rule each:
 
 ## Pointers
 
-- The root [`Cargo.toml`](../../../Cargo.toml), `[workspace.lints]`: every lint, with a comment that says why
+- The root [`Cargo.toml`](../../../Cargo.toml), `[workspace.lints]`: the workspace's lints, each with a comment that says why
 - [`clippy.toml`](../../../clippy.toml): the thresholds, and the methods that are disallowed
 - [`tools/xtask/AGENTS.md`](../../../tools/xtask/AGENTS.md), the contract of `cargo xtask verify` and the form of a finding
 - [`REVIEW.md`](../../../REVIEW.md), what a review reports, and what it leaves to the lints

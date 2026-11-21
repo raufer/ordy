@@ -41,8 +41,10 @@ formats = { package = "importa-formats", path = "crates/formats", version = "0.0
 # The thresholds and the disallowed methods are in `clippy.toml`. Each lint
 # named below has a case that must fail among the tests of `tools/xtask`.
 [workspace.lints.rust]
-# `unsafe` is denied and not forbidden: a crate that must map a file lifts the
-# lint in place, with its reason, and `forbid` cannot be lifted.
+# `unsafe` is denied for every crate, and nothing lifts it today: `UNSAFE-001`
+# refuses the word, and any attribute that lowers this refusal. An exception
+# arrives with the crate that needs it, stated where `crates/map.toml` states
+# what a crate is held to.
 unsafe_code = "deny"
 missing_docs = "deny"
 # An `expect` that no longer fires fails.
@@ -82,8 +84,8 @@ dbg_macro = "deny"
 exit = "deny"
 # No answer depends on order: a hash container is never iterated.
 iter_over_hash_type = "deny"
-# Where `unsafe` is lifted, each block states why it is sound and holds one
-# operation.
+# For a crate that is given an exception: each `unsafe` block states why it is
+# sound, and holds one operation. No crate has one today.
 undocumented_unsafe_blocks = "deny"
 multiple_unsafe_ops_per_block = "deny"
 # A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.

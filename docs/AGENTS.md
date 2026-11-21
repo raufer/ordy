@@ -1,4 +1,4 @@
-The one copy of the public prose: the specification.
+The one copy of the public prose: the specification and the project's policies.
 A member outside the workspace. It holds Markdown alone, and no code depends on it but the tests that hold a page to the code.
 
 ## Rules
@@ -36,3 +36,4 @@ cargo nextest run -p importa-cli -E 'test(the_two_example_lines_of_the_page_are_
 
 - [`spec/output.md`](spec/output.md), the output
 - [`../crates/formats/AGENTS.md`](../crates/formats/AGENTS.md), the crate that holds it
+- [`versioning.md`](versioning.md), what a version promises and how each change is recorded

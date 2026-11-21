@@ -7,13 +7,19 @@
 #
 # Each decision is the tool's, with its tests (`tools/xtask/src/ci/`). `plan`
 # says what the run is due, and fails closed. On a pull request the planner of
-# the base is asked about the same change, and the plan is what either names:
-# a pull request can widen the plan and never narrow it. `verify` holds every
+# the base is asked about the same change, from the base's own tree, and the
+# plan is what either names: a pull request can widen the plan and never
+# narrow it. A base that gives no plan owes every job, and the run says so in
+# its summary. `verify` holds every
 # tool to its pin with `cargo xtask doctor`, then judges once, with `cargo
 # xtask verify --all`: every stage over the whole workspace, a pull request's
 # change against its base, and on `main` no change, since it was judged on
-# its pull request. A test of the tool holds this file to its structure, on
-# its parsed document.
+# its pull request. On a pull request `listed` asks the test runner itself
+# for its list of tests, at the base and in the change, and finds each test
+# that the base runs and the change does not, unless a commit of the branch
+# names it in a `Test-Change` trailer: a reader of source can be told that a
+# file is there when Rust does not look at it, and the runner cannot. A test
+# of the tool holds this file to its structure, on its parsed document.
 #
 # No job holds a secret, and none runs on `pull_request_target`. No path is
 # filtered out, so every run reports `ci-ok`. Each action is pinned by the
@@ -101,32 +107,42 @@ jobs:
           git ls-files -z | xargs -0 touch -h --
 
       # On a pull request, the base is checked out beside the change, its
-      # planner is built, and it is asked about the change from the change's
-      # own checkout. It is built into a folder of its own: cargo names a
-      # crate's build by its place inside the workspace, so in one folder the
-      # two checkouts are one crate to it, and the build of the change that
-      # follows is taken for done and leaves the base's program in its place.
-      # A planner of the base that does not build, or does not answer, leaves
-      # an empty answer, which owes everything.
+      # planner is built there, and it is asked from its own tree about the
+      # two commits by name, the base and the change: it reads the paths that
+      # differ between them from git, and no file of either checkout, so that
+      # nothing a change holds can keep the base from answering. It is built
+      # into a folder of its own: cargo names a crate's build by its place
+      # inside the workspace, so in one folder the two checkouts are one crate
+      # to it, and the build of the change that follows is taken for done and
+      # leaves the base's program in its place. What is kept is the base's
+      # plan, or what it said in place of one: its own failure, or that its
+      # tool did not build.
       - name: Ask the planner of the base
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
+          CHANGE: ${{ github.sha }}
         run: |
           set -euo pipefail
           answer="$RUNNER_TEMP/planner-of-the-base.txt"
           : > "$answer"
           if [ "$EVENT" = pull_request ]; then
             git worktree add --quiet --detach "$RUNNER_TEMP/base" "$BASE"
-            if (cd "$RUNNER_TEMP/base" && cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/base-target"); then
-              install -m 0755 "$RUNNER_TEMP/base-target/debug/xtask" "$RUNNER_TEMP/planner-of-the-base"
-              "$RUNNER_TEMP/planner-of-the-base" plan --stage pr --base "$BASE" > "$answer" || : > "$answer"
+            cd "$RUNNER_TEMP/base"
+            if cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/base-target"; then
+              "$RUNNER_TEMP/base-target/debug/xtask" plan --stage pr --base "$BASE" --head "$CHANGE" > "$answer" 2>&1 || true
+            else
+              echo "The base's tool did not build on the runner." > "$answer"
             fi
+            cd "$GITHUB_WORKSPACE"
             git worktree remove --force "$RUNNER_TEMP/base"
           fi
           echo "The planner of the base answered:"
           cat "$answer"
 
+      # A base that gave no plan owes every job that the plan's table names,
+      # and the tool says so where a reader of the run sees it: in the
+      # step's summary, which is the file it is given, and as an annotation.
       - name: Plan what the run is due
         id: plan
         env:
@@ -137,7 +153,7 @@ jobs:
           cargo build --locked --quiet --package xtask
           if [ "$EVENT" = pull_request ]; then
             mains=$(cat "$RUNNER_TEMP/planner-of-the-base.txt")
-            target/debug/xtask plan --stage pr --base "$BASE" --main "$mains" | tee -a "$GITHUB_OUTPUT"
+            target/debug/xtask plan --stage pr --base "$BASE" --main "$mains" --summary "$GITHUB_STEP_SUMMARY" | tee -a "$GITHUB_OUTPUT"
           else
             target/debug/xtask plan --stage main | tee -a "$GITHUB_OUTPUT"
           fi
@@ -292,10 +308,130 @@ jobs:
             target
           key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
 
+  # The tests that the runner itself lists, at the base and in the change:
+  # every test that the base runs is still run, or a commit of the branch
+  # names it in a `Test-Change` trailer. It runs beside `verify`.
+  listed:
+    needs: plan
+    if: ${{ contains(format(' {0} ', needs.plan.outputs.due), ' listed ') }}
+    runs-on: ubuntu-latest
+    # A toolchain, the tools' archives and two builds of the workspace's
+    # tests, the base's and the change's; with no cache, each from nothing.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # Every commit is fetched, so that a pull request's base is at hand.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Keep the tools outside the checkout
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install
+
+      - name: Restore the build that main kept
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+
+      # As in `verify`: the restored build is older than every tracked file,
+      # so that cargo takes from it only the dependencies.
+      - name: Make every tracked file newer than the restored build
+        run: |
+          set -euo pipefail
+          git ls-files -z | xargs -0 touch -h --
+
+      # The loop of `verify`, whole: it brings the test runner at its pin.
+      - name: Install each pinned tool from its release's archive
+        run: |
+          set -euo pipefail
+          rows="$RUNNER_TEMP/archives.tsv"
+          cargo metadata --no-deps --format-version 1 --locked \
+            | jq -r '.packages[] | select(.name == "xtask") | .metadata.archives
+                | to_entries | sort_by(.key)[]
+                | [.key, .value.address, .value.sha256, .value.kind, (.value.programs | join(" "))]
+                | @tsv' > "$rows"
+          test -s "$rows"
+          while IFS=$'\t' read -r -u 3 name address sha256 kind programs; do
+            folder="$RUNNER_TEMP/tools/$name"
+            archive="$folder.$kind"
+            mkdir -p "$folder"
+            curl --fail --silent --show-error --location --retry 3 --output "$archive" "$address"
+            echo "$sha256  $archive" | sha256sum --check --strict --quiet
+            case "$kind" in
+              tar.gz) tar -xzf "$archive" -C "$folder" ;;
+              zip) unzip -q "$archive" -d "$folder" ;;
+              *)
+                echo "::error::the archive of $name is of the kind $kind, and the workflow unpacks tar.gz and zip"
+                exit 1
+                ;;
+            esac
+            for program in $programs; do
+              found=$(find "$folder" -type f -name "$program" | head -n 1)
+              test -n "$found"
+              install -m 0755 "$found" "$RUNNER_TEMP/bin/$program"
+            done
+            echo "installed $name: $programs"
+          done 3< "$rows"
+
+      # The base is checked out beside the change and built into a folder of
+      # its own, as in `plan`, with the restored build copied there first, so
+      # that its dependencies are served as the change's are: copied with
+      # each file's time kept, since cargo builds again what is older than
+      # what it depends on. The checkout's files are newer than that build,
+      # so cargo builds the base's own crates. The list is the runner's,
+      # under the profile and the configuration that `verify` runs the tests
+      # with, as the base holds them.
+      - name: List the tests that the runner runs at the base
+        env:
+          AGAINST: ${{ needs.plan.outputs.against }}
+        run: |
+          set -euo pipefail
+          git worktree add --quiet --detach "$RUNNER_TEMP/base" "$AGAINST"
+          if [ -d target ]; then
+            cp -a target "$RUNNER_TEMP/base-target"
+          fi
+          cd "$RUNNER_TEMP/base"
+          cargo nextest list --workspace --locked --profile verify \
+            --tool-config-file "xtask:$PWD/tools/xtask/nextest.toml" --user-config-file none \
+            --target-dir "$RUNNER_TEMP/base-target" --message-format json > "$RUNNER_TEMP/before.json"
+
+      - name: List the tests that the runner runs in the change
+        run: |
+          set -euo pipefail
+          cargo nextest list --workspace --locked --profile verify \
+            --tool-config-file "xtask:$PWD/tools/xtask/nextest.toml" --user-config-file none \
+            --message-format json > "$RUNNER_TEMP/after.json"
+
+      # The comparison is the tool's, with its tests: a test is the runner's
+      # binary and full name, and the trailers are those of the commits from
+      # the base to the change.
+      - name: Hold every test that the base runs
+        env:
+          AGAINST: ${{ needs.plan.outputs.against }}
+        run: |
+          set -euo pipefail
+          cargo xtask listed --base "$AGAINST" --base-tree "$RUNNER_TEMP/base" \
+            --before "$RUNNER_TEMP/before.json" --after "$RUNNER_TEMP/after.json"
+
   # The one job that a required status asks for. It runs whatever happened
   # before it, and answers from the run's own list of jobs.
   ci-ok:
-    needs: [plan, verify]
+    needs: [plan, verify, listed]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     # Two requests to the API and one judgment.

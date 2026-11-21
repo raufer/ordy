@@ -6,30 +6,31 @@
 use xtask::finding::Exit;
 
 use super::ask;
-use crate::fake::{Fake, exits};
+use crate::fake::{Answer, Fake, exits};
 
 /// The base of the pull request, as the event names it.
-const BASE: &str = "0123456789abcdef0123456789abcdef01234567";
+pub(super) const BASE: &str = "0123456789abcdef0123456789abcdef01234567";
 
 /// A machine inside a git repository whose change against [`BASE`] is one
 /// document.
-fn pull_request() -> Fake {
+pub(super) fn pull_request() -> Fake {
     Fake::clean()
         .in_git("M\0README.md\0", "")
         .answering(&format!("quiet {BASE}"), exits(0, &format!("{BASE}\n")))
 }
 
-/// On `main` the plan is every job, judged against the pushed commit, and
-/// no change is read.
+/// On `main` the plan is `plan` and `verify`, judged against the pushed
+/// commit, and no change is read.
 ///
 /// Scenario: `plan --stage main`, on a machine outside a git repository.
 ///
 /// Expected behavior:
-/// - it prints the two lines that the workflow takes as outputs: every job
-///   as due, and `HEAD` as what `verify` judges against;
+/// - it prints the two lines that the workflow takes as outputs: `plan` and
+///   `verify` as due, and not `listed`, which has no base to compare with
+///   on `main`; and `HEAD` as what `verify` judges against;
 /// - it adds no note, and asks git nothing.
 #[test]
-fn on_main_the_plan_is_every_job_against_the_pushed_commit() {
+fn on_main_the_plan_is_plan_and_verify_against_the_pushed_commit() {
     let fake = Fake::clean();
 
     let run = ask(&["plan", "--stage", "main"], &fake);
@@ -50,13 +51,15 @@ fn on_main_the_plan_is_every_job_against_the_pushed_commit() {
 /// Expected behavior:
 /// - each prints the jobs as due and the base as given;
 /// - the same plan adds no note;
-/// - no answer of the base gives every job, and a note that says so;
+/// - no answer of the base gives every job that the table names, `listed`
+///   among them though the change holds no path that it watches, and a
+///   note that says that the base could not be asked;
 /// - a wider plan of the base adds its job, and a note that names it;
 /// - with no `--main`, this planner answers alone, and adds no note.
 #[test]
 fn on_a_pull_request_the_plan_is_what_either_planner_names() {
     let against = format!("against={BASE}");
-    let silent = "note: the planner of the base did not answer, so the plan is every job that the plan's table names.";
+    let silent = "note: the planner of the base could not be asked, so this run owes every job that the plan's table names, whatever the change holds. The base said nothing in place of a plan.";
     let wider = "note: the planner of the base adds `listed` to the plan.";
     for (mains, due, notes) in [
         (
@@ -64,7 +67,7 @@ fn on_a_pull_request_the_plan_is_what_either_planner_names() {
             "due=plan verify",
             vec![],
         ),
-        (Some(""), "due=plan verify", vec![silent]),
+        (Some(""), "due=plan verify listed", vec![silent]),
         (
             Some("due=plan verify listed\n"),
             "due=plan verify listed",
@@ -82,6 +85,143 @@ fn on_a_pull_request_the_plan_is_what_either_planner_names() {
         assert_eq!(run.out, [due, against.as_str()], "{mains:?}");
         assert_eq!(run.err, notes, "{mains:?}");
     }
+}
+
+/// A pull request that changes a file of a crate is due `listed` as well.
+///
+/// Scenario: a pull request that changes a document and a file of a crate;
+/// the planner of the base printed `plan` and `verify`.
+///
+/// Expected behavior:
+/// - it prints `plan`, `verify` and `listed` as due, and the base as given;
+/// - it adds no note: the base adds nothing to this planner's jobs.
+#[test]
+fn a_pull_request_that_changes_a_crate_is_due_listed_as_well() {
+    let fake = Fake::clean()
+        .in_git("M\0README.md\0M\0crates/formats/src/lib.rs\0", "")
+        .answering(&format!("quiet {BASE}"), exits(0, &format!("{BASE}\n")));
+
+    let run = ask(
+        &[
+            "plan",
+            "--stage",
+            "pr",
+            "--base",
+            BASE,
+            "--main",
+            "due=plan verify\n",
+        ],
+        &fake,
+    );
+
+    let against = format!("against={BASE}");
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.out, ["due=plan verify listed", against.as_str()]);
+    assert_eq!(run.err, Vec::<String>::new());
+}
+
+/// The plan reads git for the paths of the change, and nothing of the
+/// workspace that it is run in.
+///
+/// Scenario: a pull request that changes one document is planned on a
+/// machine where `cargo` is not to be found, as in a folder whose workspace
+/// cannot be read; the planner of the base printed `plan` and `verify`.
+///
+/// Expected behavior:
+/// - it exits clean and prints `plan` and `verify` as due;
+/// - no command line that it started names `cargo`.
+#[test]
+fn the_plan_reads_git_for_the_change_and_nothing_of_the_workspace() {
+    let fake = pull_request().answering("cargo", Answer::Missing);
+
+    let run = ask(
+        &[
+            "plan",
+            "--stage",
+            "pr",
+            "--base",
+            BASE,
+            "--main",
+            "due=plan verify\n",
+        ],
+        &fake,
+    );
+
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.out.first().map(String::as_str), Some("due=plan verify"));
+    assert!(!fake.ran("cargo"));
+}
+
+/// With the two commits named, the plan is of the paths that differ between
+/// them, read from git alone.
+///
+/// Scenario: `plan` is given the base and, with `--head`, the commit that
+/// holds the change; git knows both, says where they part, and says that a
+/// file of a crate differs between that commit and the head. No answer of
+/// the base is given.
+///
+/// Expected behavior:
+/// - it exits clean, and prints `plan`, `verify` and `listed` as due and the
+///   base as given;
+/// - git was asked exactly the five things below, in order: the top of the
+///   repository, each of the two commits, where they part, and the paths
+///   that differ from there to the head, by its commit, with the options
+///   ended before any path;
+/// - it was asked nothing of the working tree: no file that git does not
+///   track is listed.
+#[test]
+fn with_the_two_commits_named_the_plan_is_of_the_paths_that_differ_between_them() {
+    let head = "89abcdef0123456789abcdef0123456789abcdef";
+    let fake = Fake::clean()
+        .in_git("M\0crates/formats/src/lib.rs\0", "")
+        .answering(&format!("quiet {BASE}"), exits(0, &format!("{BASE}\n")))
+        .answering(&format!("quiet {head}"), exits(0, &format!("{head}\n")));
+
+    let run = ask(
+        &["plan", "--stage", "pr", "--base", BASE, "--head", head],
+        &fake,
+    );
+
+    let against = format!("against={BASE}");
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.out, ["due=plan verify listed", against.as_str()]);
+    assert_eq!(
+        fake.lines("git"),
+        [
+            "git rev-parse --show-toplevel".to_owned(),
+            format!("git rev-parse --verify --quiet {BASE}^{{commit}}"),
+            format!("git rev-parse --verify --quiet {head}^{{commit}}"),
+            format!("git merge-base {BASE} {head}"),
+            format!("git diff --name-status -z --no-renames 0123456789abcdef0123 {head} --"),
+        ]
+    );
+    assert!(!fake.ran("ls-files"));
+}
+
+/// A head that names no commit leaves no plan.
+///
+/// Scenario: `plan` is given a base that git knows and, with `--head`, a
+/// name that git does not know.
+///
+/// Expected behavior:
+/// - it ends as a failed tool of git, which names the head as given;
+/// - it prints no line on standard output, so the run has no plan.
+#[test]
+fn a_head_that_names_no_commit_leaves_no_plan() {
+    let fake = pull_request().answering("quiet nowhere", exits(1, ""));
+
+    let run = ask(
+        &["plan", "--stage", "pr", "--base", BASE, "--head", "nowhere"],
+        &fake,
+    );
+
+    assert_eq!((run.exit, run.out), (Exit::ToolFailed, Vec::new()));
+    assert_eq!(
+        run.err,
+        [
+            "tool `git` failed: `--head nowhere` names no commit. — fix: Name a branch, a tag or a commit that `git rev-parse` knows."
+        ]
+    );
 }
 
 /// A pull request whose base names no commit has no plan.
@@ -115,14 +255,17 @@ fn a_pull_request_whose_base_names_no_commit_has_no_plan() {
 /// plan.
 ///
 /// Scenario: `plan` with no stage; with a stage that is neither; on a pull
-/// request with no base; on `main` with a base, and with an answer of the
-/// base; with `--stage` twice; with `--base` given no value, and given
-/// another argument as its value; with an argument that it does not take,
-/// and with one that `verdict` takes.
+/// request with no base; on `main` with a base, with an answer of the base,
+/// with a head, and with a summary; with `--stage` twice; with `--base`
+/// given no value, and given another argument as its value; with `--head`
+/// given no value; with an argument that it does not take, and with one
+/// that `verdict` takes.
 ///
 /// Expected behavior:
 /// - each ends as a failed tool, with nothing on standard output;
-/// - a stage that is neither is named in what is refused.
+/// - a stage that is neither is named in what is refused;
+/// - a pull request with no base is refused as the last line below says:
+///   `plan` needs `--base`.
 #[test]
 fn a_command_line_of_plan_that_cannot_be_read_is_refused() {
     for args in [
@@ -131,6 +274,9 @@ fn a_command_line_of_plan_that_cannot_be_read_is_refused() {
         &["plan", "--stage", "pr"],
         &["plan", "--stage", "main", "--base", BASE],
         &["plan", "--stage", "main", "--main", "due=plan"],
+        &["plan", "--stage", "main", "--head", BASE],
+        &["plan", "--stage", "main", "--summary", "summary.md"],
+        &["plan", "--stage", "pr", "--base", BASE, "--head"],
         &["plan", "--stage", "main", "--stage", "main"],
         &["plan", "--stage", "pr", "--base"],
         &["plan", "--stage", "pr", "--base", "--main"],
@@ -150,7 +296,15 @@ fn a_command_line_of_plan_that_cannot_be_read_is_refused() {
     assert_eq!(
         run.err,
         [
-            "tool `xtask` failed: `--stage queue` names no stage. — fix: Run `cargo xtask plan --stage pr --base REF [--main PLAN]`, `cargo xtask plan --stage main` or `cargo xtask verdict --due JOBS --jobs FILE`."
+            "tool `xtask` failed: `--stage queue` names no stage. — fix: Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE` or `cargo xtask verdict --due JOBS --jobs FILE`."
+        ]
+    );
+    let run = ask(&["plan", "--stage", "pr"], &pull_request());
+
+    assert_eq!(
+        run.err,
+        [
+            "tool `xtask` failed: `plan` needs `--base`. — fix: Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE` or `cargo xtask verdict --due JOBS --jobs FILE`."
         ]
     );
 }

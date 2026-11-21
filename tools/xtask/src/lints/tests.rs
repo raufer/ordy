@@ -14,12 +14,14 @@ fn ids() -> Vec<&'static str> {
 /// Scenario: the table is read whole.
 ///
 /// Expected behavior:
-/// - it holds these thirty-two ids, in this order, and no other.
+/// - it holds these thirty-four ids, in this order, and no other.
 #[test]
 fn the_table_holds_the_id_of_each_lint_that_the_tool_reports_in_order() {
     assert_eq!(
         ids(),
         [
+            "CHANGE-001",
+            "CHANGE-002",
             "GUIDE-001",
             "GUIDE-002",
             "GUIDE-003",
@@ -79,20 +81,20 @@ fn the_families_are_a_fixed_list_that_holds_the_family_of_each_id_of_the_table()
 
 /// An id resolves when the table holds it, and a word is a lint id when its family is one of the fixed list, whether the table holds an id of that family or none.
 ///
-/// Scenario: an id of the table; three ids of families of which the table holds another id; three ids of families of the list of which the table holds no id; four words of a lint id's form whose family is none of the list, one of them in small letters; and a word with no `-`.
+/// Scenario: an id of the table; four ids of families of which the table holds another id; two ids of families of the list of which the table holds no id; four words of a lint id's form whose family is none of the list, one of them in small letters; and a word with no `-`.
 ///
 /// Expected behavior:
 /// - `MAP-001` is held, and is of a family;
-/// - `MAP-999`, `GUIDE-999` and `TEST-017` are of a family, and are not held;
-/// - `CHANGE-001`, `LAW-001` and `UNSAFE-001` are of a family, and are not held;
+/// - `MAP-999`, `GUIDE-999`, `TEST-017` and `CHANGE-999` are of a family, and are not held;
+/// - `LAW-001` and `UNSAFE-001` are of a family, and are not held;
 /// - `PEP-484`, `SHA-512`, `ECMA-404` and `ZZZ-001` are of no family, and neither is `map-001` nor `MAP`.
 #[test]
 fn an_id_resolves_in_the_table_and_a_word_is_an_id_by_the_fixed_list_of_families() {
     assert!(holds("MAP-001") && of_a_family("MAP-001"));
-    for id in ["MAP-999", "GUIDE-999", "TEST-017"] {
+    for id in ["MAP-999", "GUIDE-999", "TEST-017", "CHANGE-999"] {
         assert!(of_a_family(id) && !holds(id), "{id}");
     }
-    for id in ["CHANGE-001", "LAW-001", "UNSAFE-001"] {
+    for id in ["LAW-001", "UNSAFE-001"] {
         assert!(of_a_family(id) && !holds(id), "{id}");
     }
     for word in [
@@ -104,7 +106,7 @@ fn an_id_resolves_in_the_table_and_a_word_is_an_id_by_the_fixed_list_of_families
 
 /// Every row states what its lint holds and how it is mended as one sentence each, and names a hub.
 ///
-/// Scenario: each of the thirty-two rows is read.
+/// Scenario: each of the thirty-four rows is read.
 ///
 /// Expected behavior:
 /// - what a row holds and how it is mended each open with a capital, close with a full stop, and hold no line break;

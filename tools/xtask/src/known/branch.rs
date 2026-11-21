@@ -103,6 +103,14 @@ pub fn named(trailers: &[Trailer], key: &str, name: &str, spelling: Spelling) ->
         .iter()
         .map(|trailer| trailer.names(key, name, spelling))
         .collect();
+    strongest(&found)
+}
+
+/// Returns what several trailers say together of one name, from what each
+/// says of it: with a reason when one does, else without one when one does,
+/// else not at all.
+#[must_use]
+pub fn strongest(found: &[Named]) -> Named {
     if found.contains(&Named::WithReason) {
         Named::WithReason
     } else if found.contains(&Named::WithoutReason) {

@@ -31,7 +31,11 @@
 //!   recorded run reaches, in `upstream/stage.rs` and `upstream/base.rs`;
 //! - what the workflow asks of the tool: a row of the archives that is not
 //!   as its pin, planted in `src/ci/archives/tests.rs`; a run's list of
-//!   jobs for each way it must not be green, in `ci/verdict.rs`; each way
+//!   jobs for each way it must not be green, in `ci/verdict.rs`; a base
+//!   that gives no plan, in `ci/unasked.rs`; each way
+//!   a test goes from the runner's list, recorded on a scratch copy of the
+//!   tree under `cases/listed/`, with and without its trailer, replayed in
+//!   `ci/listed/recorded.rs`; each way
 //!   of weakening the workflow, planted in a copy of it, in `ci/shape.rs`,
 //!   `ci/shell.rs`, `ci/secrets.rs` and `ci/cache.rs`; `ci/` holds the
 //!   committed table of archives to the same judgment, and the committed
@@ -57,6 +61,11 @@
 //!   Every recorded stand-in workspace of this binary holds its hubs too, as
 //!   `cargo xtask gen` wrote them there; the hubs of the fake tree are `HUBS`
 //!   of `fake.rs`, written by hand in a hub's form.
+//! - a lint of the changelog (`CHANGE-001`, `CHANGE-002`) and the census of
+//!   the table of surfaces: a change to a copy of this tree in a scratch
+//!   repository, recorded under `cases/changelog/` and replayed in
+//!   `changelog/recorded.rs`; what no recorded run reaches, in
+//!   `changelog/stage.rs` and `changelog/folder.rs`.
 //! - a lint on the other guides, on a guide's prose and on a hub's words
 //!   (`GUIDE-004`, `GUIDE-005`, `GUIDE-007`, `GUIDE-011`, `WORD-002`,
 //!   `WORD-003`, and what `GUIDE-001` and `GUIDE-002` hold of a skill, a
@@ -68,6 +77,7 @@
 //!   case that must fail, or names a hub that does not state its id, and
 //!   `table/explain.rs` holds the command `explain`.
 
+mod changelog;
 mod changes;
 mod ci;
 mod contract;

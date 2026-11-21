@@ -22,6 +22,7 @@
 
 pub mod explain;
 
+use crate::changelog;
 use crate::doctor;
 use crate::r#gen;
 use crate::known::{growth, weakened};
@@ -37,7 +38,10 @@ use crate::upstream::ledger;
 /// Where the table is, from the tool's folder, as a finding names it.
 pub const PATH: &str = "src/lints.rs";
 
-/// The hub of the lints on the guides, from the repository's top.
+/// The hub of the changelog's lints, from the repository's top.
+const CHANGELOG: &str = "tools/xtask/src/changelog/AGENTS.md";
+
+/// The hub of the lints on the guides.
 const GUIDES: &str = "tools/xtask/src/stages/guides/AGENTS.md";
 
 /// The hub of the lints on the skills, the patterns and the rule cards.
@@ -102,6 +106,18 @@ const fn own(id: &'static str, hub: &'static str, holds: &'static str, mend: &'s
 
 /// Every lint that the tool holds, in the order of the ids.
 pub const TABLE: &[Lint] = &[
+    own(
+        changelog::form::LINT,
+        CHANGELOG,
+        "A file of `changes/` has its form: its name, its licence line, its four keys and what each may hold.",
+        "Write the file in the form that `docs/versioning.md` gives.",
+    ),
+    own(
+        changelog::owed::LINT,
+        CHANGELOG,
+        "A change that alters or removes a surface's file, or alters, adds or removes a row of the table of surfaces, brings a file of `changes/` that names the surface.",
+        "Add a file under `changes/` that names the surface, or undo the change to it.",
+    ),
     own(
         claims::ID,
         GUIDES,

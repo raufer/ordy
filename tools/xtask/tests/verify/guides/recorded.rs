@@ -346,7 +346,7 @@ fn guide_001_a_path_that_does_not_exist_is_a_finding() {
 
 /// GUIDE-001: a lint id that the tool's table of lints does not hold is a finding, however its source is split and whether or not the table holds an id of its family; a word of no family of the fixed list is no lint id.
 ///
-/// Scenario: the same stand-in, where the hub of `cli` names at line 5 `MAP-099`, an id of the map's family that the table does not hold, and `PEP-484`, whose family is none of the list; at line 6 `GUIDE-998`, with its hyphen escaped; and at line 7 `CHANGE-999`, of a family of the list of which the table holds no id, and `ZZZ-001`, of no family.
+/// Scenario: the same stand-in, where the hub of `cli` names at line 5 `MAP-099`, an id of the map's family that the table does not hold, and `PEP-484`, whose family is none of the list; at line 6 `GUIDE-998`, with its hyphen escaped; and at line 7 `CHANGE-999`, an id of the changelog's family that the table does not hold, and `ZZZ-001`, of no family.
 ///
 /// Expected behavior:
 /// - one finding at each of the three lines, which names the id as it renders and the table's file;

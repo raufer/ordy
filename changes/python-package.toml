@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["import importa"]
+text = "The Python package `importa` gives its version, as `importa.__version__`."

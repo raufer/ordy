@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What the watch of a stop looks at before it sends the program anything:
 //! that the process of the program's number is still its shim's child, that
-//! its own naps count the time, and that the limit is the command line's.
+//! its naps and its clock tell the time, and that the limit is one of the
+//! words that the shim is started with. In each test `date` is a stand-in
+//! that goes on by one second at each call, so that a watch which does not
+//! end runs out its limit in no time.
 
 use std::fs;
 use std::io::Read;
 use std::path::Path;
 
-use crate::hook::shim::stops::quick;
+use crate::hook::shim::stops::{clock, quick};
 use crate::hook::shim::{Scratch, beside, first_stop};
 
 /// What a stand-in for the tool does that records the signal the watch
@@ -24,7 +27,7 @@ fn alarmed_or(alarmed: &Path, reply: &str) -> String {
 const BLOCK: &str = r#"{"decision":"block","reason":"one finding"}"#;
 
 /// An input that names a limit moves nothing: the limit and the grace are
-/// the command line's alone.
+/// words that the shim is started with, and no others.
 ///
 /// Scenario: a first stop whose input holds keys named `limit` and `grace`
 /// with the values 1 and 0, and the words `stop 1 0` as a text, with a
@@ -35,7 +38,7 @@ const BLOCK: &str = r#"{"decision":"block","reason":"one finding"}"#;
 /// Expected behavior:
 /// - the stop exits 0 and prints the stand-in's reply, whole;
 /// - the program was sent no signal: a limit of one second, had the input
-///   given one, would have come after the first nap.
+///   given one, would have come at the watch's first look.
 #[test]
 fn an_input_that_names_a_limit_moves_nothing() {
     let scratch = Scratch::new("stop-input-limit").expect("the scratch folder is made");
@@ -80,6 +83,7 @@ fn a_watch_that_cannot_nap_ends_and_the_program_runs_to_its_own_end() {
     scratch
         .program_on_path("sleep", "exit 1\n")
         .expect("the stand-in is written");
+    clock(&scratch, "1").expect("the stand-in is written");
 
     let ran = scratch
         .run("stop 3 5", &first_stop(), &scratch.with_machine(), &[])
@@ -117,6 +121,7 @@ fn a_number_that_is_not_this_shims_child_is_never_signalled() {
         scratch
             .program_on_path("sleep", "exit 0\n")
             .expect("the stand-in is written");
+        clock(&scratch, "1").expect("the stand-in is written");
         let path = match answers {
             Some(answer) => {
                 scratch
@@ -176,6 +181,7 @@ fn a_number_that_is_not_this_shims_child_is_never_signalled() {
 #[test]
 fn a_watch_whose_shim_was_ended_sends_the_program_nothing() {
     let scratch = Scratch::new("stop-shim-ended").expect("the scratch folder is made");
+    clock(&scratch, "1").expect("the stand-in is written");
     let (record, ended) = (scratch.path("record"), scratch.path("shim-ended"));
     scratch
         .tool(&format!(
@@ -217,4 +223,52 @@ fn a_watch_whose_shim_was_ended_sends_the_program_nothing() {
         fs::read_to_string(record).expect("the program recorded its end"),
         "ended\n"
     );
+}
+
+/// A clock that gives no number ends the watch, which sends nothing.
+///
+/// Scenario: a first stop given a limit of 0 s and a grace of 5 s, with a
+/// `sleep` that ends at once, and a stand-in for the tool that records the
+/// limit's signal if it gets it, runs for three tenths of a second, and
+/// then blocks the stop; in three folders of their own, beside each other:
+/// with a `date` that answers nothing, with one that answers the word
+/// `soon`, and, as the control, with one that goes on by one second at each
+/// call.
+///
+/// Expected behavior:
+/// - with no answer and with a word, the stop exits 0 and prints the
+///   stand-in's reply, whole, and the program was sent no signal;
+/// - with the clock that tells the time, the program was sent the limit's
+///   signal at the watch's first look: the limit of 0 s was in force.
+#[test]
+fn a_clock_that_gives_no_number_ends_the_watch() {
+    let read = |(name, answer): (&str, &str)| {
+        let scratch = Scratch::new(name).expect("the scratch folder is made");
+        let alarmed = scratch.path("alarmed");
+        scratch
+            .tool(&alarmed_or(&alarmed, BLOCK))
+            .expect("the stand-in is written");
+        scratch
+            .program_on_path("sleep", "exit 0\n")
+            .expect("the stand-in is written");
+        clock(&scratch, answer).expect("the stand-in is written");
+        let ran = scratch
+            .run("stop 0 5", &first_stop(), &scratch.with_machine(), &[])
+            .expect("the shim runs");
+        (ran, alarmed.exists())
+    };
+    let scenes = vec![
+        ("clock-silent", ""),
+        ("clock-a-word", "soon"),
+        ("clock-tells", "1"),
+    ];
+
+    let gave = beside(scenes, &read);
+
+    for (ran, alarmed) in gave.iter().take(2) {
+        assert_eq!(ran.code, Some(0), "{}", ran.err);
+        assert_eq!(ran.out, format!("{BLOCK}\n"));
+        assert!(!alarmed);
+    }
+    assert_eq!(gave.get(2).map(|(_, alarmed)| *alarmed), Some(true));
 }

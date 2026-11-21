@@ -16,9 +16,10 @@ use serde_json::Value;
 ///   `start`, `shell`, `edit` and `stop`;
 /// - the two guards are matched to `Bash` and to the three tools that write
 ///   a file, and each blocks the call when the hook itself fails;
-/// - the stop's limit of 120 s is above the shim's own of 100 s and the
-///   5 s after which it ends a program for good, which the shim takes
-///   where its command line gives no others, as these four do not.
+/// - the shim's own limit of 100 s and the 5 s after which it ends a
+///   program for good, which it takes where it is started with no others,
+///   as these four do not, end together fifteen seconds or more before the
+///   harness's limit for a stop, 120 s.
 #[test]
 fn the_table_names_the_shim_for_four_events_and_nothing_else() {
     let table: Value = serde_json::from_str(include_str!("../../../../../.claude/settings.json"))
@@ -74,4 +75,10 @@ fn the_table_names_the_shim_for_four_events_and_nothing_else() {
     ))
     .expect("the shim is read");
     assert!(shim.contains("\nlimit=${2:-100}\ngrace=${3:-5}\n"));
+    let harness = rows
+        .iter()
+        .find(|row| row.0 == "Stop")
+        .and_then(|row| row.4)
+        .expect("the table gives a stop its limit");
+    assert!(harness >= 100 + 5 + 15, "{harness}");
 }

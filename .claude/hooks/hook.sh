@@ -33,20 +33,21 @@
 #
 # `hook.sh stop` takes two more words, which the harness's table does not
 # give: the stop's time limit and its grace, in seconds. A test gives them,
-# so that it need not wait a hundred naps. They come from the command line
-# alone, and never from the input: nothing that a call or a stop says moves
-# them.
+# so that it need not wait a hundred seconds. They are words that the script
+# is started with, and never words of its input: nothing that a call or a
+# stop says moves them.
 #
 # The text of the input is only matched and handed on: no part of it is run.
 
 event=${1:-}
 
-# The time limit of a stop, in seconds, and how many seconds after it a
-# program that has not ended is ended for good: 100 and 5, unless the command
-# line gives others. The harness's own limit for the hook is above their
-# sum, in `.claude/settings.json`, and is the only one where the watch below
-# cannot tell that the program is still the script's own: where `ps` is
-# missing or gives no answer.
+# The time limit of a stop, in seconds by the clock, and how many seconds
+# after it a program that has not ended is ended for good: 100 and 5, unless
+# the script is started with others. The harness's own limit for the hook,
+# in `.claude/settings.json`, is fifteen seconds above their sum, and is the
+# only one where the watch below cannot tell that the program is still the
+# script's own, or cannot read the clock: where `ps` or `date` is missing or
+# gives no answer.
 limit=${2:-100}
 grace=${3:-5}
 
@@ -641,12 +642,15 @@ if [ "$event" = stop ]; then
   # whether the process of the tool's number is still the tool, which is
   # when its parent is this shim: a number may be given to another process
   # once the tool has ended. Where it is not, or `ps` gives no answer, the
-  # watch ends and sends nothing. After `$limit` steps it sends the tool a
-  # signal that nothing else sends it, and `$grace` steps later, to a tool
-  # that still lives, the one signal that no program holds back; the lock
-  # that the tool holds ends with it. The watch exits with what it did: 0
-  # nothing, 1 the first signal, 2 the second. A watch whose nap fails
-  # cannot count the time, and ends.
+  # watch ends and sends nothing. The limit is by the clock, and not by a
+  # count of steps, which are longer than a second on a machine that is
+  # busy: once `$limit` seconds have passed since its start, the watch sends
+  # the tool a signal that nothing else sends it, and once `$grace` more
+  # have, to a tool that still lives, the one signal that no program holds
+  # back; the lock that the tool holds ends with it. The watch exits with
+  # what it did: 0 nothing, 1 the first signal, 2 the second. A watch whose
+  # nap fails, or whose clock gives no number, cannot tell the time, and
+  # ends.
   #
   # The shim waits for the tool and then for the watch, so that nothing it
   # started outlives the stop, and tells the watch nothing: a stop returns
@@ -657,22 +661,23 @@ if [ "$event" = stop ]; then
   tool=$!
   (
     did=0
-    left=$limit
+    start=$(date +%s)
     while :; do
       # shellcheck disable=SC2046
       set -- $(ps -o ppid= -p "$tool")
       [ "${1:-}" = "$$" ] || exit "$did"
-      if [ "$left" -le 0 ]; then
-        if [ "$did" -eq 1 ]; then
-          kill -s KILL "$tool"
-          exit 2
-        fi
+      now=$(date +%s)
+      case ${start:-none}${now:-none} in
+      *[!0-9]*) exit "$did" ;;
+      esac
+      if [ "$did" -eq 0 ] && [ "$((now - start))" -ge "$limit" ]; then
         kill -s ALRM "$tool"
         did=1
-        left=$grace
+      elif [ "$did" -eq 1 ] && [ "$((now - start))" -ge "$((limit + grace))" ]; then
+        kill -s KILL "$tool"
+        exit 2
       fi
       sleep 1 || exit "$did"
-      left=$((left - 1))
     done
   ) >/dev/null 2>&1 &
   watch=$!

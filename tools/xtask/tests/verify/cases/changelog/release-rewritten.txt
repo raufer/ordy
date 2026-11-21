@@ -11,13 +11,13 @@ exit 0
 
 === $ git rev-parse --verify --quiet main^{commit}
 exit 0
-ce622fef97ebd3cb209390a1010687c5895e5cbc
+41bd15ae0061829bd63762be9a470b875a30da37
 
-=== $ git merge-base ce622fef97ebd3cb209390a1010687c5895e5cbc HEAD
+=== $ git merge-base 41bd15ae0061829bd63762be9a470b875a30da37 HEAD
 exit 0
-ce622fef97ebd3cb209390a1010687c5895e5cbc
+41bd15ae0061829bd63762be9a470b875a30da37
 
-=== $ git diff --name-status -z --no-renames --relative ce622fef97ebd3cb209390a1010687c5895e5cbc
+=== $ git diff --name-status -z --no-renames --relative 41bd15ae0061829bd63762be9a470b875a30da37
 exit 0
 M\0CHANGELOG.md\0M\0releases/0.1.0.toml\0
 === $ git ls-files -z --others --exclude-standard
@@ -27,11 +27,11 @@ exit 0
 exit 0
 /r
 
-=== $ git rev-parse --verify --quiet ce622fef97eb^{commit}
+=== $ git rev-parse --verify --quiet 41bd15ae0061^{commit}
 exit 0
-ce622fef97ebd3cb209390a1010687c5895e5cbc
+41bd15ae0061829bd63762be9a470b875a30da37
 
-=== $ git ls-tree -r -z --name-only ce622fef97eb -- releases/0.1.0.toml
+=== $ git ls-tree -r -z --name-only 41bd15ae0061 -- releases/0.1.0.toml
 exit 0
 releases/0.1.0.toml\0
 === $ git ls-files -z -s -- :(literal)crates/faces/cli/tests/it/goldens/json/bare.json :(literal)crates/faces/cli/tests/it/goldens/json/escape.json :(literal)crates/faces/cli/tests/it/goldens/json/help.json :(literal)crates/faces/cli/tests/it/goldens/json/invalid-setting.json :(literal)crates/faces/cli/tests/it/goldens/json/leaf.json :(literal)crates/faces/cli/tests/it/goldens/json/long-name.json :(literal)crates/faces/cli/tests/it/goldens/json/tree.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-command.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-name.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-option.json :(literal)crates/faces/cli/tests/it/goldens/json/version.json :(literal)crates/formats/registry.v1.json :(literal)crates/formats/schemas/description.v1.json :(literal)crates/formats/schemas/output.v1.json :(glob)crates* :(glob)crates/faces* :(glob)crates/faces/cli* :(glob)crates/faces/cli/tests* :(glob)crates/faces/cli/tests/it* :(glob)crates/faces/cli/tests/it/goldens* :(glob)crates/faces/cli/tests/it/goldens/json* :(glob)crates/formats* :(glob)crates/formats/schemas*

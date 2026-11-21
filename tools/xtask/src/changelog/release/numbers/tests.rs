@@ -22,6 +22,9 @@ const PROJECT: &str = "[project]\nname = \"importa-api\"\nversion = \"0.1.0\"\nd
 /// The module of the Python package that states its version.
 const MODULE: &str = "\"\"\"The package's version.\"\"\"\n\nfrom typing import Final\n\nVERSION: Final = \"0.1.0\"\n\"\"\"The version, such as \"0.1.0\".\"\"\"\n";
 
+/// The tool's manifest of the stand-in, which states `0.0.0`.
+const TOOL: &str = "tools/xtask/Cargo.toml";
+
 /// The members of the stand-in that are neither the program nor the tool.
 const MEMBERS: [&str; 3] = [
     "crates/hosts/pymodule/Cargo.toml",
@@ -38,6 +41,7 @@ fn tree(altered: &[(&str, String)], path: &str) -> Option<String> {
         "Cargo.toml" => ROOT,
         "crates/hosts/importa/Cargo.toml" | "crates/hosts/pymodule/Cargo.toml" => HOST,
         "crates/faces/cli/Cargo.toml" | "crates/formats/Cargo.toml" => CRATE,
+        "tools/xtask/Cargo.toml" => "[package]\nname = \"xtask\"\nversion = \"0.0.0\"\n",
         "python/pyproject.toml" => PROJECT,
         "python/src/importa/version.py" => MODULE,
         _ => return None,
@@ -47,7 +51,7 @@ fn tree(altered: &[(&str, String)], path: &str) -> Option<String> {
 
 /// Returns the findings of the stand-in's numbers with `altered` in place, each as its line.
 fn refused(altered: &[(&str, String)]) -> Vec<String> {
-    located(&MEMBERS, &|path| tree(altered, path))
+    located(&MEMBERS, TOOL, &|path| tree(altered, path))
         .err()
         .unwrap_or_default()
         .iter()
@@ -76,7 +80,7 @@ const fn at(minor: u64, patch: u64) -> Version {
 #[test]
 fn a_release_raises_each_number_where_it_is_stated_and_nothing_else() {
     let numbers =
-        located(&MEMBERS, &|path| tree(&[], path)).expect("the stand-in states its numbers");
+        located(&MEMBERS, TOOL, &|path| tree(&[], path)).expect("the stand-in states its numbers");
 
     assert_eq!(
         (numbers.product, numbers.home.as_str(), numbers.internal),
@@ -125,7 +129,7 @@ fn a_release_raises_each_number_where_it_is_stated_and_nothing_else() {
 /// - the files that state a number are the root's manifest and the two crates'.
 #[test]
 fn a_tree_with_no_python_member_states_its_numbers_in_its_manifests_alone() {
-    let numbers = located(&MEMBERS, &|path| {
+    let numbers = located(&MEMBERS, TOOL, &|path| {
         tree(
             &[
                 ("python/pyproject.toml", String::new()),
@@ -147,18 +151,19 @@ fn a_tree_with_no_python_member_states_its_numbers_in_its_manifests_alone() {
     );
 }
 
-/// A crate that is no host and states no `0.0.N`, a requirement that states none, two crates that state two, and a crate that states no version are each a finding.
+/// A crate that is no host and states no `0.0.N`, a requirement that states none, two crates that state two, a crate that states no version, and a crate outside the hosts' folder that takes the workspace's are each a finding.
 ///
-/// Scenario: the stand-in's numbers are read four times with one file altered: the crate `cli` states `0.3.0`; the root's requirement on `formats` states `0.1.0`; the crate `formats` states `0.0.2`; the crate `cli` states no version and does not take the workspace's.
+/// Scenario: the stand-in's numbers are read six times with one file altered: the crate `cli` states `0.3.0`; the root's requirement on `formats` states `0.1.0`; the crate `formats` states `0.0.2`; the crate `cli` states no version and does not take the workspace's; the crate `cli`, under `crates/faces/`, takes the workspace's version; the tool takes the workspace's version.
 ///
 /// Expected behavior:
 /// - the first is one `[release]` finding at line 3 of the crate's manifest, which names what it states;
 /// - the second is one at line 10 of the root's manifest;
 /// - the third is one at the crate's manifest, which names both numbers and where the other is stated;
-/// - the fourth is one at line 1 of the crate's manifest, which says that it states no version.
+/// - the fourth is one at line 1 of the crate's manifest, which says that it states no version;
+/// - the fifth is one at line 1 of the crate's manifest, which says that it takes the workspace's version outside the hosts' folder, and the sixth the same at the tool's.
 #[test]
 fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
-    let fix = "Give the crate the `0.0.N` that the other crates state, or `version.workspace = true` when it is a host.";
+    let fix = "Give the crate the `0.0.N` that the other crates state; a crate under `crates/hosts/` alone takes the workspace's version, with `version.workspace = true`.";
 
     assert_eq!(
         refused(&[(
@@ -199,6 +204,17 @@ fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
             "[release] crates/faces/cli/Cargo.toml:1: `crates/faces/cli/Cargo.toml` states no `version`, and does not take the workspace's. — fix: {fix}"
         )]
     );
+    for path in ["crates/faces/cli/Cargo.toml", "tools/xtask/Cargo.toml"] {
+        assert_eq!(
+            refused(&[(
+                path,
+                "[package]\nname = \"a-crate\"\nversion.workspace = true\n".to_owned()
+            )]),
+            [format!(
+                "[release] {path}:1: `{path}` takes the workspace's version, which is the product's, and lies outside `crates/hosts/`. — fix: {fix}"
+            )]
+        );
+    }
 }
 
 /// A place of the Python package that does not state the program's version is a finding.

@@ -9,7 +9,8 @@
 //! of the workspace states `0.0.N` itself, with one N, and so does each
 //! requirement of the workspace on a crate of its own, under
 //! `[workspace.dependencies]` of the root's manifest. The tool states
-//! `0.0.0`, and is not raised.
+//! `0.0.0`, and is not raised. Only a crate under `crates/hosts/` takes the
+//! workspace's version: any other that does would carry the product's.
 //!
 //! A release raises the product's version to its own and N by one, in every
 //! one of those places and nowhere else: each text is replaced where it
@@ -37,7 +38,11 @@ pub const MODULE: &str = "src/importa/version.py";
 const STATES: &str = "VERSION: Final = \"";
 
 /// What mends a crate that is not numbered as the page gives it.
-const NUMBERED: &str = "Give the crate the `0.0.N` that the other crates state, or `version.workspace = true` when it is a host.";
+const NUMBERED: &str = "Give the crate the `0.0.N` that the other crates state; a crate under `crates/hosts/` alone takes the workspace's version, with `version.workspace = true`.";
+
+/// The folder of the hosts, from the root: the crates that are run or
+/// loaded, which alone take the workspace's version.
+const HOSTS: &str = "crates/hosts/";
 
 /// Names which of the two numbers a place states.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -178,14 +183,40 @@ impl Reader<'_> {
         }
     }
 
+    /// Refuses the crate at `path`, which takes the workspace's version and
+    /// is no host.
+    fn no_host(&mut self, path: &str) {
+        self.faults.push(Finding::new(
+            LINT,
+            path,
+            1,
+            &format!(
+                "`{path}` takes the workspace's version, which is the product's, and lies outside `{HOSTS}`."
+            ),
+            NUMBERED,
+        ));
+    }
+
+    /// Reads the tool's manifest: the tool states its own version, which no
+    /// release raises, and never takes the workspace's.
+    fn tool(&mut self, path: &str) {
+        if (self.read)(path).is_some_and(|text| program::inherits(&text)) {
+            self.no_host(path);
+        }
+    }
+
     /// Reads the manifest of a member that is neither the program nor the
     /// tool: a host takes the workspace's version, and any other crate
-    /// states `0.0.N` itself. A crate that does neither is refused.
+    /// states `0.0.N` itself. A crate that does neither is refused, and so
+    /// is one outside the hosts' folder that takes the workspace's version.
     fn member(&mut self, path: &str) {
         let Some(text) = self.text(path) else {
             return;
         };
         if program::inherits(&text) {
+            if !path.starts_with(HOSTS) {
+                self.no_host(path);
+            }
             return;
         }
         let stated = DeTable::parse(&text).ok().and_then(|document| {
@@ -321,17 +352,19 @@ impl Reader<'_> {
 }
 
 /// Returns the numbers of a tree whose crates, the program and the tool
-/// left out, have the manifests `members`; `read` gives a file's text by
-/// its path from the root.
+/// left out, have the manifests `members`, and whose tool has the manifest
+/// `tool`; `read` gives a file's text by its path from the root.
 ///
 /// # Errors
 ///
 /// Returns one `[release]` finding for each number that is not stated as
 /// the page gives it: the program's version, a crate or a requirement that
-/// states no `0.0.N`, two crates that state two, or a place of the Python
+/// states no `0.0.N`, two crates that state two, a crate outside the hosts'
+/// folder that takes the workspace's version, or a place of the Python
 /// package that does not state the program's version.
 pub fn located(
     members: &[&str],
+    tool: &str,
     read: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Numbers, Vec<Finding>> {
     let stated = program::located(MANIFEST, read).map_err(|finding| vec![finding])?;
@@ -351,6 +384,7 @@ pub fn located(
     for member in members {
         reader.member(member);
     }
+    reader.tool(tool);
     reader.package();
     let first = reader.internal.first().cloned();
     if let Some((number, path)) = &first
@@ -393,7 +427,9 @@ pub fn read(context: &Context, system: &dyn System) -> Result<Numbers, Vec<Findi
         .map(|package| package.manifest.as_str())
         .filter(|path| *path != MANIFEST && *path != tool)
         .collect();
-    located(&members, &|path| system.read(&context.root.join(path)).ok())
+    located(&members, &tool, &|path| {
+        system.read(&context.root.join(path)).ok()
+    })
 }
 
 #[cfg(test)]

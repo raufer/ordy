@@ -1,71 +1,31 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tree's own manifests, held to the numbering that
-//! `docs/versioning.md` states: the hosts take the workspace's version,
-//! every other crate states `0.0.N` with one N, the tool states `0.0.0`,
-//! and the Python package states the program's version in its three places.
+//! `docs/versioning.md` states: the hosts alone take the workspace's
+//! version, every other crate states `0.0.N` with one N, the tool states
+//! `0.0.0`, and the Python package states the program's version in its
+//! three places.
+//!
+//! The members are read from the root's manifest, and each manifest from
+//! the tree, so that a crate which joins the workspace is held from the
+//! change that adds it, with no list here to extend.
+
+use std::path::Path;
 
 use toml::de::{DeTable, DeValue};
 use xtask::changelog::release::numbers::located;
 use xtask::changelog::release::program::{inherits, value_at};
 
-/// The root's manifest.
-const ROOT: &str = include_str!("../../../../../../Cargo.toml");
-
-/// The manifest of each member of the workspace, by its folder, in the
-/// order of the root's `members`.
-const MEMBERS: [(&str, &str); 5] = [
-    (
-        "crates/hosts/importa",
-        include_str!("../../../../../../crates/hosts/importa/Cargo.toml"),
-    ),
-    (
-        "crates/hosts/pymodule",
-        include_str!("../../../../../../crates/hosts/pymodule/Cargo.toml"),
-    ),
-    (
-        "crates/faces/cli",
-        include_str!("../../../../../../crates/faces/cli/Cargo.toml"),
-    ),
-    (
-        "crates/formats",
-        include_str!("../../../../../../crates/formats/Cargo.toml"),
-    ),
-    ("tools/xtask", include_str!("../../../../Cargo.toml")),
-];
-
-/// The two files of the Python package that state the version.
-const PYTHON: [(&str, &str); 2] = [
-    (
-        "python/pyproject.toml",
-        include_str!("../../../../../../python/pyproject.toml"),
-    ),
-    (
-        "python/src/importa/version.py",
-        include_str!("../../../../../../python/src/importa/version.py"),
-    ),
-];
-
-/// Returns the text of a file of the tree by its path from the root, of
-/// those that state a number.
+/// Returns the text of the file at `path`, from the repository's top; none
+/// when the tree holds no such text.
 fn text(path: &str) -> Option<String> {
-    if path == "Cargo.toml" {
-        return Some(ROOT.to_owned());
-    }
-    MEMBERS
-        .iter()
-        .map(|(folder, text)| (format!("{folder}/Cargo.toml"), *text))
-        .chain(
-            PYTHON
-                .iter()
-                .map(|(file, text)| ((*file).to_owned(), *text)),
-        )
-        .find(|(file, _)| file == path)
-        .map(|(_, text)| text.to_owned())
+    let top = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    std::fs::read_to_string(top.join(path)).ok()
 }
 
-/// Returns the text that a manifest states at `keys`, one key inside the other.
-fn stated(manifest: &str, keys: &[&str]) -> Option<String> {
-    let document = DeTable::parse(manifest).ok()?;
+/// Returns the text that the manifest at `path` states at `keys`, one key inside the other.
+fn stated(path: &str, keys: &[&str]) -> Option<String> {
+    let manifest = text(path)?;
+    let document = DeTable::parse(&manifest).ok()?;
     let value = value_at(document.get_ref(), keys)?;
     if let DeValue::String(stated) = value.get_ref() {
         Some(stated.to_string())
@@ -74,86 +34,69 @@ fn stated(manifest: &str, keys: &[&str]) -> Option<String> {
     }
 }
 
-/// The test holds a manifest for every member of the workspace.
-///
-/// Scenario: the `members` of the root's manifest are read.
-///
-/// Expected behavior:
-/// - they are the five folders whose manifests this file holds, in that order: the two hosts, the two crates that are no host, and the tool.
-#[test]
-fn the_test_holds_a_manifest_for_every_member_of_the_workspace() {
-    let document = DeTable::parse(ROOT).unwrap();
-    let members = value_at(document.get_ref(), &["workspace", "members"]).unwrap();
-    let DeValue::Array(members) = members.get_ref() else {
-        panic!("`members` is a list");
+/// Returns the manifest of each member of the workspace, from the top, in the order of the root's `members`.
+fn manifests() -> Vec<String> {
+    let root = text("Cargo.toml").unwrap_or_default();
+    let Ok(document) = DeTable::parse(&root) else {
+        return Vec::new();
     };
-    let listed: Vec<String> = members
+    let Some(DeValue::Array(members)) =
+        value_at(document.get_ref(), &["workspace", "members"]).map(toml::Spanned::get_ref)
+    else {
+        return Vec::new();
+    };
+    members
         .iter()
         .filter_map(|member| {
-            if let DeValue::String(member) = member.get_ref() {
-                Some(member.to_string())
+            if let DeValue::String(folder) = member.get_ref() {
+                Some(format!("{folder}/Cargo.toml"))
             } else {
                 None
             }
         })
-        .collect();
-
-    assert_eq!(
-        listed,
-        [
-            "crates/hosts/importa",
-            "crates/hosts/pymodule",
-            "crates/faces/cli",
-            "crates/formats",
-            "tools/xtask"
-        ]
-    );
+        .collect()
 }
 
-/// The hosts take the workspace's version, every other crate states one `0.0.N`, and the tool states `0.0.0`.
+/// The hosts alone take the workspace's version, every other crate states one `0.0.N`, and the tool states `0.0.0`.
 ///
-/// Scenario: the numbers of this tree are read from its own manifests, as `cargo xtask release` reads them, and the version of each member's manifest is read.
+/// Scenario: the members of the workspace are read from the root's manifest, each member's manifest from the tree, and the numbers of the tree as `cargo xtask release` reads them.
 ///
 /// Expected behavior:
-/// - the numbers read, with no finding: the program's version, one N of 1 or more, and the Python package's three places at the program's version;
-/// - the files that state a number are the root's manifest, the manifests of `cli` and of `formats`, and the Python package's two files;
-/// - each host says `version.workspace = true`, and no other member does;
-/// - the two crates that are no host state the same `0.0.N`, which is also what the root requires of each, and the tool states `0.0.0`.
+/// - the root lists the program, `crates/hosts/importa`, and one member outside `crates/`, the tool;
+/// - the numbers read, with no finding: the program's version, one N of 1 or more in every crate that is no host and in every requirement of the workspace on a crate of its own, and the Python package's three places at the program's version;
+/// - a member takes the workspace's version when it lies under `crates/hosts/`, and in no other case;
+/// - each crate under `crates/` that is no host states that one `0.0.N`, and the tool states `0.0.0`.
 #[test]
-fn the_hosts_take_the_workspace_s_version_and_every_other_crate_states_one_n() {
-    let others: Vec<String> = MEMBERS
+fn the_hosts_alone_take_the_workspace_s_version_and_every_other_crate_states_one_n() {
+    let manifests = manifests();
+    let program = "crates/hosts/importa/Cargo.toml";
+    let tools: Vec<&str> = manifests
         .iter()
-        .skip(1)
-        .take(3)
-        .map(|(folder, _)| format!("{folder}/Cargo.toml"))
+        .map(String::as_str)
+        .filter(|path| !path.starts_with("crates/"))
         .collect();
-    let others: Vec<&str> = others.iter().map(String::as_str).collect();
+    assert!(manifests.iter().any(|path| path == program));
+    assert_eq!(tools, ["tools/xtask/Cargo.toml"]);
+    let others: Vec<&str> = manifests
+        .iter()
+        .map(String::as_str)
+        .filter(|path| *path != program && !tools.contains(path))
+        .collect();
 
-    let numbers = located(&others, &text).unwrap();
+    let numbers = located(&others, tools[0], &text).unwrap();
 
-    assert!(numbers.internal.is_some_and(|number| number >= 1));
-    assert_eq!(
-        numbers.paths(),
-        [
-            "Cargo.toml",
-            "crates/faces/cli/Cargo.toml",
-            "crates/formats/Cargo.toml",
-            "python/pyproject.toml",
-            "python/src/importa/version.py"
-        ]
-    );
-    let inherit: Vec<bool> = MEMBERS.iter().map(|(_, text)| inherits(text)).collect();
-    assert_eq!(inherit, [true, true, false, false, false]);
     let internal = numbers.internal.map(|number| format!("0.0.{number}"));
-    for (member, requirement) in [(2, "cli"), (3, "formats")] {
-        assert_eq!(stated(MEMBERS[member].1, &["package", "version"]), internal);
-        assert_eq!(
-            stated(ROOT, &["workspace", "dependencies", requirement, "version"]),
-            internal
-        );
+    assert!(numbers.internal.is_some_and(|number| number >= 1));
+    for path in &manifests {
+        let manifest = text(path).unwrap_or_default();
+        let host = path.starts_with("crates/hosts/");
+        assert_eq!(inherits(&manifest), host, "{path}");
+        if !host && path.starts_with("crates/") {
+            assert_eq!(stated(path, &["package", "version"]), internal, "{path}");
+        }
     }
     assert_eq!(
-        stated(MEMBERS[4].1, &["package", "version"]),
+        stated(tools[0], &["package", "version"]),
         Some("0.0.0".to_owned())
     );
 }

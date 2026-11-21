@@ -1,4 +1,10 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
+# Every text file is checked out with the line endings it is committed with,
+# a line feed alone, on any machine: the tools here count lines and
+# characters, and a hub's allowance is the same number everywhere. Git tells
+# a text file from another by its content. A later line wins over this one.
+* text=auto eol=lf
+
 # A copy under `upstream/` is another project's files at a pinned commit: git
 # changes no byte of them on any machine, and they count in no language of
 # this repository. A copy's pin alone is this repository's own file.

@@ -24,14 +24,18 @@ impl Gathered {
         self.text.push(' ');
     }
 
-    /// Returns each word of a lint id's form in the text, with the line of
-    /// the piece in which the word starts.
+    /// Returns each word of a lint id's form in the text, with the line on
+    /// which the word starts: that of the piece it starts in, and as many
+    /// lines further as the piece holds line ends before it, since a block
+    /// of front matter is one piece of several lines.
     pub(super) fn ids(self) -> Vec<(u32, String)> {
         ids_at(&self.text)
             .into_iter()
             .filter_map(|(at, id)| {
-                let (_, line) = self.pieces.iter().rev().find(|(start, _)| *start <= at)?;
-                Some((*line, id))
+                let (start, line) = self.pieces.iter().rev().find(|(start, _)| *start <= at)?;
+                let before = self.text.get(*start..at).unwrap_or_default();
+                let further = u32::try_from(before.matches('\n').count()).unwrap_or(u32::MAX);
+                Some((line.saturating_add(further), id))
             })
             .collect()
     }

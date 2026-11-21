@@ -27,15 +27,25 @@ mod table;
 
 use xtask::finding::Exit;
 
-use crate::fake::{Run, heads, run};
+use crate::fake::{Run, exits, heads, run};
 use crate::upstream::recorded;
 
 /// Runs a recorded case and holds it to what the real run printed, with the
-/// exit that earns and a stage that ran; returns the start of each line.
+/// exit that earns and a stage that ran; returns the start of each line. A
+/// commit of the branch answers for the hub above a surface's file that a
+/// case removes (`Guides-Ack`), which the cases, recorded before the lint
+/// that asks it, do not hold.
 fn replayed(case: &str) -> Vec<String> {
     let recorded = recorded(case);
+    let fake = recorded.fake.answering(
+        "trailers:key=Guides-Ack",
+        exits(
+            0,
+            "Guides-Ack: crates/AGENTS.md, no rule of the hub names the file\n",
+        ),
+    );
 
-    let run = run(&recorded.args, &recorded.fake);
+    let run = run(&recorded.args, &fake);
 
     assert_eq!(run.out, recorded.printed);
     let exit = if recorded.printed.is_empty() {

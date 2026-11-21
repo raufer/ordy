@@ -3,9 +3,10 @@
 //! link and a path lead, which span names code, which word is a lint id, and
 //! which hubs the root reaches.
 
-use super::{Claim, claimed, code_name, defines, findings, joined, link, unreached};
+use super::{Claim, claimed, code_name, defines, findings, joined, led, link, unreached};
 use crate::context::Context;
 use crate::stages::guides::Scope;
+use crate::stages::guides::roster::{Guide, Kind};
 use crate::stages::guides::stub::{Stub, context};
 use crate::stages::guides::tree::Tree;
 
@@ -20,7 +21,7 @@ fn found(folder: &str, text: &str, entries: &[&str]) -> Vec<String> {
     let mut tree = Tree::default();
     tree.hubs.insert(folder.to_owned(), text.to_owned());
     tree.entries = entries.iter().map(|path| (*path).to_owned()).collect();
-    findings(&tree, &Scope::All, &context(), &Stub::default())
+    findings(&tree, &Scope::All, &[], &context(), &Stub::default())
         .iter()
         .map(ToString::to_string)
         .collect()
@@ -151,7 +152,7 @@ fn a_lint_id_resolves_in_the_table_and_a_word_of_no_family_is_no_lint_id() {
     let hub = "The tool.\n\nHeld by MAP-001 and `GUIDE-003`, by GUIDE-999 and `TEST-999`, with PEP-484, SHA-512, ECMA-404 and ZZZ-001.\n\nHeld by CHANGE-999 and WORD-999.\n\nHeld by GUIDE\\-998, GUIDE&#45;997 and **GUIDE**-996.\n";
     let unheld = |line: u32, id: &str| {
         format!(
-            "[GUIDE-001] AGENTS.md:{line}: `{id}` names no lint: the table of the lints that the tool holds, `tools/xtask/src/stages/guides/lints.rs`, has no such id. — fix: Name the lint that holds the rule, or remove the id and keep the rule."
+            "[GUIDE-001] AGENTS.md:{line}: `{id}` names no lint: the table of the lints that the tool holds, `tools/xtask/src/lints.rs`, has no such id. — fix: Name the lint that holds the rule, or remove the id and keep the rule."
         )
     };
 
@@ -375,4 +376,118 @@ fn a_variant_is_defined_where_its_name_opens_a_line() {
     for item in ["Clea", "Cleaner", "value", "code", "retries", "settle"] {
         assert!(!defines(text, item), "{item}");
     }
+}
+
+/// A guide that is no hub is judged as a hub is, from its own folder, and is called a guide.
+///
+/// Scenario: a tree with no hub holds a page of the specification, `tools` and `crates`. A reference of a skill, four folders down, links that page and a page that is gone; names in code spans a file of `tools` that is gone, a lint id that the table does not hold, and an example of a place with `<row>` in it; links a place above the top; and shows a path that is gone inside a fenced block.
+///
+/// Expected behavior:
+/// - the link to the page that is there, the example and the fenced block give nothing;
+/// - the dead link is a finding at line 3, which names the path from the top that it leads to;
+/// - the dead path is a finding at line 5, tried beside the reference and then from the top, and the lint id is one at the same line;
+/// - the link above the top is a finding at line 7, which says that a guide names nothing outside the repository.
+#[test]
+fn a_guide_that_is_no_hub_is_judged_as_a_hub_is_and_called_a_guide() {
+    let reference = Guide {
+        path: ".agents/skills/x/references/a.md".to_owned(),
+        kind: Kind::Reference,
+        text: "# A reference\n\nSee [the page](../../../../docs/spec/output.md) and [a gone one](../../../../docs/gone.md).\n\nThe file `tools/gone.rs` holds `MAP-099`, and `crates/<row>/<name>` is a place.\n\n[Above](../../../../../x.md) the top.\n\n```text\ntools/also-gone.rs\n```\n".to_owned(),
+    };
+    let tree = Tree {
+        entries: [
+            "docs",
+            "docs/spec",
+            "docs/spec/output.md",
+            "tools",
+            "crates",
+        ]
+        .iter()
+        .map(|path| (*path).to_owned())
+        .collect(),
+        ..Tree::default()
+    };
+
+    let mut lines: Vec<String> = findings(
+        &tree,
+        &Scope::All,
+        &[reference],
+        &context(),
+        &Stub::default(),
+    )
+    .iter()
+    .map(ToString::to_string)
+    .collect();
+    lines.sort();
+
+    assert_eq!(
+        lines,
+        [
+            "[GUIDE-001] .agents/skills/x/references/a.md:3: The link `../../../../docs/gone.md` leads to nothing: no file or folder is at `docs/gone.md`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone.",
+            "[GUIDE-001] .agents/skills/x/references/a.md:5: The path `tools/gone.rs` names nothing: no file or folder is at `.agents/skills/x/references/tools/gone.rs` or `tools/gone.rs`. — fix: Name the present path of what it means, or remove the line when the thing is gone.",
+            "[GUIDE-001] .agents/skills/x/references/a.md:5: `MAP-099` names no lint: the table of the lints that the tool holds, `tools/xtask/src/lints.rs`, has no such id. — fix: Name the lint that holds the rule, or remove the id and keep the rule.",
+            "[GUIDE-001] .agents/skills/x/references/a.md:7: The link `../../../../../x.md` climbs above the repository's top, and a guide names nothing outside the repository. — fix: Name a file or a folder of the repository, or remove the line.",
+        ]
+    );
+}
+
+/// A link leads to one path from the top, and a link that claims no path of the repository leads to none.
+///
+/// Scenario: from a skill's folder, a link beside it, one with `./` and an anchor, one from the top, one with a scheme, one to an anchor of its own page, and one above the top.
+///
+/// Expected behavior:
+/// - the first three lead to their path from the top;
+/// - the last three lead to none.
+#[test]
+fn a_link_leads_to_one_path_from_the_top_or_to_none() {
+    let folder = ".agents/skills/x";
+
+    assert_eq!(
+        led(folder, "references/a.md"),
+        Some(".agents/skills/x/references/a.md".to_owned())
+    );
+    assert_eq!(
+        led(folder, "./references/b.md#part"),
+        Some(".agents/skills/x/references/b.md".to_owned())
+    );
+    assert_eq!(
+        led(folder, "/docs/spec/output.md"),
+        Some("docs/spec/output.md".to_owned())
+    );
+    assert_eq!(led(folder, "https://example.invalid/a.md"), None);
+    assert_eq!(led(folder, "#part"), None);
+    assert_eq!(led(folder, "../../../../a.md"), None);
+}
+
+/// A skill's front matter is no Markdown: what looks like a link or a path there claims nothing, and the same in the index's text does.
+///
+/// Scenario: a skill's index whose description holds a path in backticks and a link, to a file and a page that are not there, and whose text below the front matter holds the same two.
+///
+/// Expected behavior:
+/// - the two of the text are findings, at line 6: the link, and the path;
+/// - the two of the description, at line 3, give none.
+#[test]
+fn a_skill_s_front_matter_is_no_markdown_and_claims_nothing() {
+    let index = Guide {
+        path: ".agents/skills/x/SKILL.md".to_owned(),
+        kind: Kind::Index,
+        text: "---\nname: x\ndescription: \"See `tools/gone.rs` and [a page](gone.md). Use when y.\"\n---\n\nSee `tools/gone.rs` and [a page](gone.md).\n".to_owned(),
+    };
+    let tree = Tree {
+        entries: ["tools"].iter().map(|path| (*path).to_owned()).collect(),
+        ..Tree::default()
+    };
+
+    let heads: Vec<String> = findings(&tree, &Scope::All, &[index], &context(), &Stub::default())
+        .iter()
+        .map(|finding| format!("{}:{} {}", finding.path, finding.line, finding.message))
+        .collect();
+
+    assert_eq!(
+        heads,
+        [
+            ".agents/skills/x/SKILL.md:6 The link `gone.md` leads to nothing: no file or folder is at `.agents/skills/x/gone.md`.",
+            ".agents/skills/x/SKILL.md:6 The path `tools/gone.rs` names nothing: no file or folder is at `.agents/skills/x/tools/gone.rs` or `tools/gone.rs`.",
+        ]
+    );
 }

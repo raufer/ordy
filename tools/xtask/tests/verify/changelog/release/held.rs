@@ -6,7 +6,7 @@
 use super::{LICENCE, MANIFEST, PROGRAM, TOP, entry, kept, page, waiting};
 use crate::fake::{Fake, exits, heads, run};
 
-/// Returns the stand-in's tree in git, whose change against `main` is `tracked` (`git diff --name-status -z`) and adds the files of `untracked`, and whose base holds the paths of `held`, one after each NUL.
+/// Returns the stand-in's tree in git, whose change against `main` is `tracked` (`git diff --name-status -z`) and adds the files of `untracked`, and whose base holds the paths of `held`, one after each NUL. A commit of the branch answers for the root hub above a file that the change removes (`Guides-Ack`), so that the lints of a release's data are seen alone.
 fn changed(tracked: &str, untracked: &str, held: &str) -> Fake {
     kept()
         .in_git(tracked, untracked)
@@ -14,6 +14,13 @@ fn changed(tracked: &str, untracked: &str, held: &str) -> Fake {
         .answering(
             "git show 0123456789ab:./changes/a-fix.toml",
             exits(0, &waiting("output.v1")),
+        )
+        .answering(
+            "trailers:key=Guides-Ack",
+            exits(
+                0,
+                "Guides-Ack: AGENTS.md, no rule of the hub names the file\n",
+            ),
         )
 }
 

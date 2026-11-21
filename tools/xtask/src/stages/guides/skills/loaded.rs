@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The always-loaded set, as `GUIDE-002` holds it: what an agent reads at
-//! the start of every session, whatever it works on.
+//! The always-loaded set, as `GUIDE-002` holds it: what an agent reads
+//! when it starts, whatever it works on.
 //!
 //! The set is the root hub, whose class gives its allowance
 //! ([`crate::stages::guides::allowance`]); the rule cards, which hold 1,000

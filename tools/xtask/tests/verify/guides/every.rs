@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The recorded cases of the lints on every guide, each replayed on the
 //! fake machine: a stand-in workspace that holds a skill, a pattern and a
-//! rule card beside its hubs, with its plants, and one control.
+//! rule card beside its hubs, with its plants, and one control. And, on the
+//! fake tree, which guides a change wakes the stage for.
+
+use xtask::finding::Exit;
 
 use super::recorded::{replayed, said};
+use crate::fake::{Fake, heads, run};
 
 /// A stand-in whose guides are each in their form, and name only what is there, gives nothing.
 ///
@@ -99,14 +103,14 @@ fn guide_005_and_guide_007_hold_a_hub_a_skill_and_a_pattern_alike() {
     assert_eq!(
         told,
         [
-            "The guide prescribes `cargo test`, which names no crate, and so runs the tests of the whole workspace, and no guide prescribes a run of a whole tier.",
+            "The guide prescribes `cargo test`, which runs every test of the workspace, since it asks for the workspace or names no crate, and no guide prescribes a run of a whole tier.",
             "The prose holds the to-do mark `TODO`, and a guide says what holds now, not what is left to do.",
             "The prose holds \"coming soon\", a promise, and a guide says what holds now, not what is to come.",
             "The prose holds \"will be added\", a promise, and a guide says what holds now, not what is to come.",
             "The prose holds the calendar date `2026-11-20`, and a guide says what holds now, not when.",
             "The prose holds the calendar date `20 November`, and a guide says what holds now, not when.",
-            "The guide prescribes `cargo xtask verify --all`, which runs every stage over the whole workspace, and no guide prescribes a run of a whole tier.",
-            "The guide prescribes `cargo nextest run --workspace`, which asks for the tests of the whole workspace, and no guide prescribes a run of a whole tier.",
+            "The guide prescribes `cargo xtask verify --all # every stage`, which runs every stage over the whole workspace, and no guide prescribes a run of a whole tier.",
+            "The guide prescribes `cargo nextest run --workspace`, which runs every test of the workspace, since it asks for the workspace or names no crate, and no guide prescribes a run of a whole tier.",
         ]
     );
 }
@@ -148,4 +152,35 @@ fn word_003_and_word_002_hold_what_a_hub_s_language_says() {
         said(&lines, "[WORD-002] tools/xtask/AGENTS.md:8"),
         "`Nowhere`, under `## Language`, has a code name's form, and no source of this hub's part, `tools/xtask/` outside its tests, holds it as an identifier."
     );
+}
+
+/// A change to a skill alone wakes the stage, and every guide that is no hub is judged, the ones that the change left as they were too.
+///
+/// Scenario: the fake tree holds a skill in its form, whose one reference holds a to-do mark, and a rule card that holds a promise. In git, the one changed path is the reference.
+///
+/// Expected behavior:
+/// - the reference's mark is a finding, though no hub and no Rust file changed;
+/// - the card's promise is a finding too, though the change does not touch the card;
+/// - the run exits with findings.
+#[test]
+fn a_change_to_a_skill_alone_wakes_the_stage_and_every_other_guide_is_judged() {
+    let fake = Fake::clean()
+        .with_file(
+            "/r/.agents/skills/x/SKILL.md",
+            "---\nname: x\ndescription: \"What it covers. Use when y.\"\n---\n\nOpen [the reference](references/r.md).\n",
+        )
+        .with_file("/r/.agents/skills/x/references/r.md", "TODO: say more.\n")
+        .with_file("/r/.claude/rules/c.md", "The rest is coming soon.\n")
+        .in_git("M\0.agents/skills/x/references/r.md\0", "");
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(
+        heads(&run.out),
+        [
+            "[GUIDE-005] .agents/skills/x/references/r.md:1",
+            "[GUIDE-005] .claude/rules/c.md:1",
+        ]
+    );
+    assert_eq!(run.exit, Exit::Findings);
 }

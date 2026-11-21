@@ -33,7 +33,7 @@ use crate::stages::guides::skills::form;
 use crate::stages::guides::standing::{moved, prose, tiers};
 use crate::stages::guides::words::{names, owner};
 use crate::stages::guides::{allowance, beside, claims, shape};
-use crate::stages::source::{oracle, scenario};
+use crate::stages::source::{oracle, scenario, suppression, unsafe_code};
 use crate::upstream::ledger;
 
 /// Where the table is, from the tool's folder, as a finding names it.
@@ -66,7 +66,7 @@ const MAP: &str = "tools/xtask/src/map/AGENTS.md";
 /// The hub of the sizes, the names, the inheritance and the tracked files.
 const RULES: &str = "tools/xtask/src/rules/AGENTS.md";
 
-/// The hub of the lints that read the syntax of the tree's own tests.
+/// The hub of the lints that read the syntax of the tree's own source.
 const SOURCE: &str = "tools/xtask/src/stages/source/AGENTS.md";
 
 /// The tool's own hub.
@@ -196,6 +196,12 @@ pub const TABLE: &[Lint] = &[
         RULES,
         "Each crate's manifest inherits the workspace's lints.",
         "Write `[lints]` with `workspace = true` in the crate's manifest.",
+    ),
+    own(
+        suppression::LINT,
+        SOURCE,
+        "A suppression names its lint and its reason, in place, in one form: `#[expect(<lint>, reason = \"…\")]` in Rust, and in Python a directive that names its code under a comment that says why.",
+        "Write the one form where the lint fires, with its reason, or mend what the suppression silenced.",
     ),
     own(
         gives::LINT,
@@ -329,6 +335,12 @@ pub const TABLE: &[Lint] = &[
         RULES,
         "No tracked path has a part that opens with `-`.",
         "Rename the file or the folder.",
+    ),
+    own(
+        unsafe_code::LINT,
+        SOURCE,
+        "No Rust file of a crate or a tool spells `unsafe`, a doc test among them, and no attribute lowers the lint that refuses it.",
+        "Write it without `unsafe`, and remove the attribute that lowers the lint.",
     ),
     own(
         ledger::LINT,

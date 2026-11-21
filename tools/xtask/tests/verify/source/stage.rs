@@ -13,7 +13,7 @@ pub(super) fn copy(path: &str) -> String {
 }
 
 pub(super) const LIB: &str = "tools/xtask/src/lib.rs";
-const PY: &str = "python/tests/test_a.py";
+pub(super) const PY: &str = "python/tests/test_a.py";
 
 /// A machine in a git repository whose change is `tracked`, which holds one
 /// Rust file of the tool's crate, one test file of the Python member and a
@@ -65,22 +65,37 @@ fn the_stage_reads_the_rust_files_of_an_affected_crate_and_judges_each_test() {
 }
 
 /// The stage reads the member's test files when the change touches the
-/// member, and no other file of it.
+/// member, with its other Python files, and judges tests in the test files
+/// alone.
 ///
 /// Scenario: the change edits a file of the Python member and no Rust
 /// file; ast-grep answers that the member's test file holds one test, with
-/// no oracle and no docstring.
+/// no oracle and no docstring, and that its other file holds a function of
+/// a test's name, with neither, and a directive that silences a tool on its
+/// first line.
 ///
 /// Expected behavior:
-/// - ast-grep is started once for the stage, with the copy of the test
-///   file alone: the member's other file and the Rust file are not read;
-/// - the test is one finding of each lint, at its line 11, and the fix of
-///   its doc gives the skeleton of a docstring.
+/// - ast-grep is started once for the stage, with the copies of the
+///   member's two Python files: the Rust file is not read;
+/// - the test of the test file is one finding of each lint of tests, at its
+///   line 11, and the fix of its doc gives the skeleton of a docstring;
+/// - the function of the other file is no finding of those lints: by its
+///   name the file holds no tests;
+/// - the directive in that file is one `LINTS-002` finding, at its line 1:
+///   the two other lints judge every file read.
 #[test]
 fn the_stage_reads_the_member_s_test_files_when_the_change_touches_the_member() {
+    let other = "python/src/importa/version.py";
+    let silenced = format!(
+        r#"{{"file":"{}","range":{{"byteOffset":{{"end":11,"start":0}},"start":{{"line":0}}}},"ruleId":"python-silenced"}}"#,
+        copy(other)
+    );
     let answer = [
         read_at(&copy(PY), "python"),
         test_at(&copy(PY), "python-def", "test_a", 1),
+        read_at(&copy(other), "python"),
+        test_at(&copy(other), "python-def", "test_b", 1),
+        silenced,
     ]
     .join("\n");
     let fake = machine("M\0python/src/importa/version.py\0")
@@ -90,14 +105,15 @@ fn the_stage_reads_the_member_s_test_files_when_the_change_touches_the_member() 
 
     let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
     assert_eq!(scans.len(), 1);
-    assert!(scans[0].ends_with(&format!("--json=stream -- {}", copy(PY))));
+    assert!(scans[0].ends_with(&format!("--json=stream -- {} {}", copy(other), copy(PY))));
     let ours: Vec<String> = heads(&run.out)
         .into_iter()
-        .filter(|head| head.starts_with("[TEST-0"))
+        .filter(|head| head.starts_with("[TEST-0") || head.starts_with("[LINTS-002]"))
         .collect();
     assert_eq!(
         ours,
         [
+            "[LINTS-002] python/src/importa/version.py:1",
             "[TEST-005] python/tests/test_a.py:11",
             "[TEST-017] python/tests/test_a.py:11"
         ]
@@ -127,7 +143,7 @@ fn a_file_with_no_answer_is_the_stage_s_failed_tool() {
     assert_eq!(
         tool_lines(&run.err),
         [
-            "tool `ast-grep` failed: `ast-grep scan` gave no answer for `tools/xtask/src/lib.rs`, a file of 10 bytes, so its tests cannot be read. — fix: Split the file if it is too large for ast-grep, which passes over one of more than some 200,000 lines; else run `ast-grep scan` over it alone to read what stops it."
+            "tool `ast-grep` failed: `ast-grep scan` gave no answer for `tools/xtask/src/lib.rs`, a file of 10 bytes, so its source cannot be read. — fix: Split the file if it is too large for ast-grep, which passes over one of more than some 200,000 lines; else run `ast-grep scan` over it alone to read what stops it."
         ]
     );
 }
@@ -201,8 +217,8 @@ fn the_stage_reads_every_folder_of_a_crate_but_cargo_s_own_target_at_its_root() 
 /// also hold a test file two folders down, the first named `v1.0`.
 ///
 /// Expected behavior:
-/// - ast-grep is started once for the stage, with both test files, the
-///   deep one among them.
+/// - ast-grep is started once for the stage, with the member's other
+///   Python file and both test files, the deep one among them.
 #[test]
 fn the_stage_reads_the_member_s_test_files_however_deep_they_lie() {
     let deep = "python/tests/v1.0/deep/test_dotdir.py";
@@ -213,7 +229,66 @@ fn the_stage_reads_the_member_s_test_files_however_deep_they_lie() {
 
     let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
     assert_eq!(scans.len(), 1);
-    assert!(scans[0].ends_with(&format!("--json=stream -- {} {}", copy(PY), copy(deep))));
+    assert!(scans[0].ends_with(&format!(
+        "--json=stream -- {} {} {}",
+        copy("python/src/importa/version.py"),
+        copy(PY),
+        copy(deep)
+    )));
+}
+
+/// A stub of the member is read with its Python files, as Python.
+///
+/// Scenario: the change edits a file of the Python member, which also
+/// holds a stub, `_native.pyi`; ast-grep answers that the stub holds a
+/// function of a test's name and, on its first line, a directive that
+/// silences a tool.
+///
+/// Expected behavior:
+/// - ast-grep is started once for the stage, with the stub's copy first;
+/// - the directive is one `LINTS-002` finding at the stub's line 1, in the
+///   words that the lint has for Python;
+/// - the function is no finding of the lints of tests: a stub holds none.
+#[test]
+fn a_stub_of_the_member_is_read_with_its_python_files_as_python() {
+    let stub = "python/src/importa/_native.pyi";
+    let silenced = format!(
+        r#"{{"file":"{}","range":{{"byteOffset":{{"end":11,"start":0}},"start":{{"line":0}}}},"ruleId":"python-silenced"}}"#,
+        copy(stub)
+    );
+    let answer = [
+        read_at(&copy(stub), "python"),
+        test_at(&copy(stub), "python-def", "test_b", 1),
+        silenced,
+        read_at(&copy("python/src/importa/version.py"), "python"),
+        read_at(&copy(PY), "python"),
+    ]
+    .join("\n");
+    let fake = machine("M\0python/src/importa/version.py\0")
+        .with_file(&format!("/r/{stub}"), "# noqa: F401\n")
+        .answering("/r/target/xtask/source/sgconfig.yml", exits(0, &answer));
+
+    let run = run("verify --fast", &fake);
+
+    let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
+    assert_eq!(scans.len(), 1);
+    assert!(scans[0].ends_with(&format!(
+        "--json=stream -- {} {} {}",
+        copy(stub),
+        copy("python/src/importa/version.py"),
+        copy(PY)
+    )));
+    let ours: Vec<&String> = run
+        .out
+        .iter()
+        .filter(|line| line.starts_with("[TEST-0") || line.starts_with("[LINTS-002]"))
+        .collect();
+    assert_eq!(
+        ours,
+        [&format!(
+            "[LINTS-002] {stub}:1: The comment silences a tool of the member, and no comment on the line above it says why. — fix: Say why in a comment on the line directly above, or remove the directive and mend what it silenced."
+        )]
+    );
 }
 
 /// A file of a crate that cannot be read is the stage's failed tool, by its

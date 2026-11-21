@@ -19,6 +19,11 @@
 //! pin among the others. `doctor` holds it to the lock beside it by reading
 //! files, and fetches nothing ([`crate::semantic::package`]).
 
+mod read;
+
+pub use self::read::{channel, version};
+
+pub(crate) use self::read::line_of;
 use crate::ci::archives;
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
@@ -59,6 +64,10 @@ pub enum Pinned {
     AstGrep,
     /// The builder of the wheels, run through `uvx`.
     Maturin,
+    /// The lint of the workflows, which the stage `zizmor` runs.
+    Zizmor,
+    /// The scanner of secrets, which the workflow's job `scan` runs.
+    Gitleaks,
 }
 
 /// Names the file that holds a tool's pin.
@@ -84,7 +93,7 @@ pub enum Source {
 
 impl Pinned {
     /// Every tool that `doctor` checks.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Rustc,
         Self::Nextest,
         Self::Uv,
@@ -92,6 +101,8 @@ impl Pinned {
         Self::Deny,
         Self::AstGrep,
         Self::Maturin,
+        Self::Zizmor,
+        Self::Gitleaks,
     ];
 
     /// Returns the tool's name, as its pin spells it.
@@ -105,6 +116,8 @@ impl Pinned {
             Self::Deny => "cargo-deny",
             Self::AstGrep => "ast-grep",
             Self::Maturin => "maturin",
+            Self::Zizmor => "zizmor",
+            Self::Gitleaks => "gitleaks",
         }
     }
 
@@ -113,9 +126,14 @@ impl Pinned {
     pub const fn pin_file(self) -> PinFile {
         match self {
             Self::Rustc => PinFile::Toolchain,
-            Self::Nextest | Self::Uv | Self::Reuse | Self::Deny | Self::AstGrep | Self::Maturin => {
-                PinFile::Manifest
-            }
+            Self::Nextest
+            | Self::Uv
+            | Self::Reuse
+            | Self::Deny
+            | Self::AstGrep
+            | Self::Maturin
+            | Self::Zizmor
+            | Self::Gitleaks => PinFile::Manifest,
         }
     }
 
@@ -125,7 +143,12 @@ impl Pinned {
     pub const fn source(self) -> Source {
         match self {
             Self::Rustc => Source::Toolchain,
-            Self::Nextest | Self::Uv | Self::Deny | Self::AstGrep => Source::Archive,
+            Self::Nextest
+            | Self::Uv
+            | Self::Deny
+            | Self::AstGrep
+            | Self::Zizmor
+            | Self::Gitleaks => Source::Archive,
             Self::Reuse | Self::Maturin => Source::Uvx,
         }
     }
@@ -153,6 +176,8 @@ impl Pinned {
                 &["--from", &wheel::package(pin), "maturin", "--version"],
                 root,
             ),
+            Self::Zizmor => Invocation::new("zizmor", &["--version"], root),
+            Self::Gitleaks => Invocation::new("gitleaks", &["--version"], root),
         }
     }
 
@@ -181,6 +206,12 @@ impl Pinned {
                 "Run `uvx --from '{}' maturin --version` alone to read why it does not start.",
                 wheel::package(version)
             ),
+            Self::Zizmor => {
+                format!("Install it with `cargo install --locked zizmor --version {version}`.")
+            }
+            Self::Gitleaks => format!(
+                "Install `gitleaks` {version} from its release's archive, and put it on `PATH`."
+            ),
         }
     }
 
@@ -190,7 +221,14 @@ impl Pinned {
             Self::Rustc => format!(
                 "Or set `{CHANNEL}` in `{TOOLCHAIN}` to {found} in the change that moves the toolchain to it."
             ),
-            Self::Nextest | Self::Uv | Self::Reuse | Self::Deny | Self::AstGrep | Self::Maturin => {
+            Self::Nextest
+            | Self::Uv
+            | Self::Reuse
+            | Self::Deny
+            | Self::AstGrep
+            | Self::Maturin
+            | Self::Zizmor
+            | Self::Gitleaks => {
                 format!("Or set the pin to {found} in the change that moves the tool to it.")
             }
         }
@@ -352,60 +390,6 @@ fn compare(
         ),
         &format!("{} {}", tool.install(pin), tool.moved(&found)),
     )])
-}
-
-/// Returns the first word of a version command's first line that reads as a
-/// version, such as `1.100.0` in `rustc 1.100.0 (0ef1bc386 2026-11-09)`; a
-/// leading `v` is not part of it.
-#[must_use]
-pub fn version(stdout: &str) -> Option<String> {
-    stdout
-        .lines()
-        .next()?
-        .split([' ', ','])
-        .map(|word| {
-            word.strip_prefix('v')
-                .filter(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
-                .unwrap_or(word)
-        })
-        .find(|word| word.starts_with(|c: char| c.is_ascii_digit()) && word.contains('.'))
-        .map(str::to_owned)
-}
-
-/// Returns the compiler's pin: `channel` under `[toolchain]` in the text of
-/// `rust-toolchain.toml`.
-#[must_use]
-pub fn channel(text: &str) -> Option<String> {
-    entry(text, TOOLCHAIN_TABLE, CHANNEL)
-        .map(|(_, value)| value.trim().trim_matches('"').to_owned())
-        .filter(|value| !value.is_empty())
-}
-
-/// The index and value of the line that sets `key` in `table`.
-fn entry<'a>(text: &'a str, table: &str, key: &str) -> Option<(usize, &'a str)> {
-    let lines: Vec<&str> = text.lines().collect();
-    let start = lines.iter().position(|line| line.trim() == table)?;
-    lines
-        .iter()
-        .enumerate()
-        .skip(start + 1)
-        .take_while(|(_, line)| !line.trim_start().starts_with('['))
-        .find_map(|(index, line)| {
-            let (name, value) = line.split_once('=')?;
-            (name.trim().trim_matches('"') == key).then_some((index, value))
-        })
-}
-
-/// The line that sets `key` in `table`, or the table itself when `key` is
-/// `None` or not in it; 1 when the table is missing.
-pub(crate) fn line_of(text: &str, table: &str, key: Option<&str>) -> u32 {
-    let Some(start) = text.lines().position(|line| line.trim() == table) else {
-        return 1;
-    };
-    let index = key
-        .and_then(|key| entry(text, table, key))
-        .map_or(start, |(index, _)| index);
-    u32::try_from(index + 1).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== stream
+commit 4dd0a4ce4d14be7d854acffe67d95770be38dfbe
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    a file whose name holds a backslash
+
+diff --git "a/dir\\name.txt" "b/dir\\name.txt"
+new file mode 100644
+index 0000000..20f808a
+--- /dev/null
++++ "b/dir\\name.txt"
+@@ -0,0 +1 @@
++token = "<the made-up token>"
+=== report
+[
+ {
+  "RuleID": "github-pat",
+  "StartLine": 25,
+  "EndLine": 25
+ }
+]
+=== end

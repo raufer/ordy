@@ -21,8 +21,8 @@ use crate::fake::Fake;
 ///
 /// Expected behavior:
 /// - it exits clean: the run has a plan;
-/// - the plan is `plan`, `verify` and `listed`, every job that the table
-///   names, whatever the change holds;
+/// - the plan is `plan`, `verify`, `listed` and `scan`, every job that the
+///   table names, whatever the change holds;
 /// - standard error is exactly the two lines below: the note, and the
 ///   annotation, a warning under the title `plan`, each with what the base
 ///   said in place of a plan;
@@ -51,7 +51,7 @@ fn a_base_that_gives_no_plan_owes_every_job_and_the_run_says_so() {
 
     let against = format!("against={BASE}");
     assert_eq!(run.exit, Exit::Clean);
-    assert_eq!(run.out, ["due=plan verify listed", against.as_str()]);
+    assert_eq!(run.out, ["due=plan verify listed scan", against.as_str()]);
     assert_eq!(
         run.err,
         [
@@ -156,17 +156,17 @@ fn a_summary_that_cannot_be_written_leaves_no_plan() {
 ///
 /// Scenario: a pull request that changes one document is planned with no
 /// plan of the base, and what the plan names as due is given to `verdict`
-/// twice: with `plan`, `verify` and `listed` each ended in success; and
-/// with `listed` failed.
+/// twice: with `plan`, `verify`, `listed` and `scan` each ended in success;
+/// and with `listed` failed.
 ///
 /// Expected behavior:
-/// - the plan names `plan`, `verify` and `listed`;
+/// - the plan names `plan`, `verify`, `listed` and `scan`;
 /// - with each a success, `verdict` exits clean and finds nothing: a base
 ///   that could not be asked is not red of itself;
 /// - with `listed` failed, it exits with one finding, of the job `listed`.
 #[test]
 fn with_a_base_that_gave_no_plan_the_run_is_red_only_for_a_job_that_did_not_pass() {
-    let workflow = "name: ci\njobs:\n  plan:\n  verify:\n  listed:\n  ci-ok:\n";
+    let workflow = "name: ci\njobs:\n  plan:\n  verify:\n  listed:\n  scan:\n  ci-ok:\n";
     let planned = ask(
         &["plan", "--stage", "pr", "--base", BASE, "--main", ""],
         &pull_request(),
@@ -174,7 +174,7 @@ fn with_a_base_that_gave_no_plan_the_run_is_red_only_for_a_job_that_did_not_pass
     let due = planned.out[0]
         .strip_prefix("due=")
         .expect("the plan's first line names what is due");
-    assert_eq!(due, "plan verify listed");
+    assert_eq!(due, "plan verify listed scan");
     let judged = |listed_ended: &str| {
         let fake = Fake::clean()
             .with_file(".github/workflows/ci.yml", workflow)
@@ -184,6 +184,7 @@ fn with_a_base_that_gave_no_plan_the_run_is_red_only_for_a_job_that_did_not_pass
                     ("plan", "success"),
                     ("verify", "success"),
                     ("listed", listed_ended),
+                    ("scan", "success"),
                 ]),
             );
         ask(&["verdict", "--due", due, "--jobs", "jobs.json"], &fake)

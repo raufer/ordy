@@ -9,13 +9,15 @@
 use super::scripts::{
     ASK_THE_PLANNER_OF_THE_BASE, CHECK_THE_TOOL_AGAINST_THE_HASH_THAT_PLAN_TOOK,
     CLEAR_WHAT_THE_STAGES_WROTE, DOWNLOAD_WHAT_THE_LOCKFILE_NAMES,
-    HOLD_EVERY_TEST_THAT_THE_BASE_RUNS, HOLD_EVERY_TOOL_TO_ITS_PIN,
+    HOLD_A_SCANNER_THAT_THE_CHANGE_BRINGS_TO_THE_SAME_CANARY, HOLD_EVERY_TEST_THAT_THE_BASE_RUNS,
+    HOLD_EVERY_TOOL_TO_ITS_PIN, HOLD_THE_SCANNER_TO_ITS_CANARY,
     INSTALL_EACH_PINNED_TOOL_FROM_ITS_RELEASE_S_ARCHIVE, INSTALL_THE_PINNED_RUST_TOOLCHAIN,
     JUDGE_EVERY_STAGE_A_CHANGE_AGAINST_ITS_BASE, JUDGE_THE_RUN,
     KEEP_THE_TOOLS_OUTSIDE_THE_CHECKOUT, LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_AT_THE_BASE,
     LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_IN_THE_CHANGE,
     MAKE_EVERY_TRACKED_FILE_NEWER_THAN_THE_RESTORED_BUILD, PLAN_WHAT_THE_RUN_IS_DUE,
-    READ_THIS_ATTEMPT_S_JOBS, TAKE_THE_TOOL_S_SHA_256, THE_PLAN_ANSWERED,
+    READ_THIS_ATTEMPT_S_JOBS, SCAN_THE_COMMITS_THAT_THE_RUN_JUDGES,
+    TAKE_THE_SCANNER_FROM_THE_BASE_S_TABLE, TAKE_THE_TOOL_S_SHA_256, THE_PLAN_ANSWERED,
 };
 
 /// Holds one step of the workflow.
@@ -32,7 +34,7 @@ pub(super) struct Step {
 }
 
 /// Every step of the workflow, job by job, in the workflow's order.
-pub(super) const STEPS: [Step; 34] = [
+pub(super) const STEPS: [Step; 39] = [
     Step {
         job: "plan",
         name: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -301,6 +303,47 @@ pub(super) const STEPS: [Step; 34] = [
         run: Some(HOLD_EVERY_TEST_THAT_THE_BASE_RUNS),
     },
     Step {
+        job: "scan",
+        name: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        keys: &[
+            (
+                "uses",
+                "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            ),
+            ("with.fetch-depth", "0"),
+            ("with.persist-credentials", "false"),
+        ],
+        run: None,
+    },
+    Step {
+        job: "scan",
+        name: "Take the scanner from the base's table",
+        keys: &[
+            ("env.BASE", "${{ github.event.pull_request.base.sha }}"),
+            ("env.BEFORE", "${{ github.event.before }}"),
+            ("env.EVENT", "${{ github.event_name }}"),
+        ],
+        run: Some(TAKE_THE_SCANNER_FROM_THE_BASE_S_TABLE),
+    },
+    Step {
+        job: "scan",
+        name: "Hold the scanner to its canary",
+        keys: &[],
+        run: Some(HOLD_THE_SCANNER_TO_ITS_CANARY),
+    },
+    Step {
+        job: "scan",
+        name: "Scan the commits that the run judges",
+        keys: &[("env.CHANGE", "${{ github.sha }}")],
+        run: Some(SCAN_THE_COMMITS_THAT_THE_RUN_JUDGES),
+    },
+    Step {
+        job: "scan",
+        name: "Hold a scanner that the change brings to the same canary",
+        keys: &[],
+        run: Some(HOLD_A_SCANNER_THAT_THE_CHANGE_BRINGS_TO_THE_SAME_CANARY),
+    },
+    Step {
         job: "ci-ok",
         name: "The plan answered",
         keys: &[("env.PLAN", "${{ needs.plan.result }}")],
@@ -353,7 +396,7 @@ pub(super) const STEPS: [Step; 34] = [
 ];
 
 /// Every key of the workflow outside its jobs' steps, with its value, by key.
-pub(super) const REST: [(&str, &str); 34] = [
+pub(super) const REST: [(&str, &str); 38] = [
     (
         "concurrency.cancel-in-progress",
         "${{ github.event_name == 'pull_request' }}",
@@ -369,6 +412,7 @@ pub(super) const REST: [(&str, &str); 34] = [
     ("jobs.ci-ok.needs.0", "plan"),
     ("jobs.ci-ok.needs.1", "verify"),
     ("jobs.ci-ok.needs.2", "listed"),
+    ("jobs.ci-ok.needs.3", "scan"),
     ("jobs.ci-ok.permissions.actions", "read"),
     ("jobs.ci-ok.permissions.contents", "read"),
     ("jobs.ci-ok.runs-on", "ubuntu-latest"),
@@ -397,6 +441,9 @@ pub(super) const REST: [(&str, &str); 34] = [
     ("jobs.plan.permissions.contents", "read"),
     ("jobs.plan.runs-on", "ubuntu-latest"),
     ("jobs.plan.timeout-minutes", "15"),
+    ("jobs.scan.permissions.contents", "read"),
+    ("jobs.scan.runs-on", "ubuntu-latest"),
+    ("jobs.scan.timeout-minutes", "5"),
     (
         "jobs.verify.if",
         "${{ contains(format(' {0} ', needs.plan.outputs.due), ' verify ') }}",

@@ -6,6 +6,7 @@ use xtask::ci::archives::{judge, pinned};
 use xtask::finding::Exit;
 
 use super::WORKFLOW;
+use super::table::STEPS;
 use crate::fake::{Answer, Fake, MANIFEST as FAKE_MANIFEST, manifest, run};
 
 /// This crate's manifest, as committed, and its path from the root.
@@ -33,24 +34,76 @@ fn every_pinned_tool_that_ci_installs_has_its_row_at_its_pin() {
     assert_eq!(found, Vec::<String>::new());
 }
 
-/// The workflow names no pinned tool: a tool that CI installs is a row of
-/// the table, and no edit of the workflow.
+/// Only the steps of `scan` and the step that keeps the folder of the
+/// wheel's build name a pinned tool, and the loop that installs the tools
+/// names none.
 ///
 /// Scenario: the workflow's text, as committed, comments among it, is cut
-/// into words at every character that is not a letter, a digit, `-` or `_`.
+/// into words at every character that is not a letter, a digit, `-` or `_`;
+/// and so is the script of each step, as the table of the workflow's steps
+/// holds it.
 ///
 /// Expected behavior:
-/// - no word is the name of a tool that `doctor` holds to a pin.
+/// - of the tools that `doctor` holds to a pin, the workflow's text names
+///   two: `maturin` and `gitleaks`;
+/// - five steps name one, and no other step names any: the step of
+///   `verify` that clears what the stages wrote names `maturin`, the folder
+///   that it keeps, and the four steps of `scan` name `gitleaks`: the one
+///   that takes the scanner alone, from the row of the base's table, the
+///   two that start it, and the last, which takes and starts a scanner that
+///   the change brings;
+/// - so the loop that installs the tools names none, in either of the two
+///   jobs that run it, `verify` and `listed`: there a tool that CI installs
+///   is a row of the table, and no edit of the workflow.
 #[test]
-fn the_workflow_names_no_pinned_tool() {
-    let words: Vec<&str> = WORKFLOW
-        .1
-        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+fn only_the_scan_s_steps_and_the_step_that_keeps_the_wheel_s_build_name_a_pinned_tool() {
+    let named = |text: &str| -> Vec<&str> {
+        let words: Vec<&str> = text
+            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+            .collect();
+        pinned()
+            .into_iter()
+            .map(|(tool, _)| tool)
+            .filter(|tool| words.contains(tool))
+            .collect()
+    };
+    let steps: Vec<(&str, &str, Vec<&str>)> = STEPS
+        .iter()
+        .filter_map(|step| {
+            let tools = named(step.run?);
+            (!tools.is_empty()).then_some((step.job, step.name, tools))
+        })
+        .collect();
+    let loops: Vec<&str> = STEPS
+        .iter()
+        .filter(|step| step.name == "Install each pinned tool from its release's archive")
+        .map(|step| step.job)
         .collect();
 
-    for (tool, _) in pinned() {
-        assert!(!words.contains(&tool), "the workflow names `{tool}`");
-    }
+    assert_eq!(named(WORKFLOW.1), ["maturin", "gitleaks"]);
+    assert_eq!(
+        steps,
+        [
+            ("verify", "Clear what the stages wrote", vec!["maturin"]),
+            (
+                "scan",
+                "Take the scanner from the base's table",
+                vec!["gitleaks"]
+            ),
+            ("scan", "Hold the scanner to its canary", vec!["gitleaks"]),
+            (
+                "scan",
+                "Scan the commits that the run judges",
+                vec!["gitleaks"]
+            ),
+            (
+                "scan",
+                "Hold a scanner that the change brings to the same canary",
+                vec!["gitleaks"]
+            ),
+        ]
+    );
+    assert_eq!(loops, ["verify", "listed"]);
 }
 
 /// `doctor` names a tool that CI installs and that has no row, beside the

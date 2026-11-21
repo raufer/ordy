@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== stream
+commit 69160aece9df0faff7a42a14b48293fd54d7e22e
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    the opening line out, a body in
+
+diff --git a/example.pem b/example.pem
+index f5518e2..8a48a58 100644
+--- a/example.pem
++++ b/example.pem
+@@ -1,2 +1,7 @@
+------BEGIN <made-up> KEY-----
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
+ -----END <made-up> KEY-----
+=== report
+[
+ {
+  "RuleID": "private-key",
+  "StartLine": 23,
+  "EndLine": 37
+ },
+ {
+  "RuleID": "private-key-opening-line",
+  "StartLine": 23,
+  "EndLine": 23
+ }
+]
+=== end

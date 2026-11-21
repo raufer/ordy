@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The structure that the workflow keeps so that the answer of `ci-ok` can
-//! be relied on, judged on the workflow's parsed document: a reader of lines
-//! misses a quoted key and a step switched off with `if: false`.
+//! be relied on, judged on the workflow's parsed document.
+//!
+//! A reader of lines misses a quoted key and a step switched off with `if:
+//! false`.
 //!
 //! The caller parses the YAML: the tests do, with the parser that the tool
 //! links.

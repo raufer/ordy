@@ -8,6 +8,7 @@
 
 mod archives;
 mod cache;
+mod hardening;
 mod listed;
 mod plan;
 mod refused;

@@ -47,7 +47,8 @@ pub const CARGO_INSTALL: &str =
 /// The rule files of the semantic tier and their cases, as far as no model is
 /// asked ([`crate::semantic::rules::whole`]), follow the hubs.
 /// The changelog's data, of [`crate::changelog`], follows them, and the lints
-/// that read the source's syntax ([`source`]) follow it.
+/// that read the source's syntax ([`source`]) follow it; the workflows' own
+/// lint, of [`crate::ci::zizmor`], follows those.
 ///
 /// No stage compiles the crates that depend on a changed one: they are CI's,
 /// so that `verify` after a one-line edit stays within seconds.
@@ -72,6 +73,7 @@ pub fn standard(graph: &Graph) -> Vec<Box<dyn Stage>> {
         Box::new(crate::semantic::rules::whole::SemanticFiles),
         Box::new(crate::changelog::stage::Changelog),
         Box::new(source::Source),
+        Box::new(crate::ci::zizmor::Zizmor),
         Box::new(nextest::Nextest),
         Box::new(doctest::Doctest::new(graph)),
         Box::new(python::format::Format::default()),

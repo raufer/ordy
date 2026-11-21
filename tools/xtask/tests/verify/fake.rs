@@ -98,6 +98,10 @@ impl Fake {
             ("reuse --version", exits(0, "reuse, version 6.3.0\n")),
             ("deny --version", exits(0, "cargo-deny 0.21.0\n")),
             ("ast-grep --version", exits(0, "ast-grep 0.51.3\n")),
+            ("zizmor --version", exits(0, "zizmor 1.32.0\n")),
+            ("gitleaks --version", exits(0, "gitleaks version 8.30.1\n")),
+            // The lint of the workflows finds nothing: its report holds no finding.
+            ("zizmor --offline", exits(0, "[]\n")),
             ("node --version", exits(0, "v22.23.5\n")),
             ("maturin --version", exits(0, "maturin 1.16.0\n")),
             ("", exits(0, "")),

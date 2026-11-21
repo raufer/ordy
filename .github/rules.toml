@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# What GitHub must answer when it is asked which rules hold `main`. The
+# workflow `.github/workflows/rules.yml` asks it each day and on each push to
+# `main`, and `cargo xtask drift` holds its answer to this file. Where the rules are declared is not
+# said here: this file states what must be in force, whoever declares it.
+#
+# The rules are not in force yet. While `in-force` is false, a run passes
+# only when GitHub holds no rule for `main`, and it says so in its summary:
+# until then nothing but the reading of each change holds what reaches
+# `main`. The change that sets it to true follows the rules being switched
+# on, and from then on a run holds GitHub's answer to `[held]`.
+in-force = false
+
+[held]
+# A change reaches `main` through a pull request, squashed.
+merge = ["squash"]
+# The code owners' review is asked. Until the tree holds a file of code
+# owners, which arrives with the merge queue, the rule asks no one: this key
+# holds that the rule is on, and nothing holds yet that it names anybody.
+code-owners = true
+# `ci-ok` is required, and only the report of the Actions app counts.
+check = "ci-ok"
+check-app = 15368
+# No force push, no deletion, and a linear history.
+force-push = false
+deletion = false
+linear-history = true

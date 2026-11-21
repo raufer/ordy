@@ -60,7 +60,7 @@ fn a_tree_of_one_leaf_gives_that_leaf_as_the_nearest_to_any_name() {
 ///
 /// Expected behavior:
 /// - the first gives `2`;
-/// - the empty tree gives `1`, so that a line's first word is still read as a path.
+/// - the empty tree gives `1`, so that a command line's first word is still read as a path.
 #[test]
 fn the_longest_path_of_the_tree_is_counted_in_words() {
     assert_eq!(stand_in(&["graph", "graph reach"]).longest(), 2);

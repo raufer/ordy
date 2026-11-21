@@ -8,7 +8,7 @@ use crate::describe::{args, run};
 use crate::line::ECHO;
 use crate::{Command, DESCRIBE};
 
-/// The lines that the leaf states will be refused, each with its reason.
+/// The command lines that the leaf states will be refused, each with its reason.
 const REFUSING: [(Reason, &str); 3] = [
     (Reason::UnknownName, "importa describe nope"),
     (Reason::UnknownOption, "importa describe --nope"),

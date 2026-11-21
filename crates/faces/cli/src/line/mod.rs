@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The reading of a line: which leaf its words name, which options it gives, and how much of the caller's text an output carries.
+//! The reading of a command line: which leaf its words name, which options it gives, and how much of the caller's text an output carries.
 
 mod bound;
 mod read;

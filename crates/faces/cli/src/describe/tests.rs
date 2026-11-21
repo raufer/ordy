@@ -24,7 +24,7 @@ fn asked(name: &str) -> Map<String, Value> {
 /// - its examples are `importa describe` and `importa describe describe`;
 /// - its one parameter is `name`, a text of 1 to 129 characters, and it takes no other;
 /// - its `result` is the committed schema of a description, `schemas/description.v1.json`;
-/// - it lists `unknown_name`, `unknown_option` and `invalid_setting`, and states one line for each.
+/// - it lists `unknown_name`, `unknown_option` and `invalid_setting`, and states one command line for each.
 #[test]
 fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_refusals() {
     let command = command();

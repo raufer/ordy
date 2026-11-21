@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The answer to one line: what to write, where, and the status to exit with.
+//! The answer to one command line: what to write, where, and the status to exit with.
 
 use formats::{Outcome, Output, PROGRAM, Refusal};
 use serde_json::{Map, Value, json};
@@ -17,7 +17,7 @@ pub enum Stream {
     Error,
 }
 
-/// The answer to a line: the one output, and the form that the caller asked for.
+/// The answer to a command line: the one output, and the form that the caller asked for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Answered {
     output: Output,
@@ -72,7 +72,7 @@ fn versioned(version: &str) -> Output {
     Output::new(PROGRAM.to_owned(), outcome, vec![Tree::listing()])
 }
 
-/// Returns the answer to a line that calls a leaf, under `setting`, for the program at `version`.
+/// Returns the answer to a command line that calls a leaf, under `setting`, for the program at `version`.
 fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) -> Answered {
     let described = line.asks == Asks::Help;
     let (path, args) = if described {
@@ -126,11 +126,11 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) ->
     }
 }
 
-/// Answers `words`, the line after the program's name, on `tree`, under `setting`, the value of the variable [`OUTPUT`] when it is set, for the program at `version`.
+/// Answers `words`, the command line after the program's name, on `tree`, under `setting`, the value of the variable [`OUTPUT`] when it is set, for the program at `version`.
 ///
-/// The answer is always an output: a line that is refused is answered with
+/// The answer is always an output: a command line that is refused is answered with
 /// its refusal. Nothing is read from the process and nothing is written.
-/// `version` is the program's, which its host gives: a line that asks for
+/// `version` is the program's, which its host gives: a command line that asks for
 /// the version is answered with it, and no leaf runs.
 ///
 /// # Examples

@@ -19,6 +19,7 @@ use crate::affected::crates::{owner, read_by_every_crate};
 use crate::affected::follow::{self, Reach};
 use crate::changed::Change;
 use crate::context::Context;
+use crate::finding::ToolFailure;
 use crate::stages::quoted;
 use crate::stages::source::walk;
 use crate::syntax::rust;
@@ -101,17 +102,10 @@ pub fn read(context: &Context, system: &dyn System) -> Reads {
     };
     let scanned = match scan::scan(context, system, &asked, &texts) {
         Ok(scanned) => scanned,
-        Err(failed) => {
-            return unknown(
-                failed
-                    .failures
-                    .first()
-                    .map_or_else(String::new, |failure| failure.message.clone()),
-            );
-        }
+        Err(failed) => return unknown(first(&failed.failures)),
     };
-    if let Some(failure) = scanned.failures.first() {
-        return unknown(failure.message.clone());
+    if !scanned.failures.is_empty() {
+        return unknown(first(&scanned.failures));
     }
     let mut found = Vec::new();
     for (text, matches) in texts.iter().zip(&scanned.read) {
@@ -171,6 +165,13 @@ fn sources(context: &Context, system: &dyn System) -> Result<Vec<Text>, String> 
             Err(why) => Err(format!("The file `{path}` cannot be read: {why}.")),
         })
         .collect()
+}
+
+/// What the first of `failures` says.
+fn first(failures: &[ToolFailure]) -> String {
+    failures
+        .first()
+        .map_or_else(String::new, |failure| failure.message.clone())
 }
 
 /// The folder of the crate whose manifest is at `manifest`, from the root;

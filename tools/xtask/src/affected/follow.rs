@@ -346,13 +346,6 @@ fn called(text: &str) -> Option<(String, &str)> {
         .collect();
     let own = named.rsplit("::").next().unwrap_or(&named);
     let own = own.strip_prefix("r#").unwrap_or(own);
-    let is_a_name = !own.is_empty()
-        && own
-            .chars()
-            .all(|letter| letter.is_alphanumeric() || letter == '_');
-    if !is_a_name {
-        return None;
-    }
     Some((own.to_owned(), unbracketed(given)?))
 }
 

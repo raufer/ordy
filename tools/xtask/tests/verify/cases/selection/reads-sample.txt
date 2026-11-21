@@ -64,8 +64,15 @@ fn more() {
     let nested = env!(env!("CARGO_MANIFEST_DIR"));
     let mine = MyPath::new(env!("CARGO_MANIFEST_DIR")).join("docs");
 }
+
+const BY_A_PATH: &str = include_str!(::core::concat!(r#env!("CARGO_MANIFEST_DIR"), "/../../by-a-path.md"));
+
+fn further(name: &str) {
+    let beyond = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").join(name);
+    let chosen = Path::new(option_env!("CARGO_MANIFEST_DIR").unwrap_or(".")).join("docs");
+}
 === $ ast-grep scan --config <the tool's own> --inline-rules id: rust-file\nlanguage: Rust\nrule:\n  any: [{ kind: source_file }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-called\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      all:\n        - has:\n            field: macro\n            regex: '^(.*::\s*)?(r#)?(include|include_str|include_bytes|env|option_env|concat)$'\n        - has: { kind: token_tree, pattern: $VALUE }\n    - kind: identifier\n      regex: '^(r#)?(include|include_str|include_bytes|env|option_env|concat)$'\n      inside: { kind: token_tree }\n      precedes:\n        regex: '^!$'\n        precedes: { kind: token_tree, pattern: $VALUE }\n---\nid: rust-joined\nlanguage: Rust\nrule:\n  kind: call_expression\n  all:\n    - has:\n        field: function\n        kind: field_expression\n        all:\n          - has: { field: field, regex: '^(r#)?join$' }\n          - has:\n              field: value\n              pattern: $ITEM\n              has:\n                stopBy: end\n                kind: macro_invocation\n                has: { field: macro, regex: '^(.*::\s*)?(r#)?(option_)?env$' }\n    - has: { field: arguments, pattern: $VALUE }\n --json=stream -- reads.rs
-{"file":"reads.rs","range":{"byteOffset":{"end":3116,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"reads.rs","range":{"byteOffset":{"end":3428,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":173,"start":159}}}}},"range":{"byteOffset":{"end":173,"start":147},"start":{"line":3}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":228,"start":207}}}}},"range":{"byteOffset":{"end":228,"start":195},"start":{"line":4}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":295,"start":271}}}}},"range":{"byteOffset":{"end":295,"start":251},"start":{"line":5}},"ruleId":"rust-called"}
@@ -133,3 +140,11 @@ fn more() {
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3042,"start":3020}}}}},"range":{"byteOffset":{"end":3019,"start":3016},"start":{"line":61}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3099,"start":3060}}},"VALUE":{"range":{"byteOffset":{"end":3112,"start":3104}}}}},"range":{"byteOffset":{"end":3112,"start":3060},"start":{"line":62}},"ruleId":"rust-joined"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3098,"start":3076}}}}},"range":{"byteOffset":{"end":3098,"start":3072},"start":{"line":62}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3223,"start":3153}}}}},"range":{"byteOffset":{"end":3223,"start":3141},"start":{"line":65}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3222,"start":3169}}}}},"range":{"byteOffset":{"end":3168,"start":3162},"start":{"line":65}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3198,"start":3176}}}}},"range":{"byteOffset":{"end":3175,"start":3170},"start":{"line":65}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3322,"start":3268}}},"VALUE":{"range":{"byteOffset":{"end":3333,"start":3327}}}}},"range":{"byteOffset":{"end":3333,"start":3268},"start":{"line":68}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3305,"start":3268}}},"VALUE":{"range":{"byteOffset":{"end":3322,"start":3310}}}}},"range":{"byteOffset":{"end":3322,"start":3268},"start":{"line":68}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3304,"start":3282}}}}},"range":{"byteOffset":{"end":3304,"start":3278},"start":{"line":68}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3411,"start":3352}}},"VALUE":{"range":{"byteOffset":{"end":3424,"start":3416}}}}},"range":{"byteOffset":{"end":3424,"start":3352},"start":{"line":69}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3395,"start":3373}}}}},"range":{"byteOffset":{"end":3395,"start":3362},"start":{"line":69}},"ruleId":"rust-called"}

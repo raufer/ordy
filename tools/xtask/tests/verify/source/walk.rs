@@ -187,6 +187,25 @@ fn a_folder_that_lies_deeper_than_the_stage_reads_is_its_own_finding() {
     assert!(!scans[0].contains("beyond.rs"));
 }
 
+/// One line of ast-grep for the rule `rule`, over the place where `text`,
+/// the file `part`, holds `call`, at the line `line` counted from 0. A call
+/// of a macro carries what it is given, with its brackets, as `$VALUE`, as
+/// the rule `rust-include` gives it.
+fn matched(part: &str, text: &str, rule: &str, call: &str, line: usize) -> String {
+    let start = text.find(call).unwrap_or_default();
+    let end = start + call.len();
+    let given = call.find('(').map_or_else(String::new, |open| {
+        format!(
+            r#""metaVariables":{{"single":{{"VALUE":{{"range":{{"byteOffset":{{"end":{end},"start":{}}}}}}}}}}},"#,
+            start + open
+        )
+    });
+    format!(
+        r#"{{"file":"{}",{given}"range":{{"byteOffset":{{"end":{end},"start":{start}}},"start":{{"line":{line}}}}},"ruleId":"{rule}"}}"#,
+        copy(part)
+    )
+}
+
 /// An `include!` of a file that the stage does not read is the stage's own
 /// finding, through a whole run.
 ///
@@ -210,12 +229,7 @@ fn an_include_of_a_file_that_the_stage_does_not_read_is_its_own_finding() {
     let text = format!("{};\n{};\n{};\n", calls[0], calls[1], calls[2]);
     let mut answer = vec![read_at(&copy(LIB), "rust"), read_at(&copy(part), "rust")];
     for (line, call) in calls.iter().enumerate() {
-        let start = text.find(call).unwrap_or_default();
-        answer.push(format!(
-            r#"{{"file":"{}","range":{{"byteOffset":{{"end":{},"start":{start}}},"start":{{"line":{line}}}}},"ruleId":"rust-include"}}"#,
-            copy(part),
-            start + call.len()
-        ));
+        answer.push(matched(part, &text, "rust-include", call, line));
     }
     let fake = machine("M\0tools/xtask/src/lib.rs\0")
         .with_file(&format!("/r/{part}"), &text)
@@ -274,12 +288,7 @@ fn a_name_that_leads_under_cargo_s_own_target_is_its_own_finding_in_a_whole_run(
     );
     let mut answer = vec![read_at(&copy(LIB), "rust"), read_at(&copy(part), "rust")];
     for (line, (rule, call)) in [0, 2, 3].into_iter().zip(named) {
-        let start = text.find(call).unwrap_or_default();
-        answer.push(format!(
-            r#"{{"file":"{}","range":{{"byteOffset":{{"end":{},"start":{start}}},"start":{{"line":{line}}}}},"ruleId":"{rule}"}}"#,
-            copy(part),
-            start + call.len()
-        ));
+        answer.push(matched(part, &text, rule, call, line));
     }
     let fake = machine("M\0tools/xtask/src/lib.rs\0")
         .with_file(&format!("/r/{part}"), &text)

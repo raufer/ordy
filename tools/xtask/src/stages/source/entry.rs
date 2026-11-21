@@ -78,10 +78,12 @@ pub fn findings(
         .filter_map(|found| {
             let text = slice(source, found.start, found.end);
             let (what, named) = if found.is("include") {
-                // Among the tokens of another macro the match is the
-                // macro's name alone, and what it is given stands after it.
-                let end = found.value.map_or(found.end, |(_, end)| end.max(found.end));
-                ("`include!`", included(slice(source, found.start, end)))
+                // What the macro is given, as the rule gives it: among the
+                // tokens of another macro the match is the name alone.
+                let given = found
+                    .value
+                    .map_or("", |(start, end)| slice(source, start, end));
+                ("`include!`", included(given))
             } else if found.is("pathed") {
                 ("`path` attribute", pathed(text))
             } else if found.is("renamed") {
@@ -151,10 +153,10 @@ fn renamed(path: &str, line: u32, clause: &str) -> Finding {
     Finding::new(STAGE, path, line, message, fix)
 }
 
-/// The file that the call `call` of `include!` names, when its argument is
-/// one plain string literal, with or without a comma after it.
-fn included(call: &str) -> Option<&str> {
-    let (_, given) = call.split_once('!')?;
+/// The file that a call of `include!` names, when what it is given,
+/// `given` with its brackets, is one plain string literal, with or without
+/// a comma after it.
+fn included(given: &str) -> Option<&str> {
     let given = given.trim();
     let inner = [('(', ')'), ('[', ']'), ('{', '}')]
         .iter()

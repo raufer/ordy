@@ -75,9 +75,9 @@ fn under(folder: &str) -> Reach {
 /// holds the call, by whatever path and at whatever place the macro is
 /// written.
 ///
-/// Scenario: ast-grep's matches over lines 4 to 15, 32, 37 to 45, 49 to 51
-/// and 56 to 59 of the sample, read as `crates/a/src/deep/reads.rs` of the
-/// crate in `crates/a`:
+/// Scenario: ast-grep's matches over lines 4 to 15, 32, 37 to 45, 49 to 51,
+/// 56 to 59 and 66 of the sample, read as `crates/a/src/deep/reads.rs` of
+/// the crate in `crates/a`:
 /// `include_str!` of a file beside it and of one three folders up;
 /// `include_bytes!` by a path, given a raw literal; a raw `include_str!`
 /// given a raw literal with a comma after it; `include!`; `include_str!`
@@ -88,9 +88,10 @@ fn under(folder: &str) -> Reach {
 /// `include_str!` as the value of a `doc` attribute, under a `cfg_attr`,
 /// and in the body of a `macro_rules!`; one given two literals, one given
 /// another macro that holds the crate's folder, and one given `concat!` of
-/// a macro that is not `env!`; and `include_str!` with white space around
-/// its parts, in square brackets, in braces, and with a comment before its
-/// literal.
+/// a macro that is not `env!`; `include_str!` with white space around its
+/// parts, in square brackets, in braces, and with a comment before its
+/// literal; and one given `concat!` by a path, of the crate's folder under
+/// the raw name of `env!` and a literal.
 ///
 /// Expected behavior:
 /// - the two plain ones lead to the file beside and to `crates/map.toml`;
@@ -107,7 +108,9 @@ fn under(folder: &str) -> Reach {
 /// - the one given two literals, the one given another macro and the one
 ///   given `concat!` of no `env!` are followed nowhere: under the top;
 /// - the ones with white space, in square brackets and in braces lead to
-///   the file beside, and the one with a comment is followed nowhere.
+///   the file beside, and the one with a comment is followed nowhere;
+/// - the one given `concat!` by a path leads to `by-a-path.md`, named
+///   twice at its line as the first one is.
 #[test]
 fn a_file_that_is_brought_in_is_named_from_the_folder_of_the_file_that_holds_the_call() {
     let found = names("crates/a/src/deep/reads.rs", "crates/a");
@@ -159,15 +162,20 @@ fn a_file_that_is_brought_in_is_named_from_the_folder_of_the_file_that_holds_the
             (59, under("")),
         ]
     );
+    assert_eq!(
+        at(66, 66),
+        [(66, to("by-a-path.md")), (66, to("by-a-path.md"))]
+    );
 }
 
 /// A path from the crate's folder is followed as far as its literals go,
 /// and then is the folder where they end.
 ///
-/// Scenario: ast-grep's matches over line 10, lines 18 to 34, 52 to 55, 62
-/// and 63 of the sample, read as the same file: the crate's folder in
-/// `concat!` with two literals; alone, given to `Path::new`; given to `PathBuf::from` with two
-/// `join`s of a literal; by a path of `std`, with `join("../..")`; with a
+/// Scenario: ast-grep's matches over line 10, lines 18 to 34, 52 to 55,
+/// 62, 63, 69 and 70 of the sample, read as the same file: the crate's
+/// folder in `concat!` with two literals; alone, given to `Path::new`;
+/// given to `PathBuf::from` with two `join`s of a literal; by a path of
+/// `std`, with `join("../..")`; with a
 /// `join` of a literal and then one of a constant, over three lines; by a
 /// path of `core` with a message, behind `&`, with a `join` of a raw
 /// literal; with `parent` before its `join`; with another method between
@@ -177,8 +185,10 @@ fn a_file_that_is_brought_in_is_named_from_the_folder_of_the_file_that_holds_the
 /// the arguments of `assert!`; a `join` of an absolute path; a `join` of
 /// texts; the folder in `concat!` before a literal and another macro, alone
 /// in `concat!`, before a literal that stays in the crate, and before one
-/// that opens with no `/`; the folder given to `env!` itself; and the
-/// folder given to a function whose name only ends like `Path::new`.
+/// that opens with no `/`; the folder given to `env!` itself; the folder
+/// given to a function whose name only ends like `Path::new`; a `join`
+/// that climbs above the top and then a `join` of a variable; and
+/// `option_env!` of the folder, unwrapped, with a `join`.
 ///
 /// Expected behavior:
 /// - `concat!` leads to `.claude/hooks/hook.sh`;
@@ -197,7 +207,9 @@ fn a_file_that_is_brought_in_is_named_from_the_folder_of_the_file_that_holds_the
 ///   crate, and before `x/y.txt` to `crates/ax/y.txt`, as the text is
 ///   written;
 /// - the folder given to `env!` itself is followed nowhere, at both calls,
-///   and so is the folder given to a function that is not `Path::new`.
+///   and so is the folder given to a function that is not `Path::new`;
+/// - the path that climbs above the top leads out, whatever is joined to
+///   it after; and `option_env!` with a `join` is followed nowhere.
 #[test]
 fn a_path_from_the_crate_s_folder_is_followed_as_far_as_its_literals_go() {
     let found = names("crates/a/src/deep/reads.rs", "crates/a");
@@ -208,6 +220,7 @@ fn a_path_from_the_crate_s_folder_is_followed_as_far_as_its_literals_go() {
                 || (18..=34).contains(line)
                 || (52..=55).contains(line)
                 || (62..=63).contains(line)
+                || (69..=70).contains(line)
         })
         .filter(|(line, _)| *line != 32)
         .collect();
@@ -235,6 +248,8 @@ fn a_path_from_the_crate_s_folder_is_followed_as_far_as_its_literals_go() {
             (62, under("")),
             (62, under("")),
             (63, under("")),
+            (69, Reach::Out),
+            (70, under("")),
         ]
     );
 }

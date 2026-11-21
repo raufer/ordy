@@ -118,13 +118,15 @@ Four more, each a test of the tree, the doc quoted with the first lines of its b
 /// its commit carries no trailer.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - one `TEST-016` finding at the file's first line.
 #[test]
 fn a_test_removed_without_a_trailer_is_test_016() {
-    assert_eq!(
-        replayed(include_str!("cases/known/test-removed.txt")),
-        ["[TEST-016] tools/xtask/src/finding.rs:1"]
-    );
+    let (run, printed) = replayed(include_str!("cases/known/test-removed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
 }
 ```
 

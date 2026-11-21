@@ -446,7 +446,7 @@ pub fn of_tests(path: &str) -> bool {
 ///
 /// Returns git's failure when, inside a repository, the listing cannot be
 /// started or fails.
-fn ignored(context: &Context, system: &dyn System) -> Result<BTreeSet<String>, ToolFailure> {
+pub fn ignored(context: &Context, system: &dyn System) -> Result<BTreeSet<String>, ToolFailure> {
     let root = &context.root;
     let inside = system
         .run(&Invocation::new("git", &INSIDE, root))

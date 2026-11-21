@@ -9,8 +9,10 @@
 //!   or when it is a `cfg_attr` one of whose attributes makes a test, and so
 //!   on down through a `cfg_attr` inside it; the condition of a `cfg_attr`
 //!   never makes one, and the reader does not weigh it, so a test under a
-//!   condition that never holds is still judged. Its name is the `mod`s
-//!   around it and its own name, joined with `::`.
+//!   condition that never holds is still judged. A name may be written
+//!   raw, as `r#test` and `r#cfg_attr` are: it is the same name to the
+//!   compiler, and to the reader. Its name is the `mod`s around it and its
+//!   own name, joined with `::`.
 //! - **A Python test** is a function whose name opens with `test`, at the
 //!   top of its file or in a class, and in no other function. Its name is
 //!   the classes around it and its own name, joined with `::`.

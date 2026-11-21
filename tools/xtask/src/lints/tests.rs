@@ -108,12 +108,16 @@ fn the_families_are_a_fixed_list_that_holds_the_family_of_each_id_of_the_table()
 #[test]
 fn an_id_resolves_in_the_table_and_a_word_is_an_id_by_the_fixed_list_of_families() {
     assert!(holds("MAP-001") && of_a_family("MAP-001"));
-    for id in ["MAP-999", "GUIDE-999", "TEST-999", "CHANGE-999", "UNSAFE-999"] {
+    for id in [
+        "MAP-999",
+        "GUIDE-999",
+        "TEST-999",
+        "CHANGE-999",
+        "UNSAFE-999",
+    ] {
         assert!(of_a_family(id) && !holds(id), "{id}");
     }
-    for id in ["LAW-001"] {
-        assert!(of_a_family(id) && !holds(id), "{id}");
-    }
+    assert!(of_a_family("LAW-001") && !holds("LAW-001"));
     for word in [
         "PEP-484", "SHA-512", "ECMA-404", "ZZZ-001", "map-001", "MAP",
     ] {

@@ -8,23 +8,37 @@
 //! | `UNSAFE-001` | `unsafe` appears nowhere, and nothing lowers its refusal | [`unsafe_code`] |
 //! | `LINTS-002` | a suppression names its lint and its reason, in place, in one form | [`suppression`] |
 //!
-//! One stage, `source`, holds them. It reads every Rust file of each crate
-//! that the change affects, each once, in every folder of the crate but
-//! cargo's own target directory at the crate's root ([`walk`]), and every
-//! Python file of the member, its stubs among them, when the change touches
-//! the member ([`crate::stages::python::held::sources`]), through the tree's one reader
-//! of syntax ([`crate::syntax`]): one run of ast-grep for both languages.
-//! The two lints of tests judge every Rust file and, of the member, its
-//! test files alone, as the member's own stages name them
+//! One stage, `source`, holds them, through the tree's one reader of syntax
+//! ([`crate::syntax`]): one run of ast-grep for both languages.
+//!
+//! **What it reads.** Every Rust file of each crate that the change
+//! affects, each once, in every folder of the crate but cargo's own target
+//! directory at the crate's root ([`walk`]). And, when the change touches
+//! the Python member, every Python file and stub of the member that git
+//! holds, tracked or not: a file that git ignores, as a virtual
+//! environment's are, is none of the member's
+//! ([`crate::stages::python::held::sources`],
+//! [`crate::stages::guides::tree::ignored`]). The two lints of tests judge
+//! every Rust file and, of the member, its test files alone, as the
+//! member's own stages name them
 //! ([`crate::stages::python::held::is_test`]); the two others judge every
 //! file read.
-//! A folder that lies deeper than the stage reads is its own finding,
-//! `[source]`, so that no file goes unread in silence. Each lint says
-//! beside its judgment what it reads and what a reader of syntax does not
-//! see.
+//!
+//! **What it does not read.** A Rust or Python file outside a crate of the
+//! workspace and outside the member: the copies under `upstream/`, which
+//! are other projects' files; a file under `docs/`; and a folder under
+//! `tools/` that is no member of the workspace.
+//!
+//! **Its own findings, `[source]`,** so that no code goes unread in
+//! silence: a folder that lies deeper than the stage reads, and code that
+//! the compiler reads from a file the stage does not ([`entry`]). Each lint
+//! says beside its judgment what it reads and what a reader of syntax does
+//! not see.
 //!
 //! No finding of this folder may be listed in `known.toml`: each is mended.
 
+pub mod doctest;
+pub mod entry;
 pub mod oracle;
 pub mod scenario;
 pub mod suppression;
@@ -35,6 +49,7 @@ use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::rules::listing;
 use crate::stage::{Decision, Kind, Stage};
+use crate::stages::guides::tree::{self, Tree};
 use crate::stages::python::MEMBER;
 use crate::stages::source::scenario::Language;
 use crate::stages::{at_file, rust_decision};
@@ -47,7 +62,7 @@ use crate::system::System;
 pub const FOLDER: &str = "xtask/source";
 
 /// The rules that ast-grep runs, in the order given to it.
-pub const RULES: [&str; 15] = [
+pub const RULES: [&str; 19] = [
     rust::FILE,
     rust::TEST,
     rust::SCOPE,
@@ -56,7 +71,11 @@ pub const RULES: [&str; 15] = [
     rust::UNSAFE,
     rust::LIFTED,
     rust::SILENCED,
+    rust::HIDDEN,
     rust::UNFORMATTED,
+    rust::INCLUDE,
+    rust::PATHED,
+    rust::DOCLINE,
     python::FILE,
     python::DEF,
     python::CLASS,
@@ -96,9 +115,15 @@ impl Stage for Source {
             Outcome::found(walked.deeper.iter().map(|folder| deeper(folder)).collect());
         let mut paths = walked.files;
         if context.change.touches(&format!("{MEMBER}/")) {
-            let held = crate::stages::python::held::sources(context, system);
-            paths.extend(held.iter().map(|file| format!("{MEMBER}/{file}")));
+            match member(context, system) {
+                Ok(held) => paths.extend(held),
+                Err(failed) => {
+                    outcome.failures.push(failed);
+                    return outcome;
+                }
+            }
         }
+        let crates = folders(context);
         let mut texts = Vec::new();
         for path in paths {
             match system.read(&context.root.join(&path)) {
@@ -145,15 +170,69 @@ impl Stage for Source {
                     &text.copy, &matches, &text.text, language,
                 ));
             }
+            if language == Language::Rust {
+                outcome.findings.extend(entry::findings(
+                    &text.copy,
+                    owner(&crates, &text.copy),
+                    &matches,
+                    &text.text,
+                ));
+            }
             outcome
                 .findings
-                .extend(unsafe_code::findings(&text.copy, &matches));
+                .extend(unsafe_code::findings(&text.copy, &matches, &text.text));
             outcome.findings.extend(suppression::findings(
                 &text.copy, &matches, &text.text, language,
             ));
         }
         outcome
     }
+}
+
+/// Returns every Python file and stub of the member that git holds, from
+/// the root: a file that git ignores is none of the member's.
+///
+/// # Errors
+///
+/// Returns git's failure when, inside a repository, it does not list what
+/// it ignores.
+fn member(context: &Context, system: &dyn System) -> Result<Vec<String>, ToolFailure> {
+    let tree = Tree {
+        ignored: tree::ignored(context, system)?,
+        ..Tree::default()
+    };
+    Ok(crate::stages::python::held::sources(context, system)
+        .iter()
+        .map(|file| format!("{MEMBER}/{file}"))
+        .filter(|path| !tree.ignores(path))
+        .collect())
+}
+
+/// The folder of each crate of the workspace, from the root, and empty for
+/// a crate at the root.
+fn folders(context: &Context) -> Vec<String> {
+    context
+        .packages
+        .iter()
+        .map(|package| {
+            package
+                .manifest
+                .trim_end_matches("Cargo.toml")
+                .trim_end_matches('/')
+                .to_owned()
+        })
+        .collect()
+}
+
+/// The folder of the crate that holds the file at `path`: the longest of
+/// `crates`, each from the root, that the path lies in; empty when none
+/// does.
+fn owner<'a>(crates: &'a [String], path: &str) -> &'a str {
+    crates
+        .iter()
+        .filter(|folder| folder.is_empty() || path.starts_with(&format!("{folder}/")))
+        .max_by_key(|folder| folder.len())
+        .map_or("", String::as_str)
 }
 
 /// The stage's own finding for a folder that lies deeper than it reads.
@@ -167,4 +246,43 @@ fn deeper(folder: &str) -> Finding {
         ),
         "Move its files nearer the root of the crate.",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::owner;
+
+    /// A file belongs to the innermost crate whose folder holds it.
+    ///
+    /// Scenario: the folders of four crates, one of them inside another and
+    /// one at the root; then the same without the crate at the root. Files
+    /// are asked for: one of the inner crate, one of the outer, one in a
+    /// folder whose name only opens like the outer crate's, and one in no
+    /// crate's folder.
+    ///
+    /// Expected behavior:
+    /// - the file of the inner crate is the inner crate's, and the outer
+    ///   crate's file its own;
+    /// - the file in the folder of a like name is the root crate's, and no
+    ///   crate's where no crate is at the root, as is the file in no
+    ///   crate's folder.
+    #[test]
+    fn a_file_belongs_to_the_innermost_crate_whose_folder_holds_it() {
+        let crates = [
+            "tools/xtask".to_owned(),
+            "tools/xtask/inner".to_owned(),
+            "crates/formats".to_owned(),
+            String::new(),
+        ];
+        let below: Vec<String> = crates.iter().take(3).cloned().collect();
+
+        assert_eq!(
+            owner(&crates, "tools/xtask/inner/src/lib.rs"),
+            "tools/xtask/inner"
+        );
+        assert_eq!(owner(&crates, "tools/xtask/src/lib.rs"), "tools/xtask");
+        assert_eq!(owner(&crates, "tools/xtaskly/src/lib.rs"), "");
+        assert_eq!(owner(&below, "tools/xtaskly/src/lib.rs"), "");
+        assert_eq!(owner(&below, "docs/probe.rs"), "");
+    }
 }

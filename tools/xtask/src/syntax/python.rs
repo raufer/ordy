@@ -81,11 +81,12 @@ rule:
 /// the comment: `noqa`; `ruff:` or `flake8:` with `noqa` or `disable`;
 /// `isort:` with `skip`, `skip_file` or `off`; `fmt:` with `off` or `skip`;
 /// `yapf: disable`; `type: ignore`; and `pyright:` with `ignore`, `basic`,
-/// `standard` or a rule set to a value. A comment that turns a tool on
-/// again, or makes it stricter, is none.
+/// `standard` or a rule set to a value, among whatever settings its commas
+/// part. A comment that turns a tool on again, or makes it stricter and
+/// nothing else, is none.
 pub const SILENCED: &str = r"id: python-silenced
 language: Python
 rule:
   kind: comment
-  regex: '#\s*((?i:noqa)\b|type:\s*ignore\b|pyright:\s*(ignore\b|basic\b|standard\b|\w+\s*=)|(ruff|flake8):\s*(noqa|disable)\b|(ruff:\s*)?isort:\s*(skip_file|skip|off)\b|fmt:\s*(off|skip)\b|yapf:\s*disable\b)'
+  regex: '#\s*((?i:noqa)\b|type:\s*ignore\b|pyright:\s*([^#]*,\s*)?(ignore\b|basic\b|standard\b|\w+\s*=)|(ruff|flake8):\s*(noqa|disable)\b|(ruff:\s*)?isort:\s*(skip_file|skip|off)\b|fmt:\s*(off|skip)\b|yapf:\s*disable\b)'
 ";

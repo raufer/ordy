@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use xtask::finding::Finding;
 use xtask::stages::source::scenario::Language;
-use xtask::stages::source::{suppression, unsafe_code};
+use xtask::stages::source::{entry, suppression, unsafe_code};
 use xtask::syntax::found::{Match, read};
 
 const WORD: &str =
@@ -47,7 +47,7 @@ fn found(name: &str, language: Language) -> Vec<(String, u32, String)> {
     let (matches, source) = sample(name);
     let mut findings: Vec<Finding> = suppression::findings(name, &matches, source, language);
     if language == Language::Rust {
-        findings.extend(unsafe_code::findings(name, &matches));
+        findings.extend(unsafe_code::findings(name, &matches, source));
     }
     findings.sort_by(|left, right| (left.line, &left.lint).cmp(&(right.line, &right.lint)));
     findings
@@ -196,6 +196,54 @@ fn the_word_in_a_doc_test_is_a_finding_and_in_a_block_that_rustdoc_does_not_comp
             at("UNSAFE-001", 154, DOC_TEST),
         ]
     );
+}
+
+/// Code enters a crate only from a file that ends in `.rs` inside the
+/// crate's folder: any other `include!` or `path` is the stage's own
+/// finding.
+///
+/// Scenario: ast-grep's matches over lines 157 to 172 of `forms.rs`, read
+/// as the file `crates/a/src/forms.rs` of a crate in `crates/a`:
+/// `include!` of a Rust file beside it, of a file that ends in `.inc`, and
+/// of what `concat!` builds; `include_str!`; and a `path` attribute that
+/// names a Rust file beside it, one two folders up, one that ends in
+/// `.inc` under a `cfg_attr`, and one a folder up.
+///
+/// Expected behavior:
+/// - four `[source]` findings, exactly the lines below: the two files that
+///   end in `.inc`, by their names; what is no one string literal; and the
+///   file two folders up, which lies outside the crate;
+/// - the Rust file beside it, the one a folder up, which is inside the
+///   crate, and `include_str!` are no finding.
+#[test]
+fn code_that_enters_a_crate_from_a_file_the_stage_does_not_read_is_the_stage_s_own_finding() {
+    let (matches, source) = sample("forms.rs");
+    let said = |what: &str, from: &str| {
+        format!(
+            "The {what} brings code into the crate from {from}, and the stage reads no such file: code enters a crate only from files that end in `.rs` inside the crate's folder."
+        )
+    };
+
+    let found: Vec<(String, u32, String, String)> =
+        entry::findings("crates/a/src/forms.rs", "crates/a", &matches, source)
+            .into_iter()
+            .map(|finding| (finding.lint, finding.line, finding.message, finding.fix))
+            .collect();
+
+    let fix = "Put the code in a file that ends in `.rs` inside the crate's folder, and declare it with a `mod` line. A crate that must include generated code is given its exception in the change that brings it.";
+    let expected: Vec<(String, u32, String, String)> = [
+        (158, said("`include!`", "`forms.inc`")),
+        (
+            159,
+            said("`include!`", "what is no one plain string literal"),
+        ),
+        (165, said("`path` attribute", "`../../outside.rs`")),
+        (168, said("`path` attribute", "`forms.inc`")),
+    ]
+    .into_iter()
+    .map(|(line, message)| ("source".to_owned(), line, message, fix.to_owned()))
+    .collect();
+    assert_eq!(found, expected);
 }
 
 /// A directive of Python that silences a tool with no comment on the line

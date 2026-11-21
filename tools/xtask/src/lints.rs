@@ -324,7 +324,7 @@ pub const TABLE: &[Lint] = &[
     own(
         unsafe_code::LINT,
         SOURCE,
-        "`unsafe` appears in no Rust file of a crate or a tool, a doc test among them, and no attribute lowers the lint that refuses it.",
+        "No Rust file of a crate or a tool spells `unsafe`, a doc test among them, and no attribute lowers the lint that refuses it.",
         "Write it without `unsafe`, and remove the attribute that lowers the lint.",
     ),
     own(

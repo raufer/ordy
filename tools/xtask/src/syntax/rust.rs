@@ -35,7 +35,7 @@ utils:
     any:
       - has:
           kind: identifier
-          regex: ^test$
+          regex: ^(r#)?test$
           follows: { stopBy: end, kind: identifier }
           not:
             precedes:
@@ -43,7 +43,7 @@ utils:
       - has:
           kind: token_tree
           matches: gives-test
-          follows: { kind: identifier, regex: ^cfg_attr$ }
+          follows: { kind: identifier, regex: ^(r#)?cfg_attr$ }
 rule:
   kind: function_item
   has:
@@ -57,10 +57,10 @@ rule:
     has:
       kind: attribute
       any:
-        - has: { kind: identifier, regex: ^test$ }
-        - has: { kind: scoped_identifier, has: { field: name, regex: ^test$ } }
+        - has: { kind: identifier, regex: ^(r#)?test$ }
+        - has: { kind: scoped_identifier, has: { field: name, regex: ^(r#)?test$ } }
         - all:
-            - has: { kind: identifier, regex: ^cfg_attr$ }
+            - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
             - has: { field: arguments, matches: gives-test }
   not:
     inside:
@@ -119,7 +119,7 @@ rule:
   has:
     kind: attribute
     all:
-      - has: { kind: identifier, regex: ^path$ }
+      - has: { kind: identifier, regex: ^(r#)?path$ }
       - has: { field: value, pattern: $VALUE }
   precedes:
     stopBy:
@@ -139,15 +139,15 @@ rule:
   has:
     kind: attribute
     any:
-      - has: { kind: identifier, regex: ^ignore$ }
+      - has: { kind: identifier, regex: ^(r#)?ignore$ }
       - all:
-          - has: { kind: identifier, regex: ^cfg_attr$ }
-          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }
+          - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
+          - has: { field: arguments, has: { kind: identifier, regex: ^(r#)?(ignore|cfg)$ } }
       - all:
-          - has: { kind: identifier, regex: ^cfg$ }
+          - has: { kind: identifier, regex: ^(r#)?cfg$ }
           - has: { field: arguments, kind: token_tree }
   not:
-    regex: ^#\[cfg\(test\)\]$
+    regex: ^#\[(r#)?cfg\((r#)?test\)\]$
   precedes:
     stopBy:
       not:
@@ -166,15 +166,15 @@ rule:
   has:
     kind: attribute
     any:
-      - has: { kind: identifier, regex: ^ignore$ }
+      - has: { kind: identifier, regex: ^(r#)?ignore$ }
       - all:
-          - has: { kind: identifier, regex: ^cfg_attr$ }
-          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }
+          - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
+          - has: { field: arguments, has: { kind: identifier, regex: ^(r#)?(ignore|cfg)$ } }
       - all:
-          - has: { kind: identifier, regex: ^cfg$ }
+          - has: { kind: identifier, regex: ^(r#)?cfg$ }
           - has: { field: arguments, kind: token_tree }
   not:
-    regex: ^#!\[cfg\(test\)\]$
+    regex: ^#!\[(r#)?cfg\((r#)?test\)\]$
   inside:
     stopBy:
       any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]
@@ -194,27 +194,27 @@ rule:
     - kind: macro_invocation
       has:
         field: macro
-        regex: ^(::)?([A-Za-z0-9_]+::)*(debug_)?assert[A-Za-z0-9_]*$
+        regex: ^(::)?((r#)?[A-Za-z0-9_]+::)*(r#)?(debug_)?assert[A-Za-z0-9_]*$
     - kind: call_expression
       has:
         field: function
         any:
           - kind: identifier
-            regex: ^assert
+            regex: ^(r#)?assert
           - kind: scoped_identifier
-            has: { field: name, regex: ^assert }
+            has: { field: name, regex: ^(r#)?assert }
           - kind: field_expression
-            has: { field: field, regex: ^assert }
+            has: { field: field, regex: ^(r#)?assert }
           - kind: generic_function
             has:
               field: function
               any:
                 - kind: identifier
-                  regex: ^assert
+                  regex: ^(r#)?assert
                 - kind: scoped_identifier
-                  has: { field: name, regex: ^assert }
+                  has: { field: name, regex: ^(r#)?assert }
                 - kind: field_expression
-                  has: { field: field, regex: ^assert }
+                  has: { field: field, regex: ^(r#)?assert }
     - kind: function_item
       follows:
         stopBy:
@@ -224,10 +224,10 @@ rule:
         has:
           kind: attribute
           any:
-            - has: { kind: identifier, regex: ^should_panic$ }
+            - has: { kind: identifier, regex: ^(r#)?should_panic$ }
             - all:
-                - has: { kind: identifier, regex: ^cfg_attr$ }
-                - has: { field: arguments, has: { kind: identifier, regex: ^should_panic$ } }
+                - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
+                - has: { field: arguments, has: { kind: identifier, regex: ^(r#)?should_panic$ } }
 ";
 
 /// Matches a function whose `should_panic` states an `expected` text that is
@@ -245,20 +245,20 @@ rule:
       kind: attribute
       any:
         - all:
-            - has: { kind: identifier, regex: ^should_panic$ }
+            - has: { kind: identifier, regex: ^(r#)?should_panic$ }
             - has:
                 field: arguments
                 regex: 'expected\s*=\s*r?#*"[^"]'
-                has: { kind: identifier, regex: ^expected$ }
+                has: { kind: identifier, regex: ^(r#)?expected$ }
         - all:
-            - has: { kind: identifier, regex: ^cfg_attr$ }
+            - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
             - has:
                 field: arguments
                 has:
                   kind: token_tree
                   regex: 'expected\s*=\s*r?#*"[^"]'
-                  follows: { kind: identifier, regex: ^should_panic$ }
-                  has: { kind: identifier, regex: ^expected$ }
+                  follows: { kind: identifier, regex: ^(r#)?should_panic$ }
+                  has: { kind: identifier, regex: ^(r#)?expected$ }
 "#;
 
 /// Matches each `///` line that stands above a function, with the function
@@ -277,10 +277,10 @@ rule:
     pattern: $ITEM
 ";
 
-/// Matches each place where a file spells `unsafe`: a block, the modifiers
-/// of a function or of a function's type, an `impl`, a trait, an `extern`
-/// block with or without the word, an attribute that opens with it, and the
-/// word among the tokens that a macro is given or defines. A string, a
+/// Matches each place where a file spells `unsafe`: a block, an `extern`
+/// block with or without the word, and the keyword as a part of a function's
+/// or a function type's modifiers, of an `impl`, a trait, a `mod`, a field,
+/// an attribute, or the tokens that a macro is given or defines. A string, a
 /// comment and a name that only holds the word are none.
 pub const UNSAFE: &str = r"id: rust-unsafe
 language: Rust
@@ -288,15 +288,15 @@ rule:
   any:
     - kind: unsafe_block
     - kind: foreign_mod_item
-    - kind: function_modifiers
-      regex: \bunsafe\b
-    - kind: impl_item
-      regex: ^unsafe\b
-    - kind: trait_item
-      regex: ^(pub(\([^)]*\))?\s+)?unsafe\b
-    - kind: attribute
-      regex: ^unsafe\b
-    - kind: token_tree
+    - any:
+        - kind: function_modifiers
+        - kind: impl_item
+        - kind: trait_item
+        - kind: mod_item
+        - kind: field_declaration
+        - kind: attribute
+        - kind: token_tree
+        - kind: ERROR
       has: { regex: ^unsafe$ }
 ";
 
@@ -312,57 +312,98 @@ utils:
     any:
       - has:
           kind: token_tree
-          follows: { kind: identifier, regex: ^(allow|expect|warn)$ }
-          has: { kind: identifier, regex: ^unsafe_code$ }
+          follows: { kind: identifier, regex: ^(r#)?(allow|expect|warn)$ }
+          has: { kind: identifier, regex: ^(r#)?unsafe_code$ }
       - has:
           kind: token_tree
           matches: lowers
-          follows: { kind: identifier, regex: ^cfg_attr$ }
+          follows: { kind: identifier, regex: ^(r#)?cfg_attr$ }
 rule:
   kind: attribute
   any:
     - all:
-        - has: { kind: identifier, regex: ^(allow|expect|warn)$ }
+        - has: { kind: identifier, regex: ^(r#)?(allow|expect|warn)$ }
         - has:
             field: arguments
-            has: { kind: identifier, regex: ^unsafe_code$ }
+            has: { kind: identifier, regex: ^(r#)?unsafe_code$ }
     - all:
-        - has: { kind: identifier, regex: ^cfg_attr$ }
+        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
         - has: { field: arguments, matches: lowers }
 ";
 
-/// Matches an attribute that silences a lint in a form that Clippy does not
-/// refuse: an inner `allow`; and a `cfg_attr`, inner or outer, one of whose
-/// attributes is an `allow`, or an `expect` that names no `reason`, to any
-/// depth (`silences`, which reads the arguments of a `cfg_attr`). The
-/// condition of a `cfg_attr` is not weighed.
-pub const SILENCED: &str = r"id: rust-silenced
+/// Matches an attribute that silences a lint in another form than an
+/// `expect` with its reason, wherever it stands, inner or outer: an `allow`;
+/// an `expect` that names no reason (`reasoned`: a string with a letter or a
+/// digit in it, after `reason =`); and a `cfg_attr` one of whose attributes
+/// is either, to any depth (`silences`, which reads the arguments of a
+/// `cfg_attr`). The condition of a `cfg_attr` is never read as an attribute,
+/// and is not weighed.
+pub const SILENCED: &str = r#"id: rust-silenced
 language: Rust
 utils:
+  reasoned:
+    kind: token_tree
+    has:
+      any: [{ kind: string_literal }, { kind: raw_string_literal }]
+      regex: '^r?#*"[^"]*[A-Za-z0-9]'
+      follows:
+        regex: ^=$
+        follows: { kind: identifier, regex: ^(r#)?reason$ }
   silences:
     kind: token_tree
     any:
-      - has: { kind: identifier, regex: ^allow$ }
       - has:
           kind: identifier
-          regex: ^expect$
+          regex: ^(r#)?allow$
+          follows: { stopBy: end, kind: identifier }
+      - has:
+          kind: identifier
+          regex: ^(r#)?expect$
+          follows: { stopBy: end, kind: identifier }
           precedes:
             kind: token_tree
-            not:
-              has: { kind: identifier, regex: ^reason$ }
+            not: { matches: reasoned }
       - has:
           kind: token_tree
           matches: silences
-          follows: { kind: identifier, regex: ^cfg_attr$ }
+          follows: { kind: identifier, regex: ^(r#)?cfg_attr$ }
 rule:
   kind: attribute
   any:
+    - has: { kind: identifier, regex: ^(r#)?allow$ }
     - all:
-        - has: { kind: identifier, regex: ^allow$ }
-        - inside: { kind: inner_attribute_item }
+        - has: { kind: identifier, regex: ^(r#)?expect$ }
+        - not:
+            has: { field: arguments, matches: reasoned }
     - all:
-        - has: { kind: identifier, regex: ^cfg_attr$ }
+        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
         - has: { field: arguments, matches: silences }
+"#;
+
+/// Matches what keeps code from Clippy: a `cfg` or a `cfg_attr` whose
+/// condition names `clippy`, at any depth, and a call of `cfg!` that names
+/// it. A lint of Clippy's that an attribute names, `clippy::…`, is none.
+pub const HIDDEN: &str = r"id: rust-hidden
+language: Rust
+rule:
+  any:
+    - kind: attribute
+      all:
+        - has: { kind: identifier, regex: ^(r#)?(cfg|cfg_attr)$ }
+        - has:
+            field: arguments
+            has:
+              stopBy: end
+              kind: identifier
+              regex: ^(r#)?clippy$
+              not:
+                precedes: { regex: '^::$' }
+    - kind: macro_invocation
+      all:
+        - has: { field: macro, regex: ^(r#)?cfg$ }
+        - has:
+            kind: token_tree
+            has: { stopBy: end, kind: identifier, regex: ^(r#)?clippy$ }
 ";
 
 /// Matches an attribute by which a file tells rustfmt to pass over an item,
@@ -375,10 +416,46 @@ rule:
   any:
     - has:
         kind: scoped_identifier
-        regex: ^rustfmt\s*::\s*skip\b
+        regex: ^(r#)?rustfmt\s*::\s*(r#)?skip\b
     - all:
-        - has: { kind: identifier, regex: ^cfg_attr$ }
+        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
         - has:
             field: arguments
-            regex: \brustfmt\s*::\s*skip\b
+            regex: \brustfmt\s*::\s*(r#)?skip\b
+";
+
+/// Matches a call of `include!`, named alone or from `core` or `std`: the
+/// macro that brings another file's text into the crate as code.
+pub const INCLUDE: &str = r"id: rust-include
+language: Rust
+rule:
+  kind: macro_invocation
+  has: { field: macro, regex: '^((::)?(core|std)::)?(r#)?include$' }
+";
+
+/// Matches a `path` attribute, alone or given by a `cfg_attr`: the
+/// attribute that says which file a `mod` is read from. `$VALUE` is what it
+/// names, when it stands alone.
+pub const PATHED: &str = r"id: rust-pathed
+language: Rust
+rule:
+  kind: attribute
+  any:
+    - all:
+        - has: { kind: identifier, regex: ^(r#)?path$ }
+        - has: { field: value, pattern: $VALUE }
+    - all:
+        - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
+        - has:
+            field: arguments
+            has: { stopBy: end, kind: identifier, regex: ^(r#)?path$, precedes: { regex: '^=$' } }
+";
+
+/// Matches each line of a doc: `///` and `//!`, and no line of four
+/// slashes.
+pub const DOCLINE: &str = r"id: rust-docline
+language: Rust
+rule:
+  kind: line_comment
+  regex: ^//(/([^/]|$)|!)
 ";

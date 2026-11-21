@@ -5,7 +5,7 @@
 
 use xtask::hook::shell::judged;
 
-use crate::hook::shim::Scratch;
+use crate::hook::shim::{Scratch, beside};
 
 /// A call of the `Bash` tool as the harness gives it to the hook, with
 /// `fields` as the text of its `tool_input`.
@@ -22,21 +22,21 @@ fn quoted(text: &str) -> String {
 
 /// Gives each of `inputs` to the shim, with a stand-in for the tool that
 /// records its start and answers nothing; returns, for each, whether the
-/// run exited 0 and whether the stand-in was started.
+/// run exited 0 and whether the stand-in was started. One folder serves
+/// every input, each with a record of its own, and the inputs run beside
+/// each other.
 fn started_for(name: &str, inputs: &[String]) -> std::io::Result<Vec<(bool, bool)>> {
     let scratch = Scratch::new(name)?;
     scratch.tool("exit 0")?;
     let path = scratch.stand_ins();
-    inputs
-        .iter()
-        .enumerate()
-        .map(|(at, input)| -> std::io::Result<(bool, bool)> {
-            let record = format!("-{at}");
-            let vars = [("HOOK_TEST_RECORD", record.as_str())];
-            let ran = scratch.run("shell", input, &path, &vars)?;
-            Ok((ran.code == Some(0), scratch.recorded(&record)))
-        })
-        .collect()
+    let numbered: Vec<(usize, &String)> = inputs.iter().enumerate().collect();
+    let run = |(at, input): (usize, &String)| -> std::io::Result<(bool, bool)> {
+        let record = format!("-{at}");
+        let vars = [("HOOK_TEST_RECORD", record.as_str())];
+        let ran = scratch.run("shell", input, &path, &vars)?;
+        Ok((ran.code == Some(0), scratch.recorded(&record)))
+    };
+    beside(numbered, &run).into_iter().collect()
 }
 
 /// A description that reads as a refused command starts no program.

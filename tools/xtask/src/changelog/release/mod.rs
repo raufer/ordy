@@ -18,11 +18,15 @@
 //! | `CHANGE-003` | each entry under `releases/` has its form, a patch's holds no change that breaks, and what the entries give is what the tree holds: `CHANGELOG.md`, and the program's version | [`held`] |
 //! | `CHANGE-004` | a released entry is history: a change alters and removes none, and adds one at most, above every other | [`history`] |
 //!
+//! The entry that a change adds is held to more than its form: each change
+//! of it as `CHANGE-001` holds a waiting file ([`added`]).
+//!
 //! The stage `changelog` gives the findings of both lints, so a release
 //! that was altered after it was made is found like any other change.
 //! `CHANGELOG.md` is a generated file: `cargo xtask gen` writes it by the
 //! writer that the command uses.
 
+pub mod added;
 pub mod command;
 pub mod day;
 pub mod entry;

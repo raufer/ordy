@@ -2,7 +2,8 @@
 //! The stage `changelog`: reads the table of surfaces, the tree under the
 //! folders that it names, every file of `changes/` and the entries of the
 //! releases with `CHANGELOG.md` and the program's version, and gives the
-//! findings of the four lints and of the table.
+//! findings of the four lints and of the table. An entry that the change
+//! adds is held as the waiting files are, change by change.
 //!
 //! It runs for any change, since a surface's file may lie anywhere in the
 //! tree: the table says where, and a stage decides before it reads a file.
@@ -164,17 +165,43 @@ pub(crate) fn read_files(
     files
 }
 
-/// Returns the path of each file of `changes/` whose name a change of an
-/// entry of `added` carries: what the release of the change gathered.
-fn gathered(entries: &[Entry], added: &[&str]) -> Vec<String> {
-    entries
+/// Parts the entries of `data` into those at the paths of `added`, which
+/// the change adds, and those of the releases before it, and returns three
+/// things: the path of each file of `changes/` whose name a change of an
+/// added entry carries, which is what the release of the change gathered;
+/// the surfaces that left the table, `gone`, with those that the releases
+/// before held; and the findings of the added entries' own changes, each
+/// held as a waiting file is.
+fn added_entries(
+    context: &Context,
+    system: &dyn System,
+    data: (&Table, &[Entry]),
+    added: &[&str],
+    gone: &[String],
+) -> (Vec<String>, Vec<String>, Vec<Finding>) {
+    let (table, entries) = data;
+    let path = |entry: &Entry| format!("{}/{}.toml", release::FOLDER, entry.version);
+    let (new, before): (Vec<&Entry>, Vec<&Entry>) = entries
         .iter()
-        .filter(|entry| {
-            added.contains(&format!("{}/{}.toml", release::FOLDER, entry.version).as_str())
-        })
+        .partition(|entry| added.contains(&path(entry).as_str()));
+    let gathered = new
+        .iter()
         .flat_map(|entry| &entry.changes)
         .map(|change| format!("{FOLDER}/{}.toml", change.name))
-        .collect()
+        .collect();
+    let held = before
+        .iter()
+        .flat_map(|entry| &entry.changes)
+        .flat_map(|change| change.surfaces.iter().cloned());
+    let left: Vec<String> = gone.iter().cloned().chain(held).collect();
+    let mut findings = Vec::new();
+    for entry in new {
+        let at = path(entry);
+        if let Ok(text) = system.read(&context.root.join(&at)) {
+            findings.extend(release::added::held(&at, &text, entry, table, &left));
+        }
+    }
+    (gathered, left, findings)
 }
 
 /// Returns each surface that a change of a release's entry names: what the
@@ -229,10 +256,12 @@ fn against(
         .filter(|before| !table.rows.iter().any(|row| row.name == before.name))
         .map(|before| before.name.clone())
         .collect();
-    let gathered = gathered(entries, &release::history::added(paths, &was.holds));
+    let added = release::history::added(paths, &was.holds);
+    let (gathered, left, mut findings) = added_entries(context, system, data, &added, &gone);
     let brought = owed::released(owed::files(paths, &said, &was, &gone), &gathered);
-    let mut findings = release::history::findings(base, paths, &was.holds, entries);
-    let left: Vec<String> = gone.iter().cloned().chain(held_by(entries)).collect();
+    findings.extend(release::history::findings(
+        base, paths, &was.holds, entries,
+    ));
     for (path, read) in files {
         let known = if brought
             .brought

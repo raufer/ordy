@@ -519,7 +519,10 @@ judge() {
 # script's does, is claimed first, by a folder `claim` that one taker alone
 # can make, and left alone where an owner has come meanwhile. A lock that
 # holds the taker's own number is the taker's: the build that had that
-# number is gone.
+# number is gone. Where that number's folder stands beside the owner's, it
+# is removed before the rename, whole, since nothing but this script writes
+# in a lock, so that the rename names a folder that is not there and does
+# not move the owner's into it.
 locked() {
   if mkdir "$lock" 2>/dev/null; then
     mkdir "$lock/$1" 2>/dev/null && return 0
@@ -537,6 +540,7 @@ locked() {
       return 1
     fi
   fi
+  [ -e "$lock/$1" ] && rm -rf "${lock:?}/${1:?}"
   mv "$lock/$owner" "$lock/$1" 2>/dev/null
 }
 

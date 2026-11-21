@@ -3,7 +3,8 @@
 //! start at once on the lock that a build left when it was ended; and what
 //! a taker does that finds the program built by then, an owner come while
 //! it claimed the lock, no way to put its number in the lock, or its own
-//! number there.
+//! number there, alone or beside a gone owner's. `empty.rs` holds a lock
+//! that holds nothing.
 
 use std::fs;
 use std::io;
@@ -341,6 +342,56 @@ fn a_taker_takes_a_lock_that_holds_its_own_number() {
         .args([
             "-c",
             "/bin/mkdir -p \"$1/$$\" && exec /bin/sh \"$0\" build",
+            SHIM,
+        ])
+        .arg(scratch.lock());
+
+    let by_hand = shell.output().expect("the shell runs");
+
+    assert_eq!(
+        by_hand.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&by_hand.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&by_hand.stdout),
+        format!("Built {}\n", scratch.program().display())
+    );
+    assert!(!scratch.path("napped").exists());
+    assert!(!scratch.lock().exists());
+}
+
+/// A taker whose own number's folder stands beside a gone owner's takes the
+/// lock, and lets it go once it has built.
+///
+/// Scenario: a lock that holds two folders: one named `0999999999`, a
+/// number that no process has and that sorts before the number of any
+/// process, and one named by the number of the process that the shim then
+/// runs as, as a process of that number left it, with a folder inside it
+/// named `0999999998`, as the rename of a former taker left it. A shell
+/// makes them, and starts the shim in its own place as a build by hand,
+/// with a `cargo` that leaves a program where cargo would. The scratch
+/// folder's `sleep` ends a shim that waits.
+///
+/// Expected behavior:
+/// - the build exits 0 and says where the program was built, and `sleep`
+///   was not started;
+/// - the lock is let go: the gone owner's folder was not moved into the
+///   taker's, and the taker's folder was removed whole.
+#[test]
+fn a_taker_whose_own_number_stands_beside_a_gone_owner_takes_the_lock_and_lets_it_go() {
+    let scratch = Scratch::new("takers-own-beside").expect("the scratch folder is made");
+    let made = scratch.path("product");
+    fs::write(&made, product()).expect("the product is written");
+    scratch
+        .program_on_path("cargo", &leaves(&made))
+        .expect("the stand-in is written");
+    let mut shell = scratch.shell(&scratch.path("checkout"), &scratch.with_machine(), &[]);
+    shell
+        .args([
+            "-c",
+            "/bin/mkdir -p \"$1/0999999999\" \"$1/$$/0999999998\" && exec /bin/sh \"$0\" build",
             SHIM,
         ])
         .arg(scratch.lock());

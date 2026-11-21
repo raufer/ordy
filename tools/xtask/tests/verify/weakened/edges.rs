@@ -128,28 +128,42 @@ fn a_file_that_does_not_parse_is_compared_as_far_as_it_is_read() {
     );
 }
 
-/// A test moved under `cfg_attr(test, test)` is still a test, and one that
-/// stood under it at the base is removed like any other.
+/// A test moved under a `cfg_attr` is still a test, and one that stood
+/// under one at the base is removed like any other.
 ///
-/// Scenario: the base holds a planted file of two tests, the first under
-/// `#[test]` and the second under `#[cfg_attr(test, test)]`; a branch puts
-/// the first under `#[cfg_attr(test, test)]` and removes the second.
+/// Scenario: the base holds a planted file of three tests, the first under
+/// `#[test]`, the second under `#[cfg_attr(test, test)]` and the third
+/// under `#[cfg_attr(test, cfg_attr(unix, test))]`; a branch puts the first
+/// under a `cfg_attr` inside a `cfg_attr` and removes the two others.
 ///
 /// Expected behavior:
-/// - one `TEST-016` finding, which names the removed test: the base's test
-///   under `cfg_attr` was read as one;
-/// - the test that moved under `cfg_attr` is no finding.
+/// - two `TEST-016` findings, which name the two removed tests: each of the
+///   base's tests under a `cfg_attr` was read as one;
+/// - the test that moved under the nested `cfg_attr` is no finding.
 #[test]
 fn a_test_moved_under_cfg_attr_is_still_a_test_and_one_removed_from_under_it_is_found() {
     let case = include_str!("../cases/known/test-under-cfg-attr.txt");
 
-    assert_eq!(replayed(case), ["[TEST-016] planted/attrs.rs:1"]);
-    let printed = recorded(case).run().out;
-    assert_eq!(printed.len(), 1);
-    assert!(
-        printed[0].contains("The change removes the test `removed`, which the base holds"),
-        "{printed:?}"
+    assert_eq!(
+        replayed(case),
+        [
+            "[TEST-016] planted/attrs.rs:1",
+            "[TEST-016] planted/attrs.rs:1"
+        ]
     );
+    let printed = recorded(case).run().out;
+    for removed in ["removed", "removed_from_a_nested_one"] {
+        assert_eq!(
+            printed
+                .iter()
+                .filter(|line| line.contains(&format!(
+                    "The change removes the test `{removed}`, which the base holds"
+                )))
+                .count(),
+            1,
+            "{removed}"
+        );
+    }
 }
 
 /// A path and a skip that hold ast-grep's own word are read as the file

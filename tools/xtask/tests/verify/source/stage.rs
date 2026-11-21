@@ -8,18 +8,18 @@ use crate::fake::{Fake, exits, heads, metadata, run, tool_lines};
 use crate::syntax::{read_at, test_at};
 
 /// Where the copy of a file is kept on the fake machine.
-fn copy(path: &str) -> String {
+pub(super) fn copy(path: &str) -> String {
     format!("/r/target/xtask/source/{path}")
 }
 
-const LIB: &str = "tools/xtask/src/lib.rs";
+pub(super) const LIB: &str = "tools/xtask/src/lib.rs";
 const PY: &str = "python/tests/test_a.py";
 
 /// A machine in a git repository whose change is `tracked`, which holds one
 /// Rust file of the tool's crate, one test file of the Python member and a
 /// file of the member that holds no tests by its name, with the hubs of a
 /// tree that holds the member.
-fn machine(tracked: &str) -> Fake {
+pub(super) fn machine(tracked: &str) -> Fake {
     Fake::clean()
         .holding(crate::python::HUBS)
         .in_git(tracked, "")
@@ -157,7 +157,8 @@ fn the_stage_does_not_run_for_a_change_that_touches_no_crate_and_nothing_of_the_
 ///
 /// Scenario: the change edits a Rust file of the tool's crate, which also
 /// holds a file in a folder named `target` inside its source, a file in a
-/// hidden folder, and a file under `target` at the crate's root.
+/// hidden folder, and a file under a `target` at the crate's root that
+/// holds cargo's mark, the file `CACHEDIR.TAG`.
 ///
 /// Expected behavior:
 /// - no tool fails;
@@ -169,6 +170,10 @@ fn the_stage_reads_every_folder_of_a_crate_but_cargo_s_own_target_at_its_root() 
     let fake = machine("M\0tools/xtask/src/lib.rs\0")
         .with_file("/r/tools/xtask/src/target/mod.rs", "fn a() {}\n")
         .with_file("/r/tools/xtask/src/.hidden/evade.rs", "fn a() {}\n")
+        .with_file(
+            "/r/tools/xtask/target/CACHEDIR.TAG",
+            "Signature: 8a477f59\n",
+        )
         .with_file("/r/tools/xtask/target/debug/built.rs", "fn a() {}\n");
 
     let run = run("verify --fast", &fake);

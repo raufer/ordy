@@ -226,3 +226,169 @@ fn a_code_fence_hides_its_own_lines_and_no_line_after_it_closes() {
     assert_eq!(lacks(&closed), []);
     assert_eq!(lacks(&open), [Lack::Scenario, Lack::Expected]);
 }
+
+/// A code block of any kind holds no label and no item, and what only looks
+/// like a fence opens and closes none.
+///
+/// Scenario: four docs: one whose parts stand inside a fence of tildes; one
+/// whose parts are indented as a code block; one that holds, before its
+/// parts, a fence of four backticks around a line of three; and one whose
+/// second paragraph opens with inline code in three backticks.
+///
+/// Expected behavior:
+/// - the doc in the fence of tildes and the indented one each lack their
+///   scenario and what is expected;
+/// - the two others lack nothing: a line of three backticks closes no fence
+///   of four, and inline code opens none.
+#[test]
+fn a_code_block_of_any_kind_holds_no_label_and_inline_code_opens_no_fence() {
+    let tildes = [
+        "First.",
+        "",
+        "~~~text",
+        "",
+        "Scenario: x.",
+        "",
+        "Expected behavior:",
+        "- y.",
+        "~~~",
+    ];
+    let indented = [
+        "First.",
+        "",
+        "    Scenario: x.",
+        "",
+        "    Expected behavior:",
+        "    - y.",
+    ];
+    let four = [
+        "First.",
+        "",
+        "````text",
+        "```",
+        "````",
+        "",
+        "Scenario: x.",
+        "",
+        "Expected behavior:",
+        "- y.",
+    ];
+    let inline = [
+        "First.",
+        "",
+        "```x``` opens this line.",
+        "",
+        "Scenario: x.",
+        "",
+        "Expected behavior:",
+        "- y.",
+    ];
+
+    assert_eq!(lacks(&tildes), [Lack::Scenario, Lack::Expected]);
+    assert_eq!(lacks(&indented), [Lack::Scenario, Lack::Expected]);
+    assert_eq!(lacks(&four), []);
+    assert_eq!(lacks(&inline), []);
+}
+
+/// Only the blocks at the top of a doc are judged, and the list is the block
+/// after its label.
+///
+/// Scenario: four docs: one whose scenario stands in a block quote; one
+/// whose `Expected behavior:` stands in a list item; one whose list stands a
+/// paragraph below its label; and one with an empty line between the label
+/// and its list.
+///
+/// Expected behavior:
+/// - the quoted scenario is no scenario, and the label in a list item is no
+///   label;
+/// - the list a paragraph below its label is no list of it: the doc lacks an
+///   item;
+/// - an empty line between the label and its list changes nothing.
+#[test]
+fn only_the_blocks_at_the_top_are_judged_and_the_list_is_the_block_after_its_label() {
+    let quoted = [
+        "First.",
+        "",
+        "> Scenario: x.",
+        "",
+        "Expected behavior:",
+        "- y.",
+    ];
+    let in_an_item = [
+        "First.",
+        "",
+        "Scenario: x.",
+        "",
+        "- Expected behavior:",
+        "  - y.",
+    ];
+    let below = [
+        "First.",
+        "",
+        "Scenario: x.",
+        "",
+        "Expected behavior:",
+        "",
+        "Another paragraph.",
+        "",
+        "- y.",
+    ];
+    let apart = [
+        "First.",
+        "",
+        "Scenario: x.",
+        "",
+        "Expected behavior:",
+        "",
+        "- y.",
+    ];
+
+    assert_eq!(lacks(&quoted), [Lack::Scenario]);
+    assert_eq!(lacks(&in_an_item), [Lack::Expected]);
+    assert_eq!(lacks(&below), [Lack::Item]);
+    assert_eq!(lacks(&apart), []);
+}
+
+/// The list under `Expected behavior:` is one of `- ` items, and its label
+/// stands alone in its paragraph.
+///
+/// Scenario: three docs whose three parts stand in their order: one whose
+/// items open with `*`, one whose items are numbered, and one whose label is
+/// followed by a line of words in its own paragraph, the list a blank line
+/// below.
+///
+/// Expected behavior:
+/// - each lacks an item under `Expected behavior:`, and nothing else.
+#[test]
+fn the_list_is_of_dash_items_and_its_label_stands_alone_in_its_paragraph() {
+    let starred = [
+        "First.",
+        "",
+        "Scenario: x.",
+        "",
+        "Expected behavior:",
+        "* y.",
+    ];
+    let numbered = [
+        "First.",
+        "",
+        "Scenario: x.",
+        "",
+        "Expected behavior:",
+        "1. y.",
+    ];
+    let crowded = [
+        "First.",
+        "",
+        "Scenario: x.",
+        "",
+        "Expected behavior:",
+        "and more words",
+        "",
+        "- y.",
+    ];
+
+    assert_eq!(lacks(&starred), [Lack::Item]);
+    assert_eq!(lacks(&numbered), [Lack::Item]);
+    assert_eq!(lacks(&crowded), [Lack::Item]);
+}

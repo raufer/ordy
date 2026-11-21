@@ -63,21 +63,34 @@ fn oracle_at(line: u32, name: &str) -> (String, u32, String) {
 /// that holds a line `#[test]` above the text of a function; then a test
 /// under `#[cfg_attr(test, test)]` and one under `#[test ]`, with no doc; a
 /// test that calls a helper whose name opens with `assert`; a test that
-/// calls a helper of another name; and a test whose lines above it open
-/// with four slashes.
+/// calls a helper of another name; a test whose lines above it open with
+/// four slashes; a function under `#[cfg_attr(test, cfg_attr(unix, test))]`
+/// with no doc; a function under `#[cfg_attr(test, cfg(test))]`; a test
+/// whose one assertion is a macro of its own crate, `assert_it!`; a
+/// function under `#[cfg_attr(all(unix, test), allow(dead_code))]` and one
+/// under `#[cfg_attr(windows, test::thing)]`; a test that calls the macros
+/// `my_assert!` and `reassert!` alone; and a test each line of whose doc
+/// stands four spaces past its slashes.
 ///
 /// Expected behavior:
-/// - ten findings of `TEST-005`, each of which says what its doc lacks,
+/// - eleven findings of `TEST-005`, each of which says what its doc lacks,
 ///   the doc of one line lacking two parts in one finding; two for a test
 ///   under `cfg_attr(test, test)` and one whose attribute holds a space
-///   before its bracket, each read as a test; and the last for the test
-///   under four slashes, which are no doc;
-/// - three findings of `TEST-017`, the second named with its `mod`, the
-///   third for the test that calls a helper of another name;
+///   before its bracket, each read as a test; one for the test under four
+///   slashes, which are no doc; and the last for the function under a
+///   `cfg_attr` inside a `cfg_attr`, which is a test;
+/// - four findings of `TEST-017`, the second named with its `mod`, the
+///   third for the test that calls a helper of another name, and the last
+///   for the test whose macros only hold the word `assert` in their names;
 /// - the whole test, the doc after the attribute, the expected panic, the
-///   call of a helper named for asserting, the function in a body, the
-///   helper and the text in the string are no finding: a reader of syntax
-///   takes no text for a test;
+///   call of a helper named for asserting, the macro named for asserting,
+///   the function in a body, the helper and the text in the string are no
+///   finding: a reader of syntax takes no text for a test;
+/// - the function under a `cfg_attr` that gives `cfg`, the one whose
+///   `cfg_attr` holds `test` in its condition alone and the one whose
+///   attribute's path only opens with `test` are no tests, so no finding;
+/// - the doc whose every line is indented alike lacks nothing: the margin
+///   is no part of it;
 /// - the fix gives the three parts in their order and the skeleton as `///`
 ///   lines.
 #[test]
@@ -130,6 +143,11 @@ fn each_rust_test_that_asserts_nothing_or_whose_doc_lacks_a_part_is_one_finding(
                 175,
                 "The test `four_slashes_are_no_doc` has no doc, so nothing states its scenario or what it expects."
             ),
+            doc(
+                180,
+                "The test `under_a_nested_cfg_attr` has no doc, so nothing states its scenario or what it expects."
+            ),
+            oracle_at(214, "calls_macros_whose_names_only_hold_the_word"),
         ]
     );
     assert_eq!(
@@ -147,14 +165,16 @@ fn each_rust_test_that_asserts_nothing_or_whose_doc_lacks_a_part_is_one_finding(
 /// at the top and in a class under a comment; a test whose oracle is
 /// `pytest.raises`; a test that asserts through a method whose name opens
 /// with `assert`; a helper; a test that calls a function whose name opens
-/// with `assert`; and a test that calls a helper of another name.
+/// with `assert`; a test that calls a helper of another name; and a test
+/// whose docstring opens on the line after its quotes.
 ///
 /// Expected behavior:
 /// - five findings of `TEST-005`, each of which says what its docstring
 ///   lacks;
 /// - three findings of `TEST-017`, the second named with its class, the
 ///   third for the test that calls a helper of another name;
-/// - the whole test, the three other oracles and the helper are no finding;
+/// - the whole test, the three other oracles, the helper and the docstring
+///   that opens on its second line are no finding;
 /// - the fix gives the skeleton as a docstring.
 #[test]
 fn each_python_test_that_asserts_nothing_or_whose_docstring_lacks_a_part_is_one_finding() {

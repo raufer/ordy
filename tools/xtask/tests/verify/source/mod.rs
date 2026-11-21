@@ -8,3 +8,4 @@
 mod recorded;
 mod samples;
 mod stage;
+mod walk;

@@ -25,17 +25,19 @@
 # scanner has found a canary that the job makes: a scanner that finds
 # nothing in its canary is red, never clean, and so are a scan of no commit
 # and a stream that the scanner did not read whole. The scanner is the one
-# that the base's table names, and the job runs no code of the change. A
-# test of the tool holds this file to its structure, on its parsed document.
+# that the base's table names, and the job runs no code of the change until
+# it has judged the change: a scanner that the change brings is held to the
+# same canary in a last step. A test of the tool holds this file to its
+# structure, on its parsed document.
 #
 # No job holds a secret, and none runs on `pull_request_target`. No path is
 # filtered out, so every run reports `ci-ok`. Each action is pinned by the
 # commit of its release tag. Each tool is installed from its release's
 # archive, a row of the table beside the pins (`[package.metadata.archives]`
 # of `tools/xtask/Cargo.toml`), and the archive is held to the row's SHA-256.
-# No step installs a tool by its name but the one of `scan` that takes the
-# scanner alone, from the base's row: a tool that CI must install is a row
-# of that table. The build's cache is keyed by the runner's system, the
+# No step installs a tool by its name but the two of `scan` that take a
+# scanner alone, the base's and, in a last step, one that the change brings:
+# a tool that CI must install is a row of that table. The build's cache is keyed by the runner's system, the
 # toolchain file and the lock file; a push to `main` alone saves it, and
 # every other run only restores it. Every script and every step's
 # environment is held whole by a table of the tool's tests: a line changed
@@ -458,11 +460,13 @@ jobs:
   # steps, outside the tree, and the scanner is started outside the tree, so
   # that no file and no comment of a change can loosen the one or hide the
   # other. Of the change, the job trusts this file's own text, which is read
-  # before it merges, and nothing else: it installs no program that the
-  # change names, puts nothing on the path, and builds and runs no code of
-  # the change. Where the scanner finds something, only the tool of the base
-  # may say that the change does not add it. The one exception is stated at
-  # the step that takes the scanner: a base whose table holds no row for it.
+  # before it merges, and nothing else, until the change is judged: it
+  # installs no program that the change names, puts nothing on the path, and
+  # builds and runs no code of the change. Where the scanner finds something,
+  # only the tool of the base may say that the change does not add it. Two
+  # exceptions are stated at their steps: a base whose table holds no row
+  # for the scanner; and the last step, which runs once the change is
+  # judged, and holds a scanner that the change brings to the same canary.
   scan:
     runs-on: ubuntu-latest
     # The base's toolchain, to read its table of the tools; the scanner's
@@ -489,7 +493,8 @@ jobs:
       # scanner is the base of the change that brings the scanner, and of
       # the push that lands it: there the row is read from the change's own
       # table, with the base's toolchain, and the run says so beside itself
-      # and in its summary. After that push, this is never so.
+      # and in its summary. After that push, this is never so. The row that
+      # was taken is kept, for the last step to compare.
       - name: Take the scanner from the base's table
         env:
           EVENT: ${{ github.event_name }}
@@ -527,6 +532,7 @@ jobs:
             echo "::warning title=scan::$said"
             echo "$said" >> "$GITHUB_STEP_SUMMARY"
           fi
+          echo "$found" > "$RUNNER_TEMP/scan/row"
           IFS=$'\t' read -r address sha256 kind <<< "$found"
           archive="$RUNNER_TEMP/scan/scanner.$kind"
           curl --fail --silent --show-error --location --retry 3 --output "$archive" "$address"
@@ -674,6 +680,76 @@ jobs:
             fi
           elif [ "$ended" != 0 ]; then
             echo "::error title=scan::the scan ended $ended, which is neither clean nor a match: the scanner failed, so nothing was scanned"
+            exit 1
+          fi
+
+      # The change may move the scanner's row. Its commits are judged by now,
+      # by the base's scanner and the base's tool, and nothing here alters
+      # that: this step runs only when the steps above have passed, it is
+      # the job's last, and it can only add a failure. Where the change's
+      # table names another scanner than the one that was taken, that
+      # scanner is installed to a folder of its own, on no path, with the
+      # words of the first step, and is held to the canary that the base's
+      # scanner met, with the words of the canary's step. A scanner that
+      # misses the canary is red here, in the change that brings it: on
+      # `main` it would turn every later run red at its canary, the run of
+      # its own mend among them. It is the one program of the change's
+      # choosing that the job runs. A change whose table holds no row for
+      # the scanner is red too. Where the change's row is the one that was
+      # taken, in every run that does not touch the row and in the run that
+      # took the change's own, that scanner met the canary above, and
+      # nothing more is held. The change's table is read with the base's
+      # toolchain, from the base's worktree.
+      - name: Hold a scanner that the change brings to the same canary
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/scan/base"
+          row() {
+            cargo metadata --no-deps --format-version 1 --locked "$@" \
+              | jq -r '.packages[] | select(.name == "xtask") | .metadata.archives.gitleaks // empty
+                  | [.address, .sha256, .kind] | @tsv'
+          }
+          brought=$(row --manifest-path "$GITHUB_WORKSPACE/Cargo.toml")
+          if [ -z "$brought" ]; then
+            echo "::error title=scan::the change's table of archives holds no row for the scanner: once it is on main, no run could take a scanner"
+            exit 1
+          fi
+          if [ "$brought" = "$(cat "$RUNNER_TEMP/scan/row")" ]; then
+            echo "The change's row for the scanner is the one that was taken, and that scanner met the canary above."
+            exit 0
+          fi
+          IFS=$'\t' read -r address sha256 kind <<< "$brought"
+          mkdir -p "$RUNNER_TEMP/scan/brought/bin" "$RUNNER_TEMP/scan/brought/unpacked"
+          archive="$RUNNER_TEMP/scan/brought/scanner.$kind"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" "$address"
+          echo "$sha256  $archive" | sha256sum --check --strict --quiet
+          case "$kind" in
+            tar.gz) tar -xzf "$archive" -C "$RUNNER_TEMP/scan/brought/unpacked" ;;
+            zip) unzip -q "$archive" -d "$RUNNER_TEMP/scan/brought/unpacked" ;;
+            *)
+              echo "::error title=scan::the archive of the scanner that the change brings is of the kind $kind, and the workflow unpacks tar.gz and zip"
+              exit 1
+              ;;
+          esac
+          program=$(find "$RUNNER_TEMP/scan/brought/unpacked" -type f -name gitleaks | head -n 1)
+          test -n "$program"
+          install -m 0755 "$program" "$RUNNER_TEMP/scan/brought/bin/gitleaks"
+          cd "$RUNNER_TEMP/scan/none"
+          ended=0
+          "$RUNNER_TEMP/scan/brought/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+            --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+            --no-banner --no-color --redact --exit-code 7 \
+            --report-format json --report-path "$RUNNER_TEMP/scan/brought/canary.json" \
+            < "$RUNNER_TEMP/scan/canary.stream" 2> "$RUNNER_TEMP/scan/brought/canary.said" || ended=$?
+          cat "$RUNNER_TEMP/scan/brought/canary.said"
+          size=$(wc -c < "$RUNNER_TEMP/scan/canary.stream")
+          if ! grep -q "scanned ~$((size)) bytes " "$RUNNER_TEMP/scan/brought/canary.said"; then
+            echo "::error title=scan::the scanner that the change brings did not say that it read the $((size)) bytes of the canary's stream: on main, every run would be red at its canary"
+            exit 1
+          fi
+          rules=$(jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/brought/canary.json" || true)
+          if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key private-key-opening-line" ]; then
+            echo "::error title=scan::the scanner that the change brings ended $ended on the canary and reported '$rules'; finding it is 7 with three rules, github-pat, private-key and private-key-opening-line: on main, every run would be red at its canary"
             exit 1
           fi
 

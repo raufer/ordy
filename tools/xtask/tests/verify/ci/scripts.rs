@@ -169,6 +169,7 @@ if [ -z "$found" ]; then
   echo "::warning title=scan::$said"
   echo "$said" >> "$GITHUB_STEP_SUMMARY"
 fi
+echo "$found" > "$RUNNER_TEMP/scan/row"
 IFS=$'\t' read -r address sha256 kind <<< "$found"
 archive="$RUNNER_TEMP/scan/scanner.$kind"
 curl --fail --silent --show-error --location --retry 3 --output "$archive" "$address"
@@ -266,6 +267,59 @@ if [ "$ended" = 7 ]; then
   fi
 elif [ "$ended" != 0 ]; then
   echo "::error title=scan::the scan ended $ended, which is neither clean nor a match: the scanner failed, so nothing was scanned"
+  exit 1
+fi
+"#;
+
+/// The script of the step "Hold a scanner that the change brings to the same canary".
+pub(super) const HOLD_A_SCANNER_THAT_THE_CHANGE_BRINGS_TO_THE_SAME_CANARY: &str = r#"set -euo pipefail
+cd "$RUNNER_TEMP/scan/base"
+row() {
+  cargo metadata --no-deps --format-version 1 --locked "$@" \
+    | jq -r '.packages[] | select(.name == "xtask") | .metadata.archives.gitleaks // empty
+        | [.address, .sha256, .kind] | @tsv'
+}
+brought=$(row --manifest-path "$GITHUB_WORKSPACE/Cargo.toml")
+if [ -z "$brought" ]; then
+  echo "::error title=scan::the change's table of archives holds no row for the scanner: once it is on main, no run could take a scanner"
+  exit 1
+fi
+if [ "$brought" = "$(cat "$RUNNER_TEMP/scan/row")" ]; then
+  echo "The change's row for the scanner is the one that was taken, and that scanner met the canary above."
+  exit 0
+fi
+IFS=$'\t' read -r address sha256 kind <<< "$brought"
+mkdir -p "$RUNNER_TEMP/scan/brought/bin" "$RUNNER_TEMP/scan/brought/unpacked"
+archive="$RUNNER_TEMP/scan/brought/scanner.$kind"
+curl --fail --silent --show-error --location --retry 3 --output "$archive" "$address"
+echo "$sha256  $archive" | sha256sum --check --strict --quiet
+case "$kind" in
+  tar.gz) tar -xzf "$archive" -C "$RUNNER_TEMP/scan/brought/unpacked" ;;
+  zip) unzip -q "$archive" -d "$RUNNER_TEMP/scan/brought/unpacked" ;;
+  *)
+    echo "::error title=scan::the archive of the scanner that the change brings is of the kind $kind, and the workflow unpacks tar.gz and zip"
+    exit 1
+    ;;
+esac
+program=$(find "$RUNNER_TEMP/scan/brought/unpacked" -type f -name gitleaks | head -n 1)
+test -n "$program"
+install -m 0755 "$program" "$RUNNER_TEMP/scan/brought/bin/gitleaks"
+cd "$RUNNER_TEMP/scan/none"
+ended=0
+"$RUNNER_TEMP/scan/brought/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+  --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+  --no-banner --no-color --redact --exit-code 7 \
+  --report-format json --report-path "$RUNNER_TEMP/scan/brought/canary.json" \
+  < "$RUNNER_TEMP/scan/canary.stream" 2> "$RUNNER_TEMP/scan/brought/canary.said" || ended=$?
+cat "$RUNNER_TEMP/scan/brought/canary.said"
+size=$(wc -c < "$RUNNER_TEMP/scan/canary.stream")
+if ! grep -q "scanned ~$((size)) bytes " "$RUNNER_TEMP/scan/brought/canary.said"; then
+  echo "::error title=scan::the scanner that the change brings did not say that it read the $((size)) bytes of the canary's stream: on main, every run would be red at its canary"
+  exit 1
+fi
+rules=$(jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/brought/canary.json" || true)
+if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key private-key-opening-line" ]; then
+  echo "::error title=scan::the scanner that the change brings ended $ended on the canary and reported '$rules'; finding it is 7 with three rules, github-pat, private-key and private-key-opening-line: on main, every run would be red at its canary"
   exit 1
 fi
 "#;

@@ -3,8 +3,10 @@
 //! scripts hold them: where the scanner comes from, what it is given as its
 //! configuration, the one form in which the canary and the change reach it,
 //! with each changed file whole, what the canary is, and who may say that a
-//! match is no finding. The scripts are held whole by `../workflow.rs`;
-//! these tests say what those lines are for.
+//! match is no finding. The job's last step, which holds a scanner that the
+//! change brings to the same canary, is in `scan_brought.rs`. The scripts
+//! are held whole by `../workflow.rs`; these tests say what those lines are
+//! for.
 
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
@@ -12,10 +14,11 @@ use xtask::ci::scanned::STREAM;
 
 use crate::ci::table::STEPS;
 
-/// The three steps of the job that hold a script, by name.
-const TAKE: &str = "Take the scanner from the base's table";
-const CANARY: &str = "Hold the scanner to its canary";
-const SCAN: &str = "Scan the commits that the run judges";
+/// The four steps of the job that hold a script, by name.
+pub(super) const TAKE: &str = "Take the scanner from the base's table";
+pub(super) const CANARY: &str = "Hold the scanner to its canary";
+pub(super) const SCAN: &str = "Scan the commits that the run judges";
+pub(super) const LAST: &str = "Hold a scanner that the change brings to the same canary";
 
 /// What a script writes the scanner's configuration with.
 const WRITES: &str = r#"> "$RUNNER_TEMP/scan/rules.toml""#;
@@ -40,7 +43,7 @@ const WHOLE: &str = "--unified=2147483647";
 
 /// The script of the step `name` of the job `scan`, as the table of the
 /// workflow's steps holds it; empty where the job holds no such step.
-fn script(name: &str) -> &'static str {
+pub(super) fn script(name: &str) -> &'static str {
     STEPS
         .iter()
         .find(|step| step.job == "scan" && step.name == name)
@@ -51,7 +54,7 @@ fn script(name: &str) -> &'static str {
 /// The lines of a script from the first that opens with `first` to the
 /// first after it that ends the scanner's command, each without the white
 /// space and the `\` that join them.
-fn lines<'s>(script: &'s str, first: &str) -> Vec<&'s str> {
+pub(super) fn lines<'s>(script: &'s str, first: &str) -> Vec<&'s str> {
     let mut taken = Vec::new();
     for line in script
         .lines()
@@ -74,9 +77,10 @@ fn lines<'s>(script: &'s str, first: &str) -> Vec<&'s str> {
 /// scanner.
 ///
 /// Expected behavior:
-/// - the job holds four steps: the checkout, the step that takes the
-///   scanner, the canary's and the scan's. It installs no toolchain in the
-///   change's checkout, and runs no loop over a table's rows;
+/// - the job holds five steps: the checkout, the step that takes the
+///   scanner, the canary's, the scan's, and the last, which holds a scanner
+///   that the change brings. It installs no toolchain in the change's
+///   checkout, and runs no loop over a table's rows;
 /// - no script of the job adds a folder to the path, and the two that
 ///   start the scanner name the program once, by its whole path, in the
 ///   folder that holds that one program, where the first step puts it: no
@@ -84,8 +88,9 @@ fn lines<'s>(script: &'s str, first: &str) -> Vec<&'s str> {
 /// - the first step checks the commit to start from, adds its worktree,
 ///   moves into it, installs its toolchain there, and only then asks cargo
 ///   for a table: each of the lines below stands once in the script, in
-///   that order, down to the archive held to the row's SHA-256 before it is
-///   unpacked and the program installed;
+///   that order, down to the row kept for the last step, and the archive
+///   held to the row's SHA-256 before it is unpacked and the program
+///   installed;
 /// - the script moves once, into the base's worktree, asks cargo in one
 ///   place, and reads one row of a table, the scanner's.
 #[test]
@@ -96,6 +101,7 @@ fn the_scanner_is_the_base_s_and_nothing_else_of_a_table_is_installed() {
         .map(|step| step.name)
         .collect();
     let (take, canary, scan) = (script(TAKE), script(CANARY), script(SCAN));
+    let last = script(LAST);
     let order = [
         r#"if ! git rev-parse --verify --quiet --end-of-options "$from^{commit}" > /dev/null; then"#,
         r#"git worktree add --quiet --detach "$RUNNER_TEMP/scan/base" "$from""#,
@@ -103,6 +109,7 @@ fn the_scanner_is_the_base_s_and_nothing_else_of_a_table_is_installed() {
         "rustup toolchain install",
         r#"cargo metadata --no-deps --format-version 1 --locked "$@" \"#,
         "found=$(row)",
+        r#"echo "$found" > "$RUNNER_TEMP/scan/row""#,
         r#"echo "$sha256  $archive" | sha256sum --check --strict --quiet"#,
         r#"tar.gz) tar -xzf "$archive" -C "$RUNNER_TEMP/scan/unpacked" ;;"#,
         r#"install -m 0755 "$program" "$RUNNER_TEMP/scan/bin/gitleaks""#,
@@ -116,9 +123,10 @@ fn the_scanner_is_the_base_s_and_nothing_else_of_a_table_is_installed() {
             TAKE,
             CANARY,
             SCAN,
+            LAST,
         ]
     );
-    for script in [take, canary, scan] {
+    for script in [take, canary, scan, last] {
         assert_eq!(script.matches("GITHUB_PATH").count(), 0);
     }
     for script in [canary, scan] {
@@ -148,7 +156,8 @@ fn the_scanner_is_the_base_s_and_nothing_else_of_a_table_is_installed() {
 /// The change's own row is read for one reason, and the run says so.
 ///
 /// Scenario: the lines of the step that takes the scanner between the
-/// reading of the base's table and the reading of the row that was found.
+/// reading of the base's table and the line that keeps the row that was
+/// found.
 ///
 /// Expected behavior:
 /// - they are exactly the lines below: only where the base's table gave no
@@ -158,16 +167,15 @@ fn the_scanner_is_the_base_s_and_nothing_else_of_a_table_is_installed() {
 ///   change's own row names, and that this is so only until the change that
 ///   brings the scanner is on `main`; and where neither table holds a row,
 ///   the step is red, and says that and no warning;
-/// - the change's checkout is named once in the job's scripts, in that
-///   branch.
+/// - the change's checkout is named once in the first three scripts, in
+///   that branch, and once in the last step, which reads the change's row
+///   to compare it with the row that was taken.
 #[test]
 fn the_change_s_own_row_is_read_only_where_the_base_holds_none_and_the_run_says_so() {
     let (take, canary, scan) = (script(TAKE), script(CANARY), script(SCAN));
     let between = take
         .split_once("found=$(row)\n")
-        .and_then(|(_, after)| {
-            after.split_once("IFS=$'\\t' read -r address sha256 kind <<< \"$found\"\n")
-        })
+        .and_then(|(_, after)| after.split_once("echo \"$found\" > \"$RUNNER_TEMP/scan/row\"\n"))
         .map_or("", |(between, _)| between);
     let named = |script: &str| script.matches("GITHUB_WORKSPACE").count();
 
@@ -186,6 +194,7 @@ fi
 "#
     );
     assert_eq!((named(take), named(canary), named(scan)), (1, 0, 0));
+    assert_eq!(named(script(LAST)), 1);
 }
 
 /// The scanner's configuration is its own rules and one rule more, the
@@ -225,7 +234,7 @@ fn the_scanner_s_configuration_is_its_own_rules_and_the_rule_of_a_key_s_opening_
     let top = document.get_ref();
 
     assert_eq!(written, CONFIGURATION);
-    for (name, times) in [(TAKE, 0), (CANARY, 1), (SCAN, 0)] {
+    for (name, times) in [(TAKE, 0), (CANARY, 1), (SCAN, 0), (LAST, 0)] {
         assert_eq!(script(name).matches(WRITES).count(), times, "{name}");
     }
     assert_eq!(keys(top), ["extend", "rules"]);

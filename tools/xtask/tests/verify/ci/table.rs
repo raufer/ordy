@@ -9,7 +9,8 @@
 use super::scripts::{
     ASK_THE_PLANNER_OF_THE_BASE, CHECK_THE_TOOL_AGAINST_THE_HASH_THAT_PLAN_TOOK,
     CLEAR_WHAT_THE_STAGES_WROTE, DOWNLOAD_WHAT_THE_LOCKFILE_NAMES,
-    HOLD_EVERY_TEST_THAT_THE_BASE_RUNS, HOLD_EVERY_TOOL_TO_ITS_PIN, HOLD_THE_SCANNER_TO_ITS_CANARY,
+    HOLD_A_SCANNER_THAT_THE_CHANGE_BRINGS_TO_THE_SAME_CANARY, HOLD_EVERY_TEST_THAT_THE_BASE_RUNS,
+    HOLD_EVERY_TOOL_TO_ITS_PIN, HOLD_THE_SCANNER_TO_ITS_CANARY,
     INSTALL_EACH_PINNED_TOOL_FROM_ITS_RELEASE_S_ARCHIVE, INSTALL_THE_PINNED_RUST_TOOLCHAIN,
     JUDGE_EVERY_STAGE_A_CHANGE_AGAINST_ITS_BASE, JUDGE_THE_RUN,
     KEEP_THE_TOOLS_OUTSIDE_THE_CHECKOUT, LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_AT_THE_BASE,
@@ -33,7 +34,7 @@ pub(super) struct Step {
 }
 
 /// Every step of the workflow, job by job, in the workflow's order.
-pub(super) const STEPS: [Step; 38] = [
+pub(super) const STEPS: [Step; 39] = [
     Step {
         job: "plan",
         name: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -335,6 +336,12 @@ pub(super) const STEPS: [Step; 38] = [
         name: "Scan the commits that the run judges",
         keys: &[("env.CHANGE", "${{ github.sha }}")],
         run: Some(SCAN_THE_COMMITS_THAT_THE_RUN_JUDGES),
+    },
+    Step {
+        job: "scan",
+        name: "Hold a scanner that the change brings to the same canary",
+        keys: &[],
+        run: Some(HOLD_A_SCANNER_THAT_THE_CHANGE_BRINGS_TO_THE_SAME_CANARY),
     },
     Step {
         job: "ci-ok",

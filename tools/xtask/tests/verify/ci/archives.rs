@@ -46,11 +46,12 @@ fn every_pinned_tool_that_ci_installs_has_its_row_at_its_pin() {
 /// Expected behavior:
 /// - of the tools that `doctor` holds to a pin, the workflow's text names
 ///   two: `maturin` and `gitleaks`;
-/// - four steps name one, and no other step names any: the step of
+/// - five steps name one, and no other step names any: the step of
 ///   `verify` that clears what the stages wrote names `maturin`, the folder
-///   that it keeps, and the three steps of `scan` name `gitleaks`: the one
-///   that takes the scanner alone, from the row of the base's table, and
-///   the two that start it;
+///   that it keeps, and the four steps of `scan` name `gitleaks`: the one
+///   that takes the scanner alone, from the row of the base's table, the
+///   two that start it, and the last, which takes and starts a scanner that
+///   the change brings;
 /// - so the loop that installs the tools names none, in either of the two
 ///   jobs that run it, `verify` and `listed`: there a tool that CI installs
 ///   is a row of the table, and no edit of the workflow.
@@ -93,6 +94,11 @@ fn only_the_scan_s_steps_and_the_step_that_keeps_the_wheel_s_build_name_a_pinned
             (
                 "scan",
                 "Scan the commits that the run judges",
+                vec!["gitleaks"]
+            ),
+            (
+                "scan",
+                "Hold a scanner that the change brings to the same canary",
                 vec!["gitleaks"]
             ),
         ]

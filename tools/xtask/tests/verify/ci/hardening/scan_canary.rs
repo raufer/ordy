@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The canary of the job `scan`, as the table of the workflow's steps holds
-//! its script: the configuration that the step writes for the scanner, and
-//! the four things that the canary is, with what each of the two scans must
-//! find of them.
+//! its script: the configuration that the step writes for the scanner, the
+//! four things that the canary is, with what each of the two scans must
+//! find of them, and the proof on every run that the canary covers a cut.
 
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
@@ -127,7 +127,8 @@ fn the_canary_is_a_token_in_a_binary_file_two_keys_and_a_run_of_tokens_across_a_
         .map_or("", |(made, _)| made);
     let judged = canary
         .split_once("found=$(")
-        .map_or("", |(_, judged)| judged);
+        .and_then(|(_, after)| after.split_once("tokens=$("))
+        .map_or("", |(judged, _)| judged);
 
     assert_eq!(
         made,
@@ -168,4 +169,49 @@ fi
         assert_eq!(canary.matches(&whole).count(), 0, "{mark}");
     }
     assert_eq!(canary.matches(&["ghp", "x7Kq"].join("_")).count(), 0);
+}
+
+/// The canary proves on every run that it covers a cut: the plain scan must
+/// find the token fewer times than the scan with the empty lines does.
+///
+/// Scenario: the lines of the canary's script, and of the script of the
+/// job's last step, from the two counts of the token to the script's end.
+///
+/// Expected behavior:
+/// - in the canary's script they are exactly the first text below: the
+///   count of the token in the report of each scan; the step red unless the
+///   plain scan's count is the lesser, with a sentence that says that the
+///   canary's run of token lines no longer lies across the end of one of
+///   the scanner's pieces, and both counts; and else one line that prints
+///   both counts;
+/// - in the last step's script they are exactly the second: the same, over
+///   the two reports of the scanner that the change brings, and the
+///   sentence says that the canary covers none of that scanner's cuts and
+///   that the change moves the canary's run.
+#[test]
+fn the_canary_is_red_unless_the_plain_scan_finds_the_token_fewer_times_than_the_other() {
+    let from = |script: &'static str| script.split_once("tokens=$(").map_or("", |(_, rest)| rest);
+
+    assert_eq!(
+        from(script(CANARY)),
+        r#"jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/canary.json" || true)
+tokens_plain=$(jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/canary.plain.json" || true)
+if ! [ "$tokens_plain" -lt "$tokens" ]; then
+  echo "::error title=scan::the canary's run of token lines no longer lies across the end of one of the scanner's pieces: handed the stream with the empty lines the scanner found the token $tokens times, and handed it plain $tokens_plain times, where it must find it fewer times. A canary that the plain scan finds whole does not tell a stream handed with the empty lines from one handed plain. Move the run, by the number of rows above it, until the plain scan loses a token of it"
+  exit 1
+fi
+echo "The canary's run of token lines lies across the end of one of the scanner's pieces: handed the stream with the empty lines the scanner found the token $tokens times, and handed it plain $tokens_plain times."
+"#
+    );
+    assert_eq!(
+        from(script(LAST)),
+        r#"jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/brought/canary.json" || true)
+tokens_plain=$(jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/brought/canary.plain.json" || true)
+if ! [ "$tokens_plain" -lt "$tokens" ]; then
+  echo "::error title=scan::the canary's run of token lines does not lie across the end of one of the pieces of the scanner that the change brings: handed the stream with the empty lines that scanner found the token $tokens times, and handed it plain $tokens_plain times, where it must find it fewer times. The canary covers none of that scanner's cuts, so on main it would not tell a stream handed with the empty lines from one handed plain. Move the canary's run in this same change, by the number of rows above it, until that scanner's plain scan loses a token of it"
+  exit 1
+fi
+echo "The canary's run of token lines lies across the end of one of the pieces of the scanner that the change brings: handed the stream with the empty lines it found the token $tokens times, and handed it plain $tokens_plain times."
+"#
+    );
 }

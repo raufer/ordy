@@ -262,9 +262,9 @@ fn of_the_canary_s_run_of_token_lines_the_plain_stream_loses_one_and_the_handed_
 ///
 /// Scenario: the same recorded run. At the stream's end the canary's commit
 /// puts a body of 90 lines under an opening line that the earlier commit
-/// holds: lines 2,063 to 2,155 of the stream. With the empty lines, the
-/// scanner's pieces after its first are some 4,000 bytes, and the key
-/// holds more than 7,000. The tool is asked three times: with the report
+/// holds: lines 2,063 to 2,155 of the stream. With the empty lines, most
+/// of the scanner's pieces after its first are some 4,000 bytes, and the
+/// key holds more than 7,000. The tool is asked three times: with the report
 /// of the scan with the empty lines alone, with the plain scan's alone,
 /// and with both.
 ///
@@ -326,6 +326,51 @@ fn a_match_of_either_scan_is_a_match_and_the_plain_scan_finds_the_long_key_whole
     assert!(!second.out.contains(&cut));
     assert_eq!((both.exit, both.out.len()), (Exit::Findings, 203));
     assert!(both.out.contains(&long) && both.out.contains(&cut));
+}
+
+/// A canary whose run of token lines has drifted off the cut is found whole
+/// by the plain scan: the condition that the canary's step holds is not
+/// met.
+///
+/// Scenario: a recorded run of the canary's stream, made by the canary's
+/// script with a commit message 400 bytes longer, on a day of two digits.
+/// The run of token lines then opens at byte 121,009 of the stream, so that
+/// the plain scan's first piece, of 125,000 bytes, ends one byte into a
+/// line of the run, after its mark: that line's token opens the next
+/// piece, whole. Beside it, the recorded run of the canary as it is.
+///
+/// Expected behavior:
+/// - the drifted run opens at that byte, as line 1,851 of its stream, and
+///   byte 125,000 stands one byte into its 96th line;
+/// - of the drifted stream, the scanner reported the token 201 times with
+///   the empty lines and 201 times plain: no fewer, which the canary's step
+///   asks of every run (`scan_canary.rs`);
+/// - of the canary as it is, 201 times and 200 times: fewer.
+#[test]
+fn a_canary_whose_run_has_drifted_off_the_cut_is_found_whole_by_the_plain_scan() {
+    let tokens = |matches: Option<Vec<(String, u64, u64)>>| -> usize {
+        matches
+            .unwrap_or_default()
+            .iter()
+            .filter(|(rule, _, _)| rule == "github-pat")
+            .count()
+    };
+    let counts = |text: &str| (tokens(matches(case(text).1)), tokens(plain(text)));
+    let drifted = include_str!("../../cases/scanned/canary-drifted.txt");
+    let (stream, _) = case(drifted);
+    let opens = stream.find("+<the made-up token>").unwrap_or_default();
+    let before = stream.get(..opens).unwrap_or_default();
+
+    assert_eq!((opens, before.matches('\n').count() + 1), (121_009, 1_851));
+    assert_eq!(
+        ((125_000 - opens) / 42 + 1, (125_000 - opens) % 42),
+        (96, 1)
+    );
+    assert_eq!(counts(drifted), (201, 201));
+    assert_eq!(
+        counts(include_str!("../../cases/scanned/canary.txt")),
+        (201, 200)
+    );
 }
 
 /// A report of the plain scan that holds no match is a failed tool, as the

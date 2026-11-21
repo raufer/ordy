@@ -15,19 +15,24 @@
 //! findings to pass over. What it reports is a rule and the lines that it
 //! matched, and nothing a person can look up.
 //!
-//! The scanner at its pin judges what it reads in pieces. It reads 100,000
-//! bytes, and after that what its buffer of 4,096 bytes still holds, and
-//! each time runs on, for at most 25,000 bytes, to the next run of white
+//! The scanner at its pin judges what it reads in pieces. For each it asks
+//! for 100,000 bytes, and gets them where its buffer of 4,096 bytes is
+//! empty, and else only what that buffer still holds; then it runs on
+//! through the buffer, for at most 25,000 bytes, to the next run of white
 //! space that holds two line ends. What git prints of an added file holds
 //! no such run, so a piece ends inside a line, and a match of one line
 //! that lies across that end is not found. So the job hands the scanner
 //! the stream twice, each time as a file, and a match of either scan is a
 //! match ([`report`]). Once with an empty line after each of its lines: a
 //! piece then ends at the end of the line that it stopped in, and inside no
-//! line of 25,000 bytes or fewer; but the pieces after the first are some
-//! 4,000 bytes, too short for many a match of several lines. And once
-//! plain, where a piece ends at an empty line of a file or after 25,000
-//! bytes: a match of several lines is whole there far more often. The
+//! line of 25,000 bytes or fewer. But the buffer is then seldom empty where
+//! a piece ends, so most pieces after the first are some 4,000 bytes, too
+//! short for many a match of several lines, until one ends where the buffer
+//! does and a piece of 100,000 bytes starts again. And once plain, where a
+//! piece ends at an empty line of a file or after 25,000 bytes: a match of
+//! several lines is whole there far more often. The job's canary proves on
+//! every run that it lies across the end of a piece: the plain scan must
+//! find its token fewer times than the other scan does. The
 //! configuration is the scanner's own rules and one rule more,
 //! `private-key-opening-line`: the line that opens a private key in the PEM
 //! form is a match by itself, since the scanner's own rule for a key needs

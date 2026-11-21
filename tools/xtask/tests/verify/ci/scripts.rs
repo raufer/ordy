@@ -251,6 +251,13 @@ if [ "$ended_plain" != 7 ] || [ "$keys" != 2 ]; then
   echo "::error title=scan::handed the canary's stream plain, the scanner ended $ended_plain and reported its rule private-key $keys times; finding it is 7 with that rule twice, for the key whose opening line stands ten lines above its body and for the key of 92 lines at the stream's end, which the stream with the empty lines reaches the scanner in pieces too short to hold: a clean scan would say nothing"
   exit 1
 fi
+tokens=$(jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/canary.json" || true)
+tokens_plain=$(jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/canary.plain.json" || true)
+if ! [ "$tokens_plain" -lt "$tokens" ]; then
+  echo "::error title=scan::the canary's run of token lines no longer lies across the end of one of the scanner's pieces: handed the stream with the empty lines the scanner found the token $tokens times, and handed it plain $tokens_plain times, where it must find it fewer times. A canary that the plain scan finds whole does not tell a stream handed with the empty lines from one handed plain. Move the run, by the number of rows above it, until the plain scan loses a token of it"
+  exit 1
+fi
+echo "The canary's run of token lines lies across the end of one of the scanner's pieces: handed the stream with the empty lines the scanner found the token $tokens times, and handed it plain $tokens_plain times."
 "#;
 
 /// The script of the step "Scan the commits that the run judges".
@@ -369,6 +376,13 @@ if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-openin
   echo "::error title=scan::the scanner that the change brings ended $ended on the canary's stream with the empty lines and reported '$found', and ended $ended_plain on that stream plain and reported its rule private-key $keys times; finding the canary is 7 with three rules, github-pat, private-key and private-key-opening-line, and the token 201 times, and 7 with the rule private-key twice: on main, every run would be red at its canary"
   exit 1
 fi
+tokens=$(jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/brought/canary.json" || true)
+tokens_plain=$(jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/brought/canary.plain.json" || true)
+if ! [ "$tokens_plain" -lt "$tokens" ]; then
+  echo "::error title=scan::the canary's run of token lines does not lie across the end of one of the pieces of the scanner that the change brings: handed the stream with the empty lines that scanner found the token $tokens times, and handed it plain $tokens_plain times, where it must find it fewer times. The canary covers none of that scanner's cuts, so on main it would not tell a stream handed with the empty lines from one handed plain. Move the canary's run in this same change, by the number of rows above it, until that scanner's plain scan loses a token of it"
+  exit 1
+fi
+echo "The canary's run of token lines lies across the end of one of the pieces of the scanner that the change brings: handed the stream with the empty lines it found the token $tokens times, and handed it plain $tokens_plain times."
 "#;
 
 /// The script of the step "The plan answered".

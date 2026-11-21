@@ -39,11 +39,11 @@
 # of `tools/xtask/Cargo.toml`), and the archive is held to the row's SHA-256.
 # No step installs a tool by its name but the two of `scan` that take a
 # scanner alone, the base's and, in a last step, one that the change brings:
-# a tool that CI must install is a row of that table. The build's cache is keyed by the runner's system, the
-# toolchain file and the lock file; a push to `main` alone saves it, and
-# every other run only restores it. Every script and every step's
-# environment is held whole by a table of the tool's tests: a line changed
-# here is a line changed there.
+# a tool that CI must install is a row of that table. The build's cache is
+# keyed by the runner's system, the toolchain file and the lock file; a push
+# to `main` alone saves it, and every other run only restores it. Every
+# script and every step's environment is held whole by a table of the tool's
+# tests: a line changed here is a line changed there.
 
 name: ci
 
@@ -556,21 +556,25 @@ jobs:
       # its path: nothing of the tree is its configuration, it knows no path
       # to pass over, and it finds no list of findings to pass over. Its
       # comments that allow a finding are not honoured. The scanner judges
-      # what it reads in pieces. It reads 100,000 bytes, and after that what
-      # its buffer of 4,096 bytes still holds, and each time runs on, for at
-      # most 25,000 bytes, to the next run of white space that holds two
-      # line ends. What git prints of an added file holds no such run, so a
-      # piece ends inside a line, and a match of one line across that end is
-      # not found. So the stream is handed to the scanner twice, and a match
-      # of either scan is a match. Once with an empty line after each of its
-      # lines: a piece then ends at a line's end, and inside no line of
-      # 25,000 bytes or fewer, but the pieces after the first are some 4,000
-      # bytes, too short for many a match of several lines. And once plain,
-      # where a piece ends at an empty line of a file, or after 25,000
-      # bytes: there a match of several lines is whole far more often, and a
-      # match of one line may be cut. The step holds that what is handed the
-      # first time is the stream and one line end more for each of its
-      # lines, and that the scanner says each time that it read every byte.
+      # what it reads in pieces. For each it asks for 100,000 bytes, and
+      # gets them where its buffer of 4,096 bytes is empty, and else only
+      # what that buffer still holds; then it runs on through the buffer,
+      # for at most 25,000 bytes, to the next run of white space that holds
+      # two line ends. What git prints of an added file holds no such run,
+      # so a piece ends inside a line, and a match of one line across that
+      # end is not found. So the stream is handed to the scanner twice, and
+      # a match of either scan is a match. Once with an empty line after
+      # each of its lines: a piece then ends at a line's end, and inside no
+      # line of 25,000 bytes or fewer. But the buffer is then seldom empty
+      # where a piece ends, so most pieces after the first are some 4,000
+      # bytes, too short for many a match of several lines, until one ends
+      # where the buffer does and a piece of 100,000 bytes starts again. And
+      # once plain, where a piece ends at an empty line of a file, or after
+      # 25,000 bytes: there a match of several lines is whole far more
+      # often, and a match of one line may be cut. The step holds that what
+      # is handed the first time is the stream and one line end more for
+      # each of its lines, and that the scanner says each time that it read
+      # every byte.
       # The configuration is the scanner's own rules and one rule more: the
       # line that opens a private key in the PEM form is a match by itself,
       # since the scanner's own rule for a key needs the opening line, the
@@ -600,7 +604,13 @@ jobs:
       # empty lines with three rules, the scanner's own for the token and
       # for the key and the step's for a key's opening line, and the token
       # 201 times; the plain one with the scanner's rule of a key twice.
-      # Anything else is red.
+      # And the canary proves on every run that it covers a cut: the plain
+      # scan must find the token fewer times than the scan with the empty
+      # lines does. Where it finds it as often, the run of token lines no
+      # longer lies across the end of a piece, and a canary that the plain
+      # scan finds whole would pass a step that handed the stream plain
+      # twice: the step is red and says the two counts. Where it holds, the
+      # step prints them. Anything else is red.
       - name: Hold the scanner to its canary
         run: |
           set -euo pipefail
@@ -666,6 +676,13 @@ jobs:
             echo "::error title=scan::handed the canary's stream plain, the scanner ended $ended_plain and reported its rule private-key $keys times; finding it is 7 with that rule twice, for the key whose opening line stands ten lines above its body and for the key of 92 lines at the stream's end, which the stream with the empty lines reaches the scanner in pieces too short to hold: a clean scan would say nothing"
             exit 1
           fi
+          tokens=$(jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/canary.json" || true)
+          tokens_plain=$(jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/canary.plain.json" || true)
+          if ! [ "$tokens_plain" -lt "$tokens" ]; then
+            echo "::error title=scan::the canary's run of token lines no longer lies across the end of one of the scanner's pieces: handed the stream with the empty lines the scanner found the token $tokens times, and handed it plain $tokens_plain times, where it must find it fewer times. A canary that the plain scan finds whole does not tell a stream handed with the empty lines from one handed plain. Move the run, by the number of rows above it, until the plain scan loses a token of it"
+            exit 1
+          fi
+          echo "The canary's run of token lines lies across the end of one of the scanner's pieces: handed the stream with the empty lines the scanner found the token $tokens times, and handed it plain $tokens_plain times."
 
       # On a pull request, the commits between the base and the change; on
       # `main`, the commits that the push brought. The stream is what git
@@ -769,11 +786,14 @@ jobs:
       # scanner met, handed both ways as it was handed to that one, with the
       # words of the canary's step. A scanner that misses the canary is red
       # here, in the change that brings it: on `main` it would turn every
-      # later run red at its canary, the run of its own mend among them. It
-      # is the one program of the change's choosing that the job runs. A
-      # change whose table holds no row for the scanner is red too. Where
-      # the change's row is the one that was taken, in every run that does
-      # not touch the row and in the run that took the change's own, that
+      # later run red at its canary, the run of its own mend among them. So
+      # is a scanner whose plain scan finds the canary's run of token lines
+      # whole: it cuts what it reads elsewhere, the canary covers none of
+      # its cuts, and the change that brings it moves the run. It is the
+      # one program of the change's choosing that the job runs. A change
+      # whose table holds no row for the scanner is red too. Where the
+      # change's row is the one that was taken, in every run that does not
+      # touch the row and in the run that took the change's own, that
       # scanner met the canary above, and nothing more is held. The change's
       # table is read with the base's toolchain, from the base's worktree.
       - name: Hold a scanner that the change brings to the same canary
@@ -834,6 +854,13 @@ jobs:
             echo "::error title=scan::the scanner that the change brings ended $ended on the canary's stream with the empty lines and reported '$found', and ended $ended_plain on that stream plain and reported its rule private-key $keys times; finding the canary is 7 with three rules, github-pat, private-key and private-key-opening-line, and the token 201 times, and 7 with the rule private-key twice: on main, every run would be red at its canary"
             exit 1
           fi
+          tokens=$(jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/brought/canary.json" || true)
+          tokens_plain=$(jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/brought/canary.plain.json" || true)
+          if ! [ "$tokens_plain" -lt "$tokens" ]; then
+            echo "::error title=scan::the canary's run of token lines does not lie across the end of one of the pieces of the scanner that the change brings: handed the stream with the empty lines that scanner found the token $tokens times, and handed it plain $tokens_plain times, where it must find it fewer times. The canary covers none of that scanner's cuts, so on main it would not tell a stream handed with the empty lines from one handed plain. Move the canary's run in this same change, by the number of rows above it, until that scanner's plain scan loses a token of it"
+            exit 1
+          fi
+          echo "The canary's run of token lines lies across the end of one of the pieces of the scanner that the change brings: handed the stream with the empty lines it found the token $tokens times, and handed it plain $tokens_plain times."
 
   # The one job that a required status asks for. It runs whatever happened
   # before it, and answers from the run's own list of jobs.

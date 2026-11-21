@@ -63,6 +63,13 @@ if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-openin
   echo "::error title=scan::the scanner that the change brings ended $ended on the canary's stream with the empty lines and reported '$found', and ended $ended_plain on that stream plain and reported its rule private-key $keys times; finding the canary is 7 with three rules, github-pat, private-key and private-key-opening-line, and the token 201 times, and 7 with the rule private-key twice: on main, every run would be red at its canary"
   exit 1
 fi
+tokens=$(jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/brought/canary.json" || true)
+tokens_plain=$(jq -r '[.[] | select(.RuleID == "github-pat")] | length' "$RUNNER_TEMP/scan/brought/canary.plain.json" || true)
+if ! [ "$tokens_plain" -lt "$tokens" ]; then
+  echo "::error title=scan::the canary's run of token lines does not lie across the end of one of the pieces of the scanner that the change brings: handed the stream with the empty lines that scanner found the token $tokens times, and handed it plain $tokens_plain times, where it must find it fewer times. The canary covers none of that scanner's cuts, so on main it would not tell a stream handed with the empty lines from one handed plain. Move the canary's run in this same change, by the number of rows above it, until that scanner's plain scan loses a token of it"
+  exit 1
+fi
+echo "The canary's run of token lines lies across the end of one of the pieces of the scanner that the change brings: handed the stream with the empty lines it found the token $tokens times, and handed it plain $tokens_plain times."
 "#;
 
 /// A scanner that the change brings is held to the same canary, in the
@@ -85,6 +92,8 @@ fi
 ///   byte that it was handed, ends 7 on the stream with the empty lines
 ///   and reports the three rules, with the token 201 times, and ends 7 on
 ///   the plain stream and reports the scanner's own rule of a key twice;
+///   and red unless that program's plain scan finds the token fewer times
+///   than its scan with the empty lines, which `scan_canary.rs` holds;
 /// - the function that reads a row is the first step's, line for line;
 /// - the function that starts the scanner that the change brings, and its
 ///   first scan, are the canary's, word for word, but for the program's

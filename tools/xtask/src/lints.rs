@@ -42,6 +42,9 @@ pub const PATH: &str = "src/lints.rs";
 /// The hub of the changelog's lints, from the repository's top.
 const CHANGELOG: &str = "tools/xtask/src/changelog/AGENTS.md";
 
+/// The hub of the lints on a release's data.
+const RELEASE: &str = "tools/xtask/src/changelog/release/AGENTS.md";
+
 /// The hub of the lints on the guides.
 const GUIDES: &str = "tools/xtask/src/stages/guides/AGENTS.md";
 
@@ -113,14 +116,26 @@ pub const TABLE: &[Lint] = &[
     own(
         changelog::form::LINT,
         CHANGELOG,
-        "A file of `changes/` has its form: its name, its licence line, its four keys and what each may hold.",
-        "Write the file in the form that `docs/versioning.md` gives.",
+        "A file of `changes/` has its form: its name, its licence line, its four keys and what each may hold; each change of the entry that a change adds is held as the file that it gathers.",
+        "Write the file in the form that `docs/versioning.md` gives, and leave the writing of an entry to `cargo xtask release`.",
     ),
     own(
         changelog::owed::LINT,
         CHANGELOG,
         "A change that alters or removes a surface's file, or alters, adds or removes a row of the table of surfaces, brings a file of `changes/` that names the surface.",
         "Add a file under `changes/` that names the surface, or undo the change to it.",
+    ),
+    own(
+        changelog::release::held::LINT,
+        RELEASE,
+        "Each entry under `releases/` has its form, a patch's entry holds no change that breaks, `CHANGELOG.md` is what the entries give, and the program's version is the newest entry's.",
+        "Run `cargo xtask gen` for the page, restore an entry as its release wrote it, and state the newest entry's version as the program's.",
+    ),
+    own(
+        changelog::release::history::LINT,
+        RELEASE,
+        "A change alters no entry of a release that its base holds and removes none, and adds one at most, above every other.",
+        "Restore each entry as the base holds it, and add none but the entry that `cargo xtask release` writes.",
     ),
     own(
         claims::ID,

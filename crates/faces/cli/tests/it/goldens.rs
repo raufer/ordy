@@ -13,6 +13,9 @@ use importa_cli::{Form, Stream, answer, tree};
 /// The specification's page on the output, whose two example lines are goldens.
 const PAGE: &str = include_str!("../../../../../docs/spec/output.md");
 
+/// The version of the program in the goldens: a stand-in, since the host gives the real one.
+const AT: &str = "1.2.3";
+
 /// One case: its name, the words of its line, the value of the variable, the exit that the page gives it, and whether it is a refusal.
 type Case = (&'static str, Vec<String>, Option<&'static str>, u8, bool);
 
@@ -28,6 +31,7 @@ fn cases() -> Vec<Case> {
         ("tree", words(&["describe"]), None, 0, false),
         ("leaf", words(&["describe", "describe"]), None, 0, false),
         ("help", words(&["describe", "--help"]), None, 0, false),
+        ("version", words(&["--version"]), None, 0, false),
         ("unknown-name", words(&["describe", "nope"]), None, 3, true),
         ("unknown-command", words(&["nope"]), None, 2, true),
         (
@@ -93,7 +97,7 @@ fn every_answer_is_its_golden_in_both_forms() {
             if form == Form::Human {
                 line.push("--human".to_owned());
             }
-            let answered = answer(&tree, &line, setting);
+            let answered = answer(&tree, &line, setting, AT);
             let stream = if form == Form::Human && refusal {
                 Stream::Error
             } else {

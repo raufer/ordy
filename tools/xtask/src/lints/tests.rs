@@ -19,6 +19,7 @@ fn ids() -> Vec<&'static str> {
 #[test]
 fn the_table_holds_the_id_of_each_lint_that_the_tool_reports_in_order() {
     let changelog = "tools/xtask/src/changelog/AGENTS.md";
+    let release = "tools/xtask/src/changelog/release/AGENTS.md";
     let guides = "tools/xtask/src/stages/guides/AGENTS.md";
     let skills = "tools/xtask/src/stages/guides/skills/AGENTS.md";
     let standing = "tools/xtask/src/stages/guides/standing/AGENTS.md";
@@ -35,6 +36,8 @@ fn the_table_holds_the_id_of_each_lint_that_the_tool_reports_in_order() {
         [
             ("CHANGE-001", changelog),
             ("CHANGE-002", changelog),
+            ("CHANGE-003", release),
+            ("CHANGE-004", release),
             ("GUIDE-001", guides),
             ("GUIDE-002", guides),
             ("GUIDE-003", guides),

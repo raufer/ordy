@@ -10,6 +10,7 @@ The row `faces`. A face depends on `formats` alone of the workspace, and never o
 - **A next action is a command that the program takes, made from the tree and never from the caller's text:** it begins `importa `, holds no placeholder and sets no variable, and run back it is answered with a result. Held by the census.
 - **A text that the caller gave is carried no longer than `ECHO`, 128 characters, cut with `…`,** so that no line is long at the caller's choice; a refusal's line holds at most 4,096 bytes. Held by the census.
 - **`<path> --help` returns what `describe <path>` returns, and the bare program what `describe` returns,** so that help and description never differ.
+- **`--version` returns the version that the host gives, and runs no leaf,** so that a face states no version of its own.
 - **A person asks for the rendering with `--human`, or `IMPORTA_OUTPUT=human`; the option wins, and a value not understood is refused `invalid_setting`.** The rendering is made from the output alone and is no promise.
 
 ## Map

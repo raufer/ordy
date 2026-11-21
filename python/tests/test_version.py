@@ -11,45 +11,81 @@ from importa.native import built
 from importa.version import VERSION, numbers
 
 
-def test_the_package_states_the_workspace_s_version() -> None:
+def test_the_package_states_the_workspace_s_version(workspace_version: str) -> None:
     """The package and its extension module state one version, the workspace's.
 
-    Scenario: the version is read from the module that holds it, from the
-    package's own `__version__`, and from the extension module, which was
-    built from the workspace.
+    Scenario: the version is read from its one home, the workspace's manifest;
+    then from the module that holds the package's, from the package's own
+    `__version__`, and from the extension module, which was built from the
+    workspace.
 
     Expected behavior:
-    - the version is `0.1.0`;
+    - the package's version is the one that the manifest states;
     - the package's `__version__` is that same version;
     - the extension module was built from that same version.
     """
-    assert VERSION == "0.1.0"
-    assert importa.__version__ == "0.1.0"
-    assert built() == "0.1.0"
+    assert workspace_version == VERSION
+    assert importa.__version__ == workspace_version
+    assert built() == workspace_version
 
 
-def test_a_version_gives_its_three_numbers() -> None:
+def test_a_version_gives_its_three_numbers(workspace_version: str) -> None:
     """A version gives its major, minor and patch numbers.
 
-    Scenario: the numbers are asked of `12.0.345`, and of no version at all.
+    Scenario: the numbers are asked of `12.0.345`, and of no version at all,
+    beside the three numbers that the workspace's manifest states.
 
     Expected behavior:
     - `12.0.345` gives 12, 0 and 345;
-    - with no version given, the package's own gives 0, 1 and 0.
+    - with no version given, the numbers are those of the workspace's version.
     """
+    major, minor, patch = (int(part) for part in workspace_version.split("."))
+
     assert numbers("12.0.345") == (12, 0, 345)
-    assert numbers() == (0, 1, 0)
+    assert numbers() == (major, minor, patch)
+
+
+@pytest.mark.parametrize("version", ["0.2.0a1", "0.2.0b12", "0.2.0rc3"])
+def test_a_pre_release_in_python_s_spelling_gives_the_numbers_of_its_release(version: str) -> None:
+    """A pre-release, as Python spells one, gives the three numbers of its release.
+
+    Scenario: the numbers are asked of an alpha, of a beta and of a release
+    candidate of `0.2.0`, each in Python's own spelling.
+
+    Expected behavior:
+    - each gives 0, 2 and 0.
+    """
+    assert numbers(version) == (0, 2, 0)
 
 
 @pytest.mark.parametrize(
-    "version", ["", "1.2", "1.2.3.4", "1.x.3", "1.2.-3", "1. 2.3", "1.\uff12.3"]
+    "version",
+    [
+        "",
+        "1.2",
+        "1.2.3.4",
+        "1.x.3",
+        "1.2.-3",
+        "1. 2.3",
+        "1.\uff12.3",
+        "00.2.0",
+        "0.02.0",
+        "0.2.00",
+        "0.2.0rc",
+        "0.2.0c1",
+        "0.2.0rc1.1",
+        "0.2.0-rc.1",
+    ],
 )
 def test_a_version_that_is_not_three_whole_numbers_is_refused(version: str) -> None:
     """A text that is not three whole numbers joined by dots is refused.
 
     Scenario: the numbers are asked of an empty text, of two parts, of four
     parts, of a part that is a letter, of a negative part, of a part with a
-    space, and of a part whose digit is not an ASCII digit.
+    space, and of a part whose digit is not an ASCII digit; of a first, a
+    second and a third part that opens with a zero and is not zero; then of a
+    pre-release with no number, of one with a mark that Python does not use, of
+    one with a part after it, and of one in Cargo's spelling.
 
     Expected behavior:
     - each raises `ValueError`, whose message names the text and shows a

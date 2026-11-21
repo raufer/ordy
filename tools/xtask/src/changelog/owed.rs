@@ -16,7 +16,10 @@
 //! A file that the change adds under a path of a row that stands owes
 //! nothing, since nothing that was stated changed. And a change removes no
 //! file of `changes/`: a file leaves that folder in the release that gathers
-//! it.
+//! it. A release is a change too, the one that adds the version's entry:
+//! a file whose name a change of that entry carries is gathered, and its
+//! removal is the release's ([`released`]). The entry's own words are the
+//! release's, which a person reads in its pull request.
 //!
 //! One case is apart: a surface that is removed before any release held it.
 //! Its file of the kind `added` still waits, so nothing was released under
@@ -141,6 +144,17 @@ pub fn files<'a>(
         unreleased,
         waiting,
     }
+}
+
+/// Returns `files` without the removal of each file that a release
+/// gathered: one of `gathered`, the paths of the files whose names the
+/// changes of the entry that the change adds carry.
+#[must_use]
+pub fn released<'a>(mut files: Files<'a>, gathered: &[String]) -> Files<'a> {
+    files
+        .removed
+        .retain(|path| !gathered.iter().any(|file| file == path));
+    files
 }
 
 /// Returns each finding of the change against `base`: a surface whose file

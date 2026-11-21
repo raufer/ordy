@@ -10,7 +10,8 @@
 //! - `kind` is one of [`KINDS`], and `breaks` is `true` or `false`;
 //! - `surfaces` is a list of one name at least, each given once and each a
 //!   row of the table of surfaces ([`held`]);
-//! - `text` is a text of one line that ends with a full stop.
+//! - `text` is a text of one line that ends with a full stop, and holds no
+//!   bare address outside a code span ([`crate::changelog::text`]).
 //!
 //! Each fault is one finding, at its line. A key that is not one of the four
 //! names the nearest of them in its fix; a key that the file lacks is not
@@ -31,6 +32,7 @@ use toml::de::{DeTable, DeValue};
 
 use crate::changelog::nearest::nearest;
 use crate::changelog::surfaces::{PAGE, Table, entry};
+use crate::changelog::text::address;
 use crate::finding::Finding;
 use crate::map::table::line_of;
 
@@ -154,6 +156,19 @@ pub fn unread(path: &str) -> Finding {
         1,
         &format!("`{path}` is not a file of UTF-8 text, so it is no change's file."),
         "Write it as a TOML file in UTF-8, or remove it; everything directly under `changes/` is a change's file.",
+    )
+}
+
+/// Returns the finding for a symbolic link under `changes/`: it is never
+/// read through, so that no path gives a second change.
+#[must_use]
+pub fn linked(path: &str) -> Finding {
+    Finding::new(
+        LINT,
+        path,
+        1,
+        &format!("`{path}` is a symbolic link, and a change's file is never read through a link."),
+        "Put the file itself at this path, or remove the link.",
     )
 }
 
@@ -353,8 +368,8 @@ impl Reader<'_> {
         }
     }
 
-    /// Holds `text` to one line that ends with a full stop, and returns it
-    /// when it is a text.
+    /// Holds `text` to one line that ends with a full stop and holds no
+    /// bare address, and returns it when it is a text.
     fn sentence(&mut self, (at, value): Value<'_, '_>) -> Option<String> {
         let fix = fix_of("text");
         let DeValue::String(said) = value else {
@@ -366,6 +381,15 @@ impl Reader<'_> {
         }
         if !said.ends_with('.') {
             self.refuse(at, "`text` does not end with a full stop.", &fix);
+        }
+        if let Some(address) = address(said) {
+            self.refuse(
+                at,
+                &format!(
+                    "`text` holds the bare address `{address}`, which a renderer of the changelog makes a link."
+                ),
+                "Write the address in a code span, between backticks: the page then shows it as text, and no renderer makes it a link.",
+            );
         }
         Some(said.to_string())
     }

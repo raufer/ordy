@@ -27,15 +27,18 @@ const FORMATS: &str =
 /// The run of the hubs' generator, as `gen` starts it, before its mode.
 const HUBS: &str = "cargo run --quiet --message-format json -p xtask --example hubs --";
 
+/// How `gen` starts the changelog's generator, an example of `xtask` too.
+const CHANGELOG: &str = "cargo run --quiet --message-format json -p xtask --example changelog --";
+
 /// `gen` runs each generator of the repository, and says what became of it.
 ///
-/// Scenario: `gen` and `gen --check` each run on a machine where the generator of `importa-formats` and the hubs' generator, an example of `xtask`, find every file as they write it.
+/// Scenario: `gen` and `gen --check` each run on a machine where the generator of `importa-formats` and the two examples of `xtask`, the hubs' generator and the changelog's, find every file as they write it.
 ///
 /// Expected behavior:
 /// - each exits clean and prints no finding;
 /// - `gen` starts each generator with no mode, and each one's note says that it wrote nothing;
 /// - `gen --check` starts each with `--check`, and the notes say nothing of writing;
-/// - each closes with the note that two generators ran, after one note for each, in the list's order.
+/// - each closes with the note that three generators ran, after one note for each, in the list's order, the two of `xtask` each named with its example.
 #[test]
 fn gen_runs_each_generator_of_the_repository_and_says_what_became_of_it() {
     let ran = |name: &str| {
@@ -45,7 +48,8 @@ fn gen_runs_each_generator_of_the_repository_and_says_what_became_of_it() {
     for (line, wrote, checks) in [("gen", wrote, false), ("gen --check", "", true)] {
         let fake = Fake::clean()
             .answering(FORMATS, exits(0, ""))
-            .answering(HUBS, exits(0, ""));
+            .answering(HUBS, exits(0, ""))
+            .answering(CHANGELOG, exits(0, ""));
 
         let run = run(line, &fake);
 
@@ -55,14 +59,15 @@ fn gen_runs_each_generator_of_the_repository_and_says_what_became_of_it() {
             run.err,
             [
                 format!("{}{wrote}", ran("importa-formats")),
-                format!("{}{wrote}", ran("xtask")),
-                "note: `gen` ran 2 generator(s) in 0.00 s.".to_owned()
+                format!("{}{wrote}", ran("xtask hubs")),
+                format!("{}{wrote}", ran("xtask changelog")),
+                "note: `gen` ran 3 generator(s) in 0.00 s.".to_owned()
             ]
         );
-        assert!(fake.ran(FORMATS) && fake.ran(HUBS));
+        assert!(fake.ran(FORMATS) && fake.ran(HUBS) && fake.ran(CHANGELOG));
         assert_eq!(
             fake.lines("--check").len(),
-            if checks { 2 } else { 0 },
+            if checks { 3 } else { 0 },
             "{line}"
         );
     }
@@ -73,8 +78,8 @@ fn gen_runs_each_generator_of_the_repository_and_says_what_became_of_it() {
 /// Scenario: the hubs' generator names one stale hub under `--check`; then, with no mode, it reports that it wrote that hub.
 ///
 /// Expected behavior:
-/// - `gen --check` exits with one `[gen]` finding at the hub's first line, which names the generator `xtask` and the command that mends it;
-/// - `gen` exits clean, and the note of `xtask` names the hub that it wrote.
+/// - `gen --check` exits with one `[gen]` finding at the hub's first line, which names the generator `xtask hubs` and the command that mends it;
+/// - `gen` exits clean, and the note of `xtask hubs` names the hub that it wrote.
 #[test]
 fn a_stale_hub_is_gen_s_finding_and_gen_names_each_hub_it_wrote() {
     let stale = Fake::clean().answering(
@@ -90,14 +95,14 @@ fn a_stale_hub_is_gen_s_finding_and_gen_names_each_hub_it_wrote() {
     assert_eq!(
         checked.out,
         [
-            "[gen] crates/AGENTS.md:1: The file is not what the generator `xtask` writes from the sources as they stand. — fix: Run `cargo xtask gen`, and commit what it writes."
+            "[gen] crates/AGENTS.md:1: The file is not what the generator `xtask hubs` writes from the sources as they stand. — fix: Run `cargo xtask gen`, and commit what it writes."
         ]
     );
     assert_eq!(written.exit, Exit::Clean);
     assert_eq!(
         written.err.get(1).map(String::as_str),
         Some(
-            "note: `xtask` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It wrote `crates/AGENTS.md`."
+            "note: `xtask hubs` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It wrote `crates/AGENTS.md`."
         )
     );
 }

@@ -42,10 +42,10 @@ def test_an_extension_module_built_from_the_package_s_version_is_accepted() -> N
     `0.2.0` against a package of `0.2.0`.
 
     Expected behavior:
-    - neither raises.
+    - neither raises, and each returns `None`.
     """
-    agree("0.1.0")
-    agree("0.2.0", package="0.2.0")
+    assert agree("0.1.0") is None
+    assert agree("0.2.0", package="0.2.0") is None
 
 
 @pytest.mark.parametrize(("module", "package"), [("0.1.1", "0.1.0"), ("0.1.0", "0.2.0")])

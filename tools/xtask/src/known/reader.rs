@@ -3,50 +3,27 @@
 //! it, so that nothing a change puts in the tree makes the reader pass over
 //! a test.
 //!
-//! ast-grep never reads a file of the tree. It reads a copy of each text,
-//! kept under cargo's target directory, in which the words that tell
-//! ast-grep to disregard its matches are spelt otherwise, at the same length:
-//! no comment of a file hides a test, and every line and byte stays where it
-//! was. It is given a configuration of the tool's own, so it reads none of
-//! the project's; the copies follow `--`, so no name reads as an option; and
-//! they go in batches, so a change of any size fits a command line.
-//!
-//! Every copy given must be answered: `rust-file` matches the root of a
-//! file with text, whether or not the file parses. A copy with no answer was
-//! passed over, as one too large for ast-grep is, and that is ast-grep's
-//! failure for that file, never "no tests".
+//! The texts go to the tree's one reader of syntax ([`crate::syntax`]),
+//! which reads a copy of each and owes an answer for each: the base's copies
+//! under `base/` and the change's under `head/`, in this part's folder of
+//! the target directory. A text with no answer is ast-grep's failure for
+//! that file, never "no tests".
 //!
 //! What a skip and a `#[path]` say is read from the text as the tree spells
-//! it, at the place where ast-grep found it in the copy: the copy holds the
-//! same bytes at the same places, but for those words.
+//! it, at the place where ast-grep found it in the copy.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 
 use crate::context::Context;
 use crate::finding::{Outcome, ToolFailure};
-use crate::known::branch::{self, LINE};
+use crate::known::branch;
 use crate::known::facts::{self, Facts};
-use crate::known::rules::RULES;
-use crate::stages::Tool;
-use crate::system::{Invocation, System};
+use crate::syntax::scan::{self, Asked};
+use crate::system::System;
 
 /// The folder under the target directory that holds the copies and the
 /// configuration.
 pub const FOLDER: &str = "xtask/known";
-
-/// The words in a comment that tell ast-grep to disregard its matches.
-const DISREGARD: &str = "ast-grep-ignore";
-
-/// The same words, spelt so that ast-grep does not know them.
-const DEFUSED: &str = "ast-grep-ign0re";
-
-/// Returns `text` as ast-grep is given it: the words that tell it to
-/// disregard its matches spelt otherwise, at the same length.
-#[must_use]
-pub fn defused(text: &str) -> String {
-    text.replace(DISREGARD, DEFUSED)
-}
 
 /// Names which text of a file a copy holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -254,110 +231,40 @@ impl<'a> Reader<'a> {
         texts
     }
 
-    /// Where the copy of a text is kept.
-    fn copy(&self, text: &Text) -> PathBuf {
-        self.context
-            .target
-            .join(FOLDER)
-            .join(text.side.folder())
-            .join(&text.path)
-    }
-
-    /// Writes a copy of each text and returns the facts that ast-grep gives
-    /// of each that it answers for, in the order given. A text with no
-    /// answer is a failure, and is left out.
+    /// Hands each text to the reader of syntax and returns the facts of
+    /// each that it answers for, in the order given. A text with no answer
+    /// is a failure, and is left out.
     fn scan(&mut self, texts: &[Text]) -> Result<Vec<(Text, Facts)>, Outcome> {
-        if texts.is_empty() {
-            return Ok(Vec::new());
-        }
-        let folder = self.context.target.join(FOLDER);
-        let written = |path: &PathBuf, text: &str| {
-            self.system.write(path, text).map_err(|why| {
-                Outcome::failed(ToolFailure::new(
-                    "xtask",
-                    &format!("`{}` cannot be written: {why}", path.display()),
-                    &format!(
-                        "Make `{}` writable, and run `cargo xtask verify` again.",
-                        folder.display()
-                    ),
-                ))
-            })
+        let rules = crate::syntax::set(&facts::RULES);
+        let asked = Asked {
+            folder: FOLDER,
+            rules: &rules,
+            wanted: "its tests",
         };
-        let config = folder.join("sgconfig.yml");
-        written(&config, "ruleDirs: []\n")?;
-        let mut copies = Vec::new();
-        for text in texts {
-            let copy = self.copy(text);
-            written(&copy, &defused(&text.text))?;
-            copies.push(copy.to_string_lossy().into_owned());
-        }
-        let sources: BTreeMap<String, &str> = copies
+        let given: Vec<scan::Text> = texts
             .iter()
-            .cloned()
-            .zip(texts.iter().map(|text| text.text.as_str()))
+            .map(|text| scan::Text {
+                copy: format!("{}/{}", text.side.folder(), text.path),
+                shown: format!("`{}` as {} holds it", text.path, text.side.shown()),
+                text: text.text.clone(),
+            })
             .collect();
-        let mut answered = BTreeMap::new();
-        let given: Vec<&str> = copies.iter().map(String::as_str).collect();
-        for batch in branch::batches(&given, LINE) {
-            let printed = self.ask(&config.to_string_lossy(), batch)?;
-            answered.extend(facts::read(&printed, &sources));
-        }
-        let mut read = Vec::new();
-        for (text, copy) in texts.iter().zip(&copies) {
-            match answered.remove(copy) {
-                Some(facts) => read.push((text.clone(), facts)),
-                None if text.text.trim().is_empty() => read.push((text.clone(), Facts::default())),
-                None => self.failures.push(passed_over(text)),
-            }
-        }
-        Ok(read)
+        let scanned = scan::scan(self.context, self.system, &asked, &given)?;
+        self.failures.extend(scanned.failures);
+        Ok(texts
+            .iter()
+            .zip(scanned.read)
+            .filter_map(|(text, matches)| {
+                let facts = facts::of_file(&matches?, &text.text);
+                Some((text.clone(), facts))
+            })
+            .collect())
     }
-
-    /// Runs ast-grep with the rules of the facts over one batch of copies,
-    /// and returns what it printed.
-    fn ask(&self, config: &str, copies: &[&str]) -> Result<String, Outcome> {
-        let version = self.context.pin("ast-grep").unwrap_or("its pinned version");
-        let tool = Tool::new(
-            "ast-grep",
-            &format!("Install it with `cargo install --locked ast-grep --version {version}`."),
-        );
-        let mut args = vec![
-            "scan",
-            "--config",
-            config,
-            "--inline-rules",
-            RULES,
-            "--json=stream",
-            "--",
-        ];
-        args.extend_from_slice(copies);
-        let invocation = Invocation::new("ast-grep", &args, &self.context.root);
-        let output = tool.launch(self.system, &invocation)?;
-        let judged = tool.judge(&invocation, &output, Vec::new());
-        if !judged.failures.is_empty() {
-            return Err(judged);
-        }
-        Ok(output.stdout)
-    }
-}
-
-/// The failure of ast-grep for a text that it gave no answer for.
-fn passed_over(text: &Text) -> ToolFailure {
-    ToolFailure::new(
-        "ast-grep",
-        &format!(
-            "`ast-grep scan` gave no answer for `{}` as {} holds it, a file of {} bytes, so its tests cannot be read.",
-            text.path,
-            text.side.shown(),
-            text.text.len()
-        ),
-        "Split the file if it is too large for ast-grep, which passes over one of more than some 200,000 lines; else run `ast-grep scan` over it alone to read what stops it.",
-    )
 }
 
 #[cfg(test)]
 mod tests {
-    use super::defused;
+    use crate::syntax::copy::defused;
 
     /// The words that tell ast-grep to disregard its matches are spelt
     /// otherwise in a copy, and nothing moves.

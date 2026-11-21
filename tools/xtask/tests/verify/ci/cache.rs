@@ -3,7 +3,7 @@
 //! tool to `ci-ok`: each way of loosening either, planted in a copy of the
 //! committed workflow.
 
-use super::shape::each_is_found;
+use super::shape::assert_each_is_found;
 
 /// The step that saves the cache.
 const SAVE: &str = "      - name: Keep the build for later runs\n        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}\n        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n        with:\n          path: |\n            ~/.cargo/registry/index\n            ~/.cargo/registry/cache\n            target\n          key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}\n";
@@ -25,7 +25,7 @@ const SAVE: &str = "      - name: Keep the build for later runs\n        if: ${{
 fn main_alone_writes_the_cache_under_the_one_key() {
     let condition = "        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}\n        uses: actions/cache/save@";
     let key = "          key: build-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}\n";
-    each_is_found(&[
+    assert_each_is_found(&[
         (
             condition,
             "        uses: actions/cache/save@",
@@ -86,7 +86,7 @@ fn the_tool_that_judges_is_kept_a_day_and_fetched_by_its_id_alone() {
     let ids = "          artifact-ids: ${{ needs.plan.outputs.artifact }}\n";
     let named =
         "The job `ci-ok` fetches an artefact by name, which a job of the run could have written.";
-    each_is_found(&[
+    assert_each_is_found(&[
         (
             "          retention-days: 1\n",
             "          retention-days: 90\n",

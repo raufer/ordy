@@ -28,6 +28,7 @@ A tool, outside the rows: it depends on nothing of the workspace, and nothing de
 - [`src/rules/`](src/rules/AGENTS.md): holds the sizes and the names of a crate's files and folders, each crate's inheritance of the workspace's lints, and a test's time allowance.
 - [`src/semantic/`](src/semantic/AGENTS.md): asks a model, through `perch`, what no lint can answer about a change, with `cargo xtask semantic`.
 - [`src/stages/`](src/stages/AGENTS.md): the stages that `verify` runs over this repository, and what they share: starting a tool, and telling a tool's findings from its failure.
+- [`src/syntax/`](src/syntax/AGENTS.md): reads the syntax of Rust and Python texts with ast-grep, for every part that judges source.
 - [`src/upstream/`](src/upstream/AGENTS.md): the upstream lint, `UPSTREAM-001`: holds the ledger of `upstream/` to the copies beside it, each copy to its pin, and both to the base of a change.
 <!-- end generated map -->
 

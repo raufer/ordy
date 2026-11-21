@@ -84,14 +84,15 @@ fn replayed(case: &str) -> Vec<String> {
         Exit::Findings
     };
     assert_eq!(run.exit, exit);
-    assert!(
-        recorded.fake.ran("ast-grep scan"),
-        "the stage read the copies"
-    );
+    assert!(recorded.fake.ran(SCANS), "the stage read the copies");
     heads(&run.out)
 }
 
 const NONE: [&str; 0] = [];
+
+/// The start of each command line by which this stage, and no other, starts
+/// ast-grep: its own configuration, in its own folder of copies.
+const SCANS: &str = "ast-grep scan --config /r/target/xtask/upstream/";
 
 /// A change that the lint admits prints nothing, and each kind of test
 /// function is counted rightly.

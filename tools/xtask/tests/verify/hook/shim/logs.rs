@@ -9,12 +9,13 @@ use std::os::unix::fs::PermissionsExt;
 use crate::hook::shim::{KEY, Ran, Scratch, beside, shell_call};
 
 /// What one scene left: the push's run, the build by hand's, whether
-/// `cargo` was started, whether a lock is left, and the log's path.
+/// `cargo` was started, whether a lock stood after the push and after the
+/// build by hand, and the log's path.
 struct Unwritten {
     push: Ran,
     by_hand: Ran,
     cargo: bool,
-    locked: bool,
+    locked: (bool, bool),
     log: String,
 }
 
@@ -37,13 +38,14 @@ fn unwritten(
     let path = scratch.with_machine();
 
     let push = scratch.run("shell", &shell_call("git push --force"), &path, &[])?;
+    let pushed = scratch.lock().exists();
     let by_hand = scratch.run("build", "", &path, &[])?;
 
     Ok(Unwritten {
         push,
         by_hand,
         cargo: record.exists(),
-        locked: scratch.lock().exists(),
+        locked: (pushed, scratch.lock().exists()),
         log: log.display().to_string(),
     })
 }
@@ -77,7 +79,8 @@ fn folder(log: &std::path::Path) -> io::Result<()> {
 ///   a folder;
 /// - each build by hand exits 1, prints nothing on standard output, and says
 ///   the same on standard error;
-/// - in neither was `cargo` started, and no lock is left.
+/// - in neither was `cargo` started, and no lock is left, after the push or
+///   after the build by hand.
 #[test]
 fn a_log_that_cannot_be_written_starts_no_build_and_says_why() {
     let scenes: Vec<(&str, fn(&std::path::Path) -> io::Result<()>)> =
@@ -104,6 +107,10 @@ fn a_log_that_cannot_be_written_starts_no_build_and_says_why() {
             (Some(1), "")
         );
         assert_eq!(scene.by_hand.err, format!("{says}\n"));
-        assert_eq!((scene.cargo, scene.locked), (false, false), "{why}");
+        assert_eq!(
+            (scene.cargo, scene.locked),
+            (false, (false, false)),
+            "{why}"
+        );
     }
 }

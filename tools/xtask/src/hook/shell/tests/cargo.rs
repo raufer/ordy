@@ -20,7 +20,7 @@ pub(super) const WHOLE_VERIFY: [&str; 10] = [
 ];
 
 /// The lines that run every test of the workspace.
-pub(super) const WHOLE_TESTS: [&str; 20] = [
+pub(super) const WHOLE_TESTS: [&str; 30] = [
     "cargo test",
     "cargo t",
     "cargo +stable test --workspace",
@@ -41,11 +41,21 @@ pub(super) const WHOLE_TESTS: [&str; 20] = [
     "cargo test -p ''",
     "cargo test --package=",
     "cargo test -p=",
+    "cargo test --manifest-path Cargo.toml",
+    "cargo test --manifest-path ./Cargo.toml",
+    "cargo test --manifest-path=Cargo.toml",
+    "cargo test --manifest-path crates/../Cargo.toml",
+    "cargo test --manifest-path /r/crates/formats/Cargo.toml",
+    "cargo test --manifest-path crates/formats",
+    "cargo test -p '*'",
+    "cargo nextest run -p '*'",
+    "cargo test --package 'importa-?li'",
+    "cargo nextest run -p='[xy]task'",
 ];
 
 /// The lines that run every test of the workspace behind a subcommand of
 /// cargo, each with the command that its refusal names.
-pub(super) const WRAPPED_TESTS: [(&str, &str); 10] = [
+pub(super) const WRAPPED_TESTS: [(&str, &str); 14] = [
     (
         "cargo llvm-cov nextest --workspace",
         "cargo llvm-cov nextest",
@@ -59,6 +69,13 @@ pub(super) const WRAPPED_TESTS: [(&str, &str); 10] = [
     ("cargo careful t", "cargo careful test"),
     ("cargo insta test --workspace", "cargo insta test"),
     ("cargo hack llvm-cov nextest", "cargo hack llvm-cov nextest"),
+    ("cargo llvm-cov", "cargo llvm-cov"),
+    ("cargo llvm-cov --workspace", "cargo llvm-cov"),
+    (
+        "cargo llvm-cov --lcov --output-path lcov.info",
+        "cargo llvm-cov",
+    ),
+    ("cargo hack llvm-cov", "cargo hack llvm-cov"),
 ];
 
 /// The subcommands of cargo that run another of its commands, with their
@@ -143,13 +160,17 @@ fn verify_over_the_whole_workspace_is_refused() {
 /// A run of tests that asks for the workspace, or names no crate, is
 /// refused.
 ///
-/// Scenario: the twenty lines of `WHOLE_TESTS`: `cargo test`, its alias `t` and
+/// Scenario: the thirty lines of `WHOLE_TESTS`: `cargo test`, its alias `t` and
 /// `cargo nextest run`, its alias `r`, bare, with `--workspace` or `--all`
 /// beside a crate, and with a crate named only after `--`; the
-/// program `cargo-nextest`, bare and behind a path; and eight lines whose
+/// program `cargo-nextest`, bare and behind a path; eight lines whose
 /// option names no crate: `-p`, `--package` and `--manifest-path` as the
 /// last word, `-p` before `--`, before another option and before an empty
-/// word, and `--package=` and `-p=` with nothing joined.
+/// word, and `--package=` and `-p=` with nothing joined; six whose
+/// `--manifest-path` is no manifest below the top: the top's own, alone,
+/// behind `./` and joined, one that leads through `..`, one from the
+/// machine's root, and a folder; and four whose name is a pattern, by `*`,
+/// `?` and `[…]`, after `-p` and `--package` and joined.
 ///
 /// Expected behavior:
 /// - each line is refused as a whole run of tests, named `cargo test` or
@@ -173,16 +194,18 @@ fn a_run_of_every_test_is_refused() {
 /// A run of every test behind a subcommand of cargo is refused, and its
 /// refusal names the subcommands.
 ///
-/// Scenario: the ten lines of `WRAPPED_TESTS`: `test`, `t` and `nextest`
+/// Scenario: the fourteen lines of `WRAPPED_TESTS`: `test`, `t` and `nextest`
 /// behind `llvm-cov`, `hack`, `miri`, `careful` and `insta`, with
 /// `--workspace` or `--all` after the command or before it, naming no
 /// crate, with `-p` and no name, behind a toolchain, and behind two
-/// subcommands in a row.
+/// subcommands in a row; and `llvm-cov` with no command after it, alone,
+/// with `--workspace`, with options of its own, and behind `hack`.
 ///
 /// Expected behavior:
 /// - each line is refused as a whole run of tests, named by `cargo`, the
 ///   subcommands in their order, and the command: `nextest` alone behind
-///   `llvm-cov`, which runs it with no `run`.
+///   `llvm-cov`, which runs it with no `run`, and no command where
+///   `llvm-cov` runs the tests itself.
 #[test]
 fn a_run_of_every_test_behind_a_subcommand_of_cargo_is_refused() {
     for (line, command) in WRAPPED_TESTS {
@@ -198,7 +221,8 @@ fn a_run_of_every_test_behind_a_subcommand_of_cargo_is_refused() {
 /// neither its option nor an option's value.
 ///
 /// Scenario: the members are the five subcommands of `SHAPES`, written out
-/// in this file. For each: `test` after the subcommand and a flag `-x`; the
+/// in this file. For each: the subcommand with no command after it, alone
+/// and before a flag `-x`; `test` after the subcommand and the flag; the
 /// same with `check` before `test`; `test` after each of its options that
 /// take a value, with the value `v`, and as that option's value; `nextest
 /// run` after it; and `nextest` after it with no `run`, alone and before
@@ -207,11 +231,15 @@ fn a_run_of_every_test_behind_a_subcommand_of_cargo_is_refused() {
 /// Expected behavior:
 /// - the tool's table holds the five names, each with the options and the
 ///   answer that this file gives it;
+/// - with no command after it, `llvm-cov` is refused as a whole run of
+///   tests, which it runs itself, and the other four go ahead;
 /// - behind each subcommand, `test` is refused as a whole run of tests;
 /// - with `check` first, the line goes ahead: the command is `check`;
 /// - after each option that takes a value, the value is no command, and
-///   `test` is refused; as the value itself, `test` is no command, and the
-///   line goes ahead;
+///   `test` is refused; as the value itself, `test` is no command: behind
+///   `llvm-cov` the line is then its own run of every test, unless the
+///   option is `-p` or `--package`, which `test` names a crate for, and
+///   behind the other four it goes ahead;
 /// - `nextest run` is refused behind each;
 /// - `nextest` with no `run` is refused behind `llvm-cov`, alone and before
 ///   `list`, and goes ahead behind the other four.
@@ -225,6 +253,14 @@ fn behind_a_subcommand_of_cargo_the_command_is_the_first_word_that_is_not_its_ow
 
     let whole = |command: &str| Some(Refusal::WholeTests(command.to_owned()));
     for (name, valued, runs) in SHAPES {
+        let alone = if runs {
+            whole(&format!("cargo {name}"))
+        } else {
+            None
+        };
+        for line in [format!("cargo {name}"), format!("cargo {name} -x")] {
+            assert_eq!(on_topic(&line), alone, "{line}");
+        }
         let refused = format!("cargo {name} -x test");
         assert_eq!(
             on_topic(&refused),
@@ -241,7 +277,9 @@ fn behind_a_subcommand_of_cargo_the_command_is_the_first_word_that_is_not_its_ow
                 "{line}"
             );
             let value = format!("cargo {name} {option} test");
-            assert_eq!(on_topic(&value), None, "{value}");
+            let names_a_crate = matches!(*option, "-p" | "--package");
+            let expected = if names_a_crate { None } else { alone.clone() };
+            assert_eq!(on_topic(&value), expected, "{value}");
         }
         let run = format!("cargo {name} nextest run");
         let named = if runs { "nextest" } else { "nextest run" };
@@ -271,7 +309,10 @@ fn behind_a_subcommand_of_cargo_the_command_is_the_first_word_that_is_not_its_ow
 /// `cargo nextest list`, also with a filter named `run`; a build of the
 /// workspace; runs behind a subcommand of cargo that name a crate, after the
 /// command or before it; a subcommand of cargo with a command that runs no
-/// test, or with none; and a subcommand that the table does not hold.
+/// test, `report`, `clean` and `show-env` of `llvm-cov` among them, or with
+/// none where it runs none itself; `llvm-cov` with no command and a crate
+/// named; a manifest below the top behind `./`; and a subcommand that the
+/// table does not hold.
 ///
 /// Expected behavior:
 /// - each line goes ahead.
@@ -302,7 +343,13 @@ fn a_run_that_names_its_crate_goes_ahead() {
         "cargo miri nextest run -p xtask",
         "cargo hack check --workspace",
         "cargo llvm-cov report",
-        "cargo llvm-cov --workspace",
+        "cargo llvm-cov report --lcov --output-path lcov.info",
+        "cargo llvm-cov clean --workspace",
+        "cargo llvm-cov show-env",
+        "cargo llvm-cov -p xtask",
+        "cargo llvm-cov --package=importa-cli --lcov",
+        "cargo hack",
+        "cargo test --manifest-path ./crates/formats/Cargo.toml",
         "cargo watch -x test",
     ] {
         assert_eq!(on_topic(line), None, "{line}");

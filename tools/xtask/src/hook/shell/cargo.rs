@@ -7,8 +7,15 @@
 //! After such a subcommand the command is the first word that is neither
 //! its option nor an option's value: `test`, in `cargo hack --depth 2 test`.
 //! An option that the shape does not list is read as one that takes no
-//! value. A subcommand that runs the tests and names no command of cargo
-//! for it, as `cargo llvm-cov` alone does, is not judged.
+//! value. `cargo llvm-cov` with no command after it runs the tests itself,
+//! and is judged as a run of them; `report`, `clean` and `show-env` after it
+//! run none.
+//!
+//! A run names a crate with `-p` or `--package` and a name that holds no
+//! character of a pattern, since cargo takes `*`, `?` and `[` there for
+//! every crate that matches; or with `--manifest-path` and a manifest in a
+//! folder below the one the command runs in, since the manifest of the top
+//! names no crate.
 
 use crate::hook::shell::Refusal;
 
@@ -20,7 +27,8 @@ pub(super) struct Wrapping {
     pub(super) name: &'static str,
     /// Its options that take the next word as their value.
     pub(super) valued: &'static [&'static str],
-    /// Whether `nextest` after it runs the tests with no `run`.
+    /// Whether it runs the tests by itself: with no command after it, and
+    /// by `nextest` with no `run`.
     pub(super) runs: bool,
 }
 
@@ -116,7 +124,11 @@ pub(super) fn judge(rest: &[&str]) -> Option<Refusal> {
     while let Some(wrapping) = WRAPPING.iter().find(|wrapping| wrapping.name == word) {
         names.push(wrapping.name);
         runs = wrapping.runs;
-        (word, words) = command(words, wrapping.valued)?;
+        match command(words, wrapping.valued) {
+            Some(next) => (word, words) = next,
+            None if runs => return whole_tests(after, &names.join(" ")),
+            None => return None,
+        }
     }
     let tests = match word {
         "test" | "t" => "test",
@@ -183,15 +195,43 @@ fn whole_tests(rest: &[&str], command: &str) -> Option<Refusal> {
     (whole || !named).then(|| Refusal::WholeTests(command.to_owned()))
 }
 
-/// Whether `word` names a crate, with `next` as the word after it: `-p`,
-/// `--package` or `--manifest-path` with a name after it, as the next word
-/// or joined to the option. An option with no name after it names none.
+/// Whether `word` names a crate, with `next` as the word after it: `-p` or
+/// `--package` with a name, or `--manifest-path` with a manifest below the
+/// top, as the next word or joined to the option.
 fn names_a_crate(word: &str, next: Option<&str>) -> bool {
-    if matches!(word, "-p" | "--package" | "--manifest-path") {
-        return next.is_some_and(|name| !name.is_empty() && !name.starts_with('-'));
+    match word {
+        "-p" | "--package" => next.is_some_and(is_a_name),
+        "--manifest-path" => next.is_some_and(is_below_the_top),
+        _ => word.strip_prefix("--manifest-path=").map_or_else(
+            || {
+                ["--package=", "-p=", "-p"]
+                    .iter()
+                    .find_map(|option| word.strip_prefix(option))
+                    .is_some_and(is_a_name)
+            },
+            is_below_the_top,
+        ),
     }
-    ["--package=", "--manifest-path=", "-p=", "-p"]
-        .iter()
-        .find_map(|option| word.strip_prefix(option))
-        .is_some_and(|name| !name.is_empty())
+}
+
+/// Whether `name` is one crate's name: not empty, no option, and with no
+/// character of a pattern, which cargo would take for every crate that
+/// matches.
+fn is_a_name(name: &str) -> bool {
+    !name.is_empty() && !name.starts_with('-') && !name.contains(['*', '?', '['])
+}
+
+/// Whether `path` is a manifest in a folder below the one the command runs
+/// in: a relative path that ends in `Cargo.toml`, with a folder before it
+/// and no `..` among its parts. The manifest of the top names no crate, and
+/// a path that may lead there is taken for it.
+fn is_below_the_top(path: &str) -> bool {
+    let mut parts: Vec<&str> = path
+        .split('/')
+        .filter(|part| !part.is_empty() && *part != ".")
+        .collect();
+    !path.starts_with('/')
+        && parts.pop() == Some("Cargo.toml")
+        && !parts.is_empty()
+        && !parts.contains(&"..")
 }

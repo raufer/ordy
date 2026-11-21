@@ -7,7 +7,7 @@
 //!
 //! | Refused | The command lines |
 //! |---|---|
-//! | a whole tier | `cargo xtask verify` with `--all` after it; `cargo test`, `cargo t` and `cargo nextest run` (or `r`) with `--workspace` or `--all`, or naming no crate with `-p`, `--package` or `--manifest-path`, each of which names one only with a name after it; the same behind a subcommand of cargo that runs them, by its shape (`WRAPPING` of `shell/cargo.rs`), as in `cargo hack test` and `cargo llvm-cov nextest` |
+//! | a whole tier | `cargo xtask verify` with `--all` after it; `cargo test`, `cargo t` and `cargo nextest run` (or `r`) with `--workspace` or `--all`, or naming no crate with `-p`, `--package` or `--manifest-path`, each of which names one only with a name after it that is no pattern, or with a manifest below the top; the same behind a subcommand of cargo that runs them, by its shape (`WRAPPING` of `shell/cargo.rs`), as in `cargo hack test` and `cargo llvm-cov nextest`, and `cargo llvm-cov` with no command after it |
 //! | a skipped hook | `git commit`, `push`, `merge`, `pull`, `rebase` and `am` with `--no-verify`; `git commit` and `git am` with `-n`; `core.hooksPath` given by `-c`, by `--config-env` or by a `GIT_CONFIG` variable, set by `git config` to anything but [`HOOKS`], or unset |
 //! | a configuration unread | `include.path` given by `-c` or `--config-env`, and `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM` set on the line: a file that may move the hooks; an alias of git made on the line, which hides the command it runs |
 //! | a push to `main` | `git push` or `git send-pack` whose destination is `main`, by name, by a pattern that holds it, by `--all`, `--branches` or `--mirror`, or by naming no branch while `main` is checked out |
@@ -28,10 +28,12 @@
 //! alias, a function's later call, `eval`, `xargs`, a brace or an escape
 //! that it expands); a word that runs its arguments and is no wrapping word
 //! of the table; a subcommand of cargo that runs the tests and is not in
-//! the table of `shell/cargo.rs`, that names no command of cargo for it, as
-//! `cargo llvm-cov` alone, or that is started by its own program's name, as
-//! `cargo-hack hack test`; a script piped into a shell; and a script file
-//! that a line writes and then runs.
+//! the table of `shell/cargo.rs`, as `cargo watch -x test`, or that is
+//! started by its own program's name, as `cargo-hack hack test` and
+//! `cargo-llvm-cov llvm-cov`; a run of tests from a folder below the top
+//! that names its own manifest, `Cargo.toml`, which is refused as naming
+//! none; a script piped into a shell; and a script file that a line writes
+//! and then runs.
 
 mod cargo;
 mod git;

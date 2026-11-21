@@ -11,13 +11,13 @@ use crate::hook::shell::{Refusal, judge};
 /// each of them again as a JSON string inside the harness's input.
 ///
 /// Expected behavior:
-/// - the files list 126 lines;
+/// - the files list 140 lines;
 /// - each line is judged;
 /// - each is judged in its quoted form too, which is what the shim reads.
 #[test]
 fn every_refused_line_is_judged() {
     let lines = refused();
-    assert_eq!(lines.len(), 126);
+    assert_eq!(lines.len(), 140);
     for line in lines {
         assert!(judged(line), "{line}");
         let quoted = serde_json::json!({ "tool_input": { "command": line } }).to_string();
@@ -213,10 +213,10 @@ fn a_program_is_named_alone_or_as_the_last_part_of_a_path() {
 /// - git with a word that holds `alias.`, `include.` or `includeIf.` is
 ///   judged, in any case of letters, and neither cargo with one nor git
 ///   with `alias` alone;
-/// - cargo with `test`, `t` or `nextest` is judged, and so is
+/// - cargo with `test`, `t`, `nextest` or `llvm-cov` is judged, and so is
 ///   `cargo-nextest` with one of them, behind a path and in capitals; not
-///   with `tests` or `--tests`, nor git or xtask with `test`, nor
-///   `cargo-nextests`;
+///   with `tests`, `--tests` or `llvm-covs`, nor git or xtask with `test`,
+///   nor git with `llvm-cov`, nor `cargo-nextests`;
 /// - cargo or xtask with `verify` and `--all` is judged, in either order,
 ///   and not with one of the two, nor git with both;
 /// - a word that holds `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM` is judged
@@ -234,6 +234,8 @@ fn a_line_is_judged_when_it_holds_all_that_one_refusal_needs() {
         "cargo test",
         "cargo t",
         "cargo nextest",
+        "cargo llvm-cov",
+        "cargo llvm-cov report",
         "test cargo",
         "cargo xtask verify --all",
         "cargo xtask --all verify",
@@ -267,6 +269,8 @@ fn a_line_is_judged_when_it_holds_all_that_one_refusal_needs() {
         "git log -n 3",
         "git status | tail -n 3",
         "cargo tests",
+        "cargo llvm-covs",
+        "git llvm-cov",
         "cargo check --tests",
         "git test",
         "git t",

@@ -296,10 +296,10 @@ plain() {
 # its words hold all that one refusal needs: `git` and `push` or `send-pack`;
 # `git` and a word that opens with `--no-v`; `git`, `commit` or `am`, and one
 # dash and then letters with an `n` among them; `git` and a word that holds
-# `alias.`, `include.` or `includeif.`; `cargo` and one of `test`, `t` and
-# `nextest`; `cargo` or `xtask`, with `verify` and `--all`; or when a word
-# holds `hookspath` in any case of letters, `GIT_CONFIG_GLOBAL` or
-# `GIT_CONFIG_SYSTEM`.
+# `alias.`, `include.` or `includeif.`; `cargo` and one of `test`, `t`,
+# `nextest` and `llvm-cov`; `cargo` or `xtask`, with `verify` and `--all`; or
+# when a word holds `hookspath` in any case of letters, `GIT_CONFIG_GLOBAL`
+# or `GIT_CONFIG_SYSTEM`.
 judged() {
   plain
   IFS="$blanks;|&(){}\`<>,:\$"
@@ -336,7 +336,7 @@ judged() {
     case $word in
     push | send-pack) push=yes ;;
     commit | am) commit=yes ;;
-    test | t | nextest) tests=yes ;;
+    test | t | nextest | llvm-cov) tests=yes ;;
     verify) verify=yes ;;
     --all) all=yes ;;
     --no-v*) skip=yes ;;
@@ -594,7 +594,7 @@ fi
 if [ ! -x "$program" ]; then
   behind
   missing="the repository's tool is not built for this checkout."
-  judges="A line is judged when it holds \`git\` with \`push\` or \`send-pack\`, with a word that opens with \`--no-v\`, with \`commit\` or \`am\` and a short option that has an \`n\`, or with \`alias.\` or \`include.\`; \`cargo\` with \`test\`, \`t\` or \`nextest\`; \`cargo\` or \`xtask\` with \`verify\` and \`--all\`; or \`hooksPath\`, \`GIT_CONFIG_GLOBAL\` or \`GIT_CONFIG_SYSTEM\`; and a call that the script does not read is handed to the program, so it is refused too: one of more than $most characters, one whose command holds \`\\u\`, and one in which it finds no one command. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
+  judges="A line is judged when it holds \`git\` with \`push\` or \`send-pack\`, with a word that opens with \`--no-v\`, with \`commit\` or \`am\` and a short option that has an \`n\`, or with \`alias.\` or \`include.\`; \`cargo\` with \`test\`, \`t\`, \`nextest\` or \`llvm-cov\`; \`cargo\` or \`xtask\` with \`verify\` and \`--all\`; or \`hooksPath\`, \`GIT_CONFIG_GLOBAL\` or \`GIT_CONFIG_SYSTEM\`; and a call that the script does not read is handed to the program, so it is refused too: one of more than $most characters, one whose command holds \`\\u\`, and one in which it finds no one command. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
   case ${unread:-} in
   long) judges="This call holds more than $most characters, and one that long is handed to the program unread, so it is refused while the program is missing. Give its long part in a file, or make the call in parts." ;;
   escape) judges="This call's command holds \`\\u\`, an escape that the script does not read, so the call is handed to the program unread, and it is refused while the program is missing. Write the character itself, or put the command in a file and run that." ;;

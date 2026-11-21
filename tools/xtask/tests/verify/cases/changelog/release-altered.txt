@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# An entry altered after its release: one word of a change's text.
+# A released entry altered: one word of a change's text, and the page left as it was.
 === case release-altered: `cargo xtask verify --fast --base main` exited 1
 
 === verify
-[CHANGE-003] CHANGELOG.md:9: `CHANGELOG.md` is not what the entries under `releases/` give: it differs from this line on. — fix: Restore `CHANGELOG.md` and the entries under `releases/` as `cargo xtask release` wrote them: the command alone writes them, and nobody edits either.
+[CHANGE-003] CHANGELOG.md:9: `CHANGELOG.md` is not what the entries under `releases/` give: it differs from this line on. — fix: Run `cargo xtask gen`, which writes `CHANGELOG.md` again from the entries; nobody edits it.
+[CHANGE-004] releases/0.1.0.toml:1: The change against `main` alters this entry, which the base holds: a released entry is history. — fix: Restore each entry as the base holds it, and add none but the entry of the change's own release, which `cargo xtask release` writes above every release before it.
 
 === $ git rev-parse --show-toplevel
 exit 0
@@ -11,13 +12,13 @@ exit 0
 
 === $ git rev-parse --verify --quiet main^{commit}
 exit 0
-747ed46be974f494a227fb0be29aba131cab00eb
+ce622fef97ebd3cb209390a1010687c5895e5cbc
 
-=== $ git merge-base 747ed46be974f494a227fb0be29aba131cab00eb HEAD
+=== $ git merge-base ce622fef97ebd3cb209390a1010687c5895e5cbc HEAD
 exit 0
-747ed46be974f494a227fb0be29aba131cab00eb
+ce622fef97ebd3cb209390a1010687c5895e5cbc
 
-=== $ git diff --name-status -z --no-renames --relative 747ed46be974f494a227fb0be29aba131cab00eb
+=== $ git diff --name-status -z --no-renames --relative ce622fef97ebd3cb209390a1010687c5895e5cbc
 exit 0
 M\0releases/0.1.0.toml\0
 === $ git ls-files -z --others --exclude-standard
@@ -27,6 +28,13 @@ exit 0
 exit 0
 /r
 
+=== $ git rev-parse --verify --quiet ce622fef97eb^{commit}
+exit 0
+ce622fef97ebd3cb209390a1010687c5895e5cbc
+
+=== $ git ls-tree -r -z --name-only ce622fef97eb -- releases/0.1.0.toml
+exit 0
+releases/0.1.0.toml\0
 === $ git ls-files -z -s -- :(literal)crates/faces/cli/tests/it/goldens/json/bare.json :(literal)crates/faces/cli/tests/it/goldens/json/escape.json :(literal)crates/faces/cli/tests/it/goldens/json/help.json :(literal)crates/faces/cli/tests/it/goldens/json/invalid-setting.json :(literal)crates/faces/cli/tests/it/goldens/json/leaf.json :(literal)crates/faces/cli/tests/it/goldens/json/long-name.json :(literal)crates/faces/cli/tests/it/goldens/json/tree.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-command.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-name.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-option.json :(literal)crates/faces/cli/tests/it/goldens/json/version.json :(literal)crates/formats/registry.v1.json :(literal)crates/formats/schemas/description.v1.json :(literal)crates/formats/schemas/output.v1.json :(glob)crates* :(glob)crates/faces* :(glob)crates/faces/cli* :(glob)crates/faces/cli/tests* :(glob)crates/faces/cli/tests/it* :(glob)crates/faces/cli/tests/it/goldens* :(glob)crates/faces/cli/tests/it/goldens/json* :(glob)crates/formats* :(glob)crates/formats/schemas*
 exit 0
 100644 107e85b94dca3f2287a7e1494d623eceb7823e03 0	crates/faces/cli/tests/it/goldens.rs\0100644 79713d0a198d6072c188d3c96eee0993882731a0 0	crates/faces/cli/tests/it/goldens/json/bare.json\0100644 9a5940a6534dac764046817d1667dac8cdd1b74d 0	crates/faces/cli/tests/it/goldens/json/escape.json\0100644 b686e8a9d25a4be2335472cace707010700f2d3d 0	crates/faces/cli/tests/it/goldens/json/help.json\0100644 4105ec2a253682e630738fe5d87ae935b2e3b470 0	crates/faces/cli/tests/it/goldens/json/invalid-setting.json\0100644 b686e8a9d25a4be2335472cace707010700f2d3d 0	crates/faces/cli/tests/it/goldens/json/leaf.json\0100644 c4b88687e1bcfdc3b85d740f4636dae7c743aa2b 0	crates/faces/cli/tests/it/goldens/json/long-name.json\0100644 79713d0a198d6072c188d3c96eee0993882731a0 0	crates/faces/cli/tests/it/goldens/json/tree.json\0100644 25745ffd76009d60d456fffa9a90858f55156fe1 0	crates/faces/cli/tests/it/goldens/json/unknown-command.json\0100644 384381544c322643dfdc56ebefab4c511e357d42 0	crates/faces/cli/tests/it/goldens/json/unknown-name.json\0100644 81d900d8de18af766f48b19f7c23ff82b74c97cb 0	crates/faces/cli/tests/it/goldens/json/unknown-option.json\0100644 ba573fa9945e92aba754ac5376a3f3b33de006cb 0	crates/faces/cli/tests/it/goldens/json/version.json\0100644 c8e19a6dc88313468ab89daac36d332764f7c565 0	crates/formats/registry.v1.json\0100644 b58dcf8d71f1f2b5da121ae450c671e36a46a861 0	crates/formats/schemas/description.v1.json\0100644 fa1813b42f4679e32931b0b986814cc435eb6ec2 0	crates/formats/schemas/output.v1.json\0
@@ -112,7 +120,7 @@ text = "Every command takes `--version`, which gives the program's version as on
 === /r/CHANGELOG.md
 # Changelog
 
-Each release of importa and what it changed on a surface, newest first. `cargo xtask release` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.
+Each release of importa and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.
 
 ## 0.1.0 - 2026-11-21
 
@@ -123,6 +131,130 @@ Each release of importa and what it changed on a surface, newest first. `cargo x
 - Every command prints one line of JSON, at version 1 of the format, which says whether the command ran and holds its result or its refusal, with the commands that may follow. [`output.v1`]
 - The registry is published as data: the seven exit classes, the six codes with the exit class that each sets, and the reasons, each with its code and the keys of its details. [`registry.v1`]
 - Every command takes `--version`, which gives the program's version as one line of JSON or, with `--human`, as a rendering for a person, and runs no command. [`importa describe`]
+
+=== /r/crates/hosts/importa/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa"
+description = "The program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+cli.workspace = true
+
+[dev-dependencies]
+formats.workspace = true
+
+=== /r/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Rust workspace. A crate's folder under crates/ is its place, its row
+# first: `hosts` holds the programs, `faces` what a caller meets, `formats`
+# the published language. `members` names every crate. A member
+# outside crates/ is one of the repository's own tools: it stands outside the
+# rows, depends only on what `crates/map.toml` lists for it and states
+# `publish = false`.
+[workspace]
+resolver = "3"
+members = [
+    "crates/hosts/importa",
+    "crates/hosts/pymodule",
+    "crates/faces/cli",
+    "crates/formats",
+    "tools/xtask",
+]
+
+# Every crate inherits these, but `version`, which is the product's: the
+# hosts inherit it, and every other crate states `0.0.N` itself, where N
+# rises at every release, and promises nothing. The tool states `0.0.0`.
+# `docs/versioning.md` states the policy, and `cargo xtask release` raises
+# each number.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/reveal-hub/importa"
+
+# The crates of the workspace that another one depends on, each by the word of
+# its folder: the package is `importa-<word>`, at the `0.0.N` that it states.
+[workspace.dependencies]
+cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.0.1" }
+formats = { package = "importa-formats", path = "crates/formats", version = "0.0.1" }
+
+# The workspace's lints, set once. A crate inherits them with
+# `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
+# crate which forgets fails (`cargo::missing_lints_inheritance`). Every lint is
+# denied, so that `cargo clippy` alone gives the verdict that `verify` gives.
+# A suppression is `#[expect(lint, reason = "…")]`, in place, and nothing else.
+# The thresholds and the disallowed methods are in `clippy.toml`. Each lint
+# named below has a case that must fail among the tests of `tools/xtask`.
+[workspace.lints.rust]
+# `unsafe` is denied and not forbidden: a crate that must map a file lifts the
+# lint in place, with its reason, and `forbid` cannot be lifted.
+unsafe_code = "deny"
+missing_docs = "deny"
+# An `expect` that no longer fires fails.
+unfulfilled_lint_expectations = "deny"
+# A crate publishes what its root names, and nothing is `pub` beside it.
+unreachable_pub = "deny"
+
+[workspace.lints.clippy]
+# The group sits below the single lints, so that a single lint overrides it.
+pedantic = { level = "deny", priority = -1 }
+# A suppression names its lint and its reason, and `allow` is refused.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# A closed sum is matched in full.
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+# No panic outside tests; `clippy.toml` admits them in tests.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+# A function holds 80 lines, and takes no positional boolean; the thresholds
+# are in `clippy.toml`.
+too_many_lines = "deny"
+fn_params_excessive_bools = "deny"
+# The clock and sleep are parameters, and only the one output is written;
+# `clippy.toml` lists the methods.
+disallowed_methods = "deny"
+# OUT-001: nothing prints but the one output, and only `main` ends the process.
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+exit = "deny"
+# No answer depends on order: a hash container is never iterated.
+iter_over_hash_type = "deny"
+# Where `unsafe` is lifted, each block states why it is sound and holds one
+# operation.
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+# A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.
+clone_on_ref_ptr = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+bare_urls = "deny"
+redundant_explicit_links = "deny"
+missing_crate_level_docs = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"
 
 === /r/crates/faces/cli/tests/it/goldens/json/bare.json
 (cut by the recorder: the stage reads this file's name alone)

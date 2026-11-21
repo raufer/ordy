@@ -3,7 +3,6 @@
 
 use super::{Ask, parse, version};
 use crate::changelog::release::entry::{Change, Entry};
-use crate::changelog::release::program::Stated;
 use crate::changelog::release::version::Version;
 
 /// Returns `line` as the words after `cargo xtask release`.
@@ -45,17 +44,12 @@ const fn at(minor: u64, patch: u64) -> Version {
     }
 }
 
-/// Returns a program whose version the root's manifest states.
-fn program(version: Version) -> Stated {
-    Stated {
-        path: "Cargo.toml".to_owned(),
-        text: String::new(),
-        at: (0, 0),
-        version,
-    }
+/// Returns a program at `version`, which the root's manifest states.
+const fn program(version: Version) -> (Version, &'static str) {
+    (version, "Cargo.toml")
 }
 
-/// Returns the entry of `version`, with no change.
+/// Returns the entry of `version`, of 1 November 2026, with no change.
 fn entry(version: Version) -> Entry {
     Entry {
         version,
@@ -106,14 +100,15 @@ fn the_line_of_release_gives_the_day_and_its_two_options_in_any_order() {
 
 /// A line of `release` that cannot be read is refused with the command's own usage.
 ///
-/// Scenario: four lines are read: `--minor`, with no day; `--day`, with nothing after it; `--day 2026-02-30`, which names no day; and `--day 2026-11-21 --patch`.
+/// Scenario: seven lines are read: `--minor`, with no day; `--day`, with nothing after it; `--day 2026-02-30`, which names no day; `--day 2026-11-21 --patch`; and each option given twice, `--day 2026-11-21 --day 2026-11-22`, `--day 2026-11-21 --minor --minor` and `--empty --day 2026-11-21 --empty`.
 ///
 /// Expected behavior:
 /// - each is refused as a failure of `xtask`, with the message written out here for it;
-/// - the fix of each is the usage of `release`, whole: the command with `--day`, `--minor` and `--empty`, and what each asks.
+/// - an option given twice is refused by its name, as in `` `--minor` is given twice. ``;
+/// - the fix of each is the usage of `release`, whole: the command with `--day`, `--minor` and `--empty`, what each asks, and that each is given once.
 #[test]
 fn a_line_of_release_that_cannot_be_read_is_refused_with_its_usage() {
-    let usage = "Run `cargo xtask release --day YYYY-MM-DD [--minor] [--empty]`: `--day` gives the day of the release, `--minor` makes it the next minor whatever the waiting files ask, and `--empty` makes a release that gathers no file.";
+    let usage = "Run `cargo xtask release --day YYYY-MM-DD [--minor] [--empty]`: `--day` gives the day of the release, `--minor` makes it the next minor whatever the waiting files ask, and `--empty` makes a release that gathers no file. Each is given once.";
     let refusal = |line: &str| {
         parse(&words(line))
             .err()
@@ -131,6 +126,18 @@ fn a_line_of_release_that_cannot_be_read_is_refused_with_its_usage() {
         refusal("--day 2026-11-21 --patch"),
         with("`release` takes no argument `--patch`.")
     );
+    assert_eq!(
+        refusal("--day 2026-11-21 --day 2026-11-22"),
+        with("`--day` is given twice.")
+    );
+    assert_eq!(
+        refusal("--day 2026-11-21 --minor --minor"),
+        with("`--minor` is given twice.")
+    );
+    assert_eq!(
+        refusal("--empty --day 2026-11-21 --empty"),
+        with("`--empty` is given twice.")
+    );
 }
 
 /// The first release carries the version that the program's manifest states, and `--minor` alone raises it.
@@ -144,15 +151,9 @@ fn a_line_of_release_that_cannot_be_read_is_refused_with_its_usage() {
 fn the_first_release_carries_the_version_that_the_manifest_states() {
     let stated = program(at(1, 0));
 
-    assert_eq!(version(&ask(), &stated, &[], &[change("a")]), Ok(at(1, 0)));
-    assert_eq!(
-        version(&ask(), &stated, &[], &[breaking("a")]),
-        Ok(at(1, 0))
-    );
-    assert_eq!(
-        version(&minor(), &stated, &[], &[change("a")]),
-        Ok(at(2, 0))
-    );
+    assert_eq!(version(&ask(), stated, &[], &[change("a")]), Ok(at(1, 0)));
+    assert_eq!(version(&ask(), stated, &[], &[breaking("a")]), Ok(at(1, 0)));
+    assert_eq!(version(&minor(), stated, &[], &[change("a")]), Ok(at(2, 0)));
 }
 
 /// After the first, a release is the next minor when a file breaks or `--minor` asks, and else the next patch, counted from the program's version.
@@ -169,20 +170,22 @@ fn a_later_release_is_the_next_minor_when_a_file_breaks_and_else_the_next_patch(
     let plain = [change("a"), change("b")];
     let one_breaks = [change("a"), breaking("b")];
 
-    assert_eq!(version(&ask(), &stated, &entries, &plain), Ok(at(1, 1)));
+    assert_eq!(version(&ask(), stated, &entries, &plain), Ok(at(1, 1)));
+    assert_eq!(version(&ask(), stated, &entries, &one_breaks), Ok(at(2, 0)));
+    assert_eq!(version(&minor(), stated, &entries, &plain), Ok(at(2, 0)));
     assert_eq!(
-        version(&ask(), &stated, &entries, &one_breaks),
-        Ok(at(2, 0))
-    );
-    assert_eq!(version(&minor(), &stated, &entries, &plain), Ok(at(2, 0)));
-    assert_eq!(
-        version(&ask(), &program(at(3, 0)), &entries, &[change("a")]),
+        version(&ask(), program(at(3, 0)), &entries, &[change("a")]),
         Ok(at(3, 1))
     );
 }
 
 /// Returns the finding that refuses a release, as its line.
-fn refused(ask: &Ask, stated: &Stated, entries: &[Entry], changes: &[Change]) -> Option<String> {
+fn refused(
+    ask: &Ask,
+    stated: (Version, &str),
+    entries: &[Entry],
+    changes: &[Change],
+) -> Option<String> {
     version(ask, stated, entries, changes)
         .err()
         .map(|finding| finding.to_string())
@@ -203,12 +206,12 @@ fn a_release_that_gathers_no_file_is_asked_for_with_empty() {
     let waiting = [change("a"), change("b")];
 
     assert_eq!(
-        refused(&ask(), &stated, &entries, &[]),
+        refused(&ask(), stated, &entries, &[]),
         Some("[release] changes:1: No file waits under `changes/`, so a release would record no change. — fix: Add the file of each change that the release holds; for a release that changes no surface, run the command with `--empty`.".to_owned())
     );
-    assert_eq!(version(&empty(), &stated, &entries, &[]), Ok(at(1, 1)));
+    assert_eq!(version(&empty(), stated, &entries, &[]), Ok(at(1, 1)));
     assert_eq!(
-        refused(&empty(), &stated, &entries, &waiting),
+        refused(&empty(), stated, &entries, &waiting),
         Some("[release] changes/a.toml:1: `--empty` asks for a release that gathers no file, and 2 file(s) wait under `changes/`. — fix: Run the command without `--empty`, so that the release gathers them.".to_owned())
     );
 }
@@ -226,34 +229,60 @@ fn a_release_whose_number_an_entry_holds_or_that_is_below_the_last_is_refused() 
     let waiting = [change("a")];
 
     assert_eq!(
-        refused(&ask(), &stated, &[entry(at(1, 0)), entry(at(1, 1))], &waiting),
-        Some("[release] releases/0.1.1.toml:1: The release would be `0.1.1`, and this entry holds `0.1.1`: a number is never used twice, and a release is numbered above the last. — fix: Set the program's version in `Cargo.toml` to `0.1.1`, the last version released; the release then takes the number after it.".to_owned())
+        refused(&ask(), stated, &[entry(at(1, 0)), entry(at(1, 1))], &waiting),
+        Some("[release] releases/0.1.1.toml:1: The release would be `0.1.1`, and this entry holds `0.1.1`: a number is never used twice, and a release is numbered above the last. — fix: State `0.1.1`, the last version released, as the program's version in `Cargo.toml`; the release then takes the number after it.".to_owned())
     );
     assert_eq!(
-        refused(&ask(), &stated, &[entry(at(2, 0)), entry(at(1, 0))], &waiting),
-        Some("[release] releases/0.2.0.toml:1: The release would be `0.1.1`, and this entry holds `0.2.0`: a number is never used twice, and a release is numbered above the last. — fix: Set the program's version in `Cargo.toml` to `0.2.0`, the last version released; the release then takes the number after it.".to_owned())
+        refused(&ask(), stated, &[entry(at(2, 0)), entry(at(1, 0))], &waiting),
+        Some("[release] releases/0.2.0.toml:1: The release would be `0.1.1`, and this entry holds `0.2.0`: a number is never used twice, and a release is numbered above the last. — fix: State `0.2.0`, the last version released, as the program's version in `Cargo.toml`; the release then takes the number after it.".to_owned())
     );
 }
 
-/// From 1.0 on the command numbers no release after the first.
+/// From 1.0 on the command numbers no release, the first or a later one.
 ///
 /// Scenario: the program is at `1.0.0` and one file waits. First no entry exists; then the entry of `0.9.0` does.
 ///
 /// Expected behavior:
-/// - with no entry the release is `1.0.0`, the version that the manifest states;
-/// - with an entry it is one `[release]` finding at the program's manifest, which says that the command numbers no release from 1.0 on.
+/// - each is one `[release]` finding at the program's manifest, which says that the command numbers no release from 1.0 on, and whose fix names the page's list of what is not built.
 #[test]
-fn from_one_point_zero_on_the_command_numbers_no_release_after_the_first() {
+fn from_one_point_zero_on_the_command_numbers_no_release() {
     let one = Version {
         major: 1,
         minor: 0,
         patch: 0,
     };
     let waiting = [change("a")];
+    let finding = Some("[release] Cargo.toml:1: The program is at `1.0.0`, and the command numbers no release from 1.0 on. — fix: Keep the program below 1.0 until that numbering is built: `docs/versioning.md` lists it under \"Not built yet\".".to_owned());
 
-    assert_eq!(version(&ask(), &program(one), &[], &waiting), Ok(one));
+    assert_eq!(refused(&ask(), program(one), &[], &waiting), finding);
     assert_eq!(
-        refused(&ask(), &program(one), &[entry(at(9, 0))], &waiting),
-        Some("[release] Cargo.toml:1: The program is at `1.0.0`, and the command numbers no release from 1.0 on. — fix: Number the release by hand, as `docs/versioning.md` states for 1.0 and later: its entry under `releases/`, `CHANGELOG.md` and the program's version.".to_owned())
+        refused(&ask(), program(one), &[entry(at(9, 0))], &waiting),
+        finding
+    );
+}
+
+/// A release is of no earlier day than the newest entry, and may be of the same day.
+///
+/// Scenario: the program is at `0.1.1`, one file waits, and the entries are `0.1.0` and `0.1.1`, each of 1 November 2026. A release is asked for 31 October 2026; then for 1 November 2026.
+///
+/// Expected behavior:
+/// - the first is one `[release]` finding at `releases/0.1.1.toml`, the newest entry, which names both days, and whose fix gives the earliest day;
+/// - the second is `0.1.2`.
+#[test]
+fn a_release_is_of_no_earlier_day_than_the_newest_entry() {
+    let entries = [entry(at(1, 0)), entry(at(1, 1))];
+    let waiting = [change("a")];
+    let of = |day: &str| Ask {
+        day: day.to_owned(),
+        ..ask()
+    };
+
+    assert_eq!(
+        refused(&of("2026-10-31"), program(at(1, 1)), &entries, &waiting),
+        Some("[release] releases/0.1.1.toml:1: The release would be of `2026-10-31`, and this entry, the newest, is of `2026-11-01`: a release is of no earlier day than the one before it. — fix: Give `--day` the day of the release: `2026-11-01` or a later one.".to_owned())
+    );
+    assert_eq!(
+        version(&of("2026-11-01"), program(at(1, 1)), &entries, &waiting),
+        Ok(at(1, 2))
     );
 }

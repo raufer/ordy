@@ -2,12 +2,13 @@ Prepares a release from the waiting files, and holds `CHANGELOG.md` to the relea
 
 ## Rules
 
-- **`cargo xtask release` is a maintainer's command, and it alone writes a release's data,** so that `verify` rewrites nothing: the version's entry under `releases/`, the removal of each file that it gathered, `CHANGELOG.md`, and the program's version where its manifest states it. What it cannot number it refuses, with nothing written. Held by `../../../tests/verify/changelog/release/`.
-- **The first release carries the version that the program's manifest states; a later one is the next minor when a waiting file breaks or `--minor` asks, and else the next patch,** counted from the program's version and above every entry, since a number is never used twice. Held by `command/tests.rs`.
-- **With no waiting file there is no release, but with `--empty`,** so that the command run twice writes nothing the second time. A pre-release gathers nothing, and the command prepares none.
-- **The day is the one that `--day` gives,** so that nothing here reads a clock.
-- **Each entry has its form, and `CHANGELOG.md` is what the entries give** (`CHANGE-003`), so that nobody edits either; with no entry there is no page. The stage `changelog` gives the findings. Held by `entry/tests.rs` and `held/tests.rs`.
-- **The command and the lint have cases recorded from real runs** under `../../../tests/verify/cases/changelog/`, replayed by `../../../tests/verify/changelog/release/`.
+- **`cargo xtask release` is a maintainer's command, begun on a tree that is as its commit holds it,** so that no file is gathered twice: it writes the version's entry, removes the files gathered, writes `CHANGELOG.md`, raises each number where the tree states one, and brings both lock files in line. What it cannot read or number it refuses, with nothing written; a step that fails names what the run wrote and the commands that restore the tree. Held by `../../../tests/verify/changelog/release/`.
+- **The first release carries the program's version; a later one is the next minor when a waiting file breaks or `--minor` asks, else the next patch,** above every entry and of no earlier day; from 1.0 on none is numbered. Held by `command/tests.rs`.
+- **With no waiting file there is no release, but with `--empty`,** so that a second run writes nothing. No pre-release is prepared. The day is the one that `--day` gives: nothing here reads a clock.
+- **Each entry has its form, a patch's holds no change that breaks, `CHANGELOG.md` is what the entries give, and the program's version is the newest entry's** (`CHANGE-003`). `cargo xtask gen` writes the page, by the writer that the command uses, and no text gives it a construct of Markdown. Held by `entry/tests.rs` and `held/tests.rs`.
+- **A released entry is history** (`CHANGE-004`): a change alters and removes none, and adds one at most, above the rest; that entry alone answers for a waiting file removed. Held by `history/tests.rs`.
+- **No link is read through,** under `changes/`, under `releases/` or in place of the page.
+- **The command and the lints have cases recorded from real runs** under `../../../tests/verify/cases/changelog/`: a patch and a minor among them, each with both lock files found in line.
 
 ## Commands
 
@@ -15,4 +16,5 @@ Prepares a release from the waiting files, and holds `CHANGELOG.md` to the relea
 cargo xtask release --day 2026-11-21  # gather the waiting files into the release of that day
 cargo xtask release --day 2026-11-21 --minor  # the same, as the next minor
 cargo xtask release --day 2026-11-21 --empty  # a release that gathers no file
+cargo xtask gen  # writes `CHANGELOG.md` again from the entries
 ```

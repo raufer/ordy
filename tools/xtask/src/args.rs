@@ -73,14 +73,11 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
     let Some((command, rest)) = args.split_first() else {
         return Err(refused("The command line names no command.", USAGE));
     };
-    if command == "hook" {
-        return hook::parse(rest).map(Command::Hook);
-    }
-    if matches!(command.as_str(), "plan" | "listed" | "verdict") {
-        return crate::ci::parse(command, rest).map(Command::Ci);
-    }
-    if command == "release" {
-        return release::command::parse(rest).map(Command::Release);
+    match command.as_str() {
+        "hook" => return hook::parse(rest).map(Command::Hook),
+        "plan" | "listed" | "verdict" => return crate::ci::parse(command, rest).map(Command::Ci),
+        "release" => return release::command::parse(rest).map(Command::Release),
+        _ => {}
     }
     let mut scope = None;
     let mut format = Format::Text;

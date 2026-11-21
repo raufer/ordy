@@ -8,7 +8,7 @@ The number is the program's, `importa`. importa judges an adopter's code by the 
 
 **The minor number rises for any change that can turn a passing CI red, hide a test that would have run, or change what a script reads. The patch number rises for everything else.**
 
-The program and the Python package carry that one version. Every other Rust crate is internal: it is numbered `0.0.N`, where N rises at every release, and it promises nothing. Cargo treats each `0.0.N` as incompatible with the last, so nobody floats onto a break, and an internal crate needs no exact pin on another.
+The program and the Python package carry that one version. Every other Rust crate is internal: it is numbered `0.0.N`, with one N for all of them, which rises by one with every release that raises the version, and it promises nothing. The two crates that are run or loaded, the program and the extension module of the Python package, take the one version from the workspace. Cargo treats each `0.0.N` as incompatible with the last, so nobody floats onto a break, and an internal crate needs no exact pin on another.
 
 ## What a bump means before 1.0
 
@@ -119,13 +119,13 @@ importa supports every version of CPython that has not reached its end of life. 
 
 ## A bad release
 
-A version number is never used twice. A bad release is fixed forward, by a later patch. It is then yanked on each registry that holds it, with its reason, and never deleted, and the changelog marks it.
+A version number is never used twice. A bad release is fixed forward, by a later patch. It is then yanked on each registry that holds it, with its reason, and never deleted, and the changelog marks it. That mark will be the one alteration that a released entry admits.
 
 A release's tag is made last, with the GitHub release, once everything else is published: a tag cannot be taken back.
 
 ## 1.0
 
-1.0 puts the stable surfaces under the major number: from then on, only a later major version may break one. It comes once each format has stayed at one version for two minors.
+1.0 puts the stable surfaces under the major number: from then on, only a later major version may break one. It comes once each format has stayed at one version for two minors. How releases are numbered from 1.0 on is not settled here yet.
 
 ## The changelog
 
@@ -167,13 +167,17 @@ The file is owed whatever was altered, even wording that this page does not cove
 
 **The table accounts for the folders that it names** (`[surfaces]`). In each folder that holds a stable surface's file, every file with the same ending, directly in that folder, is one that some row names; every path of a row names a file; and no part of the path of a surface's file is a link. So a schema added beside the first, as a format's next version is, is given a row of its own, and with the row its file of the kind `added`; or, where it states the same surface, it joins that surface's row, which then owes a file that names the surface. A folder that held no surface's file, be it under the goldens' or beside them, is review's to see, with the row that it should bring. So are the files beside a surface in preview, which may change or go in any release: its own files are held, and its folder is not.
 
-**A release is prepared by `cargo xtask release`,** which a maintainer runs with the day of the release, as `--day 2026-11-21`. It works out the version. The first release carries the version that the program's manifest states. Each later one is the next minor when a waiting file states `breaks = true`, and else the next patch, counted from the program's version. The option `--minor` makes any release the next minor, to batch what breaks, and nothing lowers a number. A release is numbered above every release before it: a number that an entry holds is refused.
+**A release is prepared by `cargo xtask release`,** which a maintainer runs with the day of the release, as `--day 2026-11-21`. It works out the version. The first release carries the version that the program's manifest states. Each later one is the next minor when a waiting file states `breaks = true`, and else the next patch, counted from the program's version. The option `--minor` makes any release the next minor, to batch what breaks, and nothing lowers a number. A release is numbered above every release before it, and is of no earlier day than the newest of them; the same day is allowed.
 
-The command then gathers the waiting files into the version's entry, `releases/<version>.toml`: the version, the day, and each file's name with its four keys, in the order of the names. It removes the files, writes `CHANGELOG.md` from every entry, raises the program's version where its manifest states it, and prints the entry as one line of JSON. With no waiting file there is no release, unless `--empty` asks for one that gathers none: its entry holds no change. A pre-release gathers nothing: its files wait for the release itself, and `CHANGELOG.md` shows no pre-release.
+The command then gathers the waiting files into the version's entry, `releases/<version>.toml`: the version, the day, and each file's name with its four keys, in the order of the names. It removes the files and writes `CHANGELOG.md` from every entry. A release whose version is not the one that the tree already states, which is every release but a first one made without `--minor`, raises the two numbers wherever each is stated: the product's version, in the manifest that states it and in the Python package's three places, `VERSION` of `python/src/importa/version.py` and, in `python/pyproject.toml`, the package's own version and the program's that it requires; and N, in each crate that is not run or loaded and in each requirement of the workspace on a crate of its own. It then brings both lock files in line, `Cargo.lock` and `python/uv.lock`, and ends by asking cargo and uv whether each is: a release that the command prepared leaves a tree that builds. It prints the entry as one line of JSON. With no waiting file there is no release, unless `--empty` asks for one that gathers none: its entry holds no change. A pre-release gathers nothing: its files wait for the release itself, and `CHANGELOG.md` shows no pre-release.
 
-`CHANGELOG.md` lists the versions newest first, each under the heading `## <version> - <YYYY-MM-DD>`, the day of its release, which the version's gathered entry records. Under each, the changes are grouped by kind, each kind under its name, in the order that `kind` lists them above. Within a group the changes that break come first, and each part is in the order of the files' names. Each change is one line: its text, then the surfaces it touches in brackets. A change that breaks opens with **Breaks.** A version that gathered no file says that no surface changed.
+**A release is begun on a clean tree.** The command refuses to start when a waiting file, an entry, `CHANGELOG.md`, a file that states a number or a lock file differs from the commit, so that no file is gathered twice. What it reads is held before it writes: a waiting file that has not its form, or that names a surface which neither the table nor a release holds, an entry that does not read, and a program whose version is not the newest entry's are each refused with nothing written. A step that fails names every path that the run wrote or removed before it, and the commands that restore the tree.
 
-**`CHANGELOG.md` is what the entries give, and nobody edits it** (`CHANGE-003`). `cargo xtask verify` holds each entry to its form and the committed file to what the entries give, to the byte. With no entry there is no `CHANGELOG.md`, and one that exists is a finding.
+`CHANGELOG.md` lists the versions newest first, each under the heading `## <version> - <YYYY-MM-DD>`, the day of its release, which the version's gathered entry records. Under each, the changes are grouped by kind, each kind under its name, in the order that `kind` lists them above. Within a group the changes that break come first, and each part is in the order of the files' names. Each change is one line: its text, then the surfaces it touches in brackets. A change that breaks opens with **Breaks.** A version that gathered no file says that no surface changed. The page shows a text and the text makes nothing of the page: outside a code span in backticks, each character that opens a construct of Markdown is escaped, so that no text gives the page a heading, a link or the mark of a change that breaks.
+
+**`CHANGELOG.md` is what the entries give, and nobody edits it** (`CHANGE-003`). It is a generated file: `cargo xtask gen` writes it from the entries, by the writer that the release uses. `cargo xtask verify` holds each entry to its form and the committed file to what the entries give, to the byte. With no entry there is no `CHANGELOG.md`, and one that exists is a finding. An entry that is a patch above the one before it holds no change that states `breaks = true`. With an entry, the program's version is the newest entry's, so that a release which stopped half-way is found. No link is read through: a symbolic link under `changes/` or `releases/`, or in place of `CHANGELOG.md`, is a finding.
+
+**A released entry is history** (`CHANGE-004`). A pull request alters no entry that its base holds and removes none. It adds one entry at most, the entry of its own release, above every entry that it leaves. Only that entry answers for the waiting files that the pull request removes: each file whose name a change of the entry carries is gathered, and the entry's own words are the release's, read in its pull request.
 
 ## What holds this page
 
@@ -185,8 +189,11 @@ The command then gathers the waiting files into the version's entry, `releases/<
 | the form of a change's file, and the surfaces that it may name | `CHANGE-001`: the tests under `tools/xtask/src/changelog/form/tests/` |
 | what a pull request owes, and which file answers | `CHANGE-002`: the tests under `tools/xtask/src/changelog/owed/tests/`, and `tools/xtask/tests/verify/changelog/recorded.rs` for whole runs |
 | that the table accounts for the folders that it names | `[surfaces]`: `tools/xtask/src/changelog/census/tests.rs`, and `tools/xtask/tests/verify/changelog/recorded.rs` for whole runs |
-| the version that a release takes, what it gathers and what it writes | the tests under `tools/xtask/src/changelog/release/`, and `tools/xtask/tests/verify/changelog/release/` for whole runs |
-| the form of `CHANGELOG.md`, and that it is what the entries give | `CHANGE-003`: `tools/xtask/src/changelog/release/page.rs` and `tools/xtask/src/changelog/release/held/tests.rs`, and `tools/xtask/tests/verify/changelog/release/` for whole runs |
+| the version that a release takes, what it gathers and what it writes, and what it refuses | the tests under `tools/xtask/src/changelog/release/`, and `tools/xtask/tests/verify/changelog/release/` for whole runs, a patch and a minor among them, each with both lock files found in line |
+| the form of `CHANGELOG.md`, that it is what the entries give, and that no text gives it a construct of Markdown | `CHANGE-003`: `tools/xtask/src/changelog/release/page.rs` and `tools/xtask/src/changelog/release/held/tests.rs`, and `tools/xtask/tests/verify/changelog/release/` for whole runs |
+| that a released entry is history | `CHANGE-004`: `tools/xtask/src/changelog/release/history/tests.rs`, and `tools/xtask/tests/verify/changelog/release/` for whole runs |
+| that the hosts take the workspace's version, that every other crate states one `0.0.N`, and that the Python package states the program's version | `tools/xtask/tests/verify/changelog/release/numbers.rs`, over the tree's own manifests; `python/tests/test_version.py`, which reads the version from the workspace's manifest |
+| that `importa --version` gives the version that the program's manifest states | `crates/hosts/importa/tests/it/process.rs`, which reads the manifest as cargo gives it to the build: a version written out in the host that equals today's passes it until a release raises the manifest's |
 | what a reader of the output owes | section 10 of [`spec/output.md`](spec/output.md) |
 | the example of a change's file | `tools/xtask/tests/verify/changelog/table.rs`, which holds it to the form |
 | every other statement | no test: it is the rule for whoever makes a release |
@@ -203,9 +210,7 @@ Parts of this page describe what the tools do not do yet:
 - importa reads no configuration, and so no `required-version`;
 - each format has one version, and no option offers another;
 - nothing yet holds that today's output still reads under the last release's schema, so a field removed with `breaks = false` passes; that check is planned, to fail a field that is removed or renamed, and this page promises nothing of it;
-- the Rust crates still carry the program's version, not `0.0.N`;
-- the Python package states its version in files of its own, once in `python/src/importa/version.py` and twice in `python/pyproject.toml`: its tests hold each to the program's, and no command yet moves them together;
-- the Python package reads no pre-release: `numbers` in `python/src/importa/version.py` refuses `0.2.0rc1`;
 - the Python package's tests run on one version of CPython, not on each that is supported;
-- the command that prepares a release prepares no pre-release, numbers no release from 1.0 on, and raises the program's version alone: the lock file and the Python package's version do not yet move with it;
+- the command that prepares a release prepares no pre-release, and numbers no release from 1.0 on: it refuses a program at 1.0 or later;
+- no release is marked as yanked: nothing alters a released entry, and the mark will be the one alteration admitted;
 - no release has been made: nothing is published, tagged or yanked, no entry is gathered, and the repository holds no `CHANGELOG.md`. The changes that wait for the first release are the files themselves.

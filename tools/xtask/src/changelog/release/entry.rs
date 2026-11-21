@@ -91,7 +91,9 @@ pub fn written(entry: &Entry) -> String {
 
 /// Returns `entry` as one line of JSON, with no line feed: the form's
 /// version, the release's version and day, and each change with its name
-/// and its four keys, each key in this order.
+/// and its four keys, each key in this order. The two characters that end a
+/// line for some readers, U+2028 and U+2029, are written as their escapes,
+/// so that the line is one line to every reader.
 #[must_use]
 pub fn json(entry: &Entry) -> String {
     let text = |value: &str| serde_json::Value::from(value).to_string();
@@ -116,6 +118,8 @@ pub fn json(entry: &Entry) -> String {
         text(&entry.day),
         changes.join(",")
     )
+    .replace('\u{2028}', "\\u2028")
+    .replace('\u{2029}', "\\u2029")
 }
 
 /// Reads the entry in the file named `name`, from its text.
@@ -230,6 +234,9 @@ fn change(stated: &DeValue<'_>) -> Option<Change> {
         let DeValue::String(name) = name.get_ref() else {
             return None;
         };
+        if name.trim().is_empty() || name.contains(['\n', '\r']) {
+            return None;
+        }
         surfaces.push(name.to_string());
     }
     let text = text_at(table, "text").filter(|text| !text.contains(['\n', '\r']))?;

@@ -143,6 +143,26 @@ fn an_entry_is_one_line_of_json() {
     );
 }
 
+/// The line of JSON holds no character that ends a line for some reader.
+///
+/// Scenario: an entry whose first change's text holds U+2028 and U+2029 is given as JSON, and the line is read back as a JSON value.
+///
+/// Expected behavior:
+/// - the line holds neither character, and holds each as its escape, `\u2028` and `\u2029`;
+/// - read back, the change's text is the one that was given, with both characters.
+#[test]
+fn the_line_of_json_holds_no_character_that_ends_a_line() {
+    let mut entry = entry();
+    entry.changes[0].text = "One\u{2028}two\u{2029}three.".to_owned();
+
+    let line = json(&entry);
+
+    assert!(!line.contains(['\u{2028}', '\u{2029}', '\n']));
+    assert!(line.contains("One\\u2028two\\u2029three."));
+    let read: serde_json::Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(read["changes"][0]["text"], "One\u{2028}two\u{2029}three.");
+}
+
 /// Returns the fault of the entry's text with `old` replaced by `new`, read under `name`.
 fn fault(name: &str, old: &str, new: &str) -> Option<Fault> {
     assert!(TEXT.contains(old), "{old}");
@@ -215,10 +235,10 @@ fn an_entry_whose_top_has_not_its_form_does_not_read() {
 
 /// A change of an entry that could not have been a change's file does not read, and neither do changes out of the order of their names.
 ///
-/// Scenario: the text of the entry of `0.2.0` is read with one thing altered each time in its first change: a name with a capital; a kind that is none; `breaks` as a text; `surfaces` empty; a surface that is a number; a key more; a key missing. Then with its two changes given the same name, and with the second named before the first.
+/// Scenario: the text of the entry of `0.2.0` is read with one thing altered each time in its first change: a name with a capital; a kind that is none; `breaks` as a text; `surfaces` empty; a surface that is a number; a surface that is empty; a surface of two lines; a text of two lines; a key more; a key missing. Then with its two changes given the same name, and with the second named before the first.
 ///
 /// Expected behavior:
-/// - each of the seven first is the fault `A change of the entry does`, at line 5, where the change's table starts;
+/// - each of the ten first is the fault `A change of the entry does`, at line 5, where the change's table starts;
 /// - each of the two last is the fault `The entry's changes are not in`, at line 1.
 #[test]
 fn a_change_that_could_not_have_been_a_change_s_file_does_not_read() {
@@ -237,6 +257,18 @@ fn a_change_that_could_not_have_been_a_change_s_file_does_not_read() {
         (
             "surfaces = [\"output.v1\", \"importa describe\"]",
             "surfaces = [1]",
+        ),
+        (
+            "surfaces = [\"output.v1\", \"importa describe\"]",
+            "surfaces = [\"\"]",
+        ),
+        (
+            "surfaces = [\"output.v1\", \"importa describe\"]",
+            "surfaces = [\"a\\nb\"]",
+        ),
+        (
+            "text = \"The line loses `fix`.\"",
+            "text = \"Two\\nlines.\"",
         ),
         ("breaks = true", "breaks = true\nmore = 1"),
         ("breaks = true\n", ""),

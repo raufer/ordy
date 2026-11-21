@@ -2,8 +2,9 @@
 //! The program's version: where a manifest states it, and that manifest's
 //! text with the version raised.
 //!
-//! The program is the crate named `importa`. Its version is the `version`
-//! of its own manifest's `[package]`; where that says `workspace = true`,
+//! The program is the host named `importa`, whose manifest is
+//! [`MANIFEST`]. Its version is the `version` of that manifest's
+//! `[package]`; where that says `workspace = true`,
 //! it is `version` of `[workspace.package]` in the manifest at the root. A
 //! release raises that one text and leaves every other byte of the file as
 //! it was.
@@ -25,7 +26,11 @@ pub const LINT: &str = "release";
 
 /// The manifest at the root, which states the version that a member takes
 /// from the workspace.
-const ROOT: &str = "Cargo.toml";
+pub const ROOT: &str = "Cargo.toml";
+
+/// The program's manifest, from the root: the host named for the program,
+/// in the folder that the map gives a host.
+pub const MANIFEST: &str = "crates/hosts/importa/Cargo.toml";
 
 /// Holds where the program's version is stated.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,7 +47,8 @@ pub struct Stated {
 }
 
 /// Returns the value at `keys` of `table`, one key inside the other.
-fn value_at<'t, 'i>(table: &'t DeTable<'i>, keys: &[&str]) -> Option<&'t Spanned<DeValue<'i>>> {
+#[must_use]
+pub fn value_at<'t, 'i>(table: &'t DeTable<'i>, keys: &[&str]) -> Option<&'t Spanned<DeValue<'i>>> {
     let (last, above) = keys.split_last()?;
     let mut table = table;
     for key in above {
@@ -56,6 +62,17 @@ fn value_at<'t, 'i>(table: &'t DeTable<'i>, keys: &[&str]) -> Option<&'t Spanned
         .iter()
         .find(|(name, _)| name.get_ref() == last)
         .map(|(_, value)| value)
+}
+
+/// Returns whether the manifest whose text is `text` takes its version from
+/// the workspace: its `package.version.workspace` is `true`, and nothing
+/// else.
+#[must_use]
+pub fn inherits(text: &str) -> bool {
+    DeTable::parse(text).is_ok_and(|document| {
+        value_at(document.get_ref(), &["package", "version", "workspace"])
+            .is_some_and(|value| matches!(value.get_ref(), DeValue::Boolean(true)))
+    })
 }
 
 /// Returns the finding for a manifest in which the program's version is not
@@ -108,48 +125,38 @@ fn read(path: &str, text: &str, keys: &[&str]) -> Result<Stated, Finding> {
         })
 }
 
-/// Returns where the program's version is stated.
+/// Returns where the program's version is stated, for a program whose
+/// manifest is at `path`; `read` gives a file's text by its path from the
+/// root, and none for a file that does not read.
 ///
 /// # Errors
 ///
-/// Returns one `[release]` finding when the workspace holds no crate named
-/// for the program, or when no manifest states its version as three
-/// numbers.
-pub fn stated(context: &Context, system: &dyn System) -> Result<Stated, Finding> {
-    let Some(package) = context
-        .packages
-        .iter()
-        .find(|package| package.name == PROGRAM)
-    else {
-        return Err(unread(
-            ROOT,
-            1,
-            &format!("The workspace holds no crate named `{PROGRAM}`."),
-        ));
-    };
-    let path = package.manifest.as_str();
-    let Ok(text) = system.read(&context.root.join(path)) else {
-        return Err(unread(
+/// Returns one `[release]` finding when no manifest states the version as
+/// three numbers.
+pub fn located(path: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<Stated, Finding> {
+    let missing = |path: &str| {
+        unread(
             path,
             1,
             &format!("`{path}` is missing, or is not UTF-8 text."),
-        ));
+        )
     };
-    let inherits = DeTable::parse(&text).is_ok_and(|document| {
-        value_at(document.get_ref(), &["package", "version", "workspace"])
-            .is_some_and(|value| matches!(value.get_ref(), DeValue::Boolean(true)))
-    });
-    if !inherits {
-        return read(path, &text, &["package", "version"]);
+    let text = read(path).ok_or_else(|| missing(path))?;
+    if !inherits(&text) {
+        return self::read(path, &text, &["package", "version"]);
     }
-    let Ok(root) = system.read(&context.root.join(ROOT)) else {
-        return Err(unread(
-            ROOT,
-            1,
-            &format!("`{ROOT}` is missing, or is not UTF-8 text."),
-        ));
-    };
-    read(ROOT, &root, &["workspace", "package", "version"])
+    let root = read(ROOT).ok_or_else(|| missing(ROOT))?;
+    self::read(ROOT, &root, &["workspace", "package", "version"])
+}
+
+/// Returns where the program's version is stated in the tree of `context`.
+///
+/// # Errors
+///
+/// Returns one `[release]` finding when no manifest states its version as
+/// three numbers.
+pub fn stated(context: &Context, system: &dyn System) -> Result<Stated, Finding> {
+    located(MANIFEST, &|path| system.read(&context.root.join(path)).ok())
 }
 
 /// Returns the text of the manifest that states the program's version, with

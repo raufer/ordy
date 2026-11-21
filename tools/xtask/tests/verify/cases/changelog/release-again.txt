@@ -5,44 +5,8 @@
 === verify
 [release] changes:1: No file waits under `changes/`, so a release would record no change. — fix: Add the file of each change that the release holds; for a release that changes no surface, run the command with `--empty`.
 
-=== /r/tools/xtask/surfaces.toml
-# SPDX-License-Identifier: MIT OR Apache-2.0
-# The surfaces of importa, as data: one row for each surface that the table of
-# `docs/versioning.md` lists, under the same name, the same tier and the same
-# files. A file of `changes/` names the surfaces that its change touches by
-# these names.
-#
-# `files` holds the committed files that state the surface, each a path from
-# the repository's root: a schema, the registry's data, the goldens of the
-# JSON output. In a path's last name, `*` stands for any characters. A change
-# that alters or removes one of these files, or alters a row's `files`, brings
-# a file under `changes/` that names the surface (`CHANGE-002`). Every file
-# with the same ending, directly in the folder of a stable surface's file, is
-# one that some row names (`[surfaces]`), and every command that `importa
-# describe` lists has a row. The goldens of the rendering for a person state
-# no surface, since the rendering is not covered.
-
-[[surface]]
-name = "importa describe"
-tier = "stable"
-files = ["crates/faces/cli/tests/it/goldens/json/*.json"]
-
-[[surface]]
-name = "output.v1"
-tier = "stable"
-files = ["crates/formats/schemas/output.v1.json"]
-
-[[surface]]
-name = "description.v1"
-tier = "stable"
-files = ["crates/formats/schemas/description.v1.json"]
-
-# The registry's data also states the exit classes and the code that sets
-# each: they are part of this surface.
-[[surface]]
-name = "registry.v1"
-tier = "stable"
-files = ["crates/formats/registry.v1.json"]
+=== $ git status --porcelain --no-renames --untracked-files=all -z -- releases changes CHANGELOG.md Cargo.lock python/uv.lock Cargo.toml crates/faces/cli/Cargo.toml crates/formats/Cargo.toml python/pyproject.toml python/src/importa/version.py
+exit 0
 
 === /r/releases/0.1.0.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
@@ -84,6 +48,45 @@ breaks = false
 surfaces = ["importa describe"]
 text = "Every command takes `--version`, which gives the program's version as one line of JSON or, with `--human`, as a rendering for a person, and runs no command."
 
+=== /r/tools/xtask/surfaces.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The surfaces of importa, as data: one row for each surface that the table of
+# `docs/versioning.md` lists, under the same name, the same tier and the same
+# files. A file of `changes/` names the surfaces that its change touches by
+# these names.
+#
+# `files` holds the committed files that state the surface, each a path from
+# the repository's root: a schema, the registry's data, the goldens of the
+# JSON output. In a path's last name, `*` stands for any characters. A change
+# that alters or removes one of these files, or alters a row's `files`, brings
+# a file under `changes/` that names the surface (`CHANGE-002`). Every file
+# with the same ending, directly in the folder of a stable surface's file, is
+# one that some row names (`[surfaces]`), and every command that `importa
+# describe` lists has a row. The goldens of the rendering for a person state
+# no surface, since the rendering is not covered.
+
+[[surface]]
+name = "importa describe"
+tier = "stable"
+files = ["crates/faces/cli/tests/it/goldens/json/*.json"]
+
+[[surface]]
+name = "output.v1"
+tier = "stable"
+files = ["crates/formats/schemas/output.v1.json"]
+
+[[surface]]
+name = "description.v1"
+tier = "stable"
+files = ["crates/formats/schemas/description.v1.json"]
+
+# The registry's data also states the exit classes and the code that sets
+# each: they are part of this surface.
+[[surface]]
+name = "registry.v1"
+tier = "stable"
+files = ["crates/formats/registry.v1.json"]
+
 === /r/crates/hosts/importa/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
@@ -118,13 +121,17 @@ formats.workspace = true
 resolver = "3"
 members = [
     "crates/hosts/importa",
+    "crates/hosts/pymodule",
     "crates/faces/cli",
     "crates/formats",
     "tools/xtask",
 ]
 
-# Every crate inherits these. `version` is the one version of the workspace:
-# every crate is released at it, together.
+# Every crate inherits these, but `version`, which is the product's: the
+# hosts inherit it, and every other crate states `0.0.N` itself, where N
+# rises at every release, and promises nothing. The tool states `0.0.0`.
+# `docs/versioning.md` states the policy, and `cargo xtask release` raises
+# each number.
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
@@ -133,10 +140,10 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/reveal-hub/importa"
 
 # The crates of the workspace that another one depends on, each by the word of
-# its folder: the package is `importa-<word>`.
+# its folder: the package is `importa-<word>`, at the `0.0.N` that it states.
 [workspace.dependencies]
-cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.1.0" }
-formats = { package = "importa-formats", path = "crates/formats", version = "0.1.0" }
+cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.0.1" }
+formats = { package = "importa-formats", path = "crates/formats", version = "0.0.1" }
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
@@ -203,6 +210,259 @@ missing_crate_level_docs = "deny"
 
 [workspace.lints.cargo]
 unused_dependencies = "deny"
+
+=== /r/crates/faces/cli/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-cli"
+description = "The command tree: its leaves, the reading of a line, and the rendering for a person. It returns the output, and never prints."
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+formats.workspace = true
+serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+
+# The census checks that a leaf's real result meets the JSON Schema that its
+# description gives, so its tests need a validator; no program ships it. It is
+# pinned exactly, and takes no feature: the schemas it reads carry no
+# reference to fetch.
+[dev-dependencies]
+jsonschema = { version = "=0.60.2", default-features = false }
+
+=== /r/crates/formats/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-formats"
+description = "The published language: the one output of a command, its refusals, the registry of codes and reasons, and the tree's description, with their schemas."
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+# `preserve_order` keeps an object's keys in the order they were put, so that
+# a line is written with its fields in the order the page gives.
+[dependencies]
+serde_json = { version = "1.0.154", default-features = false, features = ["preserve_order", "std"] }
+
+# The tests check that each line meets the committed schema, so they need a
+# validator; no program ships it. It is pinned exactly, and takes no feature:
+# the schemas it reads carry no reference to fetch.
+[dev-dependencies]
+jsonschema = { version = "=0.60.2", default-features = false }
+
+=== /r/crates/hosts/pymodule/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-pymodule"
+description = "The extension module that the Python package loads: it composes what Python may call, and holds no logic."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+# The workspace's lints, with no exception: the `unsafe` that loading a module
+# needs is written by PyO3's macros, inside their own expansion, which the
+# lint `unsafe_code` does not read.
+[lints]
+workspace = true
+
+# Python loads the module as a dynamic library, and no crate links it. It has
+# no test of its own in Rust: a test's program would need Python's own
+# library to link, and the module is tested as its caller meets it, from
+# Python.
+[lib]
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+# PyO3 on the stable ABI from Python 3.11, so that one build serves every
+# later version. The supplier's crate enters here and through the face
+# `python` alone (MAP-006, `deny.toml`).
+[dependencies]
+pyo3 = { version = "0.30.1", default-features = false, features = ["macros", "abi3-py311"] }
+
+# PyO3's own helper, at PyO3's version, which states the link arguments of an
+# extension module for the crate's build script.
+[build-dependencies]
+pyo3-build-config = "0.30.1"
+
+=== /r/python/pyproject.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Python member: one typed package, `importa`, a project of its own.
+# `cargo xtask verify` judges it with the tools of the `dev` group, each at
+# the version that `uv.lock` holds, which is its pin. Its wheel is the second
+# distribution: the package, with the extension module inside it.
+[project]
+name = "importa-api"
+version = "0.1.0"
+description = "The Python package of importa."
+requires-python = ">=3.11"
+license = "MIT OR Apache-2.0"
+# Copies of the three files at the repository's top: a wheel takes its licence
+# files from its own project's folder alone.
+license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]
+# The program, at this same version.
+dependencies = ["importa==0.1.0"]
+
+# maturin builds the wheel: the package under `src/`, with the extension
+# module of `crates/hosts/pymodule` inside it as `importa._native`. The tool
+# runs maturin at its pin in `tools/xtask/Cargo.toml`; the range below is for
+# any other program that builds this project. A test of the tool holds the pin
+# inside it, and reads one form alone: `maturin>=<lower>,<<upper>`.
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[tool.maturin]
+manifest-path = "../crates/hosts/pymodule/Cargo.toml"
+module-name = "importa._native"
+python-source = "src"
+
+# The tools that `verify` runs over this member, and nothing else.
+[dependency-groups]
+dev = [
+    "import-linter>=2.5",
+    "pyright[nodejs]>=1.1.400",
+    "pytest>=9.0",
+    "pytest-timeout>=2.4",
+    "ruff>=0.14",
+]
+
+# The version of uv is the pin of `tools/xtask/Cargo.toml`, which
+# `cargo xtask doctor` holds; uv itself refuses any other here.
+[tool.uv]
+required-version = "==0.13.6"
+# uv installs the tools alone. It never builds this project, so that no tool
+# waits for a Rust build, and it never looks for the program's distribution,
+# so that nothing asks a package index for it.
+package = false
+exclude-dependencies = ["importa"]
+
+[tool.ruff]
+line-length = 100
+src = ["src"]
+
+# Every rule family, and a short list of exceptions, each with its reason.
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    # Two pairs of rules contradict each other, and one of each pair holds:
+    # no blank line before a class's docstring (D211), and a docstring's
+    # summary on its first line (D212).
+    "D203",
+    "D213",
+    # The formatter decides the trailing comma, and this rule disagrees with it.
+    "COM812",
+    # A docstring's first line is in the third person, present tense, as the
+    # doc comments of the Rust crates are.
+    "D401",
+]
+
+# Every Python file states its licence on a line of its own, which this rule
+# reads in place of a copyright notice. The colon is written as a class, so
+# that the licence tool does not read this line as this file's own licence.
+[tool.ruff.lint.flake8-copyright]
+notice-rgx = "SPDX-License-Identifier[:] MIT OR Apache-2\\.0"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    # A test states what it expects with `assert`.
+    "S101",
+    # A test names the exact value it expects.
+    "PLR2004",
+    # A test file is collected by its path, and is no module of a package.
+    "INP001",
+]
+
+# Strict over the package and its tests, read as the oldest Python that the
+# package supports. A suppression that no longer silences anything fails.
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "strict"
+pythonVersion = "3.11"
+reportUnnecessaryTypeIgnoreComment = "error"
+
+# The package's own layering: every module directly under `importa` has its
+# place in one order, top down, and imports only the modules below it. A
+# module with no place is refused, so that the order is whole. The extension
+# module is no Python file, and takes no place.
+[tool.importlinter]
+root_package = "importa"
+
+[[tool.importlinter.contracts]]
+id = "layers"
+name = "A module of the package imports only the modules below it"
+type = "layers"
+containers = ["importa"]
+layers = ["native", "version"]
+exhaustive = true
+
+# Each test has a time allowance: one that takes 2 seconds is named in the
+# run's list of durations, and one that takes more than 4 fails. The tests
+# import the package as it is installed, from the wheel that `cargo xtask
+# verify` builds, and never from `src/`: so no path is added here.
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+addopts = [
+    "--import-mode=importlib",
+    "--strict-config",
+    "--strict-markers",
+    "--durations=0",
+    "--durations-min=2",
+]
+timeout = 4
+xfail_strict = true
+filterwarnings = ["error"]
+
+=== /r/python/src/importa/version.py
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""The package's version, and its three numbers."""
+
+import re
+from typing import Final
+
+VERSION: Final = "0.1.0"
+"""The version of the package, which is the version of the workspace."""
+
+FORM: Final = re.compile(r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:(?:a|b|rc)[0-9]+)?")
+"""Three whole numbers joined by dots, and after them a pre-release as Python spells one."""
+
+
+def numbers(version: str = VERSION) -> tuple[int, int, int]:
+    """Returns the major, minor and patch numbers of `version`.
+
+    A pre-release reads too, in Python's own spelling: `0.2.0a1`, `0.2.0b1` and
+    `0.2.0rc1` each give the numbers of `0.2.0`.
+
+    Raises:
+        ValueError: `version` is not three whole numbers joined by dots, with or
+            without a pre-release after them.
+
+    """
+    found = FORM.fullmatch(version)
+    if found is None:
+        message = f"`{version}` is not a version of three whole numbers, such as `0.1.0`."
+        raise ValueError(message)
+    return (int(found.group(1)), int(found.group(2)), int(found.group(3)))
 
 === did
 

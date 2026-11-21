@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The numbers of a stand-in tree: where each is stated, each file with
+//! the numbers raised, and each way of stating one that is refused.
+
+use super::located;
+use crate::changelog::release::version::Version;
+
+/// The root's manifest of a stand-in: the product at `0.1.0`, and two
+/// requirements on its own crates at `0.0.1`.
+const ROOT: &str = "[workspace]\nmembers = [\"crates/hosts/importa\", \"crates/hosts/pymodule\", \"crates/faces/cli\", \"crates/formats\", \"tools/xtask\"]\n\n[workspace.package]\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace.dependencies]\ncli = { package = \"importa-cli\", path = \"crates/faces/cli\", version = \"0.0.1\" }\nformats = { package = \"importa-formats\", path = \"crates/formats\", version = \"0.0.1\" }\nserde_json = { version = \"1.0.154\" }\n";
+
+/// The manifest of a host, which takes the workspace's version.
+const HOST: &str = "[package]\nname = \"importa\"\nversion.workspace = true\n";
+
+/// The manifest of a crate that is no host, at `0.0.1`.
+const CRATE: &str = "[package]\nname = \"importa-cli\"\nversion = \"0.0.1\"\ndescription = \"At 0.0.1 and 0.1.0.\"\n";
+
+/// The Python member's project file: its own version, and the program's
+/// that it requires, beside a requirement on another distribution.
+const PROJECT: &str = "[project]\nname = \"importa-api\"\nversion = \"0.1.0\"\ndependencies = [\"left==0.1.0\", \"importa==0.1.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n";
+
+/// The module of the Python package that states its version.
+const MODULE: &str = "\"\"\"The package's version.\"\"\"\n\nfrom typing import Final\n\nVERSION: Final = \"0.1.0\"\n\"\"\"The version, such as \"0.1.0\".\"\"\"\n";
+
+/// The members of the stand-in that are neither the program nor the tool.
+const MEMBERS: [&str; 3] = [
+    "crates/hosts/pymodule/Cargo.toml",
+    "crates/faces/cli/Cargo.toml",
+    "crates/formats/Cargo.toml",
+];
+
+/// Returns the text of a file of the stand-in, with each pair of `altered` in place of the file of that path; none for a path that it does not hold, and for one altered to nothing.
+fn tree(altered: &[(&str, String)], path: &str) -> Option<String> {
+    if let Some((_, text)) = altered.iter().find(|(file, _)| *file == path) {
+        return (!text.is_empty()).then(|| text.clone());
+    }
+    let text = match path {
+        "Cargo.toml" => ROOT,
+        "crates/hosts/importa/Cargo.toml" | "crates/hosts/pymodule/Cargo.toml" => HOST,
+        "crates/faces/cli/Cargo.toml" | "crates/formats/Cargo.toml" => CRATE,
+        "python/pyproject.toml" => PROJECT,
+        "python/src/importa/version.py" => MODULE,
+        _ => return None,
+    };
+    Some(text.to_owned())
+}
+
+/// Returns the findings of the stand-in's numbers with `altered` in place, each as its line.
+fn refused(altered: &[(&str, String)]) -> Vec<String> {
+    located(&MEMBERS, &|path| tree(altered, path))
+        .err()
+        .unwrap_or_default()
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
+/// Returns the version `0.minor.patch`.
+const fn at(minor: u64, patch: u64) -> Version {
+    Version {
+        major: 0,
+        minor,
+        patch,
+    }
+}
+
+/// A tree states the product's version in one manifest and three places of the Python package, and N in each crate that is no host and each requirement on one; a release raises each, and nothing else.
+///
+/// Scenario: the numbers of a stand-in are read: the root states the product at `0.1.0` and two requirements at `0.0.1`, two hosts take the workspace's version, two crates state `0.0.1`, and the Python package states `0.1.0` three times; other texts of those files hold `0.1.0` and `0.0.1` too. The files are then raised to `0.2.0`, and to `0.1.0`.
+///
+/// Expected behavior:
+/// - the product is `0.1.0`, stated in `Cargo.toml`, and N is 1;
+/// - the files that state a number are the root's manifest, the two crates' and the Python package's two, and neither host's;
+/// - raised to `0.2.0`, each of those five files is the text written out here: the product's version is `0.2.0` and N is 2 in each place that states one, and the description, the other requirement, the setting of `uv` and the docstring keep what they held;
+/// - raised to `0.1.0`, the version that the tree states, no file is rewritten.
+#[test]
+fn a_release_raises_each_number_where_it_is_stated_and_nothing_else() {
+    let numbers =
+        located(&MEMBERS, &|path| tree(&[], path)).expect("the stand-in states its numbers");
+
+    assert_eq!(
+        (numbers.product, numbers.home.as_str(), numbers.internal),
+        (at(1, 0), "Cargo.toml", Some(1))
+    );
+    assert_eq!(
+        numbers.paths(),
+        [
+            "Cargo.toml",
+            "crates/faces/cli/Cargo.toml",
+            "crates/formats/Cargo.toml",
+            "python/pyproject.toml",
+            "python/src/importa/version.py"
+        ]
+    );
+    let raised = numbers.raised(at(2, 0));
+    let crate_raised = "[package]\nname = \"importa-cli\"\nversion = \"0.0.2\"\ndescription = \"At 0.0.1 and 0.1.0.\"\n";
+    assert_eq!(
+        raised,
+        [
+            (
+                "Cargo.toml".to_owned(),
+                "[workspace]\nmembers = [\"crates/hosts/importa\", \"crates/hosts/pymodule\", \"crates/faces/cli\", \"crates/formats\", \"tools/xtask\"]\n\n[workspace.package]\nversion = \"0.2.0\"\nedition = \"2024\"\n\n[workspace.dependencies]\ncli = { package = \"importa-cli\", path = \"crates/faces/cli\", version = \"0.0.2\" }\nformats = { package = \"importa-formats\", path = \"crates/formats\", version = \"0.0.2\" }\nserde_json = { version = \"1.0.154\" }\n".to_owned()
+            ),
+            ("crates/faces/cli/Cargo.toml".to_owned(), crate_raised.to_owned()),
+            ("crates/formats/Cargo.toml".to_owned(), crate_raised.to_owned()),
+            (
+                "python/pyproject.toml".to_owned(),
+                "[project]\nname = \"importa-api\"\nversion = \"0.2.0\"\ndependencies = [\"left==0.1.0\", \"importa==0.2.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n".to_owned()
+            ),
+            (
+                "python/src/importa/version.py".to_owned(),
+                "\"\"\"The package's version.\"\"\"\n\nfrom typing import Final\n\nVERSION: Final = \"0.2.0\"\n\"\"\"The version, such as \"0.1.0\".\"\"\"\n".to_owned()
+            ),
+        ]
+    );
+    assert_eq!(numbers.raised(at(1, 0)), Vec::new());
+}
+
+/// A tree with no Python member states its numbers in its manifests alone.
+///
+/// Scenario: the numbers of the stand-in are read with no file under `python/`.
+///
+/// Expected behavior:
+/// - the numbers read, with the product at `0.1.0` and N at 1;
+/// - the files that state a number are the root's manifest and the two crates'.
+#[test]
+fn a_tree_with_no_python_member_states_its_numbers_in_its_manifests_alone() {
+    let numbers = located(&MEMBERS, &|path| {
+        tree(
+            &[
+                ("python/pyproject.toml", String::new()),
+                ("python/src/importa/version.py", String::new()),
+            ],
+            path,
+        )
+    })
+    .expect("the stand-in states its numbers");
+
+    assert_eq!((numbers.product, numbers.internal), (at(1, 0), Some(1)));
+    assert_eq!(
+        numbers.paths(),
+        [
+            "Cargo.toml",
+            "crates/faces/cli/Cargo.toml",
+            "crates/formats/Cargo.toml"
+        ]
+    );
+}
+
+/// A crate that is no host and states no `0.0.N`, a requirement that states none, and two crates that state two are each a finding.
+///
+/// Scenario: the stand-in's numbers are read three times with one file altered: the crate `cli` states `0.3.0`; the root's requirement on `formats` states `0.1.0`; the crate `formats` states `0.0.2`.
+///
+/// Expected behavior:
+/// - the first is one `[release]` finding at line 3 of the crate's manifest, which names what it states;
+/// - the second is one at line 10 of the root's manifest;
+/// - the third is one at the crate's manifest, which names both numbers and where the other is stated.
+#[test]
+fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
+    let fix = "Give the crate the `0.0.N` that the other crates state, or `version.workspace = true` when it is a host.";
+
+    assert_eq!(
+        refused(&[(
+            "crates/faces/cli/Cargo.toml",
+            "[package]\nname = \"importa-cli\"\nversion = \"0.3.0\"\n".to_owned()
+        )]),
+        [format!(
+            "[release] crates/faces/cli/Cargo.toml:3: `crates/faces/cli/Cargo.toml` states `0.3.0` where a crate that is no host states `0.0.N`. — fix: {fix}"
+        )]
+    );
+    assert_eq!(
+        refused(&[(
+            "Cargo.toml",
+            ROOT.replace(
+                "path = \"crates/formats\", version = \"0.0.1\"",
+                "path = \"crates/formats\", version = \"0.1.0\""
+            )
+        )]),
+        [format!(
+            "[release] Cargo.toml:10: `Cargo.toml` states `0.1.0` where a crate that is no host states `0.0.N`. — fix: {fix}"
+        )]
+    );
+    assert_eq!(
+        refused(&[(
+            "crates/formats/Cargo.toml",
+            "[package]\nname = \"importa-formats\"\nversion = \"0.0.2\"\n".to_owned()
+        )]),
+        [
+            "[release] crates/formats/Cargo.toml:1: `crates/formats/Cargo.toml` states `0.0.2`, and `Cargo.toml` states `0.0.1`: the crates that are no host state one N. — fix: Give every crate that is no host, and every requirement under `[workspace.dependencies]`, the same `0.0.N`."
+        ]
+    );
+}
+
+/// A place of the Python package that does not state the program's version is a finding.
+///
+/// Scenario: the stand-in's numbers are read five times with one file of the Python member altered: the project's version is `0.2.0`; it requires `importa==0.2.0`; it requires the program at no version; the module states `0.2.0`; the module states its version twice.
+///
+/// Expected behavior:
+/// - each is one `[release]` finding, which names the file and what it should state, and whose fix names the three places;
+/// - the first is at line 3 of the project file, the second at line 4, the third at line 1, the fourth at line 5 of the module, and the fifth at line 1.
+#[test]
+fn a_place_of_the_python_package_that_does_not_state_the_version_is_a_finding() {
+    let fix = "State the program's version in the three places of the Python package: `VERSION` of `python/src/importa/version.py`, and `version` and the requirement `importa==` of `[project]` in `python/pyproject.toml`.";
+    let project = |line: u32, expected: &str| {
+        vec![format!(
+            "[release] python/pyproject.toml:{line}: `python/pyproject.toml` does not state `{expected}`, and the program is at `0.1.0`. — fix: {fix}"
+        )]
+    };
+    let module = |line: u32| {
+        vec![format!(
+            "[release] python/src/importa/version.py:{line}: `python/src/importa/version.py` does not state `0.1.0`, and the program is at `0.1.0`. — fix: {fix}"
+        )]
+    };
+
+    assert_eq!(
+        refused(&[(
+            "python/pyproject.toml",
+            PROJECT.replace("version = \"0.1.0\"", "version = \"0.2.0\"")
+        )]),
+        project(3, "0.1.0")
+    );
+    assert_eq!(
+        refused(&[(
+            "python/pyproject.toml",
+            PROJECT.replace("importa==0.1.0", "importa==0.2.0")
+        )]),
+        project(4, "importa==0.1.0")
+    );
+    assert_eq!(
+        refused(&[(
+            "python/pyproject.toml",
+            PROJECT.replace("\"importa==0.1.0\"", "\"importa\"")
+        )]),
+        project(1, "importa==0.1.0")
+    );
+    assert_eq!(
+        refused(&[(
+            "python/src/importa/version.py",
+            MODULE.replace("Final = \"0.1.0\"", "Final = \"0.2.0\"")
+        )]),
+        module(5)
+    );
+    assert_eq!(
+        refused(&[(
+            "python/src/importa/version.py",
+            format!("{MODULE}VERSION: Final = \"0.1.0\"\n")
+        )]),
+        module(1)
+    );
+}

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! `CHANGELOG.md`, as the entries give it: the versions newest first, each
-//! with its changes grouped by kind.
+//! with its changes grouped by kind. It is a generated file: `cargo xtask
+//! gen` writes it through the example `changelog`, `cargo xtask release`
+//! through the same writer ([`write()`]), and `CHANGE-003` reads the same
+//! text to find a stale one.
 //!
 //! `docs/versioning.md` states the form. A version's heading is `##`, the
 //! version, ` - ` and the day. Under it the kinds follow in the order of
@@ -9,17 +12,32 @@
 //! change is one line: its text, then the surfaces that it touches, in
 //! brackets; one that breaks opens with `**Breaks.**`. A version that
 //! gathered no file says so in one line.
+//!
+//! The page shows a change's text, and the text makes nothing of the page
+//! ([`shown`]): a code span in backticks stays as it was written, and
+//! outside one each character that opens a construct of Markdown is
+//! escaped, so that no text gives the page a heading, a link, an emphasis
+//! or a piece of HTML, and none spells the mark of a change that breaks.
+//! A surface's name is a code span, whatever backticks it holds.
 
 use std::fmt::Write as _;
+use std::path::Path;
 
 use crate::changelog::form::KINDS;
 use crate::changelog::release::entry::{Change, Entry};
+use crate::changelog::release::{PAGE, held};
+use crate::r#gen::command::Mode;
+use crate::stages::guides::generated::Report;
+use crate::system::System;
 
 /// What opens the page, above the first version.
-const TOP: &str = "# Changelog\n\nEach release of importa and what it changed on a surface, newest first. `cargo xtask release` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n";
+const TOP: &str = "# Changelog\n\nEach release of importa and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n";
 
 /// What a version that gathered no file says.
 const NONE: &str = "No surface changed.";
+
+/// The characters that open a construct of Markdown wherever they stand.
+const OPENING: [char; 11] = ['\\', '*', '_', '[', ']', '<', '>', '&', '#', '|', '~'];
 
 /// Returns the page that `entries` give, whatever their order: its top,
 /// and each version from the newest to the oldest.
@@ -62,21 +80,158 @@ fn heading(kind: &str) -> String {
     })
 }
 
-/// Returns the one line of a change: its text, opened with `**Breaks.**`
-/// when it breaks, then its surfaces in brackets, each in backticks.
+/// Returns how many backticks the run that opens `text` holds.
+fn run(text: &str) -> usize {
+    text.chars()
+        .take_while(|character| *character == '`')
+        .count()
+}
+
+/// Returns `text` as Markdown that shows it and makes nothing else: with no
+/// white space at its ends, each code span as it was written, and outside
+/// one each character that opens a construct of Markdown wherever it
+/// stands, and each backtick, escaped. What could
+/// open a list at the start of the text, `-`, `+`, or digits before `.` or
+/// `)`, is escaped there too.
+#[must_use]
+pub fn shown(text: &str) -> String {
+    let text = text.trim();
+    let mut shown = String::new();
+    let digits = text.chars().take_while(char::is_ascii_digit).count();
+    let mut rest = text;
+    while let Some(character) = rest.chars().next() {
+        let at = text.len() - rest.len();
+        if character == '`' {
+            let ticks = run(rest);
+            let after = rest.get(ticks..).unwrap_or_default();
+            let closing = (0..after.len()).find(|start| {
+                after.get(*start..).is_some_and(|tail| run(tail) == ticks)
+                    && !after
+                        .get(..*start)
+                        .is_some_and(|before| before.ends_with('`'))
+            });
+            if let Some(closing) = closing {
+                let span = ticks + closing + ticks;
+                shown.push_str(rest.get(..span).unwrap_or_default());
+                rest = rest.get(span..).unwrap_or_default();
+            } else {
+                shown.push_str(&"\\`".repeat(ticks));
+                rest = after;
+            }
+            continue;
+        }
+        let list = (at == 0 && matches!(character, '-' | '+'))
+            || (digits > 0 && at == digits && matches!(character, '.' | ')'));
+        if list || OPENING.contains(&character) {
+            shown.push('\\');
+        }
+        shown.push(character);
+        rest = rest.get(character.len_utf8()..).unwrap_or_default();
+    }
+    shown
+}
+
+/// Returns `name` as a code span: between single backticks, or, where the
+/// name holds backticks, between a run one longer than its longest, with a
+/// space on each side.
+fn code(name: &str) -> String {
+    let longest = name
+        .split(|character| character != '`')
+        .map(str::len)
+        .max()
+        .unwrap_or_default();
+    if longest == 0 {
+        format!("`{name}`")
+    } else {
+        let fence = "`".repeat(longest + 1);
+        format!("{fence} {name} {fence}")
+    }
+}
+
+/// Returns the one line of a change: its text as [`shown`] gives it, opened
+/// with `**Breaks.**` when it breaks, then its surfaces in brackets, each a
+/// code span.
 fn line(change: &Change) -> String {
-    let surfaces: Vec<String> = change
-        .surfaces
-        .iter()
-        .map(|name| format!("`{name}`"))
-        .collect();
+    let surfaces: Vec<String> = change.surfaces.iter().map(|name| code(name)).collect();
     let breaks = if change.breaks { "**Breaks.** " } else { "" };
-    format!("- {breaks}{} [{}]", change.text, surfaces.join(", "))
+    format!(
+        "- {breaks}{} [{}]",
+        shown(&change.text),
+        surfaces.join(", ")
+    )
+}
+
+/// Writes `CHANGELOG.md` at `root` as `entries` give it, where the tree's
+/// is another text or none. Returns whether it wrote.
+///
+/// # Errors
+///
+/// Returns what happened, as a sentence's body, when the page is a
+/// symbolic link, through which nothing is written, or cannot be written.
+pub fn write(root: &Path, system: &dyn System, entries: &[Entry]) -> Result<bool, String> {
+    let path = root.join(PAGE);
+    if system.is_link(&path) {
+        return Err(format!(
+            "`{PAGE}` is a symbolic link, and nothing is written through a link"
+        ));
+    }
+    let given = page(entries);
+    if system.read(&path).is_ok_and(|committed| committed == given) {
+        return Ok(false);
+    }
+    system
+        .write(&path, &given)
+        .map_err(|why| format!("`{PAGE}` could not be written: {why}"))?;
+    Ok(true)
+}
+
+/// Writes `CHANGELOG.md` at `root` from the entries under `releases/`, or
+/// under [`Mode::Check`] writes nothing, and returns what the generator
+/// reports to `cargo xtask gen`: `wrote` or `stale` and the page's path
+/// when the tree's page is not what the entries give, and nothing when it
+/// is, or when there is no entry.
+///
+/// # Errors
+///
+/// Returns what happened, as a sentence's body, when an entry does not
+/// read, or when the page cannot be written.
+pub fn report(root: &Path, system: &dyn System, mode: Mode) -> Result<Report, String> {
+    let (entries, faults) = held::gathered(root, system);
+    if let Some(fault) = faults.first() {
+        return Err(format!(
+            "the entry `{}` does not read, so `{PAGE}` is not written: {}",
+            fault.path, fault.message
+        ));
+    }
+    let mut lines = Vec::new();
+    let mut exit = 0;
+    if !entries.is_empty() {
+        match mode {
+            Mode::Write => {
+                if write(root, system, &entries)? {
+                    lines.push(format!("wrote {PAGE}"));
+                }
+            }
+            Mode::Check => {
+                let given = page(&entries);
+                if !system
+                    .read(&root.join(PAGE))
+                    .is_ok_and(|committed| committed == given)
+                {
+                    lines.push(format!("stale {PAGE}"));
+                    exit = 1;
+                }
+            }
+        }
+    }
+    Ok(Report { lines, exit })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::page;
+    use pulldown_cmark::{Event, Options, Parser};
+
+    use super::{code, page, shown};
     use crate::changelog::release::entry::{Change, Entry};
     use crate::changelog::release::version::Version;
 
@@ -143,7 +298,7 @@ mod tests {
 
         assert_eq!(
             page(&entries),
-            "# Changelog\n\nEach release of importa and what it changed on a surface, newest first. `cargo xtask release` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n\n## 0.10.0 - 2026-12-05\n\n### Added\n\n- Says two-surfaces. [`importa describe`, `output.v1`]\n\n### Changed\n\n- **Breaks.** Says c-change. [`output.v1`]\n- Says b-change. [`output.v1`]\n\n### Removed\n\n- **Breaks.** Says d-removal. [`output.v1`]\n\n### Fixed\n\n- Says a-fix. [`output.v1`]\n\n## 0.9.1 - 2026-11-28\n\nNo surface changed.\n\n## 0.9.0 - 2026-11-21\n\n### Added\n\n- Says first. [`output.v1`]\n"
+            "# Changelog\n\nEach release of importa and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n\n## 0.10.0 - 2026-12-05\n\n### Added\n\n- Says two-surfaces. [`importa describe`, `output.v1`]\n\n### Changed\n\n- **Breaks.** Says c-change. [`output.v1`]\n- Says b-change. [`output.v1`]\n\n### Removed\n\n- **Breaks.** Says d-removal. [`output.v1`]\n\n### Fixed\n\n- Says a-fix. [`output.v1`]\n\n## 0.9.1 - 2026-11-28\n\nNo surface changed.\n\n## 0.9.0 - 2026-11-21\n\n### Added\n\n- Says first. [`output.v1`]\n"
         );
     }
 
@@ -179,5 +334,116 @@ mod tests {
                 "- Says c. [`output.v1`]",
             ]
         );
+    }
+    /// A text is shown as it was written where it holds nothing of Markdown's, and with each opening character escaped where it does.
+    ///
+    /// Scenario: nine texts are given as Markdown: a plain sentence with spaces at its ends; one with a code span; one with every opening character; one with an unclosed backtick; one with a code span of two backticks that holds one; one that opens with `-`; one that opens with `+`; one that opens with `12.`; one that opens with `3)`.
+    ///
+    /// Expected behavior:
+    /// - the plain sentence is itself, without the spaces at its ends, and the one with a code span is itself;
+    /// - each opening character, and the unclosed backtick, gains a backslash before it;
+    /// - the code span of two backticks stays as written;
+    /// - the `-`, the `+`, the `.` after `12` and the `)` after `3` each gain a backslash, and a `.` or a `-` later in a text gains none.
+    #[test]
+    fn a_text_is_shown_as_written_with_each_opening_character_escaped() {
+        assert_eq!(shown("  The line is printed.  "), "The line is printed.");
+        assert_eq!(
+            shown("`importa describe` prints the tree."),
+            "`importa describe` prints the tree."
+        );
+        assert_eq!(
+            shown("a \\ * _ [ ] < > & # | ~ b"),
+            "a \\\\ \\* \\_ \\[ \\] \\< \\> \\& \\# \\| \\~ b"
+        );
+        assert_eq!(shown("An odd ` tick."), "An odd \\` tick.");
+        assert_eq!(shown("See ``a ` b`` here."), "See ``a ` b`` here.");
+        assert_eq!(shown("- not a list."), "\\- not a list.");
+        assert_eq!(shown("+ not a list."), "\\+ not a list.");
+        assert_eq!(
+            shown("12. not a list - 1. later."),
+            "12\\. not a list - 1. later."
+        );
+        assert_eq!(shown("3) not a list."), "3\\) not a list.");
+    }
+
+    /// A surface's name is a code span, whatever backticks it holds.
+    ///
+    /// Scenario: three names are written as code spans: `output.v1`; a name that holds one backtick; a name that holds a run of two.
+    ///
+    /// Expected behavior:
+    /// - the first is between single backticks;
+    /// - the second is between runs of two, and the third between runs of three, each with a space on each side.
+    #[test]
+    fn a_surface_s_name_is_a_code_span_whatever_backticks_it_holds() {
+        assert_eq!(code("output.v1"), "`output.v1`");
+        assert_eq!(code("a`b"), "`` a`b ``");
+        assert_eq!(code("a``b`c"), "``` a``b`c ```");
+    }
+
+    /// Returns what a reader of Markdown makes of the page of one release with one change that says `text`: each construct that it reads but text and code spans, and the text of the change's line.
+    fn read(text: &str) -> (Vec<String>, String) {
+        let mut said = change("one", "fixed");
+        text.clone_into(&mut said.text);
+        let page = page(&[entry(1, 0, "2026-11-21", vec![said])]);
+        let mut constructs = Vec::new();
+        let mut line = String::new();
+        let mut item = false;
+        for event in Parser::new_ext(&page, Options::empty()) {
+            if let Event::Text(words) | Event::Code(words) = &event {
+                if item {
+                    line.push_str(words);
+                }
+            } else {
+                let construct = format!("{event:?}");
+                item = match construct.as_str() {
+                    "Start(Item)" => true,
+                    "End(Item)" => false,
+                    _ => item,
+                };
+                constructs.push(construct);
+            }
+        }
+        (constructs, line)
+    }
+
+    /// No text gives the page a construct of Markdown: a reader of Markdown reads the same page whatever a change's text holds.
+    ///
+    /// Scenario: the page of one release with one change is read by the Markdown parser that reads the hubs, once for a plain text and once for each of thirteen texts that hold Markdown's own marks: the mark of a change that breaks, an emphasis, a heading, a second-level heading after a line of its own kind, a link, a link's definition, an image, a piece of HTML, an entity, a block quote, a list, a numbered list, and a fence of tildes.
+    ///
+    /// Expected behavior:
+    /// - the constructs that the parser reads are the same for each text as for the plain one, which opens seven: the page's three headings, its top's paragraph with its one link, and one list of one item;
+    /// - the text of the change's line is the text as it was written, then its surface in brackets.
+    #[test]
+    fn no_text_gives_the_page_a_construct_of_markdown() {
+        let (plain, line) = read("The line is printed.");
+        assert_eq!(line, "The line is printed. [output.v1]");
+        assert_eq!(
+            plain
+                .iter()
+                .filter(|construct| construct.starts_with("Start("))
+                .count(),
+            7
+        );
+
+        for text in [
+            "**Breaks.** The line loses a field.",
+            "A *loud* and _louder_ word.",
+            "# A heading.",
+            "## 9.9.9 - 2026-01-01",
+            "See [the page](https://example.org).",
+            "[label]: https://example.org",
+            "An ![image](a.png).",
+            "A <b>bold</b> <script>word</script>.",
+            "An &amp; and a &#35;.",
+            "> a quote.",
+            "- a list.",
+            "1. a numbered list.",
+            "~~~ a fence.",
+        ] {
+            let (constructs, line) = read(text);
+
+            assert_eq!(constructs, plain, "{text}");
+            assert_eq!(line, format!("{text} [output.v1]"));
+        }
     }
 }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The stage `changelog`: reads the table of surfaces, the tree under the
 //! folders that it names, every file of `changes/` and the entries of the
-//! releases with `CHANGELOG.md`, and gives the findings of the three lints
-//! and of the table.
+//! releases with `CHANGELOG.md` and the program's version, and gives the
+//! findings of the four lints and of the table.
 //!
 //! It runs for any change, since a surface's file may lie anywhere in the
 //! tree: the table says where, and a stage decides before it reads a file.
@@ -24,6 +24,7 @@ use crate::changelog::surfaces::{self, Surface, Table};
 use crate::changelog::{census, owed, release};
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
+use crate::map::table::line_of;
 use crate::stage::{Kind, Stage};
 use crate::system::System;
 
@@ -51,8 +52,7 @@ impl Stage for Changelog {
         };
         let (entries, faults) = release::held::gathered(&context.root, system);
         let mut outcome = Outcome::found(if faults.is_empty() {
-            let page = system.read(&context.root.join(release::PAGE)).ok();
-            release::held::held(&entries, page.as_deref())
+            released(context, system, &entries)
         } else {
             faults
         });
@@ -98,8 +98,42 @@ impl Stage for Changelog {
     }
 }
 
+/// Returns the findings of what the entries of the releases give: the page,
+/// which is no link and is the text that they give; no change that breaks
+/// in a patch's entry; and, with an entry, the program's version.
+fn released(context: &Context, system: &dyn System, entries: &[Entry]) -> Vec<Finding> {
+    let page = context.root.join(release::PAGE);
+    let mut found = if system.is_link(&page) {
+        vec![release::held::linked(release::PAGE)]
+    } else {
+        release::held::held(entries, system.read(&page).ok().as_deref())
+    };
+    found.extend(release::held::patches(entries));
+    if !entries.is_empty() {
+        match release::program::stated(context, system) {
+            Ok(stated) => found.extend(release::held::program(
+                entries,
+                stated.version,
+                (stated.path.as_str(), line_of(&stated.text, stated.at.0)),
+            )),
+            Err(unread) => found.push(Finding::new(
+                release::held::LINT,
+                &unread.path,
+                unread.line,
+                &format!(
+                    "The releases' entries give the program's version, and it does not read: {}",
+                    unread.message
+                ),
+                &unread.fix,
+            )),
+        }
+    }
+    found
+}
+
 /// Reads every file of `changes/`, and gives `findings` each fault of a
-/// file's form and each thing there that cannot be read.
+/// file's form and each thing there that cannot be read. A symbolic link
+/// is a finding, and is never read through.
 pub(crate) fn read_files(
     context: &Context,
     system: &dyn System,
@@ -114,6 +148,10 @@ pub(crate) fn read_files(
         if form::file_name(&path).is_none() {
             continue;
         }
+        if system.is_link(&entry) {
+            findings.push(form::linked(&path));
+            continue;
+        }
         match system.read(&entry) {
             Ok(text) => {
                 let read = form::read(&path, &text);
@@ -124,6 +162,28 @@ pub(crate) fn read_files(
         }
     }
     files
+}
+
+/// Returns the path of each file of `changes/` whose name a change of an
+/// entry of `added` carries: what the release of the change gathered.
+fn gathered(entries: &[Entry], added: &[&str]) -> Vec<String> {
+    entries
+        .iter()
+        .filter(|entry| {
+            added.contains(&format!("{}/{}.toml", release::FOLDER, entry.version).as_str())
+        })
+        .flat_map(|entry| &entry.changes)
+        .map(|change| format!("{FOLDER}/{}.toml", change.name))
+        .collect()
+}
+
+/// Returns each surface that a change of a release's entry names: what the
+/// releases held.
+pub(crate) fn held_by(entries: &[Entry]) -> impl Iterator<Item = String> + '_ {
+    entries
+        .iter()
+        .flat_map(|entry| &entry.changes)
+        .flat_map(|change| change.surfaces.iter().cloned())
 }
 
 /// Returns the findings that need the base of the change: the names that a
@@ -151,6 +211,8 @@ fn against(
             asked.files.push(changed.path.clone());
         } else if table.states(&changed.path) {
             asked.stated.push(changed.path.clone());
+        } else if release::history::is_entry(&changed.path) {
+            asked.entries.push(changed.path.clone());
         }
     }
     asked.files.dedup();
@@ -167,35 +229,21 @@ fn against(
         .filter(|before| !table.rows.iter().any(|row| row.name == before.name))
         .map(|before| before.name.clone())
         .collect();
-    let gathered: Vec<(String, Said)> = entries
-        .iter()
-        .filter(|entry| touched(&format!("{}/{}.toml", release::FOLDER, entry.version)))
-        .flat_map(|entry| &entry.changes)
-        .map(|change| {
-            (
-                format!("{FOLDER}/{}.toml", change.name),
-                Said {
-                    kind: Some(change.kind.clone()),
-                    breaks: Some(change.breaks),
-                    surfaces: change.surfaces.clone(),
-                    text: Some(change.text.clone()),
-                },
-            )
-        })
-        .collect();
-    let brought = owed::released(owed::files(paths, &said, &was, &gone), &was, &gathered);
-    let mut findings = Vec::new();
+    let gathered = gathered(entries, &release::history::added(paths, &was.holds));
+    let brought = owed::released(owed::files(paths, &said, &was, &gone), &gathered);
+    let mut findings = release::history::findings(base, paths, &was.holds, entries);
+    let left: Vec<String> = gone.iter().cloned().chain(held_by(entries)).collect();
     for (path, read) in files {
-        let left = if brought
+        let known = if brought
             .brought
             .iter()
             .any(|(file, _)| *file == path.as_str())
         {
-            Left::Known(&gone)
+            Left::Known(&left)
         } else {
             Left::Unknown
         };
-        findings.extend(form::held(path, read, table, left));
+        findings.extend(form::held(path, read, table, known));
     }
     let before: &[Surface] = was.rows.as_deref().unwrap_or_default();
     let rows: Vec<&Surface> = table.rows.iter().chain(before).collect();

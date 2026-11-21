@@ -157,6 +157,19 @@ pub fn unread(path: &str) -> Finding {
     )
 }
 
+/// Returns the finding for a symbolic link under `changes/`: it is never
+/// read through, so that no path gives a second change.
+#[must_use]
+pub fn linked(path: &str) -> Finding {
+    Finding::new(
+        LINT,
+        path,
+        1,
+        &format!("`{path}` is a symbolic link, and a change's file is never read through a link."),
+        "Put the file itself at this path, or remove the link.",
+    )
+}
+
 /// Reads the change's file at `path`, from its text: what it says, and a
 /// finding for each fault of its form but the names of its surfaces, which
 /// [`held`] holds to the table.

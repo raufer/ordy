@@ -157,7 +157,7 @@ fn a_standard_output_closed_or_not_writable_when_the_program_started_is_not_dete
 
 /// With `--version` the program prints the version that its manifest states, as its one line.
 ///
-/// Scenario: the program runs with `--version`, with no variable set.
+/// Scenario: the program runs with `--version`, with no variable set. The version expected is the one that cargo reads from this crate's manifest when it builds this test; a version written out in `main.rs` that equals today's passes here, and fails from the release that raises the manifest's.
 ///
 /// Expected behavior:
 /// - standard output is the one line of the program's version, whose `version` is the one that cargo reads from the manifest of this crate, the program's;

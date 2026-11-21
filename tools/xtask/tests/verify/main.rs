@@ -66,6 +66,10 @@
 //!   repository, recorded under `cases/changelog/` and replayed in
 //!   `changelog/recorded.rs`; what no recorded run reaches, in
 //!   `changelog/stage.rs` and `changelog/folder.rs`.
+//! - the command that prepares a release and the lints of a release's data
+//!   (`CHANGE-003`, `CHANGE-004`): real runs on one scratch repository,
+//!   recorded under `cases/changelog/` as `release-<case>.txt` and replayed
+//!   in `changelog/release/cases.rs`.
 //! - `cargo xtask semantic`, which is no stage of `verify`: what perch and
 //!   the two programs of its install printed in real runs, recorded under
 //!   `cases/semantic/`, and each of the command's judgments on a fake far

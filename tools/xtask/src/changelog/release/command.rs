@@ -2,44 +2,42 @@
 //! `cargo xtask release --day YYYY-MM-DD [--minor] [--empty]`: the command
 //! that prepares a release.
 //!
-//! It reads every file that waits under `changes/`, the entries under
-//! `releases/` and the program's version, and refuses with findings, having
-//! written nothing, when one of them does not read, when a waiting file
-//! names no row of the table of surfaces, or when the release has no
-//! number:
+//! It first reads, and refuses with findings, having written nothing, when
+//! a waiting file, the table of surfaces, an entry or one of the tree's
+//! numbers does not read, when a waiting file names no surface, when the
+//! program's version is not the newest entry's, when the tree is not as its
+//! commit holds it ([`steps::differing`]), or when the release has no
+//! number ([`version`]):
 //!
 //! - the first release, with no entry yet, carries the version that the
 //!   program's manifest states;
 //! - every later one is the next minor when a waiting file states `breaks =
 //!   true`, and else the next patch, counted from the program's version;
 //! - `--minor` makes any release the next minor, and nothing lowers one;
-//! - a release is numbered above every entry: a number is never used twice;
+//! - a release is numbered above every entry, and is of no earlier day than
+//!   the newest of them;
+//! - from 1.0 on the command numbers no release;
 //! - with no waiting file there is no release, unless `--empty` asks for
 //!   one that gathers none; with `--empty`, a file that waits is refused.
 //!
-//! Then it writes, in this order: the version's entry; the removal of each
-//! file that it gathered; `CHANGELOG.md`, from every entry; and the
-//! program's version, where it is stated, when the release raises it. It
-//! prints the entry as one line of JSON. A file that cannot be written or
-//! removed is the command's own failure, and what was written before it
-//! stays: git restores the tree.
-//!
-//! The day is the one that `--day` gives. A pre-release is not prepared
-//! here: it gathers nothing, and the files wait for the release itself.
+//! Then it writes ([`steps::prepare`]), and prints the entry as one line of
+//! JSON. The day is the one that `--day` gives. A pre-release is not
+//! prepared here: it gathers nothing, and its files wait for the release
+//! itself.
 
 use crate::changelog::form::{self, Left, Read};
 use crate::changelog::release::day::is_day;
-use crate::changelog::release::entry::{self, Change, Entry};
-use crate::changelog::release::held;
-use crate::changelog::release::page::page;
-use crate::changelog::release::program::{self, LINT, Stated};
+use crate::changelog::release::entry::{Change, Entry};
+use crate::changelog::release::numbers::Numbers;
+use crate::changelog::release::program::{self, LINT};
 use crate::changelog::release::version::{Step, Version};
-use crate::changelog::release::{FOLDER, PAGE};
-use crate::changelog::stage::read_files;
+use crate::changelog::release::{FOLDER, PAGE, held, numbers, steps};
+use crate::changelog::stage::{held_by, read_files};
 use crate::changelog::surfaces;
 use crate::ci::Printed;
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
+use crate::map::table::line_of;
 use crate::system::System;
 
 /// Holds what the command line of `release` asks for.
@@ -54,13 +52,15 @@ pub struct Ask {
 }
 
 /// The instruction that every refused `release` command line gets.
-const USAGE: &str = "Run `cargo xtask release --day YYYY-MM-DD [--minor] [--empty]`: `--day` gives the day of the release, `--minor` makes it the next minor whatever the waiting files ask, and `--empty` makes a release that gathers no file.";
+const USAGE: &str = "Run `cargo xtask release --day YYYY-MM-DD [--minor] [--empty]`: `--day` gives the day of the release, `--minor` makes it the next minor whatever the waiting files ask, and `--empty` makes a release that gathers no file. Each is given once.";
 
 /// Reads the arguments that follow `cargo xtask release`.
 ///
 /// # Errors
 ///
-/// Returns a [`ToolFailure`] of `xtask` that names what it cannot read.
+/// Returns a [`ToolFailure`] of `xtask` that names what it cannot read: an
+/// argument that the command does not take, an option given twice, no day,
+/// or a day that the calendar lacks.
 pub fn parse(args: &[String]) -> Result<Ask, ToolFailure> {
     let refused = |message: &str| ToolFailure::new("xtask", message, USAGE);
     let mut day = None;
@@ -68,8 +68,21 @@ pub fn parse(args: &[String]) -> Result<Ask, ToolFailure> {
     let mut empty = false;
     let mut words = args.iter();
     while let Some(word) = words.next() {
+        let twice = match word.as_str() {
+            "--day" => day.is_some(),
+            "--minor" => minor,
+            "--empty" => empty,
+            other => {
+                return Err(refused(&format!("`release` takes no argument `{other}`.")));
+            }
+        };
+        if twice {
+            return Err(refused(&format!("`{word}` is given twice.")));
+        }
         match word.as_str() {
-            "--day" => {
+            "--minor" => minor = true,
+            "--empty" => empty = true,
+            _ => {
                 day = match words.next() {
                     Some(given) if is_day(given) => Some(given.clone()),
                     Some(given) => {
@@ -79,11 +92,6 @@ pub fn parse(args: &[String]) -> Result<Ask, ToolFailure> {
                     }
                     None => return Err(refused("`--day` is given no day.")),
                 };
-            }
-            "--minor" => minor = true,
-            "--empty" => empty = true,
-            other => {
-                return Err(refused(&format!("`release` takes no argument `{other}`.")));
             }
         }
     }
@@ -113,174 +121,214 @@ fn changes(files: &[(String, Read)]) -> Vec<Change> {
     changes
 }
 
-/// Returns the version of the release that gathers `changes`, for a program
-/// whose version is `stated`, after `entries`.
+/// Refuses a release of `ask` that gathers nothing unasked, or that is asked
+/// to gather nothing while files wait.
+fn gathers(ask: &Ask, changes: &[Change]) -> Result<(), Finding> {
+    match (changes.first(), ask.empty) {
+        (None, false) => Err(Finding::new(
+            LINT,
+            form::FOLDER,
+            1,
+            "No file waits under `changes/`, so a release would record no change.",
+            "Add the file of each change that the release holds; for a release that changes no surface, run the command with `--empty`.",
+        )),
+        (Some(first), true) => Err(Finding::new(
+            LINT,
+            &format!("{}/{}.toml", form::FOLDER, first.name),
+            1,
+            &format!(
+                "`--empty` asks for a release that gathers no file, and {} file(s) wait under `changes/`.",
+                changes.len()
+            ),
+            "Run the command without `--empty`, so that the release gathers them.",
+        )),
+        (None, true) | (Some(_), false) => Ok(()),
+    }
+}
+
+/// Returns the version of the release of `ask` that gathers `changes`, for
+/// a program whose version is `program.0`, stated in the manifest
+/// `program.1`, after `entries`.
 ///
 /// # Errors
 ///
 /// Returns one `[release]` finding when the release has no number: no file
 /// waits and `--empty` is not given, a file waits and it is, the program is
-/// at 1.0 or later, or an entry holds the number or a later one.
+/// at 1.0 or later, an entry holds the number or a later one, or the newest
+/// entry is of a later day.
 pub fn version(
     ask: &Ask,
-    stated: &Stated,
+    program: (Version, &str),
     entries: &[Entry],
     changes: &[Change],
 ) -> Result<Version, Finding> {
-    match (changes.first(), ask.empty) {
-        (None, false) => {
-            return Err(Finding::new(
-                LINT,
-                form::FOLDER,
-                1,
-                "No file waits under `changes/`, so a release would record no change.",
-                "Add the file of each change that the release holds; for a release that changes no surface, run the command with `--empty`.",
-            ));
-        }
-        (Some(first), true) => {
-            return Err(Finding::new(
-                LINT,
-                &format!("{}/{}.toml", form::FOLDER, first.name),
-                1,
-                &format!(
-                    "`--empty` asks for a release that gathers no file, and {} file(s) wait under `changes/`.",
-                    changes.len()
-                ),
-                "Run the command without `--empty`, so that the release gathers them.",
-            ));
-        }
-        (None, true) | (Some(_), false) => {}
-    }
+    let (stated, home) = program;
+    gathers(ask, changes)?;
     let breaks = changes.iter().any(|change| change.breaks);
-    let version = if entries.is_empty() && !ask.minor {
-        stated.version
+    let step = if breaks || ask.minor {
+        Step::Minor
     } else {
-        let step = if breaks || ask.minor {
-            Step::Minor
-        } else {
-            Step::Patch
-        };
-        stated.version.next(step).ok_or_else(|| {
-            Finding::new(
-                LINT,
-                &stated.path,
-                1,
-                &format!(
-                    "The program is at `{}`, and the command numbers no release from 1.0 on.",
-                    stated.version
-                ),
-                "Number the release by hand, as `docs/versioning.md` states for 1.0 and later: its entry under `releases/`, `CHANGELOG.md` and the program's version.",
-            )
-        })?
+        Step::Patch
     };
-    match entries.iter().map(|entry| entry.version).max() {
-        Some(last) if version <= last => Err(Finding::new(
+    let Some(following) = stated.next(step) else {
+        return Err(Finding::new(
             LINT,
-            &format!("{FOLDER}/{last}.toml"),
+            home,
+            1,
+            &format!(
+                "The program is at `{stated}`, and the command numbers no release from 1.0 on."
+            ),
+            "Keep the program below 1.0 until that numbering is built: `docs/versioning.md` lists it under \"Not built yet\".",
+        ));
+    };
+    let version = if entries.is_empty() && !ask.minor {
+        stated
+    } else {
+        following
+    };
+    let Some(newest) = entries.iter().max_by_key(|entry| entry.version) else {
+        return Ok(version);
+    };
+    let last = newest.version;
+    let kept = format!("{FOLDER}/{last}.toml");
+    if version <= last {
+        return Err(Finding::new(
+            LINT,
+            &kept,
             1,
             &format!(
                 "The release would be `{version}`, and this entry holds `{last}`: a number is never used twice, and a release is numbered above the last."
             ),
             &format!(
-                "Set the program's version in `{}` to `{last}`, the last version released; the release then takes the number after it.",
-                stated.path
+                "State `{last}`, the last version released, as the program's version in `{home}`; the release then takes the number after it."
             ),
-        )),
-        Some(_) | None => Ok(version),
+        ));
     }
+    if ask.day < newest.day {
+        return Err(Finding::new(
+            LINT,
+            &kept,
+            1,
+            &format!(
+                "The release would be of `{}`, and this entry, the newest, is of `{}`: a release is of no earlier day than the one before it.",
+                ask.day, newest.day
+            ),
+            &format!(
+                "Give `--day` the day of the release: `{}` or a later one.",
+                newest.day
+            ),
+        ));
+    }
+    Ok(version)
 }
 
-/// Returns the failure of the command for the file at `path`, which could
-/// not be `done`, for the system's reason.
-fn failed(path: &str, done: &str, why: &str) -> Outcome {
-    Outcome::failed(ToolFailure::new(
-        LINT,
-        &format!("`{path}` could not be {done}: {why}."),
-        "Make the repository's folders writable, restore the tree with git, and run the command again.",
-    ))
+/// Holds what the command read of the tree before it writes.
+struct Tree {
+    /// Each waiting file, by its path, as it reads.
+    files: Vec<(String, Read)>,
+    /// The entries of the releases so far.
+    entries: Vec<Entry>,
+    /// The numbers that the tree states, and where.
+    numbers: Numbers,
 }
 
-/// Prepares the release that `ask` asks for, in the repository of
-/// `context`: writes its entry, removes the files that it gathered, writes
-/// `CHANGELOG.md` and raises the program's version, and returns the entry
-/// as the one line to print, with a note of what was done.
+/// Reads what a release is made from: the waiting files, held to their form
+/// and to the surfaces that the table or a release holds; the entries, held
+/// to their form; the page, which is no link; and the tree's numbers, with
+/// the program's version held to the newest entry's.
 ///
 /// # Errors
 ///
-/// Returns an outcome of findings, with nothing written, when a waiting
-/// file, the table of surfaces, an entry or the program's version does not
-/// read, or when the release has no number; and a failed tool when a file
-/// cannot be written or removed.
-pub fn run(ask: &Ask, context: &Context, system: &dyn System) -> Result<Printed, Outcome> {
+/// Returns every finding of what does not read or does not agree, sorted.
+fn read(context: &Context, system: &dyn System) -> Result<Tree, Outcome> {
     let root = &context.root;
     let mut findings = Vec::new();
     let files = read_files(context, system, &mut findings);
+    let (entries, faults) = held::gathered(root, system);
+    findings.extend(faults);
+    findings.extend(held::patches(&entries));
+    if system.is_link(&root.join(PAGE)) {
+        findings.push(held::linked(PAGE));
+    }
+    let released: Vec<String> = held_by(&entries).collect();
     let table = format!("{}/{}", context.home, surfaces::FILE);
-    let read = system
+    let table = system
         .read(&root.join(&table))
         .map_err(|_| vec![surfaces::unread(&table)])
         .and_then(|text| surfaces::read(&table, &text));
-    match read {
+    match table {
         Ok(table) => {
             for (path, read) in &files {
-                findings.extend(form::held(path, read, &table, Left::Unknown));
+                findings.extend(form::held(path, read, &table, Left::Known(&released)));
             }
         }
         Err(faults) => findings.extend(faults),
     }
-    let (mut entries, faults) = held::gathered(root, system);
-    findings.extend(faults);
-    let stated = match program::stated(context, system) {
-        Ok(stated) if findings.is_empty() => stated,
-        Ok(_) => return Err(Outcome::found(findings)),
-        Err(finding) => {
-            findings.push(finding);
-            return Err(Outcome::found(findings));
+    if let Ok(stated) = program::stated(context, system) {
+        let line = line_of(&stated.text, stated.at.0);
+        findings.extend(held::program(
+            &entries,
+            stated.version,
+            (stated.path.as_str(), line),
+        ));
+    }
+    match numbers::read(context, system) {
+        Ok(numbers) if findings.is_empty() => Ok(Tree {
+            files,
+            entries,
+            numbers,
+        }),
+        Ok(_) => Err(found(findings)),
+        Err(faults) => {
+            findings.extend(faults);
+            Err(found(findings))
         }
-    };
+    }
+}
+
+/// Returns the outcome of `findings`, sorted, without repeats.
+fn found(findings: Vec<Finding>) -> Outcome {
+    let mut outcome = Outcome::found(findings);
+    outcome.settle();
+    outcome
+}
+
+/// Prepares the release that `ask` asks for, in the repository of
+/// `context`, and returns the entry as the one line to print, with a note
+/// of what was done.
+///
+/// # Errors
+///
+/// Returns an outcome of findings, with nothing written, when what the
+/// command reads does not read or does not agree, when the tree differs
+/// from its commit, or when the release has no number; and a failed tool
+/// when git does not answer, when a file cannot be written or removed, or
+/// when a lock file is not in line at the end: that failure names what the
+/// run wrote and removed, and the commands that restore the tree.
+pub fn run(ask: &Ask, context: &Context, system: &dyn System) -> Result<Printed, Outcome> {
+    let Tree {
+        files,
+        entries,
+        numbers,
+    } = read(context, system)?;
+    if let Some(finding) = steps::differing(context, system, &numbers).map_err(Outcome::failed)? {
+        return Err(found(vec![finding]));
+    }
     let changes = changes(&files);
-    let version = version(ask, &stated, &entries, &changes)
-        .map_err(|finding| Outcome::found(vec![finding]))?;
+    let version = version(
+        ask,
+        (numbers.product, numbers.home.as_str()),
+        &entries,
+        &changes,
+    )
+    .map_err(|finding| found(vec![finding]))?;
     let entry = Entry {
         version,
         day: ask.day.clone(),
         changes,
     };
-    let write = |path: &str, text: &str| {
-        system
-            .write(&root.join(path), text)
-            .map_err(|why| failed(path, "written", &why))
-    };
-    let kept = format!("{FOLDER}/{version}.toml");
-    write(&kept, &entry::written(&entry))?;
-    for (path, _) in &files {
-        system
-            .remove(&root.join(path))
-            .map_err(|why| failed(path, "removed", &why))?;
-    }
-    entries.push(entry.clone());
-    write(PAGE, &page(&entries))?;
-    let program = if stated.version == version {
-        format!(
-            "left the program at `{version}`, as `{}` states it",
-            stated.path
-        )
-    } else {
-        write(&stated.path, &program::raised(&stated, version))?;
-        format!(
-            "raised the program from `{}` to `{version}` in `{}`",
-            stated.version, stated.path
-        )
-    };
-    Ok(Printed {
-        lines: vec![entry::json(&entry)],
-        notes: vec![format!(
-            "`release` gathered {} file(s) of `changes/` into `{kept}` for {}, wrote `{PAGE}` and {program}.",
-            files.len(),
-            ask.day
-        )],
-        commands: Vec::new(),
-    })
+    let waiting: Vec<&str> = files.iter().map(|(path, _)| path.as_str()).collect();
+    steps::prepare(context, system, &numbers, &entries, &entry, &waiting)
 }
 
 #[cfg(test)]

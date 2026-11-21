@@ -13,7 +13,7 @@
 //! then, while `PEP-484` is none. A lint of a family that the list lacks
 //! brings its family in the same change.
 
-use crate::changelog::release::held;
+use crate::changelog::release::{held, history};
 use crate::changelog::{form, owed};
 use crate::doctor;
 use crate::r#gen;
@@ -29,10 +29,11 @@ use crate::upstream::ledger;
 pub const PATH: &str = "src/stages/guides/lints.rs";
 
 /// The id of every lint that the tool holds.
-pub const LINTS: [&str; 31] = [
+pub const LINTS: [&str; 32] = [
     form::LINT,
     owed::LINT,
     held::LINT,
+    history::LINT,
     claims::ID,
     allowance::ID,
     shape::ID,
@@ -94,7 +95,7 @@ mod tests {
     /// Scenario: the table is read whole.
     ///
     /// Expected behavior:
-    /// - it holds these thirty-one ids, in this order, and no other.
+    /// - it holds these thirty-two ids, in this order, and no other.
     #[test]
     fn the_table_holds_the_id_of_each_lint_that_the_tool_reports() {
         assert_eq!(
@@ -103,6 +104,7 @@ mod tests {
                 "CHANGE-001",
                 "CHANGE-002",
                 "CHANGE-003",
+                "CHANGE-004",
                 "GUIDE-001",
                 "GUIDE-002",
                 "GUIDE-003",

@@ -10,13 +10,13 @@ exit 0
 
 === $ git rev-parse --verify --quiet before^{commit}
 exit 0
-dd4b5c9bb0e4d086107173070faa138c7a261a1d
+b4efc1f299c5f1904c1b41d76d6ccbc08a1a322d
 
-=== $ git merge-base dd4b5c9bb0e4d086107173070faa138c7a261a1d HEAD
+=== $ git merge-base b4efc1f299c5f1904c1b41d76d6ccbc08a1a322d HEAD
 exit 0
-dd4b5c9bb0e4d086107173070faa138c7a261a1d
+b4efc1f299c5f1904c1b41d76d6ccbc08a1a322d
 
-=== $ git diff --name-status -z --no-renames --relative dd4b5c9bb0e4d086107173070faa138c7a261a1d
+=== $ git diff --name-status -z --no-renames --relative b4efc1f299c5f1904c1b41d76d6ccbc08a1a322d
 exit 0
 A\0CHANGELOG.md\0D\0changes/describe-command.toml\0D\0changes/description-shape.toml\0D\0changes/output-line.toml\0D\0changes/registry-data.toml\0D\0changes/version-option.toml\0A\0releases/0.1.0.toml\0
 === $ git ls-files -z --others --exclude-standard
@@ -26,14 +26,14 @@ exit 0
 exit 0
 /r
 
-=== $ git rev-parse --verify --quiet dd4b5c9bb0e4^{commit}
+=== $ git rev-parse --verify --quiet b4efc1f299c5^{commit}
 exit 0
-dd4b5c9bb0e4d086107173070faa138c7a261a1d
+b4efc1f299c5f1904c1b41d76d6ccbc08a1a322d
 
-=== $ git ls-tree -r -z --name-only dd4b5c9bb0e4 -- changes/describe-command.toml changes/description-shape.toml changes/output-line.toml changes/registry-data.toml changes/version-option.toml
+=== $ git ls-tree -r -z --name-only b4efc1f299c5 -- changes/describe-command.toml changes/description-shape.toml changes/output-line.toml changes/registry-data.toml changes/version-option.toml releases/0.1.0.toml
 exit 0
 changes/describe-command.toml\0changes/description-shape.toml\0changes/output-line.toml\0changes/registry-data.toml\0changes/version-option.toml\0
-=== $ git show dd4b5c9bb0e4:./changes/describe-command.toml
+=== $ git show b4efc1f299c5:./changes/describe-command.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -41,7 +41,7 @@ breaks = false
 surfaces = ["importa describe"]
 text = "`importa describe` prints the command tree, or one leaf of it with its form, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
 
-=== $ git show dd4b5c9bb0e4:./changes/description-shape.toml
+=== $ git show b4efc1f299c5:./changes/description-shape.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -49,7 +49,7 @@ breaks = false
 surfaces = ["description.v1"]
 text = "What `importa describe` returns is one object whose one key names what it describes: `tree` or `leaf`."
 
-=== $ git show dd4b5c9bb0e4:./changes/output-line.toml
+=== $ git show b4efc1f299c5:./changes/output-line.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -57,7 +57,7 @@ breaks = false
 surfaces = ["output.v1"]
 text = "Every command prints one line of JSON, at version 1 of the format, which says whether the command ran and holds its result or its refusal, with the commands that may follow."
 
-=== $ git show dd4b5c9bb0e4:./changes/registry-data.toml
+=== $ git show b4efc1f299c5:./changes/registry-data.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -65,7 +65,7 @@ breaks = false
 surfaces = ["registry.v1"]
 text = "The registry is published as data: the seven exit classes, the six codes with the exit class that each sets, and the reasons, each with its code and the keys of its details."
 
-=== $ git show dd4b5c9bb0e4:./changes/version-option.toml
+=== $ git show b4efc1f299c5:./changes/version-option.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -158,7 +158,7 @@ text = "Every command takes `--version`, which gives the program's version as on
 === /r/CHANGELOG.md
 # Changelog
 
-Each release of importa and what it changed on a surface, newest first. `cargo xtask release` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.
+Each release of importa and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.
 
 ## 0.1.0 - 2026-11-21
 
@@ -169,6 +169,130 @@ Each release of importa and what it changed on a surface, newest first. `cargo x
 - Every command prints one line of JSON, at version 1 of the format, which says whether the command ran and holds its result or its refusal, with the commands that may follow. [`output.v1`]
 - The registry is published as data: the seven exit classes, the six codes with the exit class that each sets, and the reasons, each with its code and the keys of its details. [`registry.v1`]
 - Every command takes `--version`, which gives the program's version as one line of JSON or, with `--human`, as a rendering for a person, and runs no command. [`importa describe`]
+
+=== /r/crates/hosts/importa/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa"
+description = "The program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+cli.workspace = true
+
+[dev-dependencies]
+formats.workspace = true
+
+=== /r/Cargo.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Rust workspace. A crate's folder under crates/ is its place, its row
+# first: `hosts` holds the programs, `faces` what a caller meets, `formats`
+# the published language. `members` names every crate. A member
+# outside crates/ is one of the repository's own tools: it stands outside the
+# rows, depends only on what `crates/map.toml` lists for it and states
+# `publish = false`.
+[workspace]
+resolver = "3"
+members = [
+    "crates/hosts/importa",
+    "crates/hosts/pymodule",
+    "crates/faces/cli",
+    "crates/formats",
+    "tools/xtask",
+]
+
+# Every crate inherits these, but `version`, which is the product's: the
+# hosts inherit it, and every other crate states `0.0.N` itself, where N
+# rises at every release, and promises nothing. The tool states `0.0.0`.
+# `docs/versioning.md` states the policy, and `cargo xtask release` raises
+# each number.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/reveal-hub/importa"
+
+# The crates of the workspace that another one depends on, each by the word of
+# its folder: the package is `importa-<word>`, at the `0.0.N` that it states.
+[workspace.dependencies]
+cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.0.1" }
+formats = { package = "importa-formats", path = "crates/formats", version = "0.0.1" }
+
+# The workspace's lints, set once. A crate inherits them with
+# `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
+# crate which forgets fails (`cargo::missing_lints_inheritance`). Every lint is
+# denied, so that `cargo clippy` alone gives the verdict that `verify` gives.
+# A suppression is `#[expect(lint, reason = "…")]`, in place, and nothing else.
+# The thresholds and the disallowed methods are in `clippy.toml`. Each lint
+# named below has a case that must fail among the tests of `tools/xtask`.
+[workspace.lints.rust]
+# `unsafe` is denied and not forbidden: a crate that must map a file lifts the
+# lint in place, with its reason, and `forbid` cannot be lifted.
+unsafe_code = "deny"
+missing_docs = "deny"
+# An `expect` that no longer fires fails.
+unfulfilled_lint_expectations = "deny"
+# A crate publishes what its root names, and nothing is `pub` beside it.
+unreachable_pub = "deny"
+
+[workspace.lints.clippy]
+# The group sits below the single lints, so that a single lint overrides it.
+pedantic = { level = "deny", priority = -1 }
+# A suppression names its lint and its reason, and `allow` is refused.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# A closed sum is matched in full.
+wildcard_enum_match_arm = "deny"
+match_wildcard_for_single_variants = "deny"
+# No panic outside tests; `clippy.toml` admits them in tests.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+# A function holds 80 lines, and takes no positional boolean; the thresholds
+# are in `clippy.toml`.
+too_many_lines = "deny"
+fn_params_excessive_bools = "deny"
+# The clock and sleep are parameters, and only the one output is written;
+# `clippy.toml` lists the methods.
+disallowed_methods = "deny"
+# OUT-001: nothing prints but the one output, and only `main` ends the process.
+print_stdout = "deny"
+print_stderr = "deny"
+dbg_macro = "deny"
+exit = "deny"
+# No answer depends on order: a hash container is never iterated.
+iter_over_hash_type = "deny"
+# Where `unsafe` is lifted, each block states why it is sound and holds one
+# operation.
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+# A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.
+clone_on_ref_ptr = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+bare_urls = "deny"
+redundant_explicit_links = "deny"
+missing_crate_level_docs = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"
 
 === /r/.claude/settings.json
 (cut by the recorder: the stage reads this file's name alone)
@@ -213,6 +337,15 @@ Each release of importa and what it changed on a surface, newest first. `cargo x
 (cut by the recorder: the stage reads this file's name alone)
 
 === /r/crates/formats/schemas/output.v1.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/tools/xtask/perch/package-lock.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/tools/xtask/perch/package.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/tools/xtask/perch/parsers.json
 (cut by the recorder: the stage reads this file's name alone)
 
 === end

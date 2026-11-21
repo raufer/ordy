@@ -2,7 +2,7 @@
 //! The program's version in a manifest's text: where it reads, the faults,
 //! and the text with the version raised.
 
-use super::{raised, read};
+use super::{inherits, raised, read};
 use crate::changelog::release::version::Version;
 
 /// A manifest that states its own version, with the same number in its
@@ -96,4 +96,25 @@ fn a_manifest_that_states_no_version_of_three_numbers_is_a_finding() {
             ))
         );
     }
+}
+
+/// A manifest takes its version from the workspace when it says `workspace = true` for it, and in no other case.
+///
+/// Scenario: four manifests are read: one whose `version.workspace` is `true`; one whose `version.workspace` is `false`; one that states its own version; and a text that is no TOML.
+///
+/// Expected behavior:
+/// - the first takes its version from the workspace;
+/// - none of the three others does.
+#[test]
+fn a_manifest_takes_its_version_from_the_workspace_only_when_it_says_so() {
+    assert!(inherits(
+        "[package]\nname = \"importa\"\nversion.workspace = true\n"
+    ));
+    assert!(!inherits(
+        "[package]\nname = \"importa\"\nversion.workspace = false\n"
+    ));
+    assert!(!inherits(
+        "[package]\nname = \"importa\"\nversion = \"0.1.0\"\n"
+    ));
+    assert!(!inherits("= = ="));
 }

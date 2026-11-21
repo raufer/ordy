@@ -225,47 +225,27 @@ fn a_file_of_changes_that_a_change_removes_is_a_finding_at_the_file() {
 
 /// The removal of a file that a release gathered is the release's, and no finding.
 ///
-/// Scenario: a change removes two files of `changes/`, `a.toml` and `b.toml`, each of which waited at the base. The entries of the changed set hold: nothing; then the change `a` with what `a.toml` said; then `a` with another text; then what `a.toml` said under the name `c`.
+/// Scenario: a change removes two files of `changes/`, `a.toml` and `b.toml`. The entry that the change adds holds: no change; then a change named `a`; then a change named `c`; then both `a` and `b`.
 ///
 /// Expected behavior:
 /// - with nothing gathered, both removals stay;
-/// - with `a` gathered as it was said, the removal of `b.toml` alone stays;
-/// - with `a` gathered under another text, or what it said gathered under another name, both removals stay.
+/// - with `a` gathered, the removal of `b.toml` alone stays;
+/// - with `c` gathered, a name that neither file has, both stay;
+/// - with both gathered, none stays.
 #[test]
 fn the_removal_of_a_file_that_a_release_gathered_is_the_release_s() {
-    let a = said("added", "output.v1", "The line is printed.");
-    let was = Base {
-        said: [
-            ("changes/a.toml".to_owned(), a.clone()),
-            (
-                "changes/b.toml".to_owned(),
-                said("fixed", "output.v1", "A refusal names its option."),
-            ),
-        ]
-        .into_iter()
-        .collect(),
-        ..Base::default()
-    };
-    let removed = |gathered: &[(String, Said)]| {
+    let removed = |gathered: &[&str]| {
         let files = Files {
             removed: vec!["changes/a.toml", "changes/b.toml"],
             ..Files::default()
         };
-        released(files, &was, gathered).removed
+        let gathered: Vec<String> = gathered.iter().map(|path| (*path).to_owned()).collect();
+        released(files, &gathered).removed
     };
     let both = ["changes/a.toml", "changes/b.toml"];
 
     assert_eq!(removed(&[]), both);
-    assert_eq!(
-        removed(&[("changes/a.toml".to_owned(), a.clone())]),
-        ["changes/b.toml"]
-    );
-    assert_eq!(
-        removed(&[(
-            "changes/a.toml".to_owned(),
-            said("added", "output.v1", "The line was printed.")
-        )]),
-        both
-    );
-    assert_eq!(removed(&[("changes/c.toml".to_owned(), a)]), both);
+    assert_eq!(removed(&["changes/a.toml"]), ["changes/b.toml"]);
+    assert_eq!(removed(&["changes/c.toml"]), both);
+    assert_eq!(removed(&["changes/a.toml", "changes/b.toml"]), [""; 0]);
 }

@@ -2,7 +2,7 @@
 //! What each key of a change's file holds: a kind, a boolean, a list of
 //! surfaces and a text of one line.
 
-use super::{PATH, but, faults};
+use super::{PATH, assert_planted, faults};
 use crate::changelog::form::read;
 
 /// A kind that is none of the six is a finding at the key.
@@ -11,6 +11,7 @@ use crate::changelog::form::read;
 /// an empty text, and a number.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the four keys;
 /// - each of the three texts is one finding at line 2, which names what was
 ///   given, and the file still says that kind;
 /// - the number is one finding at line 2, which says that `kind` is not a
@@ -20,7 +21,7 @@ fn a_kind_that_is_none_of_the_six_is_a_finding_at_the_key() {
     let fix = "Give `kind` one of `added`, `changed`, `deprecated`, `removed`, `fixed` and `security`, as a text.";
 
     for kind in ["fix", "Added", ""] {
-        let text = but("\"added\"", &format!("\"{kind}\""));
+        let text = assert_planted("\"added\"", &format!("\"{kind}\""));
         assert_eq!(
             faults(&text),
             [format!(
@@ -29,7 +30,7 @@ fn a_kind_that_is_none_of_the_six_is_a_finding_at_the_key() {
         );
         assert_eq!(read(PATH, &text).said.kind.as_deref(), Some(kind));
     }
-    let number = but("\"added\"", "1");
+    let number = assert_planted("\"added\"", "1");
     assert_eq!(
         faults(&number),
         [format!(
@@ -45,12 +46,13 @@ fn a_kind_that_is_none_of_the_six_is_a_finding_at_the_key() {
 /// `false`, the number 0, and a list.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the four keys;
 /// - each is one finding at line 3, which says that `breaks` is neither
 ///   `true` nor `false`, and the file says nothing of whether it breaks.
 #[test]
 fn a_breaks_that_is_not_a_boolean_is_a_finding_at_the_key() {
     for breaks in ["\"false\"", "0", "[false]"] {
-        let text = but("breaks = false", &format!("breaks = {breaks}"));
+        let text = assert_planted("breaks = false", &format!("breaks = {breaks}"));
         assert_eq!(
             faults(&text),
             [
@@ -69,6 +71,7 @@ fn a_breaks_that_is_not_a_boolean_is_a_finding_at_the_key() {
 /// and a number at line 6.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the four keys;
 /// - the text is one finding at line 4, which says that it is not a list,
 ///   and the file names no surface;
 /// - the empty list is one finding at line 4, which says that it names no
@@ -81,7 +84,7 @@ fn surfaces_that_is_not_a_list_of_one_text_at_least_is_a_finding() {
     let fix = "Give `surfaces` a list of the surfaces that the change touches, one at least, each by its name in the table of `docs/versioning.md`.";
     let listed = "[\"importa describe\"]";
 
-    let text = but(listed, "\"importa describe\"");
+    let text = assert_planted(listed, "\"importa describe\"");
     assert_eq!(
         faults(&text),
         [format!(
@@ -90,12 +93,12 @@ fn surfaces_that_is_not_a_list_of_one_text_at_least_is_a_finding() {
     );
     assert_eq!(read(PATH, &text).said.surfaces, Vec::<String>::new());
     assert_eq!(
-        faults(&but(listed, "[]")),
+        faults(&assert_planted(listed, "[]")),
         [format!(
             "[CHANGE-001] changes/describe-command.toml:4: `surfaces` names no surface. — fix: {fix}"
         )]
     );
-    let mixed = but(listed, "[\n  \"importa describe\",\n  7,\n]");
+    let mixed = assert_planted(listed, "[\n  \"importa describe\",\n  7,\n]");
     assert_eq!(
         faults(&mixed),
         [format!(
@@ -116,6 +119,7 @@ fn surfaces_that_is_not_a_list_of_one_text_at_least_is_a_finding() {
 /// holds a line feed with no full stop at its end.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the four keys;
 /// - each of the three texts of two lines is one finding at line 5, which
 ///   says that it runs over more than one line;
 /// - each of the four texts with no full stop at its end is one finding at
@@ -127,7 +131,8 @@ fn surfaces_that_is_not_a_list_of_one_text_at_least_is_a_finding() {
 fn a_text_that_is_not_one_line_ended_with_a_full_stop_is_a_finding_at_the_key() {
     let fix =
         "Give `text` one sentence for a person, as a text on one line that ends with a full stop.";
-    let given = |text: &str| but("\"`importa describe` prints the command tree.\"", text);
+    let given =
+        |text: &str| assert_planted("\"`importa describe` prints the command tree.\"", text);
     let lines = format!(
         "[CHANGE-001] changes/describe-command.toml:5: `text` runs over more than one line. — fix: {fix}"
     );
@@ -162,12 +167,13 @@ fn a_text_that_is_not_one_line_ended_with_a_full_stop_is_a_finding_at_the_key() 
 /// 5, `output.v1` at line 6, and `importa describe` again at line 7.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the four keys;
 /// - one finding at line 7, which names the surface and says to name each
 ///   once;
 /// - the file names the two surfaces, each once, at lines 5 and 6.
 #[test]
 fn a_surface_named_twice_in_one_file_is_a_finding_at_the_second_name() {
-    let text = but(
+    let text = assert_planted(
         "[\"importa describe\"]",
         "[\n  \"importa describe\",\n  \"output.v1\",\n  \"importa describe\",\n]",
     );
@@ -188,12 +194,13 @@ fn a_surface_named_twice_in_one_file_is_a_finding_at_the_second_name() {
 /// Scenario: seven files are read, whose `text`, at line 5, holds: an address with the scheme `https`; one with another scheme; one that opens `www.`; an e-mail address; the same four inside code spans; a full stop between two words and an at-sign alone; and `www.` at the end of a word.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the four keys;
 /// - each of the four first is one finding at line 5, which names the address without the full stop that closes the sentence, and whose fix is a code span;
 /// - the three others have no fault: an address in a code span is shown as text, and neither a full stop nor an at-sign alone makes an address.
 #[test]
 fn a_text_that_holds_a_bare_address_outside_a_code_span_is_a_finding() {
     let fix = "Write the address in a code span, between backticks: the page then shows it as text, and no renderer makes it a link.";
-    let said = |text: &str| but("`importa describe` prints the command tree.", text);
+    let said = |text: &str| assert_planted("`importa describe` prints the command tree.", text);
 
     for (text, address) in [
         (

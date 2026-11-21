@@ -6,6 +6,7 @@
 //! test goes, recorded from real runs, is in `listed/`.
 
 mod recorded;
+mod said;
 
 use xtask::finding::Exit;
 

@@ -16,26 +16,29 @@ const FIX: &str = "Read the hub against the change and commit what it must say n
 /// Scenario: a stand-in workspace in a git repository whose one commit holds two pages of `formats` and a file under its `tests` folder. Against it, the change removes one page, moves the other to `cli`, removes the file of the tests, and brings no hub.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - the hub of `cli` is a finding: the page moved under it, and the hub is not in the change;
 /// - the hub of `formats` is one finding for its two pages, which names the move and counts the removal;
 /// - the file under `tests` gives none.
 #[test]
 fn guide_011_a_change_that_removes_and_moves_files_brings_the_hubs_above_them() {
-    let (heads, lines) = replayed(include_str!("../cases/guides/moved.txt"));
+    let (run, printed) = replayed(include_str!("../cases/guides/moved.txt"));
 
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        heads,
+        heads(&run.out),
         [
             "[GUIDE-011] crates/faces/cli/AGENTS.md:1",
             "[GUIDE-011] crates/formats/AGENTS.md:1",
         ]
     );
     assert_eq!(
-        said(&lines, "[GUIDE-011] crates/faces/cli/AGENTS.md:1"),
+        said(&run.out, "[GUIDE-011] crates/faces/cli/AGENTS.md:1"),
         "The change moves `crates/formats/schemas.md` to `crates/faces/cli/schemas.md`, and this hub, the nearest above, is not in the change: what it says of its part may no longer hold."
     );
     assert_eq!(
-        said(&lines, "[GUIDE-011] crates/formats/AGENTS.md:1"),
+        said(&run.out, "[GUIDE-011] crates/formats/AGENTS.md:1"),
         "The change moves `crates/formats/schemas.md` to `crates/faces/cli/schemas.md`, and removes or moves 1 more file(s) under this hub, and this hub, the nearest above, is not in the change: what it says of its part may no longer hold."
     );
 }
@@ -45,12 +48,15 @@ fn guide_011_a_change_that_removes_and_moves_files_brings_the_hubs_above_them() 
 /// Scenario: the same repository and the same change, on a branch whose one commit also brings the hub of `formats` and carries `Guides-Ack` for the hub of `cli`, with a reason.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits clean, as the real run did.
+/// - the run prints what the real run printed, and exits clean;
+/// - no finding.
 #[test]
 fn a_hub_in_the_change_and_a_trailer_with_its_reason_answer_for_their_hubs() {
-    let (heads, _) = replayed(include_str!("../cases/guides/moved-control.txt"));
+    let (run, printed) = replayed(include_str!("../cases/guides/moved-control.txt"));
 
-    assert_eq!(heads, Vec::<String>::new());
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(heads(&run.out), Vec::<String>::new());
 }
 
 /// On the fake tree, a deleted file that is held is a finding at the hub above it, and under `--all` too.

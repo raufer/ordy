@@ -37,8 +37,12 @@ const CONTROL: &str = include_str!("../cases/rules/sizes-control.txt");
 fn each_lint_of_the_sizes_finds_its_planted_fault_in_the_recorded_stand_in() {
     let sample = "crates/mechanisms/sample/src";
 
+    let (run, printed) = replayed(FAULTY);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        replayed(FAULTY),
+        heads(&run.out),
         [
             format!("[NAME-004] {sample}/helpers/mod.rs:1"),
             format!("[STRUCT-001] {sample}/long.rs:501"),
@@ -59,14 +63,19 @@ fn each_lint_of_the_sizes_finds_its_planted_fault_in_the_recorded_stand_in() {
 /// file of another kind. `verify --fast` is replayed on it.
 ///
 /// Expected behavior:
-/// - the run prints nothing, as the real run did, and exits clean;
+/// - the run prints what the real run printed, and exits clean;
+/// - no finding;
 /// - the recorded files are at the limits: `full.rs` has 500 lines, and
 ///   `many` 15 Rust files.
 #[test]
 fn the_recorded_control_stands_at_each_limit_and_gives_nothing() {
     let text = "crates/utils/text/src";
 
-    assert_eq!(replayed(CONTROL), Vec::<String>::new());
+    let (run, printed) = replayed(CONTROL);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(heads(&run.out), Vec::<String>::new());
     assert_eq!(manifest(CONTROL, &format!("{text}/full.rs")).len(), 500);
     assert_eq!(CONTROL.matches(&format!("=== {text}/many/")).count(), 15);
 }

@@ -13,7 +13,7 @@
 use xtask::finding::Exit;
 
 use crate::fake::{Answer, Fake, PYTEST_REPORT, exits, heads, run, tool_lines};
-use crate::python::{member, planted, replayed};
+use crate::python::{asked, member, planted, replayed};
 
 /// The test of `tests/test_version.py` that finds the planted fault, at the
 /// line of its first assertion.
@@ -25,6 +25,9 @@ const FOUND: [&str; 1] = ["[pytest] python/tests/test_version.py:40"];
 /// ignores the test file that finds it.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
 /// - the run prints the `pytest.ini` as a finding of `pytest`, at its first
 ///   line;
 /// - it prints the test that finds the fault, since pytest read the project
@@ -33,10 +36,15 @@ const FOUND: [&str; 1] = ["[pytest] python/tests/test_version.py:40"];
 fn a_pytest_ini_beside_the_project_hides_no_test_and_is_refused() {
     let case = planted(include_str!("../cases/python/hidden-ini.txt"));
 
-    let (found, _) = replayed(&case);
+    let run = replayed(&case);
 
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
     assert_eq!(
-        found,
+        heads(&run.out),
         [
             "[pytest] python/pytest.ini:1",
             "[pytest] python/tests/test_version.py:40",
@@ -89,6 +97,9 @@ fn the_caller_s_pytest_addopts_hides_no_test() {
 /// it, and exited 0.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
 /// - the run prints one finding of `pytest`, at the first line of the test
 ///   file that the run ran no test of, and exits 1;
 /// - the test file whose test ran is no finding.
@@ -96,9 +107,14 @@ fn the_caller_s_pytest_addopts_hides_no_test() {
 fn a_test_file_that_a_conftest_keeps_out_of_the_run_is_a_finding() {
     let case = planted(include_str!("../cases/python/hidden-conftest.txt"));
 
-    let (found, _) = replayed(&case);
+    let run = replayed(&case);
 
-    assert_eq!(found, ["[pytest] python/tests/test_version.py:1"]);
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
+    assert_eq!(heads(&run.out), ["[pytest] python/tests/test_version.py:1"]);
     assert_eq!(
         case.printed,
         [

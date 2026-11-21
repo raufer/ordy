@@ -7,7 +7,10 @@
 //! copies spell otherwise, a skip given its reason, and the place that a fix
 //! leaves for a reason.
 
-use crate::known::{NONE, recorded, replayed};
+use xtask::finding::Exit;
+
+use crate::fake::heads;
+use crate::known::{NONE, replayed};
 
 /// The files of the findings of a case, each once, in their order.
 fn files(heads: &[String]) -> Vec<&str> {
@@ -30,17 +33,22 @@ fn files(heads: &[String]) -> Vec<&str> {
 /// the four files, which hold 28 tests.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - one `TEST-016` finding for each of the 28 tests, at its own file;
 /// - each names the deleted file and the `mod` line that it held.
 #[test]
 fn a_file_of_mod_lines_deleted_takes_the_tests_of_every_file_it_declared() {
     let case = include_str!("../cases/known/mod-file-deleted.txt");
 
-    let heads = replayed(case);
+    let (run, printed, exited) = replayed(case);
+    let found = heads(&run.out);
 
-    assert_eq!(heads.len(), 28);
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(found.len(), 28);
     assert_eq!(
-        files(&heads),
+        files(&found),
         [
             "crates/formats/src/output/tests/line.rs",
             "crates/formats/src/output/tests/read.rs",
@@ -48,15 +56,9 @@ fn a_file_of_mod_lines_deleted_takes_the_tests_of_every_file_it_declared() {
             "crates/formats/src/output/tests/schema.rs",
         ]
     );
-    assert!(
-        recorded(case)
-            .run()
-            .out
-            .iter()
-            .all(|line| line.contains(
-                "The change deletes `crates/formats/src/output/tests/mod.rs`, which declares `mod "
-            ) && line.contains("of this file may not be compiled"))
-    );
+    assert!(run.out.iter().all(|line| line.contains(
+        "The change deletes `crates/formats/src/output/tests/mod.rs`, which declares `mod "
+    ) && line.contains("of this file may not be compiled")));
 }
 
 /// A `mod.rs` renamed to the file of its folder's name keeps the files it
@@ -68,14 +70,17 @@ fn a_file_of_mod_lines_deleted_takes_the_tests_of_every_file_it_declared() {
 /// declares.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
 /// - no finding: the added file takes the place of the deleted one, and
 ///   declares the same four files.
 #[test]
 fn a_mod_rs_renamed_to_the_file_of_its_folder_s_name_keeps_the_files_it_declares() {
-    assert_eq!(
-        replayed(include_str!("../cases/known/mod-file-renamed.txt")),
-        NONE
-    );
+    let (run, printed, exited) = replayed(include_str!("../cases/known/mod-file-renamed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// A root of tests renamed out of its place takes the tests of every file
@@ -87,24 +92,29 @@ fn a_mod_rs_renamed_to_the_file_of_its_folder_s_name_keeps_the_files_it_declares
 /// tests.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - one `TEST-016` finding for each of the 19 tests, at its own file;
 /// - each names the root that the change deletes.
 #[test]
 fn a_root_of_tests_renamed_takes_the_tests_of_every_file_it_declared() {
     let case = include_str!("../cases/known/root-renamed.txt");
 
-    let heads = replayed(case);
+    let (run, printed, exited) = replayed(case);
+    let found = heads(&run.out);
 
-    assert_eq!(heads.len(), 19);
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(found.len(), 19);
     assert_eq!(
-        files(&heads),
+        files(&found),
         [
             "crates/faces/cli/tests/it/census.rs",
             "crates/faces/cli/tests/it/goldens.rs",
             "crates/faces/cli/tests/it/planted.rs",
         ]
     );
-    assert!(recorded(case).run().out.iter().all(|line| {
+    assert!(run.out.iter().all(|line| {
         line.contains(
             "The change deletes `crates/faces/cli/tests/it/main.rs`, which declares `mod ",
         )
@@ -118,14 +128,17 @@ fn a_root_of_tests_renamed_takes_the_tests_of_every_file_it_declared() {
 /// file, and removes a third test.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - the removed test is one `TEST-016` finding, and no tool fails;
 /// - the two tests that stand are no finding.
 #[test]
 fn a_file_that_does_not_parse_is_compared_as_far_as_it_is_read() {
-    assert_eq!(
-        replayed(include_str!("../cases/known/reader-unparsed.txt")),
-        ["[TEST-016] planted/three.rs:1"]
-    );
+    let (run, printed, exited) = replayed(include_str!("../cases/known/reader-unparsed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), ["[TEST-016] planted/three.rs:1"]);
 }
 
 /// A test moved under a `cfg_attr` is still a test, and one that stood
@@ -137,6 +150,7 @@ fn a_file_that_does_not_parse_is_compared_as_far_as_it_is_read() {
 /// under a `cfg_attr` inside a `cfg_attr` and removes the two others.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - two `TEST-016` findings, which name the two removed tests: each of the
 ///   base's tests under a `cfg_attr` was read as one;
 /// - the test that moved under the nested `cfg_attr` is no finding.
@@ -144,17 +158,21 @@ fn a_file_that_does_not_parse_is_compared_as_far_as_it_is_read() {
 fn a_test_moved_under_cfg_attr_is_still_a_test_and_one_removed_from_under_it_is_found() {
     let case = include_str!("../cases/known/test-under-cfg-attr.txt");
 
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         [
             "[TEST-016] planted/attrs.rs:1",
             "[TEST-016] planted/attrs.rs:1"
         ]
     );
-    let printed = recorded(case).run().out;
     for removed in ["removed", "removed_from_a_nested_one"] {
         assert_eq!(
-            printed
+            run.out
                 .iter()
                 .filter(|line| line.contains(&format!(
                     "The change removes the test `{removed}`, which the base holds"
@@ -174,6 +192,7 @@ fn a_test_moved_under_cfg_attr_is_still_a_test_and_one_removed_from_under_it_is_
 /// stands under from `ast-grep-ign0re` to `ast-grep-ignore`.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - the test of `ast-grep-ignore.rs` is one finding: its file is found
 ///   under its own name;
 /// - the test under the feature is one finding, which names the skip as the
@@ -182,14 +201,19 @@ fn a_test_moved_under_cfg_attr_is_still_a_test_and_one_removed_from_under_it_is_
 fn a_path_and_a_skip_that_hold_ast_grep_s_own_word_are_read_as_the_file_spells_them() {
     let case = include_str!("../cases/known/reader-respelt.txt");
 
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         [
             "[TEST-016] planted/ast-grep-ignore.rs:5",
             "[TEST-016] planted/root.rs:7"
         ]
     );
-    assert!(recorded(case).run().out.iter().any(|line| line.contains(
+    assert!(run.out.iter().any(|line| line.contains(
         r#"The change puts the test `under_a_feature` under `#[cfg(feature = "ast-grep-ignore")]`, so it may not run"#
     )));
 }
@@ -200,13 +224,16 @@ fn a_path_and_a_skip_that_hold_ast_grep_s_own_word_are_read_as_the_file_spells_t
 /// `#[ignore = "slow on a laptop"]`.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
 /// - no finding: the test was skipped already.
 #[test]
 fn a_skip_given_its_reason_is_the_skip_that_it_was() {
-    assert_eq!(
-        replayed(include_str!("../cases/known/test-ignore-reasoned.txt")),
-        NONE
-    );
+    let (run, printed, exited) = replayed(include_str!("../cases/known/test-ignore-reasoned.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// The place that a fix leaves for the reason is no reason.
@@ -215,13 +242,19 @@ fn a_skip_given_its_reason_is_the_skip_that_it_was() {
 /// trailer that the finding's fix prints, with `<reason>` left as it is.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - the `TEST-016` finding stays, and says that the trailer gives no reason.
 #[test]
 fn the_place_that_a_fix_leaves_for_the_reason_is_no_reason() {
     let case = include_str!("../cases/known/test-removed-placeholder.txt");
 
-    assert_eq!(replayed(case), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
-    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
+    assert!(run.out.iter().all(|line| line.contains(
         "which the base holds, and the `Test-Change` trailer that names it gives no reason. — fix:"
     )));
 }
@@ -234,17 +267,22 @@ fn the_place_that_a_fix_leaves_for_the_reason_is_no_reason() {
 /// `tree/tests.rs`, which holds five tests.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - one `TEST-016` finding for each of the five tests, at `tree/tests.rs`,
 ///   which says that the change removes the line from `tree/mod.rs`.
 #[test]
 fn a_mod_line_moved_into_a_mod_with_a_body_takes_the_tests_of_its_file() {
     let case = include_str!("../cases/known/mod-line-nested.txt");
 
-    let heads = replayed(case);
+    let (run, printed, exited) = replayed(case);
+    let found = heads(&run.out);
 
-    assert_eq!(heads.len(), 5);
-    assert_eq!(files(&heads), ["crates/faces/cli/src/tree/tests.rs"]);
-    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(found.len(), 5);
+    assert_eq!(files(&found), ["crates/faces/cli/src/tree/tests.rs"]);
+    assert!(run.out.iter().all(|line| line.contains(
         "The change removes `mod tests;` from `crates/faces/cli/src/tree/mod.rs`, so the test `"
     )));
 }
@@ -269,6 +307,7 @@ const ADOPTED: [&str; 4] = [
 /// holds, `examples/schemas.rs`.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - each time, one `TEST-016` finding for each of the 28 tests, at its own
 ///   file, which names the deleted file and the line that it held.
 #[test]
@@ -277,11 +316,15 @@ fn files_of_tests_declared_from_an_example_are_left_without_a_line() {
         include_str!("../cases/known/example-adopts.txt"),
         include_str!("../cases/known/example-adopts-held.txt"),
     ] {
-        let heads = replayed(case);
+        let (run, printed, exited) = replayed(case);
+        let found = heads(&run.out);
 
-        assert_eq!(heads.len(), 28);
-        assert_eq!(files(&heads), ADOPTED);
-        assert!(recorded(case).run().out.iter().all(|line| line.contains(
+        assert_eq!(run.out, printed);
+        assert_eq!(run.exit, Exit::Findings);
+        assert_eq!(run.exit.code(), exited);
+        assert_eq!(found.len(), 28);
+        assert_eq!(files(&found), ADOPTED);
+        assert!(run.out.iter().all(|line| line.contains(
             "The change deletes `crates/formats/src/output/tests/mod.rs`, which declares `mod "
         )));
     }
@@ -295,26 +338,31 @@ fn files_of_tests_declared_from_an_example_are_left_without_a_line() {
 /// writes `#[cfg(any())]` above the one assertion of a third.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - the two moved tests are one `TEST-016` finding each, as removed;
 /// - the third is one finding, which names the guard of its oracle.
 #[test]
 fn a_test_moved_where_the_compiler_collects_none_is_removed_and_a_guarded_assertion_is_found() {
     let case = include_str!("../cases/known/test-forms.txt");
 
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         [
             "[TEST-016] planted/forms.rs:1",
             "[TEST-016] planted/forms.rs:1",
             "[TEST-016] planted/forms.rs:20",
         ]
     );
-    let printed = recorded(case).run().out;
     for said in [
         "The change removes the test `wrapped_in_a_const`, which the base holds",
         "The change removes the test `moved_into_a_function`, which the base holds",
         "The change puts an oracle of the test `guarded` under `#[cfg(any())]`, so it may not run",
     ] {
-        assert!(printed.iter().any(|line| line.contains(said)), "{said}");
+        assert!(run.out.iter().any(|line| line.contains(said)), "{said}");
     }
 }

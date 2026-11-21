@@ -14,12 +14,15 @@ use crate::fake::{Fake, heads, run};
 /// Scenario: a stand-in workspace of the program, its face and the published language, with a skill of one index and one reference, a pattern and a rule card. The index has its front matter and links its reference, the pattern and the card; it names a to-do mark, a run of every test and a date in code spans, a version, a count and a year alone in its prose, and a date and a promise in a fenced block. The reference names the map, a lint id of the table and two examples of a place; the pattern names a trait of the tool. The hubs of `formats` and of the tool each own one word, the tool's naming a type that its source defines, and the hub of `cli` forbids two runs of a whole tier in the code spans of a rule.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits clean, as the real run did.
+/// - the run prints what the real run printed, and exits clean;
+/// - no finding.
 #[test]
 fn a_stand_in_whose_guides_are_in_their_form_and_true_gives_nothing() {
-    let (heads, _) = replayed(include_str!("../cases/guides/every-control.txt"));
+    let (run, printed) = replayed(include_str!("../cases/guides/every-control.txt"));
 
-    assert_eq!(heads, Vec::<String>::new());
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(heads(&run.out), Vec::<String>::new());
 }
 
 /// GUIDE-004, and what GUIDE-001 and GUIDE-002 hold of a skill and a card: each fault of the guides that are no hub is a finding.
@@ -27,15 +30,18 @@ fn a_stand_in_whose_guides_are_in_their_form_and_true_gives_nothing() {
 /// Scenario: the same stand-in, where the skill's index names another skill than its folder, gives no cue, holds a third key, names in its description a lint id that is not there, and links a reference that is not there; one reference names a path and a lint id that are not there, and another is linked by no index; a second skill's folder holds a script and no index, and a third's index closes its front matter with three dots; a pattern holds a comment of raw HTML and a tag inside a line; and of three rule cards one holds 31 lines, and the three hold 4,062 characters together.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - fourteen findings, in the order of their places: the pattern's raw HTML at its lines 5 and 7; the index that three dots close; the skill with no index; the index's three faults of front matter at its line 1, the unknown lint id of its description at line 3, where it stands, and its dead link at line 9; the reference's dead path and unknown lint id at its line 3; the reference that no index links; the cards' 1,016 tokens at the largest card; and the card's 31st line;
 /// - each says what its rule says: the raw HTML, the front matter that no `---` line closes, the name and the folder, the missing cue, the third key, the 1,016 tokens over 1,000 with the largest card's 600, and the 31 lines over 30.
 #[test]
 fn guide_004_each_fault_of_a_skill_and_of_a_card_is_a_finding() {
-    let (heads, lines) = replayed(include_str!("../cases/guides/skills.txt"));
+    let (run, printed) = replayed(include_str!("../cases/guides/skills.txt"));
 
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     let index = ".agents/skills/placing/SKILL.md";
     assert_eq!(
-        heads,
+        heads(&run.out),
         [
             "[GUIDE-004] .agents/patterns/one-value.md:5".to_owned(),
             "[GUIDE-004] .agents/patterns/one-value.md:7".to_owned(),
@@ -53,7 +59,8 @@ fn guide_004_each_fault_of_a_skill_and_of_a_card_is_a_finding() {
             "[GUIDE-004] .claude/rules/long.md:31".to_owned(),
         ]
     );
-    let told: Vec<&str> = lines
+    let told: Vec<&str> = run
+        .out
         .iter()
         .filter_map(|line| line.split_once(": ").map(|(_, rest)| rest))
         .filter_map(|rest| rest.split(" — fix: ").next())
@@ -84,15 +91,18 @@ fn guide_004_each_fault_of_a_skill_and_of_a_card_is_a_finding() {
 /// Scenario: the same stand-in. The hub of `cli` holds a date in digits with a time after it and, on the rule's second line, a date with a month's name, beside a mark in a code span, a version, a count and a port whose first number is no year. The skill's index holds a to-do mark in its prose, and its reference two promises, beside a fenced block that holds all three forms. The hub of `formats` forbids two runs of a whole tier in the code spans of a rule, and under `## Commands` prescribes, in a fenced block of a shell, a run of every stage and a forced push, beside a run of one crate's tests, and a run of the whole workspace's tests in a code span. The pattern prescribes a run of every test in a fenced block of a shell, and shows another in a block of text.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - nine findings, in the order of their places: the pattern's run; the index's mark; the reference's two promises on one line; the hub's two dates, each on its own line, the first written without its time; and the run of every stage, the forced push and the run of every test under `## Commands`;
 /// - each command's finding gives the guard's own reason, the forced push's among them;
 /// - the code spans of the two rules, the version, the count, the port, the fenced block of the reference, the block of text and the run of one crate's tests give none.
 #[test]
 fn guide_005_and_guide_007_hold_a_hub_a_skill_and_a_pattern_alike() {
-    let (heads, lines) = replayed(include_str!("../cases/guides/standing.txt"));
+    let (run, printed) = replayed(include_str!("../cases/guides/standing.txt"));
 
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        heads,
+        heads(&run.out),
         [
             "[GUIDE-007] .agents/patterns/one-value.md:6",
             "[GUIDE-005] .agents/skills/placing/SKILL.md:8",
@@ -105,7 +115,8 @@ fn guide_005_and_guide_007_hold_a_hub_a_skill_and_a_pattern_alike() {
             "[GUIDE-007] crates/formats/AGENTS.md:19",
         ]
     );
-    let told: Vec<&str> = lines
+    let told: Vec<&str> = run
+        .out
         .iter()
         .filter_map(|line| line.split_once(": ").map(|(_, rest)| rest))
         .filter_map(|rest| rest.split(" — fix: ").next())
@@ -131,16 +142,19 @@ fn guide_005_and_guide_007_hold_a_hub_a_skill_and_a_pattern_alike() {
 /// Scenario: the same stand-in. The hub of `formats` owns `output` and `layer`; reads two types from the tool, one that the tool's source defines and one that no source holds; names a third among what it never says; and holds, under a paragraph `Also owns:`, a list of an `Owns` list's form. The hub of the tool owns `Layer`, with a capital, and `stage`, whose line names two types in code spans, one that a source of the tool defines and one that none holds; and the hub of the row `faces` states what it owns in a sentence.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - `layer` is a finding at each of its two owners, which names the other and its line;
 /// - the sentence of `faces` is a finding at its line, since the lint cannot read which words it owns, and the list under `Also owns:` one at its first line;
 /// - the type that no source holds is a finding at its line in the tool's hub, and the type that a source defines is none;
 /// - of the two types that `formats` reads from the tool, the one that no source of the repository holds is a finding, and the one that the tool defines is none; the type that it never says is not judged.
 #[test]
 fn word_003_and_word_002_hold_what_a_hub_s_language_says() {
-    let (heads, lines) = replayed(include_str!("../cases/guides/words.txt"));
+    let (run, printed) = replayed(include_str!("../cases/guides/words.txt"));
 
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        heads,
+        heads(&run.out),
         [
             "[WORD-003] crates/faces/AGENTS.md:11",
             "[WORD-003] crates/formats/AGENTS.md:8",
@@ -151,27 +165,27 @@ fn word_003_and_word_002_hold_what_a_hub_s_language_says() {
         ]
     );
     assert_eq!(
-        said(&lines, "[WORD-002] crates/formats/AGENTS.md:10"),
+        said(&run.out, "[WORD-002] crates/formats/AGENTS.md:10"),
         "`Unheld`, under `## Language`, has a code name's form, stands where the hub names another part's code, and no source of the repository, outside its tests, holds it as an identifier."
     );
     assert_eq!(
-        said(&lines, "[WORD-003] crates/formats/AGENTS.md:16"),
+        said(&run.out, "[WORD-003] crates/formats/AGENTS.md:16"),
         "This list has the form of an `Owns` list, each item opening with bold text and a colon, and the paragraph before it is not `Owns:`, so whether the part owns its words is unknown."
     );
     assert_eq!(
-        said(&lines, "[WORD-003] crates/faces/AGENTS.md:11"),
+        said(&run.out, "[WORD-003] crates/faces/AGENTS.md:11"),
         "This `Owns` statement is in no form that the lint reads, so the words it owns are unknown."
     );
     assert_eq!(
-        said(&lines, "[WORD-003] crates/formats/AGENTS.md:8"),
+        said(&run.out, "[WORD-003] crates/formats/AGENTS.md:8"),
         "The word `layer` is owned here and by `tools/xtask/AGENTS.md`, line 7, and a word has one owner."
     );
     assert_eq!(
-        said(&lines, "[WORD-003] tools/xtask/AGENTS.md:7"),
+        said(&run.out, "[WORD-003] tools/xtask/AGENTS.md:7"),
         "The word `layer` is owned here and by `crates/formats/AGENTS.md`, line 8, and a word has one owner."
     );
     assert_eq!(
-        said(&lines, "[WORD-002] tools/xtask/AGENTS.md:8"),
+        said(&run.out, "[WORD-002] tools/xtask/AGENTS.md:8"),
         "`Nowhere`, under `## Language`, has a code name's form, and no source of this hub's part, `tools/xtask/` outside its tests, holds it as an identifier."
     );
 }

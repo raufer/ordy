@@ -19,7 +19,7 @@ A case is never typed from memory of what a tool prints. A later version of the 
 Exemplars:
 
 - [`tools/xtask/tests/verify/lints.rs`](../../../../tools/xtask/tests/verify/lints.rs): one planted line for each of the workspace's lints, with what Clippy, rustdoc and cargo printed for the planted crate, and the finding that each becomes.
-- [`tools/xtask/tests/verify/map.rs`](../../../../tools/xtask/tests/verify/map.rs): a stand-in workspace for each `MAP-` id, each file holding what cargo printed there, what `verify --fast` printed there, and its manifests; `replayed` holds that the run on the fake machine prints what the real run printed.
+- [`tools/xtask/tests/verify/map.rs`](../../../../tools/xtask/tests/verify/map.rs): a stand-in workspace for each `MAP-` id, each file holding what cargo printed there, what `verify --fast` printed there, and its manifests; `replayed` returns the run on the fake machine and what the recording holds, and each test asserts both in its own body: that the run printed what the real run printed, and the exit that earns.
 - `the_clean_stand_in_with_every_exception_gives_no_finding`, in the same file: the control.
 
 [`tools/xtask/tests/verify/main.rs`](../../../../tools/xtask/tests/verify/main.rs) says where each kind of lint keeps its case.

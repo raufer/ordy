@@ -20,9 +20,9 @@ pub(super) const LINE: &str = concat!("# SPDX-", "License-Identifier: MIT OR Apa
 /// The four keys of a file that has its form, one a line from line 2.
 pub(super) const KEYS: &str = "kind = \"added\"\nbreaks = false\nsurfaces = [\"importa describe\"]\ntext = \"`importa describe` prints the command tree.\"\n";
 
-/// Returns a file that has its form but for one thing: `from` in its four
-/// keys is written `to`.
-pub(super) fn but(from: &str, to: &str) -> String {
+/// Holds that `from` stands in the four keys, and returns a file that has
+/// its form but for one thing: `from` written `to`.
+pub(super) fn assert_planted(from: &str, to: &str) -> String {
     assert!(KEYS.contains(from), "{from}");
     format!("{LINE}\n{}", KEYS.replace(from, to))
 }

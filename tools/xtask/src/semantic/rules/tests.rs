@@ -13,8 +13,9 @@ const PATH: &str = ".perch/rules/tests.yaml";
 /// on the key's own line, on line 15.
 const TWO: &str = "# The rules of tests.\n- name: TEST-005.outcomes\n  where: \"**/*.rs\"\n  except: 'upstream/**'\n  each: test\n  sees: file\n  context: AGENTS.md\n  min: 70\n  gate: false\n  ensure: >-\n    Every outcome that the list names\n    is asserted. A second sentence.\n\n# The second.\n- name: LAYER-API\n  min: 80\n  gate: true\n  ensure: A face adapts and never decides.\n";
 
-/// The findings of `text`, each as its line and its message.
-fn faults(text: &str) -> Vec<(u32, String)> {
+/// Holds that every finding of `text` is `[semantic]`, at the rule file, and
+/// returns each as its line and its message.
+fn assert_rule_file_faults(text: &str) -> Vec<(u32, String)> {
     let (_, faults) = parse(PATH, text);
     faults
         .into_iter()
@@ -105,6 +106,7 @@ fn a_rule_is_read_with_each_of_its_keys() {
 /// tool does not read, on line 5, after the four keys it must state.
 ///
 /// Expected behavior:
+/// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
 /// - no rule is read;
 /// - one finding, on line 5, says that the rule `R-1` has a key `disabled`,
 ///   which the tool does not read.
@@ -114,7 +116,7 @@ fn a_key_that_the_tool_does_not_read_is_a_finding() {
 
     assert_eq!(ids(&text), [""; 0]);
     assert_eq!(
-        faults(&text),
+        assert_rule_file_faults(&text),
         [(
             5,
             "The rule `R-1` has a key `disabled`, which the tool does not read.".to_owned()
@@ -128,6 +130,7 @@ fn a_key_that_the_tool_does_not_read_is_a_finding() {
 /// line 6 is 49; and `R-3`, sound.
 ///
 /// Expected behavior:
+/// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
 /// - `R-1` and `R-3` are read, and `R-2` is not;
 /// - one finding, on line 6, is about the floor of `R-2`.
 #[test]
@@ -137,7 +140,7 @@ fn a_fault_in_one_rule_leaves_the_rules_beside_it_in_force() {
     };
     let text = format!("{}{}{}", rule("R-1", 70), rule("R-2", 49), rule("R-3", 70));
 
-    let found = faults(&text);
+    let found = assert_rule_file_faults(&text);
 
     assert_eq!(ids(&text), ["R-1", "R-3"]);
     assert_eq!(found.len(), 1, "{found:?}");
@@ -163,6 +166,7 @@ fn a_fault_in_one_rule_leaves_the_rules_beside_it_in_force() {
 /// its other keys first, and the member's key last.
 ///
 /// Expected behavior:
+/// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
 /// - each member gives no rule;
 /// - each gives one finding, on its key's line, the last;
 /// - the finding opens by naming the rule, the key and the value: a text
@@ -194,7 +198,7 @@ fn each_value_out_of_its_range_is_a_finding_at_its_key_s_line() {
         let text = format!("- {}\n", kept.join("\n  "));
         let line = u32::try_from(kept.len()).unwrap();
 
-        let found = faults(&text);
+        let found = assert_rule_file_faults(&text);
 
         assert_eq!(ids(&text), [""; 0], "{key}: {value}");
         assert_eq!(found.len(), 1, "{key}: {value}: {found:?}");
@@ -219,6 +223,7 @@ fn each_value_out_of_its_range_is_a_finding_at_its_key_s_line() {
 /// an empty part; and empty. One rule names `.git/config`.
 ///
 /// Expected behavior:
+/// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
 /// - `AGENTS.md`, `tools/xtask/AGENTS.md` and `docs/.perch/notes.md` may be
 ///   sent;
 /// - none of the others may;
@@ -254,7 +259,7 @@ fn a_document_is_never_a_file_that_git_or_perch_reads_as_its_own() {
     let text = with("  context: .git/config\n");
     assert_eq!(ids(&text), [""; 0]);
     assert_eq!(
-        faults(&text),
+        assert_rule_file_faults(&text),
         [(
             5,
             "The rule `R-1` states `context` as `.git/config`, which is not a path or a file's name, in the tree, outside `.git/` and `.perch/`, and no `perch.yaml` or `.gitattributes`.".to_owned()
@@ -268,6 +273,7 @@ fn a_document_is_never_a_file_that_git_or_perch_reads_as_its_own() {
 /// findings carry, with the three other keys it must state.
 ///
 /// Expected behavior:
+/// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
 /// - no rule is read;
 /// - one finding, on line 1, says that the rule states `name` as
 ///   `semantic`, and what a name may be.
@@ -277,7 +283,7 @@ fn a_rule_named_for_the_command_s_own_id_is_a_finding() {
 
     assert_eq!(ids(text), [""; 0]);
     assert_eq!(
-        faults(text),
+        assert_rule_file_faults(text),
         [(
             1,
             "The rule `semantic` states `name` as `semantic`, which is not an id of letters, digits, `-`, `.` and `_`, and other than `semantic`, the id of the command's own findings.".to_owned()
@@ -315,6 +321,7 @@ fn the_floor_s_range_is_read_at_both_its_ends() {
 /// with `min` in its place.
 ///
 /// Expected behavior:
+/// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
 /// - each member gives no rule;
 /// - each gives one finding on line 1, the item's, that says the rule
 ///   states no such key: the rule is named `R-1`, or `<no name>` where its
@@ -342,7 +349,7 @@ fn a_rule_that_states_no_name_min_gate_or_ensure_is_a_finding() {
     for (key, text, named) in members {
         assert_eq!(ids(text), [""; 0], "{key}");
         assert_eq!(
-            faults(text),
+            assert_rule_file_faults(text),
             [(1, format!("The rule `{named}` states no `{key}`."))],
             "{key}"
         );

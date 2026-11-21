@@ -366,13 +366,27 @@ cd "$top" || exit 0
 
 if [ "$event" = stop ]; then
   # The tool runs behind the shim, which ends it at the limit with a signal
-  # that nothing else sends it; the lock it holds ends with it.
+  # that nothing else sends it; the lock it holds ends with it. The watch
+  # that sends the signal sleeps in a program of its own, the nap, and is
+  # told to end once the tool has: before it has the nap's number it only
+  # notes that it was told, and it ends the nap as soon as it has the number,
+  # by the one signal that a program cannot hold back, since for an instant
+  # after its start the nap still answers a signal as the watch does. The
+  # shim waits for the watch, so that nothing it started outlives the tool.
+  # The watch is started while the shim itself answers no signal, so that
+  # one told to end before its first command ends there.
   printf '%s' "$payload" | "$program" hook stop --host claude &
   tool=$!
   (
-    trap 'kill "$nap" 2>/dev/null; exit 0' TERM
+    told=no
+    trap 'told=yes' TERM
     sleep "$limit" &
     nap=$!
+    trap 'kill -s KILL "$nap" 2>/dev/null; exit 0' TERM
+    if [ "$told" = yes ]; then
+      kill -s KILL "$nap" 2>/dev/null
+      exit 0
+    fi
     wait "$nap" && kill -s ALRM "$tool"
   ) >/dev/null 2>&1 &
   watch=$!
@@ -381,6 +395,7 @@ if [ "$event" = stop ]; then
   status=$?
   trap - HUP INT TERM
   kill "$watch" 2>/dev/null
+  wait "$watch" 2>/dev/null
   case $status in
   0) exit 0 ;;
   142) told "\`verify\` did not run to its end at this stop: it was ended after $limit s. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." ;;

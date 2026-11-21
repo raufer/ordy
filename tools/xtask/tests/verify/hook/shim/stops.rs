@@ -2,6 +2,9 @@
 //! A stop through the shim: what the program answers, and what the shim
 //! says when the program did not end by itself.
 
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+
 use crate::hook::shim::{Scratch, beside, first_stop, second_stop};
 
 /// What the shim tells a stop whose `verify` did not run to its end.
@@ -107,4 +110,58 @@ fn a_stop_that_cannot_be_judged_says_so() {
         ran.out,
         "{\"hookSpecificOutput\":{\"additionalContext\":\"`verify` did not run at this stop: git gave no answer in the current folder or in the folder the session started in, so this repository's checkout was not found. Run `cargo xtask verify --fast` in the checkout before you finish, and mend what it finds.\",\"hookEventName\":\"Stop\"}}\n"
     );
+}
+
+/// A program that ends at once leaves nothing of the stop behind.
+///
+/// Scenario: a first stop, forty times beside each other, with a program
+/// that the system cannot start, so that it has ended when the watch starts
+/// its nap, or just before or after; `sleep` is a stand-in that records its
+/// start, waits until a file of its run appears, for three seconds at most,
+/// and records its end. Each run is waited for until the shim and every
+/// program that it started have ended; once the shim itself has ended, the
+/// run's file is made.
+///
+/// Expected behavior:
+/// - each run exits 0;
+/// - no nap ran to its end: each was ended before its shim had, so none
+///   outlived the stop and none held it.
+#[test]
+fn a_program_that_ends_at_once_leaves_nothing_of_the_stop_behind() {
+    let scratch = Scratch::new("stop-leaves-nothing").expect("the scratch folder is made");
+    let program = scratch.program();
+    fs::create_dir_all(program.parent().expect("the program has a folder"))
+        .expect("the program's folder is made");
+    fs::write(&program, "#!/nonexistent/interpreter\n").expect("the program is written");
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755))
+        .expect("the program may be started");
+    let (naps, release) = (scratch.path("naps"), scratch.path("release"));
+    scratch
+        .program_on_path(
+            "sleep",
+            &format!(
+                "echo started >> '{naps}'\"$HOOK_TEST_RECORD\"\nn=0\nwhile [ ! -e '{release}'\"$HOOK_TEST_RECORD\" ] && [ \"$n\" -lt 60 ]; do /bin/sleep 0.05; n=$((n + 1)); done\necho ended >> '{naps}'\"$HOOK_TEST_RECORD\"\n",
+                naps = naps.display(),
+                release = release.display(),
+            ),
+        )
+        .expect("the stand-in is written");
+    let runs: Vec<String> = (0..40).map(|at| format!("-{at}")).collect();
+    let path = scratch.with_machine();
+
+    let stopped = |run: &String| -> std::io::Result<(Option<i32>, String)> {
+        let vars = [("HOOK_TEST_RECORD", run.as_str())];
+        let ran = scratch.run_to_the_last("stop", &first_stop(), &path, &vars, || {
+            fs::write(scratch.path(&format!("release{run}")), "")
+        })?;
+        let nap = fs::read_to_string(scratch.path(&format!("naps{run}"))).unwrap_or_default();
+        Ok((ran.code, nap))
+    };
+    let gave = beside(runs.iter().collect(), &stopped);
+
+    for (run, gave) in runs.iter().zip(gave) {
+        let (code, nap) = gave.expect("the shim runs");
+        assert_eq!(code, Some(0), "{run}");
+        assert!(!nap.contains("ended"), "{run}: {nap}");
+    }
 }

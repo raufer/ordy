@@ -4,7 +4,7 @@ What every command of `importa` prints, and what a program that reads it may rel
 
 ## 1. The one line
 
-1. Every call of `importa` prints exactly one JSON object, on one line of standard output, ended by one line feed. The program does not ask what its output is attached to: it prints the same line to a terminal as to a pipe. Section 7 gives the one other form, which a person asks for.
+1. Every call of `importa` prints exactly one JSON object, its **output**, on one **line** of standard output, ended by one line feed. The program does not ask what its output is attached to: it prints the same line to a terminal as to a pipe. Section 7 gives the one other **form**, which a person asks for.
 2. A call that is not answered with what was asked is answered with a line too: a **refusal**. An unknown command, an unknown option and a setting with a value that is not understood are each a refusal, never text of another form.
 3. The line is written in UTF-8, with no space between tokens, and its fields in the order of section 2. A reader reads each field by its name; the order and the spacing are not promised.
 4. When the line is printed, nothing else is written to standard output. In this version nothing is written to standard error either. A later release may write a note there, such as a warning that a command, an option or a field is to be removed, and a program never reads standard error for a value.
@@ -38,12 +38,12 @@ The parts of `error`:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `code` | text | The class of the refusal, one of the six codes of section 5. It sets the exit class. A program branches on it. |
-| `reason` | text | The refusal's own name in the registry of section 5, in lower case with underscores. A program branches on it. |
+| `code` | text | The **code** of the refusal: its class, one of the six of section 5. It sets the exit class. A program branches on it. |
+| `reason` | text | The **reason** of the refusal: its own name in the registry of section 5, in lower case with underscores. A program branches on it. |
 | `message` | text | What happened, in a full sentence, for a reader. A program never reads it for a value. |
 | `details` | object | Every value that varies, under the keys that the reason declares. |
 
-Each of `next_actions` is an object with two fields:
+Each of `next_actions` is a **next action**, an object with two fields:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -54,14 +54,14 @@ A text is never empty. A line whose `ok` is `true` carries `result` and neither 
 
 ## 3. The format's version, and a reader's two duties
 
-1. Every line carries `format_version`, a whole number. It is `1`. The committed schema of the line carries the same number in its file name: `crates/formats/schemas/output.v1.json`. A reader compares it as a number, so a line that writes it `1.0` is of version 1, and one that gives the text `"1"` is not.
+1. Every line carries its **format version**, `format_version`, a whole number. It is `1`. The committed schema of the line carries the same number in its file name: `crates/formats/schemas/output.v1.json`. A reader compares it as a number, so a line that writes it `1.0` is of version 1, and one that gives the text `"1"` is not.
 2. **A reader ignores a field that it does not know.** A later release may add a field to the line, to `error`, to a next action, to a result or to a description, and adding one never raises the number.
 3. **A reader refuses a line whose `format_version` it does not know,** and reads no other field of it. A line that nests deeper than 8.6 allows is refused for its depth first, whatever its version, since a reader may be unable to read so deep a line at all. The number is raised only for a change that a reader of the older one would misread: a field removed, renamed or given another type or another meaning.
 4. The set of reasons may grow. A reader that meets a reason it does not know still has the `code`, the `fix` and the exit class. The six codes and the seven exit classes are closed.
 
 ## 4. The exit classes
 
-The exit status of the process gives the class of the outcome, so that a script branches without reading the line.
+The exit status of the process gives the **exit class** of the outcome, so that a script branches without reading the line.
 
 | Exit | Class | Meaning |
 |---|---|---|
@@ -96,14 +96,14 @@ The reasons:
 
 | Reason | Code | Given when | Keys of `details` |
 |---|---|---|---|
-| `unknown_command` | `usage` | the first words of the command line spell no path of the tree | `command` |
+| `unknown_command` | `usage` | the first words of the **command line**, the words after the program's name, spell no path of the tree | `command` |
 | `unknown_option` | `usage` | a word of the command line that begins with `-`, and is longer than that one character, is not an option that the command takes | `option` |
 | `unknown_name` | `not_found` | `describe` is asked about a path that no leaf has | `name` |
 | `invalid_setting` | `usage` | the variable `IMPORTA_OUTPUT` holds a value that is neither `json` nor `human` | `setting`, `value`, `expected` |
 
 How a command line's words are read, which decides the reason:
 
-1. A word that begins with `-` and is longer than that one character is an option. Every command takes `--human`, `--help` and `--version`, anywhere on the command line. Every other word is positional, and an empty word is ignored.
+1. A word that begins with `-` and is longer than that one character is an **option**. Every command takes `--human`, `--help` and `--version`, anywhere on the command line. Every other word is positional, and an empty word is ignored.
 2. The longest path of the tree that the first positional words spell names the leaf, and the words after it are the leaf's own. With no positional word the leaf is `describe`.
 3. A command line is refused for the first of these that holds: `unknown_command`, then `unknown_option`, then `invalid_setting`, then the leaf's own refusals.
 4. `details.command` of `unknown_command` holds the first positional words, as many as the longest path of the tree has: one, in this tree.
@@ -121,16 +121,16 @@ The nearest leaf is the one whose path is the fewest single-character insertions
 
 ## 6. What `describe` returns
 
-`importa describe` returns the tree. `importa describe <name>` returns the leaf whose path is `<name>`; the words of a path may be given apart. The result is one object whose one key names what it describes.
+`importa describe` returns the tree. `importa describe <name>` returns the leaf whose path is `<name>`; the words of a path may be given apart. The result is a **description**: one object whose one key names what it describes.
 
-The tree, under `tree`:
+The **tree**, under `tree`:
 
 | Field | Type | Meaning |
 |---|---|---|
 | `leaves` | list | Every leaf of the tree, each with its `path` and its `description`, in the order of the tree. |
 | `options` | list | The options that every command takes, each with its `name` and its `description`. |
 
-A leaf, under `leaf`:
+A **leaf**, under `leaf`:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -140,7 +140,7 @@ A leaf, under `leaf`:
 | `parameters` | object | The JSON Schema of the leaf's `args`. |
 | `result` | object | The JSON Schema of the leaf's `result`. |
 | `examples` | list of text | Commands that run as they are written. |
-| `effect` | text | What the leaf does to what it works on: `read`, `write` or `destructive`. |
+| `effect` | text | The leaf's **effect**: what it does to what it works on, `read`, `write` or `destructive`. |
 | `errors` | list | The refusals that a command line to this leaf can meet, each with its `reason`, its `code`, its `exit_class` and its `fix`. |
 
 1. The tree of this version holds one leaf, `describe`, whose effect is `read`.
@@ -152,7 +152,7 @@ A leaf, under `leaf`:
 
 ## 7. The rendering for a person
 
-1. A person asks for a rendering in place of the line with the option `--human`, or with the variable `IMPORTA_OUTPUT` set to `human`. `IMPORTA_OUTPUT=json`, an empty value and no value all ask for the line. The option wins over the variable.
+1. A person asks for a **rendering** in place of the line with the option `--human`, or with the variable `IMPORTA_OUTPUT` set to `human`. `IMPORTA_OUTPUT=json`, an empty value and no value all ask for the line. The option wins over the variable.
 2. Any other value of the variable is refused as `invalid_setting`, with the option or without it, so that a misspelt setting is never read as the default.
 3. The rendering is made from the output alone: it shows the same fields and no fact that the line lacks. A result is rendered on standard output, and a refusal on standard error. The exit class is the line's.
 4. The rendering sends a terminal no control character: each one is written as its escape, as in the line (section 8).
@@ -165,7 +165,7 @@ A leaf, under `leaf`:
 3. A text that the caller gave is carried no longer than its first 128 characters, and a text that was cut is followed by `…`. This holds in `command`, in `args` and in `details`. A name longer than 128 characters is the path of no leaf.
 4. A refusal's line holds at most 4,096 bytes.
 5. No next action carries a word of the caller's.
-6. No line nests objects and lists deeper than 64 levels, the line's own object counted, and a reader may refuse a deeper one.
+6. A line's **depth**, the levels of objects and lists that it nests with its own object counted, is 64 at most, and a reader may refuse a deeper one.
 
 ## 9. What is not promised
 

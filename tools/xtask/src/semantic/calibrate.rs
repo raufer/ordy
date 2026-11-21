@@ -9,17 +9,22 @@
 //! measurement, and a case is never dropped for it. A case is asked of its
 //! target wherever the rule's `where` reaches.
 //!
-//! A case that the run could not measure is a finding of [`LINT`] at the
-//! case's line, and never a pass: a case of a rule that could not be put
-//! to the target, and a case whose target names no unit that the rule gave
-//! an answer for.
+//! A case that the run could not measure is a finding of
+//! [`LINT`](crate::semantic::LINT) at the case's line, and never a pass: a
+//! case whose rule has no document for the target, and one whose target
+//! names no unit that the rule gave an answer for. A case that names what is not there is told before anything is
+//! asked ([`held`](cases::held)), and is not asked.
 //!
 //! A rule of whole files that sends a document and has no case, such as
-//! one over a hub's language, is asked three times of every tracked file
+//! one over a part's language, is asked three times of every tracked file
 //! and every planted text it covers, and a file is judged to fire when two
-//! of the three answers fire. Nothing is expected of those answers, so they
-//! are notes and no findings. Any other rule with no case is a finding of
-//! [`LINT`].
+//! of the three answers fire. Of a file of the tree nothing is expected, so
+//! its answers are a note. A text planted where such a rule reaches is the
+//! rule's offender: one that is judged quiet is a finding under the rule's
+//! id, at the planted text's line, as a labelled case that answers
+//! otherwise is. A rule with no case and no offender is measured by
+//! nothing, and is a finding of the same id wherever the rules are read
+//! ([`held`](cases::held)).
 
 use std::collections::BTreeMap;
 
@@ -27,12 +32,14 @@ use crate::changed::git;
 use crate::context::Context;
 use crate::finding::{Exit, Finding};
 use crate::semantic::ask::{Answers, Asker, Put, Question, Recall, document};
+use crate::semantic::cases::held::thrice;
 use crate::semantic::cases::{self, Case, Expect, Planted};
 use crate::semantic::change::SPARED;
 use crate::semantic::perch::{Ruled, percent};
 use crate::semantic::report::{self, fires};
-use crate::semantic::rules::{self, Each, FOLDER, Rule};
-use crate::semantic::{Judged, LINT, Mode};
+use crate::semantic::rules::whole::{self, Whole};
+use crate::semantic::rules::{FOLDER, Rule};
+use crate::semantic::{Judged, Mode};
 use crate::system::System;
 
 /// How many times a rule with no case is asked of each file.
@@ -41,6 +48,9 @@ pub const TIMES: usize = 3;
 /// How many of those answers must fire for the file to be judged to fire.
 pub const QUORUM: usize = 2;
 
+/// What to do about a planted offender that the model judges quiet.
+const OFFEND: &str = "Reword the rule's `ensure` until its offender fires, or plant a text that breaks the rule; the floor is never moved to pass, and no planted text is removed for its answer.";
+
 /// What to do about a case that the model answers otherwise than expected.
 const REWORD: &str = "Reword the rule's `ensure` until the case answers as expected, or correct the case's `expect` and its `why`; the floor is never raised to pass a case, and no case is removed for its answer.";
 
@@ -48,16 +58,13 @@ const REWORD: &str = "Reword the rule's `ensure` until the case answers as expec
 /// a document and has none over the files it covers.
 #[must_use]
 pub fn run(context: &Context, system: &dyn System) -> Judged {
-    let read = rules::read(system, &context.root);
-    let text = system
-        .read(&context.root.join(cases::PATH))
-        .unwrap_or_default();
-    let listed = cases::parse(&text);
+    let whole = whole::read(system, &context.root);
     let mut judged = Judged {
-        findings: read.faults.iter().chain(&listed.faults).cloned().collect(),
+        findings: whole.faults.clone(),
+        failures: whole.failures.clone(),
         ..Judged::default()
     };
-    if read.rules.is_empty() {
+    if whole.rules.is_empty() {
         judged.notes.push(format!(
             "no rule is in force: `{FOLDER}/` holds none, so nothing is asked."
         ));
@@ -69,12 +76,11 @@ pub fn run(context: &Context, system: &dyn System) -> Judged {
                     context,
                     system,
                     asker: &asker,
-                    rules: &read.rules,
-                    planted: &listed.planted,
+                    whole: &whole,
                 };
-                measure.labelled(&listed.cases, &mut judged);
+                measure.labelled(&mut judged);
                 if judged.unanswered.is_none() && judged.failures.is_empty() {
-                    measure.unlabelled(&listed.cases, &mut judged);
+                    measure.unlabelled(&mut judged);
                 }
             }
         }
@@ -101,8 +107,7 @@ struct Measure<'a> {
     context: &'a Context,
     system: &'a dyn System,
     asker: &'a Asker<'a>,
-    rules: &'a [Rule],
-    planted: &'a [Planted],
+    whole: &'a Whole,
 }
 
 impl<'a> Measure<'a> {
@@ -112,7 +117,7 @@ impl<'a> Measure<'a> {
     /// link, which is never read through, or when no rule has its document
     /// there.
     fn question(&self, path: &str, rules: &[&'a Rule]) -> Option<Question<'a>> {
-        let planted = self.planted.iter().find(|planted| planted.path == path);
+        let planted = self.planted(path);
         let file = self.context.root.join(path);
         let text = match planted {
             Some(planted) => planted.text.clone(),
@@ -133,6 +138,12 @@ impl<'a> Measure<'a> {
         })
     }
 
+    /// The text planted at `path`, when one is.
+    fn planted(&self, path: &str) -> Option<&'a Planted> {
+        let planted = &self.whole.planted;
+        planted.iter().find(|planted| planted.path == path)
+    }
+
     /// Moves what a round cost and how it failed into `judged`.
     fn spent(answers: &Answers, judged: &mut Judged) {
         judged.notes.push(report::asked(answers));
@@ -144,23 +155,19 @@ impl<'a> Measure<'a> {
 
     /// The rule that `case` names.
     fn rule_of(&self, case: &Case) -> Option<&'a Rule> {
-        self.rules.iter().find(|rule| rule.id == case.rule)
+        self.whole.rules.iter().find(|rule| rule.id == case.rule)
     }
 
-    /// Asks each labelled case, one scan for each file, and says how each
-    /// answered.
-    fn labelled(&self, listed: &[Case], judged: &mut Judged) {
+    /// Asks each labelled case that can be asked, one scan for each file,
+    /// and says how each answered.
+    fn labelled(&self, judged: &mut Judged) {
+        let listed = &self.whole.askable;
         let mut by_path: BTreeMap<&str, Vec<&'a Rule>> = BTreeMap::new();
         for case in listed {
-            let Some(rule) = self.rule_of(case) else {
-                judged.findings.push(case.fault(&format!(
-                    "The case names the rule `{}`, which `{FOLDER}/` does not hold.",
-                    case.rule
-                )));
-                continue;
-            };
             let rules = by_path.entry(case.path.as_str()).or_default();
-            if !rules.iter().any(|other| other.id == rule.id) {
+            if let Some(rule) = self.rule_of(case)
+                && !rules.iter().any(|other| other.id == rule.id)
+            {
                 rules.push(rule);
             }
         }
@@ -183,20 +190,15 @@ impl<'a> Measure<'a> {
             let at = questions
                 .iter()
                 .position(|question| question.path == case.path);
-            let Some((question, ruled)) =
-                at.and_then(|at| Some((questions.get(at)?, answers.ruled.get(at)?)))
-            else {
-                judged.findings.push(case.fault(&format!(
-                    "The case's file, `{}`, is a link or does not read as text, or the rule `{}` has no document there.",
-                    case.path, case.rule
-                )));
-                continue;
-            };
-            let put = question.puts.iter().position(|put| put.rule.id == rule.id);
-            match put.map(|put| ruled.get(put)) {
-                Some(Some(Some(ruled))) => measured(case, rule, ruled, judged),
+            let put = at.and_then(|at| {
+                let puts = &questions.get(at)?.puts;
+                let put = puts.iter().position(|put| put.rule.id == rule.id)?;
+                Some(answers.ruled.get(at)?.get(put)?.as_ref())
+            });
+            match put {
+                Some(Some(ruled)) => measured(case, rule, ruled, judged),
                 // A scan that gave no answer has said so: the run is not whole.
-                Some(_) => {}
+                Some(None) => {}
                 None => judged.findings.push(case.fault(&format!(
                     "The rule `{}` has no document for `{}`, so the case cannot be asked.",
                     case.rule, case.path
@@ -207,27 +209,11 @@ impl<'a> Measure<'a> {
 
     /// Asks each rule of whole files that sends a document and has no
     /// case, [`TIMES`] times, of every tracked file and planted text it
-    /// covers; any other rule with no case is a finding.
-    fn unlabelled(&self, listed: &[Case], judged: &mut Judged) {
-        let uncased = |rule: &Rule| listed.iter().all(|case| case.rule != rule.id);
-        let hubs = |rule: &Rule| rule.context.is_some() && rule.each == Each::File;
-        let (bare, lone): (Vec<&'a Rule>, Vec<&'a Rule>) = self
-            .rules
-            .iter()
-            .filter(|rule| uncased(rule))
-            .partition(|rule| hubs(rule));
-        for rule in lone {
-            judged.findings.push(Finding::new(
-                LINT,
-                &rule.file,
-                rule.line,
-                &format!("The rule `{}` has no labelled case.", rule.id),
-                &format!(
-                    "Add a case that must fire and exemplars that must stay quiet to `{}`.",
-                    cases::PATH
-                ),
-            ));
-        }
+    /// covers.
+    fn unlabelled(&self, judged: &mut Judged) {
+        let bare: Vec<&'a Rule> = (self.whole.rules.iter())
+            .filter(|rule| thrice(rule, &self.whole.cases))
+            .collect();
         if bare.is_empty() {
             return;
         }
@@ -240,9 +226,10 @@ impl<'a> Measure<'a> {
             }
         };
         let spared = |path: &str| SPARED.iter().any(|spared| path.starts_with(spared));
+        let planted = self.whole.planted.iter().map(|text| text.path.as_str());
         let questions: Vec<Question<'a>> = tracked
             .split('\0')
-            .chain(self.planted.iter().map(|planted| planted.path.as_str()))
+            .chain(planted)
             .filter(|path| !path.is_empty() && !spared(path))
             .filter_map(|path| {
                 let covering: Vec<&'a Rule> = bare
@@ -262,7 +249,31 @@ impl<'a> Measure<'a> {
             }
             rounds.push(answers);
         }
-        judged.notes.extend(thrice(&questions, &rounds));
+        for (at, question) in questions.iter().enumerate() {
+            for (put, asked) in question.puts.iter().enumerate() {
+                let sure = answers_of(&rounds, at, put);
+                let past = sure.iter().filter(|sure| **sure > asked.rule.floor * 100);
+                let fires = past.count() >= QUORUM;
+                let shown: Vec<String> = (sure.iter())
+                    .map(|sure| format!("{}%", percent(*sure)))
+                    .collect();
+                let shown = shown.join(", ");
+                let (id, floor) = (&asked.rule.id, asked.rule.floor);
+                judged.notes.push(format!(
+                    "`{id}` `{}`: {shown} against a floor of {floor}%: {}.",
+                    question.path,
+                    if fires { "fires" } else { "quiet" }
+                ));
+                if let (false, Some(planted)) = (fires, self.planted(&question.path)) {
+                    let message = format!(
+                        "The text planted at `{}` is the offender of the rule `{id}`, which has no labelled case, and the model is {shown} sure that it breaks the rule, whose floor is {floor}%: fewer than {QUORUM} of the {TIMES} answers fire.",
+                        question.path
+                    );
+                    let finding = Finding::new(id, cases::PATH, planted.line, &message, OFFEND);
+                    judged.findings.push(finding);
+                }
+            }
+        }
     }
 }
 
@@ -270,26 +281,10 @@ impl<'a> Measure<'a> {
 /// finding where it is not, or where the rule gave no answer for the case's
 /// target, which is then not measured.
 fn measured(case: &Case, rule: &Rule, ruled: &Ruled, judged: &mut Judged) {
-    let answer = match (rule.each, &case.unit) {
-        (Each::File, None) => ruled.answers.first(),
-        (Each::Method | Each::Test, Some(unit)) => {
-            ruled.answers.iter().find(|answer| answer.unit == *unit)
-        }
-        (Each::File, Some(_)) => {
-            judged.findings.push(case.fault(&format!(
-                "The case's target names a unit, and the rule `{}` is asked of whole files.",
-                case.rule
-            )));
-            return;
-        }
-        (Each::Method | Each::Test, None) => {
-            judged.findings.push(case.fault(&format!(
-                "The case's target names no unit, and the rule `{}` is asked of each {}: the target is `<file>::<unit>`.",
-                case.rule,
-                rule.each.word()
-            )));
-            return;
-        }
+    // A case is asked only when its target fits its rule.
+    let answer = match &case.unit {
+        None => ruled.answers.first(),
+        Some(unit) => ruled.answers.iter().find(|answer| answer.unit == *unit),
     };
     let Some(answer) = answer else {
         judged.findings.push(case.fault(&format!(
@@ -327,38 +322,17 @@ fn measured(case: &Case, rule: &Rule, ruled: &Ruled, judged: &mut Judged) {
     }
 }
 
-/// Returns one note for each file and rule of `questions`: the answers of
-/// the `rounds`, in order, and whether [`QUORUM`] of them fire.
-fn thrice(questions: &[Question<'_>], rounds: &[Answers]) -> Vec<String> {
-    let mut notes = Vec::new();
-    for (at, question) in questions.iter().enumerate() {
-        for (put, asked) in question.puts.iter().enumerate() {
-            let sure: Vec<u32> = rounds
-                .iter()
-                .map(|round| {
-                    let ruled = round.ruled.get(at).and_then(|ruled| ruled.get(put));
-                    let answers = ruled.and_then(Option::as_ref).map(|ruled| &ruled.answers);
-                    let first = answers.and_then(|answers| answers.first());
-                    first.map_or(0, |answer| answer.sure)
-                })
-                .collect();
-            let fired = sure
-                .iter()
-                .filter(|sure| **sure > asked.rule.floor * 100)
-                .count();
-            let shown: Vec<String> = sure
-                .iter()
-                .map(|sure| format!("{}%", percent(*sure)))
-                .collect();
-            notes.push(format!(
-                "`{}` `{}`: {} against a floor of {}%: {}.",
-                asked.rule.id,
-                question.path,
-                shown.join(", "),
-                asked.rule.floor,
-                if fired >= QUORUM { "fires" } else { "quiet" }
-            ));
-        }
-    }
-    notes
+/// Returns the answers of the `rounds`, in order, for the rule at `put` of
+/// the question at `at`: how sure the model is of the file, and zero where
+/// perch lists none.
+fn answers_of(rounds: &[Answers], at: usize, put: usize) -> Vec<u32> {
+    rounds
+        .iter()
+        .map(|round| {
+            let ruled = round.ruled.get(at).and_then(|ruled| ruled.get(put));
+            let answers = ruled.and_then(Option::as_ref).map(|ruled| &ruled.answers);
+            let first = answers.and_then(|answers| answers.first());
+            first.map_or(0, |answer| answer.sure)
+        })
+        .collect()
 }

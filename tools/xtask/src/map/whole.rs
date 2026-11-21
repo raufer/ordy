@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Holds the map read whole together: every listed row, context and layer has
 //! its section and no section is unlisted, every name a section uses is
-//! known, and dependencies run downward. A map that fails one of these is not
-//! judged by.
+//! known, every crate that a list names has a section of its own, which says
+//! what the crate holds, and dependencies run downward. A map that fails one
+//! of these is not judged by.
+//!
+//! A row that is one crate is said by its row's section: a list that names
+//! it by its row asks no section of it, and a section of it states no
+//! `says`. Every other crate's section states one.
 
 use crate::finding::Finding;
-use crate::map::table::{Holds, Lines, Listed, Table, fault};
+use crate::map::table::{Crate, Holds, Lines, Listed, Table, Within, fault};
 use crate::stages::quoted;
 
 /// Returns each fault of a map that reads, at its section's line.
@@ -233,23 +238,7 @@ impl Whole<'_> {
     /// is one crate.
     fn places(&mut self, table: &Table, section: &str, key: Option<&str>, places: &[String]) {
         for at in places {
-            let parts: Vec<&str> = at.split('.').collect();
-            let holds = |row: &str, wanted: Holds| {
-                table
-                    .row(row)
-                    .is_some_and(|(_, found)| found.holds == wanted)
-            };
-            let known = parts.iter().all(|part| !part.is_empty())
-                && match parts.as_slice() {
-                    [context, layer, _] => {
-                        table.contexts.iter().any(|known| known.name == *context)
-                            && table.layer(layer).is_some()
-                    }
-                    [row, _] => holds(row, Holds::Crates),
-                    [row] => holds(row, Holds::Itself),
-                    _ => false,
-                };
-            if !known {
+            if !is_place(table, at) {
                 let message = key.map_or_else(
                     || format!("`[{section}]` is at no crate's place."),
                     |key| format!("`{key}` names `{at}`, which is no crate's place."),
@@ -263,24 +252,83 @@ impl Whole<'_> {
         }
     }
 
-    /// A tool's list names crates by their places.
+    /// Refuses each crate of `places` that the map names and gives no
+    /// section of its own, where what the crate holds is said. A place that
+    /// is no crate's is refused as that, and a row that is one crate is said
+    /// by its row.
+    fn said(&mut self, table: &Table, section: &str, key: &str, places: &[String]) {
+        for at in places {
+            let one_row = !at.contains('.');
+            if is_place(table, at) && !one_row && table.own(at).is_none() {
+                self.refuse(
+                    section,
+                    &format!(
+                        "`{key}` names `{at}`, and the map has no `[crate.\"{at}\"]`, so nothing says what that crate holds."
+                    ),
+                    &format!(
+                        "Spell `{at}` as its own section spells it; or, where the crate has no section, add `[crate.\"{at}\"]` with `says = \"...\"`, one sentence of what the crate holds; or remove `{at}` from `{key}`."
+                    ),
+                );
+            }
+        }
+    }
+
+    /// Holds a crate's section to its `says`: every crate's section states
+    /// one, save that of a row that is one crate, which its row says, and
+    /// which states none. A section at no crate's place is refused as that.
+    fn stated(&mut self, table: &Table, own: &Crate) {
+        if !is_place(table, &own.at) {
+            return;
+        }
+        let at = &own.at;
+        let one_row = !at.contains('.');
+        match (&own.says, one_row) {
+            (Some(_), true) => self.refuse(
+                &format!("crate.{at}.says"),
+                &format!(
+                    "`[crate.\"{at}\"]` states `says`, and `{at}` is a row that is one crate, which its row says."
+                ),
+                &format!(
+                    "Remove `says` from `[crate.\"{at}\"]`: `says` of `[row.{at}]` is the one home of what the crate holds."
+                ),
+            ),
+            (None, false) => self.refuse(
+                &format!("crate.{at}"),
+                &format!("`{at}` has no `says`."),
+                &format!("Add `says = \"...\"` to `{at}`."),
+            ),
+            (Some(_), false) | (None, true) => {}
+        }
+    }
+
+    /// A tool's list names crates by their places, each with a section of
+    /// its own.
     fn tools(&mut self, table: &Table) {
         for tool in &table.tools {
             let section = format!("tool.{}", tool.name);
             self.places(table, &section, Some("may_depend_on"), &tool.may_depend_on);
+            self.said(table, &section, "may_depend_on", &tool.may_depend_on);
         }
     }
 
     /// A crate's section, and each crate that it names, is spelled by its
-    /// place; its exception names known rows, contexts and layers.
+    /// place, and each crate that it names has a section of its own; its
+    /// exception names known rows, contexts and layers.
     fn crates(&mut self, table: &Table) {
         for own in &table.crates {
             let section = format!("crate.{}", own.at);
             self.places(table, &section, None, std::slice::from_ref(&own.at));
+            self.stated(table, own);
             self.places(
                 table,
                 &section,
                 Some("may_also_depend_on"),
+                &own.may_also_depend_on,
+            );
+            self.said(
+                table,
+                &section,
+                "may_also_depend_on",
                 &own.may_also_depend_on,
             );
             self.places(
@@ -289,6 +337,20 @@ impl Whole<'_> {
                 Some("depended_on_only_by"),
                 &own.depended_on_only_by,
             );
+            self.said(
+                table,
+                &section,
+                "depended_on_only_by",
+                &own.depended_on_only_by,
+            );
+            // An exception names one crate where its place has three parts.
+            let named: Vec<String> = own
+                .tests_of
+                .iter()
+                .filter(|within| within.word.is_some())
+                .map(Within::spelled)
+                .collect();
+            self.said(table, &section, "tests_of", &named);
             for within in &own.tests_of {
                 let context = table.contexts.iter().any(|known| known.name == within.head);
                 let known = match &within.layer {
@@ -309,6 +371,27 @@ impl Whole<'_> {
             }
         }
     }
+}
+
+/// Whether `at` spells a crate's place in `table`: a layer of a context and a
+/// crate, a row that holds crates and a crate, or a row that is one crate.
+fn is_place(table: &Table, at: &str) -> bool {
+    let parts: Vec<&str> = at.split('.').collect();
+    let holds = |row: &str, wanted: Holds| {
+        table
+            .row(row)
+            .is_some_and(|(_, found)| found.holds == wanted)
+    };
+    parts.iter().all(|part| !part.is_empty())
+        && match parts.as_slice() {
+            [context, layer, _] => {
+                table.contexts.iter().any(|known| known.name == *context)
+                    && table.layer(layer).is_some()
+            }
+            [row, _] => holds(row, Holds::Crates),
+            [row] => holds(row, Holds::Itself),
+            _ => false,
+        }
 }
 
 fn names<T>(entries: &[T], name: impl Fn(&T) -> &String) -> Vec<String> {

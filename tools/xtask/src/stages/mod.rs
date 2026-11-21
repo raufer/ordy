@@ -44,6 +44,8 @@ pub const CARGO_INSTALL: &str =
 /// [`crate::rules`].
 /// The tracked files of [`crate::rules::tracked`] follow the sizes, and the
 /// hubs of [`guides`] follow those.
+/// The rule files of the semantic tier and their cases, as far as no model is
+/// asked ([`crate::semantic::rules::whole`]), follow the hubs.
 /// The changelog's data, of [`crate::changelog`], follows them, and the lints
 /// that read the source's syntax ([`source`]) follow it.
 ///
@@ -67,6 +69,7 @@ pub fn standard(graph: &Graph) -> Vec<Box<dyn Stage>> {
         ),
         Box::new(crate::rules::tracked::Tracked::default()),
         Box::new(guides::Guides),
+        Box::new(crate::semantic::rules::whole::SemanticFiles),
         Box::new(crate::changelog::stage::Changelog),
         Box::new(source::Source),
         Box::new(nextest::Nextest),

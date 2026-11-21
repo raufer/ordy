@@ -336,7 +336,7 @@ The core context: it answers questions about one graph.
 
 <!-- begin generated map -->
 - [`application/`](application/AGENTS.md): what applies the domain's decisions, talks to ports and spells the answers.
-- [`infrastructure/`](infrastructure/AGENTS.md): the driven side: one adapter for each supplier or foreign language, and its only way in.
+- [`infrastructure/`](infrastructure/AGENTS.md): the driven side: what implements a trait of ports, one adapter for each supplier's crate or thing outside the process, and its only way in.
 - [`ports/`](ports/AGENTS.md): the traits that application calls and infrastructure implements, with an in-memory form of each.
 <!-- end generated map -->
 
@@ -368,7 +368,7 @@ Owns: no word.
 === crates/contexts/engine/application/runner/AGENTS.md
 A stand-in for `runner`.
 === crates/contexts/engine/infrastructure/AGENTS.md
-The driven side: one adapter for each supplier or foreign language, and its only way in.
+The driven side: what implements a trait of ports, one adapter for each supplier's crate or thing outside the process, and its only way in.
 
 ## Map
 

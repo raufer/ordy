@@ -171,7 +171,8 @@ fn an_install_that_is_whole_is_not_made_again_and_a_changed_lock_is_installed_an
 ///
 /// Scenario: the members are two runs on the clean machine: one in a tree
 /// with no rule in force, and one whose change edits a document that the
-/// stand-in rule, of the Rust files of `crates/`, does not cover.
+/// stand-in rule, of the Rust files of `crates/`, does not cover; the tree
+/// holds one such Rust file, which the change leaves as it is.
 ///
 /// Expected behavior:
 /// - each exits 0;
@@ -183,6 +184,7 @@ fn a_run_that_owes_no_question_installs_nothing() {
         Fake::clean()
             .in_git("M\0docs/page.md\0", "")
             .with_file(RULES, RULE)
+            .with_file(&format!("/r/{PATH}"), "// A file.\n")
             .with_file("/r/docs/page.md", "A page.\n"),
     );
     for far in [unruled, uncovered] {

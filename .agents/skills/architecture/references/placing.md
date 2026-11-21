@@ -28,10 +28,10 @@ Held by the fifth check of [`REVIEW.md`](../../../../REVIEW.md), a name with no 
 
 Inside a context, the layer is the first yes of these:
 
-1. Does it wrap a supplier's crate or a foreign language, or reach a file, the clock, a thread or the environment? `infrastructure`.
+1. Is it of the driven side: an adapter for a supplier's crate, or what reaches a file, the clock, a thread or the environment? `infrastructure`.
 2. Is it a trait that `application` calls and `infrastructure` implements, or the in-memory form of one? `ports`.
 3. Does it decide, and need none of those? `domain`.
-4. Does it apply the domain's decisions, talk to ports or spell an answer? `application`.
+4. Does it apply the domain's decisions, talk to ports or spell an answer, or translate a foreign document while it reaches nothing outside the process? `application`.
 
 Each question is the `says` line of its row or its layer in [`crates/map.toml`](../../../../crates/map.toml), asked of the concept. The repository's own tool is none of these: it stands outside the rows, in `tools/`, and [`tools/AGENTS.md`](../../../../tools/AGENTS.md) states its rules.
 

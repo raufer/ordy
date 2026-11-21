@@ -24,6 +24,7 @@ fn context(paths: &[(&str, bool)]) -> Context {
     let package = |name: &str, manifest: &str| Package {
         name: name.to_owned(),
         manifest: manifest.to_owned(),
+        built: Vec::new(),
     };
     Context {
         root: PathBuf::from("/r"),
@@ -64,7 +65,7 @@ fn reading(paths: &[&str], reads: &[(&str, &str)]) -> Context {
             .map(|(path, package)| Read {
                 path: (*path).to_owned(),
                 package: (*package).to_owned(),
-                whole: true,
+                followed: true,
                 at: ("crates/reader.rs".to_owned(), 1),
             })
             .collect(),

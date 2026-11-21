@@ -299,6 +299,7 @@ mod tests {
             packages: vec![Package {
                 name: "a".to_owned(),
                 manifest: "crates/a/Cargo.toml".to_owned(),
+                built: Vec::new(),
             }],
             pins: Vec::new(),
             home: "tools/xtask".to_owned(),

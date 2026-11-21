@@ -42,6 +42,7 @@
 pub mod doctest;
 pub mod entry;
 pub mod fence;
+pub mod followed;
 pub mod oracle;
 pub mod scenario;
 pub mod suppression;
@@ -116,9 +117,12 @@ impl Stage for Source {
     }
 
     fn run(&self, context: &Context, system: &dyn System) -> Outcome {
-        let walked = walk::walk(context, system, &listing::crates(context));
-        let mut outcome =
-            Outcome::found(walked.deeper.iter().map(|folder| deeper(folder)).collect());
+        let judged = listing::crates(context);
+        let walked = walk::walk(context, system, &judged);
+        let mut found: Vec<Finding> = walked.deeper.iter().map(|folder| deeper(folder)).collect();
+        found.extend(followed::findings(context));
+        found.extend(entry::built(context, system, &judged));
+        let mut outcome = Outcome::found(found);
         let mut paths = walked.files;
         if context.change.touches(&format!("{MEMBER}/")) {
             match member(context, system) {

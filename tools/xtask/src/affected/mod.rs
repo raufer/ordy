@@ -18,11 +18,14 @@
 //! affected one is not affected: `crate::stages::standard` says whose it is.
 //!
 //! Which files a crate's source reads is read from the source itself
-//! ([`follow`]): a path is followed as far as its literals go, and a folder
-//! that a crate reads is every file under it.
+//! ([`follow`]): a path is followed as far as its literals go, in the forms
+//! stated there, and a folder that a crate reads is every file under it. A
+//! read that no form follows is taken for the repository's top, and the
+//! stage `source` refuses it where it stands.
 
 pub mod crates;
 pub mod follow;
+mod given;
 pub mod reads;
 #[cfg(test)]
 mod tests;

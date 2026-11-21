@@ -175,6 +175,7 @@ mod tests {
         let package = |name: &str, manifest: &str| Package {
             name: name.to_owned(),
             manifest: manifest.to_owned(),
+            built: Vec::new(),
         };
         Context {
             root: PathBuf::from("/r"),

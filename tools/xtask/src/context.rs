@@ -21,6 +21,20 @@ pub struct Package {
     pub name: String,
     /// Its manifest, from the repository's root.
     pub manifest: String,
+    /// What cargo builds for it, each with its source.
+    pub built: Vec<Built>,
+}
+
+/// Holds one thing that cargo builds for a crate, as `cargo metadata` gives
+/// it: a target, or the build script.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Built {
+    /// Its name.
+    pub name: String,
+    /// Its kind, as cargo names it; `custom-build` for the build script.
+    pub kind: String,
+    /// Its source, from the repository's root.
+    pub source: String,
 }
 
 /// Holds the version of one tool, as pinned in this crate's manifest.
@@ -102,7 +116,12 @@ impl Context {
                         .to_owned(),
                 );
             }
-            packages.push(Package { name, manifest });
+            let built = read_built(member, &root);
+            packages.push(Package {
+                name,
+                manifest,
+                built,
+            });
         }
         let home = home.ok_or("no member named `xtask`")?;
         Ok(Self {
@@ -161,6 +180,27 @@ impl Context {
     }
 }
 
+/// Returns what cargo builds for a member, each target and the build
+/// script with its source from `root`; one that names no source is left
+/// out.
+fn read_built(member: &Value, root: &Path) -> Vec<Built> {
+    let targets = member.get("targets").and_then(Value::as_array);
+    targets
+        .into_iter()
+        .flatten()
+        .filter_map(|target| {
+            let kind = target.get("kind")?.as_array()?.first()?.as_str()?;
+            Some(Built {
+                name: text_at(target, "name").ok()?,
+                kind: kind.to_owned(),
+                source: relative(&text_at(target, "src_path").ok()?, root),
+            })
+        })
+        .collect()
+}
+
+/// Returns the pins of `[package.metadata.pins]` of a member, sorted by
+/// tool.
 fn read_pins(member: &Value) -> Vec<Pin> {
     let Some(table) = member
         .get("metadata")

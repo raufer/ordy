@@ -31,6 +31,12 @@
 //! and is reworded. `include_str!` and `include_bytes!` bring data, a name
 //! `path` that is assigned is no attribute, and neither is found.
 //!
+//! **A doc test that reads a file** is found the same way ([`reads`]), for
+//! what a change affects ([`crate::affected::follow`]): a call of
+//! `include_str!` or `include_bytes!`, the name `CARGO_MANIFEST_DIR`, and a
+//! `use` of a path of `core` or `std` that gives one of the macros that the
+//! reader follows another name.
+//!
 //! **What a reader of syntax does not see,** and this reading therefore
 //! does not hold: a doc written as a block comment or as a `doc` attribute,
 //! such a doc's lines between the `///` lines of an item, and a doc
@@ -45,6 +51,7 @@ use crate::stages::source::fence;
 use crate::stages::source::scenario::margined;
 use crate::syntax::copy::slice;
 use crate::syntax::found::Match;
+use crate::syntax::rust::FOLLOWED;
 
 /// What brings code into a doc test from another file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -85,13 +92,49 @@ pub fn brought(matches: &[Match], source: &str) -> Vec<(u32, Brought)> {
             .filter(|(_, rest)| called(rest))
             .map(|(at, _)| (at, Brought::Include));
         let attributes = pathed(&text).into_iter().map(|at| (at, Brought::Path));
-        let renames = renamed(&text).into_iter().map(|at| (at, Brought::Renamed));
+        let renames = renamed(&text, "include")
+            .into_iter()
+            .map(|at| (at, Brought::Renamed));
         for (at, what) in calls.chain(attributes).chain(renames) {
             let above = text
                 .get(..at)
                 .map_or(0, |before| before.matches('\n').count());
             if let Some((line, _)) = block.get(above) {
                 found.push((*line, what));
+            }
+        }
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+/// Returns the lines of the file, counted from one, at which a doc test
+/// reads a file or names the crate's folder, from the matches of the file
+/// and its text, in their order, each once: a call of `include_str!` or
+/// `include_bytes!`, the name `CARGO_MANIFEST_DIR`, and a `use` that gives
+/// a macro that the reader follows another name.
+#[must_use]
+pub fn reads(matches: &[Match], source: &str) -> Vec<u32> {
+    let mut found = Vec::new();
+    for block in blocks(matches, source) {
+        let held: Vec<&str> = block.iter().map(|(_, line)| line.as_str()).collect();
+        let text = held.join("\n");
+        let calls = ["include_str", "include_bytes"]
+            .into_iter()
+            .flat_map(|name| named(&text, name).filter(|(_, rest)| called(rest)))
+            .map(|(at, _)| at);
+        let folders = named(&text, "CARGO_MANIFEST_DIR").map(|(at, _)| at);
+        let renames = FOLLOWED
+            .split('|')
+            .filter(|name| *name != "include")
+            .flat_map(|name| renamed(&text, name));
+        for at in calls.chain(folders).chain(renames) {
+            let above = text
+                .get(..at)
+                .map_or(0, |before| before.matches('\n').count());
+            if let Some((line, _)) = block.get(above) {
+                found.push(*line);
             }
         }
     }
@@ -263,10 +306,10 @@ fn names_path(attribute: &str) -> bool {
         .is_some_and(|(_, given)| named(given, "path").any(|(_, rest)| assigned(rest)))
 }
 
-/// The places where a `use` of `text` gives the standard `include` another
-/// name: between a `use` and its `;` stand `core` or `std`, and `include`
-/// before an `as`.
-fn renamed(text: &str) -> Vec<usize> {
+/// The places where a `use` of `text` gives the standard macro `word`
+/// another name: between a `use` and its `;` stand `core` or `std`, and
+/// `word` before an `as`.
+fn renamed(text: &str, word: &str) -> Vec<usize> {
     named(text, "use")
         .filter_map(|(at, rest)| {
             let statement = rest
@@ -276,7 +319,7 @@ fn renamed(text: &str) -> Vec<usize> {
                 .chain(named(statement, "std"))
                 .count()
                 > 0;
-            let within = named(statement, "include").find(|(_, after)| {
+            let within = named(statement, word).find(|(_, after)| {
                 after
                     .trim_start()
                     .strip_prefix("as")

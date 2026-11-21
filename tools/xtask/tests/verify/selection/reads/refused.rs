@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What the stage `source` refuses of what a crate reads, and what a change
+//! affects meanwhile: a read that no form follows, a read through a link
+//! that leads out of the repository, and a target or a build script whose
+//! source lies outside its crate's folder. `cases/selection/reads-bound.txt`
+//! and `reads-linked.txt` hold the stand-in tree with one file more each.
+
+use super::{TREE, described, nextest, reading, two_crates};
+use crate::fake::{Fake, Run, run};
+
+/// The stand-in tree, with a file of the tool that binds the crate's folder
+/// to a name at its line 5, names it twice at its line 7, and whose doc
+/// test reads a file at its line 13.
+const BOUND: &str = include_str!("../../cases/selection/reads-bound.txt");
+/// The stand-in tree, with a file of the tool that brings in, at its line
+/// 4, a file from the folder `linkdir` beside it.
+const LINKED: &str = include_str!("../../cases/selection/reads-linked.txt");
+
+/// The stage's own finding for a read at `place` that no form follows.
+fn unfollowed(place: &str) -> String {
+    format!(
+        "[source] {place}: The path of a file that the crate reads is built here in a form that the reader of what a crate reads cannot follow, so a change to that file would run no test of this crate. — fix: Write the path so that its literals lead from the crate's folder to the file or the folder that is read, as `Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"…\")`, or embed the file with `include_str!`."
+    )
+}
+
+/// The stage's own findings that a run printed, sorted.
+fn own(ran: &Run) -> Vec<String> {
+    let mut found: Vec<String> = ran
+        .out
+        .iter()
+        .filter(|line| line.starts_with("[source]"))
+        .cloned()
+        .collect();
+    found.sort();
+    found
+}
+
+/// A read that no form follows runs its crate's tests for every change,
+/// and is the stage `source`'s own finding at its line.
+///
+/// Scenario: the tree holds one file more of the tool: at its line 5 the
+/// crate's folder is bound to a name, which the next line joins a path to;
+/// at its line 7 the folder is given twice to `Path::new`; and at its line
+/// 13 a doc test brings a file in. A document that no
+/// crate's source names changes. `verify --tests` runs on one machine, and
+/// `verify --fast` on another that is the same.
+///
+/// Expected behavior:
+/// - the tests' stage runs every test of `xtask`, the crate that holds the
+///   two reads, and its note adds nothing;
+/// - the lints print exactly three findings of the stage `source`, the
+///   lines below: one at each of the three lines, the line that names the
+///   folder twice once, with what to write instead.
+#[test]
+fn a_read_that_no_form_follows_runs_its_crate_s_tests_and_is_the_stage_s_own_finding() {
+    let tests = reading(BOUND, "README.md");
+    let lints = reading(BOUND, "README.md");
+
+    let ran = run("verify --tests --base main", &tests);
+    let judged = run("verify --fast --base main", &lints);
+
+    assert_eq!(tests.lines("nextest run"), [nextest("-p xtask")]);
+    assert_eq!(super::added(&ran), None);
+    assert_eq!(
+        own(&judged),
+        [
+            unfollowed("tools/xtask/tests/verify/bound.rs:13"),
+            unfollowed("tools/xtask/tests/verify/bound.rs:5"),
+            unfollowed("tools/xtask/tests/verify/bound.rs:7"),
+        ]
+    );
+}
+
+/// A read through a link is a read of where the link leads, and one that
+/// leads out of the repository is followed nowhere.
+///
+/// Scenario: the tree holds one file more of the tool, which brings in
+/// `linkdir/l.txt` from beside it. The file `docs/linked/l.txt` changes on
+/// a machine where `linkdir` is a link to `docs/linked`, and on one where
+/// it is a plain folder. Then a document changes on a machine where the
+/// link leads to a folder outside the repository, under the tests and
+/// under the lints.
+///
+/// Expected behavior:
+/// - through the link, the change runs every test of `xtask`;
+/// - with a plain folder, the changed file is none that a crate reads, and
+///   no test runs;
+/// - with the link that leads out, any change runs every test of `xtask`,
+///   and the lints print the stage's one finding, the line below, at the
+///   line of the read.
+#[test]
+fn a_read_through_a_link_is_a_read_of_where_the_link_leads() {
+    let link = "/r/tools/xtask/tests/verify/linkdir";
+    let through = reading(LINKED, "docs/linked/l.txt").with_link(link, "/r/docs/linked");
+    let plain = reading(LINKED, "docs/linked/l.txt");
+    let away = |fake: Fake| fake.with_link(link, "/elsewhere/linked");
+    let tests = away(reading(LINKED, "README.md"));
+    let lints = away(reading(LINKED, "README.md"));
+
+    run("verify --tests --base main", &through);
+    run("verify --tests --base main", &plain);
+    run("verify --tests --base main", &tests);
+    let judged = run("verify --fast --base main", &lints);
+
+    assert_eq!(through.lines("nextest run"), [nextest("-p xtask")]);
+    assert!(!plain.ran("nextest run"));
+    assert_eq!(tests.lines("nextest run"), [nextest("-p xtask")]);
+    assert_eq!(
+        own(&judged),
+        [unfollowed("tools/xtask/tests/verify/linked.rs:4")]
+    );
+}
+
+/// A target or a build script whose source lies outside its crate's folder
+/// is that crate's file, and the stage `source`'s own finding at the
+/// manifest.
+///
+/// Scenario: cargo describes the command line's face with three things to
+/// build: a test inside its folder, a test `shared` from
+/// `crates/faces/shared.rs`, and a build script from
+/// `crates/faces/build.rs`; its manifest names the build script at its
+/// line 3 and the test's path at its line 7. The shared file changes, under
+/// the tests and under the lints; then a file of the tool alone, under the
+/// lints.
+///
+/// Expected behavior:
+/// - the change runs every test of `importa-cli`, and of no other crate;
+/// - the lints print exactly two findings of the stage `source`, the lines
+///   below, at the manifest: the build script at line 3 and the target at
+///   line 7, each with where its code comes from;
+/// - for the file of the tool, the stage judges the tool alone, and prints
+///   no finding at the manifest of the crate that it does not judge.
+#[test]
+fn a_target_or_a_build_script_outside_its_crate_is_that_crate_s_file_and_the_stage_s_finding() {
+    let inside = r#"{"name":"it","kind":["test"]}"#;
+    let built = r#"{"name":"it","kind":["test"],"src_path":"/r/crates/faces/cli/tests/it/main.rs"},{"name":"shared","kind":["test"],"src_path":"/r/crates/faces/shared.rs"},{"name":"build-script-build","kind":["custom-build"],"src_path":"/r/crates/faces/build.rs"}"#;
+    let metadata = two_crates().replace(inside, built);
+    let manifest = "[package]\nname = \"importa-cli\"\nbuild = \"../build.rs\"\n\n[[test]]\nname = \"shared\"\npath = \"../shared.rs\"\n";
+    let machine = || {
+        described(TREE, "crates/faces/shared.rs", &metadata)
+            .with_file("/r/crates/faces/cli/Cargo.toml", manifest)
+    };
+    let (tests, lints) = (machine(), machine());
+    let other = described(TREE, "tools/xtask/src/lib.rs", &metadata)
+        .with_file("/r/crates/faces/cli/Cargo.toml", manifest);
+    let enters = |line: u32, what: &str, from: &str| {
+        format!(
+            "[source] crates/faces/cli/Cargo.toml:{line}: The {what} brings code into the crate from `{from}`, and the stage reads no such file: code enters a crate only from a file that ends in `.rs` inside the crate's folder and outside cargo's own target directory. — fix: Put the source in a file that ends in `.rs` inside the crate's folder, and name that file in the manifest."
+        )
+    };
+
+    run("verify --tests --base main", &tests);
+    let judged = run("verify --fast --base main", &lints);
+    let of_the_tool = run("verify --fast --base main", &other);
+
+    assert!(metadata.contains("shared.rs"));
+    assert_eq!(own(&of_the_tool), Vec::<String>::new());
+    assert_eq!(tests.lines("nextest run"), [nextest("-p importa-cli")]);
+    assert_eq!(
+        own(&judged),
+        [
+            enters(3, "build script", "crates/faces/build.rs"),
+            enters(7, "target `shared`", "crates/faces/shared.rs"),
+        ]
+    );
+}

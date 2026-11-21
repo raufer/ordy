@@ -4,7 +4,8 @@
 //! what the real ast-grep printed for it, is held in the tool's
 //! `tests/verify/selection/reads.rs`.
 
-use crate::affected::follow::{Reach, literal, split, walked};
+use crate::affected::follow::{Reach, walked};
+use crate::affected::given::{literal, split};
 
 /// A string literal is read plain or raw, and one with an escape is not.
 ///

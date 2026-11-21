@@ -71,80 +71,197 @@ fn further(name: &str) {
     let beyond = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").join(name);
     let chosen = Path::new(option_env!("CARGO_MANIFEST_DIR").unwrap_or(".")).join("docs");
 }
-=== $ ast-grep scan --config <the tool's own> --inline-rules id: rust-file\nlanguage: Rust\nrule:\n  any: [{ kind: source_file }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-called\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      all:\n        - has:\n            field: macro\n            regex: '^(.*::\s*)?(r#)?(include|include_str|include_bytes|env|option_env|concat)$'\n        - has: { kind: token_tree, pattern: $VALUE }\n    - kind: identifier\n      regex: '^(r#)?(include|include_str|include_bytes|env|option_env|concat)$'\n      inside: { kind: token_tree }\n      precedes:\n        regex: '^!$'\n        precedes: { kind: token_tree, pattern: $VALUE }\n---\nid: rust-joined\nlanguage: Rust\nrule:\n  kind: call_expression\n  all:\n    - has:\n        field: function\n        kind: field_expression\n        all:\n          - has: { field: field, regex: '^(r#)?join$' }\n          - has:\n              field: value\n              pattern: $ITEM\n              has:\n                stopBy: end\n                kind: macro_invocation\n                has: { field: macro, regex: '^(.*::\s*)?(r#)?(option_)?env$' }\n    - has: { field: arguments, pattern: $VALUE }\n --json=stream -- reads.rs
-{"file":"reads.rs","range":{"byteOffset":{"end":3428,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":173,"start":159}}}}},"range":{"byteOffset":{"end":173,"start":147},"start":{"line":3}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":228,"start":207}}}}},"range":{"byteOffset":{"end":228,"start":195},"start":{"line":4}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":295,"start":271}}}}},"range":{"byteOffset":{"end":295,"start":251},"start":{"line":5}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":355,"start":329}}}}},"range":{"byteOffset":{"end":355,"start":315},"start":{"line":6}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":395,"start":365}}}}},"range":{"byteOffset":{"end":395,"start":357},"start":{"line":7}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":500,"start":439}}}}},"range":{"byteOffset":{"end":500,"start":427},"start":{"line":8}},"ruleId":"rust-called"}
+
+const ROOT: &str = env!("CARGO_MANIFEST_DIR");
+static HOME: &str = env!("CARGO_MANIFEST_DIR");
+const COMMENTED_CALL: &str = include_str!/* why */("commented-call.txt");
+
+fn built_on(name: &str) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let later = root.join("../../probe/later.txt");
+    let mut pushed = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    pushed.push("../../probe/pushed.txt");
+    let collected: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "probe"].iter().collect();
+    let added = env!("CARGO_MANIFEST_DIR").to_owned() + "/../../probe/added.txt";
+    let dir = env!("CARGO_MANIFEST_DIR");
+    let by_function = Path::join(Path::new(env!("CARGO_MANIFEST_DIR")), "../../probe/f.txt");
+    let climbs_first = Path::new(env!("CARGO_MANIFEST_DIR")).join(UP).join("probe/c.txt");
+    let descends = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../probe").join(name).join("d.txt");
+    let from_text = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../probe")).join("t.txt");
+    let text_then_name = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../probe")).join(name);
+    let among = vec![include_str!/* why */("among.txt")];
+    let text_among = vec![concat!(env!("CARGO_MANIFEST_DIR"), "/../../probe/x.txt")];
+    let nested = concat!(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."), "/probe/n.txt");
+    let text_moved = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../probe/a/b")).parent();
+    let kept = Path::new(env!("CARGO_MANIFEST_DIR")).join("data").exists();
+}
+
+fn moved() {
+    let a = Path::new(env!("CARGO_MANIFEST_DIR")).join("a/b").parent();
+    let b = Path::new(env!("CARGO_MANIFEST_DIR")).join("a/b").ancestors();
+    let c = Path::new(env!("CARGO_MANIFEST_DIR")).join("a/b").with_file_name("c");
+    let d = Path::new(env!("CARGO_MANIFEST_DIR")).join("a/b").with_extension("d");
+    let e = Path::new(env!("CARGO_MANIFEST_DIR")).join("a/b").with_added_extension("e");
+    let f = Path::new(env!("CARGO_MANIFEST_DIR")).join("a/b").strip_prefix("a");
+    let g = Path::new(env!("CARGO_MANIFEST_DIR")).join("a/b").components();
+    let h = Path::new(env!("CARGO_MANIFEST_DIR")).join("a/b") . iter ();
+}
+
+/// Reads a file as it is built.
+///
+/// ```
+/// let read = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../probe/doc.txt"));
+/// let bytes = include_bytes!("doc.bin");
+/// use core::include_str as text;
+/// let version = env!("CARGO_PKG_VERSION");
+/// let dir = env!("CARGO_MANIFEST_DIR");
+/// ```
+///
+/// ```text
+/// let read = include_str!("not-compiled.txt");
+/// ```
+pub fn documented() {}
+
+fn early() {
+    let spaced = vec![include_str /* why */ ! ("early-among.txt")];
+}
+=== $ ast-grep scan --config <the tool's own> --inline-rules id: rust-file\nlanguage: Rust\nrule:\n  any: [{ kind: source_file }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-called\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      all:\n        - has:\n            field: macro\n            pattern: $NAME\n            regex: '^(.*::\s*)?(r#)?(include|include_str|include_bytes|env|option_env|concat)$'\n        - has: { kind: token_tree, pattern: $VALUE }\n    - kind: identifier\n      regex: '^(r#)?(include|include_str|include_bytes|env|option_env|concat)$'\n      inside: { kind: token_tree }\n      precedes:\n        stopBy: { not: { any: [{ kind: line_comment }, { kind: block_comment }] } }\n        regex: '^!$'\n        precedes:\n          stopBy: { not: { any: [{ kind: line_comment }, { kind: block_comment }] } }\n          kind: token_tree\n          pattern: $VALUE\n---\nid: rust-joined\nlanguage: Rust\nrule:\n  kind: call_expression\n  all:\n    - has:\n        field: function\n        kind: field_expression\n        all:\n          - has: { field: field, regex: '^(r#)?join$' }\n          - has:\n              field: value\n              pattern: $ITEM\n              has:\n                stopBy: end\n                kind: macro_invocation\n                has: { field: macro, regex: '^(.*::\s*)?(r#)?((option_)?env|concat)$' }\n    - has: { field: arguments, pattern: $VALUE }\n---\nid: rust-docline\nlanguage: Rust\nutils:\n  between:\n    any:\n      - kind: attribute_item\n      - kind: inner_attribute_item\n      - kind: line_comment\n      - kind: block_comment\n      - regex: '^[#!]$'\n      - kind: token_tree\n        regex: '^\['\n  outer:\n    kind: line_comment\n    regex: ^///([^/]|$)\n  inner:\n    kind: line_comment\n    regex: ^//!\nrule:\n  any:\n    - matches: outer\n      follows:\n        stopBy: { not: { matches: between } }\n        matches: outer\n        pattern: $ITEM\n    - matches: inner\n      follows:\n        stopBy: { not: { matches: between } }\n        matches: inner\n        pattern: $ITEM\n    - matches: inner\n      inside:\n        any:\n          - kind: declaration_list\n          - kind: block\n        inside:\n          any:\n            - kind: mod_item\n            - kind: function_item\n            - kind: impl_item\n            - kind: trait_item\n            - kind: foreign_mod_item\n          follows:\n            stopBy: { not: { matches: between } }\n            matches: outer\n            pattern: $ITEM\n    - matches: outer\n    - matches: inner\n --json=stream -- reads.rs
+{"file":"reads.rs","range":{"byteOffset":{"end":6085,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"reads.rs","range":{"byteOffset":{"end":125,"start":46},"start":{"line":1}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":173,"start":159}}}}},"range":{"byteOffset":{"end":173,"start":147},"start":{"line":3}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":228,"start":207}}}}},"range":{"byteOffset":{"end":228,"start":195},"start":{"line":4}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"core::include_bytes"},"VALUE":{"range":{"byteOffset":{"end":295,"start":271}}}}},"range":{"byteOffset":{"end":295,"start":251},"start":{"line":5}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"r#include_str"},"VALUE":{"range":{"byteOffset":{"end":355,"start":329}}}}},"range":{"byteOffset":{"end":355,"start":315},"start":{"line":6}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include"},"VALUE":{"range":{"byteOffset":{"end":395,"start":365}}}}},"range":{"byteOffset":{"end":395,"start":357},"start":{"line":7}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":500,"start":439}}}}},"range":{"byteOffset":{"end":500,"start":427},"start":{"line":8}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":499,"start":447}}}}},"range":{"byteOffset":{"end":446,"start":440},"start":{"line":8}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":474,"start":452}}}}},"range":{"byteOffset":{"end":451,"start":448},"start":{"line":8}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":592,"start":528}}}}},"range":{"byteOffset":{"end":592,"start":521},"start":{"line":9}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"concat"},"VALUE":{"range":{"byteOffset":{"end":592,"start":528}}}}},"range":{"byteOffset":{"end":592,"start":521},"start":{"line":9}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":555,"start":533}}}}},"range":{"byteOffset":{"end":532,"start":529},"start":{"line":9}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":664,"start":634}}}}},"range":{"byteOffset":{"end":664,"start":622},"start":{"line":10}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":715,"start":701}}}}},"range":{"byteOffset":{"end":715,"start":689},"start":{"line":11}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":789,"start":749}}}}},"range":{"byteOffset":{"end":789,"start":737},"start":{"line":12}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":664,"start":634}}}}},"range":{"byteOffset":{"end":664,"start":622},"start":{"line":10}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":715,"start":701}}}}},"range":{"byteOffset":{"end":715,"start":689},"start":{"line":11}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":789,"start":749}}}}},"range":{"byteOffset":{"end":789,"start":737},"start":{"line":12}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":788,"start":757}}}}},"range":{"byteOffset":{"end":756,"start":750},"start":{"line":12}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":773,"start":762}}}}},"range":{"byteOffset":{"end":761,"start":758},"start":{"line":12}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":839,"start":825}}}}},"range":{"byteOffset":{"end":839,"start":813},"start":{"line":13}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":888,"start":878}}}}},"range":{"byteOffset":{"end":888,"start":866},"start":{"line":14}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":954,"start":932}}}}},"range":{"byteOffset":{"end":954,"start":928},"start":{"line":17}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":839,"start":825}}}}},"range":{"byteOffset":{"end":839,"start":813},"start":{"line":13}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":888,"start":878}}}}},"range":{"byteOffset":{"end":888,"start":866},"start":{"line":14}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":954,"start":932}}}}},"range":{"byteOffset":{"end":954,"start":928},"start":{"line":17}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1033,"start":975}}},"VALUE":{"range":{"byteOffset":{"end":1049,"start":1038}}}}},"range":{"byteOffset":{"end":1049,"start":975},"start":{"line":18}},"ruleId":"rust-joined"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1016,"start":975}}},"VALUE":{"range":{"byteOffset":{"end":1033,"start":1021}}}}},"range":{"byteOffset":{"end":1033,"start":975},"start":{"line":18}},"ruleId":"rust-joined"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1015,"start":993}}}}},"range":{"byteOffset":{"end":1015,"start":989},"start":{"line":18}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":1015,"start":993}}}}},"range":{"byteOffset":{"end":1015,"start":989},"start":{"line":18}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1113,"start":1065}}},"VALUE":{"range":{"byteOffset":{"end":1127,"start":1118}}}}},"range":{"byteOffset":{"end":1127,"start":1065},"start":{"line":19}},"ruleId":"rust-joined"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1112,"start":1090}}}}},"range":{"byteOffset":{"end":1112,"start":1086},"start":{"line":19}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":1112,"start":1090}}}}},"range":{"byteOffset":{"end":1112,"start":1086},"start":{"line":19}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1217,"start":1149}}},"VALUE":{"range":{"byteOffset":{"end":1242,"start":1231}}}}},"range":{"byteOffset":{"end":1242,"start":1149},"start":{"line":20}},"ruleId":"rust-joined"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1186,"start":1149}}},"VALUE":{"range":{"byteOffset":{"end":1217,"start":1200}}}}},"range":{"byteOffset":{"end":1217,"start":1149},"start":{"line":20}},"ruleId":"rust-joined"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1185,"start":1163}}}}},"range":{"byteOffset":{"end":1185,"start":1159},"start":{"line":20}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":1185,"start":1163}}}}},"range":{"byteOffset":{"end":1185,"start":1159},"start":{"line":20}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1321,"start":1259}}},"VALUE":{"range":{"byteOffset":{"end":1346,"start":1326}}}}},"range":{"byteOffset":{"end":1346,"start":1259},"start":{"line":23}},"ruleId":"rust-joined"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1320,"start":1282}}}}},"range":{"byteOffset":{"end":1320,"start":1270},"start":{"line":23}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"::core::env"},"VALUE":{"range":{"byteOffset":{"end":1320,"start":1282}}}}},"range":{"byteOffset":{"end":1320,"start":1270},"start":{"line":23}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1421,"start":1366}}},"VALUE":{"range":{"byteOffset":{"end":1431,"start":1426}}}}},"range":{"byteOffset":{"end":1431,"start":1366},"start":{"line":24}},"ruleId":"rust-joined"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1402,"start":1380}}}}},"range":{"byteOffset":{"end":1402,"start":1376},"start":{"line":24}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":1402,"start":1380}}}}},"range":{"byteOffset":{"end":1402,"start":1376},"start":{"line":24}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1512,"start":1451}}},"VALUE":{"range":{"byteOffset":{"end":1522,"start":1517}}}}},"range":{"byteOffset":{"end":1522,"start":1451},"start":{"line":25}},"ruleId":"rust-joined"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1488,"start":1451}}},"VALUE":{"range":{"byteOffset":{"end":1498,"start":1493}}}}},"range":{"byteOffset":{"end":1498,"start":1451},"start":{"line":25}},"ruleId":"rust-joined"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1487,"start":1465}}}}},"range":{"byteOffset":{"end":1487,"start":1461},"start":{"line":25}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":1487,"start":1465}}}}},"range":{"byteOffset":{"end":1487,"start":1461},"start":{"line":25}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1582,"start":1542}}},"VALUE":{"range":{"byteOffset":{"end":1595,"start":1587}}}}},"range":{"byteOffset":{"end":1595,"start":1542},"start":{"line":26}},"ruleId":"rust-joined"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1581,"start":1559}}}}},"range":{"byteOffset":{"end":1581,"start":1555},"start":{"line":26}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1640,"start":1619}}}}},"range":{"byteOffset":{"end":1640,"start":1615},"start":{"line":27}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1697,"start":1662}}}}},"range":{"byteOffset":{"end":1697,"start":1658},"start":{"line":28}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":1581,"start":1559}}}}},"range":{"byteOffset":{"end":1581,"start":1555},"start":{"line":26}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":1640,"start":1619}}}}},"range":{"byteOffset":{"end":1640,"start":1615},"start":{"line":27}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":1697,"start":1662}}}}},"range":{"byteOffset":{"end":1697,"start":1658},"start":{"line":28}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1696,"start":1670}}}}},"range":{"byteOffset":{"end":1669,"start":1663},"start":{"line":28}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1748,"start":1726}}}}},"range":{"byteOffset":{"end":1748,"start":1715},"start":{"line":29}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"option_env"},"VALUE":{"range":{"byteOffset":{"end":1748,"start":1726}}}}},"range":{"byteOffset":{"end":1748,"start":1715},"start":{"line":29}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1798,"start":1776}}}}},"range":{"byteOffset":{"end":1775,"start":1772},"start":{"line":30}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1875,"start":1857}}}}},"range":{"byteOffset":{"end":1856,"start":1843},"start":{"line":31}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1932,"start":1895}}},"VALUE":{"range":{"byteOffset":{"end":1945,"start":1937}}}}},"range":{"byteOffset":{"end":1945,"start":1895},"start":{"line":32}},"ruleId":"rust-joined"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":1931,"start":1909}}}}},"range":{"byteOffset":{"end":1931,"start":1905},"start":{"line":32}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2023,"start":2004}}}}},"range":{"byteOffset":{"end":2023,"start":1992},"start":{"line":36}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":1931,"start":1909}}}}},"range":{"byteOffset":{"end":1931,"start":1905},"start":{"line":32}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":2023,"start":2004}}}}},"range":{"byteOffset":{"end":2023,"start":1992},"start":{"line":36}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2108,"start":2079}}}}},"range":{"byteOffset":{"end":2078,"start":2067},"start":{"line":39}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2221,"start":2185}}}}},"range":{"byteOffset":{"end":2184,"start":2173},"start":{"line":44}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2284,"start":2262}}}}},"range":{"byteOffset":{"end":2284,"start":2250},"start":{"line":48}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2375,"start":2323}}}}},"range":{"byteOffset":{"end":2375,"start":2311},"start":{"line":49}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":2284,"start":2262}}}}},"range":{"byteOffset":{"end":2284,"start":2250},"start":{"line":48}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":2375,"start":2323}}}}},"range":{"byteOffset":{"end":2375,"start":2311},"start":{"line":49}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2358,"start":2336}}}}},"range":{"byteOffset":{"end":2335,"start":2332},"start":{"line":49}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2476,"start":2418}}}}},"range":{"byteOffset":{"end":2476,"start":2406},"start":{"line":50}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":2476,"start":2418}}}}},"range":{"byteOffset":{"end":2476,"start":2406},"start":{"line":50}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2475,"start":2426}}}}},"range":{"byteOffset":{"end":2425,"start":2419},"start":{"line":50}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2566,"start":2504}}}}},"range":{"byteOffset":{"end":2566,"start":2497},"start":{"line":51}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"concat"},"VALUE":{"range":{"byteOffset":{"end":2566,"start":2504}}}}},"range":{"byteOffset":{"end":2566,"start":2497},"start":{"line":51}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2531,"start":2509}}}}},"range":{"byteOffset":{"end":2508,"start":2505},"start":{"line":51}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2623,"start":2595}}}}},"range":{"byteOffset":{"end":2623,"start":2588},"start":{"line":52}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"concat"},"VALUE":{"range":{"byteOffset":{"end":2623,"start":2595}}}}},"range":{"byteOffset":{"end":2623,"start":2588},"start":{"line":52}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2622,"start":2600}}}}},"range":{"byteOffset":{"end":2599,"start":2596},"start":{"line":52}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2696,"start":2653}}}}},"range":{"byteOffset":{"end":2696,"start":2646},"start":{"line":53}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"concat"},"VALUE":{"range":{"byteOffset":{"end":2696,"start":2653}}}}},"range":{"byteOffset":{"end":2696,"start":2646},"start":{"line":53}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2680,"start":2658}}}}},"range":{"byteOffset":{"end":2657,"start":2654},"start":{"line":53}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2764,"start":2725}}}}},"range":{"byteOffset":{"end":2764,"start":2718},"start":{"line":54}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"concat"},"VALUE":{"range":{"byteOffset":{"end":2764,"start":2725}}}}},"range":{"byteOffset":{"end":2764,"start":2718},"start":{"line":54}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2752,"start":2730}}}}},"range":{"byteOffset":{"end":2729,"start":2726},"start":{"line":54}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2817,"start":2801}}}}},"range":{"byteOffset":{"end":2817,"start":2787},"start":{"line":55}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2866,"start":2852}}}}},"range":{"byteOffset":{"end":2866,"start":2840},"start":{"line":56}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2914,"start":2901}}}}},"range":{"byteOffset":{"end":2914,"start":2888},"start":{"line":57}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":2979,"start":2952}}}}},"range":{"byteOffset":{"end":2979,"start":2940},"start":{"line":58}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3043,"start":3015}}}}},"range":{"byteOffset":{"end":3043,"start":3011},"start":{"line":61}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":2817,"start":2801}}}}},"range":{"byteOffset":{"end":2817,"start":2787},"start":{"line":55}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":2866,"start":2852}}}}},"range":{"byteOffset":{"end":2866,"start":2840},"start":{"line":56}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":2914,"start":2901}}}}},"range":{"byteOffset":{"end":2914,"start":2888},"start":{"line":57}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":2979,"start":2952}}}}},"range":{"byteOffset":{"end":2979,"start":2940},"start":{"line":58}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":3043,"start":3015}}}}},"range":{"byteOffset":{"end":3043,"start":3011},"start":{"line":61}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3042,"start":3020}}}}},"range":{"byteOffset":{"end":3019,"start":3016},"start":{"line":61}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3099,"start":3060}}},"VALUE":{"range":{"byteOffset":{"end":3112,"start":3104}}}}},"range":{"byteOffset":{"end":3112,"start":3060},"start":{"line":62}},"ruleId":"rust-joined"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3098,"start":3076}}}}},"range":{"byteOffset":{"end":3098,"start":3072},"start":{"line":62}},"ruleId":"rust-called"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3223,"start":3153}}}}},"range":{"byteOffset":{"end":3223,"start":3141},"start":{"line":65}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":3098,"start":3076}}}}},"range":{"byteOffset":{"end":3098,"start":3072},"start":{"line":62}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":3223,"start":3153}}}}},"range":{"byteOffset":{"end":3223,"start":3141},"start":{"line":65}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3222,"start":3169}}}}},"range":{"byteOffset":{"end":3168,"start":3162},"start":{"line":65}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3198,"start":3176}}}}},"range":{"byteOffset":{"end":3175,"start":3170},"start":{"line":65}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3322,"start":3268}}},"VALUE":{"range":{"byteOffset":{"end":3333,"start":3327}}}}},"range":{"byteOffset":{"end":3333,"start":3268},"start":{"line":68}},"ruleId":"rust-joined"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3305,"start":3268}}},"VALUE":{"range":{"byteOffset":{"end":3322,"start":3310}}}}},"range":{"byteOffset":{"end":3322,"start":3268},"start":{"line":68}},"ruleId":"rust-joined"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3304,"start":3282}}}}},"range":{"byteOffset":{"end":3304,"start":3278},"start":{"line":68}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":3304,"start":3282}}}}},"range":{"byteOffset":{"end":3304,"start":3278},"start":{"line":68}},"ruleId":"rust-called"}
 {"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":3411,"start":3352}}},"VALUE":{"range":{"byteOffset":{"end":3424,"start":3416}}}}},"range":{"byteOffset":{"end":3424,"start":3352},"start":{"line":69}},"ruleId":"rust-joined"}
-{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":3395,"start":3373}}}}},"range":{"byteOffset":{"end":3395,"start":3362},"start":{"line":69}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"option_env"},"VALUE":{"range":{"byteOffset":{"end":3395,"start":3373}}}}},"range":{"byteOffset":{"end":3395,"start":3362},"start":{"line":69}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":3474,"start":3452}}}}},"range":{"byteOffset":{"end":3474,"start":3448},"start":{"line":72}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":3522,"start":3500}}}}},"range":{"byteOffset":{"end":3522,"start":3496},"start":{"line":73}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":3596,"start":3574}}}}},"range":{"byteOffset":{"end":3596,"start":3553},"start":{"line":74}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":3676,"start":3654}}}}},"range":{"byteOffset":{"end":3676,"start":3650},"start":{"line":77}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":3792,"start":3770}}}}},"range":{"byteOffset":{"end":3792,"start":3766},"start":{"line":79}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":3894,"start":3872}}}}},"range":{"byteOffset":{"end":3894,"start":3868},"start":{"line":81}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":3971,"start":3949}}}}},"range":{"byteOffset":{"end":3971,"start":3945},"start":{"line":82}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":4051,"start":4029}}}}},"range":{"byteOffset":{"end":4051,"start":4025},"start":{"line":83}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":4122,"start":4100}}}}},"range":{"byteOffset":{"end":4122,"start":4096},"start":{"line":84}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4216,"start":4170}}},"VALUE":{"range":{"byteOffset":{"end":4236,"start":4221}}}}},"range":{"byteOffset":{"end":4236,"start":4170},"start":{"line":85}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4207,"start":4170}}},"VALUE":{"range":{"byteOffset":{"end":4216,"start":4212}}}}},"range":{"byteOffset":{"end":4216,"start":4170},"start":{"line":85}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":4206,"start":4184}}}}},"range":{"byteOffset":{"end":4206,"start":4180},"start":{"line":85}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4325,"start":4257}}},"VALUE":{"range":{"byteOffset":{"end":4339,"start":4330}}}}},"range":{"byteOffset":{"end":4339,"start":4257},"start":{"line":86}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4314,"start":4257}}},"VALUE":{"range":{"byteOffset":{"end":4325,"start":4319}}}}},"range":{"byteOffset":{"end":4325,"start":4257},"start":{"line":86}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4294,"start":4257}}},"VALUE":{"range":{"byteOffset":{"end":4314,"start":4299}}}}},"range":{"byteOffset":{"end":4314,"start":4257},"start":{"line":86}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":4293,"start":4271}}}}},"range":{"byteOffset":{"end":4293,"start":4267},"start":{"line":86}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4423,"start":4361}}},"VALUE":{"range":{"byteOffset":{"end":4437,"start":4428}}}}},"range":{"byteOffset":{"end":4437,"start":4361},"start":{"line":87}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"concat"},"VALUE":{"range":{"byteOffset":{"end":4422,"start":4378}}}}},"range":{"byteOffset":{"end":4422,"start":4371},"start":{"line":87}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":4405,"start":4383}}}}},"range":{"byteOffset":{"end":4382,"start":4379},"start":{"line":87}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4526,"start":4464}}},"VALUE":{"range":{"byteOffset":{"end":4537,"start":4531}}}}},"range":{"byteOffset":{"end":4537,"start":4464},"start":{"line":88}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"concat"},"VALUE":{"range":{"byteOffset":{"end":4525,"start":4481}}}}},"range":{"byteOffset":{"end":4525,"start":4474},"start":{"line":88}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":4508,"start":4486}}}}},"range":{"byteOffset":{"end":4485,"start":4482},"start":{"line":88}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":4594,"start":4581}}}}},"range":{"byteOffset":{"end":4571,"start":4560},"start":{"line":89}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":4680,"start":4630}}}}},"range":{"byteOffset":{"end":4629,"start":4623},"start":{"line":90}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":4657,"start":4635}}}}},"range":{"byteOffset":{"end":4634,"start":4631},"start":{"line":90}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"concat"},"VALUE":{"range":{"byteOffset":{"end":4770,"start":4707}}}}},"range":{"byteOffset":{"end":4770,"start":4700},"start":{"line":91}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":4753,"start":4715}}}}},"range":{"byteOffset":{"end":4714,"start":4708},"start":{"line":91}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":4742,"start":4720}}}}},"range":{"byteOffset":{"end":4719,"start":4716},"start":{"line":91}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"concat"},"VALUE":{"range":{"byteOffset":{"end":4858,"start":4810}}}}},"range":{"byteOffset":{"end":4858,"start":4803},"start":{"line":92}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":4837,"start":4815}}}}},"range":{"byteOffset":{"end":4814,"start":4811},"start":{"line":92}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":4922,"start":4885}}},"VALUE":{"range":{"byteOffset":{"end":4935,"start":4927}}}}},"range":{"byteOffset":{"end":4935,"start":4885},"start":{"line":93}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":4921,"start":4899}}}}},"range":{"byteOffset":{"end":4921,"start":4895},"start":{"line":93}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5011,"start":4974}}},"VALUE":{"range":{"byteOffset":{"end":5023,"start":5016}}}}},"range":{"byteOffset":{"end":5023,"start":4974},"start":{"line":97}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":5010,"start":4988}}}}},"range":{"byteOffset":{"end":5010,"start":4984},"start":{"line":97}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5083,"start":5046}}},"VALUE":{"range":{"byteOffset":{"end":5095,"start":5088}}}}},"range":{"byteOffset":{"end":5095,"start":5046},"start":{"line":98}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":5082,"start":5060}}}}},"range":{"byteOffset":{"end":5082,"start":5056},"start":{"line":98}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5158,"start":5121}}},"VALUE":{"range":{"byteOffset":{"end":5170,"start":5163}}}}},"range":{"byteOffset":{"end":5170,"start":5121},"start":{"line":99}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":5157,"start":5135}}}}},"range":{"byteOffset":{"end":5157,"start":5131},"start":{"line":99}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5241,"start":5204}}},"VALUE":{"range":{"byteOffset":{"end":5253,"start":5246}}}}},"range":{"byteOffset":{"end":5253,"start":5204},"start":{"line":100}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":5240,"start":5218}}}}},"range":{"byteOffset":{"end":5240,"start":5214},"start":{"line":100}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5324,"start":5287}}},"VALUE":{"range":{"byteOffset":{"end":5336,"start":5329}}}}},"range":{"byteOffset":{"end":5336,"start":5287},"start":{"line":101}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":5323,"start":5301}}}}},"range":{"byteOffset":{"end":5323,"start":5297},"start":{"line":101}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5413,"start":5376}}},"VALUE":{"range":{"byteOffset":{"end":5425,"start":5418}}}}},"range":{"byteOffset":{"end":5425,"start":5376},"start":{"line":102}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":5412,"start":5390}}}}},"range":{"byteOffset":{"end":5412,"start":5386},"start":{"line":102}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5494,"start":5457}}},"VALUE":{"range":{"byteOffset":{"end":5506,"start":5499}}}}},"range":{"byteOffset":{"end":5506,"start":5457},"start":{"line":103}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":5493,"start":5471}}}}},"range":{"byteOffset":{"end":5493,"start":5467},"start":{"line":103}},"ruleId":"rust-called"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5570,"start":5533}}},"VALUE":{"range":{"byteOffset":{"end":5582,"start":5575}}}}},"range":{"byteOffset":{"end":5582,"start":5533},"start":{"line":104}},"ruleId":"rust-joined"}
+{"file":"reads.rs","metaVariables":{"single":{"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":5569,"start":5547}}}}},"range":{"byteOffset":{"end":5569,"start":5543},"start":{"line":104}},"ruleId":"rust-called"}
+{"file":"reads.rs","range":{"byteOffset":{"end":5630,"start":5597},"start":{"line":107}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5630,"start":5597}}}}},"range":{"byteOffset":{"end":5634,"start":5630},"start":{"line":108}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5634,"start":5630}}}}},"range":{"byteOffset":{"end":5642,"start":5634},"start":{"line":109}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5642,"start":5634}}}}},"range":{"byteOffset":{"end":5732,"start":5642},"start":{"line":110}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5732,"start":5642}}}}},"range":{"byteOffset":{"end":5775,"start":5732},"start":{"line":111}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5775,"start":5732}}}}},"range":{"byteOffset":{"end":5810,"start":5775},"start":{"line":112}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5810,"start":5775}}}}},"range":{"byteOffset":{"end":5855,"start":5810},"start":{"line":113}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5855,"start":5810}}}}},"range":{"byteOffset":{"end":5897,"start":5855},"start":{"line":114}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5897,"start":5855}}}}},"range":{"byteOffset":{"end":5905,"start":5897},"start":{"line":115}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5905,"start":5897}}}}},"range":{"byteOffset":{"end":5909,"start":5905},"start":{"line":116}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5909,"start":5905}}}}},"range":{"byteOffset":{"end":5921,"start":5909},"start":{"line":117}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5921,"start":5909}}}}},"range":{"byteOffset":{"end":5970,"start":5921},"start":{"line":118}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":5970,"start":5921}}}}},"range":{"byteOffset":{"end":5978,"start":5970},"start":{"line":119}},"ruleId":"rust-docline"}
+{"file":"reads.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":6080,"start":6061}}}}},"range":{"byteOffset":{"end":6048,"start":6037},"start":{"line":123}},"ruleId":"rust-called"}

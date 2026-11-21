@@ -160,6 +160,22 @@ rule:
             regex: \brustfmt\s*::\s*(r#)?skip\b
 ";
 
+/// The macros that a rule of the reader follows by their own names, as the
+/// alternatives of a regular expression: the three that bring a file in,
+/// the two that give a variable of the build, and the one that writes one
+/// text of several. The rule that matches their calls ([`CALLED`]) and the
+/// rule that refuses another name for one of them ([`RENAMED`]) are both
+/// written from this one list, so that no macro is followed under a name
+/// that a `use` may change unseen.
+macro_rules! followed {
+    () => {
+        "include|include_str|include_bytes|env|option_env|concat"
+    };
+}
+
+/// The list of [`followed!`], for a reader of the rules.
+pub const FOLLOWED: &str = followed!();
+
 /// Matches a call of `include!`, the macro that brings another file's text
 /// into the crate as code: a macro named by any path whose last name is
 /// `include`, raw or not. Under another name the call is not followed: a
@@ -169,8 +185,12 @@ rule:
 /// where it stands among the tokens that another macro is given or
 /// defines, as [`CALLED`] matches its six: such tokens hold no call, so
 /// there the match is the macro's name alone, with `!` and its brackets
-/// after it. `$VALUE` is what the macro is given, with its brackets, in
-/// both.
+/// after it, whatever comment stands between them. `$VALUE` is what the
+/// macro is given, with its brackets, in both.
+///
+/// Among such tokens nothing says what the macro that holds them does with
+/// them: `stringify!(include!("x.inc"))` includes nothing, and is matched
+/// as a call all the same, which errs to the safe side.
 ///
 /// A call that a macro's expansion writes is not matched: one that a
 /// macro of another crate or a procedural macro produces, and one whose
@@ -187,26 +207,35 @@ rule:
       regex: '^(r#)?include$'
       inside: { kind: token_tree }
       precedes:
+        stopBy: { not: { any: [{ kind: line_comment }, { kind: block_comment }] } }
         regex: '^!$'
-        precedes: { kind: token_tree, pattern: $VALUE }
+        precedes:
+          stopBy: { not: { any: [{ kind: line_comment }, { kind: block_comment }] } }
+          kind: token_tree
+          pattern: $VALUE
 ";
 
 /// Matches a call of one of the six macros by which a file names a path as
-/// its crate is built: `include!`, `include_str!` and `include_bytes!`,
-/// which read a file; `env!` and `option_env!`, which give a variable of the
-/// build, the crate's own folder among them; and `concat!`, which writes
-/// one text of the two. The macro is named by any path whose last name is
-/// one of the six, raw or not.
+/// its crate is built ([`FOLLOWED`]): `include!`, `include_str!` and
+/// `include_bytes!`, which read a file; `env!` and `option_env!`, which
+/// give a variable of the build, the crate's own folder among them; and
+/// `concat!`, which writes one text of the two. The macro is named by any
+/// path whose last name is one of the six, raw or not.
 ///
 /// A call is matched where it stands as an expression or an item, and
 /// where it stands among the tokens that another macro is given or defines:
 /// such tokens hold no call, so there the match is the macro's name alone,
-/// with `!` and its brackets after it. `$VALUE` is what the macro is given,
-/// with its brackets, in both.
+/// with `!` and its brackets after it, whatever comment stands between
+/// them. `$VALUE` is what the macro is given, with its brackets, in both;
+/// `$NAME` is the macro's name as the call writes it, with its path, where
+/// the match is a call, and where it is the name alone the match is the
+/// name.
 ///
-/// A call that a macro's expansion writes is not matched, and neither is a
-/// call under another name that a `use` gives the macro.
-pub const CALLED: &str = r"id: rust-called
+/// A call that a macro's expansion writes is not matched. A call under
+/// another name that a `use` gives the macro is not matched either, and
+/// that `use` is refused where it stands ([`RENAMED`]).
+pub const CALLED: &str = concat!(
+    r"id: rust-called
 language: Rust
 rule:
   any:
@@ -214,20 +243,30 @@ rule:
       all:
         - has:
             field: macro
-            regex: '^(.*::\s*)?(r#)?(include|include_str|include_bytes|env|option_env|concat)$'
+            pattern: $NAME
+            regex: '^(.*::\s*)?(r#)?(",
+    followed!(),
+    r")$'
         - has: { kind: token_tree, pattern: $VALUE }
     - kind: identifier
-      regex: '^(r#)?(include|include_str|include_bytes|env|option_env|concat)$'
+      regex: '^(r#)?(",
+    followed!(),
+    r")$'
       inside: { kind: token_tree }
       precedes:
+        stopBy: { not: { any: [{ kind: line_comment }, { kind: block_comment }] } }
         regex: '^!$'
-        precedes: { kind: token_tree, pattern: $VALUE }
-";
+        precedes:
+          stopBy: { not: { any: [{ kind: line_comment }, { kind: block_comment }] } }
+          kind: token_tree
+          pattern: $VALUE
+"
+);
 
 /// Matches a call of the method `join` on a value that holds a call of
-/// `env!` or `option_env!`, as a path is built from the crate's folder:
-/// `$ITEM` is the value that it is called on, and `$VALUE` what it is
-/// given, with its brackets. A `join` among the tokens that a macro is
+/// `env!`, `option_env!` or `concat!`, as a path is built from the crate's
+/// folder: `$ITEM` is the value that it is called on, and `$VALUE` what it
+/// is given, with its brackets. A `join` among the tokens that a macro is
 /// given is not matched, since such tokens hold no call of a method; and
 /// neither is `join` called as a function, by its path.
 pub const JOINED: &str = r"id: rust-joined
@@ -246,16 +285,18 @@ rule:
               has:
                 stopBy: end
                 kind: macro_invocation
-                has: { field: macro, regex: '^(.*::\s*)?(r#)?(option_)?env$' }
+                has: { field: macro, regex: '^(.*::\s*)?(r#)?((option_)?env|concat)$' }
     - has: { field: arguments, pattern: $VALUE }
 ";
 
-/// Matches the part of a `use` that gives the standard `include` or `test`
-/// another name: `<path> as <name>`, where the path's last name is one of
-/// the two and its first is `core` or `std`, whether the path is written
-/// whole or its first names stand before the braces around the part. A
-/// path of the crate's own is none.
-pub const RENAMED: &str = r"id: rust-renamed
+/// Matches the part of a `use` that gives another name to the standard
+/// attribute `test` or to a macro that a rule of the reader follows by its
+/// own name ([`FOLLOWED`]): `<path> as <name>`, where the path's last name
+/// is one of them and its first is `core` or `std`, whether the path is
+/// written whole or its first names stand before the braces around the
+/// part. A path of the crate's own is none.
+pub const RENAMED: &str = concat!(
+    r"id: rust-renamed
 language: Rust
 utils:
   standard:
@@ -268,23 +309,30 @@ rule:
         field: path
         kind: scoped_identifier
         matches: standard
-        has: { field: name, regex: '^(r#)?(include|test)$' }
+        has: { field: name, regex: '^(r#)?(",
+    followed!(),
+    r"|test)$' }
       not:
         inside: { stopBy: end, kind: scoped_use_list }
     - has:
         field: path
         any:
           - kind: identifier
-            regex: '^(r#)?(include|test)$'
+            regex: '^(r#)?(",
+    followed!(),
+    r"|test)$'
           - kind: scoped_identifier
-            has: { field: name, regex: '^(r#)?(include|test)$' }
+            has: { field: name, regex: '^(r#)?(",
+    followed!(),
+    r"|test)$' }
       inside:
         stopBy: end
         kind: scoped_use_list
         has: { field: path, matches: standard }
         not:
           inside: { stopBy: end, kind: scoped_use_list }
-";
+"
+);
 
 /// Matches a `path` attribute, alone or given by a `cfg_attr`: the
 /// attribute that says which file a `mod` is read from. `$VALUE` is what it

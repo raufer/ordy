@@ -6,10 +6,12 @@
 //! clean machine holds it; a file of no path of this repository, whose two
 //! paths leave it; and what the real ast-grep printed for them all, with
 //! the rules that the reading sends. `reads-unfollowed.txt` holds the same
-//! tree with one file more, three of whose paths are followed to no file,
-//! and one of whose lines names the top twice. What each form of a call
-//! names is held in `reads/sample.rs`.
+//! tree with one file more, whose paths lead to the repository's top, one
+//! line naming it twice, and to a folder. What each form of a call names
+//! is held in `reads/sample.rs`, and what the stage `source` refuses in
+//! `reads/refused.rs`.
 
+mod refused;
 mod sample;
 
 use crate::fake::{Fake, exits, metadata, run};
@@ -17,8 +19,7 @@ use crate::hook::{STOP, part};
 
 /// The stand-in tree whose every path is followed to its end.
 const TREE: &str = include_str!("../cases/selection/reads-tree.txt");
-/// The same tree, with a file of the tool that names the top and a folder
-/// that is followed no further.
+/// The same tree, with a file of the tool that names the top and a folder.
 const UNFOLLOWED: &str = include_str!("../cases/selection/reads-unfollowed.txt");
 /// What marks the command line of the reading: its folder of copies.
 const READING: &str = "/r/target/xtask/reads/sgconfig.yml";
@@ -49,10 +50,15 @@ fn two_crates() -> String {
 /// The machine that holds the files of `case` and answers the reading with
 /// what the case recorded, in git, with `path` changed against `main`.
 fn reading(case: &str, path: &str) -> Fake {
+    described(case, path, &two_crates())
+}
+
+/// The same machine, on which cargo describes the workspace as `metadata`.
+fn described(case: &str, path: &str, metadata: &str) -> Fake {
     let (files, scan) = case.split_once("=== $ ").unwrap_or_default();
     let (_, printed) = scan.split_once('\n').unwrap_or_default();
     let mut fake = Fake::clean()
-        .answering("cargo metadata", exits(0, &two_crates()))
+        .answering("cargo metadata", exits(0, metadata))
         .answering(READING, exits(0, printed))
         .in_git(&format!("M\0{path}\0"), "");
     for section in files.split("=== ").skip(1) {
@@ -196,26 +202,28 @@ fn a_file_that_no_crate_reads_runs_no_test_and_no_change_reads_no_source() {
     assert!(!nothing.ran(READING) && !nothing.ran("nextest run"));
 }
 
-/// A change to a file of the workspace's build reads no source, and under
-/// `--all` what the sources say chooses nothing.
+/// A change to a file of the workspace's build runs every crate's tests,
+/// whatever the sources say, and so does `--all`.
 ///
 /// Scenario: on the stand-in tree the lock file changes, a file of the
 /// workspace's build; then `verify --all` runs for a changed document that
 /// no crate's source names.
 ///
 /// Expected behavior:
-/// - the run for the lock file does not start the reading;
+/// - each run reads the sources once, so that the stage `source` can judge
+///   what they read;
 /// - each run starts nextest once, on the whole workspace;
 /// - the note of the tests' stage adds nothing in either.
 #[test]
-fn a_change_to_a_file_of_the_workspace_s_build_reads_no_source() {
+fn a_change_to_a_file_of_the_workspace_s_build_runs_every_crate_s_tests() {
     let lock = reading(TREE, "Cargo.lock");
     let all = reading(TREE, "README.md");
 
     let of_the_lock = added(&run("verify --tests --base main", &lock));
     let of_all = added(&run("verify --tests --all --base main", &all));
 
-    assert!(!lock.ran(READING));
+    assert_eq!(lock.lines(READING).len(), 1);
+    assert_eq!(all.lines(READING).len(), 1);
     assert_eq!(lock.lines("nextest run"), [WHOLE]);
     assert_eq!(all.lines("nextest run"), [WHOLE]);
     assert_eq!((of_the_lock, of_all), (None, None));
@@ -280,8 +288,8 @@ fn the_stop_hook_and_verify_fast_are_handed_the_same_crates() {
     }
 }
 
-/// A path that is followed to no file is a read of the folder where its
-/// literals end, and the tests' stage says so in its note.
+/// A read of the repository's top runs its crate's tests for every
+/// change, and the tests' stage says so in its note.
 ///
 /// Scenario: the tree holds one file more of the tool. At its line 5 it
 /// names the repository's top by `join`; at its line 10 the folder `docs`
@@ -291,18 +299,20 @@ fn the_stop_hook_and_verify_fast_are_handed_the_same_crates() {
 ///
 /// Expected behavior:
 /// - each change runs every test of `xtask`;
-/// - for the document, the note of `nextest` adds the place whose path
-///   cannot be followed past the top, and then the two places that name
-///   the top, each once, with what `xtask` therefore reads;
-/// - for the file under `docs`, it adds those three and then the place
-///   whose path cannot be followed past `docs`;
+/// - for the document and for the file under `docs`, the note of `nextest`
+///   adds the three places that name the top, each once, with what `xtask`
+///   therefore reads; the folder `docs` is a read like any other, and is
+///   not said;
 /// - for the file of the tool, it adds nothing: the tool holds it, and the
 ///   reads cost nothing.
 #[test]
-fn a_path_followed_to_no_file_reads_its_folder_and_the_tests_stage_says_so() {
-    let past_the_top = "`tools/xtask/tests/verify/unfollowed.rs:16` names a path that cannot be followed past the repository's top, so `xtask` reads every file of the repository.";
-    let top = "`tools/xtask/tests/verify/unfollowed.rs:5` names the repository's top, so `xtask` reads every file of the repository. `tools/xtask/tests/verify/unfollowed.rs:20` names the repository's top, so `xtask` reads every file of the repository.";
-    let folder = "`tools/xtask/tests/verify/unfollowed.rs:10` names a path that cannot be followed past `docs`, so `xtask` reads every file under it.";
+fn a_read_of_the_repository_s_top_runs_its_crate_s_tests_and_the_tests_stage_says_so() {
+    let top = |line: u32| {
+        format!(
+            "`tools/xtask/tests/verify/unfollowed.rs:{line}` names the repository's top, so `xtask` reads every file of the repository."
+        )
+    };
+    let said = Some(format!("{} {} {}", top(5), top(16), top(20)));
     let document = reading(UNFOLLOWED, "README.md");
     let page = reading(UNFOLLOWED, "docs/pages/one.md");
     let own = reading(UNFOLLOWED, "tools/xtask/src/lib.rs");
@@ -314,9 +324,9 @@ fn a_path_followed_to_no_file_reads_its_folder_and_the_tests_stage_says_so() {
     assert_eq!(document.lines("nextest run"), [nextest("-p xtask")]);
     assert_eq!(page.lines("nextest run"), [nextest("-p xtask")]);
     assert_eq!(own.lines("nextest run"), [nextest("-p xtask")]);
+    assert_eq!(of_the_document, said);
+    assert_eq!(of_the_page, said);
     assert_eq!(of_its_own, None);
-    assert_eq!(of_the_document, Some(format!("{past_the_top} {top}")));
-    assert_eq!(of_the_page, Some(format!("{past_the_top} {top} {folder}")));
 }
 
 /// When ast-grep does not read the sources, a change affects every crate,

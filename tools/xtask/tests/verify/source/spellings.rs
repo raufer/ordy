@@ -179,6 +179,51 @@ fn an_include_among_the_tokens_of_another_macro_is_judged_and_include_str_there_
     );
 }
 
+/// A `use` that gives another name to a macro that the reader of what a
+/// crate reads follows is the stage's own finding, and a comment between a
+/// macro's `!` and its bracket hides no call of `include!`.
+///
+/// Scenario: ast-grep's matches over lines 360 to 369 of `forms.rs`, read
+/// as the file `crates/a/src/forms.rs`: `use core::include_str as text;`;
+/// one `use` of `std` that renames `concat`, `option_env` and `env` in its
+/// braces; `use core::include_bytes as bytes;`; a `use` of the crate's own
+/// `env` under another name; a `use` of `std` that renames `include_str`
+/// by a path inside its braces; and `include!` of a file that ends in
+/// `.inc` with a comment between its `!` and its bracket, among the
+/// arguments of `vec!` and as a call, and with a comment between its name
+/// and its `!` among the arguments of `vec!`.
+///
+/// Expected behavior:
+/// - six `[source]` findings for the renamed macros, exactly the lines
+///   below, each naming its macro: one at line 360, three at line 361 in
+///   the order of the braces, one at line 362 and one at line 364;
+/// - the `use` of the crate's own path is no finding;
+/// - three `[source]` findings at lines 366, 367 and 368, for the file of
+///   another ending that each `include!` brings in.
+#[test]
+fn a_use_that_renames_a_followed_macro_is_a_finding_and_a_comment_hides_no_include() {
+    let renames = |name: &str| {
+        format!(
+            "The `use` gives the macro `{name}` another name, and the reader of what a crate reads follows the macro by its own name alone: under the other name a file that the crate reads would be taken for no file of the crate, and a change to it would run no test of the crate."
+        )
+    };
+
+    assert_eq!(
+        entered(Target::Source, 360, 369),
+        [
+            (360, renames("include_str")),
+            (361, renames("concat")),
+            (361, renames("option_env")),
+            (361, renames("env")),
+            (362, renames("include_bytes")),
+            (364, renames("include_str")),
+            (366, brought("`include!`", "commented.inc")),
+            (367, brought("`include!`", "commented.inc")),
+            (368, brought("`include!`", "early.inc")),
+        ]
+    );
+}
+
 /// A name that leads under cargo's own target directory is refused, since
 /// the walk does not read there, and a folder named `target` anywhere else
 /// is source.

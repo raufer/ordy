@@ -2,65 +2,104 @@
 //! What one Rust file names of the tree's files, from the matches of the
 //! rules that [`crate::affected::reads`] sends and from its text.
 //!
-//! **The rule.** A path is followed as far as its literals go; a read that
-//! a rule cannot follow to its end is a read of the folder where its
-//! literals end, and of the crate's own folder where there are none. And a
-//! folder that a crate reads is every file under it. A read that the rules
-//! cannot place at all, since nothing they follow gives its path a start,
-//! is by the same rule a read of the repository's top: of every file.
+//! **The rule.** A path is followed as far as its literals go, in one of
+//! the forms below, where it stands. A read that no form follows is taken
+//! for the repository's top, every file, so that no change to what it reads
+//! passes with the crate's tests unrun; and the stage `source` refuses it
+//! where it stands ([`crate::stages::source::followed`]), so that the tree
+//! holds none. A folder that a crate reads is every file under it.
 //!
 //! **What a match means.** A match of `rust-called` is a call of one of six
 //! macros ([`crate::syntax::rust::CALLED`]), and a match of `rust-joined` a
-//! call of `join` on a value that holds `env!` or `option_env!`
-//! ([`crate::syntax::rust::JOINED`]). From them a file names a path in two
-//! ways:
+//! call of `join` on a value that holds one ([`crate::syntax::rust::JOINED`]).
+//! From them a file names a path in these forms, and in no other:
 //!
-//! - **By a file that it brings in:** `include_str!`, `include_bytes!` or
-//!   `include!`, given one string literal, plain or raw. The path leads from
+//! - **A file that it brings in:** `include_str!`, `include_bytes!` or
+//!   `include!`, given one string literal, plain or raw: the path leads from
 //!   the folder of the file that holds the call. Given
-//!   `concat!(env!("CARGO_MANIFEST_DIR"), …)` with literals after it, it
-//!   leads from the crate's folder. Given anything else, it is followed
-//!   nowhere, and reads the top.
-//! - **From the crate's folder:** `env!("CARGO_MANIFEST_DIR")`, or
-//!   `option_env!` of it. Alone, it is the crate's own folder. As the first
-//!   thing that `concat!` is given, with literals after it, it is the path
-//!   that they spell. Given to `Path::new` or `PathBuf::from`, with calls of
-//!   `join` on the value, each of one string literal, it is the path that
-//!   they lead to; the first `join` that is given anything else ends it, at
-//!   the folder reached so far. In any other place it is followed nowhere,
-//!   and reads the top: among the tokens that another macro is given, under
-//!   a call that is neither of those two, or with a call of another method
-//!   between two of `join`. An `env!` that names another variable names no
-//!   path; one whose variable is no one literal may name this one, and
-//!   reads the top.
+//!   `concat!(env!("CARGO_MANIFEST_DIR"), …)` with literals alone after it,
+//!   it leads from the crate's folder.
+//! - **The crate's folder and literals, as one text:**
+//!   `concat!(env!("CARGO_MANIFEST_DIR"), …)` with at least one literal
+//!   after it and literals alone, where it stands as an expression: the path
+//!   that they spell, also where it is bound to a `const`. With no literal
+//!   after the folder it is the folder alone.
+//! - **A chain of `join`:** `Path::new` or `PathBuf::from`, given
+//!   `env!("CARGO_MANIFEST_DIR")` or that `concat!`, and then calls of
+//!   `join`, each on the one before it. The chain is followed while each
+//!   `join` is given one string literal. A later `join` that is given
+//!   anything else ends it, at the folder where the literals before it end:
+//!   this takes such a step to descend, which the reader cannot check.
+//!
+//! Everything else that holds the crate's folder is followed nowhere: the
+//! `env!` alone, or bound by `let`, `const` or `static` to a name that is
+//! built on later; `option_env!` of it; the folder given to `push`, to a
+//! function or to another macro, added to or formatted; a first `join` that
+//! is given no literal; a call of another method between two of `join`; a
+//! chain among the tokens that another macro is given; and a chain that is
+//! the receiver of a method of the standard library that gives another path
+//! ([`MOVES`]). So is an including macro that is given anything but the two
+//! forms above, and an `env!` whose variable is no one literal. An `env!`
+//! of another variable names no path.
+//!
+//! No crate has an exception today: what a build script writes has no way
+//! in, for text and bytes as for code, so an including macro that is given
+//! `concat!(env!("OUT_DIR"), …)` is followed nowhere. A crate with a build
+//! script is given its exception in the change that brings it, where the
+//! map states a crate's exceptions.
+//!
+//! **In a doc test** nothing is followed: a call of `include_str!` or
+//! `include_bytes!`, the name `CARGO_MANIFEST_DIR`, and a `use` that gives
+//! one of the six macros another name are each a read of the top, found as
+//! text ([`crate::stages::source::doctest::reads`]).
 //!
 //! A path that leaves the repository, by an absolute literal or by more
 //! `..` than there are folders above it, names no file of the tree.
 //!
 //! **What a reader of syntax does not see,** and this judgment therefore
-//! does not hold: a path that a variable is joined to later, or that a
-//! method other than `join` changes after its last literal, such as
-//! `parent`; a `join` written as a call of a function, `Path::join(…)`; a
-//! path given relative to the directory that a test runs in, or read from
-//! the environment as the program runs; `CARGO_MANIFEST_PATH`; a call that a
-//! macro's expansion writes; and one of the six macros under another name
-//! that a `use` gives it.
+//! does not hold: what a later expression does with a name that a followed
+//! path is bound to, so that a path which climbs out of it afterwards, by a
+//! `join` or by a method of [`MOVES`], is not followed; a path
+//! given relative to the directory that a test runs in, or read from the
+//! environment as the program runs; `CARGO_MANIFEST_PATH`; and a call that
+//! a macro's expansion writes. A file whose name differs from the path's by
+//! the case of a letter is read only where the disk ignores case, which
+//! CI's does not: such a path is resolved to the name that the disk holds
+//! ([`crate::affected::reads`]), and nothing more is made of it.
 
+use crate::affected::given::{called, literal, split, unbracketed};
+use crate::stages::source::doctest;
 use crate::syntax::copy::slice;
 use crate::syntax::found::Match;
 
 /// The variable of the build that holds the folder of a crate's manifest.
 const FOLDER: &str = "CARGO_MANIFEST_DIR";
 
+/// The methods of the standard library's paths that give another path
+/// than their receiver, or its parts: a followed chain that is the receiver
+/// of one is followed nowhere. It is what the reader knows, and no more: a
+/// method that this list does not hold is taken to leave the path where it
+/// is.
+pub const MOVES: [&str; 8] = [
+    "parent",
+    "ancestors",
+    "with_file_name",
+    "with_extension",
+    "with_added_extension",
+    "strip_prefix",
+    "components",
+    "iter",
+];
+
 /// Names where a path that a file names leads.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Reach {
-    /// To this file or folder, from the root, followed to its end; empty
-    /// for the repository's top.
+    /// To this file or folder, from the root; empty for the repository's
+    /// top. A folder is every file under it.
     To(String),
-    /// Into this folder, from the root, and followed no further; empty for
-    /// the repository's top.
-    Under(String),
+    /// Nowhere that a form follows: the read is taken for the repository's
+    /// top.
+    Unfollowed,
     /// Out of the repository.
     Out,
 }
@@ -87,10 +126,34 @@ struct Call<'a> {
     inner: &'a str,
 }
 
+impl Call<'_> {
+    /// Whether the call stands among the tokens of another macro, where the
+    /// match is its name alone and ends before what it is given: nothing of
+    /// what is done with it there is read.
+    fn among_tokens(&self) -> bool {
+        self.found.end <= self.given.0
+    }
+
+    /// Whether the macro brings a file in.
+    fn includes(&self) -> bool {
+        matches!(
+            self.name.as_str(),
+            "include" | "include_str" | "include_bytes"
+        )
+    }
+
+    /// Whether what this call is given holds `other`.
+    fn holds(&self, other: &Call<'_>) -> bool {
+        self.found.start != other.found.start
+            && self.given.0 <= other.found.start
+            && other.given.1 <= self.given.1
+    }
+}
+
 /// Returns each place where the file at `path`, of the crate in the folder
 /// `own`, both from the root, names a path, from the matches of the file
-/// and its text, in the order of the matches. `own` is empty for a crate at
-/// the root.
+/// and its text: its calls in the order of the matches, then its doc tests
+/// in the order of their lines. `own` is empty for a crate at the root.
 #[must_use]
 pub fn named(path: &str, own: &str, matches: &[Match], source: &str) -> Vec<Named> {
     let calls: Vec<Call<'_>> = matches
@@ -100,35 +163,46 @@ pub fn named(path: &str, own: &str, matches: &[Match], source: &str) -> Vec<Name
         .collect();
     let joins: Vec<&Match> = matches.iter().filter(|found| found.is("joined")).collect();
     let folder = path.rsplit_once('/').map_or("", |(folder, _)| folder);
-    calls
-        .iter()
-        .filter_map(|call| {
-            let reach = match call.name.as_str() {
-                "include" | "include_str" | "include_bytes" => {
-                    Some(brought(folder, own, call.inner))
-                }
-                "env" | "option_env" => rooted(call, &calls, &joins, own, source),
-                // `concat!` names a path only through what stands in it.
-                _ => None,
-            };
-            reach.map(|reach| Named {
-                line: call.found.line,
-                reach,
-            })
+    let of_calls = calls.iter().filter_map(|call| {
+        let reach = if call.includes() {
+            Some(brought(folder, own, call.inner))
+        } else if matches!(call.name.as_str(), "env" | "option_env") {
+            rooted(call, &calls, &joins, own, source)
+        } else {
+            // `concat!` names a path only through what stands in it.
+            None
+        };
+        reach.map(|reach| Named {
+            line: call.found.line,
+            reach,
         })
-        .collect()
+    });
+    let of_doc_tests = doctest::reads(matches, source)
+        .into_iter()
+        .map(|line| Named {
+            line,
+            reach: Reach::Unfollowed,
+        });
+    of_calls.chain(of_doc_tests).collect()
 }
 
-/// Reads one match of `rust-called` as a call: the macro's name, and what
-/// it is given.
+/// Reads one match of `rust-called` as a call: the macro's name, from the
+/// match's own field and never from the text between the name and the
+/// brackets, and what it is given.
 fn call<'a>(found: &'a Match, source: &'a str) -> Option<Call<'a>> {
     let given = found.value?;
-    let named: String = slice(source, found.start, given.0)
+    // Where the call stands among another macro's tokens, the match is the
+    // name itself.
+    let written = if found.name.is_empty() {
+        slice(source, found.start, found.end)
+    } else {
+        found.name.as_str()
+    };
+    let named: String = written
         .chars()
         .filter(|letter| !letter.is_whitespace())
         .collect();
-    let named = named.strip_suffix('!').unwrap_or(&named);
-    let own = named.rsplit("::").next().unwrap_or(named);
+    let own = named.rsplit("::").next().unwrap_or(&named);
     Some(Call {
         found,
         name: own.strip_prefix("r#").unwrap_or(own).to_owned(),
@@ -141,27 +215,26 @@ fn call<'a>(found: &'a Match, source: &'a str) -> Option<Call<'a>> {
 /// call is given, `folder` the folder of the file that holds the call and
 /// `own` its crate's folder.
 fn brought(folder: &str, own: &str, inner: &str) -> Reach {
-    let top = Reach::Under(String::new());
     let Some(given) = split(inner) else {
-        return top;
+        return Reach::Unfollowed;
     };
     let [one] = given.as_slice() else {
-        return top;
+        return Reach::Unfollowed;
     };
     if let Some(file) = literal(one) {
         return walked(folder, &[file.as_str()]);
     }
     match called(one) {
         Some((name, inner)) if name == "concat" => {
-            concatenated(inner).map_or(top, |after| glued(own, &after))
+            concatenated(inner).map_or(Reach::Unfollowed, |after| glued(own, &after))
         }
-        Some(_) | None => top,
+        Some(_) | None => Reach::Unfollowed,
     }
 }
 
 /// Where a call of `env!` or `option_env!` leads, when it names the crate's
 /// folder: `None` for one that names another variable, and for one that an
-/// `include…!` holds, which judges what it is given itself.
+/// including macro holds, which judges all that it is given itself.
 fn rooted(
     root: &Call<'_>,
     calls: &[Call<'_>],
@@ -169,53 +242,97 @@ fn rooted(
     own: &str,
     source: &str,
 ) -> Option<Reach> {
-    let top = Reach::Under(String::new());
     let variable = split(root.inner).and_then(|given| given.first().and_then(|one| literal(one)));
     if variable.as_deref().is_some_and(|name| name != FOLDER) {
         return None;
     }
-    let holder = calls
+    if calls
         .iter()
-        .filter(|other| other.found.start != root.found.start)
-        .filter(|other| other.given.0 <= root.found.start && root.given.1 <= other.given.1)
-        .min_by_key(|other| other.given.1 - other.given.0);
-    if let Some(holder) = holder {
-        return match holder.name.as_str() {
-            "include" | "include_str" | "include_bytes" => None,
-            "concat" => Some(concatenated(holder.inner).map_or(top, |after| glued(own, &after))),
-            _ => Some(top),
-        };
+        .any(|other| other.includes() && other.holds(root))
+    {
+        return None;
     }
-    // A call among the tokens of another macro ends before what it is
-    // given: nothing of what is done with it there is read.
-    let among_tokens = root.found.end <= root.given.0;
-    if variable.is_none() || among_tokens {
-        return Some(top);
+    let innermost = |held: &Call<'_>| {
+        calls
+            .iter()
+            .filter(|other| other.holds(held))
+            .min_by_key(|other| other.given.1 - other.given.0)
+    };
+    // What starts the path: the call itself, or the `concat!` that holds it
+    // with literals after it.
+    match innermost(root) {
+        Some(holder) if holder.name == "concat" => {
+            let after = concatenated(holder.inner).filter(|after| !after.is_empty());
+            let Some(after) =
+                after.filter(|_| !holder.among_tokens() && innermost(holder).is_none())
+            else {
+                return Some(Reach::Unfollowed);
+            };
+            let span = (holder.found.start, holder.found.end);
+            Some(chained(
+                &Start::Text(glued(own, &after)),
+                span,
+                joins,
+                source,
+            ))
+        }
+        Some(_) => Some(Reach::Unfollowed),
+        None if variable.is_none() || root.among_tokens() || root.name != "env" => {
+            Some(Reach::Unfollowed)
+        }
+        None => {
+            let span = (root.found.start, root.found.end);
+            Some(chained(&Start::Folder(own), span, joins, source))
+        }
     }
-    let mine = (root.found.start, root.found.end);
+}
+
+/// Names what a path starts from.
+enum Start<'a> {
+    /// The crate's folder by itself, which names no path until a `join` is
+    /// given a literal.
+    Folder(&'a str),
+    /// The crate's folder with literals after it, as one text: where they
+    /// lead.
+    Text(Reach),
+}
+
+/// Where the chain of `join` leads that starts at `span`, the place of what
+/// it starts from.
+fn chained(start: &Start<'_>, span: (u64, u64), joins: &[&Match], source: &str) -> Reach {
     let mut holders: Vec<&Match> = joins
         .iter()
         .copied()
         .filter(|join| {
             join.item
-                .is_some_and(|(start, end)| start <= mine.0 && mine.1 <= end)
+                .is_some_and(|(start, end)| start <= span.0 && span.1 <= end)
         })
         .collect();
     holders.sort_by_key(|join| join.item.map_or(0, |(start, end)| end - start));
-    let Some(first) = holders.first() else {
-        return Some(Reach::To(own.to_owned()));
+    let (Some(first), Some(last)) = (holders.first(), holders.last()) else {
+        // No `join` is called on it where it stands.
+        return match start {
+            Start::Text(led) if !moves(source, past_a_bracket(source, span.1)) => led.clone(),
+            Start::Text(_) | Start::Folder(_) => Reach::Unfollowed,
+        };
+    };
+    let from = match start {
+        Start::Folder(own) => *own,
+        Start::Text(Reach::To(path)) => path.as_str(),
+        Start::Text(led) => return led.clone(),
     };
     let base = first
         .item
         .map_or("", |(start, end)| slice(source, start, end));
-    if !makes_a_path(base, slice(source, mine.0, mine.1)) {
-        return Some(top);
+    if !makes_a_path(base, slice(source, span.0, span.1)) || moves(source, last.end) {
+        return Reach::Unfollowed;
     }
     let mut steps: Vec<String> = Vec::new();
     let mut before = first.item;
     for join in holders {
         if join.item != before {
-            return Some(top);
+            // Another method stands between two of `join`.
+            return Reach::Unfollowed;
         }
         let given = join
             .value
@@ -226,17 +343,53 @@ fn rooted(
             Some(_) | None => None,
         };
         let Some(step) = step else {
-            let so_far: Vec<&str> = steps.iter().map(String::as_str).collect();
-            return Some(match walked(own, &so_far) {
-                Reach::To(folder) | Reach::Under(folder) => Reach::Under(folder),
-                Reach::Out => Reach::Out,
-            });
+            // No literal stands before a first step from the folder alone.
+            if steps.is_empty() && matches!(start, Start::Folder(_)) {
+                return Reach::Unfollowed;
+            }
+            break;
         };
         steps.push(step);
         before = Some((join.start, join.end));
     }
     let steps: Vec<&str> = steps.iter().map(String::as_str).collect();
-    Some(walked(own, &steps))
+    walked(from, &steps)
+}
+
+/// Returns the place after `end`, past the one bracket that closes a call
+/// around what ends there, when one stands there.
+fn past_a_bracket(source: &str, end: u64) -> u64 {
+    let after = usize::try_from(end)
+        .ok()
+        .and_then(|end| source.get(end..))
+        .unwrap_or_default();
+    let spaces = after.len() - after.trim_start().len();
+    if after.trim_start().starts_with(')') {
+        end + u64::try_from(spaces + 1).unwrap_or(0)
+    } else {
+        end
+    }
+}
+
+/// Whether what ends at `end` is the receiver of a method of [`MOVES`]:
+/// `.`, the method's name and its brackets come after it.
+fn moves(source: &str, end: u64) -> bool {
+    let after = usize::try_from(end)
+        .ok()
+        .and_then(|end| source.get(end..))
+        .unwrap_or_default()
+        .trim_start();
+    let Some(called) = after.strip_prefix('.') else {
+        return false;
+    };
+    let called = called.trim_start();
+    let called = called.strip_prefix("r#").unwrap_or(called);
+    let name: String = called
+        .chars()
+        .take_while(|letter| letter.is_alphanumeric() || *letter == '_')
+        .collect();
+    let rest = called.get(name.len()..).unwrap_or_default().trim_start();
+    MOVES.contains(&name.as_str()) && (rest.starts_with('(') || rest.starts_with("::"))
 }
 
 /// Whether `base`, the value that the first `join` is called on, is the
@@ -316,112 +469,4 @@ pub(super) fn walked(start: &str, steps: &[&str]) -> Reach {
         }
     }
     Reach::To(at.join("/"))
-}
-
-/// Returns the text of a string literal, `"…"` or a raw one, `r"…"` and
-/// `r#"…"#`; `None` for a plain one that holds an escape, which names no
-/// path that is followed, and for anything else.
-pub(super) fn literal(text: &str) -> Option<String> {
-    let text = text.trim();
-    if let Some(raw) = text.strip_prefix('r') {
-        let fence: String = raw.chars().take_while(|letter| *letter == '#').collect();
-        let inner = raw
-            .strip_prefix(fence.as_str())?
-            .strip_prefix('"')?
-            .strip_suffix(fence.as_str())?
-            .strip_suffix('"')?;
-        let closes_early = inner.contains(&format!("\"{fence}"));
-        return (!closes_early).then(|| inner.to_owned());
-    }
-    let inner = text.strip_prefix('"')?.strip_suffix('"')?;
-    (!inner.contains(['"', '\\'])).then(|| inner.to_owned())
-}
-
-/// Reads `text` as a call of a macro: its own name, without its path and
-/// its raw mark, and what it is given, without its brackets.
-fn called(text: &str) -> Option<(String, &str)> {
-    let (named, given) = text.split_once('!')?;
-    let named: String = named
-        .chars()
-        .filter(|letter| !letter.is_whitespace())
-        .collect();
-    let own = named.rsplit("::").next().unwrap_or(&named);
-    let own = own.strip_prefix("r#").unwrap_or(own);
-    Some((own.to_owned(), unbracketed(given)?))
-}
-
-/// Returns `text` without the one pair of brackets around it.
-fn unbracketed(text: &str) -> Option<&str> {
-    let text = text.trim();
-    [('(', ')'), ('[', ']'), ('{', '}')]
-        .iter()
-        .find_map(|(open, close)| text.strip_prefix(*open)?.strip_suffix(*close))
-}
-
-/// Returns what a macro is given, `inner`, as its arguments: the texts
-/// between the commas that stand in no bracket and no string, each trimmed,
-/// a comma after the last admitted. `None` for what is not read: a comment,
-/// a character, an argument that is empty, or brackets that do not close.
-pub(super) fn split(inner: &str) -> Option<Vec<&str>> {
-    let bytes = inner.as_bytes();
-    let mut parts = Vec::new();
-    let (mut start, mut depth, mut at) = (0_usize, 0_usize, 0_usize);
-    while let Some(byte) = bytes.get(at) {
-        match byte {
-            b'"' => at = closing(bytes, at, None)?,
-            b'r' if opens_raw(bytes, at) => {
-                let fence = bytes
-                    .get(at + 1..)?
-                    .iter()
-                    .take_while(|next| **next == b'#')
-                    .count();
-                at = closing(bytes, at + 1 + fence, Some(fence))?;
-            }
-            b'(' | b'[' | b'{' => depth += 1,
-            b')' | b']' | b'}' => depth = depth.checked_sub(1)?,
-            b',' if depth == 0 => {
-                parts.push(inner.get(start..at)?.trim());
-                start = at + 1;
-            }
-            b'/' if matches!(bytes.get(at + 1), Some(b'/' | b'*')) => return None,
-            b'\'' => return None,
-            _ => {}
-        }
-        at += 1;
-    }
-    let last = inner.get(start..)?.trim();
-    if !last.is_empty() {
-        parts.push(last);
-    }
-    (depth == 0 && parts.iter().all(|part| !part.is_empty())).then_some(parts)
-}
-
-/// Whether the `r` at `at` opens a raw string, of text or of bytes: `"`
-/// follows it, behind any `#`s.
-fn opens_raw(bytes: &[u8], at: usize) -> bool {
-    let after = bytes.get(at + 1..).unwrap_or_default();
-    after.iter().find(|next| **next != b'#') == Some(&b'"')
-}
-
-/// Returns where the string that opens with the `"` at `open` closes. A
-/// plain one, whose `fence` is `None`, closes at the next `"`, and a `\`
-/// takes the byte after it. A raw one closes at the next `"` that the
-/// `#`s of its `fence` follow, and a `\` is a byte like any other.
-fn closing(bytes: &[u8], open: usize, fence: Option<usize>) -> Option<usize> {
-    let hashes = fence.unwrap_or(0);
-    let mut at = open + 1;
-    while let Some(byte) = bytes.get(at) {
-        if fence.is_none() && *byte == b'\\' {
-            at += 2;
-            continue;
-        }
-        let fenced = bytes
-            .get(at + 1..at + 1 + hashes)
-            .is_some_and(|after| after.iter().all(|next| *next == b'#'));
-        if *byte == b'"' && fenced {
-            return Some(at + hashes);
-        }
-        at += 1;
-    }
-    None
 }

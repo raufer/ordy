@@ -5,22 +5,37 @@
 //!
 //! They are read from every Rust file of every crate, through the tree's
 //! one reader of syntax ([`crate::syntax`]), by the rules of [`RULES`]:
-//! `rust-called` and `rust-joined`. What their matches mean, and what a
-//! reader of syntax does not see, is said beside the judgment
-//! ([`crate::affected::follow`]).
+//! `rust-called` and `rust-joined`, and `rust-docline` for the doc tests.
+//! What their matches mean, and what a reader of syntax does not see, is
+//! said beside the judgment ([`crate::affected::follow`]). With them come
+//! the files that the build itself reads for a crate from outside its
+//! folder: the source of each target and of the build script, as
+//! `cargo metadata` gives them.
+//!
+//! **A read is where its path leads.** A path that is followed is resolved
+//! as the walk of a crate resolves its files
+//! ([`crate::system::System::canonical`]): through every link, and to the
+//! name that the disk holds. One that cannot be resolved inside the
+//! repository is followed nowhere.
+//!
+//! **A read that is followed nowhere** is taken for the repository's top,
+//! so that every change affects its crate; the stage `source` refuses it
+//! where it stands ([`crate::stages::source::followed`]).
 //!
 //! The sources are read with the change ([`Context::measure`]), for every
-//! change that holds a file, since a file of one crate may be one that
-//! another reads; with nothing changed, and where the change holds a file
-//! that every crate's build reads, nothing is read. When the sources cannot
-//! be read, and in a context that was given its change by hand and so read
-//! none, which crate reads a file is unknown, and a change affects every
-//! crate: more than it needs, never less.
+//! change that holds a file and for one that cannot be read; with nothing
+//! changed, nothing is read. When the sources cannot be read, and in a
+//! context that was given its change by hand and so read none, which crate
+//! reads a file is unknown, and a change affects every crate: more than it
+//! needs, never less.
 
-use crate::affected::crates::{owner, read_by_every_crate};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use crate::affected::crates::owner;
 use crate::affected::follow::{self, Reach};
 use crate::changed::Change;
-use crate::context::Context;
+use crate::context::{Built, Context, Package};
 use crate::finding::ToolFailure;
 use crate::stages::quoted;
 use crate::stages::source::walk;
@@ -33,7 +48,7 @@ use crate::system::System;
 pub const FOLDER: &str = "xtask/reads";
 
 /// The rules that ast-grep runs, in the order given to it.
-pub const RULES: [&str; 3] = [rust::FILE, rust::CALLED, rust::JOINED];
+pub const RULES: [&str; 4] = [rust::FILE, rust::CALLED, rust::JOINED, rust::DOCLINE];
 
 /// Holds one file or folder that a crate's source reads.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -43,9 +58,9 @@ pub struct Read {
     pub path: String,
     /// The crate that reads it.
     pub package: String,
-    /// Whether the path was followed to its end. One that was not is a read
-    /// of the folder where its literals end.
-    pub whole: bool,
+    /// Whether a form of the reader follows the path. One that none follows
+    /// is taken for the repository's top.
+    pub followed: bool,
     /// Where the source names it: the file, from the root, and the line.
     pub at: (String, u32),
 }
@@ -84,21 +99,13 @@ impl Reads {
     }
 }
 
-/// Reads, from every crate's source, the files that it reads, when the
-/// context's change holds a file and does not affect every crate already;
-/// else reads nothing.
+/// Reads, from every crate's source and from what the build reads for each
+/// crate, the files that it reads, unless the context's change is known to
+/// hold no file.
 #[must_use]
 pub fn read(context: &Context, system: &dyn System) -> Reads {
-    let none = Reads::Known(Vec::new());
-    let Change::Known { paths, .. } = &context.change else {
-        return none;
-    };
-    if paths.is_empty()
-        || paths
-            .iter()
-            .any(|changed| read_by_every_crate(context, &changed.path))
-    {
-        return none;
+    if matches!(&context.change, Change::Known { paths, .. } if paths.is_empty()) {
+        return Reads::Known(Vec::new());
     }
     let texts = match sources(context, system) {
         Ok(texts) => texts,
@@ -117,22 +124,25 @@ pub fn read(context: &Context, system: &dyn System) -> Reads {
     if !scanned.failures.is_empty() {
         return Reads::Unknown(first(&scanned.failures));
     }
-    let mut found = Vec::new();
+    let mut led = Led::new(context, system);
+    let mut found = built(context);
     for (text, matches) in texts.iter().zip(&scanned.read) {
         let (Some(matches), Some(package)) = (matches, owner(&context.packages, &text.copy)) else {
             continue;
         };
         let own = folder_of(&package.manifest);
         for named in follow::named(&text.copy, own, matches, &text.text) {
-            let (path, whole) = match named.reach {
-                Reach::To(path) => (path, true),
-                Reach::Under(folder) => (folder, false),
+            // A path that leads nowhere inside the repository is followed
+            // nowhere.
+            let resolved = match named.reach {
+                Reach::To(path) => led.to(&path),
+                Reach::Unfollowed => None,
                 Reach::Out => continue,
             };
             found.push(Read {
-                path,
+                followed: resolved.is_some(),
+                path: resolved.unwrap_or_default(),
                 package: package.name.clone(),
-                whole,
                 at: (text.copy.clone(), named.line),
             });
         }
@@ -140,6 +150,77 @@ pub fn read(context: &Context, system: &dyn System) -> Reads {
     found.sort();
     found.dedup();
     Reads::Known(found)
+}
+
+/// The source of each target and of each build script that lies outside
+/// its crate's folder, as a read of that crate at its manifest.
+fn built(context: &Context) -> Vec<Read> {
+    context
+        .packages
+        .iter()
+        .flat_map(|package| {
+            outside(package).map(|built| Read {
+                path: built.source.clone(),
+                package: package.name.clone(),
+                followed: true,
+                at: (package.manifest.clone(), 1),
+            })
+        })
+        .collect()
+}
+
+/// Returns what cargo builds for `package`, its targets and its build
+/// script, from a source that lies outside the crate's folder.
+pub fn outside(package: &Package) -> impl Iterator<Item = &Built> {
+    let own = folder_of(&package.manifest);
+    package.built.iter().filter(move |built| {
+        let inside = own.is_empty()
+            || built
+                .source
+                .strip_prefix(own)
+                .is_some_and(|rest| rest.starts_with('/'));
+        !inside
+    })
+}
+
+/// Resolves the paths that the sources name, each once.
+struct Led<'a> {
+    /// The machine.
+    system: &'a dyn System,
+    /// The repository's root, as the sources' paths are joined to it.
+    root: &'a Path,
+    /// Where the root itself leads.
+    top: Option<PathBuf>,
+    /// Where each path that was asked leads.
+    known: BTreeMap<String, Option<String>>,
+}
+
+impl<'a> Led<'a> {
+    /// A resolver of the paths of `context`'s repository.
+    fn new(context: &'a Context, system: &'a dyn System) -> Self {
+        Self {
+            system,
+            root: &context.root,
+            top: system.canonical(&context.root).ok(),
+            known: BTreeMap::new(),
+        }
+    }
+
+    /// Where `path`, from the root, leads, from the root: through every
+    /// link, and by the name that the disk holds. `None` for a path that
+    /// cannot be resolved, or that leads out of the repository.
+    fn to(&mut self, path: &str) -> Option<String> {
+        if let Some(known) = self.known.get(path) {
+            return known.clone();
+        }
+        let led = self.top.as_ref().and_then(|top| {
+            let real = self.system.canonical(&self.root.join(path)).ok()?;
+            let inside = real.strip_prefix(top).ok()?;
+            Some(inside.to_string_lossy().replace('\\', "/"))
+        });
+        self.known.insert(path.to_owned(), led.clone());
+        led
+    }
 }
 
 /// Returns the text of every Rust file of every crate, each to be read
@@ -194,11 +275,11 @@ fn folder_of(manifest: &str) -> &str {
 
 /// Returns the sentences that the tests' stage adds to its note, so that a
 /// cost is seen where it arises: that every crate was affected because the
-/// sources were not read; or, for each read that holds a changed file
-/// of no crate or of another crate, the place whose path could not be
-/// followed to its end, or that names the repository's top, and what its
-/// crate therefore reads. A read that holds only files of its own crate
-/// costs nothing, and is not said. `None` when neither is so.
+/// sources were not read; or, for each read that is followed to the
+/// repository's top and holds a changed file of no crate or of another
+/// crate, the place that names the top, and what its crate therefore reads.
+/// A read that is followed nowhere is not said here: the stage `source`
+/// refuses it. `None` when neither is so.
 #[must_use]
 pub fn said(context: &Context) -> Option<String> {
     let Change::Known { paths, .. } = &context.change else {
@@ -214,28 +295,18 @@ pub fn said(context: &Context) -> Option<String> {
     };
     let said: Vec<String> = reads
         .iter()
-        .filter(|read| !read.whole || read.path.is_empty())
+        .filter(|read| read.followed && read.path.is_empty())
         .filter(|read| {
             paths.iter().any(|changed| {
-                let holder = owner(&context.packages, &changed.path);
-                read.holds(&changed.path) && holder.is_none_or(|own| own.name != read.package)
+                owner(&context.packages, &changed.path).is_none_or(|own| own.name != read.package)
             })
         })
         .map(|read| {
             let (file, line) = &read.at;
-            let package = quoted(&[read.package.as_str()]);
-            match (read.whole, read.path.is_empty()) {
-                (true, _) => format!(
-                    "`{file}:{line}` names the repository's top, so {package} reads every file of the repository."
-                ),
-                (false, true) => format!(
-                    "`{file}:{line}` names a path that cannot be followed past the repository's top, so {package} reads every file of the repository."
-                ),
-                (false, false) => format!(
-                    "`{file}:{line}` names a path that cannot be followed past `{}`, so {package} reads every file under it.",
-                    read.path
-                ),
-            }
+            format!(
+                "`{file}:{line}` names the repository's top, so {} reads every file of the repository.",
+                quoted(&[read.package.as_str()])
+            )
         })
         .collect();
     (!said.is_empty()).then(|| said.join(" "))

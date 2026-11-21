@@ -12,8 +12,8 @@
 pub mod forms;
 
 pub use forms::{
-    CALLED, DOCLINE, HIDDEN, INCLUDE, JOINED, LIFTED, PATHED, RENAMED, SILENCED, UNFORMATTED,
-    UNSAFE,
+    CALLED, DOCLINE, FOLLOWED, HIDDEN, INCLUDE, JOINED, LIFTED, PATHED, RENAMED, SILENCED,
+    UNFORMATTED, UNSAFE,
 };
 
 /// Matches the root of a Rust file with text, whether or not the file

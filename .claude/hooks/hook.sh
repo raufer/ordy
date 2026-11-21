@@ -403,11 +403,36 @@ behind() {
   fi
 }
 
+# A build by hand takes the lock that a build behind a call takes, so that
+# one build of these sources runs at a time: it waits for a build that is
+# running, and builds only what that one did not leave. Its output goes to
+# the log too, which a call that finds the lock held names.
 if [ "$event" = build ]; then
   [ -x "$program" ] && echo "The program is built: $program" && exit 0
   [ -n "$why" ] && echo "hook.sh: $why, so the program is built under the checkout's own build folder."
-  build && echo "Built $program"
-  exit $?
+  if ! mkdir -p "$dir" 2>/dev/null || ! [ -w "$dir" ]; then
+    echo "hook.sh: the folder to build the program in, \`$dir\`, cannot be written." >&2
+    exit 1
+  fi
+  waits=no
+  until mkdir "$dir/$key.lock" 2>/dev/null; do
+    if [ -n "$(find "$dir/$key.lock" -maxdepth 0 -mmin +30 2>/dev/null)" ] && rmdir "${dir:?}/${key:?}.lock" 2>/dev/null; then
+      continue
+    fi
+    [ "$waits" = no ] && echo "A build of these sources is running, and writes to \`$log\`; this one waits for it to end."
+    waits=yes
+    sleep 1
+  done
+  trap 'rmdir "${dir:?}/${key:?}.lock" 2>/dev/null; exit 143' HUP INT TERM
+  made=no
+  if [ ! -x "$program" ]; then
+    build 2>&1 | tee "$log"
+    made=yes
+  fi
+  rmdir "${dir:?}/${key:?}.lock"
+  [ -x "$program" ] || exit 1
+  if [ "$made" = yes ]; then echo "Built $program"; else echo "The program is built: $program"; fi
+  exit 0
 fi
 
 if [ ! -x "$program" ]; then

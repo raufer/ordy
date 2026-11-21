@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
+mod builds;
 mod called;
 mod guards;
 mod missing;
@@ -29,13 +30,14 @@ mod passes;
 mod stops;
 
 /// The shim, as the repository holds it.
-const SHIM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.claude/hooks/hook.sh");
+pub(crate) const SHIM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.claude/hooks/hook.sh");
 
 /// The key that the stand-in `git` gives the tool's sources.
 pub(crate) const KEY: &str = "aaaa-bbbb";
 
 /// The programs of the machine that a build or a stop needs beside the
-/// stand-ins: `mkdir`, `tar`, `cp`, `mv`, `rm`, `find`, `sleep`.
+/// stand-ins: `mkdir`, `tar`, `cp`, `mv`, `rm`, `find`, `sleep`, `tee`,
+/// `touch`.
 const MACHINE: &str = "/usr/bin:/bin";
 
 /// Returns the one program that every stand-in is a link to: it runs the
@@ -308,6 +310,31 @@ impl Scratch {
             out: String::from_utf8_lossy(&out).into_owned(),
             err: String::from_utf8_lossy(&err).into_owned(),
         })
+    }
+
+    /// Makes the folder `lock` as a build's lock that was taken long ago:
+    /// on the first day of the year 2000.
+    ///
+    /// # Errors
+    ///
+    /// Returns the machine's error when `/bin/sh` cannot start, or an error
+    /// of its own when the folder is not made so.
+    pub(crate) fn aged(lock: &Path) -> io::Result<()> {
+        let status = Command::new("/bin/sh")
+            .args([
+                "-c",
+                "mkdir -p \"$1\" && touch -t 200001010000 \"$1\"",
+                "sh",
+            ])
+            .arg(lock)
+            .env_clear()
+            .env("PATH", MACHINE)
+            .status()?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(io::Error::other("the lock was not made"))
+        }
     }
 }
 

@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! One build of the program at a time: a build by hand and a build behind
+//! a call take the same lock.
+
+use std::fs;
+
+use crate::hook::shim::{DENIED, KEY, SHIM, Scratch, shell_call};
+
+/// The program that the stand-in for `cargo` leaves where cargo would: it
+/// denies every call.
+fn product() -> String {
+    format!("#!/bin/sh\nwhile IFS= read -r line; do :; done\nprintf '%s\\n' '{DENIED}'\n")
+}
+
+/// The lines by which a stand-in for `cargo` leaves `product` where cargo
+/// would: under the folder that its last argument names.
+fn leaves(product: &std::path::Path) -> String {
+    format!(
+        "for word; do target=$word; done\nmkdir -p \"$target/debug\" && cp '{}' \"$target/debug/xtask\" && chmod +x \"$target/debug/xtask\"\n",
+        product.display()
+    )
+}
+
+/// A build by hand waits for the build that a call started, and builds
+/// nothing over it.
+///
+/// Scenario: a `cargo` that records its start, waits until a file appears,
+/// for ten seconds at most, leaves a program where cargo would and records
+/// its end, and that records any later start and fails; a `sleep` that
+/// makes that file, so that the first build ends once the second waits, and
+/// that ends the shim at its four hundredth wait; with the program missing,
+/// a forced push, which starts the build behind itself; then
+/// `hook.sh build`.
+///
+/// Expected behavior:
+/// - the push exits 2: its build was started behind it;
+/// - the build by hand exits 0, says that a build of these sources is
+///   running, with its log, and that it waits, and then that the program is
+///   built;
+/// - `cargo` was started once, and ended;
+/// - the program is the one that the build left, whole, and the lock is let
+///   go.
+#[test]
+fn a_build_by_hand_waits_for_the_build_that_a_call_started() {
+    let scratch = Scratch::new("build-waits").expect("the scratch folder is made");
+    let (record, release) = (scratch.path("cargo-ran"), scratch.path("release"));
+    let (made, waited) = (scratch.path("product"), scratch.path("waited"));
+    fs::write(&made, product()).expect("the product is written");
+    scratch
+        .program_on_path(
+            "cargo",
+            &format!(
+                "if [ -e '{record}' ]; then echo again >> '{record}'; exit 1; fi\necho started >> '{record}'\nn=0\nwhile [ ! -e '{release}' ] && [ \"$n\" -lt 100 ]; do /bin/sleep 0.1; n=$((n + 1)); done\n{}echo ended >> '{record}'\n",
+                leaves(&made),
+                record = record.display(),
+                release = release.display(),
+            ),
+        )
+        .expect("the stand-in is written");
+    scratch
+        .program_on_path(
+            "sleep",
+            &format!(
+                ": > '{release}'\necho waited >> '{waited}'\nn=0\nwhile read -r line; do n=$((n + 1)); done < '{waited}'\n[ \"$n\" -lt 400 ] || kill \"$PPID\"\n",
+                release = release.display(),
+                waited = waited.display(),
+            ),
+        )
+        .expect("the stand-in is written");
+    let path = scratch.with_machine();
+
+    let push = scratch
+        .run("shell", &shell_call("git push --force"), &path, &[])
+        .expect("the shim runs");
+    let by_hand = scratch.run("build", "", &path, &[]).expect("the shim runs");
+    fs::write(&release, "").expect("the file is written");
+    let let_go = Scratch::settled(&scratch.lock()).expect("the wait runs");
+
+    let program = scratch.program();
+    let log = scratch.built().join(format!("{KEY}.log"));
+    assert_eq!((push.code, push.out.as_str()), (Some(2), ""));
+    assert_eq!(by_hand.code, Some(0), "{}", by_hand.err);
+    assert_eq!(
+        by_hand.out,
+        format!(
+            "A build of these sources is running, and writes to `{}`; this one waits for it to end.\nThe program is built: {}\n",
+            log.display(),
+            program.display()
+        )
+    );
+    assert_eq!(
+        fs::read_to_string(&record).expect("cargo recorded its start"),
+        "started\nended\n"
+    );
+    assert_eq!(
+        fs::read_to_string(&program).expect("the program is there"),
+        product()
+    );
+    assert!(let_go);
+}
+
+/// A call that arrives while a build by hand runs starts no second build.
+///
+/// Scenario: `hook.sh build`, with a `cargo` that records its start, gives
+/// the shim a forced push while it runs, as a call that arrives during the
+/// build, keeps what the shim answered, and leaves a program where cargo
+/// would; any later start it records, and fails.
+///
+/// Expected behavior:
+/// - the build by hand exits 0 and says where the program was built;
+/// - the call was refused, with exit 2, and told that the build is running
+///   and writes to its log, and which command waits for it;
+/// - `cargo` was started once;
+/// - the lock is let go.
+#[test]
+fn a_call_that_arrives_while_a_build_by_hand_runs_starts_no_second_build() {
+    let scratch = Scratch::new("build-holds").expect("the scratch folder is made");
+    let record = scratch.path("cargo-ran");
+    let (call, answer) = (scratch.path("call"), scratch.path("answer"));
+    let made = scratch.path("product");
+    fs::write(&made, product()).expect("the product is written");
+    fs::write(&call, shell_call("git push --force")).expect("the call is written");
+    scratch
+        .program_on_path(
+            "cargo",
+            &format!(
+                "if [ -e '{record}' ]; then echo again >> '{record}'; exit 1; fi\necho started >> '{record}'\n/bin/sh '{SHIM}' shell < '{call}' > /dev/null 2> '{answer}'\necho \"exit $?\" >> '{answer}'\n{}",
+                leaves(&made),
+                record = record.display(),
+                call = call.display(),
+                answer = answer.display(),
+            ),
+        )
+        .expect("the stand-in is written");
+
+    let by_hand = scratch
+        .run("build", "", &scratch.with_machine(), &[])
+        .expect("the shim runs");
+    let let_go = Scratch::settled(&scratch.lock()).expect("the wait runs");
+
+    let log = scratch.built().join(format!("{KEY}.log"));
+    assert_eq!(by_hand.code, Some(0), "{}", by_hand.err);
+    assert_eq!(
+        by_hand.out,
+        format!("Built {}\n", scratch.program().display())
+    );
+    let answered = fs::read_to_string(&answer).expect("the call was answered");
+    assert!(
+        answered.starts_with(&format!(
+            "The guard could not start, so it refuses this line and does not pass it unjudged: the repository's tool is not built for this checkout. Its build is running, and writes to `{}`; `sh .claude/hooks/hook.sh build` builds it and waits. ",
+            log.display()
+        )),
+        "{answered}"
+    );
+    assert!(answered.ends_with("\nexit 2\n"), "{answered}");
+    assert_eq!(
+        fs::read_to_string(&record).expect("cargo recorded its start"),
+        "started\n"
+    );
+    assert!(let_go);
+}
+
+/// The lines of a stand-in for `sleep` that records that the shim waited
+/// and ends the shim, so that a build by hand which waits where it should
+/// not is seen at once.
+fn ends_the_wait(record: &std::path::Path) -> String {
+    format!("echo waited >> '{}'\nkill \"$PPID\"\n", record.display())
+}
+
+/// A build by hand that fails exits 1, with cargo's words shown and kept
+/// in the log, and lets go of the lock.
+///
+/// Scenario: `hook.sh build` with a `cargo` that prints one line of an
+/// error on standard error and fails.
+///
+/// Expected behavior:
+/// - the build exits 1 and prints cargo's line, and no word that a program
+///   was built;
+/// - the log holds cargo's line, and the mark of a failed build is there;
+/// - no program is at the cache's path, and the lock is let go.
+#[test]
+fn a_build_by_hand_that_fails_exits_one_and_keeps_cargos_words_in_the_log() {
+    let scratch = Scratch::new("build-fails").expect("the scratch folder is made");
+    scratch
+        .program_on_path(
+            "cargo",
+            "echo 'error: could not compile the tool' >&2\nexit 101\n",
+        )
+        .expect("the stand-in is written");
+
+    let by_hand = scratch
+        .run("build", "", &scratch.with_machine(), &[])
+        .expect("the shim runs");
+
+    let built = scratch.built();
+    assert_eq!(by_hand.code, Some(1), "{}", by_hand.err);
+    assert_eq!(by_hand.out, "error: could not compile the tool\n");
+    assert_eq!(
+        fs::read_to_string(built.join(format!("{KEY}.log"))).expect("the log is there"),
+        "error: could not compile the tool\n"
+    );
+    assert!(built.join(format!("{KEY}.failed")).exists());
+    assert!(!scratch.program().exists());
+    assert!(!scratch.lock().exists());
+}
+
+/// A build by hand takes over a lock that a build left long ago, and waits
+/// for no one.
+///
+/// Scenario: a lock of these sources made on the first day of the year
+/// 2000, which no build holds; `hook.sh build`, with a `cargo` that leaves
+/// a program where cargo would, and a `sleep` that records a wait and ends
+/// the shim.
+///
+/// Expected behavior:
+/// - the build exits 0 and says where the program was built, and nothing
+///   of a build that is running;
+/// - the shim did not wait: `sleep` was not started;
+/// - the lock is let go.
+#[test]
+fn a_build_by_hand_takes_over_a_lock_that_a_build_left_long_ago() {
+    let scratch = Scratch::new("build-stale").expect("the scratch folder is made");
+    let (made, waited) = (scratch.path("product"), scratch.path("waited"));
+    fs::write(&made, product()).expect("the product is written");
+    scratch
+        .program_on_path("cargo", &leaves(&made))
+        .expect("the stand-in is written");
+    scratch
+        .program_on_path("sleep", &ends_the_wait(&waited))
+        .expect("the stand-in is written");
+    Scratch::aged(&scratch.lock()).expect("the lock is made");
+
+    let by_hand = scratch
+        .run("build", "", &scratch.with_machine(), &[])
+        .expect("the shim runs");
+
+    assert_eq!(by_hand.code, Some(0), "{}", by_hand.err);
+    assert_eq!(
+        by_hand.out,
+        format!("Built {}\n", scratch.program().display())
+    );
+    assert!(!waited.exists());
+    assert!(!scratch.lock().exists());
+}
+
+/// A build by hand with no folder to build in says so, and neither waits
+/// nor builds.
+///
+/// Scenario: `hook.sh build` where a file stands where the cache folder
+/// would be and another where the checkout's own build folder would be,
+/// with a `cargo` that records its start and a `sleep` that records a wait
+/// and ends the shim.
+///
+/// Expected behavior:
+/// - the build exits 1;
+/// - it says on standard output why it builds under the checkout's own
+///   build folder, and on standard error that this folder cannot be
+///   written;
+/// - neither `cargo` nor `sleep` was started.
+#[test]
+fn a_build_by_hand_with_no_folder_to_build_in_says_so() {
+    let scratch = Scratch::new("build-nowhere").expect("the scratch folder is made");
+    let (ran, waited) = (scratch.path("cargo-ran"), scratch.path("waited"));
+    scratch
+        .program_on_path("cargo", &format!("echo started >> '{}'\n", ran.display()))
+        .expect("the stand-in is written");
+    scratch
+        .program_on_path("sleep", &ends_the_wait(&waited))
+        .expect("the stand-in is written");
+    fs::write(scratch.path("a-file"), "").expect("the file is written");
+    fs::write(scratch.path("checkout/target"), "").expect("the file is written");
+    let blocked = scratch.path("a-file").display().to_string();
+
+    let by_hand = scratch
+        .run(
+            "build",
+            "",
+            &scratch.with_machine(),
+            &[("XDG_CACHE_HOME", &blocked)],
+        )
+        .expect("the shim runs");
+
+    assert_eq!(by_hand.code, Some(1));
+    assert_eq!(
+        by_hand.out,
+        format!(
+            "hook.sh: the cache folder `{blocked}/importa/xtask` cannot be written, so the program is built under the checkout's own build folder.\n"
+        )
+    );
+    assert_eq!(
+        by_hand.err,
+        format!(
+            "hook.sh: the folder to build the program in, `{}`, cannot be written.\n",
+            scratch.own().display()
+        )
+    );
+    assert!(!ran.exists() && !waited.exists());
+}

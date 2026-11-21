@@ -147,14 +147,15 @@ fn a_tree_with_no_python_member_states_its_numbers_in_its_manifests_alone() {
     );
 }
 
-/// A crate that is no host and states no `0.0.N`, a requirement that states none, and two crates that state two are each a finding.
+/// A crate that is no host and states no `0.0.N`, a requirement that states none, two crates that state two, and a crate that states no version are each a finding.
 ///
-/// Scenario: the stand-in's numbers are read three times with one file altered: the crate `cli` states `0.3.0`; the root's requirement on `formats` states `0.1.0`; the crate `formats` states `0.0.2`.
+/// Scenario: the stand-in's numbers are read four times with one file altered: the crate `cli` states `0.3.0`; the root's requirement on `formats` states `0.1.0`; the crate `formats` states `0.0.2`; the crate `cli` states no version and does not take the workspace's.
 ///
 /// Expected behavior:
 /// - the first is one `[release]` finding at line 3 of the crate's manifest, which names what it states;
 /// - the second is one at line 10 of the root's manifest;
-/// - the third is one at the crate's manifest, which names both numbers and where the other is stated.
+/// - the third is one at the crate's manifest, which names both numbers and where the other is stated;
+/// - the fourth is one at line 1 of the crate's manifest, which says that it states no version.
 #[test]
 fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
     let fix = "Give the crate the `0.0.N` that the other crates state, or `version.workspace = true` when it is a host.";
@@ -188,6 +189,15 @@ fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
         [
             "[release] crates/formats/Cargo.toml:1: `crates/formats/Cargo.toml` states `0.0.2`, and `Cargo.toml` states `0.0.1`: the crates that are no host state one N. — fix: Give every crate that is no host, and every requirement under `[workspace.dependencies]`, the same `0.0.N`."
         ]
+    );
+    assert_eq!(
+        refused(&[(
+            "crates/faces/cli/Cargo.toml",
+            "[package]\nname = \"importa-cli\"\n".to_owned()
+        )]),
+        [format!(
+            "[release] crates/faces/cli/Cargo.toml:1: `crates/faces/cli/Cargo.toml` states no `version`, and does not take the workspace's. — fix: {fix}"
+        )]
     );
 }
 

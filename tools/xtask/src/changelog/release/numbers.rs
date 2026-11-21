@@ -36,6 +36,9 @@ pub const MODULE: &str = "src/importa/version.py";
 /// version's own text.
 const STATES: &str = "VERSION: Final = \"";
 
+/// What mends a crate that is not numbered as the page gives it.
+const NUMBERED: &str = "Give the crate the `0.0.N` that the other crates state, or `version.workspace = true` when it is a host.";
+
 /// Names which of the two numbers a place states.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Number {
@@ -170,14 +173,14 @@ impl Reader<'_> {
                 &format!(
                     "`{path}` states `{stated}` where a crate that is no host states `0.0.N`."
                 ),
-                "Give the crate the `0.0.N` that the other crates state, or `version.workspace = true` when it is a host.",
+                NUMBERED,
             )),
         }
     }
 
     /// Reads the manifest of a member that is neither the program nor the
     /// tool: a host takes the workspace's version, and any other crate
-    /// states `0.0.N`.
+    /// states `0.0.N` itself. A crate that does neither is refused.
     fn member(&mut self, path: &str) {
         let Some(text) = self.text(path) else {
             return;
@@ -185,15 +188,23 @@ impl Reader<'_> {
         if program::inherits(&text) {
             return;
         }
-        let Ok(document) = DeTable::parse(&text) else {
-            return;
-        };
-        let Some(value) = value_at(document.get_ref(), &["package", "version"]) else {
-            return;
-        };
-        if let DeValue::String(stated) = value.get_ref() {
-            let span = value.span();
-            self.internal(path, &text, stated, (span.start, span.end));
+        let stated = DeTable::parse(&text).ok().and_then(|document| {
+            let value = value_at(document.get_ref(), &["package", "version"])?;
+            if let DeValue::String(stated) = value.get_ref() {
+                Some((stated.to_string(), (value.span().start, value.span().end)))
+            } else {
+                None
+            }
+        });
+        match stated {
+            Some((stated, at)) => self.internal(path, &text, &stated, at),
+            None => self.faults.push(Finding::new(
+                LINT,
+                path,
+                1,
+                &format!("`{path}` states no `version`, and does not take the workspace's."),
+                NUMBERED,
+            )),
         }
     }
 

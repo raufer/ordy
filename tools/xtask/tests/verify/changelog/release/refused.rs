@@ -9,13 +9,14 @@ use crate::fake::{exits, heads, tool_lines};
 
 /// The command refuses, with nothing written, what does not read or does not agree.
 ///
-/// Scenario: six trees are released, each the stand-in with one thing altered: the waiting file's `kind` is `fix`; the waiting file names `output.v9`; the entry's day is `2026-13-01`; the root's manifest states the product at `0.2.0-rc.1`; the tree holds no table of surfaces; the root's manifest states the product at `0.3.0`, which is not the newest entry's.
+/// Scenario: seven trees are released, each the stand-in with one thing altered: the waiting file's `kind` is `fix`; the waiting file names `output.v9`; the entry's day is `2026-13-01`; the root's manifest states the product at `0.2.0-rc.1`; the tree holds no table of surfaces; the root's manifest states the product at `0.3.0`, which is not the newest entry's; the tree holds a second entry, of `0.1.1`, whose one change states `breaks = true`, and the product at `0.1.1`.
 ///
 /// Expected behavior:
 /// - each run exits with findings and writes nothing;
 /// - the first prints the `CHANGE-001` finding of the kind, at line 2 of the file, and the second that of the surface, at its line 4;
 /// - the third prints the `CHANGE-003` finding of the entry, the fourth one `[release]` finding at line 5 of the root's manifest, and the fifth one `[surfaces]` finding at the table;
-/// - the sixth prints one `CHANGE-003` finding at line 5 of the root's manifest.
+/// - the sixth prints one `CHANGE-003` finding at line 5 of the root's manifest;
+/// - the seventh prints one `CHANGE-003` finding at the entry of `0.1.1`.
 #[test]
 fn the_command_refuses_what_does_not_read_or_does_not_agree_and_writes_nothing() {
     let kind = tree().with_file(
@@ -35,6 +36,17 @@ fn the_command_refuses_what_does_not_read_or_does_not_agree_and_writes_nothing()
     bare.files
         .retain(|(path, _)| !path.ends_with("surfaces.toml"));
     let ahead = tree().with_file("/r/Cargo.toml", &ROOT.replace("\"0.1.0\"", "\"0.3.0\""));
+    let breaking = tree()
+        .with_file("/r/Cargo.toml", &ROOT.replace("\"0.1.0\"", "\"0.1.1\""))
+        .with_file(
+            "/r/releases/0.1.1.toml",
+            &format!(
+                "{}\n[[change]]\nname = \"drop\"\nkind = \"removed\"\nbreaks = true\nsurfaces = [\"output.v1\"]\ntext = \"The line loses a field.\"\n",
+                entry()
+                    .replace("\"0.1.0\"", "\"0.1.1\"")
+                    .replace("2026-11-21", "2026-11-22")
+            ),
+        );
 
     for (fake, head) in [
         (&kind, "[CHANGE-001] changes/a-fix.toml:2"),
@@ -43,6 +55,7 @@ fn the_command_refuses_what_does_not_read_or_does_not_agree_and_writes_nothing()
         (&pre, "[release] Cargo.toml:5"),
         (&bare, "[surfaces] tools/xtask/surfaces.toml:1"),
         (&ahead, "[CHANGE-003] Cargo.toml:5"),
+        (&breaking, "[CHANGE-003] releases/0.1.1.toml:1"),
     ] {
         let machine = Watched::over(fake);
 
@@ -52,6 +65,36 @@ fn the_command_refuses_what_does_not_read_or_does_not_agree_and_writes_nothing()
         assert_eq!(heads(&run.out), [head]);
         assert_nothing_was_written(&machine);
     }
+}
+
+/// The command gives every finding of what it reads, in the order of the paths.
+///
+/// Scenario: the stand-in is released with two things altered: the waiting file's `kind` is `fix`, and `CHANGELOG.md` is a symbolic link. The command reads the waiting files before the page.
+///
+/// Expected behavior:
+/// - the run exits with findings and writes nothing;
+/// - it prints both findings, the page's first and the waiting file's second, as their paths order them.
+#[test]
+fn the_command_gives_every_finding_of_what_it_reads_in_the_order_of_the_paths() {
+    let fake = tree()
+        .with_file(
+            "/r/changes/a-fix.toml",
+            &waiting("output.v1").replace("\"fixed\"", "\"fix\""),
+        )
+        .linking("/r/CHANGELOG.md");
+    let machine = Watched::over(&fake);
+
+    let run = ran("release --day 2026-11-28", &machine);
+
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(
+        heads(&run.out),
+        [
+            "[CHANGE-003] CHANGELOG.md:1",
+            "[CHANGE-001] changes/a-fix.toml:2"
+        ]
+    );
+    assert_nothing_was_written(&machine);
 }
 
 /// A release is begun on a tree that is as its commit holds it.

@@ -231,7 +231,7 @@ fn page() -> String {
     format!("{TOP}\n## 0.1.0 - 2026-11-21\n\nNo surface changed.\n")
 }
 
-/// Returns a machine whose tree holds a workspace of two crates, the program, which takes the workspace's version, `0.1.0`, and the crate `cli` at `0.0.1`; a table of one surface with its file; the entry of `0.1.0` and the page that it gives; and one waiting file that names that surface.
+/// Returns a machine whose tree holds a workspace of four crates: the program and the extension module, which take the workspace's version, `0.1.0`; the crate `cli` at `0.0.1`; and the tool, which states `0.0.0`; a table of one surface with its file; the entry of `0.1.0` and the page that it gives; and one waiting file that names that surface.
 fn tree() -> Fake {
     Fake::clean()
         .answering(
@@ -245,8 +245,16 @@ fn tree() -> Fake {
             "[package]\nname = \"importa\"\nversion.workspace = true\n",
         )
         .with_file(
+            "/r/crates/hosts/pymodule/Cargo.toml",
+            "[package]\nname = \"importa-pymodule\"\nversion.workspace = true\n",
+        )
+        .with_file(
             "/r/crates/faces/cli/Cargo.toml",
             "[package]\nname = \"importa-cli\"\nversion = \"0.0.1\"\n",
+        )
+        .with_file(
+            "/r/tools/xtask/Cargo.toml",
+            "[package]\nname = \"xtask\"\nversion = \"0.0.0\"\n",
         )
         .with_file("/r/Cargo.toml", ROOT)
         .with_file("/r/releases/0.1.0.toml", &entry())

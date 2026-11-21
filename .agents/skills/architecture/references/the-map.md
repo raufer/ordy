@@ -40,9 +40,9 @@ A map with a fault is a `[map]` finding, and no crate is judged by it.
 
 ## A supplier's crate
 
-**A supplier's crate enters through one crate, its wrapper,** so that a foreign language is translated in one place.
+**A supplier's crate enters through the crates that its line of `deny.toml` names as its wrappers,** so that a foreign language is translated where the line says, and nowhere else.
 
-A supplier is a third-party crate that carries a foreign language, such as a parser or a git library. Each is one line of `[bans] deny` in [`deny.toml`](../../../../deny.toml), which names its wrapper. A direct dependency on it from any other crate is the finding. No supplier's crate is in the tree: each line is declared ahead of the crate that wraps it.
+A supplier is a third-party crate that carries a foreign language, such as a parser or a git library. Each is one line of `[bans] deny` in [`deny.toml`](../../../../deny.toml), which names its wrappers. A direct dependency on it from any other crate is the finding.
 
 Held by MAP-006, in the stage `deny`, with its cases under [`tools/xtask/tests/verify/cases/deny/`](../../../../tools/xtask/tests/verify/cases/deny/deny-supplier.txt): `a_second_crate_that_depends_on_a_supplier_s_crate_is_map_006_and_its_wrapper_is_not`, in [`tools/xtask/tests/verify/dependencies.rs`](../../../../tools/xtask/tests/verify/dependencies.rs).
 
@@ -67,6 +67,7 @@ Held by:
 
 - `print_stdout`, `print_stderr` and `disallowed_methods`, for the writing (OUT-001): a host's `main` lifts the last with `#[expect]` and its reason;
 - MAP-003 and MAP-007, for what each may depend on;
+- `LAYER-API`, a rule of the semantic tier, as advice, for a face that never decides: [`semantic`](../../semantic/SKILL.md) says how its findings are answered;
 - nothing yet, for the reading of the process and for a host that holds logic.
 
 The rows' own hubs state the rest: [`crates/faces/AGENTS.md`](../../../../crates/faces/AGENTS.md) and [`crates/hosts/AGENTS.md`](../../../../crates/hosts/AGENTS.md). The long form is [`decide-apart-from-apply.md`](../../../patterns/decide-apart-from-apply.md).

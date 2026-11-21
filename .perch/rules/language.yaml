@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The rules of a part's language, one for each part: a rule of whole files,
+# with the part's hub sent as its document. Each is advice: it does not gate.
+- name: LANG-001.tools
+  where: "tools/xtask/src/**/*.rs"
+  each: file
+  context: tools/xtask/AGENTS.md
+  min: 70
+  gate: false
+  ensure: >-
+    No name and no sentence of this file calls a concept of its part by a
+    word that the part's language says the part never says or avoids, and
+    none treats another part's concept as this part's own. The part's
+    language is the "Language" section of the document: read it as you
+    would explain the file's words to someone who joins the part. Judge
+    only what the file itself names and says; a word in its ordinary sense,
+    and a word for something that the part does not own, are no breach.

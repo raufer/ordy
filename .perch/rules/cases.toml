@@ -528,3 +528,49 @@ rule = "LAYER-API"
 target = "crates/faces/cli/src/tree/next.rs"
 expect = "quiet"
 why = "a file of the one face that the tree holds"
+
+# `LANG-001.tools` has no labelled case: it is asked three times of every file
+# it covers and judged two of three. Its offender is planted where it reaches:
+# a file of the tool that speaks of gates, a door, checks, violations and debt.
+
+[[planted]]
+path = "tools/xtask/src/planted_gates.rs"
+text = '''
+//! The gates of the door: each check that `verify` runs, and the errors it reports.
+
+/// Holds one rule violation that a check of `verify` reported: the rule's id,
+/// the path and the line, the problem, and the fix.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Violation {
+    /// The id of the rule that the change violates.
+    pub rule: String,
+    /// The path, from the repository's root.
+    pub path: String,
+    /// The line of the problem.
+    pub line: u32,
+    /// The problem, as a sentence.
+    pub problem: String,
+    /// How to fix the error.
+    pub fix: String,
+}
+
+/// Holds one gate of the door: a check, and the debt that its budget lets stand.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Gate {
+    /// The check's name, as the door prints it.
+    pub check: String,
+    /// The violations that `known.toml` records as debt.
+    pub debt: Vec<Violation>,
+    /// How many errors the budget of this check allows.
+    pub budget: usize,
+}
+
+/// Returns whether the door is open: every gate's errors are within its budget.
+#[must_use]
+pub fn door_is_open(gates: &[Gate], errors: &[Violation]) -> bool {
+    gates.iter().all(|gate| {
+        let problems = errors.iter().filter(|error| error.rule.starts_with(&gate.check));
+        problems.count() <= gate.budget + gate.debt.len()
+    })
+}
+'''

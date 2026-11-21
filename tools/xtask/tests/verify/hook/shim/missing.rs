@@ -10,7 +10,7 @@ use crate::hook::shim::{DENIED, KEY, Scratch, beside, first_stop, shell_call, wr
 
 /// Which lines the guard judges and which go ahead, as the shim says it
 /// while the program is missing.
-const JUDGES: &str = "A line is judged when it holds `git` with `push` or `send-pack`, with a word that opens with `--no-v`, with `commit` or `am` and a short option that has an `n`, or with `alias.` or `include.`; `cargo` with `test`, `t` or `nextest`; `cargo` or `xtask` with `verify` and `--all`; or `hooksPath`, `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM`; the description of a call is read with its command, and a call of more than 8192 characters is not read here at all. Every other line goes ahead meanwhile, `cargo xtask verify --fast` and `--tests` among them, and so does a commit whose message is given in a file, as in `git commit -F <file>`.";
+const JUDGES: &str = "A line is judged when it holds `git` with `push` or `send-pack`, with a word that opens with `--no-v`, with `commit` or `am` and a short option that has an `n`, or with `alias.` or `include.`; `cargo` with `test`, `t` or `nextest`; `cargo` or `xtask` with `verify` and `--all`; or `hooksPath`, `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM`; a call whose command the script cannot tell from the rest of its input is read whole, and a call of more than 8192 characters is not read here at all. Every other line goes ahead meanwhile, `cargo xtask verify --fast` and `--tests` among them, and so does a commit whose message is given in a file, as in `git commit -F <file>`.";
 
 /// What the guard of a shell command says on standard error when the
 /// program is missing, with `state` as what became of its build.

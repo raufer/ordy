@@ -25,7 +25,9 @@
 # `| tail -n 20`, `sh .claude/hooks/hook.sh build` and a commit start no
 # program and pass, with the program there or not. A commit whose message
 # holds `push` is judged: with the program missing it passes with its message
-# in a file, `git commit -F <file>`, and the refusal says so.
+# in a file, `git commit -F <file>`, and the refusal says so. Of a shell call
+# the command alone is tested, as `called` below finds it: its description
+# decides nothing.
 #
 # The text of the input is only matched and handed on: no part of it is run.
 
@@ -46,6 +48,8 @@ most=8192
 blanks=$IFS
 feed='
 '
+# shellcheck disable=SC2089
+quote='"'
 
 # Standard input, whole, read by the shell itself: no program starts.
 payload=
@@ -55,18 +59,83 @@ if [ "$event" != build ]; then
   done
 fi
 
-# Takes the input plain, into `$plain`: each escape of JSON for a blank
+# Finds the command of a shell call, into `$text`: the one string that the
+# input gives as the value of a key `command`, as the input spells it. The
+# input is cut at every quote, so that its strings come in turn, each with
+# what stands between it and the next; a string that ends in a backslash
+# which no backslash escapes goes on after the quote. A string is a key when
+# a colon follows it. Where the input holds no key `command` or more than
+# one, a key written with a backslash, or a `command` whose value is no
+# string, the script cannot tell the command from the rest of the input, and
+# `$text` is the input whole. Nothing is run: the text is only cut and joined
+# again.
+called() {
+  text=$payload
+  IFS=$quote
+  set -f
+  # shellcheck disable=SC2086
+  set -- $payload
+  set +f
+  IFS=$blanks
+  [ $# -gt 0 ] && shift
+  keys=0
+  value=no
+  while [ $# -gt 0 ]; do
+    string=$1
+    shift
+    while [ $# -gt 0 ]; do
+      rest=$string
+      while :; do
+        case $rest in
+        *\\\\) rest=${rest%\\\\} ;;
+        *) break ;;
+        esac
+      done
+      case $rest in
+      *\\)
+        string=$string$quote$1
+        shift
+        ;;
+      *) break ;;
+      esac
+    done
+    between=${1-}
+    [ $# -gt 0 ] && shift
+    if [ "$value" = next ]; then
+      command=$string
+      value=found
+    fi
+    case $between in
+    *:*)
+      case $string in
+      *\\*) return 0 ;;
+      command)
+        keys=$((keys + 1))
+        case $between in
+        *[!:$blanks]*) return 0 ;;
+        esac
+        value=next
+        ;;
+      esac
+      ;;
+    esac
+  done
+  [ "$keys" -eq 1 ] && [ "$value" = found ] && text=$command
+  return 0
+}
+
+# Takes `$text` plain, into `$plain`: each escape of JSON for a blank
 # becomes a blank, a backslash before a line feed joins the two lines, every
 # other backslash is taken off, then every quote, and with a quote the `$`
 # before it, which opens `$'…'` and `$"…"`. Nothing is run: the text is only
 # cut and joined again.
 plain() {
-  plain=$payload
+  plain=$text
   case $plain in
   *\\*)
     IFS=\\
     set -f
-    # shellcheck disable=SC2086
+    # shellcheck disable=SC2086,SC2090
     set -- $plain
     set +f
     IFS=$blanks
@@ -120,7 +189,7 @@ plain() {
   esac
 }
 
-# Whether the input is judged: the same test as `judged` of
+# Whether `$text` is judged: the same test as `judged` of
 # `tools/xtask/src/hook/shell/plain.rs`, every part of it made on the plain
 # text. The text is cut into words at blanks and at `;|&(){}` and at a
 # backtick, `<`, `>`, `,`, `:` and `$`. A program is named by a word alone or
@@ -213,7 +282,10 @@ shell)
   case $payload in
   $some??*) long=yes ;;
   esac
-  [ "$long" = yes ] || judged || exit 0
+  [ "$long" = yes ] || {
+    called
+    judged
+  } || exit 0
   ;;
 edit)
   head=${payload%%'"tool_input"'*}
@@ -341,7 +413,7 @@ fi
 if [ ! -x "$program" ]; then
   behind
   missing="the repository's tool is not built for this checkout."
-  judges="A line is judged when it holds \`git\` with \`push\` or \`send-pack\`, with a word that opens with \`--no-v\`, with \`commit\` or \`am\` and a short option that has an \`n\`, or with \`alias.\` or \`include.\`; \`cargo\` with \`test\`, \`t\` or \`nextest\`; \`cargo\` or \`xtask\` with \`verify\` and \`--all\`; or \`hooksPath\`, \`GIT_CONFIG_GLOBAL\` or \`GIT_CONFIG_SYSTEM\`; the description of a call is read with its command, and a call of more than $most characters is not read here at all. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
+  judges="A line is judged when it holds \`git\` with \`push\` or \`send-pack\`, with a word that opens with \`--no-v\`, with \`commit\` or \`am\` and a short option that has an \`n\`, or with \`alias.\` or \`include.\`; \`cargo\` with \`test\`, \`t\` or \`nextest\`; \`cargo\` or \`xtask\` with \`verify\` and \`--all\`; or \`hooksPath\`, \`GIT_CONFIG_GLOBAL\` or \`GIT_CONFIG_SYSTEM\`; a call whose command the script cannot tell from the rest of its input is read whole, and a call of more than $most characters is not read here at all. Every other line goes ahead meanwhile, \`cargo xtask verify --fast\` and \`--tests\` among them, and so does a commit whose message is given in a file, as in \`git commit -F <file>\`."
   [ "${long:-no}" = yes ] && judges="This call holds more than $most characters, and one that long is handed to the program unread, so it is refused while the program is missing. Give its long part in a file, or make the call in parts."
   case $event in
   start)

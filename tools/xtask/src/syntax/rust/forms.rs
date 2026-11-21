@@ -271,11 +271,19 @@ rule:
         - inside:
             stopBy: end
             pattern: $ITEM
-            inside: { any: [{ kind: block }, { kind: source_file }, { kind: declaration_list }] }
+            inside:
+              any:
+                - kind: source_file
+                - kind: declaration_list
+                - kind: block
         - not:
             inside:
               stopBy: end
-              inside: { any: [{ kind: block }, { kind: source_file }, { kind: declaration_list }] }
+              inside:
+                any:
+                  - kind: source_file
+                  - kind: declaration_list
+                  - kind: block
 "
 );
 

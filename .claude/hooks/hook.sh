@@ -31,15 +31,24 @@
 # command holds an escape that it does not read, is handed to the program
 # untested, which decides.
 #
+# `hook.sh stop` takes two more words, which the harness's table does not
+# give: the stop's time limit and its grace, in seconds. A test gives them,
+# so that it need not wait a hundred naps. They come from the command line
+# alone, and never from the input: nothing that a call or a stop says moves
+# them.
+#
 # The text of the input is only matched and handed on: no part of it is run.
 
 event=${1:-}
 
 # The time limit of a stop, in seconds, and how many seconds after it a
-# program that has not ended is ended for good. The harness's own limit for
-# the hook is above their sum, in `.claude/settings.json`.
-limit=100
-grace=5
+# program that has not ended is ended for good: 100 and 5, unless the command
+# line gives others. The harness's own limit for the hook is above their
+# sum, in `.claude/settings.json`, and is the only one where the watch below
+# cannot tell that the program is still the script's own: where `ps` is
+# missing or gives no answer.
+limit=${2:-100}
+grace=${3:-5}
 
 # The longest input, in characters, that the first test reads. Under some
 # shells the test's cost grows with the square of the input, and the harness
@@ -380,6 +389,12 @@ edit)
   esac
   ;;
 stop)
+  case $limit$grace in
+  *[!0-9]*)
+    echo "hook.sh: \`stop\` takes its limit and its grace as two whole numbers of seconds." >&2
+    exit 2
+    ;;
+  esac
   case $payload in
   *'"stop_hook_active":true'* | *'"stop_hook_active": true'*) exit 0 ;;
   esac
@@ -603,51 +618,42 @@ cd "$top" || exit 0
 
 if [ "$event" = stop ]; then
   # The tool runs behind the shim, and a watch beside it. The stop's end
-  # rests on no signal: the watch naps in steps of one second, and before
-  # each step it looks whether the tool still runs, so that it ends by
-  # itself within one step of the tool's end. After `$limit` steps it sends
-  # the tool a signal that nothing else sends it, and `$grace` steps later,
-  # to a tool that still lives, the one signal that no program holds back;
-  # the lock that the tool holds ends with it. The watch exits with what it
-  # did: 0 nothing, 1 the first signal, 2 the second.
+  # rests on no signal. Before each step of one second the watch looks
+  # whether the process of the tool's number is still the tool, which is
+  # when its parent is this shim: a number may be given to another process
+  # once the tool has ended. Where it is not, or `ps` gives no answer, the
+  # watch ends and sends nothing. After `$limit` steps it sends the tool a
+  # signal that nothing else sends it, and `$grace` steps later, to a tool
+  # that still lives, the one signal that no program holds back; the lock
+  # that the tool holds ends with it. The watch exits with what it did: 0
+  # nothing, 1 the first signal, 2 the second. A watch whose nap fails
+  # cannot count the time, and ends.
   #
-  # Once the tool has ended, the shim tells the watch and waits for it, so
-  # that nothing it started outlives the stop. A watch that is told ends
-  # its nap, by the signal that no program holds back, since for an instant
-  # after its start a nap still answers any other as the watch does: its
-  # wait then ends, and it ends too. One that is told before it has its
-  # nap's number finds so when it looks, and ends the nap that it has just
-  # started. A word that the shell holds back until the nap ends, as one
-  # that arrives in the instant in which the watch begins to wait, costs
-  # that one step and no more. The watch is started while the shim itself
-  # answers no signal, so that one told to end before its first command
-  # ends there. A watch whose nap fails cannot count the time, and ends: the
-  # harness's own limit is then the only one.
+  # The shim waits for the tool and then for the watch, so that nothing it
+  # started outlives the stop, and tells the watch nothing: a stop returns
+  # within one step of its tool's end. A watch that is told needs a signal
+  # that it answers while it waits, and one shell that runs this script may
+  # end at such a signal with its nap left behind.
   printf '%s' "$payload" | "$program" hook stop --host claude &
   tool=$!
   (
-    heard=no
-    nap=
-    trap 'heard=yes; [ -n "$nap" ] && kill -s KILL "$nap" 2>/dev/null' TERM
     did=0
     left=$limit
     while :; do
-      sleep 1 &
-      nap=$!
-      if [ "$heard" = yes ] || ! kill -0 "$tool" 2>/dev/null; then
-        kill -s KILL "$nap" 2>/dev/null
-        exit "$did"
+      # shellcheck disable=SC2046
+      set -- $(ps -o ppid= -p "$tool")
+      [ "${1:-}" = "$$" ] || exit "$did"
+      if [ "$left" -le 0 ]; then
+        if [ "$did" -eq 1 ]; then
+          kill -s KILL "$tool"
+          exit 2
+        fi
+        kill -s ALRM "$tool"
+        did=1
+        left=$grace
       fi
-      wait "$nap" || exit "$did"
+      sleep 1 || exit "$did"
       left=$((left - 1))
-      [ "$left" -gt 0 ] && continue
-      if [ "$did" -eq 1 ]; then
-        kill -s KILL "$tool"
-        exit 2
-      fi
-      kill -s ALRM "$tool"
-      did=1
-      left=$grace
     done
   ) >/dev/null 2>&1 &
   watch=$!
@@ -655,7 +661,6 @@ if [ "$event" = stop ]; then
   wait "$tool"
   status=$?
   trap - HUP INT TERM
-  kill "$watch" 2>/dev/null
   wait "$watch" 2>/dev/null
   did=$?
   [ "$status" -eq 0 ] && exit 0

@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A stop through the shim: what the program answers, what the shim says
 //! when the program did not end by itself, the shim's own limit, and that
-//! nothing of a stop outlives it.
+//! nothing of a stop outlives it. `watch.rs` holds what the stop's watch
+//! looks at before it sends the program anything.
+//!
+//! The watch of a stop naps in steps of one second, and before each it asks
+//! `ps` whose child the program is. Where a test is not about the naps,
+//! `sleep` is a stand-in that takes a twentieth of a second ([`quick`]), so
+//! that a stop does not wait a second for its watch; `ps` is the machine's
+//! own, save where a test says otherwise.
 
 use std::fs;
-use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
 
 use crate::hook::shim::{Scratch, beside, first_stop, second_stop};
@@ -14,6 +20,12 @@ fn told(why: &str) -> String {
     format!(
         "{{\"hookSpecificOutput\":{{\"additionalContext\":\"`verify` did not run to its end at this stop: {why}. Run `cargo xtask verify --fast` before you finish, and mend what it finds.\",\"hookEventName\":\"Stop\"}}}}\n"
     )
+}
+
+/// Puts on the scratch `PATH` a `sleep` that takes a twentieth of a second,
+/// whatever it is asked.
+pub(crate) fn quick(scratch: &Scratch) -> std::io::Result<()> {
+    scratch.program_on_path("sleep", "/bin/sleep 0.05\n")
 }
 
 /// A first stop reaches the program, whose answer is the shim's; a second
@@ -34,6 +46,7 @@ fn a_first_stop_reaches_the_program_and_a_second_does_not() {
     scratch
         .tool(&format!("printf '%s\\n' '{block}'"))
         .expect("the stand-in is written");
+    quick(&scratch).expect("the stand-in is written");
 
     let first = scratch
         .run("stop", &first_stop(), &scratch.with_machine(), &[])
@@ -67,6 +80,7 @@ fn a_program_that_did_not_end_by_itself_is_told_as_it_ended() {
     let ended = |(name, then): (&str, &str)| {
         let scratch = Scratch::new(name).expect("the scratch folder is made");
         scratch.tool(then).expect("the stand-in is written");
+        quick(&scratch).expect("the stand-in is written");
         scratch
             .run("stop", &first_stop(), &scratch.with_machine(), &[])
             .expect("the shim runs")
@@ -90,26 +104,26 @@ fn a_program_that_did_not_end_by_itself_is_told_as_it_ended() {
     assert_eq!(by_itself.out, told("the program ended with status 3"));
 }
 
-/// At its own limit the shim tells the program to end, and ends for good
-/// one that does not.
+/// At its limit the shim tells the program to end, and after its grace it
+/// ends for good one that has not.
 ///
-/// Scenario: a first stop with a `sleep` that records each nap of the
-/// watch, ends at once for the first hundred, so that the limit's seconds
-/// pass in no time, and takes a tenth of a second after them; with a
-/// program that runs for twenty seconds and ends at the signal the watch
-/// sends, and, in a folder of its own, with one that holds that signal
-/// back; the two beside each other.
+/// Scenario: a first stop given a limit of 3 s and a grace of 5 s, with a
+/// `sleep` that records each nap of the watch, ends at once for the first
+/// three, so that the limit passes in no time, and takes a fifth of a
+/// second after them; with a program that runs for twenty seconds and ends
+/// at the signal the watch sends, and, in a folder of its own, with one
+/// that holds that signal back; the two beside each other.
 ///
 /// Expected behavior:
 /// - each run exits 0;
-/// - the program that ends at the signal is told as ended after 100 s, and
-///   the watch napped 100 times before it sent the signal, and 105 times at
+/// - the program that ends at the signal is told as ended after 3 s, and
+///   the watch napped 3 times before it sent the signal, and 8 times at
 ///   most in all;
 /// - the program that holds the signal back is told as not having ended
-///   when it was told to after 100 s, and as ended 5 s later, and the watch
-///   napped 105 times: the limit and the grace, one second each.
+///   when it was told to after 3 s, and as ended 5 s later, and the watch
+///   napped 8 times: the limit and the grace, one step each second.
 #[test]
-fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_does_not() {
+fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_has_not() {
     let limited = |(name, then): (&str, &str)| {
         let scratch = Scratch::new(name).expect("the scratch folder is made");
         let naps = scratch.path("naps");
@@ -118,13 +132,13 @@ fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_does_not() {
             .program_on_path(
                 "sleep",
                 &format!(
-                    "echo nap >> '{naps}'\nn=0\nwhile read -r line; do n=$((n + 1)); done < '{naps}'\n[ \"$n\" -le 100 ] || /bin/sleep 0.1\n",
+                    "echo nap >> '{naps}'\nn=0\nwhile read -r line; do n=$((n + 1)); done < '{naps}'\n[ \"$n\" -le 3 ] || /bin/sleep 0.2\n",
                     naps = naps.display()
                 ),
             )
             .expect("the stand-in is written");
         let ran = scratch
-            .run("stop", &first_stop(), &scratch.with_machine(), &[])
+            .run("stop 3 5", &first_stop(), &scratch.with_machine(), &[])
             .expect("the shim runs");
         let napped = fs::read_to_string(naps).map_or(0, |text| text.lines().count());
         (ran, napped)
@@ -139,100 +153,46 @@ fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_does_not() {
     let (after_the_grace, napped_to_the_end) = gave.next().expect("the second scene ran");
 
     assert_eq!(at_the_limit.code, Some(0));
-    assert_eq!(at_the_limit.out, told("it was ended after 100 s"));
+    assert_eq!(at_the_limit.out, told("it was ended after 3 s"));
     assert!(
-        (100..=105).contains(&napped_to_the_limit),
+        (3..=8).contains(&napped_to_the_limit),
         "{napped_to_the_limit}"
     );
     assert_eq!(after_the_grace.code, Some(0));
     assert_eq!(
         after_the_grace.out,
-        told("it did not end when it was told to after 100 s, and was ended 5 s later")
+        told("it did not end when it was told to after 3 s, and was ended 5 s later")
     );
-    assert_eq!(napped_to_the_end, 105);
+    assert_eq!(napped_to_the_end, 8);
 }
 
-/// A watch that cannot nap ends, and the program runs to its own end.
+/// A limit or a grace that is no whole number of seconds is refused.
 ///
-/// Scenario: a first stop with no `sleep` on `PATH`, and a stand-in for the
-/// tool that records the signal the watch sends at the limit if it gets
-/// it, runs for a second, and then blocks the stop.
-///
-/// Expected behavior:
-/// - the stop exits 0 and prints the stand-in's reply, whole: the program
-///   ran to its end;
-/// - the program was sent no signal: a watch that cannot count the time
-///   does not take a hundred failed naps for a hundred seconds.
-#[test]
-fn a_watch_that_cannot_nap_ends_and_the_program_runs_to_its_own_end() {
-    let scratch = Scratch::new("stop-no-sleep").expect("the scratch folder is made");
-    let block = r#"{"decision":"block","reason":"one finding"}"#;
-    let alarmed = scratch.path("alarmed");
-    scratch
-        .tool(&format!(
-            "trap \"echo alarmed >> '{}'; exit 9\" ALRM\nn=0\nwhile [ \"$n\" -lt 20 ]; do /bin/sleep 0.05; n=$((n + 1)); done\nprintf '%s\\n' '{block}'",
-            alarmed.display()
-        ))
-        .expect("the stand-in is written");
-
-    let ran = scratch
-        .run("stop", &first_stop(), &scratch.stand_ins(), &[])
-        .expect("the shim runs");
-
-    assert_eq!(ran.code, Some(0), "{}", ran.err);
-    assert_eq!(ran.out, format!("{block}\n"));
-    assert!(!alarmed.exists());
-}
-
-/// A watch that is never told ends by itself once the program has ended.
-///
-/// Scenario: a first stop whose shim is ended, once its program runs, by
-/// the signal that no program can answer, so that it tells its watch
-/// nothing; the program then ends. `sleep` is a stand-in that records each
-/// nap and takes a tenth of a second. The run is waited for until every
-/// program that the stop started has ended.
+/// Scenario: a first stop given `soon` as its limit, and one given `1.5` as
+/// its grace, with a stand-in for the tool.
 ///
 /// Expected behavior:
-/// - the shim ended by the signal, with no exit of its own;
-/// - the watch napped fewer than 100 times: it ended by itself, short of
-///   its limit, and so sent the program no signal.
+/// - each run exits 2 and prints nothing on standard output;
+/// - each says on standard error what the two words are;
+/// - the stand-in for the tool was not started.
 #[test]
-fn a_watch_that_is_never_told_ends_by_itself_once_the_program_has_ended() {
-    let scratch = Scratch::new("stop-shim-ended").expect("the scratch folder is made");
-    let (naps, release) = (scratch.path("naps"), scratch.path("release"));
-    scratch
-        .tool(&format!(
-            "echo running\nn=0\nwhile [ ! -e '{}' ] && [ \"$n\" -lt 200 ]; do /bin/sleep 0.05; n=$((n + 1)); done\nexit 0",
-            release.display()
-        ))
-        .expect("the stand-in is written");
-    scratch
-        .program_on_path(
-            "sleep",
-            &format!("echo nap >> '{}'\n/bin/sleep 0.1\n", naps.display()),
-        )
-        .expect("the stand-in is written");
+fn a_limit_that_is_no_whole_number_of_seconds_is_refused() {
+    let scratch = Scratch::new("stop-no-number").expect("the scratch folder is made");
+    scratch.tool("exit 0").expect("the stand-in is written");
 
-    let ran = scratch
-        .run_to_the_last(
-            "stop",
-            &first_stop(),
-            &scratch.with_machine(),
-            &[],
-            |shim| {
-                let mut byte = [0_u8; 1];
-                if let Some(out) = shim.stdout.as_mut() {
-                    while out.read(&mut byte)? == 1 && byte != *b"\n" {}
-                }
-                shim.kill()
-            },
-            || fs::write(&release, ""),
-        )
-        .expect("the shim runs");
+    for words in ["stop soon 5", "stop 100 1.5"] {
+        let ran = scratch
+            .run(words, &first_stop(), &scratch.with_machine(), &[])
+            .expect("the shim runs");
 
-    let napped = fs::read_to_string(naps).map_or(0, |text| text.lines().count());
-    assert_eq!(ran.code, None);
-    assert!(napped < 100, "{napped}");
+        assert_eq!((ran.code, ran.out.as_str()), (Some(2), ""), "{words}");
+        assert_eq!(
+            ran.err,
+            "hook.sh: `stop` takes its limit and its grace as two whole numbers of seconds.\n",
+            "{words}"
+        );
+    }
+    assert_eq!(scratch.started(), Vec::<String>::new());
 }
 
 /// A stop that cannot be judged says so, and blocks nothing.
@@ -260,25 +220,22 @@ fn a_stop_that_cannot_be_judged_says_so() {
 }
 
 /// A stop leaves nothing behind: no nap of its watch is still running once
-/// the shim has ended, and a watch that is told ends its nap.
+/// the shim has ended.
 ///
 /// Scenario: a first stop, twenty times with a program that the system
-/// cannot start, so that it has ended before the watch naps, or as it
-/// starts to; and twenty times, in a folder of its own, with a program that
-/// ends once the watch's nap has recorded its start; the forty beside each
-/// other. `sleep` is a stand-in that records its start, takes about a
-/// second, as the nap does, and then records that it ran its step, or, if
-/// a file of its run has appeared by then, that it outlived its stop. Each
-/// run is waited for until the shim and every program that it started have
-/// ended; once the shim itself has ended, the run's file is made.
+/// cannot start, so that it has ended before the watch looks, or as it
+/// does; and twenty times, in a folder of its own, with a program that ends
+/// once a nap of the watch has recorded its start; the forty beside each
+/// other. `sleep` is a stand-in that records its start, takes about three
+/// tenths of a second, and then records that it ran its step, or, if a file
+/// of its run has appeared by then, that it outlived its stop. Each run is
+/// waited for until the shim and every program that it started have ended;
+/// once the shim itself has ended, the run's file is made.
 ///
 /// Expected behavior:
 /// - each run exits 0;
 /// - no nap outlived its stop: none was still running once its shim had
-///   ended, whether the watch ended it or let its step run out;
-/// - of the twenty stops whose program ends during a nap, at least one
-///   shows one nap, which started and did not run its step: the watch,
-///   once told, ended it.
+///   ended.
 #[test]
 fn a_stop_whose_program_has_ended_leaves_nothing_behind() {
     let at_once = Scratch::new("stop-ends-at-once").expect("the scratch folder is made");
@@ -300,7 +257,7 @@ fn a_stop_whose_program_has_ended_leaves_nothing_behind() {
             .program_on_path(
                 "sleep",
                 &format!(
-                    "echo started >> '{naps}'\"$HOOK_TEST_RECORD\"\nn=0\nwhile [ ! -e '{release}'\"$HOOK_TEST_RECORD\" ] && [ \"$n\" -lt 20 ]; do /bin/sleep 0.05; n=$((n + 1)); done\nif [ -e '{release}'\"$HOOK_TEST_RECORD\" ]; then echo outlived; else echo 'ran its step'; fi >> '{naps}'\"$HOOK_TEST_RECORD\"\n",
+                    "echo started >> '{naps}'\"$HOOK_TEST_RECORD\"\nn=0\nwhile [ ! -e '{release}'\"$HOOK_TEST_RECORD\" ] && [ \"$n\" -lt 6 ]; do /bin/sleep 0.05; n=$((n + 1)); done\nif [ -e '{release}'\"$HOOK_TEST_RECORD\" ]; then echo outlived; else echo 'ran its step'; fi >> '{naps}'\"$HOOK_TEST_RECORD\"\n",
                     naps = scratch.path("naps").display(),
                     release = scratch.path("release").display(),
                 ),
@@ -326,19 +283,11 @@ fn a_stop_whose_program_has_ended_leaves_nothing_behind() {
         let nap = fs::read_to_string(scratch.path(&format!("naps{run}"))).unwrap_or_default();
         Ok((ran.code, nap))
     };
-    let gave: Vec<(Option<i32>, String)> = beside(runs.iter().collect(), &stopped)
-        .into_iter()
-        .map(|gave| gave.expect("the shim runs"))
-        .collect();
+    let gave = beside(runs.iter().collect(), &stopped);
 
-    for ((_, run), (code, nap)) in runs.iter().zip(&gave) {
-        assert_eq!(*code, Some(0), "{run}");
+    for ((_, run), gave) in runs.iter().zip(gave) {
+        let (code, nap) = gave.expect("the shim runs");
+        assert_eq!(code, Some(0), "{run}");
         assert!(!nap.contains("outlived"), "{run}: {nap}");
     }
-    let during_a_nap = gave.get(20..).unwrap_or_default();
-    let ended_by_the_watch = during_a_nap
-        .iter()
-        .filter(|(_, nap)| nap == "started\n")
-        .count();
-    assert!(ended_by_the_watch >= 1, "{during_a_nap:?}");
 }

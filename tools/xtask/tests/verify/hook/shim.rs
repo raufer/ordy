@@ -29,6 +29,7 @@ mod locks;
 mod missing;
 mod passes;
 mod stops;
+mod watch;
 
 /// The shim, as the repository holds it.
 pub(crate) const SHIM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.claude/hooks/hook.sh");
@@ -207,7 +208,8 @@ impl Scratch {
 
     /// Runs the shim for `event` in the checkout, with `input` on standard
     /// input, `path` as its `PATH`, the scratch cache, and `vars` after
-    /// them; a variable given an empty value is left unset.
+    /// them; a variable given an empty value is left unset. `event` may
+    /// hold more words after the event's own, each cut at a blank.
     ///
     /// # Errors
     ///
@@ -236,7 +238,7 @@ impl Scratch {
         vars: &[(&str, &str)],
     ) -> io::Result<Ran> {
         let mut command = self.shell(cwd, path, vars);
-        command.arg(SHIM).arg(event);
+        command.arg(SHIM).args(event.split(' '));
         let mut child = command.spawn()?;
         if let Some(mut stdin) = child.stdin.take() {
             stdin.write_all(input.as_bytes())?;
@@ -294,7 +296,8 @@ impl Scratch {
         ended: impl FnOnce() -> io::Result<()>,
     ) -> io::Result<Ran> {
         let mut command = self.shell(&self.path("checkout"), path, vars);
-        command.args(["-c", "exec /bin/sh \"$0\" \"$1\" 3>&2", SHIM, event]);
+        command.args(["-c", "exec /bin/sh \"$0\" \"$@\" 3>&2", SHIM]);
+        command.args(event.split(' '));
         let mut child = command.spawn()?;
         if let Some(mut stdin) = child.stdin.take() {
             stdin.write_all(input.as_bytes())?;

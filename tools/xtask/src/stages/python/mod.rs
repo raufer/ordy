@@ -13,9 +13,11 @@
 //! there would judge by other rules.
 //!
 //! A stage runs when the change touches a file under the member's folder,
-//! and when the changed set is unknown. In a repository that holds no
-//! `python/`, a stage that runs starts no tool, finds nothing and says so in
-//! its note ([`without_member`]).
+//! and when the changed set is unknown. The tests run against the wheel of
+//! the package, which holds the extension module ([`wheel`]), so their stage
+//! also runs when the change touches what that module is built from. In a
+//! repository that holds no `python/`, a stage that runs starts no tool,
+//! finds nothing and says so in its note ([`without_member`]).
 
 pub mod boundaries;
 pub mod format;
@@ -24,6 +26,7 @@ pub mod lint;
 pub mod pytest;
 pub mod selection;
 pub mod types;
+pub mod wheel;
 
 use std::sync::OnceLock;
 

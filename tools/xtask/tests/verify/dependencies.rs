@@ -359,7 +359,7 @@ fn doctor_names_cargo_deny_when_its_pin_moves() {
         run.out,
         [
             "[PIN-001] tools/xtask/Cargo.toml:8: `cargo deny --version` reports 0.21.0, and the pin is 0.20.2. — fix: Install it with `cargo install --locked cargo-deny --version 0.20.2`. Or set the pin to 0.21.0 in the change that moves the tool to it.",
-            "[PIN-001] tools/xtask/Cargo.toml:25: The row of `cargo-deny` is of version 0.21.0, and the pin is 0.20.2. — fix: Set the row's `version`, `address` and `sha256` to those of the release that the pin names, with the checksum that the release's own digest gives.",
+            "[PIN-001] tools/xtask/Cargo.toml:26: The row of `cargo-deny` is of version 0.21.0, and the pin is 0.20.2. — fix: Set the row's `version`, `address` and `sha256` to those of the release that the pin names, with the checksum that the release's own digest gives.",
         ]
     );
 }

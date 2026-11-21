@@ -10,6 +10,7 @@ use crate::junit::Failed;
 use crate::stages::python::held::{is_test, reported, unrun};
 use crate::stages::python::pytest::{Counts, counts, finding, left_out};
 use crate::stages::python::selection::{Chosen, chosen, mirror};
+use crate::stages::python::wheel::site;
 use crate::stages::python::{from_root, judged};
 use crate::system::{Invocation, Output};
 
@@ -64,14 +65,18 @@ fn a_test_file_asked_for_with_no_case_in_the_report_is_a_finding() {
         Ok(owned(&["tests/test_c.py", "tests/test_version.py"]))
     );
     assert_eq!(
-        unrun(&asked, xml).map(|found| lines(&found)),
+        unrun(&asked, xml, &site(&context())).map(|found| lines(&found)),
         Ok(vec![
-            "[pytest] python/tests/a/test_b.py:1: The member holds the test file `tests/a/test_b.py`, and the run ran no test of it. — fix: Run `uv run pytest tests/a/test_b.py` in `python` to read what keeps it out, and let its tests run; a test file belongs under `tests/`.".to_owned()
+            "[pytest] python/tests/a/test_b.py:1: The member holds the test file `tests/a/test_b.py`, and the run ran no test of it. — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest tests/a/test_b.py` in `python` to read what keeps it out, and let its tests run; a test file belongs under `tests/`.".to_owned()
         ])
     );
     assert!(
-        unrun(&asked, "<testsuites><testcase></testsuites>")
-            .is_err_and(|why| why.starts_with("the report is not well formed at byte "))
+        unrun(
+            &asked,
+            "<testsuites><testcase></testsuites>",
+            &site(&context())
+        )
+        .is_err_and(|why| why.starts_with("the report is not well formed at byte "))
     );
 }
 
@@ -266,11 +271,11 @@ fn a_run_that_left_a_test_out_is_a_finding_at_the_project() {
     };
 
     assert_eq!(
-        left_out(counted(457, 1, 2, 2))
+        left_out(counted(457, 1, 2, 2), &site(&context()))
             .map(|found| found.to_string())
             .as_deref(),
         Some(
-            "[pytest] python/pyproject.toml:1: The member's suite ran 452 of the 457 test(s) it collected: 1 skipped, 2 deselected and 2 expected to fail. — fix: Run `uv run pytest -q -rsxX` in `python` to read which tests it leaves out, and let each run; a test that must go is removed."
+            "[pytest] python/pyproject.toml:1: The member's suite ran 452 of the 457 test(s) it collected: 1 skipped, 2 deselected and 2 expected to fail. — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest -q -rsxX` in `python` to read which tests it leaves out, and let each run; a test that must go is removed."
         )
     );
     for one in [
@@ -279,13 +284,13 @@ fn a_run_that_left_a_test_out_is_a_finding_at_the_project() {
         counted(9, 0, 0, 1),
     ] {
         assert!(
-            left_out(one).is_some_and(|found| found
+            left_out(one, &site(&context())).is_some_and(|found| found
                 .message
                 .starts_with("The member's suite ran 8 of the 9 test(s) it collected: ")),
             "{one:?}"
         );
     }
-    assert_eq!(left_out(counted(9, 0, 0, 0)), None);
+    assert_eq!(left_out(counted(9, 0, 0, 0), &site(&context())), None);
 }
 
 /// A failed test is a finding at the line of its file where it failed.
@@ -332,20 +337,24 @@ fn a_failed_test_is_a_finding_at_the_line_of_its_file_where_it_failed() {
     );
 
     assert_eq!(
-        finding(&failed, &held).to_string(),
-        "[pytest] python/tests/test_version.py:66: The test `test_planted_fails` failed: assert (1, 2, 3) == (1, 2, 4). — fix: Run `uv run pytest 'tests/test_version.py::test_planted_fails'` in `python` to read its output, and correct the test or the code."
+        finding(&failed, &held, &site(&context())).to_string(),
+        "[pytest] python/tests/test_version.py:66: The test `test_planted_fails` failed: assert (1, 2, 3) == (1, 2, 4). — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest 'tests/test_version.py::test_planted_fails'` in `python` to read its output, and correct the test or the code."
     );
     assert_eq!(
-        finding(&in_class, &held).to_string(),
-        "[pytest] python/tests/a/test_version.py:1: The test `test_inner` failed. — fix: Run `uv run pytest 'tests/a/test_version.py::test_inner'` in `python` to read its output, and correct the test or the code."
+        finding(&in_class, &held, &site(&context())).to_string(),
+        "[pytest] python/tests/a/test_version.py:1: The test `test_inner` failed. — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest 'tests/a/test_version.py::test_inner'` in `python` to read its output, and correct the test or the code."
     );
-    let found = finding(&unheld, &held);
+    let found = finding(&unheld, &held, &site(&context()));
     assert_eq!(
         (found.path.as_str(), found.line),
         ("python/pyproject.toml", 1)
     );
     let nested = owned(&["tests/test_a.py", "tests/test_a/test_b.py"]);
-    let inner = finding(&case("tests.test_a.test_b", "test_inner", "", ""), &nested);
+    let inner = finding(
+        &case("tests.test_a.test_b", "test_inner", "", ""),
+        &nested,
+        &site(&context()),
+    );
     assert_eq!(inner.path, "python/tests/test_a/test_b.py");
     let uncollected = case(
         "",
@@ -354,12 +363,12 @@ fn a_failed_test_is_a_finding_at_the_line_of_its_file_where_it_failed() {
         "E   SyntaxError",
     );
     assert_eq!(
-        finding(&uncollected, &held).to_string(),
-        "[pytest] python/tests/test_version.py:1: The tests of `tests.test_version` could not be collected: collection failure. — fix: Run `uv run pytest 'tests/test_version.py'` in `python` to read its output, and correct the test or the code."
+        finding(&uncollected, &held, &site(&context())).to_string(),
+        "[pytest] python/tests/test_version.py:1: The tests of `tests.test_version` could not be collected: collection failure. — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest 'tests/test_version.py'` in `python` to read its output, and correct the test or the code."
     );
     assert_eq!(
-        finding(&late, &held).to_string(),
-        "[pytest] python/tests/test_version.py:79: The test `test_planted_sleeps` failed: Failed: Timeout (>4.0s) from pytest-timeout. — fix: Run `uv run pytest 'tests/test_version.py::test_planted_sleeps'` in `python` to read its output, and correct the test or the code."
+        finding(&late, &held, &site(&context())).to_string(),
+        "[pytest] python/tests/test_version.py:79: The test `test_planted_sleeps` failed: Failed: Timeout (>4.0s) from pytest-timeout. — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest 'tests/test_version.py::test_planted_sleeps'` in `python` to read its output, and correct the test or the code."
     );
 }
 

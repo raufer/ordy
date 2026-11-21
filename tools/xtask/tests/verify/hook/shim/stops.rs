@@ -18,7 +18,7 @@ use std::os::unix::fs::PermissionsExt;
 use crate::hook::shim::{Scratch, beside, first_stop, second_stop};
 
 /// What the shim tells a stop whose `verify` did not run to its end.
-fn told(why: &str) -> String {
+pub(crate) fn told(why: &str) -> String {
     format!(
         "{{\"hookSpecificOutput\":{{\"additionalContext\":\"`verify` did not run to its end at this stop: {why}. Run `cargo xtask verify --fast` before you finish, and mend what it finds.\",\"hookEventName\":\"Stop\"}}}}\n"
     )
@@ -35,15 +35,20 @@ pub(crate) fn quick(scratch: &Scratch) -> std::io::Result<()> {
 /// Puts on the scratch `PATH` a `date` that answers each call, whatever it
 /// is asked, with a number of seconds that is `step` more than at the call
 /// before, kept in a file of the run that `HOOK_TEST_RECORD` names; a `step`
-/// that is no number is what it answers every time.
+/// that is no number is what it answers every time. It records each call
+/// in the file `clock-asked`.
 pub(crate) fn clock(scratch: &Scratch, step: &str) -> std::io::Result<()> {
+    let asked = format!(
+        "echo asked >> '{}'\n",
+        scratch.path("clock-asked").display()
+    );
     let body = if step.parse::<u32>().is_ok() {
         format!(
-            "file='{}'\"${{HOOK_TEST_RECORD:-}}\"\n{{ read -r now < \"$file\"; }} 2>/dev/null || now=1000\necho $((now + {step})) > \"$file\"\necho \"$now\"\n",
+            "{asked}file='{}'\"${{HOOK_TEST_RECORD:-}}\"\n{{ read -r now < \"$file\"; }} 2>/dev/null || now=1000\necho $((now + {step})) > \"$file\"\necho \"$now\"\n",
             scratch.path("clock").display()
         )
     } else {
-        format!("echo '{step}'\n")
+        format!("{asked}echo '{step}'\n")
     };
     scratch.program_on_path("date", &body)
 }
@@ -129,11 +134,12 @@ fn a_program_that_did_not_end_by_itself_is_told_as_it_ended() {
 ///
 /// Scenario: a first stop given a limit of 3 s and a grace of 5 s, with a
 /// `date` that goes on by one second at each call, and a `sleep` that
-/// records each nap of the watch, ends at once for the first three, and
-/// takes a fifth of a second after them; with a program that runs for
-/// twenty seconds and ends at the signal the watch sends, and, in a folder
-/// of its own, with one that holds that signal back; the two beside each
-/// other.
+/// records each nap of the watch, waits until the program says that it is
+/// ready, ends at once for the first three, and takes a fifth of a second
+/// after them; with a program that says that it is ready, runs for twenty
+/// seconds and ends at the signal the watch sends, and, in a folder of its
+/// own, with one that holds that signal back before it says so; the two
+/// beside each other.
 ///
 /// Expected behavior:
 /// - each run exits 0;
@@ -146,17 +152,23 @@ fn a_program_that_did_not_end_by_itself_is_told_as_it_ended() {
 ///   second after the one before.
 #[test]
 fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_has_not() {
-    let limited = |(name, then): (&str, &str)| {
+    let limited = |(name, first): (&str, &str)| {
         let scratch = Scratch::new(name).expect("the scratch folder is made");
-        let naps = scratch.path("naps");
-        scratch.tool(then).expect("the stand-in is written");
+        let (naps, ready) = (scratch.path("naps"), scratch.path("ready"));
+        scratch
+            .tool(&format!(
+                "{first}: > '{}'\nexec /bin/sleep 20",
+                ready.display()
+            ))
+            .expect("the stand-in is written");
         clock(&scratch, "1").expect("the stand-in is written");
         scratch
             .program_on_path(
                 "sleep",
                 &format!(
-                    "echo nap >> '{naps}'\nn=0\nwhile read -r line; do n=$((n + 1)); done < '{naps}'\n[ \"$n\" -le 3 ] || /bin/sleep 0.2\n",
-                    naps = naps.display()
+                    "echo nap >> '{naps}'\nw=0\nwhile [ ! -e '{ready}' ] && [ \"$w\" -lt 100 ]; do /bin/sleep 0.05; w=$((w + 1)); done\nn=0\nwhile read -r line; do n=$((n + 1)); done < '{naps}'\n[ \"$n\" -le 3 ] || /bin/sleep 0.2\n",
+                    naps = naps.display(),
+                    ready = ready.display()
                 ),
             )
             .expect("the stand-in is written");
@@ -167,8 +179,8 @@ fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_has_not() {
         (ran, napped)
     };
     let scenes = vec![
-        ("ended-at-the-limit", "exec /bin/sleep 20"),
-        ("ended-after-the-grace", "trap '' ALRM\nexec /bin/sleep 20"),
+        ("ended-at-the-limit", ""),
+        ("ended-after-the-grace", "trap '' ALRM\n"),
     ];
 
     let mut gave = beside(scenes, &limited).into_iter();
@@ -199,8 +211,9 @@ fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_has_not() {
 /// Expected behavior:
 /// - the run exits 0, and the program is told as ended after 100 s;
 /// - the watch napped once before it sent the signal, at its second look,
-///   two minutes after its start by the clock, and 4 times at most in all:
-///   not the hundred naps of a limit that is counted in steps.
+///   two minutes after its start by the clock, and once more at least
+///   before it saw the program gone: twice or more, and fewer than the
+///   hundred naps of a limit that is counted in steps.
 #[test]
 fn the_limit_is_by_the_clock_and_not_by_a_count_of_naps() {
     let scratch = Scratch::new("stop-by-the-clock").expect("the scratch folder is made");
@@ -223,7 +236,7 @@ fn the_limit_is_by_the_clock_and_not_by_a_count_of_naps() {
     let napped = fs::read_to_string(naps).map_or(0, |text| text.lines().count());
     assert_eq!(ran.code, Some(0));
     assert_eq!(ran.out, told("it was ended after 100 s"));
-    assert!((2..=4).contains(&napped), "{napped}");
+    assert!((2..100).contains(&napped), "{napped}");
 }
 
 /// With the machine's own clock and its own nap, a program that outlives a

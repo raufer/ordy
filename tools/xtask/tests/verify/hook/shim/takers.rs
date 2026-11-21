@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! One taker alone wins a lock that may change hands: several builds that
-//! start at once on the lock that a build left when it was ended.
+//! start at once on the lock that a build left when it was ended; and what
+//! a taker does that finds the program built by then, an owner come while
+//! it claimed the lock, or no way to put its number in the lock.
 
 use std::fs;
 use std::io;
 use std::path::Path;
 
 use crate::hook::shim::builds::{leaves, product};
+use crate::hook::shim::locks::aged;
 use crate::hook::shim::{DENIED, KEY, Scratch, beside, shell_call};
 
 /// How many rounds the test runs, beside each other.
@@ -203,4 +206,110 @@ fn a_call_that_finds_the_program_built_by_the_time_it_has_the_lock_builds_nothin
     assert_eq!(push.out, format!("{DENIED}\n"));
     assert!(!record.exists());
     assert!(let_go);
+}
+
+/// The names of what `lock` holds, sorted.
+fn holds(lock: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(lock).map_or_default(|entries| {
+        entries
+            .filter_map(|entry| entry.ok().map(|entry| entry.file_name()))
+            .map(|name| name.to_string_lossy().into_owned())
+            .collect()
+    });
+    names.sort();
+    names
+}
+
+/// A taker that finds an owner come while it claimed a lock leaves the lock
+/// to that owner.
+///
+/// Scenario: a lock made on the first day of the year 2000 that holds
+/// nothing; a `mkdir` that, when it is asked to make the claim in the lock,
+/// first makes there a folder named by the number of this test's own
+/// process, as a build that took the lock in that instant would, and then
+/// makes the claim; then a build by hand, with a `cargo` that records its
+/// start. The scratch folder's `sleep` ends a shim that waits.
+///
+/// Expected behavior:
+/// - the build says that a build of these sources is running, and is ended
+///   by the `sleep` that it waits with;
+/// - `cargo` was not started;
+/// - the lock holds the folder of the owner that came, and no claim.
+#[test]
+fn a_taker_that_finds_an_owner_come_while_it_claimed_leaves_the_lock_to_it() {
+    let scratch = Scratch::new("takers-claim").expect("the scratch folder is made");
+    let record = scratch.path("cargo-ran");
+    let own = std::process::id().to_string();
+    scratch
+        .program_on_path(
+            "cargo",
+            &format!("echo started >> '{}'\n", record.display()),
+        )
+        .expect("the stand-in is written");
+    scratch
+        .program_on_path(
+            "mkdir",
+            &format!(
+                "case \"$*\" in\n*{KEY}.lock/claim) /bin/mkdir '{lock}/{own}' ;;\nesac\nexec /bin/mkdir \"$@\"\n",
+                lock = scratch.lock().display(),
+            ),
+        )
+        .expect("the stand-in is written");
+    aged(&scratch.lock()).expect("the lock is made");
+
+    let by_hand = scratch
+        .run("build", "", &scratch.with_machine(), &[])
+        .expect("the shim runs");
+
+    let held = holds(&scratch.lock());
+    fs::remove_dir_all(scratch.lock()).expect("the lock is removed");
+
+    assert_eq!(by_hand.code, None, "{}", by_hand.out);
+    assert!(
+        by_hand
+            .out
+            .starts_with("A build of these sources is running "),
+        "{}",
+        by_hand.out
+    );
+    assert!(!record.exists());
+    assert_eq!(held, [own]);
+}
+
+/// A lock in which a taker cannot put its number is not left.
+///
+/// Scenario: no lock; a `mkdir` that fails when it is asked to make a
+/// folder in the lock, and makes every other; then a build by hand, with a
+/// `cargo` that records its start. The scratch folder's `sleep` ends a shim
+/// that waits.
+///
+/// Expected behavior:
+/// - the build did not take the lock: it is ended by the `sleep` that it
+///   waits with;
+/// - `cargo` was not started;
+/// - no lock is left for the next build to wait on.
+#[test]
+fn a_lock_in_which_a_taker_cannot_put_its_number_is_not_left() {
+    let scratch = Scratch::new("takers-no-number").expect("the scratch folder is made");
+    let record = scratch.path("cargo-ran");
+    scratch
+        .program_on_path(
+            "cargo",
+            &format!("echo started >> '{}'\n", record.display()),
+        )
+        .expect("the stand-in is written");
+    scratch
+        .program_on_path(
+            "mkdir",
+            &format!("case \"$*\" in\n*{KEY}.lock/*) exit 1 ;;\nesac\nexec /bin/mkdir \"$@\"\n"),
+        )
+        .expect("the stand-in is written");
+
+    let by_hand = scratch
+        .run("build", "", &scratch.with_machine(), &[])
+        .expect("the shim runs");
+
+    assert_eq!(by_hand.code, None, "{}", by_hand.out);
+    assert!(!record.exists());
+    assert!(!scratch.lock().exists());
 }

@@ -10,7 +10,7 @@ use std::fs;
 use std::io::Read;
 use std::path::Path;
 
-use crate::hook::shim::stops::{clock, quick};
+use crate::hook::shim::stops::{clock, quick, told};
 use crate::hook::shim::{Scratch, beside, first_stop};
 
 /// What a stand-in for the tool does that records the signal the watch
@@ -20,6 +20,19 @@ fn alarmed_or(alarmed: &Path, reply: &str) -> String {
     format!(
         "trap \"echo alarmed >> '{}'; exit 9\" ALRM\nn=0\nwhile [ \"$n\" -lt 6 ]; do /bin/sleep 0.05; n=$((n + 1)); done\nprintf '%s\\n' '{reply}'",
         alarmed.display()
+    )
+}
+
+/// What a stand-in for the tool does that records the signal the watch
+/// sends at the limit, if it gets it, in the file `alarmed`, runs until the
+/// watch has read the clock twice, as `asked` shows, which is its first
+/// look, and for a fifth of a second more, and then prints `reply`. It
+/// waits five seconds at most.
+fn after_the_first_look(asked: &Path, alarmed: &Path, reply: &str) -> String {
+    format!(
+        "trap \"echo alarmed >> '{alarmed}'; exit 9\" ALRM\nw=0\nwhile [ \"$w\" -lt 100 ]; do\n  n=0\n  [ -e '{asked}' ] && while read -r line; do n=$((n + 1)); done < '{asked}'\n  [ \"$n\" -lt 2 ] || break\n  /bin/sleep 0.05\n  w=$((w + 1))\ndone\n/bin/sleep 0.2\nprintf '%s\\n' '{reply}'",
+        alarmed = alarmed.display(),
+        asked = asked.display()
     )
 }
 
@@ -227,35 +240,41 @@ fn a_watch_whose_shim_was_ended_sends_the_program_nothing() {
 
 /// A clock that gives no number ends the watch, which sends nothing.
 ///
-/// Scenario: a first stop given a limit of 0 s and a grace of 5 s, with a
-/// `sleep` that ends at once, and a stand-in for the tool that records the
-/// limit's signal if it gets it, runs for three tenths of a second, and
-/// then blocks the stop; in three folders of their own, beside each other:
-/// with a `date` that answers nothing, with one that answers the word
-/// `soon`, and, as the control, with one that goes on by one second at each
-/// call.
+/// Scenario: a first stop given a limit of 0 s and a grace of 1,000 s,
+/// with a `sleep` that records each nap and ends at once; in three folders
+/// of their own, beside each other: with a `date` that answers nothing and
+/// with one that answers the word `soon`, each with a stand-in for the tool
+/// that records the limit's signal if it gets it, runs until the watch has
+/// read the clock twice and a fifth of a second more, and then blocks the
+/// stop; and, as the control, with a `date` that goes on by one second at
+/// each call and a program that runs for twenty seconds and ends at the
+/// signal the watch sends.
 ///
 /// Expected behavior:
 /// - with no answer and with a word, the stop exits 0 and prints the
-///   stand-in's reply, whole, and the program was sent no signal;
-/// - with the clock that tells the time, the program was sent the limit's
-///   signal at the watch's first look: the limit of 0 s was in force.
+///   stand-in's reply, whole; the program was sent no signal, and the watch
+///   took no nap: it ended at its first look;
+/// - with the clock that tells the time, the program is told as ended after
+///   0 s: the limit of 0 s was in force.
 #[test]
 fn a_clock_that_gives_no_number_ends_the_watch() {
     let read = |(name, answer): (&str, &str)| {
         let scratch = Scratch::new(name).expect("the scratch folder is made");
-        let alarmed = scratch.path("alarmed");
+        let (alarmed, naps) = (scratch.path("alarmed"), scratch.path("naps"));
+        let tool = if answer == "1" {
+            "exec /bin/sleep 20".to_owned()
+        } else {
+            after_the_first_look(&scratch.path("clock-asked"), &alarmed, BLOCK)
+        };
+        scratch.tool(&tool).expect("the stand-in is written");
         scratch
-            .tool(&alarmed_or(&alarmed, BLOCK))
-            .expect("the stand-in is written");
-        scratch
-            .program_on_path("sleep", "exit 0\n")
+            .program_on_path("sleep", &format!("echo nap >> '{}'\n", naps.display()))
             .expect("the stand-in is written");
         clock(&scratch, answer).expect("the stand-in is written");
         let ran = scratch
-            .run("stop 0 5", &first_stop(), &scratch.with_machine(), &[])
+            .run("stop 0 1000", &first_stop(), &scratch.with_machine(), &[])
             .expect("the shim runs");
-        (ran, alarmed.exists())
+        (ran, alarmed.exists(), naps.exists())
     };
     let scenes = vec![
         ("clock-silent", ""),
@@ -265,10 +284,14 @@ fn a_clock_that_gives_no_number_ends_the_watch() {
 
     let gave = beside(scenes, &read);
 
-    for (ran, alarmed) in gave.iter().take(2) {
+    for (ran, alarmed, napped) in gave.iter().take(2) {
         assert_eq!(ran.code, Some(0), "{}", ran.err);
         assert_eq!(ran.out, format!("{BLOCK}\n"));
         assert!(!alarmed);
+        assert!(!napped);
     }
-    assert_eq!(gave.get(2).map(|(_, alarmed)| *alarmed), Some(true));
+    assert_eq!(
+        gave.get(2).map(|(ran, _, _)| (ran.code, ran.out.clone())),
+        Some((Some(0), told("it was ended after 0 s")))
+    );
 }

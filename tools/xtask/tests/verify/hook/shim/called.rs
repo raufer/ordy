@@ -152,7 +152,7 @@ fn a_command_that_the_tool_judges_reaches_the_program_wherever_its_key_stands() 
 /// A call in which the shim finds no one command starts the program, which
 /// decides, whatever the call holds.
 ///
-/// Scenario: 32 calls with no word in them that the tool judges, each a
+/// Scenario: 33 calls with no word in them that the tool judges, each a
 /// shape in which a reader of JSON finds no one string as the command of
 /// `tool_input`, or finds none at all: two keys `command`; a key written
 /// with an escape beside the plain one; the key at the top and none in
@@ -163,14 +163,15 @@ fn a_command_that_the_tool_judges_reaches_the_program_wherever_its_key_stands() 
 /// after the input's end; a byte order mark before it; between two
 /// strings, a doubled colon, a doubled comma, a comma before the closing
 /// brace, a letter of no word of JSON, and a blank alone; a `tool_input`
-/// one level down and none at the top; a `command` one level down beside
+/// one level down and none at the top, with its `command` inside it and
+/// with a `command` beside it; a `command` one level down beside
 /// `tool_input`; a second `tool_input` that holds no command; 70 brackets
 /// between two strings; and, after the input's end, a brace closed and one
 /// opened, an object, and a string; an escape that JSON does not have;
 /// and a key that is `command` but for an escaped backslash inside it.
 ///
 /// Expected behavior:
-/// - the tool's own test judges none of the 32 inputs, read whole;
+/// - the tool's own test judges none of the 33 inputs, read whole;
 /// - each run exits 0, and the stand-in for the tool was started.
 #[test]
 fn a_call_in_which_the_shim_finds_no_one_command_starts_the_program() {
@@ -207,6 +208,8 @@ fn a_call_in_which_the_shim_finds_no_one_command_starts_the_program() {
         call_with(r#""command":"ls","description":x"List the files""#),
         call_with(r#""command":"ls" "description":"List the files""#),
         r#"{"hook_event_name":"PreToolUse","options":{"tool_input":{"command":"ls"}}}"#.to_owned(),
+        r#"{"hook_event_name":"PreToolUse","options":{"tool_input":{"x":"y"},"command":"ls"}}"#
+            .to_owned(),
         r#"{"options":{"command":"ls"},"tool_input":{"description":"List the files"}}"#.to_owned(),
         r#"{"tool_input":{"command":"ls"},"tool_input":{"description":"List the files"}}"#
             .to_owned(),
@@ -225,7 +228,7 @@ fn a_call_in_which_the_shim_finds_no_one_command_starts_the_program() {
 
     let started = started_for("untold", &inputs).expect("the shim runs");
 
-    assert_eq!(started, [(true, true); 32]);
+    assert_eq!(started, [(true, true); 33]);
 }
 
 /// A command that holds `\u` starts the program, since the shim does not

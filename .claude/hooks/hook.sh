@@ -221,7 +221,6 @@ called() {
           depth=$((depth + 1))
           ;;
         '}' | ']')
-          [ "$depth" -gt 0 ] || return 1
           depth=$((depth - 1))
           if [ "$inside" = yes ] && [ "$depth" -lt 2 ]; then inside=closed; fi
           ;;

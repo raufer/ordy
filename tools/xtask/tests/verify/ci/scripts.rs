@@ -139,13 +139,20 @@ cargo xtask listed --base "$AGAINST" --base-tree "$RUNNER_TEMP/base" \
 
 /// The script of the step "Hold the scanner to its canary".
 pub(super) const HOLD_THE_SCANNER_TO_ITS_CANARY: &str = r#"set -euo pipefail
-mkdir -p "$RUNNER_TEMP/scan/canary" "$RUNNER_TEMP/scan/none"
+mkdir -p "$RUNNER_TEMP/scan/none"
 printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/scan/rules.toml"
-printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > "$RUNNER_TEMP/scan/canary/token.txt"
+git init --quiet "$RUNNER_TEMP/scan/canary"
+cd "$RUNNER_TEMP/scan/canary"
+printf 'token.txt binary\n' > .gitattributes
+printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > token.txt
+git add .gitattributes token.txt
+git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message canary
+cd "$RUNNER_TEMP/scan/none"
 ended=0
-gitleaks dir --config "$RUNNER_TEMP/scan/rules.toml" \
-  --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-  --no-banner --no-color --redact --exit-code 7 -- "$RUNNER_TEMP/scan/canary" || ended=$?
+git -C "$RUNNER_TEMP/scan/canary" log -p --text -m --end-of-options HEAD \
+  | gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+    --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+    --no-banner --no-color --redact --exit-code 7 || ended=$?
 if [ "$ended" != 7 ]; then
   echo "::error title=scan::the scanner ended $ended on the canary, and finding it is 7: a clean scan would say nothing"
   exit 1
@@ -159,9 +166,30 @@ if [ "$EVENT" = pull_request ]; then
 else
   from="$BEFORE"
 fi
-gitleaks git --log-opts="$from..$CHANGE" --config "$RUNNER_TEMP/scan/rules.toml" \
-  --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-  --no-banner --no-color --redact --verbose -- .
+if ! git rev-parse --verify --quiet --end-of-options "$from^{commit}" > /dev/null; then
+  echo "::error title=scan::git knows no commit '$from' to scan from, so nothing was scanned: a scan of nothing is never clean"
+  exit 1
+fi
+if [ "$(git rev-list --count --end-of-options "$from..$CHANGE")" = 0 ]; then
+  echo "::error title=scan::no commit lies between $from and $CHANGE, so nothing was scanned: a scan of nothing is never clean"
+  exit 1
+fi
+checkout="$PWD"
+cd "$RUNNER_TEMP/scan/none"
+ended=0
+git -C "$checkout" log -p --text -m --end-of-options "$from..$CHANGE" \
+  | gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+    --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+    --no-banner --no-color --redact --exit-code 7 \
+    --report-format json --report-path "$RUNNER_TEMP/scan/found.json" || ended=$?
+cd "$checkout"
+if [ "$ended" = 7 ]; then
+  cargo xtask scanned --from "$from" --to "$CHANGE" \
+    --report "$RUNNER_TEMP/scan/found.json" --summary "$GITHUB_STEP_SUMMARY"
+elif [ "$ended" != 0 ]; then
+  echo "::error title=scan::the scan ended $ended, which is neither clean nor a finding: git or the scanner failed, so nothing was scanned"
+  exit 1
+fi
 "#;
 
 /// The script of the step "The plan answered".

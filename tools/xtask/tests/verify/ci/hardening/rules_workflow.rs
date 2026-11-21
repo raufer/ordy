@@ -57,9 +57,10 @@ fn every_step_of_the_workflow_that_looks_at_the_rules_is_the_table_s() {
 /// Every other key of the workflow that looks at the rules is the table's.
 ///
 /// Scenario: the committed workflow is parsed, its job's steps are left out,
-/// and every key that remains is flattened: the name, the three events with
-/// the daily time and the paths of a pull request, the permissions and the
-/// environment at the top, and the job's runner, time limit and permissions.
+/// and every key that remains is flattened: the name, the four events with
+/// the daily time, the push to `main` and the paths of a pull request, the
+/// permissions and the environment at the top, and the job's runner, time
+/// limit and permissions.
 ///
 /// Expected behavior:
 /// - the keys and their values are the table's: no key more, none less, and

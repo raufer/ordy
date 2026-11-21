@@ -187,17 +187,17 @@ fn each_thing_that_the_expectation_holds_and_the_rules_do_not_is_a_finding() {
     for (answered, line, said) in [
         (
             gone("deletion"),
-            24,
+            26,
             "GitHub holds no rule `deletion` for `main`, and `deletion` in `.github/rules.toml` asks for one.",
         ),
         (
             gone("non_fast_forward"),
-            23,
+            25,
             "GitHub holds no rule `non_fast_forward` for `main`, and `force-push` in `.github/rules.toml` asks for one.",
         ),
         (
             gone("required_linear_history"),
-            25,
+            27,
             "GitHub holds no rule `required_linear_history` for `main`, and `linear-history` in `.github/rules.toml` asks for one.",
         ),
         (
@@ -213,17 +213,17 @@ fn each_thing_that_the_expectation_holds_and_the_rules_do_not_is_a_finding() {
                 r#""require_code_owner_review": true"#,
                 r#""require_code_owner_review": false"#,
             ),
-            18,
+            20,
             "No rule `pull_request` for `main` asks the code owners' review, and `code-owners` in `.github/rules.toml` is true.",
         ),
         (
             changed(r#""integration_id": 15368"#, r#""integration_id": 1"#),
-            20,
+            22,
             unchecked,
         ),
         (
             changed(r#""context": "ci-ok""#, r#""context": "ci""#),
-            20,
+            22,
             unchecked,
         ),
     ] {
@@ -273,7 +273,7 @@ fn a_rule_that_the_expectation_does_not_name_is_a_finding() {
     assert_eq!(
         unasked.out,
         [format!(
-            "[drift] .github/rules.toml:23: GitHub holds a rule `non_fast_forward` for `main`, and `force-push` in `.github/rules.toml` asks for none. — fix: {FIX}"
+            "[drift] .github/rules.toml:25: GitHub holds a rule `non_fast_forward` for `main`, and `force-push` in `.github/rules.toml` asks for none. — fix: {FIX}"
         )]
     );
 }
@@ -309,37 +309,42 @@ fn a_rule_that_states_no_ways_of_merging_allows_every_way() {
 ///
 /// Scenario: the expectation with the rules said to be in force, and the
 /// answer of five rules with a second rule `pull_request`, from another set
-/// of rules, in turn: one that allows every way of merging and asks no code
-/// owners' review, beside the first, which is as expected; and then the
-/// same pair with the first changed to allow a merge commit too.
+/// of rules, which allows every way of merging and asks no code owners'
+/// review, in turn: after the first, which is as expected; before it, so
+/// that the stricter rule is read second; and after it again, with the
+/// first changed to allow a merge commit too.
 ///
 /// Expected behavior:
-/// - with the looser rule beside the expected one, the run is clean: a pull
-///   request may be squashed alone, since one rule allows nothing else, and
-///   the review is asked, since one rule asks it;
+/// - with the looser rule beside the expected one, in either order, the run
+///   is clean: a pull request may be squashed alone, since one rule allows
+///   nothing else, and the review is asked, since one rule asks it;
 /// - with both rules allowing a merge commit, it is one finding at the line
 ///   of `merge`: what every rule allows is what a pull request may do.
 #[test]
 fn where_two_rules_of_one_type_hold_the_branch_the_stricter_holds() {
     let whole = answer(IN_FORCE);
     assert_eq!(whole.matches("\n]").count(), 1);
-    let second = ",\n  {\"type\": \"pull_request\", \"parameters\": {\"require_code_owner_review\": false, \"allowed_merge_methods\": [\"merge\", \"squash\", \"rebase\"]}, \"ruleset_source_type\": \"Repository\", \"ruleset_source\": \"a/repository\", \"ruleset_id\": 2}\n]";
-    let both = whole.replacen("\n]", second, 1);
+    let looser = "{\"type\": \"pull_request\", \"parameters\": {\"require_code_owner_review\": false, \"allowed_merge_methods\": [\"merge\", \"squash\", \"rebase\"]}, \"ruleset_source_type\": \"Repository\", \"ruleset_source\": \"a/repository\", \"ruleset_id\": 2}";
+    let both = whole.replacen("\n]", &format!(",\n  {looser}\n]"), 1);
+    assert_eq!(whole.matches("[\n").count(), 1);
+    let stricter_second = whole.replacen("[\n", &format!("[\n  {looser},\n"), 1);
     assert_eq!(
         both.matches(r#""allowed_merge_methods": ["squash"]"#)
             .count(),
         1
     );
-    let looser = both.replacen(
+    let merged = both.replacen(
         r#""allowed_merge_methods": ["squash"]"#,
         r#""allowed_merge_methods": ["squash", "merge"]"#,
         1,
     );
 
     let (clean, _) = compared(&in_force(), &both);
-    let (found, _) = compared(&in_force(), &looser);
+    let (second, _) = compared(&in_force(), &stricter_second);
+    let (found, _) = compared(&in_force(), &merged);
 
     assert_eq!((clean.exit, clean.out), (Exit::Clean, Vec::new()));
+    assert_eq!((second.exit, second.out), (Exit::Clean, Vec::new()));
     assert_eq!(
         found.out,
         [format!(

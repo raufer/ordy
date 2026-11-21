@@ -67,17 +67,20 @@ fn an_action_that_no_commit_pins_is_a_finding_of_the_lint() {
     assert_eq!(fake.lines("zizmor --offline"), [ASKED]);
 }
 
-/// Permissions wider than a job uses are a finding of the lint.
+/// `write-all` on a job is a finding of the lint.
 ///
 /// Scenario: a workflow whose one job states `permissions: write-all`, on
-/// line 13.
+/// line 13. This is the one width of permissions that the lint is shown to
+/// find: `write-all` at the top of a workflow, and a job's named
+/// permissions that are wider than it uses, are held by the workflows'
+/// tables, line for line, and by no finding of the lint.
 ///
 /// Expected behavior:
 /// - it exits with findings;
 /// - its one finding is exactly the line below: `zizmor::excessive-permissions`
 ///   at line 13.
 #[test]
-fn permissions_wider_than_a_job_uses_are_a_finding_of_the_lint() {
+fn write_all_on_a_job_is_a_finding_of_the_lint() {
     let fake = machine(include_str!("../../cases/zizmor/wide.txt"));
 
     let run = run("verify --fast", &fake);

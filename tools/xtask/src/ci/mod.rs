@@ -25,6 +25,10 @@
 //!   expects ([`drift`]), for the second workflow, which asks each day.
 //! - [`zizmor`] is the stage of `verify` that runs the workflows' own lint
 //!   over everything under `.github/`.
+//! - `cargo xtask scanned --from REF --to REF --report FILE [--summary
+//!   FILE]` says where each thing that the secret scanner reported stands in
+//!   the commits that the job `scan` gave it ([`scanned`]): its commit, its
+//!   file and its line, and never the text.
 //! - `cargo xtask verdict --due JOBS --jobs FILE` reads the run's own list
 //!   of jobs, as GitHub's API gives it, and answers once for the job `ci-ok`
 //!   ([`verdict`]). It reads no manifest, so the job that runs it needs no
@@ -41,6 +45,7 @@ pub mod archives;
 pub mod drift;
 pub mod listed;
 pub mod plan;
+pub mod scanned;
 pub mod shape;
 pub mod verdict;
 pub mod zizmor;
@@ -103,6 +108,8 @@ pub enum Ask {
     },
     /// Hold the rules that GitHub answers for `main` to the expectation.
     Drift(drift::Files),
+    /// Place what the secret scanner reported of a range of commits.
+    Scanned(scanned::Asked),
     /// Answer for the run from its list of jobs.
     Verdict {
         /// The jobs that the plan named, by name.
@@ -118,16 +125,17 @@ impl Ask {
     pub const fn reads_workspace(&self) -> bool {
         match self {
             Self::Listed { .. } => true,
-            Self::Plan { .. } | Self::Drift(_) | Self::Verdict { .. } => false,
+            Self::Plan { .. } | Self::Drift(_) | Self::Scanned(_) | Self::Verdict { .. } => false,
         }
     }
 }
 
 /// The instruction that every refused command line of these gets.
-const USAGE: &str = "Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE` or `cargo xtask drift --expected FILE --answer FILE [--summary FILE]`.";
+const USAGE: &str = "Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE`, `cargo xtask drift --expected FILE --answer FILE [--summary FILE]` or `cargo xtask scanned --from REF --to REF --report FILE [--summary FILE]`.";
 
 /// Reads the arguments that follow `cargo xtask plan`, `cargo xtask listed`,
-/// `cargo xtask verdict` or `cargo xtask drift`, where `what` is the command.
+/// `cargo xtask verdict`, `cargo xtask drift` or `cargo xtask scanned`,
+/// where `what` is the command.
 ///
 /// # Errors
 ///
@@ -144,6 +152,7 @@ pub fn parse(what: &str, rest: &[String]) -> Result<Ask, ToolFailure> {
             ) | ("listed", "--base" | "--base-tree" | "--before" | "--after")
                 | ("verdict", "--due" | "--jobs")
                 | ("drift", "--expected" | "--answer" | "--summary")
+                | ("scanned", "--from" | "--to" | "--report" | "--summary")
         );
         if !known {
             return Err(refused(
@@ -182,6 +191,14 @@ pub fn parse(what: &str, rest: &[String]) -> Result<Ask, ToolFailure> {
         return Ok(Ask::Drift(drift::Files {
             expected: PathBuf::from(needed("--expected")?),
             answer: PathBuf::from(needed("--answer")?),
+            summary: value("--summary").map(PathBuf::from),
+        }));
+    }
+    if what == "scanned" {
+        return Ok(Ask::Scanned(scanned::Asked {
+            from: needed("--from")?,
+            to: needed("--to")?,
+            report: PathBuf::from(needed("--report")?),
             summary: value("--summary").map(PathBuf::from),
         }));
     }
@@ -422,6 +439,10 @@ pub fn answer(ask: &Ask, system: &dyn System) -> Result<Printed, Outcome> {
             notes: vec![drift::judge(system, files)?],
             ..Printed::default()
         }),
+        Ask::Scanned(asked) => Ok(Printed {
+            notes: scanned::judge(system, asked)?,
+            ..Printed::default()
+        }),
         Ask::Listed { .. } => Err(Outcome::failed(refused(
             "`listed` reads the workspace.",
             USAGE,
@@ -441,6 +462,8 @@ pub fn lines(ask: &Ask, context: &Context, system: &dyn System) -> Result<Printe
             notes: vec![listed::judge(context, system, base, lists)?],
             ..Printed::default()
         }),
-        Ask::Plan { .. } | Ask::Drift(_) | Ask::Verdict { .. } => answer(ask, system),
+        Ask::Plan { .. } | Ask::Drift(_) | Ask::Scanned(_) | Ask::Verdict { .. } => {
+            answer(ask, system)
+        }
     }
 }

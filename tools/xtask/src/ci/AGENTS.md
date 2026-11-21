@@ -9,9 +9,10 @@ What the workflows under `.github/workflows/` ask of the tool, so that each of t
 ## Map
 
 <!-- begin generated map -->
-- [`drift/`](drift/AGENTS.md): the rules that GitHub holds for `main`, held to what the repository expects: `cargo xtask drift --expected FILE --answer FILE [--summary FILE]`.
+- [`drift/`](drift/AGENTS.md): the rules that GitHub holds for `main`, held to what the repository expects: `cargo xtask drift`.
 - [`plan/`](plan/AGENTS.md): what a run of the workflow is due: `cargo xtask plan --stage pr|main`.
-- [`shape/`](shape/AGENTS.md): the structure that the workflow keeps so that the answer of `ci-ok` can be relied on, judged on the workflow's parsed document: a reader of lines misses a quoted key and a step switched off with `if: false`.
+- [`scanned/`](scanned/AGENTS.md): where the secret scanner's findings stand in the commits that a run judges: `cargo xtask scanned`.
+- [`shape/`](shape/AGENTS.md): the structure that the workflow keeps so that the answer of `ci-ok` can be relied on, judged on the workflow's parsed document.
 - [`zizmor/`](zizmor/AGENTS.md): the workflows' own lint, the stage `zizmor` of `verify`, over everything under `.github/`.
 <!-- end generated map -->
 

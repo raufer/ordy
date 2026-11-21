@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The rules that GitHub holds for `main`, held to what the repository
-//! expects: `cargo xtask drift --expected FILE --answer FILE [--summary
-//! FILE]`.
+//! expects: `cargo xtask drift`.
 //!
-//! `--answer` is what GitHub answered when it was asked which rules hold the
+//! `cargo xtask drift --expected FILE --answer FILE [--summary FILE]` reads
+//! two files. `--answer` is what GitHub answered when it was asked which rules hold the
 //! branch (`GET /repos/{owner}/{repo}/rules/branches/main`): a list of rules,
 //! each with its `type` and, for some, its `parameters`. `--expected` is a
 //! file of the repository, in TOML, which states whether the rules are in
@@ -39,6 +39,11 @@
 //! lists its findings there too, each with the change that mends it. An
 //! answer that is no list of rules, and an expectation that cannot be read,
 //! are failures of the tool, never a pass.
+//!
+//! What the comparison cannot hold: the endpoint's answer names no one who
+//! may bypass a rule, so that nobody bypasses is held where the rules are
+//! declared, by who declares them. And a rule that asks the code owners'
+//! review asks no one while the tree holds no file of code owners.
 
 use std::path::{Path, PathBuf};
 

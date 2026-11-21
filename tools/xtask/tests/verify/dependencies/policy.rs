@@ -6,7 +6,8 @@
 //! such state; and what the stage says of a policy of TOML that is not of
 //! the policy's shape, where cargo-deny gives a diagnostic no message. Each
 //! recorded case under `cases/deny/` is read and replayed as the map's cases
-//! are.
+//! are. The tree's own policy is read once: the licences that it allows are
+//! held to a written list.
 
 use std::path::PathBuf;
 
@@ -229,4 +230,59 @@ fn a_diagnostic_with_neither_code_nor_message_is_said_by_its_label_alone() {
             "[deny] deny.toml:5: `deny.toml` is not met: `sources` (expected a table). — fix: Run `cargo deny --offline --config deny.toml check licenses bans sources` to read its whole report, and follow its advice."
         ]
     );
+}
+
+/// The licences that the committed policy allows are the seven written
+/// here, and it allows none for one crate alone.
+///
+/// Scenario: the tree's own `deny.toml`, as committed, is parsed as TOML.
+///
+/// Expected behavior:
+/// - `allow` under `[licenses]` is exactly the list below, in the file's
+///   order, so that allowing a licence is an edit of this test too, which a
+///   reader of the change sees;
+/// - `[licenses]` holds no `exceptions`, the other way of allowing one.
+#[test]
+fn the_licences_that_the_committed_policy_allows_are_the_seven_written_here() {
+    use toml::Spanned;
+    use toml::de::{DeTable, DeValue};
+
+    let policy = include_str!("../../../../../deny.toml");
+    let document = DeTable::parse(policy).expect("the policy is TOML");
+    let Some(DeValue::Table(licences)) = document.get_ref().get("licenses").map(Spanned::get_ref)
+    else {
+        panic!("the policy holds `[licenses]`");
+    };
+    let Some(DeValue::Array(listed)) = licences.get("allow").map(Spanned::get_ref) else {
+        panic!("`[licenses]` holds the list `allow`");
+    };
+    let allowed: Vec<String> = listed
+        .iter()
+        .filter_map(|licence| {
+            if let DeValue::String(licence) = licence.get_ref() {
+                Some(licence.to_string())
+            } else {
+                None
+            }
+        })
+        .collect();
+
+    assert_eq!(
+        allowed.len(),
+        listed.len(),
+        "each entry is a licence's name"
+    );
+    assert_eq!(
+        allowed,
+        [
+            "Apache-2.0",
+            "MIT",
+            "Unlicense",
+            "Zlib",
+            "BSD-3-Clause",
+            "Unicode-3.0",
+            "Apache-2.0 WITH LLVM-exception",
+        ]
+    );
+    assert!(licences.get("exceptions").is_none());
 }

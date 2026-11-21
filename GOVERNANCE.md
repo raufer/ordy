@@ -22,6 +22,7 @@ The repository is private while it is built. On the day it is made public, each 
 
 - **GitHub's own secret scanning, with push protection:** the maintainer, as a setting of the repository. The job `scan` of the workflow looks for a secret in every change before that day and after it.
 - **Private reporting of vulnerabilities,** which [`SECURITY.md`](SECURITY.md) sends a reporter to: the maintainer, as a setting of the repository.
+- **The code owners' review:** the rule that asks it is declared with the other rules for `main`, and asks no one until the tree holds a file of code owners. That file arrives with the merge queue, in a pull request that the maintainer approves.
 - **The reviewers of the `release` environment:** the maintainer, who is its one reviewer, as a setting of the repository.
 - **Attestations of what a release builds:** a pull request to the release workflow, which the maintainer approves as every change to a workflow.
 - **Code scanning, for Rust, Python and the workflows:** the maintainer, as a setting of the repository.

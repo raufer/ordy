@@ -1,17 +1,26 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# The daily look at the rules that hold `main`. It asks GitHub which rules
-# are in force for the branch, with the run's own token and read access to
-# the repository's contents, and holds the answer to `.github/rules.toml`,
-# the expectation that the repository commits. The comparison is the tool's,
+# The look at the rules that hold `main`. It asks GitHub which rules are in
+# force for the branch, with the run's own token and read access to the
+# repository's contents, and holds the answer to `.github/rules.toml`, the
+# expectation that the repository commits. The comparison is the tool's,
 # with its tests (`cargo xtask drift`, `tools/xtask/src/ci/drift.rs`): this
 # workflow only asks and calls it. A run never passes in silence: it says in
 # its summary whether the rules are in force.
 #
-# It runs each day, by hand, and on a pull request that changes the
-# expectation, this workflow or the comparison, so that a change to any of
-# them is proved by a run. It is no job of `ci-ok`: what a pull request owes
-# is `.github/workflows/ci.yml`'s to say. Every script and every key is held
-# whole by a table of the tool's tests, as that workflow's are.
+# It runs each day, by hand, on each push to `main`, and on a pull request
+# that changes the expectation, this workflow or the comparison, so that a
+# change to any of them is proved by a run. It is no job of `ci-ok`: what a
+# pull request owes is `.github/workflows/ci.yml`'s to say. Every script and
+# every key is held whole by a table of the tool's tests, as that workflow's
+# are.
+#
+# Two limits of the daily run, which the run on each push to `main` is there
+# for. In a public repository GitHub switches a schedule off after sixty days
+# with no activity in the repository, and no run says so. And a scheduled run
+# that goes red tells one person, the one who last changed this file's
+# schedule, and marks no commit. So a difference also shows as a red mark on
+# `main`'s own commit, where the next person to merge sees it; and the
+# maintainer is the one who looks at this workflow's runs.
 
 name: rules
 
@@ -19,6 +28,8 @@ on:
   schedule:
     - cron: "23 5 * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
   pull_request:
     paths:
       - .github/rules.toml

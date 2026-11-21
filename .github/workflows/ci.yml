@@ -20,10 +20,11 @@
 # that the base runs and the change does not, unless a commit of the branch
 # names it in a `Test-Change` trailer: a reader of source can be told that a
 # file is there when Rust does not look at it, and the runner cannot. `scan`
-# runs the secret scanner over the commits that the run judges, once the
-# scanner has found a canary that the job makes: a scanner that finds nothing
-# in its canary is red, never clean. A test of the tool holds this file to
-# its structure, on its parsed document.
+# runs the secret scanner over the commits that the run judges, as one
+# stream on its standard input, once the scanner has found a canary that the
+# job makes: a scanner that finds nothing in its canary is red, never clean,
+# and so is a scan of no commit. A test of the tool holds this file to its
+# structure, on its parsed document.
 #
 # No job holds a secret, and none runs on `pull_request_target`. No path is
 # filtered out, so every run reports `ci-ok`. Each action is pinned by the
@@ -447,15 +448,17 @@ jobs:
           cargo xtask listed --base "$AGAINST" --base-tree "$RUNNER_TEMP/base" \
             --before "$RUNNER_TEMP/before.json" --after "$RUNNER_TEMP/after.json"
 
-  # A secret can arrive in any file, so this job is due on every run. It
+  # A secret can arrive in any commit, so this job is due on every run. It
   # first holds the scanner itself: a canary that it must find, or a clean
   # scan would say nothing. Then it scans the commits that the run judges.
-  # Its rules and its canary are written by the steps, outside the tree, so
-  # that no file of a change can loosen the one or hide the other.
+  # Its rules and its canary are written by the steps, outside the tree, and
+  # the scanner is started outside the tree, so that no file and no comment
+  # of a change can loosen the one or hide the other.
   scan:
     runs-on: ubuntu-latest
     # A toolchain to read the table of the tools, their archives, and two
-    # scans of seconds.
+    # scans of seconds; where the scanner finds something, a build of the
+    # tool from nothing, to say where.
     timeout-minutes: 5
     permissions:
       contents: read
@@ -510,34 +513,52 @@ jobs:
             echo "installed $name: $programs"
           done 3< "$rows"
 
-      # The canary is a made-up token of a form that the scanner's own rules
-      # know. It is put together here from two halves, so that no file of
-      # the tree holds a text that a scanner would take for a secret. The
-      # scanner must end 7 on it, which is what finding it gives: any other
-      # end, a clean one or a failure of the scanner, is red. The rules are
-      # the scanner's own, by a file that this step writes and that is given
-      # by its path; the scanner is given an empty folder to look for a file
-      # of findings to pass over, and its comments that allow a finding are
-      # not honoured.
+      # The scanner reads a stream on its standard input, from an empty
+      # folder, with the one configuration that this step writes, given by
+      # its path: nothing of the tree is its configuration, it knows no path
+      # to pass over, and it finds no list of findings to pass over. Its
+      # comments that allow a finding are not honoured. The canary goes
+      # through that form: a made-up token of a form that the scanner's own
+      # rules know, put together here from two halves, so that no file of
+      # the tree holds a text that a scanner would take for a secret. It is
+      # committed in a repository of its own, in a file that git calls
+      # binary, and the stream is what git prints of that commit, as the
+      # next step asks it of the change. The scanner must end 7 on it, which
+      # is what finding it gives: any other end, a clean one or a failure of
+      # git or of the scanner, is red.
       - name: Hold the scanner to its canary
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/scan/canary" "$RUNNER_TEMP/scan/none"
+          mkdir -p "$RUNNER_TEMP/scan/none"
           printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/scan/rules.toml"
-          printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > "$RUNNER_TEMP/scan/canary/token.txt"
+          git init --quiet "$RUNNER_TEMP/scan/canary"
+          cd "$RUNNER_TEMP/scan/canary"
+          printf 'token.txt binary\n' > .gitattributes
+          printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > token.txt
+          git add .gitattributes token.txt
+          git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message canary
+          cd "$RUNNER_TEMP/scan/none"
           ended=0
-          gitleaks dir --config "$RUNNER_TEMP/scan/rules.toml" \
-            --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-            --no-banner --no-color --redact --exit-code 7 -- "$RUNNER_TEMP/scan/canary" || ended=$?
+          git -C "$RUNNER_TEMP/scan/canary" log -p --text -m --end-of-options HEAD \
+            | gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+              --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+              --no-banner --no-color --redact --exit-code 7 || ended=$?
           if [ "$ended" != 7 ]; then
             echo "::error title=scan::the scanner ended $ended on the canary, and finding it is 7: a clean scan would say nothing"
             exit 1
           fi
 
       # On a pull request, the commits between the base and the change; on
-      # `main`, the commits that the push brought. A finding is printed with
-      # its file, line, commit and rule, and with its text blacked out, so
-      # that the run's log does not publish it a second time.
+      # `main`, the commits that the push brought. The stream is what git
+      # prints of them with every diff as text and a merge's diff against
+      # each of its parents, so that a file that git calls binary, a merge
+      # and a commit's message are all read. A commit to start from that git
+      # does not know, and a range that holds no commit, are red: a scan of
+      # nothing is never clean. The scanner prints no finding. Where it
+      # finds one, the tool asks git for the same stream and says where each
+      # stands, by its commit, its file and its line, and never its text
+      # (`cargo xtask scanned`); a line that the change removes or leaves as
+      # it was is said in a note, and is not red.
       - name: Scan the commits that the run judges
         env:
           EVENT: ${{ github.event_name }}
@@ -551,9 +572,30 @@ jobs:
           else
             from="$BEFORE"
           fi
-          gitleaks git --log-opts="$from..$CHANGE" --config "$RUNNER_TEMP/scan/rules.toml" \
-            --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-            --no-banner --no-color --redact --verbose -- .
+          if ! git rev-parse --verify --quiet --end-of-options "$from^{commit}" > /dev/null; then
+            echo "::error title=scan::git knows no commit '$from' to scan from, so nothing was scanned: a scan of nothing is never clean"
+            exit 1
+          fi
+          if [ "$(git rev-list --count --end-of-options "$from..$CHANGE")" = 0 ]; then
+            echo "::error title=scan::no commit lies between $from and $CHANGE, so nothing was scanned: a scan of nothing is never clean"
+            exit 1
+          fi
+          checkout="$PWD"
+          cd "$RUNNER_TEMP/scan/none"
+          ended=0
+          git -C "$checkout" log -p --text -m --end-of-options "$from..$CHANGE" \
+            | gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+              --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+              --no-banner --no-color --redact --exit-code 7 \
+              --report-format json --report-path "$RUNNER_TEMP/scan/found.json" || ended=$?
+          cd "$checkout"
+          if [ "$ended" = 7 ]; then
+            cargo xtask scanned --from "$from" --to "$CHANGE" \
+              --report "$RUNNER_TEMP/scan/found.json" --summary "$GITHUB_STEP_SUMMARY"
+          elif [ "$ended" != 0 ]; then
+            echo "::error title=scan::the scan ended $ended, which is neither clean nor a finding: git or the scanner failed, so nothing was scanned"
+            exit 1
+          fi
 
   # The one job that a required status asks for. It runs whatever happened
   # before it, and answers from the run's own list of jobs.

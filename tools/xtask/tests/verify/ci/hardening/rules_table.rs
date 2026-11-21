@@ -76,7 +76,7 @@ pub(super) const STEPS: [Step; 7] = [
 ];
 
 /// Every key of the workflow outside its jobs' steps, with its value, by key.
-pub(super) const REST: [(&str, &str); 14] = [
+pub(super) const REST: [(&str, &str); 15] = [
     ("env.CARGO_INCREMENTAL", "0"),
     ("env.CARGO_PROFILE_DEV_DEBUG", "line-tables-only"),
     ("env.CARGO_TERM_COLOR", "never"),
@@ -88,6 +88,7 @@ pub(super) const REST: [(&str, &str); 14] = [
     ("on.pull_request.paths.1", ".github/workflows/rules.yml"),
     ("on.pull_request.paths.2", "tools/xtask/src/ci/drift.rs"),
     ("on.pull_request.paths.3", "tools/xtask/src/ci/drift/**"),
+    ("on.push.branches.0", "main"),
     ("on.schedule.0.cron", "23 5 * * *"),
     ("on.workflow_dispatch", "null"),
     ("permissions", "{}"),

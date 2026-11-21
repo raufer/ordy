@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== $ git log -p --text -m --end-of-options 1bf1f370ac81dd599ce7203d5635b0af8ae63003..267e45d968feb595ad6d5c1822b4c08f898b1df0
+exit 0
+commit 267e45d968feb595ad6d5c1822b4c08f898b1df0
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    a file whose name is the token
+
+diff --git a/keys/<the made-up token>.txt b/keys/<the made-up token>.txt
+new file mode 100644
+index 0000000..6b63af4
+--- /dev/null
++++ b/keys/<the made-up token>.txt
+@@ -0,0 +1 @@
++key = "<the made-up token>"
+=== /r/found.json
+[
+ {
+  "RuleID": "github-pat",
+  "Description": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.",
+  "StartLine": 7,
+  "EndLine": 7,
+  "StartColumn": 20,
+  "EndColumn": 59,
+  "Match": "REDACTED",
+  "Secret": "REDACTED",
+  "File": "",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 5.221928,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": ":github-pat:7"
+ },
+ {
+  "RuleID": "github-pat",
+  "Description": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.",
+  "StartLine": 7,
+  "EndLine": 7,
+  "StartColumn": 72,
+  "EndColumn": 111,
+  "Match": "REDACTED",
+  "Secret": "REDACTED",
+  "File": "",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 5.221928,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": ":github-pat:7"
+ },
+ {
+  "RuleID": "github-pat",
+  "Description": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.",
+  "StartLine": 11,
+  "EndLine": 11,
+  "StartColumn": 13,
+  "EndColumn": 52,
+  "Match": "REDACTED",
+  "Secret": "REDACTED",
+  "File": "",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 5.221928,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": ":github-pat:11"
+ },
+ {
+  "RuleID": "github-pat",
+  "Description": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.",
+  "StartLine": 13,
+  "EndLine": 13,
+  "StartColumn": 10,
+  "EndColumn": 49,
+  "Match": "REDACTED",
+  "Secret": "REDACTED",
+  "File": "",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 5.221928,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": ":github-pat:13"
+ }
+]
+=== end

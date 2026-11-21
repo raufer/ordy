@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== $ git log -p --text -m --end-of-options 0f1f78f0383730bb0525570ac29a7000d2f74e32..70b33acff57d1310d4d687457df469e18dacb0de
+exit 0
+commit 70b33acff57d1310d4d687457df469e18dacb0de
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    remove one line, and edit beside the other
+
+diff --git a/old.txt b/old.txt
+index f363c5f..d65d52a 100644
+--- a/old.txt
++++ b/old.txt
+@@ -1,4 +1,3 @@
+-first = "<the made-up token>"
+ beside the first
+ 
+ 
+@@ -7,5 +6,5 @@ beside the first
+ 
+ 
+ 
+-beside the second
++beside the second, edited
+ second = "<the made-up token>"
+=== /r/found.json
+[
+ {
+  "RuleID": "github-pat",
+  "Description": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.",
+  "StartLine": 12,
+  "EndLine": 12,
+  "StartColumn": 12,
+  "EndColumn": 51,
+  "Match": "REDACTED",
+  "Secret": "REDACTED",
+  "File": "",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 5.221928,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": ":github-pat:12"
+ },
+ {
+  "RuleID": "github-pat",
+  "Description": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.",
+  "StartLine": 22,
+  "EndLine": 22,
+  "StartColumn": 13,
+  "EndColumn": 52,
+  "Match": "REDACTED",
+  "Secret": "REDACTED",
+  "File": "",
+  "SymlinkFile": "",
+  "Commit": "",
+  "Entropy": 5.221928,
+  "Author": "",
+  "Email": "",
+  "Date": "",
+  "Message": "",
+  "Tags": [],
+  "Fingerprint": ":github-pat:22"
+ }
+]
+=== end

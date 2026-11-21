@@ -42,8 +42,14 @@
 //!   workflow whole to the tables of `ci/table.rs`; the workflows' own
 //!   lint: a planted workflow for each fault, beside a control, and what
 //!   the pinned program printed of it, recorded under `cases/zizmor/` and
-//!   replayed in `ci/hardening/zizmor.rs`; GitHub's answers for the rules
-//!   of `main`, under `cases/drift/`, compared in `ci/hardening/drift.rs`;
+//!   replayed in `ci/hardening/zizmor.rs`; what git printed of a range of
+//!   a scratch repository and what the pinned secret scanner reported of
+//!   that stream, for a token that a commit adds, that a merge brings, that
+//!   a message holds, that a file's name is and that a change removes,
+//!   recorded under
+//!   `cases/scanned/` and placed in `ci/hardening/scanned.rs`; GitHub's
+//!   answers for the rules of `main`, under `cases/drift/`, compared in
+//!   `ci/hardening/drift.rs`;
 //!   and the second workflow whole, to the tables of
 //!   `ci/hardening/rules_table.rs`;
 //! - a lint of the sizes, the names and the inheritance (`STRUCT-001`,

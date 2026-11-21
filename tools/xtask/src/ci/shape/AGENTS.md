@@ -1,7 +1,6 @@
-The structure that the workflow keeps so that the answer of `ci-ok` can be relied on, judged on the workflow's parsed document: a reader of lines misses a quoted key and a step switched off with `if: false`.
+The structure that the workflow keeps so that the answer of `ci-ok` can be relied on, judged on the workflow's parsed document.
 
 ## Rules
 
 - **The workflow's structure is judged on its parsed document, never on its lines,** so that a quoted key or a step that is switched off is seen; `../shape.rs` states what it keeps. Held by the tests beside `../../../tests/verify/ci/shape.rs`.
 - **The committed workflow is held whole, by equality with `../../../tests/verify/ci/table.rs` and `../../../tests/verify/ci/scripts.rs`, and its folder holds the workflows of `LISTED` in `../mod.rs` and no other file,** so that no edit that keeps a required form weakens a script: a line changed in the workflow is a line changed there. A change that edits both is held by its reader alone, since a pull request runs its own workflow and tests. Held by `../../../tests/verify/ci/workflow.rs`.
-- **The secret scanner must find its canary before its scan counts, and the job `scan` writes its rules, its canary and an empty folder of findings to pass over, outside the tree,** so that a scanner that finds nothing is never read as a clean change, and no file or comment of a change loosens it. The canary is put together in the step from two halves: no file holds a text that a scanner takes for a secret. Held by the job's scripts in `../../../tests/verify/ci/scripts.rs`, and by the row `scan` of `JOBS` in `../plan.rs`, due on every run.

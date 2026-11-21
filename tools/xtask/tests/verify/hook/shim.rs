@@ -8,7 +8,10 @@
 //! it. In it stand a checkout that is a plain folder, a `git` that answers
 //! what the shim asks of git, a program at the cache's path that records
 //! that it was started and prints a reply, and where a test needs one a
-//! `cargo`. `HOME` and `XDG_CACHE_HOME` point into it.
+//! `cargo`. `HOME` and `XDG_CACHE_HOME` point into it. No test waits on a
+//! nap of the machine's own: the folder's `sleep` ends the shim that calls
+//! it, and a test in which the shim naps puts a `sleep` of its own there
+//! that says how long.
 //!
 //! One file is written beside those folders and left there: the one program
 //! that every stand-in is a link to ([`stand_in`]). A machine may take a
@@ -87,8 +90,10 @@ pub(crate) struct Ran {
 
 impl Scratch {
     /// Makes the folder `name`, with a checkout, the folder that `git`
-    /// exports as the commit, a `git` that answers for both, and an empty
-    /// folder to stand for a `PATH` with nothing on it.
+    /// exports as the commit, a `git` that answers for both, a `sleep` that
+    /// records in the file `napped` that it was called and ends the shim
+    /// that called it, and an empty folder to stand for a `PATH` with
+    /// nothing on it.
     ///
     /// # Errors
     ///
@@ -116,6 +121,13 @@ impl Scratch {
                 "case \"$*\" in\n*'rev-parse --show-toplevel'*) printf '%s\\n' '{}' aaaa bbbb cccc ;;\n*archive*) tar -cf - -C '{}' . ;;\nesac\n",
                 scratch.path("checkout").display(),
                 scratch.path("export").display(),
+            ),
+        )?;
+        scratch.program_on_path(
+            "sleep",
+            &format!(
+                "echo napped >> '{}'\nkill \"$PPID\"\n",
+                scratch.path("napped").display()
             ),
         )?;
         Ok(scratch)

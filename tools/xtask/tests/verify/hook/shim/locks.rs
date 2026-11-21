@@ -435,10 +435,11 @@ fn a_lock_taken_over_while_its_owner_builds_leaves_each_build_its_own_answer() {
 /// Scenario: a cache that holds, beside the lock of a build whose process
 /// has ended, the export of that build, and a folder named as an export is
 /// but for `notes` where the process's number stands; then a build by hand,
-/// with a `cargo` that leaves a program where cargo would.
+/// with a `cargo` that leaves a program where cargo would. The scratch
+/// folder's `sleep` ends a shim that waits.
 ///
 /// Expected behavior:
-/// - the build exits 0;
+/// - the build exits 0: it waited for no one;
 /// - the cache then holds the program's folder, the log, cargo's folder and
 ///   the folder that names no process, and nothing else: the export of the
 ///   gone build is removed.

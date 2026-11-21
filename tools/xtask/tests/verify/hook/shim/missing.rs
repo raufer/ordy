@@ -232,7 +232,7 @@ fn the_answer_of_a_call_that_starts_a_build_does_not_wait_for_the_build() {
         .program_on_path(
             "cargo",
             &format!(
-                "echo started >> '{record}'\nn=0\nwhile [ ! -e '{release}' ] && [ \"$n\" -lt 100 ]; do sleep 0.1; n=$((n + 1)); done\nif [ -e '{release}' ]; then echo released; else echo 'gave up'; fi >> '{record}'\nexit 1\n",
+                "echo started >> '{record}'\nn=0\nwhile [ ! -e '{release}' ] && [ \"$n\" -lt 100 ]; do /bin/sleep 0.1; n=$((n + 1)); done\nif [ -e '{release}' ]; then echo released; else echo 'gave up'; fi >> '{record}'\nexit 1\n",
                 record = record.display(),
                 release = release.display(),
             ),

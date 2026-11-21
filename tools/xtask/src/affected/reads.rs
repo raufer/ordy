@@ -34,7 +34,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::affected::crates::owner;
-use crate::affected::follow::{self, Reach};
+use crate::affected::follow::{self, Reach, Unfollowed};
 use crate::changed::Change;
 use crate::context::{Built, Context, Package};
 use crate::finding::ToolFailure;
@@ -67,9 +67,9 @@ pub struct Read {
     pub path: String,
     /// The crate that reads it.
     pub package: String,
-    /// Whether a form of the reader follows the path. One that none follows
-    /// is taken for the repository's top.
-    pub followed: bool,
+    /// Why the read is followed nowhere, when it is: such a read is taken
+    /// for the repository's top.
+    pub unfollowed: Option<Unfollowed>,
     /// Where the source names it: the file, from the root, and the line.
     pub at: (String, u32),
 }
@@ -140,14 +140,18 @@ pub fn read(context: &Context, system: &dyn System) -> Reads {
         for named in follow::named(&text.copy, own, matches, &text.text) {
             // A path that leads nowhere inside the repository is followed
             // nowhere.
-            let resolved = match named.reach {
-                Reach::To(path) => led.to(&path),
-                Reach::Unfollowed => None,
+            let (path, unfollowed) = match named.reach {
+                Reach::To(path) => led
+                    .to(&path)
+                    .map_or((String::new(), Some(Unfollowed::Unresolved)), |led| {
+                        (led, None)
+                    }),
+                Reach::Unfollowed(why) => (String::new(), Some(why)),
                 Reach::Out => continue,
             };
             found.push(Read {
-                followed: resolved.is_some(),
-                path: resolved.unwrap_or_default(),
+                unfollowed,
+                path,
                 package: package.name.clone(),
                 at: (text.copy.clone(), named.line),
             });
@@ -193,7 +197,7 @@ fn built(context: &Context) -> Vec<Read> {
             outside(package).map(|built| Read {
                 path: built.source.clone(),
                 package: package.name.clone(),
-                followed: true,
+                unfollowed: None,
                 at: (package.manifest.clone(), 1),
             })
         })
@@ -326,7 +330,7 @@ pub fn said(context: &Context) -> Option<String> {
     };
     let said: Vec<String> = reads
         .iter()
-        .filter(|read| read.followed && read.path.is_empty())
+        .filter(|read| read.unfollowed.is_none() && read.path.is_empty())
         .filter(|read| {
             paths.iter().any(|changed| {
                 owner(&context.packages, &changed.path).is_none_or(|own| own.name != read.package)

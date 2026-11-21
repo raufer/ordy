@@ -65,7 +65,7 @@ fn reading(paths: &[&str], reads: &[(&str, &str)]) -> Context {
             .map(|(path, package)| Read {
                 path: (*path).to_owned(),
                 package: (*package).to_owned(),
-                followed: true,
+                unfollowed: None,
                 at: ("crates/reader.rs".to_owned(), 1),
             })
             .collect(),

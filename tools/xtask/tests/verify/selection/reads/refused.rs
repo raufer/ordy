@@ -16,10 +16,26 @@ const BOUND: &str = include_str!("../../cases/selection/reads-bound.txt");
 /// 4, a file from the folder `linkdir` beside it.
 const LINKED: &str = include_str!("../../cases/selection/reads-linked.txt");
 
-/// The stage's own finding for a read at `place` that no form follows.
-fn unfollowed(place: &str) -> String {
+/// The stage's own finding at `place` for the crate's folder taken where
+/// no followed form consumes it.
+fn folder(place: &str) -> String {
     format!(
-        "[source] {place}: The path of a file that the crate reads is built here in a form that the reader of what a crate reads cannot follow, so a change to that file would run no test of this crate. — fix: Write the path so that its literals lead from the crate's folder to the file or the folder that is read, as `Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"…\")`, or embed the file with `include_str!`."
+        "[source] {place}: The crate's folder is taken here in a form that the reader of what a crate reads cannot follow to what is read, so a change to a file that is read through it would run no test of this crate. — fix: Write the path where the folder is taken, by `join` with literals, in a statement of its own that `let` binds, outside any other macro's arguments: `let path = Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"…\");`. Or embed the file with `include_str!`."
+    )
+}
+
+/// The stage's own finding at `place` for a doc test that reads.
+fn doc_test(place: &str) -> String {
+    format!(
+        "[source] {place}: This doc test reads a file or takes the crate's folder, and the reader of what a crate reads follows no path in a doc test, so a change to what it reads would run no test of this crate. — fix: Read the file in a test of the crate, and write in the example what it shows."
+    )
+}
+
+/// The stage's own finding at `place` for a path that leads out of the
+/// repository.
+fn leads_out(place: &str) -> String {
+    format!(
+        "[source] {place}: The path that is read here leads out of the repository, or cannot be resolved inside it, so a change to the file that it reads would run no test of this crate. — fix: Read a file of the repository, by a path that leads to it through no link out of the repository."
     )
 }
 
@@ -52,8 +68,9 @@ fn own(ran: &Run) -> Vec<String> {
 ///   doc's lines, for the one file whose doc lines spell a read, and once
 ///   without it, for the files that hold none;
 /// - the lints print exactly three findings of the stage `source`, the
-///   lines below: one at each of the three lines, the line that names the
-///   folder twice once, with what to write instead.
+///   lines below, each in the words of what it is: the folder at lines 5
+///   and 7, the line that names it twice once, and the doc test at line
+///   13, with what to write instead.
 #[test]
 fn a_read_that_no_form_follows_runs_its_crate_s_tests_and_is_the_stage_s_own_finding() {
     let tests = reading(BOUND, "README.md");
@@ -76,9 +93,9 @@ fn a_read_that_no_form_follows_runs_its_crate_s_tests_and_is_the_stage_s_own_fin
     assert_eq!(
         own(&judged),
         [
-            unfollowed("tools/xtask/tests/verify/bound.rs:13"),
-            unfollowed("tools/xtask/tests/verify/bound.rs:5"),
-            unfollowed("tools/xtask/tests/verify/bound.rs:7"),
+            doc_test("tools/xtask/tests/verify/bound.rs:13"),
+            folder("tools/xtask/tests/verify/bound.rs:5"),
+            folder("tools/xtask/tests/verify/bound.rs:7"),
         ]
     );
 }
@@ -99,7 +116,7 @@ fn a_read_that_no_form_follows_runs_its_crate_s_tests_and_is_the_stage_s_own_fin
 ///   no test runs;
 /// - with the link that leads out, any change runs every test of `xtask`,
 ///   and the lints print the stage's one finding, the line below, at the
-///   line of the read.
+///   line of the read, in the words of a path that leads out.
 #[test]
 fn a_read_through_a_link_is_a_read_of_where_the_link_leads() {
     let link = "/r/tools/xtask/tests/verify/linkdir";
@@ -119,7 +136,7 @@ fn a_read_through_a_link_is_a_read_of_where_the_link_leads() {
     assert_eq!(tests.lines("nextest run"), [nextest("-p xtask")]);
     assert_eq!(
         own(&judged),
-        [unfollowed("tools/xtask/tests/verify/linked.rs:4")]
+        [leads_out("tools/xtask/tests/verify/linked.rs:4")]
     );
 }
 

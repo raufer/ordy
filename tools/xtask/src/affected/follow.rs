@@ -42,6 +42,12 @@
 //! forms above, and an `env!` whose variable is no one literal. An `env!`
 //! of another variable names no path.
 //!
+//! The crate's folder is refused in every such place, also where it is
+//! taken for what is no path, printed in a message or compared in an
+//! assertion: for a use that reads no file there is no form today, and one
+//! arrives with the first crate that needs it, stated where the map states
+//! a crate's exceptions.
+//!
 //! No crate has an exception today: what a build script writes has no way
 //! in, for text and bytes as for code, so an including macro that is given
 //! `concat!(env!("OUT_DIR"), …)` is followed nowhere. A crate with a build
@@ -97,11 +103,27 @@ pub enum Reach {
     /// To this file or folder, from the root; empty for the repository's
     /// top. A folder is every file under it.
     To(String),
-    /// Nowhere that a form follows: the read is taken for the repository's
-    /// top.
-    Unfollowed,
+    /// Nowhere that a form follows, for the reason given: the read is taken
+    /// for the repository's top.
+    Unfollowed(Unfollowed),
     /// Out of the repository.
     Out,
+}
+
+/// Names why a read is followed nowhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Unfollowed {
+    /// The crate's folder is taken in a place where no followed form
+    /// consumes it.
+    Folder,
+    /// An including macro is given what is neither one literal nor the
+    /// `concat!` of the crate's folder with literals.
+    Included,
+    /// A doc test reads a file or takes the crate's folder.
+    DocTest,
+    /// The path is followed, and leads out of the repository through a
+    /// link, or cannot be resolved inside it.
+    Unresolved,
 }
 
 /// Holds one place where a file names a path.
@@ -181,7 +203,7 @@ pub fn named(path: &str, own: &str, matches: &[Match], source: &str) -> Vec<Name
         .into_iter()
         .map(|line| Named {
             line,
-            reach: Reach::Unfollowed,
+            reach: Reach::Unfollowed(Unfollowed::DocTest),
         });
     of_calls.chain(of_doc_tests).collect()
 }
@@ -216,19 +238,20 @@ fn call<'a>(found: &'a Match, source: &'a str) -> Option<Call<'a>> {
 /// `own` its crate's folder.
 fn brought(folder: &str, own: &str, inner: &str) -> Reach {
     let Some(given) = split(inner) else {
-        return Reach::Unfollowed;
+        return Reach::Unfollowed(Unfollowed::Included);
     };
     let [one] = given.as_slice() else {
-        return Reach::Unfollowed;
+        return Reach::Unfollowed(Unfollowed::Included);
     };
     if let Some(file) = literal(one) {
         return walked(folder, &[file.as_str()]);
     }
     match called(one) {
-        Some((name, inner)) if name == "concat" => {
-            concatenated(inner).map_or(Reach::Unfollowed, |after| glued(own, &after))
-        }
-        Some(_) | None => Reach::Unfollowed,
+        Some((name, inner)) if name == "concat" => concatenated(inner)
+            .map_or(Reach::Unfollowed(Unfollowed::Included), |after| {
+                glued(own, &after)
+            }),
+        Some(_) | None => Reach::Unfollowed(Unfollowed::Included),
     }
 }
 
@@ -266,7 +289,7 @@ fn rooted(
             // Among another macro's tokens, nothing of what is done with
             // the text is read.
             let Some(after) = after.filter(|_| !holder.among_tokens()) else {
-                return Some(Reach::Unfollowed);
+                return Some(Reach::Unfollowed(Unfollowed::Folder));
             };
             let span = (holder.found.start, holder.found.end);
             Some(chained(
@@ -276,9 +299,9 @@ fn rooted(
                 source,
             ))
         }
-        Some(_) => Some(Reach::Unfollowed),
+        Some(_) => Some(Reach::Unfollowed(Unfollowed::Folder)),
         // A variable that is no one literal may be the folder.
-        None if variable.is_none() => Some(Reach::Unfollowed),
+        None if variable.is_none() => Some(Reach::Unfollowed(Unfollowed::Folder)),
         None => {
             let span = (root.found.start, root.found.end);
             Some(chained(&Start::Folder(own), span, joins, source))
@@ -312,7 +335,7 @@ fn chained(start: &Start<'_>, span: (u64, u64), joins: &[&Match], source: &str) 
         // No `join` is called on it where it stands.
         return match start {
             Start::Text(led) if !moves(source, past_a_bracket(source, span.1)) => led.clone(),
-            Start::Text(_) | Start::Folder(_) => Reach::Unfollowed,
+            Start::Text(_) | Start::Folder(_) => Reach::Unfollowed(Unfollowed::Folder),
         };
     };
     let from = match start {
@@ -324,14 +347,14 @@ fn chained(start: &Start<'_>, span: (u64, u64), joins: &[&Match], source: &str) 
         .item
         .map_or("", |(start, end)| slice(source, start, end));
     if !makes_a_path(base, slice(source, span.0, span.1)) || moves(source, last.end) {
-        return Reach::Unfollowed;
+        return Reach::Unfollowed(Unfollowed::Folder);
     }
     let mut steps: Vec<String> = Vec::new();
     let mut before = first.item;
     for join in holders {
         if join.item != before {
             // Another method stands between two of `join`.
-            return Reach::Unfollowed;
+            return Reach::Unfollowed(Unfollowed::Folder);
         }
         let given = join
             .value
@@ -344,7 +367,7 @@ fn chained(start: &Start<'_>, span: (u64, u64), joins: &[&Match], source: &str) 
         let Some(step) = step else {
             // No literal stands before a first step from the folder alone.
             if steps.is_empty() && matches!(start, Start::Folder(_)) {
-                return Reach::Unfollowed;
+                return Reach::Unfollowed(Unfollowed::Folder);
             }
             break;
         };

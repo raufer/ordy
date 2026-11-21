@@ -4,7 +4,7 @@
 //! it, with the rules that the reading sends, is read here and held to what
 //! the judgment says.
 
-use xtask::affected::follow::{MOVES, Named, Reach, named};
+use xtask::affected::follow::{MOVES, Named, Reach, Unfollowed, named};
 use xtask::affected::reads::DOCS;
 use xtask::stages::source::doctest::spells_a_read;
 use xtask::syntax::found::read;
@@ -88,7 +88,12 @@ fn over(found: &[(u32, Reach)], first: u32, last: u32, but: &[u32]) -> Vec<(u32,
         .collect()
 }
 
-const NOWHERE: Reach = Reach::Unfollowed;
+/// Followed nowhere: the crate's folder where no followed form consumes it.
+const FOLDER: Reach = Reach::Unfollowed(Unfollowed::Folder);
+/// Followed nowhere: an including macro given what is no literal.
+const INCLUDED: Reach = Reach::Unfollowed(Unfollowed::Included);
+/// Followed nowhere: a doc test that reads.
+const DOC: Reach = Reach::Unfollowed(Unfollowed::DocTest);
 
 /// A file that is brought in is named from the folder of the file that
 /// holds the call, by whatever path and at whatever place the macro is
@@ -150,9 +155,9 @@ fn a_file_that_is_brought_in_is_named_from_the_folder_of_the_file_that_holds_the
             (9, to("GOVERNANCE.md")),
             (11, Reach::Out),
             (12, Reach::Out),
-            (13, NOWHERE),
-            (14, NOWHERE),
-            (15, NOWHERE),
+            (13, INCLUDED),
+            (14, INCLUDED),
+            (15, INCLUDED),
         ]
     );
     assert_eq!(
@@ -169,7 +174,7 @@ fn a_file_that_is_brought_in_is_named_from_the_folder_of_the_file_that_holds_the
     );
     assert_eq!(
         over(&found, 49, 51, &[]),
-        [(49, NOWHERE), (50, NOWHERE), (51, NOWHERE)]
+        [(49, INCLUDED), (50, INCLUDED), (51, INCLUDED)]
     );
     assert_eq!(
         over(&found, 56, 59, &[]),
@@ -177,7 +182,7 @@ fn a_file_that_is_brought_in_is_named_from_the_folder_of_the_file_that_holds_the
             (56, to("crates/a/src/deep/spaced.txt")),
             (57, to("crates/a/src/deep/square.txt")),
             (58, to("crates/a/src/deep/curly.txt")),
-            (59, NOWHERE),
+            (59, INCLUDED),
         ]
     );
     assert_eq!(over(&found, 66, 66, &[]), [(66, to("by-a-path.md"))]);
@@ -252,27 +257,27 @@ fn a_path_from_the_crate_s_folder_is_followed_while_its_steps_are_literals() {
         paths,
         [
             (10, to(".claude/hooks/hook.sh")),
-            (18, NOWHERE),
+            (18, FOLDER),
             (19, to("crates/a/tests/it/goldens")),
             (20, to("")),
             (21, to(".github")),
             (24, to("docs/spec")),
-            (25, NOWHERE),
-            (26, NOWHERE),
-            (27, NOWHERE),
-            (29, NOWHERE),
-            (30, NOWHERE),
-            (31, NOWHERE),
+            (25, FOLDER),
+            (26, FOLDER),
+            (27, FOLDER),
+            (29, FOLDER),
+            (30, FOLDER),
+            (31, FOLDER),
             (33, Reach::Out),
-            (52, NOWHERE),
-            (53, NOWHERE),
+            (52, FOLDER),
+            (53, FOLDER),
             (54, to("crates/a/data/x.txt")),
             (55, to("crates/ax/y.txt")),
-            (62, NOWHERE),
-            (62, NOWHERE),
-            (63, NOWHERE),
+            (62, FOLDER),
+            (62, FOLDER),
+            (63, FOLDER),
             (69, Reach::Out),
-            (70, NOWHERE),
+            (70, FOLDER),
         ]
     );
 }
@@ -319,25 +324,25 @@ fn the_crate_s_folder_that_no_followed_form_consumes_is_followed_nowhere() {
     assert_eq!(
         over(&found, 73, 94, &[75, 90]),
         [
-            (73, NOWHERE),
-            (74, NOWHERE),
-            (78, NOWHERE),
-            (80, NOWHERE),
-            (82, NOWHERE),
-            (83, NOWHERE),
-            (84, NOWHERE),
-            (85, NOWHERE),
-            (86, NOWHERE),
+            (73, FOLDER),
+            (74, FOLDER),
+            (78, FOLDER),
+            (80, FOLDER),
+            (82, FOLDER),
+            (83, FOLDER),
+            (84, FOLDER),
+            (85, FOLDER),
+            (86, FOLDER),
             (87, to("probe")),
             (88, to("probe/t.txt")),
             (89, to("probe")),
-            (91, NOWHERE),
-            (92, NOWHERE),
-            (93, NOWHERE),
+            (91, FOLDER),
+            (92, FOLDER),
+            (93, FOLDER),
             (94, to("crates/a/data")),
         ]
     );
-    assert_eq!(over(&found, 128, 128, &[]), [(128, NOWHERE)]);
+    assert_eq!(over(&found, 128, 128, &[]), [(128, FOLDER)]);
 }
 
 /// A followed chain that is the receiver of a method of the standard
@@ -373,7 +378,7 @@ fn a_chain_that_is_the_receiver_of_a_method_that_gives_another_path_is_followed_
     );
     assert_eq!(
         over(&found, 98, 105, &[]),
-        (98..=105).map(|line| (line, NOWHERE)).collect::<Vec<_>>()
+        (98..=105).map(|line| (line, FOLDER)).collect::<Vec<_>>()
     );
 }
 
@@ -399,12 +404,7 @@ fn in_a_doc_test_a_read_is_followed_nowhere() {
 
     assert_eq!(
         over(&found, 108, 121, &[]),
-        [
-            (111, NOWHERE),
-            (112, NOWHERE),
-            (113, NOWHERE),
-            (115, NOWHERE)
-        ]
+        [(111, DOC), (112, DOC), (113, DOC), (115, DOC)]
     );
 }
 
@@ -473,10 +473,10 @@ fn in_a_crate_at_the_top_the_crate_s_folder_is_the_top() {
             (5, Reach::Out),
             (9, Reach::Out),
             (10, Reach::Out),
-            (18, NOWHERE),
+            (18, FOLDER),
             (19, to("tests/it/goldens")),
             (20, Reach::Out),
-            (53, NOWHERE),
+            (53, FOLDER),
             (54, to("data/x.txt")),
             (55, Reach::Out),
             (87, Reach::Out),

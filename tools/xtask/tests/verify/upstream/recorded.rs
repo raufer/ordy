@@ -2,9 +2,7 @@
 //! A recorded case of `UPSTREAM-001`: read from its text, and run on the
 //! fake machine that answers as the real one did.
 
-use xtask::finding::Exit;
-
-use crate::fake::{Fake, exits, heads, run};
+use crate::fake::{Fake, Run, exits, run};
 
 /// The start of each command line by which this stage, and no other, starts
 /// ast-grep: its own configuration, in its own folder of copies.
@@ -59,20 +57,12 @@ pub(crate) fn recorded(case: &str) -> Recorded {
     found
 }
 
-/// Runs a recorded case and holds it to what the real run printed, with the
-/// exit that earns; returns the start of each line.
-pub(super) fn replayed(case: &str) -> Vec<String> {
+/// Runs a recorded case as the recorded run ran; returns the run, what the
+/// real run printed, and the machine that it ran on.
+pub(super) fn replayed(case: &str) -> (Run, Vec<String>, Fake) {
     let recorded = recorded(case);
 
     let run = run(&recorded.args, &recorded.fake);
 
-    assert_eq!(run.out, recorded.printed);
-    let exit = if recorded.printed.is_empty() {
-        Exit::Clean
-    } else {
-        Exit::Findings
-    };
-    assert_eq!(run.exit, exit);
-    assert!(recorded.fake.ran(SCANS), "the stage read the copies");
-    heads(&run.out)
+    (run, recorded.printed, recorded.fake)
 }

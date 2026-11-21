@@ -165,7 +165,7 @@ cargo nextest run -p xtask -E 'test(/guides/)'  # the tool's tests of the lints 
 
 - [`tools/xtask/src/stages/guides/AGENTS.md`](../../../tools/xtask/src/stages/guides/AGENTS.md), the stage's hub, and the hubs of its three parts below it
 - [`tools/xtask/src/lints.rs`](../../../tools/xtask/src/lints.rs), the table of every lint
-- [`tools/xtask/src/hook/AGENTS.md`](../../../tools/xtask/src/hook/AGENTS.md), what the guard refuses and what it does not judge
+- [`tools/xtask/src/hook/AGENTS.md`](../../../tools/xtask/src/hook/AGENTS.md), what the guard refuses, and below it [`shell/AGENTS.md`](../../../tools/xtask/src/hook/shell/AGENTS.md), what it does not judge
 - [`REVIEW.md`](../../../REVIEW.md), what a review reports of a hub
 - [`architecture`](../architecture/SKILL.md), where the code that a hub describes goes
 - [`writing-the-specification`](../writing-the-specification/SKILL.md), where a word of the product enters

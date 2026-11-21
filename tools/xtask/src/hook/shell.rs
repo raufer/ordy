@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The guard: which shell commands an agent is refused, from the command's
-//! text alone ([`judge`]), and what each refusal tells it to run instead
-//! ([`Refusal::says`]).
+//! The guard: which shell commands an agent is refused, and what each
+//! refusal says to run instead.
+//!
+//! [`judge`] decides from the command's text alone, and [`Refusal::says`]
+//! words the refusal.
 //!
 //! | Refused | The command lines |
 //! |---|---|

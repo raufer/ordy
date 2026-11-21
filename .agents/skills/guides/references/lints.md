@@ -69,7 +69,7 @@ Stated in [`standing/AGENTS.md`](../../../../tools/xtask/src/stages/guides/stand
 - To name a refused command, in order to forbid it, write it in a code span of prose outside `## Commands`, or in a code block that states another language, as `text`.
 - The finding gives the guard's own reason, and what the guard says to run in its place.
 
-Not held: a command in the prose of another section; a block of PowerShell, which the guard does not read; the tests of the Python member; and what the guard itself does not judge, which [the hooks' hub](../../../../tools/xtask/src/hook/AGENTS.md) lists.
+Not held: a command in the prose of another section; a block of PowerShell, which the guard does not read; the tests of the Python member; and what the guard itself does not judge, which [the guard's hub](../../../../tools/xtask/src/hook/shell/AGENTS.md) lists.
 
 Stated in [`standing/AGENTS.md`](../../../../tools/xtask/src/stages/guides/standing/AGENTS.md).
 

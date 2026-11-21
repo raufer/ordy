@@ -4,7 +4,7 @@
 //! rule, what its findings are reported as, and how they are mended. What a
 //! finding prints between `[` and `]` is what is asked for: a lint's own id,
 //! or the code of the outside tool that holds the lint, which gives the
-//! same row.
+//! same row. White space around the word is no part of it.
 //!
 //! An id that the table does not hold is refused, as a command line that
 //! cannot be read is: the refusal names the three ids nearest to it, by the
@@ -24,6 +24,7 @@ const NEAREST: usize = 3;
 /// Returns a refusal that names the nearest ids when the table holds no
 /// such id.
 pub fn lines(id: &str) -> Result<Vec<String>, ToolFailure> {
+    let id = id.trim();
     let Some(lint) = reported_as(id) else {
         let near: Vec<String> = nearest(id).iter().map(|near| format!("`{near}`")).collect();
         return Err(refused(
@@ -162,6 +163,24 @@ mod tests {
         assert_eq!(
             lines("clippy::unwrap_used").map_err(|refused| refused.message),
             Err("`clippy::unwrap_used` is no lint id of the tool's table.".to_owned())
+        );
+    }
+
+    /// An id or a code given with white space around it is looked up without it.
+    ///
+    /// Scenario: a code of Clippy that carries `OUT-001` is asked for with a space after it, and a lint id with a space before it and a line end after it; then a word of white space alone.
+    ///
+    /// Expected behavior:
+    /// - the code gives the row of `OUT-001`, and the id its own row, as each gives without the white space;
+    /// - the white space alone is refused as no lint id.
+    #[test]
+    fn an_id_given_with_white_space_around_it_is_looked_up_without_it() {
+        assert_eq!(lines("clippy::exit "), lines("OUT-001"));
+        assert_eq!(lines(" GUIDE-009\n"), lines("GUIDE-009"));
+        assert!(lines("OUT-001").is_ok() && lines("GUIDE-009").is_ok());
+        assert_eq!(
+            lines("  ").map_err(|refused| refused.message),
+            Err("`` is no lint id of the tool's table.".to_owned())
         );
     }
 

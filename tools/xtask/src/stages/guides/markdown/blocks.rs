@@ -58,7 +58,8 @@ pub struct Block {
     /// The bold text that the block opens with, when it opens with one.
     pub strong: Option<String>,
     /// The language that a fenced code block states: the first word after
-    /// its fence, in small letters. Empty for a fence that states none, for
+    /// its fence, in small letters, without the `{.` and `}` of pandoc's
+    /// form. Empty for a fence that states none, for
     /// an indented code block, and for a block that is no code.
     pub language: String,
 }
@@ -257,12 +258,15 @@ impl Reader {
 }
 
 /// The language that a fence states in `info`, what stands after it: its
-/// first word, which white space or a `,` ends, in small letters.
+/// first word, which white space or a `,` ends, in small letters, without
+/// the `{.` and the `}` that pandoc's form puts around it.
 fn stated(info: &str) -> String {
-    info.split(|character: char| character.is_whitespace() || character == ',')
+    let word = info
+        .split(|character: char| character.is_whitespace() || character == ',')
         .next()
-        .unwrap_or_default()
-        .to_ascii_lowercase()
+        .unwrap_or_default();
+    let word = word.strip_prefix("{.").unwrap_or(word);
+    word.strip_suffix('}').unwrap_or(word).to_ascii_lowercase()
 }
 
 /// Whether `tag` stands inside a block's text, and opens no block.

@@ -246,22 +246,49 @@ fn a_code_block_prescribes_its_commands_in_any_section_and_a_line_may_go_on() {
     );
 }
 
-/// A code block is commands when its language is a shell's or it states none, and an example when it states another.
+/// A code block is commands when it states a shell that the guard reads, a name for a shell or its session, or no language, and an example when it states another.
 ///
-/// Scenario: a hub of thirteen code blocks, each holding the one line `cargo test`. Eight are commands: fences that state `sh`, `bash`, `zsh`, `shell`, `console` and `Bash` with a capital, a bare fence and a fence of tildes that states `sh`. Five state another language: `text`, `markdown`, `toml`, `rust` and `yaml`.
+/// Scenario: a hub of twenty-six code blocks, each holding the one line `cargo test`. Nineteen are commands: fences that state each of the six shells that the guard reads, `sh`, `bash`, `zsh`, `fish`, `ksh` and `dash`; each of the six names for a shell or its session, `shell`, `console`, `shell-session`, `shellsession`, `sh-session` and `zsh-session`; `Bash` with a capital and `SH` in capitals; `{.sh}` in pandoc's form, `sh` with an attribute in that form after it, and `bash` with an attribute after a comma; a bare fence; and a fence of tildes that states `sh`. Seven state another language: `text`, `markdown`, `toml`, `rust`, `yaml`, `powershell` and `terminal`.
 ///
 /// Expected behavior:
-/// - eight findings, one for the line of each block of commands, at lines 4, 8, 12, 16, 20, 24, 28 and 32;
-/// - the five blocks of another language give none.
+/// - nineteen findings, one for the line of each block of commands, at every fourth line from 4 to 76;
+/// - the seven blocks of another language give none, PowerShell's among them, which the guard does not read.
 #[test]
 fn a_code_block_is_commands_when_its_language_is_a_shell_s_or_none() {
     let fence = |open: &str, close: &str| format!("{open}\ncargo test\n{close}\n\n");
     let mut hub = "A part.\n\n".to_owned();
-    for language in ["sh", "bash", "zsh", "shell", "console", "Bash", ""] {
+    for language in [
+        "sh",
+        "bash",
+        "zsh",
+        "fish",
+        "ksh",
+        "dash",
+        "shell",
+        "console",
+        "shell-session",
+        "shellsession",
+        "sh-session",
+        "zsh-session",
+        "Bash",
+        "SH",
+        "{.sh}",
+        "sh {.numberLines}",
+        "bash,ignore",
+        "",
+    ] {
         hub.push_str(&fence(&format!("```{language}"), "```"));
     }
     hub.push_str(&fence("~~~sh", "~~~"));
-    for language in ["text", "markdown", "toml", "rust", "yaml"] {
+    for language in [
+        "text",
+        "markdown",
+        "toml",
+        "rust",
+        "yaml",
+        "powershell",
+        "terminal",
+    ] {
         hub.push_str(&fence(&format!("```{language}"), "```"));
     }
 
@@ -269,7 +296,10 @@ fn a_code_block_is_commands_when_its_language_is_a_shell_s_or_none() {
 
     assert_eq!(
         heads(&lines),
-        [4, 8, 12, 16, 20, 24, 28, 32].map(|line| format!(
+        [
+            4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76
+        ]
+        .map(|line| format!(
             "[GUIDE-007] tools/AGENTS.md:{line}: The guide prescribes `cargo test`"
         ))
     );

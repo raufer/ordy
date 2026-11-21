@@ -5,14 +5,16 @@
 //! affects, and leaves the rest to the pull request's run.
 //!
 //! A guide prescribes a command where it writes one to be run: on a line of
-//! a code block whose language is a shell's or that states none (`sh`,
-//! `bash`, `zsh`, `shell`, `console`, a bare fence, an indented block),
-//! anywhere in the guide, and in a code span under `## Commands`, a section
-//! of that very title. A code block of another stated language, `text` or
-//! `markdown` or `rust`, is an example, and a code span in prose anywhere
-//! else only names a command, which is how a rule forbids one: neither is
-//! judged. The lint tells them apart by where the command stands, and reads
-//! no intent.
+//! a code block, anywhere in the guide, that states no language (a bare
+//! fence, an indented block), a shell that the guard reads
+//! ([`shell::SHELLS`], the one list of them), or a name for a shell or its
+//! session ([`SESSIONS`]); and in a code span under `## Commands`, a section
+//! of that very title. The language is the first word after the fence, in
+//! any case, without the `{.` and `}` of pandoc's form ([`blocks`]). A code
+//! block of any other stated language, `text` or `markdown` or `rust`, is an
+//! example, and a code span in prose anywhere else only names a command,
+//! which is how a rule forbids one: neither is judged. The lint tells them
+//! apart by where the command stands, and reads no intent.
 //!
 //! Which command is refused, and why, is the guard's judgment, and no
 //! second reading: [`shell::judge`], which refuses the same command to an
@@ -26,7 +28,8 @@
 //! is read on a branch of a change, where the guard passes it.
 //!
 //! Not held: a command that a guide prescribes in the prose of another
-//! section; a run of every test of the Python member; and what the guard
+//! section; a block of PowerShell, or of any shell that the guard does not
+//! read; a run of every test of the Python member; and what the guard
 //! itself does not judge, which the head of `src/hook/shell.rs` lists.
 
 use crate::finding::Finding;
@@ -40,9 +43,17 @@ pub const ID: &str = "GUIDE-007";
 /// The section in which a code span is a command to run.
 const COMMANDS: &str = "Commands";
 
-/// The languages of a code block whose lines are commands to run: a
-/// shell's, a console's, and none stated.
-const SHELLS: [&str; 6] = ["", "sh", "bash", "zsh", "shell", "console"];
+/// The names that a code block states for a shell, or for a session in
+/// one, whichever shell it is: beside these, a block states a shell by one
+/// of the names that the guard reads, [`shell::SHELLS`].
+pub const SESSIONS: [&str; 6] = [
+    "shell",
+    "console",
+    "shell-session",
+    "shellsession",
+    "sh-session",
+    "zsh-session",
+];
 
 /// What a command of a guide is taken to be checked out on: a branch of a
 /// change, so that a push that names no branch is read as the guard reads
@@ -58,7 +69,7 @@ pub fn findings(guide: &Guide) -> Vec<Finding> {
     let mut found = Vec::new();
     for block in blocks::read(&guide.text, guide.options()) {
         if block.kind == Kind::Code {
-            if !SHELLS.contains(&block.language.as_str()) {
+            if !of_a_shell(&block.language) {
                 continue;
             }
             for (line, command) in commands(&block) {
@@ -73,6 +84,13 @@ pub fn findings(guide: &Guide) -> Vec<Finding> {
         }
     }
     found
+}
+
+/// Whether a code block that states `language` holds commands to run: it
+/// states none, a shell that the guard reads, or a name for a shell or its
+/// session.
+fn of_a_shell(language: &str) -> bool {
+    language.is_empty() || shell::SHELLS.contains(&language) || SESSIONS.contains(&language)
 }
 
 /// The commands of a code block: its lines, a line that ends with a

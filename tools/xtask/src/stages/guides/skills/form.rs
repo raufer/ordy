@@ -127,7 +127,7 @@ fn raw_html(guide: &Guide) -> Vec<Finding> {
                 &guide.path,
                 line,
                 "The guide holds raw HTML, and a guide is Markdown, so that an agent and the lints read every line of it as it is written",
-                "Write the line as Markdown, or remove it",
+                "Write the line as Markdown, or remove it; a code name that holds angle brackets, such as `Option<String>`, is written in a code span",
             )
         })
         .collect()

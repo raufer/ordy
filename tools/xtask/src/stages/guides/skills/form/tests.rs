@@ -240,7 +240,7 @@ fn a_description_is_counted_without_the_line_end_that_a_block_of_yaml_adds() {
 /// Scenario: the skill `x`, whose index holds a block of raw HTML and links its reference; the reference, with a tag inside a line of prose; a pattern that holds a comment and, in a code span and in a fenced block, a tag that is only shown; and a rule card that holds a marker of a hub's generated map.
 ///
 /// Expected behavior:
-/// - four findings, one in each guide, each at the line of its HTML, with the fix to write the line as Markdown;
+/// - four findings, one in each guide, each at the line of its HTML, with the fix to write the line as Markdown, and a code name with angle brackets in a code span;
 /// - the tag in a code span and the tag in a fenced block give none.
 #[test]
 fn raw_html_is_a_finding_in_each_guide_that_is_no_hub() {
@@ -260,7 +260,7 @@ fn raw_html_is_a_finding_in_each_guide_that_is_no_hub() {
         guide(card, "# C\n\n<!-- begin generated map -->\n"),
     ];
 
-    let told = "The guide holds raw HTML, and a guide is Markdown, so that an agent and the lints read every line of it as it is written. — fix: Write the line as Markdown, or remove it.";
+    let told = "The guide holds raw HTML, and a guide is Markdown, so that an agent and the lints read every line of it as it is written. — fix: Write the line as Markdown, or remove it; a code name that holds angle brackets, such as `Option<String>`, is written in a code span.";
     assert_eq!(
         printed(&guides, &[]),
         [

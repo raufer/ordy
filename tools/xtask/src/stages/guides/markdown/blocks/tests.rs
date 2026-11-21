@@ -242,15 +242,15 @@ fn a_block_of_raw_html_is_no_block_and_nothing_of_it_is_text() {
 
 /// A fenced code block states its language, in small letters, and an indented block and a bare fence state none.
 ///
-/// Scenario: five code blocks and a paragraph: a fence that states `sh`; one that states `Text` and a title after it; a bare fence; a fence of tildes that states `console` and, after a comma, an attribute; and an indented block.
+/// Scenario: seven code blocks and a paragraph: a fence that states `sh`; one that states `Text` and a title after it; a bare fence; a fence of tildes that states `console` and, after a comma, an attribute; a fence that states `{.Bash}` in pandoc's form, and one that states `{.haskell .numberLines}` in it; and an indented block.
 ///
 /// Expected behavior:
-/// - the languages are `sh`, `text`, none, `console` and none, in that order;
+/// - the languages are `sh`, `text`, none, `console`, `bash`, `haskell` and none, in that order: pandoc's `{.` and `}` are no part of a language;
 /// - the paragraph, which is no code, states none.
 #[test]
 fn a_fenced_code_block_states_its_language_and_an_indented_one_none() {
     let blocks = plain(
-        "```sh\na\n```\n\n```Text title=\"x\"\nb\n```\n\n```\nc\n```\n\n~~~console,ignore\nd\n~~~\n\nWords.\n\n    e\n",
+        "```sh\na\n```\n\n```Text title=\"x\"\nb\n```\n\n```\nc\n```\n\n~~~console,ignore\nd\n~~~\n\n```{.Bash}\nf\n```\n\n```{.haskell .numberLines}\ng\n```\n\nWords.\n\n    e\n",
     );
 
     let stated: Vec<(Kind, &str)> = blocks
@@ -264,6 +264,8 @@ fn a_fenced_code_block_states_its_language_and_an_indented_one_none() {
             (Kind::Code, "text"),
             (Kind::Code, ""),
             (Kind::Code, "console"),
+            (Kind::Code, "bash"),
+            (Kind::Code, "haskell"),
             (Kind::Paragraph, ""),
             (Kind::Code, ""),
         ]

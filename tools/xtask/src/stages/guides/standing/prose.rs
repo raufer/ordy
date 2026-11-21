@@ -11,11 +11,16 @@
 //! - a calendar date. In digits: three numbers joined by the same `-`, `/`
 //!   or `.`, a year at either end, of four digits and from 1900 to 2099, the
 //!   other two a month, 1 to 12, and a day, 1 to 31, in the order year,
-//!   month, day when the year comes first; nothing joined to it by one of
-//!   those marks, and a time after a `T` is no part of it, so that
-//!   `2026-11-21T10:00:00Z` holds a date. With a month's name: an English
-//!   month, in full or as its first three letters, with a capital, beside a
-//!   day, 1 to 31, before or after it, or such a year after it;
+//!   month, day when the year comes first. With the year first it is a date
+//!   whatever stands around it, a time, a zone, the second date of an
+//!   interval or the rest of a file's name, so that `2026-11-21T10:00:00Z`
+//!   and `2026-11-20/2026-11-21` hold dates; save a number that the date's
+//!   own mark joins to either end, which makes a longer number and no date,
+//!   as `2026-11-21-3` and `2026.11.21.4`. With the year last, nothing is
+//!   joined to it by one of those marks, and a time after a `T` and a digit
+//!   is no part of it. With a month's name: an English month, in full or as
+//!   its first three letters, with a capital, beside a day, 1 to 31, before
+//!   or after it, or such a year after it;
 //! - a to-do mark: `TODO`, `FIXME` or `XXX`, in capitals, as a word;
 //! - a promise: "coming soon", "not yet implemented" or "will be added", in
 //!   any case, its words parted by white space alone.
@@ -159,16 +164,23 @@ pub fn refused(text: &str) -> Vec<(usize, Form, String)> {
             continue;
         }
         let rest = words.get(index..).unwrap_or_default();
-        let hit = digits(rest)
+        let before = index.checked_sub(1).and_then(|at| words.get(at));
+        let in_digits = digits(before, rest);
+        let hit = in_digits
             .map(|count| (count, Form::Date))
             .or_else(|| named(rest).map(|count| (count, Form::Date)))
             .or_else(|| MARKS.contains(&word.text).then_some((1, Form::Mark)))
             .or_else(|| promised(rest).map(|count| (count, Form::Promise)));
         if let Some((count, form)) = hit {
             let last = rest.get(count.saturating_sub(1)).unwrap_or(word);
-            let written = text
-                .get(word.at..last.at + stamped(last.text).len())
-                .unwrap_or_default();
+            // A date in digits ends with its last number, whatever the
+            // word holds after it.
+            let taken = if in_digits.is_some() {
+                leading(last.text)
+            } else {
+                last.text
+            };
+            let written = text.get(word.at..last.at + taken.len()).unwrap_or_default();
             found.push((word.at, form, written.to_owned()));
             skip = index + count;
         }
@@ -222,49 +234,66 @@ fn year((value, length): (u32, usize)) -> bool {
     length == 4 && YEARS.contains(&value)
 }
 
-/// The digits that `word` opens with when a `T` and a digit follow them, as
-/// the last number of a date that a time follows, the `21` of `21T10` in
-/// `2026-11-21T10:00:00Z`; the word itself otherwise.
-fn stamped(word: &str) -> &str {
+/// The digits that `word` opens with, as the `21` of `21T10` and of `21Z`;
+/// the word itself when it opens with none.
+fn leading(word: &str) -> &str {
     let after = word.trim_start_matches(|c: char| c.is_ascii_digit());
-    let timed = after
-        .strip_prefix('T')
-        .is_some_and(|time| time.starts_with(|c: char| c.is_ascii_digit()));
     let digits = word.get(..word.len() - after.len()).unwrap_or(word);
-    if timed && !digits.is_empty() {
-        digits
-    } else {
-        word
-    }
+    if digits.is_empty() { word } else { digits }
+}
+
+/// The digits that `word` opens with when a `T` and a digit follow them, as
+/// the year of a date that a time follows, the `2026` of `2026T09` in
+/// `21-11-2026T09:30`; the word itself otherwise.
+fn stamped(word: &str) -> &str {
+    let digits = leading(word);
+    let timed = word
+        .get(digits.len()..)
+        .and_then(|after| after.strip_prefix('T'))
+        .is_some_and(|time| time.starts_with(|c: char| c.is_ascii_digit()));
+    if timed { digits } else { word }
 }
 
 /// How many words a date in digits takes at the start of `words`: three,
-/// when they are a year, a month and a day joined by one mark, and nothing
-/// is joined to them by such a mark.
-fn digits(words: &[Word<'_>]) -> Option<usize> {
+/// when they are a year, a month and a day joined by one mark. `before` is
+/// the word before them, if any. With the year first, the three are a date
+/// whatever stands around them, save a number that the date's own mark
+/// joins to either end; with the year last, nothing is joined to them by a
+/// mark of a date.
+fn digits(before: Option<&Word<'_>>, words: &[Word<'_>]) -> Option<usize> {
     let [first, second, third, ..] = words else {
         return None;
     };
-    let joined = JOINS
+    let mark = JOINS
         .iter()
-        .any(|join| first.after == *join && second.after == *join);
-    if !joined {
-        return None;
-    }
-    let (a, b, c) = (
-        number(first.text)?,
-        number(second.text)?,
-        number(stamped(third.text))?,
-    );
+        .copied()
+        .find(|join| first.after == *join && second.after == *join)?;
+    let (a, b) = (number(first.text)?, number(second.text)?);
     let short = |(_, length): (u32, usize)| length <= 2;
     let month = |(value, _): (u32, usize)| (1..=12).contains(&value);
     let day = |(value, _): (u32, usize)| (1..=31).contains(&value);
-    let year_first = year(a) && short(b) && short(c) && month(b) && day(c);
+    let digit = |character: char| character.is_ascii_digit();
+    if year(a) {
+        let last = leading(third.text);
+        let c = number(last)?;
+        // A number that the date's own mark joins to it makes a longer
+        // number: after its day, or before its year.
+        let longer_after = last.len() == third.text.len()
+            && third.after == mark
+            && words
+                .get(3)
+                .is_some_and(|next| next.text.starts_with(digit));
+        let longer_before =
+            first.before == mark && before.is_some_and(|word| word.text.ends_with(digit));
+        let dated = short(b) && short(c) && month(b) && day(c);
+        return (dated && !longer_after && !longer_before).then_some(3);
+    }
+    let c = number(stamped(third.text))?;
     let year_last =
         year(c) && short(a) && short(b) && ((day(a) && month(b)) || (month(a) && day(b)));
     let joined_before = JOINS.iter().any(|mark| first.before.ends_with(mark));
     let joined_after = words.len() > 3 && JOINS.contains(&third.after);
-    ((year_first || year_last) && !joined_before && !joined_after).then_some(3)
+    (year_last && !joined_before && !joined_after).then_some(3)
 }
 
 /// The day that `word` is: one or two digits, 1 to 31, with `st`, `nd`,

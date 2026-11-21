@@ -45,7 +45,7 @@ fn a_date_in_digits_is_three_numbers_joined_by_one_mark() {
 
 /// A number that is no date is let stand: a version, a count, a range, a slug and a number joined to more.
 ///
-/// Scenario: fifteen sentences with numbers: three versions; a count with a comma; a month past 12; a month of 0; a day past 31; a day of 0; two marks that differ; a date with a fourth number joined to it; a date inside a longer word; a date that a `/` joins to what stands before it; a year of five digits; a month of three digits; and a day of three digits.
+/// Scenario: fifteen sentences with numbers: three versions; a count with a comma; a month past 12; a month of 0; a day past 31; a day of 0; two marks that differ; a date with a fourth number joined to it; a date inside a longer word; a date that its own mark joins to a number before it; a year of five digits; a month of three digits; and a day of three digits.
 ///
 /// Expected behavior:
 /// - none holds a refused form.
@@ -63,7 +63,7 @@ fn a_number_that_is_no_date_is_let_stand() {
         "the form 2026-11/20 mixes its marks",
         "the build 2026-11-20-4 is a name",
         "the tag v2026-11-20 is a name",
-        "the folder notes/2026-11-20 is a path",
+        "the number 3-2026-11-20 is longer",
         "the number 12026-11-20 is no date",
         "the form 2026-011-20 is no date",
         "the form 2026-11-020 is no date",
@@ -74,11 +74,11 @@ fn a_number_that_is_no_date_is_let_stand() {
 
 /// A date that a time follows is a date, written without its time.
 ///
-/// Scenario: three sentences: a date with the year first and a time after a `T`; a date with the year last and a time after a `T`; and a date that a `T` and a letter follow.
+/// Scenario: three sentences: a date with the year first and a time after a `T`; a date with the year last and a time after a `T`; and a date with the year last that a `T` and a letter follow.
 ///
 /// Expected behavior:
 /// - each of the first two is one date, written up to the `T`;
-/// - the third, whose last number a word is joined to, is none.
+/// - the third, whose year a word is joined to, is none.
 #[test]
 fn a_date_that_a_time_follows_is_a_date_written_without_its_time() {
     for (text, written) in [
@@ -87,7 +87,43 @@ fn a_date_that_a_time_follows_is_a_date_written_without_its_time() {
     ] {
         assert_eq!(forms(text), [(Form::Date, written.to_owned())], "{text}");
     }
-    assert_eq!(forms("the name 2026-11-21Tx is no date"), []);
+    assert_eq!(forms("the name 21-11-2026Tx is no date"), []);
+}
+
+/// A date with its year first is a date whatever stands around it, save a number that the date's own mark joins to it.
+///
+/// Scenario: eight sentences with a date whose year comes first: two dates of an interval, with a `/` between them; a date with a time after `T` whose parts a hyphen joins; one with a small `t` and a time; one with a `Z` after it; one with a `T` and nothing after; one with a word joined to its day; one that an underscore joins to a number; and one in a path, after a `/`. Then three numbers that are longer than a date: a date with a fourth number joined by its own hyphen, one with a fourth number joined by its own full stop, and one that its own hyphen joins to a number before it.
+///
+/// Expected behavior:
+/// - the interval is two dates, each written as its three numbers;
+/// - each of the seven others is one date, written as its three numbers, without what follows them;
+/// - none of the three longer numbers is a date.
+#[test]
+fn a_date_with_its_year_first_is_a_date_whatever_stands_around_it() {
+    let date = |written: &str| (Form::Date, written.to_owned());
+
+    assert_eq!(
+        forms("Between 2026-11-20/2026-11-21 it ran."),
+        [date("2026-11-20"), date("2026-11-21")]
+    );
+    for text in [
+        "The stamp 2026-11-21T10-30-00 names a file.",
+        "At 2026-11-21t10:00 it ran.",
+        "At 2026-11-21Z it ran.",
+        "At 2026-11-21T it stops.",
+        "On 2026-11-21Tuesday it ran.",
+        "The stamp 2026-11-21_10 names a file.",
+        "the folder notes/2026-11-21 is a path",
+    ] {
+        assert_eq!(forms(text), [date("2026-11-21")], "{text}");
+    }
+    for text in [
+        "the build 2026-11-21-3 is a name",
+        "the number 2026.11.21.4 is longer",
+        "the number 3-2026-11-21 is longer",
+    ] {
+        assert_eq!(forms(text), [], "{text}");
+    }
 }
 
 /// A year is of four digits and from 1900 to 2099, in a date in digits and after a month's name.

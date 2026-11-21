@@ -20,7 +20,7 @@ use serde_json::Value;
 
 use crate::finding::Finding;
 use crate::semantic::LINT;
-use crate::semantic::rules::{FOLDER, Read, parse};
+use crate::semantic::rules::{FOLDER, Read, names, parse};
 use crate::system::System;
 
 /// perch's own settings, at the repository's root.
@@ -72,6 +72,7 @@ pub fn read(system: &dyn System, root: &Path) -> Read {
         let Ok(text) = system.read(&file) else {
             // A folder named as a rule file, or a file that is not text.
             if system.list(&file).is_empty() {
+                read.unread = true;
                 read.faults.push(Finding::new(
                     LINT,
                     &path,
@@ -83,6 +84,11 @@ pub fn read(system: &dyn System, root: &Path) -> Read {
             continue;
         };
         let (rules, faults) = parse(&path, &text);
+        // A file that gives a fault and no name is one that is no list.
+        let named = names(&text);
+        read.unread |= named.is_empty() && !faults.is_empty();
+        let stand = |name: &String| rules.iter().any(|rule| rule.id == *name);
+        (read.unsound).extend(named.into_iter().filter(|name| !stand(name)));
         read.faults.extend(faults);
         for rule in rules {
             if let Some(first) = read.rules.iter().find(|other| other.id == rule.id) {

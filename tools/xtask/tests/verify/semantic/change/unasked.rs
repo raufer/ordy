@@ -192,8 +192,9 @@ fn a_covered_file_that_is_a_link_is_a_finding_and_is_never_read_through() {
 /// run enforces.
 ///
 /// Expected behavior:
-/// - each prints one finding of `semantic` at the rule's line, which names
-///   the document and says that it is a link, or lies under one;
+/// - each prints one finding of `semantic` at the line of the rule's
+///   `context`, line 4, which names the document and says that it is a
+///   link, or lies under one;
 /// - each exits 1, and none starts a scan.
 #[test]
 fn a_rule_s_document_that_is_a_link_or_lies_under_one_is_a_finding() {
@@ -218,7 +219,7 @@ fn a_rule_s_document_that_is_a_link_or_lies_under_one_is_a_finding() {
         assert_eq!(
             run.out,
             [format!(
-                "[semantic] .perch/rules/tests.yaml:1: The rule `TEST-005.outcomes` sends the document `{document}` with each unit, and it is a link, or lies under one, and a link is never read through. — fix: Set the rule's `context` to a path from the root that is a file of the tree, or to a file's name."
+                "[semantic] .perch/rules/tests.yaml:4: The rule `TEST-005.outcomes` sends the document `{document}` with each unit, and it is a link, or lies under one, and a link is never read through. — fix: Set the rule's `context` to a path from the root that is a file of the tree, or to a file's name."
             )],
             "{link}"
         );
@@ -229,8 +230,9 @@ fn a_rule_s_document_that_is_a_link_or_lies_under_one_is_a_finding() {
 
 /// A covered file that is not text is a finding at the file.
 ///
-/// Scenario: a change edits one path that the stand-in rule covers, and
-/// the machine cannot read the file there as text. The run enforces.
+/// Scenario: a change edits one path that the stand-in rule covers, which
+/// git lists as tracked, and the machine cannot read the file there as
+/// text. The run enforces.
 ///
 /// Expected behavior:
 /// - one finding of `semantic` is printed at the file, that it cannot be
@@ -243,6 +245,7 @@ fn a_covered_file_that_is_not_text_is_a_finding_at_the_file() {
             .with_var("PERCH_BASE_URL", ENDPOINT)
             .with_var("IMPORTA_SEMANTIC", "enforce")
             .in_git(&format!("M\0{PATH}\0"), "")
+            .answering("git ls-files -z --cached", exits(0, &format!("{PATH}\0")))
             .with_file(RULES, RULE),
     );
 
@@ -263,7 +266,8 @@ fn a_covered_file_that_is_not_text_is_a_finding_at_the_file() {
 /// Scenario: the members are two rules of whole files over every path,
 /// each with the one file that a change edits: one sends `docs/guide.md`,
 /// a path from the root, and the change edits that file; the other sends
-/// the nearest `NOTES.md`, and the change edits `crates/NOTES.md`.
+/// the nearest `NOTES.md`, and the change edits the one at the root, which
+/// stands above every file of the tree.
 ///
 /// Expected behavior:
 /// - each exits 0, and prints nothing on standard output;
@@ -271,10 +275,7 @@ fn a_covered_file_that_is_not_text_is_a_finding_at_the_file() {
 ///   that rule.
 #[test]
 fn a_rule_is_not_put_to_its_own_document() {
-    let members = [
-        ("docs/guide.md", "docs/guide.md"),
-        ("NOTES.md", "crates/NOTES.md"),
-    ];
+    let members = [("docs/guide.md", "docs/guide.md"), ("NOTES.md", "NOTES.md")];
     for (context, path) in members {
         let rule = WHOLE.replace(
             "  each: file\n",

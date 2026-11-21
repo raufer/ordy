@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Where a dismissal stands, on a change: directly above its unit, and one
-//! that stands anywhere else is a finding of the command's own.
+//! that stands anywhere else is a finding of the command's own. One whose
+//! unit answers under the floor is a note, and no finding.
 
 use xtask::finding::Exit;
 
@@ -201,4 +202,96 @@ fn a_dismissal_of_a_rule_that_the_far_side_did_not_answer_is_left_as_it_is() {
 
     assert_eq!(run.out, Vec::<String>::new());
     assert_eq!(run.exit, Exit::Unanswered);
+}
+
+/// A dismissal whose unit answers under the floor is a note, and no
+/// finding.
+///
+/// Scenario: the members are two changes, each with a dismissal that gives
+/// its reason and stands where one stands, and the run enforces. In the
+/// first, the dismissal of the stand-in rule is on line 3, directly above
+/// the change's one test, which answers 68%. In the second, a rule of
+/// whole files is dismissed on line 2, among the lines that open the file,
+/// which answers 20%.
+///
+/// Expected behavior:
+/// - each prints nothing on standard output, and exits 0;
+/// - each has one note that the dismissal has nothing to dismiss in this
+///   run, with its place, what answered and how much against the floor,
+///   and that it is no finding.
+#[test]
+fn a_dismissal_whose_unit_answers_under_the_floor_is_a_note_and_no_finding() {
+    let whole = "- name: LAYER-API\n  where: \"crates/**/*.rs\"\n  each: file\n  min: 70\n  gate: true\n  ensure: A face adapts and never decides.\n";
+    let opened = "// The head.\n// perch: ignore[LAYER-API] -- the one place that orders the leaves\n\nfn first() {}\n";
+    let above =
+        super::marked("// perch: ignore[TEST-005.outcomes] -- its one outcome is asserted below");
+    let members = [
+        (
+            RULE,
+            above.as_str(),
+            answered(&[("planted", 5, 0.68)]),
+            "the dismissal of `TEST-005.outcomes` at `crates/a/src/lib.rs:3` has nothing to dismiss in this run: `planted` answers 68% against a floor of 70%. It is no finding, since an answer moves between two askings.",
+        ),
+        (
+            whole,
+            opened,
+            exits(0, &report(PATH, &[("LAYER-API", 1, &[(PATH, 1, 0.20)])])),
+            "the dismissal of `LAYER-API` at `crates/a/src/lib.rs:2` has nothing to dismiss in this run: this file answers 20% against a floor of 70%. It is no finding, since an answer moves between two askings.",
+        ),
+    ];
+    for (rules, head, answer, said) in members {
+        let far = enforcing(rules, head).scanning("The head.", answer);
+
+        let run = ran("semantic", &far);
+
+        assert_eq!(run.out, Vec::<String>::new(), "{said}");
+        assert_eq!(run.exit, Exit::Clean, "{said}");
+        let idle = |note: &&str| note.contains("has nothing to dismiss in this run");
+        let told: Vec<&str> = notes(&run).into_iter().filter(idle).collect();
+        assert_eq!(told, [said]);
+    }
+}
+
+/// A unit that answers on both sides of the floor in two runs is dismissed
+/// in one, and noted in the other.
+///
+/// Scenario: the stand-in rule sees its unit's whole file, so each run
+/// asks again. The change's one test has a dismissal with a reason
+/// directly above it, and answers 73% in a first run and 68% in a second,
+/// on one machine. The run enforces.
+///
+/// Expected behavior:
+/// - neither run prints anything on standard output, and each exits 0;
+/// - the first run's note shows the unit as dismissed, with the reason;
+/// - the second run's note says that the dismissal has nothing to dismiss
+///   in this run, since the test answers 68% against a floor of 70%;
+/// - two scans are started, one in each run: nothing was kept between them.
+#[test]
+fn a_unit_that_answers_on_both_sides_of_the_floor_in_two_runs_is_dismissed_then_noted() {
+    let seeing = RULE.replace("  each: test\n", "  each: test\n  sees: file\n");
+    let head =
+        super::marked("// perch: ignore[TEST-005.outcomes] -- its one outcome is asserted below");
+    let far = enforcing(&seeing, &head).scanning_in_turn(
+        "The head.",
+        vec![
+            answered(&[("planted", 5, 0.73)]),
+            answered(&[("planted", 5, 0.68)]),
+        ],
+    );
+
+    let (first, second) = (ran("semantic", &far), ran("semantic", &far));
+
+    for run in [&first, &second] {
+        assert_eq!(run.out, Vec::<String>::new());
+        assert_eq!(run.exit, Exit::Clean);
+    }
+    let dismissed = "dismissed, since \"its one outcome is asserted below\": [TEST-005.outcomes] crates/a/src/lib.rs:5: ";
+    assert!(
+        notes(&first).iter().any(|note| note.starts_with(dismissed)),
+        "{:?}",
+        notes(&first)
+    );
+    let idle = "the dismissal of `TEST-005.outcomes` at `crates/a/src/lib.rs:3` has nothing to dismiss in this run: `planted` answers 68% against a floor of 70%. It is no finding, since an answer moves between two askings.";
+    assert!(notes(&second).contains(&idle), "{:?}", notes(&second));
+    assert_eq!(far.scans(), 2);
 }

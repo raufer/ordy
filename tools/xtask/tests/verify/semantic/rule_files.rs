@@ -84,7 +84,7 @@ fn a_rule_file_that_perch_reads_and_the_tool_does_not_is_a_finding() {
 /// Scenario: beside the stand-in rule file, the tree holds a root
 /// `perch.yaml` that states `scan_types` alone, a folder under
 /// `.perch/rules/` that holds a document, and the file of the labelled
-/// cases; the change's one test is quiet.
+/// cases, with one case of the rule; the change's one test is quiet.
 ///
 /// Expected behavior:
 /// - nothing is printed on standard output, and the exit is 0;
@@ -94,7 +94,7 @@ fn settings_that_state_no_rule_and_a_folder_that_holds_no_rule_file_are_no_fault
     let far = beside(|fake| {
         fake.with_file("/r/perch.yaml", "# Settings.\nscan_types: [lint]\n")
             .with_file("/r/.perch/rules/notes/README.md", "Notes.\n")
-            .with_file("/r/.perch/rules/cases.toml", "")
+            .with_file("/r/.perch/rules/cases.toml", "[[case]]\nrule = \"TEST-005.outcomes\"\ntarget = \"crates/a/src/lib.rs::planted\"\nexpect = \"quiet\"\nwhy = \"w\"\n")
     });
 
     let run = ran("semantic", &far);

@@ -7,6 +7,7 @@ A skill loads only when it is opened. Open it: never work from memory of a rule.
 - **Before you plan or write Rust:** [`.agents/skills/coding-style/SKILL.md`](../../.agents/skills/coding-style/SKILL.md).
 - **Before you change what a caller can observe, or a page of `docs/spec/`:** [`.agents/skills/writing-the-specification/SKILL.md`](../../.agents/skills/writing-the-specification/SKILL.md).
 - **Before you write or change a guide** (a hub, a skill, a pattern, a rule card), and before you move or delete a file that a hub describes: [`.agents/skills/guides/SKILL.md`](../../.agents/skills/guides/SKILL.md).
+- **Before you call a change ready, as a maintainer, and when a finding of a rule under `.perch/rules/` arrives:** [`.agents/skills/semantic/SKILL.md`](../../.agents/skills/semantic/SKILL.md).
 
 Each skill is an index: it says which of its references to open for the task in hand. The long form of a pattern that several rules rest on is under [`.agents/patterns/`](../../.agents/patterns/decide-apart-from-apply.md).
 

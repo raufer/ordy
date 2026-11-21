@@ -15,7 +15,10 @@
 //!   `calibrate/`, a case that was not measured;
 //! - `pinned.rs`: perch's pin and its lock, as `doctor` holds them;
 //! - `install.rs`: the install of perch from its lock, and its failures;
-//! - `recorded.rs`: real runs, replayed from `cases/semantic/`.
+//! - `recorded.rs`: real runs, replayed from `cases/semantic/`;
+//! - `standing.rs`: a rule against the tree, with no far side;
+//! - `stale.rs`: a labelled case that names what is not there;
+//! - `stage.rs`: the stage `semantic-files` of `verify`.
 
 mod calibrate;
 mod change;
@@ -27,4 +30,7 @@ mod own;
 mod pinned;
 mod recorded;
 mod rule_files;
+mod stage;
+mod stale;
+mod standing;
 mod view;

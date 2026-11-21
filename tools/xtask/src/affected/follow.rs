@@ -57,9 +57,11 @@
 //! map states a crate's exceptions.
 //!
 //! **In a doc test** nothing is followed: a call of `include_str!` or
-//! `include_bytes!`, the name `CARGO_MANIFEST_DIR`, and a `use` that gives
-//! one of the six macros another name are each a read of the top, found as
-//! text ([`crate::stages::source::doctest::reads`]).
+//! `include_bytes!`, the name `CARGO_MANIFEST_DIR`, an `env!` or an
+//! `option_env!` that is not given one plain string literal which names
+//! another variable, and a `use` that gives one of the six macros another
+//! name are each a read of the top, found as text
+//! ([`crate::stages::source::doctest::reads`]).
 //!
 //! A path that leaves the repository, by an absolute literal or by more
 //! `..` than there are folders above it, names no file of the tree.

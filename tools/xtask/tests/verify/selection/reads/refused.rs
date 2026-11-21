@@ -11,8 +11,9 @@ use crate::fake::{Fake, Run, run};
 /// The stand-in tree, with a file of the tool that binds the crate's folder
 /// to a name at its line 5, names it twice at its line 7, whose doc test
 /// reads a file at its line 13, which moves a followed chain in the
-/// chain's own statement at its lines 18 to 20, and which joins a literal
-/// that climbs after a variable at its line 24.
+/// chain's own statement at its lines 18 to 20, which joins a literal that
+/// climbs after a variable at its line 24, and whose second doc test takes
+/// the folder by an escape and by `concat!` at its lines 30 and 31.
 const BOUND: &str = include_str!("../../cases/selection/reads-bound.txt");
 /// The stand-in tree, with a file of the tool that brings in, at its line
 /// 4, a file from the folder `linkdir` beside it.
@@ -63,7 +64,9 @@ fn own(ran: &Run) -> Vec<String> {
 /// leads to `docs/a.md` is given `with_file_name` in its own statement:
 /// after `to_path_buf`, after a bracket, and as a function; and at its
 /// line 24 a chain joins `src`, a variable, and then a literal that climbs
-/// three folders. A document that no
+/// three folders; and a second doc test takes `env!` of the folder's name
+/// spelt with an escape at its line 30, of the name built by `concat!` at
+/// its line 31, and of another variable at its line 32. A document that no
 /// crate's source names changes. `verify --tests` runs on one machine, and
 /// `verify --fast` on another that is the same.
 ///
@@ -73,11 +76,13 @@ fn own(ran: &Run) -> Vec<String> {
 /// - ast-grep is started twice for the reading: once with the rule of a
 ///   doc's lines, for the one file whose doc lines spell a read, and once
 ///   without it, for the files that hold none;
-/// - the lints print exactly seven findings of the stage `source`, the
+/// - the lints print exactly nine findings of the stage `source`, the
 ///   lines below, each in the words of what it is: the folder at lines 5
 ///   and 7, the line that names it twice once; the doc test at line 13;
 ///   the folder at each of the three lines whose chain is moved, and at
-///   the line whose literal climbs; with what to write instead.
+///   the line whose literal climbs; and the doc test at lines 30 and 31,
+///   and not at the line that names another variable; with what to write
+///   instead.
 #[test]
 fn a_read_that_no_form_follows_runs_its_crate_s_tests_and_is_the_stage_s_own_finding() {
     let tests = reading(BOUND, "README.md");
@@ -105,6 +110,8 @@ fn a_read_that_no_form_follows_runs_its_crate_s_tests_and_is_the_stage_s_own_fin
             folder("tools/xtask/tests/verify/bound.rs:19"),
             folder("tools/xtask/tests/verify/bound.rs:20"),
             folder("tools/xtask/tests/verify/bound.rs:24"),
+            doc_test("tools/xtask/tests/verify/bound.rs:30"),
+            doc_test("tools/xtask/tests/verify/bound.rs:31"),
             folder("tools/xtask/tests/verify/bound.rs:5"),
             folder("tools/xtask/tests/verify/bound.rs:7"),
         ]

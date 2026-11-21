@@ -33,9 +33,12 @@
 //!
 //! **A doc test that reads a file** is found the same way ([`reads`]), for
 //! what a change affects ([`crate::affected::follow`]): a call of
-//! `include_str!` or `include_bytes!`, the name `CARGO_MANIFEST_DIR`, and a
-//! `use` of a path of `core` or `std` that gives one of the macros that the
-//! reader follows another name.
+//! `include_str!` or `include_bytes!`; the name `CARGO_MANIFEST_DIR`; a
+//! call of `env!` or `option_env!`, unless it is given one plain string
+//! literal, with no escape, that names another variable, since the folder's
+//! name may be spelt by an escape or built by a macro; and a `use` of a
+//! path of `core` or `std` that gives one of the macros that the reader
+//! follows another name.
 //!
 //! **What a reader of syntax does not see,** and this reading therefore
 //! does not hold: a doc written as a block comment or as a `doc` attribute,
@@ -135,8 +138,10 @@ const READ: [&str; 5] = [
 /// Returns the lines of the file, counted from one, at which a doc test
 /// reads a file or names the crate's folder, from the matches of the file
 /// and its text, in their order, each once: a call of `include_str!` or
-/// `include_bytes!`, the name `CARGO_MANIFEST_DIR`, and a `use` that gives
-/// a macro that the reader follows another name.
+/// `include_bytes!`, the name `CARGO_MANIFEST_DIR`, a call of `env!` or
+/// `option_env!` that is not given one plain string literal which names
+/// another variable, and a `use` that gives a macro that the reader follows
+/// another name.
 #[must_use]
 pub fn reads(matches: &[Match], source: &str) -> Vec<u32> {
     let mut found = Vec::new();
@@ -148,11 +153,18 @@ pub fn reads(matches: &[Match], source: &str) -> Vec<u32> {
             .flat_map(|name| named(&text, name).filter(|(_, rest)| called(rest)))
             .map(|(at, _)| at);
         let folders = named(&text, "CARGO_MANIFEST_DIR").map(|(at, _)| at);
+        // A variable of the build that is not plainly another may be the
+        // crate's folder, spelt by an escape or built by a macro.
+        let variables = ["env", "option_env"]
+            .into_iter()
+            .flat_map(|name| named(&text, name))
+            .filter(|(_, rest)| called(rest) && !names_another_variable(rest))
+            .map(|(at, _)| at);
         let renames = FOLLOWED
             .split('|')
             .filter(|name| *name != "include")
             .flat_map(|name| renamed(&text, name));
-        for at in calls.chain(folders).chain(renames) {
+        for at in calls.chain(folders).chain(variables).chain(renames) {
             let above = text
                 .get(..at)
                 .map_or(0, |before| before.matches('\n').count());
@@ -164,6 +176,23 @@ pub fn reads(matches: &[Match], source: &str) -> Vec<u32> {
     found.sort_unstable();
     found.dedup();
     found
+}
+
+/// Whether what follows the name of `env!` or `option_env!` gives it one
+/// plain string literal, with no escape, that names another variable than
+/// the crate's folder: `!`, a bracket, the literal, and then a comma or the
+/// bracket that closes.
+fn names_another_variable(rest: &str) -> bool {
+    let given = rest.trim_start().strip_prefix('!').map(str::trim_start);
+    let literal = given
+        .and_then(|given| given.strip_prefix(['(', '[', '{']))
+        .and_then(|inner| inner.trim_start().strip_prefix('"'))
+        .and_then(|opened| opened.split_once('"'));
+    literal.is_some_and(|(variable, after)| {
+        !variable.contains('\\')
+            && variable != "CARGO_MANIFEST_DIR"
+            && after.trim_start().starts_with([',', ')', ']', '}'])
+    })
 }
 
 /// The doc tests of the file: each block of a doc that rustdoc compiles,

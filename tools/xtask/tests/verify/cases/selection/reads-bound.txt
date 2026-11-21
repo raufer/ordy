@@ -56,6 +56,15 @@ fn moved() {
 fn climbs(name: &str) {
     let later = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(name).join("../../../README.md");
 }
+
+/// Takes the folder by another spelling.
+///
+/// ```
+/// let dir = env!("CARGO_MANIFEST_\u{44}IR");
+/// let built = env!(concat!("CARGO_MANIFEST", "_DIR"));
+/// let other = env!("CARGO_PKG_NAME");
+/// ```
+pub fn spelt() {}
 === /r/tools/xtask/tests/verify/changelog/table.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A stand-in: the page of the versioning, and a golden of the command line's face.
@@ -138,7 +147,7 @@ fn projects() -> [&'static str; 2] {
 {"file":"/r/target/xtask/reads/tools/xtask/tests/verify/away.rs","range":{"byteOffset":{"end":117,"start":46},"start":{"line":1}},"ruleId":"rust-docline"}
 {"file":"/r/target/xtask/reads/tools/xtask/tests/verify/away.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":168,"start":118}}},"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":167,"start":153}}}}},"range":{"byteOffset":{"end":167,"start":141},"start":{"line":3}},"ruleId":"rust-called"}
 {"file":"/r/target/xtask/reads/tools/xtask/tests/verify/away.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":230,"start":169}}},"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":229,"start":201}}}}},"range":{"byteOffset":{"end":229,"start":189},"start":{"line":4}},"ruleId":"rust-called"}
-{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","range":{"byteOffset":{"end":934,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","range":{"byteOffset":{"end":1159,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
 {"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","range":{"byteOffset":{"end":106,"start":46},"start":{"line":1}},"ruleId":"rust-docline"}
 {"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":173,"start":124}}},"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":171,"start":149}}}}},"range":{"byteOffset":{"end":171,"start":145},"start":{"line":4}},"ruleId":"rust-called"}
 {"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":319,"start":228}}},"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":277,"start":255}}}}},"range":{"byteOffset":{"end":277,"start":251},"start":{"line":6}},"ruleId":"rust-called"}
@@ -158,6 +167,13 @@ fn projects() -> [&'static str; 2] {
 {"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":892,"start":843}}},"VALUE":{"range":{"byteOffset":{"end":903,"start":897}}}}},"range":{"byteOffset":{"end":903,"start":843},"start":{"line":23}},"ruleId":"rust-joined"}
 {"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":880,"start":843}}},"VALUE":{"range":{"byteOffset":{"end":892,"start":885}}}}},"range":{"byteOffset":{"end":892,"start":843},"start":{"line":23}},"ruleId":"rust-joined"}
 {"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":931,"start":831}}},"NAME":{"text":"env"},"VALUE":{"range":{"byteOffset":{"end":879,"start":857}}}}},"range":{"byteOffset":{"end":879,"start":853},"start":{"line":23}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","range":{"byteOffset":{"end":977,"start":935},"start":{"line":26}},"ruleId":"rust-docline"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":977,"start":935}}}}},"range":{"byteOffset":{"end":981,"start":977},"start":{"line":27}},"ruleId":"rust-docline"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":981,"start":977}}}}},"range":{"byteOffset":{"end":989,"start":981},"start":{"line":28}},"ruleId":"rust-docline"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":989,"start":981}}}}},"range":{"byteOffset":{"end":1036,"start":989},"start":{"line":29}},"ruleId":"rust-docline"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1036,"start":989}}}}},"range":{"byteOffset":{"end":1093,"start":1036},"start":{"line":30}},"ruleId":"rust-docline"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1093,"start":1036}}}}},"range":{"byteOffset":{"end":1133,"start":1093},"start":{"line":31}},"ruleId":"rust-docline"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/bound.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":1133,"start":1093}}}}},"range":{"byteOffset":{"end":1141,"start":1133},"start":{"line":32}},"ruleId":"rust-docline"}
 {"file":"/r/target/xtask/reads/tools/xtask/tests/verify/changelog/table.rs","range":{"byteOffset":{"end":302,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
 {"file":"/r/target/xtask/reads/tools/xtask/tests/verify/changelog/table.rs","range":{"byteOffset":{"end":131,"start":46},"start":{"line":1}},"ruleId":"rust-docline"}
 {"file":"/r/target/xtask/reads/tools/xtask/tests/verify/changelog/table.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":201,"start":132}}},"NAME":{"text":"include_str"},"VALUE":{"range":{"byteOffset":{"end":200,"start":163}}}}},"range":{"byteOffset":{"end":200,"start":151},"start":{"line":3}},"ruleId":"rust-called"}

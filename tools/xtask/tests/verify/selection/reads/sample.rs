@@ -498,6 +498,32 @@ fn the_docs_of_a_file_are_read_only_where_a_doc_line_spells_a_read() {
     ));
 }
 
+/// In a doc test, a variable of the build that is not plainly another is
+/// taken for the crate's folder.
+///
+/// Scenario: lines 150 to 160 of the sample are one doc whose fence, which
+/// rustdoc compiles, holds: `env!` of the folder's name with one letter
+/// spelt by an escape; `option_env!` of the name built by `concat!`;
+/// `env!` of another variable with a message; `env!` of another variable
+/// as a raw string; `option_env!` of another variable, with white space
+/// and in square brackets; and a name `env` compared by `!=`.
+///
+/// Expected behavior:
+/// - the escape, the `concat!` and the raw string are each followed
+///   nowhere, at lines 153, 154 and 156: none is one plain string literal
+///   with no escape;
+/// - the two that plainly name another variable name nothing, and neither
+///   does the comparison, which calls no macro.
+#[test]
+fn in_a_doc_test_a_variable_that_is_not_plainly_another_is_taken_for_the_folder() {
+    let found = names("crates/a/src/deep/reads.rs", "crates/a");
+
+    assert_eq!(
+        over(&found, 150, 160, &[]),
+        [(153, DOC), (154, DOC), (156, DOC)]
+    );
+}
+
 /// In a crate at the repository's top, the crate's folder is the top, and
 /// a path that climbs from it leads out.
 ///

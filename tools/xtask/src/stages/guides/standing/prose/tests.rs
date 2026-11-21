@@ -92,11 +92,11 @@ fn a_date_that_a_time_follows_is_a_date_written_without_its_time() {
 
 /// A date with its year first is a date whatever stands around it, save a number that the date's own mark joins to it.
 ///
-/// Scenario: eight sentences with a date whose year comes first: two dates of an interval, with a `/` between them; a date with a time after `T` whose parts a hyphen joins; one with a small `t` and a time; one with a `Z` after it; one with a `T` and nothing after; one with a word joined to its day; one that an underscore joins to a number; and one in a path, after a `/`. Then three numbers that are longer than a date: a date with a fourth number joined by its own hyphen, one with a fourth number joined by its own full stop, and one that its own hyphen joins to a number before it.
+/// Scenario: ten sentences with a date whose year comes first: two dates of an interval, with a `/` between them; a date with a time after `T` whose parts a hyphen joins; one with a small `t` and a time; one with a `Z` after it; one with a `T` and nothing after; one with a word joined to its day; one that an underscore joins to a number; one in a path, after a `/`; one that its own hyphen joins to a word after it; and one that its own hyphen joins to a word before it. Then three numbers that are longer than a date: a date with a fourth number joined by its own hyphen, one with a fourth number joined by its own full stop, and one that its own hyphen joins to a number before it.
 ///
 /// Expected behavior:
 /// - the interval is two dates, each written as its three numbers;
-/// - each of the seven others is one date, written as its three numbers, without what follows them;
+/// - each of the nine others is one date, written as its three numbers, without what stands around them: a word that the date's own mark joins to it makes no longer number;
 /// - none of the three longer numbers is a date.
 #[test]
 fn a_date_with_its_year_first_is_a_date_whatever_stands_around_it() {
@@ -114,6 +114,8 @@ fn a_date_with_its_year_first_is_a_date_whatever_stands_around_it() {
         "On 2026-11-21Tuesday it ran.",
         "The stamp 2026-11-21_10 names a file.",
         "the folder notes/2026-11-21 is a path",
+        "the branch 2026-11-21-notes is a name",
+        "the file notes-2026-11-21 is a name",
     ] {
         assert_eq!(forms(text), [date("2026-11-21")], "{text}");
     }

@@ -3,8 +3,8 @@
 //! `gen [--check] [--format F]`, `doctor [--format F]` and
 //! `semantic [--calibrate] [--base REF] [--format F]`, where `F` is
 //! `text`, `json` or `github`; `hook …`, which [`crate::hook::parse`] reads;
-//! and `plan`, `listed` and `verdict`, which the workflow asks and `crate::ci`
-//! reads.
+//! and `plan`, `listed`, `verdict` and `drift`, which the workflows ask and
+//! `crate::ci` reads.
 
 use crate::changed::Base;
 use crate::ci::Ask;
@@ -44,7 +44,7 @@ pub enum Command {
     },
     /// Answer a hook of a coding harness.
     Hook(hook::Ask),
-    /// Answer the workflow: `plan`, `listed` or `verdict`.
+    /// Answer a workflow: `plan`, `listed`, `verdict` or `drift`.
     Ci(Ask),
     /// Ask a model the questions that no lint can answer.
     Semantic {
@@ -58,7 +58,7 @@ pub enum Command {
 }
 
 /// The instruction that every refused command line gets.
-const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflow runs `cargo xtask plan`, `cargo xtask listed` and `cargo xtask verdict`.";
+const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflows run `cargo xtask plan`, `cargo xtask listed`, `cargo xtask verdict` and `cargo xtask drift`.";
 
 /// Reads the arguments that follow `cargo xtask`.
 ///
@@ -72,7 +72,7 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
     if command == "hook" {
         return hook::parse(rest).map(Command::Hook);
     }
-    if matches!(command.as_str(), "plan" | "listed" | "verdict") {
+    if matches!(command.as_str(), "plan" | "listed" | "verdict" | "drift") {
         return crate::ci::parse(command, rest).map(Command::Ci);
     }
     let mut scope = None;
@@ -321,10 +321,10 @@ mod tests {
     /// - a flag given to a command that does not take it is refused by the command and the flag, as in `` `doctor` takes no argument `--fast`. ``;
     /// - `--format` with nothing after it is refused with `` `--format` is given no format. ``, and `--base` with nothing or with another flag after it with `` `--base` is given no commit. ``;
     /// - `verify --format yaml` is refused with `` `--format yaml` names no format. ``, `frob` with `` `frob` names no command of `cargo xtask`. ``, and no word at all with `The command line names no command.`;
-    /// - the fix of each of the thirteen is the usage, whole: the five commands, each with its options, and the sentence that names the three commands the workflow runs, `plan`, `listed` and `verdict`.
+    /// - the fix of each of the thirteen is the usage, whole: the five commands, each with its options, and the sentence that names the four commands the workflows run, `plan`, `listed`, `verdict` and `drift`.
     #[test]
     fn a_line_that_cannot_be_read_is_refused_with_the_usage() {
-        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflow runs `cargo xtask plan`, `cargo xtask listed` and `cargo xtask verdict`.";
+        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflows run `cargo xtask plan`, `cargo xtask listed`, `cargo xtask verdict` and `cargo xtask drift`.";
         let refusal =
             |line: &str| parse(&words(line)).map_err(|refused| (refused.message, refused.fix));
         let with = |message: &str| Err((message.to_owned(), usage.to_owned()));

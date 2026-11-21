@@ -21,7 +21,7 @@ A tool, outside the rows: it depends on nothing of the workspace, and nothing de
 
 <!-- begin generated map -->
 - [`src/changelog/`](src/changelog/AGENTS.md): holds the changelog as data: the files of `changes/`, the table of surfaces and what a change owes.
-- [`src/ci/`](src/ci/AGENTS.md): what the workflow `.github/workflows/ci.yml` asks of the tool, so that each of its decisions is code with tests and no YAML.
+- [`src/ci/`](src/ci/AGENTS.md): what the workflows under `.github/workflows/` ask of the tool, so that each of their decisions is code with tests and no YAML.
 - [`src/hook/`](src/hook/AGENTS.md): the hooks of a coding harness, as one command of the tool.
 - [`src/known/`](src/known/AGENTS.md): known findings, and the two trailers: a finding that already exists may be recorded in `known.toml`, so that the list only shrinks, and a change that adds to the list, or removes, skips or loosens a test, needs a trailer that names what it admits.
 - [`src/map/`](src/map/AGENTS.md): the map lint: holds every crate of the workspace to `crates/map.toml`, from what the manifests declare and never from a crate's source.

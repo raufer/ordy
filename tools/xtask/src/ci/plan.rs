@@ -6,6 +6,7 @@
 //! | `plan` | always: it is this decision | always |
 //! | `verify` | always | always |
 //! | `listed` | when the change holds a path of [`BUILT`] | never |
+//! | `scan` | always | always |
 //!
 //! `verify` runs every stage over the whole workspace on both, so it is due
 //! whatever changed. On a pull request the change is judged against the
@@ -13,7 +14,9 @@
 //! judged on its pull request ([`against`]). `listed` compares the tests
 //! that the runner lists at the base and in the change (`crate::ci::listed`),
 //! so it is due when the change holds a path that a test is built from, and
-//! on `main`, where there is no base to compare with, never.
+//! on `main`, where there is no base to compare with, never. `scan` looks
+//! for a secret in the commits that the run judges, whatever paths they
+//! hold, so it is due on both.
 //!
 //! The plan fails closed. A job that is due only when the change holds
 //! certain paths ([`Due::Touching`]) is due as well when the plan cannot say
@@ -99,7 +102,7 @@ impl Job {
 pub const PLAN: &str = "plan";
 
 /// Every job that a plan can owe, in the workflow's order.
-pub const JOBS: [Job; 3] = [
+pub const JOBS: [Job; 4] = [
     Job {
         name: PLAN,
         pull_request: Due::Always,
@@ -114,6 +117,11 @@ pub const JOBS: [Job; 3] = [
         name: "listed",
         pull_request: Due::Touching(&BUILT),
         main: Due::Never,
+    },
+    Job {
+        name: "scan",
+        pull_request: Due::Always,
+        main: Due::Always,
     },
 ];
 

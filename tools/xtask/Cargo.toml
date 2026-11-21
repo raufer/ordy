@@ -21,7 +21,13 @@ quick-xml = "0.42.0"
 # rule files of `.perch/rules/` as perch itself reads them, and the tests
 # read the workflow whose structure they hold to `src/ci/shape.rs`.
 serde-saphyr = { version = "2.1.1", default-features = false, features = ["deserialize"] }
-serde_json = "1.0.154"
+# `preserve_order` is stated because a build of the whole workspace has it
+# anyway: a crate of the workspace switches it on, and cargo then builds
+# `serde_json` with it for every crate. Left unstated, a build of the tool
+# alone (`-p xtask`) would read a map sorted where the workspace's build reads
+# it in the order given, and a test could pass in the one and fail in the
+# other. Stated, the two builds are one.
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse"] }
 
 # The version of each tool that `verify` runs and that the workspace's own
@@ -35,6 +41,8 @@ reuse = "6.3.0"
 cargo-deny = "0.21.0"
 ast-grep = "0.51.3"
 maturin = "1.16.0"
+zizmor = "1.32.0"
+gitleaks = "8.30.1"
 perch = "0.5.2"
 
 # perch is a package of the npm registry, which `cargo xtask semantic` asks a
@@ -47,7 +55,7 @@ perch = "0.5.2"
 # command installs from them.
 
 # The archive that CI installs each pinned tool from, on GitHub's Linux x86-64
-# runner: the workflow installs every row here in one loop, and names no tool.
+# runner: the workflow installs every row here in one loop that names no tool.
 # A row states the release's `version`, which is the tool's pin above; the
 # archive's `address`, with that version in it; the archive's `sha256`, as the
 # release's own digest gives it; its `kind`, `tar.gz` or `zip`; and the
@@ -84,3 +92,20 @@ address = "https://github.com/ast-grep/ast-grep/releases/download/0.51.3/app-x86
 sha256 = "22803eb0c5bf83164fb7fd76d4721d355ecf0c8466ef47342c1ec7d80897ca47"
 kind = "zip"
 programs = ["ast-grep"]
+
+# The lint of the workflows. Its release holds one archive for each platform,
+# with the program at its top.
+[package.metadata.archives.zizmor]
+version = "1.32.0"
+address = "https://github.com/zizmorcore/zizmor/releases/download/v1.32.0/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+sha256 = "bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b"
+kind = "tar.gz"
+programs = ["zizmor"]
+
+# The scanner of secrets, which the job `scan` of the workflow runs.
+[package.metadata.archives.gitleaks]
+version = "8.30.1"
+address = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+sha256 = "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+kind = "tar.gz"
+programs = ["gitleaks"]

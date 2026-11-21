@@ -19,24 +19,24 @@ pub(super) fn pull_request() -> Fake {
         .answering(&format!("quiet {BASE}"), exits(0, &format!("{BASE}\n")))
 }
 
-/// On `main` the plan is `plan` and `verify`, judged against the pushed
-/// commit, and no change is read.
+/// On `main` the plan is `plan`, `verify` and `scan`, judged against the
+/// pushed commit, and no change is read.
 ///
 /// Scenario: `plan --stage main`, on a machine outside a git repository.
 ///
 /// Expected behavior:
-/// - it prints the two lines that the workflow takes as outputs: `plan` and
-///   `verify` as due, and not `listed`, which has no base to compare with
-///   on `main`; and `HEAD` as what `verify` judges against;
+/// - it prints the two lines that the workflow takes as outputs: `plan`,
+///   `verify` and `scan` as due, and not `listed`, which has no base to
+///   compare with on `main`; and `HEAD` as what `verify` judges against;
 /// - it adds no note, and asks git nothing.
 #[test]
-fn on_main_the_plan_is_plan_and_verify_against_the_pushed_commit() {
+fn on_main_the_plan_is_plan_verify_and_scan_against_the_pushed_commit() {
     let fake = Fake::clean();
 
     let run = ask(&["plan", "--stage", "main"], &fake);
 
     assert_eq!(run.exit, Exit::Clean);
-    assert_eq!(run.out, ["due=plan verify", "against=HEAD"]);
+    assert_eq!(run.out, ["due=plan verify scan", "against=HEAD"]);
     assert_eq!(run.err, Vec::<String>::new());
     assert!(!fake.ran("git"));
 }
@@ -45,16 +45,20 @@ fn on_main_the_plan_is_plan_and_verify_against_the_pushed_commit() {
 /// base name, judged against the pull request's base.
 ///
 /// Scenario: a pull request that changes one document. The planner of the
-/// base printed, in turn, the same plan, with its second line; nothing; and
-/// a plan that names one job more. Then no answer of the base is given.
+/// base printed, in turn, the same plan, with its second line; a plan of
+/// fewer jobs, as a base that holds no `scan` yet prints; nothing; and a
+/// plan that names one job more. Then no answer of the base is given.
 ///
 /// Expected behavior:
 /// - each prints the jobs as due and the base as given;
-/// - the same plan adds no note;
-/// - no answer of the base gives every job that the table names, `listed`
-///   among them though the change holds no path that it watches, and a
-///   note that says that the base could not be asked;
-/// - a wider plan of the base adds its job, and a note that names it;
+/// - the same plan adds no note, and neither does the narrower one: this
+///   planner's `scan` stays due;
+/// - no answer of the base gives every job that the table names, in the
+///   table's order, `listed` among them though the change holds no path
+///   that it watches, and a note that says that the base could not be
+///   asked;
+/// - a wider plan of the base adds its job after this planner's, and a
+///   note that names it;
 /// - with no `--main`, this planner answers alone, and adds no note.
 #[test]
 fn on_a_pull_request_the_plan_is_what_either_planner_names() {
@@ -63,17 +67,18 @@ fn on_a_pull_request_the_plan_is_what_either_planner_names() {
     let wider = "note: the planner of the base adds `listed` to the plan.";
     for (mains, due, notes) in [
         (
-            Some("due=plan verify\nagainst=HEAD\n"),
-            "due=plan verify",
+            Some("due=plan verify scan\nagainst=HEAD\n"),
+            "due=plan verify scan",
             vec![],
         ),
-        (Some(""), "due=plan verify listed", vec![silent]),
+        (Some("due=plan verify\n"), "due=plan verify scan", vec![]),
+        (Some(""), "due=plan verify listed scan", vec![silent]),
         (
-            Some("due=plan verify listed\n"),
-            "due=plan verify listed",
+            Some("due=plan verify listed scan\n"),
+            "due=plan verify scan listed",
             vec![wider],
         ),
-        (None, "due=plan verify", vec![]),
+        (None, "due=plan verify scan", vec![]),
     ] {
         let fake = pull_request();
         let mut args = vec!["plan", "--stage", "pr", "--base", BASE];
@@ -93,7 +98,8 @@ fn on_a_pull_request_the_plan_is_what_either_planner_names() {
 /// the planner of the base printed `plan` and `verify`.
 ///
 /// Expected behavior:
-/// - it prints `plan`, `verify` and `listed` as due, and the base as given;
+/// - it prints `plan`, `verify`, `listed` and `scan` as due, and the base
+///   as given;
 /// - it adds no note: the base adds nothing to this planner's jobs.
 #[test]
 fn a_pull_request_that_changes_a_crate_is_due_listed_as_well() {
@@ -116,7 +122,7 @@ fn a_pull_request_that_changes_a_crate_is_due_listed_as_well() {
 
     let against = format!("against={BASE}");
     assert_eq!(run.exit, Exit::Clean);
-    assert_eq!(run.out, ["due=plan verify listed", against.as_str()]);
+    assert_eq!(run.out, ["due=plan verify listed scan", against.as_str()]);
     assert_eq!(run.err, Vec::<String>::new());
 }
 
@@ -128,7 +134,7 @@ fn a_pull_request_that_changes_a_crate_is_due_listed_as_well() {
 /// cannot be read; the planner of the base printed `plan` and `verify`.
 ///
 /// Expected behavior:
-/// - it exits clean and prints `plan` and `verify` as due;
+/// - it exits clean and prints `plan`, `verify` and `scan` as due;
 /// - no command line that it started names `cargo`.
 #[test]
 fn the_plan_reads_git_for_the_change_and_nothing_of_the_workspace() {
@@ -148,7 +154,10 @@ fn the_plan_reads_git_for_the_change_and_nothing_of_the_workspace() {
     );
 
     assert_eq!(run.exit, Exit::Clean);
-    assert_eq!(run.out.first().map(String::as_str), Some("due=plan verify"));
+    assert_eq!(
+        run.out.first().map(String::as_str),
+        Some("due=plan verify scan")
+    );
     assert!(!fake.ran("cargo"));
 }
 
@@ -161,8 +170,8 @@ fn the_plan_reads_git_for_the_change_and_nothing_of_the_workspace() {
 /// the base is given.
 ///
 /// Expected behavior:
-/// - it exits clean, and prints `plan`, `verify` and `listed` as due and the
-///   base as given;
+/// - it exits clean, and prints `plan`, `verify`, `listed` and `scan` as
+///   due and the base as given;
 /// - git was asked exactly the five things below, in order: the top of the
 ///   repository, each of the two commits, where they part, and the paths
 ///   that differ from there to the head, by its commit, with the options
@@ -184,7 +193,7 @@ fn with_the_two_commits_named_the_plan_is_of_the_paths_that_differ_between_them(
 
     let against = format!("against={BASE}");
     assert_eq!(run.exit, Exit::Clean);
-    assert_eq!(run.out, ["due=plan verify listed", against.as_str()]);
+    assert_eq!(run.out, ["due=plan verify listed scan", against.as_str()]);
     assert_eq!(
         fake.lines("git"),
         [
@@ -296,7 +305,7 @@ fn a_command_line_of_plan_that_cannot_be_read_is_refused() {
     assert_eq!(
         run.err,
         [
-            "tool `xtask` failed: `--stage queue` names no stage. — fix: Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE` or `cargo xtask verdict --due JOBS --jobs FILE`."
+            "tool `xtask` failed: `--stage queue` names no stage. — fix: Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE` or `cargo xtask drift --expected FILE --answer FILE [--summary FILE]`."
         ]
     );
     let run = ask(&["plan", "--stage", "pr"], &pull_request());
@@ -304,7 +313,7 @@ fn a_command_line_of_plan_that_cannot_be_read_is_refused() {
     assert_eq!(
         run.err,
         [
-            "tool `xtask` failed: `plan` needs `--base`. — fix: Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE` or `cargo xtask verdict --due JOBS --jobs FILE`."
+            "tool `xtask` failed: `plan` needs `--base`. — fix: Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE` or `cargo xtask drift --expected FILE --answer FILE [--summary FILE]`."
         ]
     );
 }

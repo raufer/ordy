@@ -20,7 +20,9 @@ answer="$RUNNER_TEMP/planner-of-the-base.txt"
 if [ "$EVENT" = pull_request ]; then
   git worktree add --quiet --detach "$RUNNER_TEMP/base" "$BASE"
   cd "$RUNNER_TEMP/base"
-  if cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/base-target"; then
+  if ! rustup toolchain install; then
+    echo "The base's toolchain could not be installed on the runner." > "$answer"
+  elif cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/base-target"; then
     "$RUNNER_TEMP/base-target/debug/xtask" plan --stage pr --base "$BASE" --head "$CHANGE" > "$answer" 2>&1 || true
   else
     echo "The base's tool did not build on the runner." > "$answer"
@@ -103,7 +105,10 @@ cargo xtask verify --all --base "$AGAINST"
 
 /// The script of the step "Clear what the stages wrote".
 pub(super) const CLEAR_WHAT_THE_STAGES_WROTE: &str = r"set -euo pipefail
-rm -rf target/xtask target/nextest target/doc
+if [ -d target/xtask ]; then
+  find target/xtask -mindepth 1 -maxdepth 1 ! -name maturin -exec rm -rf -- {} +
+fi
+rm -rf target/nextest target/doc
 ";
 
 /// The script of the step "List the tests that the runner runs at the base".
@@ -113,6 +118,7 @@ if [ -d target ]; then
   cp -a target "$RUNNER_TEMP/base-target"
 fi
 cd "$RUNNER_TEMP/base"
+rustup toolchain install
 cargo nextest list --workspace --locked --profile verify \
   --tool-config-file "xtask:$PWD/tools/xtask/nextest.toml" --user-config-file none \
   --target-dir "$RUNNER_TEMP/base-target" --message-format json > "$RUNNER_TEMP/before.json"
@@ -129,6 +135,33 @@ cargo nextest list --workspace --locked --profile verify \
 pub(super) const HOLD_EVERY_TEST_THAT_THE_BASE_RUNS: &str = r#"set -euo pipefail
 cargo xtask listed --base "$AGAINST" --base-tree "$RUNNER_TEMP/base" \
   --before "$RUNNER_TEMP/before.json" --after "$RUNNER_TEMP/after.json"
+"#;
+
+/// The script of the step "Hold the scanner to its canary".
+pub(super) const HOLD_THE_SCANNER_TO_ITS_CANARY: &str = r#"set -euo pipefail
+mkdir -p "$RUNNER_TEMP/scan/canary" "$RUNNER_TEMP/scan/none"
+printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/scan/rules.toml"
+printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > "$RUNNER_TEMP/scan/canary/token.txt"
+ended=0
+gitleaks dir --config "$RUNNER_TEMP/scan/rules.toml" \
+  --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+  --no-banner --no-color --redact --exit-code 7 -- "$RUNNER_TEMP/scan/canary" || ended=$?
+if [ "$ended" != 7 ]; then
+  echo "::error title=scan::the scanner ended $ended on the canary, and finding it is 7: a clean scan would say nothing"
+  exit 1
+fi
+"#;
+
+/// The script of the step "Scan the commits that the run judges".
+pub(super) const SCAN_THE_COMMITS_THAT_THE_RUN_JUDGES: &str = r#"set -euo pipefail
+if [ "$EVENT" = pull_request ]; then
+  from="$BASE"
+else
+  from="$BEFORE"
+fi
+gitleaks git --log-opts="$from..$CHANGE" --config "$RUNNER_TEMP/scan/rules.toml" \
+  --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+  --no-banner --no-color --redact --verbose -- .
 "#;
 
 /// The script of the step "The plan answered".

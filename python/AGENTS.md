@@ -28,11 +28,10 @@ A member outside the workspace. It holds the package's version and the extension
 Owns:
 
 - **mirror**: the test file of one source file, found by its path alone.
-- **contract**: one statement in `pyproject.toml` of which modules may import which, as import-linter reads it.
 
 Reads from below: the words of the engine, each defined by the crate that holds it under `crates/`. This member coins none of them.
 
-Reads from import-linter: layer, its own word for a module's place in a contract's order, above the modules it may import; written here "a layer of the contract".
+Reads from import-linter: contract, its own word for one statement in `pyproject.toml` of which modules may import which; and layer, its own word for a module's place in a contract's order, above the modules it may import, written here "a layer of the contract".
 
 Reads from Python's packaging: distribution, what an installer installs under one name and one version, and wheel, the built archive of a distribution. Its specifications define both, and this member owns neither.
 

@@ -11,7 +11,7 @@ Where a behaviour goes, and what a crate, a context or a row shows before it exi
 3. Use that hub's word, spelled as the hub spells it. A word that the hub lists under Never says or Synonyms to avoid is not used there.
 4. A concept that no hub owns gains its word in its owner's `## Language` in the same change. A word of the product enters its page of `docs/spec/` first, as [`docs/AGENTS.md`](../../../../docs/AGENTS.md) says: [`writing-the-specification`](../../writing-the-specification/SKILL.md) is how.
 
-Exemplar: [`crates/formats/AGENTS.md`](../../../../crates/formats/AGENTS.md) owns refusal, reason and code; [`crates/faces/AGENTS.md`](../../../../crates/faces/AGENTS.md) owns command, line and rendering, and reads output and refusal from below. So the text of a refusal is decided in `formats`, and the reading of the line that provokes it in the face.
+Exemplar: [`crates/formats/AGENTS.md`](../../../../crates/formats/AGENTS.md) owns refusal, reason and code; [`crates/faces/AGENTS.md`](../../../../crates/faces/AGENTS.md) owns command, command line and rendering, and reads output and refusal from below. So the text of a refusal is decided in `formats`, and the reading of the command line that provokes it in the face.
 
 Held by the fifth check of [`REVIEW.md`](../../../../REVIEW.md), a name with no home, for a public name. Nothing holds the rest.
 
@@ -37,7 +37,7 @@ Inside a context, the layer is the first yes of these:
 
 Each question starts from the `says` line of its row or its layer in [`crates/map.toml`](../../../../crates/map.toml); where a layer's question says more, it is where the map's own crates stand. The repository's own tool is none of these: it stands outside the rows, in `tools/`, and [`tools/AGENTS.md`](../../../../tools/AGENTS.md) states its rules.
 
-Exemplar: the six codes and the registry of reasons are a published spelling, so they are in [`crates/formats/src/output/`](../../../../crates/formats/src/output/code.rs); how a line's words name a leaf is what a caller meets, so it is in [`crates/faces/cli/src/line/`](../../../../crates/faces/cli/src/line/read.rs); the writing of the line to a stream is the program's, so it is in [`crates/hosts/importa/src/main.rs`](../../../../crates/hosts/importa/src/main.rs).
+Exemplar: the six codes and the registry of reasons are a published spelling, so they are in [`crates/formats/src/output/`](../../../../crates/formats/src/output/code.rs); how a command line's words name a leaf is what a caller meets, so it is in [`crates/faces/cli/src/line/`](../../../../crates/faces/cli/src/line/read.rs); the writing of the line to a stream is the program's, so it is in [`crates/hosts/importa/src/main.rs`](../../../../crates/hosts/importa/src/main.rs).
 
 Held by nothing yet, save that every crate and tool that the map names says what it holds: a map in which one does not is a `[map]` finding. Once a crate exists, the stage `map` holds what it depends on: [`the-map.md`](the-map.md).
 
@@ -61,7 +61,7 @@ These are behaviours of the design, each placed by the questions above: the firs
 | Propagation cost, and a bound on it held as a ratchet. | `measures` computes it; `rules` holds the bound | `run` supplies the base's value |
 | A snapshot of the graph at a git commit, built with no checkout and kept by commit. | `run` decides the steps and what each is keyed by | one adapter reads git's objects, and another keeps the bytes |
 | A snapshot file is mapped into memory and read. | `graph` owns the layout, and reads it from any bytes, holding no file | the cache's adapter maps the file and hands over the bytes |
-| Whether an edit that a coding harness reports breaks a rule, answered in that harness's own form. | `rules`, for the answer | the command line's face translates the harness's event, and the answer into its reply; `run` answers |
+| Whether an edit that a coding harness reports breaks a rule, answered in that harness's own form. | `rules`, for the answer | the face `cli` translates the harness's event, and the answer into its reply; `run` answers |
 | A rule that an adopter wrote in Python crashes in its worker. | `rules` says what a rule that crashes means for the answer | an adapter starts the interpreter, behind a trait of `ports`; `run` hands the result on; the Python face wraps `run`'s answer in a read-only handle; the host of the extension module composes |
 | A first rule file is drafted, and every rule in it holds today. | `rules` decides which declarations to propose, and that each holds | `run` builds the graph, asks, and spells the document; an adapter writes the file, and never over one that exists |
 

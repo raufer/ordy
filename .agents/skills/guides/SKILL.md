@@ -7,7 +7,7 @@ description: "How a guide is written and kept true in this repository: the kinds
 
 How a guide is written, and how it is kept true. This file is an index: what a guide is, what to do before you write one, the form that each part of it takes, the one reference to open for a lint, and each rule in one line with what holds it.
 
-Two kinds of file state the facts, and this skill repeats neither. The hubs of the stage `guides` state what each lint holds, with every number: [the stage's own](../../../tools/xtask/src/stages/guides/AGENTS.md), and below it [`skills/`](../../../tools/xtask/src/stages/guides/skills/AGENTS.md), [`standing/`](../../../tools/xtask/src/stages/guides/standing/AGENTS.md) and [`words/`](../../../tools/xtask/src/stages/guides/words/AGENTS.md). [`class.rs`](../../../tools/xtask/src/stages/guides/class.rs) states the classes of hub and the allowance of each, and [`allowance.rs`](../../../tools/xtask/src/stages/guides/allowance.rs) the room that a hub which grew leaves under its own.
+Two kinds of file state the facts, and this skill repeats neither. The hubs of the stage `guides` state what each lint holds: [the stage's own](../../../tools/xtask/src/stages/guides/AGENTS.md), and below it [`skills/`](../../../tools/xtask/src/stages/guides/skills/AGENTS.md), [`standing/`](../../../tools/xtask/src/stages/guides/standing/AGENTS.md) and [`words/`](../../../tools/xtask/src/stages/guides/words/AGENTS.md). With them, [`class.rs`](../../../tools/xtask/src/stages/guides/class.rs) and [`allowance.rs`](../../../tools/xtask/src/stages/guides/allowance.rs) state a chain's and a hub's numbers: the first the classes of hub, the allowance of each and what the hubs along a chain may add up to, the second the room that a hub which grew leaves under its own.
 
 ## The kinds of guide
 
@@ -33,7 +33,7 @@ A file is a guide by its place alone, as [`roster.rs`](../../../tools/xtask/src/
 
 **A rule enters in this order, and in no other,** so that a guide never states what nothing holds without saying so.
 
-1. **A lint that holds it,** with a case that must fail. A lint is a row of the tool's table, [`lints.rs`](../../../tools/xtask/src/lints.rs), and [`writing-tests`](../writing-tests/SKILL.md) says how its case is recorded and proved to bite.
+1. **A lint that holds it,** with a case that must fail. A lint is a row of the tool's table of lints, [`lints.rs`](../../../tools/xtask/src/lints.rs), and [`writing-tests`](../writing-tests/SKILL.md) says how its case is recorded and proved to bite.
 2. **The hub's rule,** in the hub of the part that owns every file the rule governs: a bold clause that stands alone, its reason in one clause, and what holds it.
 3. **A skill's step,** where doing it needs a procedure.
 
@@ -78,7 +78,7 @@ Held by `GUIDE-002` and `GUIDE-003`. Nothing holds what a section's lines say be
 
 Exemplar: [`crates/formats/AGENTS.md`](../../../crates/formats/AGENTS.md) owns its words in a list, and [`crates/faces/AGENTS.md`](../../../crates/faces/AGENTS.md) reads some of them from below.
 
-Held by `WORD-003` and `WORD-002`, and by the fifth check of [`REVIEW.md`](../../../REVIEW.md), for a public name with no home.
+Held by `WORD-003` and `WORD-002`, and by the fifth check of [`REVIEW.md`](../../../REVIEW.md), for a public name with no home. As advice, the rules `LANG-001.tools` and `LANG-001.python` of the semantic tier hold a file of the tool and of the Python member to its part's language, as [`semantic`](../semantic/SKILL.md) says; no rule reads the hubs under `crates/` yet.
 
 ## What a guide never holds
 
@@ -164,7 +164,7 @@ cargo nextest run -p xtask -E 'test(/guides/)'  # the tool's tests of the lints 
 ## Pointers
 
 - [`tools/xtask/src/stages/guides/AGENTS.md`](../../../tools/xtask/src/stages/guides/AGENTS.md), the stage's hub, and the hubs of its three parts below it
-- [`tools/xtask/src/lints.rs`](../../../tools/xtask/src/lints.rs), the table of every lint
+- [`tools/xtask/src/lints.rs`](../../../tools/xtask/src/lints.rs), the tool's table of lints
 - [`tools/xtask/src/hook/AGENTS.md`](../../../tools/xtask/src/hook/AGENTS.md), what the guard refuses and what it does not judge
 - [`REVIEW.md`](../../../REVIEW.md), what a review reports of a hub
 - [`architecture`](../architecture/SKILL.md), where the code that a hub describes goes

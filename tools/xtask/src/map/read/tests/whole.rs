@@ -150,7 +150,7 @@ fn each_fault_of_a_crate_s_section_a_tool_s_list_and_an_exception_is_one_finding
         (
             "may_depend_on = [\"formats\"]",
             "may_depend_on = [\"formats.output\"]",
-            "164: `may_depend_on` names `formats.output`, which is no crate's place.",
+            "173: `may_depend_on` names `formats.output`, which is no crate's place.",
         ),
         (
             "no thread, no environment.\"\nmay_depend_on = []",
@@ -180,7 +180,7 @@ fn each_fault_of_a_crate_s_section_a_tool_s_list_and_an_exception_is_one_finding
         (
             "may_depend_on = [\"formats\"]",
             "may_depend_on = [\"mechanisms.sum\"]",
-            "164: `may_depend_on` names `mechanisms.sum`, and the map has no `[crate.\"mechanisms.sum\"]`, so nothing says what that crate holds.",
+            "173: `may_depend_on` names `mechanisms.sum`, and the map has no `[crate.\"mechanisms.sum\"]`, so nothing says what that crate holds.",
         ),
     ];
     for (old, new, expected) in cases {

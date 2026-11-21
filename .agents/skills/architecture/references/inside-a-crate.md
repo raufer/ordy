@@ -42,6 +42,8 @@ Exemplar: in `importa-cli` the order is `tree`, then `line` and `describe`, then
 
 Exemplar: [`crates/faces/cli/src/lib.rs`](../../../../crates/faces/cli/src/lib.rs), [`crates/faces/cli/Cargo.toml`](../../../../crates/faces/cli/Cargo.toml) and [`crates/faces/cli/AGENTS.md`](../../../../crates/faces/cli/AGENTS.md) open with the same sentence.
 
+Held by `GUIDE-003`, for the hub: `cargo xtask gen` writes its first line from the `//!`, and a hub that differs is a finding. Nothing yet holds the manifest's `description`.
+
 ## Where the tests sit
 
 A concept's unit tests sit in its folder, and a crate has one integration binary: [`kinds-and-places.md`](../../writing-tests/references/kinds-and-places.md) of `writing-tests` says where each kind of test lives.

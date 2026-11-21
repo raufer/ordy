@@ -21,11 +21,13 @@ The row `formats`, which is this one crate. It depends on nothing of the workspa
 Owns:
 
 - **output**: the one JSON value that a command prints, as one line: `format_version`, `ok`, `command`, `args`, then `result`, or `error` and `fix`, then `next_actions`.
+- **line**: the one line of JSON that the program prints.
 - **format version**: the whole number that every line carries, and that a reader checks first.
 - **depth**: how many objects and lists a line nests, one inside the other, the line's own object counted.
 - **refusal**: what an output carries when the command is not answered with what was asked: its `error`, with the code, the reason, the message and the details, and its `fix`.
 - **code**: the closed class of a refusal, which sets its exit class.
 - **reason**: the refusal's own name, a member of the one registry.
+- **setting**: a variable that the program reads, with the values that it takes; a value that is not understood is refused with the reason `invalid_setting`.
 - **exit class**: one of the seven numbers that the process exits with, each with its meaning.
 - **next action**: a command that may follow, written so that it runs as it is.
 - **description**: what `describe` returns: the tree or a leaf, under one key that names it.

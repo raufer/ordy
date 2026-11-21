@@ -54,12 +54,12 @@ unused-allowed-license = "deny"
 include-dev = false
 
 [bans]
-# MAP-006: each supplier's crate enters through exactly one crate, its
-# wrapper. A supplier's crate is one line; a direct dependency on it from any
-# crate that the line does not name as a wrapper is a finding:
-#     { crate = "<supplier's crate>", wrappers = ["<its one crate>"], reason = "MAP-006: <the foreign language it carries>" },
-# No supplier's crate is in the tree yet. Each line is declared ahead of the
-# crate that wraps it, and holds from the day that crate arrives.
+# MAP-006: each supplier's crate enters through the crates that its line names
+# as its wrappers. A supplier's crate is one line; a direct dependency on it
+# from any crate that the line does not name as a wrapper is a finding:
+#     { crate = "<supplier's crate>", wrappers = ["<each crate that it enters through>"], reason = "MAP-006: <the foreign language it carries>" },
+# A line may name a wrapper that is not in the tree, and holds from the day
+# that crate arrives.
 deny = [
     # The Python parser, which `parse-ruff` wraps. Its syntax tree is a crate
     # of its own, which the parser itself depends on.

@@ -67,40 +67,41 @@ fi
 
 # Finds the command of a shell call, into `$text`, and returns 0: the one
 # string that the input gives as the value of the one key `command` that
-# stands directly inside `tool_input`, as the input spells it.
+# stands directly inside `tool_input`, with its escapes taken off.
 #
 # The input is read in two steps, each of them one cut by the shell itself
 # and one walk over the pieces, with no function called in the walk, so that
-# the cost grows with the input and no faster. First, where a quote stands
-# after a backslash, the input is cut at every backslash, to tell which
-# quotes are escaped: an escaped quote is written back as an escaped single
-# quote, which reads the same once the text is taken plain, and everything
-# else as it was. Then it is cut at every quote that is left, so that its
-# strings come in turn, each with what stands between it and the next. A
-# string is a key when a colon follows it. `$depth` says how deep each
-# stands: in what stands between two strings, each `{` and `[` opens a level
-# and each `}` and `]` closes one, and `$inside` says when `tool_input` has
-# closed.
+# the cost grows with the input and no faster. First it is cut at every
+# backslash, and each escape of JSON is taken off as the shell would read
+# what it stands for: an escape for a blank becomes a blank, and an escaped
+# quote a single quote. An escaped backslash becomes a backslash and `-`, a
+# mark that `plain` takes off the command, with the line feed after it when
+# one follows, which joins two lines; and an escape of a character by its
+# number, `\u`, stands for a character that the script does not work out,
+# and stays as `\u`. No other backslash is left. Then the input is cut at every
+# quote that is left, so that its strings come in turn, each with what
+# stands between it and the next. A string is a key when a colon follows it.
+# `$depth` says how deep each stands: in what stands between two strings,
+# each `{` and `[` opens a level and each `}` and `]` closes one, and
+# `$inside` says when `tool_input` has closed.
 #
 # In every other shape it returns 1, and the program is then started and
-# decides: an input that does not open with one `{` or does not end where
-# that closes; no `tool_input` at the top that is an object, or more than
-# one; no `command` in it, more than one, or one whose value is no string; a
-# key written with a backslash; between two strings, a character that JSON
-# does not put there, a colon or a comma where it puts none, more than 64
-# characters with a bracket among them, or a level closed that was not
-# opened; and anything but blanks after the input's end. So does a command
-# that holds `\u`, an escape that stands
-# for a character which the script does not work out, with `$unread` set to
-# say so. This is no check that the input is JSON: an input that the harness
-# did not write may pass here and be refused by the program, never the other
-# way round: blanks may hide a comma or a colon that stands out of place, and
-# an escape that JSON does not have is not looked for outside a key. Nothing
-# is run: the text is only cut and joined again.
+# decides: an escape that JSON does not have; an input that does not open
+# with one `{` or does not end where that closes; no `tool_input` at the top
+# that is an object, or more than one; no `command` in it, more than one, or
+# one whose value is no string; a key written with a backslash; between two
+# strings, a character that JSON does not put there, a colon or a comma
+# where it puts none, more than 64 characters with a bracket among them, or
+# a level closed that was not opened; and anything but blanks after the
+# input's end. So does a command that holds `\u`, with `$unread` set to say
+# so. This is no check that the input is JSON: an input that the harness did
+# not write may pass here and be refused by the program, never the other way
+# round, since blanks may hide a comma or a colon that stands out of place.
+# Nothing is run: the text is only cut and joined again.
 called() {
-  masked=$payload
+  flat=$payload
   case $payload in
-  *\\\"*)
+  *\\*)
     # shellcheck disable=SC2141
     IFS=\\
     set -f
@@ -108,30 +109,40 @@ called() {
     set -- $payload
     set +f
     IFS=$blanks
-    masked=${1-}
+    flat=${1-}
     [ $# -gt 0 ] && shift
     escape=yes
+    after=no
     for field; do
-      # shellcheck disable=SC2089
-      case $escape$field in
-      no*)
-        masked=$masked$field
+      if [ "$escape" = no ]; then
+        flat=$flat$field
         escape=yes
-        ;;
-      yes)
-        masked="$masked\\\\"
+        [ -n "$field" ] && after=no
+        continue
+      fi
+      # shellcheck disable=SC2089
+      case $field in
+      '')
+        flat="$flat\\-"
         escape=no
+        after=yes
+        continue
         ;;
-      yes\"*) masked="$masked\\'${field#?}" ;;
-      *) masked="$masked\\$field" ;;
+      n*) if [ "$after" = yes ]; then flat=$flat${field#?}; else flat="$flat ${field#?}"; fi ;;
+      [trbf]*) flat="$flat ${field#?}" ;;
+      \"*) flat="$flat'${field#?}" ;;
+      u????*) flat="$flat\\u${field#?????}" ;;
+      /*) flat=$flat$field ;;
+      *) return 1 ;;
       esac
+      after=no
     done
     ;;
   esac
   IFS=$quote
   set -f
   # shellcheck disable=SC2086,SC2090
-  set -- $masked
+  set -- $flat
   set +f
   IFS=$blanks
   case ${1-} in
@@ -222,60 +233,29 @@ called() {
   return 0
 }
 
-# Takes `$text` plain, into `$plain`: each escape of JSON for a blank
-# becomes a blank, a backslash before a line feed joins the two lines, every
-# other backslash is taken off, then every quote, and with a quote the `$`
-# before it, which opens `$'…'` and `$"…"`. Nothing is run: the text is only
-# cut and joined again.
+# Takes `$text`, a command as `called` leaves it, plain, into `$plain`: the
+# mark of each escaped backslash is taken off, then every quote, and with a
+# quote the `$` before it, which opens `$'…'` and `$"…"`. Nothing is run: the
+# text is only cut and joined again.
 plain() {
   plain=$text
   case $plain in
   *\\*)
+    # shellcheck disable=SC2141
     IFS=\\
     set -f
-    # shellcheck disable=SC2086,SC2090
+    # shellcheck disable=SC2086
     set -- $plain
     set +f
     IFS=$blanks
     plain=${1-}
     [ $# -gt 0 ] && shift
-    escape=yes
-    after=no
-    for field; do
-      if [ "$escape" = yes ]; then
-        case $field in
-        '')
-          escape=no
-          after=yes
-          ;;
-        n*)
-          if [ "$after" = yes ]; then plain="$plain${field#?}"; else plain="$plain ${field#?}"; fi
-          after=no
-          ;;
-        [trbf]*)
-          plain="$plain ${field#?}"
-          after=no
-          ;;
-        u????*)
-          plain="$plain ${field#?????}"
-          after=no
-          ;;
-        *)
-          plain="$plain$field"
-          after=no
-          ;;
-        esac
-      else
-        plain="$plain$field"
-        escape=yes
-        [ -n "$field" ] && after=no
-      fi
-    done
+    for field; do plain=$plain${field#-}; done
     ;;
   esac
   case $plain in
-  *[\'\"]*)
-    IFS=\'\"
+  *\'*)
+    IFS=\'
     set -f
     # shellcheck disable=SC2086
     set -- $plain

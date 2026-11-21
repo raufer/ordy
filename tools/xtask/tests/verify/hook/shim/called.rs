@@ -142,7 +142,7 @@ fn a_command_that_the_tool_judges_reaches_the_program_wherever_its_key_stands() 
 /// A call in which the shim finds no one command starts the program, which
 /// decides, whatever the call holds.
 ///
-/// Scenario: 30 calls with no word in them that the tool judges, each a
+/// Scenario: 32 calls with no word in them that the tool judges, each a
 /// shape in which a reader of JSON finds no one string as the command of
 /// `tool_input`, or finds none at all: two keys `command`; a key written
 /// with an escape beside the plain one; the key at the top and none in
@@ -156,10 +156,11 @@ fn a_command_that_the_tool_judges_reaches_the_program_wherever_its_key_stands() 
 /// one level down and none at the top; a `command` one level down beside
 /// `tool_input`; a second `tool_input` that holds no command; 70 brackets
 /// between two strings; and, after the input's end, a brace closed and one
-/// opened, an object, and a string.
+/// opened, an object, and a string; an escape that JSON does not have;
+/// and a key that is `command` but for an escaped backslash inside it.
 ///
 /// Expected behavior:
-/// - the tool's own test judges none of the 30 inputs, read whole;
+/// - the tool's own test judges none of the 32 inputs, read whole;
 /// - each run exits 0, and the stand-in for the tool was started.
 #[test]
 fn a_call_in_which_the_shim_finds_no_one_command_starts_the_program() {
@@ -207,32 +208,34 @@ fn a_call_in_which_the_shim_finds_no_one_command_starts_the_program() {
         format!("{}}}{{", call_with(r#""command":"ls""#)),
         format!("{}{{}}", call_with(r#""command":"ls""#)),
         format!("{}\"x", call_with(r#""command":"ls""#)),
+        call_with(r#""command":"ls \x41","description":"List the files""#),
+        call_with(r#""comm\\and":"ls","description":"List the files""#),
     ];
     assert!(!inputs.iter().any(|input| judged(input)));
 
     let started = started_for("untold", &inputs).expect("the shim runs");
 
-    assert_eq!(started, [(true, true); 30]);
+    assert_eq!(started, [(true, true); 32]);
 }
 
 /// A command that holds `\u` starts the program, since the shim does not
 /// work out the character that the escape stands for.
 ///
-/// Scenario: the four lines of a review, each a refused command with one
-/// character written as an escape: the `s` of `push`, the `g` of `git`, the
-/// dash of `-n`, and two quotes inside `push`; then three commands that the
-/// tool does not judge: one with an accented letter as an escape, one with
-/// a control character as a serializer writes it, and one whose own text
-/// holds a backslash and a `u`; and, as a control, the accented letter
-/// written as itself.
+/// Scenario: four refused commands with one character written as an
+/// escape: the `s` of `push`, the `g` of `git`, the dash of `-n`, and two
+/// quotes inside `push`; two commands that the tool does not judge, one
+/// with an accented letter as an escape and one with a control character
+/// as a serializer writes it; and two controls with no escape of a
+/// character: a command whose own text holds a backslash and a `u`, and
+/// the accented letter written as itself.
 ///
 /// Expected behavior:
 /// - a reader of JSON reads each of the first four as a command that the
 ///   tool's own test judges, and each of the other four as one that it does
 ///   not;
 /// - each run exits 0;
-/// - the stand-in for the tool was started for each of the seven that hold
-///   `\u`, and not for the control.
+/// - the stand-in for the tool was started for each of the six that hold
+///   the escape, and for neither control.
 #[test]
 fn a_command_that_holds_an_escape_of_a_character_starts_the_program() {
     let inputs = [
@@ -257,6 +260,7 @@ fn a_command_that_holds_an_escape_of_a_character_starts_the_program() {
     let started = started_for("escaped", &inputs).expect("the shim runs");
 
     let mut expected = [(true, true); 8];
+    expected[6] = (true, false);
     expected[7] = (true, false);
     assert_eq!(started, expected);
 }

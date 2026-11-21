@@ -59,9 +59,9 @@ pub fn plain(text: &str) -> String {
 }
 
 /// Returns whether `text` is judged: the test that the shim makes before it
-/// starts this program, on the command of a call as the harness's input
-/// spells it, so that a command the guard would pass starts none. A call
-/// whose command the shim cannot tell starts the program untested.
+/// starts this program, on the command of a call, so that a command the
+/// guard would pass starts none. A call whose command the shim cannot tell
+/// starts the program untested.
 #[must_use]
 pub fn judged(text: &str) -> bool {
     let taken = plain(text);

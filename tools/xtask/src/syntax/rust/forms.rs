@@ -232,6 +232,11 @@ rule:
 /// the match is a call, and where it is the name alone the match is the
 /// name.
 ///
+/// `$ITEM` is the statement that holds the call: the nearest of its
+/// ancestors that stands directly in a block, in the list of an `impl`, a
+/// `trait` or a `mod`, or in the file. For a call that is the last
+/// expression of a block, it is the statement around that block.
+///
 /// A call that a macro's expansion writes is not matched. A call under
 /// another name that a `use` gives the macro is not matched either, and
 /// that `use` is refused where it stands ([`RENAMED`]).
@@ -239,28 +244,38 @@ pub const CALLED: &str = concat!(
     r"id: rust-called
 language: Rust
 rule:
-  any:
-    - kind: macro_invocation
-      all:
-        - has:
-            field: macro
-            pattern: $NAME
-            regex: '^(.*::\s*)?(r#)?(",
+  all:
+    - any:
+        - kind: macro_invocation
+          all:
+            - has:
+                field: macro
+                pattern: $NAME
+                regex: '^(.*::\s*)?(r#)?(",
     followed!(),
     r")$'
-        - has: { kind: token_tree, pattern: $VALUE }
-    - kind: identifier
-      regex: '^(r#)?(",
+            - has: { kind: token_tree, pattern: $VALUE }
+        - kind: identifier
+          regex: '^(r#)?(",
     followed!(),
     r")$'
-      inside: { kind: token_tree }
-      precedes:
-        stopBy: { not: { any: [{ kind: line_comment }, { kind: block_comment }] } }
-        regex: '^!$'
-        precedes:
-          stopBy: { not: { any: [{ kind: line_comment }, { kind: block_comment }] } }
-          kind: token_tree
-          pattern: $VALUE
+          inside: { kind: token_tree }
+          precedes:
+            stopBy: { not: { any: [{ kind: line_comment }, { kind: block_comment }] } }
+            regex: '^!$'
+            precedes:
+              stopBy: { not: { any: [{ kind: line_comment }, { kind: block_comment }] } }
+              kind: token_tree
+              pattern: $VALUE
+    - any:
+        - inside:
+            stopBy: end
+            pattern: $ITEM
+            inside: { any: [{ kind: block }, { kind: source_file }, { kind: declaration_list }] }
+        - not:
+            inside:
+              stopBy: end
+              inside: { any: [{ kind: block }, { kind: source_file }, { kind: declaration_list }] }
 "
 );
 

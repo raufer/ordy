@@ -345,22 +345,38 @@ fn the_crate_s_folder_that_no_followed_form_consumes_is_followed_nowhere() {
     assert_eq!(over(&found, 128, 128, &[]), [(128, FOLDER)]);
 }
 
-/// A followed chain that is the receiver of a method of the standard
-/// library that gives another path is followed nowhere, for each method
-/// that the reader knows.
+/// A chain in whose statement a method of the standard library that gives
+/// another path is named is followed nowhere, for each method that the
+/// reader knows, wherever in the statement it stands.
 ///
 /// Scenario: the methods are those of `MOVES`, written out here. Lines 98
 /// to 105 of the sample hold, in that order, one chain of a literal `join`
 /// as the receiver of each, the last with white space around its `.` and
-/// its name.
+/// its name. Lines 132 to 139 hold a chain of a literal `join` each: with
+/// `to_path_buf` between it and `with_file_name`, inside a call; in
+/// brackets, then `with_file_name`; given by reference to
+/// `Path::with_file_name`, called as a function; made an `Option` and given
+/// `Path::parent` by its path, not called; in a closure after
+/// `Path::parent` in the same statement; bound to a name `parent`, with
+/// the words `parent` and `iter` in its own literal; with `to_path_buf`
+/// after it and nothing more; and `concat!` of the folder and a literal
+/// inside a call whose result is given to `with_extension`.
 ///
 /// Expected behavior:
 /// - the list holds `parent`, `ancestors`, `with_file_name`,
 ///   `with_extension`, `with_added_extension`, `strip_prefix`,
 ///   `components` and `iter`, and no other;
-/// - each of the eight chains is followed nowhere.
+/// - each of the eight chains of lines 98 to 105 is followed nowhere;
+/// - the five chains of lines 132 to 136 are followed nowhere: the method
+///   is named after a hop, after a bracket, before the chain as a function,
+///   by its path alone, and before the chain in the statement;
+/// - a name that the chain is bound to, and a word of its own literal, are
+///   no method: line 137 leads to `crates/a/parent/iter`;
+/// - a method that the list does not hold leaves the chain where it leads,
+///   `crates/a/a/b`;
+/// - `concat!` of the folder in such a statement is followed nowhere.
 #[test]
-fn a_chain_that_is_the_receiver_of_a_method_that_gives_another_path_is_followed_nowhere() {
+fn a_chain_in_whose_statement_a_method_that_gives_another_path_is_named_is_followed_nowhere() {
     let found = names("crates/a/src/deep/reads.rs", "crates/a");
 
     assert_eq!(
@@ -379,6 +395,19 @@ fn a_chain_that_is_the_receiver_of_a_method_that_gives_another_path_is_followed_
     assert_eq!(
         over(&found, 98, 105, &[]),
         (98..=105).map(|line| (line, FOLDER)).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        over(&found, 132, 139, &[]),
+        [
+            (132, FOLDER),
+            (133, FOLDER),
+            (134, FOLDER),
+            (135, FOLDER),
+            (136, FOLDER),
+            (137, to("crates/a/parent/iter")),
+            (138, to("crates/a/a/b")),
+            (139, FOLDER),
+        ]
     );
 }
 

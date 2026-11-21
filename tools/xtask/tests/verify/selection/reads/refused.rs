@@ -9,8 +9,9 @@ use super::{TREE, described, nextest, reading, two_crates};
 use crate::fake::{Fake, Run, run};
 
 /// The stand-in tree, with a file of the tool that binds the crate's folder
-/// to a name at its line 5, names it twice at its line 7, and whose doc
-/// test reads a file at its line 13.
+/// to a name at its line 5, names it twice at its line 7, whose doc test
+/// reads a file at its line 13, and which moves a followed chain in the
+/// chain's own statement at its lines 18 to 20.
 const BOUND: &str = include_str!("../../cases/selection/reads-bound.txt");
 /// The stand-in tree, with a file of the tool that brings in, at its line
 /// 4, a file from the folder `linkdir` beside it.
@@ -56,8 +57,10 @@ fn own(ran: &Run) -> Vec<String> {
 ///
 /// Scenario: the tree holds one file more of the tool: at its line 5 the
 /// crate's folder is bound to a name, which the next line joins a path to;
-/// at its line 7 the folder is given twice to `Path::new`; and at its line
-/// 13 a doc test brings a file in. A document that no
+/// at its line 7 the folder is given twice to `Path::new`; at its line 13
+/// a doc test brings a file in; and at its lines 18 to 20 a chain that
+/// leads to `docs/a.md` is given `with_file_name` in its own statement:
+/// after `to_path_buf`, after a bracket, and as a function. A document that no
 /// crate's source names changes. `verify --tests` runs on one machine, and
 /// `verify --fast` on another that is the same.
 ///
@@ -67,10 +70,11 @@ fn own(ran: &Run) -> Vec<String> {
 /// - ast-grep is started twice for the reading: once with the rule of a
 ///   doc's lines, for the one file whose doc lines spell a read, and once
 ///   without it, for the files that hold none;
-/// - the lints print exactly three findings of the stage `source`, the
+/// - the lints print exactly six findings of the stage `source`, the
 ///   lines below, each in the words of what it is: the folder at lines 5
-///   and 7, the line that names it twice once, and the doc test at line
-///   13, with what to write instead.
+///   and 7, the line that names it twice once; the doc test at line 13;
+///   and the folder at each of the three lines whose chain is moved; with
+///   what to write instead.
 #[test]
 fn a_read_that_no_form_follows_runs_its_crate_s_tests_and_is_the_stage_s_own_finding() {
     let tests = reading(BOUND, "README.md");
@@ -94,6 +98,9 @@ fn a_read_that_no_form_follows_runs_its_crate_s_tests_and_is_the_stage_s_own_fin
         own(&judged),
         [
             doc_test("tools/xtask/tests/verify/bound.rs:13"),
+            folder("tools/xtask/tests/verify/bound.rs:18"),
+            folder("tools/xtask/tests/verify/bound.rs:19"),
+            folder("tools/xtask/tests/verify/bound.rs:20"),
             folder("tools/xtask/tests/verify/bound.rs:5"),
             folder("tools/xtask/tests/verify/bound.rs:7"),
         ]

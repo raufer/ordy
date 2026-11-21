@@ -36,9 +36,9 @@
 //! built on later; `option_env!` of it; the folder given to `push`, to a
 //! function or to another macro, added to or formatted; a first `join` that
 //! is given no literal; a call of another method between two of `join`; a
-//! chain among the tokens that another macro is given; and a chain that is
-//! the receiver of a method of the standard library that gives another path
-//! ([`MOVES`]). So is an including macro that is given anything but the two
+//! chain among the tokens that another macro is given; and a chain in whose
+//! statement a method of the standard library that gives another path is
+//! named, before the chain or after it ([`MOVES`]). So is an including macro that is given anything but the two
 //! forms above, and an `env!` whose variable is no one literal. An `env!`
 //! of another variable names no path.
 //!
@@ -65,7 +65,9 @@
 //! **What a reader of syntax does not see,** and this judgment therefore
 //! does not hold: what a later expression does with a name that a followed
 //! path is bound to, so that a path which climbs out of it afterwards, by a
-//! `join` or by a method of [`MOVES`], is not followed; a path
+//! `join` or by a method of [`MOVES`], is not followed. That is the one way
+//! in which a moved path is written: the followed chain bound in a
+//! statement of its own, and moved in another. Nor does it hold a path
 //! given relative to the directory that a test runs in, or read from the
 //! environment as the program runs; `CARGO_MANIFEST_PATH`; and a call that
 //! a macro's expansion writes. A file whose name differs from the path's by
@@ -82,10 +84,10 @@ use crate::syntax::found::Match;
 const FOLDER: &str = "CARGO_MANIFEST_DIR";
 
 /// The methods of the standard library's paths that give another path
-/// than their receiver, or its parts: a followed chain that is the receiver
-/// of one is followed nowhere. It is what the reader knows, and no more: a
-/// method that this list does not hold is taken to leave the path where it
-/// is.
+/// than their receiver, or its parts: a chain in whose statement one is
+/// named, as a method or by a path, is followed nowhere. It is what the
+/// reader knows, and no more: a method that this list does not hold is
+/// taken to leave the path where it is.
 pub const MOVES: [&str; 8] = [
     "parent",
     "ancestors",
@@ -291,10 +293,13 @@ fn rooted(
             let Some(after) = after.filter(|_| !holder.among_tokens()) else {
                 return Some(Reach::Unfollowed(Unfollowed::Folder));
             };
-            let span = (holder.found.start, holder.found.end);
+            let place = Place {
+                span: (holder.found.start, holder.found.end),
+                statement: root.found.item,
+            };
             Some(chained(
                 &Start::Text(glued(own, &after)),
-                span,
+                place,
                 joins,
                 source,
             ))
@@ -303,8 +308,11 @@ fn rooted(
         // A variable that is no one literal may be the folder.
         None if variable.is_none() => Some(Reach::Unfollowed(Unfollowed::Folder)),
         None => {
-            let span = (root.found.start, root.found.end);
-            Some(chained(&Start::Folder(own), span, joins, source))
+            let place = Place {
+                span: (root.found.start, root.found.end),
+                statement: root.found.item,
+            };
+            Some(chained(&Start::Folder(own), place, joins, source))
         }
     }
 }
@@ -319,9 +327,19 @@ enum Start<'a> {
     Text(Reach),
 }
 
-/// Where the chain of `join` leads that starts at `span`, the place of what
-/// it starts from.
-fn chained(start: &Start<'_>, span: (u64, u64), joins: &[&Match], source: &str) -> Reach {
+/// Holds where a path starts in the file.
+#[derive(Clone, Copy)]
+struct Place {
+    /// The call that it starts from.
+    span: (u64, u64),
+    /// The statement that holds that call, when the rule gave one.
+    statement: Option<(u64, u64)>,
+}
+
+/// Where the chain of `join` leads that starts at `place`, the place of
+/// what it starts from.
+fn chained(start: &Start<'_>, place: Place, joins: &[&Match], source: &str) -> Reach {
+    let span = place.span;
     let mut holders: Vec<&Match> = joins
         .iter()
         .copied()
@@ -334,7 +352,7 @@ fn chained(start: &Start<'_>, span: (u64, u64), joins: &[&Match], source: &str) 
     let (Some(first), Some(last)) = (holders.first(), holders.last()) else {
         // No `join` is called on it where it stands.
         return match start {
-            Start::Text(led) if !moves(source, past_a_bracket(source, span.1)) => led.clone(),
+            Start::Text(led) if !moved(source, place.statement, span) => led.clone(),
             Start::Text(_) | Start::Folder(_) => Reach::Unfollowed(Unfollowed::Folder),
         };
     };
@@ -346,7 +364,9 @@ fn chained(start: &Start<'_>, span: (u64, u64), joins: &[&Match], source: &str) 
     let base = first
         .item
         .map_or("", |(start, end)| slice(source, start, end));
-    if !makes_a_path(base, slice(source, span.0, span.1)) || moves(source, last.end) {
+    // The chain: from what the first `join` is called on to the last.
+    let chain = (first.item.map_or(span.0, |(start, _)| start), last.end);
+    if !makes_a_path(base, slice(source, span.0, span.1)) || moved(source, place.statement, chain) {
         return Reach::Unfollowed(Unfollowed::Folder);
     }
     let mut steps: Vec<String> = Vec::new();
@@ -378,40 +398,28 @@ fn chained(start: &Start<'_>, span: (u64, u64), joins: &[&Match], source: &str) 
     walked(from, &steps)
 }
 
-/// Returns the place after `end`, past the one bracket that closes a call
-/// around what ends there, when one stands there.
-fn past_a_bracket(source: &str, end: u64) -> u64 {
-    let after = usize::try_from(end)
-        .ok()
-        .and_then(|end| source.get(end..))
-        .unwrap_or_default();
-    let spaces = after.len() - after.trim_start().len();
-    if after.trim_start().starts_with(')') {
-        end + u64::try_from(spaces + 1).unwrap_or(0)
-    } else {
-        end
-    }
-}
-
-/// Whether what ends at `end` is the receiver of a method of [`MOVES`]:
-/// `.`, the method's name and its brackets come after it.
-fn moves(source: &str, end: u64) -> bool {
-    let after = usize::try_from(end)
-        .ok()
-        .and_then(|end| source.get(end..))
-        .unwrap_or_default()
-        .trim_start();
-    let Some(called) = after.strip_prefix('.') else {
+/// Whether a method of [`MOVES`] is named in the statement at `statement`,
+/// before the chain at `chain` or after it: as a method, `.name`, or by a
+/// path, `::name`, called or not. What stands in the chain itself, its
+/// literals among it, is not read; and with no statement known, none is
+/// named.
+fn moved(source: &str, statement: Option<(u64, u64)>, chain: (u64, u64)) -> bool {
+    let Some((start, end)) = statement else {
         return false;
     };
-    let called = called.trim_start();
-    let called = called.strip_prefix("r#").unwrap_or(called);
-    let name: String = called
-        .chars()
-        .take_while(|letter| letter.is_alphanumeric() || *letter == '_')
-        .collect();
-    let rest = called.get(name.len()..).unwrap_or_default().trim_start();
-    MOVES.contains(&name.as_str()) && (rest.starts_with('(') || rest.starts_with("::"))
+    let named = |text: &str, name: &str| {
+        text.match_indices(name).any(|(at, found)| {
+            let before = text.get(..at).unwrap_or_default().trim_end();
+            let before = before.strip_suffix("r#").unwrap_or(before);
+            let after = text.get(at + found.len()..).unwrap_or_default();
+            let whole =
+                !after.starts_with(|letter: char| letter.is_alphanumeric() || letter == '_');
+            whole && (before.ends_with('.') || before.ends_with("::"))
+        })
+    };
+    [slice(source, start, chain.0), slice(source, chain.1, end)]
+        .iter()
+        .any(|text| MOVES.iter().any(|name| named(text, name)))
 }
 
 /// Whether `base`, the value that the first `join` is called on, is the

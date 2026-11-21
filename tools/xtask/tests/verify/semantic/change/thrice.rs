@@ -189,12 +189,15 @@ fn a_rule_with_a_labelled_case_is_asked_once() {
 
 /// Silence before the three answers are in leaves the rule with no answer.
 ///
-/// Scenario: a change's one file is given 81% by its first scan, and the
-/// second ends with perch's words for a refused connection.
+/// Scenario: a change's one file is asked under the rule, and a scan ends
+/// with perch's words for a refused connection. The members are two runs:
+/// in one the second scan ends so, after a first answer of 81%; in the
+/// other the third does, after answers of 81% and 74%.
 ///
 /// Expected behavior:
-/// - nothing is printed on standard output: one answer judges nothing;
-/// - the exit is 3: the far side did not answer, and nothing had fired.
+/// - each prints nothing on standard output: fewer than three answers
+///   judge nothing;
+/// - each exits 3: the far side did not answer, and nothing had fired.
 #[test]
 fn silence_before_the_three_answers_are_in_leaves_the_rule_with_no_answer() {
     let silent = Answer::Exits(
@@ -202,15 +205,21 @@ fn silence_before_the_three_answers_are_in_leaves_the_rule_with_no_answer() {
         String::new(),
         "perch: nothing could be read: 4 failed; last error: fetch failed\n".to_owned(),
     );
-    let far = Far::changed(SPOKEN, "// The head.\n")
-        .later(|fake| {
-            fake.with_var("IMPORTA_SEMANTIC", "enforce")
-                .with_file("/r/crates/AGENTS.md", HUB)
-        })
-        .scanning_in_turn("The head.", vec![given(0.81), silent]);
+    let members = [
+        vec![given(0.81), silent.clone()],
+        vec![given(0.81), given(0.74), silent],
+    ];
+    for (member, answers) in members.into_iter().enumerate() {
+        let far = Far::changed(SPOKEN, "// The head.\n")
+            .later(|fake| {
+                fake.with_var("IMPORTA_SEMANTIC", "enforce")
+                    .with_file("/r/crates/AGENTS.md", HUB)
+            })
+            .scanning_in_turn("The head.", answers);
 
-    let run = ran("semantic", &far);
+        let run = ran("semantic", &far);
 
-    assert_eq!(run.out, Vec::<String>::new());
-    assert_eq!(run.exit, Exit::Unanswered);
+        assert_eq!(run.out, Vec::<String>::new(), "{member}");
+        assert_eq!(run.exit, Exit::Unanswered, "{member}");
+    }
 }

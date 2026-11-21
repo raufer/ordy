@@ -147,17 +147,19 @@ mod tests {
     /// asynchronous function with a type's name after it, and `sum_all`;
     /// a Python text opens `test_total`, and `test_sum` asynchronously
     /// inside a class. Each text is asked for names that it opens, and for
-    /// three that it does not: the opening of a longer name, the end of a
-    /// longer name, and a name that a comment gives with no `fn` or `def`.
+    /// those that it does not: the opening of a longer name, the end of a
+    /// longer name, a name that a comment gives with no `fn` or `def`, and
+    /// two names that follow a longer word which only ends in `fn`.
     ///
     /// Expected behavior:
     /// - each name that a line opens is found, in either language;
     /// - `sum_a`, which only opens `sum_all`, is not found, and neither is
     ///   `all`, which only ends it;
-    /// - `noted`, which a comment names without the word, is not found.
+    /// - `noted`, which a comment names without the word, is not found;
+    /// - `hidden`, after `the_fn`, and `other`, after `defn`, are not found.
     #[test]
     fn a_unit_is_found_by_the_line_that_opens_a_function_of_its_name() {
-        let rust = "fn total() {}\npub async fn sum<T>(of: T) {}\nfn sum_all() {}\n// noted here\n";
+        let rust = "fn total() {}\npub async fn sum<T>(of: T) {}\nfn sum_all() {}\n// noted here\n// the_fn hidden(x), and defn other(y)\n";
         let python = "def test_total() -> None:\n    pass\n\nclass A:\n    async def test_sum(self) -> None:\n        pass\n";
 
         for unit in ["total", "sum", "sum_all"] {
@@ -166,7 +168,7 @@ mod tests {
         for unit in ["test_total", "test_sum"] {
             assert!(opens(python, unit), "{unit}");
         }
-        for unit in ["sum_a", "all", "noted", "otal"] {
+        for unit in ["sum_a", "all", "noted", "otal", "hidden", "other"] {
             assert!(!opens(rust, unit), "{unit}");
         }
         assert!(!opens(python, "test_su"));

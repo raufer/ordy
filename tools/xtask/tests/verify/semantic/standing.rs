@@ -30,33 +30,50 @@ fn aside(rules: &str, more: &[(&str, &str)]) -> Far {
     Far::on(more.iter().fold(fake, held))
 }
 
-/// A document that is not there is a finding, whatever the change touches.
+/// A document that is not there, or that is a link, is a finding, whatever
+/// the change touches.
 ///
-/// Scenario: the stand-in rule sends `docs/guide.md`, a path from the root
-/// where no file is, stated on line 4 of the rule file; the change edits a
-/// page that no rule covers. The members are the two modes.
+/// Scenario: the stand-in rule sends `docs/guide.md`, a path from the root,
+/// stated on line 4 of the rule file; the change edits a page that no rule
+/// covers. The members are four runs: no file is at that path, in each of
+/// the two modes; and a file is there and is a link on the machine, in
+/// each of the two modes.
 ///
 /// Expected behavior:
 /// - each prints one finding of `semantic` at line 4 of the rule file,
-///   which names the document;
+///   which names the document: the first two, that no such file is in the
+///   tree, and the last two, that it is a link;
 /// - each exits 1, and starts no scan.
 #[test]
-fn a_document_that_is_not_there_is_a_finding_whatever_the_change_touches() {
+fn a_document_that_is_not_there_or_is_a_link_is_a_finding_whatever_the_change_touches() {
     let rules = RULE.replace("  each: test\n", "  each: test\n  context: docs/guide.md\n");
-    for mode in ["report", "enforce"] {
-        let far = aside(&rules, &[]).later(|fake| fake.with_var("IMPORTA_SEMANTIC", mode));
+    let absent = "no such file is in the tree";
+    let linked = "it is a link, or lies under one, and a link is never read through";
+    for (mode, why) in [
+        ("report", absent),
+        ("enforce", absent),
+        ("report", linked),
+        ("enforce", linked),
+    ] {
+        let far = if why == linked {
+            aside(&rules, &[("docs/guide.md", "A guide.\n")])
+                .later(|fake| fake.linking("/r/docs/guide.md"))
+        } else {
+            aside(&rules, &[])
+        }
+        .later(|fake| fake.with_var("IMPORTA_SEMANTIC", mode));
 
         let run = ran("semantic", &far);
 
         assert_eq!(
             run.out,
-            [
-                "[semantic] .perch/rules/tests.yaml:4: The rule `TEST-005.outcomes` sends the document `docs/guide.md` with each unit, and no such file is in the tree. — fix: Set the rule's `context` to a path from the root that is a file of the tree, or to a file's name."
-            ],
-            "{mode}"
+            [format!(
+                "[semantic] .perch/rules/tests.yaml:4: The rule `TEST-005.outcomes` sends the document `docs/guide.md` with each unit, and {why}. — fix: Set the rule's `context` to a path from the root that is a file of the tree, or to a file's name."
+            )],
+            "{mode} {why}"
         );
-        assert_eq!(run.exit, Exit::Findings, "{mode}");
-        assert_eq!(far.scans(), 0, "{mode}");
+        assert_eq!(run.exit, Exit::Findings, "{mode} {why}");
+        assert_eq!(far.scans(), 0, "{mode} {why}");
     }
 }
 

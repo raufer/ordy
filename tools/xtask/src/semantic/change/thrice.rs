@@ -88,7 +88,7 @@ pub fn settle(
         let mut given: Vec<Ruled> = slot.take().into_iter().collect();
         let further = |round: &Answers| round.ruled.get(place.again)?.get(place.turn)?.clone();
         given.extend(rounds.iter().filter_map(further));
-        if whole && given.len() == TIMES {
+        if given.len() == TIMES {
             let (settled, note) = middle(&file.path, rule, &given);
             *slot = Some(settled);
             notes.extend(note);

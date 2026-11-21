@@ -48,11 +48,11 @@ pub fn held(path: &str, text: &str, entry: &Entry, table: &Table, left: &[String
         let _ = writeln!(written, "]\ntext = {}", quoted_key(&change.text));
         let read = form::read(&file, &written);
         let line = starts.get(index).copied().unwrap_or(1);
-        let faults = read
-            .faults
-            .iter()
-            .cloned()
-            .chain(form::held(&file, &read, table, Left::Known(left)));
+        let faults =
+            read.faults
+                .iter()
+                .cloned()
+                .chain(form::held(&file, &read, table, Left::Known(left)));
         found.extend(faults.map(|fault| {
             Finding::new(
                 form::LINT,

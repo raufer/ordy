@@ -196,7 +196,10 @@ fn a_text_that_holds_a_bare_address_outside_a_code_span_is_a_finding() {
     let said = |text: &str| but("`importa describe` prints the command tree.", text);
 
     for (text, address) in [
-        ("The form is at https://example.org/a.", "https://example.org/a"),
+        (
+            "The form is at https://example.org/a.",
+            "https://example.org/a",
+        ),
         ("See (ftp://example.org).", "ftp://example.org"),
         ("The form is at www.example.org.", "www.example.org"),
         ("Write to someone@example.org.", "someone@example.org"),
@@ -217,4 +220,3 @@ fn a_text_that_holds_a_bare_address_outside_a_code_span_is_a_finding() {
         assert_eq!(faults(&said(text)), [""; 0], "{text}");
     }
 }
-

@@ -86,7 +86,9 @@ fn scheme(word: &str) -> Option<usize> {
 fn www(word: &str) -> Option<usize> {
     let lower = word.to_ascii_lowercase();
     lower.match_indices("www.").map(|(at, _)| at).find(|at| {
-        let before = lower.get(..*at).and_then(|before| before.chars().next_back());
+        let before = lower
+            .get(..*at)
+            .and_then(|before| before.chars().next_back());
         let after = lower.get(at + 4..).and_then(|after| after.chars().next());
         before.is_none_or(|character| !character.is_alphanumeric())
             && after.is_some_and(char::is_alphanumeric)

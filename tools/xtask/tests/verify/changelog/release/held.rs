@@ -297,11 +297,14 @@ fn each_change_of_the_entry_that_a_change_adds_is_held_as_a_waiting_file_is() {
             "[CHANGE-001] releases/0.1.1.toml:12"
         ]
     );
-    assert!(run.out[0].contains("`surfaces` names `output.v9`"), "{}", run.out[0]);
+    assert!(
+        run.out[0].contains("`surfaces` names `output.v9`"),
+        "{}",
+        run.out[0]
+    );
     assert!(
         run.out[1].contains("`text` does not end with a full stop."),
         "{}",
         run.out[1]
     );
 }
-

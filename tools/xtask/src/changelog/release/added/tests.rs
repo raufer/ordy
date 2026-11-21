@@ -67,7 +67,8 @@ fn an_entry_whose_changes_each_have_the_form_of_a_change_s_file_gives_no_finding
 fn a_change_of_an_added_entry_that_a_waiting_file_could_not_have_said_is_a_finding() {
     let at = "[CHANGE-001] releases/0.1.1.toml:12: The change `b` of this entry:";
     let nearest = "Name the surface as the table spells it; the nearest is `output.v1`.";
-    let text = "Give `text` one sentence for a person, as a text on one line that ends with a full stop.";
+    let text =
+        "Give `text` one sentence for a person, as a text on one line that ends with a full stop.";
 
     assert_eq!(
         found(

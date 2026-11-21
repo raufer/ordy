@@ -166,7 +166,9 @@ fn a_patch_s_change_that_breaks_is_found_wherever_it_stands_in_its_entry() {
 
     assert_eq!(
         found,
-        ["The entry of `0.1.1` is a patch above `0.1.0`, and its change `b-drop` states `breaks = true`."]
+        [
+            "The entry of `0.1.1` is a patch above `0.1.0`, and its change `b-drop` states `breaks = true`."
+        ]
     );
 }
 

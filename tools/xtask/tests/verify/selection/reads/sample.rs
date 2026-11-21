@@ -345,6 +345,37 @@ fn the_crate_s_folder_that_no_followed_form_consumes_is_followed_nowhere() {
     assert_eq!(over(&found, 128, 128, &[]), [(128, FOLDER)]);
 }
 
+/// After a step that is no literal, a literal that climbs is seen, and
+/// makes the read one that no form follows.
+///
+/// Scenario: lines 143 to 147 of the sample hold a chain each that joins
+/// `src` and then a variable to the crate's folder, and after them: a
+/// literal that climbs three folders; an absolute literal; a literal that
+/// descends; a literal whose names hold `..` and that climbs nowhere; and
+/// a second variable and then a literal that holds `..` between two names.
+///
+/// Expected behavior:
+/// - the literal that climbs and the absolute one are followed nowhere;
+/// - the one that descends leaves the chain at the folder where its
+///   literals ended, `crates/a/src`, and so does the one whose names only
+///   hold two dots;
+/// - a `..` after two steps that are no literal is followed nowhere.
+#[test]
+fn a_literal_that_climbs_after_a_step_that_is_no_literal_is_followed_nowhere() {
+    let found = names("crates/a/src/deep/reads.rs", "crates/a");
+
+    assert_eq!(
+        over(&found, 143, 147, &[]),
+        [
+            (143, FOLDER),
+            (144, FOLDER),
+            (145, to("crates/a/src")),
+            (146, to("crates/a/src")),
+            (147, FOLDER),
+        ]
+    );
+}
+
 /// A chain in whose statement a method of the standard library that gives
 /// another path is named is followed nowhere, for each method that the
 /// reader knows, wherever in the statement it stands.

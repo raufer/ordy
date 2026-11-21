@@ -29,7 +29,9 @@
 //!   `join`, each on the one before it. The chain is followed while each
 //!   `join` is given one string literal. A later `join` that is given
 //!   anything else ends it, at the folder where the literals before it end:
-//!   this takes such a step to descend, which the reader cannot check.
+//!   this takes such a step to descend, which the reader cannot check. A
+//!   literal after it that climbs, by `..` or from the machine's root, is
+//!   seen, and makes the read one that no form follows.
 //!
 //! Everything else that holds the crate's folder is followed nowhere: the
 //! `env!` alone, or bound by `let`, `const` or `static` to a name that is
@@ -370,12 +372,15 @@ fn chained(start: &Start<'_>, place: Place, joins: &[&Match], source: &str) -> R
         return Reach::Unfollowed(Unfollowed::Folder);
     }
     let mut steps: Vec<String> = Vec::new();
+    // Whether a step that is no literal has ended what is followed.
+    let mut ended = false;
     let mut before = first.item;
     for join in holders {
         if join.item != before {
             // Another method stands between two of `join`.
             return Reach::Unfollowed(Unfollowed::Folder);
         }
+        before = Some((join.start, join.end));
         let given = join
             .value
             .and_then(|(start, end)| unbracketed(slice(source, start, end)))
@@ -384,18 +389,27 @@ fn chained(start: &Start<'_>, place: Place, joins: &[&Match], source: &str) -> R
             Some([one]) => literal(one),
             Some(_) | None => None,
         };
-        let Some(step) = step else {
+        match step {
+            Some(step) if !ended => steps.push(step),
+            // A literal after the end that climbs is seen, and is no step
+            // that descends.
+            Some(step) if climbs(&step) => return Reach::Unfollowed(Unfollowed::Folder),
+            Some(_) => {}
             // No literal stands before a first step from the folder alone.
-            if steps.is_empty() && matches!(start, Start::Folder(_)) {
+            None if steps.is_empty() && matches!(start, Start::Folder(_)) => {
                 return Reach::Unfollowed(Unfollowed::Folder);
             }
-            break;
-        };
-        steps.push(step);
-        before = Some((join.start, join.end));
+            None => ended = true,
+        }
     }
     let steps: Vec<&str> = steps.iter().map(String::as_str).collect();
     walked(from, &steps)
+}
+
+/// Whether the step `step` may lead out of the folder that it is joined
+/// to: one of its parts is `..`, or it is absolute and starts anew.
+fn climbs(step: &str) -> bool {
+    step.starts_with('/') || step.split('/').any(|part| part == "..")
 }
 
 /// Whether a method of [`MOVES`] is named in the statement at `statement`,

@@ -11,6 +11,7 @@
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 use xtask::ci::scanned::STREAM;
+use xtask::ci::scanned::long::LIMIT;
 
 use crate::ci::table::STEPS;
 
@@ -425,22 +426,27 @@ fi
 }
 
 /// The scanner's exit decides, and only the tool of the base may say that
-/// a match is no finding.
+/// a match is no finding, and which files hold a line that the scanner
+/// cannot be relied on in.
 ///
 /// Scenario: the lines of the scan's script after the check that the
 /// scanner read every byte that it was handed: what the step does with the
 /// scanner's end.
 ///
 /// Expected behavior:
-/// - they are exactly the lines below. Where the scanner found a match, the
-///   step copies the stream with every byte that is no printable ASCII, tab
-///   or line break made a `?`; moves to the worktree of the commit that the
-///   scan starts from, which the first step added and whose toolchain it
-///   installed; builds that commit's tool there, into a build folder of its
-///   own, and is red with a sentence where the build fails; then asks that
-///   tool, with the copy, the report and the run's summary, and is red with
-///   a sentence unless it ends clean. Any other end of the scanner but a
-///   clean one is red;
+/// - they are exactly the lines below. An end of the scanner that is
+///   neither clean nor a match is red. The step copies the stream with
+///   every byte that is no printable ASCII, tab or line break made a `?`,
+///   and counts the lines of the copy that hold more than 25,000 bytes.
+///   Where the scanner found a match, or the copy holds such a line, it
+///   moves to the worktree of the commit that the scan starts from, which
+///   the first step added and whose toolchain it installed; builds that
+///   commit's tool there, into a build folder of its own, and is red with
+///   a sentence where the build fails; then asks that tool, with the copy
+///   and the run's summary, and with the report only where the scanner
+///   found a match, and is red with a sentence unless it ends clean;
+/// - the number that the step counts long lines by is the tool's own
+///   limit;
 /// - the script starts the change's own tool nowhere: no `cargo xtask`, no
 ///   `cargo run`, and `cargo` once, for the base's build, after the one
 ///   move to the base's worktree.
@@ -453,24 +459,30 @@ fn the_scanner_s_exit_decides_and_only_the_tool_of_the_base_may_say_that_a_match
 
     assert_eq!(
         after,
-        r#"if [ "$ended" = 7 ]; then
-  LC_ALL=C tr -c '\11\12\40-\176' '?' < "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.txt"
-  cd "$RUNNER_TEMP/scan/base"
-  if ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
-    echo "::error title=scan::the scanner found a match, and only the tool of the base may say that the change does not add it; that tool did not build on the runner, so the match stands"
-    exit 1
-  fi
-  if ! "$RUNNER_TEMP/scan/base-target/debug/xtask" scanned --stream "$RUNNER_TEMP/scan/stream.txt" \
-    --report "$RUNNER_TEMP/scan/found.json" --summary "$GITHUB_STEP_SUMMARY"; then
-    echo "::error title=scan::the scanner found a match, and the tool of the base did not say that the change adds none of it, so the match stands: what that tool said is above, and a base whose tool knows no command scanned says so there"
-    exit 1
-  fi
-elif [ "$ended" != 0 ]; then
+        r#"if [ "$ended" != 0 ] && [ "$ended" != 7 ]; then
   echo "::error title=scan::the scan ended $ended, which is neither clean nor a match: the scanner failed, so nothing was scanned"
   exit 1
 fi
+LC_ALL=C tr -c '\11\12\40-\176' '?' < "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.txt"
+long=$(LC_ALL=C awk 'length($0) > 25000 { count++ } END { print count + 0 }' "$RUNNER_TEMP/scan/stream.txt")
+if [ "$ended" = 7 ] || [ "$long" != 0 ]; then
+  asked=(--stream "$RUNNER_TEMP/scan/stream.txt" --summary "$GITHUB_STEP_SUMMARY")
+  if [ "$ended" = 7 ]; then
+    asked+=(--report "$RUNNER_TEMP/scan/found.json")
+  fi
+  cd "$RUNNER_TEMP/scan/base"
+  if ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
+    echo "::error title=scan::the tool of the base did not build on the runner, and only that tool may say that the change adds no match that the scanner found, and which files hold a line longer than 25,000 bytes: the scanner ended $ended, where 7 is a match, and the stream holds $long such line(s), so the run is red"
+    exit 1
+  fi
+  if ! "$RUNNER_TEMP/scan/base-target/debug/xtask" scanned "${asked[@]}"; then
+    echo "::error title=scan::the tool of the base did not end clean, so the run is red: the scanner ended $ended, where 7 is a match, and the stream holds $long line(s) longer than 25,000 bytes; what that tool said is above, and a base whose tool knows no command scanned says so there"
+    exit 1
+  fi
+fi
 "#
     );
+    assert_eq!(scan.matches(&format!("length($0) > {LIMIT} ")).count(), 1);
     assert_eq!(scan.matches("cargo xtask").count(), 0);
     assert_eq!(scan.matches("cargo run").count(), 0);
     assert_eq!(scan.matches("cargo ").count(), 1);

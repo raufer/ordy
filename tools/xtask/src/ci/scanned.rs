@@ -31,16 +31,20 @@
 //!
 //! What stays a limit, each by the scanner's pieces. A match of one line
 //! inside a line longer than 25,000 bytes that lies across the end of a
-//! piece is not found. A match of several lines, under a rule other than
+//! piece is not found, so the run is told of each such line ([`long`]). A
+//! match of several lines, under a rule other than
 //! the opening line's, that lies across the end of a piece is not found. A
 //! key's body added below an opening line that the base already holds,
 //! where the two fall in different pieces, is not found.
 //!
-//! `cargo xtask scanned --stream FILE --report FILE [--summary FILE]` reads
-//! the job's copy of the stream, in which every byte that is no printable
-//! ASCII, tab or line break is a `?`, so that its lines are the stream's;
-//! and it places each match by every line of its span, from the stream's
-//! line of its `StartLine` to that of its `EndLine` ([`stream`]):
+//! `cargo xtask scanned --stream FILE [--report FILE] [--summary FILE]`
+//! reads the job's copy of the stream, in which every byte that is no
+//! printable ASCII, tab or line break is a `?`, so that its lines are the
+//! stream's and hold as many bytes. The job gives it the report where the
+//! scanner found a match, and no report where the scanner ended clean and
+//! the stream holds a line longer than 25,000 bytes. It places each match
+//! of the report by every line of its span, from the stream's line of its
+//! `StartLine` to that of its `EndLine` ([`stream`]):
 //!
 //! | A line of the span | Does the commit add it? |
 //! |---|---|
@@ -57,7 +61,8 @@
 //! is a commit of the range and is judged as its own, or is the base's,
 //! which was judged when it landed; and the change that takes a secret out
 //! must be able to pass. With `--summary`, each note is a line of the run's
-//! summary and a warning beside the run, so that it is seen.
+//! summary and a warning beside the run, so that it is seen; and so is what
+//! the run is told of each file that holds a line longer than 25,000 bytes.
 //!
 //! No finding and no note shows the text that was matched, and a file whose
 //! name was matched is never named. A file's name is printed as git gives
@@ -69,10 +74,11 @@
 //! The job asks the tool of the base, never the change's own, so that only
 //! the base's code may say that a match is no finding.
 
+pub mod long;
 pub mod stream;
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
@@ -114,8 +120,9 @@ const PARENT: &str = "The merge does not add it, so it is no finding of the merg
 pub struct Asked {
     /// The job's copy of the stream that the scanner read.
     pub stream: PathBuf,
-    /// The scanner's report, a file in JSON.
-    pub report: PathBuf,
+    /// The scanner's report, a file in JSON, where the scanner found a
+    /// match.
+    pub report: Option<PathBuf>,
     /// The run's summary, where the service gives one.
     pub summary: Option<PathBuf>,
 }
@@ -298,9 +305,17 @@ fn unjudged(what: &str) -> Outcome {
     ))
 }
 
-/// Reads the two files, and returns the matches with where each of their
-/// lines stands.
-fn placed(system: &dyn System, asked: &Asked) -> Result<(Vec<Found>, Read), Outcome> {
+/// Holds what was read for a judgment: the matches of the report, the
+/// lines of the stream that are longer than the scanner can be relied on
+/// in, and where each line of either stands.
+struct Placed {
+    reported: Vec<Found>,
+    long: BTreeSet<usize>,
+    read: Read,
+}
+
+/// Reads the stream's copy, and the report where one is given.
+fn placed(system: &dyn System, asked: &Asked) -> Result<Placed, Outcome> {
     let text = |path: &PathBuf, whose: &str| {
         system.read(path).map_err(|why| {
             unjudged(&format!(
@@ -309,51 +324,81 @@ fn placed(system: &dyn System, asked: &Asked) -> Result<(Vec<Found>, Read), Outc
             ))
         })
     };
-    let report = text(&asked.report, "The scanner's report")?;
-    let reported = found(&report).map_err(|why| {
-        unjudged(&format!(
-            "The scanner's report, `{}`, cannot be read. {why}",
-            asked.report.display()
-        ))
-    })?;
-    if reported.is_empty() {
-        return Err(unjudged(&format!(
-            "The scanner's report, `{}`, holds no match, and `scanned` is asked where the scanner found one",
-            asked.report.display()
-        )));
+    let mut reported = Vec::new();
+    if let Some(path) = &asked.report {
+        let report = text(path, "The scanner's report")?;
+        reported = found(&report).map_err(|why| {
+            unjudged(&format!(
+                "The scanner's report, `{}`, cannot be read. {why}",
+                path.display()
+            ))
+        })?;
+        if reported.is_empty() {
+            return Err(unjudged(&format!(
+                "The scanner's report, `{}`, holds no match, and `scanned` is asked where the scanner found one",
+                path.display()
+            )));
+        }
     }
     let copy = text(&asked.stream, "The copy of the stream")?;
+    let long = long::lines(&copy);
     let wanted: BTreeSet<usize> = reported
         .iter()
         .flat_map(|found| found.start..=found.end)
+        .chain(long.iter().copied())
         .collect();
-    Ok((reported, stream::read(&copy, &wanted)))
+    let read = stream::read(&copy, &wanted);
+    Ok(Placed {
+        reported,
+        long,
+        read,
+    })
+}
+
+/// Adds `lines` to the run's summary.
+fn summarised(system: &dyn System, summary: &Path, lines: &[String]) -> Result<(), Outcome> {
+    let already = system.read(summary).unwrap_or_default();
+    system
+        .write(summary, &format!("{already}{}\n", lines.join("\n")))
+        .map_err(|why| {
+            Outcome::failed(ToolFailure::new(
+                "xtask",
+                &format!(
+                    "The run's summary, `{}`, cannot be written: {why}",
+                    summary.display()
+                ),
+                "Give `--summary` the file that the service names for the step's summary, or leave it out.",
+            ))
+        })
 }
 
 /// Places what the scanner reported, and returns the notes of a run in which
-/// the change adds none of it. Where a summary is given, each finding and
-/// each note is written to it too.
+/// the change adds none of it, with what the run is told of each line of
+/// the stream that is longer than the scanner can be relied on in. Where a
+/// summary is given, each finding and each note is written to it too.
 ///
 /// # Errors
 ///
 /// Returns the outcome to print instead: a finding for each match of which
 /// the change adds a line, or the failure that stopped the placing.
 pub fn judge(system: &dyn System, asked: &Asked) -> Result<Vec<String>, Outcome> {
-    let (reported, read) = placed(system, asked)?;
-    let unnamed: BTreeSet<&str> = read
-        .placed
-        .values()
-        .filter_map(|place| match place.as_ref().map(|place| &place.part) {
-            Some(Part::Named(file)) => Some(file.as_str()),
-            Some(
-                Part::Added(..)
-                | Part::Removed(..)
-                | Part::Kept(..)
-                | Part::Above(_)
-                | Part::Unread(_)
-                | Part::Shown,
-            )
-            | None => None,
+    let Placed {
+        reported,
+        long,
+        read,
+    } = placed(system, asked)?;
+    let unnamed: BTreeSet<&str> = reported
+        .iter()
+        .flat_map(|found| found.start..=found.end)
+        .filter_map(|line| read.placed.get(&line).and_then(Option::as_ref))
+        .filter_map(|place| match &place.part {
+            Part::Named(file) => Some(file.as_str()),
+            Part::Added(..)
+            | Part::Removed(..)
+            | Part::Kept(..)
+            | Part::Above(_)
+            | Part::Unread(_)
+            | Part::Shown => None,
         })
         .collect();
     let (mut findings, mut notes) = (Vec::new(), Vec::new());
@@ -381,25 +426,25 @@ pub fn judge(system: &dyn System, asked: &Asked) -> Result<Vec<String>, Outcome>
     findings.dedup();
     notes.sort();
     notes.dedup();
+    let beside = long::notes(&read, &long, &unnamed);
     if let Some(summary) = &asked.summary {
-        let already = system.read(summary).unwrap_or_default();
-        let mut lines = vec![said(findings.len(), notes.len())];
+        let mut lines = Vec::new();
+        if asked.report.is_some() {
+            lines.push(said(findings.len(), notes.len()));
+        }
         lines.extend(findings.iter().map(|finding| format!("- {finding}")));
-        lines.extend(notes.iter().map(|note| format!("- note: {note}")));
-        system
-            .write(summary, &format!("{already}{}\n", lines.join("\n")))
-            .map_err(|why| {
-                Outcome::failed(ToolFailure::new(
-                    "xtask",
-                    &format!(
-                        "The run's summary, `{}`, cannot be written: {why}",
-                        summary.display()
-                    ),
-                    "Give `--summary` the file that the service names for the step's summary, or leave it out.",
-                ))
-            })?;
+        lines.extend(
+            notes
+                .iter()
+                .chain(&beside)
+                .map(|note| format!("- note: {note}")),
+        );
+        if !lines.is_empty() {
+            summarised(system, summary, &lines)?;
+        }
     }
     if findings.is_empty() {
+        notes.extend(beside);
         Ok(notes)
     } else {
         Err(Outcome::found(findings))

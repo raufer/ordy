@@ -667,6 +667,13 @@ jobs:
       # base whose tool does not build, or knows no such command, leaves the
       # match red. A match in a line that the base holds, anywhere in a file
       # that the change touches, costs that one build, and is then a note.
+      # One limit stays, and the run says so: a line of the stream longer
+      # than 25,000 bytes is one that the scanner may cut, so that a match
+      # inside it is not found. The stream's copy is searched for such
+      # lines, and where it holds one, the tool of the base is asked too,
+      # with no report where the scanner ended clean: it tells the run which
+      # files hold such a line, as a warning beside the run and in its
+      # summary, and never what the line holds.
       - name: Scan the commits that the run judges
         env:
           CHANGE: ${{ github.sha }}
@@ -696,21 +703,26 @@ jobs:
             echo "::error title=scan::the scanner did not say that it read the $size bytes that it was handed of the stream: a stream that is cut short is not scanned"
             exit 1
           fi
-          if [ "$ended" = 7 ]; then
-            LC_ALL=C tr -c '\11\12\40-\176' '?' < "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.txt"
-            cd "$RUNNER_TEMP/scan/base"
-            if ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
-              echo "::error title=scan::the scanner found a match, and only the tool of the base may say that the change does not add it; that tool did not build on the runner, so the match stands"
-              exit 1
-            fi
-            if ! "$RUNNER_TEMP/scan/base-target/debug/xtask" scanned --stream "$RUNNER_TEMP/scan/stream.txt" \
-              --report "$RUNNER_TEMP/scan/found.json" --summary "$GITHUB_STEP_SUMMARY"; then
-              echo "::error title=scan::the scanner found a match, and the tool of the base did not say that the change adds none of it, so the match stands: what that tool said is above, and a base whose tool knows no command scanned says so there"
-              exit 1
-            fi
-          elif [ "$ended" != 0 ]; then
+          if [ "$ended" != 0 ] && [ "$ended" != 7 ]; then
             echo "::error title=scan::the scan ended $ended, which is neither clean nor a match: the scanner failed, so nothing was scanned"
             exit 1
+          fi
+          LC_ALL=C tr -c '\11\12\40-\176' '?' < "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.txt"
+          long=$(LC_ALL=C awk 'length($0) > 25000 { count++ } END { print count + 0 }' "$RUNNER_TEMP/scan/stream.txt")
+          if [ "$ended" = 7 ] || [ "$long" != 0 ]; then
+            asked=(--stream "$RUNNER_TEMP/scan/stream.txt" --summary "$GITHUB_STEP_SUMMARY")
+            if [ "$ended" = 7 ]; then
+              asked+=(--report "$RUNNER_TEMP/scan/found.json")
+            fi
+            cd "$RUNNER_TEMP/scan/base"
+            if ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
+              echo "::error title=scan::the tool of the base did not build on the runner, and only that tool may say that the change adds no match that the scanner found, and which files hold a line longer than 25,000 bytes: the scanner ended $ended, where 7 is a match, and the stream holds $long such line(s), so the run is red"
+              exit 1
+            fi
+            if ! "$RUNNER_TEMP/scan/base-target/debug/xtask" scanned "${asked[@]}"; then
+              echo "::error title=scan::the tool of the base did not end clean, so the run is red: the scanner ended $ended, where 7 is a match, and the stream holds $long line(s) longer than 25,000 bytes; what that tool said is above, and a base whose tool knows no command scanned says so there"
+              exit 1
+            fi
           fi
 
       # The change may move the scanner's row. Its commits are judged by now,

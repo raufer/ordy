@@ -368,14 +368,14 @@ fn a_report_or_a_stream_that_cannot_be_judged_is_a_failed_tool() {
 
 /// A command line of `scanned` that cannot be read is refused.
 ///
-/// Scenario: `scanned` with no argument; with no `--report`; with no
-/// `--stream`; with `--report` twice; and with each argument that it needs
-/// and one more, `--from`, which it took before it read the stream's copy.
+/// Scenario: `scanned` with no argument; with no `--stream`; with
+/// `--report` twice; and with the stream, the report and one argument more,
+/// `--from`, which it took before it read the stream's copy.
 ///
 /// Expected behavior:
 /// - each ends as a failed tool, with nothing on standard output, and
 ///   starts no program;
-/// - the one with no `--report` says so, and the one with `--from` says
+/// - the one with no `--stream` says so, and the one with `--from` says
 ///   that `scanned` takes no such argument.
 #[test]
 fn a_command_line_of_scanned_that_cannot_be_read_is_refused() {
@@ -383,7 +383,6 @@ fn a_command_line_of_scanned_that_cannot_be_read_is_refused() {
     let with = |more: &[&'static str]| [&whole[..], more].concat();
     for args in [
         vec!["scanned"],
-        whole[..3].to_vec(),
         vec!["scanned", "--report", "found.json"],
         with(&["--report", "other.json"]),
         with(&["--from", "main"]),
@@ -399,11 +398,11 @@ fn a_command_line_of_scanned_that_cannot_be_read_is_refused() {
         );
         assert_eq!(fake.lines(""), Vec::<String>::new(), "{args:?}");
     }
-    let lacking = ask(&whole[..3], &Fake::clean());
+    let lacking = ask(&["scanned", "--report", "found.json"], &Fake::clean());
     let foreign = ask(&with(&["--from", "main"]), &Fake::clean());
 
     assert!(
-        lacking.err[0].starts_with("tool `xtask` failed: `scanned` needs `--report`. — fix: "),
+        lacking.err[0].starts_with("tool `xtask` failed: `scanned` needs `--stream`. — fix: "),
         "{}",
         lacking.err[0]
     );

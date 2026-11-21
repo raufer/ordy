@@ -3,6 +3,8 @@
 //! program from a table, and reads files from a list.
 
 mod machine;
+mod member;
+pub(crate) mod perch;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -12,6 +14,7 @@ use xtask::finding::Exit;
 use xtask::system::{Invocation, Output, RunError, System};
 
 use machine::Lock;
+pub(crate) use member::PYTEST_REPORT;
 
 /// What the fake machine answers to one program.
 #[derive(Clone)]
@@ -63,7 +66,7 @@ pub(crate) const MANIFEST: &str = "/r/tools/xtask/Cargo.toml";
 /// beside the others.
 pub(crate) fn metadata(uv_pin: &str) -> String {
     format!(
-        r#"{{"packages":[{{"name":"xtask","manifest_path":"{MANIFEST}","dependencies":[],"targets":[{{"name":"xtask","kind":["lib"]}},{{"name":"xtask","kind":["bin"]}},{{"name":"verify","kind":["test"]}}],"metadata":{{"pins":{{"cargo-nextest":"0.9.152","uv":"{uv_pin}","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3","maturin":"1.16.0"}}}}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}}"#
+        r#"{{"packages":[{{"name":"xtask","manifest_path":"{MANIFEST}","dependencies":[],"targets":[{{"name":"xtask","kind":["lib"]}},{{"name":"xtask","kind":["bin"]}},{{"name":"verify","kind":["test"]}}],"metadata":{{"pins":{{"cargo-nextest":"0.9.152","uv":"{uv_pin}","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3","perch":"0.5.2","maturin":"1.16.0"}}}}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}}"#
     )
 }
 
@@ -114,14 +117,6 @@ pub(crate) const MAP: (&str, &str) = (
 /// The ledger of the upstream tests, which the upstream lint reads: on the
 /// clean machine it holds no row, and `upstream/` holds no copy.
 pub(crate) const LEDGER: (&str, &str) = ("/r/upstream/ledger.toml", "");
-
-/// The report that pytest writes of the Python member's suite: where
-/// `verify` reads it, and the text of one whose one case passed. The clean
-/// machine holds no Python member, and so no report.
-pub(crate) const PYTEST_REPORT: (&str, &str) = (
-    "/r/target/xtask/pytest/python.xml",
-    r#"<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1"><testcase classname="tests.test_one" name="test_one" file="tests/test_one.py" line="3" /></testsuite></testsuites>"#,
-);
 
 /// The hubs of the fake tree, each in the form that the lints on hubs hold:
 /// the root, the members `crates`, `tools` and `upstream` that the tree
@@ -186,6 +181,7 @@ impl Fake {
             ("reuse --version", exits(0, "reuse, version 6.3.0\n")),
             ("deny --version", exits(0, "cargo-deny 0.21.0\n")),
             ("ast-grep --version", exits(0, "ast-grep 0.51.3\n")),
+            ("node --version", exits(0, "v22.23.5\n")),
             ("maturin --version", exits(0, "maturin 1.16.0\n")),
             ("", exits(0, "")),
         ];
@@ -204,7 +200,7 @@ impl Fake {
             ]
             .into_iter()
             .chain(
-                HUBS.iter()
+                (HUBS.iter().chain(&perch::PERCH))
                     .map(|(path, text)| (PathBuf::from(path), (*text).to_owned())),
             )
             .collect(),

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# What the two programs of an install printed on standard error when the
+# install could not be made, each recorded from a real run in a scratch folder
+# that held the three files of the pin; each printed nothing on standard output
+# and ended with exit 1. npm is 11.20.0, and the folder of its cache is written
+# /c. `offline`: npm with no network and an empty cache. `integrity`: npm with
+# the lock's integrity of one package set to another value. `parsers`: the
+# parsers' step with the SHA-256 of every bundle in `parsers.json` set to
+# zeros, on macOS.
+=== offline: npm ci --ignore-scripts --no-audit --no-fund --offline: exit 1
+npm error code ENOTCACHED
+npm error request to https://registry.npmjs.org/yaml/-/yaml-2.9.1.tgz failed: cache mode is 'only-if-cached' but no cached response is available.
+npm error A complete log of this run can be found in: /c/_logs/2026-11-20T22_16_19_544Z-debug-0.log
+=== integrity: npm ci --ignore-scripts --no-audit --no-fund: exit 1
+npm warn tarball tarball data for yaml@https://registry.npmjs.org/yaml/-/yaml-2.9.1.tgz (sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==) seems to be corrupted. Trying again.
+npm warn tarball tarball data for yaml@https://registry.npmjs.org/yaml/-/yaml-2.9.1.tgz (sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==) seems to be corrupted. Trying again.
+npm error code EINTEGRITY
+npm error sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA== integrity checksum failed when using sha512: wanted sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA== but got sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==. (112114 bytes)
+npm notice
+npm notice New major version of npm available! 11.20.0 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+npm error A complete log of this run can be found in: /c/_logs/2026-11-20T22_16_20_168Z-debug-0.log
+=== parsers: node -e <the parsers' program> python rust: exit 1
+Checksum mismatch for 'https://github.com/xberg-io/tree-sitter-language-pack/releases/download/v1.22.1/parsers-macos-arm64.tar.zst': expected 0000000000000000000000000000000000000000000000000000000000000000, got 9931ad24c0714c6ebe73554f8ad981928902d3d4ea0b2bcd6365078591f47705

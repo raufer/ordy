@@ -1,0 +1,51 @@
+{
+  "version": "1.22.1",
+  "platforms": {
+    "linux-aarch64": {
+      "url": "https://github.com/xberg-io/tree-sitter-language-pack/releases/download/v1.22.1/parsers-linux-aarch64.tar.zst",
+      "sha256": "90bbdaae7d4ecca68d8c2c6396006c24b1151d5cdd2485b9933e60ec64494cbc",
+      "size": 22610185
+    },
+    "linux-x86_64": {
+      "url": "https://github.com/xberg-io/tree-sitter-language-pack/releases/download/v1.22.1/parsers-linux-x86_64.tar.zst",
+      "sha256": "4ad211e4a265be2106909ef9db4ccdc706e557436a446fbc10afbf23d668a2a5",
+      "size": 23031807
+    },
+    "macos-arm64": {
+      "url": "https://github.com/xberg-io/tree-sitter-language-pack/releases/download/v1.22.1/parsers-macos-arm64.tar.zst",
+      "sha256": "9931ad24c0714c6ebe73554f8ad981928902d3d4ea0b2bcd6365078591f47705",
+      "size": 26174298
+    },
+    "macos-x86_64": {
+      "url": "https://github.com/xberg-io/tree-sitter-language-pack/releases/download/v1.22.1/parsers-macos-x86_64.tar.zst",
+      "sha256": "4ec855e1d1543d9db8e3d566a773ebd1951f40ea3eb1543a5818c1fbe26013d1",
+      "size": 22477604
+    },
+    "windows-aarch64": {
+      "url": "https://github.com/xberg-io/tree-sitter-language-pack/releases/download/v1.22.1/parsers-windows-aarch64.tar.zst",
+      "sha256": "26039431dc69e93f3854c9d50a9f009883138d501377f2a13cad00b55a72171b",
+      "size": 21611485
+    },
+    "windows-x86_64": {
+      "url": "https://github.com/xberg-io/tree-sitter-language-pack/releases/download/v1.22.1/parsers-windows-x86_64.tar.zst",
+      "sha256": "cf1678064b61052327dcd417640c79bce9ef142dbe182bc4c641e6ff6ecb732d",
+      "size": 22021182
+    }
+  },
+  "languages": {
+    "python": {
+      "group": "all",
+      "size": 0
+    },
+    "rust": {
+      "group": "all",
+      "size": 0
+    }
+  },
+  "groups": {
+    "all": [
+      "python",
+      "rust"
+    ]
+  }
+}

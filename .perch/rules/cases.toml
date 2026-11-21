@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The labelled cases of the rules beside this file, which
+# `cargo xtask semantic --calibrate` asks. A case states the `rule`, by its id;
+# the `target`, a file from the root, with `::` and a unit's name after it for a
+# rule of methods or of tests; what to `expect` there, `fire` or `quiet`; and
+# `why` the target is a case. A rule lands with a case that must fire and with
+# exemplars that must stay quiet, and no case is removed for its answer.
+#
+# [[case]]
+# rule = "<the rule's id>"
+# target = "<path>::<unit>"
+# expect = "fire"
+# why = "<what makes the target a case>"
+#
+# A target need not be a file of the tree: a planted text stands at the path it
+# states, for the cases that name that path, so that an offender is data here
+# and no file that a compiler or a lint reads.
+#
+# [[planted]]
+# path = "<path>"
+# text = '''
+# <the text that stands at the path>
+# '''

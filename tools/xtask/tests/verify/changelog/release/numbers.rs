@@ -15,6 +15,9 @@ use toml::de::{DeTable, DeValue};
 use xtask::changelog::release::numbers::located;
 use xtask::changelog::release::program::{inherits, value_at};
 
+/// The folder of the hosts, the crates that take the workspace's version.
+const HOSTS: &str = "crates/hosts/";
+
 /// Returns the text of the file at `path`, from the repository's top; none
 /// when the tree holds no such text.
 fn text(path: &str) -> Option<String> {
@@ -63,34 +66,39 @@ fn manifests() -> Vec<String> {
 ///
 /// Expected behavior:
 /// - the root lists the program, `crates/hosts/importa`, and one member outside `crates/`, the tool;
-/// - the numbers read, with no finding: the program's version, one N of 1 or more in every crate that is no host and in every requirement of the workspace on a crate of its own, and the Python package's three places at the program's version;
+/// - the numbers read, with no finding, which holds the Python package's three places to the program's version and every requirement of the workspace on a crate of its own to one N; that N is 1 or more;
+/// - the files that state a number are the root's manifest, the manifest of each crate that is no host and the Python package's two files, in the order of their paths;
 /// - a member takes the workspace's version when it lies under `crates/hosts/`, and in no other case;
 /// - each crate under `crates/` that is no host states that one `0.0.N`, and the tool states `0.0.0`.
 #[test]
 fn the_hosts_alone_take_the_workspace_s_version_and_every_other_crate_states_one_n() {
+    const PROGRAM: &str = "crates/hosts/importa/Cargo.toml";
     let manifests = manifests();
-    let program = "crates/hosts/importa/Cargo.toml";
     let tools: Vec<&str> = manifests
         .iter()
         .map(String::as_str)
         .filter(|path| !path.starts_with("crates/"))
         .collect();
-    assert!(manifests.iter().any(|path| path == program));
+    assert!(manifests.iter().any(|path| path == PROGRAM));
     assert_eq!(tools, ["tools/xtask/Cargo.toml"]);
     let others: Vec<&str> = manifests
         .iter()
         .map(String::as_str)
-        .filter(|path| *path != program && !tools.contains(path))
+        .filter(|path| *path != PROGRAM && !tools.contains(path))
         .collect();
 
     let numbers = located(&others, tools[0], &text).unwrap();
 
     let internal = numbers.internal.map(|number| format!("0.0.{number}"));
     assert!(numbers.internal.is_some_and(|number| number >= 1));
+    let mut numbered = vec!["Cargo.toml"];
+    numbered.extend(others.iter().filter(|path| !path.starts_with(HOSTS)));
+    numbered.extend(["python/pyproject.toml", "python/src/importa/version.py"]);
+    numbered.sort_unstable();
+    assert_eq!(numbers.paths(), numbered);
     for path in &manifests {
-        let manifest = text(path).unwrap_or_default();
-        let host = path.starts_with("crates/hosts/");
-        assert_eq!(inherits(&manifest), host, "{path}");
+        let host = path.starts_with(HOSTS);
+        assert_eq!(inherits(&text(path).unwrap_or_default()), host, "{path}");
         if !host && path.starts_with("crates/") {
             assert_eq!(stated(path, &["package", "version"]), internal, "{path}");
         }

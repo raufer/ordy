@@ -17,7 +17,7 @@ use crate::fake::{Answer, heads};
 /// each with a reason.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits clean;
+/// - the run prints and exits as the real run did: clean;
 /// - no finding: git's own parser hands each name back as the fix spelt it;
 /// - the trailers spell each character as its escape, and hold none of the
 ///   three as it is.
@@ -25,10 +25,11 @@ use crate::fake::{Answer, heads};
 fn the_trailer_that_a_fix_prints_admits_its_entry_whatever_white_space_the_key_holds() {
     let case = include_str!("../cases/known/known-odd-spaces.txt");
 
-    let (run, printed) = replayed(case);
+    let (run, printed, exited) = replayed(case);
 
     assert_eq!(run.out, printed);
     assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(heads(&run.out), NONE);
     let read: String = recorded(case)
         .fake

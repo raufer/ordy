@@ -9,11 +9,13 @@ use crate::fake::{Fake, Run, exits, run};
 pub(super) const SCANS: &str = "ast-grep scan --config /r/target/xtask/upstream/";
 
 /// A recorded case: the fake machine that answers as the real one did, the
-/// arguments the run had, and what it printed.
+/// arguments the run had, what it printed, and the exit that its header
+/// states.
 pub(crate) struct Recorded {
     pub(crate) fake: Fake,
     pub(crate) args: String,
     pub(crate) printed: Vec<String>,
+    pub(crate) exit: u8,
 }
 
 /// Reads a recorded case. A case is a licence line, a comment that says what
@@ -28,11 +30,13 @@ pub(crate) fn recorded(case: &str) -> Recorded {
         fake: Fake::clean(),
         args: String::new(),
         printed: Vec::new(),
+        exit: u8::MAX,
     };
     let (_, sections) = case.split_once("=== ").unwrap_or_default();
     for section in sections.split("\n=== ") {
         let (title, body) = section.split_once('\n').unwrap_or((section, ""));
         if let Some(header) = title.strip_prefix("case ") {
+            found.exit = stated_exit(header);
             header
                 .split('`')
                 .nth(1)
@@ -58,11 +62,22 @@ pub(crate) fn recorded(case: &str) -> Recorded {
 }
 
 /// Runs a recorded case as the recorded run ran; returns the run, what the
-/// real run printed, and the machine that it ran on.
-pub(super) fn replayed(case: &str) -> (Run, Vec<String>, Fake) {
+/// real run printed, the exit that the case states, and the machine that it
+/// ran on.
+pub(super) fn replayed(case: &str) -> (Run, Vec<String>, u8, Fake) {
     let recorded = recorded(case);
 
     let run = run(&recorded.args, &recorded.fake);
 
-    (run, recorded.printed, recorded.fake)
+    (run, recorded.printed, recorded.exit, recorded.fake)
+}
+
+/// The exit that a case's header says the real run had: the number after
+/// its last `exited `, or one that no program gives where it states none,
+/// so that its replay fails.
+fn stated_exit(header: &str) -> u8 {
+    header
+        .rsplit_once("exited ")
+        .and_then(|(_, code)| code.trim().parse().ok())
+        .unwrap_or(u8::MAX)
 }

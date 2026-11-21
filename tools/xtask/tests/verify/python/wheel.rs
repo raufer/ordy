@@ -378,7 +378,7 @@ fn with_no_pin_for_maturin_the_stage_builds_nothing_and_says_which_pin_to_add() 
 /// line 23 of the crate's `src/lib.rs`, and the tests alone are run.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - the run prints one finding, under the compiler's code `E0425`, at
@@ -392,6 +392,7 @@ fn an_error_in_the_extension_module_s_crate_is_a_finding_at_its_line_and_no_fail
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(
@@ -415,7 +416,7 @@ fn an_error_in_the_extension_module_s_crate_is_a_finding_at_its_line_and_no_fail
 /// `src/lib.rs` alone, and the tests alone are run.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - the stage wakes for the crate's file, builds the wheel and runs every
@@ -434,6 +435,7 @@ fn a_change_to_the_extension_module_s_crate_that_the_package_refuses_fails_the_t
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(
@@ -459,7 +461,7 @@ fn a_change_to_the_extension_module_s_crate_that_the_package_refuses_fails_the_t
 /// there for the extension module's crate, and the tests alone are run.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits as a failed tool;
+/// - the run prints and exits as the real run did: as a failed tool;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - the run prints no finding and exits 2, with the one failure of
@@ -473,6 +475,7 @@ fn a_project_that_maturin_cannot_build_is_a_failed_tool_never_a_pass() {
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::ToolFailed);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(heads(&run.out), Vec::<String>::new());

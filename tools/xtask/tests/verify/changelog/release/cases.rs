@@ -362,20 +362,24 @@ fn a_release_is_refused_on_a_tree_that_differs_for_an_earlier_day_and_below_the_
 /// Scenario: `verify --fast` judges the first release, with its five waiting files removed and its entry and its page added, against the tree before it; then, on the tree that the release left, one line added to `README.md`, which states no surface.
 ///
 /// Expected behavior:
-/// - in each, the run prints what the real run printed, and exits clean;
+/// - in each, the run prints and exits as the real run did: clean;
 /// - in each, the stage's note says that it ran, with as many findings as the run printed, and no failed tool;
 /// - no finding: no removal is a finding, the page is what the entry gives, and the program's version is the entry's.
 #[test]
 fn a_release_is_a_change_in_which_the_stage_finds_nothing() {
     const NONE: [&str; 0] = [];
 
-    let (made, made_printed) = replayed(include_str!("../../cases/changelog/release-made.txt"));
-    let (kept, kept_printed) = replayed(include_str!("../../cases/changelog/release-kept.txt"));
+    let (made, made_printed, made_exited) =
+        replayed(include_str!("../../cases/changelog/release-made.txt"));
+    let (kept, kept_printed, kept_exited) =
+        replayed(include_str!("../../cases/changelog/release-kept.txt"));
 
     assert_eq!(made.out, made_printed);
     assert_eq!(made.exit, Exit::Clean);
+    assert_eq!(made.exit.code(), made_exited);
     assert_eq!(kept.out, kept_printed);
     assert_eq!(kept.exit, Exit::Clean);
+    assert_eq!(kept.exit.code(), kept_exited);
     assert!(changelog::ran(&made, made_printed.len()), "{:?}", made.err);
     assert!(changelog::ran(&kept, kept_printed.len()), "{:?}", kept.err);
     assert_eq!(heads(&made.out), NONE);
@@ -387,21 +391,23 @@ fn a_release_is_a_change_in_which_the_stage_finds_nothing() {
 /// Scenario: on the tree that the first release left, `verify --fast` runs against `main` with one word altered in the text of the first change of `releases/0.1.0.toml`; then with the same word altered in `CHANGELOG.md` too, so that the page is what the altered entry gives.
 ///
 /// Expected behavior:
-/// - in each, the run prints what the real run printed, and exits with findings;
+/// - in each, the run prints and exits as the real run did: with findings;
 /// - in each, the stage's note says that it ran, with as many findings as the run printed, and no failed tool;
 /// - the first prints one `CHANGE-003` finding, at line 9 of `CHANGELOG.md`, the first change under `### Added`, and one `CHANGE-004` finding at the entry;
 /// - the second prints the `CHANGE-004` finding alone.
 #[test]
 fn the_stage_finds_a_released_entry_that_a_change_alters() {
-    let (altered, altered_printed) =
+    let (altered, altered_printed, altered_exited) =
         replayed(include_str!("../../cases/changelog/release-altered.txt"));
-    let (rewritten, rewritten_printed) =
+    let (rewritten, rewritten_printed, rewritten_exited) =
         replayed(include_str!("../../cases/changelog/release-rewritten.txt"));
 
     assert_eq!(altered.out, altered_printed);
     assert_eq!(altered.exit, Exit::Findings);
+    assert_eq!(altered.exit.code(), altered_exited);
     assert_eq!(rewritten.out, rewritten_printed);
     assert_eq!(rewritten.exit, Exit::Findings);
+    assert_eq!(rewritten.exit.code(), rewritten_exited);
     assert!(
         changelog::ran(&altered, altered_printed.len()),
         "{:?}",

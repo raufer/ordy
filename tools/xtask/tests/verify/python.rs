@@ -62,7 +62,7 @@ pub(crate) fn note<'n>(notes: &'n [String], name: &str) -> &'n str {
 /// case holds what each tool printed over the member as it is committed.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits clean;
+/// - the run prints and exits as the real run did: clean;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - no finding;
@@ -76,6 +76,7 @@ fn the_clean_member_gives_no_finding_and_each_of_its_stages_runs() {
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(heads(&run.out), Vec::<String>::new());
@@ -97,7 +98,7 @@ fn the_clean_member_gives_no_finding_and_each_of_its_stages_runs() {
 /// at line 9 of `version.py`, which ruff's lints and pyright pass.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - the run prints one finding, of `ruff-format`, at the line of the first
@@ -111,6 +112,7 @@ fn a_file_that_ruff_would_lay_out_again_is_a_finding_of_ruff_format() {
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(
@@ -131,7 +133,7 @@ fn a_file_that_ruff_would_lay_out_again_is_a_finding_of_ruff_format() {
 /// `version.py`, laid out as ruff lays it out and typed in full.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - the run prints one finding, under ruff's code `D103`, at line 27.
@@ -143,6 +145,7 @@ fn a_diagnostic_of_ruff_is_a_finding_under_ruff_s_own_code() {
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(heads(&run.out), ["[D103] python/src/importa/version.py:27"]);
@@ -154,7 +157,7 @@ fn a_diagnostic_of_ruff_is_a_finding_under_ruff_s_own_code() {
 /// of `version.py`, which ruff passes.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - the run prints one finding, under pyright's rule
@@ -167,6 +170,7 @@ fn an_error_of_pyright_in_strict_mode_is_a_finding_under_pyright_s_rule() {
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(
@@ -181,7 +185,7 @@ fn an_error_of_pyright_in_strict_mode_is_a_finding_under_pyright_s_rule() {
 /// above `version`, and `version.py` imports it on line 6.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - the run prints one finding of `import-linter`, at line 6 of
@@ -195,6 +199,7 @@ fn an_import_that_the_contract_forbids_is_a_finding_at_the_import_s_line() {
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(
@@ -221,7 +226,7 @@ fn an_import_that_the_contract_forbids_is_a_finding_at_the_import_s_line() {
 /// layers are left as they were.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - the run prints one finding of `import-linter`, at the first line of
@@ -234,6 +239,7 @@ fn a_module_with_no_layer_in_the_contract_is_a_finding_at_the_module() {
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(
@@ -248,7 +254,7 @@ fn a_module_with_no_layer_in_the_contract_is_a_finding_at_the_module() {
 /// added to `tests/test_version.py`, its assertion on line 85.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - the run prints one finding of `pytest`, at line 85 of the test file,
@@ -262,6 +268,7 @@ fn a_failing_test_is_a_finding_at_the_line_where_it_failed() {
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(
@@ -282,7 +289,7 @@ fn a_failing_test_is_a_finding_at_the_line_where_it_failed() {
 /// `tests/test_version.py`, its sleep on line 86.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - the run prints one finding of `pytest`, at line 86, which says that
@@ -295,6 +302,7 @@ fn a_test_past_its_time_fails_and_is_a_finding_at_the_line_it_was_stopped() {
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(
@@ -415,7 +423,7 @@ fn a_module_that_is_a_package_is_found_at_its_init() {
 /// pytest cannot collect the test file that imports it.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - the formatter's finding, ruff's and pyright's are at lines 27 to 29
@@ -432,6 +440,7 @@ fn a_file_that_does_not_parse_is_a_finding_of_each_stage_and_no_failed_tool() {
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(

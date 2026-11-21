@@ -20,18 +20,14 @@ fn in_the_member(case: &str) -> Recorded {
     found
 }
 
-/// Runs a case that plants in the Python member; returns the run, and what
-/// the real run printed.
-fn replayed_in_the_member(case: &str) -> (Run, Vec<&str>) {
-    let printed: Vec<&str> = case
-        .split("\n=== verify\n")
-        .nth(1)
-        .and_then(|rest| rest.split("\n=== ").next())
-        .map_or_else(Vec::new, |body| body.lines().collect());
+/// Runs a case that plants in the Python member; returns the run, what the
+/// real run printed, and the exit that the case states.
+fn replayed_in_the_member(case: &str) -> (Run, Vec<String>, u8) {
+    let recorded = in_the_member(case);
 
-    let run = in_the_member(case).run();
+    let run = recorded.run();
 
-    (run, printed)
+    (run, recorded.printed, recorded.exit)
 }
 
 /// A Rust test that asserts nothing and one with no doc are one finding
@@ -42,7 +38,7 @@ fn replayed_in_the_member(case: &str) -> (Run, Vec<&str>) {
 /// doc.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - one `TEST-017` finding at the first test's line, and one `TEST-005`
 ///   finding at the second's;
 /// - each says what its test lacks.
@@ -50,10 +46,11 @@ fn replayed_in_the_member(case: &str) -> (Run, Vec<&str>) {
 fn a_rust_test_that_asserts_nothing_and_one_with_no_doc_are_one_finding_each() {
     let case = include_str!("../cases/known/source-rust.txt");
 
-    let (run, printed) = replayed(case);
+    let (run, printed, exited) = replayed(case);
 
     assert_eq!(run.out, printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(
         heads(&run.out),
         [
@@ -75,14 +72,15 @@ fn a_rust_test_that_asserts_nothing_and_one_with_no_doc_are_one_finding_each() {
 /// with an assertion and a doc in three parts.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits clean;
+/// - the run prints and exits as the real run did: clean;
 /// - no finding.
 #[test]
 fn two_rust_tests_that_assert_and_state_their_scenario_are_no_finding() {
-    let (run, printed) = replayed(include_str!("../cases/known/source-rust-control.txt"));
+    let (run, printed, exited) = replayed(include_str!("../cases/known/source-rust-control.txt"));
 
     assert_eq!(run.out, printed);
     assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(heads(&run.out), NONE);
 }
 
@@ -94,7 +92,7 @@ fn two_rust_tests_that_assert_and_state_their_scenario_are_no_finding() {
 /// asserts and whose docstring is a first line alone.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - one `TEST-017` finding at the first test's line, and one `TEST-005`
 ///   finding at the second's, which names the two parts that it lacks;
 /// - no stage of the member finds anything in the file.
@@ -102,10 +100,11 @@ fn two_rust_tests_that_assert_and_state_their_scenario_are_no_finding() {
 fn a_python_test_that_asserts_nothing_and_one_with_one_line_of_doc_are_one_finding_each() {
     let case = include_str!("../cases/known/source-python.txt");
 
-    let (run, printed) = replayed_in_the_member(case);
+    let (run, printed, exited) = replayed_in_the_member(case);
 
     assert_eq!(run.out, printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(
         heads(&run.out),
         [
@@ -124,15 +123,16 @@ fn a_python_test_that_asserts_nothing_and_one_with_one_line_of_doc_are_one_findi
 /// with an assertion and a docstring in three parts.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits clean;
+/// - the run prints and exits as the real run did: clean;
 /// - no finding.
 #[test]
 fn two_python_tests_that_assert_and_state_their_scenario_are_no_finding() {
-    let (run, printed) =
+    let (run, printed, exited) =
         replayed_in_the_member(include_str!("../cases/known/source-python-control.txt"));
 
     assert_eq!(run.out, printed);
     assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(heads(&run.out), NONE);
 }
 
@@ -150,7 +150,7 @@ fn two_python_tests_that_assert_and_state_their_scenario_are_no_finding() {
 /// bring;`, and a doc test that calls `include!`.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - three `UNSAFE-001` findings, at the block, at the attribute and in
 ///   the doc test; five `LINTS-002` findings, at the inner `allow`, the
 ///   `cfg_attr`, the skip, the outer `allow` and the `cfg`; and three of
@@ -159,10 +159,11 @@ fn two_python_tests_that_assert_and_state_their_scenario_are_no_finding() {
 /// - no other stage finds anything in the file, which no build compiles.
 #[test]
 fn a_planted_rust_file_of_unsafe_of_suppressions_and_of_code_brought_in_is_eleven_findings() {
-    let (run, printed) = replayed(include_str!("../cases/known/source-forms-rust.txt"));
+    let (run, printed, exited) = replayed(include_str!("../cases/known/source-forms-rust.txt"));
 
     assert_eq!(run.out, printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(
         heads(&run.out),
         [
@@ -188,14 +189,16 @@ fn a_planted_rust_file_of_unsafe_of_suppressions_and_of_code_brought_in_is_eleve
 /// comment after it that says why.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits clean;
+/// - the run prints and exits as the real run did: clean;
 /// - no finding.
 #[test]
 fn the_same_planted_rust_file_in_the_admitted_forms_is_no_finding() {
-    let (run, printed) = replayed(include_str!("../cases/known/source-forms-rust-control.txt"));
+    let (run, printed, exited) =
+        replayed(include_str!("../cases/known/source-forms-rust-control.txt"));
 
     assert_eq!(run.out, printed);
     assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(heads(&run.out), NONE);
 }
 
@@ -208,16 +211,17 @@ fn the_same_planted_rust_file_in_the_admitted_forms_is_no_finding() {
 /// scenario.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - one `LINTS-002` finding, at the directive's line;
 /// - no stage of the member finds anything in the file.
 #[test]
 fn a_planted_python_directive_with_no_comment_above_it_is_one_finding() {
-    let (run, printed) =
+    let (run, printed, exited) =
         replayed_in_the_member(include_str!("../cases/known/source-forms-python.txt"));
 
     assert_eq!(run.out, printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(
         heads(&run.out),
         ["[LINTS-002] python/tests/test_planted.py:4"]
@@ -231,15 +235,16 @@ fn a_planted_python_directive_with_no_comment_above_it_is_one_finding() {
 /// directive that says why.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits clean;
+/// - the run prints and exits as the real run did: clean;
 /// - no finding.
 #[test]
 fn the_same_planted_python_file_with_a_comment_above_its_directive_is_no_finding() {
-    let (run, printed) = replayed_in_the_member(include_str!(
+    let (run, printed, exited) = replayed_in_the_member(include_str!(
         "../cases/known/source-forms-python-control.txt"
     ));
 
     assert_eq!(run.out, printed);
     assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(heads(&run.out), NONE);
 }

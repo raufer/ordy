@@ -25,7 +25,7 @@ const FOUND: [&str; 1] = ["[pytest] python/tests/test_version.py:40"];
 /// ignores the test file that finds it.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - the run prints the `pytest.ini` as a finding of `pytest`, at its first
@@ -40,6 +40,7 @@ fn a_pytest_ini_beside_the_project_hides_no_test_and_is_refused() {
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(
@@ -96,7 +97,7 @@ fn the_caller_s_pytest_addopts_hides_no_test() {
 /// it, and exited 0.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - the tools that it says failed are those that the real run said failed;
 /// - each tool is started once, as the real run started it;
 /// - the run prints one finding of `pytest`, at the first line of the test
@@ -110,6 +111,7 @@ fn a_test_file_that_a_conftest_keeps_out_of_the_run_is_a_finding() {
 
     assert_eq!(run.out, case.printed);
     assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
     assert_eq!(tool_lines(&run.err), case.failed);
     assert_eq!(asked(&case), case.commands);
     assert_eq!(heads(&run.out), ["[pytest] python/tests/test_version.py:1"]);

@@ -28,11 +28,11 @@ mod table;
 use crate::fake::{Run, exits, run};
 use crate::upstream::recorded;
 
-/// Runs a recorded case; returns the run, and what the real run printed. A
-/// commit of the branch answers for the hub above a surface's file that a
+/// Runs a recorded case; returns the run, what the real run printed, and
+/// the exit that the case states. A commit of the branch answers for the hub above a surface's file that a
 /// case removes (`Guides-Ack`), which the cases, recorded before the lint
 /// that asks it, do not hold.
-pub(super) fn replayed(case: &str) -> (Run, Vec<String>) {
+pub(super) fn replayed(case: &str) -> (Run, Vec<String>, u8) {
     let recorded = recorded(case);
     let fake = recorded.fake.answering(
         "trailers:key=Guides-Ack",
@@ -44,7 +44,7 @@ pub(super) fn replayed(case: &str) -> (Run, Vec<String>) {
 
     let run = run(&recorded.args, &fake);
 
-    (run, recorded.printed)
+    (run, recorded.printed, recorded.exit)
 }
 
 /// Returns whether the note of the stage says that it ran, with `findings`

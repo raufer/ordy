@@ -8,12 +8,13 @@ use super::stand_in::{self, Asked};
 use crate::fake::{Fake, Run, exits, run};
 
 /// A recorded case: the fake machine that answers as the real one did, the
-/// arguments the run had, what it printed, and whether it ran the stand-in's
-/// stages.
+/// arguments the run had, what it printed, the exit that its header states,
+/// and whether it ran the stand-in's stages.
 pub(crate) struct Recorded {
     pub(crate) fake: Fake,
     args: String,
-    printed: Vec<String>,
+    pub(crate) printed: Vec<String>,
+    pub(crate) exit: u8,
     stand_in: bool,
 }
 
@@ -58,6 +59,7 @@ pub(crate) fn recorded(case: &str) -> Recorded {
         fake: Fake::clean().holding(include_str!("../cases/known/hubs.txt")),
         args: String::new(),
         printed: Vec::new(),
+        exit: u8::MAX,
         stand_in: false,
     };
     let (_, sections) = case.split_once("=== ").unwrap_or_default();
@@ -65,6 +67,7 @@ pub(crate) fn recorded(case: &str) -> Recorded {
         let (title, body) = section.split_once('\n').unwrap_or((section, ""));
         if let Some(header) = title.strip_prefix("case ") {
             found.stand_in = header.contains("the stand-in's stages");
+            found.exit = stated_exit(header);
             header
                 .split('`')
                 .nth(1)
@@ -89,12 +92,22 @@ pub(crate) fn recorded(case: &str) -> Recorded {
     found
 }
 
-/// Runs a recorded case as the recorded run ran; returns the run, and what
-/// the real run printed.
-pub(crate) fn replayed(case: &str) -> (Run, Vec<String>) {
+/// Runs a recorded case as the recorded run ran; returns the run, what the
+/// real run printed, and the exit that the case states.
+pub(crate) fn replayed(case: &str) -> (Run, Vec<String>, u8) {
     let recorded = recorded(case);
 
     let run = recorded.run();
 
-    (run, recorded.printed)
+    (run, recorded.printed, recorded.exit)
+}
+
+/// The exit that a case's header says the real run had: the number after
+/// its last `exited `, or one that no program gives where it states none,
+/// so that its replay fails.
+fn stated_exit(header: &str) -> u8 {
+    header
+        .rsplit_once("exited ")
+        .and_then(|(_, code)| code.trim().parse().ok())
+        .unwrap_or(u8::MAX)
 }

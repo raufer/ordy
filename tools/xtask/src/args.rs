@@ -3,8 +3,8 @@
 //! `gen [--check] [--format F]`, `doctor [--format F]` and
 //! `semantic [--calibrate] [--base REF] [--format F]`, where `F` is
 //! `text`, `json` or `github`; `hook …`, which [`crate::hook::parse`] reads;
-//! `plan`, `listed` and `verdict`, which the workflow asks and `crate::ci`
-//! reads; `release`, a maintainer's, which
+//! `plan`, `listed`, `verdict`, `drift` and `scanned`, which the workflows
+//! ask and `crate::ci` reads; `release`, a maintainer's, which
 //! [`crate::changelog::release::command::parse`] reads; and `explain
 //! LINT-ID`, which prints a lint's row of the table
 //! (`crate::lints::explain`).
@@ -48,7 +48,7 @@ pub enum Command {
     },
     /// Answer a hook of a coding harness.
     Hook(hook::Ask),
-    /// Answer the workflow: `plan`, `listed` or `verdict`.
+    /// Answer a workflow: `plan`, `listed`, `verdict`, `drift` or `scanned`.
     Ci(Ask),
     /// Ask a model the questions that no lint can answer.
     Semantic {
@@ -69,7 +69,10 @@ pub enum Command {
 }
 
 /// The instruction that every refused command line gets.
-const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflow runs `cargo xtask plan`, `cargo xtask listed` and `cargo xtask verdict`, and a maintainer `cargo xtask release`. `cargo xtask explain LINT-ID` prints what a lint holds, where its rule is stated and how its findings are mended.";
+const USAGE: &str = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflows run `cargo xtask plan`, `cargo xtask listed`, `cargo xtask verdict`, `cargo xtask drift` and `cargo xtask scanned`, and a maintainer `cargo xtask release`. `cargo xtask explain LINT-ID` prints what a lint holds, where its rule is stated and how its findings are mended.";
+
+/// The commands that the workflows ask, which `crate::ci` reads.
+const ASKED: [&str; 5] = ["plan", "listed", "verdict", "drift", "scanned"];
 
 /// Reads the arguments that follow `cargo xtask`.
 ///
@@ -82,7 +85,7 @@ pub fn parse(args: &[String]) -> Result<Command, ToolFailure> {
     };
     match command.as_str() {
         "hook" => return hook::parse(rest).map(Command::Hook),
-        "plan" | "listed" | "verdict" => return crate::ci::parse(command, rest).map(Command::Ci),
+        word if ASKED.contains(&word) => return crate::ci::parse(command, rest).map(Command::Ci),
         "release" => return release::command::parse(rest).map(Command::Release),
         "explain" => return explain(rest),
         _ => {}
@@ -349,10 +352,10 @@ mod tests {
     /// - a flag given to a command that does not take it is refused by the command and the flag, as in `` `doctor` takes no argument `--fast`. ``;
     /// - `--format` with nothing after it is refused with `` `--format` is given no format. ``, and `--base` with nothing or with another flag after it with `` `--base` is given no commit. ``;
     /// - `verify --format yaml` is refused with `` `--format yaml` names no format. ``, `frob` with `` `frob` names no command of `cargo xtask`. ``, and no word at all with `The command line names no command.`;
-    /// - the fix of each of the thirteen is the usage, whole: the five commands, each with its options, the sentence that names the three commands the workflow runs, `plan`, `listed` and `verdict`, and the maintainer's, `release`, and the sentence on `explain`.
+    /// - the fix of each of the thirteen is the usage, whole: the five commands, each with its options, the sentence that names the five commands the workflows run, `plan`, `listed`, `verdict`, `drift` and `scanned`, and the maintainer's, `release`, and the sentence on `explain`.
     #[test]
     fn a_line_that_cannot_be_read_is_refused_with_the_usage() {
-        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflow runs `cargo xtask plan`, `cargo xtask listed` and `cargo xtask verdict`, and a maintainer `cargo xtask release`. `cargo xtask explain LINT-ID` prints what a lint holds, where its rule is stated and how its findings are mended.";
+        let usage = "Run `cargo xtask verify [--fast | --tests] [--all] [--base REF] [--format text|json|github]`, `cargo xtask gen [--check] [--format text|json|github]`, `cargo xtask doctor [--format text|json|github]`, `cargo xtask hook stop|shell|edit|start --host claude` or `cargo xtask semantic [--calibrate] [--base REF] [--format text|json|github]`. The workflows run `cargo xtask plan`, `cargo xtask listed`, `cargo xtask verdict`, `cargo xtask drift` and `cargo xtask scanned`, and a maintainer `cargo xtask release`. `cargo xtask explain LINT-ID` prints what a lint holds, where its rule is stated and how its findings are mended.";
         let refusal =
             |line: &str| parse(&words(line)).map_err(|refused| (refused.message, refused.fix));
         let with = |message: &str| Err((message.to_owned(), usage.to_owned()));

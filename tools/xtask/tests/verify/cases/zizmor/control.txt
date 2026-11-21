@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== /r/.github/workflows/planted.yml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: planted
+
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  one:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Say the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          echo "$TITLE"
+=== $ zizmor --offline --no-config --no-ignores --strict-collection --no-exit-codes --no-progress --color never --format json-v1 .github
+exit 0
+[]
+=== end

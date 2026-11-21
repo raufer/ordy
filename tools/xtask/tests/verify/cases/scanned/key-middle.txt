@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== stream
+commit 63c032e39699eb1c2fcd82ebbd03f61963372023
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    eight lines
+
+diff --git a/real.pem b/real.pem
+index 375351f..667f8ed 100644
+--- a/real.pem
++++ b/real.pem
+@@ -1,32 +1,32 @@
+ -----BEGIN <made-up> KEY-----
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+-<a line of the made-up key>
+-<a line of the made-up key>
+-<a line of the made-up key>
+-<a line of the made-up key>
+-<a line of the made-up key>
+-<a line of the made-up key>
+-<a line of the made-up key>
+-<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
++<a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ <a line of the made-up key>
+ -----END <made-up> KEY-----
+=== report
+[
+ {
+  "RuleID": "private-key",
+  "StartLine": 23,
+  "EndLine": 101
+ },
+ {
+  "RuleID": "private-key-opening-line",
+  "StartLine": 23,
+  "EndLine": 23
+ }
+]
+=== end

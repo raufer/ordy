@@ -47,20 +47,21 @@ fn change(paths: &[&str]) -> Change {
     }
 }
 
-/// The repository's own table owes `plan` and `verify` on every run, and
-/// `listed` on no run that changes a document alone.
+/// The repository's own table owes `plan`, `verify` and `scan` on every
+/// run, and `listed` on no run that changes a document alone.
 ///
 /// Scenario: the committed table is asked about a change to a document,
 /// on a pull request and on `main`.
 ///
 /// Expected behavior:
-/// - each is due `plan` and `verify`, in that order, and no other job.
+/// - each is due `plan`, `verify` and `scan`, in that order, and no other
+///   job.
 #[test]
-fn the_repository_s_table_owes_plan_and_verify_on_every_run() {
+fn the_repository_s_table_owes_plan_verify_and_scan_on_every_run() {
     for on in [On::PullRequest, On::Main] {
         assert_eq!(
             due(on, &change(&["README.md"]), &JOBS),
-            ["plan", "verify"],
+            ["plan", "verify", "scan"],
             "{on:?}"
         );
     }
@@ -76,11 +77,11 @@ fn the_repository_s_table_owes_plan_and_verify_on_every_run() {
 /// path holds `crates/` inside it.
 ///
 /// Expected behavior:
-/// - on a pull request each of the thirteen is due `plan`, `verify` and
-///   `listed`, in that order;
-/// - on `main` each is due `plan` and `verify` alone;
+/// - on a pull request each of the thirteen is due `plan`, `verify`,
+///   `listed` and `scan`, in that order;
+/// - on `main` each is due `plan`, `verify` and `scan` alone;
 /// - the document that only holds a watched path inside its own is due
-///   `plan` and `verify` alone on a pull request.
+///   `plan`, `verify` and `scan` alone on a pull request.
 #[test]
 fn the_repository_s_table_owes_listed_on_a_pull_request_that_holds_what_a_test_is_built_from() {
     for path in [
@@ -102,14 +103,18 @@ fn the_repository_s_table_owes_listed_on_a_pull_request_that_holds_what_a_test_i
 
         assert_eq!(
             due(On::PullRequest, &changed, &JOBS),
-            ["plan", "verify", "listed"],
+            ["plan", "verify", "listed", "scan"],
             "{path}"
         );
-        assert_eq!(due(On::Main, &changed, &JOBS), ["plan", "verify"], "{path}");
+        assert_eq!(
+            due(On::Main, &changed, &JOBS),
+            ["plan", "verify", "scan"],
+            "{path}"
+        );
     }
     assert_eq!(
         due(On::PullRequest, &change(&["docs/crates/x.md"]), &JOBS),
-        ["plan", "verify"]
+        ["plan", "verify", "scan"]
     );
 }
 

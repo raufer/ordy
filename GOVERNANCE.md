@@ -15,3 +15,16 @@ Everything else that the project's own agents wrote and reviewed. Such a change 
 `ci-ok` has no bypass. When it cannot pass for a reason that no pull request can mend (the service does not report it, or the check itself cannot run), the maintainer alone merges the mend, by switching the rule that requires the check off in the organisation's declaration of this repository's rules for that one merge and on again after it; the pull request says that it was merged so and why, and the next run on `main` must be green.
 
 Agents write most changes. [`CONTRIBUTING.md`](CONTRIBUTING.md) says what is asked of a change, whoever writes it.
+
+## What is switched on when the repository is public
+
+The repository is private while it is built. On the day it is made public, each of these is switched on, by the one named:
+
+- **GitHub's own secret scanning, with push protection:** the maintainer, as a setting of the repository. The job `scan` of the workflow looks for a secret in every change before that day and after it.
+- **Private reporting of vulnerabilities,** which [`SECURITY.md`](SECURITY.md) sends a reporter to: the maintainer, as a setting of the repository.
+- **The code owners' review:** the rule that asks it is declared with the other rules for `main`, and asks no one until the tree holds a file of code owners. That file arrives with the merge queue, in a pull request that the maintainer approves.
+- **The reviewers of the `release` environment:** the maintainer, who is its one reviewer, as a setting of the repository.
+- **Attestations of what a release builds:** a pull request to the release workflow, which the maintainer approves as every change to a workflow.
+- **Code scanning, for Rust, Python and the workflows:** the maintainer, as a setting of the repository.
+- **The Scorecard:** a pull request that adds its workflow, which the maintainer approves.
+- **macOS and Windows in what a pull request owes:** a pull request that adds their jobs to the workflow and to the plan's table, which the maintainer approves. Until it merges, a change is judged on Linux alone.

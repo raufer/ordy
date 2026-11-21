@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== stream
+commit ab8d91d35b10b44a9ad328646b2f264a34afa9ac (from 3ca6e4fd17d3f78a981fa4f3a5a032a582c66acb)
+Merge: 3ca6e4f e34913d
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    the merge of the pull request
+
+diff --git a/other.txt b/other.txt
+new file mode 100644
+index 0000000..e45c9c2
+--- /dev/null
++++ b/other.txt
+@@ -0,0 +1 @@
++other
+diff --git a/side.txt b/side.txt
+new file mode 100644
+index 0000000..20f808a
+--- /dev/null
++++ b/side.txt
+@@ -0,0 +1 @@
++token = "<the made-up token>"
+diff --git a/work.txt b/work.txt
+new file mode 100644
+index 0000000..b8f99f5
+--- /dev/null
++++ b/work.txt
+@@ -0,0 +1 @@
++work
+
+commit ab8d91d35b10b44a9ad328646b2f264a34afa9ac (from e34913d5b4cf7541d60d11a667e0f6443e34a6c4)
+Merge: 3ca6e4f e34913d
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    the merge of the pull request
+
+diff --git a/main.txt b/main.txt
+new file mode 100644
+index 0000000..73e518c
+--- /dev/null
++++ b/main.txt
+@@ -0,0 +1 @@
++main moved
+
+commit e34913d5b4cf7541d60d11a667e0f6443e34a6c4 (from d56f6ebe6b4072d5cc8966930fad58ba6605bf11)
+Merge: d56f6eb 14c7d73
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    merge the side branch
+
+diff --git a/side.txt b/side.txt
+new file mode 100644
+index 0000000..20f808a
+--- /dev/null
++++ b/side.txt
+@@ -0,0 +1 @@
++token = "<the made-up token>"
+
+commit e34913d5b4cf7541d60d11a667e0f6443e34a6c4 (from 14c7d7326808c04311ad29ad57eefdeb52d2539b)
+Merge: d56f6eb 14c7d73
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    merge the side branch
+
+diff --git a/other.txt b/other.txt
+new file mode 100644
+index 0000000..e45c9c2
+--- /dev/null
++++ b/other.txt
+@@ -0,0 +1 @@
++other
+
+commit d56f6ebe6b4072d5cc8966930fad58ba6605bf11
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    the branch goes on
+
+diff --git a/other.txt b/other.txt
+new file mode 100644
+index 0000000..e45c9c2
+--- /dev/null
++++ b/other.txt
+@@ -0,0 +1 @@
++other
+
+commit 14c7d7326808c04311ad29ad57eefdeb52d2539b
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    a side branch adds the token
+
+diff --git a/side.txt b/side.txt
+new file mode 100644
+index 0000000..20f808a
+--- /dev/null
++++ b/side.txt
+@@ -0,0 +1 @@
++token = "<the made-up token>"
+
+commit c27925aebc715f065ce2a0869140a09b51b704bd
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    the branch's work
+
+diff --git a/work.txt b/work.txt
+new file mode 100644
+index 0000000..b8f99f5
+--- /dev/null
++++ b/work.txt
+@@ -0,0 +1 @@
++work
+=== report
+[
+ {
+  "RuleID": "github-pat",
+  "StartLine": 41,
+  "EndLine": 41
+ },
+ {
+  "RuleID": "github-pat",
+  "StartLine": 115,
+  "EndLine": 115
+ },
+ {
+  "RuleID": "github-pat",
+  "StartLine": 201,
+  "EndLine": 201
+ }
+]
+=== end

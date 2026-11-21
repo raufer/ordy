@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== stream
+commit 882d0d4f6fd095c6427b026884048138d5471633 (from 0cd18fc3e929ea9576cef7c9a207263f8c2d01e6)
+Merge: 0cd18fc aa6a62b
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    the merge of the pull request
+
+diff --git a/more.txt b/more.txt
+new file mode 100644
+index 0000000..ef49dd8
+--- /dev/null
++++ b/more.txt
+@@ -0,0 +1 @@
++more
+diff --git a/work.txt b/work.txt
+new file mode 100644
+index 0000000..b8f99f5
+--- /dev/null
++++ b/work.txt
+@@ -0,0 +1 @@
++work
+
+commit aa6a62bf08508a9ab32a344da2c0a9d5bd07d4a9
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    the branch goes on
+
+diff --git a/more.txt b/more.txt
+new file mode 100644
+index 0000000..ef49dd8
+--- /dev/null
++++ b/more.txt
+@@ -0,0 +1 @@
++more
+
+commit aca8809cf9f5f99b7ee1d3b5c3ef9999cf719906 (from c27925aebc715f065ce2a0869140a09b51b704bd)
+Merge: c27925a 0cd18fc
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    merge main into the branch
+
+diff --git a/main.txt b/main.txt
+new file mode 100644
+index 0000000..20f808a
+--- /dev/null
++++ b/main.txt
+@@ -0,0 +1 @@
++token = "<the made-up token>"
+
+commit aca8809cf9f5f99b7ee1d3b5c3ef9999cf719906 (from 0cd18fc3e929ea9576cef7c9a207263f8c2d01e6)
+Merge: c27925a 0cd18fc
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    merge main into the branch
+
+diff --git a/work.txt b/work.txt
+new file mode 100644
+index 0000000..b8f99f5
+--- /dev/null
++++ b/work.txt
+@@ -0,0 +1 @@
++work
+
+commit c27925aebc715f065ce2a0869140a09b51b704bd
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    the branch's work
+
+diff --git a/work.txt b/work.txt
+new file mode 100644
+index 0000000..b8f99f5
+--- /dev/null
++++ b/work.txt
+@@ -0,0 +1 @@
++work
+=== report
+[
+ {
+  "RuleID": "github-pat",
+  "StartLine": 99,
+  "EndLine": 99
+ }
+]
+=== end

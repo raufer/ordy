@@ -16,12 +16,12 @@ use super::table::{REST, STEPS};
 
 /// One step as the table spells it: its name, or its action where it has no
 /// name; each key it states beside those, by key; and its script.
-type Held = (String, Vec<(String, String)>, Option<String>);
+pub(super) type Held = (String, Vec<(String, String)>, Option<String>);
 
 /// Flattens `value` under `at` into `out`: a key of a map follows a full
 /// stop, a place in a list is its number, and a value is its text; a map or
 /// a list that holds nothing is a value.
-fn flat(at: &str, value: &Value, out: &mut Vec<(String, String)>) {
+pub(super) fn flat(at: &str, value: &Value, out: &mut Vec<(String, String)>) {
     let under = |key: &str| {
         if at.is_empty() {
             key.to_owned()
@@ -48,7 +48,7 @@ fn flat(at: &str, value: &Value, out: &mut Vec<(String, String)>) {
 }
 
 /// The steps that the job `job` of `document` states, in order.
-fn stated(document: &Value, job: &str) -> Vec<Held> {
+pub(super) fn stated(document: &Value, job: &str) -> Vec<Held> {
     document
         .pointer(&format!("/jobs/{job}/steps"))
         .and_then(Value::as_array)
@@ -158,18 +158,19 @@ fn every_other_key_of_the_workflow_is_the_table_s() {
     assert_eq!(stated, tabled);
 }
 
-/// The folder of workflows holds the listed workflow, and no other file.
+/// The folder of workflows holds the listed workflows, and no other file.
 ///
 /// Scenario: the folder `.github/workflows` of the tree that this test was
 /// built in is read from the disk, every entry of it, whatever its name and
 /// whether it is a file or a folder.
 ///
 /// Expected behavior:
-/// - the folder's entries, by name, are the tool's list: `ci.yml` alone;
-/// - the one listed workflow is the workflow that these tests hold, at its
-///   path from the root.
+/// - the folder's entries, by name, are the tool's list: `ci.yml` and
+///   `rules.yml`, and no other;
+/// - the first listed workflow is the workflow that these tests hold, at
+///   its path from the root.
 #[test]
-fn the_folder_of_workflows_holds_the_listed_workflow_and_no_other() {
+fn the_folder_of_workflows_holds_the_listed_workflows_and_no_other() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
 
     let mut names: Vec<String> = std::fs::read_dir(&folder)
@@ -182,6 +183,6 @@ fn the_folder_of_workflows_holds_the_listed_workflow_and_no_other() {
     names.sort();
 
     assert_eq!(names, LISTED);
-    assert_eq!(LISTED, ["ci.yml"]);
+    assert_eq!(LISTED, ["ci.yml", "rules.yml"]);
     assert_eq!(format!("{WORKFLOWS}/{}", LISTED[0]), WORKFLOW.0);
 }

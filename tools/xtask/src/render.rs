@@ -125,6 +125,14 @@ pub fn notes(
     )
 }
 
+/// Returns the line that makes the service that runs the workflow show
+/// `text` beside the run, as a warning under `title`: a workflow command, on
+/// one line.
+#[must_use]
+pub fn warning(title: &str, text: &str) -> String {
+    format!("::warning title={}::{}", property(title), data(text))
+}
+
 /// Escapes a workflow command's message.
 fn data(text: &str) -> String {
     text.replace('%', "%25")

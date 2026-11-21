@@ -330,12 +330,13 @@ fn a_cargo_deny_that_is_not_installed_is_a_failed_tool() {
 
 /// `doctor` holds cargo-deny to its pin.
 ///
-/// Scenario: the manifest pins cargo-deny at 0.20.2, and the cargo-deny in use reports 0.21.0.
+/// Scenario: the manifest pins cargo-deny at 0.20.2, the cargo-deny in use reports 0.21.0, and the row that CI installs it from is still of 0.21.0.
 ///
 /// Expected behavior:
 /// - `doctor` exits with findings;
-/// - its one finding is `PIN-001` at the pin's own line, the eighth of the manifest, and says both versions;
-/// - the fix gives the command that installs the pinned version, and the other way, moving the pin.
+/// - its first finding is `PIN-001` at the pin's own line, the eighth of the manifest, and says both versions;
+/// - the fix gives the command that installs the pinned version, and the other way, moving the pin;
+/// - its second finding is `PIN-001` at the row's line, the 25th, and says that the row is of another version than the pin: a pin moves with its row.
 #[test]
 fn doctor_names_cargo_deny_when_its_pin_moves() {
     let fake = Fake::clean()
@@ -357,7 +358,8 @@ fn doctor_names_cargo_deny_when_its_pin_moves() {
     assert_eq!(
         run.out,
         [
-            "[PIN-001] tools/xtask/Cargo.toml:8: `cargo deny --version` reports 0.21.0, and the pin is 0.20.2. — fix: Install it with `cargo install --locked cargo-deny --version 0.20.2`. Or set the pin to 0.21.0 in the change that moves the tool to it."
+            "[PIN-001] tools/xtask/Cargo.toml:8: `cargo deny --version` reports 0.21.0, and the pin is 0.20.2. — fix: Install it with `cargo install --locked cargo-deny --version 0.20.2`. Or set the pin to 0.21.0 in the change that moves the tool to it.",
+            "[PIN-001] tools/xtask/Cargo.toml:25: The row of `cargo-deny` is of version 0.21.0, and the pin is 0.20.2. — fix: Set the row's `version`, `address` and `sha256` to those of the release that the pin names, with the checksum that the release's own digest gives.",
         ]
     );
 }

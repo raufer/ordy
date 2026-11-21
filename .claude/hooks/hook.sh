@@ -44,10 +44,11 @@
 
 event=${1:-}
 
-# The time limit of a stop, in seconds by the clock, and how many seconds
-# after it a program that has not ended is ended for good: 100 and 5, unless
-# the script is started with others. The harness's own limit for the hook,
-# in `.claude/settings.json`, is fifteen seconds above their sum, and is the
+# The time limit of a stop, in seconds by the clock or by the naps of the
+# watch below, whichever says more, and how many seconds after it a program
+# that has not ended is ended for good: 100 and 5, unless the script is
+# started with others. The harness's own limit for the hook, in
+# `.claude/settings.json`, is fifteen seconds above their sum, and is the
 # only one where the watch below cannot tell that the program is still the
 # script's own, or cannot read the clock: where `ps` or `date` is missing or
 # gives no answer.
@@ -722,42 +723,57 @@ if [ "$event" = stop ]; then
   # whether the process of the tool's number is still the tool, which is
   # when its parent is this shim: a number may be given to another process
   # once the tool has ended. Where it is not, or `ps` gives no answer, the
-  # watch ends and sends nothing. The limit is by the clock, and not by a
-  # count of steps, which are longer than a second on a machine that is
-  # busy: once `$limit` seconds have passed since its start, the watch sends
-  # the tool a signal that nothing else sends it, and once `$grace` more
-  # have, to a tool that still lives, the one signal that no program holds
-  # back; the lock that the tool holds ends with it. The watch exits with
-  # what it did: 0 nothing, 1 the first signal, 2 the second. A watch whose
-  # nap fails, or whose clock gives no number, cannot tell the time, and
-  # ends.
+  # watch ends and sends nothing. The time that has passed is the larger of
+  # what the clock says since the watch's first look and the number of naps
+  # taken, so that a clock that goes back is bounded by the naps, and a nap
+  # that runs long, as on a machine that is busy, by the clock: once `$limit`
+  # seconds have passed, the watch sends the tool a signal that nothing else
+  # sends it, and once `$grace` more have, to a tool that still lives, the
+  # one signal that no program holds back; the lock that the tool holds ends
+  # with it. A clock that jumps ahead is believed, and the tool is told at
+  # once. The watch exits with what it did: 0 nothing, 1 the first signal, 2
+  # the second; at each signal it writes in `$account` how many naps it had
+  # taken, and at the second how many since the first, so that the stop says
+  # how long the tool ran by the naps, and not by a clock that may have
+  # jumped. A watch whose nap fails, or whose clock gives no number, cannot
+  # tell the time, and ends.
   #
   # The shim waits for the tool and then for the watch, so that nothing it
   # started outlives the stop, and tells the watch nothing: a stop returns
   # within one step of its tool's end. A watch that is told needs a signal
   # that it answers while it waits, and one shell that runs this script may
-  # end at such a signal with its nap left behind.
+  # end at such a signal with its nap left behind. Where `$account` gives no
+  # number, the stop says the limit and the grace.
+  account=$dir/$key.$$.stop
   printf '%s' "$payload" | "$program" hook stop --host claude &
   tool=$!
   (
     did=0
-    start=$(date +%s)
+    naps=0
+    start=
     while :; do
       # shellcheck disable=SC2046
       set -- $(ps -o ppid= -p "$tool")
       [ "${1:-}" = "$$" ] || exit "$did"
       now=$(date +%s)
+      start=${start:-$now}
       case ${start:-none}${now:-none} in
       *[!0-9]*) exit "$did" ;;
       esac
-      if [ "$did" -eq 0 ] && [ "$((now - start))" -ge "$limit" ]; then
+      passed=$((now - start))
+      [ "$passed" -ge "$naps" ] || passed=$naps
+      if [ "$did" -eq 0 ] && [ "$passed" -ge "$limit" ]; then
         kill -s ALRM "$tool"
         did=1
-      elif [ "$did" -eq 1 ] && [ "$((now - start))" -ge "$((limit + grace))" ]; then
+        sent=$naps
+        printf '%s\n' "$sent" >"$account"
+      elif [ "$did" -eq 1 ] && [ "$passed" -ge "$((limit + grace))" ]; then
         kill -s KILL "$tool"
+        printf '%s %s\n' "$sent" "$((naps - sent))" >"$account"
         exit 2
       fi
       sleep 1 || exit "$did"
+      naps=$((naps + 1))
     done
   ) >/dev/null 2>&1 &
   watch=$!
@@ -767,10 +783,18 @@ if [ "$event" = stop ]; then
   trap - HUP INT TERM
   wait "$watch" 2>/dev/null
   did=$?
+  if [ "$did" -ne 0 ]; then
+    sent=
+    later=
+    { read -r sent later; } 2>/dev/null <"$account"
+    rm -f "$account"
+    case $sent in '' | *[!0-9]*) sent=$limit ;; esac
+    case $later in '' | *[!0-9]*) later=$grace ;; esac
+  fi
   [ "$status" -eq 0 ] && exit 0
   case $did in
-  1) told "\`verify\` did not run to its end at this stop: it was ended after $limit s. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." ;;
-  2) told "\`verify\` did not run to its end at this stop: it did not end when it was told to after $limit s, and was ended $grace s later. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." ;;
+  1) told "\`verify\` did not run to its end at this stop: it was ended after $sent s. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." ;;
+  2) told "\`verify\` did not run to its end at this stop: it did not end when it was told to after $sent s, and was ended $later s later. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." ;;
   *) told "\`verify\` did not run to its end at this stop: the program ended with status $status. Run \`cargo xtask verify --fast\` before you finish, and mend what it finds." ;;
   esac
 fi

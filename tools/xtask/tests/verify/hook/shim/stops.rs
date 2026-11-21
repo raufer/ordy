@@ -5,7 +5,8 @@
 //! looks at before it sends the program anything.
 //!
 //! The watch of a stop naps in steps of one second, and before each it asks
-//! `ps` whose child the program is and `date` what time it is. Where a test
+//! `ps` whose child the program is and `date` what time it is; the first
+//! answer of `date` is the watch's start. Where a test
 //! is not about the naps, `sleep` is a stand-in that takes a twentieth of a
 //! second and `date` one that goes on by a second at each call ([`quick`]),
 //! so that a stop waits neither a second for its watch nor, where a watch
@@ -148,11 +149,12 @@ fn a_program_that_did_not_end_by_itself_is_told_as_it_ended() {
 ///   the watch napped 3 to 7 times in all;
 /// - the program that holds the signal back is told as not having ended
 ///   when it was told to after 3 s, and as ended 5 s later, and the watch
-///   napped 7 times: it ended the program at its eighth look, each look a
+///   napped 8 times: it ended the program at its ninth look, each look a
 ///   second after the one before;
-/// - with no grace, that program is told as ended 0 s later, and the watch
-///   napped 3 times: it sent the signal at its third look, when 3 s had
-///   passed and not before or after, and ended the program at its fourth.
+/// - with no grace, that program is told as ended 1 s later, by the one nap
+///   between the two signals, and the watch napped 4 times: it sent the
+///   first signal at its fourth look, when 3 s had passed and not before or
+///   after, and ended the program at its fifth.
 #[test]
 fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_has_not() {
     let limited = |(name, first, words): (&str, &str, &str)| {
@@ -203,13 +205,13 @@ fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_has_not() {
         after_the_grace.out,
         told("it did not end when it was told to after 3 s, and was ended 5 s later")
     );
-    assert_eq!(napped_to_the_end, 7);
+    assert_eq!(napped_to_the_end, 8);
     assert_eq!(with_no_grace.code, Some(0));
     assert_eq!(
         with_no_grace.out,
-        told("it did not end when it was told to after 3 s, and was ended 0 s later")
+        told("it did not end when it was told to after 3 s, and was ended 1 s later")
     );
-    assert_eq!(napped_with_no_grace, 3);
+    assert_eq!(napped_with_no_grace, 4);
 }
 
 /// The limit is by the clock, and not by a count of naps.
@@ -220,11 +222,12 @@ fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_has_not() {
 /// for twenty seconds and ends at the signal the watch sends.
 ///
 /// Expected behavior:
-/// - the run exits 0, and the program is told as ended after 100 s;
-/// - the watch napped once before it sent the signal, at its second look,
-///   two minutes after its start by the clock, and once more at least
-///   before it saw the program gone: twice or more, and fewer than the
-///   hundred naps of a limit that is counted in steps.
+/// - the run exits 0, and the program is told as ended after 2 s, by the
+///   naps that the watch took: it sent the signal at its third look, two
+///   minutes after its first by the clock;
+/// - the watch napped once more at least before it saw the program gone:
+///   three times or more, and fewer than the hundred naps of a limit that
+///   is counted in naps alone.
 #[test]
 fn the_limit_is_by_the_clock_and_not_by_a_count_of_naps() {
     let scratch = Scratch::new("stop-by-the-clock").expect("the scratch folder is made");
@@ -246,8 +249,8 @@ fn the_limit_is_by_the_clock_and_not_by_a_count_of_naps() {
 
     let napped = fs::read_to_string(naps).map_or(0, |text| text.lines().count());
     assert_eq!(ran.code, Some(0));
-    assert_eq!(ran.out, told("it was ended after 100 s"));
-    assert!((2..100).contains(&napped), "{napped}");
+    assert_eq!(ran.out, told("it was ended after 2 s"));
+    assert!((3..100).contains(&napped), "{napped}");
 }
 
 /// With the machine's own clock and its own nap, a program that outlives a

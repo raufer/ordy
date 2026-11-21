@@ -11,7 +11,7 @@ use std::io::Read;
 use std::path::Path;
 
 use crate::hook::shim::stops::{clock, quick, told};
-use crate::hook::shim::{Scratch, beside, first_stop};
+use crate::hook::shim::{KEY, SHIM, Scratch, beside, first_stop};
 
 /// What a stand-in for the tool does that records the signal the watch
 /// sends at the limit, if it gets it, in the file `alarmed`, runs for three
@@ -25,12 +25,12 @@ fn alarmed_or(alarmed: &Path, reply: &str) -> String {
 
 /// What a stand-in for the tool does that records the signal the watch
 /// sends at the limit, if it gets it, in the file `alarmed`, runs until the
-/// watch has read the clock twice, as `asked` shows, which is its first
+/// watch has read the clock once, as `asked` shows, which is its first
 /// look, and for a fifth of a second more, and then prints `reply`. It
 /// waits five seconds at most.
 fn after_the_first_look(asked: &Path, alarmed: &Path, reply: &str) -> String {
     format!(
-        "trap \"echo alarmed >> '{alarmed}'; exit 9\" ALRM\nw=0\nwhile [ \"$w\" -lt 100 ]; do\n  n=0\n  [ -e '{asked}' ] && while read -r line; do n=$((n + 1)); done < '{asked}'\n  [ \"$n\" -lt 2 ] || break\n  /bin/sleep 0.05\n  w=$((w + 1))\ndone\n/bin/sleep 0.2\nprintf '%s\\n' '{reply}'",
+        "trap \"echo alarmed >> '{alarmed}'; exit 9\" ALRM\nw=0\nwhile [ \"$w\" -lt 100 ]; do\n  n=0\n  [ -e '{asked}' ] && while read -r line; do n=$((n + 1)); done < '{asked}'\n  [ \"$n\" -lt 1 ] || break\n  /bin/sleep 0.05\n  w=$((w + 1))\ndone\n/bin/sleep 0.2\nprintf '%s\\n' '{reply}'",
         alarmed = alarmed.display(),
         asked = asked.display()
     )
@@ -245,7 +245,7 @@ fn a_watch_whose_shim_was_ended_sends_the_program_nothing() {
 /// of their own, beside each other: with a `date` that answers nothing and
 /// with one that answers the word `soon`, each with a stand-in for the tool
 /// that records the limit's signal if it gets it, runs until the watch has
-/// read the clock twice and a fifth of a second more, and then blocks the
+/// read the clock once and a fifth of a second more, and then blocks the
 /// stop; and, as the control, with a `date` that goes on by one second at
 /// each call and a program that runs for twenty seconds and ends at the
 /// signal the watch sends.
@@ -294,4 +294,206 @@ fn a_clock_that_gives_no_number_ends_the_watch() {
         gave.get(2).map(|(ran, _, _)| (ran.code, ran.out.clone())),
         Some((Some(0), told("it was ended after 0 s")))
     );
+}
+
+/// Puts on the scratch `PATH` a `date` that answers 100,000 at its first
+/// call, and 100,000 and `by` at every call after it, whatever it is asked;
+/// and a `sleep` that records each nap in the file `naps`, waits until the
+/// file `ready` is there, for five seconds at most, and then takes a
+/// twentieth of a second.
+fn jumps(scratch: &Scratch, by: i32) -> std::io::Result<()> {
+    scratch.program_on_path(
+        "date",
+        &format!(
+            "if [ -e '{first}' ]; then echo {later}; else : > '{first}'; echo 100000; fi\n",
+            first = scratch.path("first-read").display(),
+            later = 100_000 + by
+        ),
+    )?;
+    scratch.program_on_path(
+        "sleep",
+        &format!(
+            "echo nap >> '{}'\nw=0\nwhile [ ! -e '{}' ] && [ \"$w\" -lt 100 ]; do /bin/sleep 0.05; w=$((w + 1)); done\n/bin/sleep 0.05\n",
+            scratch.path("naps").display(),
+            scratch.path("ready").display()
+        ),
+    )
+}
+
+/// What a stand-in for the tool does that holds back the signal the watch
+/// sends at the limit, makes the file `ready`, and runs for twenty seconds;
+/// or, where `deaf` is false, ends at that signal.
+fn running(scratch: &Scratch, deaf: bool) -> String {
+    format!(
+        "{}: > '{}'\nexec /bin/sleep 20",
+        if deaf { "trap '' ALRM\n" } else { "" },
+        scratch.path("ready").display()
+    )
+}
+
+/// The names that the cache's folder of built programs holds that end in
+/// `.stop`.
+fn accounts(scratch: &Scratch) -> Vec<String> {
+    fs::read_dir(scratch.built()).map_or_default(|entries| {
+        entries
+            .filter_map(|entry| entry.ok().map(|entry| entry.file_name()))
+            .map(|name| name.to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".stop"))
+            .collect()
+    })
+}
+
+/// A clock that goes back is bounded by the naps: the program is told to
+/// end once the naps reach the limit, and ended once they reach the grace.
+///
+/// Scenario: a first stop given a limit of 3 s and a grace of 2 s, with a
+/// `date` that answers 100,000 at its first call and an hour less at every
+/// call after it, a `sleep` that records each nap and takes a twentieth of
+/// a second once the program is ready, and a program that holds back the
+/// signal the watch sends at the limit, says that it is ready, and runs for
+/// twenty seconds.
+///
+/// Expected behavior:
+/// - the run exits 0, and the program is told as not having ended when it
+///   was told to after 3 s, and as ended 2 s later;
+/// - the watch napped 5 times: it sent the first signal after its third
+///   nap, and the second after its fifth;
+/// - the cache's folder holds no account of the stop once it has ended.
+#[test]
+fn a_clock_that_goes_back_is_bounded_by_the_naps() {
+    let scratch = Scratch::new("stop-clock-back").expect("the scratch folder is made");
+    scratch
+        .tool(&running(&scratch, true))
+        .expect("the stand-in is written");
+    jumps(&scratch, -3600).expect("the stand-ins are written");
+
+    let ran = scratch
+        .run("stop 3 2", &first_stop(), &scratch.with_machine(), &[])
+        .expect("the shim runs");
+
+    let napped = fs::read_to_string(scratch.path("naps")).map_or(0, |text| text.lines().count());
+    assert_eq!(ran.code, Some(0), "{}", ran.err);
+    assert_eq!(
+        ran.out,
+        told("it did not end when it was told to after 3 s, and was ended 2 s later")
+    );
+    assert_eq!(napped, 5);
+    assert_eq!(accounts(&scratch), Vec::<String>::new());
+}
+
+/// A clock that jumps ahead has the program told at once, and the stop
+/// says how long it ran by the naps that the watch took, not by the clock.
+///
+/// Scenario: a first stop with the table's own limit and grace, 100 s and
+/// 5 s, and a `date` that answers 100,000 at its first call and an hour
+/// more at every call after it, and a `sleep` that takes a twentieth of a
+/// second once the program is ready; with a program that says that it is
+/// ready, runs for twenty seconds and ends at the signal the watch sends
+/// at the limit; and, in a folder of its own, with one that holds that
+/// signal back; the two beside each other.
+///
+/// Expected behavior:
+/// - each run exits 0;
+/// - the program that ends at the signal is told as ended after 1 s: the
+///   watch sent it after its first nap, at its second look;
+/// - the program that holds the signal back is told as not having ended
+///   when it was told to after 1 s, and as ended 1 s later: one nap after
+///   the first signal, and not the grace of 5 s.
+#[test]
+fn a_clock_that_jumps_ahead_has_the_program_told_at_once_and_counts_the_naps() {
+    let ahead = |(name, deaf): (&str, bool)| {
+        let scratch = Scratch::new(name).expect("the scratch folder is made");
+        scratch
+            .tool(&running(&scratch, deaf))
+            .expect("the stand-in is written");
+        jumps(&scratch, 3600).expect("the stand-ins are written");
+        scratch
+            .run("stop", &first_stop(), &scratch.with_machine(), &[])
+            .expect("the shim runs")
+    };
+
+    let mut gave = beside(
+        vec![("stop-ahead", false), ("stop-ahead-deaf", true)],
+        &ahead,
+    )
+    .into_iter();
+    let ended = gave.next().expect("the first scene ran");
+    let deaf = gave.next().expect("the second scene ran");
+
+    assert_eq!(ended.code, Some(0), "{}", ended.err);
+    assert_eq!(ended.out, told("it was ended after 1 s"));
+    assert_eq!(deaf.code, Some(0), "{}", deaf.err);
+    assert_eq!(
+        deaf.out,
+        told("it did not end when it was told to after 1 s, and was ended 1 s later")
+    );
+}
+
+/// A stop whose account cannot be read says the limit and the grace.
+///
+/// Scenario: a first stop given a limit of 3 s and a grace of 2 s, with a
+/// `date` that answers 100,000 at its first call and an hour more at every
+/// call after it, a `sleep` that takes a twentieth of a second once the
+/// program is ready, and a program that holds back the signal the watch
+/// sends at the limit; where the shim's account stands already, as a file
+/// that its owner may only read: a shell makes it under the number that it
+/// then gives the shim, by starting it in its own place. The file holds a
+/// line of two words that are no numbers, each with a quote; and, in a
+/// folder of its own, nothing; the two beside each other.
+///
+/// Expected behavior:
+/// - each run exits 0, and the program is told as not having ended when it
+///   was told to after 3 s, and as ended 2 s later: the limit and the
+///   grace, and not what the file holds;
+/// - the account is removed.
+#[test]
+fn a_stop_whose_account_cannot_be_read_says_the_limit_and_the_grace() {
+    let unread = |(name, holds): (&str, &str)| {
+        let scratch = Scratch::new(name).expect("the scratch folder is made");
+        scratch
+            .tool(&running(&scratch, true))
+            .expect("the stand-in is written");
+        jumps(&scratch, 3600).expect("the stand-ins are written");
+        let held = scratch.path("held");
+        fs::write(&held, holds).expect("the file is written");
+        let mut shell = scratch.shell(&scratch.path("checkout"), &scratch.with_machine(), &[]);
+        shell
+            .args([
+                "-c",
+                "account=\"$1/$3.$$.stop\" && cp \"$2\" \"$account\" && chmod 444 \"$account\" && exec /bin/sh \"$0\" stop 3 2",
+                SHIM,
+            ])
+            .arg(scratch.built())
+            .arg(&held)
+            .arg(KEY);
+        let mut child = shell.spawn().expect("the shell starts");
+        if let Some(mut stdin) = child.stdin.take() {
+            std::io::Write::write_all(&mut stdin, first_stop().as_bytes())
+                .expect("the input is given");
+        }
+        let output = child.wait_with_output().expect("the shell runs");
+        (output, accounts(&scratch))
+    };
+
+    let gave = beside(
+        vec![
+            ("stop-account-quoted", "x\" y\"\n"),
+            ("stop-account-empty", ""),
+        ],
+        &unread,
+    );
+
+    for (output, left) in gave {
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            told("it did not end when it was told to after 3 s, and was ended 2 s later")
+        );
+        assert_eq!(left, Vec::<String>::new());
+    }
 }

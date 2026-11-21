@@ -164,7 +164,7 @@ def test_a_version_gives_its_three_numbers() -> None:
     assert numbers() == (0, 1, 0)
 ```
 
-Held by `TEST-005`, in the stage `source`, for the form: a test with no doc, or whose doc lacks one of the three parts or holds its two labels out of order, is a finding at its line, and `tools/xtask/src/rules/source/scenario.rs` says what it reads. A test that asserts nothing is `TEST-017`, in the same stage. No more of this rule is held by a stage: that a list and its body agree is found by reading the two together, and [`REVIEW.md`](../../../../REVIEW.md) reports it.
+Held by `TEST-005`, in the stage `source`, for the form: a test with no doc, or whose doc lacks one of the three parts or holds its two labels out of order, is a finding at its line, and `tools/xtask/src/stages/source/scenario.rs` says what it reads. A test that asserts nothing is `TEST-017`, in the same stage. No more of this rule is held by a stage: that a list and its body agree is found by reading the two together, and [`REVIEW.md`](../../../../REVIEW.md) reports it.
 
 ## The exact value, from the page
 

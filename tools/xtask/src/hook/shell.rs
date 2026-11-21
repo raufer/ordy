@@ -83,29 +83,57 @@ impl Refusal {
     /// Returns what happened and what to run instead, in full sentences.
     #[must_use]
     pub fn says(&self) -> String {
+        format!("{} {}", self.why(), self.instead())
+    }
+
+    /// Returns what happened, as one sentence: the first of what
+    /// [`Refusal::says`], and what a lint that holds a guide to the guard
+    /// gives as the guard's own reason.
+    #[must_use]
+    pub fn why(&self) -> String {
         match self {
-            Self::WholeVerify => "`cargo xtask verify --all` runs every stage over the whole workspace, which is CI's run. Run `cargo xtask verify`, which judges what the change affects.".to_owned(),
+            Self::WholeVerify => "`cargo xtask verify --all` runs every stage over the whole workspace, which is CI's run.".to_owned(),
             Self::WholeTests(command) => format!(
-                "`{command}` here runs every test of the workspace, which is CI's run. Run `cargo xtask verify --tests`, which runs every test of each crate the change touches, or name one crate, as in `cargo nextest run -p xtask`."
+                "`{command}` here runs every test of the workspace, which is CI's run."
             ),
             Self::SkippedHook(option) => format!(
-                "`{option}` skips git's own hooks, which judge a change before it leaves the machine. Run the same command without `{option}`, and mend what the hook reports."
+                "`{option}` skips git's own hooks, which judge a change before it leaves the machine."
             ),
-            Self::MovedHooks => format!(
-                "The command moves `core.hooksPath`, and git would then run no hook of this repository. Run the git command without it; the one value this repository sets is `git config core.hooksPath {HOOKS}`."
-            ),
-            Self::PushToMain => "The push writes to `main`, which moves by a merged pull request alone. Push the branch of the change, as in `git push origin HEAD:<branch>`, and open a pull request.".to_owned(),
-            Self::PushUnnamed => "The push names no branch, and the branch that is checked out could not be read, so it may write to `main`. Name the branch, as in `git push origin HEAD:<branch>`.".to_owned(),
+            Self::MovedHooks => "The command moves `core.hooksPath`, and git would then run no hook of this repository.".to_owned(),
+            Self::PushToMain => "The push writes to `main`, which moves by a merged pull request alone.".to_owned(),
+            Self::PushUnnamed => "The push names no branch, and the branch that is checked out could not be read, so it may write to `main`.".to_owned(),
             Self::ForcedPush(word) => format!(
-                "`{word}` forces the push, which rewrites commits that a review has read. Add a commit on top and run `git push` without it; to take in `main`, run `git merge origin/main`."
+                "`{word}` forces the push, which rewrites commits that a review has read."
             ),
             Self::Aliased(word) => format!(
-                "`{word}` makes an alias of git on the line, which hides the command that it runs from the guard. Run the command by its own name."
+                "`{word}` makes an alias of git on the line, which hides the command that it runs from the guard."
             ),
             Self::OwnConfig(word) => format!(
-                "`{word}` gives git a configuration that the guard does not read, and it may move `core.hooksPath`. Run the git command without it."
+                "`{word}` gives git a configuration that the guard does not read, and it may move `core.hooksPath`."
             ),
-            Self::Unread => "The command nests `$(…)`, backticks or shells deeper than the guard reads, so it is refused unread. Run its inner commands one at a time.".to_owned(),
+            Self::Unread => "The command nests `$(…)`, backticks or shells deeper than the guard reads, so it is refused unread.".to_owned(),
+        }
+    }
+
+    /// Returns what to run instead, in full sentences: the rest of what
+    /// [`Refusal::says`].
+    #[must_use]
+    pub fn instead(&self) -> String {
+        match self {
+            Self::WholeVerify => "Run `cargo xtask verify`, which judges what the change affects.".to_owned(),
+            Self::WholeTests(_) => "Run `cargo xtask verify --tests`, which runs every test of each crate the change touches, or name one crate, as in `cargo nextest run -p xtask`.".to_owned(),
+            Self::SkippedHook(option) => format!(
+                "Run the same command without `{option}`, and mend what the hook reports."
+            ),
+            Self::MovedHooks => format!(
+                "Run the git command without it; the one value this repository sets is `git config core.hooksPath {HOOKS}`."
+            ),
+            Self::PushToMain => "Push the branch of the change, as in `git push origin HEAD:<branch>`, and open a pull request.".to_owned(),
+            Self::PushUnnamed => "Name the branch, as in `git push origin HEAD:<branch>`.".to_owned(),
+            Self::ForcedPush(_) => "Add a commit on top and run `git push` without it; to take in `main`, run `git merge origin/main`.".to_owned(),
+            Self::Aliased(_) => "Run the command by its own name.".to_owned(),
+            Self::OwnConfig(_) => "Run the git command without it.".to_owned(),
+            Self::Unread => "Run its inner commands one at a time.".to_owned(),
         }
     }
 }

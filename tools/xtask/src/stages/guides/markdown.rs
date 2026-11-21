@@ -15,6 +15,7 @@
 //! mark and a code span before a word is read from it, so that an id is one
 //! word however its source is split, and a line break parts two words.
 
+pub mod blocks;
 mod ids;
 
 use std::collections::BTreeSet;
@@ -85,8 +86,15 @@ pub struct Block {
 /// Reads a hub.
 #[must_use]
 pub fn read(text: &str) -> Page {
+    read_with(text, Options::empty())
+}
+
+/// Reads a guide with the parser's `options`: a skill's index is read with
+/// its front matter as a block of its own, and never as a heading.
+#[must_use]
+pub fn read_with(text: &str, options: Options) -> Page {
     let mut reader = Reader::of(text);
-    let mut events = Parser::new_ext(text, Options::empty()).into_offset_iter();
+    let mut events = Parser::new_ext(text, options).into_offset_iter();
     // Where each definition that a link or an image uses starts.
     let mut used = BTreeSet::new();
     while let Some((event, range)) = events.next() {

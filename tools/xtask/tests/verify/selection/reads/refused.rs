@@ -12,8 +12,9 @@ use crate::fake::{Fake, Run, run};
 /// to a name at its line 5, names it twice at its line 7, whose doc test
 /// reads a file at its line 13, which moves a followed chain in the
 /// chain's own statement at its lines 18 to 20, which joins a literal that
-/// climbs after a variable at its line 24, and whose second doc test takes
-/// the folder by an escape and by `concat!` at its lines 30 and 31.
+/// climbs after a variable at its line 24, whose second doc test takes
+/// the folder by an escape and by `concat!` at its lines 30 and 31, and
+/// which brings in a file of the build's output folder at its line 36.
 const BOUND: &str = include_str!("../../cases/selection/reads-bound.txt");
 /// The stand-in tree, with a file of the tool that brings in, at its line
 /// 4, a file from the folder `linkdir` beside it.
@@ -25,6 +26,31 @@ fn folder(place: &str) -> String {
     format!(
         "[source] {place}: The crate's folder is taken here in a form that the reader of what a crate reads cannot follow to what is read, so a change to a file that is read through it would run no test of this crate. — fix: Write the path where the folder is taken, by `join` with literals, in a statement of its own that `let` binds, outside any other macro's arguments: `let path = Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"…\");`. Or embed the file with `include_str!`."
     )
+}
+
+/// The stage's own finding at `place` for an including macro that is given
+/// what is no literal.
+fn included(place: &str) -> String {
+    format!(
+        "[source] {place}: The macro brings in a file whose path is given here in a form that the reader of what a crate reads cannot follow, so a change to that file would run no test of this crate. — fix: Give the macro one string literal, or `concat!(env!(\"CARGO_MANIFEST_DIR\"), \"…\")` with literals alone after the folder."
+    )
+}
+
+/// The findings that the stage prints for the file of `BOUND`, sorted.
+fn of_the_bound_file() -> Vec<String> {
+    let at = |line: u32| format!("tools/xtask/tests/verify/bound.rs:{line}");
+    vec![
+        doc_test(&at(13)),
+        folder(&at(18)),
+        folder(&at(19)),
+        folder(&at(20)),
+        folder(&at(24)),
+        doc_test(&at(30)),
+        doc_test(&at(31)),
+        included(&at(36)),
+        folder(&at(5)),
+        folder(&at(7)),
+    ]
 }
 
 /// The stage's own finding at `place` for a doc test that reads.
@@ -66,7 +92,9 @@ fn own(ran: &Run) -> Vec<String> {
 /// line 24 a chain joins `src`, a variable, and then a literal that climbs
 /// three folders; and a second doc test takes `env!` of the folder's name
 /// spelt with an escape at its line 30, of the name built by `concat!` at
-/// its line 31, and of another variable at its line 32. A document that no
+/// its line 31, and of another variable at its line 32; and at its line 36
+/// `include_str!` is given `concat!` of `OUT_DIR` and a literal. A document
+/// that no
 /// crate's source names changes. `verify --tests` runs on one machine, and
 /// `verify --fast` on another that is the same.
 ///
@@ -76,13 +104,13 @@ fn own(ran: &Run) -> Vec<String> {
 /// - ast-grep is started twice for the reading: once with the rule of a
 ///   doc's lines, for the one file whose doc lines spell a read, and once
 ///   without it, for the files that hold none;
-/// - the lints print exactly nine findings of the stage `source`, the
+/// - the lints print exactly ten findings of the stage `source`, the
 ///   lines below, each in the words of what it is: the folder at lines 5
 ///   and 7, the line that names it twice once; the doc test at line 13;
 ///   the folder at each of the three lines whose chain is moved, and at
-///   the line whose literal climbs; and the doc test at lines 30 and 31,
-///   and not at the line that names another variable; with what to write
-///   instead.
+///   the line whose literal climbs; the doc test at lines 30 and 31, and
+///   not at the line that names another variable; and the including macro
+///   at line 36; with what to write instead.
 #[test]
 fn a_read_that_no_form_follows_runs_its_crate_s_tests_and_is_the_stage_s_own_finding() {
     let tests = reading(BOUND, "README.md");
@@ -102,20 +130,7 @@ fn a_read_that_no_form_follows_runs_its_crate_s_tests_and_is_the_stage_s_own_fin
         line.ends_with(" -- /r/target/xtask/reads/tools/xtask/tests/verify/bound.rs")
     }));
     assert!(plain.iter().all(|line| !line.contains("bound.rs")));
-    assert_eq!(
-        own(&judged),
-        [
-            doc_test("tools/xtask/tests/verify/bound.rs:13"),
-            folder("tools/xtask/tests/verify/bound.rs:18"),
-            folder("tools/xtask/tests/verify/bound.rs:19"),
-            folder("tools/xtask/tests/verify/bound.rs:20"),
-            folder("tools/xtask/tests/verify/bound.rs:24"),
-            doc_test("tools/xtask/tests/verify/bound.rs:30"),
-            doc_test("tools/xtask/tests/verify/bound.rs:31"),
-            folder("tools/xtask/tests/verify/bound.rs:5"),
-            folder("tools/xtask/tests/verify/bound.rs:7"),
-        ]
-    );
+    assert_eq!(own(&judged), of_the_bound_file());
 }
 
 /// A read through a link is a read of where the link leads, and one that

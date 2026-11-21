@@ -389,7 +389,7 @@ fn a_literal_that_climbs_after_a_step_that_is_no_literal_is_followed_nowhere() {
 /// `Path::with_file_name`, called as a function; made an `Option` and given
 /// `Path::parent` by its path, not called; in a closure after
 /// `Path::parent` in the same statement; bound to a name `parent`, with
-/// the words `parent` and `iter` in its own literal; with `to_path_buf`
+/// `.parent` and `.iter` in its own literal; with `to_path_buf`
 /// after it and nothing more; and `concat!` of the folder and a literal
 /// inside a call whose result is given to `with_extension`.
 ///
@@ -401,8 +401,8 @@ fn a_literal_that_climbs_after_a_step_that_is_no_literal_is_followed_nowhere() {
 /// - the five chains of lines 132 to 136 are followed nowhere: the method
 ///   is named after a hop, after a bracket, before the chain as a function,
 ///   by its path alone, and before the chain in the statement;
-/// - a name that the chain is bound to, and a word of its own literal, are
-///   no method: line 137 leads to `crates/a/parent/iter`;
+/// - a name that the chain is bound to, and what its own literal spells,
+///   are no method: line 137 leads to `crates/a/a.parent/b.iter`;
 /// - a method that the list does not hold leaves the chain where it leads,
 ///   `crates/a/a/b`;
 /// - `concat!` of the folder in such a statement is followed nowhere.
@@ -435,7 +435,7 @@ fn a_chain_in_whose_statement_a_method_that_gives_another_path_is_named_is_follo
             (134, FOLDER),
             (135, FOLDER),
             (136, FOLDER),
-            (137, to("crates/a/parent/iter")),
+            (137, to("crates/a/a.parent/b.iter")),
             (138, to("crates/a/a/b")),
             (139, FOLDER),
         ]

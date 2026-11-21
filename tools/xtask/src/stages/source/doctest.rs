@@ -178,21 +178,17 @@ pub fn reads(matches: &[Match], source: &str) -> Vec<u32> {
     found
 }
 
-/// Whether what follows the name of `env!` or `option_env!` gives it one
-/// plain string literal, with no escape, that names another variable than
-/// the crate's folder: `!`, a bracket, the literal, and then a comma or the
-/// bracket that closes.
+/// Whether what follows the name of `env!` or `option_env!` gives it, first,
+/// one plain string literal with no escape: `!`, a bracket, and the
+/// literal. Such a literal names another variable, or the crate's folder by
+/// its own name, which is found as that name.
 fn names_another_variable(rest: &str) -> bool {
     let given = rest.trim_start().strip_prefix('!').map(str::trim_start);
-    let literal = given
+    given
         .and_then(|given| given.strip_prefix(['(', '[', '{']))
         .and_then(|inner| inner.trim_start().strip_prefix('"'))
-        .and_then(|opened| opened.split_once('"'));
-    literal.is_some_and(|(variable, after)| {
-        !variable.contains('\\')
-            && variable != "CARGO_MANIFEST_DIR"
-            && after.trim_start().starts_with([',', ')', ']', '}'])
-    })
+        .and_then(|opened| opened.split_once('"'))
+        .is_some_and(|(variable, _)| !variable.contains('\\'))
 }
 
 /// The doc tests of the file: each block of a doc that rustdoc compiles,

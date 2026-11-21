@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The edges of the rule that a match is a note when the commit adds no
 //! line of it, on the recorded runs of `scanned.rs`: a match of several
-//! lines, a commit with more than one parent, the line that git prints
-//! above a change, a note beside a finding, and a line that cannot be read.
+//! lines, one that opens far above what the commit adds, a commit with more
+//! than one parent, a line that the commit leaves far from its change, the
+//! line that git prints above a change, a note beside a finding, and a line
+//! that cannot be read.
 
 use xtask::finding::Exit;
 
@@ -66,6 +68,72 @@ fn a_match_of_several_lines_is_a_finding_when_the_commit_adds_any_line_of_it() {
             )]
         );
     }
+}
+
+/// A match that opens far above what the commit adds is a finding, at the
+/// first line that the commit adds.
+///
+/// Scenario: two changes, each recorded with every changed file whole, as
+/// the job asks git for the stream. The base's example holds a key's
+/// opening line, six lines of instructions, a placeholder and the closing
+/// line, and the change puts a body where the placeholder stood. The base
+/// holds a key of thirty lines, and the change replaces eight lines in its
+/// middle. With three lines around a change, git prints neither opening
+/// line, and the scanner reports nothing of either change.
+///
+/// Expected behavior:
+/// - each exits with one finding, exactly the line beside it: the rule, how
+///   many lines of the stream the match spans, the commit, and the file and
+///   line of the first line of the span that the commit adds: line 8 of the
+///   example, under the six lines of instructions, and line 13 of the key,
+///   the first of the eight.
+#[test]
+fn a_match_that_opens_far_above_what_the_commit_adds_is_a_finding_at_the_first_line_added() {
+    for (text, place, lines, commit) in [
+        (
+            include_str!("../../cases/scanned/key-far.txt"),
+            "far.pem:8",
+            15,
+            "91f904ac9ffb",
+        ),
+        (
+            include_str!("../../cases/scanned/key-middle.txt"),
+            "real.pem:13",
+            40,
+            "63c032e39699",
+        ),
+    ] {
+        let (run, _) = assert_placed(text);
+
+        assert_eq!(run.exit, Exit::Findings, "{place}");
+        assert_eq!(
+            run.out,
+            [format!(
+                "[gitleaks::private-key] {place}: The secret scanner's rule `private-key` matches {lines} lines of what git prints of the commit `{commit}`, and this is the first of them that the commit adds. — fix: {FIX}"
+            )]
+        );
+    }
+}
+
+/// A match on a line that the commit leaves as it was is a note wherever
+/// the line stands in the file.
+///
+/// Scenario: the base holds the token on the first line of a file, and the
+/// change edits a line ten lines below it. The stream is recorded with the
+/// file whole, as the job asks git for it, so the token's line is printed
+/// as a line that the commit leaves, far from the edit.
+///
+/// Expected behavior:
+/// - it exits clean with one note: the file and the line, and that the
+///   commit leaves the line as it was.
+#[test]
+fn a_match_on_a_line_that_the_commit_leaves_far_from_its_change_is_a_note() {
+    assert_noted(
+        include_str!("../../cases/scanned/far-kept.txt"),
+        &[format!(
+            "he secret scanner's rule `github-pat` matches `settings.txt:1`, a line that the commit `4be7bae3851e` leaves as it was. {BASE}"
+        )],
+    );
 }
 
 /// A line that only a merge commit brings is a finding at the merge, and a
@@ -153,7 +221,10 @@ fn a_line_that_one_parent_of_a_merge_holds_already_is_no_finding_of_the_merge() 
 /// change edits a line far below it, and git prints the first line after
 /// the marks of the change's header. Another change removes the first line
 /// and edits far below, so the scanner reports the line removed and the
-/// same text above the second change.
+/// same text above the second change. Both are recorded with three lines
+/// around a change: the job asks git for each file whole, where git prints
+/// no line above a change, and the tool reads a stream that holds one all
+/// the same.
 ///
 /// Expected behavior:
 /// - the first exits clean with one note: the file, and that the line

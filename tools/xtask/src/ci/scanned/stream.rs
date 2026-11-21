@@ -3,7 +3,8 @@
 //! by line: which commit a line belongs to, and whether it is a line that
 //! the commit adds to a file, removes from it or leaves as it was, a line of
 //! the file's diff that is no line of the file, or a line of the commit's
-//! header or message.
+//! header or message. The job asks git for each changed file whole, and a
+//! stream that shows fewer lines around a change is read the same.
 //!
 //! Every line of a change opens with its mark, `+`, `-` or a space, so
 //! nothing that a file or a message holds can stand at the start of a line

@@ -21,10 +21,11 @@
 # names it in a `Test-Change` trailer: a reader of source can be told that a
 # file is there when Rust does not look at it, and the runner cannot. `scan`
 # runs the secret scanner over the commits that the run judges, as one
-# stream on its standard input, once the scanner has found a canary that the
-# job makes: a scanner that finds nothing in its canary is red, never clean,
-# and so is a scan of no commit. A test of the tool holds this file to its
-# structure, on its parsed document.
+# stream on its standard input with each changed file whole, once the
+# scanner has found a canary that the job makes: a scanner that finds
+# nothing in its canary is red, never clean, and so are a scan of no commit
+# and a stream that the scanner did not read whole. A test of the tool holds
+# this file to its structure, on its parsed document.
 #
 # No job holds a secret, and none runs on `pull_request_target`. No path is
 # filtered out, so every run reports `ci-ok`. Each action is pinned by the
@@ -520,14 +521,21 @@ jobs:
       # its path: nothing of the tree is its configuration, it knows no path
       # to pass over, and it finds no list of findings to pass over. Its
       # comments that allow a finding are not honoured. The canary goes
-      # through that form: a made-up token of a form that the scanner's own
-      # rules know, put together here from two halves, so that no file of
-      # the tree holds a text that a scanner would take for a secret. It is
-      # committed in a repository of its own, in a file that git calls
-      # binary, and the stream is what git prints of that commit, as the
-      # next step asks it of the change. The scanner must end 7 on it, which
-      # is what finding it gives: any other end, a clean one or a failure of
-      # the scanner, is red, and so is a failure of git.
+      # through that form, in a repository of its own, and it is two things
+      # that the scanner must both find. A made-up token of a form that the
+      # scanner's own rules know, in a file that git calls binary: a stream
+      # in which such a file is no text misses it. And a made-up key whose
+      # opening line an earlier commit holds, ten lines above the body that
+      # the canary's commit adds: a stream that shows a window around a
+      # change, and not the file whole, misses it. Both are put together
+      # here from pieces, so that no file of the tree holds a text that a
+      # scanner would take for a secret. The stream is what git prints of
+      # that commit, in the words that the next step asks it of the change.
+      # The context is 2147483647 lines, the widest that git reads as a
+      # number, so that each file that a commit changes is printed whole:
+      # a file that GitHub accepts holds far fewer lines. The scanner must
+      # say that it read every byte of the stream, end 7, which is what
+      # finding gives, and report both rules: anything else is red.
       - name: Hold the scanner to its canary
         run: |
           set -euo pipefail
@@ -535,39 +543,58 @@ jobs:
           printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/scan/rules.toml"
           git init --quiet "$RUNNER_TEMP/scan/canary"
           cd "$RUNNER_TEMP/scan/canary"
+          opening="$(printf '%s%s%s' '-----BEGIN ' 'PRIVATE' ' KEY-----')"
+          closing="$(printf '%s%s%s' '-----END ' 'PRIVATE' ' KEY-----')"
           printf 'token.txt binary\n' > .gitattributes
+          { echo "$opening"; seq 1 10; echo 'a placeholder'; echo "$closing"; } > key.txt
+          git add .gitattributes key.txt
+          git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message base
+          { echo "$opening"; seq 1 10; printf 'a made-up body %064d\n' 0; echo "$closing"; } > key.txt
           printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > token.txt
-          git add .gitattributes token.txt
+          git add key.txt token.txt
           git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message canary
-          git log -p --text -m --end-of-options HEAD > "$RUNNER_TEMP/scan/canary.stream"
+          git log -p --text -m --unified=2147483647 --end-of-options HEAD~1..HEAD > "$RUNNER_TEMP/scan/canary.stream"
           cd "$RUNNER_TEMP/scan/none"
           ended=0
           gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
             --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-            --no-banner --no-color --redact --exit-code 7 < "$RUNNER_TEMP/scan/canary.stream" || ended=$?
-          if [ "$ended" != 7 ]; then
-            echo "::error title=scan::the scanner ended $ended on the canary, and finding it is 7: a clean scan would say nothing"
+            --no-banner --no-color --redact --exit-code 7 \
+            --report-format json --report-path "$RUNNER_TEMP/scan/canary.json" \
+            < "$RUNNER_TEMP/scan/canary.stream" 2> "$RUNNER_TEMP/scan/canary.said" || ended=$?
+          cat "$RUNNER_TEMP/scan/canary.said"
+          size=$(wc -c < "$RUNNER_TEMP/scan/canary.stream")
+          if ! grep -q "scanned ~$((size)) bytes " "$RUNNER_TEMP/scan/canary.said"; then
+            echo "::error title=scan::the scanner did not say that it read the $((size)) bytes of the canary's stream: a stream that is cut short is not scanned"
+            exit 1
+          fi
+          rules=$(jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/canary.json" || true)
+          if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key" ]; then
+            echo "::error title=scan::the scanner ended $ended on the canary and reported '$rules'; finding it is 7 with both rules, github-pat for the token in a file that git calls binary and private-key for the key whose opening line stands ten lines above its body: a clean scan would say nothing"
             exit 1
           fi
 
       # On a pull request, the commits between the base and the change; on
       # `main`, the commits that the push brought. The stream is what git
-      # prints of them with every diff as text and a merge's diff against
-      # each of its parents, so that a file that git calls binary, a merge
-      # and a commit's message are all read. A commit to start from that git
-      # does not know, and a range that holds no commit, are red: a scan of
-      # nothing is never clean. The scanner prints no finding, and its exit
-      # decides. Where it ends clean, nothing more is built or run. Where it
-      # finds a match, the match stands unless the tool of the base says
-      # that the change adds none of it: that tool is built from the commit
-      # that the scan starts from, in a worktree and a build folder of its
-      # own, and is given the scanner's report and a copy of the stream in
-      # which every byte that is no printable ASCII, tab or line break is a
-      # `?`, so that its lines are the stream's. It says where each match
-      # stands, by its commit, its file and its line, and never its text
-      # (`cargo xtask scanned`). A base whose tool does not build, or knows
-      # no such command, leaves the match red. No code of the change is
-      # built or run here.
+      # prints of them with every diff as text, each changed file whole, and
+      # a merge's diff against each of its parents, so that a file that git
+      # calls binary, a merge, a commit's message and a match that opens far
+      # above what a commit adds are all read. A commit to start from that
+      # git does not know, and a range that holds no commit, are red: a scan
+      # of nothing is never clean. The scanner prints no finding, must say
+      # that it read every byte of the stream, and its exit decides. Where
+      # it ends clean, nothing more is built or run. Where it finds a match,
+      # the match stands unless the tool of the base says that the change
+      # adds none of it: that tool is built from the commit that the scan
+      # starts from, in a worktree and a build folder of its own, and is
+      # given the scanner's report and a copy of the stream in which every
+      # byte that is no printable ASCII, tab or line break is a `?`, so that
+      # its lines are the stream's. It says where each match stands, by its
+      # commit, its file and its line, and never its text (`cargo xtask
+      # scanned`). A base whose tool does not build, or knows no such
+      # command, leaves the match red. A match in a line that the base
+      # holds, anywhere in a file that the change touches, costs that one
+      # build, and is then a note. No code of the change is built or run
+      # here.
       - name: Scan the commits that the run judges
         env:
           EVENT: ${{ github.event_name }}
@@ -590,13 +617,20 @@ jobs:
             exit 1
           fi
           checkout="$PWD"
-          git log -p --text -m --end-of-options "$from..$CHANGE" > "$RUNNER_TEMP/scan/stream"
+          git log -p --text -m --unified=2147483647 --end-of-options "$from..$CHANGE" > "$RUNNER_TEMP/scan/stream"
           cd "$RUNNER_TEMP/scan/none"
           ended=0
           gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
             --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
             --no-banner --no-color --redact --exit-code 7 \
-            --report-format json --report-path "$RUNNER_TEMP/scan/found.json" < "$RUNNER_TEMP/scan/stream" || ended=$?
+            --report-format json --report-path "$RUNNER_TEMP/scan/found.json" \
+            < "$RUNNER_TEMP/scan/stream" 2> "$RUNNER_TEMP/scan/said" || ended=$?
+          cat "$RUNNER_TEMP/scan/said"
+          size=$(wc -c < "$RUNNER_TEMP/scan/stream")
+          if ! grep -q "scanned ~$((size)) bytes " "$RUNNER_TEMP/scan/said"; then
+            echo "::error title=scan::the scanner did not say that it read the $((size)) bytes of the stream: a stream that is cut short is not scanned"
+            exit 1
+          fi
           if [ "$ended" = 7 ]; then
             LC_ALL=C tr -c '\11\12\40-\176' '?' < "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.txt"
             git -C "$checkout" worktree add --quiet --detach "$RUNNER_TEMP/scan/base" "$from"

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== stream
+commit 4be7bae3851edf69e863db51d6bba9f537ec68c7
+Author: A Writer <writer@example.org>
+Date:   Fri Jan 2 03:04:05 2026 +0000
+
+    an edit far below
+
+diff --git a/settings.txt b/settings.txt
+index 0dee492..fefab1e 100644
+--- a/settings.txt
++++ b/settings.txt
+@@ -1,13 +1,13 @@
+ secret = "<the made-up token>"
+   line 2
+   line 3
+   line 4
+   line 5
+   line 6
+   line 7
+   line 8
+   line 9
+   line 10
+-  line 11
++  line 11, edited
+   line 12
+   line 13
+=== report
+[
+ {
+  "RuleID": "github-pat",
+  "StartLine": 12,
+  "EndLine": 12
+ }
+]
+=== end

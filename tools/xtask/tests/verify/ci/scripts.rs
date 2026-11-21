@@ -143,18 +143,33 @@ mkdir -p "$RUNNER_TEMP/scan/none"
 printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/scan/rules.toml"
 git init --quiet "$RUNNER_TEMP/scan/canary"
 cd "$RUNNER_TEMP/scan/canary"
+opening="$(printf '%s%s%s' '-----BEGIN ' 'PRIVATE' ' KEY-----')"
+closing="$(printf '%s%s%s' '-----END ' 'PRIVATE' ' KEY-----')"
 printf 'token.txt binary\n' > .gitattributes
+{ echo "$opening"; seq 1 10; echo 'a placeholder'; echo "$closing"; } > key.txt
+git add .gitattributes key.txt
+git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message base
+{ echo "$opening"; seq 1 10; printf 'a made-up body %064d\n' 0; echo "$closing"; } > key.txt
 printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > token.txt
-git add .gitattributes token.txt
+git add key.txt token.txt
 git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message canary
-git log -p --text -m --end-of-options HEAD > "$RUNNER_TEMP/scan/canary.stream"
+git log -p --text -m --unified=2147483647 --end-of-options HEAD~1..HEAD > "$RUNNER_TEMP/scan/canary.stream"
 cd "$RUNNER_TEMP/scan/none"
 ended=0
 gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
   --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-  --no-banner --no-color --redact --exit-code 7 < "$RUNNER_TEMP/scan/canary.stream" || ended=$?
-if [ "$ended" != 7 ]; then
-  echo "::error title=scan::the scanner ended $ended on the canary, and finding it is 7: a clean scan would say nothing"
+  --no-banner --no-color --redact --exit-code 7 \
+  --report-format json --report-path "$RUNNER_TEMP/scan/canary.json" \
+  < "$RUNNER_TEMP/scan/canary.stream" 2> "$RUNNER_TEMP/scan/canary.said" || ended=$?
+cat "$RUNNER_TEMP/scan/canary.said"
+size=$(wc -c < "$RUNNER_TEMP/scan/canary.stream")
+if ! grep -q "scanned ~$((size)) bytes " "$RUNNER_TEMP/scan/canary.said"; then
+  echo "::error title=scan::the scanner did not say that it read the $((size)) bytes of the canary's stream: a stream that is cut short is not scanned"
+  exit 1
+fi
+rules=$(jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/canary.json" || true)
+if [ "$ended" != 7 ] || [ "$rules" != "github-pat private-key" ]; then
+  echo "::error title=scan::the scanner ended $ended on the canary and reported '$rules'; finding it is 7 with both rules, github-pat for the token in a file that git calls binary and private-key for the key whose opening line stands ten lines above its body: a clean scan would say nothing"
   exit 1
 fi
 "#;
@@ -175,13 +190,20 @@ if [ "$(git rev-list --count --end-of-options "$from..$CHANGE")" = 0 ]; then
   exit 1
 fi
 checkout="$PWD"
-git log -p --text -m --end-of-options "$from..$CHANGE" > "$RUNNER_TEMP/scan/stream"
+git log -p --text -m --unified=2147483647 --end-of-options "$from..$CHANGE" > "$RUNNER_TEMP/scan/stream"
 cd "$RUNNER_TEMP/scan/none"
 ended=0
 gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
   --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
   --no-banner --no-color --redact --exit-code 7 \
-  --report-format json --report-path "$RUNNER_TEMP/scan/found.json" < "$RUNNER_TEMP/scan/stream" || ended=$?
+  --report-format json --report-path "$RUNNER_TEMP/scan/found.json" \
+  < "$RUNNER_TEMP/scan/stream" 2> "$RUNNER_TEMP/scan/said" || ended=$?
+cat "$RUNNER_TEMP/scan/said"
+size=$(wc -c < "$RUNNER_TEMP/scan/stream")
+if ! grep -q "scanned ~$((size)) bytes " "$RUNNER_TEMP/scan/said"; then
+  echo "::error title=scan::the scanner did not say that it read the $((size)) bytes of the stream: a stream that is cut short is not scanned"
+  exit 1
+fi
 if [ "$ended" = 7 ]; then
   LC_ALL=C tr -c '\11\12\40-\176' '?' < "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.txt"
   git -C "$checkout" worktree add --quiet --detach "$RUNNER_TEMP/scan/base" "$from"

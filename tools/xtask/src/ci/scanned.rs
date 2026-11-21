@@ -3,13 +3,24 @@
 //! judges: `cargo xtask scanned`.
 //!
 //! The job `scan` of the workflow gives the scanner the commits as one
-//! stream on its standard input: what `git log -p --text -m` prints of the
-//! range, so that a merge's diff, a file that git calls binary and a
-//! commit's message are all text in it. The scanner is started in an empty
-//! folder, with the one configuration that the job writes, so nothing of
-//! the tree is its configuration: it knows no path to pass over, and reads
-//! no list of findings to pass over. What it reports is a rule and the
-//! lines of that stream that it matched, and nothing a person can look up.
+//! stream on its standard input: what `git log -p --text -m
+//! --unified=2147483647` prints of the range, so that a merge's diff, a
+//! file that git calls binary and a commit's message are all text in it,
+//! and each file that a commit changes stands whole: a match of several
+//! lines may open far above the line that the commit adds, and a stream
+//! that shows three lines around a change never shows the scanner such a
+//! match. The scanner is started in an empty folder, with the one
+//! configuration that the job writes, so nothing of the tree is its
+//! configuration: it knows no path to pass over, and reads no list of
+//! findings to pass over. What it reports is a rule and the lines of that
+//! stream that it matched, and nothing a person can look up.
+//!
+//! The scanner at its pin judges what it reads in pieces: 100 kB, run on
+//! to a blank line where one stands within 25 kB more, as measured on made
+//! streams. A match of one line was found wherever it stood. A match of
+//! several lines that lies across the end of a piece is not found, with the
+//! file whole or not: that limit is the scanner's, and neither the job's
+//! canary nor this command sees past it.
 //!
 //! `cargo xtask scanned --stream FILE --report FILE [--summary FILE]` reads
 //! the job's copy of the stream, in which every byte that is no printable
@@ -23,8 +34,8 @@
 //! | a line of the commit's header or message | yes |
 //! | a line of a file's diff that is no line of the file, such as its name | yes, with the same rule for a commit with more than one parent |
 //! | a line inside a change that carries no mark of one | yes: what cannot be read is never taken for a line of the base |
-//! | a line that the commit removes, or leaves as it was beside a change | no |
-//! | the line that git prints after the marks of a change's header | no: it is a line of the file as it was before the change |
+//! | a line that the commit removes, or leaves as it was, wherever it stands in the file | no |
+//! | the line that git prints after the marks of a change's header, where a stream shows less than the file | no: it is a line of the file as it was before the change |
 //!
 //! A match is a finding when the commit adds any line of its span, at the
 //! first such line. It is a note, and red on no run, only when the commit
@@ -63,7 +74,16 @@ pub const SCANNER: &str = "gitleaks";
 
 /// What the job asks git for the stream, before what to read: the words of
 /// the workflow's own two lines, which the tool's tests hold equal to these.
-pub const STREAM: [&str; 5] = ["log", "-p", "--text", "-m", "--end-of-options"];
+/// The context is the widest that git reads as a number, so that git prints
+/// each file that a commit changes whole.
+pub const STREAM: [&str; 6] = [
+    "log",
+    "-p",
+    "--text",
+    "-m",
+    "--unified=2147483647",
+    "--end-of-options",
+];
 
 /// What to do about a secret that a change adds.
 const FIX: &str = "Take the secret out of service first: it is public from the push on. Then make the change again on a branch whose commits never held it, since a later commit that removes the line leaves the commit that adds it in the change. No file and no comment of the tree makes the scanner pass over it.";

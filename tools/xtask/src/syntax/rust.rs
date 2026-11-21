@@ -4,6 +4,14 @@
 //! A rule is named `rust-<fact>`. A part that reads Rust gives ast-grep the
 //! rules it needs, joined by [`crate::syntax::set`], and reads each match by
 //! its rule; what a fact means for a lint is that lint's to say.
+//!
+//! The rules of the source's own form, where a file spells `unsafe`,
+//! silences a lint, brings code in or holds a doc, are in [`forms`], and
+//! are named from here.
+
+pub mod forms;
+
+pub use forms::{DOCLINE, HIDDEN, INCLUDE, LIFTED, PATHED, RENAMED, SILENCED, UNFORMATTED, UNSAFE};
 
 /// Matches the root of a Rust file with text, whether or not the file
 /// parses, so that a file with no answer is known to have been passed over.
@@ -25,8 +33,13 @@ rule:
 /// and so whatever its white space or its arguments, or when it is a
 /// `cfg_attr` one of whose attributes makes a test, and so on down
 /// (`gives-test`, which reads the arguments of a `cfg_attr`): a `test` that
-/// stands after the condition and ends its path, or a `cfg_attr` whose own
-/// arguments give one. The condition of a `cfg_attr` never makes a test.
+/// ends its path, or a `cfg_attr` whose own arguments give one. What a
+/// `cfg_attr` gives is every argument after its first comma: its first
+/// argument is the condition, whatever it is written as, a name, a call or
+/// the literal `true`, and never makes a test.
+///
+/// The attribute is followed by its own name alone: a `use` that gives the
+/// standard `test` another name is refused where it stands ([`RENAMED`]).
 pub const TEST: &str = r"id: rust-test
 language: Rust
 utils:
@@ -35,15 +48,18 @@ utils:
     any:
       - has:
           kind: identifier
-          regex: ^test$
-          follows: { stopBy: end, kind: identifier }
+          regex: ^(r#)?test$
+          follows: { stopBy: end, regex: '^,$' }
           not:
             precedes:
               regex: ^::$
       - has:
           kind: token_tree
           matches: gives-test
-          follows: { kind: identifier, regex: ^cfg_attr$ }
+          follows:
+            kind: identifier
+            regex: ^(r#)?cfg_attr$
+            follows: { stopBy: end, regex: '^,$' }
 rule:
   kind: function_item
   has:
@@ -57,10 +73,10 @@ rule:
     has:
       kind: attribute
       any:
-        - has: { kind: identifier, regex: ^test$ }
-        - has: { kind: scoped_identifier, has: { field: name, regex: ^test$ } }
+        - has: { kind: identifier, regex: ^(r#)?test$ }
+        - has: { kind: scoped_identifier, has: { field: name, regex: ^(r#)?test$ } }
         - all:
-            - has: { kind: identifier, regex: ^cfg_attr$ }
+            - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
             - has: { field: arguments, matches: gives-test }
   not:
     inside:
@@ -119,7 +135,7 @@ rule:
   has:
     kind: attribute
     all:
-      - has: { kind: identifier, regex: ^path$ }
+      - has: { kind: identifier, regex: ^(r#)?path$ }
       - has: { field: value, pattern: $VALUE }
   precedes:
     stopBy:
@@ -139,15 +155,15 @@ rule:
   has:
     kind: attribute
     any:
-      - has: { kind: identifier, regex: ^ignore$ }
+      - has: { kind: identifier, regex: ^(r#)?ignore$ }
       - all:
-          - has: { kind: identifier, regex: ^cfg_attr$ }
-          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }
+          - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
+          - has: { field: arguments, has: { kind: identifier, regex: ^(r#)?(ignore|cfg)$ } }
       - all:
-          - has: { kind: identifier, regex: ^cfg$ }
+          - has: { kind: identifier, regex: ^(r#)?cfg$ }
           - has: { field: arguments, kind: token_tree }
   not:
-    regex: ^#\[cfg\(test\)\]$
+    regex: ^#\[(r#)?cfg\((r#)?test\)\]$
   precedes:
     stopBy:
       not:
@@ -166,15 +182,15 @@ rule:
   has:
     kind: attribute
     any:
-      - has: { kind: identifier, regex: ^ignore$ }
+      - has: { kind: identifier, regex: ^(r#)?ignore$ }
       - all:
-          - has: { kind: identifier, regex: ^cfg_attr$ }
-          - has: { field: arguments, has: { kind: identifier, regex: ^(ignore|cfg)$ } }
+          - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
+          - has: { field: arguments, has: { kind: identifier, regex: ^(r#)?(ignore|cfg)$ } }
       - all:
-          - has: { kind: identifier, regex: ^cfg$ }
+          - has: { kind: identifier, regex: ^(r#)?cfg$ }
           - has: { field: arguments, kind: token_tree }
   not:
-    regex: ^#!\[cfg\(test\)\]$
+    regex: ^#!\[(r#)?cfg\((r#)?test\)\]$
   inside:
     stopBy:
       any: [{ kind: function_item }, { kind: mod_item }, { kind: source_file }]
@@ -194,27 +210,27 @@ rule:
     - kind: macro_invocation
       has:
         field: macro
-        regex: ^(::)?([A-Za-z0-9_]+::)*(debug_)?assert[A-Za-z0-9_]*$
+        regex: ^(::)?((r#)?[A-Za-z0-9_]+::)*(r#)?(debug_)?assert[A-Za-z0-9_]*$
     - kind: call_expression
       has:
         field: function
         any:
           - kind: identifier
-            regex: ^assert
+            regex: ^(r#)?assert
           - kind: scoped_identifier
-            has: { field: name, regex: ^assert }
+            has: { field: name, regex: ^(r#)?assert }
           - kind: field_expression
-            has: { field: field, regex: ^assert }
+            has: { field: field, regex: ^(r#)?assert }
           - kind: generic_function
             has:
               field: function
               any:
                 - kind: identifier
-                  regex: ^assert
+                  regex: ^(r#)?assert
                 - kind: scoped_identifier
-                  has: { field: name, regex: ^assert }
+                  has: { field: name, regex: ^(r#)?assert }
                 - kind: field_expression
-                  has: { field: field, regex: ^assert }
+                  has: { field: field, regex: ^(r#)?assert }
     - kind: function_item
       follows:
         stopBy:
@@ -224,10 +240,10 @@ rule:
         has:
           kind: attribute
           any:
-            - has: { kind: identifier, regex: ^should_panic$ }
+            - has: { kind: identifier, regex: ^(r#)?should_panic$ }
             - all:
-                - has: { kind: identifier, regex: ^cfg_attr$ }
-                - has: { field: arguments, has: { kind: identifier, regex: ^should_panic$ } }
+                - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
+                - has: { field: arguments, has: { kind: identifier, regex: ^(r#)?should_panic$ } }
 ";
 
 /// Matches a function whose `should_panic` states an `expected` text that is
@@ -245,20 +261,20 @@ rule:
       kind: attribute
       any:
         - all:
-            - has: { kind: identifier, regex: ^should_panic$ }
+            - has: { kind: identifier, regex: ^(r#)?should_panic$ }
             - has:
                 field: arguments
                 regex: 'expected\s*=\s*r?#*"[^"]'
-                has: { kind: identifier, regex: ^expected$ }
+                has: { kind: identifier, regex: ^(r#)?expected$ }
         - all:
-            - has: { kind: identifier, regex: ^cfg_attr$ }
+            - has: { kind: identifier, regex: ^(r#)?cfg_attr$ }
             - has:
                 field: arguments
                 has:
                   kind: token_tree
                   regex: 'expected\s*=\s*r?#*"[^"]'
-                  follows: { kind: identifier, regex: ^should_panic$ }
-                  has: { kind: identifier, regex: ^expected$ }
+                  follows: { kind: identifier, regex: ^(r#)?should_panic$ }
+                  has: { kind: identifier, regex: ^(r#)?expected$ }
 "#;
 
 /// Matches each `///` line that stands above a function, with the function

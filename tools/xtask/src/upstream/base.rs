@@ -4,7 +4,8 @@
 //! it adds or takes back.
 //!
 //! The base's ledger and the base's pin of each copy are read from git, at
-//! the commit that the change is measured from. A base with no ledger, or
+//! the commit that the change is measured from, by the tool's one reader of
+//! the base ([`crate::base::texts`]). A base with no ledger, or
 //! with one that does not read, holds no row; a base with no pin for a copy,
 //! or with one that does not read, holds no pin for it. What a change may do
 //! to a copy follows from the two pins, as `crate::upstream::moved` says.
@@ -14,7 +15,7 @@ use std::path::Path;
 
 use crate::changed::Changed;
 use crate::finding::{Finding, ToolFailure};
-use crate::system::{Invocation, Output, System};
+use crate::system::{Invocation, System};
 use crate::upstream::ledger::{self, LINT, Row, State};
 use crate::upstream::moved::Leave;
 use crate::upstream::pin::{self, Pin};
@@ -68,6 +69,9 @@ pub fn unpinned(base: &str, paths: &[Changed], leaves: &BTreeMap<String, Leave>)
         .collect()
 }
 
+/// What is read here, for a failure's text.
+const READING: &str = "the base of the change";
+
 /// Holds what the base of a change holds of `upstream/`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Was {
@@ -98,55 +102,37 @@ pub fn read_at(
             &["rev-parse", "--verify", "--quiet", &commit],
             root,
         ))
-        .map_err(|_| failed("rev-parse", None))?;
+        .map_err(|_| not_started())?;
     if !named.succeeded() {
         return Ok(Was::default());
     }
     let pins: Vec<(&String, String)> = copies.iter().map(|copy| (copy, pin_of(copy))).collect();
-    let mut asked = vec!["ls-tree", "-z", "--name-only", from, "--", ledger::PATH];
+    let mut asked = vec![ledger::PATH];
     asked.extend(pins.iter().map(|(_, path)| path.as_str()));
-    let listed = git(system, root, &asked)?;
-    let holds = |path: &str| listed.stdout.split('\0').any(|name| name == path);
-    let shown = |path: &str| {
-        git(system, root, &["show", &format!("{from}:./{path}")]).map(|output| output.stdout)
-    };
+    let held: BTreeMap<String, String> = crate::base::texts(system, root, from, &asked, READING)?
+        .into_iter()
+        .collect();
     let mut was = Was::default();
-    if holds(ledger::PATH) {
-        was.rows = ledger::read(&shown(ledger::PATH)?).unwrap_or_default();
+    if let Some(text) = held.get(ledger::PATH) {
+        was.rows = ledger::read(text).unwrap_or_default();
     }
     for (copy, path) in pins {
-        if !holds(&path) {
-            continue;
-        }
-        if let Ok(pin) = pin::read(&path, &shown(&path)?) {
+        if let Some(text) = held.get(&path)
+            && let Ok(pin) = pin::read(&path, text)
+        {
             was.pins.insert(copy.clone(), pin);
         }
     }
     Ok(was)
 }
 
-fn git(system: &dyn System, root: &Path, args: &[&str]) -> Result<Output, ToolFailure> {
-    let command = args.first().copied().unwrap_or_default();
-    let output = system
-        .run(&Invocation::new("git", args, root))
-        .map_err(|_| failed(command, None))?;
-    if output.succeeded() {
-        Ok(output)
-    } else {
-        Err(failed(command, Some(&output)))
-    }
-}
-
-fn failed(command: &str, output: Option<&Output>) -> ToolFailure {
-    let said = output.map_or_else(String::new, |output| {
-        format!(" It printed: {}", output.last_words())
-    });
+/// The failure of git when it could not start, as the base's commit was
+/// asked for.
+fn not_started() -> ToolFailure {
     ToolFailure::new(
         "git",
-        &format!("`git {command}` failed while the base of the change was read.{said}"),
-        &format!(
-            "Run `git {command}` in the repository to read its error, and correct what stops it."
-        ),
+        "`git rev-parse` failed while the base of the change was read.",
+        "Run `git rev-parse` in the repository to read its error, and correct what stops it.",
     )
 }
 

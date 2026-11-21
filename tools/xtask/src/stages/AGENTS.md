@@ -11,5 +11,5 @@ A folder of `xtask`: the stages that run the toolchain's own tools, cargo-deny a
 <!-- begin generated map -->
 - [`guides/`](guides/AGENTS.md): the lints on the hubs, the `AGENTS.md` files that an agent reads from the root down to where it works: the stage `guides` of `verify`.
 - [`python/`](python/AGENTS.md): the Python member, `python/`: the five stages that judge it, and what they share.
-- [`source/`](source/AGENTS.md): holds the lints that read the syntax of the tree's own source: every test has an oracle, and every test states its scenario.
+- [`source/`](source/AGENTS.md): holds the lints that read the syntax of the tree's own source: a test's oracle and its scenario, the word `unsafe`, and a suppression's form.
 <!-- end generated map -->

@@ -27,16 +27,37 @@ use crate::system::System;
 /// A folder whose name opens with a dot, and `__pycache__`, are not read.
 #[must_use]
 pub fn files(context: &Context, system: &dyn System) -> Vec<String> {
+    sources(context, system)
+        .into_iter()
+        .filter(|file| is_test(file))
+        .collect()
+}
+
+/// Returns every Python file of the member, a test file or not, from the
+/// member's folder, sorted: each file whose name ends in `.py`, and each
+/// stub, whose name ends in `.pyi`. A folder whose name opens with a dot,
+/// and `__pycache__`, are not read.
+#[must_use]
+pub fn sources(context: &Context, system: &dyn System) -> Vec<String> {
     let folder = context.root.join(MEMBER);
     let mut found = Vec::new();
     walk(system, &folder, &mut found);
     let mut files: Vec<String> = found
         .iter()
         .map(|file| relative(&file.to_string_lossy(), &folder))
-        .filter(|file| is_test(file))
+        .filter(|file| is_source(file))
         .collect();
     files.sort();
     files
+}
+
+/// Returns whether the file at `path` is a Python source by its name: it
+/// ends in `.py`, or in `.pyi`, a stub.
+#[must_use]
+pub fn is_source(path: &str) -> bool {
+    Path::new(path)
+        .extension()
+        .is_some_and(|ending| ending == "py" || ending == "pyi")
 }
 
 /// Returns whether pytest takes the file at `path` for a test file by its

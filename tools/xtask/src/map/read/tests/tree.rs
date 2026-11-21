@@ -132,28 +132,59 @@ fn the_tree_s_map_holds_each_crate_s_section_at_its_place() {
     );
 }
 
-/// Each crate that the map names keeps the one sentence of what it holds.
+/// Each crate and each tool that the map names keeps the one sentence of what it holds.
 ///
 /// Scenario: the tree's own map is read.
 ///
 /// Expected behavior:
-/// - the crate `facts` of the engine's domain, and the crate `fold` of the row `mechanisms`, whose section holds nothing else, each give their `says` line as the map states it;
-/// - no crate's section has an empty one.
+/// - the crate `facts` of the engine's domain, the crate `fold` of the row `mechanisms`, whose section holds nothing else, and the tool `model` each give their `says` line as the map states it;
+/// - no crate's section and no tool's has an empty one.
 #[test]
-fn each_crate_that_the_map_names_keeps_its_says_line() {
+fn each_crate_and_each_tool_that_the_map_names_keeps_its_says_line() {
     let table = read(MAP).unwrap_or_default();
 
     assert_eq!(
         table
             .own("engine.domain.facts")
-            .map(|own| own.says.as_str()),
-        Some("What one file says, as written: it sees no root and no other file.")
+            .and_then(|own| own.says.as_deref()),
+        Some("What one file says, from its bytes alone: it sees no root and no other file.")
     );
     assert_eq!(
-        table.own("mechanisms.fold").map(|own| own.says.as_str()),
+        table
+            .own("mechanisms.fold")
+            .and_then(|own| own.says.as_deref()),
         Some("The values that a string may take, as closed formal machinery.")
     );
-    assert!(table.crates.iter().all(|own| !own.says.is_empty()));
+    assert_eq!(
+        table.tool("model").map(|tool| tool.says.as_str()),
+        Some(
+            "The reference model: the plainest reading of the specification, which every fast path is tested against."
+        )
+    );
+    assert!(
+        table
+            .crates
+            .iter()
+            .all(|own| own.says.as_deref().is_some_and(|says| !says.is_empty()))
+            && table.tools.iter().all(|tool| !tool.says.is_empty())
+    );
+}
+
+/// The line of the tool `xtask` in the map is the first line of the tool's own hub.
+///
+/// Scenario: the tree's own map is read, and the tool's hub, `tools/xtask/AGENTS.md`, beside it.
+///
+/// Expected behavior:
+/// - the map's `says` of the tool `xtask` is the hub's first line, word for word.
+#[test]
+fn the_line_of_the_tool_xtask_is_the_first_line_of_its_hub() {
+    let table = read(MAP).unwrap_or_default();
+    let hub = include_str!("../../../../AGENTS.md");
+
+    assert_eq!(
+        table.tool("xtask").map(|tool| tool.says.as_str()),
+        hub.lines().next()
+    );
 }
 
 /// The tree's own map holds its two exceptions, its three tools and the map of contexts.

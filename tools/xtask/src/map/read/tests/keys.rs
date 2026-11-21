@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Each fault of one key or one section of the map, planted in the tree's own.
 
-use super::faults;
+use super::{faults, small};
 use crate::map::read::read;
 
 /// Text that is not TOML is one fault, at the line that stops the reader.
@@ -75,32 +75,32 @@ fn each_fault_of_a_key_or_a_section_is_one_finding_at_its_line() {
         (
             "[\"engine.application.run\", \"faces\"]",
             "[\"engine.application.run.tests\", \"faces\"]",
-            "139: `engine.application.run.tests` names no row, context, layer or crate.",
+            "141: `engine.application.run.tests` names no row, context, layer or crate.",
         ),
         (
             "[\"engine.application.run\", \"faces\"]",
             "[\"engine..run\", \"faces\"]",
-            "139: `engine..run` names no row, context, layer or crate.",
+            "141: `engine..run` names no row, context, layer or crate.",
         ),
         (
             "depends_on = \"nothing of the workspace\"",
             "depends_on = \"nothing\"",
-            "106: `depends_on` is not `nothing of the workspace`.",
+            "108: `depends_on` is not `nothing of the workspace`.",
         ),
         (
             "may_depend_on = []\ndepended_on = \"in tests alone\"",
             "may_depend_on = []\ndepended_on = \"in tests\"",
-            "157: `depended_on` is not `in tests alone`.",
+            "162: `depended_on` is not `in tests alone`.",
         ),
         (
-            "says = \"What one file says, as written: it sees no root and no other file.\"\n",
+            "says = \"What one file says, from its bytes alone: it sees no root and no other file.\"\n",
             "",
-            "103: `engine.domain.facts` has no `says`.",
+            "105: `engine.domain.facts` has no `says`.",
         ),
         (
-            "says = \"What one file says, as written: it sees no root and no other file.\"",
+            "says = \"What one file says, from its bytes alone: it sees no root and no other file.\"",
             "says = 1",
-            "104: `says` is not a string.",
+            "106: `says` is not a string.",
         ),
     ];
     for (old, new, expected) in cases {
@@ -187,5 +187,81 @@ fn a_crate_s_section_that_states_no_says_is_one_fault_and_one_may_hold_says_alon
     assert_eq!(
         lines(&map("says = \"What a text holds.\"")),
         Vec::<String>::new()
+    );
+}
+
+/// A `says` that holds no letter and no digit is one fault at its line, in a row, a context, a layer, a crate and a tool alike.
+///
+/// Scenario: a small map of every kind of section is read once for each of its five kinds with that section's `says` made empty; then with the row's `says` made three spaces, and made marks alone; then with it made one letter, and one digit.
+///
+/// Expected behavior:
+/// - each of the five empty lines is one finding, at the line of that `says`, which names the section and says that the line holds no word, with the fix to write one sentence;
+/// - the line of spaces and the line of marks are each the same finding as the empty one of the row;
+/// - one letter, and one digit, is a word: the map reads with no fault.
+#[test]
+fn a_says_that_holds_no_word_is_one_fault_at_its_line_in_every_kind_of_section() {
+    let no_word = |line: u32, name: &str| {
+        vec![format!(
+            "[map] crates/map.toml:{line}: `says` of `{name}` holds no word. — fix: Write in `says` one sentence of what `{name}` holds."
+        )]
+    };
+
+    for (said, line, name) in [
+        ("says = \"Plumbing.\"", 16, "utils"),
+        ("says = \"The engine.\"", 21, "engine"),
+        ("says = \"The pure core.\"", 25, "domain"),
+        ("says = \"What a text holds.\"", 29, "utils.text"),
+        ("says = \"The comparers.\"", 32, "replay"),
+    ] {
+        assert_eq!(small(said, "says = \"\""), no_word(line, name), "{name}");
+    }
+    for marks in ["says = \"   \"", "says = \"—: …\""] {
+        assert_eq!(
+            small("says = \"Plumbing.\"", marks),
+            no_word(16, "utils"),
+            "{marks}"
+        );
+    }
+    for word in ["says = \"a\"", "says = \"7\""] {
+        assert_eq!(
+            small("says = \"Plumbing.\"", word),
+            Vec::<String>::new(),
+            "{word}"
+        );
+    }
+}
+
+/// A tool's section states `says`, as a crate's does.
+///
+/// Scenario: the small map is read as it stands, where its tool states `says`; then with that line taken out.
+///
+/// Expected behavior:
+/// - as it stands, the map reads with no fault;
+/// - without the line, one finding at the line of the tool's section, line 31, that the tool has no `says`, with the fix to add it.
+#[test]
+fn a_tool_s_section_states_says_as_a_crate_s_does() {
+    assert_eq!(small("", ""), Vec::<String>::new());
+    assert_eq!(
+        small("says = \"The comparers.\"\n", ""),
+        [
+            "[map] crates/map.toml:31: `replay` has no `says`. — fix: Add `says = \"...\"` to `replay`."
+        ]
+    );
+}
+
+/// A crate's place written with no quotes is one fault, which says to quote it.
+///
+/// Scenario: the small map is read with the header of its crate's section written with no quotes, so that TOML reads its dot as a table inside a section named `utils`.
+///
+/// Expected behavior:
+/// - one finding at the header's line, line 28, which names the place as it was meant and says that a crate's place is one key, with the fix to write it in quotes;
+/// - no second finding says that `utils` has no `says`, or that it has no key `text`.
+#[test]
+fn a_crate_s_place_written_with_no_quotes_is_one_fault_that_says_to_quote_it() {
+    assert_eq!(
+        small("[crate.\"utils.text\"]", "[crate.utils.text]"),
+        [
+            "[map] crates/map.toml:28: `[crate.utils.text]` is written with no quotes, so TOML reads each dot of it as a table inside the one before, and a crate's place is one key. — fix: Write the place in quotes: `[crate.\"utils.text\"]`."
+        ]
     );
 }

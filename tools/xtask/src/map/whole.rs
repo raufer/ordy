@@ -5,11 +5,12 @@
 //! what the crate holds, and dependencies run downward. A map that fails one
 //! of these is not judged by.
 //!
-//! A row that is one crate is said by its row's section, and a list that
-//! names it by its row asks no section of it.
+//! A row that is one crate is said by its row's section: a list that names
+//! it by its row asks no section of it, and a section of it states no
+//! `says`. Every other crate's section states one.
 
 use crate::finding::Finding;
-use crate::map::table::{Holds, Lines, Listed, Table, Within, fault};
+use crate::map::table::{Crate, Holds, Lines, Listed, Table, Within, fault};
 use crate::stages::quoted;
 
 /// Returns each fault of a map that reads, at its section's line.
@@ -265,10 +266,38 @@ impl Whole<'_> {
                         "`{key}` names `{at}`, and the map has no `[crate.\"{at}\"]`, so nothing says what that crate holds."
                     ),
                     &format!(
-                        "Add `[crate.\"{at}\"]` with `says = \"...\"`, one sentence of what the crate holds, or remove `{at}` from `{key}`."
+                        "Spell `{at}` as its own section spells it; or, where the crate has no section, add `[crate.\"{at}\"]` with `says = \"...\"`, one sentence of what the crate holds; or remove `{at}` from `{key}`."
                     ),
                 );
             }
+        }
+    }
+
+    /// Holds a crate's section to its `says`: every crate's section states
+    /// one, save that of a row that is one crate, which its row says, and
+    /// which states none. A section at no crate's place is refused as that.
+    fn stated(&mut self, table: &Table, own: &Crate) {
+        if !is_place(table, &own.at) {
+            return;
+        }
+        let at = &own.at;
+        let one_row = !at.contains('.');
+        match (&own.says, one_row) {
+            (Some(_), true) => self.refuse(
+                &format!("crate.{at}.says"),
+                &format!(
+                    "`[crate.\"{at}\"]` states `says`, and `{at}` is a row that is one crate, which its row says."
+                ),
+                &format!(
+                    "Remove `says` from `[crate.\"{at}\"]`: `says` of `[row.{at}]` is the one home of what the crate holds."
+                ),
+            ),
+            (None, false) => self.refuse(
+                &format!("crate.{at}"),
+                &format!("`{at}` has no `says`."),
+                &format!("Add `says = \"...\"` to `{at}`."),
+            ),
+            (Some(_), false) | (None, true) => {}
         }
     }
 
@@ -289,6 +318,7 @@ impl Whole<'_> {
         for own in &table.crates {
             let section = format!("crate.{}", own.at);
             self.places(table, &section, None, std::slice::from_ref(&own.at));
+            self.stated(table, own);
             self.places(
                 table,
                 &section,

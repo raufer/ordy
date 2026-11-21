@@ -69,7 +69,7 @@ says = "What applies the domain's decisions, talks to ports and spells the answe
 may_depend_on = ["ports", "domain", "formats", "mechanisms", "utils"]
 
 [layer.infrastructure]
-says = "The driven side: one adapter for each supplier or foreign language, and its only way in."
+says = "The driven side: what implements a trait of ports, one adapter for each supplier's crate or thing outside the process, and its only way in."
 may_depend_on = ["ports", "domain", "utils"]
 # Only a host depends on infrastructure (MAP-007).
 depended_on_only_by = ["hosts"]
@@ -88,25 +88,27 @@ may_depend_on = []
 
 # The crates that the map names, each in a section of its own. A section
 # names one crate by its place: `<context>.<layer>.<crate>`, `<row>.<crate>`,
-# or `<row>` for a row that is one crate, whose row says what it holds. A
-# list names each crate the same way, and every crate that a list names has
-# its section. `says` is what the crate holds, in one sentence, and every
-# section states it. A section also holds a crate more strictly than its
-# place, or states an exception: `may_also_depend_on` names crates beyond
-# what the crate's layer gives it; `depended_on_only_by`, the crates that
-# alone may depend on it.
+# or `<row>` for a row that is one crate. A list names each crate the same
+# way, and every crate that a list names has its section. `says` is what the
+# crate holds, in one sentence, and every section states it, save that of a
+# row that is one crate: its row says it, and its section states none. A
+# line says what a crate or a tool holds and defines no word: a word of the
+# product is defined by its page of `docs/spec/`. A section also holds a
+# crate more strictly than its place, or states an exception:
+# `may_also_depend_on` names crates beyond what the crate's layer gives it;
+# `depended_on_only_by`, the crates that alone may depend on it.
 
 # The one order of the domain: `facts`, then `graph`, then `measures`, then
 # `rules`, each on those before it; `impact` on `graph` and `facts` alone. So
 # `rules` and `impact` never depend on each other.
 
 [crate."engine.domain.facts"]
-says = "What one file says, as written: it sees no root and no other file."
+says = "What one file says, from its bytes alone: it sees no root and no other file."
 # No crate of the workspace, in its tests either (MAP-004).
 depends_on = "nothing of the workspace"
 
 [crate."engine.domain.graph"]
-says = "How code loads: files, module names and the edges between them, how a name resolves, and the sets and chains asked of the frozen graph."
+says = "How code loads: files, module names and the edges between them, how a name resolves, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph."
 may_also_depend_on = ["engine.domain.facts"]
 
 [crate."engine.domain.measures"]
@@ -114,11 +116,11 @@ says = "What structure costs: the measures that the graph alone gives."
 may_also_depend_on = ["engine.domain.graph", "engine.domain.facts"]
 
 [crate."engine.domain.rules"]
-says = "What may depend on what: an adopter's declarations judged on the graph, their breaches and verdicts, and what the base already owes."
+says = "What may depend on what: an adopter's declarations, drafted and judged on the graph, their breaches and verdicts, and what the base already owes."
 may_also_depend_on = ["engine.domain.measures", "engine.domain.graph", "engine.domain.facts"]
 
 [crate."engine.domain.impact"]
-says = "Which tests a change owes: a selection, its reasons, and the stages that may only widen it."
+says = "Which tests a change owes: a selection, why each test is in it, and the policy that may only widen it."
 may_also_depend_on = ["engine.domain.graph", "engine.domain.facts"]
 
 [crate."engine.application.run"]
@@ -126,7 +128,7 @@ says = "A run: it builds the graph asked, applies the domain's decisions, and sp
 may_also_depend_on = ["engine.application.compat"]
 
 [crate."engine.application.compat"]
-says = "import-linter's contracts read into native rules, and its report spelled in its own form: the only crate that says contract."
+says = "import-linter's contracts read into native rules, and its report spelled in its own form."
 # `run` calls it, and a face reaches it through `run` alone (MAP-003).
 depended_on_only_by = ["engine.application.run"]
 
@@ -145,16 +147,20 @@ may_also_depend_on = ["formats"]
 [crate."mechanisms.fold"]
 says = "The values that a string may take, as closed formal machinery."
 
-# The members outside the rows, in `tools/<name>`. `may_depend_on` names
+# The members outside the rows, in `tools/<name>`. `says` is what the tool
+# holds, in one sentence, and every tool states it. `may_depend_on` names
 # crates, each by its place. Nothing depends on a tool, save one that states
 # `depended_on = "in tests alone"`: in tests, and never a bench or an example.
 
 [tool.xtask]
+says = "Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`."
 may_depend_on = []
 
 [tool.model]
+says = "The reference model: the plainest reading of the specification, which every fast path is tested against."
 may_depend_on = []
 depended_on = "in tests alone"
 
 [tool.replay]
+says = "The comparers that hold the engine's answers against recorded ones, and the runner of the corpus."
 may_depend_on = ["formats"]

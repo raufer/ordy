@@ -102,8 +102,9 @@ pub struct Crate {
     /// The crate's place, spelled `<context>.<layer>.<crate>`,
     /// `<row>.<crate>`, or `<row>` for a row that is one crate.
     pub at: String,
-    /// What the crate holds, in one sentence.
-    pub says: String,
+    /// What the crate holds, in one sentence; none for a row that is one
+    /// crate, whose row says it.
+    pub says: Option<String>,
     /// Whether it depends on no crate of the workspace (MAP-004).
     pub alone: bool,
     /// The crates it may depend on beyond what its layer gives it, each by
@@ -131,6 +132,8 @@ pub enum DependedOn {
 pub struct ToolMember {
     /// The tool's name, which is its folder under `tools/`.
     pub name: String,
+    /// What the tool holds, in one sentence.
+    pub says: String,
     /// The crates it may depend on, each by its place, spelled as
     /// [`Crate::at`] is.
     pub may_depend_on: Vec<String>,

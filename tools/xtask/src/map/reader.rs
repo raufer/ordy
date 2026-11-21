@@ -192,19 +192,22 @@ impl Reader<'_> {
     }
 
     /// A crate's own section: it says what the crate holds, as a row's
-    /// section does of its row, and may hold nothing else.
+    /// section does of its row, and may hold nothing else. Whether it owes
+    /// its `says` is judged with the map read whole, where a row that is one
+    /// crate is known.
     fn own(&mut self, entry: Entry<'_>) -> Option<Crate> {
-        let keys = self.keys(
-            entry,
-            &[
-                "says",
-                "depends_on",
-                "may_also_depend_on",
-                "depended_on_only_by",
-                "tests_of",
-            ],
-        )?;
-        let says = self.says(entry, keys);
+        if let Some(place) = unquoted(entry) {
+            self.refuse(
+                entry.0.span().start,
+                &format!(
+                    "`[crate.{place}]` is written with no quotes, so TOML reads each dot of it as a table inside the one before, and a crate's place is one key."
+                ),
+                &format!("Write the place in quotes: `[crate.\"{place}\"]`."),
+            );
+            return None;
+        }
+        let keys = self.keys(entry, &OWN)?;
+        let says = self.said(entry, keys);
         let alone = self.stated(keys, "depends_on", ALONE)?;
         let at = keys.get("tests_of").map_or(0, |value| value.span().start);
         let mut tests_of = Vec::new();
@@ -236,7 +239,8 @@ impl Reader<'_> {
     }
 
     fn tool(&mut self, entry: Entry<'_>) -> Option<ToolMember> {
-        let keys = self.keys(entry, &["may_depend_on", "depended_on"])?;
+        let keys = self.keys(entry, &["says", "may_depend_on", "depended_on"])?;
+        let says = self.says(entry, keys);
         let depended_on = if self.stated(keys, "depended_on", IN_TESTS_ALONE)? {
             DependedOn::InTestsAlone
         } else {
@@ -244,6 +248,7 @@ impl Reader<'_> {
         };
         Some(ToolMember {
             name: entry.0.get_ref().to_string(),
+            says,
             may_depend_on: self.list_of(entry, keys, "may_depend_on")?,
             depended_on,
         })
@@ -268,9 +273,35 @@ impl Reader<'_> {
 
     /// Requires `says`, what this entry holds in one sentence, the line a
     /// hub's map takes for a row, a context and a layer, and returns it;
-    /// empty when it is missing or not a string, which is a fault.
+    /// empty when it is missing, which is a fault.
     fn says(&mut self, entry: Entry<'_>, keys: &DeTable<'_>) -> String {
-        self.text_of(entry, keys, "says").unwrap_or_default()
+        self.said(entry, keys).unwrap_or_else(|| {
+            self.missing(entry, "says", "\"...\"");
+            String::new()
+        })
+    }
+
+    /// Returns `says` where the section states it. One that is no string,
+    /// or that holds no word, no letter and no digit, is a fault at its line.
+    fn said(&mut self, entry: Entry<'_>, keys: &DeTable<'_>) -> Option<String> {
+        let value = keys.get("says")?;
+        let Some(said) = text(value) else {
+            self.refuse(
+                value.span().start,
+                "`says` is not a string.",
+                "Write `says` as a quoted string.",
+            );
+            return Some(String::new());
+        };
+        if !said.chars().any(char::is_alphanumeric) {
+            let name = entry.0.get_ref();
+            self.refuse(
+                value.span().start,
+                &format!("`says` of `{name}` holds no word."),
+                &format!("Write in `says` one sentence of what `{name}` holds."),
+            );
+        }
+        Some(said)
     }
 
     fn text_of(&mut self, entry: Entry<'_>, keys: &DeTable<'_>, key: &str) -> Option<String> {
@@ -327,6 +358,36 @@ impl Reader<'_> {
         }
         found
     }
+}
+
+/// The keys that a crate's own section may hold.
+const OWN: [&str; 5] = [
+    "says",
+    "depends_on",
+    "may_also_depend_on",
+    "depended_on_only_by",
+    "tests_of",
+];
+
+/// The place that the header of a crate's section spells when it is written
+/// with no quotes, `[crate.mechanisms.fold]`: TOML reads each dot as a table
+/// inside the one before, so the section holds a table under a key that is
+/// none of its own. `None` for a section whose name is one key.
+fn unquoted(entry: Entry<'_>) -> Option<String> {
+    let (name, value) = entry;
+    let mut parts = vec![name.get_ref().to_string()];
+    let mut at = value.get_ref();
+    while let DeValue::Table(keys) = at {
+        let below = keys.iter().find(|(key, held)| {
+            matches!(held.get_ref(), DeValue::Table(_)) && !OWN.contains(&key.get_ref().as_ref())
+        });
+        let Some((key, held)) = below else {
+            break;
+        };
+        parts.push(key.get_ref().to_string());
+        at = held.get_ref();
+    }
+    (parts.len() > 1).then(|| parts.join("."))
 }
 
 /// The value as a string, when it is one.

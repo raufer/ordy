@@ -131,8 +131,8 @@ fn a_tool_s_list_and_the_parser_s_exception_name_a_crate_at_its_place() {
 #[test]
 fn a_tool_s_finding_names_what_the_tool_may_depend_on_by_place() {
     let map = MAP.1.replace(
-        "[tool.replay]\nmay_depend_on = [\"formats\"]",
-        "[tool.replay]\nmay_depend_on = [\"formats\", \"engine.domain.facts\"]",
+        "may_depend_on = [\"formats\"]",
+        "may_depend_on = [\"formats\", \"engine.domain.facts\"]",
     );
     let (fake, _) = planted(include_str!("../cases/map/map-002-tools.txt"));
     let fake = fake.with_file(MAP.0, &map);

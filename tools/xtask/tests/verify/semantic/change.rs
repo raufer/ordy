@@ -11,6 +11,7 @@ mod dismissals;
 mod edited;
 mod floor;
 mod inherited;
+mod thrice;
 mod unasked;
 
 /// The head with a line above its test: `planted` is then on line 5.
@@ -136,15 +137,15 @@ fn a_dismissal_with_a_reason_takes_its_unit_away_and_is_counted() {
 ///
 /// Scenario: the members are three lines above the change's one test, on
 /// line 3, the test then on line 5: a dismissal of the rule with no reason,
-/// where the test fires at 86%; a dismissal with a reason, where the test
-/// is quiet at 20%; and a dismissal, with a reason, of `NO-SUCH-RULE`,
-/// where the test is quiet. The run enforces.
+/// where the test fires at 86%; the same dismissal with no reason, where
+/// the test is quiet at 20%; and a dismissal, with a reason, of
+/// `NO-SUCH-RULE`, where the test is quiet. The run enforces.
 ///
 /// Expected behavior:
 /// - the first prints the dismissal's finding on line 3, that it gives no
 ///   reason and dismisses nothing, and the unit's own finding on line 5;
-/// - the second prints one finding on line 3, that the dismissal stands
-///   where the rule does not fire;
+/// - the second prints the same finding on line 3, alone: no asking gives
+///   a dismissal its reason;
 /// - the third prints one finding on line 3, that the dismissal names no
 ///   rule that the file is put to;
 /// - each exits 1.
@@ -166,9 +167,9 @@ fn a_dismissal_that_dismisses_nothing_is_a_finding_of_the_command_s_own() {
             ],
         ),
         (
-            "// perch: ignore[TEST-005.outcomes] -- it did fire once",
+            "// perch: ignore[TEST-005.outcomes]",
             0.20,
-            vec!["[semantic] crates/a/src/lib.rs:3: The dismissal of `TEST-005.outcomes` stands where the rule does not fire. — fix: Remove the line: a dismissal stands only above what its rule fires on.".to_owned()],
+            vec!["[semantic] crates/a/src/lib.rs:3: The dismissal of `TEST-005.outcomes` gives no reason, and dismisses nothing. — fix: Write the reason after ` -- `, as `// perch: ignore[TEST-005.outcomes] -- <why>`, or remove the line.".to_owned()],
         ),
         (
             "// perch: ignore[NO-SUCH-RULE] -- a rule that was renamed",
@@ -347,7 +348,7 @@ fn a_rule_stated_in_two_files_is_a_finding() {
         .later(|fake| {
             fake.with_file("/r/.perch/rules/a.yaml", RULE)
                 .with_file("/r/.perch/rules/b.yaml", RULE)
-                .with_file("/r/.perch/rules/cases.toml", "# The cases.\n")
+                .with_file("/r/.perch/rules/cases.toml", "[[case]]\nrule = \"TEST-005.outcomes\"\ntarget = \"crates/a/src/lib.rs::planted\"\nexpect = \"quiet\"\nwhy = \"w\"\n")
         })
         .scanning("The head.", planted(0.86));
 
@@ -363,8 +364,8 @@ fn a_rule_stated_in_two_files_is_a_finding() {
     assert_eq!(far.fake.lines(" scan crates/a/src/lib.rs ").len(), 2);
 }
 
-/// A rule's document that is named by its path and is not there is a
-/// finding, and a rule whose nearest document is nowhere is not asked.
+/// A rule's document that is not there is a finding, named by its path or
+/// by a file's name.
 ///
 /// Scenario: the members are two rules over a change's one file: one
 /// sends `docs/guide.md`, a path from the root where no file is; the other
@@ -372,9 +373,11 @@ fn a_rule_stated_in_two_files_is_a_finding() {
 /// one. The run enforces.
 ///
 /// Expected behavior:
-/// - the first prints one finding of `semantic` at the rule's line, which
-///   names the document, and exits 1;
-/// - the second prints nothing, and exits 0;
+/// - the first prints one finding of `semantic` at the line of the rule's
+///   `context`, line 4, which names the document, and exits 1;
+/// - the second prints one at the same line, that no folder above the
+///   change's file, a tracked file that the rule covers, holds a
+///   `NOTES.md`, and exits 1;
 /// - neither starts a scan.
 #[test]
 fn a_named_document_that_is_not_there_is_a_finding() {
@@ -383,10 +386,14 @@ fn a_named_document_that_is_not_there_is_a_finding() {
     let members = [
         (
             named,
-            vec!["[semantic] .perch/rules/tests.yaml:1: The rule `TEST-005.outcomes` sends the document `docs/guide.md` with each unit, and no such file is in the tree. — fix: Set the rule's `context` to a path from the root that is a file of the tree, or to a file's name.".to_owned()],
+            vec!["[semantic] .perch/rules/tests.yaml:4: The rule `TEST-005.outcomes` sends the document `docs/guide.md` with each unit, and no such file is in the tree. — fix: Set the rule's `context` to a path from the root that is a file of the tree, or to a file's name.".to_owned()],
             Exit::Findings,
         ),
-        (nearest, Vec::new(), Exit::Clean),
+        (
+            nearest,
+            vec!["[semantic] .perch/rules/tests.yaml:4: The rule `TEST-005.outcomes` sends the nearest `NOTES.md` with each unit, and no folder above `crates/a/src/lib.rs`, a tracked file that the rule covers, holds one: the rule is not put to it. — fix: Set the rule's `context` to a path from the root that is a file of the tree, add a file of that name above each such file, or spare them with the rule's `except`.".to_owned()],
+            Exit::Findings,
+        ),
     ];
     for (rules, printed, exit) in members {
         let far = enforcing(&rules, HEAD).scanning("The head.", planted(0.86));

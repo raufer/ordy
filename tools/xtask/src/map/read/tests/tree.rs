@@ -52,7 +52,7 @@ fn each_row_context_and_layer_keeps_its_says_line() {
 /// Scenario: `crates/map.toml` as committed is read.
 ///
 /// Expected behavior:
-/// - it holds six rows, two contexts, four layers, nine crates with a section of their own and three tools;
+/// - it holds six rows, two contexts, four layers, ten crates with a section of their own and three tools;
 /// - the row `contexts` holds the contexts.
 #[test]
 fn the_tree_s_map_reads_whole() {
@@ -61,7 +61,7 @@ fn the_tree_s_map_reads_whole() {
     assert_eq!(table.rows.len(), 6);
     assert_eq!(table.contexts.len(), 2);
     assert_eq!(table.layers.len(), 4);
-    assert_eq!(table.crates.len(), 9);
+    assert_eq!(table.crates.len(), 10);
     assert_eq!(table.tools.len(), 3);
     assert_eq!(
         table
@@ -76,7 +76,7 @@ fn the_tree_s_map_reads_whole() {
 /// Scenario: `crates/map.toml` as committed is read.
 ///
 /// Expected behavior:
-/// - the nine sections are each at one crate's place, read in the order of their places, and no other;
+/// - the ten sections are each at one crate's place, read in the order of their places, and no other;
 /// - `facts` alone depends on nothing of the workspace, and each other crate of the domain may also depend on exactly the crates before it in the one order: `graph` on `facts`; `measures` and `impact` on `graph` and `facts`; `rules` on `measures`, `graph` and `facts`;
 /// - `run` may also depend on `compat`, `parse-ruff` on `fold` and `recordings-files` on `formats`.
 #[test]
@@ -127,7 +127,63 @@ fn the_tree_s_map_holds_each_crate_s_section_at_its_place() {
                 false,
                 "formats".to_owned()
             ),
+            ("mechanisms.fold", false, String::new()),
         ]
+    );
+}
+
+/// Each crate and each tool that the map names keeps the one sentence of what it holds.
+///
+/// Scenario: the tree's own map is read.
+///
+/// Expected behavior:
+/// - the crate `facts` of the engine's domain, the crate `fold` of the row `mechanisms`, whose section holds nothing else, and the tool `model` each give their `says` line as the map states it;
+/// - no crate's section and no tool's has an empty one.
+#[test]
+fn each_crate_and_each_tool_that_the_map_names_keeps_its_says_line() {
+    let table = read(MAP).unwrap_or_default();
+
+    assert_eq!(
+        table
+            .own("engine.domain.facts")
+            .and_then(|own| own.says.as_deref()),
+        Some("What one file says, from its bytes alone: it sees no root and no other file.")
+    );
+    assert_eq!(
+        table
+            .own("mechanisms.fold")
+            .and_then(|own| own.says.as_deref()),
+        Some("The values that a string may take, as closed formal machinery.")
+    );
+    assert_eq!(
+        table.tool("model").map(|tool| tool.says.as_str()),
+        Some(
+            "The reference model: the plainest reading of the specification, which every fast path is tested against."
+        )
+    );
+    assert!(
+        table
+            .crates
+            .iter()
+            .all(|own| own.says.as_deref().is_some_and(|says| !says.is_empty()))
+            && table.tools.iter().all(|tool| !tool.says.is_empty())
+    );
+}
+
+/// The line of the tool `xtask` in the map is the first line of the tool's own hub.
+///
+/// Scenario: the tree's own map is read, and the tool's hub, `tools/xtask/AGENTS.md`, beside it.
+///
+/// Expected behavior:
+/// - the map's `says` of the tool `xtask` is the hub's first line, word for word.
+#[test]
+fn the_line_of_the_tool_xtask_is_the_first_line_of_its_hub() {
+    let table = read(MAP).unwrap_or_default();
+    let hub = include_str!("../../../../AGENTS.md");
+
+    assert_eq!(
+        table.tool("xtask").map(|tool| tool.says.as_str()),
+        hub.lines().next()
     );
 }
 

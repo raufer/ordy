@@ -13,9 +13,9 @@ use crate::semantic::far::{Far, HEAD, PATH, RULE, notes, ran, report};
 /// that the command itself finds, and each run in report mode, the
 /// variable unset, and again under `enforce`: a rule file with a key that
 /// the tool does not read; a dismissal with no reason, above a test that
-/// fires; a dismissal above a test that is quiet; a dismissal of a rule
-/// that the tree does not hold; a rule whose named document is not in the
-/// tree; and a rule that the run puts to 401 units.
+/// fires; a dismissal with no reason above a test that is quiet; a
+/// dismissal of a rule that the tree does not hold; a rule whose named
+/// document is not in the tree; and a rule that the run puts to 401 units.
 ///
 /// Expected behavior:
 /// - each run exits 1;
@@ -45,9 +45,9 @@ fn a_finding_of_the_command_s_own_fails_a_run_under_either_mode() {
             answered(1, 0.86),
         ),
         (
-            "a dismissal where the rule is quiet",
+            "a dismissal with no reason where the rule is quiet",
             RULE.to_owned(),
-            marked("// perch: ignore[TEST-005.outcomes] -- it did fire once"),
+            marked("// perch: ignore[TEST-005.outcomes]"),
             answered(1, 0.20),
         ),
         (

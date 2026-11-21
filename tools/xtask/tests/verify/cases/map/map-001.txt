@@ -475,7 +475,7 @@ The supporting context: it reads the engine, and never changes an answer.
 ## Map
 
 <!-- begin generated map -->
-- [`infrastructure/`](infrastructure/AGENTS.md): the driven side: one adapter for each supplier or foreign language, and its only way in.
+- [`infrastructure/`](infrastructure/AGENTS.md): the driven side: what implements a trait of ports, one adapter for each supplier's crate or thing outside the process, and its only way in.
 - [`domain/`](domain/AGENTS.md): the pure core: no file, no clock, no thread, no environment.
 <!-- end generated map -->
 
@@ -493,7 +493,7 @@ The pure core: no file, no clock, no thread, no environment.
 === crates/contexts/session/domain/session/AGENTS.md
 A stand-in for `session`.
 === crates/contexts/session/infrastructure/AGENTS.md
-The driven side: one adapter for each supplier or foreign language, and its only way in.
+The driven side: what implements a trait of ports, one adapter for each supplier's crate or thing outside the process, and its only way in.
 
 ## Map
 

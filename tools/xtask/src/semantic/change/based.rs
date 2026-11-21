@@ -11,6 +11,9 @@
 //! the change's own. A unit's full identity comes with the reader of
 //! syntax.
 //!
+//! A rule that is judged by two of three askings at the head is judged so
+//! on the file's text at the base too ([`thrice`]).
+//!
 //! The far side's silence is exit `3` only while nothing has fired: once a
 //! unit fires and its base cannot be asked, the run cannot say whether the
 //! change brought it, and that is a failed tool.
@@ -22,7 +25,8 @@ use crate::context::Context;
 use crate::finding::ToolFailure;
 use crate::semantic::Judged;
 use crate::semantic::ask::{Answers, Asker, Put, Question, Recall};
-use crate::semantic::change::{Fired, Tallies, count};
+use crate::semantic::cases::Case;
+use crate::semantic::change::{Fired, Tallies, count, thrice};
 use crate::semantic::perch::{self, Answer, Ruled};
 use crate::semantic::report;
 use crate::system::{Invocation, System};
@@ -38,6 +42,9 @@ pub struct Based<'a> {
     pub system: &'a dyn System,
     /// What the run asks with.
     pub asker: &'a Asker<'a>,
+    /// Every labelled case: a rule that none names may be asked more than
+    /// once of a file.
+    pub cases: &'a [Case],
     /// The base, as the change names it.
     pub base: &'a str,
     /// The commit that the change is read from.
@@ -101,6 +108,8 @@ impl Based<'_> {
             }
         };
         let base = self.asker.answer(&at_base, Recall::Kept);
+        // The base is judged as the head was; its answers have no note.
+        let base = thrice::settle(self.asker, &at_base, self.cases, base, &mut Vec::new());
         notes.push(format!("at the base, {}", report::asked(&base)));
         judged.notes.extend(notes);
         judged.failures.extend(base.failures.iter().cloned());

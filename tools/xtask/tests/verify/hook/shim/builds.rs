@@ -6,8 +6,10 @@
 use std::fs;
 use std::path::Path;
 
-use crate::hook::shim::locks::aged;
-use crate::hook::shim::{DENIED, KEY, SHIM, Scratch, shell_call};
+use std::process::Command;
+
+use crate::hook::shim::locks::{aged, held};
+use crate::hook::shim::{DENIED, KEY, MACHINE, SHIM, Scratch, beside, shell_call};
 
 /// The program that the stand-in for `cargo` leaves where cargo would: it
 /// denies every call.
@@ -25,11 +27,11 @@ pub(crate) fn leaves(product: &Path) -> String {
 }
 
 /// What the shim says of a lock that is held: the one command that removes
-/// it.
+/// it, with the lock's path as one word of a shell.
 pub(crate) fn removes(lock: &Path) -> String {
     format!(
-        "`rm -r {}` removes the lock of a build that no longer runs",
-        lock.display()
+        "`rm -r '{}'` removes the lock of a build that no longer runs",
+        lock.display().to_string().replace('\'', "'\\''")
     )
 }
 
@@ -352,4 +354,90 @@ fn a_build_by_hand_whose_lock_was_taken_over_leaves_it_to_its_owner() {
         format!("Built {}\n", scratch.program().display())
     );
     assert_eq!(owner.ok(), Some(format!("{own}\n")));
+}
+
+/// The command that a refusal gives to remove a lock names the lock's path
+/// as one word of a shell.
+///
+/// Scenario: two checkouts, each in a scratch folder of its own, beside
+/// each other: one under a folder whose name holds a blank, `sp ace`, and
+/// one under a folder whose name holds a single quote, `o'clock`; with no
+/// cache folder set, so that the program is built under the checkout's own
+/// build folder; a lock there whose owner is this test's own process; and a
+/// forced push with the program missing. A folder `sp` stands beside the
+/// first, named as its path is up to the blank. Then the command that the
+/// refusal gives between its backticks is given to a shell, as it is
+/// spelled.
+///
+/// Expected behavior:
+/// - each push exits 2, and its refusal gives `rm -r` and the lock's path
+///   between single quotes, with a quote inside it closed, escaped and
+///   opened again;
+/// - given to a shell, each command ends well and removes the lock;
+/// - the folder `sp` is still there.
+#[test]
+fn the_command_that_removes_a_lock_names_its_path_as_one_word_of_a_shell() {
+    let refused = |(name, folder): (&str, &str)| {
+        let scratch = Scratch::new(name).expect("the scratch folder is made");
+        let checkout = scratch.path(folder).join("checkout");
+        fs::create_dir_all(&checkout).expect("the checkout is made");
+        fs::create_dir_all(scratch.path("sp")).expect("the folder is made");
+        let answer = scratch.path("git-answers");
+        fs::write(
+            &answer,
+            format!("{}\naaaa\nbbbb\ncccc\n", checkout.display()),
+        )
+        .expect("git's answer is written");
+        scratch
+            .program_on_path(
+                "git",
+                &format!(
+                    "case \"$*\" in\n*'rev-parse --show-toplevel'*) while IFS= read -r line; do printf '%s\\n' \"$line\"; done < '{}' ;;\nesac\n",
+                    answer.display()
+                ),
+            )
+            .expect("the stand-in is written");
+        scratch
+            .program_on_path("cargo", "exit 1\n")
+            .expect("the stand-in is written");
+        let lock = checkout.join(format!("target/xtask/hook/{KEY}.lock"));
+        held(&lock, &std::process::id().to_string(), 2).expect("the lock is made");
+
+        let push = scratch
+            .run_in(
+                &checkout,
+                "shell",
+                &shell_call("git push --force"),
+                &scratch.with_machine(),
+                &[("XDG_CACHE_HOME", ""), ("HOME", "")],
+            )
+            .expect("the shim runs");
+        let command = push
+            .err
+            .split_once("and `rm -r ")
+            .and_then(|(_, rest)| rest.split_once("` removes the lock"))
+            .map_or_default(|(path, _)| format!("rm -r {path}"));
+        let removed = Command::new("/bin/sh")
+            .args(["-c", &command])
+            .env_clear()
+            .env("PATH", MACHINE)
+            .status()
+            .expect("the shell runs");
+        let expected = format!(
+            "rm -r '{}'",
+            lock.display().to_string().replace('\'', "'\\''")
+        );
+        let left = (lock.exists(), scratch.path("sp").is_dir());
+        (push.code, command, expected, removed.success(), left)
+    };
+    let scenes = vec![("quoted-blank", "sp ace"), ("quoted-quote", "o'clock")];
+
+    let gave = beside(scenes, &refused);
+
+    for (code, command, expected, removed, left) in gave {
+        assert_eq!(code, Some(2));
+        assert_eq!(command, expected);
+        assert!(removed, "{command}");
+        assert_eq!(left, (false, true), "{command}");
+    }
 }

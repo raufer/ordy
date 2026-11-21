@@ -63,6 +63,7 @@ feed='
 '
 # shellcheck disable=SC2089
 quote='"'
+tick="'"
 open='{'
 shut='}'
 
@@ -509,10 +510,28 @@ unlock() {
   return 0
 }
 
+# Writes `$1` in `$quoted` as one word of a shell: between single quotes,
+# with each single quote in it closed, escaped and opened again.
+quoted() {
+  rest=$1
+  quoted=
+  while :; do
+    case $rest in
+    *"$tick"*)
+      quoted="$quoted${rest%%"$tick"*}$tick\\$tick$tick"
+      rest=${rest#*"$tick"}
+      ;;
+    *) break ;;
+    esac
+  done
+  quoted="$tick$quoted$rest$tick"
+}
+
 # What every message says of a lock that is held: where it is, and the one
-# command that removes it.
+# command that removes it, its path written as one word of a shell.
+quoted "$lock"
 held="under the lock \`$lock\`"
-remove="\`rm -r $lock\` removes the lock of a build that no longer runs"
+remove="\`rm -r $quoted\` removes the lock of a build that no longer runs"
 
 # Says in `$state` what became of the program's build, and in `$brief` the
 # same without a path or a line of the log; starts the build behind the shim

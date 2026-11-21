@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A file that a crate's source reads from outside its own folder runs that
 //! crate's tests. `cases/selection/reads-tree.txt` holds a stand-in tree: at
-//! the path of each file of this repository that reads a file from outside
-//! its crate's folder, a file cut to those calls; the tool's root, as the
+//! the paths of ten files of this repository that read a file from outside
+//! their crate's folder, files cut to those calls; the tool's root, as the
 //! clean machine holds it; a file of no path of this repository, whose two
 //! paths leave it; and what the real ast-grep printed for them all, with
 //! the rules that the reading sends. `reads-unfollowed.txt` holds the same

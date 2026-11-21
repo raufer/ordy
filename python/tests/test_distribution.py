@@ -17,12 +17,17 @@ def test_the_wheel_carries_both_licence_texts_and_the_notice_of_the_repository()
     same names at the repository's top.
 
     Expected behavior:
-    - under its `licenses` folder the distribution holds `LICENSE-APACHE`,
-      `LICENSE-MIT` and `NOTICE`, and no other file;
+    - under its `licenses` folder, at any depth, the distribution holds
+      `LICENSE-APACHE`, `LICENSE-MIT` and `NOTICE`, each directly in that
+      folder, and no other file;
     - each equals the repository's file of that name, byte for byte.
     """
     files = metadata.files("importa-api") or []
-    carried = {file.name: file.read_binary() for file in files if file.parent.name == "licenses"}
+    carried = {
+        "/".join(file.parts[2:]): file.read_binary()
+        for file in files
+        if file.parts[0].endswith(".dist-info") and file.parts[1:2] == ("licenses",)
+    }
 
     assert sorted(carried) == ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]
     for name, text in carried.items():

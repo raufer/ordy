@@ -18,7 +18,8 @@ dependencies = ["importa==0.1.0"]
 # maturin builds the wheel: the package under `src/`, with the extension
 # module of `crates/hosts/pymodule` inside it as `importa._native`. The tool
 # runs maturin at its pin in `tools/xtask/Cargo.toml`; the range below is for
-# any other program that builds this project.
+# any other program that builds this project. A test of the tool holds the pin
+# inside it, and reads one form alone: `maturin>=<lower>,<<upper>`.
 [build-system]
 requires = ["maturin>=1.16,<2"]
 build-backend = "maturin"

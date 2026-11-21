@@ -114,8 +114,8 @@ pub(super) const WRAPPING: [Wrapping; 5] = [
 /// one, only prints its help or its version and runs nothing. They let a
 /// run go only where the words after its command, the subcommand of the
 /// table or the command of cargo after it, are these and nothing else:
-/// elsewhere one may be an option's value, as in `--features -h`, and the
-/// run is judged as if it were not there.
+/// elsewhere one may be an option's value, as in `--features -h`, and it
+/// names nothing, so that the run is judged by its other words.
 pub(super) const PRINTS: [&str; 4] = ["--help", "-h", "--version", "-V"];
 
 /// The options of cargo itself that take the next word as their value.
@@ -201,14 +201,12 @@ pub(super) fn whole_verify(rest: &[&str]) -> Option<Refusal> {
 
 /// Judges a run of tests, by the words after cargo's first command: the
 /// whole workspace when they ask for it, or when they do not name the run's
-/// crates. An option of [`PRINTS`] among them is read as if it were not
-/// there. What follows `--` is the tests' own.
+/// crates. What follows `--` is the tests' own.
 fn whole_tests(rest: &[&str], command: &str) -> Option<Refusal> {
     let own: Vec<&str> = rest
         .iter()
         .copied()
         .take_while(|word| *word != "--")
-        .filter(|word| !PRINTS.contains(word))
         .collect();
     let whole = own
         .iter()

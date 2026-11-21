@@ -2,7 +2,7 @@
 //! The shell that a script of the workflow runs under: the runner's own
 //! bash, and no other, planted in a copy of the committed workflow.
 
-use super::shape::each_is_found;
+use super::shape::assert_each_is_found;
 
 /// A script runs under no shell but the runner's own.
 ///
@@ -26,7 +26,7 @@ fn a_script_runs_under_no_shell_but_the_runner_s_own() {
     let (defaults, shell) = (found("defaults"), found("shell"));
     let judge = "      - name: Judge every stage, a change against its base\n";
     let due = "    if: ${{ contains(format(' {0} ', needs.plan.outputs.due), ' verify ') }}\n";
-    each_is_found(&[
+    assert_each_is_found(&[
         (
             judge,
             &format!("{judge}        shell: true {{0}}\n"),

@@ -153,18 +153,23 @@ fn of_several_trailers_one_with_a_reason_outranks_one_without() {
 ///
 /// Scenario: five paths of four bytes each and an allowance of ten bytes, a
 /// path counted with the space after it; then one path longer than the
-/// allowance between two short ones; then no path.
+/// allowance between two short ones; then such a path before a short one;
+/// then no path.
 ///
 /// Expected behavior:
 /// - runs of two, two and one;
 /// - the long path is a run of its own;
+/// - the long path that comes first is a run of its own too, and no run
+///   stands empty before it;
 /// - no run for no path.
 #[test]
 fn paths_go_in_runs_that_each_fit_the_allowance_in_their_order() {
     let five = ["a.rs", "b.rs", "c.rs", "d.rs", "e.rs"];
     let long = ["a.rs", "a_long_path.rs", "b.rs"];
+    let first = ["a_long_path.rs", "b.rs"];
 
     assert_eq!(batches(&five, 10), [&five[0..2], &five[2..4], &five[4..5]]);
     assert_eq!(batches(&long, 10), [&long[0..1], &long[1..2], &long[2..3]]);
+    assert_eq!(batches(&first, 10), [&first[0..1], &first[1..2]]);
     assert_eq!(batches(&[], 10), Vec::<&[&str]>::new());
 }

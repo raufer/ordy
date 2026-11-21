@@ -105,11 +105,20 @@ impl Stage for StandIn {
 }
 
 /// Returns the stages of `verify`, with the stand-in wrapped by the list
-/// among them and the list read with the stand-in's roster.
+/// among them and the list read with the stand-in's roster. The stand-in is
+/// the one stage whose findings this list holds: the sizes, which the real
+/// roster wraps and which produce `STRUCT-001` too, run here as they are.
 pub(crate) fn stages(graph: &Graph) -> Vec<Box<dyn Stage>> {
     let mut stages: Vec<Box<dyn Stage>> = xtask::stages::standard(graph)
         .into_iter()
         .filter(|stage| stage.name() != "known")
+        .map(|stage| -> Box<dyn Stage> {
+            if stage.name() == "sizes" {
+                Box::new(xtask::rules::size::Sizes)
+            } else {
+                stage
+            }
+        })
         .collect();
     stages.push(listed(Box::new(StandIn), &ROSTER));
     stages.push(Box::new(Known::new(&ROSTER)));

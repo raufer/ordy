@@ -113,7 +113,7 @@ fn a_trailer_that_names_another_test_does_not_answer_for_a_rename() {
 fn a_test_marked_to_be_skipped_is_test_016() {
     assert_eq!(
         replayed(include_str!("cases/known/test-skipped.txt")),
-        ["[TEST-016] tools/xtask/src/finding.rs:255"]
+        ["[TEST-016] tools/xtask/src/finding.rs:295"]
     );
 }
 
@@ -143,7 +143,7 @@ fn a_trailer_that_names_the_skipped_test_answers_for_it() {
 fn a_trailer_that_names_another_test_does_not_answer_for_a_skip() {
     assert_eq!(
         replayed(include_str!("cases/known/test-skipped-other-named.txt")),
-        ["[TEST-016] tools/xtask/src/finding.rs:255"]
+        ["[TEST-016] tools/xtask/src/finding.rs:295"]
     );
 }
 
@@ -158,7 +158,7 @@ fn a_trailer_that_names_another_test_does_not_answer_for_a_skip() {
 fn a_test_with_an_assertion_removed_is_test_016() {
     assert_eq!(
         replayed(include_str!("cases/known/test-loosened.txt")),
-        ["[TEST-016] tools/xtask/src/finding.rs:246"]
+        ["[TEST-016] tools/xtask/src/finding.rs:279"]
     );
 }
 
@@ -188,7 +188,7 @@ fn a_trailer_that_names_the_loosened_test_answers_for_it() {
 fn a_trailer_that_names_another_test_does_not_answer_for_a_lost_oracle() {
     assert_eq!(
         replayed(include_str!("cases/known/test-loosened-other-named.txt")),
-        ["[TEST-016] tools/xtask/src/finding.rs:246"]
+        ["[TEST-016] tools/xtask/src/finding.rs:279"]
     );
 }
 
@@ -223,8 +223,9 @@ fn a_change_that_adds_a_test_and_weakens_none_is_clean() {
 
 /// A file whose name reads as an option does not make ast-grep read nothing.
 ///
-/// Scenario: a branch deletes one test, and adds a file named `-h.rs` at the
-/// root, which ast-grep would take for its option to print help.
+/// Scenario: a branch deletes one test, and the change holds a file named
+/// `-h.rs` at the root, not yet tracked, which ast-grep would take for its
+/// option to print help.
 ///
 /// Expected behavior:
 /// - the one `TEST-016` finding of the deleted test.
@@ -262,7 +263,7 @@ fn a_configuration_of_ast_grep_in_the_tree_is_not_read() {
 fn a_comment_that_tells_ast_grep_to_disregard_what_follows_hides_no_test() {
     assert_eq!(
         replayed(include_str!("cases/known/reader-suppressed.txt")),
-        ["[TEST-016] tools/xtask/src/finding.rs:256"]
+        ["[TEST-016] tools/xtask/src/finding.rs:296"]
     );
 }
 
@@ -330,10 +331,10 @@ fn a_trailer_that_names_the_test_and_gives_no_reason_answers_for_nothing() {
 /// An inner attribute put in a `mod` of tests skips every test in it.
 ///
 /// Scenario: a branch writes `#![cfg(any())]` as the first line inside the
-/// `mod tests` of a file that holds four tests.
+/// `mod tests` of a file that holds five tests.
 ///
 /// Expected behavior:
-/// - one `TEST-016` finding for each of the four, at the line of its `fn`,
+/// - one `TEST-016` finding for each of the five, at the line of its `fn`,
 ///   which names the inner attribute.
 #[test]
 fn an_inner_attribute_put_in_a_mod_of_tests_skips_every_test_in_it() {
@@ -342,10 +343,11 @@ fn an_inner_attribute_put_in_a_mod_of_tests_skips_every_test_in_it() {
     assert_eq!(
         replayed(case),
         [
-            "[TEST-016] tools/xtask/src/system.rs:276",
-            "[TEST-016] tools/xtask/src/system.rs:297",
-            "[TEST-016] tools/xtask/src/system.rs:309",
-            "[TEST-016] tools/xtask/src/system.rs:320",
+            "[TEST-016] tools/xtask/src/system.rs:393",
+            "[TEST-016] tools/xtask/src/system.rs:421",
+            "[TEST-016] tools/xtask/src/system.rs:439",
+            "[TEST-016] tools/xtask/src/system.rs:456",
+            "[TEST-016] tools/xtask/src/system.rs:473",
         ]
     );
     assert!(

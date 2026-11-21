@@ -35,7 +35,7 @@ fn planted(old: &str, new: &str) -> Vec<String> {
 }
 
 /// Holds that each planted fault gives exactly the findings beside it.
-pub(super) fn each_is_found(faults: &[(&str, &str, &[&str])]) {
+pub(super) fn assert_each_is_found(faults: &[(&str, &str, &[&str])]) {
     for (old, new, expected) in faults {
         assert_eq!(planted(old, new), *expected, "{new}");
     }
@@ -81,7 +81,7 @@ fn the_committed_workflow_keeps_its_structure() {
 /// - an `on` that names no event is one finding.
 #[test]
 fn a_workflow_that_holds_no_jobs_or_states_no_event_is_found() {
-    each_is_found(&[
+    assert_each_is_found(&[
         (
             "\njobs:\n",
             "\nworks:\n",
@@ -143,7 +143,7 @@ fn the_findings_come_in_the_workflow_s_order() {
 fn a_workflow_or_a_job_that_holds_more_than_it_uses_is_found() {
     let top = "The workflow does not state `permissions: {}` at its top.";
     let granted = "      contents: read\n      actions: read\n";
-    each_is_found(&[
+    assert_each_is_found(&[
         (
             "permissions: {}\n",
             "permissions:\n  contents: read\n",
@@ -262,7 +262,7 @@ fn ci_ok_answers_whatever_happened_for_every_job_a_plan_can_owe() {
     let unneeded = "The job `ci-ok` does not need `verify`, so it can answer before `verify` ends.";
     let unlisted = "The job `ci-ok` does not need `listed`, so it can answer before `listed` ends.";
     let unscanned = "The job `ci-ok` does not need `scan`, so it can answer before `scan` ends.";
-    each_is_found(&[
+    assert_each_is_found(&[
         (
             CI_OK,
             "  ci-ok:\n    needs: [plan, verify, listed, scan]\n",
@@ -327,7 +327,7 @@ fn ci_ok_answers_whatever_happened_for_every_job_a_plan_can_owe() {
 fn a_job_or_a_step_that_is_switched_off_is_found_however_it_is_spelled() {
     let step = "A step of `verify` runs on the condition `false`.";
     let passed = "`continue-on-error` lets a failed step or job read as passed.";
-    each_is_found(&[
+    assert_each_is_found(&[
         (
             DUE,
             "    if: ${{ false }}\n",
@@ -382,7 +382,7 @@ fn an_action_is_pinned_a_checkout_leaves_no_token_and_a_script_is_strict() {
     let kept = "The checkout keeps its credentials on disk.";
     let doctor = "          set -euo pipefail\n          cargo xtask doctor\n";
     let loose = "A script of `verify` does not open with `set -euo pipefail`.";
-    each_is_found(&[
+    assert_each_is_found(&[
         (
             "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2",
             "actions/download-artifact@v8",

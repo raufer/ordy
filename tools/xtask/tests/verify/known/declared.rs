@@ -4,8 +4,9 @@
 //! declares in turn, unless a file of the change still declares it.
 
 use super::NONE;
-use super::reader::{base, declared_at, head, machine, read_at, test_at};
+use super::reader::{base, declared_at, head, machine};
 use crate::fake::{Fake, exits, run, tool_lines};
+use crate::syntax::{read_at, test_at};
 
 /// The fake machine in a git repository whose change is `tracked`, whose
 /// base holds `held` of the changed files, where the change holds the files
@@ -64,18 +65,21 @@ pub(super) fn told(file: &str, slot: u32, test: &str, taken: &str) -> String {
 fn a_mod_line_that_the_change_removes_takes_the_tests_of_its_file_with_it() {
     let (lib, tests) = ("tools/xtask/src/lib.rs", "tools/xtask/src/tests.rs");
     let first = [
-        read_at(&head(lib)),
-        read_at(&base(lib)),
+        read_at(&head(lib), "rust"),
+        read_at(&base(lib), "rust"),
         declared_at(&base(lib), "tests"),
     ];
     let deep = "tools/xtask/src/tests/deep.rs";
     let second = [
-        read_at(&base(tests)),
-        test_at(&base(tests), "one", 1),
-        test_at(&base(tests), "two", 2),
+        read_at(&base(tests), "rust"),
+        test_at(&base(tests), "rust-test", "one", 1),
+        test_at(&base(tests), "rust-test", "two", 2),
         declared_at(&base(tests), "deep"),
     ];
-    let third = [read_at(&base(deep)), test_at(&base(deep), "three", 3)];
+    let third = [
+        read_at(&base(deep), "rust"),
+        test_at(&base(deep), "rust-test", "three", 3),
+    ];
     let fake = machine("M\0tools/xtask/src/lib.rs\0", &[lib], &first)
         .answering(
             "-- tools/xtask/src/tests.rs tools/xtask/src/tests/mod.rs",
@@ -121,14 +125,14 @@ fn a_mod_line_that_the_change_removes_takes_the_tests_of_its_file_with_it() {
 fn a_test_removed_from_a_file_that_is_unhooked_too_is_reported_once() {
     let (lib, tests) = ("tools/xtask/src/lib.rs", "tools/xtask/src/tests.rs");
     let scan = [
-        read_at(&head(lib)),
-        read_at(&head(tests)),
-        read_at(&base(lib)),
-        read_at(&base(tests)),
+        read_at(&head(lib), "rust"),
+        read_at(&head(tests), "rust"),
+        read_at(&base(lib), "rust"),
+        read_at(&base(tests), "rust"),
         declared_at(&base(lib), "tests"),
-        test_at(&base(tests), "one", 1),
-        test_at(&base(tests), "two", 2),
-        test_at(&head(tests), "two", 2),
+        test_at(&base(tests), "rust-test", "one", 1),
+        test_at(&base(tests), "rust-test", "two", 2),
+        test_at(&head(tests), "rust-test", "two", 2),
     ];
     let fake = machine(
         "M\0tools/xtask/src/lib.rs\0M\0tools/xtask/src/tests.rs\0",
@@ -167,10 +171,10 @@ pub(super) const LINE: &str = "tools/xtask/src/o/tests/line.rs";
 #[test]
 fn the_mod_lines_of_a_deleted_file_are_followed_as_removed_lines() {
     let scan = [
-        read_at(&base(GONE)),
+        read_at(&base(GONE), "rust"),
         declared_at(&base(GONE), "line"),
-        read_at(&base(LINE)),
-        test_at(&base(LINE), "reads", 1),
+        read_at(&base(LINE), "rust"),
+        test_at(&base(LINE), "rust-test", "reads", 1),
     ];
     let fake = repository(&format!("D\0{GONE}\0"), &[GONE], &[], &[LINE], &scan);
 

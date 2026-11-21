@@ -7,8 +7,9 @@
 use super::NONE;
 use super::copies::{path_at, skip_on};
 use super::declared::{GONE, LINE, repository, told};
-use super::reader::{base, declared_at, head, read_at, test_at};
+use super::reader::{base, declared_at, head};
 use crate::fake::{exits, heads, run, tool_lines};
+use crate::syntax::{read_at, test_at};
 
 /// A file in a deleted file's place keeps what it declares only while the
 /// line of that file stands.
@@ -27,15 +28,15 @@ fn a_file_in_a_deleted_file_s_place_keeps_what_it_declares_while_its_line_stands
     let (parent, added) = ("tools/xtask/src/o/mod.rs", "tools/xtask/src/o/tests.rs");
     let tracked = format!("M\0{parent}\0A\0{added}\0D\0{GONE}\0");
     let rest = [
-        read_at(&head(parent)),
-        read_at(&base(parent)),
+        read_at(&head(parent), "rust"),
+        read_at(&base(parent), "rust"),
         declared_at(&base(parent), "tests"),
-        read_at(&base(GONE)),
+        read_at(&base(GONE), "rust"),
         declared_at(&base(GONE), "line"),
-        read_at(&head(added)),
+        read_at(&head(added), "rust"),
         declared_at(&head(added), "line"),
-        read_at(&base(LINE)),
-        test_at(&base(LINE), "reads", 1),
+        read_at(&base(LINE), "rust"),
+        test_at(&base(LINE), "rust-test", "reads", 1),
     ];
     let mut kept = rest.to_vec();
     kept.push(declared_at(&head(parent), "tests"));
@@ -69,17 +70,17 @@ fn a_file_added_under_a_file_that_stands_keeps_what_it_declares() {
     );
     let t = "tools/xtask/src/a/t.rs";
     let scan = [
-        read_at(&head(lib)),
+        read_at(&head(lib), "rust"),
         declared_at(&head(lib), "b"),
-        read_at(&base(lib)),
+        read_at(&base(lib), "rust"),
         declared_at(&base(lib), "a"),
-        read_at(&base(a)),
+        read_at(&base(a), "rust"),
         declared_at(&base(a), "t"),
-        read_at(&head(b)),
+        read_at(&head(b), "rust"),
         declared_at(&head(b), "t"),
         path_at(&head(b), 0, 8),
-        read_at(&base(t)),
-        test_at(&base(t), "far", 2),
+        read_at(&base(t), "rust"),
+        test_at(&base(t), "rust-test", "far", 2),
     ];
     let fake = repository(
         &format!("D\0{a}\0A\0{b}\0M\0{lib}\0"),
@@ -118,22 +119,22 @@ fn a_root_renamed_out_of_its_place_takes_the_files_it_declares_with_it() {
     );
     let census = format!("{folder}/it/census.rs");
     let out_of_place = [
-        read_at(&base(&main)),
+        read_at(&base(&main), "rust"),
         declared_at(&base(&main), "census"),
-        read_at(&head(&renamed)),
+        read_at(&head(&renamed), "rust"),
         declared_at(&head(&renamed), "census"),
-        read_at(&base(&census)),
-        test_at(&base(&census), "counts", 1),
+        read_at(&base(&census), "rust"),
+        test_at(&base(&census), "rust-test", "counts", 1),
     ];
     let (all, each) = (format!("{folder}/all.rs"), format!("{folder}/each.rs"));
     let shared = format!("{folder}/shared.rs");
     let in_place = [
-        read_at(&base(&all)),
+        read_at(&base(&all), "rust"),
         declared_at(&base(&all), "shared"),
-        read_at(&head(&each)),
+        read_at(&head(&each), "rust"),
         declared_at(&head(&each), "shared"),
-        read_at(&base(&shared)),
-        test_at(&base(&shared), "holds", 1),
+        read_at(&base(&shared), "rust"),
+        test_at(&base(&shared), "rust-test", "holds", 1),
     ];
 
     let first = run(
@@ -187,17 +188,17 @@ fn a_file_left_without_a_line_keeps_nothing_though_the_change_edits_it() {
         "tools/xtask/src/a/t.rs",
     );
     let scan = [
-        read_at(&head(lib)),
-        read_at(&base(lib)),
+        read_at(&head(lib), "rust"),
+        read_at(&base(lib), "rust"),
         declared_at(&base(lib), "a"),
-        read_at(&head(a)),
+        read_at(&head(a), "rust"),
         declared_at(&head(a), "t"),
-        test_at(&head(a), "near", 1),
-        read_at(&base(a)),
+        test_at(&head(a), "rust-test", "near", 1),
+        read_at(&base(a), "rust"),
         declared_at(&base(a), "t"),
-        test_at(&base(a), "near", 1),
-        read_at(&base(t)),
-        test_at(&base(t), "far", 2),
+        test_at(&base(a), "rust-test", "near", 1),
+        read_at(&base(t), "rust"),
+        test_at(&base(t), "rust-test", "far", 2),
     ];
     let fake = repository(
         &format!("M\0{a}\0M\0{lib}\0"),
@@ -235,18 +236,18 @@ fn a_file_declared_from_a_file_that_is_no_root_is_looked_for_in_its_folder_then_
     let (lib, a) = ("tools/xtask/src/lib.rs", "tools/xtask/src/x/a.rs");
     let (old, t) = ("tools/xtask/src/old.rs", "tools/xtask/src/x/t.rs");
     let scan = [
-        read_at(&head(lib)),
-        read_at(&base(lib)),
+        read_at(&head(lib), "rust"),
+        read_at(&base(lib), "rust"),
         declared_at(&base(lib), "old"),
-        read_at(&head(a)),
+        read_at(&head(a), "rust"),
         declared_at(&head(a), "t"),
-        read_at(&base(a)),
+        read_at(&base(a), "rust"),
         declared_at(&base(a), "t"),
-        read_at(&base(old)),
+        read_at(&base(old), "rust"),
         declared_at(&base(old), "t"),
         path_at(&base(old), 0, 6),
-        read_at(&base(t)),
-        test_at(&base(t), "far", 2),
+        read_at(&base(t), "rust"),
+        test_at(&base(t), "rust-test", "far", 2),
     ];
     let fake = repository(
         &format!("M\0{lib}\0M\0{a}\0"),
@@ -282,14 +283,14 @@ fn a_mod_line_moved_to_another_file_of_the_change_keeps_its_file() {
     let (lib, main) = ("tools/xtask/src/lib.rs", "tools/xtask/src/main.rs");
     let tests = "tools/xtask/src/tests.rs";
     let scan = [
-        read_at(&head(lib)),
-        read_at(&base(lib)),
+        read_at(&head(lib), "rust"),
+        read_at(&base(lib), "rust"),
         declared_at(&base(lib), "tests"),
-        read_at(&head(main)),
+        read_at(&head(main), "rust"),
         declared_at(&head(main), "tests"),
-        read_at(&base(main)),
-        read_at(&base(tests)),
-        test_at(&base(tests), "one", 1),
+        read_at(&base(main), "rust"),
+        read_at(&base(tests), "rust"),
+        test_at(&base(tests), "rust-test", "one", 1),
     ];
     let fake = repository(
         &format!("M\0{lib}\0M\0{main}\0"),
@@ -321,14 +322,14 @@ fn a_mod_rs_renamed_to_the_file_of_its_folder_s_name_keeps_what_it_declares() {
     let added = "tools/xtask/src/o/tests.rs";
     let text = "#[cfg(unix)]\nmod line;\n";
     let scan = [
-        read_at(&base(GONE)),
+        read_at(&base(GONE), "rust"),
         declared_at(&base(GONE), "line"),
         skip_on(&base(GONE), 0, 12, (20, 30)),
-        read_at(&head(added)),
+        read_at(&head(added), "rust"),
         declared_at(&head(added), "line"),
         skip_on(&head(added), 0, 12, (20, 30)),
-        read_at(&base(LINE)),
-        test_at(&base(LINE), "reads", 1),
+        read_at(&base(LINE), "rust"),
+        test_at(&base(LINE), "rust-test", "reads", 1),
     ];
     let fake = repository(
         &format!("A\0{added}\0D\0{GONE}\0"),
@@ -358,13 +359,13 @@ fn a_mod_rs_renamed_to_the_file_of_its_folder_s_name_keeps_what_it_declares() {
 fn a_line_that_the_change_puts_under_a_skip_keeps_nothing() {
     let (lib, t) = ("tools/xtask/src/lib.rs", "tools/xtask/src/t.rs");
     let scan = [
-        read_at(&head(lib)),
+        read_at(&head(lib), "rust"),
         declared_at(&head(lib), "t"),
         skip_on(&head(lib), 0, 13, (20, 30)),
-        read_at(&base(lib)),
+        read_at(&base(lib), "rust"),
         declared_at(&base(lib), "t"),
-        read_at(&base(t)),
-        test_at(&base(t), "far", 2),
+        read_at(&base(t), "rust"),
+        test_at(&base(t), "rust-test", "far", 2),
     ];
     let fake = repository(&format!("M\0{lib}\0"), &[lib], &[], &[t], &scan)
         .with_file(&format!("/r/{lib}"), "#[cfg(any())]\nmod t;\n");

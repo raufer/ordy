@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The smoke of the workflows' lint: an action that no commit pins.
+name: planted
+description: The smoke of the workflows' lint.
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false

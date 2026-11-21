@@ -17,23 +17,23 @@ index 0000000..6b63af4
 [
  {
   "RuleID": "github-pat",
-  "StartLine": 7,
-  "EndLine": 7
- },
- {
-  "RuleID": "github-pat",
-  "StartLine": 7,
-  "EndLine": 7
- },
- {
-  "RuleID": "github-pat",
-  "StartLine": 11,
-  "EndLine": 11
+  "StartLine": 13,
+  "EndLine": 13
  },
  {
   "RuleID": "github-pat",
   "StartLine": 13,
   "EndLine": 13
+ },
+ {
+  "RuleID": "github-pat",
+  "StartLine": 21,
+  "EndLine": 21
+ },
+ {
+  "RuleID": "github-pat",
+  "StartLine": 25,
+  "EndLine": 25
  }
 ]
 === end

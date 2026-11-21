@@ -212,17 +212,22 @@ printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > token.txt
 git add key.txt token.txt
 git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message canary
 git log -p --text -m --unified=2147483647 --end-of-options HEAD~1..HEAD > "$RUNNER_TEMP/scan/canary.stream"
+LC_ALL=C sed G "$RUNNER_TEMP/scan/canary.stream" > "$RUNNER_TEMP/scan/canary.handed"
+size=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.handed") ))
+if [ "$size" != "$(( $(wc -c < "$RUNNER_TEMP/scan/canary.stream") + $(wc -l < "$RUNNER_TEMP/scan/canary.stream") ))" ]; then
+  echo "::error title=scan::the canary's stream was not handed whole: with an empty line after each of its lines it does not hold $size bytes"
+  exit 1
+fi
 cd "$RUNNER_TEMP/scan/none"
 ended=0
 "$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
   --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
   --no-banner --no-color --redact --exit-code 7 \
   --report-format json --report-path "$RUNNER_TEMP/scan/canary.json" \
-  < "$RUNNER_TEMP/scan/canary.stream" 2> "$RUNNER_TEMP/scan/canary.said" || ended=$?
+  < "$RUNNER_TEMP/scan/canary.handed" 2> "$RUNNER_TEMP/scan/canary.said" || ended=$?
 cat "$RUNNER_TEMP/scan/canary.said"
-size=$(wc -c < "$RUNNER_TEMP/scan/canary.stream")
-if ! grep -q "scanned ~$((size)) bytes " "$RUNNER_TEMP/scan/canary.said"; then
-  echo "::error title=scan::the scanner did not say that it read the $((size)) bytes of the canary's stream: a stream that is cut short is not scanned"
+if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/canary.said"; then
+  echo "::error title=scan::the scanner did not say that it read the $size bytes that it was handed of the canary's stream: a stream that is cut short is not scanned"
   exit 1
 fi
 rules=$(jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/canary.json" || true)
@@ -240,17 +245,22 @@ if [ "$(git rev-list --count --end-of-options "$from..$CHANGE")" = 0 ]; then
   exit 1
 fi
 git log -p --text -m --unified=2147483647 --end-of-options "$from..$CHANGE" > "$RUNNER_TEMP/scan/stream"
+LC_ALL=C sed G "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.handed"
+size=$(( $(wc -c < "$RUNNER_TEMP/scan/stream.handed") ))
+if [ "$size" != "$(( $(wc -c < "$RUNNER_TEMP/scan/stream") + $(wc -l < "$RUNNER_TEMP/scan/stream") ))" ]; then
+  echo "::error title=scan::the stream was not handed whole: with an empty line after each of its lines it does not hold $size bytes"
+  exit 1
+fi
 cd "$RUNNER_TEMP/scan/none"
 ended=0
 "$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
   --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
   --no-banner --no-color --redact --exit-code 7 \
   --report-format json --report-path "$RUNNER_TEMP/scan/found.json" \
-  < "$RUNNER_TEMP/scan/stream" 2> "$RUNNER_TEMP/scan/said" || ended=$?
+  < "$RUNNER_TEMP/scan/stream.handed" 2> "$RUNNER_TEMP/scan/said" || ended=$?
 cat "$RUNNER_TEMP/scan/said"
-size=$(wc -c < "$RUNNER_TEMP/scan/stream")
-if ! grep -q "scanned ~$((size)) bytes " "$RUNNER_TEMP/scan/said"; then
-  echo "::error title=scan::the scanner did not say that it read the $((size)) bytes of the stream: a stream that is cut short is not scanned"
+if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/said"; then
+  echo "::error title=scan::the scanner did not say that it read the $size bytes that it was handed of the stream: a stream that is cut short is not scanned"
   exit 1
 fi
 if [ "$ended" = 7 ]; then
@@ -310,11 +320,11 @@ ended=0
   --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
   --no-banner --no-color --redact --exit-code 7 \
   --report-format json --report-path "$RUNNER_TEMP/scan/brought/canary.json" \
-  < "$RUNNER_TEMP/scan/canary.stream" 2> "$RUNNER_TEMP/scan/brought/canary.said" || ended=$?
+  < "$RUNNER_TEMP/scan/canary.handed" 2> "$RUNNER_TEMP/scan/brought/canary.said" || ended=$?
 cat "$RUNNER_TEMP/scan/brought/canary.said"
-size=$(wc -c < "$RUNNER_TEMP/scan/canary.stream")
-if ! grep -q "scanned ~$((size)) bytes " "$RUNNER_TEMP/scan/brought/canary.said"; then
-  echo "::error title=scan::the scanner that the change brings did not say that it read the $((size)) bytes of the canary's stream: on main, every run would be red at its canary"
+size=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.handed") ))
+if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/brought/canary.said"; then
+  echo "::error title=scan::the scanner that the change brings did not say that it read the $size bytes that it was handed of the canary's stream: on main, every run would be red at its canary"
   exit 1
 fi
 rules=$(jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/brought/canary.json" || true)

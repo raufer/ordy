@@ -186,6 +186,20 @@ index cc3a941..66614e8 100644
 === report
 [
  {
+  "RuleID": "private-key",
+  "StartLine": 271,
+  "EndLine": 285
+ },
+ {
+  "RuleID": "private-key-opening-line",
+  "StartLine": 271,
+  "EndLine": 271
+ }
+]
+=== end
+=== the report of the stream handed plain
+[
+ {
   "RuleID": "private-key-opening-line",
   "StartLine": 136,
   "EndLine": 136

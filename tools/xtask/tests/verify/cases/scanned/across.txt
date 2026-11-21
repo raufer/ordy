@@ -83,8 +83,8 @@ index 0000000..b8f99f5
 [
  {
   "RuleID": "github-pat",
-  "StartLine": 50,
-  "EndLine": 50
+  "StartLine": 99,
+  "EndLine": 99
  }
 ]
 === end

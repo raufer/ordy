@@ -119,18 +119,18 @@ index 0000000..b8f99f5
 [
  {
   "RuleID": "github-pat",
-  "StartLine": 21,
-  "EndLine": 21
+  "StartLine": 41,
+  "EndLine": 41
  },
  {
   "RuleID": "github-pat",
-  "StartLine": 58,
-  "EndLine": 58
+  "StartLine": 115,
+  "EndLine": 115
  },
  {
   "RuleID": "github-pat",
-  "StartLine": 101,
-  "EndLine": 101
+  "StartLine": 201,
+  "EndLine": 201
  }
 ]
 === end

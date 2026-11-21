@@ -24,13 +24,13 @@ index 0223422..76324f4 100644
 [
  {
   "RuleID": "github-pat",
-  "StartLine": 13,
-  "EndLine": 13
+  "StartLine": 25,
+  "EndLine": 25
  },
  {
   "RuleID": "github-pat",
-  "StartLine": 19,
-  "EndLine": 19
+  "StartLine": 37,
+  "EndLine": 37
  }
 ]
 === end

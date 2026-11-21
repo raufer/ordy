@@ -23,14 +23,14 @@ index 0000000..6d16d1f
 === report
 [
  {
-  "RuleID": "private-key",
-  "StartLine": 13,
-  "EndLine": 20
+  "RuleID": "private-key-opening-line",
+  "StartLine": 25,
+  "EndLine": 25
  },
  {
-  "RuleID": "private-key-opening-line",
-  "StartLine": 13,
-  "EndLine": 13
+  "RuleID": "private-key",
+  "StartLine": 25,
+  "EndLine": 39
  }
 ]
 === end

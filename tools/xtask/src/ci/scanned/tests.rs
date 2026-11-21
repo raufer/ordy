@@ -1,24 +1,26 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-use super::{Found, found};
+use super::{Found, found, of_stream};
 
 /// The scanner's report is read as each match with its rule and its span,
-/// once, in the stream's order.
+/// once, in the stream's order, by the stream's lines.
 ///
 /// Scenario: a report of four entries, two of them the same rule at the
 /// same line, one of them a match of nine lines, with the fields that the
-/// scanner writes beside them and the matched text blacked out.
+/// scanner writes beside them and the matched text blacked out. Its lines
+/// are those of the stream as the scanner is handed it, with an empty line
+/// after each line: 7, 23 to 39, and 41.
 ///
 /// Expected behavior:
-/// - three matches are read, by their first line: the rule
+/// - three matches are read, by their first line of the stream: the rule
 ///   `generic-api-key` at line 4, `private-key` from line 12 to line 20,
 ///   then `github-pat` at line 21, once.
 #[test]
 fn the_report_is_read_as_each_rule_with_its_span_once() {
     let report = r#"[
-        {"RuleID": "github-pat", "StartLine": 21, "EndLine": 21, "Match": "REDACTED", "Secret": "REDACTED", "File": ""},
-        {"RuleID": "private-key", "StartLine": 12, "EndLine": 20, "Secret": "REDACTED"},
-        {"RuleID": "generic-api-key", "StartLine": 4, "EndLine": 4, "Secret": "REDACTED"},
-        {"RuleID": "github-pat", "StartLine": 21, "EndLine": 21, "Secret": "REDACTED"}
+        {"RuleID": "github-pat", "StartLine": 41, "EndLine": 41, "Match": "REDACTED", "Secret": "REDACTED", "File": ""},
+        {"RuleID": "private-key", "StartLine": 23, "EndLine": 39, "Secret": "REDACTED"},
+        {"RuleID": "generic-api-key", "StartLine": 7, "EndLine": 7, "Secret": "REDACTED"},
+        {"RuleID": "github-pat", "StartLine": 41, "EndLine": 41, "Secret": "REDACTED"}
     ]"#;
     let spans = |start, end, rule: &str| Found {
         start,
@@ -32,6 +34,48 @@ fn the_report_is_read_as_each_rule_with_its_span_once() {
             spans(4, 4, "generic-api-key"),
             spans(12, 20, "private-key"),
             spans(21, 21, "github-pat"),
+        ])
+    );
+}
+
+/// A line that the scanner reports is the stream's line by halving, and
+/// the empty line after a line is that line.
+///
+/// Scenario: the scanner is handed the stream with an empty line after each
+/// of its lines, so the stream's line `n` is its line `2n - 1`, and the
+/// empty line after it is `2n`. The lines 1 to 6 are mapped; then three
+/// matches are read: one that begins and ends on the empty line after the
+/// stream's line 2, one that begins on a line and ends on the empty line
+/// after the next, and one of several lines that begins on an empty line.
+///
+/// Expected behavior:
+/// - the lines 1 and 2 are the stream's line 1, 3 and 4 its line 2, 5 and 6
+///   its line 3;
+/// - the match on the empty line alone is at the stream's line 2;
+/// - the match from line 5 to the empty line 8 spans the stream's lines 3
+///   to 4;
+/// - the match from the empty line 10 to line 21 spans the stream's lines 5
+///   to 11.
+#[test]
+fn a_line_that_the_scanner_reports_is_the_stream_s_line_by_halving() {
+    let report = r#"[
+        {"RuleID": "on-an-empty-line", "StartLine": 4, "EndLine": 4},
+        {"RuleID": "ends-on-an-empty-line", "StartLine": 5, "EndLine": 8},
+        {"RuleID": "begins-on-an-empty-line", "StartLine": 10, "EndLine": 21}
+    ]"#;
+    let spans = |start, end, rule: &str| Found {
+        start,
+        end,
+        rule: rule.to_owned(),
+    };
+
+    assert_eq!([1, 2, 3, 4, 5, 6].map(of_stream), [1, 1, 2, 2, 3, 3]);
+    assert_eq!(
+        found(report),
+        Ok(vec![
+            spans(2, 2, "on-an-empty-line"),
+            spans(3, 4, "ends-on-an-empty-line"),
+            spans(5, 11, "begins-on-an-empty-line"),
         ])
     );
 }

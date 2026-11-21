@@ -2,8 +2,10 @@
 //! `cargo xtask scanned` on recorded runs, through the fake machine. A case
 //! under `cases/scanned/` holds the job's copy of what git printed of a
 //! range of a scratch repository, asked as the job `scan` asks it, and what
-//! the pinned scanner reported of that stream on its standard input, from
-//! an empty folder: for each match, its rule and the lines that it spans.
+//! the pinned scanner reported of that stream, handed as the job hands it,
+//! with an empty line after each of its lines, as a file on its standard
+//! input, from an empty folder: for each match, its rule and the lines that
+//! it spans, which are the stream's by halving.
 //! The made-up token and the made-up key that the repositories held were
 //! put together from pieces when the cases were recorded, and their text
 //! was taken out of each recorded stream after the scan, so that no file of
@@ -282,7 +284,8 @@ fn a_line_that_the_change_removes_or_leaves_is_a_note_that_is_seen_and_no_findin
 /// report of no match; a match that ends before it opens; a match at line
 /// 400 of a stream of 46; a match whose span runs past the stream's end; a
 /// match on a line that stands before any commit; and no stream at the path
-/// given.
+/// given. Each report names its lines as the scanner does, by what it was
+/// handed: the stream's line `n` is its line `2n - 1`.
 ///
 /// Expected behavior:
 /// - each exits as a failed tool of `xtask`, with nothing on standard
@@ -292,7 +295,9 @@ fn a_report_or_a_stream_that_cannot_be_judged_is_a_failed_tool() {
     let (stream, _) = case(include_str!("../../cases/scanned/added.txt"));
     let spans = |start: u32, end: u32| {
         Some(format!(
-            r#"[{{"RuleID": "github-pat", "StartLine": {start}, "EndLine": {end}}}]"#
+            r#"[{{"RuleID": "github-pat", "StartLine": {}, "EndLine": {}}}]"#,
+            2 * start - 1,
+            2 * end - 1
         ))
     };
     for (report, stream, opens) in [

@@ -50,23 +50,23 @@ index 0000000..461e328
 [
  {
   "RuleID": "github-pat",
-  "StartLine": 21,
-  "EndLine": 21
+  "StartLine": 41,
+  "EndLine": 41
  },
  {
   "RuleID": "github-pat",
-  "StartLine": 30,
-  "EndLine": 30
+  "StartLine": 59,
+  "EndLine": 59
  },
  {
   "RuleID": "github-pat",
-  "StartLine": 37,
-  "EndLine": 37
+  "StartLine": 73,
+  "EndLine": 73
  },
  {
   "RuleID": "github-pat",
-  "StartLine": 45,
-  "EndLine": 45
+  "StartLine": 89,
+  "EndLine": 89
  }
 ]
 === end

@@ -24,13 +24,13 @@ index f33f4b8..6d16d1f 100644
 [
  {
   "RuleID": "private-key-opening-line",
-  "StartLine": 12,
-  "EndLine": 12
+  "StartLine": 23,
+  "EndLine": 23
  },
  {
   "RuleID": "private-key",
-  "StartLine": 12,
-  "EndLine": 20
+  "StartLine": 23,
+  "EndLine": 39
  }
 ]
 === end

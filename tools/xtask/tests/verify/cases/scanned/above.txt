@@ -22,8 +22,8 @@ index 0dee492..fefab1e 100644
 [
  {
   "RuleID": "github-pat",
-  "StartLine": 11,
-  "EndLine": 11
+  "StartLine": 21,
+  "EndLine": 21
  }
 ]
 === end

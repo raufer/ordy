@@ -45,11 +45,11 @@ ended=0
   --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
   --no-banner --no-color --redact --exit-code 7 \
   --report-format json --report-path "$RUNNER_TEMP/scan/brought/canary.json" \
-  < "$RUNNER_TEMP/scan/canary.stream" 2> "$RUNNER_TEMP/scan/brought/canary.said" || ended=$?
+  < "$RUNNER_TEMP/scan/canary.handed" 2> "$RUNNER_TEMP/scan/brought/canary.said" || ended=$?
 cat "$RUNNER_TEMP/scan/brought/canary.said"
-size=$(wc -c < "$RUNNER_TEMP/scan/canary.stream")
-if ! grep -q "scanned ~$((size)) bytes " "$RUNNER_TEMP/scan/brought/canary.said"; then
-  echo "::error title=scan::the scanner that the change brings did not say that it read the $((size)) bytes of the canary's stream: on main, every run would be red at its canary"
+size=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.handed") ))
+if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/brought/canary.said"; then
+  echo "::error title=scan::the scanner that the change brings did not say that it read the $size bytes that it was handed of the canary's stream: on main, every run would be red at its canary"
   exit 1
 fi
 rules=$(jq -r '[.[].RuleID] | unique | join(" ")' "$RUNNER_TEMP/scan/brought/canary.json" || true)
@@ -74,13 +74,14 @@ fi
 ///   change with no row is red; where the row is the one that the first
 ///   step took, it ends there, green; otherwise it installs that row's
 ///   archive, held to the row's SHA-256, to a folder of its own, and holds
-///   the program to the canary's stream: red unless the program says that
-///   it read every byte, ends 7 and reports the three rules;
+///   the program to the canary's stream as the canary's step handed it:
+///   red unless the program says that it read every byte that it was
+///   handed, ends 7 and reports the three rules;
 /// - the function that reads a row is the first step's, line for line;
 /// - the command that starts the scanner that the change brings is the
 ///   canary's, word for word, but for the program's folder and the names of
 ///   its report and of what it says: the same configuration, the same
-///   stream, the same empty folder;
+///   file on its standard input, the same empty folder;
 /// - the script adds no folder to the path, and starts the program by its
 ///   whole path alone.
 #[test]

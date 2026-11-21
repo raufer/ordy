@@ -20,4 +20,5 @@ mod scan;
 mod scan_brought;
 mod scanned;
 mod scanned_edges;
+mod scanned_handed;
 mod zizmor;

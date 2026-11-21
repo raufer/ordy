@@ -263,11 +263,11 @@ fn the_scanner_s_configuration_is_its_own_rules_and_the_rule_of_a_key_s_opening_
 }
 
 /// The canary and the change reach the scanner in one form, with each
-/// changed file whole.
+/// changed file whole and an empty line after each line.
 ///
-/// Scenario: in the canary's script and in the scan's, the line that writes
-/// git's stream to a file, and the lines from the move to the empty folder
-/// to the end of the scanner's command and of the check that follows it.
+/// Scenario: in the canary's script and in the scan's, the lines from the
+/// one that writes git's stream to a file to the end of the scanner's
+/// command, and the check that follows it.
 ///
 /// Expected behavior:
 /// - each stream is `git log` with exactly the words of the tool's own
@@ -277,21 +277,41 @@ fn the_scanner_s_configuration_is_its_own_rules_and_the_rule_of_a_key_s_opening_
 /// - both lines carry the same context, 2147483647 lines, once each, and it
 ///   is a word of the tool's list too: with it git prints each file that a
 ///   commit changes whole;
-/// - each script then moves to the empty folder outside the checkout, and
-///   starts the scanner there by its whole path, with that file on its
-///   standard input and what it says kept in a file;
+/// - each script then writes what the scanner is handed, the stream with
+///   an empty line after each of its lines (`sed G`, byte by byte), and is
+///   red unless that file holds the stream's bytes and one more for each of
+///   its lines;
+/// - each then moves to the empty folder outside the checkout, and starts
+///   the scanner there by its whole path, with that file on its standard
+///   input and what it says kept in a file;
 /// - the scanner's command is the same in both, word for word, but for the
-///   names of its report, of the stream and of what it says: the
+///   names of its report, of what it is handed and of what it says: the
 ///   configuration by its path, the empty folder as where a list of
 ///   findings to pass over would be, no comment honoured, nothing printed
 ///   of what is found, and 7 as the end that finding gives;
 /// - after it, each script prints what the scanner said, and is red unless
-///   the scanner said that it read as many bytes as the stream holds.
+///   the scanner said that it read as many bytes as it was handed.
 #[test]
 fn the_canary_and_the_change_reach_the_scanner_in_one_form_with_each_file_whole() {
     let asked = STREAM.join(" ");
     let (canary, scan) = (script(CANARY), script(SCAN));
-    let command = |report: &str, stream: &str, said: &str| {
+    let handed = |stream: &str, handed: &str, whose: &str| {
+        vec![
+            format!(
+                r#"LC_ALL=C sed G "$RUNNER_TEMP/scan/{stream}" > "$RUNNER_TEMP/scan/{handed}""#
+            ),
+            format!(r#"size=$(( $(wc -c < "$RUNNER_TEMP/scan/{handed}") ))"#),
+            format!(
+                r#"if [ "$size" != "$(( $(wc -c < "$RUNNER_TEMP/scan/{stream}") + $(wc -l < "$RUNNER_TEMP/scan/{stream}") ))" ]; then"#
+            ),
+            format!(
+                r#"echo "::error title=scan::{whose} was not handed whole: with an empty line after each of its lines it does not hold $size bytes""#
+            ),
+            "exit 1".to_owned(),
+            "fi".to_owned(),
+        ]
+    };
+    let command = |report: &str, handed: &str, said: &str| {
         vec![
             r#"cd "$RUNNER_TEMP/scan/none""#.to_owned(),
             "ended=0".to_owned(),
@@ -299,12 +319,12 @@ fn the_canary_and_the_change_reach_the_scanner_in_one_form_with_each_file_whole(
             r#"--gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow"#.to_owned(),
             "--no-banner --no-color --redact --exit-code 7".to_owned(),
             format!(r#"--report-format json --report-path "$RUNNER_TEMP/scan/{report}""#),
-            format!(r#"< "$RUNNER_TEMP/scan/{stream}" 2> "$RUNNER_TEMP/scan/{said}" || ended=$?"#),
+            format!(r#"< "$RUNNER_TEMP/scan/{handed}" 2> "$RUNNER_TEMP/scan/{said}" || ended=$?"#),
         ]
     };
-    let read = |stream: &str, said: &str| {
+    let read = |said: &str| {
         format!(
-            "cat \"$RUNNER_TEMP/scan/{said}\"\nsize=$(wc -c < \"$RUNNER_TEMP/scan/{stream}\")\nif ! grep -q \"scanned ~$((size)) bytes \" \"$RUNNER_TEMP/scan/{said}\"; then\n"
+            "cat \"$RUNNER_TEMP/scan/{said}\"\nif ! grep -q \"scanned ~$size bytes \" \"$RUNNER_TEMP/scan/{said}\"; then\n"
         )
     };
 
@@ -313,24 +333,26 @@ fn the_canary_and_the_change_reach_the_scanner_in_one_form_with_each_file_whole(
         assert_eq!(script.matches("git log ").count(), 1);
         assert_eq!(script.matches("--unified").count(), 1);
         assert_eq!(script.matches(WHOLE).count(), 1);
+        assert_eq!(script.matches("sed ").count(), 1);
     }
     let mut expected = vec![format!(
         r#"git {asked} HEAD~1..HEAD > "$RUNNER_TEMP/scan/canary.stream""#
     )];
-    expected.extend(command("canary.json", "canary.stream", "canary.said"));
+    expected.extend(handed(
+        "canary.stream",
+        "canary.handed",
+        "the canary's stream",
+    ));
+    expected.extend(command("canary.json", "canary.handed", "canary.said"));
     assert_eq!(lines(canary, "git log "), expected);
     let mut expected = vec![format!(
         r#"git {asked} "$from..$CHANGE" > "$RUNNER_TEMP/scan/stream""#
     )];
-    expected.extend(command("found.json", "stream", "said"));
+    expected.extend(handed("stream", "stream.handed", "the stream"));
+    expected.extend(command("found.json", "stream.handed", "said"));
     assert_eq!(lines(scan, "git log "), expected);
-    assert_eq!(
-        canary
-            .matches(&read("canary.stream", "canary.said"))
-            .count(),
-        1
-    );
-    assert_eq!(scan.matches(&read("stream", "said")).count(), 1);
+    assert_eq!(canary.matches(&read("canary.said")).count(), 1);
+    assert_eq!(scan.matches(&read("said")).count(), 1);
 }
 
 /// The canary is a token in a file that git calls binary, and a key whose
@@ -397,8 +419,8 @@ fi
 /// a match is no finding.
 ///
 /// Scenario: the lines of the scan's script after the check that the
-/// scanner read the stream whole: what the step does with the scanner's
-/// end.
+/// scanner read every byte that it was handed: what the step does with the
+/// scanner's end.
 ///
 /// Expected behavior:
 /// - they are exactly the lines below. Where the scanner found a match, the

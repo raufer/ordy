@@ -2,15 +2,15 @@
 //! The edges of the rule that a match is a note when the commit adds no
 //! line of it, on the recorded runs of `scanned.rs`: a match of several
 //! lines, with the line that opens a key matched by a rule of its own, a
-//! key across the end of one of the scanner's pieces, a match that opens
-//! far above what the commit adds, a commit with more
-//! than one parent, a line that the commit leaves far from its change, the
-//! line that git prints above a change, a note beside a finding, and a line
-//! that cannot be read.
+//! match that opens far above what the commit adds, a commit with more than
+//! one parent, a line that the commit leaves far from its change, the line
+//! that git prints above a change, a note beside a finding, and a line that
+//! cannot be read. What lies across the end of one of the scanner's pieces
+//! is in `scanned_handed.rs`.
 
 use xtask::finding::Exit;
 
-use super::scanned::{ASKED, BASE, FIX, PARENT, added, assert_noted, assert_placed, case};
+use super::scanned::{ASKED, BASE, FIX, PARENT, added, assert_noted, assert_placed};
 use crate::ci::ask;
 use crate::fake::Fake;
 
@@ -95,61 +95,6 @@ fn a_match_of_several_lines_is_a_finding_when_the_commit_adds_any_line_of_it() {
         if let Some(note) = noted {
             assert_eq!(summary.matches(&note).count(), 1, "{place}");
         }
-    }
-}
-
-/// A key that lies across the end of one of the scanner's pieces is found
-/// by the rule of its opening line.
-///
-/// Scenario: two recorded runs. The base holds a long file with no blank
-/// line in it, and the change puts a whole key of eight lines near its end,
-/// so that the key's opening line stands at byte 124,800 of what git prints
-/// of the commit, and at byte 124,950. Given the stream as a file on its
-/// standard input, as the job gives it, the scanner reads 100 kB and runs
-/// on to byte 125,000, inside the key. Its own rule for a key, which needs
-/// the opening line, the body and the closing line, reports nothing of
-/// either: under its own rules alone both runs were clean.
-///
-/// Expected behavior:
-/// - in each recorded stream the key's opening line stands at that byte;
-/// - each report holds one match, by the rule of the opening line, and none
-///   by the scanner's own rule for a key;
-/// - each exits with one finding, exactly the line beside it: the opening
-///   line, at line 125 of the file, which the commit adds.
-#[test]
-fn a_key_across_the_end_of_a_piece_is_found_by_the_rule_of_its_opening_line() {
-    for (text, at, commit) in [
-        (
-            include_str!("../../cases/scanned/piece-124800.txt"),
-            124_800,
-            "99e3e3f8fef2",
-        ),
-        (
-            include_str!("../../cases/scanned/piece-124950.txt"),
-            124_950,
-            "ca6a68c6defa",
-        ),
-    ] {
-        let (stream, report) = case(text);
-        let (run, _) = assert_placed(text);
-
-        assert_eq!(stream.find("+-----BEGIN <made-up> KEY-----"), Some(at));
-        assert_eq!(report.matches("\"RuleID\"").count(), 1);
-        assert_eq!(
-            report
-                .matches("\"RuleID\": \"private-key-opening-line\"")
-                .count(),
-            1
-        );
-        assert_eq!(run.exit, Exit::Findings, "{at}");
-        assert_eq!(
-            run.out,
-            [added(
-                "private-key-opening-line",
-                "notes/long.txt:125",
-                commit
-            )]
-        );
     }
 }
 
@@ -371,7 +316,8 @@ fn a_note_beside_a_finding_leaves_the_run_red() {
 /// that states three lines, of which the first is left as it was, the
 /// second opens with a letter and carries no mark, and the third is marked
 /// as left. The report names, in turn, the unmarked line alone; and the
-/// three lines as one match.
+/// three lines as one match, each by the lines of what the scanner is
+/// handed.
 ///
 /// Expected behavior:
 /// - each exits with one finding, placed at the commit by the line of what
@@ -380,7 +326,7 @@ fn a_note_beside_a_finding_leaves_the_run_red() {
 #[test]
 fn a_line_inside_a_change_that_carries_no_mark_is_a_finding() {
     let stream = "commit 5555555555555555555555555555555555555555\n\n    a change\n\ndiff --git a/f.txt b/f.txt\n+++ b/f.txt\n@@ -1,3 +1,3 @@\n left as it was\nno mark\n left as it was\n";
-    for (start, end) in [(9, 9), (8, 10)] {
+    for (start, end) in [(17, 17), (15, 19)] {
         let fake = Fake::clean().with_file("stream.txt", stream).with_file(
             "found.json",
             &format!(r#"[{{"RuleID": "github-pat", "StartLine": {start}, "EndLine": {end}}}]"#),

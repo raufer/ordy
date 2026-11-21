@@ -12,27 +12,35 @@
 //! match. The scanner is started in an empty folder, with the one
 //! configuration that the job writes, so nothing of the tree is its
 //! configuration: it knows no path to pass over, and reads no list of
-//! findings to pass over. What it reports is a rule and the lines of that
-//! stream that it matched, and nothing a person can look up.
+//! findings to pass over. What it reports is a rule and the lines that it
+//! matched, and nothing a person can look up.
 //!
-//! The configuration is the scanner's own rules and one rule more,
+//! The scanner at its pin judges what it reads in pieces: it reads 100,000
+//! bytes and runs on, for at most 25,000 more, to the next run of white
+//! space that holds two line ends. What git prints of an added file holds
+//! no such run, so a piece ended inside a line, and a match of one line
+//! that lay across that end was not found. So the job hands the scanner
+//! the stream with an empty line after each of its lines, as a file: a
+//! piece then ends at the end of the line that it stopped in, and inside no
+//! line of 25,000 bytes or fewer. A line `k` of the scanner's report is
+//! therefore the stream's line `(k + 1) / 2` ([`of_stream`]). The
+//! configuration is the scanner's own rules and one rule more,
 //! `private-key-opening-line`: the line that opens a private key in the PEM
-//! form is a match by itself. The scanner at its pin judges what it reads
-//! in pieces of about a hundred thousand bytes (100 kB, run on to a blank
-//! line where one stands within 25 kB more, as measured on made streams),
-//! and its own rule for a key needs the opening line, the body and the
-//! closing line in one piece. A match of one line was found wherever a
-//! piece ended, so a key whose opening line a change adds is found whatever
-//! the stream's size. What stays a limit: a match of several lines under
-//! another of the scanner's rules that lies across the end of one of its
-//! pieces, and a key's body added far below an opening line that the base
-//! already holds when the two fall in different pieces, are not found.
+//! form is a match by itself, since the scanner's own rule for a key needs
+//! the opening line, the body and the closing line in one piece.
+//!
+//! What stays a limit, each by the scanner's pieces. A match of one line
+//! inside a line longer than 25,000 bytes that lies across the end of a
+//! piece is not found. A match of several lines, under a rule other than
+//! the opening line's, that lies across the end of a piece is not found. A
+//! key's body added below an opening line that the base already holds,
+//! where the two fall in different pieces, is not found.
 //!
 //! `cargo xtask scanned --stream FILE --report FILE [--summary FILE]` reads
 //! the job's copy of the stream, in which every byte that is no printable
 //! ASCII, tab or line break is a `?`, so that its lines are the stream's;
-//! and it places each match by every line of its span, `StartLine` to
-//! `EndLine` ([`stream`]):
+//! and it places each match by every line of its span, from the stream's
+//! line of its `StartLine` to that of its `EndLine` ([`stream`]):
 //!
 //! | A line of the span | Does the commit add it? |
 //! |---|---|
@@ -123,8 +131,18 @@ pub struct Found {
     pub rule: String,
 }
 
+/// The stream's line of a line that the scanner reports. The scanner is
+/// handed the stream with an empty line after each of its lines, so the
+/// stream's line `n` is the scanner's line `2n - 1` and the empty line
+/// after it is `2n`: both are the stream's line `n`.
+#[must_use]
+pub fn of_stream(reported: usize) -> usize {
+    reported.div_ceil(2)
+}
+
 /// Reads the scanner's report: a list, each entry with its rule and the
-/// lines of the stream that it matched, first and last.
+/// lines that it matched, first and last, each given as the stream's line
+/// ([`of_stream`]).
 ///
 /// # Errors
 ///
@@ -153,8 +171,8 @@ pub fn found(report: &str) -> Result<Vec<Found>, String> {
             .filter(|end| *end >= start)
             .ok_or("A match states no `EndLine` at or after its `StartLine`.")?;
         found.push(Found {
-            start,
-            end,
+            start: of_stream(start),
+            end: of_stream(end),
             rule: rule.to_owned(),
         });
     }

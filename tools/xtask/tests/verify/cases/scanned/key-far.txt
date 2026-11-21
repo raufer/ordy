@@ -29,14 +29,14 @@ index 7396cee..c0c4d15 100644
 === report
 [
  {
-  "RuleID": "private-key",
-  "StartLine": 12,
-  "EndLine": 26
+  "RuleID": "private-key-opening-line",
+  "StartLine": 23,
+  "EndLine": 23
  },
  {
-  "RuleID": "private-key-opening-line",
-  "StartLine": 12,
-  "EndLine": 12
+  "RuleID": "private-key",
+  "StartLine": 23,
+  "EndLine": 51
  }
 ]
 === end

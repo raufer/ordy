@@ -23,7 +23,7 @@ This is the root hub. Read it first; the hub nearest the file you change adds to
 
 <!-- begin generated map -->
 - [`crates/`](crates/AGENTS.md): the Rust workspace: every crate of the product, in the folder of its row.
-- [`docs/`](docs/AGENTS.md): the one copy of the public prose: the specification.
+- [`docs/`](docs/AGENTS.md): the one copy of the public prose: the specification and the project's policies.
 - [`python/`](python/AGENTS.md): the Python member: the typed package `importa`, a project of its own.
 - [`tools/`](tools/AGENTS.md): the repository's own tool: `xtask` judges a change, writes the generated files and checks the pinned tools.
 - [`upstream/`](upstream/AGENTS.md): the published tests of grimp and import-linter, each at a pinned commit, and the ledger that accounts for every one of their test functions.

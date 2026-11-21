@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== case filtered-named: `cargo xtask listed --base a2dcc923c1484302a00c1fa0abea2d486d445535 --base-tree /b --before /lists/before.json --after /lists/after.json` exited 0
+
+=== verify
+
+=== $ cargo metadata --format-version 1 --no-deps
+exit 0
+{"packages":[{"manifest_path":"/r/crates/hosts/importa/Cargo.toml","name":"importa"},{"manifest_path":"/r/crates/faces/cli/Cargo.toml","name":"importa-cli"},{"manifest_path":"/r/crates/formats/Cargo.toml","name":"importa-formats"},{"manifest_path":"/r/tools/xtask/Cargo.toml","metadata":{"pins":{"ast-grep":"0.51.3","cargo-deny":"0.21.0","cargo-nextest":"0.9.152","reuse":"6.3.0","uv":"0.13.6"}},"name":"xtask"}],"target_directory":"/r/target","version":1,"workspace_root":"/r"}
+
+=== $ git rev-parse --show-toplevel
+exit 0
+/r
+
+=== $ git rev-parse --verify --quiet a2dcc923c1484302a00c1fa0abea2d486d445535^{commit}
+exit 0
+a2dcc923c1484302a00c1fa0abea2d486d445535
+
+=== $ git merge-base a2dcc923c1484302a00c1fa0abea2d486d445535 HEAD
+exit 0
+a2dcc923c1484302a00c1fa0abea2d486d445535
+
+=== $ git diff --name-status -z --no-renames --relative a2dcc923c1484302a00c1fa0abea2d486d445535
+exit 0
+M\0tools/xtask/nextest.toml\0
+=== $ git ls-files -z --others --exclude-standard
+exit 0
+
+=== $ git log --format=%(trailers:key=Known-Finding,key=Test-Change,unfold) a2dcc923c148..HEAD
+exit 0
+Test-Change: crates/formats/src/output/tests/line.rs::a_refusal_s_line_holds_error_and_fix_and_no_result the case keeps it out of the run by a filter
+
+
+=== $ git ls-tree -z a2dcc923c148 -- crates/formats/src/output/tests/line.rs
+exit 0
+100644 blob 57054ade84b8415d96e808352a44517ebe645c10	crates/formats/src/output/tests/line.rs\0
+=== /lists/before.json
+{"rust-suites":{
+"importa-formats":{"cwd":"/b/crates/formats","testcases":{
+"output::tests::line::a_line_escapes_every_character_that_the_page_names_and_no_character_beside_them":{"filter-match":{"status":"matches"}},
+"output::tests::line::a_line_holds_no_control_character_raw_nor_a_quotation_mark_unescaped":{"filter-match":{"status":"matches"}},
+"output::tests::line::a_refusal_made_before_a_leaf_read_its_words_carries_no_args":{"filter-match":{"status":"matches"}},
+"output::tests::line::a_refusal_s_line_holds_error_and_fix_and_no_result":{"filter-match":{"status":"matches"}},
+"output::tests::line::a_result_exits_with_success_and_a_refusal_with_the_class_of_its_code":{"filter-match":{"status":"matches"}},
+"output::tests::line::a_result_s_line_holds_the_fields_of_the_page_in_order":{"filter-match":{"status":"matches"}},
+"output::tests::line::every_line_meets_the_committed_schema_which_admits_an_added_field":{"filter-match":{"status":"matches"}},
+"output::tests::line::no_object_of_a_line_is_closed_in_the_schema":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_brace_or_a_bracket_inside_a_text_is_not_a_level":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_compares_the_version_as_a_number_however_the_line_writes_it":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_ignores_a_field_that_it_does_not_know":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_keeps_a_reason_that_it_does_not_know_and_still_has_the_code":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_reads_a_line_that_nests_64_levels_and_refuses_one_that_nests_65":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_reads_each_field_by_its_name_whatever_the_order":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_refuses_a_format_version_that_it_does_not_know":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_refuses_a_line_that_is_not_an_output_and_names_the_field":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_text_with_an_escape_does_not_hide_the_levels_after_it":{"filter-match":{"status":"matches"}},
+"output::tests::registry::each_constructor_gives_its_reason_s_code_texts_and_declared_keys":{"filter-match":{"status":"matches"}},
+"output::tests::registry::every_text_of_the_registry_is_a_full_sentence_and_no_fix_repeats_its_message":{"filter-match":{"status":"matches"}},
+"output::tests::registry::the_four_reasons_have_the_page_s_codes_and_declared_keys":{"filter-match":{"status":"matches"}},
+"output::tests::registry::the_seven_exit_classes_have_the_page_s_numbers_names_and_meanings":{"filter-match":{"status":"matches"}},
+"output::tests::registry::the_six_codes_are_spelt_as_the_page_spells_them_and_each_sets_its_own_exit_class":{"filter-match":{"status":"matches"}},
+"output::tests::schema::a_leaf_is_described_under_leaf_with_the_fields_of_the_page":{"filter-match":{"status":"matches"}},
+"output::tests::schema::each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_name":{"filter-match":{"status":"matches"}},
+"output::tests::schema::each_committed_schema_is_a_json_schema_that_a_validator_takes":{"filter-match":{"status":"matches"}},
+"output::tests::schema::no_object_of_a_description_is_closed_in_the_schema":{"filter-match":{"status":"matches"}},
+"output::tests::schema::the_three_effects_are_spelt_read_write_and_destructive":{"filter-match":{"status":"matches"}},
+"output::tests::schema::the_tree_is_described_under_tree_with_its_leaves_and_options":{"filter-match":{"status":"matches"}}
+}}
+}}
+
+=== /lists/after.json
+{"rust-suites":{
+"importa-formats":{"cwd":"/r/crates/formats","testcases":{
+"output::tests::line::a_line_escapes_every_character_that_the_page_names_and_no_character_beside_them":{"filter-match":{"status":"matches"}},
+"output::tests::line::a_line_holds_no_control_character_raw_nor_a_quotation_mark_unescaped":{"filter-match":{"status":"matches"}},
+"output::tests::line::a_refusal_made_before_a_leaf_read_its_words_carries_no_args":{"filter-match":{"status":"matches"}},
+"output::tests::line::a_refusal_s_line_holds_error_and_fix_and_no_result":{"filter-match":{"reason":"default-filter","status":"mismatch"}},
+"output::tests::line::a_result_exits_with_success_and_a_refusal_with_the_class_of_its_code":{"filter-match":{"status":"matches"}},
+"output::tests::line::a_result_s_line_holds_the_fields_of_the_page_in_order":{"filter-match":{"status":"matches"}},
+"output::tests::line::every_line_meets_the_committed_schema_which_admits_an_added_field":{"filter-match":{"status":"matches"}},
+"output::tests::line::no_object_of_a_line_is_closed_in_the_schema":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_brace_or_a_bracket_inside_a_text_is_not_a_level":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_compares_the_version_as_a_number_however_the_line_writes_it":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_ignores_a_field_that_it_does_not_know":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_keeps_a_reason_that_it_does_not_know_and_still_has_the_code":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_reads_a_line_that_nests_64_levels_and_refuses_one_that_nests_65":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_reads_each_field_by_its_name_whatever_the_order":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_refuses_a_format_version_that_it_does_not_know":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_reader_refuses_a_line_that_is_not_an_output_and_names_the_field":{"filter-match":{"status":"matches"}},
+"output::tests::read::a_text_with_an_escape_does_not_hide_the_levels_after_it":{"filter-match":{"status":"matches"}},
+"output::tests::registry::each_constructor_gives_its_reason_s_code_texts_and_declared_keys":{"filter-match":{"status":"matches"}},
+"output::tests::registry::every_text_of_the_registry_is_a_full_sentence_and_no_fix_repeats_its_message":{"filter-match":{"status":"matches"}},
+"output::tests::registry::the_four_reasons_have_the_page_s_codes_and_declared_keys":{"filter-match":{"status":"matches"}},
+"output::tests::registry::the_seven_exit_classes_have_the_page_s_numbers_names_and_meanings":{"filter-match":{"status":"matches"}},
+"output::tests::registry::the_six_codes_are_spelt_as_the_page_spells_them_and_each_sets_its_own_exit_class":{"filter-match":{"status":"matches"}},
+"output::tests::schema::a_leaf_is_described_under_leaf_with_the_fields_of_the_page":{"filter-match":{"status":"matches"}},
+"output::tests::schema::each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_name":{"filter-match":{"status":"matches"}},
+"output::tests::schema::each_committed_schema_is_a_json_schema_that_a_validator_takes":{"filter-match":{"status":"matches"}},
+"output::tests::schema::no_object_of_a_description_is_closed_in_the_schema":{"filter-match":{"status":"matches"}},
+"output::tests::schema::the_three_effects_are_spelt_read_write_and_destructive":{"filter-match":{"status":"matches"}},
+"output::tests::schema::the_tree_is_described_under_tree_with_its_leaves_and_options":{"filter-match":{"status":"matches"}}
+}}
+}}
+
+=== end
+

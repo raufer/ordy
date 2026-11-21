@@ -4,8 +4,9 @@
 
 use super::shape::each_is_found;
 
-/// The line of the judging step's environment that each plant follows.
-const AGAINST: &str = "          AGAINST: ${{ needs.plan.outputs.against }}\n";
+/// The lines of the judging step, to its environment's one line, that each
+/// plant follows: two other steps state that line too.
+const AGAINST: &str = "      - name: Judge every stage, a change against its base\n        env:\n          AGAINST: ${{ needs.plan.outputs.against }}\n";
 
 /// The finding of an expression at `place` that reads `github` whole.
 fn whole(place: &str) -> String {

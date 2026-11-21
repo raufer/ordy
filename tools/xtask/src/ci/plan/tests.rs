@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-use super::{Due, JOBS, Job, MERGED, On, against, answer, due, union};
+use super::{BUILT, Due, JOBS, Job, MERGED, On, against, answer, answered, due, unasked, union};
+use crate::affected::WORKSPACE_FILES;
 use crate::changed::{Base, Change, Changed};
+
+/// The root manifest, as committed, which names the workspace's members.
+const ROOT_MANIFEST: &str = include_str!("../../../../../Cargo.toml");
 
 /// A stand-in table: the job that plans; one that a pull request is due
 /// only when the change holds a path under `crates/` or the root manifest;
@@ -43,21 +47,105 @@ fn change(paths: &[&str]) -> Change {
     }
 }
 
-/// The repository's own plan is every job, on a pull request and on
-/// `main`, whatever changed.
+/// The repository's own table owes `plan` and `verify` on every run, and
+/// `listed` on no run that changes a document alone.
 ///
 /// Scenario: the committed table is asked about a change to a document,
 /// on a pull request and on `main`.
 ///
 /// Expected behavior:
-/// - each is due `plan` and `verify`, in that order.
+/// - each is due `plan` and `verify`, in that order, and no other job.
 #[test]
-fn the_repository_s_plan_is_every_job_whatever_changed() {
+fn the_repository_s_table_owes_plan_and_verify_on_every_run() {
     for on in [On::PullRequest, On::Main] {
         assert_eq!(
             due(on, &change(&["README.md"]), &JOBS),
             ["plan", "verify"],
             "{on:?}"
+        );
+    }
+}
+
+/// The repository's own table owes `listed` on a pull request whose change
+/// holds a path that a test is built from, and never on `main`.
+///
+/// Scenario: the committed table is asked about a change that holds a
+/// document and one more path, in turn: a file of a crate, a file of the
+/// tool, and each of the eleven files outside them that every crate's
+/// build or tests read, by the names written below; then a document whose
+/// path holds `crates/` inside it.
+///
+/// Expected behavior:
+/// - on a pull request each of the thirteen is due `plan`, `verify` and
+///   `listed`, in that order;
+/// - on `main` each is due `plan` and `verify` alone;
+/// - the document that only holds a watched path inside its own is due
+///   `plan` and `verify` alone on a pull request.
+#[test]
+fn the_repository_s_table_owes_listed_on_a_pull_request_that_holds_what_a_test_is_built_from() {
+    for path in [
+        "crates/formats/src/lib.rs",
+        "tools/xtask/tests/verify/main.rs",
+        "Cargo.toml",
+        "Cargo.lock",
+        ".cargo/config.toml",
+        ".cargo/config",
+        "rust-toolchain.toml",
+        "rust-toolchain",
+        "clippy.toml",
+        ".clippy.toml",
+        "rustfmt.toml",
+        ".rustfmt.toml",
+        ".config/nextest.toml",
+    ] {
+        let changed = change(&["README.md", path]);
+
+        assert_eq!(
+            due(On::PullRequest, &changed, &JOBS),
+            ["plan", "verify", "listed"],
+            "{path}"
+        );
+        assert_eq!(due(On::Main, &changed, &JOBS), ["plan", "verify"], "{path}");
+    }
+    assert_eq!(
+        due(On::PullRequest, &change(&["docs/crates/x.md"]), &JOBS),
+        ["plan", "verify"]
+    );
+}
+
+/// Every member of the workspace, and every file that every crate's build
+/// or tests read, lies under a path that `listed` watches.
+///
+/// Scenario: the members are those that the committed root manifest names
+/// under `members`, read from the file itself, and the entries of
+/// `WORKSPACE_FILES`, the tool's list of the files outside every crate that
+/// every crate's build or tests read; each is looked up among the paths
+/// that make `listed` due.
+///
+/// Expected behavior:
+/// - the root manifest names the tool, `tools/xtask`, among its members;
+/// - a file in each member's folder opens with a watched path;
+/// - each entry of `WORKSPACE_FILES` opens with a watched path.
+#[test]
+fn every_member_and_every_file_that_every_build_reads_is_under_a_path_that_listed_watches() {
+    let (_, after) = ROOT_MANIFEST
+        .split_once("members = [")
+        .expect("the root manifest names its members");
+    let (list, _) = after.split_once(']').expect("the list of members ends");
+    let members: Vec<&str> = list.split('"').skip(1).step_by(2).collect();
+    assert!(members.contains(&"tools/xtask"), "{members:?}");
+
+    for member in members {
+        let file = format!("{member}/Cargo.toml");
+        assert!(
+            BUILT.iter().any(|watched| file.starts_with(watched)),
+            "{member}"
+        );
+    }
+    for file in WORKSPACE_FILES {
+        assert!(
+            BUILT.iter().any(|watched| file.starts_with(watched)),
+            "{file}"
         );
     }
 }
@@ -218,7 +306,9 @@ fn a_planner_of_the_base_that_did_not_answer_owes_every_job_the_table_names() {
 ///   and neither is the answer given;
 /// - a pull request alone is due what this planner names, with no note;
 /// - the same answer adds nothing, and no note;
-/// - no answer owes every job that the table names, and says so;
+/// - no answer owes every job that the table names, and the note says that
+///   the base could not be asked, what the run owes for it, and that the
+///   base said nothing;
 /// - a wider answer adds its jobs, and the note names them.
 #[test]
 fn the_plan_of_a_run_says_what_the_planner_of_the_base_did_to_it() {
@@ -245,7 +335,7 @@ fn the_plan_of_a_run_says_what_the_planner_of_the_base_did_to_it() {
                 "wheels".to_owned(),
                 "smoke".to_owned()
             ],
-            vec!["the planner of the base did not answer, so the plan is every job that the plan's table names.".to_owned()]
+            vec!["the planner of the base could not be asked, so this run owes every job that the plan's table names, whatever the change holds. The base said nothing in place of a plan.".to_owned()]
         )
     );
     assert_eq!(
@@ -304,4 +394,75 @@ fn stage_names_a_pull_request_or_main_and_nothing_else() {
     for word in ["queue", "PR", ""] {
         assert_eq!(On::named(word), None, "{word:?}");
     }
+}
+
+/// An answer of the base is a line that opens with `due=`, and no other.
+///
+/// Scenario: what was kept of the base's answer is, in turn: a plan on its
+/// own line; the same plan after a space, and after a tab; the same plan
+/// after other words on its line; and a plan under a line that the base
+/// printed first.
+///
+/// Expected behavior:
+/// - the plan on its own line names its two jobs;
+/// - an indented line names none, and neither does a plan that other words
+///   stand before: the base gave no plan;
+/// - a plan on a later line of its own is read.
+#[test]
+fn an_answer_of_the_base_is_a_line_that_opens_with_due_and_no_other() {
+    assert_eq!(answered("due=plan verify\n"), ["plan", "verify"]);
+    for indented in [
+        " due=plan verify\n",
+        "\tdue=plan verify\n",
+        "the plan: due=plan verify\n",
+    ] {
+        assert_eq!(answered(indented), Vec::<&str>::new(), "{indented:?}");
+    }
+    assert_eq!(
+        answered("warning: unused\ndue=plan verify\n"),
+        ["plan", "verify"]
+    );
+}
+
+/// A base that gave no plan is said so, with the first line that it said in
+/// its place, and a base that gave one is not.
+///
+/// Scenario: what was kept of the base's answer is, in turn: nothing; lines
+/// of spaces alone; a refusal of two lines under a blank line; one line of
+/// 300 letters; and a plan under a warning.
+///
+/// Expected behavior:
+/// - nothing, and spaces alone, are the sentence below that ends "The base
+///   said nothing in place of a plan.";
+/// - the refusal is the same sentence with its first line that holds words,
+///   and not its second;
+/// - the long line is cut to its first 200 characters;
+/// - the plan is no such sentence at all.
+#[test]
+fn a_base_that_gave_no_plan_is_said_so_with_the_first_line_that_it_said() {
+    let opening = "the planner of the base could not be asked, so this run owes every job that the plan's table names, whatever the change holds.";
+
+    for nothing in ["", "  \n\t\n"] {
+        assert_eq!(
+            unasked(nothing),
+            Some(format!(
+                "{opening} The base said nothing in place of a plan."
+            )),
+            "{nothing:?}"
+        );
+    }
+    assert_eq!(
+        unasked("\n  tool `xtask` failed: `plan` takes no argument `--head`.  \nsecond line\n"),
+        Some(format!(
+            "{opening} In place of a plan the base said: tool `xtask` failed: `plan` takes no argument `--head`."
+        ))
+    );
+    assert_eq!(
+        unasked(&"x".repeat(300)),
+        Some(format!(
+            "{opening} In place of a plan the base said: {}",
+            "x".repeat(200)
+        ))
+    );
+    assert_eq!(unasked("warning: unused\ndue=plan verify\n"), None);
 }

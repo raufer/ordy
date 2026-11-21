@@ -48,6 +48,7 @@ fn forced(word: &str) -> Refusal {
 fn refused() -> Vec<&'static str> {
     let mut lines = cargo::WHOLE_VERIFY.to_vec();
     lines.extend(cargo::WHOLE_TESTS);
+    lines.extend(cargo::WRAPPED_TESTS.iter().map(|(line, _)| *line));
     lines.extend(git::SKIPPED.iter().map(|(line, _)| *line));
     lines.extend(git::MOVED);
     lines.extend(git::ALIASED.iter().map(|(line, _)| *line));

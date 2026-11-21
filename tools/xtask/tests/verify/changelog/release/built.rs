@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What no recorded run reaches, on machines built by hand: where the
 //! program's version is raised, a release that gathers no file, what the
-//! command refuses before it writes, a file that cannot be written, and
-//! `CHANGE-003` in the stage.
+//! command refuses before it writes, a file that cannot be written,
+//! `CHANGE-003` in the stage, and a waiting file removed beside an entry
+//! that the change does not bring.
 
 use xtask::finding::Exit;
 
@@ -286,4 +287,45 @@ fn the_stage_finds_a_page_with_no_entry_and_an_entry_that_does_not_read() {
     assert_eq!(found(&misnamed), ["[CHANGE-003] releases/0.1.0.toml:1"]);
     assert_eq!(found(&folder), ["[CHANGE-003] releases/old:1"]);
     assert_eq!(found(&control), Vec::<String>::new());
+}
+
+/// The removal of a waiting file is a release's only when the change brings the entry that gathers it.
+///
+/// Scenario: in git, the tree holds the entry of `0.1.0`, which gathered the file `a-fix` as it was said, and the page that the entry gives; the change against `main` removes `changes/a-fix.toml`, which the base held with those same words. First the change does not touch the entry; then the entry and the page are files of the change.
+///
+/// Expected behavior:
+/// - where the change does not touch the entry: one `CHANGE-002` finding, at the file removed;
+/// - where the entry is the change's: the run prints nothing.
+#[test]
+fn the_removal_of_a_waiting_file_is_a_release_s_only_with_the_entry_that_gathers_it() {
+    let table = "[[surface]]\nname = \"output.v1\"\ntier = \"stable\"\nfiles = [\"a/*.json\"]\n";
+    let entry = format!(
+        "{LICENCE}version = \"0.1.0\"\nday = \"2026-11-21\"\n\n[[change]]\nname = \"a-fix\"\nkind = \"fixed\"\nbreaks = false\nsurfaces = [\"output.v1\"]\ntext = \"A refusal names its option.\"\n"
+    );
+    let page = "# Changelog\n\nEach release of importa and what it changed on a surface, newest first. `cargo xtask release` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n\n## 0.1.0 - 2026-11-21\n\n### Fixed\n\n- A refusal names its option. [`output.v1`]\n";
+    let machine = |untracked: &str| {
+        Fake::clean()
+            .in_git("D\0changes/a-fix.toml\0", untracked)
+            .with_file("/r/tools/xtask/surfaces.toml", table)
+            .with_file("/r/a/one.json", "{}\n")
+            .with_file("/r/releases/0.1.0.toml", &entry)
+            .with_file("/r/CHANGELOG.md", page)
+            .answering(
+                "git ls-tree -r -z --name-only",
+                exits(0, "changes/a-fix.toml\0"),
+            )
+            .answering(
+                "git show 0123456789ab:./changes/a-fix.toml",
+                exits(0, &waiting("output.v1")),
+            )
+    };
+
+    let beside = run("verify --fast", &machine(""));
+    let brought = run(
+        "verify --fast",
+        &machine("releases/0.1.0.toml\0CHANGELOG.md\0"),
+    );
+
+    assert_eq!(heads(&beside.out), ["[CHANGE-002] changes/a-fix.toml:1"]);
+    assert_eq!(brought.out, Vec::<String>::new());
 }

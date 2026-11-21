@@ -29,6 +29,7 @@ mod builds;
 mod called;
 mod guards;
 mod locks;
+mod logs;
 mod missing;
 mod passes;
 mod stops;

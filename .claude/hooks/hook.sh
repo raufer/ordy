@@ -565,6 +565,21 @@ quoted "$lock"
 held="under the lock \`$lock\`"
 remove="\`rm -r $quoted\` removes the lock of a build that no longer runs"
 
+# Returns 0 where the log can be written: it is opened for appending, by a
+# command whose failed redirection does not end the shell, and nothing is
+# written to it. Where it cannot, returns 1, and says in `$state` that the
+# build could not be started, with the log's path as one word of a shell
+# and why, and in `$brief` the same without the path.
+writes() {
+  { true; } 2>/dev/null >>"$log" && return 0
+  unwritable="cannot be written"
+  [ -d "$log" ] && unwritable="is a folder"
+  quoted "$log"
+  brief="Its build could not be started: its log $unwritable."
+  state="Its build could not be started: its log, \`$quoted\`, $unwritable."
+  return 1
+}
+
 # Says in `$state` what became of the program's build, and in `$brief` the
 # same without a path or a line of the log; starts the build behind the shim
 # when nothing stands in its way, with its output in a file so that the
@@ -592,7 +607,7 @@ behind() {
     if [ "$took" = yes ]; then
       brief="Its build was started behind this call."
       state="Its build was started behind this call,$place and writes to \`$log\`; $mend."
-    else
+    elif writes; then
       brief="Its build is running."
       state="Its build is running $held, and writes to \`$log\`; $mend, and $remove."
     fi
@@ -601,13 +616,14 @@ behind() {
 
 # The build that a call started behind itself. It takes the lock by its own
 # number, and never by a number read from the lock. Where another build has
-# left the program by the time it has the lock, it lets go and builds
-# nothing. It says in one word that it builds, and then takes every stream
-# for its own: one that it shared with the hook would keep the harness
-# waiting on the hook's answer until the build ends.
+# left the program by the time it has the lock, or its log cannot be
+# written, it lets go and builds nothing. It says in one word that it
+# builds, and then takes every stream for its own: one that it shared with
+# the hook would keep the harness waiting on the hook's answer until the
+# build ends.
 if [ "$event" = behind ]; then
   locked "$$" || exit 0
-  if [ -x "$program" ]; then
+  if [ -x "$program" ] || ! writes; then
     unlock "$$"
     exit 0
   fi
@@ -622,8 +638,9 @@ fi
 # one build of these sources runs at a time: it waits for a build that is
 # running, and builds only what that one did not leave. It says that the
 # program was built only when its own cargo ended well and the program
-# stands in place, and exits 1 otherwise. Its output goes to the log, which a
-# call that finds the lock held names, and is shown from there.
+# stands in place, and exits 1 otherwise, as it does, with what a call says,
+# where the log cannot be written. Its output goes to the log, which a call
+# that finds the lock held names, and is shown from there.
 if [ "$event" = build ]; then
   [ -x "$program" ] && echo "The program is built: $program" && exit 0
   [ -n "$why" ] && echo "hook.sh: $why, so the program is built under the checkout's own build folder."
@@ -642,6 +659,11 @@ if [ "$event" = build ]; then
     unlock "$$"
     echo "The program is built: $program"
     exit 0
+  fi
+  if ! writes; then
+    unlock "$$"
+    echo "$state" >&2
+    exit 1
   fi
   build "$$" >"$log" 2>&1
   built=$?

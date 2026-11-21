@@ -12,6 +12,9 @@ use crate::semantic::far::{RULE, Unit, notes, ran, report};
 const MEND: &str =
     "— fix: Correct the case's `rule` or its `target`, so that the rule reads the target.";
 
+/// What says that no folder above the sample holds a rule's document.
+const NEAREST: &str = "no folder above `crates/a/src/lib.rs`, a tracked file that the rule covers, holds one: the rule is not put to it. — fix: Set the rule's `context` to a path from the root that is a file of the tree, add a file of that name above each such file, or spare them with the rule's `except`.";
+
 /// The first stand-in case, with `from` in it made `to`.
 fn case(from: &str, to: &str) -> String {
     let first = TWO.split("\n\n").next().unwrap_or_default();
@@ -103,9 +106,12 @@ fn a_case_whose_target_does_not_fit_its_rule_is_a_finding() {
 /// stand-in rule, and its test answers as its case expects.
 ///
 /// Expected behavior:
-/// - one finding of `semantic` is printed, at the line of the case of
+/// - a finding of `semantic` is printed at the line of the case of
 ///   `DOC-RULE`, line 7: the rule has no document for the file, so the case
 ///   cannot be asked;
+/// - a second is printed at the line of that rule's `context`, line 11 of
+///   the rule file: no folder above the file, which the rule covers, holds
+///   a `NOTES.md`;
 /// - the exit is 1: the case is not dropped in silence.
 #[test]
 fn a_case_of_a_rule_that_cannot_be_put_to_its_target_is_a_finding() {
@@ -124,9 +130,14 @@ fn a_case_of_a_rule_that_cannot_be_put_to_its_target_is_a_finding() {
 
     assert_eq!(
         run.out,
-        [format!(
-            "[semantic] .perch/rules/cases.toml:7: The rule `DOC-RULE` has no document for `crates/a/src/lib.rs`, so the case cannot be asked. {MEND}"
-        )]
+        [
+            format!(
+                "[semantic] .perch/rules/cases.toml:7: The rule `DOC-RULE` has no document for `crates/a/src/lib.rs`, so the case cannot be asked. {MEND}"
+            ),
+            format!(
+                "[semantic] .perch/rules/tests.yaml:11: The rule `DOC-RULE` sends the nearest `NOTES.md` with each unit, and {NEAREST}"
+            ),
+        ]
     );
     assert_eq!(run.exit, Exit::Findings);
 }
@@ -271,8 +282,10 @@ fn a_planted_text_whose_path_leaves_the_tree_is_a_finding_and_is_written_nowhere
 /// above the file of its one case holds a file of that name.
 ///
 /// Expected behavior:
-/// - one finding of `semantic` is printed at the case's line, that the
-///   rule has no document for the file, so the case cannot be asked;
+/// - a finding of `semantic` is printed at the case's line, that the rule
+///   has no document for the file, so the case cannot be asked;
+/// - a second is printed at the line of the rule's `context`, line 4 of
+///   the rule file, that no folder above the file holds a `NOTES.md`;
 /// - no scan is started, and the exit is 1.
 #[test]
 fn a_case_whose_rule_has_no_document_for_its_file_is_a_finding() {
@@ -283,9 +296,14 @@ fn a_case_whose_rule_has_no_document_for_its_file_is_a_finding() {
 
     assert_eq!(
         run.out,
-        [format!(
-            "[semantic] .perch/rules/cases.toml:1: The rule `TEST-005.outcomes` has no document for `crates/a/src/lib.rs`, so the case cannot be asked. {MEND}"
-        )]
+        [
+            format!(
+                "[semantic] .perch/rules/cases.toml:1: The rule `TEST-005.outcomes` has no document for `crates/a/src/lib.rs`, so the case cannot be asked. {MEND}"
+            ),
+            format!(
+                "[semantic] .perch/rules/tests.yaml:4: The rule `TEST-005.outcomes` sends the nearest `NOTES.md` with each unit, and {NEAREST}"
+            ),
+        ]
     );
     assert_eq!(far.scans(), 0);
     assert_eq!(run.exit, Exit::Findings);

@@ -5,7 +5,7 @@
 
 use xtask::finding::Exit;
 
-use crate::fake::Fake;
+use crate::fake::{Fake, exits};
 use crate::semantic::far::{ENDPOINT, Far, PATH, RULE, RULES, ran};
 
 /// A rule of whole files over the Rust files of `crates/`, with the id of a
@@ -248,5 +248,67 @@ fn a_rule_that_nothing_measures_is_a_finding_in_a_change_s_run() {
         );
         assert_eq!(run.exit, Exit::Findings, "{mode}");
         assert_eq!(far.scans(), 0, "{mode}");
+    }
+}
+
+/// A document named by a file's name is there for every tracked file that
+/// the rule covers.
+///
+/// Scenario: the stand-in rule sends the nearest `NOTES.md`, stated on
+/// line 4 of the rule file; the change edits a page that no rule covers.
+/// The members are four trees. In three, git tracks two Rust files of
+/// `crates/`, in `a` and in `b`: with no `NOTES.md` anywhere; with one at
+/// `crates/a/` alone; and with one at `crates/`, above both. In the fourth,
+/// git tracks the file of `a` alone, and no `NOTES.md` is anywhere.
+///
+/// Expected behavior:
+/// - the first prints one finding of `semantic` at line 4, which names the
+///   file of `a`, the first, and 1 other tracked file;
+/// - the second prints one at line 4, which names the file of `b` alone;
+/// - the third prints nothing, and exits 0;
+/// - the fourth prints one at line 4, which names its one file alone;
+/// - each of those three exits 1, and no member starts a scan.
+#[test]
+fn a_document_named_by_a_file_s_name_is_there_for_every_file_that_the_rule_covers() {
+    let rules = RULE.replace("  each: test\n", "  each: test\n  context: NOTES.md\n");
+    let (a, b) = ("crates/a/src/lib.rs", "crates/b/src/lib.rs");
+    let found = |said: &str| {
+        vec![format!(
+            "[semantic] .perch/rules/tests.yaml:4: The rule `TEST-005.outcomes` sends the nearest `NOTES.md` with each unit, and no folder above {said} — fix: Set the rule's `context` to a path from the root that is a file of the tree, add a file of that name above each such file, or spare them with the rule's `except`."
+        )]
+    };
+    let several = found(
+        "`crates/a/src/lib.rs`, or above 1 other tracked file(s) that the rule covers, holds one: the rule is put to none of them.",
+    );
+    let alone = |path: &str| {
+        found(&format!(
+            "`{path}`, a tracked file that the rule covers, holds one: the rule is not put to it."
+        ))
+    };
+    let both = format!("{a}\0{b}\0docs/page.md\0");
+    let one = format!("{a}\0docs/page.md\0");
+    let members = [
+        (both.as_str(), None, several),
+        (both.as_str(), Some("crates/a/NOTES.md"), alone(b)),
+        (both.as_str(), Some("crates/NOTES.md"), Vec::new()),
+        (one.as_str(), None, alone(a)),
+    ];
+    for (tracked, notes, printed) in members {
+        let held: Vec<(&str, &str)> = (notes.iter().map(|path| (*path, "Notes.\n")))
+            .chain([(b, "// Another file.\n")])
+            .collect();
+        let far = aside(&rules, &held)
+            .later(|fake| fake.answering("git ls-files -z --cached", exits(0, tracked)));
+
+        let run = ran("semantic", &far);
+
+        let exit = if printed.is_empty() {
+            Exit::Clean
+        } else {
+            Exit::Findings
+        };
+        assert_eq!(run.out, printed, "{notes:?}");
+        assert_eq!(run.exit, exit, "{notes:?}");
+        assert_eq!(far.scans(), 0, "{notes:?}");
     }
 }

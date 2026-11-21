@@ -266,7 +266,8 @@ fn a_covered_file_that_is_not_text_is_a_finding_at_the_file() {
 /// Scenario: the members are two rules of whole files over every path,
 /// each with the one file that a change edits: one sends `docs/guide.md`,
 /// a path from the root, and the change edits that file; the other sends
-/// the nearest `NOTES.md`, and the change edits `crates/NOTES.md`.
+/// the nearest `NOTES.md`, and the change edits the one at the root, which
+/// stands above every file of the tree.
 ///
 /// Expected behavior:
 /// - each exits 0, and prints nothing on standard output;
@@ -274,10 +275,7 @@ fn a_covered_file_that_is_not_text_is_a_finding_at_the_file() {
 ///   that rule.
 #[test]
 fn a_rule_is_not_put_to_its_own_document() {
-    let members = [
-        ("docs/guide.md", "docs/guide.md"),
-        ("NOTES.md", "crates/NOTES.md"),
-    ];
+    let members = [("docs/guide.md", "docs/guide.md"), ("NOTES.md", "NOTES.md")];
     for (context, path) in members {
         let rule = WHOLE.replace(
             "  each: file\n",

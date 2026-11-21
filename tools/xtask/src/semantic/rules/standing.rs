@@ -6,6 +6,11 @@
 //!
 //! - a rule whose `context` names a path from the root where no file is, or
 //!   where a link is: at the line of its `context`;
+//! - a rule whose `context` is a file's name, the nearest of that name
+//!   above each file, and that covers a tracked file above which no folder
+//!   holds one, or the nearest is a link: at the line of its `context`,
+//!   with the first such file and how many there are. A rule is put to no
+//!   file that it has no document for, so it would judge none of them;
 //! - a rule over a part's language, one whose id opens with [`LANGUAGE`],
 //!   that states no document, or one of whose documents holds no
 //!   `## Language` section, as the parser of the hubs reads its headings:
@@ -80,16 +85,68 @@ pub fn faults(
                 "Correct the rule's `where` and its `except`, so that it covers the files that it is to judge; no rule is put to a file under `.perch/` or `upstream/`.",
             ));
         }
-        let named = rule.context.as_deref();
-        if let Some(Err(lacking @ (Lacking::Named(_) | Lacking::Link(_)))) = (named)
-            .filter(|named| named.contains('/'))
-            .map(|_| document(system, root, rule, ""))
-        {
-            faults.push(undocumented(rule, &lacking));
+        match rule.context.as_deref() {
+            Some(named) if named.contains('/') => {
+                if let Err(lacking @ (Lacking::Named(_) | Lacking::Link(_))) =
+                    document(system, root, rule, "")
+                {
+                    faults.push(undocumented(rule, &lacking));
+                }
+            }
+            Some(named) => faults.extend(nearest(system, root, rule, named, &covered)),
+            None => {}
         }
         if rule.id.starts_with(LANGUAGE) {
             faults.extend(unspoken(system, root, rule, &covered));
         }
+    }
+    faults
+}
+
+/// The findings of `rule`, which sends the nearest file `named` above each
+/// unit, for the files it `covered` that have none to be sent with: one
+/// for each such document that is a link, and one for the files above which
+/// no folder holds a file of that name.
+fn nearest(
+    system: &dyn System,
+    root: &Path,
+    rule: &Rule,
+    named: &str,
+    covered: &[&str],
+) -> Vec<Finding> {
+    let mut linked = BTreeSet::new();
+    let mut without = Vec::new();
+    for path in covered {
+        match document(system, root, rule, path) {
+            Err(Lacking::Nearest) => without.push(*path),
+            Err(Lacking::Link(at)) => drop(linked.insert(at)),
+            Ok(_) | Err(Lacking::Named(_) | Lacking::Itself) => {}
+        }
+    }
+    let mut faults: Vec<Finding> = (linked.into_iter())
+        .map(|at| undocumented(rule, &Lacking::Link(at)))
+        .collect();
+    if let Some((first, rest)) = without.split_first() {
+        let said = if rest.is_empty() {
+            format!(
+                "`{first}`, a tracked file that the rule covers, holds one: the rule is not put to it."
+            )
+        } else {
+            format!(
+                "`{first}`, or above {} other tracked file(s) that the rule covers, holds one: the rule is put to none of them.",
+                rest.len()
+            )
+        };
+        faults.push(Finding::new(
+            LINT,
+            &rule.file,
+            rule.context_line,
+            &format!(
+                "The rule `{}` sends the nearest `{named}` with each unit, and no folder above {said}",
+                rule.id
+            ),
+            "Set the rule's `context` to a path from the root that is a file of the tree, add a file of that name above each such file, or spare them with the rule's `except`.",
+        ));
     }
     faults
 }

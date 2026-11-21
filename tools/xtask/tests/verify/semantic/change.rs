@@ -364,8 +364,8 @@ fn a_rule_stated_in_two_files_is_a_finding() {
     assert_eq!(far.fake.lines(" scan crates/a/src/lib.rs ").len(), 2);
 }
 
-/// A rule's document that is named by its path and is not there is a
-/// finding, and a rule whose nearest document is nowhere is not asked.
+/// A rule's document that is not there is a finding, named by its path or
+/// by a file's name.
 ///
 /// Scenario: the members are two rules over a change's one file: one
 /// sends `docs/guide.md`, a path from the root where no file is; the other
@@ -375,7 +375,9 @@ fn a_rule_stated_in_two_files_is_a_finding() {
 /// Expected behavior:
 /// - the first prints one finding of `semantic` at the line of the rule's
 ///   `context`, line 4, which names the document, and exits 1;
-/// - the second prints nothing, and exits 0;
+/// - the second prints one at the same line, that no folder above the
+///   change's file, a tracked file that the rule covers, holds a
+///   `NOTES.md`, and exits 1;
 /// - neither starts a scan.
 #[test]
 fn a_named_document_that_is_not_there_is_a_finding() {
@@ -387,7 +389,11 @@ fn a_named_document_that_is_not_there_is_a_finding() {
             vec!["[semantic] .perch/rules/tests.yaml:4: The rule `TEST-005.outcomes` sends the document `docs/guide.md` with each unit, and no such file is in the tree. — fix: Set the rule's `context` to a path from the root that is a file of the tree, or to a file's name.".to_owned()],
             Exit::Findings,
         ),
-        (nearest, Vec::new(), Exit::Clean),
+        (
+            nearest,
+            vec!["[semantic] .perch/rules/tests.yaml:4: The rule `TEST-005.outcomes` sends the nearest `NOTES.md` with each unit, and no folder above `crates/a/src/lib.rs`, a tracked file that the rule covers, holds one: the rule is not put to it. — fix: Set the rule's `context` to a path from the root that is a file of the tree, add a file of that name above each such file, or spare them with the rule's `except`.".to_owned()],
+            Exit::Findings,
+        ),
     ];
     for (rules, printed, exit) in members {
         let far = enforcing(&rules, HEAD).scanning("The head.", planted(0.86));

@@ -327,12 +327,12 @@ mod tests {
     }
     /// A text is shown as it was written where it holds nothing of Markdown's, and with each opening character escaped where it does.
     ///
-    /// Scenario: nine texts are given as Markdown: a plain sentence with spaces at its ends; one with a code span; one with every opening character; one with an unclosed backtick; one with a code span of two backticks that holds one; one that opens with `-`; one that opens with `+`; one that opens with `12.`; one that opens with `3)`.
+    /// Scenario: ten texts are given as Markdown: a plain sentence with spaces at its ends; one with a code span; one with every opening character; one with a code span that holds four opening characters; one with an unclosed backtick; one with a code span of two backticks that holds one; one that opens with `-`; one that opens with `+`; one that opens with `12.`; one that opens with `3)`.
     ///
     /// Expected behavior:
     /// - the plain sentence is itself, without the spaces at its ends, and the one with a code span is itself;
     /// - each opening character, and the unclosed backtick, gains a backslash before it;
-    /// - the code span of two backticks stays as written;
+    /// - the code span that holds opening characters stays as written, and so does the code span of two backticks;
     /// - the `-`, the `+`, the `.` after `12` and the `)` after `3` each gain a backslash, and a `.` or a `-` later in a text gains none.
     #[test]
     fn a_text_is_shown_as_written_with_each_opening_character_escaped() {
@@ -344,6 +344,10 @@ mod tests {
         assert_eq!(
             shown("a \\ * _ [ ] < > & # | ~ b"),
             "a \\\\ \\* \\_ \\[ \\] \\< \\> \\& \\# \\| \\~ b"
+        );
+        assert_eq!(
+            shown("Run `a*b_c <d> [e]` now."),
+            "Run `a*b_c <d> [e]` now."
         );
         assert_eq!(shown("An odd ` tick."), "An odd \\` tick.");
         assert_eq!(shown("See ``a ` b`` here."), "See ``a ` b`` here.");

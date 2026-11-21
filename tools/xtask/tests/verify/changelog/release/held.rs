@@ -148,6 +148,36 @@ fn a_change_that_alters_removes_or_renames_an_entry_of_the_base_is_a_finding() {
     assert_eq!(found(&untouched), Vec::<String>::new());
 }
 
+/// An entry that the base holds is history, and the form of a change's file is not asked of its changes.
+///
+/// Scenario: in git, `verify --fast` judges a change that touches no entry, on the stand-in whose base holds the entry of `0.1.0`. That entry holds one change, of the kind `removed`, which names `output.v9`, a surface that the table does not hold and that no release held, and whose text has no full stop and holds a bare address. The page is what that entry gives.
+///
+/// Expected behavior:
+/// - the run prints nothing: the entry is not held as one that the change adds.
+#[test]
+fn an_entry_that_the_base_holds_is_not_held_as_a_waiting_file_is() {
+    let fake = changed(
+        "M\0README.md\0",
+        "",
+        "releases/0.1.0.toml\0changes/a-fix.toml\0",
+    )
+    .with_file(
+        "/r/releases/0.1.0.toml",
+        &format!(
+            "{}\n[[change]]\nname = \"old\"\nkind = \"removed\"\nbreaks = false\nsurfaces = [\"output.v9\"]\ntext = \"See www.example.org\"\n",
+            entry()
+        ),
+    )
+    .with_file(
+        "/r/CHANGELOG.md",
+        &format!(
+            "{TOP}\n## 0.1.0 - 2026-11-21\n\n### Removed\n\n- See www.example.org [`output.v9`]\n"
+        ),
+    );
+
+    assert_eq!(found(&fake), Vec::<String>::new());
+}
+
 /// Returns the stand-in after a release of `0.1.1` that gathered the waiting file with `text` as its words: the entry, the page, the program's version raised, and the file gone.
 fn released(text: &str) -> Fake {
     let mut fake = kept()

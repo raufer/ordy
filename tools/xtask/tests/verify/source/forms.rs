@@ -149,13 +149,14 @@ fn a_python_directive_with_no_comment_on_the_line_above_is_one_finding() {
 /// with a comment above the two; `fmt: on` and `isort: on`; `pyright:
 /// basic` and, under it, a rule of pyright set to `false`, with a blank
 /// line above; `pyright: strict`; `yapf: disable` after a blank line;
-/// `ruff: disable` under that line of code; `ruff: enable`; and `noqa`
-/// with its code under a comment that holds no word.
+/// `ruff: disable` under that line of code; `ruff: enable`; `noqa` with
+/// its code under a comment that holds no word; and `fmt: skip` after a
+/// blank line.
 ///
 /// Expected behavior:
-/// - seven `LINTS-002` findings, at lines 35, 36, 47, 48, 51, 52 and 57:
-///   each directive with no comment above it or above the directives over
-///   it, a comment with no word being none;
+/// - eight `LINTS-002` findings, at lines 35, 36, 47, 48, 51, 52, 57 and
+///   59: each directive with no comment above it or above the directives
+///   over it, a comment with no word being none;
 /// - the two directives at lines 41 and 42 are no finding: the comment at
 ///   line 40 says why for both;
 /// - `isort: on`, `fmt: on`, `pyright: strict` and `ruff: enable` are no
@@ -177,6 +178,7 @@ fn each_directive_of_the_member_s_tools_is_read_and_stacked_ones_share_a_comment
             at("LINTS-002", 51, UNSAID),
             at("LINTS-002", 52, UNSAID),
             at("LINTS-002", 57, UNSAID),
+            at("LINTS-002", 59, UNSAID),
         ]
     );
 }

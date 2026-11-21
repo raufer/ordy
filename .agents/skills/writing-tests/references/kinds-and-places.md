@@ -30,7 +30,7 @@ The files under [`upstream/`](../../../../upstream/AGENTS.md) are no tests of ou
 
 ## One integration binary
 
-**A crate has one integration binary, `tests/it/`,** because each binary costs a link. A concern is one file under `tests/it/`, declared by a `mod` line of its `main.rs`. A folder holds at most 15 Rust files directly (`STRUCT-006`), so a binary past that groups its concerns in folders, as [`tools/xtask/tests/verify/`](../../../../tools/xtask/tests/verify/main.rs) does.
+**A crate has one integration binary, `tests/it/`,** because each binary costs a link. A concern is one file under `tests/it/`, declared by a `mod` line of its `main.rs`. A folder holds at most 15 Rust files directly (`STRUCT-006`), so a binary past that groups its concerns in folders, as [`tools/xtask/tests/verify/`](../../../../tools/xtask/tests/verify/main.rs) does. Nothing yet holds that a crate has one binary.
 
 An integration test may read a file that is committed beside it, as the goldens' test does, and a host's test starts the built program. A unit test does neither.
 
@@ -38,7 +38,7 @@ An integration test may read a file that is committed beside it, as the goldens'
 
 ## The tool
 
-The repository's own tool keeps its own layout. Its one binary is [`tools/xtask/tests/verify/`](../../../../tools/xtask/tests/verify/main.rs), which runs the three commands end to end on a fake machine, and its `main.rs` says where each kind of lint keeps its case. A unit test of the tool sits at the foot of its file, or in a `tests.rs` under a folder of the file's name, as [`tools/xtask/src/map/place/tests.rs`](../../../../tools/xtask/src/map/place/tests.rs) does.
+The repository's own tool keeps its own layout. Its one binary is [`tools/xtask/tests/verify/`](../../../../tools/xtask/tests/verify/main.rs), which runs the tool's commands end to end on a fake machine, and its `main.rs` says where each kind of lint keeps its case. A unit test of the tool sits at the foot of its file, or in a `tests.rs` under a folder of the file's name, as [`tools/xtask/src/map/place/tests.rs`](../../../../tools/xtask/src/map/place/tests.rs) does.
 
 ## What runs them
 

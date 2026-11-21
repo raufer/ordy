@@ -40,7 +40,7 @@ Two kinds of file state the facts, and this skill repeats neither. [`crates/map.
 | A face reaches a context through its `application` alone | MAP-003 |
 | Only a host depends on `infrastructure` | MAP-007 |
 | A suite is a test's dependency alone | MAP-012 |
-| A supplier's crate enters through one crate | MAP-006 |
+| A supplier's crate enters through the crates that its line of `deny.toml` names as its wrappers | MAP-006 |
 | A face returns the output, and never prints it | `print_stdout`, `print_stderr`, `disallowed_methods` |
 | Only a program reads the process's arguments and variables | nothing yet |
 | A host composes, and holds no logic | nothing yet |
@@ -64,7 +64,7 @@ Two kinds of file state the facts, and this skill repeats neither. [`crates/map.
 | No file or folder gathers one role across concepts | `NAME-004`, for the six names that it refuses |
 | No folder holds its `mod.rs` and nothing else | `STRUCT-009` |
 | The folders of a crate depend in one direction | nothing yet |
-| Under `crates/`, the first line of a crate's `//!` is the line its manifest and its hub show | nothing yet |
+| Under `crates/`, the first line of a crate's `//!` is the line its manifest and its hub show | `GUIDE-003`, for the hub; nothing yet for the manifest |
 | Nothing is `pub` that its crate does not publish | `unreachable_pub` |
 
 ## Pointers

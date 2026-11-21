@@ -5,7 +5,7 @@ importa has one maintainer today. This file says who decides what, so that you k
 ## What the maintainer approves
 
 - **Each release.**
-- **The versioning of the published formats:** what a version number promises, and when a format's own version changes.
+- **The versioning of the published formats:** what a version number promises, and when a format's own version changes. [`docs/versioning.md`](docs/versioning.md) states the policy.
 - **Every change to the files that judge a change:** the workflows under `.github/workflows/`, the tool in `tools/xtask/`, whose manifest holds the table of the archives that CI installs its tools from, the hooks' shim under `.claude/hooks/` and their table `.claude/settings.json`, the map `crates/map.toml`, the dependencies' policy `deny.toml`, and the lint, build and dependency settings (`clippy.toml`, `rust-toolchain.toml`, `.cargo/config.toml` and `[workspace.lints]` in the root `Cargo.toml`). A pull request runs its own version of these, so a change to one can pass itself: a person reads it before it merges, and a green `ci-ok` alone is not enough for it. Until the tool is complete, a change to `tools/xtask/` merges as any other does, since those changes are what build it; a change to a workflow already waits for the maintainer.
 
 ## What merges without a person

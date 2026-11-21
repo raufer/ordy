@@ -199,6 +199,7 @@ impl Fake {
                 (PathBuf::from(ROOT_MANIFEST.0), ROOT_MANIFEST.1.to_owned()),
                 (PathBuf::from(MAP.0), MAP.1.to_owned()),
                 (PathBuf::from(LEDGER.0), LEDGER.1.to_owned()),
+                (PathBuf::from(SURFACES.0), SURFACES.1.to_owned()),
             ]
             .into_iter()
             .chain(
@@ -488,3 +489,7 @@ pub(crate) fn tool_lines(lines: &[String]) -> Vec<&str> {
         .filter(|line| line.starts_with("tool `"))
         .collect()
 }
+
+/// The table of surfaces, which the stage `changelog` reads: on the clean
+/// machine it holds no row, and `changes/` holds no file.
+pub(crate) const SURFACES: (&str, &str) = ("/r/tools/xtask/surfaces.toml", "");

@@ -61,7 +61,13 @@
 //!   Every recorded stand-in workspace of this binary holds its hubs too, as
 //!   `cargo xtask gen` wrote them there; the hubs of the fake tree are `HUBS`
 //!   of `fake.rs`, written by hand in a hub's form.
+//! - a lint of the changelog (`CHANGE-001`, `CHANGE-002`) and the census of
+//!   the table of surfaces: a change to a copy of this tree in a scratch
+//!   repository, recorded under `cases/changelog/` and replayed in
+//!   `changelog/recorded.rs`; what no recorded run reaches, in
+//!   `changelog/stage.rs` and `changelog/folder.rs`.
 
+mod changelog;
 mod changes;
 mod ci;
 mod contract;

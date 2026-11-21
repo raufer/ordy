@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["output.v1"]
+text = "Every command prints one line of JSON, at version 1 of the format, which says whether the command ran and holds its result or its refusal, with the commands that may follow."

@@ -1,0 +1,199 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A surface removed before any release: the row `records.v1` leaves the table, its schema is deleted, and so is the file of the kind `added` that waited for it alone. No file of the kind `removed` is brought.
+=== case unreleased: `cargo xtask verify --fast --base main` exited 0
+
+=== verify
+
+=== $ git rev-parse --show-toplevel
+exit 0
+/r
+
+=== $ git rev-parse --verify --quiet main^{commit}
+exit 0
+0190b5a6a1672701e3210c41c3173dc3e30f8f02
+
+=== $ git merge-base 0190b5a6a1672701e3210c41c3173dc3e30f8f02 HEAD
+exit 0
+0190b5a6a1672701e3210c41c3173dc3e30f8f02
+
+=== $ git diff --name-status -z --no-renames --relative 0190b5a6a1672701e3210c41c3173dc3e30f8f02
+exit 0
+D\0changes/records.toml\0D\0crates/formats/schemas/records.v1.json\0M\0tools/xtask/surfaces.toml\0
+=== $ git ls-files -z --others --exclude-standard
+exit 0
+
+=== $ git rev-parse --show-toplevel
+exit 0
+/r
+
+=== $ git rev-parse --verify --quiet 0190b5a6a167^{commit}
+exit 0
+0190b5a6a1672701e3210c41c3173dc3e30f8f02
+
+=== $ git ls-tree -r -z --name-only 0190b5a6a167 -- tools/xtask/surfaces.toml changes/records.toml
+exit 0
+changes/records.toml\0tools/xtask/surfaces.toml\0
+=== $ git show 0190b5a6a167:./tools/xtask/surfaces.toml
+exit 0
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The surfaces of importa, as data: one row for each surface that the table of
+# `docs/versioning.md` lists, under the same name, the same tier and the same
+# files. A file of `changes/` names the surfaces that its change touches by
+# these names.
+#
+# `files` holds the committed files that state the surface, each a path from
+# the repository's root: a schema, the registry's data, the goldens of the
+# JSON output. In a path's last name, `*` stands for any characters. A change
+# that alters or removes one of these files, or alters a row's `files`, brings
+# a file under `changes/` that names the surface (`CHANGE-002`). Every file
+# with the same ending, directly in the folder of a stable surface's file, is
+# one that some row names (`[surfaces]`), and every command that `importa
+# describe` lists has a row. The goldens of the rendering for a person state
+# no surface, since the rendering is not covered.
+
+[[surface]]
+name = "importa describe"
+tier = "stable"
+files = ["crates/faces/cli/tests/it/goldens/json/*.json"]
+
+[[surface]]
+name = "output.v1"
+tier = "stable"
+files = ["crates/formats/schemas/output.v1.json"]
+
+[[surface]]
+name = "description.v1"
+tier = "stable"
+files = ["crates/formats/schemas/description.v1.json"]
+
+# The registry's data also states the exit classes and the code that sets
+# each: they are part of this surface.
+[[surface]]
+name = "registry.v1"
+tier = "stable"
+files = ["crates/formats/registry.v1.json"]
+
+[[surface]]
+name = "records.v1"
+tier = "stable"
+files = ["crates/formats/schemas/records.v1.json"]
+
+=== $ git show 0190b5a6a167:./changes/records.toml
+exit 0
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["records.v1"]
+text = "Records are written, one a line."
+
+=== $ git ls-files -z -s -- :(literal)crates/faces/cli/tests/it/goldens/json/bare.json :(literal)crates/faces/cli/tests/it/goldens/json/escape.json :(literal)crates/faces/cli/tests/it/goldens/json/help.json :(literal)crates/faces/cli/tests/it/goldens/json/invalid-setting.json :(literal)crates/faces/cli/tests/it/goldens/json/leaf.json :(literal)crates/faces/cli/tests/it/goldens/json/long-name.json :(literal)crates/faces/cli/tests/it/goldens/json/tree.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-command.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-name.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-option.json :(literal)crates/formats/registry.v1.json :(literal)crates/formats/schemas/description.v1.json :(literal)crates/formats/schemas/output.v1.json :(glob)crates* :(glob)crates/faces* :(glob)crates/faces/cli* :(glob)crates/faces/cli/tests* :(glob)crates/faces/cli/tests/it* :(glob)crates/faces/cli/tests/it/goldens* :(glob)crates/faces/cli/tests/it/goldens/json* :(glob)crates/formats* :(glob)crates/formats/schemas*
+exit 0
+100644 134345aef540daa4adddd217c10f163b91e1d6b2 0	crates/faces/cli/tests/it/goldens.rs\0100644 953707ac9be5d77cbc4df13563e641a2c7029f8c 0	crates/faces/cli/tests/it/goldens/json/bare.json\0100644 9a5940a6534dac764046817d1667dac8cdd1b74d 0	crates/faces/cli/tests/it/goldens/json/escape.json\0100644 b686e8a9d25a4be2335472cace707010700f2d3d 0	crates/faces/cli/tests/it/goldens/json/help.json\0100644 4105ec2a253682e630738fe5d87ae935b2e3b470 0	crates/faces/cli/tests/it/goldens/json/invalid-setting.json\0100644 b686e8a9d25a4be2335472cace707010700f2d3d 0	crates/faces/cli/tests/it/goldens/json/leaf.json\0100644 c4b88687e1bcfdc3b85d740f4636dae7c743aa2b 0	crates/faces/cli/tests/it/goldens/json/long-name.json\0100644 953707ac9be5d77cbc4df13563e641a2c7029f8c 0	crates/faces/cli/tests/it/goldens/json/tree.json\0100644 25745ffd76009d60d456fffa9a90858f55156fe1 0	crates/faces/cli/tests/it/goldens/json/unknown-command.json\0100644 384381544c322643dfdc56ebefab4c511e357d42 0	crates/faces/cli/tests/it/goldens/json/unknown-name.json\0100644 81d900d8de18af766f48b19f7c23ff82b74c97cb 0	crates/faces/cli/tests/it/goldens/json/unknown-option.json\0100644 c8e19a6dc88313468ab89daac36d332764f7c565 0	crates/formats/registry.v1.json\0100644 b58dcf8d71f1f2b5da121ae450c671e36a46a861 0	crates/formats/schemas/description.v1.json\0100644 fa1813b42f4679e32931b0b986814cc435eb6ec2 0	crates/formats/schemas/output.v1.json\0
+=== /r/tools/xtask/surfaces.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The surfaces of importa, as data: one row for each surface that the table of
+# `docs/versioning.md` lists, under the same name, the same tier and the same
+# files. A file of `changes/` names the surfaces that its change touches by
+# these names.
+#
+# `files` holds the committed files that state the surface, each a path from
+# the repository's root: a schema, the registry's data, the goldens of the
+# JSON output. In a path's last name, `*` stands for any characters. A change
+# that alters or removes one of these files, or alters a row's `files`, brings
+# a file under `changes/` that names the surface (`CHANGE-002`). Every file
+# with the same ending, directly in the folder of a stable surface's file, is
+# one that some row names (`[surfaces]`), and every command that `importa
+# describe` lists has a row. The goldens of the rendering for a person state
+# no surface, since the rendering is not covered.
+
+[[surface]]
+name = "importa describe"
+tier = "stable"
+files = ["crates/faces/cli/tests/it/goldens/json/*.json"]
+
+[[surface]]
+name = "output.v1"
+tier = "stable"
+files = ["crates/formats/schemas/output.v1.json"]
+
+[[surface]]
+name = "description.v1"
+tier = "stable"
+files = ["crates/formats/schemas/description.v1.json"]
+
+# The registry's data also states the exit classes and the code that sets
+# each: they are part of this surface.
+[[surface]]
+name = "registry.v1"
+tier = "stable"
+files = ["crates/formats/registry.v1.json"]
+
+=== /r/changes/describe-command.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["importa describe"]
+text = "`importa describe` prints the command tree, or one leaf of it with its form, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
+
+=== /r/changes/description-shape.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["description.v1"]
+text = "What `importa describe` returns is one object whose one key names what it describes: `tree` or `leaf`."
+
+=== /r/changes/output-line.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["output.v1"]
+text = "Every command prints one line of JSON, at version 1 of the format, which says whether the command ran and holds its result or its refusal, with the commands that may follow."
+
+=== /r/changes/registry-data.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["registry.v1"]
+text = "The registry is published as data: the seven exit classes, the six codes with the exit class that each sets, and the reasons, each with its code and the keys of its details."
+
+=== /r/crates/faces/cli/tests/it/goldens/json/bare.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/crates/faces/cli/tests/it/goldens/json/escape.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/crates/faces/cli/tests/it/goldens/json/help.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/crates/faces/cli/tests/it/goldens/json/invalid-setting.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/crates/faces/cli/tests/it/goldens/json/leaf.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/crates/faces/cli/tests/it/goldens/json/long-name.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/crates/faces/cli/tests/it/goldens/json/tree.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/crates/faces/cli/tests/it/goldens/json/unknown-command.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/crates/faces/cli/tests/it/goldens/json/unknown-name.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/crates/faces/cli/tests/it/goldens/json/unknown-option.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/crates/formats/registry.v1.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/crates/formats/schemas/description.v1.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== /r/crates/formats/schemas/output.v1.json
+(cut by the recorder: the stage reads this file's name alone)
+
+=== end
+

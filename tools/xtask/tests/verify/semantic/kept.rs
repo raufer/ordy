@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use xtask::finding::Exit;
 use xtask::system::System;
 
-use crate::fake::{Answer, Fake, PERCH, metadata};
+use crate::fake::perch::PERCH;
+use crate::fake::{Answer, Fake, metadata};
 use crate::semantic::far::{FINDING, Far, HEAD, PATH, RULE, RULES, notes, planted, ran};
 
 /// One change to the machine between two runs.

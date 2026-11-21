@@ -8,7 +8,8 @@ use std::path::Path;
 use xtask::finding::Exit;
 use xtask::semantic::package::{File, Files, agree};
 
-use crate::fake::{Answer, Fake, PERCH, exits, metadata, run, tool_lines};
+use crate::fake::perch::PERCH;
+use crate::fake::{Answer, Fake, exits, metadata, run, tool_lines};
 
 /// The fix of a pin whose parts do not agree.
 const MEND: &str = "— fix: Set the pin and `@lakeday/perch` in `package.json` to one version, write the lock again with `npm install --package-lock-only --ignore-scripts` in the folder of `package.json`, and set `parsers.json` to the version and the digests of the release of the parser pack that the lock holds.";

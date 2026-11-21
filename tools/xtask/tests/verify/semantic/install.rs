@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 
 use xtask::finding::Exit;
 
-use crate::fake::{Answer, Fake, PERCH, tool_lines};
+use crate::fake::perch::PERCH;
+use crate::fake::{Answer, Fake, tool_lines};
 use crate::semantic::far::{Far, HEAD, INSTALLS, PATH, RULE, RULES, ran};
 
 /// The command line of npm's part of an install.

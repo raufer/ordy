@@ -5,11 +5,15 @@
 //! |---|---|---|
 //! | `plan` | always: it is this decision | always |
 //! | `verify` | always | always |
+//! | `listed` | when the change holds a path of [`BUILT`] | never |
 //!
 //! `verify` runs every stage over the whole workspace on both, so it is due
 //! whatever changed. On a pull request the change is judged against the
 //! pull request's base; on `main` there is no change to judge, since it was
-//! judged on its pull request ([`against`]).
+//! judged on its pull request ([`against`]). `listed` compares the tests
+//! that the runner lists at the base and in the change (`crate::ci::listed`),
+//! so it is due when the change holds a path that a test is built from, and
+//! on `main`, where there is no base to compare with, never.
 //!
 //! The plan fails closed. A job that is due only when the change holds
 //! certain paths ([`Due::Touching`]) is due as well when the plan cannot say
@@ -20,9 +24,19 @@
 //!
 //! A pull request can widen the plan and never narrow it. On a pull request
 //! the workflow builds the planner of the base as well and asks it about the
-//! same change; the plan is what either names ([`union`]). A planner of the
-//! base that did not answer owes every job that the table names, whatever
-//! its row says.
+//! same change, from the base's own tree; the plan is what either names
+//! ([`union`]). The planner reads the paths of the change from git and
+//! nothing of the workspace, so nothing that a change holds can silence the
+//! planner of its base.
+//!
+//! A base that gives no plan, because its tool does not build on the runner,
+//! or printed none, or holds no `plan` at all, owes every job that the table
+//! names, whatever its row says, and the run says so ([`unasked`]): a silent
+//! base is the base's own fault or the runner's, and the pull request that
+//! mends it must be able to pass. While the base cannot be asked, nothing
+//! holds that a change drops no job, except that dropping one edits the
+//! workflow and its table in the same change, which is read before it
+//! merges.
 
 use crate::changed::{Base, Change};
 
@@ -85,7 +99,7 @@ impl Job {
 pub const PLAN: &str = "plan";
 
 /// Every job that a plan can owe, in the workflow's order.
-pub const JOBS: [Job; 2] = [
+pub const JOBS: [Job; 3] = [
     Job {
         name: PLAN,
         pull_request: Due::Always,
@@ -96,6 +110,31 @@ pub const JOBS: [Job; 2] = [
         pull_request: Due::Always,
         main: Due::Always,
     },
+    Job {
+        name: "listed",
+        pull_request: Due::Touching(&BUILT),
+        main: Due::Never,
+    },
+];
+
+/// What a test is built from: the crates, the tools, and every file outside
+/// them that every crate's build or tests read
+/// (`crate::affected::WORKSPACE_FILES`). A change that holds a path under
+/// any of them may change the tests that the runner lists.
+pub const BUILT: [&str; 13] = [
+    "crates/",
+    "tools/",
+    "Cargo.toml",
+    "Cargo.lock",
+    ".cargo/config.toml",
+    ".cargo/config",
+    "rust-toolchain.toml",
+    "rust-toolchain",
+    "clippy.toml",
+    ".clippy.toml",
+    "rustfmt.toml",
+    ".rustfmt.toml",
+    ".config/nextest.toml",
 ];
 
 /// What decides and runs the plan, and what every build reads: a change that
@@ -127,12 +166,12 @@ pub fn due(on: On, change: &Change, jobs: &[Job]) -> Vec<&'static str> {
 }
 
 /// Returns the plan of a pull request: the jobs that this planner names,
-/// `heads`, and those that the planner of the base names, in `mains`, the
-/// text it printed. A job that only the base names follows the rest, by
-/// name. With no line `due=` in `mains`, or one that names no job, the
-/// planner of the base did not answer, and the plan is every job that `jobs`
-/// names, whatever its row says: the table is the change's own, and a change
-/// that silences the base must not also say what it owes.
+/// `heads`, and those that the planner of the base names, in `mains`, what
+/// was kept of its answer. A job that only the base names follows the rest,
+/// by name. With no line `due=` in `mains`, or one that names no job, the
+/// base gave no plan, and the plan is every job that `jobs` names, whatever
+/// its row says: the table is the change's own, and with no word from the
+/// base its rows are not taken for what the change owes.
 #[must_use]
 pub fn union(heads: &[&str], mains: &str, jobs: &[Job]) -> Vec<String> {
     let named = answered(mains);
@@ -155,12 +194,36 @@ pub fn union(heads: &[&str], mains: &str, jobs: &[Job]) -> Vec<String> {
     plan
 }
 
+/// How many characters of what the base said the run repeats.
+pub const SAID: usize = 200;
+
+/// Returns what a run says when the base gave no plan in `mains`, what was
+/// kept of its answer: that the base could not be asked, what the run owes
+/// for it, and the first line that the base said in place of a plan, cut to
+/// [`SAID`] characters. None when `mains` holds a plan.
+#[must_use]
+pub fn unasked(mains: &str) -> Option<String> {
+    if !answered(mains).is_empty() {
+        return None;
+    }
+    let said = match mains.lines().map(str::trim).find(|line| !line.is_empty()) {
+        Some(line) => format!(
+            "In place of a plan the base said: {}",
+            line.chars().take(SAID).collect::<String>()
+        ),
+        None => "The base said nothing in place of a plan.".to_owned(),
+    };
+    Some(format!(
+        "the planner of the base could not be asked, so this run owes every job that the plan's table names, whatever the change holds. {said}"
+    ))
+}
+
 /// Returns the plan of a run on `on` for `change`, over `jobs`, and the notes
 /// that say what the planner of the base did to it. On `main` every job that
 /// `main` can owe is due, whatever changed. On a pull request, `mains` is
-/// what the planner of the base printed for the same change, and the plan is
-/// what either planner names ([`union`]); with no `mains`, this planner
-/// answers alone, as the planner of the base is asked.
+/// what was kept of the answer of the planner of the base for the same
+/// change, and the plan is what either planner names ([`union`]); with no
+/// `mains`, this planner answers alone, as the planner of the base is asked.
 #[must_use]
 pub fn answer(
     on: On,
@@ -182,11 +245,8 @@ pub fn answer(
                 .iter()
                 .filter(|name| !heads.contains(&name.as_str()))
                 .collect();
-            let notes = if answered(mains).is_empty() {
-                vec![
-                    "the planner of the base did not answer, so the plan is every job that the plan's table names."
-                        .to_owned(),
-                ]
+            let notes = if let Some(silent) = unasked(mains) {
+                vec![silent]
             } else if added.is_empty() {
                 Vec::new()
             } else {

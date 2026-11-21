@@ -20,6 +20,7 @@ A tool, outside the rows: it depends on nothing of the workspace, and nothing de
 ## Map
 
 <!-- begin generated map -->
+- [`src/changelog/`](src/changelog/AGENTS.md): holds the changelog as data: the files of `changes/`, the table of surfaces and what a change owes.
 - [`src/ci/`](src/ci/AGENTS.md): what the workflow `.github/workflows/ci.yml` asks of the tool, so that each of its decisions is code with tests and no YAML.
 - [`src/hook/`](src/hook/AGENTS.md): the hooks of a coding harness, as one command of the tool.
 - [`src/known/`](src/known/AGENTS.md): known findings, and the two trailers: a finding that already exists may be recorded in `known.toml`, so that the list only shrinks, and a change that adds to the list, or removes, skips or loosens a test, needs a trailer that names what it admits.
@@ -78,8 +79,6 @@ cargo nextest run -p xtask  # this crate's tests alone
 cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
 cargo xtask verify --all --base main  # every stage over the whole workspace, the change still measured against the commit
 uvx --from 'reuse[charset-normalizer]' reuse lint  # every file's licence
-cargo xtask plan --stage pr --base main  # what a pull request's run is due in CI; `--stage main` for a push to `main`
-cargo xtask verdict --due 'plan verify' --jobs jobs.json  # the answer of `ci-ok` for a run's list of jobs
 ```
 
 ## Pointers

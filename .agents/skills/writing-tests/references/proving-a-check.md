@@ -46,7 +46,7 @@ An order of four steps has three pairs of neighbours. Each pair needs an input t
 Exemplar: statement 5.3 of [`docs/spec/output.md`](../../../../docs/spec/output.md) orders four refusals: `unknown_command`, then `unknown_option`, then `invalid_setting`, then the leaf's own. Each pair has its test:
 
 - the path before the option: `an_option_that_no_command_takes_is_refused_unknown_option_after_the_path_is_found`, in [`crates/faces/cli/src/line/tests.rs`](../../../../crates/faces/cli/src/line/tests.rs);
-- the line before the setting: `a_line_that_the_reader_refuses_is_refused_for_the_line_first`, in [`crates/faces/cli/src/answer/tests.rs`](../../../../crates/faces/cli/src/answer/tests.rs);
+- the command line before the setting: `a_line_that_the_reader_refuses_is_refused_for_the_line_first`, in [`crates/faces/cli/src/answer/tests.rs`](../../../../crates/faces/cli/src/answer/tests.rs);
 - the setting before the leaf: `a_setting_that_is_not_understood_is_refused_before_the_leaf_s_own_refusal`, in the same file.
 
 Held by nothing yet.

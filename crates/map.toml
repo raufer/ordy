@@ -147,6 +147,15 @@ may_also_depend_on = ["formats"]
 [crate."mechanisms.fold"]
 says = "The values that a string may take, as closed formal machinery."
 
+[crate."engine.infrastructure.tree-git"]
+says = "A tree of files at a revision, read from a git commit's objects with no checkout, and what changed between two revisions."
+
+[crate."engine.infrastructure.cache-disk"]
+says = "The cache on disk: what is kept by its key, and the frozen graph's file mapped into memory."
+
+[crate."faces.python"]
+says = "What Python meets: read-only handles over a run's answers."
+
 # The members outside the rows, in `tools/<name>`. `says` is what the tool
 # holds, in one sentence, and every tool states it. `may_depend_on` names
 # crates, each by its place. Nothing depends on a tool, save one that states

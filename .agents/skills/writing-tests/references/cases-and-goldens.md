@@ -18,13 +18,13 @@ A case is never typed from memory of what a tool prints. A later version of the 
 
 Exemplars:
 
-- [`tools/xtask/tests/verify/lints.rs`](../../../../tools/xtask/tests/verify/lints.rs): one planted line for each lint of the workspace's table, with what Clippy, rustdoc and cargo printed for the planted crate, and the finding that each becomes.
+- [`tools/xtask/tests/verify/lints.rs`](../../../../tools/xtask/tests/verify/lints.rs): one planted line for each of the workspace's lints, with what Clippy, rustdoc and cargo printed for the planted crate, and the finding that each becomes.
 - [`tools/xtask/tests/verify/map.rs`](../../../../tools/xtask/tests/verify/map.rs): a stand-in workspace for each `MAP-` id, each file holding what cargo printed there, what `verify --fast` printed there, and its manifests; `replayed` holds that the run on the fake machine prints what the real run printed.
 - `the_clean_stand_in_with_every_exception_gives_no_finding`, in the same file: the control.
 
 [`tools/xtask/tests/verify/main.rs`](../../../../tools/xtask/tests/verify/main.rs) says where each kind of lint keeps its case.
 
-Held by `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint` and `every_disallowed_method_has_a_case_that_must_fail`, for a lint of the root `Cargo.toml` and a method of `clippy.toml`: each fails until the entry has its case. Nothing yet holds it for another stage.
+Held by `every_lint_of_the_table_has_a_case_that_must_fail_and_every_case_a_lint` and `every_disallowed_method_has_a_case_that_must_fail`, for each of the workspace's lints, in the root `Cargo.toml`, and a method of `clippy.toml`: each fails until the entry has its case. For a row of the tool's table of lints, held by `every_lint_of_the_table_has_a_case_that_must_fail`, the census of [`tools/xtask/tests/verify/table/census.rs`](../../../../tools/xtask/tests/verify/table/census.rs): it fails for a row with no recorded case that a test includes, and no test that writes its finding out. Nothing yet holds it for a finding of a stage's own, which is no row of that table.
 
 ## A stand-in workspace
 

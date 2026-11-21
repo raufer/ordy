@@ -212,44 +212,72 @@ fn a_file_whose_name_the_scanner_matches_is_never_named() {
 }
 
 /// A line that the change removes, or leaves as it was, is a note and no
-/// finding.
+/// finding, and the note is seen.
 ///
 /// Scenario: the base holds the token on two lines of `old.txt`. The change
 /// removes the first, and edits the line beside the second, so git shows
-/// the second as a line left as it was. The scanner reported both.
+/// the second as a line left as it was. The scanner reported both. The
+/// command is asked with a summary to write, as the workflow asks it, and
+/// then with none.
 ///
 /// Expected behavior:
-/// - it exits clean, with no finding: the change that takes a secret out
-///   can pass;
-/// - standard error holds exactly the two notes below, each with the file,
-///   its line and what the commit does with it;
+/// - it exits clean, with no finding: the lines are the base's, and the
+///   change that takes a secret out can pass;
+/// - standard error holds exactly the two notes below, each with the
+///   commit, the file, its line and what the commit does with it, and after
+///   them the same two as warnings for the service to show beside the run,
+///   under the title `scan`;
 /// - the summary says that nothing the change adds was matched, and holds
-///   both notes.
+///   both notes;
+/// - asked with no summary, it prints the two notes alone, and no warning.
 #[test]
-fn a_line_that_the_change_removes_or_leaves_is_a_note_and_no_finding() {
-    let (run, fake) = assert_placed(include_str!("../../cases/scanned/removed.txt"));
+fn a_line_that_the_change_removes_or_leaves_is_a_note_that_is_seen_and_no_finding() {
+    let text = include_str!("../../cases/scanned/removed.txt");
+    let (run, fake) = assert_placed(text);
 
     let tail = "The change does not add it, so it is no finding of this run; if it is a secret, it is in the history already, and is taken out of service whatever this change does.";
-    let notes = [
+    let said = [
         format!(
-            "the secret scanner's rule `github-pat` matches `old.txt:10`, a line that the commit `70b33acff57d` leaves as it was. {tail}"
+            "he secret scanner's rule `github-pat` matches `old.txt:10`, a line that the commit `70b33acff57d` leaves as it was. {tail}"
         ),
         format!(
-            "the secret scanner's rule `github-pat` matches `old.txt:1`, a line that the commit `70b33acff57d` removes. {tail}"
+            "he secret scanner's rule `github-pat` matches `old.txt:1`, a line that the commit `70b33acff57d` removes. {tail}"
         ),
     ];
+    let notes = [format!("note: t{}", said[0]), format!("note: t{}", said[1])];
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::new()));
     assert_eq!(
         run.err,
-        [format!("note: {}", notes[0]), format!("note: {}", notes[1])]
+        [
+            notes[0].clone(),
+            notes[1].clone(),
+            format!("::warning title=scan::T{}", said[0]),
+            format!("::warning title=scan::T{}", said[1]),
+        ]
     );
     assert_eq!(
         fake.written("summary.md"),
         Some(format!(
-            "The secret scanner matched 2 line(s), each one that the change removes or leaves as it was: nothing that the change adds was matched.\n- note: {}\n- note: {}\n",
+            "The secret scanner matched 2 line(s), each one that the change removes or leaves as it was: nothing that the change adds was matched.\n- {}\n- {}\n",
             notes[0], notes[1]
         ))
     );
+    let case = case(text);
+    let quiet = ask(
+        &[
+            "scanned",
+            "--from",
+            "a",
+            "--to",
+            "b",
+            "--report",
+            "found.json",
+        ],
+        &Fake::clean()
+            .answering("git log", exits(0, &case.stream))
+            .with_file("found.json", &case.report),
+    );
+    assert_eq!((quiet.exit, quiet.err), (Exit::Clean, notes.to_vec()));
 }
 
 /// A report or a stream that cannot be judged is a failed tool, never a

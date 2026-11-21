@@ -439,10 +439,19 @@ pub fn answer(ask: &Ask, system: &dyn System) -> Result<Printed, Outcome> {
             notes: vec![drift::judge(system, files)?],
             ..Printed::default()
         }),
-        Ask::Scanned(asked) => Ok(Printed {
-            notes: scanned::judge(system, asked)?,
-            ..Printed::default()
-        }),
+        Ask::Scanned(asked) => {
+            // A match that is no finding is still told to the run, where
+            // the run has a summary: beside it, as a warning.
+            let notes = scanned::judge(system, asked)?;
+            let told = notes.iter().filter(|_| asked.summary.is_some());
+            Ok(Printed {
+                commands: told
+                    .map(|note| render::warning(scanned::JOB, &sentence(note)))
+                    .collect(),
+                notes,
+                ..Printed::default()
+            })
+        }
         Ask::Listed { .. } => Err(Outcome::failed(refused(
             "`listed` reads the workspace.",
             USAGE,

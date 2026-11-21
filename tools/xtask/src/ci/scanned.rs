@@ -20,7 +20,7 @@
 //! | a line that a commit adds | a finding, at the file and the file's line, with the commit |
 //! | a line of what git shows of a commit before its files: its header or its message | a finding, at the commit, by its line in what git prints of it |
 //! | a line of a file's diff that is no line of the file: its name, or the line that git shows above a change | a finding, at the commit in the same way: the file is not named, since its name may be what was matched, and nor is it named for any other line of it |
-//! | a line that a commit removes, or leaves as it was beside a change | a note: the change does not add it, and the change that removes a secret must be able to pass |
+//! | a line that a commit removes, or leaves as it was beside a change | a note, and red on no run: the line is the base's and the change does not add it, and the change that takes a secret out must be able to pass. With `--summary`, the note is a line of the run's summary and an annotation too, so that it is seen |
 //!
 //! No finding and no note shows the text that was matched. The report is
 //! read whole or not at all: a report that is no list of findings, a report
@@ -35,6 +35,9 @@ use serde_json::Value;
 use crate::changed;
 use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::system::System;
+
+/// The job of the workflow that asks, which titles what the run is told.
+pub const JOB: &str = "scan";
 
 /// The scanner, whose rules name the findings: `gitleaks::<rule>`.
 pub const SCANNER: &str = "gitleaks";

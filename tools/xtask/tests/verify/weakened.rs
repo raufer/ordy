@@ -343,11 +343,11 @@ fn an_inner_attribute_put_in_a_mod_of_tests_skips_every_test_in_it() {
     assert_eq!(
         replayed(case),
         [
-            "[TEST-016] tools/xtask/src/system.rs:276",
-            "[TEST-016] tools/xtask/src/system.rs:304",
-            "[TEST-016] tools/xtask/src/system.rs:322",
-            "[TEST-016] tools/xtask/src/system.rs:339",
-            "[TEST-016] tools/xtask/src/system.rs:356",
+            "[TEST-016] tools/xtask/src/system.rs:393",
+            "[TEST-016] tools/xtask/src/system.rs:421",
+            "[TEST-016] tools/xtask/src/system.rs:439",
+            "[TEST-016] tools/xtask/src/system.rs:456",
+            "[TEST-016] tools/xtask/src/system.rs:473",
         ]
     );
     assert!(

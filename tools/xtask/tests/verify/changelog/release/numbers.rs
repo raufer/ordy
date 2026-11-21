@@ -5,11 +5,10 @@
 //! `0.0.0`, and the Python package states the program's version in its
 //! three places.
 //!
-//! The members are read from the root's manifest, and each manifest from
-//! the tree, so that a crate which joins the workspace is held from the
-//! change that adds it, with no list here to extend.
-
-use std::path::Path;
+//! The members are read from the root's manifest, and each text is one
+//! that this file embeds ([`HELD`]), so that a change to any of them is a
+//! change to what this crate is built from. A crate that joins the
+//! workspace fails the test below until its manifest is embedded here.
 
 use toml::de::{DeTable, DeValue};
 use xtask::changelog::release::numbers::located;
@@ -18,11 +17,47 @@ use xtask::changelog::release::program::{inherits, value_at};
 /// The folder of the hosts, the crates that take the workspace's version.
 const HOSTS: &str = "crates/hosts/";
 
+/// The texts that these tests read, each by its path from the repository's
+/// top: the root's manifest, the manifest of each member, and the Python
+/// package's two files that state the program's version.
+const HELD: [(&str, &str); 8] = [
+    ("Cargo.toml", include_str!("../../../../../../Cargo.toml")),
+    (
+        "crates/faces/cli/Cargo.toml",
+        include_str!("../../../../../../crates/faces/cli/Cargo.toml"),
+    ),
+    (
+        "crates/formats/Cargo.toml",
+        include_str!("../../../../../../crates/formats/Cargo.toml"),
+    ),
+    (
+        "crates/hosts/importa/Cargo.toml",
+        include_str!("../../../../../../crates/hosts/importa/Cargo.toml"),
+    ),
+    (
+        "crates/hosts/pymodule/Cargo.toml",
+        include_str!("../../../../../../crates/hosts/pymodule/Cargo.toml"),
+    ),
+    (
+        "python/pyproject.toml",
+        include_str!("../../../../../../python/pyproject.toml"),
+    ),
+    (
+        "python/src/importa/version.py",
+        include_str!("../../../../../../python/src/importa/version.py"),
+    ),
+    (
+        "tools/xtask/Cargo.toml",
+        include_str!("../../../../Cargo.toml"),
+    ),
+];
+
 /// Returns the text of the file at `path`, from the repository's top; none
-/// when the tree holds no such text.
+/// when this file embeds no such text.
 fn text(path: &str) -> Option<String> {
-    let top = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    std::fs::read_to_string(top.join(path)).ok()
+    HELD.iter()
+        .find(|(held, _)| *held == path)
+        .map(|(_, text)| (*text).to_owned())
 }
 
 /// Returns the text that the manifest at `path` states at `keys`, one key inside the other.
@@ -62,9 +97,10 @@ fn manifests() -> Vec<String> {
 
 /// The hosts alone take the workspace's version, every other crate states one `0.0.N`, and the tool states `0.0.0`.
 ///
-/// Scenario: the members of the workspace are read from the root's manifest, each member's manifest from the tree, and the numbers of the tree as `cargo xtask release` reads them.
+/// Scenario: the members of the workspace are read from the root's manifest, each member's manifest from the texts that this file embeds, and the numbers of the tree as `cargo xtask release` reads them.
 ///
 /// Expected behavior:
+/// - the manifests that this file embeds beside the root's are exactly those of the root's members;
 /// - the root lists the program, `crates/hosts/importa`, and one member outside `crates/`, the tool;
 /// - the numbers read, with no finding, which holds the Python package's three places to the program's version and every requirement of the workspace on a crate of its own to one N; that N is 1 or more;
 /// - the files that state a number are the root's manifest, the manifest of each crate that is no host and the Python package's two files, in the order of their paths;
@@ -74,6 +110,17 @@ fn manifests() -> Vec<String> {
 fn the_hosts_alone_take_the_workspace_s_version_and_every_other_crate_states_one_n() {
     const PROGRAM: &str = "crates/hosts/importa/Cargo.toml";
     let manifests = manifests();
+    let mut members: Vec<&str> = manifests.iter().map(String::as_str).collect();
+    members.sort_unstable();
+    let embedded: Vec<&str> = HELD
+        .iter()
+        .map(|(path, _)| *path)
+        .filter(|path| path.ends_with("/Cargo.toml"))
+        .collect();
+    assert_eq!(
+        members, embedded,
+        "the manifest of each member is embedded in `HELD`, and no other"
+    );
     let tools: Vec<&str> = manifests
         .iter()
         .map(String::as_str)

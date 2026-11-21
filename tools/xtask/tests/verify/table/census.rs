@@ -48,6 +48,28 @@ fn files(folder: &Path) -> Vec<(String, String)> {
     found
 }
 
+/// The tool's own folder, from the repository's top.
+const TOOL: &str = "tools/xtask/";
+
+/// Each hub outside the tool's folder that a row of the table names, by its
+/// path from the repository's top, with its text. Each is embedded, so that
+/// a change to one is a change to what this crate is built from: a hub
+/// that a row names and that is not here fails the test below until it is.
+const OUTSIDE: [(&str, &str); 1] = [("AGENTS.md", include_str!("../../../../../AGENTS.md"))];
+
+/// The text of the hub at `hub`, from the repository's top: of the tool's
+/// own folder as the tree holds it, and else as this file embeds it; none
+/// for a hub that is in neither.
+fn hub_text(hub: &str) -> Option<String> {
+    match hub.strip_prefix(TOOL) {
+        Some(inside) => fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(inside)).ok(),
+        None => OUTSIDE
+            .iter()
+            .find(|(path, _)| *path == hub)
+            .map(|(_, text)| (*text).to_owned()),
+    }
+}
+
 /// The codes that the findings of `lint` are reported as.
 fn codes(lint: &Lint) -> Vec<&'static str> {
     match lint.reported {
@@ -181,17 +203,31 @@ fn the_census_names_a_lint_that_nothing_proves() {
 
 /// The hub that a row names is a hub of the tree, and states the row's id.
 ///
-/// Scenario: for each row of the table, the hub that it names is read from the tree.
+/// Scenario: for each row of the table, the hub that it names is read: a hub of the tool's own folder from the tree, and a hub outside it from the texts that this file embeds.
 ///
 /// Expected behavior:
+/// - the hubs outside the tool's folder that the rows name are exactly the ones embedded: the root hub alone;
 /// - each hub is there, and holds the row's id as a word of a lint id's form.
 #[test]
 fn the_hub_that_a_row_names_states_the_row_s_id() {
-    let top = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut outside: Vec<&str> = TABLE
+        .iter()
+        .map(|lint| lint.hub)
+        .filter(|hub| !hub.starts_with(TOOL))
+        .collect();
+    outside.sort_unstable();
+    outside.dedup();
+    let embedded: Vec<&str> = OUTSIDE.iter().map(|(path, _)| *path).collect();
+    assert_eq!(
+        outside, embedded,
+        "a hub outside the tool's folder that a row names is embedded in `OUTSIDE`, and no other"
+    );
+    assert_eq!(embedded, ["AGENTS.md"]);
+
     let silent: Vec<String> = TABLE
         .iter()
         .filter(|lint| {
-            let text = fs::read_to_string(top.join(lint.hub)).unwrap_or_default();
+            let text = hub_text(lint.hub).unwrap_or_default();
             !ids_in(&text).iter().any(|id| id == lint.id)
         })
         .map(|lint| format!("{} in {}", lint.id, lint.hub))

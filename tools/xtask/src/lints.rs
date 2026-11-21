@@ -116,8 +116,8 @@ pub const TABLE: &[Lint] = &[
     own(
         changelog::form::LINT,
         CHANGELOG,
-        "A file of `changes/` has its form: its name, its licence line, its four keys and what each may hold.",
-        "Write the file in the form that `docs/versioning.md` gives.",
+        "A file of `changes/` has its form: its name, its licence line, its four keys and what each may hold; each change of the entry that a change adds is held as the file that it gathers.",
+        "Write the file in the form that `docs/versioning.md` gives, and leave the writing of an entry to `cargo xtask release`.",
     ),
     own(
         changelog::owed::LINT,

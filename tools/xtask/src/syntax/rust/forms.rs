@@ -173,7 +173,8 @@ macro_rules! followed {
     };
 }
 
-/// The list of [`followed!`], for a reader of the rules.
+/// The macros that a rule of the reader follows by their own names, as the
+/// rules are written from them: the alternatives of a regular expression.
 pub const FOLLOWED: &str = followed!();
 
 /// Matches a call of `include!`, the macro that brings another file's text

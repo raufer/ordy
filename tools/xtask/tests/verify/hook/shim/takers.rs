@@ -2,7 +2,8 @@
 //! One taker alone wins a lock that may change hands: several builds that
 //! start at once on the lock that a build left when it was ended; and what
 //! a taker does that finds the program built by then, an owner come while
-//! it claimed the lock, or no way to put its number in the lock.
+//! it claimed the lock, no way to put its number in the lock, or its own
+//! number there.
 
 use std::fs;
 use std::io;
@@ -10,7 +11,7 @@ use std::path::Path;
 
 use crate::hook::shim::builds::{leaves, product};
 use crate::hook::shim::locks::aged;
-use crate::hook::shim::{DENIED, KEY, Scratch, beside, shell_call};
+use crate::hook::shim::{DENIED, KEY, SHIM, Scratch, beside, shell_call};
 
 /// How many rounds the test runs, beside each other.
 const ROUNDS: usize = 24;
@@ -311,5 +312,51 @@ fn a_lock_in_which_a_taker_cannot_put_its_number_is_not_left() {
 
     assert_eq!(by_hand.code, None, "{}", by_hand.out);
     assert!(!record.exists());
+    assert!(!scratch.lock().exists());
+}
+
+/// A taker takes a lock that holds its own number: the build that had that
+/// number is gone.
+///
+/// Scenario: a lock that holds a folder named by the number of the process
+/// that the shim then runs as: a shell makes the lock with its own number,
+/// and starts the shim in its own place; the shim is a build by hand, with
+/// a `cargo` that leaves a program where cargo would. The scratch folder's
+/// `sleep` ends a shim that waits.
+///
+/// Expected behavior:
+/// - the build exits 0 and says where the program was built: it did not
+///   wait for a build of its own number, and `sleep` was not started;
+/// - the lock is let go.
+#[test]
+fn a_taker_takes_a_lock_that_holds_its_own_number() {
+    let scratch = Scratch::new("takers-own-number").expect("the scratch folder is made");
+    let made = scratch.path("product");
+    fs::write(&made, product()).expect("the product is written");
+    scratch
+        .program_on_path("cargo", &leaves(&made))
+        .expect("the stand-in is written");
+    let mut shell = scratch.shell(&scratch.path("checkout"), &scratch.with_machine(), &[]);
+    shell
+        .args([
+            "-c",
+            "/bin/mkdir -p \"$1/$$\" && exec /bin/sh \"$0\" build",
+            SHIM,
+        ])
+        .arg(scratch.lock());
+
+    let by_hand = shell.output().expect("the shell runs");
+
+    assert_eq!(
+        by_hand.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&by_hand.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&by_hand.stdout),
+        format!("Built {}\n", scratch.program().display())
+    );
+    assert!(!scratch.path("napped").exists());
     assert!(!scratch.lock().exists());
 }

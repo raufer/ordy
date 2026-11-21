@@ -511,7 +511,9 @@ judge() {
 # that may change hands does so by one rename, of its owner's folder to the
 # taker's, which one taker alone can win. One that holds nothing, as another
 # script's does, is claimed first, by a folder `claim` that one taker alone
-# can make, and left alone where an owner has come meanwhile.
+# can make, and left alone where an owner has come meanwhile. A lock that
+# holds the taker's own number is the taker's: the build that had that
+# number is gone.
 locked() {
   if mkdir "$lock" 2>/dev/null; then
     mkdir "$lock/$1" 2>/dev/null && return 0
@@ -519,6 +521,7 @@ locked() {
     return 1
   fi
   judge
+  [ "$owner" = "$1" ] && return 0
   [ "$stale" = yes ] || return 1
   if [ -z "$owner" ]; then
     mkdir "$lock/claim" 2>/dev/null || return 1

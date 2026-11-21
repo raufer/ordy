@@ -1,25 +1,41 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The two scripts of the job `scan`, as the table of the workflow's scripts
-//! holds them: what the scanner is given as its configuration, the one form
-//! in which the canary and the change reach it, with each changed file
-//! whole, what the canary is, and who may say that a match is no finding.
-//! The scripts are held whole by `../workflow.rs`; these tests say what
-//! those lines are for.
+//! The scripts of the job `scan`, as the tables of the workflow's steps and
+//! scripts hold them: where the scanner comes from, what it is given as its
+//! configuration, the one form in which the canary and the change reach it,
+//! with each changed file whole, what the canary is, and who may say that a
+//! match is no finding. The scripts are held whole by `../workflow.rs`;
+//! these tests say what those lines are for.
 
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 use xtask::ci::scanned::STREAM;
 
-use crate::ci::scripts::{HOLD_THE_SCANNER_TO_ITS_CANARY, SCAN_THE_COMMITS_THAT_THE_RUN_JUDGES};
+use crate::ci::table::STEPS;
+
+/// The three steps of the job that hold a script, by name.
+const TAKE: &str = "Take the scanner from the base's table";
+const CANARY: &str = "Hold the scanner to its canary";
+const SCAN: &str = "Scan the commits that the run judges";
 
 /// The file that the canary's step writes the scanner's configuration to.
 const RULES: &str = r#" > "$RUNNER_TEMP/scan/rules.toml""#;
 
-/// The scanner, as each of the two scripts starts it.
-const SCANNER: &str = "gitleaks";
+/// The scanner, as each of the two scripts starts it: by its whole path, in
+/// the folder that holds that one program.
+const SCANNER: &str = r#""$RUNNER_TEMP/scan/bin/gitleaks""#;
 
 /// The context that both streams are asked with.
 const WHOLE: &str = "--unified=2147483647";
+
+/// The script of the step `name` of the job `scan`, as the table of the
+/// workflow's steps holds it; empty where the job holds no such step.
+fn script(name: &str) -> &'static str {
+    STEPS
+        .iter()
+        .find(|step| step.job == "scan" && step.name == name)
+        .and_then(|step| step.run)
+        .unwrap_or_default()
+}
 
 /// The lines of a script from the first that opens with `first` to the
 /// first after it that ends the scanner's command, each without the white
@@ -39,15 +55,137 @@ fn lines<'s>(script: &'s str, first: &str) -> Vec<&'s str> {
     taken
 }
 
+/// The scanner is the base's: the job installs it from the table of the
+/// commit that the scan starts from, and nothing else of any table.
+///
+/// Scenario: the steps of the job `scan`, by name, as the table of the
+/// workflow's steps holds them, and the script of the step that takes the
+/// scanner.
+///
+/// Expected behavior:
+/// - the job holds four steps: the checkout, the step that takes the
+///   scanner, the canary's and the scan's. It installs no toolchain in the
+///   change's checkout, and runs no loop over a table's rows;
+/// - no script of the job adds a folder to the path, and the two that
+///   start the scanner name the program once, by its whole path, in the
+///   folder that holds that one program, where the first step puts it: no
+///   line of either opens with the program's bare name;
+/// - the first step checks the commit to start from, adds its worktree,
+///   moves into it, installs its toolchain there, and only then asks cargo
+///   for a table: each of the lines below stands once in the script, in
+///   that order, down to the archive held to the row's SHA-256 before it is
+///   unpacked and the program installed;
+/// - the script moves once, into the base's worktree, asks cargo in one
+///   place, and reads one row of a table, the scanner's.
+#[test]
+fn the_scanner_is_the_base_s_and_nothing_else_of_a_table_is_installed() {
+    let named: Vec<&str> = STEPS
+        .iter()
+        .filter(|step| step.job == "scan")
+        .map(|step| step.name)
+        .collect();
+    let (take, canary, scan) = (script(TAKE), script(CANARY), script(SCAN));
+    let order = [
+        r#"if ! git rev-parse --verify --quiet --end-of-options "$from^{commit}" > /dev/null; then"#,
+        r#"git worktree add --quiet --detach "$RUNNER_TEMP/scan/base" "$from""#,
+        r#"cd "$RUNNER_TEMP/scan/base""#,
+        "rustup toolchain install",
+        r#"cargo metadata --no-deps --format-version 1 --locked "$@" \"#,
+        "found=$(row)",
+        r#"echo "$sha256  $archive" | sha256sum --check --strict --quiet"#,
+        r#"tar.gz) tar -xzf "$archive" -C "$RUNNER_TEMP/scan/unpacked" ;;"#,
+        r#"install -m 0755 "$program" "$RUNNER_TEMP/scan/bin/gitleaks""#,
+    ];
+    let places: Vec<Option<usize>> = order.iter().map(|line| take.find(line)).collect();
+
+    assert_eq!(
+        named,
+        [
+            "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            TAKE,
+            CANARY,
+            SCAN,
+        ]
+    );
+    for script in [take, canary, scan] {
+        assert_eq!(script.matches("GITHUB_PATH").count(), 0);
+    }
+    for script in [canary, scan] {
+        assert_eq!(script.matches("/gitleaks").count(), 1);
+        assert_eq!(script.matches(&format!("{SCANNER} stdin ")).count(), 1);
+        assert!(
+            script
+                .lines()
+                .all(|line| !line.trim_start().starts_with("gitleaks"))
+        );
+        assert_eq!(script.matches("rustup").count(), 0);
+    }
+    for line in order {
+        assert_eq!(take.matches(line).count(), 1, "{line}");
+    }
+    assert!(places.iter().all(Option::is_some), "{places:?}");
+    assert!(places.is_sorted(), "{places:?}");
+    assert_eq!(take.matches("\ncd ").count(), 1);
+    assert_eq!(take.matches("cargo ").count(), 1);
+    assert_eq!(take.matches(".metadata.archives").count(), 1);
+    assert_eq!(
+        take.matches(".metadata.archives.gitleaks // empty").count(),
+        1
+    );
+}
+
+/// The change's own row is read for one reason, and the run says so.
+///
+/// Scenario: the lines of the step that takes the scanner between the
+/// reading of the base's table and the reading of the row that was found.
+///
+/// Expected behavior:
+/// - they are exactly the lines below: only where the base's table gave no
+///   row for the scanner is the table of the change read, with the base's
+///   toolchain, from the base's worktree; the run then says, as a warning
+///   beside itself and in its summary, that the scanner is the one that the
+///   change's own row names, and that this is so only until the change that
+///   brings the scanner is on `main`; and where neither table holds a row,
+///   the step is red, and says that and no warning;
+/// - the change's checkout is named once in the job's scripts, in that
+///   branch.
+#[test]
+fn the_change_s_own_row_is_read_only_where_the_base_holds_none_and_the_run_says_so() {
+    let (take, canary, scan) = (script(TAKE), script(CANARY), script(SCAN));
+    let between = take
+        .split_once("found=$(row)\n")
+        .and_then(|(_, after)| {
+            after.split_once("IFS=$'\\t' read -r address sha256 kind <<< \"$found\"\n")
+        })
+        .map_or("", |(between, _)| between);
+    let named = |script: &str| script.matches("GITHUB_WORKSPACE").count();
+
+    assert_eq!(
+        between,
+        r#"if [ -z "$found" ]; then
+  found=$(row --manifest-path "$GITHUB_WORKSPACE/Cargo.toml")
+  if [ -z "$found" ]; then
+    echo "::error title=scan::neither the table of archives of the base nor the change's holds a row for the scanner, so nothing was scanned"
+    exit 1
+  fi
+  said="The table of archives of the base holds no row for the scanner, so the scanner is the one that the row of the change's own table names. This is so only until the change that brings the scanner is on main."
+  echo "::warning title=scan::$said"
+  echo "$said" >> "$GITHUB_STEP_SUMMARY"
+fi
+"#
+    );
+    assert_eq!((named(take), named(canary), named(scan)), (1, 0, 0));
+}
+
 /// The scanner's configuration is its own rules, and allows no pattern.
 ///
-/// Scenario: the one line of the job's two scripts that writes the
+/// Scenario: the one line of the job's three scripts that writes the
 /// scanner's configuration, in the step of the canary, is read as the shell
 /// reads it and parsed as TOML.
 ///
 /// Expected behavior:
-/// - one line of the two scripts writes the file, and the other script
-///   writes none;
+/// - one line of the canary's script writes the file, and the two other
+///   scripts write none;
 /// - the configuration holds one table, `extend`, with one key,
 ///   `useDefault`, which is true: the scanner's own rules, with no rule
 ///   switched off, no pattern allowed and no path passed over. A class of
@@ -56,7 +194,7 @@ fn lines<'s>(script: &'s str, first: &str) -> Vec<&'s str> {
 ///   today the list is empty.
 #[test]
 fn the_scanner_s_configuration_is_its_own_rules_and_allows_no_pattern() {
-    let written: Vec<&str> = HOLD_THE_SCANNER_TO_ITS_CANARY
+    let written: Vec<&str> = script(CANARY)
         .lines()
         .filter(|line| line.ends_with(RULES))
         .collect();
@@ -73,11 +211,9 @@ fn the_scanner_s_configuration_is_its_own_rules_and_allows_no_pattern() {
     let top = document.get_ref();
 
     assert_eq!(written.len(), 1);
-    assert!(
-        SCAN_THE_COMMITS_THAT_THE_RUN_JUDGES
-            .lines()
-            .all(|line| !line.ends_with(RULES))
-    );
+    for other in [TAKE, SCAN] {
+        assert!(script(other).lines().all(|line| !line.ends_with(RULES)));
+    }
     assert_eq!(keys(top), ["extend"]);
     let Some(DeValue::Table(extend)) = top.get("extend").map(Spanned::get_ref) else {
         panic!("`extend` is a table");
@@ -105,8 +241,8 @@ fn the_scanner_s_configuration_is_its_own_rules_and_allows_no_pattern() {
 ///   is a word of the tool's list too: with it git prints each file that a
 ///   commit changes whole;
 /// - each script then moves to the empty folder outside the checkout, and
-///   starts the scanner there, with that file on its standard input and
-///   what it says kept in a file;
+///   starts the scanner there by its whole path, with that file on its
+///   standard input and what it says kept in a file;
 /// - the scanner's command is the same in both, word for word, but for the
 ///   names of its report, of the stream and of what it says: the
 ///   configuration by its path, the empty folder as where a list of
@@ -117,10 +253,7 @@ fn the_scanner_s_configuration_is_its_own_rules_and_allows_no_pattern() {
 #[test]
 fn the_canary_and_the_change_reach_the_scanner_in_one_form_with_each_file_whole() {
     let asked = STREAM.join(" ");
-    let (canary, scan) = (
-        HOLD_THE_SCANNER_TO_ITS_CANARY,
-        SCAN_THE_COMMITS_THAT_THE_RUN_JUDGES,
-    );
+    let (canary, scan) = (script(CANARY), script(SCAN));
     let command = |report: &str, stream: &str, said: &str| {
         vec![
             r#"cd "$RUNNER_TEMP/scan/none""#.to_owned(),
@@ -143,7 +276,6 @@ fn the_canary_and_the_change_reach_the_scanner_in_one_form_with_each_file_whole(
         assert_eq!(script.matches("git log ").count(), 1);
         assert_eq!(script.matches("--unified").count(), 1);
         assert_eq!(script.matches(WHOLE).count(), 1);
-        assert_eq!(script.matches("gitleaks ").count(), 1);
     }
     let mut expected = vec![format!(
         r#"git {asked} HEAD~1..HEAD > "$RUNNER_TEMP/scan/canary.stream""#
@@ -183,7 +315,7 @@ fn the_canary_and_the_change_reach_the_scanner_in_one_form_with_each_file_whole(
 ///   rules, and no other.
 #[test]
 fn the_canary_is_a_token_in_a_binary_file_and_a_key_far_below_its_opening_line() {
-    let canary = HOLD_THE_SCANNER_TO_ITS_CANARY;
+    let canary = script(CANARY);
     let made = canary
         .split_once("cd \"$RUNNER_TEMP/scan/canary\"\n")
         .and_then(|(_, after)| after.split_once("git log "))
@@ -229,18 +361,20 @@ fi
 /// Expected behavior:
 /// - they are exactly the lines below. Where the scanner found a match, the
 ///   step copies the stream with every byte that is no printable ASCII, tab
-///   or line break made a `?`; adds a worktree of the commit that the scan
-///   starts from; installs that commit's toolchain and builds its tool
-///   there, into a build folder of its own, and is red with a sentence
-///   where either fails; then asks that tool, with the copy, the report and
-///   the run's summary, and is red with a sentence unless it ends clean.
-///   Any other end of the scanner but a clean one is red;
+///   or line break made a `?`; moves to the worktree of the commit that the
+///   scan starts from, which the first step added and whose toolchain it
+///   installed; builds that commit's tool there, into a build folder of its
+///   own, and is red with a sentence where the build fails; then asks that
+///   tool, with the copy, the report and the run's summary, and is red with
+///   a sentence unless it ends clean. Any other end of the scanner but a
+///   clean one is red;
 /// - the script starts the change's own tool nowhere: no `cargo xtask`, no
-///   `cargo run`, and `cargo` once, for the base's build.
+///   `cargo run`, and `cargo` once, for the base's build, after the one
+///   move to the base's worktree.
 #[test]
 fn the_scanner_s_exit_decides_and_only_the_tool_of_the_base_may_say_that_a_match_is_no_finding() {
-    let script = SCAN_THE_COMMITS_THAT_THE_RUN_JUDGES;
-    let after = script
+    let scan = script(SCAN);
+    let after = scan
         .split_once("a stream that is cut short is not scanned\"\n  exit 1\nfi\n")
         .map_or("", |(_, after)| after);
 
@@ -248,10 +382,8 @@ fn the_scanner_s_exit_decides_and_only_the_tool_of_the_base_may_say_that_a_match
         after,
         r#"if [ "$ended" = 7 ]; then
   LC_ALL=C tr -c '\11\12\40-\176' '?' < "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.txt"
-  git -C "$checkout" worktree add --quiet --detach "$RUNNER_TEMP/scan/base" "$from"
   cd "$RUNNER_TEMP/scan/base"
-  if ! rustup toolchain install \
-    || ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
+  if ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
     echo "::error title=scan::the scanner found a match, and only the tool of the base may say that the change does not add it; that tool did not build on the runner, so the match stands"
     exit 1
   fi
@@ -266,8 +398,8 @@ elif [ "$ended" != 0 ]; then
 fi
 "#
     );
-    assert_eq!(script.matches("cargo xtask").count(), 0);
-    assert_eq!(script.matches("cargo run").count(), 0);
-    assert_eq!(script.matches("cargo ").count(), 1);
-    assert_eq!(HOLD_THE_SCANNER_TO_ITS_CANARY.matches("cargo").count(), 0);
+    assert_eq!(scan.matches("cargo xtask").count(), 0);
+    assert_eq!(scan.matches("cargo run").count(), 0);
+    assert_eq!(scan.matches("cargo ").count(), 1);
+    assert_eq!(script(CANARY).matches("cargo").count(), 0);
 }

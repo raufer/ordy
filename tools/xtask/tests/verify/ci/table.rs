@@ -15,8 +15,8 @@ use super::scripts::{
     KEEP_THE_TOOLS_OUTSIDE_THE_CHECKOUT, LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_AT_THE_BASE,
     LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_IN_THE_CHANGE,
     MAKE_EVERY_TRACKED_FILE_NEWER_THAN_THE_RESTORED_BUILD, PLAN_WHAT_THE_RUN_IS_DUE,
-    READ_THIS_ATTEMPT_S_JOBS, SCAN_THE_COMMITS_THAT_THE_RUN_JUDGES, TAKE_THE_TOOL_S_SHA_256,
-    THE_PLAN_ANSWERED,
+    READ_THIS_ATTEMPT_S_JOBS, SCAN_THE_COMMITS_THAT_THE_RUN_JUDGES,
+    TAKE_THE_SCANNER_FROM_THE_BASE_S_TABLE, TAKE_THE_TOOL_S_SHA_256, THE_PLAN_ANSWERED,
 };
 
 /// Holds one step of the workflow.
@@ -33,7 +33,7 @@ pub(super) struct Step {
 }
 
 /// Every step of the workflow, job by job, in the workflow's order.
-pub(super) const STEPS: [Step; 40] = [
+pub(super) const STEPS: [Step; 38] = [
     Step {
         job: "plan",
         name: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -316,21 +316,13 @@ pub(super) const STEPS: [Step; 40] = [
     },
     Step {
         job: "scan",
-        name: "Keep the tools outside the checkout",
-        keys: &[],
-        run: Some(KEEP_THE_TOOLS_OUTSIDE_THE_CHECKOUT),
-    },
-    Step {
-        job: "scan",
-        name: "Install the pinned Rust toolchain",
-        keys: &[],
-        run: Some(INSTALL_THE_PINNED_RUST_TOOLCHAIN),
-    },
-    Step {
-        job: "scan",
-        name: "Install each pinned tool from its release's archive",
-        keys: &[],
-        run: Some(INSTALL_EACH_PINNED_TOOL_FROM_ITS_RELEASE_S_ARCHIVE),
+        name: "Take the scanner from the base's table",
+        keys: &[
+            ("env.BASE", "${{ github.event.pull_request.base.sha }}"),
+            ("env.BEFORE", "${{ github.event.before }}"),
+            ("env.EVENT", "${{ github.event_name }}"),
+        ],
+        run: Some(TAKE_THE_SCANNER_FROM_THE_BASE_S_TABLE),
     },
     Step {
         job: "scan",
@@ -341,12 +333,7 @@ pub(super) const STEPS: [Step; 40] = [
     Step {
         job: "scan",
         name: "Scan the commits that the run judges",
-        keys: &[
-            ("env.BASE", "${{ github.event.pull_request.base.sha }}"),
-            ("env.BEFORE", "${{ github.event.before }}"),
-            ("env.CHANGE", "${{ github.sha }}"),
-            ("env.EVENT", "${{ github.event_name }}"),
-        ],
+        keys: &[("env.CHANGE", "${{ github.sha }}")],
         run: Some(SCAN_THE_COMMITS_THAT_THE_RUN_JUDGES),
     },
     Step {

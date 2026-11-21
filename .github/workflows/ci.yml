@@ -24,15 +24,17 @@
 # stream on its standard input with each changed file whole, once the
 # scanner has found a canary that the job makes: a scanner that finds
 # nothing in its canary is red, never clean, and so are a scan of no commit
-# and a stream that the scanner did not read whole. A test of the tool holds
-# this file to its structure, on its parsed document.
+# and a stream that the scanner did not read whole. The scanner is the one
+# that the base's table names, and the job runs no code of the change. A
+# test of the tool holds this file to its structure, on its parsed document.
 #
 # No job holds a secret, and none runs on `pull_request_target`. No path is
 # filtered out, so every run reports `ci-ok`. Each action is pinned by the
 # commit of its release tag. Each tool is installed from its release's
 # archive, a row of the table beside the pins (`[package.metadata.archives]`
 # of `tools/xtask/Cargo.toml`), and the archive is held to the row's SHA-256.
-# No step installs a tool by its name: a tool that CI must install is a row
+# No step installs a tool by its name but the one of `scan` that takes the
+# scanner alone, from the base's row: a tool that CI must install is a row
 # of that table. The build's cache is keyed by the runner's system, the
 # toolchain file and the lock file; a push to `main` alone saves it, and
 # every other run only restores it. Every script and every step's
@@ -450,18 +452,23 @@ jobs:
             --before "$RUNNER_TEMP/before.json" --after "$RUNNER_TEMP/after.json"
 
   # A secret can arrive in any commit, so this job is due on every run. It
-  # first holds the scanner itself: a canary that it must find, or a clean
-  # scan would say nothing. Then it scans the commits that the run judges.
-  # Its rules and its canary are written by the steps, outside the tree, and
-  # the scanner is started outside the tree, so that no file and no comment
-  # of a change can loosen the one or hide the other. No code of a change
-  # runs in this job: where the scanner finds something, only the tool of the
-  # base may say that the change does not add it.
+  # takes the scanner from the table of the base, holds it to a canary that
+  # it must find, or a clean scan would say nothing, and then scans the
+  # commits that the run judges. Its rules and its canary are written by the
+  # steps, outside the tree, and the scanner is started outside the tree, so
+  # that no file and no comment of a change can loosen the one or hide the
+  # other. Of the change, the job trusts this file's own text, which is read
+  # before it merges, and nothing else: it installs no program that the
+  # change names, puts nothing on the path, and builds and runs no code of
+  # the change. Where the scanner finds something, only the tool of the base
+  # may say that the change does not add it. The one exception is stated at
+  # the step that takes the scanner: a base whose table holds no row for it.
   scan:
     runs-on: ubuntu-latest
-    # A toolchain to read the table of the tools, their archives, and two
-    # scans of seconds; where the scanner finds something, a build of the
-    # base's tool from nothing, to say where and whether the change adds it.
+    # The base's toolchain, to read its table of the tools; the scanner's
+    # archive; and two scans of seconds. Where the scanner finds something,
+    # a build of the base's tool from nothing, to say where and whether the
+    # change adds it. A stream too large to scan in this time is red.
     timeout-minutes: 5
     permissions:
       contents: read
@@ -472,49 +479,69 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Keep the tools outside the checkout
+      # The scanner is the base's: the commit that the scan starts from is
+      # checked out beside the change, its toolchain is installed there, and
+      # its own table of archives is read there for the scanner's row alone.
+      # The row's archive is held to the row's SHA-256, and the one program
+      # is put in a folder of its own, which no step adds to the path: each
+      # later step starts it by its whole path. Nothing else of any table is
+      # installed in this job. A base whose table holds no row for the
+      # scanner is the base of the change that brings the scanner, and of
+      # the push that lands it: there the row is read from the change's own
+      # table, with the base's toolchain, and the run says so beside itself
+      # and in its summary. After that push, this is never so.
+      - name: Take the scanner from the base's table
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/bin"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-
-      - name: Install the pinned Rust toolchain
-        run: |
-          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            from="$BASE"
+          else
+            from="$BEFORE"
+          fi
+          if ! git rev-parse --verify --quiet --end-of-options "$from^{commit}" > /dev/null; then
+            echo "::error title=scan::git knows no commit '$from' to scan from, so nothing was scanned: a scan of nothing is never clean"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/scan/bin" "$RUNNER_TEMP/scan/none" "$RUNNER_TEMP/scan/unpacked"
+          echo "$from" > "$RUNNER_TEMP/scan/from"
+          git worktree add --quiet --detach "$RUNNER_TEMP/scan/base" "$from"
+          cd "$RUNNER_TEMP/scan/base"
           rustup toolchain install
-
-      # The loop of `verify`, whole: it brings the scanner at its pin.
-      - name: Install each pinned tool from its release's archive
-        run: |
-          set -euo pipefail
-          rows="$RUNNER_TEMP/archives.tsv"
-          cargo metadata --no-deps --format-version 1 --locked \
-            | jq -r '.packages[] | select(.name == "xtask") | .metadata.archives
-                | to_entries | sort_by(.key)[]
-                | [.key, .value.address, .value.sha256, .value.kind, (.value.programs | join(" "))]
-                | @tsv' > "$rows"
-          test -s "$rows"
-          while IFS=$'\t' read -r -u 3 name address sha256 kind programs; do
-            folder="$RUNNER_TEMP/tools/$name"
-            archive="$folder.$kind"
-            mkdir -p "$folder"
-            curl --fail --silent --show-error --location --retry 3 --output "$archive" "$address"
-            echo "$sha256  $archive" | sha256sum --check --strict --quiet
-            case "$kind" in
-              tar.gz) tar -xzf "$archive" -C "$folder" ;;
-              zip) unzip -q "$archive" -d "$folder" ;;
-              *)
-                echo "::error::the archive of $name is of the kind $kind, and the workflow unpacks tar.gz and zip"
-                exit 1
-                ;;
-            esac
-            for program in $programs; do
-              found=$(find "$folder" -type f -name "$program" | head -n 1)
-              test -n "$found"
-              install -m 0755 "$found" "$RUNNER_TEMP/bin/$program"
-            done
-            echo "installed $name: $programs"
-          done 3< "$rows"
+          row() {
+            cargo metadata --no-deps --format-version 1 --locked "$@" \
+              | jq -r '.packages[] | select(.name == "xtask") | .metadata.archives.gitleaks // empty
+                  | [.address, .sha256, .kind] | @tsv'
+          }
+          found=$(row)
+          if [ -z "$found" ]; then
+            found=$(row --manifest-path "$GITHUB_WORKSPACE/Cargo.toml")
+            if [ -z "$found" ]; then
+              echo "::error title=scan::neither the table of archives of the base nor the change's holds a row for the scanner, so nothing was scanned"
+              exit 1
+            fi
+            said="The table of archives of the base holds no row for the scanner, so the scanner is the one that the row of the change's own table names. This is so only until the change that brings the scanner is on main."
+            echo "::warning title=scan::$said"
+            echo "$said" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          IFS=$'\t' read -r address sha256 kind <<< "$found"
+          archive="$RUNNER_TEMP/scan/scanner.$kind"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" "$address"
+          echo "$sha256  $archive" | sha256sum --check --strict --quiet
+          case "$kind" in
+            tar.gz) tar -xzf "$archive" -C "$RUNNER_TEMP/scan/unpacked" ;;
+            zip) unzip -q "$archive" -d "$RUNNER_TEMP/scan/unpacked" ;;
+            *)
+              echo "::error title=scan::the archive of the scanner is of the kind $kind, and the workflow unpacks tar.gz and zip"
+              exit 1
+              ;;
+          esac
+          program=$(find "$RUNNER_TEMP/scan/unpacked" -type f -name gitleaks | head -n 1)
+          test -n "$program"
+          install -m 0755 "$program" "$RUNNER_TEMP/scan/bin/gitleaks"
 
       # The scanner reads a stream on its standard input, from an empty
       # folder, with the one configuration that this step writes, given by
@@ -539,7 +566,6 @@ jobs:
       - name: Hold the scanner to its canary
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/scan/none"
           printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/scan/rules.toml"
           git init --quiet "$RUNNER_TEMP/scan/canary"
           cd "$RUNNER_TEMP/scan/canary"
@@ -556,7 +582,7 @@ jobs:
           git log -p --text -m --unified=2147483647 --end-of-options HEAD~1..HEAD > "$RUNNER_TEMP/scan/canary.stream"
           cd "$RUNNER_TEMP/scan/none"
           ended=0
-          gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+          "$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
             --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
             --no-banner --no-color --redact --exit-code 7 \
             --report-format json --report-path "$RUNNER_TEMP/scan/canary.json" \
@@ -578,49 +604,34 @@ jobs:
       # prints of them with every diff as text, each changed file whole, and
       # a merge's diff against each of its parents, so that a file that git
       # calls binary, a merge, a commit's message and a match that opens far
-      # above what a commit adds are all read. A commit to start from that
-      # git does not know, and a range that holds no commit, are red: a scan
-      # of nothing is never clean. The scanner prints no finding, must say
-      # that it read every byte of the stream, and its exit decides. Where
-      # it ends clean, nothing more is built or run. Where it finds a match,
-      # the match stands unless the tool of the base says that the change
-      # adds none of it: that tool is built from the commit that the scan
-      # starts from, in a worktree and a build folder of its own, and is
-      # given the scanner's report and a copy of the stream in which every
-      # byte that is no printable ASCII, tab or line break is a `?`, so that
-      # its lines are the stream's. It says where each match stands, by its
-      # commit, its file and its line, and never its text (`cargo xtask
-      # scanned`). A base whose tool does not build, or knows no such
-      # command, leaves the match red. A match in a line that the base
-      # holds, anywhere in a file that the change touches, costs that one
-      # build, and is then a note. No code of the change is built or run
-      # here.
+      # above what a commit adds are all read. A range that holds no commit
+      # is red: a scan of nothing is never clean. The scanner prints no
+      # finding, must say that it read every byte of the stream, and its
+      # exit decides. Where it ends clean, nothing more is built or run.
+      # Where it finds a match, the match stands unless the tool of the base
+      # says that the change adds none of it: that tool is built in the
+      # base's worktree, into a build folder of its own, and is given the
+      # scanner's report and a copy of the stream in which every byte that
+      # is no printable ASCII, tab or line break is a `?`, so that its lines
+      # are the stream's. It says where each match stands, by its commit,
+      # its file and its line, and never its text (`cargo xtask scanned`). A
+      # base whose tool does not build, or knows no such command, leaves the
+      # match red. A match in a line that the base holds, anywhere in a file
+      # that the change touches, costs that one build, and is then a note.
       - name: Scan the commits that the run judges
         env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          BEFORE: ${{ github.event.before }}
           CHANGE: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" = pull_request ]; then
-            from="$BASE"
-          else
-            from="$BEFORE"
-          fi
-          if ! git rev-parse --verify --quiet --end-of-options "$from^{commit}" > /dev/null; then
-            echo "::error title=scan::git knows no commit '$from' to scan from, so nothing was scanned: a scan of nothing is never clean"
-            exit 1
-          fi
+          from=$(cat "$RUNNER_TEMP/scan/from")
           if [ "$(git rev-list --count --end-of-options "$from..$CHANGE")" = 0 ]; then
             echo "::error title=scan::no commit lies between $from and $CHANGE, so nothing was scanned: a scan of nothing is never clean"
             exit 1
           fi
-          checkout="$PWD"
           git log -p --text -m --unified=2147483647 --end-of-options "$from..$CHANGE" > "$RUNNER_TEMP/scan/stream"
           cd "$RUNNER_TEMP/scan/none"
           ended=0
-          gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+          "$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
             --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
             --no-banner --no-color --redact --exit-code 7 \
             --report-format json --report-path "$RUNNER_TEMP/scan/found.json" \
@@ -633,10 +644,8 @@ jobs:
           fi
           if [ "$ended" = 7 ]; then
             LC_ALL=C tr -c '\11\12\40-\176' '?' < "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.txt"
-            git -C "$checkout" worktree add --quiet --detach "$RUNNER_TEMP/scan/base" "$from"
             cd "$RUNNER_TEMP/scan/base"
-            if ! rustup toolchain install \
-              || ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
+            if ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
               echo "::error title=scan::the scanner found a match, and only the tool of the base may say that the change does not add it; that tool did not build on the runner, so the match stands"
               exit 1
             fi

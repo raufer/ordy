@@ -137,9 +137,57 @@ cargo xtask listed --base "$AGAINST" --base-tree "$RUNNER_TEMP/base" \
   --before "$RUNNER_TEMP/before.json" --after "$RUNNER_TEMP/after.json"
 "#;
 
+/// The script of the step "Take the scanner from the base's table".
+pub(super) const TAKE_THE_SCANNER_FROM_THE_BASE_S_TABLE: &str = r#"set -euo pipefail
+if [ "$EVENT" = pull_request ]; then
+  from="$BASE"
+else
+  from="$BEFORE"
+fi
+if ! git rev-parse --verify --quiet --end-of-options "$from^{commit}" > /dev/null; then
+  echo "::error title=scan::git knows no commit '$from' to scan from, so nothing was scanned: a scan of nothing is never clean"
+  exit 1
+fi
+mkdir -p "$RUNNER_TEMP/scan/bin" "$RUNNER_TEMP/scan/none" "$RUNNER_TEMP/scan/unpacked"
+echo "$from" > "$RUNNER_TEMP/scan/from"
+git worktree add --quiet --detach "$RUNNER_TEMP/scan/base" "$from"
+cd "$RUNNER_TEMP/scan/base"
+rustup toolchain install
+row() {
+  cargo metadata --no-deps --format-version 1 --locked "$@" \
+    | jq -r '.packages[] | select(.name == "xtask") | .metadata.archives.gitleaks // empty
+        | [.address, .sha256, .kind] | @tsv'
+}
+found=$(row)
+if [ -z "$found" ]; then
+  found=$(row --manifest-path "$GITHUB_WORKSPACE/Cargo.toml")
+  if [ -z "$found" ]; then
+    echo "::error title=scan::neither the table of archives of the base nor the change's holds a row for the scanner, so nothing was scanned"
+    exit 1
+  fi
+  said="The table of archives of the base holds no row for the scanner, so the scanner is the one that the row of the change's own table names. This is so only until the change that brings the scanner is on main."
+  echo "::warning title=scan::$said"
+  echo "$said" >> "$GITHUB_STEP_SUMMARY"
+fi
+IFS=$'\t' read -r address sha256 kind <<< "$found"
+archive="$RUNNER_TEMP/scan/scanner.$kind"
+curl --fail --silent --show-error --location --retry 3 --output "$archive" "$address"
+echo "$sha256  $archive" | sha256sum --check --strict --quiet
+case "$kind" in
+  tar.gz) tar -xzf "$archive" -C "$RUNNER_TEMP/scan/unpacked" ;;
+  zip) unzip -q "$archive" -d "$RUNNER_TEMP/scan/unpacked" ;;
+  *)
+    echo "::error title=scan::the archive of the scanner is of the kind $kind, and the workflow unpacks tar.gz and zip"
+    exit 1
+    ;;
+esac
+program=$(find "$RUNNER_TEMP/scan/unpacked" -type f -name gitleaks | head -n 1)
+test -n "$program"
+install -m 0755 "$program" "$RUNNER_TEMP/scan/bin/gitleaks"
+"#;
+
 /// The script of the step "Hold the scanner to its canary".
 pub(super) const HOLD_THE_SCANNER_TO_ITS_CANARY: &str = r#"set -euo pipefail
-mkdir -p "$RUNNER_TEMP/scan/none"
 printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/scan/rules.toml"
 git init --quiet "$RUNNER_TEMP/scan/canary"
 cd "$RUNNER_TEMP/scan/canary"
@@ -156,7 +204,7 @@ git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --me
 git log -p --text -m --unified=2147483647 --end-of-options HEAD~1..HEAD > "$RUNNER_TEMP/scan/canary.stream"
 cd "$RUNNER_TEMP/scan/none"
 ended=0
-gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+"$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
   --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
   --no-banner --no-color --redact --exit-code 7 \
   --report-format json --report-path "$RUNNER_TEMP/scan/canary.json" \
@@ -176,24 +224,15 @@ fi
 
 /// The script of the step "Scan the commits that the run judges".
 pub(super) const SCAN_THE_COMMITS_THAT_THE_RUN_JUDGES: &str = r#"set -euo pipefail
-if [ "$EVENT" = pull_request ]; then
-  from="$BASE"
-else
-  from="$BEFORE"
-fi
-if ! git rev-parse --verify --quiet --end-of-options "$from^{commit}" > /dev/null; then
-  echo "::error title=scan::git knows no commit '$from' to scan from, so nothing was scanned: a scan of nothing is never clean"
-  exit 1
-fi
+from=$(cat "$RUNNER_TEMP/scan/from")
 if [ "$(git rev-list --count --end-of-options "$from..$CHANGE")" = 0 ]; then
   echo "::error title=scan::no commit lies between $from and $CHANGE, so nothing was scanned: a scan of nothing is never clean"
   exit 1
 fi
-checkout="$PWD"
 git log -p --text -m --unified=2147483647 --end-of-options "$from..$CHANGE" > "$RUNNER_TEMP/scan/stream"
 cd "$RUNNER_TEMP/scan/none"
 ended=0
-gitleaks stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+"$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
   --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
   --no-banner --no-color --redact --exit-code 7 \
   --report-format json --report-path "$RUNNER_TEMP/scan/found.json" \
@@ -206,10 +245,8 @@ if ! grep -q "scanned ~$((size)) bytes " "$RUNNER_TEMP/scan/said"; then
 fi
 if [ "$ended" = 7 ]; then
   LC_ALL=C tr -c '\11\12\40-\176' '?' < "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.txt"
-  git -C "$checkout" worktree add --quiet --detach "$RUNNER_TEMP/scan/base" "$from"
   cd "$RUNNER_TEMP/scan/base"
-  if ! rustup toolchain install \
-    || ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
+  if ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
     echo "::error title=scan::the scanner found a match, and only the tool of the base may say that the change does not add it; that tool did not build on the runner, so the match stands"
     exit 1
   fi

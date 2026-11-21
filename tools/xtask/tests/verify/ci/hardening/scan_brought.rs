@@ -20,7 +20,7 @@ if [ -z "$brought" ]; then
   exit 1
 fi
 if [ "$brought" = "$(cat "$RUNNER_TEMP/scan/row")" ]; then
-  echo "The change's row for the scanner is the one that was taken, and that scanner met the canary above."
+  echo "The change's row for the scanner is the base's, and that scanner met the canary above."
   exit 0
 fi
 IFS=$'\t' read -r address sha256 kind <<< "$brought"
@@ -84,8 +84,8 @@ echo "The canary's run of token lines lies across the end of one of the pieces o
 ///   runs when every step above it has passed;
 /// - its script is exactly the text above. It reads the change's row for
 ///   the scanner, with the base's toolchain, from the base's worktree; a
-///   change with no row is red; where the row is the one that the first
-///   step took, it ends there, green; otherwise it installs that row's
+///   change with no row is red; where the row is the base's, which the
+///   first step kept, it ends there, green; otherwise it installs that row's
 ///   archive, held to the row's SHA-256, to a folder of its own, and holds
 ///   the program to the canary's stream both ways, as the canary's step
 ///   handed it: red unless the program says each time that it read every

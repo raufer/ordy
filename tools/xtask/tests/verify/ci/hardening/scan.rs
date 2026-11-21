@@ -72,10 +72,10 @@ pub(super) fn lines<'s>(script: &'s str, first: &str) -> Vec<&'s str> {
 ///   line of either opens with the program's bare name;
 /// - the first step checks the commit to start from, adds its worktree,
 ///   moves into it, installs its toolchain there, and only then asks cargo
-///   for a table: each of the lines below stands once in the script, in
-///   that order, down to the row kept for the last step, and the archive
-///   held to the row's SHA-256 before it is unpacked and the program
-///   installed;
+///   for a table, the base's, by the path of the manifest in that worktree:
+///   each of the lines below stands once in the script, in that order,
+///   down to the row kept for the last step, and the archive held to the
+///   row's SHA-256 before it is unpacked and the program installed;
 /// - the script moves once, into the base's worktree, asks cargo in one
 ///   place, and reads one row of a table, the scanner's.
 #[test]
@@ -93,7 +93,7 @@ fn the_scanner_is_the_base_s_and_nothing_else_of_a_table_is_installed() {
         r#"cd "$RUNNER_TEMP/scan/base""#,
         "rustup toolchain install",
         r#"cargo metadata --no-deps --format-version 1 --locked "$@" \"#,
-        "found=$(row)",
+        r#"found=$(row --manifest-path "$RUNNER_TEMP/scan/base/Cargo.toml")"#,
         r#"echo "$found" > "$RUNNER_TEMP/scan/row""#,
         r#"echo "$sha256  $archive" | sha256sum --check --strict --quiet"#,
         r#"tar.gz) tar -xzf "$archive" -C "$RUNNER_TEMP/scan/unpacked" ;;"#,
@@ -138,48 +138,51 @@ fn the_scanner_is_the_base_s_and_nothing_else_of_a_table_is_installed() {
     );
 }
 
-/// The change's own row is read for one reason, and the run says so.
+/// A base whose table holds no row for the scanner is red, and no table of
+/// the change is read for a scanner.
 ///
 /// Scenario: the lines of the step that takes the scanner between the
 /// reading of the base's table and the line that keeps the row that was
-/// found.
+/// found; and where the job's scripts name the change's checkout.
 ///
 /// Expected behavior:
-/// - they are exactly the lines below: only where the base's table gave no
-///   row for the scanner is the table of the change read, with the base's
-///   toolchain, from the base's worktree; the run then says, as a warning
-///   beside itself and in its summary, that the scanner is the one that the
-///   change's own row names, and that this is so only until the change that
-///   brings the scanner is on `main`; and where neither table holds a row,
-///   the step is red, and says that and no warning;
-/// - the change's checkout is named once in the first three scripts, in
-///   that branch, and once in the last step, which reads the change's row
-///   to compare it with the row that was taken.
+/// - the step reads a row once, by the path of the manifest in the base's
+///   worktree, and names no other manifest;
+/// - the lines after that reading are exactly the lines below: where the
+///   base's table gave no row for the scanner, the step is red, with a
+///   sentence that names the commit, says that nothing was scanned and
+///   nothing of the change was run, that the base is older than the
+///   scanner's row, and what to do: bring the branch that the change is to
+///   merge into up to `main`;
+/// - the step tells the run no warning, writes nothing to its summary, and
+///   names the change's checkout nowhere; nor do the canary's step and the
+///   scan's. The last step names it once, to read the change's row and
+///   compare it with the base's, once the change is judged.
 #[test]
-fn the_change_s_own_row_is_read_only_where_the_base_holds_none_and_the_run_says_so() {
+fn a_base_whose_table_holds_no_row_for_the_scanner_is_red_and_no_table_of_the_change_is_read() {
     let (take, canary, scan) = (script(TAKE), script(CANARY), script(SCAN));
+    let read = "found=$(row --manifest-path \"$RUNNER_TEMP/scan/base/Cargo.toml\")\n";
     let between = take
-        .split_once("found=$(row)\n")
+        .split_once(read)
         .and_then(|(_, after)| after.split_once("echo \"$found\" > \"$RUNNER_TEMP/scan/row\"\n"))
         .map_or("", |(between, _)| between);
     let named = |script: &str| script.matches("GITHUB_WORKSPACE").count();
 
+    assert_eq!(take.matches("$(row").count(), 1);
+    assert_eq!(take.matches("--manifest-path").count(), 1);
     assert_eq!(
         between,
         r#"if [ -z "$found" ]; then
-  found=$(row --manifest-path "$GITHUB_WORKSPACE/Cargo.toml")
-  if [ -z "$found" ]; then
-    echo "::error title=scan::neither the table of archives of the base nor the change's holds a row for the scanner, so nothing was scanned"
-    exit 1
-  fi
-  said="The table of archives of the base holds no row for the scanner, so the scanner is the one that the row of the change's own table names. This is so only until the change that brings the scanner is on main."
-  echo "::warning title=scan::$said"
-  echo "$said" >> "$GITHUB_STEP_SUMMARY"
+  echo "::error title=scan::the table of archives of the base, the commit $from, holds no row for the scanner, so nothing was scanned and nothing of the change was run: the base is older than the scanner's row. Bring the branch that the change is to merge into up to main, whose table holds the row"
+  exit 1
 fi
 "#
     );
-    assert_eq!((named(take), named(canary), named(scan)), (1, 0, 0));
+    assert_eq!((named(take), named(canary), named(scan)), (0, 0, 0));
     assert_eq!(named(script(LAST)), 1);
+    for told in ["::warning", "GITHUB_STEP_SUMMARY"] {
+        assert_eq!(take.matches(told).count(), 0, "{told}");
+    }
 }
 
 /// The canary and the change reach the scanner in one form, twice: with an

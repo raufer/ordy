@@ -4,8 +4,7 @@
 //!
 //! A case that cannot be asked measures nothing, and a case that names what
 //! is no longer there goes stale in silence. So each of these is a finding
-//! of [`LINT`](crate::semantic::LINT) at the case's line, whenever the cases
-//! are read:
+//! of [`LINT`] at the case's line, whenever the cases are read:
 //!
 //! - a case whose `rule` is no rule of the rule files; a rule that has a
 //!   fault of its own is told at its own line, and its cases are left;
@@ -19,9 +18,9 @@
 //! have no case to be held to, and are asked three times in its place.
 //!
 //! A rule lands with what measures it. So a rule that no case names is a
-//! finding of [`LINT`](crate::semantic::LINT) at the rule's line
-//! ([`unmeasured`]), unless it is one of those that are asked three times
-//! and a text is planted where it reaches, its offender.
+//! finding of [`LINT`] at the rule's line ([`unmeasured`]), unless it is
+//! one of those that are asked three times and a text is planted where it
+//! reaches, its offender.
 
 use std::path::Path;
 

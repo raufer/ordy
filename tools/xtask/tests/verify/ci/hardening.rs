@@ -18,6 +18,7 @@ mod rules_table;
 mod rules_workflow;
 mod scan;
 mod scan_brought;
+mod scan_canary;
 mod scanned;
 mod scanned_edges;
 mod scanned_handed;

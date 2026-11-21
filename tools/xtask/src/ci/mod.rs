@@ -25,7 +25,8 @@
 //!   expects ([`drift`]), for the second workflow, which asks each day.
 //! - [`zizmor`] is the stage of `verify` that runs the workflows' own lint
 //!   over everything under `.github/`.
-//! - `cargo xtask scanned --stream FILE [--report FILE] [--summary FILE]`
+//! - `cargo xtask scanned --stream FILE [--report FILE] [--plain FILE]
+//!   [--summary FILE]`
 //!   says where each thing that the secret scanner reported stands in the
 //!   commits that the job `scan` gave it ([`scanned`]): its commit, its file
 //!   and its line, and never the text; and whether the change adds it. The
@@ -132,7 +133,7 @@ impl Ask {
 }
 
 /// The instruction that every refused command line of these gets.
-const USAGE: &str = "Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE`, `cargo xtask drift --expected FILE --answer FILE [--summary FILE]` or `cargo xtask scanned --stream FILE [--report FILE] [--summary FILE]`.";
+const USAGE: &str = "Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE`, `cargo xtask drift --expected FILE --answer FILE [--summary FILE]` or `cargo xtask scanned --stream FILE [--report FILE] [--plain FILE] [--summary FILE]`.";
 
 /// Reads the arguments that follow `cargo xtask plan`, `cargo xtask listed`,
 /// `cargo xtask verdict`, `cargo xtask drift` or `cargo xtask scanned`,
@@ -153,7 +154,7 @@ pub fn parse(what: &str, rest: &[String]) -> Result<Ask, ToolFailure> {
             ) | ("listed", "--base" | "--base-tree" | "--before" | "--after")
                 | ("verdict", "--due" | "--jobs")
                 | ("drift", "--expected" | "--answer" | "--summary")
-                | ("scanned", "--stream" | "--report" | "--summary")
+                | ("scanned", "--stream" | "--report" | "--plain" | "--summary")
         );
         if !known {
             return Err(refused(
@@ -199,6 +200,7 @@ pub fn parse(what: &str, rest: &[String]) -> Result<Ask, ToolFailure> {
         return Ok(Ask::Scanned(scanned::Asked {
             stream: PathBuf::from(needed("--stream")?),
             report: value("--report").map(PathBuf::from),
+            plain: value("--plain").map(PathBuf::from),
             summary: value("--summary").map(PathBuf::from),
         }));
     }

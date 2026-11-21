@@ -305,7 +305,7 @@ fn a_command_line_of_plan_that_cannot_be_read_is_refused() {
     assert_eq!(
         run.err,
         [
-            "tool `xtask` failed: `--stage queue` names no stage. — fix: Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE`, `cargo xtask drift --expected FILE --answer FILE [--summary FILE]` or `cargo xtask scanned --stream FILE [--report FILE] [--summary FILE]`."
+            "tool `xtask` failed: `--stage queue` names no stage. — fix: Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE`, `cargo xtask drift --expected FILE --answer FILE [--summary FILE]` or `cargo xtask scanned --stream FILE [--report FILE] [--plain FILE] [--summary FILE]`."
         ]
     );
     let run = ask(&["plan", "--stage", "pr"], &pull_request());
@@ -313,7 +313,7 @@ fn a_command_line_of_plan_that_cannot_be_read_is_refused() {
     assert_eq!(
         run.err,
         [
-            "tool `xtask` failed: `plan` needs `--base`. — fix: Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE`, `cargo xtask drift --expected FILE --answer FILE [--summary FILE]` or `cargo xtask scanned --stream FILE [--report FILE] [--summary FILE]`."
+            "tool `xtask` failed: `plan` needs `--base`. — fix: Run `cargo xtask plan --stage pr --base REF [--head REF] [--main PLAN] [--summary FILE]`, `cargo xtask plan --stage main`, `cargo xtask listed --base REF --base-tree DIR --before FILE --after FILE`, `cargo xtask verdict --due JOBS --jobs FILE`, `cargo xtask drift --expected FILE --answer FILE [--summary FILE]` or `cargo xtask scanned --stream FILE [--report FILE] [--plain FILE] [--summary FILE]`."
         ]
     );
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-use super::{Found, found, of_stream};
+use super::{Found, handed, of_stream, plain};
 
 /// The scanner's report is read as each match with its rule and its span,
 /// once, in the stream's order, by the stream's lines.
@@ -29,7 +29,7 @@ fn the_report_is_read_as_each_rule_with_its_span_once() {
     };
 
     assert_eq!(
-        found(report),
+        handed(report),
         Ok(vec![
             spans(4, 4, "generic-api-key"),
             spans(12, 20, "private-key"),
@@ -71,7 +71,7 @@ fn a_line_that_the_scanner_reports_is_the_stream_s_line_by_halving() {
 
     assert_eq!([1, 2, 3, 4, 5, 6].map(of_stream), [1, 1, 2, 2, 3, 3]);
     assert_eq!(
-        found(report),
+        handed(report),
         Ok(vec![
             spans(2, 2, "on-an-empty-line"),
             spans(3, 4, "ends-on-an-empty-line"),
@@ -96,9 +96,9 @@ fn a_line_that_the_scanner_reports_is_the_stream_s_line_by_halving() {
 /// - the empty list is read: it holds no match.
 #[test]
 fn a_report_that_is_no_list_of_matches_is_refused() {
-    assert!(found("").is_err_and(|why| why.starts_with("It is not JSON: ")));
+    assert!(handed("").is_err_and(|why| why.starts_with("It is not JSON: ")));
     assert_eq!(
-        found(r#"{"RuleID": "github-pat", "StartLine": 1, "EndLine": 1}"#),
+        handed(r#"{"RuleID": "github-pat", "StartLine": 1, "EndLine": 1}"#),
         Err("It is no list of matches.".to_owned())
     );
     for (entry, refused) in [
@@ -132,10 +132,39 @@ fn a_report_that_is_no_list_of_matches_is_refused() {
         ),
     ] {
         assert_eq!(
-            found(&format!("[{entry}]")),
+            handed(&format!("[{entry}]")),
             Err(refused.to_owned()),
             "{entry}"
         );
     }
-    assert_eq!(found("[]"), Ok(Vec::new()));
+    assert_eq!(handed("[]"), Ok(Vec::new()));
+}
+
+/// The report of the plain scan is read by its own lines, and a text that
+/// is no report is refused as the other's is.
+///
+/// Scenario: a report of one match, from line 12 to line 20, read as the
+/// report of the scan in which the scanner was handed the stream plain, and
+/// as the report of the scan with the empty lines. Then an object, read as
+/// the plain scan's report.
+///
+/// Expected behavior:
+/// - as the plain scan's report, the match spans the stream's lines 12 to
+///   20;
+/// - as the other's, the same numbers are the stream's lines 6 to 10;
+/// - the object is refused as no list of matches.
+#[test]
+fn the_report_of_the_plain_scan_is_read_by_its_own_lines() {
+    let report = r#"[{"RuleID": "private-key", "StartLine": 12, "EndLine": 20}]"#;
+    let spans = |start, end| {
+        Ok(vec![Found {
+            start,
+            end,
+            rule: "private-key".to_owned(),
+        }])
+    };
+
+    assert_eq!(plain(report), spans(12, 20));
+    assert_eq!(handed(report), spans(6, 10));
+    assert_eq!(plain("{}"), Err("It is no list of matches.".to_owned()));
 }

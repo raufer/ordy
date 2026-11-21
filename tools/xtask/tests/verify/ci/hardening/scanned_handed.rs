@@ -189,27 +189,28 @@ fn a_key_across_the_end_of_a_piece_is_found_by_the_rule_of_its_opening_line() {
 }
 
 /// Of the canary's run of token lines, the plain stream loses the one that
-/// holds byte 125,000, and the stream as the job hands it loses none.
+/// holds byte 125,000, and the stream with the empty lines loses none.
 ///
 /// Scenario: the recorded run of the canary's own stream, made by the
 /// canary's step with a fixed date: under 1,819 rows, 200 lines that each
 /// hold the token, each of 42 bytes with its mark and its line end when it
 /// was scanned, and the token once more in a file that git calls binary.
-/// The scanner at its pin was handed that stream plain, and as the step
-/// hands it. In the recorded copy the words of the key's marks are
-/// replaced by words of their own length, so that the run opens at the
-/// byte at which it opened when the stream was scanned.
+/// The scanner at its pin was handed that stream plain, and with an empty
+/// line after each line. In the recorded copy the words of the keys' marks
+/// are replaced by words of their own length, so that the run opens at the
+/// byte at which it opened when the stream was scanned. The tool is asked
+/// with the report of the scan with the empty lines alone.
 ///
 /// Expected behavior:
 /// - the run opens at byte 120,608 of the stream, as its line 1,851, so
 ///   that byte 125,000 falls in the 105th line of the run, line 1,955;
 /// - handed plain, the scanner reported the token 200 times: on every line
 ///   of the run but line 1,955, and in the binary file;
-/// - handed as the step hands it, the scanner reported the token 201
+/// - handed with the empty lines, the scanner reported the token 201
 ///   times, on every line of the run, by the lines of what it was handed;
-/// - the tool exits with 202 findings: the key's body, the binary file's
-///   line, and each of the 200 lines of the run, lines 1,820 to 2,019 of
-///   the rows.
+/// - the tool exits with 202 findings: the first key's body, the binary
+///   file's line, and each of the 200 lines of the run, lines 1,820 to
+///   2,019 of the rows.
 #[test]
 fn of_the_canary_s_run_of_token_lines_the_plain_stream_loses_one_and_the_handed_stream_none() {
     let text = include_str!("../../cases/scanned/canary.txt");
@@ -251,9 +252,110 @@ fn of_the_canary_s_run_of_token_lines_the_plain_stream_loses_one_and_the_handed_
     assert_eq!(run.exit, Exit::Findings);
     assert_eq!(run.out.len(), 202);
     for line in 1_820..=2_019 {
-        let finding = added("github-pat", &format!("rows.txt:{line}"), "f150e32f9470");
+        let finding = added("github-pat", &format!("rows.txt:{line}"), "c6b59e01d269");
         assert!(run.out.contains(&finding), "{line}");
     }
+}
+
+/// A match of either scan is a match: the plain scan finds the long key
+/// that the scan with the empty lines gets in pieces.
+///
+/// Scenario: the same recorded run. At the stream's end the canary's commit
+/// puts a body of 90 lines under an opening line that the earlier commit
+/// holds: lines 2,063 to 2,155 of the stream. With the empty lines, the
+/// scanner's pieces after its first are some 4,000 bytes, and the key
+/// holds more than 7,000. The tool is asked three times: with the report
+/// of the scan with the empty lines alone, with the plain scan's alone,
+/// and with both.
+///
+/// Expected behavior:
+/// - with the empty lines, the scanner reported its own rule of a key once,
+///   for the first key, and the long key's opening line alone, a line that
+///   the commit leaves; handed plain, it reported its own rule twice, the
+///   long key from line 2,063 to line 2,155;
+/// - with the first report alone, the tool names no line of `under.txt`:
+///   the long key's body would pass;
+/// - with the plain report alone, it exits with 202 findings, the long key
+///   among them at line 2 of `under.txt`, the first line of its 93 that the
+///   commit adds, and without the token of line 1,955 of the stream, line
+///   1,924 of the rows;
+/// - with both, it exits with 203 findings: every line of the run, the
+///   binary file's line, and both keys.
+#[test]
+fn a_match_of_either_scan_is_a_match_and_the_plain_scan_finds_the_long_key_whole() {
+    let text = include_str!("../../cases/scanned/canary.txt");
+    let (stream, report) = case(text);
+    let plainly = text
+        .split_once("=== the report of the stream handed plain\n")
+        .and_then(|(_, rest)| rest.split_once("=== end"))
+        .map_or("", |(report, _)| report);
+    let keys = |matches: Option<Vec<(String, u64, u64)>>| -> Vec<(u64, u64)> {
+        matches
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(rule, _, _)| rule == "private-key")
+            .map(|(_, start, end)| (start, end))
+            .collect()
+    };
+    let asked = |args: &[&str]| {
+        let fake = Fake::clean()
+            .with_file("stream.txt", stream)
+            .with_file("found.json", report)
+            .with_file("plain.json", plainly);
+        ask(
+            &[&["scanned", "--stream", "stream.txt"], args].concat(),
+            &fake,
+        )
+    };
+    let long = format!(
+        "[gitleaks::private-key] under.txt:2: The secret scanner's rule `private-key` matches 93 lines of what git prints of the commit `c6b59e01d269`, and this is the first of them that the commit adds. — fix: {FIX}"
+    );
+    let cut = added("github-pat", "rows.txt:1924", "c6b59e01d269");
+
+    let first = asked(&["--report", "found.json"]);
+    let second = asked(&["--plain", "plain.json"]);
+    let both = asked(&["--report", "found.json", "--plain", "plain.json"]);
+
+    assert_eq!(keys(matches(report)), [(23, 49)]);
+    assert_eq!(keys(plain(text)), [(12, 25), (2_063, 2_155)]);
+    assert_eq!(first.out.len(), 202);
+    assert!(first.out.iter().all(|line| !line.contains("under.txt")));
+    assert!(first.out.contains(&cut));
+    assert_eq!(second.out.len(), 202);
+    assert!(second.out.contains(&long));
+    assert!(!second.out.contains(&cut));
+    assert_eq!((both.exit, both.out.len()), (Exit::Findings, 203));
+    assert!(both.out.contains(&long) && both.out.contains(&cut));
+}
+
+/// A report of the plain scan that holds no match is a failed tool, as the
+/// other's is.
+///
+/// Scenario: `scanned` is asked with the canary's recorded stream, the
+/// recorded report of the scan with the empty lines, and a plain scan's
+/// report that is an empty list.
+///
+/// Expected behavior:
+/// - it exits as a failed tool of `xtask`, with nothing on standard output,
+///   and names the plain scan's report as one that holds no match: the job
+///   gives a report only where its scan found one.
+#[test]
+fn a_report_of_the_plain_scan_that_holds_no_match_is_a_failed_tool() {
+    let (stream, report) = case(include_str!("../../cases/scanned/canary.txt"));
+    let fake = Fake::clean()
+        .with_file("stream.txt", stream)
+        .with_file("found.json", report)
+        .with_file("plain.json", "[]");
+
+    let run = ask(&[&ASKED[..], &["--plain", "plain.json"]].concat(), &fake);
+
+    assert_eq!((run.exit, run.out), (Exit::ToolFailed, Vec::new()));
+    assert_eq!(run.err.len(), 1);
+    assert!(
+        run.err[0].starts_with("tool `xtask` failed: The scanner's report, `plain.json`, holds no match, and `scanned` is asked where the scanner found one."),
+        "{}",
+        run.err[0]
+    );
 }
 
 /// A line of the scanner's report is the stream's line at the stream's

@@ -15,15 +15,19 @@
 //! findings to pass over. What it reports is a rule and the lines that it
 //! matched, and nothing a person can look up.
 //!
-//! The scanner at its pin judges what it reads in pieces: it reads 100,000
-//! bytes and runs on, for at most 25,000 more, to the next run of white
+//! The scanner at its pin judges what it reads in pieces. It reads 100,000
+//! bytes, and after that what its buffer of 4,096 bytes still holds, and
+//! each time runs on, for at most 25,000 bytes, to the next run of white
 //! space that holds two line ends. What git prints of an added file holds
-//! no such run, so a piece ended inside a line, and a match of one line
-//! that lay across that end was not found. So the job hands the scanner
-//! the stream with an empty line after each of its lines, as a file: a
+//! no such run, so a piece ends inside a line, and a match of one line
+//! that lies across that end is not found. So the job hands the scanner
+//! the stream twice, each time as a file, and a match of either scan is a
+//! match ([`report`]). Once with an empty line after each of its lines: a
 //! piece then ends at the end of the line that it stopped in, and inside no
-//! line of 25,000 bytes or fewer. A line `k` of the scanner's report is
-//! therefore the stream's line `(k + 1) / 2` ([`of_stream`]). The
+//! line of 25,000 bytes or fewer; but the pieces after the first are some
+//! 4,000 bytes, too short for many a match of several lines. And once
+//! plain, where a piece ends at an empty line of a file or after 25,000
+//! bytes: a match of several lines is whole there far more often. The
 //! configuration is the scanner's own rules and one rule more,
 //! `private-key-opening-line`: the line that opens a private key in the PEM
 //! form is a match by itself, since the scanner's own rule for a key needs
@@ -32,19 +36,20 @@
 //! What stays a limit, each by the scanner's pieces. A match of one line
 //! inside a line longer than 25,000 bytes that lies across the end of a
 //! piece is not found, so the run is told of each such line ([`long`]). A
-//! match of several lines, under a rule other than
-//! the opening line's, that lies across the end of a piece is not found. A
-//! key's body added below an opening line that the base already holds,
-//! where the two fall in different pieces, is not found.
+//! match of several lines, under a rule other than the opening line's, that
+//! lies across the end of a piece in both scans is not found. A key's body
+//! added below an opening line that the base already holds, where the two
+//! fall in different pieces in both scans, is not found.
 //!
-//! `cargo xtask scanned --stream FILE [--report FILE] [--summary FILE]`
-//! reads the job's copy of the stream, in which every byte that is no
-//! printable ASCII, tab or line break is a `?`, so that its lines are the
-//! stream's and hold as many bytes. The job gives it the report where the
-//! scanner found a match, and no report where the scanner ended clean and
-//! the stream holds a line longer than 25,000 bytes. It places each match
-//! of the report by every line of its span, from the stream's line of its
-//! `StartLine` to that of its `EndLine` ([`stream`]):
+//! `cargo xtask scanned --stream FILE [--report FILE] [--plain FILE]
+//! [--summary FILE]` reads the job's copy of the stream, in which every
+//! byte that is no printable ASCII, tab or line break is a `?`, so that its
+//! lines are the stream's and hold as many bytes. The job gives it the
+//! report of each scan that found a match, `--report` for the scan with the
+//! empty lines and `--plain` for the plain one, and neither where both
+//! ended clean and the stream holds a line longer than 25,000 bytes. It
+//! places each match by every line of its span, from the stream's line of
+//! its `StartLine` to that of its `EndLine` ([`stream`]):
 //!
 //! | A line of the span | Does the commit add it? |
 //! |---|---|
@@ -75,16 +80,16 @@
 //! the base's code may say that a match is no finding.
 
 pub mod long;
+pub mod report;
 pub mod stream;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
-
 use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::system::System;
 
+use self::report::Found;
 use self::stream::{Part, Place, Read};
 
 /// The job of the workflow that asks, which titles what the run is told.
@@ -120,72 +125,13 @@ const PARENT: &str = "The merge does not add it, so it is no finding of the merg
 pub struct Asked {
     /// The job's copy of the stream that the scanner read.
     pub stream: PathBuf,
-    /// The scanner's report, a file in JSON, where the scanner found a
-    /// match.
+    /// The scanner's report of the stream with an empty line after each of
+    /// its lines, a file in JSON, where that scan found a match.
     pub report: Option<PathBuf>,
+    /// Its report of the stream handed plain, where that scan found one.
+    pub plain: Option<PathBuf>,
     /// The run's summary, where the service gives one.
     pub summary: Option<PathBuf>,
-}
-
-/// Holds one match of the scanner's report.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Found {
-    /// The first line of the stream that it spans, from 1.
-    pub start: usize,
-    /// The last line that it spans.
-    pub end: usize,
-    /// The scanner's rule.
-    pub rule: String,
-}
-
-/// The stream's line of a line that the scanner reports. The scanner is
-/// handed the stream with an empty line after each of its lines, so the
-/// stream's line `n` is the scanner's line `2n - 1` and the empty line
-/// after it is `2n`: both are the stream's line `n`.
-#[must_use]
-pub fn of_stream(reported: usize) -> usize {
-    reported.div_ceil(2)
-}
-
-/// Reads the scanner's report: a list, each entry with its rule and the
-/// lines that it matched, first and last, each given as the stream's line
-/// ([`of_stream`]).
-///
-/// # Errors
-///
-/// Returns why, as a sentence, when the text is not such a report.
-pub fn found(report: &str) -> Result<Vec<Found>, String> {
-    let value: Value =
-        serde_json::from_str(report).map_err(|error| format!("It is not JSON: {error}"))?;
-    let listed = value.as_array().ok_or("It is no list of matches.")?;
-    let mut found = Vec::new();
-    for entry in listed {
-        let rule = entry
-            .get("RuleID")
-            .and_then(Value::as_str)
-            .filter(|rule| !rule.is_empty())
-            .ok_or("A match states no `RuleID`.")?;
-        let line = |key: &str| {
-            entry
-                .get(key)
-                .and_then(Value::as_u64)
-                .and_then(|line| usize::try_from(line).ok())
-        };
-        let start = line("StartLine")
-            .filter(|start| *start > 0)
-            .ok_or("A match states no `StartLine` from 1.")?;
-        let end = line("EndLine")
-            .filter(|end| *end >= start)
-            .ok_or("A match states no `EndLine` at or after its `StartLine`.")?;
-        found.push(Found {
-            start: of_stream(start),
-            end: of_stream(end),
-            rule: rule.to_owned(),
-        });
-    }
-    found.sort();
-    found.dedup();
-    Ok(found)
 }
 
 /// A commit as a person names it: the first twelve characters of its hash.
@@ -301,7 +247,7 @@ fn unjudged(what: &str) -> Outcome {
     Outcome::failed(ToolFailure::new(
         "xtask",
         what,
-        "Give `--stream` the job's copy of what the scanner read and `--report` what the scanner wrote of it, unchanged; a scan that cannot be placed is never read as clean.",
+        "Give `--stream` the job's copy of the stream, and `--report` and `--plain` what the scanner wrote of it with the empty lines and plain, unchanged; a scan that cannot be placed is never read as clean.",
     ))
 }
 
@@ -325,20 +271,25 @@ fn placed(system: &dyn System, asked: &Asked) -> Result<Placed, Outcome> {
         })
     };
     let mut reported = Vec::new();
-    if let Some(path) = &asked.report {
-        let report = text(path, "The scanner's report")?;
-        reported = found(&report).map_err(|why| {
+    let reports: [(&Option<PathBuf>, report::Reader); 2] = [
+        (&asked.report, report::handed),
+        (&asked.plain, report::plain),
+    ];
+    for (path, read) in reports {
+        let Some(path) = path else { continue };
+        let found = read(&text(path, "The scanner's report")?).map_err(|why| {
             unjudged(&format!(
                 "The scanner's report, `{}`, cannot be read. {why}",
                 path.display()
             ))
         })?;
-        if reported.is_empty() {
+        if found.is_empty() {
             return Err(unjudged(&format!(
                 "The scanner's report, `{}`, holds no match, and `scanned` is asked where the scanner found one",
                 path.display()
             )));
         }
+        reported.extend(found);
     }
     let copy = text(&asked.stream, "The copy of the stream")?;
     let long = long::lines(&copy);
@@ -429,7 +380,7 @@ pub fn judge(system: &dyn System, asked: &Asked) -> Result<Vec<String>, Outcome>
     let beside = long::notes(&read, &long, &unnamed);
     if let Some(summary) = &asked.summary {
         let mut lines = Vec::new();
-        if asked.report.is_some() {
+        if !reported.is_empty() {
             lines.push(said(findings.len(), notes.len()));
         }
         lines.extend(findings.iter().map(|finding| format!("- {finding}")));
@@ -463,6 +414,3 @@ fn said(findings: usize, notes: usize) -> String {
         )
     }
 }
-
-#[cfg(test)]
-mod tests;

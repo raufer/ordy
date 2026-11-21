@@ -205,7 +205,8 @@ opening="$(printf '%s%s%s' '-----BEGIN ' 'PRIVATE' ' KEY-----')"
 closing="$(printf '%s%s%s' '-----END ' 'PRIVATE' ' KEY-----')"
 printf 'token.txt binary\n' > .gitattributes
 { echo "$opening"; seq 1 10; echo 'a placeholder'; echo "$closing"; } > key.txt
-git add .gitattributes key.txt
+{ echo "$opening"; echo 'a placeholder'; echo "$closing"; } > under.txt
+git add .gitattributes key.txt under.txt
 git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message base
 { echo "$opening"; seq 1 10; printf 'a made-up body %064d\n' 0; echo "$closing"; } > key.txt
 printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > token.txt
@@ -213,30 +214,41 @@ seq -f 'row %04.0f of the canary, which holds nothing that a scanner finds' 1 18
 for _ in $(seq 1 200); do
   printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9'
 done >> rows.txt
-git add key.txt rows.txt token.txt
+{ echo "$opening"; seq -f 'a made-up body %064.0f' 1 90; echo "$closing"; } > under.txt
+git add key.txt rows.txt token.txt under.txt
 git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message canary
 git log -p --text -m --unified=2147483647 --end-of-options HEAD~1..HEAD > "$RUNNER_TEMP/scan/canary.stream"
 LC_ALL=C sed G "$RUNNER_TEMP/scan/canary.stream" > "$RUNNER_TEMP/scan/canary.handed"
-size=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.handed") ))
-if [ "$size" != "$(( $(wc -c < "$RUNNER_TEMP/scan/canary.stream") + $(wc -l < "$RUNNER_TEMP/scan/canary.stream") ))" ]; then
-  echo "::error title=scan::the canary's stream was not handed whole: with an empty line after each of its lines it does not hold $size bytes"
+handed=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.handed") ))
+plain=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.stream") ))
+if [ "$handed" != "$(( plain + $(wc -l < "$RUNNER_TEMP/scan/canary.stream") ))" ]; then
+  echo "::error title=scan::the canary's stream was not handed whole: with an empty line after each of its lines it does not hold $handed bytes"
   exit 1
 fi
 cd "$RUNNER_TEMP/scan/none"
+scanner() {
+  "$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+    --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+    --no-banner --no-color --redact --exit-code 7 \
+    --report-format json --report-path "$2" < "$1" 2> "$3"
+}
 ended=0
-"$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
-  --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-  --no-banner --no-color --redact --exit-code 7 \
-  --report-format json --report-path "$RUNNER_TEMP/scan/canary.json" \
-  < "$RUNNER_TEMP/scan/canary.handed" 2> "$RUNNER_TEMP/scan/canary.said" || ended=$?
-cat "$RUNNER_TEMP/scan/canary.said"
-if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/canary.said"; then
-  echo "::error title=scan::the scanner did not say that it read the $size bytes that it was handed of the canary's stream: a stream that is cut short is not scanned"
+scanner "$RUNNER_TEMP/scan/canary.handed" "$RUNNER_TEMP/scan/canary.json" "$RUNNER_TEMP/scan/canary.said" || ended=$?
+ended_plain=0
+scanner "$RUNNER_TEMP/scan/canary.stream" "$RUNNER_TEMP/scan/canary.plain.json" "$RUNNER_TEMP/scan/canary.plain.said" || ended_plain=$?
+cat "$RUNNER_TEMP/scan/canary.said" "$RUNNER_TEMP/scan/canary.plain.said"
+if ! grep -q "scanned ~$handed bytes " "$RUNNER_TEMP/scan/canary.said" || ! grep -q "scanned ~$plain bytes " "$RUNNER_TEMP/scan/canary.plain.said"; then
+  echo "::error title=scan::the scanner did not say that it read the $handed bytes of the canary's stream with the empty lines, and the $plain bytes of that stream plain: a stream that is cut short is not scanned"
   exit 1
 fi
 found=$(jq -r '([.[].RuleID] | unique | join(" ")) + ", the token " + ([.[] | select(.RuleID == "github-pat")] | length | tostring) + " times"' "$RUNNER_TEMP/scan/canary.json" || true)
 if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-opening-line, the token 201 times" ]; then
-  echo "::error title=scan::the scanner ended $ended on the canary and reported '$found'; finding it is 7 with three rules, github-pat for the token, private-key for the key whose opening line stands ten lines above its body, and private-key-opening-line for that line, and the token 201 times, once in a file that git calls binary and once on each of the 200 lines that lie across byte 125,000 of the stream: a clean scan would say nothing"
+  echo "::error title=scan::handed the canary's stream with the empty lines, the scanner ended $ended and reported '$found'; finding it is 7 with three rules, github-pat for the token, private-key for the key whose opening line stands ten lines above its body, and private-key-opening-line for a key's opening line, and the token 201 times, once in a file that git calls binary and once on each of the 200 lines that lie across byte 125,000 of the stream: a clean scan would say nothing"
+  exit 1
+fi
+keys=$(jq -r '[.[] | select(.RuleID == "private-key")] | length' "$RUNNER_TEMP/scan/canary.plain.json" || true)
+if [ "$ended_plain" != 7 ] || [ "$keys" != 2 ]; then
+  echo "::error title=scan::handed the canary's stream plain, the scanner ended $ended_plain and reported its rule private-key $keys times; finding it is 7 with that rule twice, for the key whose opening line stands ten lines above its body and for the key of 92 lines at the stream's end, which the stream with the empty lines reaches the scanner in pieces too short to hold: a clean scan would say nothing"
   exit 1
 fi
 "#;
@@ -250,41 +262,51 @@ if [ "$(git rev-list --count --end-of-options "$from..$CHANGE")" = 0 ]; then
 fi
 git log -p --text -m --unified=2147483647 --end-of-options "$from..$CHANGE" > "$RUNNER_TEMP/scan/stream"
 LC_ALL=C sed G "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.handed"
-size=$(( $(wc -c < "$RUNNER_TEMP/scan/stream.handed") ))
-if [ "$size" != "$(( $(wc -c < "$RUNNER_TEMP/scan/stream") + $(wc -l < "$RUNNER_TEMP/scan/stream") ))" ]; then
-  echo "::error title=scan::the stream was not handed whole: with an empty line after each of its lines it does not hold $size bytes"
+handed=$(( $(wc -c < "$RUNNER_TEMP/scan/stream.handed") ))
+plain=$(( $(wc -c < "$RUNNER_TEMP/scan/stream") ))
+if [ "$handed" != "$(( plain + $(wc -l < "$RUNNER_TEMP/scan/stream") ))" ]; then
+  echo "::error title=scan::the stream was not handed whole: with an empty line after each of its lines it does not hold $handed bytes"
   exit 1
 fi
 cd "$RUNNER_TEMP/scan/none"
+scanner() {
+  "$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+    --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+    --no-banner --no-color --redact --exit-code 7 \
+    --report-format json --report-path "$2" < "$1" 2> "$3"
+}
 ended=0
-"$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
-  --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-  --no-banner --no-color --redact --exit-code 7 \
-  --report-format json --report-path "$RUNNER_TEMP/scan/found.json" \
-  < "$RUNNER_TEMP/scan/stream.handed" 2> "$RUNNER_TEMP/scan/said" || ended=$?
-cat "$RUNNER_TEMP/scan/said"
-if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/said"; then
-  echo "::error title=scan::the scanner did not say that it read the $size bytes that it was handed of the stream: a stream that is cut short is not scanned"
+scanner "$RUNNER_TEMP/scan/stream.handed" "$RUNNER_TEMP/scan/found.json" "$RUNNER_TEMP/scan/said" || ended=$?
+ended_plain=0
+scanner "$RUNNER_TEMP/scan/stream" "$RUNNER_TEMP/scan/found.plain.json" "$RUNNER_TEMP/scan/said.plain" || ended_plain=$?
+cat "$RUNNER_TEMP/scan/said" "$RUNNER_TEMP/scan/said.plain"
+if ! grep -q "scanned ~$handed bytes " "$RUNNER_TEMP/scan/said" || ! grep -q "scanned ~$plain bytes " "$RUNNER_TEMP/scan/said.plain"; then
+  echo "::error title=scan::the scanner did not say that it read the $handed bytes of the stream with the empty lines, and the $plain bytes of the stream plain: a stream that is cut short is not scanned"
   exit 1
 fi
-if [ "$ended" != 0 ] && [ "$ended" != 7 ]; then
-  echo "::error title=scan::the scan ended $ended, which is neither clean nor a match: the scanner failed, so nothing was scanned"
-  exit 1
-fi
+for end in "$ended" "$ended_plain"; do
+  if [ "$end" != 0 ] && [ "$end" != 7 ]; then
+    echo "::error title=scan::a scan ended $end, which is neither clean nor a match: the scanner failed, so nothing was scanned"
+    exit 1
+  fi
+done
 LC_ALL=C tr -c '\11\12\40-\176' '?' < "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.txt"
 long=$(LC_ALL=C awk 'length($0) > 25000 { count++ } END { print count + 0 }' "$RUNNER_TEMP/scan/stream.txt")
-if [ "$ended" = 7 ] || [ "$long" != 0 ]; then
+if [ "$ended" = 7 ] || [ "$ended_plain" = 7 ] || [ "$long" != 0 ]; then
   asked=(--stream "$RUNNER_TEMP/scan/stream.txt" --summary "$GITHUB_STEP_SUMMARY")
   if [ "$ended" = 7 ]; then
     asked+=(--report "$RUNNER_TEMP/scan/found.json")
   fi
+  if [ "$ended_plain" = 7 ]; then
+    asked+=(--plain "$RUNNER_TEMP/scan/found.plain.json")
+  fi
   cd "$RUNNER_TEMP/scan/base"
   if ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
-    echo "::error title=scan::the tool of the base did not build on the runner, and only that tool may say that the change adds no match that the scanner found, and which files hold a line longer than 25,000 bytes: the scanner ended $ended, where 7 is a match, and the stream holds $long such line(s), so the run is red"
+    echo "::error title=scan::the tool of the base did not build on the runner, and only that tool may say that the change adds no match that the scanner found, and which files hold a line longer than 25,000 bytes: the scans ended $ended and $ended_plain, where 7 is a match, and the stream holds $long such line(s), so the run is red"
     exit 1
   fi
   if ! "$RUNNER_TEMP/scan/base-target/debug/xtask" scanned "${asked[@]}"; then
-    echo "::error title=scan::the tool of the base did not end clean, so the run is red: the scanner ended $ended, where 7 is a match, and the stream holds $long line(s) longer than 25,000 bytes; what that tool said is above, and a base whose tool knows no command scanned says so there"
+    echo "::error title=scan::the tool of the base did not end clean, so the run is red: the scans ended $ended and $ended_plain, where 7 is a match, and the stream holds $long line(s) longer than 25,000 bytes; what that tool said is above, and a base whose tool knows no command scanned says so there"
     exit 1
   fi
 fi
@@ -324,21 +346,27 @@ program=$(find "$RUNNER_TEMP/scan/brought/unpacked" -type f -name gitleaks | hea
 test -n "$program"
 install -m 0755 "$program" "$RUNNER_TEMP/scan/brought/bin/gitleaks"
 cd "$RUNNER_TEMP/scan/none"
+scanner() {
+  "$RUNNER_TEMP/scan/brought/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+    --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+    --no-banner --no-color --redact --exit-code 7 \
+    --report-format json --report-path "$2" < "$1" 2> "$3"
+}
 ended=0
-"$RUNNER_TEMP/scan/brought/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
-  --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-  --no-banner --no-color --redact --exit-code 7 \
-  --report-format json --report-path "$RUNNER_TEMP/scan/brought/canary.json" \
-  < "$RUNNER_TEMP/scan/canary.handed" 2> "$RUNNER_TEMP/scan/brought/canary.said" || ended=$?
-cat "$RUNNER_TEMP/scan/brought/canary.said"
-size=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.handed") ))
-if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/brought/canary.said"; then
-  echo "::error title=scan::the scanner that the change brings did not say that it read the $size bytes that it was handed of the canary's stream: on main, every run would be red at its canary"
+scanner "$RUNNER_TEMP/scan/canary.handed" "$RUNNER_TEMP/scan/brought/canary.json" "$RUNNER_TEMP/scan/brought/canary.said" || ended=$?
+ended_plain=0
+scanner "$RUNNER_TEMP/scan/canary.stream" "$RUNNER_TEMP/scan/brought/canary.plain.json" "$RUNNER_TEMP/scan/brought/canary.plain.said" || ended_plain=$?
+cat "$RUNNER_TEMP/scan/brought/canary.said" "$RUNNER_TEMP/scan/brought/canary.plain.said"
+handed=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.handed") ))
+plain=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.stream") ))
+if ! grep -q "scanned ~$handed bytes " "$RUNNER_TEMP/scan/brought/canary.said" || ! grep -q "scanned ~$plain bytes " "$RUNNER_TEMP/scan/brought/canary.plain.said"; then
+  echo "::error title=scan::the scanner that the change brings did not say that it read the $handed bytes of the canary's stream with the empty lines, and the $plain bytes of that stream plain: on main, every run would be red at its canary"
   exit 1
 fi
 found=$(jq -r '([.[].RuleID] | unique | join(" ")) + ", the token " + ([.[] | select(.RuleID == "github-pat")] | length | tostring) + " times"' "$RUNNER_TEMP/scan/brought/canary.json" || true)
-if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-opening-line, the token 201 times" ]; then
-  echo "::error title=scan::the scanner that the change brings ended $ended on the canary and reported '$found'; finding it is 7 with three rules, github-pat, private-key and private-key-opening-line, and the token 201 times: on main, every run would be red at its canary"
+keys=$(jq -r '[.[] | select(.RuleID == "private-key")] | length' "$RUNNER_TEMP/scan/brought/canary.plain.json" || true)
+if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-opening-line, the token 201 times" ] || [ "$ended_plain" != 7 ] || [ "$keys" != 2 ]; then
+  echo "::error title=scan::the scanner that the change brings ended $ended on the canary's stream with the empty lines and reported '$found', and ended $ended_plain on that stream plain and reported its rule private-key $keys times; finding the canary is 7 with three rules, github-pat, private-key and private-key-opening-line, and the token 201 times, and 7 with the rule private-key twice: on main, every run would be red at its canary"
   exit 1
 fi
 "#;

@@ -21,15 +21,16 @@
 # names it in a `Test-Change` trailer: a reader of source can be told that a
 # file is there when Rust does not look at it, and the runner cannot. `scan`
 # runs the secret scanner over the commits that the run judges, as one
-# stream on its standard input with each changed file whole and an empty
-# line after each line, so that no piece in which the scanner reads ends
-# inside a line, once the scanner has found a canary that the job makes: a
-# scanner that finds nothing in its canary is red, never clean, and so are a
-# scan of no commit and a stream that the scanner did not read whole. The
-# scanner is the one that the base's table names, and the job runs no code
-# of the change until it has judged the change: a scanner that the change
-# brings is held to the same canary in a last step. A test of the tool holds
-# this file to its structure, on its parsed document.
+# stream on its standard input with each changed file whole, twice: with an
+# empty line after each line, so that no piece in which the scanner reads
+# ends inside a line, and plain, where a match of several lines is far more
+# often whole. It does so once the scanner has found a canary that the job
+# makes: a scanner that finds nothing in its canary is red, never clean, and
+# so are a scan of no commit and a stream that the scanner did not read
+# whole. The scanner is the one that the base's table names, and the job
+# runs no code of the change until it has judged the change: a scanner that
+# the change brings is held to the same canary in a last step. A test of the
+# tool holds this file to its structure, on its parsed document.
 #
 # No job holds a secret, and none runs on `pull_request_target`. No path is
 # filtered out, so every run reports `ci-ok`. Each action is pinned by the
@@ -471,7 +472,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     # The base's toolchain, to read its table of the tools; the scanner's
-    # archive; and two scans of seconds. Where the scanner finds something,
+    # archive; and four scans of seconds. Where the scanner finds something,
     # a build of the base's tool from nothing, to say where and whether the
     # change adds it. A stream too large to scan in this time is red.
     timeout-minutes: 5
@@ -555,41 +556,51 @@ jobs:
       # its path: nothing of the tree is its configuration, it knows no path
       # to pass over, and it finds no list of findings to pass over. Its
       # comments that allow a finding are not honoured. The scanner judges
-      # what it reads in pieces: it reads 100,000 bytes and runs on, for at
-      # most 25,000 more, to the next run of white space that holds two line
-      # ends. What git prints of an added file holds no such run, so a piece
-      # would end inside a line, and a match that lay across that end would
-      # not be found. So the stream is handed to the scanner with an empty
-      # line after each of its lines, as a file: a piece then ends at the
-      # end of the line that it stopped in, and inside no line of 25,000
-      # bytes or fewer. The step holds that what is handed is the stream and
-      # one line end more for each of its lines, and that the scanner says
-      # that it read that many bytes. The configuration is the scanner's own
-      # rules and one rule more: the line that opens a private key in the
-      # PEM form is a match by itself, since the scanner's own rule for a
-      # key needs the opening line, the body and the closing line in one
-      # piece. The canary goes through that form, in a repository of its
-      # own, and it is three things that the scanner must all find. A
-      # made-up token of a form that the scanner's own rules know, in a file
-      # that git calls binary: a stream in which such a file is no text
-      # misses it. A made-up key whose opening line an earlier commit holds,
-      # ten lines above the body that the canary's commit adds: a stream
-      # that shows a window around a change, and not the file whole, misses
-      # it. And two hundred lines that each hold the token, one after
-      # another under 1,819 rows that hold nothing, so that the run lies
-      # across byte 125,000 of the stream, some 4,000 bytes to either side:
-      # handed plain, the scanner at its pin ends its first piece there,
-      # inside one of those lines, and misses that line's token; handed
-      # with the empty lines, it finds every one. All are put together here
-      # from pieces, so that no file of the tree holds a text that a scanner
-      # would take for a secret. The stream is what git prints of that
-      # commit, in the words that the next step asks it of the change. The
-      # context is 2147483647 lines, the widest that git reads as a number,
-      # so that each file that a commit changes is printed whole: a file
-      # that GitHub accepts holds far fewer lines. The scanner must end 7,
-      # which is what finding gives, and report three rules, its own for the
-      # token and for the key and the step's for the key's opening line,
-      # with the token 201 times: anything else is red.
+      # what it reads in pieces. It reads 100,000 bytes, and after that what
+      # its buffer of 4,096 bytes still holds, and each time runs on, for at
+      # most 25,000 bytes, to the next run of white space that holds two
+      # line ends. What git prints of an added file holds no such run, so a
+      # piece ends inside a line, and a match of one line across that end is
+      # not found. So the stream is handed to the scanner twice, and a match
+      # of either scan is a match. Once with an empty line after each of its
+      # lines: a piece then ends at a line's end, and inside no line of
+      # 25,000 bytes or fewer, but the pieces after the first are some 4,000
+      # bytes, too short for many a match of several lines. And once plain,
+      # where a piece ends at an empty line of a file, or after 25,000
+      # bytes: there a match of several lines is whole far more often, and a
+      # match of one line may be cut. The step holds that what is handed the
+      # first time is the stream and one line end more for each of its
+      # lines, and that the scanner says each time that it read every byte.
+      # The configuration is the scanner's own rules and one rule more: the
+      # line that opens a private key in the PEM form is a match by itself,
+      # since the scanner's own rule for a key needs the opening line, the
+      # body and the closing line in one piece. The canary goes through both
+      # scans, in a repository of its own, and it is four things. A made-up
+      # token of a form that the scanner's own rules know, in a file that
+      # git calls binary: a stream in which such a file is no text misses
+      # it. A made-up key whose opening line an earlier commit holds, ten
+      # lines above the body that the canary's commit adds: a stream that
+      # shows a window around a change, and not the file whole, misses it.
+      # Two hundred lines that each hold the token, one after another under
+      # 1,819 rows that hold nothing, so that the run lies across byte
+      # 125,000 of the stream, some 4,000 bytes to either side: the plain
+      # scan ends its first piece there, inside one of those lines, and
+      # misses that line's token, and the scan with the empty lines must
+      # find every one. And, at the stream's end, a key of 92 lines whose
+      # body is added under an opening line that the earlier commit holds:
+      # the scan with the empty lines gets it in pieces and finds only its
+      # opening line, and the plain scan must find it whole. All are put
+      # together here from pieces, so that no file of the tree holds a text
+      # that a scanner would take for a secret. The stream is what git
+      # prints of that commit, in the words that the next step asks it of
+      # the change. The context is 2147483647 lines, the widest that git
+      # reads as a number, so that each file that a commit changes is
+      # printed whole: a file that GitHub accepts holds far fewer lines.
+      # Each scan must end 7, which is what finding gives: the one with the
+      # empty lines with three rules, the scanner's own for the token and
+      # for the key and the step's for a key's opening line, and the token
+      # 201 times; the plain one with the scanner's rule of a key twice.
+      # Anything else is red.
       - name: Hold the scanner to its canary
         run: |
           set -euo pipefail
@@ -609,7 +620,8 @@ jobs:
           closing="$(printf '%s%s%s' '-----END ' 'PRIVATE' ' KEY-----')"
           printf 'token.txt binary\n' > .gitattributes
           { echo "$opening"; seq 1 10; echo 'a placeholder'; echo "$closing"; } > key.txt
-          git add .gitattributes key.txt
+          { echo "$opening"; echo 'a placeholder'; echo "$closing"; } > under.txt
+          git add .gitattributes key.txt under.txt
           git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message base
           { echo "$opening"; seq 1 10; printf 'a made-up body %064d\n' 0; echo "$closing"; } > key.txt
           printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9' > token.txt
@@ -617,30 +629,41 @@ jobs:
           for _ in $(seq 1 200); do
             printf '%s%s\n' 'ghp_' 'x7Kq2mVn9Rt4Lw8Zb3Yc6Jd1Hf5Ga0Se2Pu9'
           done >> rows.txt
-          git add key.txt rows.txt token.txt
+          { echo "$opening"; seq -f 'a made-up body %064.0f' 1 90; echo "$closing"; } > under.txt
+          git add key.txt rows.txt token.txt under.txt
           git -c user.name=canary -c user.email=canary@example.invalid commit --quiet --message canary
           git log -p --text -m --unified=2147483647 --end-of-options HEAD~1..HEAD > "$RUNNER_TEMP/scan/canary.stream"
           LC_ALL=C sed G "$RUNNER_TEMP/scan/canary.stream" > "$RUNNER_TEMP/scan/canary.handed"
-          size=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.handed") ))
-          if [ "$size" != "$(( $(wc -c < "$RUNNER_TEMP/scan/canary.stream") + $(wc -l < "$RUNNER_TEMP/scan/canary.stream") ))" ]; then
-            echo "::error title=scan::the canary's stream was not handed whole: with an empty line after each of its lines it does not hold $size bytes"
+          handed=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.handed") ))
+          plain=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.stream") ))
+          if [ "$handed" != "$(( plain + $(wc -l < "$RUNNER_TEMP/scan/canary.stream") ))" ]; then
+            echo "::error title=scan::the canary's stream was not handed whole: with an empty line after each of its lines it does not hold $handed bytes"
             exit 1
           fi
           cd "$RUNNER_TEMP/scan/none"
+          scanner() {
+            "$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+              --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+              --no-banner --no-color --redact --exit-code 7 \
+              --report-format json --report-path "$2" < "$1" 2> "$3"
+          }
           ended=0
-          "$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
-            --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-            --no-banner --no-color --redact --exit-code 7 \
-            --report-format json --report-path "$RUNNER_TEMP/scan/canary.json" \
-            < "$RUNNER_TEMP/scan/canary.handed" 2> "$RUNNER_TEMP/scan/canary.said" || ended=$?
-          cat "$RUNNER_TEMP/scan/canary.said"
-          if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/canary.said"; then
-            echo "::error title=scan::the scanner did not say that it read the $size bytes that it was handed of the canary's stream: a stream that is cut short is not scanned"
+          scanner "$RUNNER_TEMP/scan/canary.handed" "$RUNNER_TEMP/scan/canary.json" "$RUNNER_TEMP/scan/canary.said" || ended=$?
+          ended_plain=0
+          scanner "$RUNNER_TEMP/scan/canary.stream" "$RUNNER_TEMP/scan/canary.plain.json" "$RUNNER_TEMP/scan/canary.plain.said" || ended_plain=$?
+          cat "$RUNNER_TEMP/scan/canary.said" "$RUNNER_TEMP/scan/canary.plain.said"
+          if ! grep -q "scanned ~$handed bytes " "$RUNNER_TEMP/scan/canary.said" || ! grep -q "scanned ~$plain bytes " "$RUNNER_TEMP/scan/canary.plain.said"; then
+            echo "::error title=scan::the scanner did not say that it read the $handed bytes of the canary's stream with the empty lines, and the $plain bytes of that stream plain: a stream that is cut short is not scanned"
             exit 1
           fi
           found=$(jq -r '([.[].RuleID] | unique | join(" ")) + ", the token " + ([.[] | select(.RuleID == "github-pat")] | length | tostring) + " times"' "$RUNNER_TEMP/scan/canary.json" || true)
           if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-opening-line, the token 201 times" ]; then
-            echo "::error title=scan::the scanner ended $ended on the canary and reported '$found'; finding it is 7 with three rules, github-pat for the token, private-key for the key whose opening line stands ten lines above its body, and private-key-opening-line for that line, and the token 201 times, once in a file that git calls binary and once on each of the 200 lines that lie across byte 125,000 of the stream: a clean scan would say nothing"
+            echo "::error title=scan::handed the canary's stream with the empty lines, the scanner ended $ended and reported '$found'; finding it is 7 with three rules, github-pat for the token, private-key for the key whose opening line stands ten lines above its body, and private-key-opening-line for a key's opening line, and the token 201 times, once in a file that git calls binary and once on each of the 200 lines that lie across byte 125,000 of the stream: a clean scan would say nothing"
+            exit 1
+          fi
+          keys=$(jq -r '[.[] | select(.RuleID == "private-key")] | length' "$RUNNER_TEMP/scan/canary.plain.json" || true)
+          if [ "$ended_plain" != 7 ] || [ "$keys" != 2 ]; then
+            echo "::error title=scan::handed the canary's stream plain, the scanner ended $ended_plain and reported its rule private-key $keys times; finding it is 7 with that rule twice, for the key whose opening line stands ten lines above its body and for the key of 92 lines at the stream's end, which the stream with the empty lines reaches the scanner in pieces too short to hold: a clean scan would say nothing"
             exit 1
           fi
 
@@ -651,27 +674,28 @@ jobs:
       # calls binary, a merge, a commit's message and a match that opens far
       # above what a commit adds are all read. A range that holds no commit
       # is red: a scan of nothing is never clean. The stream is handed to
-      # the scanner as the canary's was, with an empty line after each of
-      # its lines, so that no piece ends inside a line of 25,000 bytes or
-      # fewer. The scanner prints no finding, must say that it read every
-      # byte that it was handed, and its exit decides. Its report names
-      # lines of what it was handed, which the tool halves to the stream's.
-      # Where it ends clean, nothing more is built or run.
-      # Where it finds a match, the match stands unless the tool of the base
-      # says that the change adds none of it: that tool is built in the
-      # base's worktree, into a build folder of its own, and is given the
-      # scanner's report and a copy of the stream in which every byte that
-      # is no printable ASCII, tab or line break is a `?`, so that its lines
-      # are the stream's. It says where each match stands, by its commit,
-      # its file and its line, and never its text (`cargo xtask scanned`). A
-      # base whose tool does not build, or knows no such command, leaves the
-      # match red. A match in a line that the base holds, anywhere in a file
-      # that the change touches, costs that one build, and is then a note.
-      # One limit stays, and the run says so: a line of the stream longer
-      # than 25,000 bytes is one that the scanner may cut, so that a match
+      # the scanner twice, as the canary's was: with an empty line after
+      # each of its lines, and plain. A match of either scan is a match. The
+      # scanner prints no finding, must say each time that it read every
+      # byte that it was handed, and its exits decide. The report of the
+      # first scan names lines of what the scanner was handed, which the
+      # tool halves to the stream's. Where both scans end clean, nothing
+      # more is built or run. Where one finds a match, the match stands
+      # unless the tool of the base says that the change adds none of it:
+      # that tool is built in the base's worktree, into a build folder of
+      # its own, and is given the report of each scan that found a match and
+      # a copy of the stream in which every byte that is no printable ASCII,
+      # tab or line break is a `?`, so that its lines are the stream's. It
+      # says where each match stands, by its commit, its file and its line,
+      # and never its text (`cargo xtask scanned`). A base whose tool does
+      # not build, or knows no such command, leaves the match red. A match
+      # in a line that the base holds, anywhere in a file that the change
+      # touches, costs that one build, and is then a note. One limit stays,
+      # and the run says so: a line of the stream longer than 25,000 bytes
+      # is one that the scanner may cut in either scan, so that a match
       # inside it is not found. The stream's copy is searched for such
       # lines, and where it holds one, the tool of the base is asked too,
-      # with no report where the scanner ended clean: it tells the run which
+      # with no report where both scans ended clean: it tells the run which
       # files hold such a line, as a warning beside the run and in its
       # summary, and never what the line holds.
       - name: Scan the commits that the run judges
@@ -686,41 +710,51 @@ jobs:
           fi
           git log -p --text -m --unified=2147483647 --end-of-options "$from..$CHANGE" > "$RUNNER_TEMP/scan/stream"
           LC_ALL=C sed G "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.handed"
-          size=$(( $(wc -c < "$RUNNER_TEMP/scan/stream.handed") ))
-          if [ "$size" != "$(( $(wc -c < "$RUNNER_TEMP/scan/stream") + $(wc -l < "$RUNNER_TEMP/scan/stream") ))" ]; then
-            echo "::error title=scan::the stream was not handed whole: with an empty line after each of its lines it does not hold $size bytes"
+          handed=$(( $(wc -c < "$RUNNER_TEMP/scan/stream.handed") ))
+          plain=$(( $(wc -c < "$RUNNER_TEMP/scan/stream") ))
+          if [ "$handed" != "$(( plain + $(wc -l < "$RUNNER_TEMP/scan/stream") ))" ]; then
+            echo "::error title=scan::the stream was not handed whole: with an empty line after each of its lines it does not hold $handed bytes"
             exit 1
           fi
           cd "$RUNNER_TEMP/scan/none"
+          scanner() {
+            "$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+              --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+              --no-banner --no-color --redact --exit-code 7 \
+              --report-format json --report-path "$2" < "$1" 2> "$3"
+          }
           ended=0
-          "$RUNNER_TEMP/scan/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
-            --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-            --no-banner --no-color --redact --exit-code 7 \
-            --report-format json --report-path "$RUNNER_TEMP/scan/found.json" \
-            < "$RUNNER_TEMP/scan/stream.handed" 2> "$RUNNER_TEMP/scan/said" || ended=$?
-          cat "$RUNNER_TEMP/scan/said"
-          if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/said"; then
-            echo "::error title=scan::the scanner did not say that it read the $size bytes that it was handed of the stream: a stream that is cut short is not scanned"
+          scanner "$RUNNER_TEMP/scan/stream.handed" "$RUNNER_TEMP/scan/found.json" "$RUNNER_TEMP/scan/said" || ended=$?
+          ended_plain=0
+          scanner "$RUNNER_TEMP/scan/stream" "$RUNNER_TEMP/scan/found.plain.json" "$RUNNER_TEMP/scan/said.plain" || ended_plain=$?
+          cat "$RUNNER_TEMP/scan/said" "$RUNNER_TEMP/scan/said.plain"
+          if ! grep -q "scanned ~$handed bytes " "$RUNNER_TEMP/scan/said" || ! grep -q "scanned ~$plain bytes " "$RUNNER_TEMP/scan/said.plain"; then
+            echo "::error title=scan::the scanner did not say that it read the $handed bytes of the stream with the empty lines, and the $plain bytes of the stream plain: a stream that is cut short is not scanned"
             exit 1
           fi
-          if [ "$ended" != 0 ] && [ "$ended" != 7 ]; then
-            echo "::error title=scan::the scan ended $ended, which is neither clean nor a match: the scanner failed, so nothing was scanned"
-            exit 1
-          fi
+          for end in "$ended" "$ended_plain"; do
+            if [ "$end" != 0 ] && [ "$end" != 7 ]; then
+              echo "::error title=scan::a scan ended $end, which is neither clean nor a match: the scanner failed, so nothing was scanned"
+              exit 1
+            fi
+          done
           LC_ALL=C tr -c '\11\12\40-\176' '?' < "$RUNNER_TEMP/scan/stream" > "$RUNNER_TEMP/scan/stream.txt"
           long=$(LC_ALL=C awk 'length($0) > 25000 { count++ } END { print count + 0 }' "$RUNNER_TEMP/scan/stream.txt")
-          if [ "$ended" = 7 ] || [ "$long" != 0 ]; then
+          if [ "$ended" = 7 ] || [ "$ended_plain" = 7 ] || [ "$long" != 0 ]; then
             asked=(--stream "$RUNNER_TEMP/scan/stream.txt" --summary "$GITHUB_STEP_SUMMARY")
             if [ "$ended" = 7 ]; then
               asked+=(--report "$RUNNER_TEMP/scan/found.json")
             fi
+            if [ "$ended_plain" = 7 ]; then
+              asked+=(--plain "$RUNNER_TEMP/scan/found.plain.json")
+            fi
             cd "$RUNNER_TEMP/scan/base"
             if ! cargo build --locked --quiet --package xtask --target-dir "$RUNNER_TEMP/scan/base-target"; then
-              echo "::error title=scan::the tool of the base did not build on the runner, and only that tool may say that the change adds no match that the scanner found, and which files hold a line longer than 25,000 bytes: the scanner ended $ended, where 7 is a match, and the stream holds $long such line(s), so the run is red"
+              echo "::error title=scan::the tool of the base did not build on the runner, and only that tool may say that the change adds no match that the scanner found, and which files hold a line longer than 25,000 bytes: the scans ended $ended and $ended_plain, where 7 is a match, and the stream holds $long such line(s), so the run is red"
               exit 1
             fi
             if ! "$RUNNER_TEMP/scan/base-target/debug/xtask" scanned "${asked[@]}"; then
-              echo "::error title=scan::the tool of the base did not end clean, so the run is red: the scanner ended $ended, where 7 is a match, and the stream holds $long line(s) longer than 25,000 bytes; what that tool said is above, and a base whose tool knows no command scanned says so there"
+              echo "::error title=scan::the tool of the base did not end clean, so the run is red: the scans ended $ended and $ended_plain, where 7 is a match, and the stream holds $long line(s) longer than 25,000 bytes; what that tool said is above, and a base whose tool knows no command scanned says so there"
               exit 1
             fi
           fi
@@ -732,16 +766,16 @@ jobs:
       # table names another scanner than the one that was taken, that
       # scanner is installed to a folder of its own, on no path, with the
       # words of the first step, and is held to the canary that the base's
-      # scanner met, handed as it was handed to that one, with the words of
-      # the canary's step. A scanner that misses the canary is red here, in
-      # the change that brings it: on `main` it would turn every later run
-      # red at its canary, the run of its own mend among them. It is the one
-      # program of the change's choosing that the job runs. A change whose
-      # table holds no row for the scanner is red too. Where the change's
-      # row is the one that was taken, in every run that does not touch the
-      # row and in the run that took the change's own, that scanner met the
-      # canary above, and nothing more is held. The change's table is read
-      # with the base's toolchain, from the base's worktree.
+      # scanner met, handed both ways as it was handed to that one, with the
+      # words of the canary's step. A scanner that misses the canary is red
+      # here, in the change that brings it: on `main` it would turn every
+      # later run red at its canary, the run of its own mend among them. It
+      # is the one program of the change's choosing that the job runs. A
+      # change whose table holds no row for the scanner is red too. Where
+      # the change's row is the one that was taken, in every run that does
+      # not touch the row and in the run that took the change's own, that
+      # scanner met the canary above, and nothing more is held. The change's
+      # table is read with the base's toolchain, from the base's worktree.
       - name: Hold a scanner that the change brings to the same canary
         run: |
           set -euo pipefail
@@ -777,21 +811,27 @@ jobs:
           test -n "$program"
           install -m 0755 "$program" "$RUNNER_TEMP/scan/brought/bin/gitleaks"
           cd "$RUNNER_TEMP/scan/none"
+          scanner() {
+            "$RUNNER_TEMP/scan/brought/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+              --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+              --no-banner --no-color --redact --exit-code 7 \
+              --report-format json --report-path "$2" < "$1" 2> "$3"
+          }
           ended=0
-          "$RUNNER_TEMP/scan/brought/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
-            --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-            --no-banner --no-color --redact --exit-code 7 \
-            --report-format json --report-path "$RUNNER_TEMP/scan/brought/canary.json" \
-            < "$RUNNER_TEMP/scan/canary.handed" 2> "$RUNNER_TEMP/scan/brought/canary.said" || ended=$?
-          cat "$RUNNER_TEMP/scan/brought/canary.said"
-          size=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.handed") ))
-          if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/brought/canary.said"; then
-            echo "::error title=scan::the scanner that the change brings did not say that it read the $size bytes that it was handed of the canary's stream: on main, every run would be red at its canary"
+          scanner "$RUNNER_TEMP/scan/canary.handed" "$RUNNER_TEMP/scan/brought/canary.json" "$RUNNER_TEMP/scan/brought/canary.said" || ended=$?
+          ended_plain=0
+          scanner "$RUNNER_TEMP/scan/canary.stream" "$RUNNER_TEMP/scan/brought/canary.plain.json" "$RUNNER_TEMP/scan/brought/canary.plain.said" || ended_plain=$?
+          cat "$RUNNER_TEMP/scan/brought/canary.said" "$RUNNER_TEMP/scan/brought/canary.plain.said"
+          handed=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.handed") ))
+          plain=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.stream") ))
+          if ! grep -q "scanned ~$handed bytes " "$RUNNER_TEMP/scan/brought/canary.said" || ! grep -q "scanned ~$plain bytes " "$RUNNER_TEMP/scan/brought/canary.plain.said"; then
+            echo "::error title=scan::the scanner that the change brings did not say that it read the $handed bytes of the canary's stream with the empty lines, and the $plain bytes of that stream plain: on main, every run would be red at its canary"
             exit 1
           fi
           found=$(jq -r '([.[].RuleID] | unique | join(" ")) + ", the token " + ([.[] | select(.RuleID == "github-pat")] | length | tostring) + " times"' "$RUNNER_TEMP/scan/brought/canary.json" || true)
-          if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-opening-line, the token 201 times" ]; then
-            echo "::error title=scan::the scanner that the change brings ended $ended on the canary and reported '$found'; finding it is 7 with three rules, github-pat, private-key and private-key-opening-line, and the token 201 times: on main, every run would be red at its canary"
+          keys=$(jq -r '[.[] | select(.RuleID == "private-key")] | length' "$RUNNER_TEMP/scan/brought/canary.plain.json" || true)
+          if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-opening-line, the token 201 times" ] || [ "$ended_plain" != 7 ] || [ "$keys" != 2 ]; then
+            echo "::error title=scan::the scanner that the change brings ended $ended on the canary's stream with the empty lines and reported '$found', and ended $ended_plain on that stream plain and reported its rule private-key $keys times; finding the canary is 7 with three rules, github-pat, private-key and private-key-opening-line, and the token 201 times, and 7 with the rule private-key twice: on main, every run would be red at its canary"
             exit 1
           fi
 

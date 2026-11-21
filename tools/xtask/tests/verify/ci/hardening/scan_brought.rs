@@ -40,21 +40,27 @@ program=$(find "$RUNNER_TEMP/scan/brought/unpacked" -type f -name gitleaks | hea
 test -n "$program"
 install -m 0755 "$program" "$RUNNER_TEMP/scan/brought/bin/gitleaks"
 cd "$RUNNER_TEMP/scan/none"
+scanner() {
+  "$RUNNER_TEMP/scan/brought/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
+    --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
+    --no-banner --no-color --redact --exit-code 7 \
+    --report-format json --report-path "$2" < "$1" 2> "$3"
+}
 ended=0
-"$RUNNER_TEMP/scan/brought/bin/gitleaks" stdin --config "$RUNNER_TEMP/scan/rules.toml" \
-  --gitleaks-ignore-path "$RUNNER_TEMP/scan/none" --ignore-gitleaks-allow \
-  --no-banner --no-color --redact --exit-code 7 \
-  --report-format json --report-path "$RUNNER_TEMP/scan/brought/canary.json" \
-  < "$RUNNER_TEMP/scan/canary.handed" 2> "$RUNNER_TEMP/scan/brought/canary.said" || ended=$?
-cat "$RUNNER_TEMP/scan/brought/canary.said"
-size=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.handed") ))
-if ! grep -q "scanned ~$size bytes " "$RUNNER_TEMP/scan/brought/canary.said"; then
-  echo "::error title=scan::the scanner that the change brings did not say that it read the $size bytes that it was handed of the canary's stream: on main, every run would be red at its canary"
+scanner "$RUNNER_TEMP/scan/canary.handed" "$RUNNER_TEMP/scan/brought/canary.json" "$RUNNER_TEMP/scan/brought/canary.said" || ended=$?
+ended_plain=0
+scanner "$RUNNER_TEMP/scan/canary.stream" "$RUNNER_TEMP/scan/brought/canary.plain.json" "$RUNNER_TEMP/scan/brought/canary.plain.said" || ended_plain=$?
+cat "$RUNNER_TEMP/scan/brought/canary.said" "$RUNNER_TEMP/scan/brought/canary.plain.said"
+handed=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.handed") ))
+plain=$(( $(wc -c < "$RUNNER_TEMP/scan/canary.stream") ))
+if ! grep -q "scanned ~$handed bytes " "$RUNNER_TEMP/scan/brought/canary.said" || ! grep -q "scanned ~$plain bytes " "$RUNNER_TEMP/scan/brought/canary.plain.said"; then
+  echo "::error title=scan::the scanner that the change brings did not say that it read the $handed bytes of the canary's stream with the empty lines, and the $plain bytes of that stream plain: on main, every run would be red at its canary"
   exit 1
 fi
 found=$(jq -r '([.[].RuleID] | unique | join(" ")) + ", the token " + ([.[] | select(.RuleID == "github-pat")] | length | tostring) + " times"' "$RUNNER_TEMP/scan/brought/canary.json" || true)
-if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-opening-line, the token 201 times" ]; then
-  echo "::error title=scan::the scanner that the change brings ended $ended on the canary and reported '$found'; finding it is 7 with three rules, github-pat, private-key and private-key-opening-line, and the token 201 times: on main, every run would be red at its canary"
+keys=$(jq -r '[.[] | select(.RuleID == "private-key")] | length' "$RUNNER_TEMP/scan/brought/canary.plain.json" || true)
+if [ "$ended" != 7 ] || [ "$found" != "github-pat private-key private-key-opening-line, the token 201 times" ] || [ "$ended_plain" != 7 ] || [ "$keys" != 2 ]; then
+  echo "::error title=scan::the scanner that the change brings ended $ended on the canary's stream with the empty lines and reported '$found', and ended $ended_plain on that stream plain and reported its rule private-key $keys times; finding the canary is 7 with three rules, github-pat, private-key and private-key-opening-line, and the token 201 times, and 7 with the rule private-key twice: on main, every run would be red at its canary"
   exit 1
 fi
 "#;
@@ -74,15 +80,17 @@ fi
 ///   change with no row is red; where the row is the one that the first
 ///   step took, it ends there, green; otherwise it installs that row's
 ///   archive, held to the row's SHA-256, to a folder of its own, and holds
-///   the program to the canary's stream as the canary's step handed it:
-///   red unless the program says that it read every byte that it was
-///   handed, ends 7 and reports the three rules, with the token 201
-///   times;
+///   the program to the canary's stream both ways, as the canary's step
+///   handed it: red unless the program says each time that it read every
+///   byte that it was handed, ends 7 on the stream with the empty lines
+///   and reports the three rules, with the token 201 times, and ends 7 on
+///   the plain stream and reports the scanner's own rule of a key twice;
 /// - the function that reads a row is the first step's, line for line;
-/// - the command that starts the scanner that the change brings is the
-///   canary's, word for word, but for the program's folder and the names of
-///   its report and of what it says: the same configuration, the same
-///   file on its standard input, the same empty folder;
+/// - the function that starts the scanner that the change brings, and its
+///   first scan, are the canary's, word for word, but for the program's
+///   folder and the folder of its report and of what it says: the same
+///   configuration, the same file on its standard input, the same empty
+///   folder;
 /// - the script adds no folder to the path, and starts the program by its
 ///   whole path alone.
 #[test]

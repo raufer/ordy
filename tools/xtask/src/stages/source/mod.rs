@@ -7,26 +7,30 @@
 //! | `TEST-005` | a test's doc holds its three parts, in their order | [`scenario`] |
 //!
 //! One stage, `source`, holds them. It reads every Rust file of each crate
-//! that the change affects, in every folder of the crate but cargo's own
-//! `target` at the crate's root, and every test file of the Python member
-//! when the change touches the member, as the member's own stages list them
+//! that the change affects, each once, in every folder of the crate but
+//! cargo's own target directory at the crate's root ([`walk`]), and every
+//! test file of the Python member when the change touches the member, as
+//! the member's own stages list them
 //! ([`crate::stages::python::held::files`]), through the tree's one reader
 //! of syntax ([`crate::syntax`]): one run of ast-grep for both languages.
-//! Each lint says beside its judgment what it reads and what a reader of
-//! syntax does not see.
+//! A folder that lies deeper than the stage reads is its own finding,
+//! `[source]`, so that no file goes unread in silence. Each lint says
+//! beside its judgment what it reads and what a reader of syntax does not
+//! see.
 //!
 //! No finding of this folder may be listed in `known.toml`: each is mended.
 
 pub mod oracle;
 pub mod scenario;
+pub mod walk;
 
 use crate::context::Context;
-use crate::finding::{Outcome, ToolFailure};
+use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::rules::listing;
 use crate::stage::{Decision, Kind, Stage};
 use crate::stages::python::MEMBER;
-use crate::stages::rust_decision;
 use crate::stages::source::scenario::Language;
+use crate::stages::{at_file, rust_decision};
 use crate::syntax::scan::{self, Asked, Text};
 use crate::syntax::{python, rust};
 use crate::system::System;
@@ -48,10 +52,6 @@ pub const RULES: [&str; 10] = [
     python::ORACLE,
     python::DOC,
 ];
-
-/// How deep a crate's folders are read, so that a link that leads back into
-/// the tree ends the walk.
-const DEPTH: usize = 64;
 
 /// The lints of the tree's own source that read its syntax.
 #[derive(Clone, Copy, Debug)]
@@ -79,13 +79,10 @@ impl Stage for Source {
     }
 
     fn run(&self, context: &Context, system: &dyn System) -> Outcome {
-        let mut outcome = Outcome::default();
-        let mut paths = Vec::new();
-        for own in listing::crates(context) {
-            paths.extend(sources(context, system, &own));
-        }
-        paths.sort();
-        paths.dedup();
+        let walked = walk::walk(context, system, &listing::crates(context));
+        let mut outcome =
+            Outcome::found(walked.deeper.iter().map(|folder| deeper(folder)).collect());
+        let mut paths = walked.files;
         if context.change.touches(&format!("{MEMBER}/")) {
             let tests = crate::stages::python::held::files(context, system);
             paths.extend(tests.iter().map(|file| format!("{MEMBER}/{file}")));
@@ -146,27 +143,15 @@ fn holds_python(name: &str) -> bool {
         .is_some_and(|extension| extension == "py")
 }
 
-/// Returns every Rust file of the crate in `own`, from the root: each file
-/// that holds tests by its name ([`crate::known::weakened::holds_tests`]),
-/// in each folder of the crate, a hidden one and one named `target` among
-/// them, but for cargo's own `target` at the crate's root.
-fn sources(context: &Context, system: &dyn System, own: &str) -> Vec<String> {
-    let top = context.root.join(own);
-    let mut found = Vec::new();
-    let mut pending = vec![(top.clone(), 0)];
-    while let Some((folder, depth)) = pending.pop() {
-        for entry in system.list(&folder) {
-            let name = entry.file_name().and_then(|name| name.to_str());
-            if folder == top && name == Some("target") {
-                continue;
-            }
-            let shown = crate::finding::relative(&entry.to_string_lossy(), &context.root);
-            if name.is_some_and(crate::known::weakened::holds_tests) {
-                found.push(shown);
-            } else if depth < DEPTH && !system.list(&entry).is_empty() {
-                pending.push((entry, depth + 1));
-            }
-        }
-    }
-    found
+/// The stage's own finding for a folder that lies deeper than it reads.
+fn deeper(folder: &str) -> Finding {
+    at_file(
+        "source",
+        folder,
+        &format!(
+            "The folder lies more than {} folders below the root of its crate, deeper than the stage `source` reads, so the tests in its files are not judged.",
+            walk::DEPTH
+        ),
+        "Move its files nearer the root of the crate.",
+    )
 }

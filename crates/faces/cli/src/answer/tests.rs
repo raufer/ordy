@@ -5,10 +5,13 @@ use formats::{Outcome, Reason};
 
 use crate::{Answered, Form, Stream, answer, tree};
 
-/// Returns the answer of the program's tree to `line`, split at each space, under `setting`.
+/// The version of the program in these tests: a stand-in, since the host gives the real one.
+const AT: &str = "1.2.3";
+
+/// Returns the answer of the program's tree to `line`, split at each space, under `setting`, for a program at [`AT`].
 fn answered(line: &str, setting: Option<&str>) -> Answered {
     let words: Vec<String> = line.split(' ').map(str::to_owned).collect();
-    answer(&tree(), &words, setting)
+    answer(&tree(), &words, setting, AT)
 }
 
 /// Returns the reason of `answered`, when it is a refusal of a reason that the registry holds.
@@ -183,4 +186,88 @@ fn help_returns_the_description_of_the_command_that_the_line_names_and_does_not_
     assert_eq!(answered("describe nope --help", None), described);
     assert_eq!(answered("--help", None), answered("describe", None));
     assert_eq!(described.exit(), 0);
+}
+
+/// A line that gives `--version` returns the program's version, and no leaf runs.
+///
+/// Scenario: `--version`, `describe --version`, `describe nope --version` and `--help --version` are answered for a program at `1.2.3`.
+///
+/// Expected behavior:
+/// - the text of the first is the line that the page gives: the program's name alone as its `command`, no argument, the version under `version`, and the list of the tree as its one next action;
+/// - each of the others carries the same output: neither the leaf that the line names nor `--help` is answered;
+/// - each of the four exits `0`, in the form of the line, on standard output.
+#[test]
+fn version_returns_the_program_s_version_and_no_leaf_runs() {
+    let version = answered("--version", None);
+
+    assert_eq!(
+        version.text(),
+        "{\"format_version\":1,\"ok\":true,\"command\":\"importa\",\"args\":{},\"result\":{\"version\":\"1.2.3\"},\"next_actions\":[{\"command\":\"importa describe\",\"description\":\"List every leaf of the tree, and the options that every command takes.\"}]}\n"
+    );
+    for line in [
+        "--version",
+        "describe --version",
+        "describe nope --version",
+        "--help --version",
+    ] {
+        let answered = answered(line, None);
+
+        assert_eq!(answered.output(), version.output(), "{line}");
+        assert_eq!(
+            (answered.exit(), answered.form(), answered.stream()),
+            (0, Form::Json, Stream::Output),
+            "{line}"
+        );
+    }
+}
+
+/// The version that `--version` returns is the one that the caller of `answer` gives.
+///
+/// Scenario: `--version` is answered on the program's tree for a program at `0.1.0`, and then for one at `0.2.0-rc.1`.
+///
+/// Expected behavior:
+/// - the `version` of the first result is `0.1.0`;
+/// - the `version` of the second is `0.2.0-rc.1`.
+#[test]
+fn the_version_returned_is_the_one_that_the_caller_gives() {
+    let returned = |version: &str| {
+        let answered = answer(&tree(), &["--version".to_owned()], None, version);
+        match answered.output().outcome() {
+            Outcome::Result { result, .. } => result.get("version").cloned(),
+            Outcome::Refusal { .. } => None,
+        }
+    };
+
+    assert_eq!(returned("0.1.0"), Some("0.1.0".into()));
+    assert_eq!(returned("0.2.0-rc.1"), Some("0.2.0-rc.1".into()));
+}
+
+/// A line with `--version` that the reader or the setting refuses is refused first, and a person may ask for the version's rendering.
+///
+/// Scenario: `nope --version` and `describe --nope --version` are answered; then `--version` under `IMPORTA_OUTPUT=loud`; then `--version --human`.
+///
+/// Expected behavior:
+/// - the first is refused `unknown_command`, the second `unknown_option`, the third `invalid_setting`;
+/// - `--version --human` has the form of the rendering, goes to standard output and exits `0`;
+/// - it carries the output of `--version`.
+#[test]
+fn a_line_with_version_that_is_refused_is_refused_first() {
+    assert_eq!(
+        reason(&answered("nope --version", None)),
+        Some(Reason::UnknownCommand)
+    );
+    assert_eq!(
+        reason(&answered("describe --nope --version", None)),
+        Some(Reason::UnknownOption)
+    );
+    assert_eq!(
+        reason(&answered("--version", Some("loud"))),
+        Some(Reason::InvalidSetting)
+    );
+    let rendered = answered("--version --human", None);
+    assert_eq!(
+        (rendered.form(), rendered.stream(), rendered.exit()),
+        (Form::Human, Stream::Output, 0)
+    );
+    assert_eq!(rendered.output(), answered("--version", None).output());
 }

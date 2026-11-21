@@ -154,3 +154,25 @@ fn a_standard_output_closed_or_not_writable_when_the_program_started_is_not_dete
         assert_eq!(printed.status.code(), Some(0), "{redirected}");
     }
 }
+
+/// With `--version` the program prints the version that its manifest states, as its one line.
+///
+/// Scenario: the program runs with `--version`, with no variable set.
+///
+/// Expected behavior:
+/// - standard output is the one line of the program's version, whose `version` is the one that cargo reads from the manifest of this crate, the program's;
+/// - standard error is empty, and the status is `0`.
+#[test]
+fn with_version_the_program_prints_the_version_that_its_manifest_states() {
+    let printed = importa(&["--version"], &[]).unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&printed.stdout),
+        format!(
+            "{{\"format_version\":1,\"ok\":true,\"command\":\"importa\",\"args\":{{}},\"result\":{{\"version\":\"{}\"}},\"next_actions\":[{{\"command\":\"importa describe\",\"description\":\"List every leaf of the tree, and the options that every command takes.\"}}]}}\n",
+            env!("CARGO_PKG_VERSION")
+        )
+    );
+    assert_eq!(String::from_utf8_lossy(&printed.stderr), "");
+    assert_eq!(printed.status.code(), Some(0));
+}

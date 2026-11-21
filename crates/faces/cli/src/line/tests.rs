@@ -3,7 +3,7 @@
 
 use formats::{NextAction, Reason};
 
-use crate::line::{ECHO, Read, echo, read};
+use crate::line::{Asks, ECHO, Read, echo, read};
 use crate::tree::stand_in;
 
 /// Returns `line` as the words that a shell would hand over: split at each space.
@@ -11,7 +11,7 @@ fn words(line: &str) -> Vec<String> {
     line.split(' ').map(str::to_owned).collect()
 }
 
-/// Returns what a line that calls a leaf gives: the leaf's path, whether the line named it, its own words, and the two options.
+/// Returns what a line that calls a leaf gives: the leaf's path, whether the line named it, its own words, and whether it gave `--human` and `--help`.
 fn call(read: &Read<'_>) -> Option<(String, bool, Vec<String>, bool, bool)> {
     match read {
         Read::Call(line) => Some((
@@ -19,7 +19,7 @@ fn call(read: &Read<'_>) -> Option<(String, bool, Vec<String>, bool, bool)> {
             line.named,
             line.words.clone(),
             line.human,
-            line.help,
+            line.asks == Asks::Help,
         )),
         Read::Refused { .. } => None,
     }
@@ -93,7 +93,7 @@ fn a_line_with_no_positional_word_calls_the_leaf_that_describes_the_tree() {
     assert_eq!(call(&read(&tree, &words("--human"))), bare(true));
 }
 
-/// The two options that every command takes are read anywhere on the line, and are never the leaf's words.
+/// The options `--human` and `--help`, which every command takes, are read anywhere on the line, and are never the leaf's words.
 ///
 /// Scenario: on a tree with the leaves `describe` and `graph`, the lines `--human graph a --help`, `graph --help a` and `graph - a` are read.
 ///
@@ -119,6 +119,44 @@ fn the_options_that_every_command_takes_are_read_anywhere_on_the_line() {
     assert_eq!(
         call(&read(&tree, &words("graph - a"))),
         called("- a", false, false)
+    );
+}
+
+/// `--version` is an option that every command takes, read anywhere on the line.
+///
+/// Scenario: on a tree with the leaves `describe` and `graph`, the lines `--version`, `graph a --version`, `--version graph` and `graph a` are read.
+///
+/// Expected behavior:
+/// - each line that gives the option calls a leaf and asks for the version: the first the leaf `describe`, the two others `graph`;
+/// - the option is never the leaf's word: `graph a --version` gives the word `a` alone;
+/// - `graph a`, which does not give it, does not ask for the version.
+#[test]
+fn version_is_an_option_that_every_command_takes_anywhere_on_the_line() {
+    let tree = stand_in(&["describe", "graph"]);
+    let asked = |line: &str| match read(&tree, &words(line)) {
+        Read::Call(line) => Some((
+            line.command.leaf().path.clone(),
+            line.words.clone(),
+            line.asks == Asks::Version,
+        )),
+        Read::Refused { .. } => None,
+    };
+
+    assert_eq!(
+        asked("--version"),
+        Some(("describe".to_owned(), Vec::new(), true))
+    );
+    assert_eq!(
+        asked("graph a --version"),
+        Some(("graph".to_owned(), words("a"), true))
+    );
+    assert_eq!(
+        asked("--version graph"),
+        Some(("graph".to_owned(), Vec::new(), true))
+    );
+    assert_eq!(
+        asked("graph a"),
+        Some(("graph".to_owned(), words("a"), false))
     );
 }
 

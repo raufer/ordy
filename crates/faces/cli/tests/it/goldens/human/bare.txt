@@ -15,6 +15,9 @@ result:
       -
         name: --help
         description: Describe the command that the line names, and do not run it.
+      -
+        name: --version
+        description: Give the program's version, and run no command.
 next_actions:
   -
     command: importa describe describe

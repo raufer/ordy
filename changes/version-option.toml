@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["importa describe"]
+text = "Every command takes `--version`, which gives the program's version as one line of JSON or, with `--human`, as a rendering for a person, and runs no command."

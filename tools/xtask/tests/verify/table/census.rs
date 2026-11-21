@@ -57,17 +57,26 @@ const TOOL: &str = "tools/xtask/";
 /// that a row names and that is not here fails the test below until it is.
 const OUTSIDE: [(&str, &str); 1] = [("AGENTS.md", include_str!("../../../../../AGENTS.md"))];
 
+/// The tool's own hub, embedded like those outside its folder.
+const OWN: (&str, &str) = ("tools/xtask/AGENTS.md", include_str!("../../../AGENTS.md"));
+
+/// The folder of the tool's sources, from the repository's top: a hub of a
+/// part of the tool is read from under it, as the tree holds it.
+const SOURCES: &str = "tools/xtask/src/";
+
 /// The text of the hub at `hub`, from the repository's top: of the tool's
-/// own folder as the tree holds it, and else as this file embeds it; none
-/// for a hub that is in neither.
+/// sources as the tree holds it, and else as this file embeds it; none for
+/// a hub that is in neither.
 fn hub_text(hub: &str) -> Option<String> {
-    match hub.strip_prefix(TOOL) {
-        Some(inside) => fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(inside)).ok(),
-        None => OUTSIDE
-            .iter()
-            .find(|(path, _)| *path == hub)
-            .map(|(_, text)| (*text).to_owned()),
+    if let Some(inside) = hub.strip_prefix(SOURCES) {
+        let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        return fs::read_to_string(sources.join(inside)).ok();
     }
+    OUTSIDE
+        .iter()
+        .chain([&OWN])
+        .find(|(path, _)| *path == hub)
+        .map(|(_, text)| (*text).to_owned())
 }
 
 /// The codes that the findings of `lint` are reported as.
@@ -112,9 +121,9 @@ fn unproved(
 }
 
 /// The Rust files of the tool, its sources and its tests, each with its text.
-fn sources(tool: &Path) -> Vec<(String, String)> {
-    let mut found = files(&tool.join("src"));
-    found.extend(files(&tool.join("tests")));
+fn sources() -> Vec<(String, String)> {
+    let mut found = files(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"));
+    found.extend(files(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")));
     found.retain(|(path, _)| {
         Path::new(path)
             .extension()
@@ -131,10 +140,9 @@ fn sources(tool: &Path) -> Vec<(String, String)> {
 /// - no code of the table is unproved: each id that the tool reports itself, and each of Clippy's five codes that carry `OUT-001`.
 #[test]
 fn every_lint_of_the_table_has_a_case_that_must_fail() {
-    let tool = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let cases = files(&tool.join("tests/verify/cases"));
+    let cases = files(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/verify/cases"));
 
-    let unproved = unproved(TABLE, &cases, &sources(tool));
+    let unproved = unproved(TABLE, &cases, &sources());
 
     assert_eq!(
         unproved,
@@ -271,8 +279,7 @@ fn strays(table: &[Lint], sources: &[(String, String)]) -> Vec<String> {
 /// - no word of a lint id's form and of a family of the list is held that is no row's id and no code that a row reports under.
 #[test]
 fn every_lint_id_that_the_sources_hold_is_a_row_of_the_table() {
-    let tool = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut sources = files(&tool.join("src"));
+    let mut sources = files(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"));
     sources.retain(|(path, _)| {
         Path::new(path)
             .extension()

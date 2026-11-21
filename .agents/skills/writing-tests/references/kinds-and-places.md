@@ -44,7 +44,7 @@ The repository's own tool keeps its own layout. Its one binary is [`tools/xtask/
 
 `cargo xtask verify` runs every test of each crate that the change touches: the unit tests, the integration binary and the doc tests. A file of the workspace's build affects every crate, and a file of no crate none. The crates that depend on a changed one are run by CI. [`tools/xtask/AGENTS.md`](../../../../tools/xtask/AGENTS.md) states the rule, and [`tools/xtask/src/affected.rs`](../../../../tools/xtask/src/affected.rs) what a changed file affects.
 
-For the Python member it runs the mirror of each source file that the change touches and each test file that it touches, and every test when any other file of the member changes. [`python/AGENTS.md`](../../../../python/AGENTS.md) states the rule.
+For the Python member it runs the mirror of each source file that the change touches and each test file that it touches, and every test when any other file of the member changes. A change to the extension module's crate, `crates/hosts/pymodule/`, or to a file of the workspace's build runs every Python test too, since each test loads that module from the wheel. [`python/AGENTS.md`](../../../../python/AGENTS.md) states the rule.
 
 Held by the tests of [`tools/xtask/tests/verify/selection.rs`](../../../../tools/xtask/tests/verify/selection.rs), for the crates; by `a_change_to_source_files_and_test_files_runs_their_test_files_alone` and `a_file_that_every_test_reads_or_that_no_test_file_mirrors_runs_every_test`, in [`tools/xtask/src/stages/python/tests/suite.rs`](../../../../tools/xtask/src/stages/python/tests/suite.rs), for the Python member.
 

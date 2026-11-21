@@ -17,7 +17,7 @@ use crate::python::{member, planted, replayed};
 
 /// The test of `tests/test_version.py` that finds the planted fault, at the
 /// line of its first assertion.
-const FOUND: [&str; 1] = ["[pytest] python/tests/test_version.py:35"];
+const FOUND: [&str; 1] = ["[pytest] python/tests/test_version.py:40"];
 
 /// A `pytest.ini` beside the project hides no test, and is refused.
 ///
@@ -39,7 +39,7 @@ fn a_pytest_ini_beside_the_project_hides_no_test_and_is_refused() {
         found,
         [
             "[pytest] python/pytest.ini:1",
-            "[pytest] python/tests/test_version.py:35",
+            "[pytest] python/tests/test_version.py:40",
         ]
     );
     assert_eq!(
@@ -102,7 +102,7 @@ fn a_test_file_that_a_conftest_keeps_out_of_the_run_is_a_finding() {
     assert_eq!(
         case.printed,
         [
-            "[pytest] python/tests/test_version.py:1: The member holds the test file `tests/test_version.py`, and the run ran no test of it. — fix: Run `uv run pytest tests/test_version.py` in `python` to read what keeps it out, and let its tests run; a test file belongs under `tests/`."
+            "[pytest] python/tests/test_version.py:1: The member holds the test file `tests/test_version.py`, and the run ran no test of it. — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest tests/test_version.py` in `python` to read what keeps it out, and let its tests run; a test file belongs under `tests/`."
         ]
     );
 }
@@ -128,7 +128,9 @@ const REPORT: &str = r#"<testsuites><testsuite name="pytest"><testcase classname
 /// Expected behavior:
 /// - the first run is clean, and pytest was asked for the mirror alone;
 /// - each of the three others exits 2, with the failure of `pytest` that
-///   says what is unknown.
+///   says what is unknown;
+/// - the fix of the first two names pytest run by hand on the folder that
+///   the wheel was installed into, and the third's the report to read.
 #[test]
 fn a_run_that_passes_and_cannot_be_counted_is_a_failed_tool_never_a_pass() {
     let whole = mirrored("9 passed in 0.02s\n").with_file(PYTEST_REPORT.0, REPORT);
@@ -148,18 +150,22 @@ fn a_run_that_passes_and_cannot_be_counted_is_a_failed_tool_never_a_pass() {
             "uv run --locked pytest -q -p no:cacheprovider -o junit_family=xunit1 --junitxml /r/target/xtask/pytest/python.xml -c pyproject.toml --rootdir . tests/test_version.py"
         ]
     );
-    for (fake, said) in [
+    let by_hand = " — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest -q` in `python`, and remove what keeps it from printing its last line of counts and from writing its report.";
+    for (fake, said, fix) in [
         (
             &silent,
             "tool `pytest` failed: `uv run pytest` printed no line of counts, so what the member's suite ran is unknown.",
+            by_hand,
         ),
         (
             &unwritten,
             "tool `pytest` failed: `uv run pytest` wrote no report, so what the member's suite ran is unknown.",
+            by_hand,
         ),
         (
             &torn,
             "tool `pytest` failed: The report `/r/target/xtask/pytest/python.xml` cannot be read: the report is not well formed at byte ",
+            " — fix: Read `/r/target/xtask/pytest/python.xml` by hand, and run `cargo xtask verify` again.",
         ),
     ] {
         let run = run("verify", fake);
@@ -170,6 +176,7 @@ fn a_run_that_passes_and_cannot_be_counted_is_a_failed_tool_never_a_pass() {
             failed.len() == 1 && failed[0].starts_with(said),
             "{failed:?}"
         );
+        assert!(failed[0].ends_with(fix), "{failed:?}");
     }
 }
 
@@ -202,14 +209,14 @@ fn a_run_that_skips_a_test_or_collects_none_fails_its_stage() {
     assert_eq!(
         skipped.out,
         [
-            "[pytest] python/pyproject.toml:1: The member's suite ran 8 of the 9 test(s) it collected: 1 skipped, 0 deselected and 0 expected to fail. — fix: Run `uv run pytest -q -rsxX` in `python` to read which tests it leaves out, and let each run; a test that must go is removed."
+            "[pytest] python/pyproject.toml:1: The member's suite ran 8 of the 9 test(s) it collected: 1 skipped, 0 deselected and 0 expected to fail. — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest -q -rsxX` in `python` to read which tests it leaves out, and let each run; a test that must go is removed."
         ]
     );
     assert_eq!(
         none.out,
         [
-            "[pytest] python/pyproject.toml:1: The member's suite collected no test. — fix: Run `uv run pytest -q` in `python`, and restore the tests that it no longer collects.",
-            "[pytest] python/tests/test_version.py:1: The member holds the test file `tests/test_version.py`, and the run ran no test of it. — fix: Run `uv run pytest tests/test_version.py` in `python` to read what keeps it out, and let its tests run; a test file belongs under `tests/`.",
+            "[pytest] python/pyproject.toml:1: The member's suite collected no test. — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest -q` in `python`, and restore the tests that it no longer collects.",
+            "[pytest] python/tests/test_version.py:1: The member holds the test file `tests/test_version.py`, and the run ran no test of it. — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest tests/test_version.py` in `python` to read what keeps it out, and let its tests run; a test file belongs under `tests/`.",
         ]
     );
     assert_eq!(none.exit, Exit::Findings);
@@ -240,7 +247,7 @@ fn a_test_file_outside_tests_is_a_finding_of_a_run_of_every_test() {
     assert_eq!(
         run.out,
         [
-            "[pytest] python/src/importa/test_inside.py:1: The member holds the test file `src/importa/test_inside.py`, and the run ran no test of it. — fix: Run `uv run pytest src/importa/test_inside.py` in `python` to read what keeps it out, and let its tests run; a test file belongs under `tests/`."
+            "[pytest] python/src/importa/test_inside.py:1: The member holds the test file `src/importa/test_inside.py`, and the run ran no test of it. — fix: Run `PYTHONPATH='/r/target/xtask/site/python' uv run pytest src/importa/test_inside.py` in `python` to read what keeps it out, and let its tests run; a test file belongs under `tests/`."
         ]
     );
 }

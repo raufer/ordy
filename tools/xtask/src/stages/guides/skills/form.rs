@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! `GUIDE-004`: a skill's index opens with its front matter, in its form;
-//! an index, a reference, a pattern and a rule card are inside their sizes;
-//! and every reference is linked from its index.
+//! an index, a reference, a pattern and a rule card are inside their sizes
+//! and hold no raw HTML; and every reference is linked from its index.
 //!
-//! The front matter holds two keys and no other: `name`, a text equal to
-//! the name of the skill's folder, and `description`, a text of at most 500
-//! characters that holds the words `Use when`, the cue by which a harness
-//! decides to open the skill. A folder of `.agents/skills/` that holds
-//! anything is a skill, and has an index.
+//! The front matter stands between two `---` lines, and holds two keys and
+//! no other: `name`, a text equal to the name of the skill's folder, and
+//! `description`, a text of at most 500 characters that holds the words
+//! `Use when`, the cue by which a harness decides to open the skill. A
+//! folder of `.agents/skills/` that holds anything is a skill, and has an
+//! index. Raw HTML, a block of it or a tag inside a line, a comment too, is
+//! refused in each of these guides as `GUIDE-003` refuses it in a hub: the
+//! lints on a guide's prose and on its commands read what its Markdown
+//! says, and so does an agent.
 //!
 //! | Guide | Lines | Tokens |
 //! |---|---|---|
@@ -22,12 +26,14 @@
 
 use std::collections::BTreeSet;
 
+use serde_json::Value;
+
 use crate::finding::Finding;
 use crate::stages::guides::allowance::{thousands, tokens};
 use crate::stages::guides::claims::led;
 use crate::stages::guides::markdown;
 use crate::stages::guides::roster::{self, Guide, INDEX, Kind, SKILLS};
-use crate::stages::guides::skills::front::{self, DESCRIPTION, Front, NAME};
+use crate::stages::guides::skills::front::{self, DESCRIPTION, Front, NAME, counted};
 use crate::stages::guides::tree::Tree;
 
 /// The lint's id.
@@ -96,8 +102,35 @@ pub fn findings(tree: &Tree, guides: &[Guide]) -> Vec<Finding> {
     }
     for guide in guides {
         found.extend(size(guide));
+        found.extend(raw_html(guide));
     }
     found
+}
+
+/// The findings of the raw HTML of a guide that is no hub: one for each
+/// block of it, and one for each line that holds a tag. The markers of a
+/// hub's generated map are raw HTML in any other guide.
+fn raw_html(guide: &Guide) -> Vec<Finding> {
+    let page = markdown::read_with(&guide.text, guide.options());
+    let lines: BTreeSet<u32> = page
+        .html
+        .iter()
+        .chain(&page.begins)
+        .chain(&page.ends)
+        .copied()
+        .collect();
+    lines
+        .into_iter()
+        .map(|line| {
+            Finding::new(
+                ID,
+                &guide.path,
+                line,
+                "The guide holds raw HTML, and a guide is Markdown, so that an agent and the lints read every line of it as it is written",
+                "Write the line as Markdown, or remove it",
+            )
+        })
+        .collect()
 }
 
 /// The findings of an index's front matter, for the skill in the folder
@@ -120,14 +153,22 @@ fn front_matter(index: &Guide, skill: &str) -> Vec<Finding> {
         Front::Read(keys) => keys,
     };
     let mut found = Vec::new();
-    match keys.get(NAME).map(|name| name.as_str()) {
+    match keys.get(NAME) {
         None => found.push(at("The front matter holds no `name`", FORM)),
-        Some(None) => found.push(at("The front matter's `name` is no text", FORM)),
-        Some(Some(name)) if name != skill => found.push(at(
+        Some(Value::String(name)) if name != skill => found.push(at(
             &format!("The front matter names the skill `{name}`, and its folder is `{skill}`"),
             &format!("Write `name: {skill}`, or rename the folder"),
         )),
-        Some(Some(_)) => {}
+        Some(Value::String(_)) => {}
+        // What YAML reads as a number, a truth value or nothing is a text
+        // once it stands in quotes.
+        Some(Value::Number(_) | Value::Bool(_) | Value::Null) => found.push(at(
+            "The front matter's `name` is no text",
+            &format!("Write the name in quotes, `name: \"{skill}\"`, so that YAML reads a text"),
+        )),
+        Some(Value::Array(_) | Value::Object(_)) => {
+            found.push(at("The front matter's `name` is no text", FORM));
+        }
     }
     match keys
         .get(DESCRIPTION)
@@ -136,7 +177,7 @@ fn front_matter(index: &Guide, skill: &str) -> Vec<Finding> {
         None => found.push(at("The front matter holds no `description`", FORM)),
         Some(None) => found.push(at("The front matter's `description` is no text", FORM)),
         Some(Some(description)) => {
-            let held = description.chars().count();
+            let held = counted(description).chars().count();
             if held > DESCRIPTION_CHARACTERS {
                 found.push(at(
                     &format!("The description holds {held} characters, and a skill's description holds {DESCRIPTION_CHARACTERS} at most"),

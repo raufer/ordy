@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! `cargo xtask explain <LINT-ID>`: prints a lint's row of the table, so
 //! that a finding's id leads to what the lint holds, the hub that states its
-//! rule, what its findings are reported as, and how they are mended.
+//! rule, what its findings are reported as, and how they are mended. What a
+//! finding prints between `[` and `]` is what is asked for: a lint's own id,
+//! or the code of the outside tool that holds the lint, which gives the
+//! same row.
 //!
 //! An id that the table does not hold is refused, as a command line that
 //! cannot be read is: the refusal names the three ids nearest to it, by the
@@ -9,7 +12,7 @@
 
 use crate::args::refused;
 use crate::finding::ToolFailure;
-use crate::lints::{Reported, TABLE, row};
+use crate::lints::{Reported, TABLE, reported_as};
 
 /// How many of the nearest ids a refusal names.
 const NEAREST: usize = 3;
@@ -21,7 +24,7 @@ const NEAREST: usize = 3;
 /// Returns a refusal that names the nearest ids when the table holds no
 /// such id.
 pub fn lines(id: &str) -> Result<Vec<String>, ToolFailure> {
-    let Some(lint) = row(id) else {
+    let Some(lint) = reported_as(id) else {
         let near: Vec<String> = nearest(id).iter().map(|near| format!("`{near}`")).collect();
         return Err(refused(
             &format!("`{id}` is no lint id of the tool's table."),
@@ -136,6 +139,29 @@ mod tests {
         assert_eq!(
             printed.get(1).map(String::as_str),
             Some("Stated in: AGENTS.md")
+        );
+    }
+
+    /// A code that an outside tool reports a lint under gives that lint's row, since the code is what the finding prints.
+    ///
+    /// Scenario: two of Clippy's codes that carry `OUT-001` are asked for, the first and the last of the row's five; then a code of Clippy that carries no lint of the table.
+    ///
+    /// Expected behavior:
+    /// - each of the two gives the four lines of `OUT-001`, whose first is the id and what the lint holds;
+    /// - the third is refused as no lint id of the table.
+    #[test]
+    fn a_code_that_an_outside_tool_reports_a_lint_under_gives_that_lint_s_row() {
+        let row = lines("OUT-001").expect("the table holds `OUT-001`");
+
+        assert_eq!(
+            row.first().map(String::as_str),
+            Some("OUT-001: Nothing prints but the one output, and only a `main` ends the process.")
+        );
+        assert_eq!(lines("clippy::print_stdout"), Ok(row.clone()));
+        assert_eq!(lines("clippy::disallowed_methods"), Ok(row));
+        assert_eq!(
+            lines("clippy::unwrap_used").map_err(|refused| refused.message),
+            Err("`clippy::unwrap_used` is no lint id of the tool's table.".to_owned())
         );
     }
 

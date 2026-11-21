@@ -76,9 +76,9 @@ cargo xtask verify --tests  # the tests alone
 cargo xtask verify --format json  # the same findings as JSON, one a line; or `github`
 cargo xtask gen  # every generated file; `--check` writes none
 cargo xtask doctor  # every pinned tool against the version in use
-cargo xtask explain MAP-001  # a lint's row: what it holds, how to mend
+cargo xtask explain MAP-001  # a lint's row of the table
 cargo nextest run -p xtask  # this crate's tests alone
-cargo nextest run -p xtask -E 'test(/^lints::/)'  # the cases of the planted faults
+cargo nextest run -p xtask -E 'binary(verify) & test(/^lints::/)'  # the planted faults' cases
 uvx --from 'reuse[charset-normalizer]' reuse lint  # every file's licence
 ```
 

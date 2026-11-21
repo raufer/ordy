@@ -6,7 +6,10 @@
 //! on the index's first line ([`blocks`]), and its text is read by a parser
 //! of YAML (`serde-saphyr`, its booleans strict), never by hand: a key, a
 //! quoted text and a text folded over several lines are what that parser
-//! says they are.
+//! says they are. That parser of Markdown also takes a line of `...` for
+//! the block's end, which a harness does not: a block that such a line
+//! closes is no front matter here. A description is counted without the
+//! line end that a block of YAML puts after its last line.
 
 use serde_json::{Map, Value};
 
@@ -19,10 +22,13 @@ pub const NAME: &str = "name";
 /// The key that says what the skill covers and when to open it.
 pub const DESCRIPTION: &str = "description";
 
+/// The line that closes a front matter, as it opens it.
+const CLOSES: &str = "---";
+
 /// Names what an index's front matter is.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Front {
-    /// The index does not open with front matter.
+    /// The index does not open with front matter that a `---` line closes.
     Missing,
     /// The block is no YAML, or no mapping of keys to values.
     Unread,
@@ -40,6 +46,20 @@ impl Front {
             Self::Missing | Self::Unread => None,
         }
     }
+
+    /// Returns the description as it is counted, when the front matter was
+    /// read and holds one as a text.
+    #[must_use]
+    pub fn description(&self) -> Option<&str> {
+        self.text(DESCRIPTION).map(counted)
+    }
+}
+
+/// Returns a description as it is counted: without the line ends that
+/// close it, which a block of YAML adds after its last line.
+#[must_use]
+pub fn counted(description: &str) -> &str {
+    description.trim_end_matches(['\n', '\r'])
 }
 
 /// Reads the front matter of a skill's index.
@@ -52,6 +72,17 @@ pub fn read(index: &Guide) -> Front {
     else {
         return Front::Missing;
     };
+    // The first line after the opening one that could close the block is
+    // the one that the parser closed it with.
+    let closing = index
+        .text
+        .lines()
+        .skip(1)
+        .map(str::trim_end)
+        .find(|line| matches!(*line, CLOSES | "..."));
+    if closing != Some(CLOSES) {
+        return Front::Missing;
+    }
     let parsed = serde_saphyr::from_str_with_options::<Value>(
         &block.text,
         serde_saphyr::options! { strict_booleans: true },

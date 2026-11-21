@@ -9,18 +9,23 @@
 //! digits and `_`:
 //!
 //! - a calendar date. In digits: three numbers joined by the same `-`, `/`
-//!   or `.`, one of four digits at either end, the other two a month, 1 to
-//!   12, and a day, 1 to 31, in the order year, month, day when the year
-//!   comes first; nothing joined to it by one of those marks. With a month's
-//!   name: an English month, in full or as its first three letters, with a
-//!   capital, beside a day, 1 to 31, before or after it, or a year of four
-//!   digits after it;
+//!   or `.`, a year at either end, of four digits and from 1900 to 2099, the
+//!   other two a month, 1 to 12, and a day, 1 to 31, in the order year,
+//!   month, day when the year comes first; nothing joined to it by one of
+//!   those marks, and a time after a `T` is no part of it, so that
+//!   `2026-11-21T10:00:00Z` holds a date. With a month's name: an English
+//!   month, in full or as its first three letters, with a capital, beside a
+//!   day, 1 to 31, before or after it, or such a year after it;
 //! - a to-do mark: `TODO`, `FIXME` or `XXX`, in capitals, as a word;
 //! - a promise: "coming soon", "not yet implemented" or "will be added", in
 //!   any case, its words parted by white space alone.
 //!
-//! A version, a number that is no date, a year alone and a month alone are
-//! none of these.
+//! A version that is no calendar date, a number that is no date, a year
+//! alone and a month alone are none of these. The lint reads forms and no
+//! meaning: a version in calendar form, as `2024.8.30`, and a month's name
+//! beside a number that is no day of it are read as dates, and a guide
+//! writes such a one in a code span or in other words. No other spelling of
+//! a month is read.
 
 use crate::finding::Finding;
 use crate::stages::guides::markdown::blocks::{self, Block, Kind};
@@ -68,6 +73,9 @@ const PROMISES: [&[&str]; 3] = [
 
 /// The marks that join the numbers of a date in digits.
 const JOINS: [&str; 3] = ["-", "/", "."];
+
+/// The years that a date holds.
+const YEARS: std::ops::RangeInclusive<u32> = 1900..=2099;
 
 /// Names a form that a guide's prose does not hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,7 +167,7 @@ pub fn refused(text: &str) -> Vec<(usize, Form, String)> {
         if let Some((count, form)) = hit {
             let last = rest.get(count.saturating_sub(1)).unwrap_or(word);
             let written = text
-                .get(word.at..last.at + last.text.len())
+                .get(word.at..last.at + stamped(last.text).len())
                 .unwrap_or_default();
             found.push((word.at, form, written.to_owned()));
             skip = index + count;
@@ -209,6 +217,27 @@ fn number(word: &str) -> Option<(u32, usize)> {
         .flatten()
 }
 
+/// Whether the number is a year: four digits, one of [`YEARS`].
+fn year((value, length): (u32, usize)) -> bool {
+    length == 4 && YEARS.contains(&value)
+}
+
+/// The digits that `word` opens with when a `T` and a digit follow them, as
+/// the last number of a date that a time follows, the `21` of `21T10` in
+/// `2026-11-21T10:00:00Z`; the word itself otherwise.
+fn stamped(word: &str) -> &str {
+    let after = word.trim_start_matches(|c: char| c.is_ascii_digit());
+    let timed = after
+        .strip_prefix('T')
+        .is_some_and(|time| time.starts_with(|c: char| c.is_ascii_digit()));
+    let digits = word.get(..word.len() - after.len()).unwrap_or(word);
+    if timed && !digits.is_empty() {
+        digits
+    } else {
+        word
+    }
+}
+
 /// How many words a date in digits takes at the start of `words`: three,
 /// when they are a year, a month and a day joined by one mark, and nothing
 /// is joined to them by such a mark.
@@ -225,14 +254,14 @@ fn digits(words: &[Word<'_>]) -> Option<usize> {
     let (a, b, c) = (
         number(first.text)?,
         number(second.text)?,
-        number(third.text)?,
+        number(stamped(third.text))?,
     );
     let short = |(_, length): (u32, usize)| length <= 2;
     let month = |(value, _): (u32, usize)| (1..=12).contains(&value);
     let day = |(value, _): (u32, usize)| (1..=31).contains(&value);
-    let year_first = a.1 == 4 && short(b) && short(c) && month(b) && day(c);
+    let year_first = year(a) && short(b) && short(c) && month(b) && day(c);
     let year_last =
-        c.1 == 4 && short(a) && short(b) && ((day(a) && month(b)) || (month(a) && day(b)));
+        year(c) && short(a) && short(b) && ((day(a) && month(b)) || (month(a) && day(b)));
     let joined_before = JOINS.iter().any(|mark| first.before.ends_with(mark));
     let joined_after = words.len() > 3 && JOINS.contains(&third.after);
     ((year_first || year_last) && !joined_before && !joined_after).then_some(3)
@@ -249,8 +278,7 @@ fn day(word: &str) -> bool {
 
 /// How many words a date with a month's name takes at the start of `words`:
 /// two, when they are a day and a month, a month and a day, or a month and a
-/// year of four digits, parted by white space, with at most a `.` or a `,`
-/// after the month.
+/// year, parted by white space, with at most a `.` or a `,` after the month.
 fn named(words: &[Word<'_>]) -> Option<usize> {
     let [first, second, ..] = words else {
         return None;
@@ -271,8 +299,8 @@ fn named(words: &[Word<'_>]) -> Option<usize> {
         return Some(2);
     }
     let after_month = first.after.strip_prefix(['.', ',']).unwrap_or(first.after);
-    let year = number(second.text).is_some_and(|(_, length)| length == 4);
-    (month(first) && spaces(after_month) && (day(second.text) || year) && ends(second, 1))
+    let yearly = number(second.text).is_some_and(year);
+    (month(first) && spaces(after_month) && (day(second.text) || yearly) && ends(second, 1))
         .then_some(2)
 }
 

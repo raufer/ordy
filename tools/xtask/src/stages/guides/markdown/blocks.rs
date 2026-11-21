@@ -5,13 +5,15 @@
 //!
 //! A block's text is what a reader sees of it: a line break inside a
 //! paragraph is one space, a code span is one [`SPAN`], so that the words on
-//! either side of it never join, and raw HTML is left out. A code block and
-//! the front matter keep their lines as they are written. The section of a
-//! block is the title of the second-level heading above it, and none before
-//! the first or after a first-level heading. A list item's text is its first
-//! paragraph; what follows in the item is a block of its own.
+//! either side of it never join, and raw HTML is left out, a block of it
+//! and a tag inside a line alike. A code block and the front matter keep
+//! their lines as they are written, and a fenced code block the language
+//! that it states. The section of a block is the title of the second-level
+//! heading above it, whole, and none before the first or after a
+//! first-level heading. A list item's text is its first paragraph; what
+//! follows in the item is a block of its own.
 
-use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
 use super::{Lines, depth};
 
@@ -55,6 +57,10 @@ pub struct Block {
     pub spans: Vec<(u32, String)>,
     /// The bold text that the block opens with, when it opens with one.
     pub strong: Option<String>,
+    /// The language that a fenced code block states: the first word after
+    /// its fence, in small letters. Empty for a fence that states none, for
+    /// an indented code block, and for a block that is no code.
+    pub language: String,
 }
 
 impl Block {
@@ -168,8 +174,11 @@ impl Reader {
         } else if matches!(tag, Tag::List(_)) {
             self.close();
             self.lists += 1;
-        } else if matches!(tag, Tag::CodeBlock(_)) {
+        } else if let Tag::CodeBlock(kind) = tag {
             self.begin(Kind::Code, line);
+            if let (CodeBlockKind::Fenced(info), Some(block)) = (kind, &mut self.open) {
+                block.language = stated(info);
+            }
         } else if matches!(tag, Tag::MetadataBlock(_)) {
             self.begin(Kind::Front, line);
         } else if matches!(tag, Tag::Strong) {
@@ -236,6 +245,7 @@ impl Reader {
             pieces: Vec::new(),
             spans: Vec::new(),
             strong: None,
+            language: String::new(),
         }
     }
 
@@ -244,6 +254,15 @@ impl Reader {
         self.bold = false;
         self.blocks.extend(self.open.take());
     }
+}
+
+/// The language that a fence states in `info`, what stands after it: its
+/// first word, which white space or a `,` ends, in small letters.
+fn stated(info: &str) -> String {
+    info.split(|character: char| character.is_whitespace() || character == ',')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase()
 }
 
 /// Whether `tag` stands inside a block's text, and opens no block.

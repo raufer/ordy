@@ -72,3 +72,28 @@ fn explain_answers_where_cargo_cannot_describe_the_workspace() {
     assert_eq!(run.exit, Exit::Clean);
     assert!(!fake.ran("cargo metadata"));
 }
+
+/// `explain` answers for the code that a finding prints when an outside tool holds the lint.
+///
+/// Scenario: `explain clippy::print_stdout` runs on the clean machine; Clippy reports `OUT-001` under that code.
+///
+/// Expected behavior:
+/// - standard output holds the row of `OUT-001`: its first line is the id and what the lint holds, and its third names the code among Clippy's five;
+/// - standard error holds nothing, and the exit is clean.
+#[test]
+fn explain_answers_for_the_code_that_an_outside_tool_reports_a_lint_under() {
+    let run = run("explain clippy::print_stdout", &Fake::clean());
+
+    assert_eq!(
+        run.out.first().map(String::as_str),
+        Some("OUT-001: Nothing prints but the one output, and only a `main` ends the process.")
+    );
+    assert_eq!(
+        run.out.get(2).map(String::as_str),
+        Some(
+            "Reported as: `[clippy::print_stdout]`, `[clippy::print_stderr]`, `[clippy::dbg_macro]`, `[clippy::exit]` and `[clippy::disallowed_methods]`, the codes of the tool that holds it."
+        )
+    );
+    assert_eq!(run.err, Vec::<String>::new());
+    assert_eq!(run.exit, Exit::Clean);
+}

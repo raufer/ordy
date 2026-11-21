@@ -92,10 +92,10 @@ fn a_skill_with_no_index_is_a_finding_at_the_index_it_lacks() {
 
 /// An index that does not open with front matter, or whose front matter is no mapping, is a finding.
 ///
-/// Scenario: five indexes: one that opens with a heading; one whose front matter is never closed; one whose front matter starts on the second line; one whose front matter is no YAML; and one whose front matter is a list.
+/// Scenario: six indexes: one that opens with a heading; one whose front matter is never closed; one whose front matter starts on the second line; one whose front matter a line of `...` closes, as YAML ends a document and no harness ends a front matter; one whose front matter is no YAML; and one whose front matter is a list.
 ///
 /// Expected behavior:
-/// - the first three do not open with their front matter;
+/// - the first four do not open with their front matter;
 /// - the last two hold front matter that does not read as a mapping;
 /// - each finding stands at line 1, with the form as its fix.
 #[test]
@@ -112,6 +112,10 @@ fn an_index_with_no_front_matter_or_one_that_is_no_mapping_is_a_finding() {
             "\n---\nname: x\ndescription: \"Use when y.\"\n---\n",
             missing,
         ),
+        (
+            "---\nname: x\ndescription: \"Use when y.\"\n...\n\n# X\n",
+            missing,
+        ),
         ("---\nname: [x\n---\n\n# X\n", unread),
         ("---\n- name\n- description\n---\n\n# X\n", unread),
     ] {
@@ -125,11 +129,11 @@ fn an_index_with_no_front_matter_or_one_that_is_no_mapping_is_a_finding() {
 
 /// The name is a text equal to the skill's folder.
 ///
-/// Scenario: five front matters, each with a description in its form: no `name`; a `name` that is a number; a `name` that is a list; a `name` of another skill; and a `name` as long as the folder's that is another word.
+/// Scenario: five front matters, each with a description in its form: no `name`; a `name` that YAML reads as a number; a `name` that is a list; a `name` of another skill; and a `name` as long as the folder's that is another word.
 ///
 /// Expected behavior:
 /// - the first holds no `name`;
-/// - the second and the third hold a `name` that is no text;
+/// - the second and the third hold a `name` that is no text: the fix of the number says to write the name in quotes, and the fix of the list is the form;
 /// - the fourth and the fifth name another skill than their folder, and the fix gives the line to write.
 #[test]
 fn the_name_is_a_text_equal_to_the_skill_s_folder() {
@@ -141,12 +145,16 @@ fn the_name_is_a_text_equal_to_the_skill_s_folder() {
         ["The front matter holds no `name`."]
     );
     assert_eq!(
-        said(&one(format!("name: 12\n{description}"))),
-        ["The front matter's `name` is no text."]
+        one(format!("name: 12\n{description}")),
+        [format!(
+            "[GUIDE-004] {INDEX}:1: The front matter's `name` is no text. — fix: Write the name in quotes, `name: \"x\"`, so that YAML reads a text."
+        )]
     );
     assert_eq!(
-        said(&one(format!("name: [x]\n{description}"))),
-        ["The front matter's `name` is no text."]
+        one(format!("name: [x]\n{description}")),
+        [format!(
+            "[GUIDE-004] {INDEX}:1: The front matter's `name` is no text. — fix: {FORM}"
+        )]
     );
     assert_eq!(
         one(format!("name: other\n{description}")),
@@ -202,6 +210,65 @@ fn the_description_is_a_text_of_at_most_500_characters_with_its_cue() {
     assert_eq!(
         one("description: \"What it covers. use when y.\""),
         [no_cue.as_str()]
+    );
+}
+
+/// A description is counted without the line end that a block of YAML adds after it.
+///
+/// Scenario: two front matters whose description is a block of YAML, written under `|` on a line of its own: one of 500 characters with its cue, and one of 501.
+///
+/// Expected behavior:
+/// - the 500 characters give nothing, though the parser of YAML hands them over with a line end after them;
+/// - the 501 are a finding that names 501, and no more.
+#[test]
+fn a_description_is_counted_without_the_line_end_that_a_block_of_yaml_adds() {
+    let block = |length: usize| {
+        let cue = "Use when y.";
+        let text = format!("{}{cue}", "a".repeat(length - cue.chars().count()));
+        printed(&[index(&format!("name: x\ndescription: |\n  {text}"))], &[])
+    };
+
+    assert_eq!(block(500), Vec::<String>::new());
+    assert_eq!(
+        said(&block(501)),
+        ["The description holds 501 characters, and a skill's description holds 500 at most."]
+    );
+}
+
+/// Raw HTML is a finding in an index, a reference, a pattern and a rule card: a block of it, a tag inside a line, and a comment.
+///
+/// Scenario: the skill `x`, whose index holds a block of raw HTML and links its reference; the reference, with a tag inside a line of prose; a pattern that holds a comment and, in a code span and in a fenced block, a tag that is only shown; and a rule card that holds a marker of a hub's generated map.
+///
+/// Expected behavior:
+/// - four findings, one in each guide, each at the line of its HTML, with the fix to write the line as Markdown;
+/// - the tag in a code span and the tag in a fenced block give none.
+#[test]
+fn raw_html_is_a_finding_in_each_guide_that_is_no_hub() {
+    let reference = ".agents/skills/x/references/a.md";
+    let pattern = ".agents/patterns/one-value.md";
+    let card = ".claude/rules/landing.md";
+    let guides = [
+        guide(
+            INDEX,
+            "---\nname: x\ndescription: \"Use when y.\"\n---\n\n# X\n\n<p>Read [a](references/a.md).</p>\n\nRead [a](references/a.md).\n",
+        ),
+        guide(reference, "# A\n\nA line with a <b>bold</b> word.\n"),
+        guide(
+            pattern,
+            "# P\n\n<!-- a note -->\n\nThe tag `<br>` is shown.\n\n```text\n<p>shown</p>\n```\n",
+        ),
+        guide(card, "# C\n\n<!-- begin generated map -->\n"),
+    ];
+
+    let told = "The guide holds raw HTML, and a guide is Markdown, so that an agent and the lints read every line of it as it is written. — fix: Write the line as Markdown, or remove it.";
+    assert_eq!(
+        printed(&guides, &[]),
+        [
+            format!("[GUIDE-004] {pattern}:3: {told}"),
+            format!("[GUIDE-004] {INDEX}:8: {told}"),
+            format!("[GUIDE-004] {reference}:3: {told}"),
+            format!("[GUIDE-004] {card}:3: {told}"),
+        ]
     );
 }
 

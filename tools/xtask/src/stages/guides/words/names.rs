@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! `WORD-002`: a name in a code span under a hub's `## Language` that has a
-//! code name's form is an identifier of the part's own sources, so that a
-//! hub's words are the code's.
+//! code name's form is an identifier of the sources that its statement
+//! names, so that a hub's words are the code's.
 //!
 //! A span has a code name's form when it is one identifier, ASCII letters,
 //! digits and `_`, not opening with a digit, with `()` after it or nothing,
@@ -11,13 +11,19 @@
 //! from a word; neither is a path, nor a name with `::`, which `GUIDE-001`
 //! resolves.
 //!
-//! The part's own sources are the Rust and Python files under the hub's
-//! folder, outside its tests ([`of_tests`]). A name resolves when a line of
-//! one of them that is no comment holds it as a whole identifier: a line
-//! that opens with `//`, or with `#` in Python, is not read. Not held apart,
-//! until the reader of syntax serves this lint: a name that only a string or
-//! a comment after code holds resolves, and so does a name that only a test
-//! written inside a source file holds.
+//! The statement that the name stands in says where it is held
+//! ([`Stands`]): under `Owns`, and under no statement, in the part's own
+//! sources, the Rust and Python files under the hub's folder; under `Reads
+//! from` or `Translates at`, in a source anywhere in the tree, since the
+//! name is another part's; under `Never says` or `Synonyms to avoid`, it is
+//! not judged, since it is a name that the part keeps out. A source is a
+//! file of the tree, which holds what git holds
+//! ([`crate::stages::guides::tree`]), outside the tests ([`of_tests`]). A
+//! name resolves when a line of a source that is no comment holds it as a
+//! whole identifier: a line that opens with `//`, or with `#` in Python, is
+//! not read. Not held apart, until the reader of syntax serves this lint: a
+//! name that only a string or a comment after code holds resolves, and so
+//! does a name that only a test written inside a source file holds.
 
 use std::path::Path;
 
@@ -28,7 +34,7 @@ use crate::finding::Finding;
 use crate::stages::guides::Scope;
 use crate::stages::guides::markdown::blocks;
 use crate::stages::guides::tree::{Tree, hub_path, of_tests};
-use crate::stages::guides::words;
+use crate::stages::guides::words::{self, Stands};
 use crate::system::System;
 
 /// The lint's id.
@@ -43,32 +49,45 @@ pub fn findings(
     system: &dyn System,
 ) -> Vec<Finding> {
     let mut found = Vec::new();
+    // The sources of the whole tree, read once, when a name asks for them.
+    let mut everywhere: Option<Vec<String>> = None;
     for (folder, text) in tree.hubs.iter().filter(|(folder, _)| scope.covers(folder)) {
         let Some(language) = words::read(&blocks::read(text, Options::empty())) else {
             continue;
         };
-        let named: Vec<(u32, &str)> = language
+        let named: Vec<(u32, Stands, &str)> = language
             .spans
             .iter()
-            .filter_map(|(line, span)| code_name(span).map(|name| (*line, name)))
+            .filter(|(_, stands, _)| *stands != Stands::KeptOut)
+            .filter_map(|(line, stands, span)| code_name(span).map(|name| (*line, *stands, name)))
             .collect();
         if named.is_empty() {
             continue;
         }
-        let sources = sources(tree, context, system, folder);
+        let own = sources(tree, context, system, folder);
         let path = hub_path(folder);
         let part = if folder.is_empty() {
             "the repository".to_owned()
         } else {
             format!("`{folder}/`")
         };
-        for (line, name) in named {
-            if !sources.iter().any(|source| holds(source, name)) {
+        for (line, stands, name) in named {
+            let (held, lacks) = match stands {
+                Stands::Elsewhere => (
+                    &*everywhere.get_or_insert_with(|| sources(tree, context, system, "")),
+                    "stands where the hub names another part's code, and no source of the repository, outside its tests, holds it as an identifier".to_owned(),
+                ),
+                Stands::Own | Stands::KeptOut => (
+                    &own,
+                    format!("and no source of this hub's part, {part} outside its tests, holds it as an identifier"),
+                ),
+            };
+            if !held.iter().any(|source| holds(source, name)) {
                 found.push(Finding::new(
                     ID,
                     &path,
                     line,
-                    &format!("`{name}`, under `## Language`, has a code name's form, and no source of this hub's part, {part} outside its tests, holds it as an identifier"),
+                    &format!("`{name}`, under `## Language`, has a code name's form, {lacks}"),
                     "Name the item as the code spells it; or, when the word names no code, write it without the code span",
                 ));
             }

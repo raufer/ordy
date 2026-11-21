@@ -1,28 +1,33 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `GUIDE-007`: no guide prescribes a run of a whole tier, so that an agent
-//! runs what its change affects and the pull request's run judges the rest.
+//! `GUIDE-007`: no guide prescribes a command that the guard refuses to an
+//! agent, a run of a whole tier first among them, so that an agent that
+//! follows a guide is never stopped by the guard, runs what its change
+//! affects, and leaves the rest to the pull request's run.
 //!
 //! A guide prescribes a command where it writes one to be run: on a line of
-//! a code block, fenced or indented, anywhere in the guide, and in a code
-//! span under `## Commands`. A code span in prose anywhere else only names a
-//! command, which is how a rule forbids one, and is not judged: the lint
-//! tells the two apart by where the command stands, and reads no intent.
+//! a code block whose language is a shell's or that states none (`sh`,
+//! `bash`, `zsh`, `shell`, `console`, a bare fence, an indented block),
+//! anywhere in the guide, and in a code span under `## Commands`, a section
+//! of that very title. A code block of another stated language, `text` or
+//! `markdown` or `rust`, is an example, and a code span in prose anywhere
+//! else only names a command, which is how a rule forbids one: neither is
+//! judged. The lint tells them apart by where the command stands, and reads
+//! no intent.
 //!
-//! Which command runs a whole tier is the guard's judgment, and no second
-//! reading: [`shell::judge`], which refuses the same command to an agent
-//! that would run it. So a guide may not teach what the guard would refuse:
-//! `cargo xtask verify` with `--all`, and `cargo test`, `cargo t` or `cargo
-//! nextest run` with `--workspace` or `--all`, or naming no crate, through a
-//! wrapping word, a shell's `-c` and a variable set before it as the guard
-//! reads them. A line of a code block that ends with a backslash is read
-//! with the line after it, as a shell reads it, and a prompt, `$ ` before a
-//! command, is taken off.
+//! Which command is refused, and why, is the guard's judgment, and no
+//! second reading: [`shell::judge`], which refuses the same command to an
+//! agent that would run it, and whose own reason the finding gives
+//! ([`Refusal::why`]). So a guide may not teach what the guard would
+//! refuse, for any of its reasons: a run of a whole tier, a skipped hook,
+//! hooks moved away, a push to `main`, a forced push, a configuration or an
+//! alias that it does not read. A line of a code block that ends with a
+//! backslash is read with the line after it, as a shell reads it, and a
+//! prompt, `$ ` before a command, is taken off. A push that names no branch
+//! is read on a branch of a change, where the guard passes it.
 //!
-//! Not held: a whole tier that a guide prescribes in the prose of another
-//! section; a run of every test of the Python member; what the guard itself
-//! does not judge, a script and a word that the shell builds as it runs
-//! among it; and a line on which the guard first refuses something else,
-//! a forced push or a skipped hook, which is read no further.
+//! Not held: a command that a guide prescribes in the prose of another
+//! section; a run of every test of the Python member; and what the guard
+//! itself does not judge, which the head of `src/hook/shell.rs` lists.
 
 use crate::finding::Finding;
 use crate::hook::shell::{self, Refusal};
@@ -35,21 +40,17 @@ pub const ID: &str = "GUIDE-007";
 /// The section in which a code span is a command to run.
 const COMMANDS: &str = "Commands";
 
-/// What a command of a guide is taken to be checked out on: no branch that
-/// the guard keeps from a push, since a guide's push is not this lint's.
+/// The languages of a code block whose lines are commands to run: a
+/// shell's, a console's, and none stated.
+const SHELLS: [&str; 6] = ["", "sh", "bash", "zsh", "shell", "console"];
+
+/// What a command of a guide is taken to be checked out on: a branch of a
+/// change, so that a push that names no branch is read as the guard reads
+/// it there, and passed.
 const BRANCH: &str = "a-branch-of-a-change";
 
 /// What stands before a command where a guide shows a prompt.
 const PROMPT: &str = "$ ";
-
-/// Names why a command runs a whole tier.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Whole {
-    /// `cargo xtask verify --all`: every stage over the whole workspace.
-    EveryStage,
-    /// A run of tests that asks for the workspace, or names no crate.
-    EveryTest,
-}
 
 /// Returns `GUIDE-007`'s findings in one guide.
 #[must_use]
@@ -57,12 +58,17 @@ pub fn findings(guide: &Guide) -> Vec<Finding> {
     let mut found = Vec::new();
     for block in blocks::read(&guide.text, guide.options()) {
         if block.kind == Kind::Code {
+            if !SHELLS.contains(&block.language.as_str()) {
+                continue;
+            }
             for (line, command) in commands(&block) {
-                found.extend(whole(&command).map(|why| finding(&guide.path, line, &command, why)));
+                found.extend(
+                    refused(&command).map(|why| finding(&guide.path, line, &command, &why)),
+                );
             }
         } else if block.section == COMMANDS {
             for (line, span) in &block.spans {
-                found.extend(whole(span).map(|why| finding(&guide.path, *line, span, why)));
+                found.extend(refused(span).map(|why| finding(&guide.path, *line, span, &why)));
             }
         }
     }
@@ -89,44 +95,32 @@ fn commands(block: &Block) -> Vec<(u32, String)> {
     found
 }
 
-/// The finding of one prescribed command.
-fn finding(path: &str, line: u32, command: &str, why: Whole) -> Finding {
-    let runs = match why {
-        Whole::EveryStage => "runs every stage over the whole workspace",
-        Whole::EveryTest => {
-            "runs every test of the workspace, since it asks for the workspace or names no crate"
-        }
-    };
+/// The finding of one prescribed command, which the guard refuses for
+/// `why`: the guard's own reason, and what it says to run instead.
+fn finding(path: &str, line: u32, command: &str, why: &Refusal) -> Finding {
     Finding::new(
         ID,
         path,
         line,
         &format!(
-            "The guide prescribes `{}`, which {runs}, and no guide prescribes a run of a whole tier",
-            command.trim()
+            "The guide prescribes `{}`, which the guard refuses to an agent. {}",
+            command.trim(),
+            why.why()
         ),
-        "Prescribe `cargo xtask verify`, which runs what a change affects, or one crate's tests with `-p <crate>`; a rule that forbids the command names it in a code span of its prose, outside `## Commands`",
+        &format!(
+            "{} A guide prescribes what the guard passes; a rule that forbids a command names it in a code span of its prose, outside `## Commands`",
+            why.instead()
+        ),
     )
 }
 
-/// Returns why the command line `line` runs a whole tier, when the guard
-/// refuses it for that.
+/// Returns why the guard refuses the command line `line` to an agent, or
+/// `None` when it passes it.
 #[must_use]
-pub fn whole(line: &str) -> Option<Whole> {
+pub fn refused(line: &str) -> Option<Refusal> {
     let line = line.trim_start();
     let line = line.strip_prefix(PROMPT).unwrap_or(line);
-    match shell::judge(line, Some(BRANCH))? {
-        Refusal::WholeVerify => Some(Whole::EveryStage),
-        Refusal::WholeTests(_) => Some(Whole::EveryTest),
-        Refusal::SkippedHook(_)
-        | Refusal::MovedHooks
-        | Refusal::PushToMain
-        | Refusal::PushUnnamed
-        | Refusal::ForcedPush(_)
-        | Refusal::Unread
-        | Refusal::Aliased(_)
-        | Refusal::OwnConfig(_) => None,
-    }
+    shell::judge(line, Some(BRANCH))
 }
 
 #[cfg(test)]

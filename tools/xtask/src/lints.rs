@@ -143,8 +143,8 @@ pub const TABLE: &[Lint] = &[
     own(
         form::ID,
         SKILLS,
-        "A skill's index opens with front matter that holds `name`, its folder's name, and `description`, at most 500 characters with a \"Use when\" cue, and no other key; an index, a reference, a pattern and a rule card are inside their sizes; and every reference is linked from its index.",
-        "Write the front matter in its form, shorten the file, or link the reference from its index.",
+        "A skill's index opens with front matter that holds `name`, its folder's name, and `description`, at most 500 characters with a \"Use when\" cue, and no other key; an index, a reference, a pattern and a rule card are inside their sizes and hold no raw HTML; and every reference is linked from its index.",
+        "Write the front matter in its form, shorten the file, write the line as Markdown, or link the reference from its index.",
     ),
     own(
         prose::ID,
@@ -155,8 +155,8 @@ pub const TABLE: &[Lint] = &[
     own(
         tiers::ID,
         STANDING,
-        "No guide prescribes a run of a whole tier: `cargo xtask verify --all`, or the tests of the whole workspace.",
-        "Prescribe `cargo xtask verify`, which runs what a change affects, or one crate's tests with `-p`.",
+        "No guide prescribes a command that the guard of the hooks refuses to an agent: a run of a whole tier, as `cargo xtask verify --all` or the tests of the whole workspace, a skipped or moved hook, a push to `main`, a forced push.",
+        "Prescribe what the guard says to run instead, as the finding gives it: `cargo xtask verify`, or one crate's tests with `-p`, for a whole tier.",
     ),
     own(
         beside::ID,
@@ -324,13 +324,13 @@ pub const TABLE: &[Lint] = &[
     own(
         names::ID,
         WORDS,
-        "A name in a code span under a hub's `## Language` that has a code name's form is an identifier of the part's own sources, outside its tests.",
+        "A name in a code span under a hub's `## Language` that has a code name's form is an identifier of the sources that its statement names, outside the tests: the part's own under `Owns`, the repository's under `Reads from` and `Translates at`.",
         "Name the item as the code spells it, or write the word plainly when it names no code.",
     ),
     own(
         owner::ID,
         WORDS,
-        "A word that one hub's `## Language` owns is owned by no other hub.",
+        "A word that one hub's `## Language` owns is owned by no other hub, and a `## Language` states what it owns in the one form that is read.",
         "Keep the word with its one owner: the other hub reads it from there, or takes another word.",
     ),
 ];
@@ -339,6 +339,18 @@ pub const TABLE: &[Lint] = &[
 #[must_use]
 pub fn row(id: &str) -> Option<&'static Lint> {
     TABLE.iter().find(|lint| lint.id == id)
+}
+
+/// Returns the row whose findings are reported as `code`: the row of that
+/// id, or the one that an outside tool holds and reports under that code.
+#[must_use]
+pub fn reported_as(code: &str) -> Option<&'static Lint> {
+    row(code).or_else(|| {
+        TABLE.iter().find(|lint| match lint.reported {
+            Reported::Own => false,
+            Reported::As(codes) => codes.contains(&code),
+        })
+    })
 }
 
 /// Returns whether the table holds `id`.

@@ -15,25 +15,29 @@
 //! | `GUIDE-001` | every link, path, code name and lint id that a guide names resolves, none leads outside the repository, and every hub is reached from the root hub by links ([`claims`]) |
 //! | `GUIDE-002` | each hub inside its class's lines and tokens, at least 2% under them when the change grew it, the allowances along every chain inside 7,800 tokens, and a chain's hubs inside 32 KiB of real bytes ([`allowance`]); the rule cards and the skills' descriptions inside what an agent always reads ([`skills::loaded`]) |
 //! | `GUIDE-003` | every part that owes a hub has one, and every hub has a class and is a file of its own; the header, and the fixed sections in their order; no raw HTML; `## Language` where the class requires it alone; the first line and the map as `cargo xtask gen` writes them ([`shape`]) |
-//! | `GUIDE-004` | a skill's front matter, the sizes of an index, a reference, a pattern and a rule card, and each reference linked from its index ([`skills::form`]) |
+//! | `GUIDE-004` | a skill's front matter, the sizes of an index, a reference, a pattern and a rule card, no raw HTML in any of them, and each reference linked from its index ([`skills::form`]) |
 //! | `GUIDE-005` | no calendar date, no to-do mark and no promise of what is to come in a guide's prose ([`standing::prose`]) |
-//! | `GUIDE-007` | no guide prescribes a run of a whole tier ([`standing::tiers`]) |
+//! | `GUIDE-007` | no guide prescribes a command that the guard refuses to an agent, a run of a whole tier first among them ([`standing::tiers`]) |
 //! | `GUIDE-009` | no `CLAUDE.md` sits in a folder that holds a hub ([`beside`]) |
 //! | `GUIDE-011` | a change that removes or moves a file brings the hub nearest above it, or a `Guides-Ack` trailer says why not ([`standing::moved`]) |
-//! | `WORD-002` | a name under a hub's `## Language` that has a code name's form is an identifier of the part's sources ([`words::names`]) |
-//! | `WORD-003` | a word that one hub's `## Language` owns is owned by no other hub ([`words::owner`]) |
+//! | `WORD-002` | a name under a hub's `## Language` that has a code name's form is an identifier of the sources that its statement names ([`words::names`]) |
+//! | `WORD-003` | a word that one hub's `## Language` owns is owned by no other hub, and the section states what it owns in the form that is read ([`words::owner`]) |
 //!
 //! The stage runs for a change that touches a hub, a `CLAUDE.md`, a skill,
 //! a pattern or a rule card, `crates/map.toml`, a manifest, which adds or
-//! moves a crate, or a Rust or Python file, whose first doc paragraph may be
-//! a hub's first line and whose items a guide may name, and for a change
-//! that deletes a file, which a guide may name. It judges the hubs that own
+//! moves a crate, or a Rust file, whose first doc paragraph may be a hub's
+//! first line and whose items a guide may name, and for a change that
+//! deletes a file, which a guide may name. A change to a Python file alone
+//! does not wake it: a name that a hub reads from the member's sources is
+//! read whenever the stage runs, and in the run that judges everything. It
+//! judges the hubs that own
 //! a changed path, those of its folder and of each folder above it, and the
 //! hubs owed there ([`Scope`]); every hub when the changed set is unknown,
 //! as under `--all`, where the hubs that the change grew are still read
 //! against its base. The guides that are no hub are few, and name paths
 //! anywhere in the tree: every one of them is judged whenever the stage
-//! runs.
+//! runs. The tree is what git holds, and a file that git ignores answers
+//! no claim of a guide ([`tree`]).
 
 pub mod allowance;
 pub mod beside;
@@ -94,7 +98,7 @@ impl Stage for Guides {
                 Decision::Run
             }
             Change::Known { .. } => Decision::Skip(context.change.untouched(
-                "no hub, no `CLAUDE.md`, no skill, pattern or rule card, not `crates/map.toml`, no manifest and no Rust or Python file, and deletes nothing",
+                "no hub, no `CLAUDE.md`, no skill, pattern or rule card, not `crates/map.toml`, no manifest and no Rust file, and deletes nothing",
             )),
         }
     }
@@ -154,8 +158,9 @@ impl Stage for Guides {
 }
 
 /// The findings of what a guide's text says, whatever the guide: a date, a
-/// to-do mark or a promise in its prose, and a run of a whole tier among its
-/// commands; over the hubs that `scope` judges and each of `others`.
+/// to-do mark or a promise in its prose, and a command that the guard
+/// refuses among those it prescribes; over the hubs that `scope` judges and
+/// each of `others`.
 fn said(tree: &Tree, scope: &Scope, others: &[Guide]) -> Vec<Finding> {
     let hubs = tree
         .hubs
@@ -218,9 +223,9 @@ impl Scope {
 }
 
 /// Returns whether a changed path can change the stage's verdict. A
-/// manifest, the root's too, adds or moves a crate, and a Rust or Python
-/// file anywhere may give a part its own line, define an item that a guide
-/// names, or be the table of the lints.
+/// manifest, the root's too, adds or moves a crate, and a Rust file
+/// anywhere may give a part its own line, define an item that a guide names,
+/// or be the table of the lints.
 #[must_use]
 pub fn watched(changed: &Changed) -> bool {
     let path = changed.path.as_str();
@@ -232,7 +237,7 @@ pub fn watched(changed: &Changed) -> bool {
         || path == table::PATH
         || Path::new(path)
             .extension()
-            .is_some_and(|extension| extension == "rs" || extension == "py")
+            .is_some_and(|extension| extension == "rs")
 }
 
 /// The folders of the hubs that the change grew: more characters than at
@@ -282,8 +287,11 @@ fn grown(
 
 #[cfg(test)]
 mod tests {
-    use super::{NO_COMMIT, Scope, watched};
+    use super::{NO_COMMIT, Scope, said, watched};
     use crate::changed::{Change, Changed};
+    use crate::stages::guides::roster::{Guide, Kind};
+    use crate::stages::guides::tree::Tree;
+    use std::collections::BTreeSet;
 
     /// A change judges the hubs above each changed path, and an unknown one, or one in a repository with no commit, every hub.
     ///
@@ -325,6 +333,44 @@ mod tests {
         assert!(Scope::All.covers("tools"));
     }
 
+    /// What a guide's text says is judged in the hubs that the change judges and in every guide that is no hub, and in no hub out of scope.
+    ///
+    /// Scenario: the hubs of `tools` and of `docs`, and a pattern, each hold a date in their prose and prescribe `cargo test` in a fenced block; the change judges the root and `tools`.
+    ///
+    /// Expected behavior:
+    /// - four findings: the date and the run in the pattern, and the date and the run in the hub of `tools`;
+    /// - the hub of `docs`, out of scope, gives none.
+    #[test]
+    fn what_a_guide_says_is_judged_in_the_hubs_in_scope_and_in_every_other_guide() {
+        let text = "A part, since 2026-11-20.\n\n```sh\ncargo test\n```\n";
+        let mut tree = Tree::default();
+        for folder in ["tools", "docs"] {
+            tree.hubs.insert(folder.to_owned(), text.to_owned());
+        }
+        let pattern = Guide {
+            path: ".agents/patterns/one-value.md".to_owned(),
+            kind: Kind::Pattern,
+            text: text.to_owned(),
+        };
+        let scope = Scope::Owners(BTreeSet::from([String::new(), "tools".to_owned()]));
+
+        let mut places: Vec<String> = said(&tree, &scope, &[pattern])
+            .iter()
+            .map(|finding| format!("[{}] {}:{}", finding.lint, finding.path, finding.line))
+            .collect();
+        places.sort();
+
+        assert_eq!(
+            places,
+            [
+                "[GUIDE-005] .agents/patterns/one-value.md:1",
+                "[GUIDE-005] tools/AGENTS.md:1",
+                "[GUIDE-007] .agents/patterns/one-value.md:4",
+                "[GUIDE-007] tools/AGENTS.md:4",
+            ]
+        );
+    }
+
     /// Whether a path, changed or deleted as the pair says, wakes the stage.
     fn wakes((path, deleted): (&str, bool)) -> bool {
         let changed = Changed {
@@ -360,21 +406,20 @@ mod tests {
         }
     }
 
-    /// A skill, a pattern, a rule card and a Python file wake the stage too.
+    /// A skill, a pattern and a rule card wake the stage too.
     ///
-    /// Scenario: a skill's index, a reference of a skill, a script in a skill's folder, a pattern, a rule card and a Python source are each the one changed path, none deleted.
+    /// Scenario: a skill's index, a reference of a skill, a script in a skill's folder, a pattern and a rule card are each the one changed path, none deleted.
     ///
     /// Expected behavior:
     /// - each wakes the stage.
     #[test]
-    fn a_skill_a_pattern_a_rule_card_and_a_python_file_wake_the_stage() {
+    fn a_skill_a_pattern_and_a_rule_card_wake_the_stage() {
         for path in [
             ".agents/skills/writing-tests/SKILL.md",
             ".agents/skills/writing-tests/references/form.md",
             ".agents/skills/writing-tests/run.sh",
             ".agents/patterns/decide-apart-from-apply.md",
             ".claude/rules/landing.md",
-            "python/src/importa/version.py",
         ] {
             assert!(wakes((path, false)), "{path}");
         }
@@ -382,7 +427,7 @@ mod tests {
 
     /// Any other file leaves the stage asleep.
     ///
-    /// Scenario: a page, the lockfile, Clippy's configuration, a file whose name only ends like a hub's, one whose name only ends like `CLAUDE.md` and one whose name only begins like it, a manifest's namesake and a file whose name only begins like a manifest's, a file whose name only ends like a Rust file's, a file of the tool's sources that is no Rust file, a file of a crate's sources that is no Rust file, a file under `.claude` that is no rule card, a file under `.agents` that is in none of its three folders, and two files of the Python member that are no Python source are each the one changed path, none deleted.
+    /// Scenario: a page, the lockfile, Clippy's configuration, a file whose name only ends like a hub's, one whose name only ends like `CLAUDE.md` and one whose name only begins like it, a manifest's namesake and a file whose name only begins like a manifest's, a file whose name only ends like a Rust file's, a file of the tool's sources that is no Rust file, a file of a crate's sources that is no Rust file, a file under `.claude` that is no rule card, a file under `.agents` that is in none of its three folders, and four files of the Python member, a source and a test file of it among them, are each the one changed path, none deleted.
     ///
     /// Expected behavior:
     /// - none wakes the stage.
@@ -405,6 +450,8 @@ mod tests {
             ".agents/README.md",
             "python/pyproject.toml",
             "python/src/importa/py.typed",
+            "python/src/importa/version.py",
+            "python/tests/test_version.py",
         ] {
             assert!(!wakes((path, false)), "{path}");
         }

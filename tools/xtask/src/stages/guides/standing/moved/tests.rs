@@ -282,7 +282,7 @@ fn a_guides_ack_trailer_answers_for_the_hub_it_names_when_it_gives_a_reason() {
 /// - the six others are held;
 /// - the change that removes only files that are not held gives nothing, and asks git nothing.
 #[test]
-fn a_file_of_tests_and_a_file_under_upstream_are_not_held() {
+fn a_file_of_tests_and_a_file_under_upstream_or_changes_are_not_held() {
     for path in [
         "crates/formats/src/output/tests/mod.rs",
         "tools/xtask/tests/verify/cases/guides/lint.txt",

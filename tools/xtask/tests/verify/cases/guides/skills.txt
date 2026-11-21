@@ -1,16 +1,23 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # A stand-in workspace of the program, its face and the published language, recorded from a real run:
 # what cargo printed in it, what `cargo xtask verify --fast` printed there, its manifests, its guides, and each crate's source cut to its first doc line.
-# A skill's index names another skill than its folder, gives no cue and holds a third key; it links a reference that is not there;
-# one reference names a path and a lint id that are not there, and another is linked by no index; a second skill's folder holds a script and no index;
+# A skill's index names another skill than its folder, gives no cue, holds a third key and names in its description a lint id that is not there;
+# it links a reference that is not there; one reference names a path and a lint id that are not there, and another is linked by no index;
+# a second skill's folder holds a script and no index, and a third's index closes its front matter with three dots;
+# a pattern holds a comment of raw HTML and a tag inside a line;
 # a rule card holds 31 lines, and the three cards hold 4,062 characters together.
+# The stand-in holds the Python member as the tree holds it, since the tool's tests embed its manifest and its licence files: its hub is here, and its manifest cut to its name.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"pulldown-cmark","kind":null,"rename":null,"target":null},{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"pulldown-cmark","kind":null,"rename":null,"target":null},{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3","maturin":"1.16.0","perch":"0.5.2"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
+[GUIDE-004] .agents/patterns/one-value.md:5: The guide holds raw HTML, and a guide is Markdown, so that an agent and the lints read every line of it as it is written. — fix: Write the line as Markdown, or remove it.
+[GUIDE-004] .agents/patterns/one-value.md:7: The guide holds raw HTML, and a guide is Markdown, so that an agent and the lints read every line of it as it is written. — fix: Write the line as Markdown, or remove it.
+[GUIDE-004] .agents/skills/dotted/SKILL.md:1: The index does not open with its front matter: its first line is no `---` that a later `---` line closes. — fix: Open the index with a `---` line, `name: <the folder's name>`, `description: "<what the skill covers>. Use when <what the reader is about to do>."` and a `---` line.
 [GUIDE-004] .agents/skills/empty/SKILL.md:1: The skill `empty` has no index: its folder holds no `SKILL.md`, which is the file that a harness lists a skill by. — fix: Write `.agents/skills/empty/SKILL.md`, or remove the folder. Open the index with a `---` line, `name: <the folder's name>`, `description: "<what the skill covers>. Use when <what the reader is about to do>."` and a `---` line.
 [GUIDE-004] .agents/skills/placing/SKILL.md:1: The description holds no `Use when`, the cue that says when to open the skill. — fix: End the description with a sentence that opens `Use when` and says what the reader is about to do.
 [GUIDE-004] .agents/skills/placing/SKILL.md:1: The front matter holds the key `globs`, and a skill's front matter holds `name` and `description` alone. — fix: Remove the key: what it says belongs to the index's text.
 [GUIDE-004] .agents/skills/placing/SKILL.md:1: The front matter names the skill `place`, and its folder is `placing`. — fix: Write `name: placing`, or rename the folder.
+[GUIDE-001] .agents/skills/placing/SKILL.md:3: `MAP-098` names no lint: the table of the lints that the tool holds, `tools/xtask/src/lints.rs`, has no such id. — fix: Name the lint that holds the rule, or remove the id and keep the rule.
 [GUIDE-001] .agents/skills/placing/SKILL.md:9: The link `references/layers.md` leads to nothing: no file or folder is at `.agents/skills/placing/references/layers.md`. — fix: Point the link at the present path of what it names, or remove the line when the thing is gone.
 [GUIDE-001] .agents/skills/placing/references/rows.md:3: The path `tools/gone.rs` names nothing: no file or folder is at `.agents/skills/placing/references/tools/gone.rs` or `tools/gone.rs`. — fix: Name the present path of what it means, or remove the line when the thing is gone.
 [GUIDE-001] .agents/skills/placing/references/rows.md:3: `MAP-099` names no lint: the table of the lints that the tool holds, `tools/xtask/src/lints.rs`, has no such id. — fix: Name the lint that holds the rule, or remove the id and keep the rule.
@@ -20,7 +27,7 @@
 === .agents/skills/placing/SKILL.md
 ---
 name: place
-description: "Where a crate of the workspace goes."
+description: "Where a crate of the workspace goes, as MAP-098 holds."
 globs: "crates/**"
 ---
 
@@ -38,6 +45,21 @@ No index links this file.
 === .agents/skills/empty/run.sh
 # SPDX-License-Identifier: MIT OR Apache-2.0
 echo
+=== .agents/skills/dotted/SKILL.md
+---
+name: dotted
+description: "A skill whose front matter three dots close. Use when you read the form."
+...
+
+# Dotted
+=== .agents/patterns/one-value.md
+# A pattern
+
+A line of a pattern.
+
+<!-- a note to the next writer -->
+
+A line with a <b>tag</b> in it.
 === .claude/rules/a.md
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 === .claude/rules/b.md
@@ -74,6 +96,10 @@ l
 l
 l
 l
+=== python/pyproject.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[project]
+name = "importa-api"
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row
@@ -226,6 +252,8 @@ A stand-in.
 
 <!-- begin generated map -->
 - [`crates/`](crates/AGENTS.md): a stand-in.
+- [`docs/`](docs/AGENTS.md): a stand-in.
+- [`python/`](python/AGENTS.md): a stand-in.
 - [`tools/`](tools/AGENTS.md): a stand-in.
 - [`upstream/`](upstream/AGENTS.md): a stand-in.
 <!-- end generated map -->
@@ -273,6 +301,18 @@ The programs: each composes, and holds no logic.
 <!-- end generated map -->
 === crates/hosts/importa/AGENTS.md
 A stand-in for `importa`.
+=== docs/AGENTS.md
+A stand-in.
+
+## Language
+
+Owns: no word.
+=== python/AGENTS.md
+A stand-in.
+
+## Language
+
+Owns: no word.
 === tools/AGENTS.md
 A stand-in.
 

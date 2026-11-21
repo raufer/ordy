@@ -1,21 +1,23 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # A stand-in workspace of the program, its face and the published language, recorded from a real run:
 # what cargo printed in it, what `cargo xtask verify --fast` printed there, its manifests, its guides, and each crate's source cut to its first doc line.
-# The hub of `cli` holds two dates in a rule, one in digits and one with a month's name on the rule's second line, beside a mark in a code span,
-# a version and a count; the skill's index holds a to-do mark, and its reference two promises, beside a fenced block that holds all three forms.
-# The hub of `formats` forbids two runs of a whole tier in a rule, and prescribes two under `## Commands`, one in a fenced block and one in a code span;
-# the pattern prescribes a run of every test in a fenced block.
+# The hub of `cli` holds two dates in a rule, one in digits with a time after it and one with a month's name on the rule's second line, beside a mark in a code span,
+# a version, a count and a port whose first number is no year; the skill's index holds a to-do mark, and its reference two promises, beside a fenced block that holds all three forms.
+# The hub of `formats` forbids two runs of a whole tier in a rule, and under `## Commands` prescribes a run of every stage and a forced push in a fenced block of a shell,
+# and a run of every test in a code span; the pattern prescribes a run of every test in a fenced block of a shell, and shows one in a block of text.
+# The stand-in holds the Python member as the tree holds it, since the tool's tests embed its manifest and its licence files: its hub is here, and its manifest cut to its name.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"pulldown-cmark","kind":null,"rename":null,"target":null},{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"pulldown-cmark","kind":null,"rename":null,"target":null},{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3","maturin":"1.16.0","perch":"0.5.2"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
-[GUIDE-007] .agents/patterns/one-value.md:6: The guide prescribes `cargo test`, which runs every test of the workspace, since it asks for the workspace or names no crate, and no guide prescribes a run of a whole tier. — fix: Prescribe `cargo xtask verify`, which runs what a change affects, or one crate's tests with `-p <crate>`; a rule that forbids the command names it in a code span of its prose, outside `## Commands`.
+[GUIDE-007] .agents/patterns/one-value.md:6: The guide prescribes `cargo test`, which the guard refuses to an agent. `cargo test` here runs every test of the workspace, which is CI's run. — fix: Run `cargo xtask verify --tests`, which runs every test of each crate the change touches, or name one crate, as in `cargo nextest run -p xtask`. A guide prescribes what the guard passes; a rule that forbids a command names it in a code span of its prose, outside `## Commands`.
 [GUIDE-005] .agents/skills/placing/SKILL.md:8: The prose holds the to-do mark `TODO`, and a guide says what holds now, not what is left to do. — fix: Do what the mark asks, or open an issue for it, and remove the mark.
 [GUIDE-005] .agents/skills/placing/references/rows.md:5: The prose holds "coming soon", a promise, and a guide says what holds now, not what is to come. — fix: Say what holds now, and open an issue for what is owed.
 [GUIDE-005] .agents/skills/placing/references/rows.md:5: The prose holds "will be added", a promise, and a guide says what holds now, not what is to come. — fix: Say what holds now, and open an issue for what is owed.
 [GUIDE-005] crates/faces/cli/AGENTS.md:5: The prose holds the calendar date `2026-11-20`, and a guide says what holds now, not when. — fix: Remove the date, and say what holds now: when a thing happened belongs to its commit's message.
 [GUIDE-005] crates/faces/cli/AGENTS.md:6: The prose holds the calendar date `20 November`, and a guide says what holds now, not when. — fix: Remove the date, and say what holds now: when a thing happened belongs to its commit's message.
-[GUIDE-007] crates/formats/AGENTS.md:15: The guide prescribes `cargo xtask verify --all # every stage`, which runs every stage over the whole workspace, and no guide prescribes a run of a whole tier. — fix: Prescribe `cargo xtask verify`, which runs what a change affects, or one crate's tests with `-p <crate>`; a rule that forbids the command names it in a code span of its prose, outside `## Commands`.
-[GUIDE-007] crates/formats/AGENTS.md:18: The guide prescribes `cargo nextest run --workspace`, which runs every test of the workspace, since it asks for the workspace or names no crate, and no guide prescribes a run of a whole tier. — fix: Prescribe `cargo xtask verify`, which runs what a change affects, or one crate's tests with `-p <crate>`; a rule that forbids the command names it in a code span of its prose, outside `## Commands`.
+[GUIDE-007] crates/formats/AGENTS.md:15: The guide prescribes `cargo xtask verify --all # every stage`, which the guard refuses to an agent. `cargo xtask verify --all` runs every stage over the whole workspace, which is CI's run. — fix: Run `cargo xtask verify`, which judges what the change affects. A guide prescribes what the guard passes; a rule that forbids a command names it in a code span of its prose, outside `## Commands`.
+[GUIDE-007] crates/formats/AGENTS.md:16: The guide prescribes `git push --force origin HEAD:topic # over a commit that a review has read`, which the guard refuses to an agent. `--force` forces the push, which rewrites commits that a review has read. — fix: Add a commit on top and run `git push` without it; to take in `main`, run `git merge origin/main`. A guide prescribes what the guard passes; a rule that forbids a command names it in a code span of its prose, outside `## Commands`.
+[GUIDE-007] crates/formats/AGENTS.md:19: The guide prescribes `cargo nextest run --workspace`, which the guard refuses to an agent. `cargo nextest run` here runs every test of the workspace, which is CI's run. — fix: Run `cargo xtask verify --tests`, which runs every test of each crate the change touches, or name one crate, as in `cargo nextest run -p xtask`. A guide prescribes what the guard passes; a rule that forbids a command names it in a code span of its prose, outside `## Commands`.
 === .agents/skills/placing/SKILL.md
 ---
 name: placing
@@ -56,6 +58,11 @@ A stage reaches programs and files through one value, `xtask::system::System`, s
 ```sh
 cargo test
 ```
+
+```text
+$ cargo nextest run
+the guard refuses a run of every test
+```
 === .claude/rules/skills.md
 # Skills
 
@@ -66,6 +73,10 @@ pub trait System: Sync {
 === tools/xtask/src/stage.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
 pub trait Stage: Sync {
+=== python/pyproject.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[project]
+name = "importa-api"
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row
@@ -218,6 +229,8 @@ A stand-in.
 
 <!-- begin generated map -->
 - [`crates/`](crates/AGENTS.md): a stand-in.
+- [`docs/`](docs/AGENTS.md): a stand-in.
+- [`python/`](python/AGENTS.md): a stand-in.
 - [`tools/`](tools/AGENTS.md): a stand-in.
 - [`upstream/`](upstream/AGENTS.md): a stand-in.
 <!-- end generated map -->
@@ -252,9 +265,9 @@ A stand-in for `cli`.
 
 ## Rules
 
-- **A rule,** settled on 2026-11-20 and
+- **A rule,** settled on 2026-11-20T10:00:00Z and
   reviewed on 20 November.
-- **Another,** whose mark is `TODO`, as version 0.13.6 and the 7,800 tokens of a chain are no date.
+- **Another,** whose mark is `TODO`, as version 0.13.6, the 7,800 tokens of a chain and the port 8080-1-1 are no date.
 === crates/formats/AGENTS.md
 A stand-in for `formats`.
 
@@ -271,6 +284,7 @@ Owns: no word.
 ```sh
 cargo nextest run -p importa-cli  # this crate's tests
 cargo xtask verify --all  # every stage
+git push --force origin HEAD:topic  # over a commit that a review has read
 ```
 
 Or `cargo nextest run --workspace`, by hand.
@@ -284,6 +298,18 @@ The programs: each composes, and holds no logic.
 <!-- end generated map -->
 === crates/hosts/importa/AGENTS.md
 A stand-in for `importa`.
+=== docs/AGENTS.md
+A stand-in.
+
+## Language
+
+Owns: no word.
+=== python/AGENTS.md
+A stand-in.
+
+## Language
+
+Owns: no word.
 === tools/AGENTS.md
 A stand-in.
 

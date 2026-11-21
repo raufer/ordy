@@ -13,9 +13,11 @@
 //! a rule card beside the hubs, have their cases in `every.rs`, whose
 //! stand-in holds those guides too; and the lint on a moved file, in
 //! `moved.rs`, has two, each a branch of a scratch repository with what git
-//! printed in it.
+//! printed in it. That a file which git ignores answers no claim of a guide
+//! is in `held.rs`.
 
 mod every;
+mod held;
 mod markdown;
 mod moved;
 mod places;

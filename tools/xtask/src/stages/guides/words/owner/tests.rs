@@ -132,11 +132,12 @@ fn every_hub_s_words_are_read_and_a_finding_is_shown_at_the_hubs_in_scope() {
 
 /// A `## Language` that cannot be read is a finding of its own form, and a hub with no such section is none.
 ///
-/// Scenario: four hubs: one whose section holds no `Owns` statement; one whose statement lists its words in a sentence; one whose `Owns:` is followed by no list; and one whose list holds an item with no bold word. A fifth hub has no `## Language`.
+/// Scenario: five hubs: one whose section holds no `Owns` statement; one whose statement lists its words in a sentence; one whose `Owns:` is followed by no list; one whose list holds an item with no bold word; and one that owns no word and then holds, under a paragraph `Also owns:`, a list of an `Owns` list's form. A sixth hub has no `## Language`.
 ///
 /// Expected behavior:
-/// - each of the four is one finding, at the line of the form, which says what cannot be read and gives the two forms that can;
-/// - the fifth hub gives none.
+/// - each of the first four is one finding, at the line of the form, which says what cannot be read and gives the two forms that can;
+/// - the fifth is one finding at the list's first line, which says that the paragraph before it is not `Owns:`, with the two ways to write the items;
+/// - the sixth hub gives none.
 #[test]
 fn a_language_that_cannot_be_read_is_a_finding_of_its_own_form() {
     let form = "Write `Owns:` on a line of its own and, after it, a list whose items each open with the owned word in bold and a colon; or `Owns: no word.` where the part owns none.";
@@ -146,7 +147,11 @@ fn a_language_that_cannot_be_read_is_a_finding_of_its_own_form() {
         ("b", section("Owns: row and host.\n")),
         ("c", section("Owns:\n\nThe words of the map.\n")),
         ("d", section("Owns:\n\n- row: a folder.\n")),
-        ("e", "A part.\n\n## Rules\n\n- a rule\n".to_owned()),
+        (
+            "e",
+            section("Owns: no word.\n\nAlso owns:\n\n- **also**: a word.\n"),
+        ),
+        ("f", "A part.\n\n## Rules\n\n- a rule\n".to_owned()),
     ]);
 
     assert_eq!(
@@ -164,6 +169,7 @@ fn a_language_that_cannot_be_read_is_a_finding_of_its_own_form() {
             format!(
                 "[WORD-003] d/AGENTS.md:7: This item of an `Owns` list does not open with a word in bold and a colon after it, so the word it owns is unknown. — fix: {form}"
             ),
+            "[WORD-003] e/AGENTS.md:9: This list has the form of an `Owns` list, each item opening with bold text and a colon, and the paragraph before it is not `Owns:`, so whether the part owns its words is unknown. — fix: Put the items under a line that is `Owns:` and nothing else, where the part owns the words; or write them in another form, where it does not.".to_owned(),
         ]
     );
 }

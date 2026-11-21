@@ -72,6 +72,72 @@ fn a_number_that_is_no_date_is_let_stand() {
     }
 }
 
+/// A date that a time follows is a date, written without its time.
+///
+/// Scenario: three sentences: a date with the year first and a time after a `T`; a date with the year last and a time after a `T`; and a date that a `T` and a letter follow.
+///
+/// Expected behavior:
+/// - each of the first two is one date, written up to the `T`;
+/// - the third, whose last number a word is joined to, is none.
+#[test]
+fn a_date_that_a_time_follows_is_a_date_written_without_its_time() {
+    for (text, written) in [
+        ("Shipped on 2026-11-21T10:00:00Z.", "2026-11-21"),
+        ("Shipped on 21-11-2026T09:30 by hand", "21-11-2026"),
+    ] {
+        assert_eq!(forms(text), [(Form::Date, written.to_owned())], "{text}");
+    }
+    assert_eq!(forms("the name 2026-11-21Tx is no date"), []);
+}
+
+/// A year is of four digits and from 1900 to 2099, in a date in digits and after a month's name.
+///
+/// Scenario: four dates whose year is the first or the last of the range, in digits with the year first and with it last, and after a month's name; then six texts whose number of four digits lies outside the range: a port and two numbers with the year first, a ratio with the number last, and a month before each of two such numbers.
+///
+/// Expected behavior:
+/// - each of the four is one date;
+/// - none of the six holds a refused form.
+#[test]
+fn a_year_is_of_four_digits_and_from_1900_to_2099() {
+    for (text, written) in [
+        ("since 1900-01-01 it holds", "1900-01-01"),
+        ("until 2099-12-31 it holds", "2099-12-31"),
+        ("the build 5-10-2020 of the engine", "5-10-2020"),
+        ("landed in March 1900 by hand", "March 1900"),
+    ] {
+        assert_eq!(forms(text), [(Form::Date, written.to_owned())], "{text}");
+    }
+    for text in [
+        "the port 8080-1-1 is no date",
+        "the form 1899-12-31 is no date",
+        "the form 2100-01-01 is no date",
+        "the ratio 12/25/1000 holds",
+        "in March 3000 parts moved",
+        "in March 1899 parts moved",
+    ] {
+        assert_eq!(forms(text), [], "{text}");
+    }
+}
+
+/// A version in calendar form, and a month's name beside a number that is no day of it, are read as dates: the lint reads forms.
+///
+/// Scenario: a version of three numbers whose first is a year of the range and whose others could be a month and a day; and a sentence in which a month's name, a verb's homograph, stands before a count.
+///
+/// Expected behavior:
+/// - the version is one date, written whole;
+/// - the month and the count are one date.
+#[test]
+fn a_version_in_calendar_form_and_a_month_beside_a_number_are_read_as_dates() {
+    assert_eq!(
+        forms("CalVer 2024.8.30 of a package"),
+        [(Form::Date, "2024.8.30".to_owned())]
+    );
+    assert_eq!(
+        forms("May 2 crates share one name?"),
+        [(Form::Date, "May 2".to_owned())]
+    );
+}
+
 /// A date with a month's name is a month beside a day, or before a year.
 ///
 /// Scenario: eight sentences, each with one date: a day before a month; a month before a day; a day with its ordinal; a month before a year; a month in three letters before a day, with and without its full stop; a month, a comma and a year; and the first and the last month of the year.

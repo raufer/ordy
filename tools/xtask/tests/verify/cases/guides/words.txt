@@ -3,17 +3,26 @@
 # what cargo printed in it, what `cargo xtask verify --fast` printed there, its manifests, its guides, and each crate's source cut to its first doc line.
 # The hub of `formats` owns `output` and `layer`, and the hub of the tool owns `Layer` and `stage`; the hub of the row `faces` states what it owns in a sentence.
 # The tool's hub names two types under `## Language`: one that its source defines, and one that no source of the tool holds.
+# The hub of `formats` reads two types from the tool, one that the tool's source defines and one that no source holds, names a third among what it never says,
+# and holds a list of an `Owns` list's form under a paragraph that is not `Owns:`.
 # One source of the tool is cut to the line that defines the first.
+# The stand-in holds the Python member as the tree holds it, since the tool's tests embed its manifest and its licence files: its hub is here, and its manifest cut to its name.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"pulldown-cmark","kind":null,"rename":null,"target":null},{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"importa-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"importa-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"importa_cli","kind":["lib"]}]},{"name":"importa-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"importa_formats","kind":["lib"]}]},{"name":"importa","manifest_path":"/r/crates/hosts/importa/Cargo.toml","dependencies":[{"name":"importa-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"importa","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"pulldown-cmark","kind":null,"rename":null,"target":null},{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3","maturin":"1.16.0","perch":"0.5.2"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [WORD-003] crates/faces/AGENTS.md:11: This `Owns` statement is in no form that the lint reads, so the words it owns are unknown. — fix: Write `Owns:` on a line of its own and, after it, a list whose items each open with the owned word in bold and a colon; or `Owns: no word.` where the part owns none.
 [WORD-003] crates/formats/AGENTS.md:8: The word `layer` is owned here and by `tools/xtask/AGENTS.md`, line 7, and a word has one owner. — fix: Keep the word with one owner: a hub that means the same idea reads the word from its owner, and a hub that means something else takes another word; a foreign tool's own word and a word in its plain sense are not owned.
+[WORD-002] crates/formats/AGENTS.md:10: `Unheld`, under `## Language`, has a code name's form, stands where the hub names another part's code, and no source of the repository, outside its tests, holds it as an identifier. — fix: Name the item as the code spells it; or, when the word names no code, write it without the code span.
+[WORD-003] crates/formats/AGENTS.md:16: This list has the form of an `Owns` list, each item opening with bold text and a colon, and the paragraph before it is not `Owns:`, so whether the part owns its words is unknown. — fix: Put the items under a line that is `Owns:` and nothing else, where the part owns the words; or write them in another form, where it does not.
 [WORD-003] tools/xtask/AGENTS.md:7: The word `layer` is owned here and by `crates/formats/AGENTS.md`, line 8, and a word has one owner. — fix: Keep the word with one owner: a hub that means the same idea reads the word from its owner, and a hub that means something else takes another word; a foreign tool's own word and a word in its plain sense are not owned.
 [WORD-002] tools/xtask/AGENTS.md:8: `Nowhere`, under `## Language`, has a code name's form, and no source of this hub's part, `tools/xtask/` outside its tests, holds it as an identifier. — fix: Name the item as the code spells it; or, when the word names no code, write it without the code span.
 === tools/xtask/src/stage.rs
 // SPDX-License-Identifier: MIT OR Apache-2.0
 pub trait Stage: Sync {
+=== python/pyproject.toml
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[project]
+name = "importa-api"
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Rust workspace. A crate's folder under crates/ is its place, its row
@@ -166,6 +175,8 @@ A stand-in.
 
 <!-- begin generated map -->
 - [`crates/`](crates/AGENTS.md): a stand-in.
+- [`docs/`](docs/AGENTS.md): a stand-in.
+- [`python/`](python/AGENTS.md): a stand-in.
 - [`tools/`](tools/AGENTS.md): a stand-in.
 - [`upstream/`](upstream/AGENTS.md): a stand-in.
 <!-- end generated map -->
@@ -206,6 +217,14 @@ Owns:
 
 - **output**: the one value that a command prints.
 - **layer**: a word of another hub.
+
+Reads from the tool: `Stage`, which its source defines, and `Unheld`, which none does.
+
+Never says: `Envelope`, for the output.
+
+Also owns:
+
+- **also**: a word under another label.
 === crates/hosts/AGENTS.md
 The programs: each composes, and holds no logic.
 
@@ -216,6 +235,18 @@ The programs: each composes, and holds no logic.
 <!-- end generated map -->
 === crates/hosts/importa/AGENTS.md
 A stand-in for `importa`.
+=== docs/AGENTS.md
+A stand-in.
+
+## Language
+
+Owns: no word.
+=== python/AGENTS.md
+A stand-in.
+
+## Language
+
+Owns: no word.
 === tools/AGENTS.md
 A stand-in.
 

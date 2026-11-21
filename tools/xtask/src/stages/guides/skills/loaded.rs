@@ -6,14 +6,15 @@
 //! ([`crate::stages::guides::allowance`]); the rule cards, which hold 1,000
 //! tokens together; and the skills' descriptions, which hold 3,000 tokens
 //! together. A token is four characters, rounded up, of the cards' whole
-//! text and of each description as the parser of YAML reads it. A
+//! text and of each description as the parser of YAML reads it, without
+//! the line end that a block of YAML adds: a character, never a byte. A
 //! description that cannot be read counts for nothing here, and is
 //! `GUIDE-004`'s finding.
 
 use crate::finding::Finding;
 use crate::stages::guides::allowance::{ID, thousands};
 use crate::stages::guides::roster::{Guide, Kind};
-use crate::stages::guides::skills::front::{self, DESCRIPTION};
+use crate::stages::guides::skills::front;
 
 /// The most tokens that the rule cards hold together.
 pub const CARDS: usize = 1_000;
@@ -34,7 +35,7 @@ pub fn findings(guides: &[Guide]) -> Vec<Finding> {
         .filter(|guide| guide.kind == Kind::Index)
         .filter_map(|guide| {
             let front = front::read(guide);
-            let held = front.text(DESCRIPTION)?.chars().count();
+            let held = front.description()?.chars().count();
             Some((guide.path.as_str(), held))
         })
         .collect();

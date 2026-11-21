@@ -9,12 +9,18 @@
 //! includes by its path; or by a test of the tool that writes such a line
 //! out, a text that opens `"[<code>] `. A case that no file includes proves
 //! nothing: nothing replays it.
+//!
+//! The census is of rows, so the other way is held too: every lint id that
+//! the tool's sources hold outside their tests, in code or in a comment, is
+//! a row, or a code that a row reports under. A lint that reported under an
+//! id of no row would be proved by nothing and explained by nothing.
 
 use std::fs;
 use std::path::Path;
 
-use xtask::lints::{Lint, Reported, TABLE};
+use xtask::lints::{Lint, Reported, TABLE, of_a_family};
 use xtask::stages::guides::markdown::ids_in;
+use xtask::stages::guides::tree::of_tests;
 
 /// Every file under `folder`, by its path from `folder` with `/` between
 /// its parts, with its text, in the order of the paths; a file that is no
@@ -195,5 +201,88 @@ fn the_hub_that_a_row_names_states_the_row_s_id() {
         silent,
         Vec::<String>::new(),
         "each of these hubs is missing, or does not name the id of the row that names it"
+    );
+}
+
+/// Returns each lint id that `sources`, each by its path under the tool's
+/// `src/`, hold outside their tests and that is no row of `table` and no
+/// code that a row reports under, as `<id> in <path>`. A lint id is a word
+/// of the form and of a family of the tool's list; a file's tests are a
+/// file of tests by its place, and what follows the first `#[cfg(test)]`
+/// of any other.
+fn strays(table: &[Lint], sources: &[(String, String)]) -> Vec<String> {
+    let held = |word: &str| {
+        table
+            .iter()
+            .any(|lint| lint.id == word || codes(lint).contains(&word))
+    };
+    let mut found = Vec::new();
+    for (path, text) in sources.iter().filter(|(path, _)| !of_tests(path)) {
+        let own = text.split("#[cfg(test)]").next().unwrap_or_default();
+        let mut ids = ids_in(own);
+        ids.retain(|word| of_a_family(word) && !held(word));
+        ids.dedup();
+        found.extend(ids.iter().map(|id| format!("{id} in {path}")));
+    }
+    found
+}
+
+/// Every lint id that the tool's sources hold outside their tests is a row of the table.
+///
+/// Scenario: the Rust files under the tool's `src/` are read from the tree, each without its tests.
+///
+/// Expected behavior:
+/// - no word of a lint id's form and of a family of the list is held that is no row's id and no code that a row reports under.
+#[test]
+fn every_lint_id_that_the_sources_hold_is_a_row_of_the_table() {
+    let tool = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut sources = files(&tool.join("src"));
+    sources.retain(|(path, _)| {
+        Path::new(path)
+            .extension()
+            .is_some_and(|extension| extension == "rs")
+    });
+
+    assert_eq!(
+        strays(TABLE, &sources),
+        Vec::<String>::new(),
+        "each of these ids is held by a source of the tool, and no row of the table has it"
+    );
+}
+
+/// The census names a lint id that a source holds and no row has, and reads neither a file's tests nor a word of no family.
+///
+/// Scenario: a table of two rows, `MAP-001` and `OUT-001`, which is reported as the outside code `TREE-900`, is held to four sources. The first holds the first row's id in a constant, the second row's id and its outside code, `MAP-002` in a comment, `PEP-484`, which is of no family, and, after its `#[cfg(test)]`, `MAP-777`. The second, a `tests.rs`, holds `MAP-778`, and the third, under a folder `tests`, `MAP-779`. The fourth holds `GUIDE-012` in a doc comment, twice.
+///
+/// Expected behavior:
+/// - `MAP-002` and `GUIDE-012` are named, each once with its file;
+/// - the two rows' ids, the code that a row reports under, the word of no family and the three ids that only tests hold are not.
+#[test]
+fn the_census_names_a_lint_id_that_a_source_holds_and_no_row_has() {
+    let row = |id: &'static str, reported: Reported| Lint {
+        id,
+        holds: "",
+        hub: "",
+        mend: "",
+        reported,
+    };
+    let table = [
+        row("MAP-001", Reported::Own),
+        row("OUT-001", Reported::As(&["TREE-900"])),
+    ];
+    let text = |path: &str, text: &str| (path.to_owned(), text.to_owned());
+    let sources = [
+        text(
+            "a.rs",
+            "pub const ID: &str = \"MAP-001\"; // OUT-001 as TREE-900, never MAP-002 or PEP-484\n#[cfg(test)]\nmod tests {\n    const PLANTED: &str = \"MAP-777\";\n}\n",
+        ),
+        text("a/tests.rs", "const PLANTED: &str = \"MAP-778\";\n"),
+        text("tests/b.rs", "const PLANTED: &str = \"MAP-779\";\n"),
+        text("c.rs", "/// `GUIDE-012` is planted, and GUIDE-012 again.\n"),
+    ];
+
+    assert_eq!(
+        strays(&table, &sources),
+        ["MAP-002 in a.rs", "GUIDE-012 in c.rs"]
     );
 }

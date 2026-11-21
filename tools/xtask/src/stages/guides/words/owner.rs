@@ -6,7 +6,9 @@
 //! [`crate::stages::guides::words`] reads them. A word that two hubs own, or
 //! that one hub owns twice, is a finding at each place that owns it, which
 //! names the others. A `## Language` whose form cannot be read is a finding
-//! of this lint too, since a section that is not read could own any word.
+//! of this lint too, since a section that is not read could own any word:
+//! a list of an `Owns` list's form under another paragraph among them. An
+//! item nested under an owned word's item owns nothing, and is no finding.
 //!
 //! What a clash means is the hubs' to settle: a second hub that means the
 //! same idea reads the word from its owner; a foreign tool's own word and a
@@ -92,6 +94,15 @@ fn unreadable(path: &str, line: u32, unread: Unread) -> Finding {
         Unread::NoList => "No list follows this `Owns:`, so the words it owns are unknown",
         Unread::Item => {
             "This item of an `Owns` list does not open with a word in bold and a colon after it, so the word it owns is unknown"
+        }
+        Unread::List => {
+            return Finding::new(
+                ID,
+                path,
+                line,
+                "This list has the form of an `Owns` list, each item opening with bold text and a colon, and the paragraph before it is not `Owns:`, so whether the part owns its words is unknown",
+                "Put the items under a line that is `Owns:` and nothing else, where the part owns the words; or write them in another form, where it does not",
+            );
         }
     };
     Finding::new(ID, path, line, what, FORM)

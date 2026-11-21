@@ -5,7 +5,7 @@
 use xtask::finding::Exit;
 
 use super::stand_in::{self, Asked};
-use crate::fake::{Fake, Run, exits, heads, run};
+use crate::fake::{Fake, Run, exits, run};
 
 /// A recorded case: the fake machine that answers as the real one did, the
 /// arguments the run had, what it printed, and whether it ran the stand-in's
@@ -89,19 +89,12 @@ pub(crate) fn recorded(case: &str) -> Recorded {
     found
 }
 
-/// Runs a recorded case and holds it to what the real run printed, with the
-/// exit that earns; returns the start of each line.
-pub(crate) fn replayed(case: &str) -> Vec<String> {
+/// Runs a recorded case as the recorded run ran; returns the run, and what
+/// the real run printed.
+pub(crate) fn replayed(case: &str) -> (Run, Vec<String>) {
     let recorded = recorded(case);
 
     let run = recorded.run();
 
-    assert_eq!(run.out, recorded.printed);
-    let exit = if recorded.printed.is_empty() {
-        Exit::Clean
-    } else {
-        Exit::Findings
-    };
-    assert_eq!(run.exit, exit);
-    heads(&run.out)
+    (run, recorded.printed)
 }

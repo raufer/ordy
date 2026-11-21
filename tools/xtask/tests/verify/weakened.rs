@@ -10,7 +10,7 @@ mod facts;
 
 use xtask::finding::Exit;
 
-use crate::fake::tool_lines;
+use crate::fake::{heads, tool_lines};
 use crate::known::{NONE, recorded, replayed};
 
 /// A test removed without a trailer is `TEST-016`.
@@ -19,13 +19,15 @@ use crate::known::{NONE, recorded, replayed};
 /// its commit carries no trailer.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - one `TEST-016` finding at the file's first line.
 #[test]
 fn a_test_removed_without_a_trailer_is_test_016() {
-    assert_eq!(
-        replayed(include_str!("cases/known/test-removed.txt")),
-        ["[TEST-016] tools/xtask/src/finding.rs:1"]
-    );
+    let (run, printed) = replayed(include_str!("cases/known/test-removed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
 }
 
 /// A trailer that names the removed test answers for it.
@@ -34,13 +36,15 @@ fn a_test_removed_without_a_trailer_is_test_016() {
 /// that names the test.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits clean;
 /// - no finding.
 #[test]
 fn a_trailer_that_names_the_removed_test_answers_for_it() {
-    assert_eq!(
-        replayed(include_str!("cases/known/test-removed-named.txt")),
-        NONE
-    );
+    let (run, printed) = replayed(include_str!("cases/known/test-removed-named.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// A trailer that names another test does not answer for this one.
@@ -49,13 +53,15 @@ fn a_trailer_that_names_the_removed_test_answers_for_it() {
 /// that names another test of the file.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - the `TEST-016` finding stays.
 #[test]
 fn a_trailer_that_names_another_test_does_not_answer_for_this_one() {
-    assert_eq!(
-        replayed(include_str!("cases/known/test-removed-other-named.txt")),
-        ["[TEST-016] tools/xtask/src/finding.rs:1"]
-    );
+    let (run, printed) = replayed(include_str!("cases/known/test-removed-other-named.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
 }
 
 /// A renamed test is a removal.
@@ -63,14 +69,16 @@ fn a_trailer_that_names_another_test_does_not_answer_for_this_one() {
 /// Scenario: a branch renames one test function, with no trailer.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - one `TEST-016` finding at the file's first line, for the name that the
 ///   base holds.
 #[test]
 fn a_renamed_test_is_a_removal() {
-    assert_eq!(
-        replayed(include_str!("cases/known/test-renamed.txt")),
-        ["[TEST-016] tools/xtask/src/finding.rs:1"]
-    );
+    let (run, printed) = replayed(include_str!("cases/known/test-renamed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
 }
 
 /// A trailer that names the test's former name answers for the rename.
@@ -79,13 +87,15 @@ fn a_renamed_test_is_a_removal() {
 /// that names the test as the base holds it.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits clean;
 /// - no finding.
 #[test]
 fn a_trailer_that_names_the_former_name_answers_for_the_rename() {
-    assert_eq!(
-        replayed(include_str!("cases/known/test-renamed-named.txt")),
-        NONE
-    );
+    let (run, printed) = replayed(include_str!("cases/known/test-renamed-named.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// A trailer that names another test does not answer for a rename.
@@ -94,13 +104,15 @@ fn a_trailer_that_names_the_former_name_answers_for_the_rename() {
 /// that names another test of the file.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - the `TEST-016` finding stays.
 #[test]
 fn a_trailer_that_names_another_test_does_not_answer_for_a_rename() {
-    assert_eq!(
-        replayed(include_str!("cases/known/test-renamed-other-named.txt")),
-        ["[TEST-016] tools/xtask/src/finding.rs:1"]
-    );
+    let (run, printed) = replayed(include_str!("cases/known/test-renamed-other-named.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
 }
 
 /// A test marked to be skipped is `TEST-016`.
@@ -108,11 +120,16 @@ fn a_trailer_that_names_another_test_does_not_answer_for_a_rename() {
 /// Scenario: a branch puts `#[ignore = "…"]` on one test, with no trailer.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - one `TEST-016` finding at the line of the test's `fn`.
 #[test]
 fn a_test_marked_to_be_skipped_is_test_016() {
+    let (run, printed) = replayed(include_str!("cases/known/test-skipped.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        replayed(include_str!("cases/known/test-skipped.txt")),
+        heads(&run.out),
         ["[TEST-016] tools/xtask/src/finding.rs:295"]
     );
 }
@@ -123,13 +140,15 @@ fn a_test_marked_to_be_skipped_is_test_016() {
 /// that names the test.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits clean;
 /// - no finding.
 #[test]
 fn a_trailer_that_names_the_skipped_test_answers_for_it() {
-    assert_eq!(
-        replayed(include_str!("cases/known/test-skipped-named.txt")),
-        NONE
-    );
+    let (run, printed) = replayed(include_str!("cases/known/test-skipped-named.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// A trailer that names another test does not answer for a skip.
@@ -138,11 +157,16 @@ fn a_trailer_that_names_the_skipped_test_answers_for_it() {
 /// that names another test of the file.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - the `TEST-016` finding stays.
 #[test]
 fn a_trailer_that_names_another_test_does_not_answer_for_a_skip() {
+    let (run, printed) = replayed(include_str!("cases/known/test-skipped-other-named.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        replayed(include_str!("cases/known/test-skipped-other-named.txt")),
+        heads(&run.out),
         ["[TEST-016] tools/xtask/src/finding.rs:295"]
     );
 }
@@ -153,11 +177,16 @@ fn a_trailer_that_names_another_test_does_not_answer_for_a_skip() {
 /// trailer.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - one `TEST-016` finding at the line of the test's `fn`.
 #[test]
 fn a_test_with_an_assertion_removed_is_test_016() {
+    let (run, printed) = replayed(include_str!("cases/known/test-loosened.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        replayed(include_str!("cases/known/test-loosened.txt")),
+        heads(&run.out),
         ["[TEST-016] tools/xtask/src/finding.rs:279"]
     );
 }
@@ -168,13 +197,15 @@ fn a_test_with_an_assertion_removed_is_test_016() {
 /// that names the test.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits clean;
 /// - no finding.
 #[test]
 fn a_trailer_that_names_the_loosened_test_answers_for_it() {
-    assert_eq!(
-        replayed(include_str!("cases/known/test-loosened-named.txt")),
-        NONE
-    );
+    let (run, printed) = replayed(include_str!("cases/known/test-loosened-named.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// A trailer that names another test does not answer for a lost oracle.
@@ -183,11 +214,16 @@ fn a_trailer_that_names_the_loosened_test_answers_for_it() {
 /// that names another test of the file.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - the `TEST-016` finding stays.
 #[test]
 fn a_trailer_that_names_another_test_does_not_answer_for_a_lost_oracle() {
+    let (run, printed) = replayed(include_str!("cases/known/test-loosened-other-named.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        replayed(include_str!("cases/known/test-loosened-other-named.txt")),
+        heads(&run.out),
         ["[TEST-016] tools/xtask/src/finding.rs:279"]
     );
 }
@@ -200,13 +236,15 @@ fn a_trailer_that_names_another_test_does_not_answer_for_a_lost_oracle() {
 /// that the line is not in git's trailer block.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - git prints no trailer for the commit, and the `TEST-016` finding stays.
 #[test]
 fn a_line_of_a_commit_s_body_that_only_looks_like_a_trailer_answers_for_nothing() {
-    assert_eq!(
-        replayed(include_str!("cases/known/test-removed-in-the-body.txt")),
-        ["[TEST-016] tools/xtask/src/finding.rs:1"]
-    );
+    let (run, printed) = replayed(include_str!("cases/known/test-removed-in-the-body.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
 }
 
 /// A change that adds a test and weakens none is clean.
@@ -215,10 +253,15 @@ fn a_line_of_a_commit_s_body_that_only_looks_like_a_trailer_answers_for_nothing(
 /// other.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits clean;
 /// - no finding.
 #[test]
 fn a_change_that_adds_a_test_and_weakens_none_is_clean() {
-    assert_eq!(replayed(include_str!("cases/known/clean.txt")), NONE);
+    let (run, printed) = replayed(include_str!("cases/known/clean.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// A file whose name reads as an option does not make ast-grep read nothing.
@@ -228,13 +271,15 @@ fn a_change_that_adds_a_test_and_weakens_none_is_clean() {
 /// option to print help.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - the one `TEST-016` finding of the deleted test.
 #[test]
 fn a_file_whose_name_reads_as_an_option_does_not_make_ast_grep_read_nothing() {
-    assert_eq!(
-        replayed(include_str!("cases/known/reader-dash-h.txt")),
-        ["[TEST-016] tools/xtask/src/finding.rs:1"]
-    );
+    let (run, printed) = replayed(include_str!("cases/known/reader-dash-h.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
 }
 
 /// A configuration of ast-grep in the tree is not read.
@@ -243,13 +288,15 @@ fn a_file_whose_name_reads_as_an_option_does_not_make_ast_grep_read_nothing() {
 /// root that tells ast-grep to read `*.rs` as another language.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - the one `TEST-016` finding of the deleted test.
 #[test]
 fn a_configuration_of_ast_grep_in_the_tree_is_not_read() {
-    assert_eq!(
-        replayed(include_str!("cases/known/reader-sgconfig.txt")),
-        ["[TEST-016] tools/xtask/src/finding.rs:1"]
-    );
+    let (run, printed) = replayed(include_str!("cases/known/reader-sgconfig.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
 }
 
 /// A comment that tells ast-grep to disregard what follows hides no test.
@@ -258,11 +305,16 @@ fn a_configuration_of_ast_grep_in_the_tree_is_not_read() {
 /// ast-grep's own that tells it to disregard its matches on the next line.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - the one `TEST-016` finding of the skip, at the line of the test's `fn`.
 #[test]
 fn a_comment_that_tells_ast_grep_to_disregard_what_follows_hides_no_test() {
+    let (run, printed) = replayed(include_str!("cases/known/reader-suppressed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        replayed(include_str!("cases/known/reader-suppressed.txt")),
+        heads(&run.out),
         ["[TEST-016] tools/xtask/src/finding.rs:296"]
     );
 }
@@ -297,18 +349,22 @@ fn a_file_too_large_for_ast_grep_to_read_is_its_failure_and_never_no_tests() {
 /// no trailer; then with a `Test-Change` trailer that names it.
 ///
 /// Expected behavior:
-/// - without the trailer, one `TEST-016` finding at the file;
-/// - with it, none.
+/// - without the trailer, the run prints what the real run printed, and exits with findings;
+/// - one `TEST-016` finding at the file;
+/// - with it, the run prints what the real run printed, and exits clean;
+/// - no finding.
 #[test]
 fn a_test_of_a_file_whose_path_holds_a_space_is_found_and_a_trailer_answers_for_it() {
-    assert_eq!(
-        replayed(include_str!("cases/known/test-removed-spaced.txt")),
-        ["[TEST-016] planted/with space.rs:1"]
-    );
-    assert_eq!(
-        replayed(include_str!("cases/known/test-removed-spaced-named.txt")),
-        NONE
-    );
+    let (unnamed, unnamed_printed) = replayed(include_str!("cases/known/test-removed-spaced.txt"));
+    let (named, named_printed) =
+        replayed(include_str!("cases/known/test-removed-spaced-named.txt"));
+
+    assert_eq!(unnamed.out, unnamed_printed);
+    assert_eq!(unnamed.exit, Exit::Findings);
+    assert_eq!(heads(&unnamed.out), ["[TEST-016] planted/with space.rs:1"]);
+    assert_eq!(named.out, named_printed);
+    assert_eq!(named.exit, Exit::Clean);
+    assert_eq!(heads(&named.out), NONE);
 }
 
 /// A trailer that names the test and gives no reason answers for nothing.
@@ -317,13 +373,18 @@ fn a_test_of_a_file_whose_path_holds_a_space_is_found_and_a_trailer_answers_for_
 /// trailer whose value is the test's name and nothing after it.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - the `TEST-016` finding stays, and says that the trailer gives no reason.
 #[test]
 fn a_trailer_that_names_the_test_and_gives_no_reason_answers_for_nothing() {
     let case = include_str!("cases/known/test-removed-no-reason.txt");
 
-    assert_eq!(replayed(case), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
-    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+    let (run, printed) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), ["[TEST-016] tools/xtask/src/finding.rs:1"]);
+    assert!(run.out.iter().all(|line| line.contains(
         "which the base holds, and the `Test-Change` trailer that names it gives no reason. — fix:"
     )));
 }
@@ -334,14 +395,19 @@ fn a_trailer_that_names_the_test_and_gives_no_reason_answers_for_nothing() {
 /// `mod tests` of a file that holds five tests.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - one `TEST-016` finding for each of the five, at the line of its `fn`,
 ///   which names the inner attribute.
 #[test]
 fn an_inner_attribute_put_in_a_mod_of_tests_skips_every_test_in_it() {
     let case = include_str!("cases/known/mod-inner-attribute.txt");
 
+    let (run, printed) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         [
             "[TEST-016] tools/xtask/src/system.rs:393",
             "[TEST-016] tools/xtask/src/system.rs:421",
@@ -379,14 +445,19 @@ const UNHOOKED: [&str; 8] = [
 /// which holds eight tests.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - one `TEST-016` finding for each of the eight, at the file of tests,
 ///   which names the `mod` line, its skip and the file that declares it.
 #[test]
 fn a_mod_line_put_under_a_skip_takes_every_test_of_its_file_with_it() {
     let case = include_str!("cases/known/mod-declared-off.txt");
 
-    assert_eq!(replayed(case), UNHOOKED);
-    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+    let (run, printed) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), UNHOOKED);
+    assert!(run.out.iter().all(|line| line.contains(
         "The change puts `mod tests;` under `#[cfg(any())]` in `tools/xtask/src/known/list.rs`, so the test `"
     )));
 }
@@ -397,14 +468,19 @@ fn a_mod_line_put_under_a_skip_takes_every_test_of_its_file_with_it() {
 /// attribute, and does not touch the file of tests it declared.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - one `TEST-016` finding for each of the eight tests, at the file of
 ///   tests, which says that the test may not be compiled.
 #[test]
 fn a_mod_line_removed_takes_every_test_of_its_file_with_it() {
     let case = include_str!("cases/known/mod-undeclared.txt");
 
-    assert_eq!(replayed(case), UNHOOKED);
-    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+    let (run, printed) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), UNHOOKED);
+    assert!(run.out.iter().all(|line| line.contains(
         "The change removes `mod tests;` from `tools/xtask/src/known/list.rs`, so the test `"
     )));
 }

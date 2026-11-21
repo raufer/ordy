@@ -144,34 +144,42 @@ fn a_unit_is_inherited_under_the_rule_that_fires_at_the_base_and_under_no_other(
     );
 }
 
-/// A dismissed unit counts among the units of its name.
+/// A dismissed unit is counted against the base's count, wherever it
+/// stands.
 ///
-/// Scenario: a change leaves two tests named `works`, on lines 5 and 9;
-/// both fire, and the first has a dismissal with a reason directly above
-/// it. On the base's text one test of that name fires. The run enforces.
+/// Scenario: a change leaves two tests named `works`, on lines 5 and 9, in
+/// each of two files; both fire, and one of them has a dismissal with a
+/// reason directly above it: in the first file the one on line 5, in the
+/// second the one on line 9, the other test then on line 4. On the base's
+/// text one test of that name fires. The run enforces.
 ///
 /// Expected behavior:
-/// - the test on line 9 is printed as a finding, and the exit is 1: the
-///   one unit that the base accounts for is the first of the name, which
-///   the dismissal took;
-/// - the count is asked 2, broken 1, dismissed 1, inherited 0.
+/// - in the first, the test on line 9 is printed as a finding, and the
+///   exit is 1: the one unit that the base accounts for is the one that the
+///   dismissal took;
+/// - in the second, the test on line 4, which stands above the dismissed
+///   one, is printed as a finding, and the exit is 1;
+/// - the count of each is asked 2, broken 1, dismissed 1, inherited 0.
 #[test]
-fn a_dismissed_unit_counts_among_the_units_of_its_name() {
-    let twice = "// The head.\n\n// perch: ignore[TEST-005.outcomes] -- its list names a guard\n#[test]\nfn works() {}\n\nmod b {\n    #[test]\n    fn works() {}\n}\n";
-    let far = enforcing(RULE, twice)
-        .scanning(
-            "The head.",
-            answered(&[("works", 5, 0.86), ("works", 9, 0.88)]),
-        )
-        .scanning("The base.", answered(&[("works", 4, 0.90)]));
+fn a_dismissed_unit_is_counted_against_the_base_s_count_wherever_it_stands() {
+    let above = "// The head.\n\n// perch: ignore[TEST-005.outcomes] -- its list names a guard\n#[test]\nfn works() {}\n\nmod b {\n    #[test]\n    fn works() {}\n}\n";
+    let below = "// The head.\n\n#[test]\nfn works() {}\n\nmod b {\n    // perch: ignore[TEST-005.outcomes] -- its list names a guard\n    #[test]\n    fn works() {}\n}\n";
+    for (head, lines, printed) in [(above, (5, 9), works(9, 88)), (below, (4, 9), works(4, 86))] {
+        let far = enforcing(RULE, head)
+            .scanning(
+                "The head.",
+                answered(&[("works", lines.0, 0.86), ("works", lines.1, 0.88)]),
+            )
+            .scanning("The base.", answered(&[("works", 4, 0.90)]));
 
-    let run = ran("semantic", &far);
+        let run = ran("semantic", &far);
 
-    assert_eq!(run.out, [works(9, 88)]);
-    assert_eq!(run.exit, Exit::Findings);
-    let said = notes(&run);
-    assert!(
-        said.contains(&"`TEST-005.outcomes`: asked 2, broken 1, dismissed 1, inherited 0."),
-        "{said:?}"
-    );
+        assert_eq!(run.out, [printed], "{lines:?}");
+        assert_eq!(run.exit, Exit::Findings, "{lines:?}");
+        let said = notes(&run);
+        assert!(
+            said.contains(&"`TEST-005.outcomes`: asked 2, broken 1, dismissed 1, inherited 0."),
+            "{lines:?}: {said:?}"
+        );
+    }
 }

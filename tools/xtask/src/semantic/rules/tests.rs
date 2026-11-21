@@ -208,8 +208,9 @@ fn each_value_out_of_its_range_is_a_finding_at_its_key_s_line() {
 /// Scenario: the members are paths that a rule may name as its `context`,
 /// and paths that it may not: under `.git/` at the root and deeper, under
 /// `.perch/`, named `perch.yaml` or `.gitattributes` at the root and
-/// deeper, leaving the tree, from the machine's root, with an empty part,
-/// and empty. One rule names `.git/config`.
+/// deeper, each also in another spelling of capitals; leaving the tree,
+/// with `/` and with `\`; from the machine's root and from a drive; with
+/// an empty part; and empty. One rule names `.git/config`.
 ///
 /// Expected behavior:
 /// - `AGENTS.md`, `tools/xtask/AGENTS.md` and `docs/.perch/notes.md` may be
@@ -225,14 +226,20 @@ fn a_document_is_never_a_file_that_git_or_perch_reads_as_its_own() {
     for path in [
         ".git/config",
         "crates/a/.git/config",
+        "crates/a/.GIT/config",
         ".perch/closures.json",
+        ".Perch/closures.json",
         "perch.yaml",
         "docs/perch.yaml",
+        "Perch.YAML",
         ".gitattributes",
         "docs/.gitattributes",
+        "docs/.GITATTRIBUTES",
         "../AGENTS.md",
         "docs/../../AGENTS.md",
+        "..\\AGENTS.md",
         "/etc/hosts",
+        "C:/notes.md",
         "docs//notes.md",
         "",
     ] {
@@ -353,6 +360,37 @@ fn a_rule_covers_a_path_inside_its_where_and_outside_its_except() {
     assert!(!rules[0].covers("python/tests/test_version.py"));
     assert!(!rules[0].covers("upstream/grimp/src/lib.rs"));
     assert!(rules[1].covers("tools/AGENTS.md"));
+}
+
+/// A rule of methods or of tests covers Rust and Python files alone.
+///
+/// Scenario: three rules with no glob, one of files, one of methods and
+/// one of tests, are asked of a Rust file, a Python file, a document, a
+/// manifest and a file with no extension.
+///
+/// Expected behavior:
+/// - the rule of files covers the five;
+/// - the rule of methods covers the Rust file and the Python file, and
+///   none of the other three;
+/// - the rule of tests covers the same two alone.
+#[test]
+fn a_rule_of_methods_or_of_tests_covers_rust_and_python_files_alone() {
+    let paths = [
+        "crates/a/src/lib.rs",
+        "python/tests/test_version.py",
+        "docs/guide.md",
+        "Cargo.toml",
+        "Makefile",
+    ];
+    let covered = |each: &str| -> Vec<bool> {
+        let (rules, faults) = parse(PATH, &with(&format!("  each: {each}\n")));
+        assert_eq!(faults, [], "{each}");
+        paths.iter().map(|path| rules[0].covers(path)).collect()
+    };
+
+    assert_eq!(covered("file"), [true, true, true, true, true]);
+    assert_eq!(covered("method"), [true, true, false, false, false]);
+    assert_eq!(covered("test"), [true, true, false, false, false]);
 }
 
 /// perch is shown a rule for one file alone, with no floor and no gate.

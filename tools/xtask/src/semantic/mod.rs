@@ -52,6 +52,10 @@
 //!   reader of syntax;
 //! - whether a line that reads as a comment is one: a dismissal is read
 //!   from the text, line by line;
+//! - a test that a macro makes: perch reads no unit inside a macro's call,
+//!   so such a test is judged by no rule and is held by review; a note
+//!   names each file whose text opens more tests than perch read
+//!   ([`change::floor`]);
 //! - a rule that its own change weakens or switches off: the base is asked
 //!   under the head's rules, and a note names each rule that the change
 //!   edits ([`change::edited`]).

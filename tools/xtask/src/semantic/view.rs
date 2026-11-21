@@ -19,6 +19,11 @@
 //! skips, no method and no test is read whatever a view declares
 //! ([`super::perch::skips`]).
 //!
+//! A view holds only files that lie inside it, each once. The one function
+//! that writes a view ([`View::commit`]) refuses, whoever calls it, a path
+//! that leaves the view's folder or names a part `.git`, and a path given
+//! twice: nothing is then written, and the tool has failed.
+//!
 //! Every program started for a view is given the view as its repository and
 //! its work tree ([`confined`]), so that neither git nor perch can reach
 //! the repository that the view's folder lies in, and nothing is written
@@ -93,9 +98,26 @@ impl View {
     ///
     /// # Errors
     ///
-    /// Returns a failure of `xtask` for a file that cannot be written, and
-    /// of `git` when it cannot make the view's repository.
+    /// Returns a failure of `xtask` for a path that does not lie inside
+    /// the view or is given twice, before anything is written, and for a
+    /// file that cannot be written; and of `git` when it cannot make the
+    /// view's repository.
     pub fn commit(&self, system: &dyn System, folder: &Path) -> Result<(), ToolFailure> {
+        for (at, (path, _)) in self.files.iter().enumerate() {
+            let twice = (self.files.iter().take(at)).any(|(held, _)| held == path);
+            let why = match (inside(path), twice) {
+                (false, _) => "leaves the view's folder or names a part `.git`",
+                (true, true) => "is given twice",
+                (true, false) => continue,
+            };
+            return Err(ToolFailure::new(
+                "xtask",
+                &format!(
+                    "A view holds only files that lie inside it, each once, and `{path}` {why}: nothing of the view was written."
+                ),
+                "Correct the path where it is stated: a planted text's `path`, a case's `target` or a rule's `context`.",
+            ));
+        }
         for (path, text) in &self.files {
             system.write(&folder.join(path), text).map_err(|why| {
                 ToolFailure::new(
@@ -116,6 +138,19 @@ impl View {
         run(system, folder, &["update-ref", "HEAD", &commit])?;
         Ok(())
     }
+}
+
+/// Returns whether `path` lies inside a view: it opens with no drive,
+/// each of its parts, between `/` or `\`, is a name, so that it comes from
+/// no root, and none is `..`, `.` or, in any spelling of capitals, `.git`.
+#[must_use]
+pub fn inside(path: &str) -> bool {
+    let mut parts = path.split(['/', '\\']);
+    let drive = (path.split(['/', '\\']).next()).is_some_and(|first| first.contains(':'));
+    !drive
+        && parts.all(|part| {
+            !part.is_empty() && part != "." && part != ".." && !part.eq_ignore_ascii_case(".git")
+        })
 }
 
 /// Removes the view at `folder`, with all that perch and git wrote in it.

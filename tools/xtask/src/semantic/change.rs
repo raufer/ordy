@@ -18,10 +18,13 @@
 //! machine knows, and fails the run under either mode.
 //!
 //! A change that edits the rules is told so in a note ([`edited`]): the
-//! base is asked under the head's rules.
+//! base is asked under the head's rules. So is a file whose text opens
+//! more tests than perch read ([`floor`]): a test that a macro makes is
+//! judged by no rule.
 
 pub mod based;
 pub mod edited;
+pub mod floor;
 pub mod questions;
 
 pub use questions::SPARED;
@@ -141,6 +144,7 @@ fn settled(
         for (put, answers) in question.puts.iter().zip(ruled) {
             if let (Some(tally), Some(answers)) = (tallies.get_mut(&put.rule.id), answers) {
                 tally.asked += answers.read;
+                judged.notes.extend(floor::note(question, put, answers));
             }
         }
         for (dismissed, reason) in away {

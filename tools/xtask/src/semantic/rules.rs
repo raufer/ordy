@@ -384,19 +384,22 @@ fn covering(text: &str) -> bool {
     glob::reads(text) && !text.starts_with("callers of ") && !text.starts_with("mentions ")
 }
 
-/// Returns whether `text` names a document that may be sent: a path that
-/// stays in the tree, with no part `.git`, outside `.perch/`, and not named
-/// `perch.yaml` or `.gitattributes`. A view is a repository that perch
-/// reads, so a document at such a place would be read as the view's own
-/// settings.
+/// Returns whether `text` names a path that a view may hold beside its own
+/// files, as a rule's document, a planted text or a case's file: a path
+/// that stays in the tree, written with `/` and from no root or drive,
+/// with no part `.git`, outside `.perch/`, and not named `perch.yaml` or
+/// `.gitattributes`. A view is a repository that perch reads, so a file at
+/// such a place would be read as the view's own settings. The names are
+/// held in any spelling of capitals, since a file system may take two
+/// spellings for one name.
 #[must_use]
 pub fn open(text: &str) -> bool {
     let parts: Vec<&str> = text.split('/').collect();
-    !text.is_empty()
-        && !text.starts_with('/')
-        && !parts.iter().any(|part| [".git", "..", ""].contains(part))
-        && parts.first() != Some(&".perch")
-        && !parts.last().is_some_and(|name| OWN.contains(name))
+    let named = |part: &str, name: &str| part.eq_ignore_ascii_case(name);
+    !text.contains('\\')
+        && !(parts.iter()).any(|part| part.is_empty() || *part == ".." || named(part, ".git"))
+        && !(parts.first()).is_some_and(|first| first.contains(':') || named(first, ".perch"))
+        && !(parts.last()).is_some_and(|last| OWN.iter().any(|own| named(last, own)))
 }
 
 #[cfg(test)]

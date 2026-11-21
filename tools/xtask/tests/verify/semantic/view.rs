@@ -8,7 +8,9 @@ use std::path::Path;
 use xtask::finding::Exit;
 use xtask::system::System;
 
-use crate::fake::{Answer, exits, tool_lines};
+use xtask::semantic::view::View;
+
+use crate::fake::{Answer, Fake, exits, tool_lines};
 use crate::semantic::far::{Far, HEAD, PATH, RULE, planted, ran};
 
 /// The folder that every view lies under.
@@ -269,4 +271,65 @@ fn a_view_that_cannot_be_removed_is_a_failed_tool() {
         "{}",
         failed[0]
     );
+}
+
+/// The writer of a view refuses a path that leaves the view, or names
+/// git's own folder, whoever calls it.
+///
+/// Scenario: the members are twelve paths, each given to the writer beside
+/// a sound file: one from the machine's root, two from a drive, three that
+/// climb out with `..`, one of them written with `\`, three with a part
+/// `.git`, one of them in capitals, one with a part `.`, one with an empty
+/// part, and an empty path. A thirteenth view holds one path twice.
+///
+/// Expected behavior:
+/// - each is a failed tool of `xtask`, which names the path and says that
+///   a view holds only files that lie inside it;
+/// - nothing is written, the sound file neither, and git is not started.
+#[test]
+fn the_writer_of_a_view_refuses_a_path_that_leaves_the_view_or_names_git_s_folder() {
+    let folder = Path::new("/r/target/xtask/semantic/views/one");
+    let sound = ("crates/a/src/lib.rs".to_owned(), HEAD.to_owned());
+    let mut members: Vec<(Vec<(String, String)>, &str)> = [
+        "/r/outside.rs",
+        "C:\\outside.rs",
+        "C:outside.rs",
+        "../outside.rs",
+        "crates/../../outside.rs",
+        "..\\outside.rs",
+        ".git/config",
+        "crates/a/.git/hooks/pre-commit",
+        ".GIT/config",
+        "crates/./lib.rs",
+        "crates//lib.rs",
+        "",
+    ]
+    .into_iter()
+    .map(|path| {
+        (
+            vec![sound.clone(), (path.to_owned(), "planted\n".to_owned())],
+            path,
+        )
+    })
+    .collect();
+    members.push((vec![sound.clone(), sound.clone()], "crates/a/src/lib.rs"));
+    for (files, path) in members {
+        let far = Far::on(Fake::clean());
+
+        let refused = View { files }.commit(&far, folder);
+
+        let Err(failure) = refused else {
+            panic!("`{path}` is refused");
+        };
+        assert_eq!(failure.tool, "xtask", "{path}");
+        assert!(
+            failure.message.starts_with(&format!(
+                "A view holds only files that lie inside it, each once, and `{path}` "
+            )),
+            "{path}: {}",
+            failure.message
+        );
+        assert_eq!(far.paths(), Vec::<std::path::PathBuf>::new(), "{path}");
+        assert_eq!(far.fake.lines("git "), Vec::<String>::new(), "{path}");
+    }
 }

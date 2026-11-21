@@ -5,9 +5,11 @@
 //!
 //! perch names a unit by its bare name, without the `mod` or the class
 //! around it, so two units of one file may share a name. At most as many
-//! units of a name are inherited as fire at the base, in the order they
-//! stand in the file, a dismissed one counted among them; the rest are the
-//! change's own. A unit's full identity comes with the reader of syntax.
+//! units of a name are inherited as fire at the base: each dismissed unit
+//! of the name is counted against that number first, wherever it stands,
+//! and then the others in the order they stand in the file; the rest are
+//! the change's own. A unit's full identity comes with the reader of
+//! syntax.
 //!
 //! The far side's silence is exit `3` only while nothing has fired: once a
 //! unit fires and its base cannot be asked, the run cannot say whether the
@@ -122,17 +124,17 @@ impl Based<'_> {
                 .position(|index| *index == one.question)
                 .and_then(|at| Some((at_base.get(at)?, base.ruled.get(at)?)));
             let at_base = was.map_or(0, |(asked, ruled)| fire(asked, ruled, put, &one.answer));
-            // How many units of this name fire above this one in the file.
-            let ahead = stand
-                .iter()
-                .chain(&fired.away)
-                .filter(|other| {
-                    other.question == one.question
-                        && other.put == one.put
-                        && other.answer.unit == one.answer.unit
-                        && other.answer.line < one.answer.line
-                })
-                .count();
+            // How many units of this name the base's count is spent on
+            // before this one: each that a dismissal took, wherever it
+            // stands, and each that fires above this one in the file.
+            let named = |other: &&Fired| {
+                other.question == one.question
+                    && other.put == one.put
+                    && other.answer.unit == one.answer.unit
+            };
+            let above = |other: &&Fired| other.answer.line < one.answer.line;
+            let ahead = fired.away.iter().filter(named).count()
+                + stand.iter().filter(named).filter(above).count();
             let finding = report::finding(question, put.rule, &one.answer);
             if ahead < at_base {
                 count(tallies, put.rule, |tally| tally.inherited += 1);

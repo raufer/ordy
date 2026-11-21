@@ -9,6 +9,7 @@ use crate::semantic::far::{FINDING, Far, HEAD, PATH, RULE, RULES, notes, planted
 
 mod dismissals;
 mod edited;
+mod floor;
 mod inherited;
 mod unasked;
 

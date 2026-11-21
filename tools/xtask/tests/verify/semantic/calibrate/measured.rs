@@ -209,3 +209,55 @@ fn the_measurement_s_note_states_exit_3_only_where_the_run_gives_it() {
         )]
     );
 }
+
+/// A planted text whose path leaves the tree is a finding, and is written
+/// nowhere.
+///
+/// Scenario: the members are four paths of a planted text, each with a
+/// case whose target is a test at that path: one that climbs out of the
+/// tree, one from the machine's root, one inside git's own folder, and one
+/// under `.perch/rules/`.
+///
+/// Expected behavior:
+/// - each prints a finding of `semantic` at the planted text's line, line
+///   1, and one at the case's line, line 5, each naming the path;
+/// - each exits 1;
+/// - no scan is started, and the tool writes nothing.
+#[test]
+fn a_planted_text_whose_path_leaves_the_tree_is_a_finding_and_is_written_nowhere() {
+    for path in [
+        "../outside.rs",
+        "/r/outside.rs",
+        ".git/hooks/pre-commit",
+        ".perch/rules/planted.yaml",
+    ] {
+        let cases = format!(
+            "[[planted]]\npath = \"{path}\"\ntext = \"// The planted.\"\n\n[[case]]\nrule = \"TEST-005.outcomes\"\ntarget = \"{path}::hollow\"\nexpect = \"fire\"\nwhy = \"a case\"\n"
+        );
+        let far = measuring(RULE, &cases);
+
+        let run = ran("semantic --calibrate", &far);
+
+        let of_the_cases: Vec<&str> = run
+            .out
+            .iter()
+            .filter_map(|line| line.strip_prefix("[semantic] .perch/rules/cases.toml:"))
+            .filter_map(|line| {
+                line.split_once(" which is not a path")
+                    .map(|(head, _)| head)
+            })
+            .collect();
+        assert_eq!(
+            of_the_cases,
+            [
+                format!("1: A planted text states `path` as `{path}`,"),
+                format!("5: A case states the file of its `target` as `{path}`,"),
+            ],
+            "{path}: {:?}",
+            run.out
+        );
+        assert_eq!(run.exit, Exit::Findings, "{path}");
+        assert_eq!(far.scans(), 0, "{path}");
+        assert_eq!(far.paths(), Vec::<std::path::PathBuf>::new(), "{path}");
+    }
+}

@@ -142,3 +142,81 @@ fn an_item_of_another_form_is_a_finding_at_its_line() {
     }
     assert_eq!(parse(""), Cases::default());
 }
+
+/// A planted path and a case's target are held to the tree.
+///
+/// Scenario: the members are sixteen paths that no view may hold: one from
+/// the machine's root, one from a drive, three that climb out with `..`,
+/// one of them written with `\`, two with a part `.git`, one of them in
+/// capitals, two under `.perch/`, one of them in capitals, perch's
+/// settings in two spellings, git's attributes at the root and in a folder
+/// in two spellings, and one with an empty part. Each
+/// is stated once, in single quotes, as the `path` of a planted text on
+/// line 1, and once as the file of a case's target on line 1, a sound item
+/// of the same kind after it.
+///
+/// Expected behavior:
+/// - each planted text gives one finding at line 1, which names the path,
+///   and is not kept: the sound one alone is;
+/// - each case gives one finding at line 1, which names the path, and is
+///   not kept: the sound one alone is.
+#[test]
+fn a_planted_path_and_a_case_s_target_are_held_to_the_tree() {
+    let held = "which is not a path inside the tree, outside `.git/` and `.perch/`, and no `perch.yaml` or `.gitattributes`.";
+    for path in [
+        "/r/outside.rs",
+        "C:/outside.rs",
+        "../outside.rs",
+        "crates/../../outside.rs",
+        "..\\outside.rs",
+        ".git/config",
+        "crates/a/.GIT/hooks/pre-commit",
+        ".perch/rules/more.yaml",
+        ".PERCH/rules/more.yaml",
+        "perch.yaml",
+        "PERCH.yaml",
+        ".gitattributes",
+        "crates/.gitattributes",
+        "crates/.GitAttributes",
+        "crates//lib.rs",
+        "crates/a/",
+    ] {
+        let planted = parse(&format!(
+            "[[planted]]\npath = '{path}'\ntext = \"t\"\n\n[[planted]]\npath = \"planted/one.rs\"\ntext = \"t\"\n"
+        ));
+        let cased = parse(&format!(
+            "[[case]]\nrule = \"R-1\"\ntarget = '{path}::unit'\nexpect = \"fire\"\nwhy = \"w\"\n\n[[case]]\nrule = \"R-1\"\ntarget = \"a.rs::unit\"\nexpect = \"fire\"\nwhy = \"w\"\n"
+        ));
+
+        let found = |read: &Cases| -> Vec<(u32, String)> {
+            let faults = read.faults.iter();
+            faults
+                .map(|fault| (fault.line, fault.message.clone()))
+                .collect()
+        };
+        assert_eq!(
+            found(&planted),
+            [(
+                1,
+                format!("A planted text states `path` as `{path}`, {held}")
+            )],
+            "{path}"
+        );
+        let kept: Vec<&str> = planted
+            .planted
+            .iter()
+            .map(|one| one.path.as_str())
+            .collect();
+        assert_eq!(kept, ["planted/one.rs"], "{path}");
+        assert_eq!(
+            found(&cased),
+            [(
+                1,
+                format!("A case states the file of its `target` as `{path}`, {held}")
+            )],
+            "{path}"
+        );
+        let kept: Vec<&str> = cased.cases.iter().map(|case| case.path.as_str()).collect();
+        assert_eq!(kept, ["a.rs"], "{path}");
+    }
+}

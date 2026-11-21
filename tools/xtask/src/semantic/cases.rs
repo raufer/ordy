@@ -12,13 +12,19 @@
 //! `path` and a `text`: a case whose target is that path is asked of that
 //! text, so that an offender is data beside its rule, and no file that a
 //! compiler or a lint would read.
+//!
+//! A planted `path` and the file of a case's `target` are written into a
+//! view, so each is held to what a view may hold beside its own files
+//! ([`rules::open`]): a path inside the tree, outside `.git/` and
+//! `.perch/`, and no file of perch's or git's own settings. Any other is a
+//! finding at its line, and is not asked.
 
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use crate::finding::Finding;
 use crate::map::table::line_of;
-use crate::semantic::LINT;
+use crate::semantic::{LINT, rules};
 use crate::stages::quoted;
 
 /// The file of the cases, from the repository's root.
@@ -29,6 +35,9 @@ const KEYS: [&str; 4] = ["rule", "target", "expect", "why"];
 
 /// The keys of a planted text.
 const PLANTED: [&str; 2] = ["path", "text"];
+
+/// What a path that a view may not hold is told.
+const HELD: &str = "which is not a path inside the tree, outside `.git/` and `.perch/`, and no `perch.yaml` or `.gitattributes`.";
 
 /// Names what a case expects of its rule.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -184,6 +193,9 @@ fn planted(item: &Spanned<DeValue<'_>>) -> Result<Planted, String> {
     let (Some(path), Some(text)) = (stated.next(), stated.next()) else {
         return Err("A planted text states no `path` and `text`.".to_owned());
     };
+    if !rules::open(&path) {
+        return Err(format!("A planted text states `path` as `{path}`, {HELD}"));
+    }
     Ok(Planted { path, text })
 }
 
@@ -208,6 +220,11 @@ fn case(item: &Spanned<DeValue<'_>>, line: u32) -> Result<Case, String> {
         Some((path, unit)) => (path.to_owned(), Some(unit.to_owned())),
         None => (target, None),
     };
+    if !rules::open(&path) {
+        return Err(format!(
+            "A case states the file of its `target` as `{path}`, {HELD}"
+        ));
+    }
     Ok(Case {
         rule,
         path,

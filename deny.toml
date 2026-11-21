@@ -30,7 +30,8 @@ allow = [
     # for `formats`.
     "Zlib",
     # encoding_rs, as `(Apache-2.0 OR MIT) AND BSD-3-Clause`: serde-saphyr
-    # decodes its input with it.
+    # decodes its input with it, and serde-saphyr is a crate of the tool,
+    # `xtask`, which is not published.
     "BSD-3-Clause",
 ]
 # A licence that no crate carries any longer is a finding, so that the list

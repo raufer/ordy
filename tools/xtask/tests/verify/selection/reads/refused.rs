@@ -117,8 +117,9 @@ fn a_read_through_a_link_is_a_read_of_where_the_link_leads() {
 ///
 /// Scenario: cargo describes the command line's face with three things to
 /// build: a test inside its folder, a test `shared` from
-/// `crates/faces/shared.rs`, and a build script from
-/// `crates/faces/build.rs`; its manifest names the build script at its
+/// `crates/faces/cli/../shared.rs`, as cargo gives the path that the
+/// manifest spells, and a build script from `crates/faces/build.rs`; its
+/// manifest names the build script at its
 /// line 3 and the test's path at its line 7. The shared file changes, under
 /// the tests and under the lints; then a file of the tool alone, under the
 /// lints.
@@ -133,7 +134,7 @@ fn a_read_through_a_link_is_a_read_of_where_the_link_leads() {
 #[test]
 fn a_target_or_a_build_script_outside_its_crate_is_that_crate_s_file_and_the_stage_s_finding() {
     let inside = r#"{"name":"it","kind":["test"]}"#;
-    let built = r#"{"name":"it","kind":["test"],"src_path":"/r/crates/faces/cli/tests/it/main.rs"},{"name":"shared","kind":["test"],"src_path":"/r/crates/faces/shared.rs"},{"name":"build-script-build","kind":["custom-build"],"src_path":"/r/crates/faces/build.rs"}"#;
+    let built = r#"{"name":"it","kind":["test"],"src_path":"/r/crates/faces/cli/tests/it/main.rs"},{"name":"shared","kind":["test"],"src_path":"/r/crates/faces/cli/../shared.rs"},{"name":"build-script-build","kind":["custom-build"],"src_path":"/r/crates/faces/build.rs"}"#;
     let metadata = two_crates().replace(inside, built);
     let manifest = "[package]\nname = \"importa-cli\"\nbuild = \"../build.rs\"\n\n[[test]]\nname = \"shared\"\npath = \"../shared.rs\"\n";
     let machine = || {
@@ -153,7 +154,7 @@ fn a_target_or_a_build_script_outside_its_crate_is_that_crate_s_file_and_the_sta
     let judged = run("verify --fast --base main", &lints);
     let of_the_tool = run("verify --fast --base main", &other);
 
-    assert!(metadata.contains("shared.rs"));
+    assert!(metadata.contains("cli/../shared.rs"));
     assert_eq!(own(&of_the_tool), Vec::<String>::new());
     assert_eq!(tests.lines("nextest run"), [nextest("-p importa-cli")]);
     assert_eq!(

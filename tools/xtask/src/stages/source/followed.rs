@@ -28,27 +28,21 @@ use crate::finding::Finding;
 const STAGE: &str = "source";
 
 /// Returns a finding for each read that the reader follows nowhere, at the
-/// line that names it, in the order of the files and their lines, each
-/// place once.
+/// line that names it, in the order of the reads, which hold each place
+/// once.
 #[must_use]
 pub fn findings(context: &Context) -> Vec<Finding> {
     let Reads::Known(reads) = &context.reads else {
         return Vec::new();
     };
-    let mut places: Vec<&(String, u32)> = reads
+    reads
         .iter()
         .filter(|read| !read.followed)
-        .map(|read| &read.at)
-        .collect();
-    places.sort();
-    places.dedup();
-    places
-        .into_iter()
-        .map(|(file, line)| {
+        .map(|read| {
             Finding::new(
                 STAGE,
-                file,
-                *line,
+                &read.at.0,
+                read.at.1,
                 "The path of a file that the crate reads is built here in a form that the reader of what a crate reads cannot follow, so a change to that file would run no test of this crate.",
                 "Write the path so that its literals lead from the crate's folder to the file or the folder that is read, as `Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"…\")`, or embed the file with `include_str!`.",
             )

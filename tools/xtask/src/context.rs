@@ -181,8 +181,8 @@ impl Context {
 }
 
 /// Returns what cargo builds for a member, each target and the build
-/// script with its source from `root`; one that names no source is left
-/// out.
+/// script with its source from `root`, by the path that it leads to; one
+/// that names no source is left out.
 fn read_built(member: &Value, root: &Path) -> Vec<Built> {
     let targets = member.get("targets").and_then(Value::as_array);
     targets
@@ -193,10 +193,27 @@ fn read_built(member: &Value, root: &Path) -> Vec<Built> {
             Some(Built {
                 name: text_at(target, "name").ok()?,
                 kind: kind.to_owned(),
-                source: relative(&text_at(target, "src_path").ok()?, root),
+                source: plain(&relative(&text_at(target, "src_path").ok()?, root)),
             })
         })
         .collect()
+}
+
+/// Returns `path` with each `.` taken out and each `..` taken with the
+/// folder before it: cargo gives a target's source as the manifest spells
+/// it, `crates/a/../shared.rs` for one beside the crate's folder.
+fn plain(path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split('/') {
+        match part {
+            "." => {}
+            ".." if parts.last().is_some_and(|last| !matches!(*last, "" | "..")) => {
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
+    }
+    parts.join("/")
 }
 
 /// Returns the pins of `[package.metadata.pins]` of a member, sorted by

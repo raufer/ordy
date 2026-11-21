@@ -189,6 +189,7 @@ mod tests {
             home: "tools/xtask".to_owned(),
             change,
             measured: None,
+            reads: crate::affected::reads::Reads::Known(Vec::new()),
         }
     }
 

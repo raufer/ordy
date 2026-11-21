@@ -111,6 +111,7 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
             if all {
                 whole(&mut context);
             }
+            context.reads = affected::reads::read(&context, system);
             let graph = stages::graph::Graph::read(&context, system);
             let stages = stages::standard(&graph);
             verify(&stages, scope, format, &context, system, out, err)

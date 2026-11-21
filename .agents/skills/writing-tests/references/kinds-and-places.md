@@ -42,7 +42,7 @@ The repository's own tool keeps its own layout. Its one binary is [`tools/xtask/
 
 ## What runs them
 
-`cargo xtask verify` runs every test of each crate that the change touches: the unit tests, the integration binary and the doc tests. A file of the workspace's build affects every crate, and a file of no crate none. The crates that depend on a changed one are run by CI. [`tools/xtask/AGENTS.md`](../../../../tools/xtask/AGENTS.md) states the rule, and [`tools/xtask/src/affected.rs`](../../../../tools/xtask/src/affected.rs) what a changed file affects.
+`cargo xtask verify` runs every test of each crate that the change touches, and of each crate whose source reads a file that it touches: the unit tests, the integration binary and the doc tests. A file of the workspace's build affects every crate, and a file that no crate holds or reads none. The crates that depend on a changed one are run by CI. [`tools/xtask/AGENTS.md`](../../../../tools/xtask/AGENTS.md) states the rule, and [`tools/xtask/src/affected/AGENTS.md`](../../../../tools/xtask/src/affected/AGENTS.md) what a changed file affects.
 
 For the Python member it runs the mirror of each source file that the change touches and each test file that it touches, and every test when any other file of the member changes. A change to the extension module's crate, `crates/hosts/pymodule/`, or to a file of the workspace's build runs every Python test too, since each test loads that module from the wheel. [`python/AGENTS.md`](../../../../python/AGENTS.md) states the rule.
 

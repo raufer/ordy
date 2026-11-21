@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+=== /r/crates/faces/cli/tests/it/goldens.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in: the page on the output, and the folder of the goldens.
+
+const PAGE: &str = include_str!("../../../../../docs/spec/output.md");
+
+fn golden() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/it/goldens")
+}
+=== /r/tools/xtask/src/hook/edit.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in: the list of the files that judge a change, held to the page.
+
+fn page() -> &'static str {
+    include_str!("../../../../GOVERNANCE.md")
+}
+=== /r/tools/xtask/src/lib.rs
+//! The tool.
+=== /r/tools/xtask/src/map/hosts.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in: the tree's own map, read by a test.
+
+fn the_tree_s_map_reads() {
+    let table = read(include_str!("../../../../crates/map.toml")).expect("the tree's map reads");
+}
+=== /r/tools/xtask/tests/verify/away.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in of no file of this repository: two paths that leave it.
+
+const ABSOLUTE: &str = include_str!("/etc/hosts");
+const ABOVE: &str = include_str!("../../../../../above.txt");
+=== /r/tools/xtask/tests/verify/changelog/table.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in: the page of the versioning, and a golden of the command line's face.
+
+const PAGE: &str = include_str!("../../../../../docs/versioning.md");
+const TREE: &str = include_str!("../../../../../crates/faces/cli/tests/it/goldens/json/tree.json");
+=== /r/tools/xtask/tests/verify/ci/mod.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in: the workflow, held whole.
+
+const WORKFLOW: (&str, &str) = (
+    ".github/workflows/ci.yml",
+    include_str!("../../../../../.github/workflows/ci.yml"),
+);
+=== /r/tools/xtask/tests/verify/ci/workflow.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in: the folder of workflows, listed.
+
+fn the_folder_of_workflows_holds_the_listed_workflow_and_no_other() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
+}
+=== /r/tools/xtask/tests/verify/hook/shim.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in: the shim, as the repository holds it.
+
+const SHIM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.claude/hooks/hook.sh");
+=== /r/tools/xtask/tests/verify/hook/table.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in: the table of the hooks, read among a macro's arguments.
+
+fn the_table_names_the_shim() {
+    assert!(!include_str!("../../../../../.claude/settings.json").is_empty());
+}
+=== /r/tools/xtask/tests/verify/python/licences.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in: the licence texts and the notice, each with its copy.
+
+const TEXTS: [(&str, &[u8], &[u8]); 3] = [
+    (
+        "LICENSE-APACHE",
+        include_bytes!("../../../../../LICENSE-APACHE"),
+        include_bytes!("../../../../../python/LICENSE-APACHE"),
+    ),
+    (
+        "LICENSE-MIT",
+        include_bytes!("../../../../../LICENSE-MIT"),
+        include_bytes!("../../../../../python/LICENSE-MIT"),
+    ),
+    (
+        "NOTICE",
+        include_bytes!("../../../../../NOTICE"),
+        include_bytes!("../../../../../python/NOTICE"),
+    ),
+];
+=== /r/tools/xtask/tests/verify/python/pin.rs
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A stand-in: the two projects that build the wheels.
+
+fn projects() -> [&'static str; 2] {
+    [
+        include_str!("../../../../../pyproject.toml"),
+        include_str!("../../../../../python/pyproject.toml"),
+    ]
+}
+=== $ ast-grep scan --config /r/target/xtask/reads/sgconfig.yml --inline-rules id: rust-file\nlanguage: Rust\nrule:\n  any: [{ kind: source_file }, { kind: ERROR }]\n  not:\n    inside:\n      stopBy: end\n      any: [{ kind: source_file }, { kind: ERROR }]\n---\nid: rust-called\nlanguage: Rust\nrule:\n  any:\n    - kind: macro_invocation\n      all:\n        - has:\n            field: macro\n            regex: '^(.*::\s*)?(r#)?(include|include_str|include_bytes|env|option_env|concat)$'\n        - has: { kind: token_tree, pattern: $VALUE }\n    - kind: identifier\n      regex: '^(r#)?(include|include_str|include_bytes|env|option_env|concat)$'\n      inside: { kind: token_tree }\n      precedes:\n        regex: '^!$'\n        precedes: { kind: token_tree, pattern: $VALUE }\n---\nid: rust-joined\nlanguage: Rust\nrule:\n  kind: call_expression\n  all:\n    - has:\n        field: function\n        kind: field_expression\n        all:\n          - has: { field: field, regex: '^(r#)?join$' }\n          - has:\n              field: value\n              pattern: $ITEM\n              has:\n                stopBy: end\n                kind: macro_invocation\n                has: { field: macro, regex: '^(.*::\s*)?(r#)?(option_)?env$' }\n    - has: { field: arguments, pattern: $VALUE }\n --json=stream -- /r/target/xtask/reads/crates/faces/cli/tests/it/goldens.rs /r/target/xtask/reads/tools/xtask/src/hook/edit.rs /r/target/xtask/reads/tools/xtask/src/lib.rs /r/target/xtask/reads/tools/xtask/src/map/hosts.rs /r/target/xtask/reads/tools/xtask/tests/verify/away.rs /r/target/xtask/reads/tools/xtask/tests/verify/changelog/table.rs /r/target/xtask/reads/tools/xtask/tests/verify/ci/mod.rs /r/target/xtask/reads/tools/xtask/tests/verify/ci/workflow.rs /r/target/xtask/reads/tools/xtask/tests/verify/hook/shim.rs /r/target/xtask/reads/tools/xtask/tests/verify/hook/table.rs /r/target/xtask/reads/tools/xtask/tests/verify/python/licences.rs /r/target/xtask/reads/tools/xtask/tests/verify/python/pin.rs
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/python/pin.rs","range":{"byteOffset":{"end":271,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/python/pin.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":199,"start":166}}}}},"range":{"byteOffset":{"end":199,"start":154},"start":{"line":5}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/python/pin.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":261,"start":221}}}}},"range":{"byteOffset":{"end":261,"start":209},"start":{"line":6}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/hook/shim.rs","range":{"byteOffset":{"end":189,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/hook/shim.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":187,"start":127}}}}},"range":{"byteOffset":{"end":187,"start":120},"start":{"line":3}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/hook/shim.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":154,"start":132}}}}},"range":{"byteOffset":{"end":131,"start":128},"start":{"line":3}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/ci/mod.rs","range":{"byteOffset":{"end":218,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/ci/mod.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":213,"start":170}}}}},"range":{"byteOffset":{"end":213,"start":158},"start":{"line":5}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/hook/table.rs","range":{"byteOffset":{"end":232,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/hook/table.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":216,"start":176}}}}},"range":{"byteOffset":{"end":175,"start":164},"start":{"line":4}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/python/licences.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":247,"start":214}}}}},"range":{"byteOffset":{"end":247,"start":200},"start":{"line":6}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/python/licences.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":311,"start":271}}}}},"range":{"byteOffset":{"end":311,"start":257},"start":{"line":7}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/python/licences.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":401,"start":371}}}}},"range":{"byteOffset":{"end":401,"start":357},"start":{"line":11}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/python/licences.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":462,"start":425}}}}},"range":{"byteOffset":{"end":462,"start":411},"start":{"line":12}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/python/licences.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":542,"start":517}}}}},"range":{"byteOffset":{"end":542,"start":503},"start":{"line":16}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/python/licences.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":598,"start":566}}}}},"range":{"byteOffset":{"end":598,"start":552},"start":{"line":17}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/python/licences.rs","range":{"byteOffset":{"end":610,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/changelog/table.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":200,"start":163}}}}},"range":{"byteOffset":{"end":200,"start":151},"start":{"line":3}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/changelog/table.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":300,"start":233}}}}},"range":{"byteOffset":{"end":300,"start":221},"start":{"line":4}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/changelog/table.rs","range":{"byteOffset":{"end":302,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/away.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":167,"start":153}}}}},"range":{"byteOffset":{"end":167,"start":141},"start":{"line":3}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/away.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":229,"start":201}}}}},"range":{"byteOffset":{"end":229,"start":189},"start":{"line":4}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/away.rs","range":{"byteOffset":{"end":231,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/reads/tools/xtask/src/lib.rs","range":{"byteOffset":{"end":14,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/reads/tools/xtask/src/hook/edit.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":197,"start":168}}}}},"range":{"byteOffset":{"end":197,"start":156},"start":{"line":4}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/src/hook/edit.rs","range":{"byteOffset":{"end":200,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/reads/tools/xtask/src/map/hosts.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":191,"start":160}}}}},"range":{"byteOffset":{"end":191,"start":148},"start":{"line":4}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/src/map/hosts.rs","range":{"byteOffset":{"end":227,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/reads/crates/faces/cli/tests/it/goldens.rs","range":{"byteOffset":{"end":288,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/reads/crates/faces/cli/tests/it/goldens.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":260,"start":219}}},"VALUE":{"range":{"byteOffset":{"end":285,"start":265}}}}},"range":{"byteOffset":{"end":285,"start":219},"start":{"line":6}},"ruleId":"rust-joined"}
+{"file":"/r/target/xtask/reads/crates/faces/cli/tests/it/goldens.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":187,"start":149}}}}},"range":{"byteOffset":{"end":187,"start":137},"start":{"line":3}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/crates/faces/cli/tests/it/goldens.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":259,"start":237}}}}},"range":{"byteOffset":{"end":259,"start":233},"start":{"line":6}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/ci/workflow.rs","metaVariables":{"single":{"VALUE":{"range":{"byteOffset":{"end":219,"start":197}}}}},"range":{"byteOffset":{"end":219,"start":193},"start":{"line":4}},"ruleId":"rust-called"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/ci/workflow.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":220,"start":183}}},"VALUE":{"range":{"byteOffset":{"end":252,"start":225}}}}},"range":{"byteOffset":{"end":252,"start":183},"start":{"line":4}},"ruleId":"rust-joined"}
+{"file":"/r/target/xtask/reads/tools/xtask/tests/verify/ci/workflow.rs","range":{"byteOffset":{"end":256,"start":0},"start":{"line":0}},"ruleId":"rust-file"}

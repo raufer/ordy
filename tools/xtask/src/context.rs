@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use crate::affected::reads::Reads;
 use crate::changed::Change;
 use crate::finding::{ToolFailure, relative};
 use crate::system::{Invocation, RunError, System};
@@ -52,6 +53,9 @@ pub struct Context {
     /// Under `--all`, the change against the base, which the stages that
     /// judge a change against its base read ([`Context::against`]).
     pub measured: Option<Change>,
+    /// What each crate's source reads from outside its folder, which
+    /// `verify` reads after the changed set; nothing until then.
+    pub reads: Reads,
 }
 
 impl Context {
@@ -109,6 +113,7 @@ impl Context {
             home,
             change: Change::Unknown("The changed set was not read.".to_owned()),
             measured: None,
+            reads: Reads::Known(Vec::new()),
         })
     }
 

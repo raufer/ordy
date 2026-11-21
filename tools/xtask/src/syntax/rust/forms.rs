@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The rules that ast-grep runs over Rust for the form of the source
 //! itself: where a file spells `unsafe` or lowers its refusal, where it
-//! silences a lint, where it brings code into a crate, and the lines of
-//! its docs. Each is named `rust-<fact>`, as every rule of
-//! [`crate::syntax::rust`] is, and is named from there.
+//! silences a lint, where it brings code into a crate, where it names a
+//! file of the tree, and the lines of its docs. Each is named
+//! `rust-<fact>`, as every rule of [`crate::syntax::rust`] is, and is named
+//! from there.
 
 /// Matches each place where a file spells `unsafe`: a block, an `extern`
 /// block with or without the word, and the keyword as a part of a function's
@@ -166,6 +167,65 @@ language: Rust
 rule:
   kind: macro_invocation
   has: { field: macro, regex: '^(.*::\s*)?(r#)?include$' }
+";
+
+/// Matches a call of one of the six macros by which a file names a path as
+/// its crate is built: `include!`, `include_str!` and `include_bytes!`,
+/// which read a file; `env!` and `option_env!`, which give a variable of the
+/// build, the crate's own folder among them; and `concat!`, which writes
+/// one text of the two. The macro is named by any path whose last name is
+/// one of the six, raw or not.
+///
+/// A call is matched where it stands as an expression or an item, and
+/// where it stands among the tokens that another macro is given or defines:
+/// such tokens hold no call, so there the match is the macro's name alone,
+/// with `!` and its brackets after it. `$VALUE` is what the macro is given,
+/// with its brackets, in both.
+///
+/// A call that a macro's expansion writes is not matched, and neither is a
+/// call under another name that a `use` gives the macro.
+pub const CALLED: &str = r"id: rust-called
+language: Rust
+rule:
+  any:
+    - kind: macro_invocation
+      all:
+        - has:
+            field: macro
+            regex: '^(.*::\s*)?(r#)?(include|include_str|include_bytes|env|option_env|concat)$'
+        - has: { kind: token_tree, pattern: $VALUE }
+    - kind: identifier
+      regex: '^(r#)?(include|include_str|include_bytes|env|option_env|concat)$'
+      inside: { kind: token_tree }
+      precedes:
+        regex: '^!$'
+        precedes: { kind: token_tree, pattern: $VALUE }
+";
+
+/// Matches a call of the method `join` on a value that holds a call of
+/// `env!` or `option_env!`, as a path is built from the crate's folder:
+/// `$ITEM` is the value that it is called on, and `$VALUE` what it is
+/// given, with its brackets. A `join` among the tokens that a macro is
+/// given is not matched, since such tokens hold no call of a method; and
+/// neither is `join` called as a function, by its path.
+pub const JOINED: &str = r"id: rust-joined
+language: Rust
+rule:
+  kind: call_expression
+  all:
+    - has:
+        field: function
+        kind: field_expression
+        all:
+          - has: { field: field, regex: '^(r#)?join$' }
+          - has:
+              field: value
+              pattern: $ITEM
+              has:
+                stopBy: end
+                kind: macro_invocation
+                has: { field: macro, regex: '^(.*::\s*)?(r#)?(option_)?env$' }
+    - has: { field: arguments, pattern: $VALUE }
 ";
 
 /// Matches the part of a `use` that gives the standard `include` or `test`

@@ -182,3 +182,39 @@ fn a_surface_named_twice_in_one_file_is_a_finding_at_the_second_name() {
     assert_eq!(read.said.surfaces, ["importa describe", "output.v1"]);
     assert_eq!(read.lines, [5, 6]);
 }
+
+/// A text that holds a bare address outside a code span is a finding that names the address.
+///
+/// Scenario: seven files are read, whose `text`, at line 5, holds: an address with the scheme `https`; one with another scheme; one that opens `www.`; an e-mail address; the same four inside code spans; a full stop between two words and an at-sign alone; and `www.` at the end of a word.
+///
+/// Expected behavior:
+/// - each of the four first is one finding at line 5, which names the address without the full stop that closes the sentence, and whose fix is a code span;
+/// - the three others have no fault: an address in a code span is shown as text, and neither a full stop nor an at-sign alone makes an address.
+#[test]
+fn a_text_that_holds_a_bare_address_outside_a_code_span_is_a_finding() {
+    let fix = "Write the address in a code span, between backticks: the page then shows it as text, and no renderer makes it a link.";
+    let said = |text: &str| but("`importa describe` prints the command tree.", text);
+
+    for (text, address) in [
+        ("The form is at https://example.org/a.", "https://example.org/a"),
+        ("See (ftp://example.org).", "ftp://example.org"),
+        ("The form is at www.example.org.", "www.example.org"),
+        ("Write to someone@example.org.", "someone@example.org"),
+    ] {
+        assert_eq!(
+            faults(&said(text)),
+            [format!(
+                "[CHANGE-001] changes/describe-command.toml:5: `text` holds the bare address `{address}`, which a renderer of the changelog makes a link. — fix: {fix}"
+            )],
+            "{text}"
+        );
+    }
+    for text in [
+        "See `https://example.org/a`, `ftp://example.org`, `www.example.org` and `someone@example.org`.",
+        "A name.with a stop, and an @ alone.",
+        "The folder awww.old is gone.",
+    ] {
+        assert_eq!(faults(&said(text)), [""; 0], "{text}");
+    }
+}
+

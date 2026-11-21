@@ -67,6 +67,38 @@ fn the_command_refuses_what_does_not_read_or_does_not_agree_and_writes_nothing()
     }
 }
 
+/// Only a host takes the workspace's version: a release is refused where another crate does.
+///
+/// Scenario: the stand-in is released twice more, with one manifest altered: the crate `cli`, which lies under `crates/faces/`, says `version.workspace = true`; then the tool does.
+///
+/// Expected behavior:
+/// - each run exits with findings and writes nothing;
+/// - the first prints one `[release]` finding at the manifest of `cli`, and the second one at the tool's.
+#[test]
+fn a_release_is_refused_where_a_crate_that_is_no_host_takes_the_workspace_s_version() {
+    let inheriting = tree().with_file(
+        "/r/crates/faces/cli/Cargo.toml",
+        "[package]\nname = \"importa-cli\"\nversion.workspace = true\n",
+    );
+    let tool = tree().with_file(
+        "/r/tools/xtask/Cargo.toml",
+        "[package]\nname = \"xtask\"\nversion.workspace = true\n",
+    );
+
+    for (fake, head) in [
+        (&inheriting, "[release] crates/faces/cli/Cargo.toml:1"),
+        (&tool, "[release] tools/xtask/Cargo.toml:1"),
+    ] {
+        let machine = Watched::over(fake);
+
+        let run = ran("release --day 2026-11-28", &machine);
+
+        assert_eq!(run.exit, Exit::Findings, "{head}");
+        assert_eq!(heads(&run.out), [head]);
+        assert_nothing_was_written(&machine);
+    }
+}
+
 /// The command gives every finding of what it reads, in the order of the paths.
 ///
 /// Scenario: the stand-in is released with two things altered: the waiting file's `kind` is `fix`, and `CHANGELOG.md` is a symbolic link. The command reads the waiting files before the page.

@@ -145,6 +145,31 @@ fn a_patch_s_entry_holds_no_change_that_breaks() {
     assert_eq!(patches(&[breaking(1, 0, "drop")]), Vec::new());
 }
 
+/// A patch's change that breaks is found wherever it stands in its entry.
+///
+/// Scenario: the entries are `0.1.0` and a `0.1.1` with two changes, `a-note`, which does not break, and `b-drop`, which does, in that order.
+///
+/// Expected behavior:
+/// - one `CHANGE-003` finding at `releases/0.1.1.toml`, which names the second change, `b-drop`.
+#[test]
+fn a_patch_s_change_that_breaks_is_found_wherever_it_stands_in_its_entry() {
+    let mut patch = breaking(1, 1, "b-drop");
+    let mut first = patch.changes[0].clone();
+    "a-note".clone_into(&mut first.name);
+    first.breaks = false;
+    patch.changes.insert(0, first);
+
+    let found: Vec<String> = patches(&[entry(), patch])
+        .iter()
+        .map(|finding| finding.message.clone())
+        .collect();
+
+    assert_eq!(
+        found,
+        ["The entry of `0.1.1` is a patch above `0.1.0`, and its change `b-drop` states `breaks = true`."]
+    );
+}
+
 /// With an entry, the program's version is the newest entry's.
 ///
 /// Scenario: the entries are `0.1.0` and `0.2.0`, and the program's manifest states its version at line 5 of `Cargo.toml`. The program is at `0.2.0`; then at `0.1.0`; then at `0.3.0`. Last, there is no entry and the program is at `0.3.0`.

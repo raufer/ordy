@@ -251,3 +251,57 @@ fn only_the_entry_that_a_change_adds_answers_for_a_file_that_it_removes() {
     );
     assert_eq!(found(&two), ["[CHANGE-004] releases/0.1.2.toml:1"]);
 }
+
+/// Each change of the entry that a change adds is held as a waiting file is.
+///
+/// Scenario: in git, `verify --fast` judges a release of `0.1.1` whose entry was then altered by hand: beside the change that it gathered, `a-fix`, the entry holds a second, `by-hand`, at line 12, which names `output.v9`, a surface that the table does not hold and that no release held, and whose text has no full stop. The page is what that entry gives.
+///
+/// Expected behavior:
+/// - the run prints two `CHANGE-001` findings at line 12 of the entry, one for the surface and one for the text;
+/// - it prints nothing for the change that was gathered, and nothing for the page.
+#[test]
+fn each_change_of_the_entry_that_a_change_adds_is_held_as_a_waiting_file_is() {
+    let by_hand = "\n[[change]]\nname = \"by-hand\"\nkind = \"fixed\"\nbreaks = false\nsurfaces = [\"output.v9\"]\ntext = \"No full stop\"\n";
+    let fake = released("A refusal names its option.")
+        .with_file(
+            "/r/releases/0.1.1.toml",
+            &format!(
+                "{LICENCE}version = \"0.1.1\"\nday = \"2026-11-28\"\n\n[[change]]\nname = \"a-fix\"\nkind = \"fixed\"\nbreaks = false\nsurfaces = [\"output.v1\"]\ntext = \"A refusal names its option.\"\n{by_hand}"
+            ),
+        )
+        .with_file(
+            "/r/CHANGELOG.md",
+            &format!(
+                "{TOP}\n## 0.1.1 - 2026-11-28\n\n### Fixed\n\n- A refusal names its option. [`output.v1`]\n- No full stop [`output.v9`]\n\n## 0.1.0 - 2026-11-21\n\nNo surface changed.\n"
+            ),
+        )
+        .in_git(
+            "D\0changes/a-fix.toml\0M\0CHANGELOG.md\0M\0crates/hosts/importa/Cargo.toml\0",
+            "releases/0.1.1.toml\0",
+        )
+        .answering(
+            "git ls-tree -r -z --name-only",
+            exits(0, "changes/a-fix.toml\0"),
+        )
+        .answering(
+            "git show 0123456789ab:./changes/a-fix.toml",
+            exits(0, &waiting("output.v1")),
+        );
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(
+        heads(&run.out),
+        [
+            "[CHANGE-001] releases/0.1.1.toml:12",
+            "[CHANGE-001] releases/0.1.1.toml:12"
+        ]
+    );
+    assert!(run.out[0].contains("`surfaces` names `output.v9`"), "{}", run.out[0]);
+    assert!(
+        run.out[1].contains("`text` does not end with a full stop."),
+        "{}",
+        run.out[1]
+    );
+}
+

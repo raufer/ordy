@@ -574,3 +574,24 @@ pub fn door_is_open(gates: &[Gate], errors: &[Violation]) -> bool {
     })
 }
 '''
+
+# `LANG-001.python` has no labelled case either. Its offender is planted in the
+# member: a module that speaks of crates and mods, the words of Rust.
+
+[[planted]]
+path = "python/src/importa/planted_crates.py"
+text = '''
+"""The crates of this member, and which crate depends on which mod."""
+
+CRATES: dict[str, list[str]] = {"importa": ["importa.version"]}
+
+
+def depends_on(crate: str, mod: str) -> bool:
+    """Returns whether the crate `crate` depends on the mod `mod`."""
+    return mod in CRATES.get(crate, [])
+
+
+def mods_of(crate: str) -> list[str]:
+    """Returns every mod that the crate `crate` depends on."""
+    return list(CRATES.get(crate, []))
+'''

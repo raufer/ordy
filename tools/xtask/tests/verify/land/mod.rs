@@ -4,9 +4,11 @@
 //! answers made by hand from those, one changed at a time. `recorded.rs`
 //! replays the recordings as they are; `reasons.rs` and `owners.rs` hold
 //! each reason that keeps a pull request from landing; `landing.rs` holds
-//! the merge, and what `land` does when a program fails.
+//! the merge, and what `land` does when a program fails; `needs.rs` holds
+//! `gh` to its least version through `doctor`.
 
 mod landing;
+mod needs;
 mod owners;
 mod reasons;
 mod recorded;

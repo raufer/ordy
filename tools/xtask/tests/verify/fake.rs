@@ -104,6 +104,13 @@ impl Fake {
             ("zizmor --offline", exits(0, "[]\n")),
             ("node --version", exits(0, "v22.23.5\n")),
             ("maturin --version", exits(0, "maturin 1.16.0\n")),
+            (
+                "gh --version",
+                exits(
+                    0,
+                    "gh version 2.92.0 (2026-04-28)\nhttps://github.com/cli/cli/releases/tag/v2.92.0\n",
+                ),
+            ),
             ("", exits(0, "")),
         ];
         Self {

@@ -18,7 +18,11 @@
 //! perch, which `cargo xtask semantic` runs and `verify` does not, has its
 //! pin among the others. `doctor` holds it to the lock beside it by reading
 //! files, and fetches nothing ([`crate::semantic::package`]).
+//!
+//! A program that a command needs and no archive installs is held to a
+//! least version instead ([`needs`]).
 
+pub mod needs;
 mod read;
 
 pub use self::read::{channel, version};
@@ -308,12 +312,19 @@ pub fn check(context: &Context, system: &dyn System) -> Outcome {
         ));
     }
     // A manifest that could not be read holds no row to judge: every tool
-    // would be named as one without its row.
+    // would be named as one without its row, and every needed program as one
+    // without its least version.
     if !manifest.text.is_empty() {
         outcome.findings.extend(archives::judge(
             &manifest.path,
             &manifest.text,
             &archives::pinned(),
+        ));
+        outcome.absorb(needs::judge(
+            system,
+            &context.root,
+            &manifest.path,
+            &manifest.text,
         ));
     }
     outcome.settle();

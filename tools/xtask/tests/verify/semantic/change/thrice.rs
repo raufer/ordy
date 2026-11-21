@@ -14,6 +14,11 @@ const SPOKEN: &str = "- name: LANG-001.crates\n  where: \"crates/**/*.rs\"\n  ea
 /// A hub of `crates/` that states a language.
 const HUB: &str = "The crates.\n\n## Language\n\nOwns: crate.\n";
 
+/// The rule's offender, a text planted where it reaches: the rule has no
+/// labelled case, and is asked more than once.
+const OFFENDER: &str =
+    "[[planted]]\npath = \"crates/a/src/planted.rs\"\ntext = '''\n// Planted.\n'''\n";
+
 /// What the note of a file's three answers opens with.
 const ASKED: &str = "`LANG-001.crates` `crates/a/src/lib.rs` was asked 3 times: ";
 
@@ -32,6 +37,7 @@ fn spoken(head: &[f64]) -> Far {
         .later(|fake| {
             fake.with_var("IMPORTA_SEMANTIC", "enforce")
                 .with_file("/r/crates/AGENTS.md", HUB)
+                .with_file("/r/.perch/rules/cases.toml", OFFENDER)
         })
         .scanning_in_turn("The head.", head.iter().map(|sure| given(*sure)).collect())
 }
@@ -214,6 +220,7 @@ fn silence_before_the_three_answers_are_in_leaves_the_rule_with_no_answer() {
             .later(|fake| {
                 fake.with_var("IMPORTA_SEMANTIC", "enforce")
                     .with_file("/r/crates/AGENTS.md", HUB)
+                    .with_file("/r/.perch/rules/cases.toml", OFFENDER)
             })
             .scanning_in_turn("The head.", answers);
 

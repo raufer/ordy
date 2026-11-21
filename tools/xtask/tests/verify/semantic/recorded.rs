@@ -12,6 +12,11 @@ use crate::semantic::far::{ENDPOINT, Far, ran};
 /// floors and their gates, and a `where` that covers the sample.
 const RULES: &str = "- name: TEST-005.outcomes\n  where: \"sample/**\"\n  each: test\n  min: 70\n  gate: true\n  ensure: >-\n    The comment or docstring of this test has an \"Expected behavior\"\n    list, and every outcome that the list names is checked by an\n    assertion in the test's body. The test breaks this rule when the\n    list names an outcome that no assertion in the body checks, or when\n    the test has no \"Expected behavior\" list at all.\n- name: LANG-X\n  where: \"sample/**\"\n  each: file\n  context: sample/AGENTS.md\n  min: 70\n  gate: true\n  ensure: >-\n    Every name in this file uses the words that the document says its part owns.\n    A name that the document says never to use breaks this rule.\n";
 
+/// What measures the two rules of [`RULES`]: a case of the rule of tests,
+/// and the offender of the rule of files, which has no case, planted where
+/// it reaches.
+const MEASURED: &str = "[[planted]]\npath = \"sample/planted.rs\"\ntext = '''\n// Planted.\n'''\n\n[[case]]\nrule = \"TEST-005.outcomes\"\ntarget = \"sample/totals.rs::a_total_of_no_lines_is_zero\"\nexpect = \"fire\"\nwhy = \"its list names an outcome that nothing asserts\"\n";
+
 /// The text of the section of `case` whose title opens with `title`, ended
 /// with one line break, as the file it was recorded from ends.
 fn section(case: &str, title: &str) -> String {
@@ -65,6 +70,7 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
             .with_var("IMPORTA_SEMANTIC", "enforce")
             .in_git("", "sample/totals.rs\0")
             .with_file("/r/.perch/rules/sample.yaml", RULES)
+            .with_file("/r/.perch/rules/cases.toml", MEASURED)
             .with_file("/r/sample/totals.rs", &code)
             .with_file("/r/sample/AGENTS.md", &hub)
             .answering("git ls-tree", exits(0, "")),

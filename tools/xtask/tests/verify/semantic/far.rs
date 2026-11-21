@@ -4,7 +4,10 @@
 //! tool wrote, so that a second run finds the answers that the first kept.
 //! An `npm ci` that succeeds leaves perch in its folder, at the version
 //! that the machine is told, as a real install does. Its tracked files are
-//! the files that it holds, unless a test lists them. A folder that the
+//! the files that it holds, unless a test lists them. A machine that holds
+//! no file of cases reads one with a case for each rule of its rule files,
+//! so that a test of something else states only what it is about; a test
+//! of the cases, or of a rule that has none, states its own file. A folder that the
 //! tool removes is gone: nothing written in it before reads any longer.
 
 use std::path::{Path, PathBuf};
@@ -56,6 +59,9 @@ pub(crate) struct Far {
     /// Whether the machine refuses to remove a folder.
     keeps: bool,
 }
+
+/// The file of the labelled cases.
+pub(crate) const CASES: &str = "/r/.perch/rules/cases.toml";
 
 /// Where an install holds perch's own description, from its folder.
 const INSTALLED: &str = "node_modules/@lakeday/perch/package.json";
@@ -253,6 +259,34 @@ impl Far {
         }
     }
 
+    /// A file of cases for the machine's rule files, where it holds none:
+    /// one text planted outside every rule's reach, and one case of it for
+    /// each rule that reads.
+    fn labelled(&self) -> String {
+        use xtask::semantic::rules::{Each, parse};
+        let planted =
+            "[[planted]]\npath = \"planted/case.rs\"\ntext = '''\n#[test]\nfn case() {}\n'''\n";
+        let files = self.fake.list(Path::new("/r/.perch/rules"));
+        let rules = files
+            .iter()
+            .filter(|file| {
+                file.extension()
+                    .is_some_and(|extension| extension == "yaml")
+            })
+            .flat_map(|file| parse("", &self.fake.read(file).unwrap_or_default()).0);
+        let cases = rules.map(|rule| {
+            let unit = match rule.each {
+                Each::File => "",
+                Each::Method | Each::Test => "::case",
+            };
+            format!(
+                "\n[[case]]\nrule = \"{}\"\ntarget = \"planted/case.rs{unit}\"\nexpect = \"quiet\"\nwhy = \"a stand-in case\"\n",
+                rule.id
+            )
+        });
+        std::iter::once(planted.to_owned()).chain(cases).collect()
+    }
+
     /// The text of the file that a scan started by `invocation` is of, and
     /// the rules of its view.
     fn scanned(&self, invocation: &Invocation) -> Option<(String, String)> {
@@ -333,6 +367,9 @@ impl System for Far {
             Some(at) => Ok(written
                 .get(at)
                 .map_or_else(String::new, |(_, text)| text.clone())),
+            None if path == Path::new(CASES) => {
+                (self.fake.read(path)).or_else(|_| Ok(self.labelled()))
+            }
             None => self.fake.read(path),
         }
     }

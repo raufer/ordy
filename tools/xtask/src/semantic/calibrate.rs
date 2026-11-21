@@ -9,10 +9,10 @@
 //! measurement, and a case is never dropped for it. A case is asked of its
 //! target wherever the rule's `where` reaches.
 //!
-//! A case that the run could not measure is a finding of [`LINT`] at the
-//! case's line, and never a pass: a case whose rule has no document for the
-//! target, and one whose target names no unit that the rule gave an answer
-//! for. A case that names what is not there is told before anything is
+//! A case that the run could not measure is a finding of
+//! [`LINT`](crate::semantic::LINT) at the case's line, and never a pass: a
+//! case whose rule has no document for the target, and one whose target
+//! names no unit that the rule gave an answer for. A case that names what is not there is told before anything is
 //! asked ([`held`](cases::held)), and is not asked.
 //!
 //! A rule of whole files that sends a document and has no case, such as
@@ -23,7 +23,8 @@
 //! rule's offender: one that is judged quiet is a finding under the rule's
 //! id, at the planted text's line, as a labelled case that answers
 //! otherwise is. A rule with no case and no offender is measured by
-//! nothing, and is a finding of [`LINT`].
+//! nothing, and is a finding of the same id wherever the rules are read
+//! ([`held`](cases::held)).
 
 use std::collections::BTreeMap;
 
@@ -38,7 +39,7 @@ use crate::semantic::perch::{Ruled, percent};
 use crate::semantic::report::{self, fires};
 use crate::semantic::rules::whole::{self, Whole};
 use crate::semantic::rules::{FOLDER, Rule};
-use crate::semantic::{Judged, LINT, Mode};
+use crate::semantic::{Judged, Mode};
 use crate::system::System;
 
 /// How many times a rule with no case is asked of each file.
@@ -68,7 +69,6 @@ pub fn run(context: &Context, system: &dyn System) -> Judged {
             "no rule is in force: `{FOLDER}/` holds none, so nothing is asked."
         ));
     } else {
-        judged.findings.extend(unmeasured(&whole));
         match Asker::new(context, system) {
             Err(failure) => judged.failures.push(failure),
             Ok(asker) => {
@@ -100,32 +100,6 @@ pub fn run(context: &Context, system: &dyn System) -> Judged {
         ));
     }
     judged
-}
-
-/// Returns a finding for each rule that nothing measures: one that no case
-/// names, and that is not asked three times of an offender planted where it
-/// reaches.
-fn unmeasured(whole: &Whole) -> Vec<Finding> {
-    let uncased = |rule: &&Rule| whole.cases.iter().all(|case| case.rule != rule.id);
-    let planted = |rule: &Rule| whole.planted.iter().any(|text| rule.covers(&text.path));
-    (whole.rules.iter().filter(uncased))
-        .filter(|rule| !(thrice(rule, &whole.cases) && planted(rule)))
-        .map(|rule| {
-            let (lacks, fix) = if thrice(rule, &whole.cases) {
-                (
-                    "has no labelled case, and no planted text stands where it reaches, so nothing measures that it fires",
-                    format!("Plant an offender of the rule in `{}`, at a path that the rule covers.", cases::PATH),
-                )
-            } else {
-                (
-                    "has no labelled case",
-                    format!("Add a case that must fire and exemplars that must stay quiet to `{}`.", cases::PATH),
-                )
-            };
-            let message = format!("The rule `{}` {lacks}.", rule.id);
-            Finding::new(LINT, &rule.file, rule.line, &message, &fix)
-        })
-        .collect()
 }
 
 /// Holds what a measurement asks with.

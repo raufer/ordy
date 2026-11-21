@@ -17,14 +17,18 @@ const SAMPLE: &str = "// The sample.\n\n#[test]\nfn honest() {}\n\n#[test]\nfn h
 /// One case of the stand-in rule, on line 1: `hollow` must fire.
 const CASE: &str = "[[case]]\nrule = \"TEST-005.outcomes\"\ntarget = \"crates/a/src/lib.rs::hollow\"\nexpect = \"fire\"\nwhy = \"its list names an outcome that nothing asserts\"\n";
 
-/// The machine with `rules` in force, `cases` labelled and the sample
-/// where the stand-in case points, whose change edits a page that no rule
-/// covers; no endpoint is named.
+/// A planted text and a case of the stand-in rule on it, which reads: the
+/// rule is measured by it, whatever becomes of the case under test.
+const KEPT: &str = "\n[[planted]]\npath = \"planted/kept.rs\"\ntext = '''\n#[test]\nfn kept() {}\n'''\n\n[[case]]\nrule = \"TEST-005.outcomes\"\ntarget = \"planted/kept.rs::kept\"\nexpect = \"quiet\"\nwhy = \"its list and its body agree\"\n";
+
+/// The machine with `rules` in force, `cases` labelled, with [`KEPT`]
+/// after them, and the sample where the stand-in case points, whose
+/// change edits a page that no rule covers; no endpoint is named.
 fn labelled(rules: &str, cases: &str) -> Fake {
     Fake::clean()
         .in_git("M\0docs/page.md\0", "")
         .with_file(RULES, rules)
-        .with_file(CASES, cases)
+        .with_file(CASES, &format!("{cases}{KEPT}"))
         .with_file("/r/docs/page.md", "A page.\n")
         .with_file(&format!("/r/{PATH}"), SAMPLE)
 }
@@ -32,7 +36,8 @@ fn labelled(rules: &str, cases: &str) -> Fake {
 /// A case that names what is not there is a finding in a change's run.
 ///
 /// Scenario: the change edits a page that no rule covers, and no endpoint
-/// is named. The members are seven files of one case each, on line 1: one
+/// is named. The members are seven files whose first case, on line 1, is
+/// the one under test, before a case of the rule that reads: one
 /// that names a rule which the rule files do not hold; one whose file is
 /// not in the tree; one whose file is a link on the machine; one whose
 /// unit its file does not open; one that names no unit, for a rule of

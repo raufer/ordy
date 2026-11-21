@@ -5,8 +5,9 @@
 //! The rule files and the file of their labelled cases are read together
 //! ([`read`]): the form of each item, the ranges, a document that is not
 //! there, a rule over a part's language whose document states none, a
-//! `where` that covers no tracked file ([`standing`]), and a case whose
-//! rule, file or unit is not there ([`held`]). Each is a finding of
+//! `where` that covers no tracked file ([`standing`]), a case whose rule,
+//! file or unit is not there, and a rule that no case and no planted
+//! offender measures ([`held`]). Each is a finding of
 //! [`LINT`](crate::semantic::LINT), and the command gives them whatever it
 //! is asked: a change's run and a measurement read through here.
 //!
@@ -59,6 +60,7 @@ pub fn read(system: &dyn System, root: &Path) -> Whole {
         faults: (read.faults.iter())
             .chain(&listed.faults)
             .chain(&held.faults)
+            .chain(&held::unmeasured(&read.rules, &listed))
             .cloned()
             .collect(),
         ..Whole::default()

@@ -348,7 +348,7 @@ fn a_rule_stated_in_two_files_is_a_finding() {
         .later(|fake| {
             fake.with_file("/r/.perch/rules/a.yaml", RULE)
                 .with_file("/r/.perch/rules/b.yaml", RULE)
-                .with_file("/r/.perch/rules/cases.toml", "# The cases.\n")
+                .with_file("/r/.perch/rules/cases.toml", "[[case]]\nrule = \"TEST-005.outcomes\"\ntarget = \"crates/a/src/lib.rs::planted\"\nexpect = \"quiet\"\nwhy = \"w\"\n")
         })
         .scanning("The head.", planted(0.86));
 

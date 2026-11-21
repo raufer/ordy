@@ -112,3 +112,76 @@ fn the_stage_runs_for_every_change_and_not_when_nothing_changed() {
     );
     assert_eq!(heads(&unchanged.out), Vec::<String>::new());
 }
+
+/// A rule of whole files over the Rust files of `crates/`, which sends the
+/// hub at `crates/AGENTS.md`, on line 1 of its file.
+const SPOKEN: &str = "- name: LANG-001.crates\n  where: \"crates/**/*.rs\"\n  each: file\n  context: crates/AGENTS.md\n  min: 70\n  gate: false\n  ensure: No name of this file says a word that its part never says.\n";
+
+/// The machine in git, which tracks the sample alone and holds a hub of
+/// `crates/` that states a language, with `rules` in force and `cases` as
+/// the file of the cases; none for no such file.
+fn measured_by(rules: &str, cases: Option<&str>) -> Fake {
+    let fake = Fake::clean()
+        .in_git("M\0docs/page.md\0", "")
+        .answering("git ls-files -z --cached", exits(0, &format!("{PATH}\0")))
+        .with_file("/r/.perch/rules/tests.yaml", rules)
+        .with_file(
+            "/r/crates/AGENTS.md",
+            "The crates.\n\n## Language\n\nOwns: crate.\n",
+        )
+        .with_file("/r/docs/page.md", "A page.\n")
+        .with_file(&format!("/r/{PATH}"), SAMPLE);
+    match cases {
+        Some(cases) => fake.with_file("/r/.perch/rules/cases.toml", cases),
+        None => fake,
+    }
+}
+
+/// A rule that nothing measures is a finding of the stage.
+///
+/// Scenario: a change edits a page that no rule covers, and `verify --fast`
+/// runs. The members are six trees. In three, the stand-in rule, of tests,
+/// is in force: with no file of cases; with an empty one; and with one
+/// case of it. In three, a rule of whole files that sends a hub is in
+/// force: with no file of cases; with a text planted where no rule
+/// reaches; and with a text planted where the rule reaches, its offender.
+///
+/// Expected behavior:
+/// - the first two print one finding of `semantic` at the rule's line,
+///   that the rule has no labelled case;
+/// - the fourth and the fifth print one at the rule's line, that the rule
+///   has no labelled case and no planted text stands where it reaches;
+/// - the third and the sixth print nothing;
+/// - the exit is 1 where a finding is printed, and 0 where none is.
+#[test]
+fn a_rule_that_nothing_measures_is_a_finding_of_the_stage() {
+    let uncased = "[semantic] .perch/rules/tests.yaml:1: The rule `TEST-005.outcomes` has no labelled case. — fix: Add a case that must fire and exemplars that must stay quiet to `.perch/rules/cases.toml`.";
+    let bare = "[semantic] .perch/rules/tests.yaml:1: The rule `LANG-001.crates` has no labelled case, and no planted text stands where it reaches, so nothing measures that it fires. — fix: Plant an offender of the rule in `.perch/rules/cases.toml`, at a path that the rule covers.";
+    let case = STALE.replace("::absent", "::hollow");
+    let planted =
+        |path: &str| format!("[[planted]]\npath = \"{path}\"\ntext = '''\n// Planted.\n'''\n");
+    let (aside, reached) = (
+        planted("docs/planted.rs"),
+        planted("crates/a/src/planted.rs"),
+    );
+    let members = [
+        (RULE, None, Some(uncased)),
+        (RULE, Some(""), Some(uncased)),
+        (RULE, Some(case.as_str()), None),
+        (SPOKEN, None, Some(bare)),
+        (SPOKEN, Some(aside.as_str()), Some(bare)),
+        (SPOKEN, Some(reached.as_str()), None),
+    ];
+    for (rules, cases, found) in members {
+        let verified = run("verify --fast", &measured_by(rules, cases));
+
+        let printed: Vec<&str> = found.into_iter().collect();
+        let exit = if found.is_some() {
+            Exit::Findings
+        } else {
+            Exit::Clean
+        };
+        assert_eq!(verified.out, printed, "{rules} {cases:?}");
+        assert_eq!(verified.exit, exit, "{rules} {cases:?}");
+    }
+}

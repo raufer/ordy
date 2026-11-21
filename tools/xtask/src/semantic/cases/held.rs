@@ -17,11 +17,17 @@
 //!
 //! Only a case with none of these is asked. [`thrice`] says which rules
 //! have no case to be held to, and are asked three times in its place.
+//!
+//! A rule lands with what measures it. So a rule that no case names is a
+//! finding of [`LINT`](crate::semantic::LINT) at the rule's line
+//! ([`unmeasured`]), unless it is one of those that are asked three times
+//! and a text is planted where it reaches, its offender.
 
 use std::path::Path;
 
 use crate::finding::Finding;
-use crate::semantic::cases::{Case, Cases};
+use crate::semantic::LINT;
+use crate::semantic::cases::{Case, Cases, PATH};
 use crate::semantic::rules::{Each, FOLDER, Read, Rule};
 use crate::system::System;
 
@@ -42,6 +48,33 @@ pub fn thrice(rule: &Rule, cases: &[Case]) -> bool {
     rule.each == Each::File
         && rule.context.is_some()
         && cases.iter().all(|case| case.rule != rule.id)
+}
+
+/// Returns a finding for each of `rules` that nothing of `listed` measures:
+/// one that no case names, and that is not asked three times of an offender
+/// planted where it reaches.
+#[must_use]
+pub fn unmeasured(rules: &[Rule], listed: &Cases) -> Vec<Finding> {
+    let uncased = |rule: &&Rule| listed.cases.iter().all(|case| case.rule != rule.id);
+    let planted = |rule: &Rule| listed.planted.iter().any(|text| rule.covers(&text.path));
+    (rules.iter().filter(uncased))
+        .filter(|rule| !(thrice(rule, &listed.cases) && planted(rule)))
+        .map(|rule| {
+            let (lacks, fix) = if thrice(rule, &listed.cases) {
+                (
+                    "has no labelled case, and no planted text stands where it reaches, so nothing measures that it fires",
+                    format!("Plant an offender of the rule in `{PATH}`, at a path that the rule covers."),
+                )
+            } else {
+                (
+                    "has no labelled case",
+                    format!("Add a case that must fire and exemplars that must stay quiet to `{PATH}`."),
+                )
+            };
+            let message = format!("The rule `{}` {lacks}.", rule.id);
+            Finding::new(LINT, &rule.file, rule.line, &message, &fix)
+        })
+        .collect()
 }
 
 /// Returns whether a line of `text` opens a function named `unit`: `fn` or

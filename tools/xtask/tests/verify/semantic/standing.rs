@@ -220,3 +220,33 @@ fn a_rule_that_covers_no_tracked_file_is_a_finding_at_its_where() {
         assert_eq!(far.scans(), 0, "{rules}");
     }
 }
+
+/// A rule that nothing measures is a finding in a change's run.
+///
+/// Scenario: the stand-in rule is in force, and the file of the cases is
+/// empty; the change edits a page that no rule covers. The members are
+/// the two modes.
+///
+/// Expected behavior:
+/// - each prints one finding of `semantic` at the rule's line, that the
+///   rule has no labelled case;
+/// - each exits 1, and starts no scan.
+#[test]
+fn a_rule_that_nothing_measures_is_a_finding_in_a_change_s_run() {
+    for mode in ["report", "enforce"] {
+        let far = aside(RULE, &[(".perch/rules/cases.toml", "")])
+            .later(|fake| fake.with_var("IMPORTA_SEMANTIC", mode));
+
+        let run = ran("semantic", &far);
+
+        assert_eq!(
+            run.out,
+            [
+                "[semantic] .perch/rules/tests.yaml:1: The rule `TEST-005.outcomes` has no labelled case. — fix: Add a case that must fire and exemplars that must stay quiet to `.perch/rules/cases.toml`."
+            ],
+            "{mode}"
+        );
+        assert_eq!(run.exit, Exit::Findings, "{mode}");
+        assert_eq!(far.scans(), 0, "{mode}");
+    }
+}

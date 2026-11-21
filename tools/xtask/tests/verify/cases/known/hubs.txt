@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The hubs of the workspace that the cases of this folder describe, recorded from a stand-in of
-# its four crates: each as `cargo xtask gen` left it, and the tool's source cut to its first doc line.
+# its five crates: each as `cargo xtask gen` left it, and the tool's source cut to its first doc line. A case
+# that plants in the Python member holds the member's hubs too, those of `hubs-member.txt`.
 === AGENTS.md
 A stand-in.
 
@@ -52,9 +53,12 @@ The programs: each composes, and holds no logic.
 
 <!-- begin generated map -->
 - [`importa/`](importa/AGENTS.md): a stand-in for `importa`.
+- [`pymodule/`](pymodule/AGENTS.md): a stand-in for `pymodule`.
 <!-- end generated map -->
 === crates/hosts/importa/AGENTS.md
 A stand-in for `importa`.
+=== crates/hosts/pymodule/AGENTS.md
+A stand-in for `pymodule`.
 === tools/AGENTS.md
 A stand-in.
 

@@ -28,12 +28,12 @@ Held by the fifth check of [`REVIEW.md`](../../../../REVIEW.md), a name with no 
 
 Inside a context, the layer is the first yes of these:
 
-1. Is it of the driven side: an adapter for a supplier's crate, or what reaches a file, the clock, a thread or the environment? `infrastructure`.
-2. Is it a trait that `application` calls and `infrastructure` implements, or the in-memory form of one? `ports`.
-3. Does it decide, and need none of those? `domain`.
+1. Does it implement a trait of `ports`, as the driven side does: an adapter for a supplier's crate or a foreign language, or what reaches a file, the clock, a thread or the environment? `infrastructure`.
+2. Is it a trait that `application` calls and `infrastructure` implements, the in-memory form of one, or what every adapter of one must do? `ports`.
+3. Does it decide, in the context's own words alone, and need none of those? `domain`.
 4. Does it apply the domain's decisions, talk to ports or spell an answer, or translate a foreign document while it reaches nothing outside the process? `application`.
 
-Each question is the `says` line of its row or its layer in [`crates/map.toml`](../../../../crates/map.toml), asked of the concept. The repository's own tool is none of these: it stands outside the rows, in `tools/`, and [`tools/AGENTS.md`](../../../../tools/AGENTS.md) states its rules.
+Each question starts from the `says` line of its row or its layer in [`crates/map.toml`](../../../../crates/map.toml); where a layer's question says more, it is where the map's own crates stand. The repository's own tool is none of these: it stands outside the rows, in `tools/`, and [`tools/AGENTS.md`](../../../../tools/AGENTS.md) states its rules.
 
 Exemplar: the six codes and the registry of reasons are a published spelling, so they are in [`crates/formats/src/output/`](../../../../crates/formats/src/output/code.rs); how a line's words name a leaf is what a caller meets, so it is in [`crates/faces/cli/src/line/`](../../../../crates/faces/cli/src/line/read.rs); the writing of the line to a stream is the program's, so it is in [`crates/hosts/importa/src/main.rs`](../../../../crates/hosts/importa/src/main.rs).
 

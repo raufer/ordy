@@ -5,7 +5,8 @@
 //! the judgment says.
 
 use xtask::affected::follow::{MOVES, Named, Reach, named};
-use xtask::affected::reads::RULES;
+use xtask::affected::reads::DOCS;
+use xtask::stages::source::doctest::spells_a_read;
 use xtask::syntax::found::read;
 
 /// Each recorded case was recorded with the rules that the reading sends.
@@ -18,13 +19,13 @@ use xtask::syntax::found::read;
 ///
 /// Expected behavior:
 /// - each command line gives ast-grep exactly the four rules that the
-///   reading sends, in their order, joined as the tool joins them: so a
+///   reading sends for a file whose docs it reads, in their order, joined as the tool joins them: so a
 ///   rule whose text changes fails here until its cases are recorded again.
 #[test]
 fn each_recorded_case_was_recorded_with_the_rules_that_the_reading_sends() {
     let sent = format!(
         " --inline-rules {} --json=stream -- ",
-        xtask::syntax::set(&RULES).replace('\n', "\\n")
+        xtask::syntax::set(&DOCS).replace('\n', "\\n")
     );
     for (name, case) in [
         (
@@ -405,6 +406,36 @@ fn in_a_doc_test_a_read_is_followed_nowhere() {
             (115, NOWHERE)
         ]
     );
+}
+
+/// The lines of a file's docs are asked for only where a doc line spells a
+/// read.
+///
+/// Scenario: seven texts of two lines each: a doc line that spells
+/// `include_str`, one that spells `include_bytes`, one that spells
+/// `CARGO_MANIFEST_DIR` alone, an inner doc line that renames `option_env`
+/// and one that renames `concat`; a doc line of prose; and a line of code
+/// that spells `include_str!` under a doc line of prose.
+///
+/// Expected behavior:
+/// - each of the first five spells a read;
+/// - the prose does not, and neither does the code: what stands in no doc
+///   line is no doc test's.
+#[test]
+fn the_docs_of_a_file_are_read_only_where_a_doc_line_spells_a_read() {
+    let spells = |line: &str| spells_a_read(&format!("{line}\nfn item() {{}}\n"));
+
+    assert!(spells("/// let text = include_str!(\"a.txt\");"));
+    assert!(spells("    /// let bytes = include_bytes!(\"a.bin\");"));
+    assert!(spells("/// let dir = folder(\"CARGO_MANIFEST_DIR\");"));
+    assert!(spells("//! use core::option_env as var;"));
+    assert!(spells("/// use core::concat as glue;"));
+    assert!(!spells(
+        "/// Says what the item holds, as the tree holds it."
+    ));
+    assert!(!spells_a_read(
+        "/// Says what the item holds.\nconst TEXT: &str = include_str!(\"a.txt\");\n"
+    ));
 }
 
 /// In a crate at the repository's top, the crate's folder is the top, and

@@ -109,6 +109,29 @@ pub fn brought(matches: &[Match], source: &str) -> Vec<(u32, Brought)> {
     found
 }
 
+/// Returns whether a doc line of `source` spells a name that [`reads`]
+/// looks for: one of the macros that the reader follows other than
+/// `include`, `env` standing for `option_env` too, or `CARGO_MANIFEST_DIR`.
+/// A file of which none does has no doc test that reads, so the lines of
+/// its docs need not be asked for.
+#[must_use]
+pub fn spells_a_read(source: &str) -> bool {
+    source
+        .lines()
+        .map(str::trim_start)
+        .filter(|line| line.starts_with("///") || line.starts_with("//!"))
+        .any(|line| READ.iter().any(|word| line.contains(word)))
+}
+
+/// The names of which a doc test's read spells one.
+const READ: [&str; 5] = [
+    "include_str",
+    "include_bytes",
+    "CARGO_MANIFEST_DIR",
+    "concat",
+    "env",
+];
+
 /// Returns the lines of the file, counted from one, at which a doc test
 /// reads a file or names the crate's folder, from the matches of the file
 /// and its text, in their order, each once: a call of `include_str!` or

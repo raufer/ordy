@@ -5,7 +5,8 @@
 //!
 //! They are read from every Rust file of every crate, through the tree's
 //! one reader of syntax ([`crate::syntax`]), by the rules of [`RULES`]:
-//! `rust-called` and `rust-joined`, and `rust-docline` for the doc tests.
+//! `rust-called` and `rust-joined`, and with them `rust-docline`
+//! ([`DOCS`]) for a file whose doc lines spell a read, for its doc tests.
 //! What their matches mean, and what a reader of syntax does not see, is
 //! said beside the judgment ([`crate::affected::follow`]). With them come
 //! the files that the build itself reads for a crate from outside its
@@ -38,7 +39,8 @@ use crate::changed::Change;
 use crate::context::{Built, Context, Package};
 use crate::finding::ToolFailure;
 use crate::stages::quoted;
-use crate::stages::source::walk;
+use crate::stages::source::{doctest, walk};
+use crate::syntax::found::Match;
 use crate::syntax::rust;
 use crate::syntax::scan::{self, Asked, Text};
 use crate::system::System;
@@ -47,8 +49,15 @@ use crate::system::System;
 /// sources and the configuration.
 pub const FOLDER: &str = "xtask/reads";
 
-/// The rules that ast-grep runs, in the order given to it.
-pub const RULES: [&str; 4] = [rust::FILE, rust::CALLED, rust::JOINED, rust::DOCLINE];
+/// The rules that ast-grep runs over a file none of whose doc lines spells
+/// a read, in the order given to it.
+pub const RULES: [&str; 3] = [rust::FILE, rust::CALLED, rust::JOINED];
+
+/// The rules that ast-grep runs over a file one of whose doc lines spells a
+/// read ([`doctest::spells_a_read`]): the same, and each line of its docs.
+/// A line of a doc is one match, so the docs of the other files, which
+/// hold no doc test that reads, are not asked for.
+pub const DOCS: [&str; 4] = [rust::FILE, rust::CALLED, rust::JOINED, rust::DOCLINE];
 
 /// Holds one file or folder that a crate's source reads.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -111,22 +120,19 @@ pub fn read(context: &Context, system: &dyn System) -> Reads {
         Ok(texts) => texts,
         Err(why) => return Reads::Unknown(why),
     };
-    let rules = crate::syntax::set(&RULES);
-    let asked = Asked {
-        folder: FOLDER,
-        rules: &rules,
-        wanted: "the files that it reads",
-    };
-    let scanned = match scan::scan(context, system, &asked, &texts) {
-        Ok(scanned) => scanned,
-        Err(failed) => return Reads::Unknown(first(&failed.failures)),
-    };
-    if !scanned.failures.is_empty() {
-        return Reads::Unknown(first(&scanned.failures));
+    let (documented, plain): (Vec<Text>, Vec<Text>) = texts
+        .into_iter()
+        .partition(|text| doctest::spells_a_read(&text.text));
+    let mut read = Vec::new();
+    for (rules, texts) in [(RULES.as_slice(), &plain), (DOCS.as_slice(), &documented)] {
+        match scanned(context, system, rules, texts) {
+            Ok(matches) => read.extend(texts.iter().zip(matches)),
+            Err(why) => return Reads::Unknown(why),
+        }
     }
     let mut led = Led::new(context, system);
     let mut found = built(context);
-    for (text, matches) in texts.iter().zip(&scanned.read) {
+    for (text, matches) in &read {
         let (Some(matches), Some(package)) = (matches, owner(&context.packages, &text.copy)) else {
             continue;
         };
@@ -150,6 +156,31 @@ pub fn read(context: &Context, system: &dyn System) -> Reads {
     found.sort();
     found.dedup();
     Reads::Known(found)
+}
+
+/// Returns what `rules` match in each of `texts`, in their order; none for
+/// a text of white space alone.
+///
+/// # Errors
+///
+/// Returns why, as a sentence, when ast-grep does not read every text.
+fn scanned(
+    context: &Context,
+    system: &dyn System,
+    rules: &[&str],
+    texts: &[Text],
+) -> Result<Vec<Option<Vec<Match>>>, String> {
+    let rules = crate::syntax::set(rules);
+    let asked = Asked {
+        folder: FOLDER,
+        rules: &rules,
+        wanted: "the files that it reads",
+    };
+    match scan::scan(context, system, &asked, texts) {
+        Ok(scanned) if scanned.failures.is_empty() => Ok(scanned.read),
+        Ok(scanned) => Err(first(&scanned.failures)),
+        Err(failed) => Err(first(&failed.failures)),
+    }
 }
 
 /// The source of each target and of each build script that lies outside

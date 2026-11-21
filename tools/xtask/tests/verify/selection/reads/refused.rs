@@ -47,7 +47,10 @@ fn own(ran: &Run) -> Vec<String> {
 ///
 /// Expected behavior:
 /// - the tests' stage runs every test of `xtask`, the crate that holds the
-///   two reads, and its note adds nothing;
+///   reads, and its note adds nothing;
+/// - ast-grep is started twice for the reading: once with the rule of a
+///   doc's lines, for the one file whose doc lines spell a read, and once
+///   without it, for the files that hold none;
 /// - the lints print exactly three findings of the stage `source`, the
 ///   lines below: one at each of the three lines, the line that names the
 ///   folder twice once, with what to write instead.
@@ -61,6 +64,15 @@ fn a_read_that_no_form_follows_runs_its_crate_s_tests_and_is_the_stage_s_own_fin
 
     assert_eq!(tests.lines("nextest run"), [nextest("-p xtask")]);
     assert_eq!(super::added(&ran), None);
+    let asked = tests.lines("/r/target/xtask/reads/sgconfig.yml");
+    let (docs, plain): (Vec<&String>, Vec<&String>) = asked
+        .iter()
+        .partition(|line| line.contains("id: rust-docline"));
+    assert_eq!((docs.len(), plain.len()), (1, 1));
+    assert!(docs.iter().all(|line| {
+        line.ends_with(" -- /r/target/xtask/reads/tools/xtask/tests/verify/bound.rs")
+    }));
+    assert!(plain.iter().all(|line| !line.contains("bound.rs")));
     assert_eq!(
         own(&judged),
         [

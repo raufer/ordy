@@ -34,6 +34,8 @@ const NOT_BUILT: &str = "It ran no test: the wheel of the Python package was not
 ///   installs that wheel alone into a folder under the target directory
 ///   for the member's environment, and pytest runs last, each command
 ///   exactly the one below;
+/// - before any of them the stage asks for its lock, with a wait of 600
+///   seconds;
 /// - cargo keeps `PYO3_CONFIG_FILE`, and maturin is started without it, so
 ///   that maturin writes the configuration of the wheel's build itself;
 /// - the folder that the wheel is installed into is among what the stage
@@ -61,8 +63,9 @@ fn the_stage_compiles_the_crate_builds_the_wheel_installs_it_and_runs_the_tests_
         "uv run --locked pytest -q -p no:cacheprovider -o junit_family=xunit1 --junitxml /r/target/xtask/pytest/python.xml -c pyproject.toml --rootdir . tests/test_one.py",
     ];
     let started = fake.lines("");
-    let places: Vec<Option<usize>> = steps
+    let places: Vec<Option<usize>> = ["lock /r/target/xtask/locks/python.lock 600s"]
         .iter()
+        .chain(&steps)
         .map(|step| started.iter().position(|line| line == step))
         .collect();
     assert!(places.iter().all(Option::is_some), "{started:?}");
@@ -196,6 +199,38 @@ fn a_change_to_what_the_extension_module_is_built_from_wakes_the_tests_alone_and
     }
 }
 
+/// A change to the manifest that pins the wheel's builder wakes the tests, and runs them all.
+///
+/// Scenario: in git, the tool's manifest alone changed, which holds the pin
+/// of maturin, and the tests alone are run.
+///
+/// Expected behavior:
+/// - the tests' stage runs, builds the wheel, and gives pytest no test
+///   file, so that every test runs;
+/// - its note names the manifest, and says that it holds the pin of
+///   maturin, the wheel's builder.
+#[test]
+fn a_change_to_the_manifest_that_pins_the_wheel_s_builder_wakes_the_tests_and_runs_them_all() {
+    let fake = member().in_git("M\0tools/xtask/Cargo.toml\0", "");
+
+    let run = run("verify --tests", &fake);
+
+    assert!(fake.ran("maturin build"));
+    assert_eq!(
+        fake.lines("uv run --locked pytest"),
+        [
+            "uv run --locked pytest -q -p no:cacheprovider -o junit_family=xunit1 --junitxml /r/target/xtask/pytest/python.xml -c pyproject.toml --rootdir ."
+        ]
+    );
+    assert!(
+        note(&run.err, "pytest").ends_with(
+            "It ran every test of `python/`: the change touches `tools/xtask/Cargo.toml`, which holds the pin of maturin, the wheel's builder."
+        ),
+        "{:?}",
+        run.err
+    );
+}
+
 /// A file beside the extension module's crate, and a crate that is not the extension module's, wake no stage of the member.
 ///
 /// Scenario: in git, three files changed that only open like the crate's
@@ -217,7 +252,7 @@ fn a_file_beside_the_extension_module_s_crate_wakes_no_stage_of_the_member() {
 
     assert_eq!(
         note(&run.err, "pytest"),
-        "note: `pytest` did not run. The change touches nothing under `python/`, no file of the extension module's crate and no file of the workspace's build."
+        "note: `pytest` did not run. The change touches nothing under `python/`, no file of the extension module's crate or of the workspace's build, and not the manifest that pins the wheel's builder."
     );
     assert!(!fake.ran("maturin build") && !fake.ran("uv run"));
 }

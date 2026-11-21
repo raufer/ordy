@@ -10,6 +10,7 @@
 mod disk;
 mod hidden;
 mod licences;
+mod lock;
 mod pin;
 mod pinned;
 mod wheel;

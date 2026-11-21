@@ -9,8 +9,9 @@
 //! its lock file, a `conftest.py` and a package's `__init__.py`, which every
 //! test reads, and a source file that no test file mirrors. So does a file
 //! of the extension module's crate or of the workspace's build, since every
-//! test loads that module; and so does a changed set that cannot be read:
-//! more than a change needs, never less.
+//! test loads that module, and the tool's manifest, which pins the builder
+//! of the wheel; and so does a changed set that cannot be read: more than a
+//! change needs, never less.
 //!
 //! A test file that reads a source file other than the one it mirrors is
 //! not chosen by a change to that file: the run that judges everything,
@@ -32,12 +33,17 @@ pub const TESTS: &str = "tests/";
 /// The folder of the extension module's crate, from the root.
 pub const EXTENSION: &str = "crates/hosts/pymodule/";
 
+/// The tool's manifest, from the root, which holds the pin of maturin, the
+/// wheel's builder.
+pub const PINS: &str = "tools/xtask/Cargo.toml";
+
 /// Returns whether the wheel that the tests run against may differ for a
 /// change to the file at `path`, from the root: a file of the extension
-/// module's crate, or a file that every crate's build reads.
+/// module's crate, a file that every crate's build reads, or the manifest
+/// that pins the wheel's builder.
 #[must_use]
 pub fn built_from(path: &str) -> bool {
-    path.starts_with(EXTENSION) || WORKSPACE_FILES.contains(&path)
+    path.starts_with(EXTENSION) || WORKSPACE_FILES.contains(&path) || path == PINS
 }
 
 /// Names the tests that a run of the member's suite is asked for.
@@ -96,10 +102,12 @@ pub fn chosen(change: &Change, held: &[String]) -> Chosen {
     for changed in paths {
         let Some(inner) = changed.path.strip_prefix(&format!("{MEMBER}/")) else {
             if built_from(&changed.path) {
-                return Chosen::Every(format!(
-                    "the change touches `{}`, a file of the extension module's crate or of the workspace's build.",
-                    changed.path
-                ));
+                let what = if changed.path == PINS {
+                    "which holds the pin of maturin, the wheel's builder"
+                } else {
+                    "a file of the extension module's crate or of the workspace's build"
+                };
+                return Chosen::Every(format!("the change touches `{}`, {what}.", changed.path));
             }
             continue;
         };

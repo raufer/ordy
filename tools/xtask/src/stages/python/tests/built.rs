@@ -111,6 +111,40 @@ fn maturin_is_asked_at_its_pin_and_the_stage_says_which_wheel_it_built() {
     );
 }
 
+/// The wheel may differ when the pin of its builder moves, so a change to the tool's manifest asks for every test.
+///
+/// Scenario: four paths are asked: the tool's manifest, which holds the
+/// pin of maturin, the tool's own source, the lock file of the Python
+/// member's tools, and the manifest of another tool. Then a change that
+/// touches the tool's manifest alone is asked for its tests.
+///
+/// Expected behavior:
+/// - the tool's manifest is what the wheel is built from, and the three
+///   others are not;
+/// - the change asks for every test, and the reason names the manifest and
+///   says that it holds the pin of maturin, the wheel's builder.
+#[test]
+fn the_wheel_may_differ_when_the_pin_of_its_builder_moves() {
+    assert!(built_from("tools/xtask/Cargo.toml"));
+    for path in [
+        "tools/xtask/src/lib.rs",
+        "python/uv.lock",
+        "tools/model/Cargo.toml",
+    ] {
+        assert!(!built_from(path), "{path}");
+    }
+    assert_eq!(
+        chosen(
+            &change(&[("tools/xtask/Cargo.toml", false)]),
+            &owned(&["tests/test_version.py"])
+        ),
+        Chosen::Every(
+            "the change touches `tools/xtask/Cargo.toml`, which holds the pin of maturin, the wheel's builder."
+                .to_owned()
+        )
+    );
+}
+
 /// A fix's command reads the package from the folder that the wheel is installed into, whatever the folder's name holds.
 ///
 /// Scenario: the folder is asked for a target directory `/r/target`, and

@@ -2,7 +2,9 @@
 //! A machine that answers as the fake does, and holds files as a disk does:
 //! a file is gone once it is removed, a folder that is removed takes
 //! everything in it, and a program leaves a file when it runs, and not
-//! before. It keeps what happened, in order.
+//! before. Another run may keep its lock for a time: the lock is had when
+//! that time fits the wait, and says so when it is let go. It keeps what
+//! happened, in order.
 //!
 //! The fake itself keeps a file that was removed, and the replays of other
 //! stages lean on that: the test runner's report is removed before the run
@@ -10,8 +12,8 @@
 //! a removal and a run, and a file that must be gone, are shown here.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::time::Instant;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use xtask::system::{Invocation, Output, RunError, System};
 
@@ -26,9 +28,25 @@ pub(crate) struct Disk {
     leaves: Vec<(String, PathBuf)>,
     /// The files of the fake that the machine does not hold now.
     gone: Mutex<Vec<PathBuf>>,
-    /// Each program started, as `ran <command line>`, and each file or
-    /// folder removed, as `removed <path>`, in order.
-    events: Mutex<Vec<String>>,
+    /// Each program started, as `ran <command line>`, each file or folder
+    /// removed, as `removed <path>`, and what became of the lock, in order.
+    events: Arc<Mutex<Vec<String>>>,
+    /// How long another run keeps the lock; nothing when no run has it.
+    kept: Option<Duration>,
+}
+
+/// The lock that the machine gave, which says so when it is let go.
+struct Held {
+    path: PathBuf,
+    events: Arc<Mutex<Vec<String>>>,
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        if let Ok(mut events) = self.events.lock() {
+            events.push(format!("unlocked {}", self.path.display()));
+        }
+    }
 }
 
 impl Disk {
@@ -38,8 +56,15 @@ impl Disk {
             fake,
             leaves: Vec::new(),
             gone: Mutex::new(Vec::new()),
-            events: Mutex::new(Vec::new()),
+            events: Arc::new(Mutex::new(Vec::new())),
+            kept: None,
         }
+    }
+
+    /// The same machine, on which another run keeps the lock for `time`.
+    pub(crate) fn with_the_lock_kept_for(mut self, time: Duration) -> Self {
+        self.kept = Some(time);
+        self
     }
 
     /// The same machine, on which the file at `path` is not there until a
@@ -151,6 +176,22 @@ impl System for Disk {
 
     fn is_link(&self, path: &Path) -> bool {
         self.fake.is_link(path)
+    }
+
+    fn lock(&self, path: &Path, wait: Duration) -> Result<Option<Box<dyn Send>>, String> {
+        self.happened(format!(
+            "asked the lock {} for {} s",
+            path.display(),
+            wait.as_secs()
+        ));
+        if self.kept.is_some_and(|time| time > wait) {
+            return Ok(None);
+        }
+        self.happened(format!("locked {}", path.display()));
+        Ok(Some(Box::new(Held {
+            path: path.to_path_buf(),
+            events: Arc::clone(&self.events),
+        })))
     }
 
     fn var(&self, name: &str) -> Option<String> {

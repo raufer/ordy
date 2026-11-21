@@ -22,8 +22,16 @@
 //! from there alone. So the stage also runs for a change to what the
 //! extension module is built from, and its note says what it built and how
 //! long that took.
+//!
+//! One run of the stage at a time works in a tree. The stage holds a lock
+//! under the target directory ([`lock_file`]) from before the old report is
+//! removed until the new one is read, so that a second run, as a stop's
+//! beside one by hand, waits its turn and never builds, installs or tests
+//! in a folder that the first is filling. A run that does not have the lock
+//! within [`LOCK_WAIT`] is a failed tool, and says so.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use crate::changed::Change;
 use crate::context::Context;
@@ -47,6 +55,42 @@ const NO_TESTS: i32 = 5;
 /// The variables that would add options or plugins to every run of pytest,
 /// which the stage starts it without.
 pub const UNSET: [&str; 2] = ["PYTEST_ADDOPTS", "PYTEST_PLUGINS"];
+
+/// How long the stage waits for another run of itself in the same tree
+/// before it gives up: the stage's limit.
+pub const LOCK_WAIT: Duration = Duration::from_secs(600);
+
+/// What the stage adds to its note when it did not have its lock.
+pub const LOCKED: &str = "It ran no test: it did not have the stage's lock.";
+
+/// Returns the file under the target directory that a run of the stage
+/// locks, so that a second run in the same tree waits for the first.
+#[must_use]
+pub fn lock_file(context: &Context) -> PathBuf {
+    context.scratch("locks").join(format!("{MEMBER}.lock"))
+}
+
+/// Takes the stage's lock, which is held until the value is dropped; else
+/// returns the failed tool that says why the stage does not have it.
+fn locked(context: &Context, system: &dyn System) -> Result<Box<dyn Send>, Outcome> {
+    let file = lock_file(context);
+    let failed = |message: &str, fix: &str| Outcome::failed(ToolFailure::new(NAME, message, fix));
+    match system.lock(&file, LOCK_WAIT) {
+        Ok(Some(held)) => Ok(held),
+        Ok(None) => Err(failed(
+            &format!(
+                "Another run of the member's tests held the lock `{}` for {} s.",
+                file.display(),
+                LOCK_WAIT.as_secs()
+            ),
+            "Wait for that run to end, and run `cargo xtask verify` again.",
+        )),
+        Err(why) => Err(failed(
+            &format!("The lock `{}` could not be taken: {why}.", file.display()),
+            "Make its folder writable, and run `cargo xtask verify` again.",
+        )),
+    }
+}
 
 /// The member's tests.
 #[derive(Debug, Default)]
@@ -76,7 +120,7 @@ impl Stage for Pytest {
             Decision::Run
         } else {
             Decision::Skip(context.change.untouched(&format!(
-                "nothing under `{MEMBER}/`, no file of the extension module's crate and no file of the workspace's build"
+                "nothing under `{MEMBER}/`, no file of the extension module's crate or of the workspace's build, and not the manifest that pins the wheel's builder"
             )))
         }
     }
@@ -89,6 +133,13 @@ impl Stage for Pytest {
         if let Some(outcome) = without_member(context, system, &self.said) {
             return outcome;
         }
+        let _held = match locked(context, system) {
+            Ok(held) => held,
+            Err(stopped) => {
+                self.said.say(LOCKED);
+                return stopped;
+            }
+        };
         let report = context.scratch("pytest").join(format!("{MEMBER}.xml"));
         if let Err(why) = system.remove(&report) {
             let message = format!(

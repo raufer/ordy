@@ -80,22 +80,60 @@ if [ "$count" != 4 ]; then
   echo "::error title=release::the build made $count artefacts, and a release on one platform has four: two wheels and two source distributions"
   exit 1
 fi
-links=$(find "$unpacked" -type l)
-if [ -n "$links" ]; then
-  echo "::error title=release::an artefact holds a link, whose target is not read: $links"
-  exit 1
-fi
-held=0
-grep -r -l -a -F -e "$GITHUB_WORKSPACE" -e "$HOME" -e "$RUNNER_TEMP" -- "$unpacked" > "$RUNNER_TEMP/paths.txt" || held=$?
-if [ "$held" = 0 ]; then
-  echo "::error title=release::these files of the artefacts hold the path of the checkout, of the home folder or of the runner's temporary folder:"
-  cat "$RUNNER_TEMP/paths.txt"
-  exit 1
-elif [ "$held" != 1 ]; then
-  echo "::error title=release::grep ended $held, so the artefacts were not read whole"
-  exit 1
-fi
-echo "No file of the $count artefacts holds $GITHUB_WORKSPACE, $HOME or $RUNNER_TEMP."
+python3 -I - "$unpacked" "$GITHUB_WORKSPACE" "$HOME" "$RUNNER_TEMP" <<'PY'
+import gzip, json, os, shutil, sys, tarfile, zipfile
+
+root, paths = sys.argv[1], sys.argv[2:]
+
+
+def unpack(path, into):
+    with open(path, "rb") as file:
+        head = file.read(262)
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as archive:
+            archive.extractall(into)
+    elif head[257:262] == b"ustar":
+        with tarfile.open(path) as archive:
+            archive.extractall(into, filter="data")
+    elif head[:2] == b"\x1f\x8b":
+        os.makedirs(into)
+        with gzip.open(path) as packed, open(os.path.join(into, "member"), "wb") as out:
+            shutil.copyfileobj(packed, out)
+    else:
+        return False
+    return True
+
+
+for depth in range(16):
+    more = False
+    for folder, folders, names in os.walk(root):
+        for name in folders + names:
+            path = os.path.join(folder, name)
+            if os.path.islink(path):
+                sys.exit(f"::error title=release::{path} is a link, whose target is not read")
+            if name in names and not os.path.exists(path + ".unpacked") and unpack(path, path + ".unpacked"):
+                more = True
+    if not more:
+        break
+else:
+    sys.exit("::error title=release::the artefacts hold archives nested more than 16 deep")
+forms = set()
+for path in paths:
+    escaped = json.dumps(path)[1:-1]
+    forms |= {path.encode(), escaped.encode(), escaped.replace("/", "\\/").encode(), path.encode("utf-16-le")}
+held = []
+for folder, _, names in os.walk(root):
+    for name in names:
+        with open(os.path.join(folder, name), "rb") as file:
+            text = file.read()
+        if any(form in text for form in forms):
+            held.append(os.path.relpath(os.path.join(folder, name), root))
+if held:
+    print("::error title=release::these files of the artefacts hold the path of the checkout, of the home folder or of the runner's temporary folder, plain, escaped as JSON or in UTF-16LE:")
+    print("\n".join(sorted(held)))
+    sys.exit(1)
+print(f"No file of the artefacts, unpacked to any depth, holds {', '.join(paths)}, plain, escaped as JSON or in UTF-16LE.")
+PY
 "#;
 
 /// The script of the step "Hold every artefact to the workspace's version".

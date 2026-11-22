@@ -13,7 +13,7 @@ A function that judges and prints in one breath can be tested only by catching w
 | does the change concern the stage? | `Stage::decide`, in [`tools/xtask/src/stage.rs`](../../tools/xtask/src/stage.rs) | a `Decision`: run, or skip with why |
 | what did the stage find? | `Stage::run` | an `Outcome`: the findings and the tools that failed |
 | what did the run find? | `judge`, in the same file | a `Report`: one outcome, sorted and without repeats, and a `Note` for each stage |
-| print it, and give the exit | `verify`, in [`tools/xtask/src/lib.rs`](../../tools/xtask/src/lib.rs) | the findings on one stream, the notes and the failed tools on the other, and an `Exit` |
+| print it, and give the exit | `verify`, in [`tools/xtask/src/command.rs`](../../tools/xtask/src/command.rs) | the findings on one stream, the notes and the failed tools on the other, and an `Exit` |
 | end the process | `main`, in [`tools/xtask/src/main.rs`](../../tools/xtask/src/main.rs) | the status |
 
 What this buys:

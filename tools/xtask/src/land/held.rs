@@ -206,13 +206,13 @@ fn unread(answers: &Answers, changes: &str) -> Vec<Finding> {
         ));
     }
     let first = reads.iter().position(|read| read.kind == Kind::First);
-    let whole = first.is_some_and(|at| {
+    let read_whole = first.is_some_and(|at| {
         reads
             .iter()
             .skip(at + 1)
             .any(|read| read.kind == Kind::Second)
     });
-    if !whole {
+    if !read_whole {
         found.push(held_by(
             number,
             &format!(

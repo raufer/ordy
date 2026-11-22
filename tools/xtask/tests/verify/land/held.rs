@@ -186,31 +186,48 @@ fn a_record_line_of_no_commit_of_the_pull_request_is_no_read() {
 /// The last record line is the last in the text, whatever its kind and
 /// head.
 ///
-/// Scenario: the record lines are a `first` of the head and then a `second`
-/// of `ee08f38cc3`; then a `first` of `9f16a8886c`, a `follow-up` of the
-/// head, and a `second` of `ee08f38cc3`.
+/// Scenario: the record lines are, in turn: a `first` of the head and then
+/// a `second` of `ee08f38cc3`; a `first` of `9f16a8886c`, a `follow-up` of
+/// the head, and a `second` of `ee08f38cc3`; and a `first` of
+/// `9f16a8886c`, a `second` of the head, and a `follow-up` of
+/// `9f16a8886c`.
 ///
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
 /// - each exits with findings;
-/// - standard output of each holds exactly the one finding that the last
-///   record line is of the head `ee08f38cc3`.
+/// - standard output of the first two holds exactly the one finding that
+///   the last record line is of the head `ee08f38cc3`, and of the third
+///   that it is of the head `9f16a8886c`.
 #[test]
 fn the_last_record_line_is_the_last_in_the_text_whatever_its_kind_and_head() {
     let cases = [
-        vec![line("first", "afe4349ab4"), line("second", "ee08f38cc3")],
-        vec![
-            line("first", "9f16a8886c"),
-            line("follow-up", "afe4349ab4"),
-            line("second", "ee08f38cc3"),
-        ],
+        (
+            vec![line("first", "afe4349ab4"), line("second", "ee08f38cc3")],
+            "ee08f38cc3",
+        ),
+        (
+            vec![
+                line("first", "9f16a8886c"),
+                line("follow-up", "afe4349ab4"),
+                line("second", "ee08f38cc3"),
+            ],
+            "ee08f38cc3",
+        ),
+        (
+            vec![
+                line("first", "9f16a8886c"),
+                line("second", "afe4349ab4"),
+                line("follow-up", "9f16a8886c"),
+            ],
+            "9f16a8886c",
+        ),
     ];
 
-    for lines in &cases {
+    for (lines, read) in &cases {
         let run = checked(&assert_reviewed(&assert_nearer(), lines));
 
         assert_eq!(run.exit, Exit::Findings, "{lines:?}");
-        assert_eq!(run.out, [last_of("ee08f38cc3")], "{lines:?}");
+        assert_eq!(run.out, [last_of(read)], "{lines:?}");
     }
 }
 

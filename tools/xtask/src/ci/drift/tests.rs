@@ -153,7 +153,7 @@ fn a_key_that_allows_what_its_rule_forbids_asks_for_no_rule() {
 /// - the empty list is read: no rule.
 #[test]
 fn an_answer_that_is_no_list_of_rules_is_refused() {
-    assert!(rules("").is_err_and(|why| why.starts_with("It is not JSON: ")));
+    assert!(rules("").is_err_and(|why| why.starts_with("It is not JSON (")));
     assert_eq!(
         rules(r#"{"message":"Not Found","status":"404"}"#),
         Err("It is no list of rules.".to_owned())

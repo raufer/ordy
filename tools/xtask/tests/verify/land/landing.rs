@@ -183,6 +183,30 @@ fn a_merge_whose_answer_does_not_say_it_merged_is_a_failure_of_gh() {
     );
 }
 
+/// A merge whose answer is not JSON is a failure of `gh`, which says so in a sentence.
+///
+/// Scenario: `land 83` runs over the pull request that may land, and GitHub
+/// answers the merge with the text `merged`.
+///
+/// Expected behavior:
+/// - it exits with a failed tool;
+/// - standard error holds exactly the one line of a failed tool below,
+///   which says that the answer for the merge is not JSON.
+#[test]
+fn a_merge_whose_answer_is_not_json_is_a_failure_of_gh() {
+    let fake = answering(&assert_may_land()).answering(MERGE, exits(0, "merged"));
+
+    let run = run("land 83", &fake);
+
+    assert_eq!(run.exit, Exit::ToolFailed);
+    assert_eq!(
+        tool_lines(&run.err),
+        [
+            "tool `gh` failed: GitHub's answer for the merge is not what `land` reads. It is not JSON (expected value at line 1 column 1). — fix: Run `gh --version`, and use a `gh` that answers in GitHub's own JSON; then run `cargo xtask land --check` again."
+        ]
+    );
+}
+
 /// `land` merges nothing that a reason holds.
 ///
 /// Scenario: `land 91` runs over the recorded answers of the merged pull
@@ -269,6 +293,6 @@ fn an_answer_that_is_not_json_is_a_failure_of_gh() {
     let lines = tool_lines(&run.err);
     assert_eq!(lines.len(), 1);
     assert!(lines[0].starts_with(
-        "tool `gh` failed: GitHub's answer for the pull request is not what `land` reads. It is not JSON: "
+        "tool `gh` failed: GitHub's answer for the pull request is not what `land` reads. It is not JSON ("
     ));
 }

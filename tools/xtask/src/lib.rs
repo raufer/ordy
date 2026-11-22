@@ -54,6 +54,7 @@ pub mod doctor;
 pub mod finding;
 pub mod r#gen;
 pub mod hook;
+pub mod json;
 pub mod junit;
 pub mod known;
 pub mod land;

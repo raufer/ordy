@@ -29,6 +29,7 @@ use serde_json::{Value, json};
 use crate::context::text_at;
 use crate::hook::Kind;
 use crate::hook::event::{Event, Reply, Session, Turn};
+use crate::json;
 
 /// The `permission_mode` values under which the session counts as attended:
 /// the two under which a write is put to a person, and the two under which
@@ -42,8 +43,7 @@ pub const ATTENDED: [&str; 4] = ["default", "plan", "acceptEdits", "auto"];
 /// Returns what the input lacks, as a clause, when it is not the event that
 /// the hook of `kind` is given.
 pub fn read(kind: Kind, input: &str) -> Result<Event, String> {
-    let value: Value =
-        serde_json::from_str(input).map_err(|error| format!("it is no JSON ({error})"))?;
+    let value: Value = json::read(input)?;
     let expected = match kind {
         Kind::Stop => "Stop",
         Kind::Shell | Kind::Edit => "PreToolUse",
@@ -216,7 +216,7 @@ mod tests {
     fn an_input_that_is_not_the_hooks_own_event_is_refused() {
         let stop = r#"{"hook_event_name":"Stop","stop_hook_active":false}"#;
 
-        assert!(read(Kind::Stop, "not json").is_err_and(|why| why.starts_with("it is no JSON")));
+        assert!(read(Kind::Stop, "not json").is_err_and(|why| why.starts_with("it is not JSON (")));
         assert_eq!(
             read(Kind::Shell, stop),
             Err("it is the event `Stop`, and this hook reads `PreToolUse`".to_owned())

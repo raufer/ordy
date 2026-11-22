@@ -21,7 +21,8 @@
 use std::path::Path;
 
 use crate::changed;
-use crate::finding::ToolFailure;
+use crate::finding::{ToolFailure, sentence};
+use crate::json;
 use crate::known::branch::{Trailer, read_trailers};
 use crate::system::{Invocation, RunError, System};
 
@@ -261,8 +262,7 @@ pub fn squash(
 
 /// Reads GitHub's answer to the merge: the commit it made.
 fn merged(text: &str) -> Result<String, String> {
-    let value: serde_json::Value =
-        serde_json::from_str(text).map_err(|error| format!("It is not JSON: {error}."))?;
+    let value: serde_json::Value = json::read(text).map_err(|why| sentence(&why))?;
     match (
         value.get("merged").and_then(serde_json::Value::as_bool),
         value.get("sha").and_then(serde_json::Value::as_str),

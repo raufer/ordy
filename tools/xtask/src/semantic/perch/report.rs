@@ -10,6 +10,7 @@
 
 use serde_json::Value;
 
+use crate::json;
 use crate::semantic::perch::{Answer, Ruled, Scan};
 
 /// Names why a report gives no scan.
@@ -37,8 +38,7 @@ fn unreadable(why: &str) -> Unread {
 ///
 /// Returns [`Unread`] when the report is not a whole one.
 pub fn read(stdout: &str, path: &str) -> Result<Scan, Unread> {
-    let report: Value =
-        serde_json::from_str(stdout).map_err(|error| unreadable(&format!("no JSON: {error}")))?;
+    let report: Value = json::read(stdout).map_err(|why| unreadable(&why))?;
     let run = report.get("run").ok_or_else(|| unreadable("no `run`"))?;
     let mut counted = Vec::new();
     let mut rules: Vec<Ruled> = Vec::new();

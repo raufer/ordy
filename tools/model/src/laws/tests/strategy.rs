@@ -44,32 +44,43 @@ fn reads_the_graph(selector: &Selector) -> bool {
     }
 }
 
-/// Returns whether `rule` names the member in hand at a negative place, of a
-/// subject at the grain of units that reads the graph: where 4.7 of the
-/// rules page decides the answer.
-fn at_a_negative_place(rule: &Rule) -> bool {
+/// The form of a rule that names the member in hand at a negative place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Placed {
+    /// A forbid, in its second set.
+    Forbid,
+    /// A bound's upper side, in its count.
+    Upper,
+    /// A bound's lower side, in its count.
+    Lower,
+}
+
+/// Returns the form of `rule` where it names the member in hand at a
+/// negative place, of a subject at the grain of units that reads the graph:
+/// where 4.7 of the rules page decides the answer; `None` elsewhere.
+fn at_a_negative_place(rule: &Rule) -> Option<Placed> {
+    let of_units = |subject: &crate::rules::Subject| {
+        subject.grain == Grain::Units && reads_the_graph(&subject.set)
+    };
     match &rule.form {
-        Form::Forbid { subject, to } => {
-            subject.grain == Grain::Units
-                && reads_the_graph(&subject.set)
-                && names_a_member_at_a_negative_place(to, Sign::Positive)
-        }
+        Form::Forbid { subject, to } => (of_units(subject)
+            && names_a_member_at_a_negative_place(to, Sign::Positive))
+        .then_some(Placed::Forbid),
         Form::Bound {
             subject: Some(subject),
             count,
-            side,
+            side: Side::Upper,
             ..
-        } => {
-            let sign = if *side == Side::Upper {
-                Sign::Positive
-            } else {
-                Sign::Negative
-            };
-            subject.grain == Grain::Units
-                && reads_the_graph(&subject.set)
-                && names_a_member_at_a_negative_place(count, sign)
-        }
-        Form::Bound { subject: None, .. } | Form::Acyclic { .. } => false,
+        } => (of_units(subject) && names_a_member_at_a_negative_place(count, Sign::Positive))
+            .then_some(Placed::Upper),
+        Form::Bound {
+            subject: Some(subject),
+            count,
+            side: Side::Lower,
+            ..
+        } => (of_units(subject) && names_a_member_at_a_negative_place(count, Sign::Negative))
+            .then_some(Placed::Lower),
+        Form::Bound { subject: None, .. } | Form::Acyclic { .. } => None,
     }
 }
 
@@ -80,6 +91,8 @@ struct Drawn {
     rules: u64,
     /// The rules that name the member at a negative place.
     negative: u64,
+    /// Of those, the forbids, the upper sides and the lower sides.
+    by_form: [u64; 3],
     /// The subjects of the other rules.
     subjects: u64,
     /// The subjects of the other rules that reach or dependents reads whole.
@@ -99,8 +112,16 @@ fn counted(drawn: fn(&mut Random, &Graph) -> Rule, seeds: Range<u64>) -> Drawn {
         let given = graph(&mut random, Mix::Mixed);
         let rule = drawn(&mut random, &given);
         count.rules += 1;
-        if at_a_negative_place(&rule) {
+        if let Some(placed) = at_a_negative_place(&rule) {
             count.negative += 1;
+            let at = match placed {
+                Placed::Forbid => 0,
+                Placed::Upper => 1,
+                Placed::Lower => 2,
+            };
+            if let Some(form) = count.by_form.get_mut(at) {
+                *form += 1;
+            }
         } else if let Form::Forbid { subject, .. }
         | Form::Acyclic { subject }
         | Form::Bound {
@@ -127,12 +148,13 @@ fn counted(drawn: fn(&mut Random, &Graph) -> Rule, seeds: Range<u64>) -> Drawn {
     count
 }
 
-/// The strategies put the member at a negative place, counted by its sign after every flip, subjects that read the graph and possible edges in their stated shares at every seed range that the tests use.
+/// The strategies put the member at a negative place, counted by its sign after every flip and in each of three forms, subjects that read the graph and possible edges in their stated shares at every seed range that the tests use.
 ///
 /// Scenario: over the seeds 0 to 299, 0 to 999 and 0 to 1999, a graph with certain and possible edges and a rule are drawn from `strategy::graph` and `strategy::rule`; a rule counts where it names `self` or `siblings(self)` at a negative place, after the flips of its differences and of a lower side, of a subject at the grain of units that reads the graph.
 ///
 /// Expected behavior:
 /// - at each range, between one in four and two in five rules name the member at a negative place, the once in three of `strategy::rule`;
+/// - at each range, at least one rule in twenty names it in a forbid's second set, at least one in an upper side's count, and at least one in a lower side's, each about one in nine by `strategy::at_a_negative_place`;
 /// - at each range, of the other rules' subjects, between 55 and 70 in a hundred are read whole by reach or dependents: once in two by `strategy::subject`, and otherwise where the selector drawn is a reach or dependents itself, two in nine;
 /// - at each range, between 45 and 55 in a hundred edges are possible, the once in two of `Mix::Mixed`.
 #[test]
@@ -142,6 +164,10 @@ fn the_strategies_put_the_member_at_a_negative_place_and_possible_edges_in_their
     for (seeds, drawn) in RANGES.iter().zip(shares) {
         assert!(
             (drawn.rules / 4..=drawn.rules * 2 / 5).contains(&drawn.negative),
+            "{seeds:?}: {drawn:?}"
+        );
+        assert!(
+            drawn.by_form.iter().all(|form| *form >= drawn.rules / 20),
             "{seeds:?}: {drawn:?}"
         );
         assert!(

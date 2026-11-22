@@ -1,74 +1,69 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The codec's versions: a reader reads its own major alone, reads it
-//! first, and ignores what a later minor appends. The bytes after the
-//! version are those of [`super::plugin::latin`]'s facts, which hold
-//! nothing but their header.
+//! The codec's versions and its seal: a reader judges the major as soon as
+//! it reads it, reads its own major alone, refuses bytes that do not hold
+//! their seal, ignores what a later minor appends, and refuses facts that do
+//! not hold together. The facts after the seal are those of
+//! [`super::plugin::latin`]'s, which hold nothing but their header, each
+//! sealed by the codec's rule unless the test damages it.
+
+use std::num::NonZeroU32;
 
 use super::super::encode::refused;
-use super::plugin::latin;
-use crate::{DecodeError, Facts, VERSION, Version};
+use super::plugin::{at, latin, sealed};
+use crate::{Cap, DecodeError, Facts, Import, Imported, VERSION, Version};
 
-/// Returns `version`'s two numbers as varints, then `body`, then `after`.
-fn versioned(version: [u8; 2], body: &[u8], after: &[u8]) -> Vec<u8> {
-    [&version[..], body, after].concat()
-}
-
-/// Returns the bytes of [`latin`]'s facts after their version.
+/// Returns the bytes of [`latin`]'s facts after their version and their seal.
 fn body() -> Vec<u8> {
-    latin().encode().unwrap().split_off(2)
+    latin().encode().unwrap().split_off(10)
 }
 
-/// A reader refuses a major other than its own before it reads anything after the version.
+/// A reader refuses a major other than its own as soon as it reads it.
 ///
-/// Scenario: the facts of a file are given under major 0 and under major 2, just below and just above the reader's, each with minor 0; then the bytes `2.0` alone, then `2.0` and bytes that are no facts of any version.
+/// Scenario: the facts of a file are given under major 0 and under major 2, just below and just above the reader's, each with minor 0 and its seal; then `02` alone, which states no minor; then `02` and a minor that never ends; then `2.0` and bytes that are no facts of any version.
 ///
 /// Expected behavior:
 /// - the version that the crate writes is 1.0;
-/// - each of the four is refused as `UnknownMajor` with the version that it states, 0.0 or 2.0, and never as malformed.
+/// - each of the five is refused as `UnknownMajor` with the major that it states, 0 or 2, and never as unversioned, corrupt or malformed.
 #[test]
-fn a_reader_refuses_a_major_other_than_its_own_before_it_reads_anything_after_it() {
+fn a_reader_refuses_a_major_other_than_its_own_as_soon_as_it_reads_it() {
     let body = body();
-    let below = versioned([0x00, 0x00], &body, &[]);
-    let above = versioned([0x02, 0x00], &body, &[]);
-    let alone = versioned([0x02, 0x00], &[], &[]);
-    let junk = versioned([0x02, 0x00], &[0xff; 5], &[]);
+    let below = sealed(&[0x00, 0x00], &body);
+    let above = sealed(&[0x02, 0x00], &body);
+    let alone = vec![0x02];
+    let unending = vec![0x02, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00];
+    let junk = [&[0x02, 0x00][..], &[0xff; 5]].concat();
 
-    let read = [below, above, alone, junk].map(|bytes| Facts::decode(&bytes));
+    let read = [below, above, alone, unending, junk].map(|bytes| Facts::decode(&bytes));
 
-    let zero = Version { major: 0, minor: 0 };
-    let two = Version { major: 2, minor: 0 };
     assert_eq!(VERSION, Version { major: 1, minor: 0 });
-    assert_eq!(read[0], Err(DecodeError::UnknownMajor(zero)));
-    assert_eq!(read[1], Err(DecodeError::UnknownMajor(two)));
-    assert_eq!(read[2], Err(DecodeError::UnknownMajor(two)));
-    assert_eq!(read[3], Err(DecodeError::UnknownMajor(two)));
+    assert_eq!(read[0], Err(DecodeError::UnknownMajor { major: 0 }));
+    for (at, read) in read.iter().enumerate().skip(1) {
+        assert_eq!(read, &Err(DecodeError::UnknownMajor { major: 2 }), "{at}");
+    }
 }
 
 /// A reader reads a later minor of its major, and ignores what that minor appends.
 ///
-/// Scenario: the bytes of a file's facts under version 1.1, then under 1.128, whose minor is a varint of two bytes, each with three bytes appended after the facts, and under 1.1 with nothing appended.
+/// Scenario: the bytes of a file's facts under version 1.1, then under 1.128, whose minor is a varint of two bytes, each with three bytes appended after the facts and sealed with them, and under 1.1 with nothing appended.
 ///
 /// Expected behavior:
 /// - each reads as the facts that the bytes hold, the appended bytes ignored.
 #[test]
 fn a_reader_reads_a_later_minor_and_ignores_what_it_appends() {
     let body = body();
-    let one = versioned([0x01, 0x01], &body, &[0x01, 0x02, 0x03]);
-    let mut wide = vec![0x01, 0x80, 0x01];
-    wide.extend(&body);
-    wide.extend([0x01, 0x02, 0x03]);
-    let bare = versioned([0x01, 0x01], &body, &[]);
+    let appended = [&body[..], &[0x01, 0x02, 0x03]].concat();
+    let one = sealed(&[0x01, 0x01], &appended);
+    let wide = sealed(&[0x01, 0x80, 0x01], &appended);
+    let bare = sealed(&[0x01, 0x01], &body);
 
     let read = [one, wide, bare].map(|bytes| Facts::decode(&bytes));
 
-    assert_eq!(read[0], Ok(latin()));
-    assert_eq!(read[1], Ok(latin()));
-    assert_eq!(read[2], Ok(latin()));
+    assert_eq!(read, [Ok(latin()), Ok(latin()), Ok(latin())]);
 }
 
 /// A reader refuses bytes after the facts of its own minor.
 ///
-/// Scenario: the bytes of a file's facts under version 1.0, as the crate writes them, with one byte appended, then with four.
+/// Scenario: the bytes of a file's facts under version 1.0 with one byte appended, then with four, each sealed with what is appended.
 ///
 /// Expected behavior:
 /// - the first is refused as `Trailing`, minor 0, 1 byte;
@@ -76,8 +71,8 @@ fn a_reader_reads_a_later_minor_and_ignores_what_it_appends() {
 #[test]
 fn a_reader_refuses_bytes_after_the_facts_of_its_own_minor() {
     let body = body();
-    let one = versioned([0x01, 0x00], &body, &[0x00]);
-    let four = versioned([0x01, 0x00], &body, &[0x00; 4]);
+    let one = sealed(&[0x01, 0x00], &[&body[..], &[0x00]].concat());
+    let four = sealed(&[0x01, 0x00], &[&body[..], &[0x00; 4]].concat());
 
     let read = [one, four].map(|bytes| Facts::decode(&bytes));
 
@@ -87,7 +82,7 @@ fn a_reader_refuses_bytes_after_the_facts_of_its_own_minor() {
 
 /// Bytes that state no version are refused as unversioned.
 ///
-/// Scenario: no bytes; a major and no minor; a varint that never ends; a major of six bytes, past the five that a varint of 32 bits holds.
+/// Scenario: no bytes; major 1 and no minor; a major that never ends; a major of six bytes, past the five that a varint of 32 bits holds.
 ///
 /// Expected behavior:
 /// - each of the four is refused as `Unversioned`.
@@ -105,21 +100,45 @@ fn bytes_that_state_no_version_are_refused_as_unversioned() {
     assert_eq!(read, [const { Err(DecodeError::Unversioned) }; 4]);
 }
 
-/// Bytes after a known version that are no facts are refused as malformed, in the codec's own words.
+/// Bytes that do not hold their seal are refused as corrupt, wherever they were damaged.
 ///
-/// Scenario: under version 1.0, the bytes of a file's facts cut before their last byte; then the facts with the byte of their parse status, `NotUtf8`, set to 3, which no status is.
+/// Scenario: the bytes of a file's facts as the crate writes them, damaged four ways: one byte of the facts changed; one byte of the seal changed; the minor raised from 0 to 1, which the seal covers; and cut inside the seal.
+///
+/// Expected behavior:
+/// - the bytes as written read as the facts;
+/// - each of the four damaged is refused as `Corrupt`.
+#[test]
+fn bytes_that_do_not_hold_their_seal_are_refused_as_corrupt() {
+    let written = latin().encode().unwrap();
+    let mut fact = written.clone();
+    fact[20] ^= 0x01;
+    let mut seal = written.clone();
+    seal[2] ^= 0x01;
+    let mut minor = written.clone();
+    minor[1] = 0x01;
+    let cut = written[..6].to_vec();
+
+    let read = [fact, seal, minor, cut].map(|bytes| Facts::decode(&bytes));
+
+    assert_eq!(Facts::decode(&written), Ok(latin()));
+    assert_eq!(read, [const { Err(DecodeError::Corrupt) }; 4]);
+}
+
+/// Sealed bytes after a known version that are no facts are refused as malformed, in the codec's own words.
+///
+/// Scenario: under version 1.0, the bytes of a file's facts cut before their last byte and sealed again; then the facts with the byte of their parse status, `NotUtf8`, set to 3, which no status is, sealed again.
 ///
 /// Expected behavior:
 /// - the first is refused as `Malformed`, with postcard's words for bytes that end too soon;
 /// - the second as `Malformed`, with postcard's words for a value that serde refuses.
 #[test]
-fn bytes_after_a_known_version_that_are_no_facts_are_refused_as_malformed() {
-    let mut cut = latin().encode().unwrap();
+fn sealed_bytes_that_are_no_facts_are_refused_as_malformed() {
+    let mut cut = body();
     cut.pop();
-    let mut status = latin().encode().unwrap();
-    status[35] = 0x03;
+    let mut status = body();
+    status[33] = 0x03;
 
-    let read = [cut, status].map(|bytes| Facts::decode(&bytes));
+    let read = [cut, status].map(|body| Facts::decode(&sealed(&[0x01, 0x00], &body)));
 
     assert_eq!(
         read[0],
@@ -135,9 +154,41 @@ fn bytes_after_a_known_version_that_are_no_facts_are_refused_as_malformed() {
     );
 }
 
+/// Facts of a file that is not UTF-8 and that say something are refused as incoherent.
+///
+/// Scenario: the facts of a file that is not UTF-8 are given one import, then one cap, and each is encoded as the crate writes it.
+///
+/// Expected behavior:
+/// - each is refused as `Incoherent`, saying that a file that is not UTF-8 says nothing.
+#[test]
+fn facts_of_a_file_that_is_not_utf_8_and_say_something_are_refused_as_incoherent() {
+    let mut importing = latin();
+    importing.imports.push(Import {
+        imported: Imported::Module {
+            module: "json".to_owned(),
+            alias: None,
+        },
+        place: at(1, 1),
+        within: Vec::new(),
+        lazy: false,
+        used_while_loading: None,
+    });
+    let mut capped = latin();
+    capped.header.caps.push(Cap::Depth {
+        bound: 1,
+        line: NonZeroU32::MIN,
+    });
+
+    let read = [importing, capped].map(|facts| Facts::decode(&facts.encode().unwrap()));
+
+    let said = "a file that is not UTF-8 says nothing, and these facts hold a definition, an import, a name list or a cap";
+    let refused = Err(DecodeError::Incoherent(said));
+    assert_eq!(read, [refused.clone(), refused]);
+}
+
 /// Each refusal says what happened and what to do, in two sentences.
 ///
-/// Scenario: each of the four ways that bytes are not read as facts is written as text; then the refusal of the writer, made from postcard's error for a sequence whose length it is not told.
+/// Scenario: each of the six ways that bytes are not read as facts is written as text; then the refusal of the writer, made from postcard's error for a sequence whose length it is not told.
 ///
 /// Expected behavior:
 /// - each of the reader's texts is exactly the one below, the last sentence of each saying to read the facts from the file's bytes again;
@@ -146,9 +197,11 @@ fn bytes_after_a_known_version_that_are_no_facts_are_refused_as_malformed() {
 fn each_refusal_says_what_happened_and_what_to_do() {
     let refusals = [
         DecodeError::Unversioned,
-        DecodeError::UnknownMajor(Version { major: 2, minor: 3 }),
+        DecodeError::UnknownMajor { major: 2 },
+        DecodeError::Corrupt,
         DecodeError::Malformed("Hit the end of buffer, expected more data".to_owned()),
         DecodeError::Trailing { minor: 0, bytes: 4 },
+        DecodeError::Incoherent("a file that is not UTF-8 says nothing"),
     ];
 
     let texts = refusals.map(|refusal| refusal.to_string());
@@ -158,9 +211,11 @@ fn each_refusal_says_what_happened_and_what_to_do() {
         texts,
         [
             "The bytes end before they state the codec's version, so they hold no facts. Read the file's facts from its bytes again.",
-            "The facts are written in version 2.3 of the codec, and this reader reads major 1 alone. Read the file's facts from its bytes again.",
-            "The bytes after the codec's version are not facts of major 1: Hit the end of buffer, expected more data. Read the file's facts from its bytes again.",
+            "The facts are written in major 2 of the codec, and this reader reads major 1 alone. Read the file's facts from its bytes again.",
+            "The bytes do not hold their seal, so they were damaged. Read the file's facts from its bytes again.",
+            "The bytes after the seal are not facts of major 1: Hit the end of buffer, expected more data. Read the file's facts from its bytes again.",
             "The facts are written in version 1.0 of the codec, and 4 bytes follow them that the minor does not write. Read the file's facts from its bytes again.",
+            "The facts do not hold together: a file that is not UTF-8 says nothing. Read the file's facts from its bytes again.",
         ]
     );
     assert_eq!(

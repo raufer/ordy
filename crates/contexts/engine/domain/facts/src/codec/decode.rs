@@ -1,21 +1,29 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Reads facts from their bytes: the version first, and the facts only
-//! under a major that this reader reads.
+//! Reads facts from their bytes: the major first, then the minor and the
+//! seal, and the facts only from bytes that hold their seal.
 
 use std::fmt;
 
-use super::version::{VERSION, Version};
-use crate::file::Facts;
+use super::seal::{SEAL, seal};
+use super::version::VERSION;
+use crate::file::{Facts, ParseStatus};
 
 /// Why bytes were not read as facts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DecodeError {
-    /// The bytes end before they state a version: they hold no facts.
+    /// The bytes end before they state a major, or, under this reader's
+    /// major, a minor: they hold no facts.
     Unversioned,
     /// The bytes state a major that this reader does not read; nothing
-    /// after the version was read.
-    UnknownMajor(Version),
-    /// The bytes after the version are not facts of this reader's major, as
+    /// after the major was read.
+    UnknownMajor {
+        /// The major that the bytes state.
+        major: u32,
+    },
+    /// The bytes do not hold their seal: they end before it, or it is not
+    /// the seal of the bytes around it, so they were damaged.
+    Corrupt,
+    /// The bytes after the seal are not facts of this reader's major, as
     /// the codec's own words say.
     Malformed(String),
     /// The bytes state this reader's minor, or an earlier one, and more
@@ -26,30 +34,39 @@ pub enum DecodeError {
         /// How many bytes follow the facts.
         bytes: usize,
     },
+    /// The facts do not hold together, as no type of theirs can say: what
+    /// they say that cannot be.
+    Incoherent(&'static str),
 }
 
 impl fmt::Display for DecodeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        const AGAIN: &str = "Read the file's facts from its bytes again.";
+        let major = VERSION.major;
         match self {
             Self::Unversioned => write!(
                 formatter,
-                "The bytes end before they state the codec's version, so they hold no facts. Read the file's facts from its bytes again."
+                "The bytes end before they state the codec's version, so they hold no facts. {AGAIN}"
             ),
-            Self::UnknownMajor(found) => write!(
+            Self::UnknownMajor { major: found } => write!(
                 formatter,
-                "The facts are written in version {}.{} of the codec, and this reader reads major {} alone. Read the file's facts from its bytes again.",
-                found.major, found.minor, VERSION.major
+                "The facts are written in major {found} of the codec, and this reader reads major {major} alone. {AGAIN}"
+            ),
+            Self::Corrupt => write!(
+                formatter,
+                "The bytes do not hold their seal, so they were damaged. {AGAIN}"
             ),
             Self::Malformed(said) => write!(
                 formatter,
-                "The bytes after the codec's version are not facts of major {}: {said}. Read the file's facts from its bytes again.",
-                VERSION.major
+                "The bytes after the seal are not facts of major {major}: {said}. {AGAIN}"
             ),
             Self::Trailing { minor, bytes } => write!(
                 formatter,
-                "The facts are written in version {}.{minor} of the codec, and {bytes} bytes follow them that the minor does not write. Read the file's facts from its bytes again.",
-                VERSION.major
+                "The facts are written in version {major}.{minor} of the codec, and {bytes} bytes follow them that the minor does not write. {AGAIN}"
             ),
+            Self::Incoherent(said) => {
+                write!(formatter, "The facts do not hold together: {said}. {AGAIN}")
+            }
         }
     }
 }
@@ -59,34 +76,70 @@ impl std::error::Error for DecodeError {}
 impl Facts {
     /// Returns the facts that `bytes` hold, as [`Facts::encode`] wrote them.
     ///
-    /// The version is read first, and the facts only when its major is
-    /// this reader's. What follows the facts is ignored when the minor is
-    /// later than this reader's, which is what a later minor appends, and
-    /// refused otherwise.
+    /// The major is judged as soon as it is read, and nothing after it is
+    /// read under another. Then the minor and the seal are read, and the
+    /// facts only from bytes that hold their seal. What follows the facts is
+    /// ignored when the minor is later than this reader's, which is what a
+    /// later minor appends, and refused otherwise. Last, facts that do not
+    /// hold together are refused.
     ///
     /// # Errors
     ///
     /// Returns [`DecodeError::Unversioned`] for bytes that state no version,
     /// [`DecodeError::UnknownMajor`] for a major other than [`VERSION`]'s,
-    /// [`DecodeError::Malformed`] for bytes after the version that are not
-    /// facts, and [`DecodeError::Trailing`] for bytes after the facts of a
-    /// minor that writes none.
+    /// [`DecodeError::Corrupt`] for bytes that do not hold their seal,
+    /// [`DecodeError::Malformed`] for bytes after the seal that are not
+    /// facts, [`DecodeError::Trailing`] for bytes after the facts of a
+    /// minor that writes none, and [`DecodeError::Incoherent`] for facts
+    /// that say what cannot be.
     pub fn decode(bytes: &[u8]) -> Result<Self, DecodeError> {
-        let Ok((version, body)) = postcard::take_from_bytes::<Version>(bytes) else {
+        let Ok((major, after_major)) = postcard::take_from_bytes::<u32>(bytes) else {
             return Err(DecodeError::Unversioned);
         };
-        if version.major != VERSION.major {
-            return Err(DecodeError::UnknownMajor(version));
+        if major != VERSION.major {
+            return Err(DecodeError::UnknownMajor { major });
+        }
+        let Ok((minor, sealed)) = postcard::take_from_bytes::<u32>(after_major) else {
+            return Err(DecodeError::Unversioned);
+        };
+        let version = bytes
+            .get(..bytes.len().saturating_sub(sealed.len()))
+            .unwrap_or_default();
+        let (Some(held), Some(body)) = (sealed.get(..SEAL), sealed.get(SEAL..)) else {
+            return Err(DecodeError::Corrupt);
+        };
+        if held != seal(version, body) {
+            return Err(DecodeError::Corrupt);
         }
         let (facts, after) = postcard::take_from_bytes::<Self>(body)
             .map_err(|error| DecodeError::Malformed(error.to_string()))?;
-        let later = version.minor > VERSION.minor;
+        // While this reader is of minor 0, no minor is earlier than its own:
+        // the first later minor builds, and tests, how a reader reads the
+        // bytes of an earlier one, taking the values that they lack as absent.
+        let later = minor > VERSION.minor;
         if !later && !after.is_empty() {
             return Err(DecodeError::Trailing {
-                minor: version.minor,
+                minor,
                 bytes: after.len(),
             });
         }
-        Ok(facts)
+        facts.coherent()
+    }
+
+    /// Returns the facts where they hold together, and why not otherwise:
+    /// a file that is not UTF-8 says nothing.
+    fn coherent(self) -> Result<Self, DecodeError> {
+        let read_nothing = matches!(self.header.parse, ParseStatus::NotUtf8 { .. });
+        let said = !(self.definitions.is_empty()
+            && self.imports.is_empty()
+            && self.lazy_modules.is_empty()
+            && self.all.is_empty()
+            && self.header.caps.is_empty());
+        if read_nothing && said {
+            return Err(DecodeError::Incoherent(
+                "a file that is not UTF-8 says nothing, and these facts hold a definition, an import, a name list or a cap",
+            ));
+        }
+        Ok(self)
     }
 }

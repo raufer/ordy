@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Writes facts as bytes: the codec's version, then the facts, in
-//! postcard's wire format.
+//! Writes facts as bytes: the codec's version, the seal, then the facts,
+//! in postcard's wire format.
 
 use std::fmt;
 
+use super::seal::seal;
 use super::version::VERSION;
 use crate::file::Facts;
 
@@ -29,7 +30,8 @@ impl std::error::Error for EncodeError {}
 
 impl Facts {
     /// Returns the bytes of the facts: [`VERSION`], its major and then its
-    /// minor, then the facts, each field in the order that its type
+    /// minor; the seal, the first 8 bytes of the SHA-256 of every other
+    /// byte; then the facts, each field in the order that its type
     /// declares, in postcard's wire format. The same facts give the same
     /// bytes on every platform: every number is a varint of its value,
     /// every text its length and its UTF-8, an alternative its index, and
@@ -40,9 +42,12 @@ impl Facts {
     /// Returns an [`EncodeError`] where the codec refuses a value, which it
     /// does for none of the facts' types.
     pub fn encode(&self) -> Result<Vec<u8>, EncodeError> {
-        let versioned =
-            postcard::to_extend(&VERSION, Vec::new()).map_err(|error| refused(&error))?;
-        postcard::to_extend(self, versioned).map_err(|error| refused(&error))
+        let version = postcard::to_extend(&VERSION, Vec::new()).map_err(|error| refused(&error))?;
+        let facts = postcard::to_extend(self, Vec::new()).map_err(|error| refused(&error))?;
+        let mut bytes = version.clone();
+        bytes.extend(seal(&version, &facts));
+        bytes.extend(facts);
+        Ok(bytes)
     }
 }
 

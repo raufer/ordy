@@ -2,6 +2,8 @@
 //! The facts' header: what read the file, which bytes it read, whether the
 //! grammar admits them, and where the extractor stopped.
 
+use std::num::NonZeroU32;
+
 use serde::{Deserialize, Serialize};
 
 use super::content::ContentId;
@@ -49,7 +51,8 @@ pub enum ParseStatus {
     /// whole file's.
     Valid,
     /// The bytes are UTF-8 up to the byte at `offset` and not from there,
-    /// so no statement was read, and the facts hold none.
+    /// so no statement was read: the facts hold no definition, import,
+    /// name list or cap, and the reader refuses facts that do.
     NotUtf8 {
         /// The offset of the first byte that is not UTF-8, counted from 0.
         offset: u64,
@@ -65,7 +68,7 @@ pub enum ParseStatus {
 pub struct Unparsed {
     /// The line that the place starts on, counted from 1 as Python counts
     /// lines.
-    pub line: u32,
+    pub line: NonZeroU32,
     /// What the parser says of the place, in its own words, for a person to
     /// read: nothing matches on them.
     pub message: String,
@@ -81,7 +84,8 @@ pub enum Cap {
     Depth {
         /// The most bodies and guards that a statement read stands in.
         bound: u32,
-        /// The line of the first statement that the bound left out.
-        line: u32,
+        /// The line of the first statement that the bound left out,
+        /// counted from 1.
+        line: NonZeroU32,
     },
 }

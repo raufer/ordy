@@ -64,6 +64,11 @@ impl Random {
         self.pick(&NUMBERS)
     }
 
+    /// Returns a line or a column: a number of [`NUMBERS`], and 1 for 0.
+    fn counted(&mut self) -> NonZeroU32 {
+        NonZeroU32::new(self.number()).unwrap_or(NonZeroU32::MIN)
+    }
+
     /// Returns a text, or none, each half the time.
     fn maybe_text(&mut self) -> Option<String> {
         (self.below(2) == 0).then(|| self.text())
@@ -78,8 +83,8 @@ impl Random {
     /// Returns a place.
     fn place(&mut self) -> Place {
         Place {
-            line: self.number(),
-            column: self.number(),
+            line: self.counted(),
+            column: self.counted(),
         }
     }
 
@@ -188,29 +193,39 @@ impl Random {
                 offset: self.pick(&OFFSETS),
             },
             _ => ParseStatus::Invalid(self.some(|random| Unparsed {
-                line: random.number(),
+                line: random.counted(),
                 message: random.text(),
             })),
         }
     }
 
-    /// Returns facts of any shape, of the bytes of a text drawn from [`TEXTS`].
+    /// Returns facts of any shape that holds together, of the bytes of a
+    /// text drawn from [`TEXTS`]: those of a file that is not UTF-8 hold
+    /// nothing but their header.
     pub(super) fn facts(&mut self) -> Facts {
         let bytes = self.text();
-        Facts {
+        let mut facts = Facts {
             header: Header {
                 extractor: Extractor::new(self.number()),
                 content: ContentId::of(bytes.as_bytes()),
                 parse: self.parse(),
                 caps: self.some(|random| Cap::Depth {
                     bound: random.number(),
-                    line: random.number(),
+                    line: random.counted(),
                 }),
             },
             definitions: self.some(Self::definition),
             imports: self.some(Self::import),
             lazy_modules: self.some(Self::names),
             all: self.some(Self::names),
+        };
+        if matches!(facts.header.parse, ParseStatus::NotUtf8 { .. }) {
+            facts.header.caps.clear();
+            facts.definitions.clear();
+            facts.imports.clear();
+            facts.lazy_modules.clear();
+            facts.all.clear();
         }
+        facts
     }
 }

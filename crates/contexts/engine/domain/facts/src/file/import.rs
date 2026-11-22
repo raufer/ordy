@@ -93,11 +93,13 @@ impl Import {
     /// # Examples
     ///
     /// ```
+    /// use std::num::NonZeroU32;
+    ///
     /// use importa_facts::{Import, Imported, Place};
     ///
     /// let import = Import {
     ///     imported: Imported::Module { module: "os.path".to_owned(), alias: None },
-    ///     place: Place { line: 1, column: 1 },
+    ///     place: Place { line: NonZeroU32::MIN, column: NonZeroU32::MIN },
     ///     within: Vec::new(),
     ///     lazy: false,
     ///     used_while_loading: None,

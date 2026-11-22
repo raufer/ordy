@@ -12,7 +12,10 @@ use super::{Body, Clause, ContentId, Extractor, Guard, Import, Imported, Origin,
 fn import(imported: Imported, within: Vec<Within>) -> Import {
     Import {
         imported,
-        place: Place { line: 1, column: 1 },
+        place: Place {
+            line: NonZeroU32::MIN,
+            column: NonZeroU32::MIN,
+        },
         within,
         lazy: false,
         used_while_loading: None,

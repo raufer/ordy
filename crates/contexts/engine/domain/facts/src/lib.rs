@@ -14,14 +14,17 @@
 //! nothing else.
 //!
 //! [`Facts::encode`] gives their bytes, the same on every platform: the
-//! codec's [`VERSION`], then the facts, in postcard's wire format.
-//! [`Facts::decode`] reads them back: it refuses a major that it does not
-//! read before it reads anything else, and ignores what a newer minor
-//! appends.
+//! codec's [`VERSION`], a seal of 8 bytes of the SHA-256 of every other
+//! byte, then the facts, in postcard's wire format. [`Facts::decode`]
+//! reads them back: it refuses a major that it does not read before it
+//! reads anything else, refuses bytes that do not hold their seal, and
+//! ignores what a newer minor appends.
 //!
 //! # Examples
 //!
 //! ```
+//! use std::num::NonZeroU32;
+//!
 //! use importa_facts::{ContentId, Extractor, Facts, Header, Import, Imported, ParseStatus, Place};
 //!
 //! let bytes = b"import json\n";
@@ -35,7 +38,7 @@
 //!     definitions: Vec::new(),
 //!     imports: vec![Import {
 //!         imported: Imported::Module { module: "json".to_owned(), alias: None },
-//!         place: Place { line: 1, column: 1 },
+//!         place: Place { line: NonZeroU32::MIN, column: NonZeroU32::MIN },
 //!         within: Vec::new(),
 //!         lazy: false,
 //!         used_while_loading: None,

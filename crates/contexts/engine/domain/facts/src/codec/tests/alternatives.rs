@@ -184,7 +184,10 @@ fn what_a_file_says() -> Vec<(u8, u8)> {
         ParseStatus::NotUtf8 { offset: 0 },
         ParseStatus::Invalid(Vec::new()),
     ];
-    let cap = Cap::Depth { bound: 0, line: 0 };
+    let cap = Cap::Depth {
+        bound: 0,
+        line: NonZeroU32::MIN,
+    };
     let rest = [
         (cap, Defined::Class, Change::Sets, Extent::Whole),
         (cap, Defined::Function, Change::Extends, Extent::Partial),

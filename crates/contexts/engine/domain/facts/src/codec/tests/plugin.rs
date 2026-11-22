@@ -5,6 +5,7 @@
 
 use std::num::NonZeroU32;
 
+use super::super::seal::seal;
 use crate::{
     Body, Cap, Change, Clause, ContentId, Defined, Definition, Extent, Extractor, Facts, Guard,
     Header, Import, Imported, Names, Origin, ParseStatus, Place, Unparsed, Within,
@@ -70,18 +71,25 @@ pub(super) const NESTED: &str = "if a:\n    if b:\n        import c\n";
 pub(super) const NESTED_ID: &str =
     "c5fa4e8ee9cec06905b0fec97f64fc81e0004b5d021983a419f03ffc95f87ce4";
 
-/// Returns the bytes that 64 hexadecimal digits write.
-pub(super) fn digest(hex: &str) -> [u8; 32] {
-    let mut bytes = [0; 32];
-    for (at, byte) in bytes.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(hex.get(2 * at..2 * at + 2).unwrap(), 16).unwrap();
-    }
-    bytes
+/// Returns the bytes that hexadecimal digits write, two digits to a byte.
+pub(super) fn hex(digits: &str) -> Vec<u8> {
+    (0..digits.len() / 2)
+        .map(|at| u8::from_str_radix(digits.get(2 * at..2 * at + 2).unwrap(), 16).unwrap())
+        .collect()
 }
 
-/// Returns the place at `line` and `column`.
-pub(super) const fn at(line: u32, column: u32) -> Place {
-    Place { line, column }
+/// Returns `version`, the seal that the codec's rule gives the bytes, then
+/// `after`: the bytes of facts as a writer of that version seals them.
+pub(super) fn sealed(version: &[u8], after: &[u8]) -> Vec<u8> {
+    [version, &seal(version, after), after].concat()
+}
+
+/// Returns the place at `line` and `column`, neither of them 0.
+pub(super) fn at(line: u32, column: u32) -> Place {
+    Place {
+        line: NonZeroU32::new(line).unwrap(),
+        column: NonZeroU32::new(column).unwrap(),
+    }
 }
 
 /// Returns the header of extractor 7 for `bytes`, with `parse` and `caps`.
@@ -329,7 +337,7 @@ pub(super) fn latin() -> Facts {
 /// Returns what [`OPEN`] says: the grammar refuses its first line.
 pub(super) fn open() -> Facts {
     let refused = Unparsed {
-        line: 1,
+        line: NonZeroU32::MIN,
         message: owned("Expected a module name"),
     };
     bare(header(
@@ -345,6 +353,9 @@ pub(super) fn nested() -> Facts {
     bare(header(
         NESTED.as_bytes(),
         ParseStatus::Valid,
-        vec![Cap::Depth { bound: 1, line: 3 }],
+        vec![Cap::Depth {
+            bound: 1,
+            line: NonZeroU32::new(3).unwrap(),
+        }],
     ))
 }

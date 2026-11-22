@@ -60,39 +60,55 @@ fn facts_are_pure_the_same_bytes_give_the_same_id_and_bytes_in_any_order() {
     }
 }
 
+/// Returns the facts of [`PLUGIN`] as extractor `number` read them, and their bytes.
+fn read_by(number: u32) -> (Facts, Vec<u8>) {
+    let mut facts = plugin();
+    facts.header.extractor = Extractor::new(number);
+    let bytes = facts.encode().unwrap();
+    (facts, bytes)
+}
+
 /// Facts are pure: the extractor's version is part of the facts, and no part of their key.
 ///
-/// Scenario: one file's facts are encoded as extractor 7 read them, and again as extractor 8, with nothing else changed.
+/// Scenario: one file's facts are encoded as extractors 7 and 8 read them, whose numbers are varints of one byte, and as extractors 127 and 128, whose numbers are varints of one byte and of two, with nothing else changed.
 ///
 /// Expected behavior:
-/// - the two content ids are one, the id of the file's bytes;
-/// - the two encodings differ in one byte alone, the third, which is 7 and then 8;
+/// - every content id is one, the id of the file's bytes;
+/// - the bytes of 7 and of 8 are as long, and differ in the seal and in the extractor's own byte alone, 7 and then 8;
+/// - the bytes of 128 are one byte longer than those of 127, and with the seal and the extractor's own bytes left out, `7f` and `80 01`, the rest is one;
 /// - each reads back with its own extractor.
 #[test]
 fn facts_are_pure_the_extractor_is_part_of_the_facts_and_no_part_of_their_key() {
-    let seventh = plugin();
-    let mut eighth = plugin();
-    eighth.header.extractor = Extractor::new(8);
+    let (seventh, eighth) = (read_by(7), read_by(8));
+    let (narrow, wide) = (read_by(127), read_by(128));
 
-    let bytes = [seventh.encode().unwrap(), eighth.encode().unwrap()];
-
-    assert_eq!(seventh.header.content, eighth.header.content);
-    assert_eq!(seventh.header.content, ContentId::of(PLUGIN.as_bytes()));
-    let differ: Vec<(usize, u8, u8)> = bytes[0]
+    let differ: Vec<usize> = seventh
+        .1
         .iter()
-        .zip(&bytes[1])
+        .zip(&eighth.1)
         .enumerate()
         .filter(|(_, (one, two))| one != two)
-        .map(|(at, (one, two))| (at, *one, *two))
+        .map(|(at, _)| at)
         .collect();
-    assert_eq!(bytes[0].len(), bytes[1].len());
-    assert_eq!(differ, [(2, 7, 8)]);
+
+    let file = ContentId::of(PLUGIN.as_bytes());
+    for (facts, _) in [&seventh, &eighth, &narrow, &wide] {
+        assert_eq!(facts.header.content, file);
+    }
+    assert_eq!(seventh.1.len(), eighth.1.len());
+    assert!(differ.iter().all(|at| (2..11).contains(at)), "{differ:?}");
+    assert_eq!((seventh.1[10], eighth.1[10]), (7, 8));
+    assert_eq!(wide.1.len(), narrow.1.len() + 1);
     assert_eq!(
-        Facts::decode(&bytes[0]).map(|facts| facts.header.extractor),
-        Ok(Extractor::new(7))
+        (&narrow.1[10..11], &wide.1[10..12]),
+        (&[0x7f][..], &[0x80, 0x01][..])
     );
     assert_eq!(
-        Facts::decode(&bytes[1]).map(|facts| facts.header.extractor),
-        Ok(Extractor::new(8))
+        (&narrow.1[..2], &narrow.1[11..]),
+        (&wide.1[..2], &wide.1[12..])
     );
+    for (facts, bytes) in [seventh, eighth, narrow, wide] {
+        let read = Facts::decode(&bytes).map(|read| read.header.extractor);
+        assert_eq!(read, Ok(facts.header.extractor));
+    }
 }

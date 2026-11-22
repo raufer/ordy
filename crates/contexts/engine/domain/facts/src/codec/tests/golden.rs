@@ -5,12 +5,26 @@
 //! as the varint of its length and its items; an option as `0`, or `1` and
 //! its value; a `bool` as `0` or `1`; an alternative as the varint of its
 //! index, in the order that its type declares, then its fields; a struct
-//! as its fields in order; the content id as its 32 bytes.
+//! as its fields in order; the content id as its 32 bytes. Each seal is
+//! the first 8 bytes of the SHA-256 of the version and of every byte after
+//! the seal, as Python's `hashlib` gives it for the bytes written out here.
 
 use super::plugin::{
-    LATIN, LATIN_ID, NESTED, NESTED_ID, OPEN, OPEN_ID, PLUGIN, PLUGIN_ID, digest, latin, nested,
-    open, plugin,
+    LATIN, LATIN_ID, NESTED, NESTED_ID, OPEN, OPEN_ID, PLUGIN, PLUGIN_ID, hex, latin, nested, open,
+    plugin,
 };
+
+/// The seal of [`PLUGIN`]'s facts.
+const PLUGIN_SEAL: &str = "c8cb9a934bfbccd0";
+
+/// The seal of [`LATIN`]'s facts.
+const LATIN_SEAL: &str = "76358b5521a84ed2";
+
+/// The seal of [`OPEN`]'s facts.
+const OPEN_SEAL: &str = "e6775651ae7116a2";
+
+/// The seal of [`NESTED`]'s facts.
+const NESTED_SEAL: &str = "f9ea5c9be4271fd0";
 use crate::Facts;
 
 /// Returns the parts, one after the other.
@@ -142,8 +156,9 @@ fn imports_from_typing() -> Vec<u8> {
 fn plugin_bytes() -> Vec<u8> {
     joined(&[
         &[0x01, 0x00], // version 1.0
-        &[0x07],       // extractor 7
-        &digest(PLUGIN_ID),
+        &hex(PLUGIN_SEAL),
+        &[0x07], // extractor 7
+        &hex(PLUGIN_ID),
         &[0x00, 0x00], // Valid, no cap
         &definitions(),
         &imports_to_pickle(),
@@ -164,16 +179,16 @@ fn plugin_bytes() -> Vec<u8> {
     ])
 }
 
-/// Facts are written as the version, then each field in the order of its type, in postcard's wire format.
+/// Facts are written as the version, the seal, then each field in the order of its type, in postcard's wire format.
 ///
 /// Scenario: the facts of a module of 663 bytes that writes each form of import, each body, each guard, each clause of a `try` statement that has a `finally`, each kind of definition, the three assignments to its lists of names among them, and two changes of a list of names are built by hand and encoded; the bytes expected are written out from the wire format, field by field.
 ///
 /// Expected behavior:
 /// - the module holds 663 bytes;
-/// - the bytes are exactly those written out below, 384 of them;
+/// - the bytes are exactly those written out below, 392 of them, the seal among them;
 /// - they read back as the facts that wrote them.
 #[test]
-fn facts_are_written_as_the_version_then_each_field_in_the_order_of_its_type() {
+fn facts_are_written_as_the_version_the_seal_then_each_field_in_the_order_of_its_type() {
     let facts = plugin();
     let expected = plugin_bytes();
 
@@ -181,7 +196,7 @@ fn facts_are_written_as_the_version_then_each_field_in_the_order_of_its_type() {
 
     assert_eq!(PLUGIN.len(), 663);
     assert_eq!(encoded, expected);
-    assert_eq!(encoded.len(), 384);
+    assert_eq!(encoded.len(), 392);
     assert_eq!(Facts::decode(&encoded), Ok(facts));
 }
 
@@ -193,27 +208,34 @@ fn facts_are_written_as_the_version_then_each_field_in_the_order_of_its_type() {
 /// - the first is `NotUtf8`, index 1, with offset 10, and holds nothing else;
 /// - the second is `Invalid`, index 2, with one place, line 1 and the parser's words;
 /// - the third is `Valid` with one cap, `Depth`, index 0, bound 1 and line 3;
+/// - each is 50, 74 and 52 bytes, its seal among them;
 /// - each reads back as the facts that wrote it.
 #[test]
 fn each_parse_status_and_a_cap_are_written_as_their_index_and_their_fields() {
     let nothing: &[u8] = &[0x00, 0x00, 0x00, 0x00];
     let latin_bytes = joined(&[
-        &[0x01, 0x00, 0x07],
-        &digest(LATIN_ID),
+        &[0x01, 0x00],
+        &hex(LATIN_SEAL),
+        &[0x07],
+        &hex(LATIN_ID),
         &[0x01, 0x0a, 0x00], // NotUtf8 at 10, no cap
         nothing,
     ]);
     let open_bytes = joined(&[
-        &[0x01, 0x00, 0x07],
-        &digest(OPEN_ID),
+        &[0x01, 0x00],
+        &hex(OPEN_SEAL),
+        &[0x07],
+        &hex(OPEN_ID),
         &[0x02, 0x01, 0x01], // Invalid, one place, line 1
         &text("Expected a module name"),
         &[0x00], // no cap
         nothing,
     ]);
     let nested_bytes = joined(&[
-        &[0x01, 0x00, 0x07],
-        &digest(NESTED_ID),
+        &[0x01, 0x00],
+        &hex(NESTED_SEAL),
+        &[0x07],
+        &hex(NESTED_ID),
         &[0x00, 0x01, 0x00, 0x01, 0x03], // Valid, one cap: Depth, bound 1, line 3
         nothing,
     ]);
@@ -224,6 +246,7 @@ fn each_parse_status_and_a_cap_are_written_as_their_index_and_their_fields() {
     assert_eq!(encoded[0], latin_bytes);
     assert_eq!(encoded[1], open_bytes);
     assert_eq!(encoded[2], nested_bytes);
+    assert_eq!(encoded.each_ref().map(Vec::len), [50, 74, 52]);
     assert_eq!(Facts::decode(&encoded[0]), Ok(latin()));
     assert_eq!(Facts::decode(&encoded[1]), Ok(open()));
     assert_eq!(Facts::decode(&encoded[2]), Ok(nested()));

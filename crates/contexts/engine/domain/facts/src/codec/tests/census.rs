@@ -149,15 +149,15 @@ impl Seen {
                 self.origin(origin);
             }
         }
-        self.number(import.place.line);
-        self.number(import.place.column);
+        self.number(import.place.line.get());
+        self.number(import.place.column.get());
         self.within(&import.within);
         self.saw(if import.lazy { "lazy" } else { "not lazy" });
         match import.used_while_loading {
             Some(place) => {
                 self.saw("used while loading");
-                self.number(place.line);
-                self.number(place.column);
+                self.number(place.line.get());
+                self.number(place.column.get());
             }
             None => self.saw("not used while loading"),
         }
@@ -171,13 +171,13 @@ impl Seen {
             Defined::Assignment => "defined Assignment",
         });
         self.text(&definition.name);
-        self.number(definition.place.line);
+        self.number(definition.place.line.get());
         self.within(&definition.within);
     }
 
     /// Adds a statement of a list of names.
     fn names(&mut self, names: &Names) {
-        self.number(names.place.column);
+        self.number(names.place.column.get());
         self.list(&names.guards, "some guards of a name list");
         for guard in &names.guards {
             self.guard(*guard);
@@ -211,7 +211,7 @@ impl Seen {
                 self.saw("parse Invalid");
                 self.list(places, "some places refused");
                 for place in places {
-                    self.number(place.line);
+                    self.number(place.line.get());
                     self.text(&place.message);
                 }
             }
@@ -222,7 +222,7 @@ impl Seen {
                 Cap::Depth { bound, line } => {
                     self.saw("cap Depth");
                     self.number(*bound);
-                    self.number(*line);
+                    self.number(line.get());
                 }
             }
         }

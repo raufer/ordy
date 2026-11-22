@@ -243,3 +243,33 @@ fn the_unit_graph_joins_a_unit_s_files_and_stands_each_unit_for_its_files() {
         (set(&["b", "c", "d"]), set(&["a", "b", "c", "d"]))
     );
 }
+
+/// Two units of one name make no graph, so that a unit's name names one set of files.
+///
+/// Scenario: a graph of `a` and `b` is given two units named `u`, one holding `a` and one `b`; then two units named `u` that both hold `a`.
+///
+/// Expected behavior:
+/// - each is refused, with the name `u`.
+#[test]
+fn two_units_of_one_name_make_no_graph() {
+    let files = || vec!["a".to_owned(), "b".to_owned()];
+
+    let apart = Graph::new(
+        files(),
+        Vec::new(),
+        vec![Unit::new("u", &["a"]), Unit::new("u", &["b"])],
+    );
+    let sharing = Graph::new(
+        files(),
+        Vec::new(),
+        vec![Unit::new("u", &["a"]), Unit::new("u", &["a"])],
+    );
+
+    assert_eq!(
+        [apart, sharing],
+        [
+            Err(Malformed::Named("u".to_owned())),
+            Err(Malformed::Named("u".to_owned()))
+        ]
+    );
+}

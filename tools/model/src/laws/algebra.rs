@@ -1,24 +1,25 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! selectors are an algebra (sections 2 and 3 of `docs/spec/selector.md`).
+//! Selectors are an algebra (sections 2 and 3 of `docs/spec/selector.md`).
 
 use crate::graph::{Files, Graph};
 use crate::selector::Selector;
 
 use super::harness::Case;
-use super::held::{law, refused};
+use super::held::{law, met, refused};
 use super::implementation::Implementation;
 use super::random::Random;
 use super::strategy::{self, Hand, Mix};
 
-/// Holds, on one case, sections 2 and 3 of the selector page: on a graph of [`strategy::graph`] whose edges are
-/// all certain, with two selectors of [`strategy::selector`], the
-/// implementation's sets keep the law of each operator: union,
-/// intersection and difference (2.1 to 2.3), the order of the parts of a
-/// union and of an intersection (2.4), reach and dependents holding their
-/// argument (3.2), closed (3.3), growing with the set and with the graph
-/// (3.4: on the larger graph of [`strategy::larger`], the first selector's
-/// set given as its paths), the union of their parts (3.5), and a mirror
-/// pair (3.6).
+/// Holds, on one case, sections 2 and 3 of the selector page: on a graph of
+/// [`strategy::graph`] whose edges are all certain, with two selectors of
+/// [`strategy::selector`], the implementation's sets keep the law of each
+/// operator: union, intersection and difference (2.1 to 2.3), the order of
+/// the parts of a union and of an intersection (2.4), reach and dependents
+/// holding their argument (3.2), closed (3.3), growing with the set and
+/// with the graph (3.4: on the larger graph of [`strategy::larger`], the
+/// first selector's set given as its paths), the union of their parts
+/// (3.5), and a mirror pair (3.6). Every case meets the law's premise, and
+/// could fail where the reach of the first set is more than the set.
 ///
 /// # Errors
 ///
@@ -43,13 +44,14 @@ pub fn selectors_are_an_algebra(
         set(&make(one.clone(), other.clone()))
     };
     let union: Files = a.union(&b).cloned().collect();
+    let intersection: Files = a.intersection(&b).cloned().collect();
     law(
         both(Selector::union, &first, &second)? == union,
         "selector 2.1",
         &case,
     )?;
     law(
-        both(Selector::intersection, &first, &second)? == a.intersection(&b).cloned().collect(),
+        both(Selector::intersection, &first, &second)? == intersection,
         "selector 2.2",
         &case,
     )?;
@@ -64,7 +66,7 @@ pub fn selectors_are_an_algebra(
         &case,
     )?;
     law(
-        both(Selector::intersection, &second, &first)? == a.intersection(&b).cloned().collect(),
+        both(Selector::intersection, &second, &first)? == intersection,
         "selector 2.4, intersection",
         &case,
     )?;
@@ -105,5 +107,5 @@ pub fn selectors_are_an_algebra(
         "selector 3.6",
         &case,
     )?;
-    Ok(Case::Held)
+    Ok(met(reach_a != a))
 }

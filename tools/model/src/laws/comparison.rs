@@ -1,24 +1,29 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! a head's breaches are compared with its base's by identity, under the head's rule (section 7 of `docs/spec/rules.md`).
+//! A head's breaches are compared with its base's by identity, on one reading, under the head's rule (section 7 of `docs/spec/rules.md`).
+
+use std::collections::BTreeMap;
 
 use crate::graph::Certainty;
-use crate::rules::{Breach, Identity, Judgment, Proof, Side, State};
+use crate::rules::{self, Breach, Identity, Proof, Side, State};
 
 use super::harness::Case;
-use super::held::{law, refused};
-use super::implementation::Implementation;
+use super::held::{law, met, refused};
+use super::implementation::{Implementation, Model};
 use super::random::Random;
 use super::strategy::{self, Mix};
 
-/// Holds, on one case, section 7 of the rules page: a rule of [`strategy::rule`], a base of
-/// [`strategy::graph`] with certain and possible edges, and a head that
-/// [`strategy::changed`] makes from it. The comparison gives the head's
-/// breaches, in the order of the head's judgment (7.1), each with the state
-/// that the two judgments give it when recomputed in full: new where no
-/// breach of the base of the same reading has its identity, or where an
-/// upper side's count has risen above the base's, and owed otherwise (7.2,
-/// 7.3); and a head compared with itself owes every breach (7.4). A case
-/// meets the law's premise where the head has a breach.
+/// Holds, on one case, section 7 of the rules page, against the model's
+/// lists and never the implementation's own: a rule of [`strategy::rule`],
+/// a base of [`strategy::graph`] with certain and possible edges, and a head
+/// that [`strategy::changed`] makes from it. The comparison gives the
+/// breaches that the model's judgment of the head lists, in its order
+/// (7.1). Each has the state that the model's two readings of the base give
+/// it: new where the base's breaches on the same reading lack its identity
+/// (7.2), or where an upper side's count has risen above the base's on that
+/// reading (7.3); owed otherwise, whatever its proof on the base (7.4). A
+/// head compared with itself owes every breach (7.2). A case meets the
+/// law's premise where the head has a breach, and could fail where the
+/// state of one is decided by a breach of the base.
 ///
 /// # Errors
 ///
@@ -33,55 +38,55 @@ pub fn a_head_is_compared_with_its_base_by_identity(
     let compared = implementation
         .compare(&rule, &base, &head)
         .map_err(|_| refused(&rule))?;
-    let judged = |graph| {
-        implementation
-            .judge(graph, &rule)
-            .map_err(|_| refused(&rule))
-    };
-    let (on_base, on_head) = (judged(&base)?, judged(&head)?);
+    let listed = Model
+        .judge(&head, &rule)
+        .map_err(|_| refused(&rule))?
+        .breaches;
+    let (possible, certain) = (
+        base.view(Certainty::Possible),
+        base.view(Certainty::Certain),
+    );
+    let on_strict = rules::read(&rule, &base, rules::strict(&possible, &certain))
+        .map_err(|_| refused(&rule))?;
+    let on_lenient = rules::read(&rule, &base, rules::lenient(&possible, &certain))
+        .map_err(|_| refused(&rule))?;
     let case = (&rule, &base, &head, &compared);
     let breaches: Vec<&Breach> = compared.iter().map(|(breach, _)| breach).collect();
     law(
-        breaches == on_head.breaches.iter().collect::<Vec<_>>(),
+        breaches == listed.iter().collect::<Vec<_>>(),
         "rules 7.1",
         &case,
     )?;
+    let mut decided = false;
     for (breach, state) in &compared {
-        law(
-            *state == recomputed(breach, &on_base),
-            "rules 7.2 and 7.3",
-            &(&case, breach, state),
-        )?;
+        let same_reading = match breach.certainty {
+            Certainty::Certain => &on_lenient,
+            Certainty::Possible => &on_strict,
+        };
+        let (expected, statement) = expected(breach, same_reading);
+        decided |= same_reading.contains_key(&breach.identity);
+        law(*state == expected, statement, &(&case, breach, state))?;
     }
     let with_itself = implementation
         .compare(&rule, &head, &head)
         .map_err(|_| refused(&rule))?;
     law(
         with_itself.iter().all(|(_, state)| *state == State::Owed),
-        "rules 7.4",
+        "rules 7.2, a head compared with itself",
         &(&case, &with_itself),
     )?;
     Ok(if compared.is_empty() {
         Case::Vacuous
     } else {
-        Case::Held
+        met(decided)
     })
 }
 
-/// Returns the state of `breach`, a head's, recomputed from the base's whole
-/// judgment: owed where a breach of the base has its identity, certain where
-/// the head's is certain, and an upper side's count has not risen; new
-/// otherwise.
-fn recomputed(breach: &Breach, base: &Judgment) -> State {
-    let matching = base
-        .breaches
-        .iter()
-        .filter(|before| before.identity == breach.identity)
-        .find(|before| {
-            breach.certainty == Certainty::Possible || before.certainty == Certainty::Certain
-        });
-    let Some(before) = matching else {
-        return State::New;
+/// Returns the state that the page gives `breach`, a head's, against the
+/// base's breaches on the same reading, with the statement that gives it.
+fn expected(breach: &Breach, same_reading: &BTreeMap<Identity, Proof>) -> (State, &'static str) {
+    let Some(before) = same_reading.get(&breach.identity) else {
+        return (State::New, "rules 7.2");
     };
     let upper = matches!(
         breach.identity,
@@ -90,10 +95,12 @@ fn recomputed(breach: &Breach, base: &Judgment) -> State {
             ..
         }
     );
-    let risen = matches!((&breach.proof, &before.proof), (Proof::Over { count: now, .. }, Proof::Over { count: then, .. }) if now > then);
+    let risen = matches!((&breach.proof, before), (Proof::Over { count: now, .. }, Proof::Over { count: then, .. }) if now > then);
     if upper && risen {
-        State::New
+        (State::New, "rules 7.3")
+    } else if *before == breach.proof {
+        (State::Owed, "rules 7.2")
     } else {
-        State::Owed
+        (State::Owed, "rules 7.4")
     }
 }

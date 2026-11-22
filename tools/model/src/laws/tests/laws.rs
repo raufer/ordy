@@ -3,8 +3,9 @@
 
 use crate::laws::{
     Implementation, Model, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
-    a_rule_holds_where_its_sign_says, check, no_answer_depends_on_order, selectors_are_an_algebra,
-    the_unit_graph_proves_kept_alone, verdicts_are_three_valued,
+    a_rule_holds_where_its_sign_says, check, lists_every_breach_as_the_model_does,
+    no_answer_depends_on_order, selectors_are_an_algebra, the_unit_graph_proves_kept_alone,
+    verdicts_are_three_valued,
 };
 
 use super::wrong::{
@@ -30,13 +31,15 @@ fn broken_statement(outcome: &Outcome) -> Option<&str> {
     match outcome {
         Outcome::Broken { found, .. } => found.split(" does not hold").next(),
         Outcome::Held { .. }
+        | Outcome::Thin { .. }
         | Outcome::Vacuous { .. }
         | Outcome::NoSeed { .. }
         | Outcome::Crashed { .. } => None,
     }
 }
 
-/// Returns whether `outcome` held, on a case that met the law's premise.
+/// Returns whether `outcome` held, on cases that met the law's premise,
+/// enough of them able to fail.
 fn met(outcome: &Outcome) -> bool {
     matches!(outcome, Outcome::Held { met, .. } if *met > 0)
 }
@@ -46,7 +49,7 @@ fn met(outcome: &Outcome) -> bool {
 /// Scenario: `verdicts_are_three_valued` runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with certain and possible edges, on the model, and on `SignBlind`, which reads every position on the possible graph for its strict reading and on the certain one for its lenient reading.
 ///
 /// Expected behavior:
-/// - on the model it holds, a case at least meeting its premise, and exits `0`;
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
 /// - on `SignBlind` it is broken at a statement of section 5 of the rules page, and exits `1`.
 #[test]
 fn the_three_verdicts_hold_on_the_model_and_fail_on_a_reading_blind_to_signs() {
@@ -66,7 +69,7 @@ fn the_three_verdicts_hold_on_the_model_and_fail_on_a_reading_blind_to_signs() {
 /// Scenario: `a_rule_holds_where_its_sign_says` runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with certain edges alone, on the model, and on `EveryRuleOnSmaller`.
 ///
 /// Expected behavior:
-/// - on the model it holds, a case at least meeting its premise, and exits `0`;
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
 /// - on `EveryRuleOnSmaller` it is broken at 4.5 of the rules page, on smaller graphs, and exits `1`.
 #[test]
 fn a_rule_s_sign_holds_on_the_model_and_fails_on_a_sign_that_every_rule_holds_on_smaller_graphs() {
@@ -87,7 +90,7 @@ fn a_rule_s_sign_holds_on_the_model_and_fails_on_a_sign_that_every_rule_holds_on
 /// Scenario: `selectors_are_an_algebra` runs over the seeds 0 to 1999, its strategy two of `strategy::selector` on `strategy::graph` with certain edges alone, on the model, and on `ForwardDependents`.
 ///
 /// Expected behavior:
-/// - on the model it holds, a case at least meeting its premise, and exits `0`;
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
 /// - on `ForwardDependents` it is broken at 3.6 of the selector page, the mirror pair, and exits `1`.
 #[test]
 fn the_algebra_of_selectors_holds_on_the_model_and_fails_on_dependents_that_follow_edges_forwards()
@@ -105,7 +108,7 @@ fn the_algebra_of_selectors_holds_on_the_model_and_fails_on_dependents_that_foll
 /// Scenario: `the_unit_graph_proves_kept_alone` runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with units and certain and possible edges, on the model, and on `EveryRuleOnUnits`.
 ///
 /// Expected behavior:
-/// - on the model it holds, a case at least meeting its premise, and exits `0`;
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
 /// - on `EveryRuleOnUnits` it is broken at a statement of section 6 of the rules page, and exits `1`.
 #[test]
 fn what_the_unit_graph_proves_holds_on_the_model_and_fails_on_a_unit_graph_asked_of_every_rule() {
@@ -125,7 +128,7 @@ fn what_the_unit_graph_proves_holds_on_the_model_and_fails_on_a_unit_graph_asked
 /// Scenario: `no_answer_depends_on_order` runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with certain and possible edges, each given again by `strategy::shuffled_rule` and `strategy::shuffled`, on the model, and on `GivenOrder`.
 ///
 /// Expected behavior:
-/// - on the model it holds, a case at least meeting its premise, and exits `0`;
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
 /// - on `GivenOrder` it is broken at 8.1 of the rules page, the judgment, or at 3.6 of the graph page, the chain, and exits `1`.
 #[test]
 fn no_answer_depends_on_order_on_the_model_and_one_does_on_chains_that_follow_the_order_given() {
@@ -148,18 +151,68 @@ fn no_answer_depends_on_order_on_the_model_and_one_does_on_chains_that_follow_th
 /// Scenario: `a_head_is_compared_with_its_base_by_identity` runs over the seeds 0 to 1999, its strategy `strategy::rule` with a base of `strategy::graph` and a head of `strategy::changed`, on the model, and on `WholeBreach`.
 ///
 /// Expected behavior:
-/// - on the model it holds, a case at least meeting its premise, and exits `0`;
-/// - on `WholeBreach` it is broken at 7.2 and 7.3 of the rules page, and exits `1`.
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
+/// - on `WholeBreach` it is broken at 7.4 of the rules page, a breach whose proof differs on the base being owed, and exits `1`.
 #[test]
 fn two_graphs_compare_by_identity_on_the_model_and_not_on_a_comparison_of_whole_breaches() {
     let (model, wrong) = on_both(a_head_is_compared_with_its_base_by_identity, &WholeBreach);
 
     assert!(met(&model), "{model:?}");
     assert_eq!(model.exit(), 0);
-    assert_eq!(
-        broken_statement(&wrong),
-        Some("rules 7.2 and 7.3"),
+    assert_eq!(broken_statement(&wrong), Some("rules 7.4"), "{wrong:?}");
+    assert_eq!(wrong.exit(), 1);
+}
+
+/// The law that an implementation lists every breach as the model does holds on the model, and fails on an implementation that reads every position of a rule alike.
+///
+/// Scenario: `lists_every_breach_as_the_model_does` runs over the seeds 0 to 1999, its strategy `strategy::rule` with a base of `strategy::graph` and a head of `strategy::changed`, on the model, and on `SignBlind`.
+///
+/// Expected behavior:
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
+/// - on `SignBlind` it is broken at a statement of section 5 or at 3.2 of the rules page, and exits `1`.
+#[test]
+fn listing_as_the_model_does_holds_on_the_model_and_fails_on_a_reading_blind_to_signs() {
+    let (model, wrong) = on_both(lists_every_breach_as_the_model_does, &SignBlind);
+
+    assert!(met(&model), "{model:?}");
+    assert_eq!(model.exit(), 0);
+    assert!(
+        broken_statement(&wrong)
+            .is_some_and(|statement| statement.starts_with("rules 5.") || statement == "rules 3.2"),
         "{wrong:?}"
     );
     assert_eq!(wrong.exit(), 1);
+}
+
+/// Each law tells the cases that could fail from those that could not: on the model, some of its met cases could fail and some could not, and enough could.
+///
+/// Scenario: the members are the seven laws of `crate::laws`, each run on the model over the seeds 0 to 299.
+///
+/// Expected behavior:
+/// - each holds with exit `0`, at least one in ten of its met cases able to fail;
+/// - for each, fewer cases could fail than met its premise, so that a law that called every case telling would be seen.
+#[test]
+fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
+    let members: [Law; 7] = [
+        verdicts_are_three_valued,
+        a_rule_holds_where_its_sign_says,
+        selectors_are_an_algebra,
+        the_unit_graph_proves_kept_alone,
+        no_answer_depends_on_order,
+        a_head_is_compared_with_its_base_by_identity,
+        lists_every_breach_as_the_model_does,
+    ];
+
+    let outcomes: Vec<Outcome> = members
+        .iter()
+        .map(|law| check(0..300, |random| law(&Model, random)))
+        .collect();
+
+    for outcome in &outcomes {
+        assert_eq!(outcome.exit(), 0, "{outcome:?}");
+        assert!(
+            matches!(outcome, Outcome::Held { met, telling, .. } if telling < met),
+            "{outcome:?}"
+        );
+    }
 }

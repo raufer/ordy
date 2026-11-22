@@ -34,6 +34,7 @@ What the graph of a Python codebase holds, as far as the sets of [`selector.md`]
 2. No file is in two units of one graph, and a unit holds only files of its graph. Files and units given otherwise make no graph, and nothing is asked of them.
 3. The **unit graph** of a graph holds the same files and units. It joins each file to every file of its own unit, and each file of one unit to every file of another unit when an edge of the graph goes from a file of the first to a file of the second; a file in no unit stands for itself in both. An edge of the unit graph is certain when some edge of the graph that it stands for is certain, or when it joins two files of one unit, and possible otherwise.
 4. The unit graph holds every edge of its graph: what a file reaches on the graph, it reaches on the unit graph, in the certain graph as in the possible one.
+5. No two units of one graph have one name, so that a unit's name names one set of files: two units given one name make no graph either.
 
 ## 5. What is not promised
 
@@ -51,8 +52,8 @@ What the graph of a Python codebase holds, as far as the sets of [`selector.md`]
 | 1.1, 1.2, 2.1, 2.2, 4.1 | the code alone: a file is its path, and an edge its two files and its certainty, in `tools/model/src/graph/` |
 | 1.3, 1.4, 2.6 | no test: a definition, which no answer of this version gives, or what this version does not state |
 | 2.3, 2.4 | `tools/model/src/graph/tests.rs` |
-| 2.5 | `tools/model/src/laws/tests/laws.rs`, whose property `verdicts_are_three_valued` holds on the model and fails on an implementation wrong for it: a rule kept, or broken, is so on a graph between the two |
-| 3.1 to 3.4 | `tools/model/src/graph/tests.rs`; `tools/model/src/laws/tests/laws.rs`, whose property `selectors_are_an_algebra` holds on the model and fails on an implementation wrong for it |
-| 3.5, 3.6 | `tools/model/src/graph/tests.rs`; `tools/model/src/laws/tests/laws.rs`, whose property `no_answer_depends_on_order` holds on the model and fails on an implementation wrong for it, against a search of every route |
-| 3.7 | `tools/model/src/laws/tests/laws.rs`, whose property `no_answer_depends_on_order` holds on the model and fails on an implementation wrong for it |
-| 4.2 to 4.4 | `tools/model/src/graph/tests.rs` |
+| 2.5 | the property `verdicts_are_three_valued`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it: a rule kept, or broken, is so on a graph between the two |
+| 3.1 to 3.4 | `tools/model/src/graph/tests.rs`; the property `selectors_are_an_algebra`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
+| 3.5, 3.6 | `tools/model/src/graph/tests.rs`; the property `no_answer_depends_on_order`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it, against a search of every route; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force |
+| 3.7 | the property `no_answer_depends_on_order`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
+| 4.2 to 4.5 | `tools/model/src/graph/tests.rs` |

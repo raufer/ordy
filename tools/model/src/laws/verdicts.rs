@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! every verdict is three-valued, and a definite one holds in truth (section 5 of `docs/spec/rules.md`).
+//! Every verdict is three-valued, and a definite one holds in truth (section 5 of `docs/spec/rules.md`).
 
 use std::collections::BTreeSet;
 
@@ -7,20 +7,21 @@ use crate::graph::Certainty;
 use crate::rules::{Identity, Judgment, Verdict};
 
 use super::harness::Case;
-use super::held::{law, refused};
+use super::held::{has_a_possible_edge, law, met, refused};
 use super::implementation::Implementation;
 use super::random::Random;
 use super::strategy::{self, Mix};
 
-/// Holds, on one case, section 5 of the rules page: a rule of [`strategy::rule`] on a graph of
-/// [`strategy::graph`] with certain and possible edges. Its verdict is
-/// broken where it has a certain breach, possibly broken where it has only
-/// possible ones, and kept where it has none (5.2, 5.3). Kept, it has no
-/// breach on a graph between the certain and the possible one of
-/// [`strategy::between`]; every certain breach is a breach there (5.4).
-/// With more learnt of the same code, by [`strategy::learnt`], a kept rule
-/// stays kept and a broken rule broken (5.5). A case meets the law's
-/// premise where the verdict is kept or broken.
+/// Holds, on one case, section 5 of the rules page: a rule of
+/// [`strategy::rule`] on a graph of [`strategy::graph`] with certain and
+/// possible edges. Its verdict is broken where it has a certain breach,
+/// possibly broken where it has only possible ones, and kept where it has
+/// none (5.2, 5.3). Kept, it has no breach on a graph between the certain
+/// and the possible one of [`strategy::between`]; every certain breach is a
+/// breach there (5.4). With more learnt of the same code, by
+/// [`strategy::learnt`], a kept rule stays kept and a broken rule broken
+/// (5.5). A case meets the law's premise where the verdict is kept or
+/// broken, and could fail where the graph holds a possible edge.
 ///
 /// # Errors
 ///
@@ -67,7 +68,11 @@ pub fn verdicts_are_three_valued(
         "rules 5.5",
         &(&case, &learnt),
     )?;
-    Ok(if definite { Case::Held } else { Case::Vacuous })
+    Ok(if definite {
+        met(has_a_possible_edge(&graph))
+    } else {
+        Case::Vacuous
+    })
 }
 
 /// Returns the identities of the breaches of `judgment`, of `certainty`

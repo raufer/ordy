@@ -126,3 +126,38 @@ fn an_upper_side_s_breach_is_new_where_its_count_rises_above_the_base_s() {
         ]
     );
 }
+
+/// An upper side's count is compared with the base's on the same reading: a possible breach whose strict count has not risen is owed, though the base's certain count was lower.
+///
+/// Scenario: an upper side of 1, with no subject, on the reach of `a`. The base has a certain edge `a` to `b` and a possible edge `a` to `c`: its lenient reading counts 2 files, and its strict reading 3. The head makes `a` to `b` possible: it has a possible breach alone, of 3 files on the strict reading.
+///
+/// Expected behavior:
+/// - the head's one breach is possible, counts 3 files, and is owed, since the base's strict reading counts 3 too.
+#[test]
+fn an_upper_side_s_count_is_compared_with_the_base_s_on_the_same_reading() {
+    let files = ["a", "b", "c"];
+    let base = graph(&files, &[("a", "b", Certain), ("a", "c", Possible)], &[]);
+    let head = graph(&files, &[("a", "b", Possible), ("a", "c", Possible)], &[]);
+    let rule = Rule {
+        id: "rule".to_owned(),
+        form: Form::Bound {
+            subject: None,
+            count: Selector::reach(Selector::paths(&["a"])),
+            side: Side::Upper,
+            limit: 1,
+        },
+    };
+
+    let compared = compare(&rule, &base, &head).unwrap();
+
+    let counted =
+        |(breach, state): &(Breach, State)| (breach.certainty, breach.proof.clone(), *state);
+    let three = crate::rules::Proof::Over {
+        count: 3,
+        counted: vec!["a".to_owned(), "b".to_owned(), "c".to_owned()],
+    };
+    assert_eq!(
+        compared.iter().map(counted).collect::<Vec<_>>(),
+        [(Possible, three, State::Owed)]
+    );
+}

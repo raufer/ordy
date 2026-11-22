@@ -31,7 +31,7 @@ impl Unit {
     }
 }
 
-/// What makes no graph (4.2): the first fault found, in the order given.
+/// What makes no graph (4.2, 4.5): the first fault found, in the order given.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Malformed {
     /// An edge goes from or to a path that is no file of the graph.
@@ -40,6 +40,8 @@ pub enum Malformed {
     Unit(String, File),
     /// A file is in two units, the second named.
     Shared(File, String),
+    /// Two units have this one name.
+    Named(String),
 }
 
 /// A graph: its files, edges and units, each list kept in the order given,
@@ -58,7 +60,8 @@ impl Graph {
     /// # Errors
     ///
     /// Returns what makes no graph: an edge whose end is no file, a unit
-    /// that holds a path that is no file, or a file in two units.
+    /// that holds a path that is no file, a file in two units, or two units
+    /// of one name.
     pub fn new(files: Vec<File>, edges: Vec<Edge>, units: Vec<Unit>) -> Result<Self, Malformed> {
         let known: Files = files.iter().cloned().collect();
         for edge in &edges {
@@ -66,6 +69,12 @@ impl Graph {
                 if !known.contains(end) {
                     return Err(Malformed::Edge(end.clone()));
                 }
+            }
+        }
+        let mut names = Files::new();
+        for unit in &units {
+            if !names.insert(unit.name.clone()) {
+                return Err(Malformed::Named(unit.name.clone()));
             }
         }
         let mut held: BTreeMap<&str, &str> = BTreeMap::new();

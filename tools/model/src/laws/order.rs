@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! no answer depends on order, and a chain is the one route that the page names (8.1 of `docs/spec/rules.md`; 3.5 to 3.7 of `docs/spec/graph.md`).
+//! No answer depends on order, and a chain is the one route that the page names (8.1 of `docs/spec/rules.md`; 3.5 to 3.7 of `docs/spec/graph.md`).
 
 use crate::graph::{Edges, File, Graph};
 use crate::rules::{Breach, Identity, Member, Proof};
 
 use super::harness::Case;
-use super::held::{law, refused};
+use super::held::{law, met, refused};
 use super::implementation::Implementation;
 use super::random::Random;
 use super::strategy::{self, Mix};
@@ -18,7 +18,9 @@ use super::strategy::{self, Mix};
 /// forbid whose member is a file is the shortest route from the member to
 /// the file reached, of the graph its certainty reads, and of the shortest
 /// the first, as a search of every route finds (graph 3.5, 3.6). A case
-/// meets the law's premise where the rule has a breach.
+/// meets the law's premise where the rule has a breach, and could fail
+/// where a breach's proof is a route of at least one edge, which an order
+/// of the edges could change.
 ///
 /// # Errors
 ///
@@ -64,10 +66,15 @@ pub fn no_answer_depends_on_order(
             )?;
         }
     }
+    let routed = judgment.breaches.iter().any(|breach| match &breach.proof {
+        Proof::Chain(chain) => chain.len() > 1,
+        Proof::Cycle { .. } => true,
+        Proof::Over { .. } | Proof::Under { .. } => false,
+    });
     Ok(if judgment.breaches.is_empty() {
         Case::Vacuous
     } else {
-        Case::Held
+        met(routed)
     })
 }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The sign of a rule, from where it reads the graph (section 4 of `docs/spec/rules.md`).
 
+use crate::graph::Certainty;
 use crate::rules::{Form, Grain, Holds, Rule, Side, Subject, holds};
 use crate::selector::Selector;
 
@@ -107,4 +108,45 @@ fn each_rule_s_sign_is_read_from_where_it_reads_the_graph() {
     for ((rule, expected), sign) in members.iter().zip(&signs) {
         assert_eq!(sign, expected, "{rule:?}");
     }
+}
+
+/// The lower side of a bound whose subject reads the graph holds on neither kind of graph that is known: a larger graph can break it.
+///
+/// Scenario: a lower side of 2 on the reach of `self`, for each file of the reach of `a`; on the files `a`, `d` and `e` with certain edges `a` to `e` and `e` to `a`, and then with a certain edge `a` to `d` added.
+///
+/// Expected behavior:
+/// - its sign is that neither is known (4.6);
+/// - it is kept on the first graph, where `a` and `e` each reach 2 files;
+/// - it is broken on the larger graph, where `d` joins the subject and reaches 1 file.
+#[test]
+fn a_lower_side_whose_subject_reads_the_graph_holds_on_no_graph_that_is_known() {
+    let rule = rule(Form::Bound {
+        subject: Some(Subject {
+            set: Selector::reach(Selector::paths(&["a"])),
+            grain: Grain::Files,
+        }),
+        count: Selector::reach(Selector::Member),
+        side: Side::Lower,
+        limit: 2,
+    });
+    let cycle = [
+        ("a", "e", Certainty::Certain),
+        ("e", "a", Certainty::Certain),
+    ];
+    let smaller = super::given::graph(&["a", "d", "e"], &cycle, &[]);
+    let larger = super::given::graph(
+        &["a", "d", "e"],
+        &[cycle[0], cycle[1], ("a", "d", Certainty::Certain)],
+        &[],
+    );
+
+    let sign = holds(&rule);
+    let verdicts =
+        [&smaller, &larger].map(|graph| crate::rules::judge(&rule, graph).unwrap().verdict);
+
+    assert_eq!(sign, Holds::Unknown);
+    assert_eq!(
+        verdicts,
+        [crate::rules::Verdict::Kept, crate::rules::Verdict::Broken]
+    );
 }

@@ -177,7 +177,7 @@ fn every_breach_of_the_lenient_reading_is_one_of_the_strict_reading() {
             Ok(if lenient.is_empty() {
                 crate::laws::Case::Vacuous
             } else {
-                crate::laws::Case::Held
+                crate::laws::Case::Telling
             })
         } else {
             Err(format!("rules 5.3: {rule:?} on {graph:?}"))

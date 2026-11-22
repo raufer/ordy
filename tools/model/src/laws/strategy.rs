@@ -116,11 +116,17 @@ fn atom(random: &mut Random, graph: &Graph, in_hand: Hand) -> Selector {
     }
 }
 
-/// Returns a subject: a selector of [`selector`] with no member in hand, at
-/// either grain.
+/// Returns a subject: a selector of [`selector`] with no member in hand,
+/// given whole to reach or to dependents once in two, so that a subject that
+/// reads the graph is as likely as one that does not; at either grain.
 #[must_use]
 pub fn subject(random: &mut Random, graph: &Graph) -> Subject {
     let set = selector(random, graph, 2, Hand::Nothing);
+    let set = match random.below(4) {
+        0 => Selector::reach(set),
+        1 => Selector::dependents(set),
+        _ => set,
+    };
     let grain = if random.one_in(2) {
         Grain::Files
     } else {
@@ -129,12 +135,13 @@ pub fn subject(random: &mut Random, graph: &Graph) -> Subject {
     Subject { set, grain }
 }
 
-/// Returns a rule named `rule`: a forbid, an acyclic rule or one side of a
-/// bound, each as likely; a bound has a subject twice in three times, either
-/// side, and a limit of zero to three files.
+/// Returns a rule named `rule`, each of four kinds as likely: a forbid, an
+/// acyclic rule, one side of a bound, or a rule whose member in hand stands
+/// at a negative place. A bound has a subject
+/// twice in three times, either side, and a limit of zero to three files.
 #[must_use]
 pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
-    let form = match random.below(3) {
+    let form = match random.below(4) {
         0 => Form::Forbid {
             subject: subject(random, graph),
             to: selector(random, graph, 2, Hand::Member),
@@ -142,18 +149,14 @@ pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
         1 => Form::Acyclic {
             subject: subject(random, graph),
         },
-        _ => {
+        2 => {
             let subject = (!random.one_in(3)).then(|| subject(random, graph));
-            let count = selector(
-                random,
-                graph,
-                2,
-                if subject.is_some() {
-                    Hand::Member
-                } else {
-                    Hand::Nothing
-                },
-            );
+            let hand = if subject.is_some() {
+                Hand::Member
+            } else {
+                Hand::Nothing
+            };
+            let count = selector(random, graph, 2, hand);
             let side = if random.one_in(2) {
                 Side::Upper
             } else {
@@ -166,10 +169,50 @@ pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
                 limit: random.below(4),
             }
         }
+        _ => at_a_negative_place(random, graph),
     };
     Rule {
         id: "rule".to_owned(),
         form,
+    }
+}
+
+/// Returns a forbid or a bound, as likely, whose subject reads the graph at
+/// the grain of units, and whose second set or count is a selector less
+/// `self` or less `siblings(self)`: the member in hand at a negative place,
+/// where it names the member as the other reading gives the subject (4.7 of
+/// `docs/spec/rules.md`).
+fn at_a_negative_place(random: &mut Random, graph: &Graph) -> Form {
+    let set = selector(random, graph, 1, Hand::Nothing);
+    let set = if random.one_in(2) {
+        Selector::reach(set)
+    } else {
+        Selector::dependents(set)
+    };
+    let subject = Subject {
+        set,
+        grain: Grain::Units,
+    };
+    let named = if random.one_in(2) {
+        Selector::Member
+    } else {
+        Selector::Siblings
+    };
+    let less = Selector::difference(selector(random, graph, 1, Hand::Nothing), named);
+    if random.one_in(2) {
+        Form::Forbid { subject, to: less }
+    } else {
+        let side = if random.one_in(2) {
+            Side::Upper
+        } else {
+            Side::Lower
+        };
+        Form::Bound {
+            subject: Some(subject),
+            count: less,
+            side,
+            limit: random.below(4),
+        }
     }
 }
 

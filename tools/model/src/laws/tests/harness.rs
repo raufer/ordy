@@ -21,12 +21,12 @@ fn counted<'c>(
     }
 }
 
-/// A property whose every case holds or is vacuous, one at least holding, passes, exits `0`, and counts its cases and those that met its premise.
+/// A property whose cases hold, enough of those that met its premise able to fail, passes, exits `0`, and counts its cases, those that met its premise and those that could have failed.
 ///
-/// Scenario: a property that is vacuous on its first, fourth, seventh and tenth case and holds on the others is run over the seeds 0 to 9.
+/// Scenario: a property that is vacuous on its first, fourth, seventh and tenth case, could have failed on its second, fifth and eighth, and met its premise with nothing that could fail on the others, is run over the seeds 0 to 9.
 ///
 /// Expected behavior:
-/// - the outcome is held, of 10 cases, 6 of which met the premise;
+/// - the outcome is held, of 10 cases, 6 of which met the premise and 3 could have failed;
 /// - it exits `0`, and passes.
 #[test]
 fn a_property_whose_cases_hold_passes_with_exit_zero() {
@@ -35,16 +35,64 @@ fn a_property_whose_cases_hold_passes_with_exit_zero() {
     let outcome = check(
         0..10,
         counted(&calls, |at| {
-            Ok(if at % 3 == 0 {
-                Case::Vacuous
-            } else {
-                Case::Held
+            Ok(match at % 3 {
+                0 => Case::Vacuous,
+                1 => Case::Telling,
+                _ => Case::Met,
             })
         }),
     );
 
-    assert_eq!(outcome, Outcome::Held { cases: 10, met: 6 });
+    assert_eq!(
+        outcome,
+        Outcome::Held {
+            cases: 10,
+            met: 6,
+            telling: 3
+        }
+    );
     assert_eq!((outcome.exit(), outcome.passes()), (0, true));
+}
+
+/// A run in which fewer than one in ten of the cases that met the premise could have failed is thin, and no pass: it exits `2`; one in ten exactly passes.
+///
+/// Scenario: a property whose first case could have failed, and whose every other case met its premise with nothing that could fail, is run over the seeds 0 to 9, then 0 to 10.
+///
+/// Expected behavior:
+/// - over 10 cases, 1 able to fail in 10 that met the premise, the outcome is held, exits `0` and passes;
+/// - over 11 cases, 1 in 11, the outcome is thin, of 11 cases, 11 met and 1 telling, exits `2` and does not pass.
+#[test]
+fn a_run_with_too_few_cases_that_could_fail_is_thin_and_exits_two() {
+    let (ten, eleven) = (Cell::new(0), Cell::new(0));
+    let first_telling = |at: u64| Ok(if at == 0 { Case::Telling } else { Case::Met });
+
+    let at_the_share = check(0..10, counted(&ten, first_telling));
+    let below_it = check(0..11, counted(&eleven, first_telling));
+
+    assert_eq!(
+        (&at_the_share, at_the_share.exit(), at_the_share.passes()),
+        (
+            &Outcome::Held {
+                cases: 10,
+                met: 10,
+                telling: 1
+            },
+            0,
+            true
+        )
+    );
+    assert_eq!(
+        (&below_it, below_it.exit(), below_it.passes()),
+        (
+            &Outcome::Thin {
+                cases: 11,
+                met: 11,
+                telling: 1
+            },
+            2,
+            false
+        )
+    );
 }
 
 /// A planted difference is red: the first seed whose case breaks the law is named, with what it found, and the run exits `1`.
@@ -65,7 +113,7 @@ fn a_planted_difference_is_broken_at_its_first_seed_with_exit_one() {
             if at == 7 || at == 9 {
                 Err(format!("planted at {at}"))
             } else {
-                Ok(Case::Held)
+                Ok(Case::Telling)
             }
         }),
     );
@@ -94,8 +142,8 @@ fn an_empty_or_reversed_range_of_seeds_is_no_pass_and_exits_two() {
     let calls = Cell::new(0);
     let (start, end) = (9, 3);
 
-    let empty = check(5..5, counted(&calls, |_| Ok(Case::Held)));
-    let reversed = check(start..end, counted(&calls, |_| Ok(Case::Held)));
+    let empty = check(5..5, counted(&calls, |_| Ok(Case::Telling)));
+    let reversed = check(start..end, counted(&calls, |_| Ok(Case::Telling)));
 
     assert_eq!(
         (&empty, &reversed),
@@ -140,7 +188,7 @@ fn a_crash_of_the_property_or_of_the_implementation_is_a_failed_tool_with_exit_t
         0..10,
         counted(&calls, |at| {
             assert!(at != 3, "the property crashed");
-            Ok(Case::Held)
+            Ok(Case::Telling)
         }),
     );
     let of_the_implementation = check(0..10, |random| verdicts_are_three_valued(&Crashing, random));

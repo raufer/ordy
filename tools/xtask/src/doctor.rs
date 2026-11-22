@@ -18,7 +18,11 @@
 //! perch, which `cargo xtask semantic` runs and `verify` does not, has its
 //! pin among the others. `doctor` holds it to the lock beside it by reading
 //! files, and fetches nothing ([`crate::semantic::package`]).
+//!
+//! A program that a command needs and no archive installs is held to a
+//! least version instead ([`needs`]).
 
+pub mod needs;
 mod read;
 
 pub use self::read::{channel, version};
@@ -251,9 +255,10 @@ struct Pins {
     text: String,
 }
 
-/// Checks every pinned tool against the version in use.
+/// Checks every pinned tool against the version in use, and every needed
+/// program against its least version; returns what it found, and its notes.
 #[must_use]
-pub fn check(context: &Context, system: &dyn System) -> Outcome {
+pub fn check(context: &Context, system: &dyn System) -> (Outcome, Vec<String>) {
     // A file that cannot be read costs the findings only their line, and each
     // falls on line 1; cargo read the manifest to find the pins, and a
     // toolchain file that cannot be read holds no pin, which is a finding.
@@ -264,6 +269,7 @@ pub fn check(context: &Context, system: &dyn System) -> Outcome {
     let manifest = read(context.manifest());
     let toolchain = read(TOOLCHAIN.to_owned());
     let mut outcome = Outcome::default();
+    let mut notes = Vec::new();
     for tool in Pinned::ALL {
         let (pins, pin) = match tool.pin_file() {
             PinFile::Manifest => (&manifest, context.pin(tool.name()).map(str::to_owned)),
@@ -308,16 +314,20 @@ pub fn check(context: &Context, system: &dyn System) -> Outcome {
         ));
     }
     // A manifest that could not be read holds no row to judge: every tool
-    // would be named as one without its row.
+    // would be named as one without its row, and every needed program as one
+    // without its least version.
     if !manifest.text.is_empty() {
         outcome.findings.extend(archives::judge(
             &manifest.path,
             &manifest.text,
             &archives::pinned(),
         ));
+        let (found, said) = needs::judge(system, &context.root, &manifest.path, &manifest.text);
+        outcome.absorb(found);
+        notes.extend(said);
     }
     outcome.settle();
-    outcome
+    (outcome, notes)
 }
 
 /// The finding for a tool that has no pin in its file.

@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a stage asks of the machine, as one value: run a program, read, write,
 //! list and remove files, read a variable, read the clock, read standard
-//! input, hold a lock, say where a path leads.
+//! input, hold a lock, say where a path leads, name the program that runs.
 //!
 //! [`OsSystem`] is the machine itself. The crate's tests pass a fake, so that
 //! no test starts a program, touches a file or reads the time.
 
+mod follow;
+
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -222,6 +224,16 @@ pub trait System: Sync {
     fn remove_folder(&self, _path: &Path) -> Result<(), String> {
         Err("this machine removes no folder".to_owned())
     }
+
+    /// Returns the path of the program that runs, as the system gives it. A
+    /// machine that does not say how cannot tell, and says so.
+    ///
+    /// # Errors
+    ///
+    /// Returns the system's reason when it cannot say.
+    fn executable(&self) -> Result<PathBuf, String> {
+        Err("this machine cannot say which program runs".to_owned())
+    }
 }
 
 /// The machine itself: programs, files, the environment and the clock.
@@ -327,7 +339,7 @@ impl System for OsSystem {
     }
 
     fn canonical(&self, path: &Path) -> Result<PathBuf, String> {
-        followed(path)
+        follow::followed(path)
     }
 
     fn remove_folder(&self, path: &Path) -> Result<(), String> {
@@ -337,39 +349,10 @@ impl System for OsSystem {
             Err(error) => Err(error.to_string()),
         }
     }
-}
 
-/// Returns where `path` leads on this machine: the longest part of it that
-/// exists, as the system resolves it, then the rest as written, less `.` and
-/// `..`.
-fn followed(path: &Path) -> Result<PathBuf, String> {
-    let parts: Vec<Component> = path.components().collect();
-    for held in (0..=parts.len()).rev() {
-        let (existing, rest) = parts.split_at(held);
-        let prefix: PathBuf = existing.iter().collect();
-        let start = if prefix.as_os_str().is_empty() {
-            Path::new(".")
-        } else {
-            prefix.as_path()
-        };
-        match std::fs::canonicalize(start) {
-            Ok(mut real) => {
-                for part in rest {
-                    match part {
-                        Component::ParentDir => {
-                            real.pop();
-                        }
-                        Component::Normal(name) => real.push(name),
-                        Component::CurDir | Component::RootDir | Component::Prefix(_) => {}
-                    }
-                }
-                return Ok(real);
-            }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.to_string()),
-        }
+    fn executable(&self) -> Result<PathBuf, String> {
+        std::env::current_exe().map_err(|error| error.to_string())
     }
-    Err(format!("no part of `{}` exists", path.display()))
 }
 
 /// How long [`OsSystem`] pauses between two tries of a lock that is held.

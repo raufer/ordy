@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The benchmark of the parser on one of GitHub's hosted runners: the program
+# `benches/parse/` of `importa-parse-ruff`, which
+# `crates/contexts/engine/infrastructure/parse-ruff/AGENTS.md` describes, run
+# on its public sample and on the standard library of CPython 3.15.2, and the
+# program itself timed for one named file. It measures and judges nothing:
+# its reports are kept with the run for a day, and its summary shows the
+# measures of the standard library.
+#
+# It is started by hand alone, and reads the repository's contents and
+# nothing else. uv comes from its row of the table of archives
+# (`[package.metadata.archives]` of `tools/xtask/Cargo.toml`), checked by
+# its SHA-256 as the first workflow checks it, and fetches CPython by the
+# checksums that its release holds. Every script and every key is held whole
+# by a table of the tool's tests (`tools/xtask/tests/verify/ci/bench/`).
+
+name: bench
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  parse:
+    runs-on: ubuntu-24.04
+    # A toolchain, uv and a Python, a build of the benchmark under the
+    # profile of a release with no cache, and a few seconds of measuring.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install
+
+      - name: Install uv from its release's archive
+        run: |
+          set -euo pipefail
+          row=$(cargo metadata --no-deps --format-version 1 --locked \
+            | jq -r '.packages[] | select(.name == "xtask") | .metadata.archives.uv
+                | [.address, .sha256, .kind] | @tsv')
+          IFS=$'\t' read -r address sha256 kind <<< "$row"
+          test "$kind" = tar.gz
+          mkdir -p "$RUNNER_TEMP/uv" "$RUNNER_TEMP/bin"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/uv.tar.gz" "$address"
+          echo "$sha256  $RUNNER_TEMP/uv.tar.gz" | sha256sum --check --strict --quiet
+          tar -xzf "$RUNNER_TEMP/uv.tar.gz" -C "$RUNNER_TEMP/uv"
+          install -m 0755 "$(find "$RUNNER_TEMP/uv" -type f -name uv | head -n 1)" "$RUNNER_TEMP/bin/uv"
+
+      # The standard library as the Python ships it, with no package that an
+      # installer added.
+      - name: Install CPython 3.15.2 and copy its standard library
+        run: |
+          set -euo pipefail
+          UV_PYTHON_INSTALL_DIR="$RUNNER_TEMP/python" "$RUNNER_TEMP/bin/uv" python install 3.15.2
+          python=$(UV_PYTHON_INSTALL_DIR="$RUNNER_TEMP/python" "$RUNNER_TEMP/bin/uv" python find 3.15.2)
+          stdlib=$("$python" -I -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')
+          cp -R "$stdlib" "$RUNNER_TEMP/stdlib"
+          rm -rf "$RUNNER_TEMP/stdlib/site-packages"
+          echo "$python" > "$RUNNER_TEMP/python.txt"
+
+      - name: Build the benchmark
+        run: |
+          set -euo pipefail
+          cargo bench --locked --package importa-parse-ruff --bench parse --no-run
+
+      # Each tree, then forty runs of the program for each file named: no
+      # file, the sample, the standard library's file of the median size, and
+      # the one whose parse took longest.
+      - name: Run the benchmark
+        run: |
+          set -euo pipefail
+          mkdir -p bench-reports
+          { uname -srm; nproc; grep -m 1 'model name' /proc/cpuinfo; } > bench-reports/machine.txt
+          cargo bench --locked --quiet --package importa-parse-ruff --bench parse -- \
+            benches/sample --faults > bench-reports/sample.tsv
+          cargo bench --locked --quiet --package importa-parse-ruff --bench parse -- \
+            "$RUNNER_TEMP/stdlib" --faults > bench-reports/stdlib-3.15.2.tsv
+          program=$(cargo bench --locked --package importa-parse-ruff --bench parse --no-run --message-format=json \
+            | jq -r 'select(.reason == "compiler-artifact" and .target.kind == ["bench"]) | .executable')
+          test -x "$program"
+          count=$(find "$RUNNER_TEMP/stdlib" -type f -name '*.py' | wc -l)
+          median=$(find "$RUNNER_TEMP/stdlib" -type f -name '*.py' -printf '%s\t%p\n' | sort -n \
+            | sed -n "$(( (count + 1) / 2 ))p" | cut -f 2)
+          slowest=$(awk -F '\t' '$1 == "file-max-path" { print $2 }' bench-reports/stdlib-3.15.2.tsv)
+          "$(cat "$RUNNER_TEMP/python.txt")" -I -c '
+          import statistics, subprocess, sys, time
+          for path in sys.argv[2:]:
+              times = []
+              for _ in range(40):
+                  start = time.perf_counter_ns()
+                  subprocess.run([sys.argv[1], "--named", path], stdout=subprocess.DEVNULL, check=True)
+                  times.append((time.perf_counter_ns() - start) / 1e6)
+              times.sort()
+              print(f"{path}\t{times[0]:.2f}\t{statistics.median(times):.2f}\t{times[35]:.2f}")
+          ' "$program" /dev/null crates/contexts/engine/infrastructure/parse-ruff/benches/sample/grammar.py \
+            "$median" "$slowest" > bench-reports/named.tsv
+          grep -v -E '^(fault|message)' bench-reports/stdlib-3.15.2.tsv >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-reports
+          path: bench-reports
+          retention-days: 1
+          if-no-files-found: error

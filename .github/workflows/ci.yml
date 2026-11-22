@@ -297,12 +297,15 @@ jobs:
           cargo xtask doctor
 
       # The specification's cases run each of their command lines under bash
-      # and under zsh, and the runner's image holds bash alone.
+      # and under zsh, and the runner's image holds bash alone. No release
+      # archive of zsh exists, so it comes from Ubuntu's signed archive, at
+      # the version pinned here.
       - name: Install zsh, the second shell of the cases
         run: |
           set -euo pipefail
           sudo apt-get update --quiet
-          sudo apt-get install --yes --no-install-recommends zsh
+          sudo apt-get install --yes --no-install-recommends zsh=5.9-8ubuntu3
+          dpkg-query --show zsh
           zsh --version
 
       # Every stage over the whole workspace, on a pull request and on `main`

@@ -101,7 +101,8 @@ cargo xtask doctor
 /// The script of the step "Install zsh, the second shell of the cases".
 pub(super) const INSTALL_ZSH_THE_SECOND_SHELL_OF_THE_CASES: &str = r"set -euo pipefail
 sudo apt-get update --quiet
-sudo apt-get install --yes --no-install-recommends zsh
+sudo apt-get install --yes --no-install-recommends zsh=5.9-8ubuntu3
+dpkg-query --show zsh
 zsh --version
 ";
 

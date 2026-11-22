@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Each fault that only the map read whole shows, planted in the tree's own.
 
-use super::{assert_planted_faults, assert_planted_small, line_of};
+use super::planted::{assert_planted_faults, assert_planted_small, line_of};
 
 /// Each fault of the lists and the rows planted in the tree's map: the text that it replaces, the text that it plants, and the text of the map on whose line the finding stands with the finding's message.
 const WHOLE_FAULTS: [(&str, &str, (&str, &str)); 8] = [

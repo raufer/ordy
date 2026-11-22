@@ -4,7 +4,7 @@
 use xtask::syntax::found::{Match, read};
 use xtask::syntax::{python, rust, set};
 
-use super::{FOLDER, asked, copy, read_at, text};
+use super::asked::{FOLDER, asked, copy, read_at, text};
 use crate::fake::{Fake, exits};
 
 /// The reader writes its own configuration and a copy of each text, and

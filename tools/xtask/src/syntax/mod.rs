@@ -27,9 +27,4 @@ pub mod rust;
 pub mod scan;
 pub mod test;
 
-/// Returns `rules` as the one text that ast-grep takes: each rule after a
-/// line of three dashes, in the order given.
-#[must_use]
-pub fn set(rules: &[&str]) -> String {
-    rules.join("---\n")
-}
+pub use scan::set;

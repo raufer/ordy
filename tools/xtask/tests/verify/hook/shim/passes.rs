@@ -86,18 +86,19 @@ fn started_for(name: &str, lines: &[&str]) -> std::io::Result<Vec<(bool, bool)>>
 
 /// The shim starts the program for a line that the tool judges.
 ///
-/// Scenario: 27 lines that the tool's own test judges, each written
+/// Scenario: 29 lines that the tool's own test judges, each written
 /// plainly: a push by four spellings of git, a commit that skips the hooks
 /// by three, a commit whose message holds the word `push`, a run of every
 /// test by four, one of them with cargo behind a path and in another case
 /// of letters, and `verify --all` by two; then git's own programs by their
 /// names, `git send-pack`, `git am -n`, an alias and an included file given
 /// on the line, the two variables that give git a file of configuration,
-/// the program `cargo-nextest`, and a refused command behind `rustup run`
-/// and `find -exec`.
+/// the program `cargo-nextest`, a refused command behind `rustup run`
+/// and `find -exec`, and `cargo llvm-cov`, alone and with a command that
+/// runs no test.
 ///
 /// Expected behavior:
-/// - the tool's own test judges each of the 27;
+/// - the tool's own test judges each of the 29;
 /// - each run exits 0, and the stand-in for the tool was started.
 #[test]
 fn the_shim_starts_the_program_for_a_line_that_the_tool_judges() {
@@ -129,11 +130,13 @@ fn the_shim_starts_the_program_for_a_line_that_the_tool_judges() {
         "cargo-nextest nextest run",
         "rustup run stable cargo test",
         "find . -name x -exec git push -f ;",
+        "cargo llvm-cov --workspace",
+        "cargo llvm-cov report",
     ];
     assert!(lines.iter().all(|line| judged(line)));
 
     let started = started_for("judged", &lines).expect("the shim runs");
-    assert_eq!(started, [(true, true); 27]);
+    assert_eq!(started, [(true, true); 29]);
 }
 
 /// The shim takes a line plain before it tests it, as the tool does.
@@ -187,7 +190,7 @@ fn the_shim_takes_a_line_plain_before_it_tests_it() {
 
 /// The shim starts no program for a line that the tool does not judge.
 ///
-/// Scenario: 34 lines that the tool's own test does not judge: lines with
+/// Scenario: 36 lines that the tool's own test does not judge: lines with
 /// no program of the three; lines of git and of cargo with no word that a
 /// refusal needs, a commit with its message in a file among them; lines
 /// that hold a needed word for another program (`-n` for `head`, `tail`
@@ -196,11 +199,12 @@ fn the_shim_takes_a_line_plain_before_it_tests_it() {
 /// git); a commit with `--no-edit`, a long option that holds an `n`; lines
 /// that name a program only inside a path or a longer word; a line whose
 /// backslashes are themselves escaped; and lines that only resemble git's
-/// own programs, `am -n`, an alias, the program `cargo-nextest` and the
-/// two variables, or that hold `$'…'` beside words that decide nothing.
+/// own programs, `am -n`, an alias, the program `cargo-nextest`, the
+/// subcommand `llvm-cov` and the two variables, or that hold `$'…'` beside
+/// words that decide nothing.
 ///
 /// Expected behavior:
-/// - the tool's own test judges none of the 34;
+/// - the tool's own test judges none of the 36;
 /// - each run exits 0, and the stand-in for the tool was not started.
 #[test]
 fn the_shim_starts_no_program_for_a_line_that_the_tool_does_not_judge() {
@@ -239,11 +243,13 @@ fn the_shim_starts_no_program_for_a_line_that_the_tool_does_not_judge() {
         "cargo fmt --all",
         "sh .claude/hooks/hook.sh build",
         "git stash",
+        "cargo llvm-covs",
+        "git llvm-cov",
     ];
     assert!(!lines.iter().any(|line| judged(line)));
 
     let started = started_for("not-judged", &lines).expect("the shim runs");
-    assert_eq!(started, [(true, false); 34]);
+    assert_eq!(started, [(true, false); 36]);
 }
 
 /// An input longer than the first test reads is handed to the program

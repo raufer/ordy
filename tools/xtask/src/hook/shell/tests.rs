@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The guard's decisions, each on a command line as an agent writes it:
-//! `cargo.rs` a whole tier, `git.rs` git's hooks, `push.rs` a push,
-//! `found.rs` where a line holds its command, `plain.rs` which lines are
-//! judged at all.
+//! `cargo.rs` a whole tier, `nextest.rs` nextest's own options before its
+//! subcommand, `git.rs` git's hooks, `push.rs` a push, `found.rs` where a
+//! line holds its command, `plain.rs` which lines are judged at all.
 
 mod cargo;
 mod found;
 mod git;
+mod nextest;
 mod plain;
 mod push;
 
@@ -48,6 +49,7 @@ fn forced(word: &str) -> Refusal {
 fn refused() -> Vec<&'static str> {
     let mut lines = cargo::WHOLE_VERIFY.to_vec();
     lines.extend(cargo::WHOLE_TESTS);
+    lines.extend(cargo::WRAPPED_TESTS.iter().map(|(line, _)| *line));
     lines.extend(git::SKIPPED.iter().map(|(line, _)| *line));
     lines.extend(git::MOVED);
     lines.extend(git::ALIASED.iter().map(|(line, _)| *line));

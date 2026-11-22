@@ -26,7 +26,7 @@ use crate::json;
 use crate::known::branch::{Trailer, read_trailers};
 use crate::system::{Invocation, RunError, System};
 
-use super::answers::{self, Answers, Changed, Commit, Review};
+use super::answers::{self, Answers, Changed, Commit};
 use super::checkout;
 use super::judge::short;
 use super::message::Message;
@@ -50,9 +50,6 @@ pub const FILES: &str = ".[]|{filename,previous_filename}";
 /// The fields of each commit that are read.
 pub const COMMITS: &str = ".[]|{sha,parents:(.parents|length),message:.commit.message}";
 
-/// The fields of each review that are read.
-pub const REVIEWS: &str = ".[]|{login:.user.login,state,commit_id}";
-
 /// `main`'s tip, how far the head is behind it, and the runs of one check
 /// in the head's check suites of one app, filtered on GitHub's side: no
 /// other app's suite is read, since GitHub refuses an installation's token
@@ -74,7 +71,7 @@ const REPOSITORY: [&str; 4] = ["-F", "owner={owner}", "-F", "repo={repo}"];
 
 /// Reads everything that the answer for pull request `number` needs, in
 /// `root`: first `main`'s tip, which the checkout must hold as its code,
-/// and the check and the code owners at that tip; then what GitHub says of
+/// and the check at that tip; then what GitHub says of
 /// the pull request. Each commit's message is written under `scratch` for
 /// git to read its trailers.
 ///
@@ -95,7 +92,7 @@ pub fn read(
     main_args.extend(MAIN);
     let main = read_as(&asked(&main_args, what)?, answers::main, what)?;
     checkout::judged_here(system, root, &main)?;
-    let (check, owners) = checkout::at_tip(system, root, &main)?;
+    let check = checkout::at_tip(system, root, &main)?;
     let endpoint = format!("repos/{{owner}}/{{repo}}/pulls/{number}");
     let what = "the pull request";
     let pull = read_as(
@@ -125,29 +122,27 @@ pub fn read(
             ),
         ));
     }
-    let (files, commits, reviews, unresolved) = listed(system, root, number)?;
+    let (files, commits, unresolved) = listed(system, root, number)?;
     let trailers = trailers(system, root, scratch, &commits)?;
     Ok(Answers {
         number,
         pull,
         tip,
         check,
-        owners,
         files,
         commits,
-        reviews,
         unresolved,
         trailers,
     })
 }
 
-/// The lists of a pull request: its changed files, its commits, its
-/// reviews, and how many of its review threads are unresolved.
-type Lists = (Vec<Changed>, Vec<Commit>, Vec<Review>, usize);
+/// The lists of a pull request: its changed files, its commits, and how
+/// many of its review threads are unresolved.
+type Lists = (Vec<Changed>, Vec<Commit>, usize);
 
 /// Reads the lists of pull request `number`, each over every page: its
-/// changed files, its commits, its reviews, and how many of its review
-/// threads are unresolved.
+/// changed files, its commits, and how many of its review threads are
+/// unresolved.
 fn listed(system: &dyn System, root: &Path, number: u64) -> Result<Lists, ToolFailure> {
     let asked = |args: &[&str], what: &str| answer(system, root, args, what);
     let pages = |rest: &str, fields: &str, what: &str| {
@@ -158,8 +153,6 @@ fn listed(system: &dyn System, root: &Path, number: u64) -> Result<Lists, ToolFa
     let files = read_as(&pages("/files", FILES, what)?, answers::files, what)?;
     let what = "the commits";
     let commits = read_as(&pages("/commits", COMMITS, what)?, answers::commits, what)?;
-    let what = "the reviews";
-    let reviews = read_as(&pages("/reviews", REVIEWS, what)?, answers::reviews, what)?;
     let query = format!("query={THREADS}");
     let numbered = format!("number={number}");
     let mut thread_args = vec!["api", "graphql", "--paginate", "-f", &query];
@@ -167,7 +160,7 @@ fn listed(system: &dyn System, root: &Path, number: u64) -> Result<Lists, ToolFa
     thread_args.extend(["-F", &numbered]);
     let what = "the review threads";
     let unresolved = read_as(&asked(&thread_args, what)?, answers::unresolved, what)?;
-    Ok((files, commits, reviews, unresolved))
+    Ok((files, commits, unresolved))
 }
 
 /// Returns the trailers that git's own parser reads from `message`, which

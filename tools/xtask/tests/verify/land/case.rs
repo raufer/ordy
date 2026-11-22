@@ -36,33 +36,24 @@ const HELD_FILES: [&str; 2] = [
 /// Returns the clean machine that answers each command line of `case`
 /// with what follows it there, and by hand what `land` asks before those:
 /// `main`'s tip is [`TIP`], git holds it and the checkout's code is its,
-/// and the tip holds the committed `.github/rules.toml` and no file of code
-/// owners; git's parser reads back from the composed message of pull
-/// request 83 the trailers of [`MESSAGE`].
+/// and the tip holds the committed `.github/rules.toml`; git's parser reads
+/// back from the composed message of pull request 83 the trailers of
+/// [`MESSAGE`].
 pub(crate) fn answering(case: &str) -> Fake {
     let mut fake = Fake::clean();
     for (key, printed) in sections(case) {
         fake = fake.answering(&key, exits(0, &printed));
     }
-    owning(fake.answering(MAIN, exits(0, &format!("{TIP}\n"))), &[])
+    fake.answering(MAIN, exits(0, &format!("{TIP}\n")))
+        .answering(
+            &format!("ls-tree -z --name-only {TIP}"),
+            exits(0, ".github/rules.toml\0"),
+        )
         .answering(&format!("show {TIP}:./.github/rules.toml"), exits(0, RULES))
         .answering(
             "land/83/message.txt",
             exits(0, &format!("{}\n{}\n", MESSAGE[4], MESSAGE[5])),
         )
-}
-
-/// Returns `fake` whose `main`'s tip holds `.github/rules.toml` and each
-/// file of code owners of `owners`, as `(path, text)`.
-pub(crate) fn owning(fake: Fake, owners: &[(&str, &str)]) -> Fake {
-    let mut listed = vec![".github/rules.toml\0".to_owned()];
-    let mut fake = fake;
-    for (path, text) in owners {
-        listed.push(format!("{path}\0"));
-        fake = fake.answering(&format!("show {TIP}:./{path}"), exits(0, text));
-    }
-    let listed = listed.concat();
-    fake.answering(&format!("ls-tree -z --name-only {TIP}"), exits(0, &listed))
 }
 
 /// Returns each section of a recorded case: the command line after `=== `,

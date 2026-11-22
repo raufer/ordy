@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The seventh reason: a pull request that changes a held path lands only
-//! with an approving review of that head by the code owner.
+//! once two reads are recorded, the last of them of its head.
 //!
 //! The held paths are [`paths`], the one function that every reader of
 //! them calls, each a pattern: a file, a folder that ends in `/`, or
@@ -44,25 +44,22 @@
 //! and, when it was renamed, by its name before, so that a held file moved
 //! out is held too.
 //!
-//! The code owner is read from the file of code owners at `main`'s tip, in
-//! the first of the places that GitHub reads one, in one form alone, the
-//! owner's: every line names the same one user, `@login`, and no team or
-//! address. A file of any other form, and no file, holds every change to a
-//! held path; such a change is merged by hand after an independent read.
-//! No endpoint of GitHub says who owns a path, and the file's patterns are
-//! not read: with one owner for every line they need not be.
-//!
-//! The owner approved the head when the owner's latest review that
-//! approves, asks for changes or was dismissed approves, and names that
-//! head: an approval of an earlier head does not count, and a review that
-//! names no commit approves no head. Logins are compared as GitHub compares
-//! them, without case.
+//! What lands a change to a held path is read from the description's
+//! `## Review`, the record lines that [`review::records`] reads in the
+//! form: at least [`READS`] of them, the last naming the head that is
+//! judged by its first ten characters, as the line's `head` gives it. So
+//! two reads by agents that did not write the change, the last of what
+//! lands, stand where a person's approval would: no person's approval is
+//! asked, and the file of code owners names who owns each held path and
+//! gates nothing. Who read the change, and how, is not read: the record
+//! line names neither.
 
 use crate::finding::Finding;
 use crate::stages::quoted;
 
-use super::answers::{Answers, Owners, Review};
+use super::answers::Answers;
 use super::judge::{held_by, short};
+use super::review::{self, SECTION};
 
 /// The held paths, as patterns, in the order that `GOVERNANCE.md` names
 /// them, a file at the top beside its pattern where the page names both,
@@ -110,11 +107,8 @@ const HELD: [&str; 39] = [
     "GOVERNANCE.md",
 ];
 
-/// The states of a review that decide whether its author approves.
-const DECIDING: [&str; 3] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"];
-
-/// The state of a review that approves.
-const APPROVED: &str = "APPROVED";
+/// How many record lines a change to a held path waits for.
+pub const READS: usize = 2;
 
 /// Returns the held paths, as patterns.
 #[must_use]
@@ -122,7 +116,7 @@ pub const fn paths() -> &'static [&'static str] {
     &HELD
 }
 
-/// Returns whether a change to `path` waits for the code owner.
+/// Returns whether a change to `path` waits for two reads.
 #[must_use]
 pub fn holds(path: &str) -> bool {
     paths().iter().any(|pattern| matches(pattern, path))
@@ -139,82 +133,9 @@ fn matches(pattern: &str, path: &str) -> bool {
     }
 }
 
-/// Returns the one user that the text of a file of code owners names, by
-/// login, as its first line spells it.
-///
-/// # Errors
-///
-/// Returns the line that is not in the one form, by its number and its
-/// text: a line that names no owner, more than one, a team, an address or
-/// another user than the first; line 1 and no text for a file that names
-/// no owner.
-pub fn owner(text: &str) -> Result<String, (u32, String)> {
-    let mut found: Option<String> = None;
-    for (index, line) in text.lines().enumerate() {
-        let words: Vec<&str> = line
-            .split_whitespace()
-            .take_while(|word| !word.starts_with('#'))
-            .collect();
-        if words.is_empty() {
-            continue;
-        }
-        let number = u32::try_from(index + 1).unwrap_or(u32::MAX);
-        let out_of_form = || (number, line.trim().to_owned());
-        let [_, named] = words.as_slice() else {
-            return Err(out_of_form());
-        };
-        let Some(login) = named
-            .strip_prefix('@')
-            .filter(|login| !login.is_empty() && !login.contains('/'))
-        else {
-            return Err(out_of_form());
-        };
-        match &found {
-            Some(first) if !first.eq_ignore_ascii_case(login) => return Err(out_of_form()),
-            Some(_) => {}
-            None => found = Some(login.to_owned()),
-        }
-    }
-    found.ok_or((1, String::new()))
-}
-
-/// Returns whether `login` approved `head`, from `reviews` in GitHub's
-/// order.
-#[must_use]
-pub fn approved(reviews: &[Review], login: &str, head: &str) -> bool {
-    reviews
-        .iter()
-        .rev()
-        .find(|review| {
-            review.login.eq_ignore_ascii_case(login) && DECIDING.contains(&review.state.as_str())
-        })
-        .is_some_and(|review| review.state == APPROVED && review.commit.as_deref() == Some(head))
-}
-
-/// Returns a note for each review that names no commit, which counts for
-/// nothing.
-#[must_use]
-pub fn unheaded(reviews: &[Review]) -> Vec<String> {
-    reviews
-        .iter()
-        .filter(|review| review.commit.is_none())
-        .map(|review| {
-            let by = if review.login.is_empty() {
-                "an account that is gone".to_owned()
-            } else {
-                format!("`{}`", review.login)
-            };
-            format!(
-                "a review `{}` by {by} names no commit, so it approves no head.",
-                review.state
-            )
-        })
-        .collect()
-}
-
 /// Returns the seventh reason's findings: a list of the changed files that
-/// GitHub gives cut short, and a held path that changes with no approval
-/// of the head by the code owner.
+/// GitHub gives cut short, and a held path that changes with fewer than
+/// two reads recorded, or with no read of the head as the last.
 #[must_use]
 pub fn findings(answers: &Answers) -> Vec<Finding> {
     let number = answers.number;
@@ -246,61 +167,44 @@ pub fn findings(answers: &Answers) -> Vec<Finding> {
         "The pull request changes the held path(s) {}",
         quoted(&touched)
     );
-    found.extend(unapproved(answers, &changes));
+    found.extend(unread(answers, &changes));
     found
 }
 
-/// The finding of a held path that changes, `changes` saying which, when
-/// the code owner did not approve the head or cannot be read.
-fn unapproved(answers: &Answers, changes: &str) -> Option<Finding> {
+/// The findings of a held path that changes, `changes` saying which: fewer
+/// than [`READS`] record lines, and a last line of another head than the
+/// one judged.
+fn unread(answers: &Answers, changes: &str) -> Vec<Finding> {
     let number = answers.number;
-    let by_hand = "Leave it to the maintainer to merge by hand after an independent read";
-    let Some(Owners { path, text }) = &answers.owners else {
-        return Some(held_by(
+    let records = review::records(&answers.pull.body);
+    let head = short(&answers.pull.head);
+    let again = format!(
+        "add the line that the read leaves after the others, then run `cargo xtask land --check {number}` again"
+    );
+    let mut found = Vec::new();
+    if records.len() < READS {
+        found.push(held_by(
             number,
             &format!(
-                "{changes}, and `main`'s tip holds no file of code owners, so no code owner can approve it."
+                "{changes}, and the section `## {SECTION}` holds {} record line(s) in the form, where a change to a held path waits for two reads by agents that did not write it.",
+                records.len()
             ),
             &format!(
-                "{by_hand}: `land` lands a change to a held path once a file of code owners is on `main` and its owner approves the head."
+                "Have the head `{head}` read against `REVIEW.md` by an agent that did not write the change and has not read it, and {again}."
             ),
         ));
-    };
-    let login = match owner(text) {
-        Ok(login) => login,
-        Err((line, written)) => {
-            let place = if written.is_empty() {
-                format!(
-                    "`{path}` at `main`'s tip names no owner, where `land` reads one form alone"
-                )
-            } else {
-                format!(
-                    "line {line} of `{path}` at `main`'s tip, `{written}`, is not in the one form that `land` reads"
-                )
-            };
-            return Some(held_by(
-                number,
-                &format!(
-                    "{changes}, and {place}: every line names the same one user, and no team or address."
-                ),
-                &format!(
-                    "{by_hand}: `land` lands a change to a held path once every line of `{path}` names the same one user."
-                ),
-            ));
-        }
-    };
-    let head = &answers.pull.head;
-    if approved(&answers.reviews, &login, head) {
-        return None;
     }
-    Some(held_by(
-        number,
-        &format!(
-            "{changes}, and its code owner `@{login}`, whom `{path}` names, approved no review of its head `{}`.",
-            short(head)
-        ),
-        &format!(
-            "Ask `@{login}` to review the head and approve it, then run `cargo xtask land --check {number}` again: an approval of an earlier head does not count."
-        ),
-    ))
+    let last = records.last().map(|record| record.head.as_str());
+    if let Some(read) = last.filter(|read| *read != head) {
+        found.push(held_by(
+            number,
+            &format!(
+                "{changes}, and the last record line of the section `## {SECTION}` is of the head `{read}`, where `land` judges the head `{head}`: no read of this head is recorded."
+            ),
+            &format!(
+                "Have the head `{head}` read against `REVIEW.md` by an agent that did not write the change, and {again}: a read of an earlier head does not count."
+            ),
+        ));
+    }
+    found
 }

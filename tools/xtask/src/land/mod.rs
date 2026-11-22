@@ -12,9 +12,9 @@
 //! environment gives it: `land` mints no token and reads no key.
 //!
 //! The judge is `main`'s: `land` runs only as the build of a checkout
-//! whose code is `main`'s tip, and reads the check and the code owners at
-//! that tip from git, never from the working tree ([`checkout`]), so that
-//! no branch judges itself.
+//! whose code is `main`'s tip, and reads the check at that tip from git,
+//! never from the working tree ([`checkout`]), so that no branch judges
+//! itself.
 //!
 //! The exits are the tool's: `0` landed, or with `--check` may land, with
 //! the squashed commit's message on standard output; `1` held, each reason
@@ -32,7 +32,7 @@
 //! | 4. the branch does not hold `main`'s tip | `behindBy` of `main` compared with the head |
 //! | 5. the description's `## Review` holds no record line, or a line whose findings are not all answered | [`review`], from the form that `REVIEW.md` gives |
 //! | 6. a review thread is unresolved | `isResolved` of every thread |
-//! | 7. a held path changes, and the code owner did not approve the head | [`held`] |
+//! | 7. a held path changes, and the description's `## Review` holds fewer than two record lines, or its last is of another head | [`held`], from the record lines that [`review`] reads in the form |
 //! | 8. the title is no conventional one, `type(scope): summary` | [`title`] |
 //! | 9. the description's `## Task` holds no text, which is the squashed commit's body | the description's section, as [`description`] reads it |
 //! | 10. git's own parser reads from the squashed commit's message other trailers than those that `land` wrote | the message, read back by `git interpret-trailers --parse` ([`github::read_back`]) |
@@ -42,9 +42,9 @@
 //! two heads, and the merge, which names the head, then refuses; GitHub
 //! lists at most 250 commits and 3,000 files of a pull request, and a pull
 //! request beyond either is held, since what is not listed cannot be read;
-//! the merge names the head and not `main`'s tip, so a commit that reaches
+//! and the merge names the head and not `main`'s tip, so a commit that reaches
 //! `main` in the seconds between the reading and the merge is not in the
-//! branch; and no endpoint says who owns a path ([`held`]).
+//! branch.
 //!
 //! The squashed commit's message is [`message::composed`]: the title and
 //! ` (#<number>)`, then the text of the description's `## Task`, then each
@@ -74,5 +74,5 @@ pub mod title;
 mod tests;
 
 pub use ask::{Ask, Mode, parse};
-pub use command::{Ran, command};
+pub use command::command;
 pub use judge::OWN;

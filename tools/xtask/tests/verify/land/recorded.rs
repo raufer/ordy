@@ -63,14 +63,14 @@ fn a_closed_pull_request_is_held_by_that_alone_whatever_else_would_hold_it() {
 ///
 /// Scenario: `land 83` runs over what `gh` and git answered for pull
 /// request 83: open, green, one commit behind `main`, with
-/// `.claude/hooks/hook.sh` among its files and no file of code owners on
-/// `main`; it is asked to land.
+/// `.claude/hooks/hook.sh` among its files and two record lines under
+/// `## Review`, the last of the head `ee08f38cc3`; it is asked to land.
 ///
 /// Expected behavior:
 /// - it exits with findings;
 /// - standard output holds exactly two findings, the branch behind `main`'s
-///   tip `6901dffa6a` by one commit first, then the held path with no file
-///   of code owners;
+///   tip `6901dffa6a` by one commit first, then the held path with no read
+///   of the head `afe4349ab4` recorded;
 /// - no merge is asked of GitHub.
 #[test]
 fn an_open_pull_request_behind_main_that_changes_a_held_path_is_held_by_both_in_order() {
@@ -83,7 +83,7 @@ fn an_open_pull_request_behind_main_that_changes_a_held_path_is_held_by_both_in_
         run.out,
         [
             "[land] pull/83:1: The branch does not hold `main`'s tip `6901dffa6a`: `main` holds 1 commit(s) that the head `afe4349ab4` does not. — fix: Merge `origin/main` into the branch and push it, then run `cargo xtask land --check 83` again: `land` updates no branch and rewrites none.",
-            "[land] pull/83:1: The pull request changes the held path(s) `.claude/hooks/hook.sh` and `GOVERNANCE.md`, and `main`'s tip holds no file of code owners, so no code owner can approve it. — fix: Leave it to the maintainer to merge by hand after an independent read: `land` lands a change to a held path once a file of code owners is on `main` and its owner approves the head.",
+            "[land] pull/83:1: The pull request changes the held path(s) `.claude/hooks/hook.sh` and `GOVERNANCE.md`, and the last record line of the section `## Review` is of the head `ee08f38cc3`, where `land` judges the head `afe4349ab4`: no read of this head is recorded. — fix: Have the head `afe4349ab4` read against `REVIEW.md` by an agent that did not write the change, and add the line that the read leaves after the others, then run `cargo xtask land --check 83` again: a read of an earlier head does not count.",
         ]
     );
     assert_eq!(fake.lines("/merge"), Vec::<String>::new());

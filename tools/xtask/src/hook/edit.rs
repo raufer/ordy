@@ -2,8 +2,8 @@
 //! The files that judge a change, and the one decision on them: a session
 //! that can show no prompt does not write one ([`decide`]).
 //!
-//! The list is the one that `GOVERNANCE.md` gives for what its maintainer
-//! approves: the workflows, this tool, the hooks' shim and table, the map,
+//! The list is the one that `GOVERNANCE.md` gives for what waits for two
+//! reads: the workflows, this tool, the hooks' shim and table, the map,
 //! the dependencies' policy, the lint, build and dependency settings, and
 //! the rules that a model is asked of a change, with their labelled cases.
 //! The workspace's lints are a table of the root `Cargo.toml`, so the whole

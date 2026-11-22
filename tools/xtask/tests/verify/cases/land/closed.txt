@@ -20,8 +20,6 @@
 {"filename":"README.md","previous_filename":null}
 === gh api --paginate repos/{owner}/{repo}/pulls/92/commits?per_page=100 --jq .[]|{sha,parents:(.parents|length),message:.commit.message}
 {"message":"test(ci): the smoke of the check changes a document alone\n\nCo-Authored-By: A Writer \u003cwriter@example.org\u003e","parents":1,"sha":"b773880f88b0ea29923e13cb303d6c57577851ec"}
-=== gh api --paginate repos/{owner}/{repo}/pulls/92/reviews?per_page=100 --jq .[]|{login:.user.login,state,commit_id}
-
 === gh api graphql --paginate -f query=query($owner:String!,$repo:String!,$number:Int!,$endCursor:String){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(first:100,after:$endCursor){nodes{isResolved} pageInfo{hasNextPage endCursor}}}}} -F owner={owner} -F repo={repo} -F number=92
 {"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}}}
 === git interpret-trailers --parse --no-divider --

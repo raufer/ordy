@@ -170,15 +170,19 @@ fn with_the_rules_in_force_as_the_expectation_holds_them_the_run_is_clean() {
 /// answer of five rules with one thing changed, in turn: the rule against
 /// deletion gone; the rule against a force push gone; the rule of a linear
 /// history gone; a pull request allowed to be merged as a merge commit too;
-/// the code owners' review not asked; and the check required from another
-/// app, and under another name.
+/// the code owners' review asked; and the check required from another
+/// app, and under another name. Then the expectation is changed to ask the
+/// code owners' review, beside the answer of five rules, which asks none.
 ///
 /// Expected behavior:
-/// - the committed expectation says once that the rules are not in force;
+/// - the committed expectation says once that the rules are not in force,
+///   and once that no code owners' review is asked;
 /// - each change stands once in the answer before it is made;
 /// - each gives exactly the one finding beside it, at the line of the key
 ///   that holds it, with the one fix: the rules brought back, or the
-///   expectation changed in a change that says why.
+///   expectation changed in a change that says why;
+/// - the expectation that asks the review gives exactly the one finding at
+///   the line of `code-owners`, that no rule asks it, with the same fix.
 #[test]
 fn each_thing_that_the_expectation_holds_and_the_rules_do_not_is_a_finding() {
     let whole = answer(IN_FORCE);
@@ -214,11 +218,11 @@ fn each_thing_that_the_expectation_holds_and_the_rules_do_not_is_a_finding() {
         ),
         (
             changed(
-                r#""require_code_owner_review": true"#,
                 r#""require_code_owner_review": false"#,
+                r#""require_code_owner_review": true"#,
             ),
             20,
-            "No rule `pull_request` for `main` asks the code owners' review, and `code-owners` in `.github/rules.toml` is true.",
+            "A rule `pull_request` for `main` asks the code owners' review, and `code-owners` in `.github/rules.toml` is false.",
         ),
         (
             changed(r#""integration_id": 15368"#, r#""integration_id": 1"#),
@@ -241,6 +245,18 @@ fn each_thing_that_the_expectation_holds_and_the_rules_do_not_is_a_finding() {
             )]
         );
     }
+    let asking = assert_in_force();
+    assert_eq!(asking.matches("code-owners = false\n").count(), 1);
+    let asking = asking.replacen("code-owners = false\n", "code-owners = true\n", 1);
+
+    let (unasked, _) = compared(&asking, whole);
+
+    assert_eq!(
+        unasked.out,
+        [format!(
+            "[drift] .github/rules.toml:20: No rule `pull_request` for `main` asks the code owners' review, and `code-owners` in `.github/rules.toml` is true. — fix: {FIX}"
+        )]
+    );
 }
 
 /// A rule that the expectation does not name is a finding, and so is each
@@ -324,7 +340,7 @@ fn a_rule_that_states_no_ways_of_merging_allows_every_way() {
 /// - the committed expectation says once that the rules are not in force;
 /// - with the looser rule beside the expected one, in either order, the run
 ///   is clean: a pull request may be squashed alone, since one rule allows
-///   nothing else, and the review is asked, since one rule asks it;
+///   nothing else, and neither asks the code owners' review;
 /// - with both rules allowing a merge commit, it is one finding at the line
 ///   of `merge`: what every rule allows is what a pull request may do.
 #[test]

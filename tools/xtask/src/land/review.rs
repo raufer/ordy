@@ -111,6 +111,18 @@ pub fn record(line: &str) -> Option<Record> {
     })
 }
 
+/// Returns the record lines of the description's `## Review` that are in
+/// the form, read, in the order of the lines; none when it holds no such
+/// section.
+#[must_use]
+pub fn records(description: &str) -> Vec<Record> {
+    description::items(description, SECTION)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|line| record(line))
+        .collect()
+}
+
 /// Returns whether `line` opens as a record line does.
 #[must_use]
 pub fn opens_as_record(line: &str) -> bool {

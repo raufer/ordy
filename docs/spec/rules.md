@@ -47,7 +47,7 @@ What a rule says of a graph, what breaks it and what proves each breach, the sig
 3. A forbid and an acyclic rule read the graph at a positive position, where they ask what their members reach.
 4. Inside a set, each part of a union and of an intersection, the argument of reach and of dependents, and the first part of a difference keep the sign of their place; the second part of a difference takes the other sign. Reach and dependents read the graph at the sign of their place.
 5. A rule's **sign** follows from where it reads the graph. A rule that reads it at positive positions alone **holds on smaller graphs**: kept on a graph, it is kept on every graph of the same files with fewer edges. A rule that reads it at negative positions alone **holds on larger graphs**: kept on a graph, it is kept on every graph of the same files with more edges. A rule that never reads it holds on both, and of a rule that reads it at both signs neither is known.
-6. So the lower side of a bound whose count reads the graph at a positive place holds on larger graphs, the reverse of a forbid and of an acyclic rule, and each side of a bound with both sides has its one sign (1.8).
+6. So the lower side of a bound whose count reads the graph at a positive place, and whose subject reads no graph, holds on larger graphs, the reverse of a forbid and of an acyclic rule; where its subject reads the graph too, neither is known. Each side of a bound with both sides has its own sign (1.8).
 7. `self` and `siblings(self)` read the graph where the subject's set reads it, at the sign of the place where they stand: on one reading of the rule (section 5), a name that stands at a negative place names the member in hand as the other reading gives the subject.
 
 ## 5. Verdicts
@@ -62,7 +62,7 @@ What a rule says of a graph, what breaks it and what proves each breach, the sig
 
 1. A rule that holds on smaller graphs, and that the strict reading of the unit graph (4.3 of [`graph.md`](graph.md)) keeps, is kept on the graph.
 2. A breach on the unit graph proves nothing of the graph.
-3. A rule that does not hold on smaller graphs, the lower side of a bound whose count reads the graph among them, is judged on the graph alone.
+3. A rule that holds on larger graphs alone, or of which neither is known (4.5), is judged on the graph alone: the lower side of a bound whose count reads the graph is such a rule.
 
 ## 7. Two graphs
 

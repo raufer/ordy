@@ -8,8 +8,8 @@
 //! it out, by one squash that names the head that was judged
 //! ([`github::squash`]), so that a push between the reading and the merge
 //! lands nothing. GitHub is reached through the program `gh` alone, on the
-//! one [`System`], under whatever token the environment gives it: `land`
-//! mints no token and reads no key.
+//! one [`System`](crate::system::System), under whatever token the
+//! environment gives it: `land` mints no token and reads no key.
 //!
 //! The judge is `main`'s: `land` runs only as the build of a checkout
 //! whose code is `main`'s tip, and reads the check and the code owners at
@@ -59,7 +59,9 @@
 //! that weakens a reason.
 
 pub mod answers;
+mod ask;
 pub mod checkout;
+mod command;
 pub mod description;
 pub mod github;
 pub mod held;
@@ -71,155 +73,6 @@ pub mod title;
 #[cfg(test)]
 mod tests;
 
-use crate::args::refused;
-use crate::ci::Printed;
-use crate::context::Context;
-use crate::finding::{Outcome, ToolFailure};
-use crate::system::System;
-
-use self::judge::Answer;
-
-/// The id of every finding of `land`: one reason that holds the pull request.
-pub const OWN: &str = "land";
-
-/// The instruction that every refused command line of `land` gets.
-const USAGE: &str = "Run `cargo xtask land --check <number>` to judge a pull request, or `cargo xtask land <number>` to judge it and land it.";
-
-/// Names what `land` does with its answer.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Mode {
-    /// Judges, and merges nothing.
-    Check,
-    /// Judges, and merges what nothing holds.
-    Land,
-}
-
-/// Holds what the command line of `land` asks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Ask {
-    /// The pull request's number.
-    pub number: u64,
-    /// Whether it is landed or only judged.
-    pub mode: Mode,
-}
-
-/// Reads the arguments that follow `cargo xtask land`: one number, and
-/// `--check` at most once, in either order.
-///
-/// # Errors
-///
-/// Returns a [`ToolFailure`] of `xtask` that names the word it cannot read.
-pub fn parse(rest: &[String]) -> Result<Ask, ToolFailure> {
-    let mut number = None;
-    let mut mode = Mode::Land;
-    for word in rest {
-        match (word.as_str(), number) {
-            ("--check", _) if mode == Mode::Check => {
-                return Err(refused("`--check` is given twice.", USAGE));
-            }
-            ("--check", _) => mode = Mode::Check,
-            (given, None) if !given.starts_with('-') => {
-                number = Some(numbered(given)?);
-            }
-            (given, Some(first)) if !given.starts_with('-') => {
-                return Err(refused(
-                    &format!("`land` takes one pull request, and `{given}` follows `{first}`."),
-                    USAGE,
-                ));
-            }
-            (other, _) => {
-                return Err(refused(
-                    &format!("`land` takes no argument `{other}`."),
-                    USAGE,
-                ));
-            }
-        }
-    }
-    let Some(number) = number else {
-        return Err(refused("`land` is given no pull request.", USAGE));
-    };
-    Ok(Ask { number, mode })
-}
-
-/// Reads a pull request's number: digits alone, and not zero.
-fn numbered(word: &str) -> Result<u64, ToolFailure> {
-    let digits = !word.is_empty() && word.bytes().all(|byte| byte.is_ascii_digit());
-    match word.parse::<u64>() {
-        Ok(number) if digits && number > 0 => Ok(number),
-        Ok(_) | Err(_) => Err(refused(
-            &format!("`{word}` is no pull request's number."),
-            USAGE,
-        )),
-    }
-}
-
-/// Holds what a run of `land` prints: its notes, and then its lines or the
-/// outcome that stopped it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Ran {
-    /// The notes, on standard error, each after `note: `, whatever the end.
-    pub notes: Vec<String>,
-    /// What it prints, or the outcome to print instead: each reason that
-    /// holds the pull request, in order, or the failure that stopped it.
-    pub printed: Result<Printed, Outcome>,
-}
-
-/// Judges the pull request that `ask` names and, when it asks to land and
-/// nothing holds it, merges it; returns what to print.
-#[must_use]
-pub fn command(ask: &Ask, context: &Context, system: &dyn System) -> Ran {
-    let scratch = context.scratch("land").join(ask.number.to_string());
-    let read = checkout::built_here(system, context)
-        .and_then(|()| github::read(system, &context.root, &scratch, ask.number));
-    let answers = match read {
-        Ok(answers) => answers,
-        Err(failed) => {
-            return Ran {
-                notes: Vec::new(),
-                printed: Err(Outcome::failed(failed)),
-            };
-        }
-    };
-    let notes = held::unheaded(&answers.reviews);
-    let pull = &answers.pull;
-    let message = message::composed(&pull.title, ask.number, &pull.body, &answers.trailers);
-    let printed = github::read_back(system, &context.root, &scratch, &message)
-        .map_err(Outcome::failed)
-        .and_then(|read| match judge::answer(&answers, &message, &read) {
-            Answer::Lands { head, message } => applied(ask, context, system, &head, &message),
-            Answer::Held(findings) => Err(Outcome::found(findings)),
-        });
-    Ran { notes, printed }
-}
-
-/// Carries out an answer that lands `message` at `head`: merges it, or with
-/// `--check` says that it may land; returns what to print.
-fn applied(
-    ask: &Ask,
-    context: &Context,
-    system: &dyn System,
-    head: &str,
-    message: &message::Message,
-) -> Result<Printed, Outcome> {
-    let short: String = head.chars().take(10).collect();
-    let note = match ask.mode {
-        Mode::Check => format!(
-            "pull request {} may land at its head `{short}`: `cargo xtask land {}` squashes it onto `main` with the message on standard output.",
-            ask.number, ask.number
-        ),
-        Mode::Land => {
-            let landed = github::squash(system, &context.root, ask.number, head, message)
-                .map_err(Outcome::failed)?;
-            let landed: String = landed.chars().take(10).collect();
-            format!(
-                "pull request {} landed at its head `{short}`, as the commit `{landed}` on `main`.",
-                ask.number
-            )
-        }
-    };
-    Ok(Printed {
-        lines: message.lines(),
-        notes: vec![note],
-        commands: Vec::new(),
-    })
-}
+pub use ask::{Ask, Mode, parse};
+pub use command::{Ran, command};
+pub use judge::OWN;

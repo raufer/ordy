@@ -115,7 +115,7 @@ pub fn held(base: &str, path: &str, was: &Pin, now: &Pin) -> Vec<Finding> {
                 "The change against `{base}` moves the pin's `commit` and leaves its `tag` at `{}`.",
                 now.tag
             ),
-            "Move `tag` to the release that the commit is, or restore `commit`; a pin moves from one release to another, and a release's tag names one commit.",
+            "Move `tag` to the release that the commit is, or restore `commit`; a copy moves from one release to another, and a release's tag names one commit.",
         )];
     }
     let mut findings = Vec::new();

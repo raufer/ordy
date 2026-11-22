@@ -28,7 +28,7 @@
 //! |---|---|
 //! | 1. it is not open, is a draft, or is to merge into another branch than `main` | `state`, `merged`, `draft` and `base.ref` of the pull request; one that is not open is held by that alone |
 //! | 2. its head is not the commit that was judged | `head.sha`; the list of its commits ends at that head, and holds as many as the pull request counts |
-//! | 3. the check of `.github/rules.toml` at `main`'s tip did not succeed on that head, by that file's app | each check suite of the head with its app's `databaseId`, and in the suites of that app the check run of that name with the highest `databaseId`: `COMPLETED` and `SUCCESS` |
+//! | 3. the check of `.github/rules.toml` at `main`'s tip did not succeed on that head, by that file's app | the head's check suites of that app alone, filtered on GitHub's side so that no other app's suite is read, and among them the check run of that name with the highest `databaseId`: `COMPLETED` and `SUCCESS` |
 //! | 4. the branch does not hold `main`'s tip | `behindBy` of `main` compared with the head |
 //! | 5. the description's `## Review` holds no record line, or a line whose findings are not all answered | [`review`], from the form that `REVIEW.md` gives |
 //! | 6. a review thread is unresolved | `isResolved` of every thread |

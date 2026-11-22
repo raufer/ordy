@@ -131,7 +131,9 @@ mod tests {
     /// layers.
     const HEAD: &str = "rows = [\"contexts\", \"utils\"]\ncontexts = [\"engine\", \"session\"]\nlayers = [\"application\", \"domain\"]\n";
 
-    /// The sections of that map, each with its text, in their one order.
+    /// The sections of that map, each with its text, in their one order. The
+    /// session's crate sorts before the engine's by name, and comes after
+    /// them by its context.
     const SECTIONS: [(&str, &str); 13] = [
         (
             "[row.contexts]",
@@ -167,7 +169,7 @@ mod tests {
             "says = \"How code loads.\"\n",
         ),
         (
-            "[crate.\"session.domain.notes\"]",
+            "[crate.\"session.domain.archive\"]",
             "says = \"What a session keeps.\"\n",
         ),
         ("[crate.\"utils.text\"]", "says = \"What a text holds.\"\n"),

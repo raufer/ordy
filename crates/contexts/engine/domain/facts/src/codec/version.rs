@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 /// other change, a field or an alternative added to a value of minor 0
 /// among them, is a new major, which a reader of another major refuses.
 /// The facts are a cache, so a new major costs one extraction of each file.
+/// The goldens of the codec's tests hold what minor 0 writes, and a test
+/// whose matches name every alternative stops building where one is added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Version {
     /// The major: a reader reads its own alone.

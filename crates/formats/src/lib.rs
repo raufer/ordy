@@ -42,6 +42,6 @@ pub use output::{
     output_schema, owed, plain, published, registry, registry_schema,
 };
 pub use record::{
-    Edge, Finding, Hop, Mode, RECORD_SCHEMA, RECORD_VERSION, Record, RecordError, RuleRecord, Span,
-    State, Verdict, record_schema,
+    Edge, Finding, Hop, Mode, RECORD_DEPTH, RECORD_SCHEMA, RECORD_VERSION, Record, RecordError,
+    RuleRecord, Span, State, Verdict, record_schema,
 };

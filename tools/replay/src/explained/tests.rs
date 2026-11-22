@@ -6,14 +6,14 @@ use crate::Unread;
 
 /// Each explanation is read with its rule, its fingerprint or none, its commit or none, and its reason.
 ///
-/// Scenario: a file of two explanations and a line that holds nothing: one of a breach of `no-client` at `c2`, with a field that the reader does not use, and one of the rule `custom` as a whole, at every commit.
+/// Scenario: a file of two explanations and a line that holds nothing: one of a breach of `no-client` at `c2`, its fingerprint spelt by paths, and one of the rule `custom` as a whole, at every commit.
 ///
 /// Expected behavior:
-/// - the two are read, in the file's order, each field as given and the ones absent as none.
+/// - the two are read, in the file's order, each field as given and the ones absent as none, the fingerprint's names read as the modules that they name.
 #[test]
 fn each_explanation_is_read_with_its_rule_fingerprint_commit_and_reason() {
     let text = concat!(
-        r#"{"rule": "no-client", "fingerprint": ["app.b", "app.client"], "commit": "c2", "reason": "The engine counts the parent package.", "by": "a reader"}"#,
+        r#"{"rule": "no-client", "fingerprint": ["app/b.py", "app/client/__init__.py"], "commit": "c2", "reason": "The engine counts the parent package."}"#,
         "\n\n",
         r#"{"rule": "custom", "reason": "import-linter judges no rule of a type of its own."}"#,
         "\n",
@@ -42,7 +42,7 @@ fn each_explanation_is_read_with_its_rule_fingerprint_commit_and_reason() {
 
 /// A line that is no explanation, or that explains what a line above explains, is refused at its line.
 ///
-/// Scenario: the members are eight files: a line that is not JSON; one with no rule and no commit; one that names a commit and no rule; one that names a commit and a fingerprint and no rule; one with no reason; one whose fingerprint holds a number; one whose commit is empty; and one explanation given twice.
+/// Scenario: the members are nine files: a line that is not JSON; one with no rule and no commit; one that names a commit and no rule; one that names a commit and a fingerprint and no rule; one with no reason; one whose fingerprint holds a number; one whose commit is empty; one with a field that no explanation has; and one explanation given twice.
 ///
 /// Expected behavior:
 /// - each is refused at its line, with the sentence that says what is wrong there.
@@ -81,6 +81,10 @@ fn a_line_that_is_no_explanation_or_explains_twice_is_refused_at_its_line() {
         (
             r#"{"rule": "a", "commit": "", "reason": "Why."}"#.to_owned(),
             Unread::at(1, "`commit` is not a text that is not empty."),
+        ),
+        (
+            r#"{"rule": "no-client", "fingerprint": ["app.b", "app.client"], "comit": "c1", "reason": "Why."}"#.to_owned(),
+            Unread::at(1, "The line holds the field `comit`, which no explanation has: an explanation widens what passes, so a field that the reader does not know is refused."),
         ),
         (
             format!("{once}\n{once}\n"),

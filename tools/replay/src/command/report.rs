@@ -128,7 +128,7 @@ pub fn lines(comparison: &Comparison) -> Vec<String> {
 pub fn failed(failure: &Failure) -> Vec<String> {
     match failure {
         Failure::NothingCompared => {
-            vec!["error: no commit is answered by both sides, so nothing is compared.".to_owned()]
+            vec!["error: no rule of the oracle's is answered at a commit that both sides answer, so nothing is compared.".to_owned()]
         }
         Failure::Failed(each) => each
             .iter()

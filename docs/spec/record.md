@@ -71,11 +71,12 @@ A hop:
 
 ## 5. The format's version, and a reader's duties
 
-1. Every record carries its **format version**, `format_version`, a whole number. It is `0`. The committed schema of a record carries the same number in its file name, `crates/formats/schemas/record.v0.json`, and in the format that it states as its `$id`, `record.v0`. A reader compares it as a number, so a record that writes it `0.0` is of version 0, and one that gives the text `"0"` is not.
+1. Every record carries its **format version**, `format_version`, a whole number. It is `0`. The committed schema of a record carries the same number in its file name, `crates/formats/schemas/record.v0.json`, and in the format that it states as its `$id`, `record.v0`. A reader reads it in its plain spelling alone, digits with no sign, fraction or exponent, so a record that writes it `0.0`, `-0` or `1e-400` is not of version 0, and neither is one that gives the text `"0"`.
 2. **A reader ignores a field that it does not know.** A later release may add a field to a record, to a rule's record, to a finding's, to a span or to a hop, and adding one never raises the number.
 3. **A reader refuses a record whose `format_version` it does not know,** and reads no other field of it.
 4. **A reader refuses a record that gives a field a value outside those that sections 3 and 4 list for it.**
 5. The number is raised for a change that a reader of version 0 would misread, of each kind that 3.3 of [`output.md`](output.md) lists for the output.
+6. A record's **depth**, the levels of objects and lists that it nests with its own object counted, is 64 at most. **A reader refuses a deeper record for its depth,** before it reads its version.
 
 ## 6. What a record holds together
 
@@ -101,8 +102,8 @@ Records are held against answers recorded elsewhere, an **oracle**'s, such as im
 4. Where the records say less, a commit, a rule or a breach of the oracle's that they lack, a verdict that says less broken, or no verdict where the oracle has one, the difference is unexplained whatever the explanations say, and an explanation that names it is a difference too. A rule that neither side judged, the oracle's `not_judged` or `invalid` beside a record's `not_judged`, is equal there.
 5. A commit of the oracle's that no record answers is a difference that no explanation covers, and an explanation that names a commit and no rule is refused. A run that cannot judge a commit answers it with each rule `not_judged`, which is an answer and not an absence.
 6. An explanation that covers nothing is a difference.
-7. Two breaches are one when their rule's id and their fingerprints, read as 4.4 says, are the same; an acyclic rule's two members are compared in the order of 2.1 of [`rules.md`](rules.md), whatever order either side gives them in.
-8. A comparison whose oracle failed at any commit, or in which no commit is answered by both sides, gives no outcome, whatever the explanations say.
+7. Two breaches are one when their rule's id and their fingerprints, read as 4.4 says, are the same; an acyclic rule's two members are compared in the order of 2.1 of [`rules.md`](rules.md), whatever order either side gives them in. An explanation's fingerprint is read as 4.4 says too. A record that gives one breach twice, so read, gives no outcome.
+8. A comparison whose oracle failed at any commit, or in which no rule of the oracle's is answered at a commit that both sides answer, gives no outcome, whatever the explanations say.
 
 ## 9. What is not promised
 
@@ -124,8 +125,8 @@ Records are held against answers recorded elsewhere, an **oracle**'s, such as im
 | 1.2 | `tools/replay/src/records/tests.rs`, which reads a file of records and refuses a line that is not one |
 | the example of section 1 | `crates/formats/src/record/tests/schema.rs`, which reads the example from this page, with the reader and against the committed schema |
 | 4.3 | `crates/formats/src/record/tests/read.rs`, with 6.4 |
-| 5.1 | `crates/formats/src/record/tests/schema.rs`, for the number in the file's name and the format that the schema states; `crates/formats/src/record/tests/read.rs`, for the number as a reader compares it |
-| 5.2 to 5.4 | `crates/formats/src/record/tests/read.rs` |
+| 5.1 | `crates/formats/src/record/tests/schema.rs`, for the number in the file's name and the format that the schema states; `crates/formats/src/record/tests/read.rs`, for the plain spelling and each spelling that is not |
+| 5.2 to 5.4, 5.6 | `crates/formats/src/record/tests/read.rs` |
 | 5.5 | `OUT-003`: `cargo xtask gen` refuses each such change to the committed schema, and `cargo xtask verify` judges the committed schema that a change touches against the base's, as for the output; for another meaning, no test: it is the rule for whoever changes the format |
 | section 6 | `crates/formats/src/record/tests/read.rs`, a record planted for each statement |
 | 7.1 | `crates/formats/src/record/tests/read.rs` |
@@ -134,5 +135,5 @@ Records are held against answers recorded elsewhere, an **oracle**'s, such as im
 | 8.1, 8.5 | `tools/replay/src/compare/tests/sides.rs` and `tools/replay/src/compare/tests/differences.rs`, for a commit that a record alone answers; `tools/replay/src/explained/tests.rs`, for an explanation that names a commit and no rule |
 | 8.2, 8.6 | `tools/replay/src/compare/tests/differences.rs` and `tools/replay/src/compare/tests/explanations.rs` |
 | 8.3, 8.4 | `tools/replay/src/compare/tests/explanations.rs`, which plants each place where the records say less beside an explanation of it, and the three pairs of a rule with no verdict on one side or both |
-| 8.7 | `tools/replay/src/compare/tests/differences.rs` and `tools/replay/src/import_linter/tests.rs`, for both orders; `tools/replay/src/command/tests.rs`, for both spellings |
+| 8.7 | `tools/replay/src/compare/tests/differences.rs` and `tools/replay/src/import_linter/tests.rs`, for both orders; `tools/replay/src/command/tests.rs`, for both spellings; `tools/replay/src/explained/tests.rs`, for an explanation's fingerprint; `tools/replay/src/records/tests.rs` and `tools/replay/src/compare/tests/sides.rs`, for one breach given twice |
 | 8.8 | `tools/replay/src/compare/tests/sides.rs` and `tools/replay/src/command/tests.rs` |

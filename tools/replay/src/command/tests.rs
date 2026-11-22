@@ -220,7 +220,7 @@ fn inputs_given_the_wrong_way_round_are_a_failed_comparer() {
 /// Scenario: the members are three runs: the records' file is empty; the oracle's file holds its header alone; the records answer `c9` alone, with an explanation of the rule at `c2`.
 ///
 /// Expected behavior:
-/// - each prints on standard error that no commit is answered by both sides, nothing on standard output, and exits `2`.
+/// - each prints on standard error that no rule of the oracle's is answered at a commit that both sides answer, nothing on standard output, and exits `2`.
 #[test]
 fn an_empty_side_or_sides_that_share_no_commit_compare_nothing_and_are_a_failed_comparer() {
     let runs = [
@@ -257,7 +257,9 @@ fn an_empty_side_or_sides_that_share_no_commit_compare_nothing_and_are_a_failed_
     for ran in runs {
         assert_eq!(
             ran.err,
-            ["error: no commit is answered by both sides, so nothing is compared."]
+            [
+                "error: no rule of the oracle's is answered at a commit that both sides answer, so nothing is compared."
+            ]
         );
         assert_eq!((ran.out.len(), ran.exit), (0, 2));
     }
@@ -265,7 +267,7 @@ fn an_empty_side_or_sides_that_share_no_commit_compare_nothing_and_are_a_failed_
 
 /// A command line that the comparer does not take is a failed comparer, with its usage.
 ///
-/// Scenario: the members are four command lines: none; `verdicts` with one file; another command with two files; and `--explained` with no file.
+/// Scenario: the members are five command lines: none; `verdicts` with one file; another command with two files; `--explained` with no file; and another word where `--explained` stands.
 ///
 /// Expected behavior:
 /// - each prints on standard error the one line that says so and gives the usage, and exits `2`.
@@ -276,6 +278,7 @@ fn a_command_line_that_the_comparer_does_not_take_is_a_failed_comparer_with_its_
         "verdicts oracle.jsonl",
         "selections a b",
         "verdicts a b --explained",
+        "verdicts a b --other c",
     ];
 
     for words in lines {
@@ -391,4 +394,29 @@ fn an_explanation_of_records_that_say_less_is_printed_as_a_difference_and_exits_
         ]
     );
     assert_eq!(ran.exit, 1);
+}
+
+/// An oracle that failed at a commit makes the comparer fail: its failure on standard error, and exit `2`.
+///
+/// Scenario: the oracle's file says that the oracle failed at `c3`, beside its two commits that the records answer as it does.
+///
+/// Expected behavior:
+/// - standard error holds one line, which names the oracle's failure at `c3` with what it said, and standard output nothing;
+/// - the exit is `2`.
+#[test]
+fn an_oracle_that_failed_at_a_commit_makes_the_comparer_fail_with_its_line() {
+    let failed = format!(
+        "{ORACLE}{}\n",
+        r#"{"kind": "commit", "commit": "c3", "error": "ImportError: no root"}"#
+    );
+    let mut files = sides(&broken("broken", &[["app.a", "app.client"]]));
+    files[0] = ("oracle.jsonl", failed);
+
+    let ran = ran("verdicts oracle.jsonl records.jsonl", &files);
+
+    assert_eq!(
+        ran.err,
+        ["error: the oracle failed at c3: ImportError: no root"]
+    );
+    assert_eq!((ran.out.len(), ran.exit), (0, 2));
 }

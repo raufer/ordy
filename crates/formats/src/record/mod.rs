@@ -13,7 +13,7 @@ mod values;
 #[cfg(test)]
 mod tests;
 
-pub use read::RecordError;
+pub use read::{RECORD_DEPTH, RecordError};
 pub use run::{Finding, Hop, RECORD_VERSION, Record, RuleRecord, Span};
 pub use schema::{RECORD_SCHEMA, record_schema};
 pub use values::{Edge, Mode, State, Verdict};

@@ -281,6 +281,24 @@ fn failures(side: Side, commit: &str, answered: &Commit) -> Vec<Failed> {
     }
 }
 
+/// Returns a failure of the engine for each rule that the oracle says is acyclic at `commit` and for which the engine gives one pair twice, once in each order, which are one breach by 2.1 of `docs/spec/rules.md`.
+fn twice(commit: &str, said: &Commit, other: &Commit) -> Vec<Failed> {
+    let by_engine = judged(other);
+    judged(said)
+        .into_iter()
+        .filter(|(_, oracle)| oracle.acyclic)
+        .filter_map(|(rule, oracle)| {
+            let engine = by_engine.get(rule)?;
+            (ordered(&engine.breaches, oracle).len() < engine.breaches.len()).then(|| Failed {
+                side: Side::Engine,
+                commit: commit.to_owned(),
+                rule: Some(rule.clone()),
+                said: "two findings are one breach once each pair's members are in the order of 2.1 of `docs/spec/rules.md`".to_owned(),
+            })
+        })
+        .collect()
+}
+
 /// Returns the rules' answers at a commit that the side did not fail at.
 fn judged(answered: &Commit) -> BTreeMap<&String, &Judged> {
     match answered {
@@ -313,18 +331,17 @@ fn judged(answered: &Commit) -> BTreeMap<&String, &Judged> {
 ///
 /// # Errors
 ///
-/// [`Failure::NothingCompared`] when no commit is answered by both sides,
-/// whatever the explanations say, and
+/// [`Failure::NothingCompared`] when no rule of the oracle's is answered at
+/// a commit that both sides answer, whatever the explanations say: no commit
+/// is answered by both, or the oracle judges no rule at any of them; and
 /// [`Failure::Failed`] when either side failed at any commit, or on a rule
-/// of one, whether or not the other side answers it.
+/// of one, whether or not the other side answers it, or when the engine
+/// gives one breach of an acyclic rule twice, once in each order.
 pub fn compare(
     oracle: &Answers,
     engine: &Answers,
     explanations: &[Explanation],
 ) -> Result<Comparison, Failure> {
-    if !oracle.keys().any(|commit| engine.contains_key(commit)) {
-        return Err(Failure::NothingCompared);
-    }
     let sides = [(Side::Oracle, oracle), (Side::Engine, engine)];
     let failed: Vec<Failed> = sides
         .iter()
@@ -336,6 +353,20 @@ pub fn compare(
         .collect();
     if !failed.is_empty() {
         return Err(Failure::Failed(failed));
+    }
+    let common: Vec<(&String, &Commit, &Commit)> = oracle
+        .iter()
+        .filter_map(|(commit, said)| engine.get(commit).map(|other| (commit, said, other)))
+        .collect();
+    if common.iter().all(|(_, said, _)| judged(said).is_empty()) {
+        return Err(Failure::NothingCompared);
+    }
+    let twice: Vec<Failed> = common
+        .iter()
+        .flat_map(|(commit, said, other)| twice(commit, said, other))
+        .collect();
+    if !twice.is_empty() {
+        return Err(Failure::Failed(twice));
     }
     let mut explained = Explanations::of(explanations);
     let mut found = Found::default();

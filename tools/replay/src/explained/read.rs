@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::Unread;
 use crate::answers::lines;
+use crate::records::module;
 
 /// What a person says of something that the engine says beyond the oracle.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -20,6 +21,9 @@ pub struct Explanation {
     /// Why the engine's answer differs there, as a sentence.
     pub reason: String,
 }
+
+/// The fields that an explanation holds, and no other.
+const FIELDS: [&str; 4] = ["rule", "fingerprint", "commit", "reason"];
 
 /// Returns the text at `key` of `fields` when it is there, which is never empty, or a refusal at `line`.
 fn optional(fields: &Map<String, Value>, key: &str, line: usize) -> Result<Option<String>, Unread> {
@@ -40,6 +44,14 @@ fn explanation(text: &str, line: usize) -> Result<Explanation, Unread> {
         Ok(_) => return Err(Unread::at(line, "The line is not a JSON object.")),
         Err(said) => return Err(Unread::at(line, format!("The line is not JSON: {said}."))),
     };
+    if let Some(unknown) = fields.keys().find(|key| !FIELDS.contains(&key.as_str())) {
+        return Err(Unread::at(
+            line,
+            format!(
+                "The line holds the field `{unknown}`, which no explanation has: an explanation widens what passes, so a field that the reader does not know is refused."
+            ),
+        ));
+    }
     let fingerprint = match fields.get("fingerprint") {
         None => None,
         Some(Value::Array(names)) => Some(
@@ -48,7 +60,7 @@ fn explanation(text: &str, line: usize) -> Result<Explanation, Unread> {
                 .map(|name| {
                     name.as_str()
                         .filter(|name| !name.is_empty())
-                        .map(str::to_owned)
+                        .map(module)
                         .ok_or(Unread::at(line, "`fingerprint` is not a list of texts."))
                 })
                 .collect::<Result<Vec<_>, _>>()?,
@@ -83,12 +95,14 @@ fn explanation(text: &str, line: usize) -> Result<Explanation, Unread> {
 /// Reads `text`, a file of explanations, one JSON object on each line that holds something.
 ///
 /// Each names a `rule` and a `reason`, and may name a `fingerprint`, for
-/// one breach of the rule, and a `commit`, for one commit alone. A field
-/// that the reader does not use is ignored.
+/// one breach of the rule, and a `commit`, for one commit alone, and no
+/// other field. Each name of a fingerprint is read as the module that it
+/// names, as the records' are ([`module`]).
 ///
 /// # Errors
 ///
-/// An [`Unread`] at the first line that is not an explanation, that names a
+/// An [`Unread`] at the first line that is not an explanation, that holds a
+/// field that the reader does not know, that names a
 /// commit and no rule, since a commit that the records do not answer is a
 /// difference that no explanation covers, or that explains what a line
 /// above already explains.

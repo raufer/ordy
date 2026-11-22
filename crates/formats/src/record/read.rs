@@ -15,6 +15,8 @@ pub enum RecordError {
     NotJson(String),
     /// The line is JSON and not an object.
     NotAnObject,
+    /// The line nests objects and lists deeper than [`RECORD_DEPTH`] levels; its version was not read.
+    TooDeep,
     /// The record's `format_version` is not the one this reader reads; it holds what the record gave, as JSON, or `nothing`.
     UnknownVersion(String),
     /// A field is missing, or does not hold what the format gives it.
@@ -39,6 +41,10 @@ impl fmt::Display for RecordError {
             Self::NotJson(said) => write!(
                 formatter,
                 "The line is not JSON: {said}. Give the reader one record on a line."
+            ),
+            Self::TooDeep => write!(
+                formatter,
+                "The line nests objects and lists deeper than {RECORD_DEPTH} levels, and no record does. Give the reader one record on a line."
             ),
             Self::NotAnObject => write!(
                 formatter,
@@ -67,12 +73,43 @@ const fn refuse(field: &'static str, expected: &'static str) -> RecordError {
     RecordError::Field { field, expected }
 }
 
-/// Returns whether `version`, the record's `format_version`, is the number [`RECORD_VERSION`], however the record writes that number.
+/// Returns whether `version`, the record's `format_version`, is [`RECORD_VERSION`] in its plain spelling: digits alone, with no sign, fraction or exponent.
+///
+/// The parser reads such a spelling, and it alone, as a whole number that
+/// is not negative; `0.0`, `-0`, `0e0` and `1e-400` are each read as a
+/// fraction, and refused.
 fn known(version: Option<&Value>) -> bool {
-    let zero = [0.0_f64.to_bits(), (-0.0_f64).to_bits()];
-    version
-        .and_then(Value::as_f64)
-        .is_some_and(|given| zero.contains(&given.to_bits()))
+    version.and_then(Value::as_u64) == Some(u64::from(RECORD_VERSION))
+}
+
+/// How deep a record nests objects and lists at most, the record's own object counted; a reader refuses a deeper one.
+pub const RECORD_DEPTH: usize = 64;
+
+/// Returns how deep `line`, read as JSON text, nests objects and lists: the most braces and brackets that stand open at once outside a string.
+fn levels(line: &str) -> usize {
+    let (mut open, mut deepest) = (0_usize, 0_usize);
+    let (mut in_text, mut escaped) = (false, false);
+    for byte in line.bytes() {
+        if in_text {
+            match byte {
+                _ if escaped => escaped = false,
+                b'\\' => escaped = true,
+                b'"' => in_text = false,
+                _ => {}
+            }
+        } else {
+            match byte {
+                b'"' => in_text = true,
+                b'{' | b'[' => {
+                    open += 1;
+                    deepest = deepest.max(open);
+                }
+                b'}' | b']' => open = open.saturating_sub(1),
+                _ => {}
+            }
+        }
+    }
+    deepest
 }
 
 /// Returns the text at `key` of `fields`, which is never empty.
@@ -298,11 +335,13 @@ impl Record {
     /// Reads `line`, one record, with or without its line feed.
     ///
     /// The reader ignores every field that it does not know, refuses a
-    /// record whose `format_version` is not [`RECORD_VERSION`] before it
-    /// reads any other field, refuses a value outside those that the page
+    /// line that nests deeper than [`RECORD_DEPTH`] first of all, a
+    /// record whose `format_version` is not [`RECORD_VERSION`] in its plain
+    /// spelling before it reads any other field, refuses a value outside those that the page
     /// lists for a field, and refuses a record that does not hold together
-    /// as section 6 of `docs/spec/record.md` says. The version is compared as
-    /// a number, so `0.0` is version 0, and the text `"0"` is not. The rules
+    /// as section 6 of `docs/spec/record.md` says. The version is read in its
+    /// plain spelling alone, so `0` is version 0, and `0.0`, `-0` and the
+    /// text `"0"` are not. The rules
     /// are returned in the order of their ids, and the findings in the order
     /// of their codes and then their fingerprints, whatever order the record
     /// gave them in.
@@ -311,6 +350,9 @@ impl Record {
     ///
     /// A [`RecordError`] that says what the line is and what to give instead.
     pub fn read(line: &str) -> Result<Self, RecordError> {
+        if levels(line) > RECORD_DEPTH {
+            return Err(RecordError::TooDeep);
+        }
         let value: Value =
             serde_json::from_str(line).map_err(|said| RecordError::NotJson(said.to_string()))?;
         let Value::Object(fields) = value else {

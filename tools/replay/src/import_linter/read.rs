@@ -78,10 +78,13 @@ fn commit(
             return Err(Unread::at(line, "`verdicts` is not an object of counts."));
         };
         verdicts.values().try_fold(0_u64, |sum, count| {
-            count
+            let count = count
                 .as_u64()
-                .map(|count| sum + count)
-                .ok_or(Unread::at(line, "`verdicts` is not an object of counts."))
+                .ok_or(Unread::at(line, "`verdicts` is not an object of counts."))?;
+            sum.checked_add(count).ok_or(Unread::at(
+                line,
+                "The counts of `verdicts` add up past the largest whole number that a count holds.",
+            ))
         })?
     };
     let commit = failed.map_or_else(|| Commit::Answered(BTreeMap::new()), Commit::Failed);
@@ -217,7 +220,8 @@ fn contract(
 ///
 /// An [`Unread`] at the first line that is not of the format: no header, a
 /// line that is not a JSON object, a kind that the format has not, a field
-/// missing, the type of a contract among them, a commit given twice, a contract given twice or before its
+/// missing, the type of a contract among them, counts of a commit that add
+/// up past the largest whole number, a commit given twice, a contract given twice or before its
 /// commit, a kept contract with a breach, or a commit whose count of
 /// contracts is not the number of lines that follow it.
 pub fn read(text: &str) -> Result<Answers, Unread> {

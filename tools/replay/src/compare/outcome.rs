@@ -153,9 +153,9 @@ pub enum Side {
 /// Why the comparer gives no outcome: its exit is `2`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failure {
-    /// No commit is answered by both sides, so nothing is compared.
+    /// No rule of the oracle's is answered at a commit that both sides answer, so nothing is compared.
     NothingCompared,
-    /// A side failed at a commit, or on a rule of it, whether or not the other side answers that commit: each failure, the oracle's commits first, each side in the order of its commits.
+    /// A side failed at a commit, or on a rule of it, whether or not the other side answers that commit, or the engine gives one breach twice: each failure, the oracle's commits first, each side in the order of its commits.
     Failed(Vec<Failed>),
 }
 

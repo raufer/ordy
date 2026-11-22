@@ -108,14 +108,14 @@ fn a_reader_ignores_a_field_that_it_does_not_know_in_every_object() {
     assert_eq!(read, Ok(example()));
 }
 
-/// A reader refuses a version that it does not know before any other field, and compares the version as a number.
+/// A reader refuses a version that it does not know before any other field, and reads version 0 in its plain spelling alone.
 ///
-/// Scenario: the example record is read with `format_version` given as `1`, the text `"0"`, `-1`, `0.5` and `null`, and with none; then with `1` and no `producer`; then with `0.0`.
+/// Scenario: the example record is read with `format_version` given as `1`, the text `"0"`, `-1`, `0.5` and `null`, and with none; then with `1` and no `producer`; then with the version spelt `0.0`, `-0`, `1e-400` and `-1e-330`, each written into the line as it is.
 ///
 /// Expected behavior:
 /// - each of the six is refused as an unknown version, holding what the record gave: `1`, `"0"`, `-1`, `0.5`, `null` and `nothing`;
 /// - the record of version `1` with no producer is refused for its version, and not for the field;
-/// - the record that writes `0.0` is read as the example.
+/// - each of the four spellings that is not plain is refused as an unknown version, holding the number as the parser reads it: `0.0`, `-0.0`, `0.0` and `-0.0`.
 #[test]
 fn a_reader_refuses_a_version_that_it_does_not_know_before_any_other_field() {
     let given = |version: Option<Value>| {
@@ -140,7 +140,19 @@ fn a_reader_refuses_a_version_that_it_does_not_know_before_any_other_field() {
         object.insert("format_version".to_owned(), json!(1));
         object.remove("producer");
     });
-    let written_as_float = EXAMPLE.replacen("\"format_version\":0", "\"format_version\":0.0", 1);
+    let spelt = |spelling: &str| {
+        EXAMPLE.replacen(
+            "\"format_version\":0",
+            &format!("\"format_version\":{spelling}"),
+            1,
+        )
+    };
+    let spellings = [
+        ("0.0", "0.0"),
+        ("-0", "-0.0"),
+        ("1e-400", "0.0"),
+        ("-1e-330", "-0.0"),
+    ];
 
     for (version, shown) in versions {
         let read = Record::read(&given(version));
@@ -154,7 +166,43 @@ fn a_reader_refuses_a_version_that_it_does_not_know_before_any_other_field() {
         Record::read(&unknown_and_bare),
         Err(RecordError::UnknownVersion("1".to_owned()))
     );
-    assert_eq!(Record::read(&written_as_float), Ok(example()));
+    for (spelling, shown) in spellings {
+        let read = Record::read(&spelt(spelling));
+        assert_eq!(
+            read,
+            Err(RecordError::UnknownVersion(shown.to_owned())),
+            "{spelling}"
+        );
+    }
+}
+
+/// A record that nests 64 levels is read, and one that nests 65 is refused for its depth before its version is read.
+///
+/// Scenario: the example record gains a field that it does not know, a list nested 63 levels deep, so that the line nests 64 levels with its own object; then one nested a level deeper; then the deeper one with `format_version` 1.
+///
+/// Expected behavior:
+/// - the record of 64 levels is read as the example;
+/// - the record of 65 levels is refused for its depth, and so is the one of 65 levels whose version is 1.
+#[test]
+fn a_record_of_64_levels_is_read_and_one_of_65_is_refused_for_its_depth() {
+    let nested = |levels: usize, version: u32| {
+        let deep = format!("{}{}", "[".repeat(levels), "]".repeat(levels));
+        EXAMPLE.replacen(
+            "{\"format_version\":0",
+            &format!("{{\"format_version\":{version},\"planted\":{deep}"),
+            1,
+        )
+    };
+
+    let (at, past, past_and_later) = (
+        Record::read(&nested(63, 0)),
+        Record::read(&nested(64, 0)),
+        Record::read(&nested(64, 1)),
+    );
+
+    assert_eq!(at, Ok(example()));
+    assert_eq!(past, Err(RecordError::TooDeep));
+    assert_eq!(past_and_later, Err(RecordError::TooDeep));
 }
 
 /// A field that is always present and is missing is refused by its path in the record.
@@ -233,10 +281,10 @@ fn a_field_that_is_always_present_and_missing_is_refused_by_its_path() {
 
 /// A value outside those that the page lists for a field is refused.
 ///
-/// Scenario: the example record is read with one value planted at a time: a rule's mode `loud` and verdict `maybe`, a finding's verdict `kept` and `not_judged`, its state `old`, its hop's edge `eager`, its span's line `0` and `-1`, an empty message, and a fingerprint that holds a number.
+/// Scenario: the example record is read with one value planted at a time: a rule's mode `loud` and verdict `maybe`, a finding's verdict `kept` and `not_judged`, its state `old`, its hop's edge `eager`, its span's line `0` and `-1`, an empty message, a fingerprint that holds a number, and one that holds an empty name.
 ///
 /// Expected behavior:
-/// - each of the ten is refused at its field, with the values that the page lists there or the form it gives.
+/// - each of the eleven is refused at its field, with the values that the page lists there or the form it gives.
 #[test]
 fn a_value_outside_those_that_the_page_lists_for_a_field_is_refused() {
     let values = [
@@ -286,9 +334,14 @@ fn a_value_outside_those_that_the_page_lists_for_a_field_is_refused() {
             json!(["billing/ledger", 7]),
             field("findings.fingerprint", TEXTS),
         ),
+        (
+            "/findings/0/fingerprint",
+            json!(["billing/ledger", ""]),
+            field("findings.fingerprint", TEXTS),
+        ),
     ];
 
-    assert_eq!(values.len(), 10);
+    assert_eq!(values.len(), 11);
     for (place, given, refused) in values {
         let line = planted(|value| *value.pointer_mut(place).unwrap() = given.clone());
         assert_eq!(Record::read(&line), Err(refused), "{place} = {given}");

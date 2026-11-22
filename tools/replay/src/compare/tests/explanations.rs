@@ -3,8 +3,9 @@
 
 use formats::Verdict;
 
-use super::super::{Difference, Outcome, compare};
+use super::super::{Difference, Explained, Outcome, compare};
 use super::given::{answers, explained, explanation, oracle, print};
+use crate::explained::Explanation;
 
 /// Extras that explanations cover make an explained superset, which exits `0`, a raised verdict included.
 ///
@@ -274,4 +275,82 @@ fn no_explanation_turns_an_engine_that_says_less_into_a_superset() {
             "{difference:?}"
         );
     }
+}
+
+/// An explanation of one commit is tried before one of every commit, so that each extra gets the reason meant for it.
+///
+/// Scenario: the engine adds the same breach at `c1` and at `c2`; one explanation covers it at every commit, with the reason `every`, and a second covers it at `c1` alone, with the reason `c1`.
+///
+/// Expected behavior:
+/// - the outcome is an explained superset, exit `0`, whose extra at `c1` gives the reason `c1` and whose extra at `c2` gives the reason `every`.
+#[test]
+fn an_explanation_of_one_commit_is_tried_before_one_of_every_commit() {
+    let engine = answers(&[
+        (
+            "c1",
+            &[("no-client", Verdict::Broken, &[["app.b", "app.client"]])],
+        ),
+        (
+            "c2",
+            &[(
+                "no-client",
+                Verdict::Broken,
+                &[["app.a", "app.client"], ["app.b", "app.client"]],
+            )],
+        ),
+    ]);
+    let reasoned = |commit: Option<&str>, reason: &str| Explanation {
+        reason: reason.to_owned(),
+        ..explanation("no-client", Some(["app.b", "app.client"]), commit)
+    };
+    let explanations = [reasoned(None, "every"), reasoned(Some("c1"), "c1")];
+
+    let compared = compare(&oracle(), &engine, &explanations).unwrap();
+
+    let extra = |commit: &str, reason: &str| Explained {
+        reason: reason.to_owned(),
+        ..explained(commit, "no-client", Some(["app.b", "app.client"]))
+    };
+    let expected = Outcome::ExplainedSuperset {
+        explained: vec![extra("c1", "c1"), extra("c2", "every")],
+    };
+    assert_eq!((&compared.outcome, compared.outcome.exit()), (&expected, 0));
+}
+
+/// An explanation that covers an extra at one commit and names a place where the engine says less at another is a difference.
+///
+/// Scenario: an explanation of `no-client` as a whole, at every commit; at `c1` the engine raises the oracle's kept to possibly broken with no breach, which the explanation covers; at `c2` the engine keeps what the oracle breaks by a pair.
+///
+/// Expected behavior:
+/// - the outcome is unexplained, exit `1`: the missing breach and the lowered verdict at `c2`, then the explanation as an overreach;
+/// - the raised verdict at `c1` is explained.
+#[test]
+fn an_explanation_both_used_and_overreaching_is_a_difference() {
+    let engine = answers(&[
+        ("c1", &[("no-client", Verdict::PossiblyBroken, &[])]),
+        ("c2", &[("no-client", Verdict::Kept, &[])]),
+    ]);
+    let whole = explanation("no-client", None, None);
+
+    let compared = compare(&oracle(), &engine, std::slice::from_ref(&whole)).unwrap();
+
+    let (c2, rule) = ("c2".to_owned(), "no-client".to_owned());
+    let expected = Outcome::Unexplained {
+        differences: vec![
+            Difference::MissingBreach {
+                commit: c2.clone(),
+                rule: rule.clone(),
+                fingerprint: print(["app.a", "app.client"]),
+            },
+            Difference::Verdict {
+                commit: c2,
+                rule,
+                oracle: Verdict::Broken,
+                engine: Verdict::Kept,
+            },
+            Difference::Overreach(whole),
+        ],
+        explained: vec![explained("c1", "no-client", None)],
+    };
+    assert_eq!((&compared.outcome, compared.outcome.exit()), (&expected, 1));
 }

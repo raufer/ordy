@@ -39,8 +39,8 @@ fn two_sides_that_answer_alike_compare_equal_and_exit_0() {
     );
 }
 
-/// Returns the engines that plant a difference in the breaches of `c2`, each with the differences it plants: the breach dropped and the verdict kept; the breach dropped and the verdict left broken; a breach added.
-fn planted_in_the_breaches() -> [(Answers, Vec<Difference>); 3] {
+/// Returns the engines that plant a difference in the breaches of `c2`, each with the differences it plants: the breach dropped and the verdict kept; the breach dropped and the verdict left broken; a breach added; the breach kept and the verdict lowered to possibly broken.
+fn planted_in_the_breaches() -> [(Answers, Vec<Difference>); 4] {
     let (c2, rule) = ("c2".to_owned(), "no-client".to_owned());
     let kept_at_c1: (&str, &[Rule<'_>]) = ("c1", &[("no-client", Verdict::Kept, &[])]);
     let missing = Difference::MissingBreach {
@@ -55,10 +55,17 @@ fn planted_in_the_breaches() -> [(Answers, Vec<Difference>); 3] {
         engine: Verdict::Kept,
     };
     let extra = Difference::ExtraBreach {
-        commit: c2,
-        rule,
+        commit: c2.clone(),
+        rule: rule.clone(),
         fingerprint: print(["app.b", "app.client"]),
     };
+    let possibly = Difference::Verdict {
+        commit: c2,
+        rule,
+        oracle: Verdict::Broken,
+        engine: Verdict::PossiblyBroken,
+    };
+    let broken_pair = [["app.a", "app.client"]];
     let two_pairs = [["app.a", "app.client"], ["app.b", "app.client"]];
     [
         (
@@ -75,6 +82,16 @@ fn planted_in_the_breaches() -> [(Answers, Vec<Difference>); 3] {
                 ("c2", &[("no-client", Verdict::Broken, &two_pairs)]),
             ]),
             vec![extra],
+        ),
+        (
+            answers(&[
+                kept_at_c1,
+                (
+                    "c2",
+                    &[("no-client", Verdict::PossiblyBroken, &broken_pair)],
+                ),
+            ]),
+            vec![possibly],
         ),
     ]
 }
@@ -126,10 +143,10 @@ fn planted_in_the_rules() -> [(Answers, Vec<Difference>); 4] {
 
 /// Each planted difference that no explanation covers is unexplained, and exits `1`.
 ///
-/// Scenario: the members are seven engines, each the oracle's answers with one difference planted, from the two lists above: the breach at `c2` dropped and the verdict kept; the breach dropped and the verdict left broken; a breach added at `c2`; the verdict at `c1` raised to broken with no breach; the rule dropped at `c1`; a rule added at `c1`; the rule at `c1` not judged.
+/// Scenario: the members are eight engines, each the oracle's answers with one difference planted, from the two lists above: the breach at `c2` dropped and the verdict kept; the breach dropped and the verdict left broken; a breach added at `c2`; the breach kept and the verdict lowered to possibly broken; the verdict at `c1` raised to broken with no breach; the rule dropped at `c1`; a rule added at `c1`; the rule at `c1` not judged.
 ///
 /// Expected behavior:
-/// - there are seven engines;
+/// - there are eight engines;
 /// - each comparison is unexplained, with exactly the differences listed beside it, and exits `1`.
 #[test]
 fn each_planted_difference_that_no_explanation_covers_is_unexplained_and_exits_1() {
@@ -138,7 +155,7 @@ fn each_planted_difference_that_no_explanation_covers_is_unexplained_and_exits_1
         .chain(planted_in_the_rules())
         .collect();
 
-    assert_eq!(planted.len(), 7);
+    assert_eq!(planted.len(), 8);
     for (engine, differences) in planted {
         let compared = compare(&oracle(), &engine, &[]).unwrap();
         let expected = Outcome::Unexplained {

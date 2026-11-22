@@ -111,7 +111,7 @@ fn a_process_that_exited_otherwise_and_a_contract_that_raised_are_read_as_failur
 
 /// A file that is not of the format is refused at the line where it stops being so.
 ///
-/// Scenario: the members are fifteen files, each the made-up file of this module, or its header, with one fault: no line at all; a header of another format; a header of version 2; a line that is not JSON; a line that is a list; a line of another kind; a contract before its commit; a contract given twice; a commit given twice; a kept contract that lists a breach; a commit that counts three contracts with two that follow; a verdict that the format does not give; a contract with no list of breaches; a contract with no type; and a contract of a commit at which the oracle failed.
+/// Scenario: the members are sixteen files, each the made-up file of this module, or its header, with one fault: no line at all; a header of another format; a header of version 2; a line that is not JSON; a line that is a list; a line of another kind; a contract before its commit; a contract given twice; a commit given twice; a kept contract that lists a breach; a commit that counts three contracts with two that follow; a verdict that the format does not give; a contract with no list of breaches; a contract with no type; a commit whose counts add up past the largest whole number; and a contract of a commit at which the oracle failed.
 ///
 /// Expected behavior:
 /// - each is refused at its line, with the sentence that says what is wrong there.
@@ -130,7 +130,7 @@ fn a_file_that_is_not_of_the_format_is_refused_at_its_line() {
     };
     let file = |lines: &[String]| lines.join("\n");
     let not_of_the_format = "The first line is not the header of `import-linter.verdicts` at version 1, so the file is not a file of import-linter's verdicts that this reader reads.";
-    let faults: [(String, Unread); 15] = [
+    let faults: [(String, Unread); 16] = [
         (String::new(), Unread::at(1, "The file holds no line, and so no header.")),
         (r#"{"format": "import-linter.commits", "version": 1}"#.to_owned(), Unread::at(1, not_of_the_format)),
         (r#"{"format": "import-linter.verdicts", "version": 2}"#.to_owned(), Unread::at(1, not_of_the_format)),
@@ -156,6 +156,10 @@ fn a_file_that_is_not_of_the_format_is_refused_at_its_line() {
         (
             file(&[header.to_owned(), commit("c1", 1), r#"{"kind": "contract", "commit": "c1", "id": "a", "verdict": "kept", "breaches": []}"#.to_owned()]),
             Unread::at(3, "`type` is not a text that is not empty."),
+        ),
+        (
+            file(&[header.to_owned(), r#"{"kind": "commit", "commit": "c1", "error": null, "verdicts": {"kept": 18446744073709551615, "broken": 1}}"#.to_owned()]),
+            Unread::at(2, "The counts of `verdicts` add up past the largest whole number that a count holds."),
         ),
         (
             file(&[header.to_owned(), r#"{"kind": "commit", "commit": "c1", "error": "boom"}"#.to_owned(), contract("c1", "a")]),

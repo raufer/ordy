@@ -181,7 +181,7 @@ fn counts(answers: &[Syntax]) -> String {
             Syntax::Valid => valid += 1,
             Syntax::NotUtf8 { .. } => not_utf8 += 1,
             Syntax::Invalid(errors) if errors.iter().any(|place| place.kind == Kind::Error) => {
-                error += 1
+                error += 1;
             }
             Syntax::Invalid(_) => unsupported += 1,
         }

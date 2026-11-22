@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The twelve canonical cases, as committed: each holds on the reference model, names the delivery that turns its second layer green, and hands the words it states under bash and under zsh.
+//! The twelve canonical cases, as committed: each holds on the reference model, its second layer waits for sections that the pages of `docs/spec/` give, and each of its lines hands the words it states under bash and under zsh.
 
 use std::path::Path;
 
 use model::Model;
 
 use crate::case::checked;
+use crate::pages::{Pages, numbers};
 use crate::second::{SHELLS, handed};
 
 /// The canonical cases, each by its file's name under `docs/spec/cases/`.
@@ -23,6 +24,24 @@ const CASES: [&str; 12] = [
     "u11-two-agents.md",
     "u12-a-small-library.md",
 ];
+
+/// The pages of `docs/spec/`, each by its file's name, with the numbers of
+/// its sections and statements, read from the tree.
+fn pages() -> std::io::Result<Pages> {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec");
+    let mut pages = Pages::new();
+    for entry in std::fs::read_dir(&folder)? {
+        let path = entry?.path();
+        if let (Some(name), Some("md")) = (
+            path.file_name(),
+            path.extension().and_then(|extension| extension.to_str()),
+        ) {
+            let text = std::fs::read_to_string(&path)?;
+            pages.insert(name.to_string_lossy().into_owned(), numbers(&text));
+        }
+    }
+    Ok(pages)
+}
 
 /// The folder of the specification's cases holds the twelve canonical cases and no other file.
 ///
@@ -43,34 +62,48 @@ fn the_folder_of_the_cases_holds_the_twelve_canonical_cases() {
     assert_eq!(names, CASES);
 }
 
-/// Every canonical case holds on the reference model, and its second layer names a delivery.
+/// Every canonical case holds on the reference model, and waits for sections that the pages give.
 ///
-/// Scenario: each case that `CASES` names is read from `docs/spec/cases/` and checked whole on the reference model: its first layer judged, its second layer read.
+/// Scenario: each case that `CASES` names is read from `docs/spec/cases/` and checked whole on the reference model, its second layer's sections held to the pages of `docs/spec/`, read from the tree.
 ///
 /// Expected behavior:
+/// - the pages read are the five of `docs/spec/`, and `graph.md` gives its section 2 and its statement 2.6;
 /// - no case gives a failure;
-/// - every case's second layer names a delivery and at least one command line.
+/// - the cases compare 22 judgments and 7 sets in all.
 #[test]
 fn every_canonical_case_holds_on_the_reference_model() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
+    let pages = pages().unwrap();
 
     let mut failures = Vec::new();
-    let mut named = Vec::new();
+    let (mut judged, mut selected) = (0, 0);
     for name in CASES {
         let text = std::fs::read_to_string(folder.join(name)).unwrap();
-        match checked(&format!("docs/spec/cases/{name}"), &text, &Model) {
-            Ok((_, delivery, lines)) => {
-                named.push((name, !delivery.is_empty() && !lines.is_empty()));
+        match checked(&format!("docs/spec/cases/{name}"), &text, &Model, &pages) {
+            Ok((held, _)) => {
+                judged += held.judged;
+                selected += held.selected;
             }
             Err(found) => failures.extend(found),
         }
     }
 
+    assert_eq!(
+        pages.keys().collect::<Vec<_>>(),
+        [
+            "graph.md",
+            "output.md",
+            "record.md",
+            "rules.md",
+            "selector.md"
+        ]
+    );
+    assert!(pages["graph.md"].contains("2") && pages["graph.md"].contains("2.6"));
     assert_eq!(failures, Vec::<String>::new(), "{}", failures.join("\n"));
-    assert_eq!(named, CASES.map(|name| (name, true)));
+    assert_eq!((judged, selected), (22, 7));
 }
 
-/// Every command line of a canonical case hands the words it states, under bash and under zsh.
+/// Every command line of a canonical case hands its words under bash and under zsh.
 ///
 /// Scenario: each line of the second layer of each case that `CASES` names is run under the two shells of `SHELLS`, in an empty folder, with `importa` handing its words to the stand-in program `words`.
 ///
@@ -82,13 +115,14 @@ fn every_command_line_of_a_case_hands_its_words_under_bash_and_under_zsh() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
     let empty = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cases/empty");
     std::fs::create_dir_all(&empty).unwrap();
+    let pages = pages().unwrap();
 
     let mut failures = Vec::new();
     let mut run = 0;
     for name in CASES {
         let text = std::fs::read_to_string(folder.join(name)).unwrap();
         let case = format!("docs/spec/cases/{name}");
-        let (_, _, lines) = checked(&case, &text, &Model).unwrap();
+        let (_, lines) = checked(&case, &text, &Model, &pages).unwrap();
         for line in &lines {
             failures.extend(handed(
                 &case,

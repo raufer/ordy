@@ -1,20 +1,23 @@
 # U8: rules beyond the four primitives
 
-**For** a team whose structural rules are hand-written tests today: "each router is mounted by exactly one host", "nothing is unused". **They want** each said as a declaration, and to know plainly what a declaration still cannot say.
+**For** a team whose structural rules are hand-written tests today: "each router is mounted by exactly one host", "each router has two tests", "nothing is unused". **They want** each said as a declaration, and to know plainly what a declaration still cannot say.
 
-## Layer 1: a two-sided bound, and a bound of zero
+## Layer 1: bounds with both sides, a lower limit, and a bound of zero
 
 `one-host-per-router` is a bound for each router, a member at the grain of files, whose count is the hosts among the router's dependents, with both sides: at least one, at most one. A bound with both sides is two rules, one for each side, each with its own breaches, verdict and sign, and the id of each is the bound's with its side (1.8 of [`rules.md`](../rules.md)). Here `orders` is mounted by both hosts, which breaks the upper side, and `users` by none, which breaks the lower side; `billing` keeps both.
 
+`two-tests-per-router` is a lower side alone: each router is reached by at least two tests. `orders` has two; `billing` has one, so its count is one and it lacks one; `users` has none, and lacks two (3.1).
+
 `nothing-unused` is a bound with no subject, at most zero, on the files that neither host nor any test reaches: `users`' router and the legacy module it loads.
 
-The thing that still cannot be said in a declaration: "each adapter loads its own port" pairs the members of two sets one by one, and a rule has one member in hand, `self`, and no second variable to pair it with. That is a join, and it goes to a program over the graph.
+Each rule's sign follows from where it reads the graph (4.5 and 4.6): the upper side of `one-host-per-router` reads it at a positive place alone, so it holds on smaller graphs, and the unit graph, which here is the graph itself since no unit is declared, shows a breach of it, which proves nothing (6.2). Each lower side reads the graph at a negative place alone, and so does `nothing-unused`, whose reach stands in the second part of a difference (4.4): each holds on larger graphs, and is judged on the graph alone (6.3).
+
+What a declaration cannot say: "each adapter loads its own port" pairs the members of two sets one by one, and a rule has one member in hand, `self`, while a selector holds no other name and no loop (1.4 and 4.1 of [`selector.md`](../selector.md)).
 
 Sketches:
 
-- **Sketch (D19, D20b):** `importers(self)`, which names the files whose import statements name the router, and `units(…)` of them intersected with the hosts' units. [`selector.md`](../selector.md) section 5 does not promise "What an import statement names, as against what a file loads", nor "The units that hold the files of a set, and the files of a set of units, as operators". Here the count is the hosts' files among `dependents(self)`, what loads the router, which is the same set on this graph.
-- **Sketch (D19):** `tag:router`, `tag:entrypoint`, `kind:source` and `kind:test`; here each set is written out ([`selector.md`](../selector.md) section 5).
-- **Sketch (D32a):** `each`, `min` and `max` as a rule file's keys, and how the id of each side is spelled ([`rules.md`](../rules.md) section 9).
+- **Sketch, [`selector.md`](../selector.md) 5:** `importers(self)`, which names the files whose import statements name the router, and `units(…)` of them intersected with the hosts' units. Here the count is the hosts' files among `dependents(self)`, what loads the router, which is the same set on this graph. And `tag:router`, `tag:entrypoint`, `kind:source` and `kind:test`; here each set is written out.
+- **Sketch, [`rules.md`](../rules.md) 9:** `each`, `min` and `max` as a rule file's keys, and how the id of each side is spelled.
 
 ```toml layer-1
 [graphs.tree]
@@ -27,6 +30,8 @@ files = [
   "hosts/worker/main.py",
   "kernel/app.py",
   "tests/test_billing.py",
+  "tests/test_orders.py",
+  "tests/test_orders_api.py",
 ]
 certain = [
   ["contexts/billing/api/router.py", "kernel/app.py"],
@@ -36,6 +41,8 @@ certain = [
   ["hosts/web/main.py", "contexts/orders/api/router.py"],
   ["hosts/worker/main.py", "contexts/orders/api/router.py"],
   ["tests/test_billing.py", "contexts/billing/api/router.py"],
+  ["tests/test_orders.py", "contexts/orders/api/router.py"],
+  ["tests/test_orders_api.py", "contexts/orders/api/router.py"],
 ]
 
 [[rules]]
@@ -48,14 +55,23 @@ at_least = 1
 at_most = 1
 
 [[rules]]
+id = "two-tests-per-router"
+form = "bound"
+subject = ["contexts/billing/api/router.py", "contexts/orders/api/router.py", "contexts/users/api/router.py"]
+grain = "files"
+count = { intersection = [{ dependents = "self" }, ["tests/test_billing.py", "tests/test_orders.py", "tests/test_orders_api.py"]] }
+at_least = 2
+
+[[rules]]
 id = "nothing-unused"
 form = "bound"
 count = { difference = [
   [
     "contexts/billing/api/router.py", "contexts/orders/api/router.py", "contexts/users/api/router.py", "contexts/users/legacy.py",
-    "hosts/web/main.py", "hosts/worker/main.py", "kernel/app.py", "tests/test_billing.py",
+    "hosts/web/main.py", "hosts/worker/main.py", "kernel/app.py",
+    "tests/test_billing.py", "tests/test_orders.py", "tests/test_orders_api.py",
   ],
-  { reach = ["hosts/web/main.py", "hosts/worker/main.py", "tests/test_billing.py"] },
+  { reach = ["hosts/web/main.py", "hosts/worker/main.py", "tests/test_billing.py", "tests/test_orders.py", "tests/test_orders_api.py"] },
 ] }
 at_most = 0
 
@@ -64,6 +80,8 @@ rule = "one-host-per-router"
 side = "lower"
 on = "tree"
 verdict = "broken"
+holds = "larger"
+on_units = "files alone"
 breaches = [
   { member = "contexts/users/api/router.py", count = 0, lacks = 1, certainty = "certain" },
 ]
@@ -73,8 +91,22 @@ rule = "one-host-per-router"
 side = "upper"
 on = "tree"
 verdict = "broken"
+holds = "smaller"
+on_units = "not shown"
 breaches = [
   { member = "contexts/orders/api/router.py", count = 2, counted = ["hosts/web/main.py", "hosts/worker/main.py"], certainty = "certain" },
+]
+
+[[judged]]
+rule = "two-tests-per-router"
+side = "lower"
+on = "tree"
+verdict = "broken"
+holds = "larger"
+on_units = "files alone"
+breaches = [
+  { member = "contexts/billing/api/router.py", count = 1, lacks = 1, certainty = "certain" },
+  { member = "contexts/users/api/router.py", count = 0, lacks = 2, certainty = "certain" },
 ]
 
 [[judged]]
@@ -82,6 +114,8 @@ rule = "nothing-unused"
 side = "upper"
 on = "tree"
 verdict = "broken"
+holds = "larger"
+on_units = "files alone"
 breaches = [
   { count = 2, counted = ["contexts/users/api/router.py", "contexts/users/legacy.py"], certainty = "certain" },
 ]
@@ -89,10 +123,10 @@ breaches = [
 
 ## Layer 2: the declarations, checked
 
-The rule file is a sketch of D32a's keys; the answers are sketches.
+The rule file is a sketch of keys that no page states (section 9 of [`rules.md`](../rules.md)). The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)).
 
 ```toml layer-2
-delivery = "D20b"
+waits_for = ["output.md 6.1", "rules.md 9", "selector.md 5"]
 
 [tree]
 "importa.toml" = '''
@@ -102,6 +136,12 @@ each = "tag:router"
 count = "unit:hosts/* intersect units(importers(self))"
 min = 1
 max = 1
+
+[[bound]]
+id = "two-tests-per-router"
+each = "tag:router"
+count = "dependents(self) intersect kind:test"
+min = 2
 
 [[bound]]
 id = "nothing-unused"
@@ -123,7 +163,7 @@ match = "hosts/*/main.py"
 line = "importa check"
 words = ["check"]
 exit = 4
-answer = "Sketch: three breaches: `orders` mounted twice, on the upper side of `one-host-per-router`; `users` mounted by no host, on its lower side; and two files unused."
+answer = "Sketch: `orders` mounted twice, on the upper side of `one-host-per-router`; `users` mounted by no host, on its lower side; two routers short of tests; and two files unused."
 
 [[commands]]
 line = "importa explain one-host-per-router"

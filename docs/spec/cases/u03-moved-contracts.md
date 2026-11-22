@@ -2,20 +2,20 @@
 
 **For** a team that holds its structure in import-linter's contracts today, some of them "must not import directly". **They want** each contract said plainly as a rule, with the meaning it had, tests included.
 
-This case's central claim waits on a page: "must not import directly" is a forbid with `direct = true`, judged on the names that import statements state and not on what a file loads, and [`rules.md`](../rules.md) section 9 does not promise "A forbid that judges what an import statement names, as against what a file loads". Its first layer holds the same forbid on loads, which the pages state, and shows where the two readings part.
+This case's central claim waits on a page: "must not import directly" is a forbid with `direct = true`, judged on the names that import statements state and not on what a file loads, and [`rules.md`](../rules.md) section 9 and [`selector.md`](../selector.md) section 5 do not state what an import statement names, as against what a file loads. Its first layer holds the same forbid on loads, which the pages state, and shows where the two readings part.
 
 ## Layer 1: the graph and its rule
 
-The contexts may reach the payment SDK, `sdk/pay/client.py`, only through billing's gateway. `checkout.py` loads the SDK through the gateway and names it nowhere. A test, `tests/test_checkout.py`, names the SDK directly to replace it with a stand-in.
+The contexts may reach the payment library, `sdk/pay/client.py`, only through billing's gateway. `checkout.py` loads the library through the gateway and names it nowhere. A test, `tests/test_checkout.py`, names the library directly to replace it with a stand-in.
 
-- `contexts-never-load-the-sdk` forbids every file of the contexts but the gateway to reach the SDK. On loads it is broken, by `checkout.py`'s chain of two edges. With `direct = true` it would be kept: no import statement of `checkout.py` names the SDK.
-- The test is not judged: the rule's subject holds the contexts' files and no test. The selector of the dependents of the SDK shows that the test does depend on it.
+- `contexts-never-load-the-sdk` forbids every file of the contexts but the gateway to reach the library. On loads it is broken, by `checkout.py`'s chain of two edges. With `direct = true` it would be kept: no import statement of `checkout.py` names the library, which is what the contract of the second layer says and what import-linter keeps.
+- The test is not judged: the rule's subject holds the contexts' files and no test, as the contract's modules hold no test. The selector of the dependents of the library shows that the test does depend on it.
 
 Sketches:
 
-- **Sketch (D20a, D21):** `direct = true`, and the import of a contract into a rule that keeps its meaning. [`rules.md`](../rules.md) section 9 and [`selector.md`](../selector.md) section 5: "What an import statement names, as against what a file loads".
-- **Sketch (D15, D20a):** that a rule judges source files alone unless it says otherwise, and that a file is a test by its path. No page states a rule's universe: here the subject is written out, without the test.
-- **Sketch (D19):** `ext:` for the SDK, and `except` with a pattern. Here the SDK is a file and the sets are written out ([`selector.md`](../selector.md) section 5).
+- **Sketch, [`rules.md`](../rules.md) 9:** `direct = true`, a rule's universe of files that leaves the tests out unless the rule says so, and the import of a contract into a rule that keeps its meaning. Here the subject is written out, without the test.
+- **Sketch, [`selector.md`](../selector.md) 5:** `except` with a pattern of paths; here each set is written out.
+- **Sketch, [`graph.md`](../graph.md) 1.4:** the edges to each package's `__init__.py`, which the graph below leaves out.
 
 ```toml layer-1
 [graphs.tree]
@@ -48,7 +48,7 @@ breaches = [
   { member = "contexts/orders/application/checkout.py", reached = "sdk/pay/client.py", chain = ["contexts/orders/application/checkout.py", "contexts/billing/infrastructure/gateway.py", "sdk/pay/client.py"], certainty = "certain" },
 ]
 
-# The test depends on the SDK, and no rule here judges it.
+# The test depends on the library, and no rule here judges it.
 [[selected]]
 on = "tree"
 selector = { dependents = ["sdk/pay/client.py"] }
@@ -62,33 +62,47 @@ files = [
 
 ## Layer 2: the contract file, moved
 
-The contract file is import-linter's own form. The answers are sketches.
+The contract file is import-linter's own form, and import-linter keeps it on this tree: `checkout.py` names no module of `sdk.pay`, its import of the library is indirect, and `tests` is no root package, so the test is not judged. The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)).
 
 ```toml layer-2
-delivery = "D21"
+waits_for = ["output.md 6.1", "rules.md 9", "selector.md 5"]
 
 [tree]
 ".importlinter" = '''
 [importlinter]
-root_packages = contexts
+root_packages =
+    contexts
+    sdk
 
 [importlinter:contract:sdk]
-name = Contexts never import the payment SDK directly
+name = Contexts never import the payment library directly
 type = forbidden
-source_modules = contexts
-forbidden_modules = sdk.pay
+source_modules =
+    contexts.billing.domain
+    contexts.orders
+forbidden_modules =
+    sdk.pay
 allow_indirect_imports = True
-ignore_imports = contexts.billing.infrastructure.gateway -> sdk.pay.client
 '''
-"contexts/orders/application/checkout.py" = "from contexts.billing.infrastructure import gateway\n"
+"contexts/__init__.py" = ""
+"contexts/billing/__init__.py" = ""
+"contexts/billing/domain/__init__.py" = ""
+"contexts/billing/domain/charge.py" = "TOTAL = 0\n"
+"contexts/billing/infrastructure/__init__.py" = ""
 "contexts/billing/infrastructure/gateway.py" = "from sdk.pay import client\n"
-"tests/test_checkout.py" = "from sdk.pay import client\nfrom contexts.orders.application import checkout\n"
+"contexts/orders/__init__.py" = ""
+"contexts/orders/application/__init__.py" = ""
+"contexts/orders/application/checkout.py" = "from contexts.billing.infrastructure import gateway\n"
+"sdk/__init__.py" = ""
+"sdk/pay/__init__.py" = ""
+"sdk/pay/client.py" = "TIMEOUT = 5\n"
+"tests/test_checkout.py" = "from contexts.orders.application import checkout\nfrom sdk.pay import client\n"
 
 [[commands]]
 line = "importa check"
 words = ["check"]
 exit = 0
-answer = "Sketch: the contract read in place, in a compatible reading, and kept, since `checkout.py` names no module of the SDK and the test is outside `contexts`."
+answer = "Sketch: the contract read in place, in a compatible reading, and kept, as import-linter keeps it."
 
 [[commands]]
 line = "importa rules migrate"

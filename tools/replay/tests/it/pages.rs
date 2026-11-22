@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The sections and statements of the pages of `docs/spec/`, as a parser of Markdown reads them, and what a second layer waits for held to them.
+//!
+//! A section is a heading of the second level whose text opens with its
+//! number and a full stop, as `## 2. Edges`; a statement is an item of an
+//! ordered list directly under a section, numbered from its list's first
+//! number, as `2.6`. A page is named by its file's name, as `graph.md`.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+
+use crate::second::Cited;
+
+/// The pages, by their files' names, each with the numbers of its sections
+/// and of its statements.
+pub(crate) type Pages = BTreeMap<String, BTreeSet<String>>;
+
+/// Returns the numbers of the sections and statements of the page `text`.
+pub(crate) fn numbers(text: &str) -> BTreeSet<String> {
+    let mut numbers = BTreeSet::new();
+    let mut section: Option<String> = None;
+    let mut heading: Option<String> = None;
+    // The depth of lists, and the number of the next item of the outer one.
+    let mut depth = 0_usize;
+    let mut next = 0_u64;
+    for event in Parser::new_ext(text, Options::empty()) {
+        match event {
+            Event::Start(Tag::Heading { level, .. }) => {
+                heading = (level == HeadingLevel::H2).then(String::new);
+            }
+            Event::Text(words) => {
+                if let Some(heading) = &mut heading {
+                    heading.push_str(&words);
+                }
+            }
+            Event::End(TagEnd::Heading(_)) => {
+                section = heading.take().and_then(|words| {
+                    let (number, _) = words.split_once(". ")?;
+                    number.parse::<u64>().ok().map(|number| number.to_string())
+                });
+                if let Some(section) = &section {
+                    numbers.insert(section.clone());
+                }
+            }
+            Event::Start(Tag::List(first)) => {
+                depth += 1;
+                if depth == 1 {
+                    next = first.unwrap_or(0);
+                }
+            }
+            Event::End(TagEnd::List(ordered)) => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 && !ordered {
+                    next = 0;
+                }
+            }
+            Event::Start(Tag::Item) if depth == 1 && next > 0 => {
+                if let Some(section) = &section {
+                    numbers.insert(format!("{section}.{next}"));
+                }
+                next += 1;
+            }
+            Event::Start(_)
+            | Event::End(_)
+            | Event::Code(_)
+            | Event::InlineMath(_)
+            | Event::DisplayMath(_)
+            | Event::Html(_)
+            | Event::InlineHtml(_)
+            | Event::FootnoteReference(_)
+            | Event::SoftBreak
+            | Event::HardBreak
+            | Event::Rule
+            | Event::TaskListMarker(_) => {}
+        }
+    }
+    numbers
+}
+
+/// Returns a failure for each of `cited`, of the case at `case`, that names
+/// no section or statement of `pages`.
+pub(crate) fn uncited(case: &str, cited: &[Cited], pages: &Pages) -> Vec<String> {
+    cited
+        .iter()
+        .filter(|cited| {
+            cited.named.split_once(' ').is_none_or(|(page, number)| {
+                pages
+                    .get(page)
+                    .is_none_or(|numbers| !numbers.contains(number))
+            })
+        })
+        .map(|cited| {
+            format!(
+                "{case}:{}: `{}` names no section or statement of a page of `docs/spec/`: a page's file, a space, and a number that the page gives, as `graph.md 2.6`.",
+                cited.at, cited.named
+            )
+        })
+        .collect()
+}

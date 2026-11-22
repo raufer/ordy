@@ -13,12 +13,21 @@ use model::{Form, Grain, Rule, Selector, Subject};
 use toml::de::DeValue;
 
 use super::fields::{At, Fields, Value, list, number, table, text, texts, word};
+use super::graphs::Known;
 
 /// Returns the selector that `value` spells.
-pub(crate) fn selector(at: At<'_>, value: &Value<'_>) -> Result<Selector, String> {
+pub(crate) fn selector(at: At<'_>, value: &Value<'_>, known: &Known) -> Result<Selector, String> {
     let fault = |what: &str| at.fault(value.span().start, what);
     match value.get_ref() {
-        DeValue::Array(_) => Ok(Selector::Paths(texts(at, value)?)),
+        DeValue::Array(_) => {
+            let paths = texts(at, value)?;
+            match paths.iter().find(|path| !known.files.contains(*path)) {
+                Some(path) => Err(fault(&format!(
+                    "`{path}` is no file of any graph of the layer, so it names nothing."
+                ))),
+                None => Ok(Selector::Paths(paths)),
+            }
+        }
         DeValue::String(name) => match name.as_ref() {
             "self" => Ok(Selector::Member),
             "siblings(self)" => Ok(Selector::Siblings),
@@ -33,7 +42,7 @@ pub(crate) fn selector(at: At<'_>, value: &Value<'_>) -> Result<Selector, String
                     "A table of a selector holds one operator, and nothing else.",
                 ));
             };
-            operation(at, name.get_ref(), part)
+            operation(at, name.get_ref(), part, known)
         }
         DeValue::Integer(_) | DeValue::Float(_) | DeValue::Boolean(_) | DeValue::Datetime(_) => {
             Err(fault("The value names no set."))
@@ -42,16 +51,25 @@ pub(crate) fn selector(at: At<'_>, value: &Value<'_>) -> Result<Selector, String
 }
 
 /// Returns the selector of the operator `name` applied to `part`.
-fn operation(at: At<'_>, name: &str, part: &Value<'_>) -> Result<Selector, String> {
+fn operation(at: At<'_>, name: &str, part: &Value<'_>, known: &Known) -> Result<Selector, String> {
     let fault = |what: &str| at.fault(part.span().start, what);
     match name {
-        "unit" => Ok(Selector::unit(&text(at, part)?)),
-        "reach" => Ok(Selector::reach(selector(at, part)?)),
-        "dependents" => Ok(Selector::dependents(selector(at, part)?)),
+        "unit" => {
+            let unit = text(at, part)?;
+            if known.units.contains(&unit) {
+                Ok(Selector::unit(&unit))
+            } else {
+                Err(fault(&format!(
+                    "`{unit}` is no unit of any graph of the layer, so it names nothing."
+                )))
+            }
+        }
+        "reach" => Ok(Selector::reach(selector(at, part, known)?)),
+        "dependents" => Ok(Selector::dependents(selector(at, part, known)?)),
         "union" | "intersection" | "difference" => {
             let parts = list(at, part)?
                 .iter()
-                .map(|item| selector(at, item))
+                .map(|item| selector(at, item, known))
                 .collect::<Result<Vec<_>, _>>()?;
             let mut parts = parts.into_iter();
             let (Some(first), Some(second)) = (parts.next(), parts.next()) else {
@@ -78,7 +96,11 @@ fn operation(at: At<'_>, name: &str, part: &Value<'_>) -> Result<Selector, Strin
 
 /// Returns the rules of the table `value`, each with the byte of its `id`:
 /// one rule, or one for each side of a bound.
-pub(crate) fn rule(at: At<'_>, value: &Value<'_>) -> Result<(Vec<Rule>, usize), String> {
+pub(crate) fn rule(
+    at: At<'_>,
+    value: &Value<'_>,
+    known: &Known,
+) -> Result<(Vec<Rule>, usize), String> {
     let mut fields = Fields::new(at, table(at, value)?, value.span().start);
     let named = fields.required("id")?;
     let id = text(at, named)?;
@@ -87,7 +109,7 @@ pub(crate) fn rule(at: At<'_>, value: &Value<'_>) -> Result<(Vec<Rule>, usize), 
         fields.required("form")?,
         &["forbid", "acyclic", "bound"],
     )?;
-    let subject = subject(at, &mut fields)?;
+    let subject = subject(at, &mut fields, known)?;
     let lacks = |part: &str| {
         at.fault(
             named.span().start,
@@ -99,7 +121,7 @@ pub(crate) fn rule(at: At<'_>, value: &Value<'_>) -> Result<(Vec<Rule>, usize), 
             id,
             form: Form::Forbid {
                 subject: subject.ok_or_else(|| lacks("a subject"))?,
-                to: selector(at, fields.required("to")?)?,
+                to: selector(at, fields.required("to")?, known)?,
             },
         }],
         "acyclic" => vec![Rule {
@@ -109,7 +131,7 @@ pub(crate) fn rule(at: At<'_>, value: &Value<'_>) -> Result<(Vec<Rule>, usize), 
             },
         }],
         _ => {
-            let count = selector(at, fields.required("count")?)?;
+            let count = selector(at, fields.required("count")?, known)?;
             let at_least = fields
                 .optional("at_least")
                 .map(|limit| number(at, limit))
@@ -130,12 +152,16 @@ pub(crate) fn rule(at: At<'_>, value: &Value<'_>) -> Result<(Vec<Rule>, usize), 
 
 /// Returns the subject that `subject` and `grain` give, or none where the
 /// table gives neither.
-fn subject(at: At<'_>, fields: &mut Fields<'_, '_>) -> Result<Option<Subject>, String> {
+fn subject(
+    at: At<'_>,
+    fields: &mut Fields<'_, '_>,
+    known: &Known,
+) -> Result<Option<Subject>, String> {
     let set = fields.optional("subject");
     let grain = fields.optional("grain");
     match (set, grain) {
         (Some(set), Some(grain)) => Ok(Some(Subject {
-            set: selector(at, set)?,
+            set: selector(at, set, known)?,
             grain: match word(at, grain, &["files", "units"])?.as_str() {
                 "files" => Grain::Files,
                 _ => Grain::Units,

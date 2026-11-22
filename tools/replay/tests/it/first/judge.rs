@@ -3,13 +3,13 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use model::{Breach, Implementation, Rule, State};
+use model::{Breach, Holds, Implementation, Judgment, OnUnits, Rule, State};
 use replay::cases::Block;
 use toml::de::DeTable;
 
 use super::expected::{Judged, Selected, judged, name_of, selected, side_of};
 use super::fields::{At, Fields, list};
-use super::graphs::{Graphs, graphs};
+use super::graphs::{Graphs, graphs, known};
 use super::rules::rule;
 
 /// What a first layer that held compared: how many judgments, and how many sets.
@@ -76,10 +76,11 @@ fn read(at: At<'_>) -> Result<Layer, String> {
     })?;
     let mut fields = Fields::new(at, document.get_ref(), 0);
     let graphs = graphs(at, fields.required("graphs")?)?;
+    let known = known(&graphs);
     let mut rules = Vec::new();
     if let Some(given) = fields.optional("rules") {
         for item in list(at, given)? {
-            let (declared, start) = rule(at, item)?;
+            let (declared, start) = rule(at, item, &known)?;
             if rules
                 .iter()
                 .any(|(other, _): &(Rule, usize)| declared.iter().any(|rule| rule.id == other.id))
@@ -98,7 +99,7 @@ fn read(at: At<'_>) -> Result<Layer, String> {
     let mut sets = Vec::new();
     if let Some(given) = fields.optional("selected") {
         for item in list(at, given)? {
-            sets.push(selected(at, item)?);
+            sets.push(selected(at, item, &known)?);
         }
     }
     fields.done()?;
@@ -140,8 +141,16 @@ fn read(at: At<'_>) -> Result<Layer, String> {
     })
 }
 
+/// What an implementation answers of one rule: its judgment on the graph,
+/// its comparison with the base where one is named, its sign, and what the
+/// unit graph shows of it.
+type Answered = (Judgment, Option<Vec<(Breach, State)>>, Holds, OnUnits);
+
 /// Returns each difference between the judgment `expected` and what
-/// `implementation` gives.
+/// `implementation` gives: its verdict, its breaches, each with its state
+/// where a base is named, its judgment's list against its comparison's, and
+/// the rule's sign and what the unit graph shows of it where the case states
+/// them.
 fn judge(
     at: At<'_>,
     layer: &Layer,
@@ -159,23 +168,20 @@ fn judge(
             "The judgment names a rule or a graph that the layer does not hold.",
         )];
     };
-    let asked = catch_unwind(AssertUnwindSafe(|| {
+    let asked = catch_unwind(AssertUnwindSafe(|| -> Result<Answered, model::Unbound> {
         let judgment = implementation.judge(on, rule)?;
-        let breaches: Vec<(Breach, Option<State>)> = match base.flatten() {
-            Some(base) => implementation
-                .compare(rule, base, on)?
-                .into_iter()
-                .map(|(breach, state)| (breach, Some(state)))
-                .collect(),
-            None => judgment
-                .breaches
-                .into_iter()
-                .map(|breach| (breach, None))
-                .collect(),
+        let compared = match base.flatten() {
+            Some(base) => Some(implementation.compare(rule, base, on)?),
+            None => None,
         };
-        Ok((judgment.verdict, breaches))
+        Ok((
+            judgment,
+            compared,
+            implementation.holds(rule),
+            implementation.on_units(on, rule)?,
+        ))
     }));
-    let (verdict, mut given) = match asked {
+    let (judgment, compared, holds, shown) = match asked {
         Ok(Ok(answer)) => answer,
         Ok(Err(model::Unbound)) => {
             return vec![at.fault(expected.start, "The implementation judged no graph: the rule holds `self` or `siblings(self)` where no member is in hand.")];
@@ -188,15 +194,79 @@ fn judge(
         }
     };
     let mut differences = Vec::new();
-    if verdict != expected.verdict.0 {
+    if judgment.verdict != expected.verdict.0 {
         differences.push(at.fault(
             expected.verdict.1,
             &format!(
-                "The verdict is {verdict:?}, where the case expects {:?}.",
-                expected.verdict.0
+                "The verdict is {:?}, where the case expects {:?}.",
+                judgment.verdict, expected.verdict.0
             ),
         ));
     }
+    let given = listed(at, expected, judgment, compared, &mut differences);
+    differences.extend(breaches(at, expected, given));
+    if let Some((stated, start)) = expected.holds
+        && stated != holds
+    {
+        differences.push(at.fault(
+            start,
+            &format!("The rule holds {holds:?}, where the case expects {stated:?}."),
+        ));
+    }
+    if let Some((stated, start)) = expected.on_units
+        && stated != shown
+    {
+        differences.push(at.fault(
+            start,
+            &format!(
+                "The unit graph shows {shown:?} of the rule, where the case expects {stated:?}."
+            ),
+        ));
+    }
+    differences
+}
+
+/// Returns the breaches that the implementation gives for `expected`, each
+/// with its state where a base is named; where it is, a difference goes to
+/// `differences` if the judgment lists other breaches than the comparison.
+fn listed(
+    at: At<'_>,
+    expected: &Judged,
+    judgment: Judgment,
+    compared: Option<Vec<(Breach, State)>>,
+    differences: &mut Vec<String>,
+) -> Vec<(Breach, Option<State>)> {
+    match compared {
+        Some(compared) => {
+            let mut listed: Vec<&Breach> = judgment.breaches.iter().collect();
+            let mut stated: Vec<&Breach> = compared.iter().map(|(breach, _)| breach).collect();
+            listed.sort_by(|one, other| one.identity.cmp(&other.identity));
+            stated.sort_by(|one, other| one.identity.cmp(&other.identity));
+            if listed != stated {
+                differences.push(at.fault(
+                    expected.start,
+                    &format!("The implementation's judgment lists {listed:?}, and its comparison with the base gives {stated:?}: the two differ."),
+                ));
+            }
+            compared
+                .into_iter()
+                .map(|(breach, state)| (breach, Some(state)))
+                .collect()
+        }
+        None => judgment
+            .breaches
+            .into_iter()
+            .map(|breach| (breach, None))
+            .collect(),
+    }
+}
+
+/// Returns each difference between the breaches that `expected` lists and
+/// those that the implementation `given`: a breach of the case that no
+/// breach given equals, whole, with its state, at the breach's line; and a
+/// breach given that the case does not list, at the judgment's line.
+fn breaches(at: At<'_>, expected: &Judged, mut given: Vec<(Breach, Option<State>)>) -> Vec<String> {
+    let mut differences = Vec::new();
     let mut missed = Vec::new();
     for (breach, state, start) in &expected.breaches {
         if let Some(found) = given

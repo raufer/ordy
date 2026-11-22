@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The planted case, which holds on the model, and three implementations of the pages that are wrong for it.
 
+use crate::pages::{Pages, numbers};
 use model::{
     Breach, Files, Graph, Holds, Implementation, Judgment, Model, OnUnits, Rule, Selector, State,
     Unbound,
@@ -40,7 +41,7 @@ files = ["a.py", "b.py", "c.py"]
 ```
 
 ```toml layer-2
-delivery = "D23"
+waits_for = ["graph.md 2.6"]
 tree = { "a.py" = "import b\n" }
 
 [[commands]]
@@ -51,22 +52,39 @@ answer = "a sketch"
 ```
 "#;
 
+/// A planted page, `graph.md`, of one section, 2, and its statements 2.1 and 2.6.
+pub(crate) const PAGE: &str = "# The graph\n\n## 2. Edges\n\n1. An edge.\n\nA table between.\n\n6. An edge's two more facts.\n";
+
+/// The pages that the planted case's second layer may wait for: the planted page alone.
+pub(crate) fn pages() -> Pages {
+    Pages::from([("graph.md".to_owned(), numbers(PAGE))])
+}
+
 /// The planted case with `from` replaced by `to`, once.
 pub(crate) fn planted(from: &str, to: &str) -> String {
     assert!(PLANTED.contains(from), "the planted case holds {from:?}");
     PLANTED.replacen(from, to, 1)
 }
 
-/// An implementation that crashes as it judges a rule.
+/// An implementation that crashes as it judges a rule and as it names a set.
 pub(crate) struct Crashing;
 
 /// An implementation that gives the model's answers, less the last breach
 /// of each judgment and the last file of each set.
 pub(crate) struct Fewer;
 
+/// An implementation whose judgments list no breach, and whose comparisons
+/// give the model's.
+pub(crate) struct Unlisting;
+
+/// An implementation that answers each rule's sign and the unit graph's
+/// answer otherwise than the model: on both and kept.
+pub(crate) struct Unsigned;
+
 impl Implementation for Crashing {
-    fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
-        Model.select(graph, selector)
+    #[expect(clippy::panic, reason = "the crash is what this implementation plants")]
+    fn select(&self, _: &Graph, _: &Selector) -> Result<Files, Unbound> {
+        panic!("a crash planted in the implementation")
     }
 
     #[expect(clippy::panic, reason = "the crash is what this implementation plants")]
@@ -122,5 +140,61 @@ impl Implementation for Fewer {
         let mut compared = Model.compare(rule, base, head)?;
         compared.pop();
         Ok(compared)
+    }
+}
+
+impl Implementation for Unlisting {
+    fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
+        Model.select(graph, selector)
+    }
+
+    fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
+        let mut judgment = Model.judge(graph, rule)?;
+        judgment.breaches.clear();
+        Ok(judgment)
+    }
+
+    fn holds(&self, rule: &Rule) -> Holds {
+        Model.holds(rule)
+    }
+
+    fn on_units(&self, graph: &Graph, rule: &Rule) -> Result<OnUnits, Unbound> {
+        Model.on_units(graph, rule)
+    }
+
+    fn compare(
+        &self,
+        rule: &Rule,
+        base: &Graph,
+        head: &Graph,
+    ) -> Result<Vec<(Breach, State)>, Unbound> {
+        Model.compare(rule, base, head)
+    }
+}
+
+impl Implementation for Unsigned {
+    fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
+        Model.select(graph, selector)
+    }
+
+    fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
+        Model.judge(graph, rule)
+    }
+
+    fn holds(&self, _: &Rule) -> Holds {
+        Holds::OnBoth
+    }
+
+    fn on_units(&self, _: &Graph, _: &Rule) -> Result<OnUnits, Unbound> {
+        Ok(OnUnits::Kept)
+    }
+
+    fn compare(
+        &self,
+        rule: &Rule,
+        base: &Graph,
+        head: &Graph,
+    ) -> Result<Vec<(Breach, State)>, Unbound> {
+        Model.compare(rule, base, head)
     }
 }

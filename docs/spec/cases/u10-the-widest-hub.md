@@ -6,10 +6,10 @@ The first half stands outside the core: which hub widens selections most is a ra
 
 ## Layer 1: the selection, with an import and without it
 
-`kernel/util.py` is the hub: `shop/cart.py` and `shop/ledger.py` import it, and `shop/views.py` imports `cart`. A change to the hub selects every test that reaches it: on the tree, all three. With `shop/cart.py`'s import of the hub cut, it selects `tests/test_ledger.py` alone.
+`kernel/util.py` is the hub: `shop/cart.py` and `shop/ledger.py` import it, and `shop/views.py` imports `cart`. The dependents of the hub intersected with the tests name every test that reaches it (3.4 of [`graph.md`](../graph.md), 2.2 of [`selector.md`](../selector.md)): on the tree, all three. With `shop/cart.py`'s import of the hub cut, they name `tests/test_ledger.py` alone.
 
-- **Sketch (D18, D23):** `--cut`, which makes the second graph from the tree; here it is written out.
-- **Sketch (D02, D40):** the ranking of hubs by how much each widened the selections of past runs, read from their records.
+- **Sketch, [`graph.md`](../graph.md) 5:** `--cut`, which makes the second graph from the tree; here it is written out.
+- **Sketch, [`rules.md`](../rules.md) 9:** the ranking of hubs by how much each widened the selections of past runs, read from their records.
 
 ```toml layer-1
 [graphs.tree]
@@ -46,10 +46,10 @@ files = ["tests/test_ledger.py"]
 
 ## Layer 2: the what-if
 
-The answers are sketches.
+The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)).
 
 ```toml layer-2
-delivery = "D23"
+waits_for = ["output.md 6.1", "graph.md 5", "selector.md 5"]
 
 [tree]
 "shop/cart.py" = "from kernel import util\n"
@@ -59,7 +59,7 @@ delivery = "D23"
 line = "importa dependents kernel/util.py --only kind:test"
 words = ["dependents", "kernel/util.py", "--only", "kind:test"]
 exit = 0
-answer = "Sketch: the three tests that a change to the hub selects."
+answer = "Sketch: the three tests that reach the hub."
 
 [[commands]]
 line = "importa query 'dependents(kernel/util.py) intersect kind:test' --cut shop/cart.py kernel/util.py"

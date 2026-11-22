@@ -188,7 +188,7 @@ may_depend_on = []
 depended_on = "in tests alone"
 
 [tool.replay]
-says = "The comparers that hold the engine's answers against recorded ones, and the runner of the corpus."
+says = "The comparers that hold the engine's answers against recorded ones, the runner of the corpus, and the runner of the specification's cases."
 # The runner of the specification's cases judges each case's first layer on
 # the reference model, in the tool's tests alone.
 may_depend_on = ["formats", "tools.model"]

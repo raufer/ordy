@@ -4,7 +4,7 @@
 use super::{Block, Case, Layer, Unread, json, read};
 
 /// A case of a heading, a paragraph, a block of another language and the two layers' blocks.
-const CASE: &str = "# A case\n\nWho it is for.\n\n```sh\nimporta check\n```\n\n```toml layer-1\n[graphs.tree]\nfiles = []\n```\n\nThen:\n\n~~~ toml layer-2 \ndelivery = \"D23\"\n~~~\n";
+const CASE: &str = "# A case\n\nWho it is for.\n\n```sh\nimporta check\n```\n\n```toml layer-1\n[graphs.tree]\nfiles = []\n```\n\nThen:\n\n~~~ toml layer-2 \nwaits_for = [\"graph.md 2.6\"]\n~~~\n";
 
 /// A case's two layers are the blocks of their info strings, each with the line where its text starts.
 ///
@@ -25,7 +25,7 @@ fn a_case_s_two_layers_are_the_blocks_of_their_info_strings() {
                 line: 10,
             },
             second: Block {
-                text: "delivery = \"D23\"\n".to_owned(),
+                text: "waits_for = [\"graph.md 2.6\"]\n".to_owned(),
                 line: 17,
             },
         })

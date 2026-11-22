@@ -14,10 +14,10 @@ Two contexts, `billing` and `orders`, two vendors, `post` and `pay`, and the sho
 
 Sketches:
 
-- **Sketch (D07, D19):** `when = "loaded"` on the first rule, so that a client named for types only does not count. [`graph.md`](../graph.md) 2.6 states no `when`.
-- **Sketch (D19):** `ext:` for the client as an external package, `unit:` with a pattern for the vendors and the contexts, and a template's paths relative to its unit. [`selector.md`](../selector.md) section 5: "An atom other than a path and a unit, such as a tag, a package that the codebase does not hold, a kind of file, or what a change touches", and "A path that names a directory, and a pattern that names several paths", are not promised. Here the client is a file of the codebase, and each set is written out.
-- **Sketch (D32a):** `levels` as a key of a rule file that writes the context map once, and `reads` and `publishes`: [`rules.md`](../rules.md) section 9, "How a rule is declared".
-- **Sketch (D33):** the door from `billing` to `post`, `contexts/billing/infrastructure/mail.py`, as a grant to name `post`'s words and a constraint that every other file of `billing` reaches `post` only through it, `avoiding=` the door ([`rules.md`](../rules.md) section 9; [`selector.md`](../selector.md) section 5, "a set that a route must avoid").
+- **Sketch, [`graph.md`](../graph.md) 2.6:** `when = "loaded"` on the first rule, so that a client named for types only does not count.
+- **Sketch, [`selector.md`](../selector.md) 5:** `ext:` for the client as an external package, `unit:` with a pattern for the vendors and the contexts, and a template's paths relative to its unit. Here the client is a file of the codebase, and each set is written out.
+- **Sketch, [`rules.md`](../rules.md) 9:** `levels` as a key of a rule file that writes the context map once, and `reads` and `publishes`.
+- **Sketch, [`rules.md`](../rules.md) 9:** the door from `billing` to `post`, `contexts/billing/infrastructure/mail.py`, as a grant to name `post`'s words and a constraint that every other file of `billing` reaches `post` only through it, `avoiding=` the door; [`selector.md`](../selector.md) 5 is silent on a set that a route must avoid as well.
 
 ```toml layer-1
 [graphs.tree]
@@ -98,10 +98,10 @@ breaches = []
 
 ## Layer 2: the structure said once, and asked
 
-The rule file below is a sketch of D32a's keys, from the design's own sketch. The answers are sketches.
+The rule file below is a sketch of keys that no page states (section 9 of [`rules.md`](../rules.md)). The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)).
 
 ```toml layer-2
-delivery = "D32a"
+waits_for = ["output.md 6.1", "rules.md 9", "selector.md 5", "graph.md 2.6"]
 
 [tree]
 "importa.toml" = '''

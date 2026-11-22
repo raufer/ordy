@@ -2,6 +2,8 @@
 
 **For** a coding agent that plans a change before it writes it, and for the harness that asks at each edit. **They want** to check a plan whose imports, and sometimes whose files, do not exist yet, and an answer at the edit in the harness's own form.
 
+This case's central claim waits on a page: `--add`, which makes a head from the tree with an import, and its target's file, assumed into being, is no part of a page; [`graph.md`](../graph.md) section 5 does not promise how a graph is built. Its first layer holds each plan's head written out, compared with the tree as the pages state.
+
 ## Layer 1: the plan as a head
 
 A plan is checked by assuming an import into being: the head is the tree with that import added, and with its target added too where the file does not exist yet. Two plans of one agent, on one tree, each compared with the tree as its base under `domain-loads-no-web`:
@@ -11,8 +13,8 @@ A plan is checked by assuming an import into being: the head is the tree with th
 
 Sketches:
 
-- **Sketch (D18, D23):** `--add`, which makes such a head from the tree, the target's file included, and resolves which graph a command asks. No page states it: here each head is written out.
-- **Sketch (D15):** that a file under `shop/domain/` is in the unit `domain`; here each unit's files are written out.
+- **Sketch, [`graph.md`](../graph.md) 5:** `--add`, which makes such a head from the tree, the target's file included, and which graph a command asks; here each head is written out.
+- **Sketch, [`selector.md`](../selector.md) 5:** that a file under `shop/domain/` is in the unit `domain`, a path that names a directory; here each unit's files are written out.
 
 ```toml layer-1
 [graphs.tree]
@@ -70,10 +72,10 @@ breaches = [
 
 ## Layer 2: the plan, the edit, the stop
 
-The answers are sketches. The hook's line is one call that reads the harness's event on standard input, always exits `0` and prints the harness's own decision.
+The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)). The hook's line is one call that reads the harness's event on standard input.
 
 ```toml layer-2
-delivery = "D48"
+waits_for = ["output.md 6.1", "graph.md 5", "selector.md 5"]
 
 [tree]
 "importa.toml" = '''

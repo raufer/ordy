@@ -8,6 +8,9 @@ rust-version.workspace = true
 license.workspace = true
 # The repository's own tool: it compares recorded answers, and is never published.
 publish = false
+# Two programs: the comparer, which `cargo run -p replay` runs, and the
+# stand-in `words`, which only the tests of the specification's cases start.
+default-run = "replay"
 
 [lints]
 workspace = true

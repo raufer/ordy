@@ -10,14 +10,18 @@
 //! `chain`; an acyclic rule's `first`, `second`, `there` and `back`; a bound's
 //! `member` where it has a subject, `count`, and `counted` for its upper side
 //! or `lacks` for its lower. A `[[selected]]` table names the graph `on`, the
-//! `selector` and the `files` it names, on the strict reading.
+//! `selector` and the `files` it names, on the strict reading. A judgment
+//! may also state the rule's sign, `holds` (`smaller`, `larger`, `both` or
+//! `unknown`), and what the unit graph of the graph judged shows of it,
+//! `on_units` (`kept`, `not shown` or `files alone`).
 
 use model::{
-    Breach, Certainty, Files, Form, Grain, Identity, Member, Proof, Rule, Selector, Side, State,
-    Verdict,
+    Breach, Certainty, Files, Form, Grain, Holds, Identity, Member, OnUnits, Proof, Rule, Selector,
+    Side, State, Verdict,
 };
 
 use super::fields::{At, Fields, Value, list, number, table, text, texts, word};
+use super::graphs::Known;
 use super::rules::selector;
 
 /// One rule's judgment that a case expects.
@@ -35,6 +39,13 @@ pub(crate) struct Judged {
     pub(crate) breaches: Vec<(Breach, Option<State>, usize)>,
     /// The byte of the block where the judgment is given.
     pub(crate) start: usize,
+    /// The sign expected of the rule (4.5 of the rules page), if the case
+    /// states one, and the byte of the block where it is given.
+    pub(crate) holds: Option<(Holds, usize)>,
+    /// What the unit graph of the graph judged is expected to show of the
+    /// rule (section 6 of the rules page), if the case states it, and the
+    /// byte of the block where it is given.
+    pub(crate) on_units: Option<(OnUnits, usize)>,
 }
 
 /// One set that a case expects a selector to name.
@@ -92,6 +103,29 @@ pub(crate) fn judged(
         )?;
         breaches.push((breach, state, item.span().start));
     }
+    let holds = fields
+        .optional("holds")
+        .map(|given| {
+            let holds = match word(at, given, &["smaller", "larger", "both", "unknown"])?.as_str() {
+                "smaller" => Holds::OnSmaller,
+                "larger" => Holds::OnLarger,
+                "both" => Holds::OnBoth,
+                _ => Holds::Unknown,
+            };
+            Ok::<_, String>((holds, given.span().start))
+        })
+        .transpose()?;
+    let on_units = fields
+        .optional("on_units")
+        .map(|given| {
+            let shown = match word(at, given, &["kept", "not shown", "files alone"])?.as_str() {
+                "kept" => OnUnits::Kept,
+                "not shown" => OnUnits::NotShown,
+                _ => OnUnits::FilesAlone,
+            };
+            Ok::<_, String>((shown, given.span().start))
+        })
+        .transpose()?;
     fields.done()?;
     Ok(Judged {
         rule,
@@ -100,14 +134,16 @@ pub(crate) fn judged(
         verdict: (verdict, given.span().start),
         breaches,
         start: named.span().start,
+        holds,
+        on_units,
     })
 }
 
 /// Returns the set that the table `value` expects.
-pub(crate) fn selected(at: At<'_>, value: &Value<'_>) -> Result<Selected, String> {
+pub(crate) fn selected(at: At<'_>, value: &Value<'_>, known: &Known) -> Result<Selected, String> {
     let mut fields = Fields::new(at, table(at, value)?, value.span().start);
     let on = text(at, fields.required("on")?)?;
-    let selector = selector(at, fields.required("selector")?)?;
+    let selector = selector(at, fields.required("selector")?, known)?;
     let given = fields.required("files")?;
     let files = texts(at, given)?.into_iter().collect();
     fields.done()?;

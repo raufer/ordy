@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The graphs of a first layer, each by its name: its files, its certain and its possible edges, and its units.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use model::{Certainty, Edge, Graph, Unit};
 
@@ -9,6 +9,28 @@ use super::fields::{At, Fields, Value, list, table, texts};
 
 /// The graphs of a first layer, by their names.
 pub(crate) type Graphs = BTreeMap<String, Graph>;
+
+/// The files and the units that some graph of a first layer holds, by which
+/// a path or a unit of a selector is held to name something.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Known {
+    /// Every file of every graph.
+    pub(crate) files: BTreeSet<String>,
+    /// The name of every unit of every graph.
+    pub(crate) units: BTreeSet<String>,
+}
+
+/// Returns the files and the units that some graph of `graphs` holds.
+pub(crate) fn known(graphs: &Graphs) -> Known {
+    let mut known = Known::default();
+    for graph in graphs.values() {
+        known.files.extend(graph.files().iter().cloned());
+        known
+            .units
+            .extend(graph.units().iter().map(|unit| unit.name.clone()));
+    }
+    known
+}
 
 /// Returns the graphs of the table `value`, each of its keys a graph's name.
 pub(crate) fn graphs(at: At<'_>, value: &Value<'_>) -> Result<Graphs, String> {

@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A case's second layer: its tree, its command lines with the words that each hands to the program, its answers and the delivery that turns them green; and each command line run under bash and under zsh.
+//! A case's second layer: its tree, its command lines with the words that each hands to the program, its answers, and the sections of the pages that the answers wait for; and each command line run under bash and under zsh.
 //!
-//! The layer is a table of `delivery`, `tree` (each key a file's path, each
-//! value its text) and `commands`, each a table of `line`, `words`, `exit`
-//! and `answer`. The answers are read and not judged: the delivery that the
-//! layer names judges them. Each line is run under each shell of [`SHELLS`],
-//! in an empty folder, with `importa` a function that hands its words to the
-//! stand-in program `words`; both shells must hand exactly the words that the
-//! case states. So an unquoted pattern or parenthesis, which a shell reads
-//! as its own, is a failure at its line.
+//! The layer is a table of `waits_for` (each item a page of `docs/spec/`
+//! and the number of a section or a statement of it, as `graph.md 2.6`),
+//! `tree` (each key a file's path, each value its text) and `commands`, each
+//! a table of `line`, `words`, `exit` and `answer`. The answers are read and
+//! not judged: no page states them yet. A line is one call of `importa`
+//! that a terminal reads as the shells' `-c` does, so it holds none of
+//! [`MORE_THAN_ONE`], no `#`, `{` or `}` outside quotes, no `!` outside
+//! single quotes, and no `\` at its end. Each line is run under each shell of
+//! [`SHELLS`], in an empty folder, with `importa` a function that hands its
+//! words to the stand-in program `words`; both shells must hand exactly the
+//! words that the case states, exit `0` and write nothing to standard error.
+//! So an unquoted pattern or parenthesis, which a shell reads as its own, is
+//! a failure at its line.
 
 use std::io::ErrorKind;
 use std::path::Path;
@@ -18,7 +23,7 @@ use replay::cases::{Block, json};
 use toml::de::DeTable;
 
 use crate::first::At;
-use crate::first::fields::{Fields, list, number, table, text, texts};
+use crate::first::fields::{Fields, Value, list, number, table, text, texts};
 
 /// The shells that each line is run under, each with the words that start
 /// it with no file of its own settings and run the script that follows.
@@ -28,11 +33,12 @@ pub(crate) const SHELLS: [(&str, &[&str]); 2] = [
 ];
 
 /// The characters that end a command or start another program's work, which
-/// no line of a case holds, so that each line is one call of `importa`.
-const MORE_THAN_ONE: [char; 8] = ['\n', ';', '|', '&', '`', '$', '<', '>'];
+/// no line of a case holds, in quotes or out, so that each line is one call
+/// of `importa`.
+pub(crate) const MORE_THAN_ONE: [char; 8] = ['\n', ';', '|', '&', '`', '$', '<', '>'];
 
 /// One command line of a case, the words that it hands to the program, and
-/// the byte of the block where it is given.
+/// the line of the case that gives it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Line {
     /// The line, as a person or an agent types it.
@@ -43,9 +49,19 @@ pub(crate) struct Line {
     pub(crate) at: usize,
 }
 
-/// Returns the delivery that the second layer `block` of the case at `case`
-/// names, and its command lines; or the layer's first fault.
-pub(crate) fn second_layer(case: &str, block: &Block) -> Result<(String, Vec<Line>), String> {
+/// A section or a statement of a page that a second layer waits for, as the
+/// layer names it, and the line of the case that names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Cited {
+    /// The page and the number, as `graph.md 2.6`.
+    pub(crate) named: String,
+    /// The line of the case that names it.
+    pub(crate) at: usize,
+}
+
+/// Returns what the second layer `block` of the case at `case` waits for,
+/// and its command lines; or the layer's first fault.
+pub(crate) fn second_layer(case: &str, block: &Block) -> Result<(Vec<Cited>, Vec<Line>), String> {
     let at = At {
         case,
         text: &block.text,
@@ -62,10 +78,12 @@ pub(crate) fn second_layer(case: &str, block: &Block) -> Result<(String, Vec<Lin
         )
     })?;
     let mut fields = Fields::new(at, document.get_ref(), 0);
-    let named = fields.required("delivery")?;
-    let delivery = text(at, named)?;
-    if !is_delivery(&delivery) {
-        return Err(at.fault(named.span().start, &format!("`{delivery}` names no delivery: a delivery is `D` and two digits, and may end in `a` or `b`.")));
+    let mut waits = Vec::new();
+    for item in list(at, fields.required("waits_for")?)? {
+        waits.push(Cited {
+            named: text(at, item)?,
+            at: at.line(item.span().start),
+        });
     }
     for (_, file) in table(at, fields.required("tree")?)? {
         text(at, file)?;
@@ -75,20 +93,32 @@ pub(crate) fn second_layer(case: &str, block: &Block) -> Result<(String, Vec<Lin
         lines.push(command(at, item)?);
     }
     fields.done()?;
+    if waits.is_empty() {
+        return Err(at.fault(
+            0,
+            "The second layer names no section of a page that its answers wait for.",
+        ));
+    }
     if lines.is_empty() {
         return Err(at.fault(0, "The second layer gives no command line."));
     }
-    Ok((delivery, lines))
+    Ok((waits, lines))
 }
 
 /// Returns the command line of the table `value`, whose `exit` and `answer`
 /// are read and not judged.
-fn command(at: At<'_>, value: &crate::first::fields::Value<'_>) -> Result<Line, String> {
+fn command(at: At<'_>, value: &Value<'_>) -> Result<Line, String> {
     let mut fields = Fields::new(at, table(at, value)?, value.span().start);
     let given = fields.required("line")?;
     let line = text(at, given)?;
-    if !(line == "importa" || line.starts_with("importa ")) || line.contains(MORE_THAN_ONE) {
-        return Err(at.fault(given.span().start, "A line is one call of `importa`, with no other command, pipe, redirection or substitution."));
+    if !(line == "importa" || line.starts_with("importa ")) {
+        return Err(at.fault(
+            given.span().start,
+            "A line is one call of `importa`, and opens with its name.",
+        ));
+    }
+    if let Some(character) = read_otherwise(&line) {
+        return Err(at.fault(given.span().start, &otherwise(character)));
     }
     let words = texts(at, fields.required("words")?)?;
     number(at, fields.required("exit")?)?;
@@ -101,23 +131,61 @@ fn command(at: At<'_>, value: &crate::first::fields::Value<'_>) -> Result<Line, 
     })
 }
 
-/// Returns whether `name` is a delivery's: `D`, two digits, and `a` or `b` or nothing.
-fn is_delivery(name: &str) -> bool {
-    let mut characters = name.chars();
-    characters.next() == Some('D')
-        && characters
-            .next()
-            .is_some_and(|digit| digit.is_ascii_digit())
-        && characters
-            .next()
-            .is_some_and(|digit| digit.is_ascii_digit())
-        && matches!(characters.next(), None | Some('a' | 'b'))
-        && characters.next().is_none()
+/// Returns what a failure says of a line that holds `character`, which a
+/// terminal reads otherwise than the shells' `-c`.
+fn otherwise(character: char) -> String {
+    format!(
+        "A line is one call of `importa` that a terminal reads as the shells' `-c` does, and `{}` is read otherwise here.",
+        character.escape_default()
+    )
+}
+
+/// Returns the first character of `typed` that a terminal reads otherwise
+/// than the shells' `-c` does, or that starts more than one call: one of
+/// [`MORE_THAN_ONE`] anywhere; `#`, `{` or `}` outside quotes; `!` outside
+/// single quotes; and a `\` that ends the line.
+pub(crate) fn read_otherwise(typed: &str) -> Option<char> {
+    if typed.ends_with('\\') {
+        return Some('\\');
+    }
+    // The quote that is open, if any.
+    let mut open: Option<char> = None;
+    let mut characters = typed.chars();
+    while let Some(character) = characters.next() {
+        if MORE_THAN_ONE.contains(&character) {
+            return Some(character);
+        }
+        match open {
+            Some('\'') => {
+                if character == '\'' {
+                    open = None;
+                }
+            }
+            Some(_) => match character {
+                '"' => open = None,
+                '\\' => {
+                    characters.next();
+                }
+                '!' => return Some(character),
+                _ => {}
+            },
+            None => match character {
+                '\'' | '"' => open = Some(character),
+                '\\' => {
+                    characters.next();
+                }
+                '#' | '!' | '{' | '}' => return Some(character),
+                _ => {}
+            },
+        }
+    }
+    None
 }
 
 /// Returns each failure of `line`, of the case at `case`, under each of
 /// `shells`, run in the empty `folder` with `importa` handing its words to
-/// the program `stand_in`: a shell that is not on the machine, a run that
+/// the program `stand_in`: a line that a terminal reads otherwise, which
+/// is run under no shell, a shell that is not on the machine, a run that
 /// fails or writes to standard error, and words other than the case states.
 pub(crate) fn handed(
     case: &str,
@@ -126,6 +194,9 @@ pub(crate) fn handed(
     stand_in: &Path,
     folder: &Path,
 ) -> Vec<String> {
+    if let Some(character) = read_otherwise(&line.typed) {
+        return vec![format!("{case}:{}: {}", line.at, otherwise(character))];
+    }
     let script = format!(
         "importa() {{ \"$IMPORTA_WORDS\" \"$@\"; }}\n{}\n",
         line.typed

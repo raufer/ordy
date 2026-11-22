@@ -4,18 +4,20 @@
 
 ## Layer 1: layers as modules
 
-Each layer is one module of the package `tally`. A layer may load those below it and never those above, so two forbids: `core` reaches neither `service` nor `cli`, and `service` does not reach `cli`. The package's `__init__.py` imports `cli`, to give its command at the top, and `core` imports a name from the package itself, which loads `__init__.py` first. So `core` reaches both layers above it, and `service` reaches `cli`, through `core`: three breaches, each proved by its chain.
+Each layer is one module of the package `tally`. A layer may load those below it and never those above, so two forbids: `core` reaches neither `service` nor `cli`, and `service` does not reach `cli`. The package's `__init__.py` imports `cli`, to give its command at the top, and `core` imports a name from the package itself, which loads `__init__.py` first. So `core` reaches both layers above it, and `service` reaches `cli`, through `core`: three breaches, each proved by its chain. `core` also imports `tally/output.py`, a helper that is no layer and that loads `cli`'s console: so each chain from `core` to `cli` has two routes of one length, through `__init__.py` and through `output.py`, and the chain is the one whose path comes first at the first place where they differ, `tally/__init__.py` (3.5 and 3.6 of [`graph.md`](../graph.md)).
 
-- **Sketch (D14, D15):** that importing a name from `tally` loads `tally/__init__.py`, an edge to the parent package. [`graph.md`](../graph.md) 1.4: "This version states no rule that finds a file's module from its path, or the file that an import statement loads". Here the edge is written out.
-- **Sketch (D32a, D57):** `layers` as the smallest configuration, a table of `pyproject.toml`, with each layer a module.
+- **Sketch, [`graph.md`](../graph.md) 1.4:** that importing a name from `tally` loads `tally/__init__.py`, an edge to the parent package; here the edge is written out.
+- **Sketch, [`rules.md`](../rules.md) 9:** `layers` as the smallest configuration, a table of `pyproject.toml`, with each layer a module.
 
 ```toml layer-1
 [graphs.tree]
-files = ["tally/__init__.py", "tally/cli.py", "tally/core.py", "tally/service.py"]
+files = ["tally/__init__.py", "tally/cli.py", "tally/core.py", "tally/output.py", "tally/service.py"]
 certain = [
   ["tally/__init__.py", "tally/cli.py"],
   ["tally/cli.py", "tally/service.py"],
   ["tally/core.py", "tally/__init__.py"],
+  ["tally/core.py", "tally/output.py"],
+  ["tally/output.py", "tally/cli.py"],
   ["tally/service.py", "tally/core.py"],
 ]
 
@@ -53,10 +55,10 @@ breaches = [
 
 ## Layer 2: the terminal
 
-`--human` is an option of every command (5.1 of [`output.md`](../output.md)), and the rendering for a person is not promised. The answers are sketches.
+`--human` is an option of every command (5.1 of [`output.md`](../output.md)), and the rendering for a person is not covered (7.5). The answers are sketches: the output page's tree holds one leaf, `describe` (6.1).
 
 ```toml layer-2
-delivery = "D55"
+waits_for = ["output.md 6.1", "output.md 7.5", "graph.md 1.4", "rules.md 9"]
 
 [tree]
 "pyproject.toml" = '''
@@ -71,7 +73,8 @@ layers = ["cli", "service", "core"]
 "tally/__init__.py" = "from tally.cli import main\n"
 "tally/cli.py" = "from tally import service\n"
 "tally/service.py" = "from tally import core\n"
-"tally/core.py" = "from tally import __version__\n"
+"tally/core.py" = "from tally import __version__\nfrom tally import output\n"
+"tally/output.py" = "from tally.cli import console\n"
 
 [[commands]]
 line = "importa check --human"

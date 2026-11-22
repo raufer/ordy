@@ -3,13 +3,13 @@
 
 use model::Model;
 
-use super::given::{Crashing, Fewer, PLANTED, planted};
+use super::given::{Crashing, Fewer, PLANTED, pages, planted};
 use crate::case::checked;
 use crate::first::Held;
 
 /// The case at `planted.md`, checked on the model, as its failures.
 fn failures(text: &str) -> Vec<String> {
-    checked("planted.md", text, &Model)
+    checked("planted.md", text, &Model, &pages())
         .err()
         .unwrap_or_default()
 }
@@ -19,19 +19,18 @@ fn failures(text: &str) -> Vec<String> {
 /// Scenario: the planted case, as written, is checked on the model.
 ///
 /// Expected behavior:
-/// - it holds, having compared one judgment and one set, and names the delivery `D23` and one line.
+/// - it holds, having compared one judgment and one set, and gives one line.
 #[test]
 fn the_planted_case_holds_on_the_model() {
-    let checked = checked("planted.md", PLANTED, &Model).unwrap();
+    let checked = checked("planted.md", PLANTED, &Model, &pages()).unwrap();
 
     assert_eq!(
-        (checked.0, checked.1.as_str(), checked.2.len()),
+        (checked.0, checked.1.len()),
         (
             Held {
                 judged: 1,
                 selected: 1
             },
-            "D23",
             1
         )
     );
@@ -86,7 +85,7 @@ fn a_breach_whose_state_differs_is_a_failure_at_its_line() {
         ]
     );
     assert_eq!(
-        checked("planted.md", &stated("owed"), &Model).map(|checked| checked.0),
+        checked("planted.md", &stated("owed"), &Model, &pages()).map(|checked| checked.0),
         Ok(Held {
             judged: 1,
             selected: 1
@@ -150,7 +149,9 @@ fn a_set_that_differs_is_a_failure_at_its_line() {
 /// - a failure at the set's line, 26, that gives the two files named.
 #[test]
 fn an_implementation_that_answers_less_fails_the_case() {
-    let found = checked("planted.md", PLANTED, &Fewer).err().unwrap();
+    let found = checked("planted.md", PLANTED, &Fewer, &pages())
+        .err()
+        .unwrap();
 
     assert_eq!(
         found,
@@ -163,17 +164,23 @@ fn an_implementation_that_answers_less_fails_the_case() {
 
 /// An implementation that crashes is a failure of the case, never a pass.
 ///
-/// Scenario: the planted case is checked on an implementation that panics as it judges a rule.
+/// Scenario: the planted case is checked on an implementation that panics as it judges a rule and as it names a set.
 ///
 /// Expected behavior:
-/// - one failure, at the judgment's line, 16, that says the implementation crashed.
+/// - a failure at the judgment's line, 16, that says the implementation crashed as it judged;
+/// - a failure at the set's line, 26, that says it crashed as it named the set.
 #[test]
 fn an_implementation_that_crashes_is_a_failure() {
-    let found = checked("planted.md", PLANTED, &Crashing).err().unwrap();
+    let found = checked("planted.md", PLANTED, &Crashing, &pages())
+        .err()
+        .unwrap();
 
     assert_eq!(
         found,
-        ["planted.md:16: The implementation crashed while it judged this rule."]
+        [
+            "planted.md:16: The implementation crashed while it judged this rule.",
+            "planted.md:26: The implementation crashed while it named this set.",
+        ]
     );
 }
 

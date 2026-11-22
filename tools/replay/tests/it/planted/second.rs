@@ -5,7 +5,7 @@ use std::path::Path;
 
 use model::Model;
 
-use super::given::{PLANTED, planted};
+use super::given::{PLANTED, pages, planted};
 use crate::case::checked;
 use crate::second::{Line, SHELLS, handed};
 
@@ -37,7 +37,7 @@ fn run(typed: &str, words: &[&str], shells: &[(&str, &[&str])]) -> Vec<String> {
 /// - neither shell gives a failure.
 #[test]
 fn the_planted_line_hands_its_words_under_both_shells() {
-    let (_, _, lines) = checked("planted.md", PLANTED, &Model).unwrap();
+    let (_, lines) = checked("planted.md", PLANTED, &Model, &pages()).unwrap();
 
     assert_eq!(
         lines,
@@ -144,41 +144,34 @@ fn a_shell_that_is_not_on_the_machine_is_a_failure() {
     );
 }
 
-/// A second layer that names no delivery, gives a line that is more than one call, or gives no line, is a failure at its line.
+/// A second layer that waits for nothing, gives a line that does not open with `importa`, or gives no line, is a failure at its line.
 ///
-/// Scenario: the planted case's delivery is made `soon`; its line is made `importa check; rm a.py`; and its one command is taken out.
+/// Scenario: the planted case's `waits_for` is made empty; its line is made `rm a.py`; and its one command is taken out.
 ///
 /// Expected behavior:
-/// - the delivery fails at its line, 30;
-/// - the line of two commands fails at its line, 34;
+/// - the layer that waits for nothing fails at its first line, 30;
+/// - the line that opens otherwise fails at its line, 34;
 /// - the layer with no line fails at its first line, 30.
 #[test]
-fn a_second_layer_with_no_delivery_or_more_than_one_call_or_no_line_is_a_failure() {
-    let soon = planted(r#"delivery = "D23""#, r#"delivery = "soon""#);
-    let two = planted(
-        "line = 'importa why a.py --to c.py'",
-        "line = 'importa check; rm a.py'",
-    );
+fn a_second_layer_that_waits_for_nothing_or_opens_otherwise_or_gives_no_line_is_a_failure() {
+    let nothing = planted(r#"waits_for = ["graph.md 2.6"]"#, "waits_for = []");
+    let other = planted("line = 'importa why a.py --to c.py'", "line = 'rm a.py'");
     let (head, _) = PLANTED.split_once("[[commands]]").unwrap();
     let none = format!("{head}commands = []\n```\n");
 
     let failed = |text: &str| {
-        checked("planted.md", text, &Model)
+        checked("planted.md", text, &Model, &pages())
             .err()
             .unwrap_or_default()
     };
 
     assert_eq!(
-        failed(&soon),
-        [
-            "planted.md:30: `soon` names no delivery: a delivery is `D` and two digits, and may end in `a` or `b`."
-        ]
+        failed(&nothing),
+        ["planted.md:30: The second layer names no section of a page that its answers wait for."]
     );
     assert_eq!(
-        failed(&two),
-        [
-            "planted.md:34: A line is one call of `importa`, with no other command, pipe, redirection or substitution."
-        ]
+        failed(&other),
+        ["planted.md:34: A line is one call of `importa`, and opens with its name."]
     );
     assert_eq!(
         failed(&none),

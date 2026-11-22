@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What could reach a step of the benchmark's workflow, held by its own
+//! allow-lists through the holder of `../credentials/`: it starts by hand
+//! alone, grants nothing at its top and `contents: read` alone to its job,
+//! names no environment, asks no identity token, holds no expression at
+//! all, so neither a secret nor the run's token, runs on its one hosted
+//! runner, and uses the checkout with `persist-credentials: false` and the
+//! keeping of an artefact, each by its full commit. An edit that changes the
+//! workflow and its tables together still meets these lists.
+
+use serde_json::Value;
+
+use crate::ci::credentials::{CHECKOUT, Lists, UPLOAD};
+
+/// The benchmark's allow-lists, as the holder takes them.
+const BENCH: Lists = Lists {
+    trigger: "workflow_dispatch",
+    top_keys: &["name", "on", "permissions", "env", "jobs"],
+    job_keys: &["runs-on", "timeout-minutes", "permissions", "steps"],
+    step_keys: &["name", "uses", "with", "run"],
+    runners: &["ubuntu-24.04"],
+    env_keys: &["CARGO_TERM_COLOR", "CARGO_INCREMENTAL"],
+    job_env_keys: &[],
+    permissions: &[("contents", "read")],
+    actions: &[CHECKOUT, UPLOAD],
+    expressions: &[],
+    conditions: &[],
+};
+
+/// Returns a sentence for each thing in the benchmark's workflow, whose text
+/// is `text` and whose parsed document is `document`, that its allow-lists
+/// do not admit, and for each plain spelling that the tripwire finds;
+/// nothing for a workflow that no credential can reach.
+pub(super) fn reaching(text: &str, document: &Value) -> Vec<String> {
+    crate::ci::credentials::reaching(text, document, &BENCH)
+}

@@ -5,6 +5,11 @@
 # `crates/<row>` for a row that is one crate, and
 # `crates/contexts/<context>/<layer>/<crate>`; a tool is `tools/<name>`.
 # Rows and layers are listed top to bottom, and dependencies run downward.
+# The sections stand in one order: the rows, the contexts and the layers,
+# each in the order of its list; then the crates, by row in the order of
+# `rows`, a context's by its context and its layer in the orders of
+# `contexts` and `layers`, and by name within one row or layer; then the
+# tools, by name. A section out of that order is a `[map]` finding.
 # Third-party crates are not listed here.
 
 rows = ["hosts", "faces", "contexts", "formats", "mechanisms", "utils"]
@@ -98,39 +103,20 @@ may_depend_on = []
 # `may_also_depend_on` names crates beyond what the crate's layer gives it;
 # `depended_on_only_by`, the crates that alone may depend on it.
 
-# The one order of the domain: `facts`, then `graph`, then `measures`, then
-# `rules`, each on those before it; `impact` on `graph` and `facts` alone. So
-# `rules` and `impact` never depend on each other.
-
-[crate."engine.domain.facts"]
-says = "What one file says, from its bytes alone: it sees no root and no other file."
-# No crate of the workspace, in its tests either (MAP-004).
-depends_on = "nothing of the workspace"
-
-[crate."engine.domain.graph"]
-says = "How code loads: files, module names and the edges between them, how a name resolves, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph."
-may_also_depend_on = ["engine.domain.facts"]
-
-[crate."engine.domain.measures"]
-says = "What structure costs: the measures that the graph alone gives."
-may_also_depend_on = ["engine.domain.graph", "engine.domain.facts"]
-
-[crate."engine.domain.rules"]
-says = "What may depend on what: an adopter's declarations, drafted and judged on the graph, their breaches and verdicts, and what the base already owes."
-may_also_depend_on = ["engine.domain.measures", "engine.domain.graph", "engine.domain.facts"]
-
-[crate."engine.domain.impact"]
-says = "Which tests a change owes: a selection, why each test is in it, and the policy that may only widen it."
-may_also_depend_on = ["engine.domain.graph", "engine.domain.facts"]
-
-[crate."engine.application.run"]
-says = "A run: it builds the graph asked, applies the domain's decisions, and spells the answers in the published language."
-may_also_depend_on = ["engine.application.compat"]
+[crate."faces.python"]
+says = "What Python meets: read-only handles over a run's answers."
 
 [crate."engine.application.compat"]
 says = "import-linter's contracts read into native rules, and its report spelled in its own form."
 # `run` calls it, and a face reaches it through `run` alone (MAP-003).
 depended_on_only_by = ["engine.application.run"]
+
+[crate."engine.application.run"]
+says = "A run: it builds the graph asked, applies the domain's decisions, and spells the answers in the published language."
+may_also_depend_on = ["engine.application.compat"]
+
+[crate."engine.infrastructure.cache-disk"]
+says = "The cache on disk: what is kept by its key, and the frozen graph's file mapped into memory."
 
 [crate."engine.infrastructure.parse-ruff"]
 says = "The parser's one way in: a file's syntax read into facts."
@@ -144,26 +130,41 @@ tests_of = ["engine.application.run", "faces"]
 says = "Recordings of what tests read, read from files in their published form."
 may_also_depend_on = ["formats"]
 
-[crate."mechanisms.fold"]
-says = "The values that a string may take, as closed formal machinery."
-
 [crate."engine.infrastructure.tree-git"]
 says = "A tree of files at a revision, read from a git commit's objects with no checkout, and what changed between two revisions."
 
-[crate."engine.infrastructure.cache-disk"]
-says = "The cache on disk: what is kept by its key, and the frozen graph's file mapped into memory."
+# The domain's crates depend in one order: `facts`, then `graph`, then
+# `measures`, then `rules`, each on those before it; `impact` on `graph` and
+# `facts` alone. So `rules` and `impact` never depend on each other.
 
-[crate."faces.python"]
-says = "What Python meets: read-only handles over a run's answers."
+[crate."engine.domain.facts"]
+says = "What one file says, from its bytes alone: it sees no root and no other file."
+# No crate of the workspace, in its tests either (MAP-004).
+depends_on = "nothing of the workspace"
+
+[crate."engine.domain.graph"]
+says = "How code loads: files, module names and the edges between them, how a name resolves, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph."
+may_also_depend_on = ["engine.domain.facts"]
+
+[crate."engine.domain.impact"]
+says = "Which tests a change owes: a selection, why each test is in it, and the policy that may only widen it."
+may_also_depend_on = ["engine.domain.graph", "engine.domain.facts"]
+
+[crate."engine.domain.measures"]
+says = "What structure costs: the measures that the graph alone gives."
+may_also_depend_on = ["engine.domain.graph", "engine.domain.facts"]
+
+[crate."engine.domain.rules"]
+says = "What may depend on what: an adopter's declarations, drafted and judged on the graph, their breaches and verdicts, and what the base already owes."
+may_also_depend_on = ["engine.domain.measures", "engine.domain.graph", "engine.domain.facts"]
+
+[crate."mechanisms.fold"]
+says = "The values that a string may take, as closed formal machinery."
 
 # The members outside the rows, in `tools/<name>`. `says` is what the tool
 # holds, in one sentence, and every tool states it. `may_depend_on` names
 # crates, each by its place. Nothing depends on a tool, save one that states
 # `depended_on = "in tests alone"`: in tests, and never a bench or an example.
-
-[tool.xtask]
-says = "Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`."
-may_depend_on = []
 
 [tool.model]
 says = "The reference model: the plainest reading of the specification, which every fast path is tested against."
@@ -173,3 +174,7 @@ depended_on = "in tests alone"
 [tool.replay]
 says = "The comparers that hold the engine's answers against recorded ones, and the runner of the corpus."
 may_depend_on = ["formats"]
+
+[tool.xtask]
+says = "Judges a change to the repository, writes the generated files, checks the pinned tools, and answers the hooks, the workflows and a maintainer."
+may_depend_on = []

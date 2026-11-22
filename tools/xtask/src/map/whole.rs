@@ -375,7 +375,7 @@ impl Whole<'_> {
 
 /// Whether `at` spells a crate's place in `table`: a layer of a context and a
 /// crate, a row that holds crates and a crate, or a row that is one crate.
-fn is_place(table: &Table, at: &str) -> bool {
+pub(crate) fn is_place(table: &Table, at: &str) -> bool {
     let parts: Vec<&str> = at.split('.').collect();
     let holds = |row: &str, wanted: Holds| {
         table

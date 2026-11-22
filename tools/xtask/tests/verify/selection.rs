@@ -226,8 +226,9 @@ fn a_changed_test_file_manifest_or_build_script_runs_every_test_of_its_crate() {
 ///
 /// Expected behavior:
 /// - `verify --tests --base main` exits 1;
-/// - its one finding is `[nextest]`, at the manifest of `importa-facts`, for
-///   the test that was ended;
+/// - its one finding is `[nextest]`, at the manifest of `importa-facts`,
+///   since no file of the stand-in declares the test, and says that nextest
+///   ended it;
 /// - nextest and the doc tests are each started once, over the whole
 ///   workspace.
 #[test]
@@ -242,7 +243,7 @@ fn a_change_to_the_tool_s_nextest_configuration_runs_every_crate_s_tests() {
     assert_eq!(
         run.out,
         [
-            "[nextest] crates/contexts/engine/domain/facts/Cargo.toml:1: The test `a_long_count_ends` failed. — fix: Run `cargo nextest run --workspace a_long_count_ends` to read its output, and correct the test or the code."
+            "[nextest] crates/contexts/engine/domain/facts/Cargo.toml:1: The test `a_long_count_ends` ran past the time that the profile `verify` of `tools/xtask/nextest.toml` gives a test, and nextest ended it. — fix: Read what it printed in `target/nextest/verify/junit.xml`, and make it end: bound each wait on a program, a file or a lock, and wait on no real time."
         ]
     );
     assert_eq!(fake.lines("nextest run"), [EVERY_TEST]);

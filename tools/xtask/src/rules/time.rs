@@ -7,7 +7,8 @@
 //! nothing at 4 seconds. The test stage reads every case's time from the
 //! report, runs each case past the allowance alone under the profile
 //! [`ALONE`], and gives this file both times to judge. A run in which no
-//! test is past the allowance starts no second program.
+//! test is past the allowance starts no second program, and a test that
+//! nextest ended is not timed again: the test stage finds it as ended.
 
 use std::time::Duration;
 
@@ -68,30 +69,25 @@ fn seconds(duration: Duration) -> String {
     format!("{:.2}", duration.as_secs_f64())
 }
 
-/// Returns the file and line of a case's test function: the file that the
-/// `mod`s of its name give, in its crate's `src/` or in its binary's folder
-/// under `tests/`, at the first line that declares a function of its name.
-/// Where no file holds it, the crate's manifest, at line 1.
+/// Returns the file and line of the test function of the case `name` of
+/// the binary `class`: the file that the `mod`s of its name give, in its
+/// crate's `src/` or in its binary's folder under `tests/`, at the first
+/// line that declares a function of its name. Where no file holds it, the
+/// crate's manifest, at line 1.
 #[must_use]
-pub fn place(case: &Timed, context: &Context, system: &dyn System) -> (String, u32) {
-    let (package, binary) = case
-        .class
+pub fn place(class: &str, name: &str, context: &Context, system: &dyn System) -> (String, u32) {
+    let (package, binary) = class
         .split_once("::")
-        .map_or((case.class.as_str(), None), |(package, binary)| {
-            (package, Some(binary))
-        });
+        .map_or((class, None), |(package, binary)| (package, Some(binary)));
     let manifest = context
         .packages
         .iter()
         .find(|found| found.name == package)
         .map_or("Cargo.toml", |found| found.manifest.as_str());
     let folder = manifest.trim_end_matches("Cargo.toml");
-    let (function, mods) = case
-        .name
+    let (function, mods) = name
         .rsplit_once("::")
-        .map_or((case.name.as_str(), ""), |(mods, function)| {
-            (function, mods)
-        });
+        .map_or((name, ""), |(mods, function)| (function, mods));
     let declared = format!("fn {function}(");
     candidates(folder, binary, mods)
         .into_iter()

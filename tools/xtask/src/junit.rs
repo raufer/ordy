@@ -3,8 +3,8 @@
 //! long each case ran, with `quick-xml`'s reader of events.
 //!
 //! A case is a `<testcase>`; it failed when it holds a `<failure>` or an
-//! `<error>`, whose `message` and text, CDATA and references included, are
-//! kept as the report says them.
+//! `<error>`, whose `message`, `type` and text, CDATA and references
+//! included, are kept as the report says them.
 
 use std::borrow::Cow;
 use std::time::Duration;
@@ -23,6 +23,9 @@ pub struct Failed {
     pub name: String,
     /// The failure's `message`.
     pub message: String,
+    /// The failure's `type`: nextest's `test timeout` for a test that it
+    /// ended at the bound of its profile.
+    pub kind: String,
     /// The failure's text: the output or the traceback.
     pub text: String,
 }
@@ -62,10 +65,10 @@ pub fn failed(xml: &str) -> Result<Vec<Failed>, String> {
                 Inside::Case(case(&tag)?)
             }
             (Inside::Case(case), Event::Start(tag)) if is_failure(&tag) => {
-                Inside::Failure(with_message(case, &tag)?)
+                Inside::Failure(with_failure(case, &tag)?)
             }
             (Inside::Case(case), Event::Empty(tag)) if is_failure(&tag) => {
-                Inside::FailedCase(with_message(case, &tag)?)
+                Inside::FailedCase(with_failure(case, &tag)?)
             }
             (Inside::Failure(mut case), Event::Text(text)) => {
                 case.text.push_str(&text.xml10_content());
@@ -111,8 +114,9 @@ fn case(tag: &BytesStart<'_>) -> Result<Failed, String> {
     })
 }
 
-fn with_message(mut case: Failed, tag: &BytesStart<'_>) -> Result<Failed, String> {
+fn with_failure(mut case: Failed, tag: &BytesStart<'_>) -> Result<Failed, String> {
     case.message = attribute(tag, "message")?.unwrap_or_default();
+    case.kind = attribute(tag, "type")?.unwrap_or_default();
     Ok(case)
 }
 
@@ -269,6 +273,34 @@ test tests::fails ... FAILED
             "thread 'tests::fails' (17917391) panicked at a/src/lib.rs:27:9"
         );
         assert!(cases[1].text.starts_with("thread 'tests::fails' (17917391) panicked at a/src/lib.rs:27:9:\nassertion `left == right` failed: one and one\n"));
+    }
+
+    /// A case that nextest ended gives its failure's type, and no message.
+    ///
+    /// Scenario: the failed cases are read from a case as nextest 0.9.152 wrote it for a test that it ended at the bound of its profile: a `<failure>` with a `type` and no `message`, then the test's output.
+    ///
+    /// Expected behavior:
+    /// - the one failed case is `tests::a_sleep_never_ends` of the binary `importa-hang`;
+    /// - its type is `test timeout`;
+    /// - its message and its text are empty.
+    #[test]
+    fn a_case_that_nextest_ended_gives_its_failure_s_type_and_no_message() {
+        let xml = r#"<testcase name="tests::a_sleep_never_ends" classname="importa-hang" time="6.004"><failure type="test timeout"/><system-out>
+running 1 test
+</system-out><system-err></system-err></testcase>"#;
+
+        let cases = failed(xml).expect("the report is well formed");
+
+        let names: Vec<(&str, &str)> = cases
+            .iter()
+            .map(|case| (case.class.as_str(), case.name.as_str()))
+            .collect();
+        assert_eq!(names, [("importa-hang", "tests::a_sleep_never_ends")]);
+        assert_eq!(cases[0].kind, "test timeout");
+        assert_eq!(
+            (cases[0].message.as_str(), cases[0].text.as_str()),
+            ("", "")
+        );
     }
 
     /// Escapes, an ampersand and CDATA in a failure are read as the report says them.

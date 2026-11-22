@@ -8,5 +8,5 @@ Members outside the rows: a tool is no part of the product, and each stands in `
 ## Map
 
 <!-- begin generated map -->
-- [`xtask/`](xtask/AGENTS.md): judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+- [`xtask/`](xtask/AGENTS.md): judges a change to the repository, writes the generated files, checks the pinned tools, and answers the hooks, the workflows and a maintainer.
 <!-- end generated map -->

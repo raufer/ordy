@@ -71,7 +71,7 @@ A hop:
 
 ## 5. The format's version, and a reader's duties
 
-1. Every record carries its **format version**, `format_version`, a whole number. It is `0`. The committed schema of a record carries the same number in its file name, `crates/formats/schemas/record.v0.json`, and in the format that it states as its `$id`, `record.v0`. A reader reads it in its plain spelling alone, digits with no sign, fraction or exponent, so a record that writes it `0.0`, `-0` or `1e-400` is not of version 0, and neither is one that gives the text `"0"`.
+1. Every record carries its **format version**, `format_version`, a whole number. It is `0`. The committed schema of a record carries the same number in its file name, `crates/formats/schemas/record.v0.json`, and in the format that it states as its `$id`, `record.v0`. A reader reads it in its plain spelling alone, digits with no sign, fraction or exponent, so a record that writes it `0.0`, `-0` or `1e-400` is not of version 0, and neither is one that gives the text `"0"`. The schema states the version as a number, which JSON Schema compares by its value, so a record that writes it `0.0` meets the schema: meeting the schema is necessary and not sufficient, and the plain spelling is the reader's rule alone.
 2. **A reader ignores a field that it does not know.** A later release may add a field to a record, to a rule's record, to a finding's, to a span or to a hop, and adding one never raises the number.
 3. **A reader refuses a record whose `format_version` it does not know,** and reads no other field of it.
 4. **A reader refuses a record that gives a field a value outside those that sections 3 and 4 list for it.**
@@ -125,7 +125,7 @@ Records are held against answers recorded elsewhere, an **oracle**'s, such as im
 | 1.2 | `tools/replay/src/records/tests.rs`, which reads a file of records and refuses a line that is not one |
 | the example of section 1 | `crates/formats/src/record/tests/schema.rs`, which reads the example from this page, with the reader and against the committed schema |
 | 4.3 | `crates/formats/src/record/tests/read.rs`, with 6.4 |
-| 5.1 | `crates/formats/src/record/tests/schema.rs`, for the number in the file's name and the format that the schema states; `crates/formats/src/record/tests/read.rs`, for the plain spelling and each spelling that is not |
+| 5.1 | `crates/formats/src/record/tests/schema.rs`, for the number in the file's name and the format that the schema states; `crates/formats/src/record/tests/read.rs`, for the plain spelling and each spelling that is not; `crates/formats/src/record/tests/schema.rs`, for a record that writes the version `0.0`, which meets `record.v0.json` and which the reader refuses |
 | 5.2 to 5.4, 5.6 | `crates/formats/src/record/tests/read.rs` |
 | 5.5 | `OUT-003`: `cargo xtask gen` refuses each such change to the committed schema, and `cargo xtask verify` judges the committed schema that a change touches against the base's, as for the output; for another meaning, no test: it is the rule for whoever changes the format |
 | section 6 | `crates/formats/src/record/tests/read.rs`, a record planted for each statement |

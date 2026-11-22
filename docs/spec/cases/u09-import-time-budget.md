@@ -11,27 +11,28 @@ The bound counts the reach of the entry point followed up to `at-import` (3.7 of
 - `wider` adds one import at import, `shop/app.py` to `shop/report.py`: the reach holds seven, more than the base's six, so its breach is new, though the base has a breach of its identity;
 - `same` adds an import between two files that the API already loads, `shop/config.py` to `shop/db.py`: the reach still holds six, and its breach is owed.
 
-The base also has `shop/app.py` import, by the order of 2.6 of [`graph.md`](../graph.md): `shop/fmt.py` in a class body, at import; `shop/heavy.py` inside a function, later; `shop/stubs.py` under `if TYPE_CHECKING:` inside that function, for types only, which comes first in the order; and `shop/types.py` for types only. Each is an edge of the graphs below, and a route through a hop that loads later or one for types only is not followed up to `at-import`, which follows a route only where every hop loads at import (3.8): so `shop/fmt.py` is counted, and none of the other three. Up to `loaded` the reach of `hosts/api.py` holds `shop/heavy.py` too, and neither file for types only; asked with no point, outside a rule, it follows every edge, and holds all four.
+The base also has `shop/app.py` import, by the order of 2.6 of [`graph.md`](../graph.md): `shop/fmt.py` in a class body, at import; `shop/heavy.py` inside a function, later; `shop/sheet.py` in a class body inside that function, later, since a function's body encloses it; `shop/stubs.py` under `if TYPE_CHECKING:` inside that function, for types only, which comes first in the order; and `shop/types.py` for types only. Each is an edge of the graphs below, and a route through a hop that loads later or one for types only is not followed up to `at-import`, which follows a route only where every hop loads at import (3.8): so `shop/fmt.py` is counted, and none of the other four. Up to `loaded` the reach of `hosts/api.py` holds `shop/heavy.py` and `shop/sheet.py` too, and neither file for types only; asked with no point, outside a rule, it follows every edge, and holds all five.
 
 - **Sketch, [`graph.md`](../graph.md) 5:** how a file's text is read into its edges; here each is written out, with the hop word that the order of 2.6 gives where its statement stands.
 - **Sketch, [`selector.md`](../selector.md) 5:** how a reach's point is spelled in a rule file's selector, `when=at-import`.
 
 ```toml layer-1
 [graphs.base]
-files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/heavy.py", "shop/report.py", "shop/stubs.py", "shop/types.py"]
+files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/heavy.py", "shop/report.py", "shop/sheet.py", "shop/stubs.py", "shop/types.py"]
 certain = [
   ["hosts/api.py", "shop/app.py"],
   ["shop/app.py", "shop/config.py"],
   ["shop/app.py", "shop/db.py"],
   ["shop/app.py", "shop/fmt.py"],
   ["shop/app.py", "shop/heavy.py", "later"],
+  ["shop/app.py", "shop/sheet.py", "later"],
   ["shop/app.py", "shop/stubs.py", "for types only"],
   ["shop/app.py", "shop/types.py", "for types only"],
   ["shop/db.py", "shop/driver.py"],
 ]
 
 [graphs.wider]
-files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/heavy.py", "shop/report.py", "shop/stubs.py", "shop/types.py"]
+files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/heavy.py", "shop/report.py", "shop/sheet.py", "shop/stubs.py", "shop/types.py"]
 certain = [
   ["hosts/api.py", "shop/app.py"],
   ["shop/app.py", "shop/config.py"],
@@ -39,19 +40,21 @@ certain = [
   ["shop/app.py", "shop/fmt.py"],
   ["shop/app.py", "shop/heavy.py", "later"],
   ["shop/app.py", "shop/report.py"],
+  ["shop/app.py", "shop/sheet.py", "later"],
   ["shop/app.py", "shop/stubs.py", "for types only"],
   ["shop/app.py", "shop/types.py", "for types only"],
   ["shop/db.py", "shop/driver.py"],
 ]
 
 [graphs.same]
-files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/heavy.py", "shop/report.py", "shop/stubs.py", "shop/types.py"]
+files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/heavy.py", "shop/report.py", "shop/sheet.py", "shop/stubs.py", "shop/types.py"]
 certain = [
   ["hosts/api.py", "shop/app.py"],
   ["shop/app.py", "shop/config.py"],
   ["shop/app.py", "shop/db.py"],
   ["shop/app.py", "shop/fmt.py"],
   ["shop/app.py", "shop/heavy.py", "later"],
+  ["shop/app.py", "shop/sheet.py", "later"],
   ["shop/app.py", "shop/stubs.py", "for types only"],
   ["shop/app.py", "shop/types.py", "for types only"],
   ["shop/config.py", "shop/db.py"],
@@ -99,17 +102,17 @@ on = "wider"
 selector = { reach = ["hosts/api.py"], when = "at-import" }
 files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/report.py"]
 
-# Up to `loaded`, the import inside the function is followed, and neither import for types only.
+# Up to `loaded`, the imports inside the function are followed, and neither import for types only.
 [[selected]]
 on = "wider"
 selector = { reach = ["hosts/api.py"], when = "loaded" }
-files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/heavy.py", "shop/report.py"]
+files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/heavy.py", "shop/report.py", "shop/sheet.py"]
 
 # Asked with no point, the reach follows every edge.
 [[selected]]
 on = "wider"
 selector = { reach = ["hosts/api.py"] }
-files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/heavy.py", "shop/report.py", "shop/stubs.py", "shop/types.py"]
+files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/fmt.py", "shop/heavy.py", "shop/report.py", "shop/sheet.py", "shop/stubs.py", "shop/types.py"]
 ```
 
 ## Layer 2: the budget, asked and held
@@ -147,6 +150,10 @@ def export():
     from shop import heavy
     if TYPE_CHECKING:
         from shop import stubs
+
+    class Sheet:
+        from shop import sheet
+
     return heavy
 '''
 
@@ -154,7 +161,7 @@ def export():
 line = "importa reach hosts/api.py --when at-import"
 words = ["reach", "hosts/api.py", "--when", "at-import"]
 exit = 0
-answer = "Sketch: the seven files that the API loads at import on the wider head, `shop/fmt.py` among them, and `shop/heavy.py`, `shop/stubs.py` and `shop/types.py` not."
+answer = "Sketch: the seven files that the API loads at import on the wider head, `shop/fmt.py` among them, and `shop/heavy.py`, `shop/sheet.py`, `shop/stubs.py` and `shop/types.py` not."
 
 [[commands]]
 line = "importa check"

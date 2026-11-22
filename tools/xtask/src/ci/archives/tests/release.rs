@@ -113,7 +113,7 @@ fn where_a_row_stands_says_who_fetches_it() {
 /// table, whose header is on line 9, is of the kind `tar.xz`.
 ///
 /// Expected behavior:
-/// - the triple is found, with the four that runners use;
+/// - the triple is found, with the five that runners use;
 /// - the kind is found, with the three that the release unpacks;
 /// - a row with no archive is found;
 /// - CI's `tar.xz` is found, with the two kinds that `ci.yml` unpacks.
@@ -128,7 +128,7 @@ fn an_archive_of_the_release_is_under_a_runner_s_triple_and_of_a_kind_it_unpacks
             &[("riscv64gc-unknown-linux-gnu", "tar.xz")]
         )),
         [
-            "[PIN-001] tools/xtask/Cargo.toml:16: The row of `packer` holds an archive for `riscv64gc-unknown-linux-gnu`, a triple that no runner of `release.yml` uses. — fix: Remove it, or name the triple in `TRIPLES` of `tools/xtask/src/ci/archives.rs` with the runner that uses it: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu`."
+            "[PIN-001] tools/xtask/Cargo.toml:16: The row of `packer` holds an archive for `riscv64gc-unknown-linux-gnu`, a triple that no runner of `release.yml` uses. — fix: Remove it, or name the triple in `TRIPLES` of `tools/xtask/src/ci/archives.rs` with the runner that uses it: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu` and `x86_64-unknown-linux-gnu`."
         ]
     );
     assert_eq!(

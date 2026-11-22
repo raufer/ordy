@@ -160,6 +160,11 @@ address = "https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/car
 sha256 = "6aa89bb1e7c18f51ae8b148ce2fc6ab00ac46ed8173d4f2ed9afa12101218773"
 kind = "tar.xz"
 
+[package.metadata.release-archives.dist.aarch64-unknown-linux-gnu]
+address = "https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-aarch64-unknown-linux-gnu.tar.xz"
+sha256 = "58efb33edf01342875bfd0c3ce2befa9d73075579ca1b3e5dd75b98c88f92e83"
+kind = "tar.xz"
+
 [package.metadata.release-archives.dist.x86_64-pc-windows-msvc]
 address = "https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-x86_64-pc-windows-msvc.zip"
 sha256 = "7bb53fbc998321f77a3bbb044084a52747c8ed041cf6d6a604802aa57b9c80c6"

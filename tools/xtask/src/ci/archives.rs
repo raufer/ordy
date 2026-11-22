@@ -64,10 +64,11 @@ pub const RELEASED: [&str; 3] = ["cargo-about", "dist", "zig"];
 /// The target triples of the runners that `release.yml` fetches a tool on:
 /// a row of the release holds an archive under each triple that its tool
 /// runs on, and under no other.
-pub const TRIPLES: [&str; 4] = [
+pub const TRIPLES: [&str; 5] = [
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",
     "x86_64-pc-windows-msvc",
+    "aarch64-unknown-linux-gnu",
     "x86_64-unknown-linux-gnu",
 ];
 

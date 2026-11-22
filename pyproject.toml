@@ -20,7 +20,10 @@ dynamic = ["version"]
 description = "The program `importa`: the dependency graph of a Python codebase, as a fact that tools and agents can ask."
 requires-python = ">=3.11"
 license = "MIT OR Apache-2.0"
-license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]
+# The notices of the crates that the program links are written by the
+# release's workflow beside this file, and no stage of `verify` writes them,
+# so the last pattern matches nothing there.
+license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE", "THIRD-PARTY-NOTICES*"]
 
 [tool.maturin]
 bindings = "bin"

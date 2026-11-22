@@ -129,7 +129,9 @@ def test_loading_the_extension_module_leaves_the_gil_as_the_interpreter_was_buil
     whether it was built without one. A free-threaded interpreter enables the
     GIL when it loads a module that does not declare that it needs none; one
     built with the GIL keeps it, and Python before 3.13 has no way to ask, so
-    it is taken to keep it.
+    it is taken to keep it. On an interpreter built with the GIL this test
+    cannot fail; the release's workflow runs it on a free-threaded CPython
+    3.15, with warnings as errors, where it can.
 
     Expected behavior:
     - the GIL is enabled exactly when the interpreter was built with one.

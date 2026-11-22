@@ -2,19 +2,18 @@
 
 **For** the owner of a service whose start-up time matters. **They want** a bound on what the service's entry point loads at import, which an import inside a function, or an import for types only, never spends, and which a service already over it never exceeds further.
 
-This case's central claim waits on a page: the bound counts `reach(entry, when=at-import)`, where loads `later` and names `for types only` do not count, and [`graph.md`](../graph.md) 2.6 states neither when the file that an edge loads is loaded nor by what mechanism the edge is known. Its first layer holds the bound on the graph of the edges that load at import, written out by hand.
+The bound counts the reach of the entry point up to `at-import` (3.7 of [`selector.md`](../selector.md)), where loads later and names for types only do not count (2.8 of [`graph.md`](../graph.md)). Its first layer holds the bound on a graph of every edge, each with its when.
 
-## Layer 1: the graph of what loads at import, and its bound
+## Layer 1: the graph, each edge with its when, and its bound
 
-`the-api-starts-light` is a bound with no subject: the reach of `hosts/api.py` holds at most four files. The base already reaches five, so the upper side is broken there, and that breach is owed. Two heads are compared with it, and the count is held as a ratchet, never above the larger of the limit and the base's count (7.3 of [`rules.md`](../rules.md)):
+`the-api-starts-light` is a bound with no subject: the reach of `hosts/api.py` up to `at-import` holds at most four files. The base already reaches five, so the upper side is broken there, and that breach is owed. Two heads are compared with it, and the count is held as a ratchet, never above the larger of the limit and the base's count (7.3 of [`rules.md`](../rules.md)):
 
 - `wider` adds one import at import, `shop/app.py` to `shop/report.py`: the reach holds six, more than the base's five, so its breach is new, though the base has a breach of its identity;
 - `same` adds an import between two files that the API already loads, `shop/config.py` to `shop/db.py`: the reach still holds five, and its breach is owed.
 
-The base also has `shop/app.py` import `shop/heavy.py` inside a function, which loads later, and `shop/types.py` for types only. Neither is an edge of the graphs below, which hold what loads at import alone: so neither is counted.
+The base also has `shop/app.py` import `shop/heavy.py` inside a function, which loads later, and `shop/types.py` for types only. Both are edges of the graphs below, and a route through either is not counted up to `at-import`, which counts a route only where every hop loads at import (3.8 of [`graph.md`](../graph.md)): so neither file is counted. Asked with no point, outside a rule, the reach of `hosts/api.py` counts every edge, and holds both.
 
-- **Sketch, [`graph.md`](../graph.md) 2.6:** `when` with its three points, `at-import`, `loaded` and `mentioned`, each including the one before, as a fact of an edge. Here the graphs hold the edges at import, and the two others are left out by hand.
-- **Sketch, [`selector.md`](../selector.md) 5:** `when=` as an option of `reach`.
+- **Sketch, [`selector.md`](../selector.md) 5:** how a reach's point is spelled in a rule file's selector, `when=at-import`.
 
 ```toml layer-1
 [graphs.base]
@@ -23,6 +22,8 @@ certain = [
   ["hosts/api.py", "shop/app.py"],
   ["shop/app.py", "shop/config.py"],
   ["shop/app.py", "shop/db.py"],
+  ["shop/app.py", "shop/heavy.py", "later"],
+  ["shop/app.py", "shop/types.py", "for types only"],
   ["shop/db.py", "shop/driver.py"],
 ]
 
@@ -32,7 +33,9 @@ certain = [
   ["hosts/api.py", "shop/app.py"],
   ["shop/app.py", "shop/config.py"],
   ["shop/app.py", "shop/db.py"],
+  ["shop/app.py", "shop/heavy.py", "later"],
   ["shop/app.py", "shop/report.py"],
+  ["shop/app.py", "shop/types.py", "for types only"],
   ["shop/db.py", "shop/driver.py"],
 ]
 
@@ -42,6 +45,8 @@ certain = [
   ["hosts/api.py", "shop/app.py"],
   ["shop/app.py", "shop/config.py"],
   ["shop/app.py", "shop/db.py"],
+  ["shop/app.py", "shop/heavy.py", "later"],
+  ["shop/app.py", "shop/types.py", "for types only"],
   ["shop/config.py", "shop/db.py"],
   ["shop/db.py", "shop/driver.py"],
 ]
@@ -49,7 +54,7 @@ certain = [
 [[rules]]
 id = "the-api-starts-light"
 form = "bound"
-count = { reach = ["hosts/api.py"] }
+count = { reach = ["hosts/api.py"], when = "at-import" }
 at_most = 4
 
 [[judged]]
@@ -80,6 +85,18 @@ verdict = "broken"
 breaches = [
   { count = 5, counted = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py"], certainty = "certain", state = "owed" },
 ]
+
+# What the API loads at import on the wider head, as the first command asks it.
+[[selected]]
+on = "wider"
+selector = { reach = ["hosts/api.py"], when = "at-import" }
+files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/report.py"]
+
+# Asked with no point, the reach counts every edge.
+[[selected]]
+on = "wider"
+selector = { reach = ["hosts/api.py"] }
+files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/heavy.py", "shop/report.py", "shop/types.py"]
 ```
 
 ## Layer 2: the budget, asked and held
@@ -90,7 +107,7 @@ The rule file and the answers below are sketches:
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "graph.md 2.6", "selector.md 5", "rules.md 9"]
+waits_for = ["output.md 6.1", "selector.md 5", "rules.md 9"]
 
 [tree]
 "importa.toml" = '''

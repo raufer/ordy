@@ -19,7 +19,7 @@ A function that starts a program, reads a file or asks the time in place can be 
 It is a parameter, from the top to the bottom:
 
 1. `main`, in [`tools/xtask/src/main.rs`](../../tools/xtask/src/main.rs), makes the one `OsSystem`, and hands it to `run` with the two streams to write to.
-2. `run`, in [`tools/xtask/src/lib.rs`](../../tools/xtask/src/lib.rs), passes it to whatever reads the repository, and to `verify`.
+2. `run`, in [`tools/xtask/src/command.rs`](../../tools/xtask/src/command.rs), passes it to whatever reads the repository, and to `verify`.
 3. Each stage is given it in `Stage::run`, as `&dyn System`, beside the `Context`.
 
 Nothing keeps it in a static, and nothing makes a second one. A test calls the same `run` with a `Fake` and two buffers, so it runs the code that ships, from the command line's words to the exit.

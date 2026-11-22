@@ -61,7 +61,7 @@ Held by nothing yet.
 
 In Rust: a stage returns an `Outcome`, which holds findings and tool failures side by side. A finding exits `1`, a failed tool alone `2`, and a finding outranks a failed tool. A program that cannot start, or that exits non-zero and reports nothing that reads as a finding, is a `ToolFailure`, with its fix.
 
-Exemplar: `Tool::judge`, in [`tools/xtask/src/stages/mod.rs`](../../../../tools/xtask/src/stages/mod.rs).
+Exemplar: `Tool::judge`, in [`tools/xtask/src/stages/tool.rs`](../../../../tools/xtask/src/stages/tool.rs).
 
 Held by `a_missing_tool_alone_exits_two_and_names_the_tool` and `a_finding_and_a_broken_tool_exit_one_and_both_are_reported`, in [`tools/xtask/tests/verify/contract.rs`](../../../../tools/xtask/tests/verify/contract.rs).
 

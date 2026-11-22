@@ -167,16 +167,16 @@ fn a_guide_that_cannot_be_read_is_the_tool_s_failure() {
     );
 }
 
-/// The files at the top that `GUIDE-001` reads are the five of the list that the tree holds, each of its own kind and no guide, and a change to one wakes the stage.
+/// The files at the top that `GUIDE-001` reads are those of the list that the tree holds, each of its own kind and no guide, and a change to one wakes the stage.
 ///
-/// Scenario: a tree that holds four of the five files of the list at the top, `README.md` in a folder below the top, and `NOTES.md`, a file at the top that the list does not name; the roster reads its files at the top and its guides, and is asked whether a change to each of the five, and to the `README.md` below the top, is one to what it reads.
+/// Scenario: a tree that holds three of the four files of the list at the top, `GOVERNANCE.md` and `NOTES.md`, two files at the top that the list does not name, and `README.md` in a folder below the top; the roster reads its files at the top and its guides, and is asked whether a change to each of the four, to `GOVERNANCE.md` and to the `README.md` below the top, is one to what it reads.
 ///
 /// Expected behavior:
-/// - the files read are the four at the top, in the list's order, each of the kind of a file at the top and with its text;
+/// - the files read are the three of the list, in its order, each of the kind of a file at the top and with its text;
 /// - none of them is among the guides that the roster reads;
-/// - a change to each of the five is watched, and one to `README.md` below the top is not.
+/// - a change to each of the four is watched, and one to `GOVERNANCE.md` or to `README.md` below the top is not.
 #[test]
-fn the_files_at_the_top_are_the_five_that_the_tree_holds_and_a_change_to_one_is_watched() {
+fn the_files_at_the_top_are_those_of_the_list_that_the_tree_holds_and_a_change_to_one_is_watched() {
     let stub = Stub {
         files: vec![
             ("CONTRIBUTING.md", "contributing\n"),
@@ -210,7 +210,6 @@ fn the_files_at_the_top_are_the_five_that_the_tree_holds_and_a_change_to_one_is_
         seen,
         [
             ("CONTRIBUTING.md", Kind::TopFile, "contributing\n"),
-            ("GOVERNANCE.md", Kind::TopFile, "governance\n"),
             ("README.md", Kind::TopFile, "readme\n"),
             ("SECURITY.md", Kind::TopFile, "security\n"),
         ]
@@ -219,6 +218,7 @@ fn the_files_at_the_top_are_the_five_that_the_tree_holds_and_a_change_to_one_is_
     for file in TOP_FILES {
         assert!(watched(file), "{file}");
     }
+    assert!(!watched("GOVERNANCE.md"));
     assert!(!watched("docs/README.md"));
 }
 

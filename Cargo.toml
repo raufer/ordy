@@ -11,6 +11,7 @@ members = [
     "crates/hosts/importa",
     "crates/hosts/pymodule",
     "crates/faces/cli",
+    "crates/contexts/engine/infrastructure/parse-ruff",
     "crates/formats",
     "tools/xtask",
 ]

@@ -743,7 +743,9 @@ if [ "$event" = stop ]; then
   # within one step of its tool's end. A watch that is told needs a signal
   # that it answers while it waits, and one shell that runs this script may
   # end at such a signal with its nap left behind. Where `$account` gives no
-  # number, the stop says the limit and the grace.
+  # number, the stop says the limit and the grace. The stop removes
+  # `$account` however it ends: once it has read it, and when it is ended by
+  # a signal.
   account=$dir/$key.$$.stop
   printf '%s' "$payload" | "$program" hook stop --host claude &
   tool=$!
@@ -777,7 +779,7 @@ if [ "$event" = stop ]; then
     done
   ) >/dev/null 2>&1 &
   watch=$!
-  trap 'kill "$tool" "$watch" 2>/dev/null; exit 143' HUP INT TERM
+  trap 'kill "$tool" "$watch" 2>/dev/null; rm -f "$account"; exit 143' HUP INT TERM
   wait "$tool"
   status=$?
   trap - HUP INT TERM

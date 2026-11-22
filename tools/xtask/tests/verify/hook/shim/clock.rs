@@ -2,9 +2,9 @@
 //! A clock that jumps: the time of a stop is the larger of what the clock
 //! says since the watch's first look and the naps that the watch has taken,
 //! and the stop says how long its program ran by the naps, from the account
-//! that the watch writes at each signal. In each test `date` answers
-//! 100,000 at its first call and an hour more or less at every call after
-//! it.
+//! that the watch writes at each signal, and leaves none behind however it
+//! ends. In each test `date` answers 100,000 at its first call and some
+//! other number at every call after it.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -191,13 +191,9 @@ fn a_stop_whose_account_gives_no_number_says_the_limit_and_the_grace() {
             .args(["-c", makes, SHIM])
             .arg(scratch.built())
             .arg(&held)
-            .arg(KEY);
-        let mut child = shell.spawn().expect("the shell starts");
-        if let Some(mut stdin) = child.stdin.take() {
-            std::io::Write::write_all(&mut stdin, first_stop().as_bytes())
-                .expect("the input is given");
-        }
-        let output = child.wait_with_output().expect("the shell runs");
+            .arg(KEY)
+            .stdin(scratch.input(&first_stop()).expect("the input is written"));
+        let output = shell.output().expect("the shell runs");
         fs::set_permissions(scratch.built(), fs::Permissions::from_mode(0o755))
             .expect("the folder may be written again");
         (output, accounts(&scratch))
@@ -225,4 +221,43 @@ fn a_stop_whose_account_gives_no_number_says_the_limit_and_the_grace() {
         );
         assert_eq!(left, Vec::<String>::new());
     }
+}
+
+/// A stop that is ended by a signal while its program has its grace leaves
+/// no account behind.
+///
+/// Scenario: a first stop given a limit of 1 s and a grace of 1,000 s, with
+/// a `date` that answers 100,000 at its first call and 100,001 at every
+/// call after it, and a `sleep` that takes a twentieth of a second once the
+/// program is ready; and a program that holds back the signal the watch
+/// sends at the limit, says that it is ready, waits until the cache's
+/// folder holds the stop's account, five seconds at most, records that it
+/// saw it, sends its shim the signal that the harness sends at its own
+/// limit, and runs for twenty seconds.
+///
+/// Expected behavior:
+/// - the run exits 143 and prints nothing on standard output;
+/// - the program saw the account before it sent the signal;
+/// - the cache's folder holds no account once the stop has ended.
+#[test]
+fn a_stop_ended_by_a_signal_leaves_no_account_behind() {
+    let scratch = Scratch::new("stop-account-ended").expect("the scratch folder is made");
+    let saw = scratch.path("saw");
+    scratch
+        .tool(&format!(
+            "{HOLDS}: > '{ready}'\nn=0\nwhile [ \"$n\" -lt 100 ]; do\n  for account in '{built}'/*.stop; do [ -e \"$account\" ] && {{ : > '{saw}'; break 2; }}; done\n  /bin/sleep 0.05\n  n=$((n + 1))\ndone\nkill -s TERM \"$PPID\"\nexec /bin/sleep 20",
+            ready = scratch.path("ready").display(),
+            built = scratch.built().display(),
+            saw = saw.display(),
+        ))
+        .expect("the stand-in is written");
+    jumps(&scratch, 1).expect("the stand-ins are written");
+
+    let ran = scratch
+        .run("stop 1 1000", &first_stop(), &scratch.with_machine(), &[])
+        .expect("the shim runs");
+
+    assert_eq!((ran.code, ran.out.as_str()), (Some(143), ""), "{}", ran.err);
+    assert!(saw.exists());
+    assert_eq!(accounts(&scratch), Vec::<String>::new());
 }

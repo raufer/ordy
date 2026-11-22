@@ -12,8 +12,8 @@ license = "MIT OR Apache-2.0"
 # Copies of the three files at the repository's top: a wheel takes its licence
 # files from its own project's folder alone.
 license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]
-# The program, at this same version.
-dependencies = ["importa==0.1.0"]
+# The program, at this same version: its distribution is `importa-cli`.
+dependencies = ["importa-cli==0.1.0"]
 
 # maturin builds the wheel: the package under `src/`, with the extension
 # module of `crates/hosts/pymodule` inside it as `importa._native`. The tool
@@ -28,6 +28,11 @@ build-backend = "maturin"
 manifest-path = "../crates/hosts/pymodule/Cargo.toml"
 module-name = "importa._native"
 python-source = "src"
+
+# maturin's bill of materials names a crate of the workspace by the path of
+# the folder that it was built in, so the wheel carries none.
+[tool.maturin.sbom]
+rust = false
 
 # The tools that `verify` runs over this member, and nothing else.
 [dependency-groups]
@@ -47,7 +52,7 @@ required-version = "==0.13.6"
 # waits for a Rust build, and it never looks for the program's distribution,
 # so that nothing asks a package index for it.
 package = false
-exclude-dependencies = ["importa"]
+exclude-dependencies = ["importa-cli"]
 
 [tool.ruff]
 line-length = 100

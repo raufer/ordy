@@ -5,7 +5,8 @@
 //! The product's version is the program's ([`program`]): the hosts take it
 //! from the workspace, and the Python package states it three times, in
 //! `python/src/importa/version.py` and twice in `python/pyproject.toml`, as
-//! its own version and as the program's that it requires. Every other crate
+//! its own version and as the version of the program's distribution
+//! ([`program::DISTRIBUTION`]) that it requires. Every other crate
 //! of the workspace states `0.0.N` itself, with one N, and so does each
 //! requirement of the workspace on a crate of its own, under
 //! `[workspace.dependencies]` of the root's manifest. The tool states
@@ -21,7 +22,7 @@ use std::collections::BTreeMap;
 
 use toml::de::{DeTable, DeValue};
 
-use crate::changelog::release::program::{self, LINT, MANIFEST, PROGRAM, ROOT, value_at};
+use crate::changelog::release::program::{self, DISTRIBUTION, LINT, MANIFEST, ROOT, value_at};
 use crate::changelog::release::version::Version;
 use crate::context::Context;
 use crate::finding::Finding;
@@ -297,7 +298,7 @@ impl Reader<'_> {
                     self.product
                 ),
                 &format!(
-                    "State the program's version in the three places of the Python package: `VERSION` of `{MEMBER}/{MODULE}`, and `version` and the requirement `{PROGRAM}==` of `[project]` in `{MEMBER}/{PROJECT}`."
+                    "State the program's version in the three places of the Python package: `VERSION` of `{MEMBER}/{MODULE}`, and `version` and the requirement `{DISTRIBUTION}==` of `[project]` in `{MEMBER}/{PROJECT}`."
                 ),
             ));
         }
@@ -311,7 +312,7 @@ impl Reader<'_> {
             return;
         };
         let product = self.product.to_string();
-        let requirement = format!("{PROGRAM}=={product}");
+        let requirement = format!("{DISTRIBUTION}=={product}");
         let (version, required) = DeTable::parse(&text).map_or((None, None), |document| {
             let spanned = |keys: &[&str]| value_at(document.get_ref(), keys);
             let version = spanned(&["project", "version"])
@@ -323,7 +324,7 @@ impl Reader<'_> {
                 required
                     .iter()
                     .find(|one| {
-                        matches!(one.get_ref(), DeValue::String(one) if one.starts_with(&format!("{PROGRAM}==")))
+                        matches!(one.get_ref(), DeValue::String(one) if one.starts_with(&format!("{DISTRIBUTION}==")))
                     })
                     .map(|one| (one.span().start, one.span().end))
             });

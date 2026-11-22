@@ -17,7 +17,7 @@ const CRATE: &str = "[package]\nname = \"importa-cli\"\nversion = \"0.0.1\"\ndes
 
 /// The Python member's project file: its own version, and the program's
 /// that it requires, beside a requirement on another distribution.
-const PROJECT: &str = "[project]\nname = \"importa-api\"\nversion = \"0.1.0\"\ndependencies = [\"left==0.1.0\", \"importa==0.1.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n";
+const PROJECT: &str = "[project]\nname = \"importa-api\"\nversion = \"0.1.0\"\ndependencies = [\"left==0.1.0\", \"importa-cli==0.1.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n";
 
 /// The module of the Python package that states its version.
 const MODULE: &str = "\"\"\"The package's version.\"\"\"\n\nfrom typing import Final\n\nVERSION: Final = \"0.1.0\"\n\"\"\"The version, such as \"0.1.0\".\"\"\"\n";
@@ -109,7 +109,7 @@ fn a_release_raises_each_number_where_it_is_stated_and_nothing_else() {
             ("crates/formats/Cargo.toml".to_owned(), crate_raised.to_owned()),
             (
                 "python/pyproject.toml".to_owned(),
-                "[project]\nname = \"importa-api\"\nversion = \"0.2.0\"\ndependencies = [\"left==0.1.0\", \"importa==0.2.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n".to_owned()
+                "[project]\nname = \"importa-api\"\nversion = \"0.2.0\"\ndependencies = [\"left==0.1.0\", \"importa-cli==0.2.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n".to_owned()
             ),
             (
                 "python/src/importa/version.py".to_owned(),
@@ -224,14 +224,14 @@ fn a_crate_or_a_requirement_that_states_no_one_n_is_a_finding() {
 
 /// A place of the Python package that does not state the program's version is a finding.
 ///
-/// Scenario: the stand-in's numbers are read five times with one file of the Python member altered: the project's version is `0.2.0`; it requires `importa==0.2.0`; it requires the program at no version; the module states `0.2.0`; the module states its version twice.
+/// Scenario: the stand-in's numbers are read five times with one file of the Python member altered: the project's version is `0.2.0`; it requires `importa-cli==0.2.0`; it requires the program at no version; the module states `0.2.0`; the module states its version twice.
 ///
 /// Expected behavior:
 /// - each is one `[release]` finding, which names the file and what it should state, and whose fix names the three places;
 /// - the first is at line 3 of the project file, the second at line 4, the third at line 1, the fourth at line 5 of the module, and the fifth at line 1.
 #[test]
 fn a_place_of_the_python_package_that_does_not_state_the_version_is_a_finding() {
-    let fix = "State the program's version in the three places of the Python package: `VERSION` of `python/src/importa/version.py`, and `version` and the requirement `importa==` of `[project]` in `python/pyproject.toml`.";
+    let fix = "State the program's version in the three places of the Python package: `VERSION` of `python/src/importa/version.py`, and `version` and the requirement `importa-cli==` of `[project]` in `python/pyproject.toml`.";
     let project = |line: u32, expected: &str| {
         vec![format!(
             "[release] python/pyproject.toml:{line}: `python/pyproject.toml` does not state `{expected}`, and the program is at `0.1.0`. — fix: {fix}"
@@ -253,16 +253,16 @@ fn a_place_of_the_python_package_that_does_not_state_the_version_is_a_finding() 
     assert_eq!(
         refused(&[(
             "python/pyproject.toml",
-            PROJECT.replace("importa==0.1.0", "importa==0.2.0")
+            PROJECT.replace("importa-cli==0.1.0", "importa-cli==0.2.0")
         )]),
-        project(4, "importa==0.1.0")
+        project(4, "importa-cli==0.1.0")
     );
     assert_eq!(
         refused(&[(
             "python/pyproject.toml",
-            PROJECT.replace("\"importa==0.1.0\"", "\"importa\"")
+            PROJECT.replace("\"importa-cli==0.1.0\"", "\"importa-cli\"")
         )]),
-        project(1, "importa==0.1.0")
+        project(1, "importa-cli==0.1.0")
     );
     assert_eq!(
         refused(&[(
@@ -277,5 +277,44 @@ fn a_place_of_the_python_package_that_does_not_state_the_version_is_a_finding() 
             format!("{MODULE}VERSION: Final = \"0.1.0\"\n")
         )]),
         module(1)
+    );
+}
+
+/// The program is required on the index by its distribution's name, and a requirement on the crate's own name is not its.
+///
+/// Scenario: the stand-in's numbers are read twice with the project file altered: it requires `importa==0.1.0` in place of `importa-cli==0.1.0`; and it requires both.
+///
+/// Expected behavior:
+/// - the first is one `[release]` finding at line 1 of the project file, which says that it does not state `importa-cli==0.1.0`;
+/// - the second reads, and a release at `0.2.0` raises `importa-cli==0.1.0` and leaves `importa==0.1.0` as it is.
+#[test]
+fn the_program_is_required_by_its_distribution_s_name_and_not_by_the_crate_s() {
+    let fix = "State the program's version in the three places of the Python package: `VERSION` of `python/src/importa/version.py`, and `version` and the requirement `importa-cli==` of `[project]` in `python/pyproject.toml`.";
+    let both = PROJECT.replace(
+        "\"importa-cli==0.1.0\"]",
+        "\"importa==0.1.0\", \"importa-cli==0.1.0\"]",
+    );
+    let read = |path: &str| tree(&[("python/pyproject.toml", both.clone())], path);
+
+    assert_eq!(
+        refused(&[(
+            "python/pyproject.toml",
+            PROJECT.replace("importa-cli==0.1.0", "importa==0.1.0")
+        )]),
+        [format!(
+            "[release] python/pyproject.toml:1: `python/pyproject.toml` does not state `importa-cli==0.1.0`, and the program is at `0.1.0`. — fix: {fix}"
+        )]
+    );
+    let raised: Vec<(String, String)> = located(&MEMBERS, TOOL, &read)
+        .map_or_default(|numbers| numbers.raised(at(2, 0)))
+        .into_iter()
+        .filter(|(path, _)| path == "python/pyproject.toml")
+        .collect();
+    assert_eq!(
+        raised,
+        [(
+            "python/pyproject.toml".to_owned(),
+            "[project]\nname = \"importa-api\"\nversion = \"0.2.0\"\ndependencies = [\"left==0.1.0\", \"importa==0.1.0\", \"importa-cli==0.2.0\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n".to_owned()
+        )]
     );
 }

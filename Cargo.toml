@@ -101,3 +101,17 @@ missing_crate_level_docs = "deny"
 
 [workspace.lints.cargo]
 unused_dependencies = "deny"
+
+# What a release ships is built with full link-time optimisation and one
+# codegen unit: slower to build, smaller and faster to run. The extension
+# module is built under `release`, so that a panic in it is unwound into a
+# Python exception. The program, in its wheel and in its archive, is built
+# under `dist`, which also aborts on a panic. `verify` builds under neither;
+# `tools/xtask/tests/verify/ci/release/profiles.rs` holds both.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[profile.dist]
+inherits = "release"
+panic = "abort"

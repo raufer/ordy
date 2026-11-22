@@ -9,6 +9,11 @@
 //! Each test's time allowance is judged here too, on the same report, by
 //! [`crate::rules::time`]: a case past it is run again alone, as a program
 //! this stage starts like the first.
+//!
+//! nextest ends a test that runs past the bound of the profile, and the
+//! report gives its failure the type [`ENDED`]. Its finding names the test
+//! and says that it was ended, at the line that declares it ([`ended`]); it
+//! is not run again alone, since its time is the bound's and not its own.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -26,6 +31,10 @@ use crate::system::{Invocation, Output, System};
 
 /// The profile of `tools/xtask/nextest.toml` that `verify` runs.
 const PROFILE: &str = "verify";
+
+/// The type that nextest's report gives the failure of a test that it ended
+/// at the bound of the profile.
+pub const ENDED: &str = "test timeout";
 
 /// The workspace's tests.
 #[derive(Clone, Copy, Debug)]
@@ -128,7 +137,13 @@ fn failures(
     // With no report, the build or the tool stopped first; what the build
     // found is above, and a tool that found nothing is judged below.
     match tool.cases(system, report) {
-        Ok(cases) => findings.extend(cases.iter().map(|case| finding(case, context))),
+        Ok(cases) => findings.extend(cases.iter().map(|case| {
+            if case.kind == ENDED {
+                ended(case, report, context, system)
+            } else {
+                finding(case, context)
+            }
+        })),
         Err(failure) => {
             return Outcome {
                 findings,
@@ -140,18 +155,33 @@ fn failures(
 }
 
 /// The findings of `TEST-027` on the report at `report`: each test past its
-/// allowance, timed again alone. A report that is not there or cannot be
-/// read gives no time; the run's own outcome says why.
+/// allowance, timed again alone, save a test that nextest ended. A report
+/// that is not there or cannot be read gives no time; the run's own outcome
+/// says why.
 fn allowance(context: &Context, system: &dyn System, store: &Path, report: &Path) -> Vec<Finding> {
-    let cases = system
-        .read(report)
-        .ok()
-        .and_then(|xml| junit::timed(&xml).ok())
-        .unwrap_or_default();
+    let xml = system.read(report).ok();
+    let ended: Vec<Failed> = xml
+        .as_deref()
+        .and_then(|xml| junit::failed(xml).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|case| case.kind == ENDED)
+        .collect();
+    let cases: Vec<Timed> = xml
+        .as_deref()
+        .and_then(|xml| junit::timed(xml).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|case| {
+            !ended
+                .iter()
+                .any(|gone| gone.class == case.class && gone.name == case.name)
+        })
+        .collect();
     time::judge(
         &cases,
         |case| alone(context, system, store, case),
-        |case| time::place(case, context, system),
+        |case| time::place(&case.class, &case.name, context, system),
     )
 }
 
@@ -261,6 +291,29 @@ pub fn finding(case: &Failed, context: &Context) -> Finding {
         &format!(
             "Run `cargo nextest run --workspace {}` to read its output, and correct the test or the code.",
             case.name
+        ),
+    )
+}
+
+/// Returns the finding for a test that nextest ended at the bound of the
+/// profile, which the report at `report` gives: at the line that declares
+/// the test, as [`time::place`] finds it, and with what to read of it.
+#[must_use]
+pub fn ended(case: &Failed, report: &Path, context: &Context, system: &dyn System) -> Finding {
+    let (path, line) = time::place(&case.class, &case.name, context, system);
+    let config = Path::new(&context.home).join(affected::NEXTEST_CONFIG);
+    Finding::new(
+        "nextest",
+        &path,
+        line,
+        &format!(
+            "The test `{}` ran past the time that the profile `{PROFILE}` of `{}` gives a test, and nextest ended it.",
+            case.name,
+            config.display()
+        ),
+        &format!(
+            "Read what it printed in `{}`, and make it end: bound each wait on a program, a file or a lock, and wait on no real time.",
+            relative(&report.to_string_lossy(), &context.root)
         ),
     )
 }

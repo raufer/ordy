@@ -4,10 +4,13 @@
 # repository's own still wins. Every test runs, and the report is what
 # `verify` reads.
 #
-# TEST-027: nextest marks a test slow at 2 s and ends one that hangs at a
-# minute (30 periods of 2 s). It ends nothing at 4 s: `verify` reads each
-# case's time from the report, and a test past 4 s is a finding when it is
-# still past them once `verify-alone` has timed it again alone.
+# nextest marks a test slow at 2 s and ends one that runs for a minute (30
+# periods of 2 s), and the stage `nextest` names each test that nextest
+# ended. A minute is fifteen times the 4 s that a test may take, so a test
+# that runs that long waits on what never comes, and one that is only slow
+# on a busy machine ends well before it. TEST-027 ends nothing: `verify`
+# reads each case's time from the report, and a test past 4 s is a finding
+# when it is still past them once `verify-alone` has timed it again alone.
 [profile.verify]
 fail-fast = false
 slow-timeout = { period = "2s", terminate-after = 30 }

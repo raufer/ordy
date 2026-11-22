@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The time allowance (`TEST-027`), which the test stage applies to the
 //! report it reads: a test past it and still past it alone, on a recorded
-//! stand-in; one that fits alone, on another; and what the stage starts,
-//! and how, when it times a test again.
+//! stand-in; one that fits alone, on another; tests that nextest ended at
+//! the bound of the profile, on a third; and what the stage starts, and how,
+//! when it times a test again.
 
 use xtask::context::Context;
 use xtask::finding::Exit;
@@ -10,7 +11,7 @@ use xtask::stage::Stage;
 use xtask::stages::nextest::Nextest;
 
 use crate::fake::{Fake, exits, run, tool_lines};
-use crate::map::manifest;
+use crate::map::{manifest, planted};
 use crate::rules::forgetful::Forgetful;
 use crate::rules::recorded::replay;
 
@@ -19,6 +20,9 @@ const SLOW: &str = include_str!("../cases/rules/time-slow.txt");
 /// The recorded stand-in whose one test waits among the others, and not
 /// alone.
 const BUSY: &str = include_str!("../cases/rules/time-busy.txt");
+/// The recorded stand-in whose two tests never end, under a bound cut to
+/// six seconds, with the report that nextest wrote when it ended them.
+const ENDED: &str = include_str!("../cases/rules/time-ended.txt");
 
 /// What `verify` starts to time a test alone, after `-E` and its expression.
 const ALONE: &str = "--profile verify-alone --tool-config-file xtask:/r/tools/xtask/nextest.toml --tool-config-file xtask-store:/r/target/xtask/nextest-store.toml --user-config-file none --cargo-message-format json";
@@ -113,6 +117,61 @@ fn a_test_past_its_allowance_that_fits_alone_is_no_finding() {
     assert!(took("target/nextest/verify/junit.xml").is_some_and(|seconds| seconds > 4.0));
     assert!(took("target/nextest/verify-alone/junit.xml").is_some_and(|seconds| seconds < 4.0));
     assert_eq!(fake.lines("--profile verify-alone").len(), 1);
+}
+
+/// A test that nextest ended is found as ended, at its function, and is not
+/// timed again alone.
+///
+/// Scenario: the stand-in crate `hang`, in the row `mechanisms`, holds a
+/// test that sleeps for ten minutes, one that waits on a program that runs
+/// as long, and one that takes no time. Under a bound cut to six seconds,
+/// nextest ended the first two, past the allowance, and exited 100.
+/// `verify --tests` runs on the recorded stand-in, nextest exiting 100 with
+/// the report that it wrote.
+///
+/// Expected behavior:
+/// - the run exits with findings;
+/// - the recorded source declares the two tests on its lines 11 and 19;
+/// - the findings are exactly two `[nextest]` lines, in the report's order:
+///   each names its test at the line that declares it, says that it ran
+///   past the time that the profile `verify` gives a test and that nextest
+///   ended it, and names the report that holds what it printed;
+/// - no program is started to time a test alone.
+#[test]
+fn a_test_that_nextest_ended_is_found_as_ended_at_its_function_and_not_timed_again() {
+    let (fake, _) = planted(ENDED);
+    let fake = fake.answering("--profile verify ", exits(100, ""));
+
+    let run = run("verify --tests", &fake);
+
+    assert_eq!(run.exit, Exit::Findings);
+    let source = manifest(ENDED, "crates/mechanisms/hang/src/lib.rs");
+    let declared = |function: &str| {
+        source
+            .iter()
+            .position(|line| line.contains(&format!("fn {function}(")))
+            .map(|index| index + 1)
+    };
+    assert_eq!(
+        (
+            declared("a_sleep_never_ends"),
+            declared("a_wait_on_a_program_never_ends")
+        ),
+        (Some(11), Some(19))
+    );
+    let ended = |line: u32, test: &str| {
+        format!(
+            "[nextest] crates/mechanisms/hang/src/lib.rs:{line}: The test `{test}` ran past the time that the profile `verify` of `tools/xtask/nextest.toml` gives a test, and nextest ended it. — fix: Read what it printed in `target/nextest/verify/junit.xml`, and make it end: bound each wait on a program, a file or a lock, and wait on no real time."
+        )
+    };
+    assert_eq!(
+        run.out,
+        [
+            ended(11, "tests::a_sleep_never_ends"),
+            ended(19, "tests::a_wait_on_a_program_never_ends"),
+        ]
+    );
+    assert_eq!(fake.lines("--profile verify-alone"), Vec::<String>::new());
 }
 
 /// A run in which no test is past its allowance starts no second program.

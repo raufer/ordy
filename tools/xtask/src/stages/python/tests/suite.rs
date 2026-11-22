@@ -320,6 +320,7 @@ fn a_failed_test_is_a_finding_at_the_line_of_its_file_where_it_failed() {
         name: name.to_owned(),
         message: message.to_owned(),
         text: text.to_owned(),
+        ..Failed::default()
     };
     let failed = case(
         "tests.test_version",

@@ -47,15 +47,17 @@ pub(super) fn edges(
 }
 
 /// Returns the edges of `graph` between files of `universe` that a file
-/// names, read at `certainty`: each certain edge, or each edge, known by an
-/// import statement, the label that the strategies give it, whatever its hop
-/// word; an edge by a parent package or by any other label is never named.
-pub(super) fn named(graph: &Graph, certainty: Certainty, universe: &Files) -> Edges {
+/// names up to `point`, read at `certainty`: each certain edge, or each
+/// edge, known by an import statement, the label that the strategies give
+/// it, whose hop word the page lists for the point; an edge by a parent
+/// package or by any other label is never named.
+pub(super) fn named(graph: &Graph, certainty: Certainty, universe: &Files, point: Point) -> Edges {
     graph
         .edges()
         .iter()
         .filter(|edge| universe.contains(&edge.from) && universe.contains(&edge.to))
         .filter(|edge| certainty == Certainty::Possible || edge.certainty == Certainty::Certain)
+        .filter(|edge| includes(point, edge.loads))
         .filter(|edge| edge.mechanism == "import statement")
         .map(|edge| (edge.from.clone(), edge.to.clone()))
         .collect()

@@ -38,7 +38,7 @@ pub fn read(
             to,
             forbids,
         } => {
-            let named = names(graph, reading);
+            let named = names(graph, reading, None);
             for hand in in_hand(subject, graph, reading)? {
                 for reached in evaluate(to, graph, reading, Some(hand.binding()))? {
                     let target = Files::from([reached.clone()]);

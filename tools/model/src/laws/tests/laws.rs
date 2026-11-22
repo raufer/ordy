@@ -205,14 +205,16 @@ fn listing_as_the_model_does_holds_on_the_model_and_fails_on_a_reading_blind_to_
     assert_eq!(wrong.exit(), 1);
 }
 
-/// The law that a later point never follows fewer edges, 2.10 of the graph page, 3.8 of the selector page and 4.8 of the rules page, holds on the model, and each of its four checks fails on the implementation wrong for it alone.
+/// The law that a later point never follows fewer edges, 2.10 of the graph page, 3.8 and 3.16 of the selector page and 4.8 of the rules page, holds on the model, and each of its six checks fails on the implementation wrong for it alone.
 ///
-/// Scenario: `a_later_point_never_follows_fewer_edges` runs over the seeds 0 to 1999, its strategy `strategy::rule` and `strategy::later`, and a selector of `strategy::selector` given whole to reach and to dependents up to a point of `strategy::followed` and up to `mentioned`, on `strategy::graph` with edges of each certainty, hop word and mechanism; on the model, and on each implementation of `points.rs`: one that swaps `at-import` and `mentioned` in the reaches it is asked, one that does so in the dependents, one that reads each point as a set of hop words in the rules that hold on smaller graphs, and one that does so in the rules that hold on larger graphs.
+/// Scenario: `a_later_point_never_follows_fewer_edges` runs over the seeds 0 to 1999, its strategy `strategy::rule` and `strategy::later`, and a selector of `strategy::selector` given whole to reach, to dependents, to imports and to importers up to a point of `strategy::followed` and up to `mentioned`, on `strategy::graph` with edges of each certainty, hop word and mechanism; on the model, and on each implementation of `points.rs`: one that swaps `at-import` and `mentioned` in the reaches it is asked, one that does so in the dependents, one in the imports, one in the importers, one that reads each point as a set of hop words in the rules that hold on smaller graphs, and one that does so in the rules that hold on larger graphs.
 ///
 /// Expected behavior:
 /// - on the model it holds, enough of its met cases able to fail, and exits `0`;
 /// - the reaches' implementation is broken at selector 3.8, reach, and exits `1`;
 /// - the dependents' implementation is broken at selector 3.8, dependents, and exits `1`;
+/// - the imports' implementation is broken at selector 3.16, imports, and exits `1`;
+/// - the importers' implementation is broken at selector 3.16, importers, and exits `1`;
 /// - the smaller graphs' implementation is broken at rules 4.8, on smaller graphs, and exits `1`;
 /// - the larger graphs' implementation is broken at rules 4.8, on larger graphs, and exits `1`.
 #[test]
@@ -224,6 +226,8 @@ fn a_later_point_follows_no_fewer_edges_on_the_model_and_each_check_fails_where_
     let wrong = [
         Check::Reach,
         Check::Dependents,
+        Check::Imports,
+        Check::Importers,
         Check::Smaller,
         Check::Larger,
     ]
@@ -241,12 +245,14 @@ fn a_later_point_follows_no_fewer_edges_on_the_model_and_each_check_fails_where_
         [
             Some("selector 3.8, reach"),
             Some("selector 3.8, dependents"),
+            Some("selector 3.16, imports"),
+            Some("selector 3.16, importers"),
             Some("rules 4.8, on smaller graphs"),
             Some("rules 4.8, on larger graphs"),
         ],
         "{wrong:?}"
     );
-    assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1, 1]);
+    assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1, 1, 1, 1]);
 }
 
 /// The law that what a file names it reaches, 3.15 of the selector page and 1.15 of the rules page, holds on the model, and each of its three checks fails on the implementation wrong for it alone.

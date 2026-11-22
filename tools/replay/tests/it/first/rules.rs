@@ -5,7 +5,8 @@
 //! a table of one operator: `unit`, a name; `kind`, `source` or `test`;
 //! `reach` or `dependents`, a selector, given its own point, `when`, and
 //! its own `mechanisms`, each where the table gives it; `imports` or
-//! `importers`, a selector, given nothing of its own;
+//! `importers`, a selector, given its own point, `when`, where the table
+//! gives it, and no mechanisms;
 //! `union` or `intersection`, a list of two selectors or more, taken from
 //! the first; `difference`, a list of two. A rule is a table of `id`, `form`
 //! (`forbid`, `acyclic` or `bound`), `subject` and `grain` (`files` or
@@ -59,10 +60,15 @@ pub(crate) fn selector(at: At<'_>, value: &Value<'_>, known: &Known) -> Result<S
                 fields.done()?;
                 return Ok(following(Box::new(selector(at, part, known)?), own));
             }
+            if let Some((part, naming)) = naming(&mut fields) {
+                let when = point(at, &mut fields)?;
+                fields.done()?;
+                return Ok(naming(Box::new(selector(at, part, known)?), when));
+            }
             let mut entries = operator.iter();
             let (Some((name, part)), None) = (entries.next(), entries.next()) else {
                 return Err(fault(
-                    "A table of a selector holds one operator, and nothing else but the point and the mechanisms of a reach or of dependents.",
+                    "A table of a selector holds one operator, and nothing else but the point and the mechanisms of a reach or of dependents, and the point of imports or of importers.",
                 ));
             };
             operation(at, name.get_ref(), part, known)
@@ -93,8 +99,6 @@ fn operation(at: At<'_>, name: &str, part: &Value<'_>, known: &Known) -> Result<
                 _ => Kind::Test,
             },
         )),
-        "imports" => Ok(Selector::imports(selector(at, part, known)?)),
-        "importers" => Ok(Selector::importers(selector(at, part, known)?)),
         "union" | "intersection" | "difference" => {
             let parts = list(at, part)?
                 .iter()
@@ -245,11 +249,22 @@ fn universe(at: At<'_>, fields: &mut Fields<'_, '_>) -> Result<Universe, String>
 /// own.
 type Following = fn(Box<Selector>, Own) -> Selector;
 
-/// Returns the point and the mechanisms that the table's `when` and
-/// `mechanisms` give, each where the table gives it; or a fault where
-/// `mechanisms` is a list of no label.
-fn own(at: At<'_>, fields: &mut Fields<'_, '_>) -> Result<Own, String> {
-    let when = fields
+/// The constructor of an imports or of importers, given its point.
+type Naming = fn(Box<Selector>, Option<Point>) -> Selector;
+
+/// Returns the set of the table's `imports` or `importers`, where the table
+/// gives one and not the other, with its constructor.
+fn naming<'a, 't>(fields: &mut Fields<'a, 't>) -> Option<(&'a Value<'t>, Naming)> {
+    match (fields.optional("imports"), fields.optional("importers")) {
+        (Some(part), None) => Some((part, Selector::Imports as Naming)),
+        (None, Some(part)) => Some((part, Selector::Importers as Naming)),
+        (None, None) | (Some(_), Some(_)) => None,
+    }
+}
+
+/// Returns the point that the table's `when` gives, where it gives one.
+fn point(at: At<'_>, fields: &mut Fields<'_, '_>) -> Result<Option<Point>, String> {
+    fields
         .optional("when")
         .map(|given| {
             Ok::<_, String>(
@@ -260,7 +275,14 @@ fn own(at: At<'_>, fields: &mut Fields<'_, '_>) -> Result<Own, String> {
                 },
             )
         })
-        .transpose()?;
+        .transpose()
+}
+
+/// Returns the point and the mechanisms that the table's `when` and
+/// `mechanisms` give, each where the table gives it; or a fault where
+/// `mechanisms` is a list of no label.
+fn own(at: At<'_>, fields: &mut Fields<'_, '_>) -> Result<Own, String> {
+    let when = point(at, fields)?;
     let mechanisms = match fields.optional("mechanisms") {
         Some(given) => {
             let named = texts(at, given)?;

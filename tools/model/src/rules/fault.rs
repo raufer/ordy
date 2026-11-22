@@ -19,7 +19,8 @@ pub(crate) enum Fault {
     ProvesOnTheStrictReading,
     /// An upper side's count that has risen is owed.
     OwesARisenCount,
-    /// The point `at-import` includes the edges that load later.
+    /// A route followed up to `at-import` follows the edges that load
+    /// later.
     FollowsLaterAtImport,
     /// A point includes the one hop word of its name alone, as a set of hop
     /// words and not a threshold: `loaded` the edges that load later,
@@ -30,8 +31,9 @@ pub(crate) enum Fault {
     /// A file names the parent packages loaded on the way, as it names a
     /// module by an import statement.
     NamesAParentPackage,
-    /// What a file names follows a rule's point, as a route does.
-    NamesFollowThePoint,
+    /// What a file names ignores the point of a rule or of an imports, as
+    /// though every name were followed up to `mentioned`.
+    NamesIgnoreThePoint,
 }
 
 thread_local! {

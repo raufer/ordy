@@ -15,14 +15,15 @@ use crate::laws::strategy::{self, Hand, Mix};
 /// Holds, on one case, 3.15 of the selector page and 1.15 of the rules
 /// page: on a graph of [`strategy::graph`] whose edges are of each
 /// certainty, hop word and mechanism, with test files, a selector of
-/// [`strategy::selector`] asked outside a rule names in its imports only
-/// files of its reach, and in its importers only files of its dependents
-/// (3.15). A forbid with `direct = true`, of a subject of
-/// [`strategy::subject`] and a second set of [`strategy::selector`], of
-/// either universe, following the edges up to `mentioned` and of the
-/// mechanisms of [`strategy::followed`] with the import statement among
-/// them where it names any, finds on each reading only breaches that the
-/// same forbid on loads finds, each certain one certain there (1.15). Every
+/// [`strategy::selector`] asked outside a rule names in its imports up to a
+/// point of [`strategy::followed`] only files of its reach up to that point,
+/// and in its importers only files of its dependents (3.15). A forbid with
+/// `direct = true`, of a subject of [`strategy::subject`] and a second set
+/// of [`strategy::selector`], of either universe, following the edges up to
+/// the point and of the mechanisms of [`strategy::followed`], with the
+/// import statement among them where it names any, finds on each reading
+/// only breaches that the same forbid on loads finds, each certain one
+/// certain there (1.15). Every
 /// case meets the law's premise, and could fail where an import, an
 /// importer or a breach of the forbid with `direct = true` is found.
 ///
@@ -35,7 +36,8 @@ pub fn what_a_file_names_it_reaches(
 ) -> Result<Case, String> {
     let graph = strategy::graph(random, Mix::Mixed);
     let set = strategy::selector(random, &graph, 1, Hand::Nothing);
-    let case = (&graph, &set);
+    let point = strategy::followed(random).up_to;
+    let case = (&graph, &set, point);
     let select = |selector: &Selector| {
         implementation
             .select(&graph, selector)
@@ -45,13 +47,17 @@ pub fn what_a_file_names_it_reaches(
     for (name, names, loads) in [
         (
             "imports",
-            Selector::imports as fn(Selector) -> Selector,
-            Selector::reach as fn(Selector) -> Selector,
+            Selector::imports_up_to as fn(Selector, Point) -> Selector,
+            Selector::reach_following as fn(Selector, Followed) -> Selector,
         ),
-        ("importers", Selector::importers, Selector::dependents),
+        (
+            "importers",
+            Selector::importers_up_to,
+            Selector::dependents_following,
+        ),
     ] {
-        let named = select(&names(set.clone()))?;
-        let loaded = select(&loads(set.clone()))?;
+        let named = select(&names(set.clone(), point))?;
+        let loaded = select(&loads(set.clone(), Followed::up_to(point)))?;
         law(
             named.is_subset(&loaded),
             &format!("selector 3.15, {name}"),
@@ -88,13 +94,14 @@ pub fn what_a_file_names_it_reaches(
 
 /// Returns a forbid with `direct = true` on `graph`: a subject of
 /// [`strategy::subject`], a second set of [`strategy::selector`] that may
-/// name the member in hand, the edges followed up to `mentioned`, of the
-/// mechanisms of [`strategy::followed`] with the import statement among
+/// name the member in hand, the edges followed up to the point and of the
+/// mechanisms of [`strategy::followed`], with the import statement among
 /// them where it names any, and its universe either, as likely.
 fn direct(random: &mut Random, graph: &crate::graph::Graph) -> Rule {
     let subject = strategy::subject(random, graph);
     let to = strategy::selector(random, graph, 2, Hand::Member);
-    let mechanisms = strategy::followed(random).mechanisms.map(|mut named| {
+    let drawn = strategy::followed(random);
+    let mechanisms = drawn.mechanisms.map(|mut named| {
         if !named.is_empty() {
             named.insert(IMPORT_STATEMENT.to_owned());
         }
@@ -113,7 +120,7 @@ fn direct(random: &mut Random, graph: &crate::graph::Graph) -> Rule {
             forbids: Forbids::Naming,
         },
         followed: Followed {
-            up_to: Point::Mentioned,
+            up_to: drawn.up_to,
             mechanisms,
         },
         universe,

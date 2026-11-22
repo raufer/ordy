@@ -14,7 +14,7 @@ The change touches `tests/api/conftest.py`, `shop/prices.yaml`, `uv.lock` and `s
 
 Sketches:
 
-- **Sketch, [`selector.md`](../selector.md) 5:** `changed:` as an atom, and which of the test files that a set names hold tests that a run collects, which the conftest does not; here what the change touches is written out as paths.
+- **Sketch, [`selector.md`](../selector.md) 5:** `changed:` as an atom, and which of the test files of a set hold tests that a run collects, which the conftest does not; here what the change touches is written out as paths.
 - **Sketch, [`graph.md`](../graph.md) 5:** how a file's kind is read from its path; here each test file is written out.
 - **Sketch, [`graph.md`](../graph.md) 1.4:** a conftest's scope, which the graph below writes as an edge from each test under its folder.
 - **Sketch, [`graph.md`](../graph.md) 5:** a test selected because its recording says that it opened `shop/prices.yaml`, and a policy that widens the selection for `uv.lock`.

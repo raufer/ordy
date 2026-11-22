@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::edges::{Certainty, EVERY, Edge, Edges, Followed, IMPORT_STATEMENT};
+use super::edges::{Certainty, EVERY, Edge, Edges, Followed, IMPORT_STATEMENT, Point};
 
 /// A file, by its path from the codebase's top, its parts joined by `/`.
 pub type File = String;
@@ -287,7 +287,19 @@ impl Graph {
             .edges
             .iter()
             .filter(|edge| certainty == Certainty::Possible || edge.certainty == Certainty::Certain)
-            .filter(|edge| followed.follows(edge))
+            .filter(|edge| {
+                #[cfg(test)]
+                {
+                    use super::edges::{Loads, Point};
+                    use crate::rules::fault::{Fault, carries};
+                    if carries(Fault::FollowsLaterAtImport)
+                        && (followed.up_to, edge.loads) == (Point::AtImport, Loads::Later)
+                    {
+                        return true;
+                    }
+                }
+                followed.follows(edge)
+            })
             .map(|edge| (edge.from.clone(), edge.to.clone()))
             .collect();
         if self.joined {
@@ -300,15 +312,16 @@ impl Graph {
         edges
     }
 
-    /// Returns what the graph's files name, read at `certainty`: its edges
-    /// by an import statement of that certainty, whatever their hop word
-    /// (2.12, 2.14, 2.15); on a unit graph, no edge that joins two files of
-    /// one unit (4.7).
+    /// Returns what the graph's files name up to `point`, read at
+    /// `certainty`: its edges by an import statement of that certainty whose
+    /// hop word the point includes (2.12, 2.15, 2.16); on a unit graph, each
+    /// edge that stands for one, and no join of two files of one unit (4.7).
     #[must_use]
-    pub fn named(&self, certainty: Certainty) -> Edges {
+    pub fn named(&self, certainty: Certainty, point: Point) -> Edges {
         self.edges
             .iter()
             .filter(|edge| certainty == Certainty::Possible || edge.certainty == Certainty::Certain)
+            .filter(|edge| point.includes(edge.loads))
             .filter(|edge| {
                 #[cfg(test)]
                 {

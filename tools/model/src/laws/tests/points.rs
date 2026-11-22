@@ -15,6 +15,12 @@ pub(super) enum Check {
     Reach,
     /// The same of a dependents: selector 3.8, dependents.
     Dependents,
+    /// An imports given `at-import` names by every edge by an import
+    /// statement, and one given `mentioned` by those at import alone:
+    /// selector 3.16, imports.
+    Imports,
+    /// The same of an importers: selector 3.16, importers.
+    Importers,
     /// A rule that holds on smaller graphs reads each point as a set of
     /// hop words: rules 4.8, on smaller graphs.
     Smaller,
@@ -65,8 +71,14 @@ fn reversing(selector: &Selector, check: Check) -> Selector {
         }
         Selector::Reach(set, own) => Selector::Reach(part(set), own.clone()),
         Selector::Dependents(set, own) => Selector::Dependents(part(set), own.clone()),
-        Selector::Imports(set) => Selector::Imports(part(set)),
-        Selector::Importers(set) => Selector::Importers(part(set)),
+        Selector::Imports(set, own) if check == Check::Imports => {
+            Selector::Imports(part(set), own.map(swapped))
+        }
+        Selector::Importers(set, own) if check == Check::Importers => {
+            Selector::Importers(part(set), own.map(swapped))
+        }
+        Selector::Imports(set, own) => Selector::Imports(part(set), *own),
+        Selector::Importers(set, own) => Selector::Importers(part(set), *own),
     }
 }
 

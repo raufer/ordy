@@ -106,7 +106,7 @@ fn chains<'b>(
         Form::Forbid {
             forbids: Forbids::Naming,
             ..
-        } => judged.named(breach.certainty),
+        } => judged.named(breach.certainty, rule.followed.up_to),
         Form::Forbid { .. } | Form::Acyclic { .. } | Form::Bound { .. } => {
             judged.followed(breach.certainty, &rule.followed)
         }
@@ -224,7 +224,11 @@ fn shuffled_selector(random: &mut Random, selector: &Selector) -> Selector {
         Selector::Dependents(set, own) => {
             Selector::Dependents(Box::new(shuffled_selector(random, set)), own.clone())
         }
-        Selector::Imports(set) => Selector::imports(shuffled_selector(random, set)),
-        Selector::Importers(set) => Selector::importers(shuffled_selector(random, set)),
+        Selector::Imports(set, own) => {
+            Selector::Imports(Box::new(shuffled_selector(random, set)), *own)
+        }
+        Selector::Importers(set, own) => {
+            Selector::Importers(Box::new(shuffled_selector(random, set)), *own)
+        }
     }
 }

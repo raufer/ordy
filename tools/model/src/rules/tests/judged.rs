@@ -130,15 +130,16 @@ fn a_rule_that_says_nothing_of_tests_judges_its_source_files_alone() {
     );
 }
 
-/// A forbid with `direct = true` judges what its members name, by one hop of an import statement at no point, and the same forbid on loads what they reach.
+/// A forbid with `direct = true` judges what its members name up to its rule's point, by one hop of an import statement, and the same forbid on loads what they reach.
 ///
-/// Scenario: `a` names `b` later and `d` for types only, `b` names `c`, each by an import statement, and `a` loads `p` at import by a parent package. A forbid of `a` to `b`, `c`, `d` and `p`, following the edges up to `at-import`, is judged with `direct = true` and then on loads.
+/// Scenario: `a` names `b` later and `d` for types only, `b` names `c`, each by an import statement, and `a` loads `p` at import by a parent package. A forbid of `a` to `b`, `c`, `d` and `p` is judged with `direct = true` up to `loaded` and up to `mentioned`, and then on loads up to `at-import`.
 ///
 /// Expected behavior:
-/// - with `direct = true` it is broken by `a` with `b`, by `a`, `b`, and `a` with `d`, by `a`, `d`, and by no other: `c` is two hops away and `p` a parent package;
+/// - with `direct = true` up to `loaded` it is broken by `a` with `b` alone, by `a`, `b`: the name for types only is not followed, `c` is two hops away and `p` a parent package;
+/// - with `direct = true` up to `mentioned` it is broken by `a` with `b` and `a` with `d`, by `a`, `d`;
 /// - on loads, up to `at-import`, it is broken by `a` with `p` alone, by `a`, `p`.
 #[test]
-fn a_forbid_with_direct_judges_what_its_members_name_by_one_hop_at_no_point() {
+fn a_forbid_with_direct_judges_what_its_members_name_by_one_hop_up_to_its_point() {
     let given = graph(
         &["a", "b", "c", "d", "p", "t"],
         &[
@@ -149,30 +150,65 @@ fn a_forbid_with_direct_judges_what_its_members_name_by_one_hop_at_no_point() {
         ],
         &[],
     );
-    let forbid = |forbids| {
+    let forbid = |forbids, point| {
         rule(
             Form::Forbid {
                 subject: of_files(&["a"]),
                 to: Selector::paths(&["b", "c", "d", "p"]),
                 forbids,
             },
-            Followed::up_to(Point::AtImport),
+            Followed::up_to(point),
             Universe::Sources,
         )
     };
 
-    let named = judge(&forbid(Forbids::Naming), &given).unwrap();
-    let loaded = judge(&forbid(Forbids::Reaching), &given).unwrap();
+    let loaded = judge(&forbid(Forbids::Naming, Point::Loaded), &given).unwrap();
+    let mentioned = judge(&forbid(Forbids::Naming, Point::Mentioned), &given).unwrap();
+    let on_loads = judge(&forbid(Forbids::Reaching, Point::AtImport), &given).unwrap();
 
     let a = || Member::File("a".to_owned());
+    assert_eq!(loaded.breaches, [forbidden(a(), "b", &["a", "b"])]);
     assert_eq!(
-        named.breaches,
+        mentioned.breaches,
         [
             forbidden(a(), "b", &["a", "b"]),
             forbidden(a(), "d", &["a", "d"])
         ]
     );
-    assert_eq!(loaded.breaches, [forbidden(a(), "p", &["a", "p"])]);
+    assert_eq!(on_loads.breaches, [forbidden(a(), "p", &["a", "p"])]);
+}
+
+/// A rule whose subject holds no file of its universe has no member and is kept, on nothing.
+///
+/// Scenario: on the files `a` and the test file `t`, `t` loading `a`, a forbid of `kind:test` to `a` and an acyclic rule of `kind:test`, each at the grain of files, are judged saying nothing of tests.
+///
+/// Expected behavior:
+/// - each is kept, and lists no breach.
+#[test]
+fn a_rule_whose_subject_holds_no_file_of_its_universe_is_kept_on_nothing() {
+    let given = graph(&["a", "t"], &[Edge::new("t", "a", Certain)], &[]);
+    let tests = || crate::rules::Subject {
+        set: Selector::kind(Kind::Test),
+        grain: crate::rules::Grain::Files,
+    };
+    let forms = [
+        Form::Forbid {
+            subject: tests(),
+            to: Selector::paths(&["a"]),
+            forbids: Forbids::Reaching,
+        },
+        Form::Acyclic { subject: tests() },
+    ];
+
+    let judged =
+        forms.map(|form| judge(&rule(form, EVERY.clone(), Universe::Sources), &given).unwrap());
+
+    assert!(
+        judged
+            .iter()
+            .all(|judgment| (judgment.verdict, judgment.breaches.len()) == (Verdict::Kept, 0)),
+        "{judged:?}"
+    );
 }
 
 /// A forbid with `direct = true` at the grain of units is proved by the first of the member's files that names the file reached, and a member's own file that none of them names is no breach.

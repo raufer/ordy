@@ -235,8 +235,8 @@ fn reads(selector: &Selector, sign: Sign, signs: &mut BTreeSet<Sign>) {
         }
         Selector::Reach(set, _)
         | Selector::Dependents(set, _)
-        | Selector::Imports(set)
-        | Selector::Importers(set) => {
+        | Selector::Imports(set, _)
+        | Selector::Importers(set, _) => {
             signs.insert(sign);
             reads(set, sign, signs);
         }

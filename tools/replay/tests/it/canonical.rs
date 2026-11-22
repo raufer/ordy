@@ -8,7 +8,9 @@ use model::{Implementation, Model};
 use crate::case::checked;
 use crate::pages::{Pages, numbers};
 use crate::second::{SHELLS, handed};
-use crate::wrong::{LaterAtImport, ParentPackageNamed, StrongestHop, TestsByDefault};
+use crate::wrong::{
+    LaterAtImport, NamesAtEveryPoint, ParentPackageNamed, StrongestHop, TestsByDefault,
+};
 
 /// The canonical cases, each by its file's name under `docs/spec/cases/`.
 const CASES: [&str; 12] = [
@@ -95,7 +97,7 @@ fn the_folder_of_the_cases_holds_the_twelve_canonical_cases() {
 /// Expected behavior:
 /// - the pages read are the five of `docs/spec/`, and `graph.md` gives its section 2 and its statement 2.6;
 /// - no case gives a failure;
-/// - the cases compare 26 judgments and 12 sets in all.
+/// - the cases compare 27 judgments and 12 sets in all.
 #[test]
 fn every_canonical_case_holds_on_the_reference_model() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
@@ -126,7 +128,7 @@ fn every_canonical_case_holds_on_the_reference_model() {
     );
     assert!(pages["graph.md"].contains("2") && pages["graph.md"].contains("2.6"));
     assert_eq!(failures, Vec::<String>::new(), "{}", failures.join("\n"));
-    assert_eq!((judged, selected), (26, 12));
+    assert_eq!((judged, selected), (27, 12));
 }
 
 /// Every command line of a canonical case hands its words under bash and under zsh.
@@ -206,4 +208,19 @@ fn the_cases_catch_tests_judged_by_default_and_a_parent_package_taken_for_a_name
 
     assert_eq!(tests, ["u03-moved-contracts.md"]);
     assert_eq!(parents, ["u01-first-hour.md", "u03-moved-contracts.md"]);
+}
+
+/// The canonical cases catch an implementation whose forbids with `direct = true` name at every point.
+///
+/// Scenario: each case that `CASES` names is checked whole, its second layer's sections held to the pages read from the tree, on `NamesAtEveryPoint`, the model asked each forbid with `direct = true` up to `mentioned`.
+///
+/// Expected behavior:
+/// - the case that fails is exactly U3, whose forbid with `direct = true` up to `loaded` is then broken by `charge.py`'s import for types only.
+#[test]
+fn the_cases_catch_a_forbid_with_direct_that_names_at_every_point() {
+    let pages = pages().unwrap();
+
+    let failing = failing(&NamesAtEveryPoint, &pages).unwrap();
+
+    assert_eq!(failing, ["u03-moved-contracts.md"]);
 }

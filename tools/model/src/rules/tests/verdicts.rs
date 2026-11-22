@@ -370,3 +370,36 @@ fn a_rule_s_unit_graph_is_that_of_its_universe_and_a_unit_s_joins_name_nothing()
     assert_eq!(every, Ok(OnUnits::NotShown));
     assert_eq!((named, loaded), (Ok(OnUnits::Kept), Ok(OnUnits::NotShown)));
 }
+
+/// An import between two files of one unit makes every file of the unit name every file of it on the unit graph, so a forbid with `direct = true` that the graph keeps is not shown kept there.
+///
+/// Scenario: the unit `v` holds `a`, `b` and `c`, and `a` names `b` by an import statement. A forbid with `direct = true` of `a` to `c` is judged on the graph and asked of the unit graph.
+///
+/// Expected behavior:
+/// - the graph keeps it: `a` names `b` alone;
+/// - the unit graph does not show it kept, since there `a` names `c`.
+#[test]
+fn an_import_inside_a_unit_makes_each_of_its_files_name_each_on_the_unit_graph() {
+    let given = Graph::new(
+        files(&["a", "b", "c"]),
+        vec![crate::graph::Edge::new("a", "b", Certain)],
+        vec![Unit::new("v", &["a", "b", "c"])],
+    )
+    .unwrap();
+    let rule = Rule {
+        id: "rule".to_owned(),
+        form: Form::Forbid {
+            subject: of_files(&["a"]),
+            to: Selector::paths(&["c"]),
+            forbids: Forbids::Naming,
+        },
+        followed: Followed::default(),
+        universe: Universe::Sources,
+    };
+
+    let judged = judge(&rule, &given).map(|judgment| judgment.verdict);
+    let shown = on_units(&rule, &given);
+
+    assert_eq!(judged, Ok(Verdict::Kept));
+    assert_eq!(shown, Ok(OnUnits::NotShown));
+}

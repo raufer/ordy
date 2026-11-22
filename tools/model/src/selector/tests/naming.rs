@@ -150,15 +150,17 @@ fn imports_name_what_a_set_s_files_name_by_one_hop_and_importers_what_names_them
     assert_eq!((naming_b, naming_a), (set(&["a"]), Files::new()));
 }
 
-/// Imports and importers follow no point and no mechanism of a rule, and read the reading's graph at a positive place.
+/// Imports follow their own point, else the rule's, and `mentioned` outside a rule, no mechanism of a rule, and the reading's graph at a positive place.
 ///
-/// Scenario: `a` names `b` later, certainly, `c` for types only, certainly, and `d` at import, possibly, each by an import statement. The imports of `a` and its reach are asked on a reading that follows the edges up to `at-import` naming the parent package alone, on the possible graph and then on the certain one.
+/// Scenario: `a` names `b` later, certainly, `c` for types only, certainly, and `d` at import, possibly, each by an import statement. On a reading that follows the edges up to `at-import` naming the parent package alone, the imports of `a` given no point, up to `loaded` and up to `mentioned`, and its reach, are asked on the possible graph; its imports up to `mentioned` on the certain graph; and its imports given no point outside a rule.
 ///
 /// Expected behavior:
-/// - on the possible graph its imports are `b`, `c` and `d`, though the reading follows none of their edges, and its reach is `a` alone;
-/// - on the certain graph its imports are `b` and `c`.
+/// - given no point, its imports are `d`, at import, though the reading follows no edge by an import statement, and its reach is `a` alone;
+/// - up to `loaded` they are `b` and `d`, and up to `mentioned` `b`, `c` and `d`;
+/// - up to `mentioned` on the certain graph they are `b` and `c`;
+/// - outside a rule, given no point, they are `b`, `c` and `d`.
 #[test]
-fn imports_follow_no_point_and_no_mechanism_and_read_the_reading_s_graph() {
+fn imports_follow_their_point_or_the_rule_s_and_no_mechanism_and_read_the_reading_s_graph() {
     let graph = Graph::new(
         ["a", "b", "c", "d"].map(str::to_owned).to_vec(),
         vec![
@@ -188,19 +190,23 @@ fn imports_follow_no_point_and_no_mechanism_and_read_the_reading_s_graph() {
     };
     let a = Selector::paths(&["a"]);
 
-    let possible = named(
+    let on_possible = |selector: Selector| named(&graph, &selector, reading(Certainty::Possible));
+    let rule_s = on_possible(Selector::imports(a.clone()));
+    let reached = on_possible(Selector::reach(a.clone()));
+    let loaded = on_possible(Selector::imports_up_to(a.clone(), Point::Loaded));
+    let mentioned = on_possible(Selector::imports_up_to(a.clone(), Point::Mentioned));
+    let certain = named(
         &graph,
-        &Selector::imports(a.clone()),
-        reading(Certainty::Possible),
+        &Selector::imports_up_to(a.clone(), Point::Mentioned),
+        reading(Certainty::Certain),
     );
-    let reached = named(
-        &graph,
-        &Selector::reach(a.clone()),
-        reading(Certainty::Possible),
-    );
-    let certain = named(&graph, &Selector::imports(a), reading(Certainty::Certain));
+    let outside = Model.select(&graph, &Selector::imports(a)).unwrap();
 
-    assert_eq!(possible, set(&["b", "c", "d"]));
-    assert_eq!(reached, set(&["a"]));
+    assert_eq!((rule_s, reached), (set(&["d"]), set(&["a"])));
+    assert_eq!(
+        (loaded, mentioned),
+        (set(&["b", "d"]), set(&["b", "c", "d"]))
+    );
     assert_eq!(certain, set(&["b", "c"]));
+    assert_eq!(outside, set(&["b", "c", "d"]));
 }

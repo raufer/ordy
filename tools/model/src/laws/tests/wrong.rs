@@ -57,8 +57,8 @@ fn forwards(selector: &Selector) -> Selector {
         Selector::Reach(set, own) | Selector::Dependents(set, own) => {
             Selector::Reach(Box::new(forwards(set)), own.clone())
         }
-        Selector::Imports(set) => Selector::imports(forwards(set)),
-        Selector::Importers(set) => Selector::importers(forwards(set)),
+        Selector::Imports(set, own) => Selector::Imports(Box::new(forwards(set)), *own),
+        Selector::Importers(set, own) => Selector::Importers(Box::new(forwards(set)), *own),
     }
 }
 

@@ -29,8 +29,8 @@ fn names_a_member_at_a_negative_place(selector: &Selector, sign: Sign) -> bool {
         }
         Selector::Reach(set, _)
         | Selector::Dependents(set, _)
-        | Selector::Imports(set)
-        | Selector::Importers(set) => names_a_member_at_a_negative_place(set, sign),
+        | Selector::Imports(set, _)
+        | Selector::Importers(set, _) => names_a_member_at_a_negative_place(set, sign),
     }
 }
 
@@ -47,8 +47,8 @@ fn reads_the_graph(selector: &Selector) -> bool {
         | Selector::Difference(one, other) => reads_the_graph(one) || reads_the_graph(other),
         Selector::Reach(..)
         | Selector::Dependents(..)
-        | Selector::Imports(_)
-        | Selector::Importers(_) => true,
+        | Selector::Imports(..)
+        | Selector::Importers(..) => true,
     }
 }
 
@@ -285,43 +285,51 @@ fn the_strategies_draw_test_files_named_edges_universes_and_direct_forbids_in_th
 }
 
 /// Returns, of `selector`, how many operators it holds, how many of them
-/// are imports or importers, how many atoms, and how many of them are kinds.
-fn parts(selector: &Selector) -> [u64; 4] {
-    let add = |one: [u64; 4], other: [u64; 4]| [0, 1, 2, 3].map(|at| one[at] + other[at]);
+/// are imports or importers, how many atoms, how many of them are kinds,
+/// and how many of its imports and importers are given a point.
+fn parts(selector: &Selector) -> [u64; 5] {
+    let add = |one: [u64; 5], other: [u64; 5]| [0, 1, 2, 3, 4].map(|at| one[at] + other[at]);
     match selector {
-        Selector::Kind(_) => [0, 0, 1, 1],
+        Selector::Kind(_) => [0, 0, 1, 1, 0],
         Selector::Paths(_) | Selector::Unit(_) | Selector::Member | Selector::Siblings => {
-            [0, 0, 1, 0]
+            [0, 0, 1, 0, 0]
         }
         Selector::Union(one, other)
         | Selector::Intersection(one, other)
-        | Selector::Difference(one, other) => add(add(parts(one), parts(other)), [1, 0, 0, 0]),
-        Selector::Reach(set, _) | Selector::Dependents(set, _) => add(parts(set), [1, 0, 0, 0]),
-        Selector::Imports(set) | Selector::Importers(set) => add(parts(set), [1, 1, 0, 0]),
+        | Selector::Difference(one, other) => add(add(parts(one), parts(other)), [1, 0, 0, 0, 0]),
+        Selector::Reach(set, _) | Selector::Dependents(set, _) => add(parts(set), [1, 0, 0, 0, 0]),
+        Selector::Imports(set, own) | Selector::Importers(set, own) => {
+            add(parts(set), [1, 1, 0, 0, u64::from(own.is_some())])
+        }
     }
 }
 
 /// The selectors draw imports and importers, and the kind atoms, in their stated shares at every seed range that the tests use.
 ///
-/// Scenario: over the seeds 0 to 299, 0 to 999 and 0 to 1999, a graph of `strategy::graph` and a selector of `strategy::selector` of depth 2, with no member in hand, are drawn, and the selector's operators and atoms are counted, with the imports and importers among the first and the kinds among the second.
+/// Scenario: over the seeds 0 to 299, 0 to 999 and 0 to 1999, a graph of `strategy::graph` and a selector of `strategy::selector` of depth 2, with no member in hand, are drawn, and the selector's operators and atoms are counted, with the imports and importers among the first, those of them given a point, and the kinds among the second.
 ///
 /// Expected behavior:
 /// - at each range, between 18 and 32 in a hundred operators are imports or importers, two of the eight choices of `strategy::selector`;
-/// - at each range, between 14 and 26 in a hundred atoms are kinds, one of the five atoms drawn with no member in hand.
+/// - at each range, between 14 and 26 in a hundred atoms are kinds, one of the five atoms drawn with no member in hand;
+/// - at each range, between one in ten and two in five imports and importers are given a point, the once in four of `strategy::selector`.
 #[test]
 fn the_selectors_draw_imports_importers_and_kinds_in_their_shares() {
     let shares = RANGES.map(|seeds| {
-        let mut count = [0; 4];
+        let mut count = [0; 5];
         for seed in seeds {
             let mut random = Random::new(seed);
             let given = graph(&mut random, Mix::Mixed);
             let drawn = crate::laws::selector(&mut random, &given, 2, crate::laws::Hand::Nothing);
-            count = [0, 1, 2, 3].map(|at| count[at] + parts(&drawn)[at]);
+            count = [0, 1, 2, 3, 4].map(|at| count[at] + parts(&drawn)[at]);
         }
         count
     });
 
-    for (seeds, [operators, names, atoms, kinds]) in RANGES.iter().zip(shares) {
+    for (seeds, [operators, names, atoms, kinds, pointed]) in RANGES.iter().zip(shares) {
+        assert!(
+            (names / 10..=names * 2 / 5).contains(&pointed),
+            "{seeds:?}: {names} imports or importers, {pointed} given a point"
+        );
         assert!(
             (operators * 18 / 100..=operators * 32 / 100).contains(&names),
             "{seeds:?}: {operators} operators, {names} imports or importers"

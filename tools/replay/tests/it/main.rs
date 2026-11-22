@@ -8,10 +8,10 @@
 //! shell, and `pages.rs` reads the sections of the pages that a second layer
 //! waits for. `programs.rs` holds the tool's two programs: the comparer,
 //! which `cargo run -p replay` runs, and the stand-in.
-//! `planted/` plants a fault of each kind that the runner must report, and
+//! `planted/` plants a fault of each sort that the runner must report, and
 //! an implementation of the pages that is wrong for a case; `wrong.rs` holds
-//! two implementations wrong in the edges that they follow, which the
-//! canonical cases catch.
+//! five implementations wrong in the edges that they follow or the files
+//! that they judge, which the canonical cases catch.
 
 mod canonical;
 mod case;

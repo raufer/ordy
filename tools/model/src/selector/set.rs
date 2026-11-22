@@ -26,12 +26,12 @@ pub enum Selector {
     Reach(Box<Self>, Own),
     /// The dependents of a set (3.1), following the edges as reach does.
     Dependents(Box<Self>, Own),
-    /// The imports of a set: the files that its files name, by one hop and
-    /// at no point (3.10, 3.11).
-    Imports(Box<Self>),
-    /// The importers of a set: the files that name its files, by one hop
-    /// and at no point (3.10, 3.11).
-    Importers(Box<Self>),
+    /// The imports of a set: the files that its files name, by one hop, up
+    /// to its own point where it is given one (3.10, 3.11).
+    Imports(Box<Self>, Option<Point>),
+    /// The importers of a set: the files that name its files, by one hop,
+    /// up to its own point where it is given one (3.10, 3.11).
+    Importers(Box<Self>, Option<Point>),
     /// `self`: the files of the member in hand (4.1).
     Member,
     /// `siblings(self)`: the files of every other member of the subject (4.2).
@@ -87,16 +87,28 @@ impl Selector {
         Self::Dependents(Box::new(set), Own::default())
     }
 
-    /// Returns the imports of `set`.
+    /// Returns the imports of `set`, given no point.
     #[must_use]
     pub fn imports(set: Self) -> Self {
-        Self::Imports(Box::new(set))
+        Self::Imports(Box::new(set), None)
     }
 
-    /// Returns the importers of `set`.
+    /// Returns the importers of `set`, given no point.
     #[must_use]
     pub fn importers(set: Self) -> Self {
-        Self::Importers(Box::new(set))
+        Self::Importers(Box::new(set), None)
+    }
+
+    /// Returns the imports of `set` given the point `point`.
+    #[must_use]
+    pub fn imports_up_to(set: Self, point: Point) -> Self {
+        Self::Imports(Box::new(set), Some(point))
+    }
+
+    /// Returns the importers of `set` given the point `point`.
+    #[must_use]
+    pub fn importers_up_to(set: Self, point: Point) -> Self {
+        Self::Importers(Box::new(set), Some(point))
     }
 
     /// Returns the reach of `set` given the point of `followed`, and its
@@ -124,8 +136,8 @@ impl Selector {
             | Self::Difference(first, second) => first.names_a_member() || second.names_a_member(),
             Self::Reach(set, _)
             | Self::Dependents(set, _)
-            | Self::Imports(set)
-            | Self::Importers(set) => set.names_a_member(),
+            | Self::Imports(set, _)
+            | Self::Importers(set, _) => set.names_a_member(),
         }
     }
 }

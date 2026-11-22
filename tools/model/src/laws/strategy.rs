@@ -153,8 +153,9 @@ fn mechanisms(random: &mut Random) -> BTreeSet<Mechanism> {
 /// list of some of its paths, now and then with a path that it lacks; a
 /// unit, now and then one that it lacks; a kind; and, where `in_hand`, `self` and
 /// `siblings(self)`. A difference is twice as likely as each other operator
-/// of union, intersection, reach, dependents, imports and importers, and a
-/// reach or a dependents is given what `own` draws.
+/// of union, intersection, reach, dependents, imports and importers; a
+/// reach or a dependents is given what `own` draws, and an imports or an
+/// importers what `named_up_to` draws.
 #[must_use]
 pub fn selector(random: &mut Random, graph: &Graph, depth: usize, in_hand: Hand) -> Selector {
     if depth == 0 || random.one_in(3) {
@@ -174,9 +175,21 @@ pub fn selector(random: &mut Random, graph: &Graph, depth: usize, in_hand: Hand)
             let set = part();
             Selector::Dependents(Box::new(set), own(random))
         }
-        6 => Selector::imports(part()),
-        _ => Selector::importers(part()),
+        6 => {
+            let set = part();
+            Selector::Imports(Box::new(set), named_up_to(random))
+        }
+        _ => {
+            let set = part();
+            Selector::Importers(Box::new(set), named_up_to(random))
+        }
     }
+}
+
+/// Returns the point that an imports or an importers is given of its own:
+/// a point of [`followed`] once in four, and none otherwise.
+fn named_up_to(random: &mut Random) -> Option<Point> {
+    random.one_in(4).then(|| followed(random).up_to)
 }
 
 /// Returns what a reach or a dependents is given of its own, from eight as

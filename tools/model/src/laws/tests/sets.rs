@@ -75,8 +75,8 @@ pub(super) fn set(
         ],
         Selector::Reach(part, _)
         | Selector::Dependents(part, _)
-        | Selector::Imports(part)
-        | Selector::Importers(part) => [of(part)?, Files::new()],
+        | Selector::Imports(part, _)
+        | Selector::Importers(part, _) => [of(part)?, Files::new()],
         Selector::Member => [hand?.member.clone(), Files::new()],
         Selector::Siblings => [hand?.siblings.clone(), Files::new()],
     };
@@ -89,7 +89,9 @@ pub(super) fn set(
             };
             edges(graph, reading.0, &followed, reading.3)
         }
-        Selector::Imports(_) | Selector::Importers(_) => named(graph, reading.0, reading.3),
+        Selector::Imports(_, own) | Selector::Importers(_, own) => {
+            named(graph, reading.0, reading.3, own.unwrap_or(reading.2.up_to))
+        }
         Selector::Paths(_)
         | Selector::Unit(_)
         | Selector::Kind(_)
@@ -135,8 +137,8 @@ fn holds(
         Selector::Difference(..) => one.contains(file) && !other.contains(file),
         Selector::Reach(..) => one.iter().any(|start| routed(hops, start, file)),
         Selector::Dependents(..) => one.iter().any(|end| routed(hops, file, end)),
-        Selector::Imports(_) => one.iter().any(|start| joins(start, file)),
-        Selector::Importers(_) => one.iter().any(|end| joins(file, end)),
+        Selector::Imports(..) => one.iter().any(|start| joins(start, file)),
+        Selector::Importers(..) => one.iter().any(|end| joins(file, end)),
         Selector::Member | Selector::Siblings => one.contains(file),
     }
 }

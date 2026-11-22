@@ -37,10 +37,12 @@ fn turned(selector: &Selector, hop: Hop) -> Selector {
         Selector::Difference(one, other) => Selector::Difference(part(one), part(other)),
         Selector::Reach(set, own) => Selector::Reach(part(set), own.clone()),
         Selector::Dependents(set, own) => Selector::Dependents(part(set), own.clone()),
-        Selector::Imports(set) if hop == Hop::Imports => Selector::Importers(part(set)),
-        Selector::Importers(set) if hop == Hop::Importers => Selector::Imports(part(set)),
-        Selector::Imports(set) => Selector::Imports(part(set)),
-        Selector::Importers(set) => Selector::Importers(part(set)),
+        Selector::Imports(set, own) if hop == Hop::Imports => Selector::Importers(part(set), *own),
+        Selector::Importers(set, own) if hop == Hop::Importers => {
+            Selector::Imports(part(set), *own)
+        }
+        Selector::Imports(set, own) => Selector::Imports(part(set), *own),
+        Selector::Importers(set, own) => Selector::Importers(part(set), *own),
     }
 }
 

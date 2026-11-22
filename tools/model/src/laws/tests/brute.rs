@@ -128,7 +128,7 @@ fn forbidden(
                     &Files::from([reached.clone()]),
                 ),
                 Forbids::Naming => {
-                    let names = named(graph, reading.0, reading.3);
+                    let names = named(graph, reading.0, reading.3, reading.2.up_to);
                     hand.on_reading
                         .0
                         .iter()

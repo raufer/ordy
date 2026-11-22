@@ -31,11 +31,12 @@ What a selector names, and the law of each of its operators. A selector names a 
 8. Each grows with its point: the reach of a set followed up to a later point holds its reach up to an earlier one, of the same mechanisms, and so do the dependents.
 9. A selector asked outside a rule is read as a rule's strict reading reads (5.1 of [`rules.md`](rules.md)): the possible graph at a positive place, and the certain graph at a negative one, the second part of a difference. So a selection misses no file that the graph may reach.
 10. The operator **imports**, given a set, names the files that some file of the set names (2.12 of [`graph.md`](graph.md)), and the operator **importers** the files that name some file of the set.
-11. Each is one hop and follows no point (2.14 of [`graph.md`](graph.md)): it reads every edge by an import statement, whatever its hop word, and is given no point and no mechanisms of its own, nor follows a rule's.
+11. Each is one hop, by the edges by an import statement alone, whatever mechanisms a rule follows (2.16 of [`graph.md`](graph.md)), and each may be given a point of its own, by the key `when`, as reach may (3.7): it follows the edges up to its own point, or, where it is given none, the point of the rule that holds it, and `mentioned` outside a rule. It is given no mechanisms.
 12. Neither holds its argument: a file of a set is in its imports only where a file of the set names it, and in its importers only where it names a file of the set.
 13. Each grows with what it is given, and is the union of its parts, as reach and dependents are (3.4, 3.5).
 14. The two are a mirror pair, as reach and dependents are (3.6): the imports of a first set meet a second set exactly when the first set meets the importers of the second.
-15. What a set names, it reaches: its imports are in its reach, and its importers in its dependents, where the reach and the dependents follow the edges by an import statement up to `mentioned`, as they do outside a rule (3.7).
+15. What a set names, it reaches: its imports are in its reach, and its importers in its dependents, where the two are asked up to one point and the reach and the dependents follow the edges by an import statement, as they do outside a rule (3.7).
+16. Each grows with its point, as reach and dependents do (3.8): the imports of a set up to a later point hold its imports up to an earlier one, and so do its importers.
 
 ## 4. `self` and `siblings(self)`
 
@@ -45,12 +46,12 @@ What a selector names, and the law of each of its operators. A selector names a 
 
 ## 5. What is not promised
 
-- How a selector is spelled: its operators, its atoms, a list of paths, the point and the mechanisms of reach and dependents, `self` and `siblings(self)` in a rule file, and how a selector is quoted on a command line.
+- How a selector is spelled: its operators, its atoms, a list of paths, the point and the mechanisms of reach and dependents, the point of imports and importers, `self` and `siblings(self)` in a rule file, and how a selector is quoted on a command line.
 - An atom other than a path, a unit and a kind, such as a tag, a package that the codebase does not hold, or what a change touches.
 - A path that names a directory, and a pattern that names several paths.
 - A set that a route must avoid.
 - The units that hold the files of a set, and the files of a set of units, as operators.
-- Which of the test files that a set names hold tests that a run collects, as against a conftest or another file kept with the tests.
+- Which of the test files of a set hold tests that a run collects, as against a conftest or another file kept with the tests.
 - The order of the files of a set, and how a set is found.
 
 ## 6. What holds each statement
@@ -68,8 +69,9 @@ What a selector names, and the law of each of its operators. A selector names a 
 | 3.7 | `tools/model/src/selector/tests.rs`; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force, on selectors whose reach and dependents are given a point, a set of mechanisms, both or neither, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry; the case `docs/spec/cases/u09-import-time-budget.md`, judged by `tools/replay/tests/it/canonical.rs` |
 | 3.8 | the property `a_later_point_never_follows_fewer_edges`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for its reach alone and one wrong for its dependents alone |
 | 3.9 | `tools/model/src/selector/tests.rs`; the case `docs/spec/cases/u05-selection.md`, judged by `tools/replay/tests/it/canonical.rs` |
-| 3.10 to 3.12 | `tools/model/src/selector/tests/naming.rs`; `tools/model/src/laws/tests/caught.rs` and `tools/model/src/laws/tests/apart.rs`, as for 3.1, the reading red where the model takes a parent package for a name or its names follow a rule's point; the cases `docs/spec/cases/u03-moved-contracts.md` and `docs/spec/cases/u08-bounds-for-each-member.md`, judged by `tools/replay/tests/it/canonical.rs` |
+| 3.10 to 3.12 | `tools/model/src/selector/tests/naming.rs`; `tools/model/src/laws/tests/caught.rs` and `tools/model/src/laws/tests/apart.rs`, as for 3.1, the reading red where the model takes a parent package for a name or its names ignore a rule's point; the cases `docs/spec/cases/u03-moved-contracts.md` and `docs/spec/cases/u08-bounds-for-each-member.md`, judged by `tools/replay/tests/it/canonical.rs` |
 | 3.13, 3.14 | the property `selectors_are_an_algebra`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation whose importers are the imports, wrong for the mirror pair |
 | 3.15 | the property `what_a_file_names_it_reaches`, in `tools/model/src/laws/tests/laws.rs`, on the model, on an implementation whose imports are the importers and on one whose importers are the imports |
+| 3.16 | the property `a_later_point_never_follows_fewer_edges`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for its imports alone and one wrong for its importers alone |
 | 4.1, 4.2 | `tools/model/src/selector/tests.rs`; `tools/model/src/rules/tests/forms.rs`, for `siblings(self)` at the grain of units; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
 | 4.3 | `tools/model/src/selector/tests.rs`; `tools/model/src/rules/tests/forms.rs`, for a rule that is an error |

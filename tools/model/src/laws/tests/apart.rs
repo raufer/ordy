@@ -146,14 +146,14 @@ a_test_for_each_fault! {
     /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
     the_brute_force_reading_is_red_where_the_model_names_a_parent_package => NamesAParentPackage;
 
-    /// The brute-force reading is red where what the model's files name follows a rule's point, and one that takes its lists from the model passes.
+    /// The brute-force reading is red where what the model's files name ignores a rule's point, and one that takes its lists from the model passes.
     ///
-    /// Scenario: the model carries the fault of `crate::rules::fault` whose files name only by the edges whose hop word the rule's point includes, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    /// Scenario: the model carries the fault of `crate::rules::fault` whose files name by every edge by an import statement, whatever hop word the point of a rule or of an imports includes, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
     ///
     /// Expected behavior:
     /// - the brute-force reading does not pass: the fault is seen;
     /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
-    the_brute_force_reading_is_red_where_the_model_s_names_follow_the_point => NamesFollowThePoint;
+    the_brute_force_reading_is_red_where_the_model_s_names_ignore_the_point => NamesIgnoreThePoint;
 }
 
 /// Each test of a fault carries the fault that it names, through the helper alone: the list that the tests are written from pairs each test with its own fault, and through the helper each fault gives the brute-force reading its own outcome.
@@ -202,8 +202,8 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
             Fault::NamesAParentPackage,
         ),
         (
-            "the_brute_force_reading_is_red_where_the_model_s_names_follow_the_point",
-            Fault::NamesFollowThePoint,
+            "the_brute_force_reading_is_red_where_the_model_s_names_ignore_the_point",
+            Fault::NamesIgnoreThePoint,
         ),
     ];
     let alone = |fault| {

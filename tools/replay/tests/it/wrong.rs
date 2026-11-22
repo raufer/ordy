@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Implementations of the pages wrong in the edges that they follow or the files that they judge: one follows the edges that load later at import, one lets a hop be as strong as the strongest hop of a route through it, one takes a parent package for a name, each the model given another graph, and one judges the tests of every rule.
+//! Implementations of the pages wrong in the edges that they follow or the files that they judge: one follows the edges that load later at import, one lets a hop be as strong as the strongest hop of a route through it, one takes a parent package for a name, each the model given another graph, one judges the tests of every rule, and one names at every point.
 
 use model::graph::{IMPORT_STATEMENT, dependents, reach};
 use model::{
-    Breach, Certainty, Edge, Files, Graph, Holds, Implementation, Judgment, Loads, Model, OnUnits,
-    Rule, Selector, State, Unbound, Universe,
+    Breach, Certainty, Edge, Files, Followed, Forbids, Form, Graph, Holds, Implementation,
+    Judgment, Loads, Model, OnUnits, Point, Rule, Selector, State, Unbound, Universe,
 };
 
 /// Wrong for 2.8 of the graph page: the model, given each graph with every
@@ -25,6 +25,10 @@ pub(crate) struct ParentPackageNamed;
 /// Wrong for 1.11 of the rules page: the model, asked each rule as judging
 /// the tests too, so that a rule that says nothing of tests judges them.
 pub(crate) struct TestsByDefault;
+
+/// Wrong for 1.14 of the rules page: the model, asked each forbid with
+/// `direct = true` up to `mentioned`, so that it names at every point.
+pub(crate) struct NamesAtEveryPoint;
 
 /// Returns `graph` with `edges` in place of its own, its test files kept.
 fn with(graph: &Graph, edges: Vec<Edge>) -> Graph {
@@ -100,6 +104,47 @@ fn with_tests(rule: &Rule) -> Rule {
     Rule {
         universe: Universe::WithTests,
         ..rule.clone()
+    }
+}
+
+/// Returns `rule` up to `mentioned` where it is a forbid with `direct =
+/// true`, and as it is otherwise.
+fn at_every_point(rule: &Rule) -> Rule {
+    match &rule.form {
+        Form::Forbid {
+            forbids: Forbids::Naming,
+            ..
+        } => Rule {
+            followed: Followed {
+                up_to: Point::Mentioned,
+                mechanisms: rule.followed.mechanisms.clone(),
+            },
+            ..rule.clone()
+        },
+        Form::Forbid { .. } | Form::Acyclic { .. } | Form::Bound { .. } => rule.clone(),
+    }
+}
+
+impl Implementation for NamesAtEveryPoint {
+    fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
+        Model.select(graph, selector)
+    }
+    fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
+        Model.judge(graph, &at_every_point(rule))
+    }
+    fn holds(&self, rule: &Rule) -> Holds {
+        Model.holds(rule)
+    }
+    fn on_units(&self, graph: &Graph, rule: &Rule) -> Result<OnUnits, Unbound> {
+        Model.on_units(graph, &at_every_point(rule))
+    }
+    fn compare(
+        &self,
+        rule: &Rule,
+        base: &Graph,
+        head: &Graph,
+    ) -> Result<Vec<(Breach, State)>, Unbound> {
+        Model.compare(&at_every_point(rule), base, head)
     }
 }
 

@@ -2,7 +2,7 @@
 //! The tests of a file's kind and of what a file names, each against a statement of `docs/spec/graph.md`.
 
 use crate::graph::{
-    Certainty, Edge, Edges, Files, Graph, IMPORT_STATEMENT, Kind, Loads, Malformed, Unit,
+    Certainty, Edge, Edges, Files, Graph, IMPORT_STATEMENT, Kind, Loads, Malformed, Point, Unit,
     unit_graph,
 };
 
@@ -89,13 +89,14 @@ fn the_graph_of_its_source_files_holds_no_test_file_and_no_edge_of_one() {
     assert_eq!(sources.units(), [Unit::new("u", &["a"])]);
 }
 
-/// A file names by its edges by an import statement, of every hop word and of its certainty, and never by a parent package or another mechanism.
+/// A file names by its edges by an import statement whose hop word the point includes, of their certainty, and never by a parent package or another mechanism.
 ///
-/// Scenario: `a` loads `b` at import, certainly, `c` later, possibly, and names `d` for types only, each by an import statement; it loads `e` by a parent package and `f` by a folded string. What the graph's files name is read on the possible and on the certain graph.
+/// Scenario: `a` loads `b` at import, certainly, `c` later, possibly, and names `d` for types only, each by an import statement; it loads `e` by a parent package and `f` by a folded string. What the graph's files name is read up to `mentioned` on the possible and on the certain graph, and on the possible graph up to `loaded` and up to `at-import`.
 ///
 /// Expected behavior:
-/// - on the possible graph `a` names `b`, `c` and `d`, and neither `e` nor `f`;
-/// - on the certain graph it names `b` and `d`.
+/// - up to `mentioned`, on the possible graph `a` names `b`, `c` and `d`, and neither `e` nor `f`;
+/// - up to `mentioned`, on the certain graph it names `b` and `d`;
+/// - up to `loaded` it names `b` and `c`, and up to `at-import` `b` alone.
 #[test]
 fn a_file_names_by_its_edges_by_an_import_statement_of_every_hop_word() {
     let graph = Graph::new(
@@ -111,19 +112,26 @@ fn a_file_names_by_its_edges_by_an_import_statement_of_every_hop_word() {
     )
     .unwrap();
 
-    let possible = graph.named(Possible);
-    let certain = graph.named(Certain);
+    let possible = graph.named(Possible, Point::Mentioned);
+    let certain = graph.named(Certain, Point::Mentioned);
+    let loaded = graph.named(Possible, Point::Loaded);
+    let at_import = graph.named(Possible, Point::AtImport);
 
     assert_eq!(possible, pairs(&[("a", "b"), ("a", "c"), ("a", "d")]));
     assert_eq!(certain, pairs(&[("a", "b"), ("a", "d")]));
+    assert_eq!(
+        (loaded, at_import),
+        (pairs(&[("a", "b"), ("a", "c")]), pairs(&[("a", "b")]))
+    );
 }
 
-/// What a file names on the graph, it names on the unit graph, and an edge that joins two files of one unit names nothing.
+/// What a file names on the graph, it names on the unit graph, an import inside a unit making each of its files name each, and a join that stands for no import names nothing.
 ///
-/// Scenario: the unit `u` holds `a` and `b`, and `c` is in none; `b` names `c` by an import statement and `a` loads `c` by a parent package. What the files of its unit graph name is read on the possible graph.
+/// Scenario: the unit `u` holds `a` and `b`, and `c` is in none; `b` names `c` by an import statement and `a` loads `c` by a parent package. What the files of its unit graph name is read on the possible graph up to `mentioned`; then the unit `v` of `a`, `b` and `c` is given, `a` naming `b`.
 ///
 /// Expected behavior:
-/// - on the unit graph `a` and `b` each name `c`, by `b`'s import statement, and no file names a file of its own unit.
+/// - on the first unit graph `a` and `b` each name `c`, by `b`'s import statement, and no file names a file of its own unit;
+/// - on the second, every file of `v` names every file of it, the nine pairs, by `a`'s one import.
 #[test]
 fn what_a_file_names_it_names_on_the_unit_graph_and_a_unit_s_joins_name_nothing() {
     let graph = Graph::new(
@@ -136,7 +144,24 @@ fn what_a_file_names_it_names_on_the_unit_graph_and_a_unit_s_joins_name_nothing(
     )
     .unwrap();
 
-    let units = unit_graph(&graph);
+    let inside = Graph::new(
+        ["a", "b", "c"].map(str::to_owned).to_vec(),
+        vec![Edge::new("a", "b", Certain)],
+        vec![Unit::new("v", &["a", "b", "c"])],
+    )
+    .unwrap();
 
-    assert_eq!(units.named(Possible), pairs(&[("a", "c"), ("b", "c")]));
+    let units = unit_graph(&graph);
+    let all = unit_graph(&inside);
+
+    assert_eq!(
+        units.named(Possible, Point::Mentioned),
+        pairs(&[("a", "c"), ("b", "c")])
+    );
+    let files = ["a", "b", "c"];
+    let every: Vec<(&str, &str)> = files
+        .iter()
+        .flat_map(|from| files.iter().map(move |to| (*from, *to)))
+        .collect();
+    assert_eq!(all.named(Possible, Point::Mentioned), pairs(&every));
 }

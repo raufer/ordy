@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The tests of the kind atoms and of imports and importers, each against a statement of `docs/spec/selector.md`.
+
+use crate::graph::{
+    Certainty, EVERY, Edge, Files, Followed, Graph, IMPORT_STATEMENT, Kind, Loads, Point,
+};
+use crate::laws::{Implementation, Model};
+use crate::rules::{Proof, Rule, Universe, Verdict};
+use crate::selector::{Reading, Selector, evaluate};
+
+/// Returns the set of `files`.
+fn set(files: &[&str]) -> Files {
+    files.iter().map(|&file| file.to_owned()).collect()
+}
+
+/// Returns the set that `selector` names on `graph` on `reading`, with no
+/// member in hand.
+fn named(graph: &Graph, selector: &Selector, reading: Reading<'_>) -> Files {
+    evaluate(selector, graph, reading, None).unwrap()
+}
+
+/// Returns the reading of every position on the `certainty` graph, every
+/// edge followed where a reach is given nothing of its own.
+const fn on(certainty: Certainty) -> Reading<'static> {
+    Reading {
+        positive: certainty,
+        negative: certainty,
+        followed: &EVERY,
+    }
+}
+
+/// A kind names the graph's files of that kind, and none where the graph has none.
+///
+/// Scenario: the files `a`, `b` and the test file `t`, and a second graph of `a` and `b` alone, are asked `kind:test` and `kind:source`.
+///
+/// Expected behavior:
+/// - on the first graph `kind:test` names `t`, and `kind:source` names `a` and `b`;
+/// - on the second `kind:test` names no file.
+#[test]
+fn a_kind_names_the_graph_s_files_of_that_kind_and_none_where_the_graph_has_none() {
+    let files = || ["a", "b", "t"].map(str::to_owned).to_vec();
+    let graph = Graph::new(files(), Vec::new(), Vec::new())
+        .and_then(|graph| graph.with_tests(vec!["t".to_owned()]))
+        .unwrap();
+    let sources = Graph::new(files()[..2].to_vec(), Vec::new(), Vec::new()).unwrap();
+
+    let tests = named(&graph, &Selector::kind(Kind::Test), on(Certainty::Possible));
+    let source = named(
+        &graph,
+        &Selector::kind(Kind::Source),
+        on(Certainty::Possible),
+    );
+    let none = named(
+        &sources,
+        &Selector::kind(Kind::Test),
+        on(Certainty::Possible),
+    );
+
+    assert_eq!((tests, source), (set(&["t"]), set(&["a", "b"])));
+    assert_eq!(none, Files::new());
+}
+
+/// Inside a rule that says nothing of tests, `kind:test` and a test file's path name no file, and outside a rule, or in a rule that judges the tests too, they name the test file.
+///
+/// Scenario: on the files `a` and the test file `t`, a bound with no subject counts `kind:test` united with the path `t`, at most none, saying nothing of tests and then judging the tests too; the same set is asked outside a rule.
+///
+/// Expected behavior:
+/// - the bound that says nothing of tests is kept: its count holds no file;
+/// - the bound that judges the tests is broken, its count `t`;
+/// - outside a rule the set is `t`.
+#[test]
+fn inside_a_rule_that_says_nothing_of_tests_no_selector_names_a_test_file() {
+    let graph = Graph::new(
+        ["a", "t"].map(str::to_owned).to_vec(),
+        Vec::new(),
+        Vec::new(),
+    )
+    .and_then(|graph| graph.with_tests(vec!["t".to_owned()]))
+    .unwrap();
+    let count = Selector::union(Selector::kind(Kind::Test), Selector::paths(&["t"]));
+    let bound = |universe| Rule {
+        universe,
+        ..Rule::bound("rule", None, &count, None, Some(0), &EVERY).remove(0)
+    };
+
+    let says_nothing = Model.judge(&graph, &bound(Universe::Sources)).unwrap();
+    let with_tests = Model.judge(&graph, &bound(Universe::WithTests)).unwrap();
+    let outside = Model.select(&graph, &count).unwrap();
+
+    assert_eq!(
+        (says_nothing.verdict, says_nothing.breaches.len()),
+        (Verdict::Kept, 0)
+    );
+    assert_eq!(
+        with_tests
+            .breaches
+            .iter()
+            .map(|breach| &breach.proof)
+            .collect::<Vec<_>>(),
+        [&Proof::Over {
+            count: 1,
+            counted: vec!["t".to_owned()]
+        }]
+    );
+    assert_eq!(outside, set(&["t"]));
+}
+
+/// The imports of a set are what its files name by one hop, and its importers what names them, neither holding its argument where nothing names it.
+///
+/// Scenario: `a` names `b` and `b` names `c`, each by an import statement; `a` loads `d` by a parent package, and `e` loads `a` by a folded string. The imports of `a`, of `a` and `b`, and the importers of `b` and of `a` are asked.
+///
+/// Expected behavior:
+/// - the imports of `a` are `b` alone: not `a`, not `c`, two hops away, and not `d`, a parent package;
+/// - the imports of `a` and `b` are `b` and `c`, `b` there because `a` names it;
+/// - the importers of `b` are `a`, and those of `a` none, since a folded string names nothing.
+#[test]
+fn imports_name_what_a_set_s_files_name_by_one_hop_and_importers_what_names_them() {
+    let graph = Graph::new(
+        ["a", "b", "c", "d", "e"].map(str::to_owned).to_vec(),
+        vec![
+            Edge::new("a", "b", Certainty::Certain),
+            Edge::new("b", "c", Certainty::Certain),
+            Edge::known(
+                "a",
+                "d",
+                Certainty::Certain,
+                Loads::AtImport,
+                "parent package",
+            ),
+            Edge::known(
+                "e",
+                "a",
+                Certainty::Certain,
+                Loads::AtImport,
+                "folded string",
+            ),
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let ask = |selector: Selector| named(&graph, &selector, on(Certainty::Possible));
+
+    let of_a = ask(Selector::imports(Selector::paths(&["a"])));
+    let of_both = ask(Selector::imports(Selector::paths(&["a", "b"])));
+    let naming_b = ask(Selector::importers(Selector::paths(&["b"])));
+    let naming_a = ask(Selector::importers(Selector::paths(&["a"])));
+
+    assert_eq!(of_a, set(&["b"]));
+    assert_eq!(of_both, set(&["b", "c"]));
+    assert_eq!((naming_b, naming_a), (set(&["a"]), Files::new()));
+}
+
+/// Imports and importers follow no point and no mechanism of a rule, and read the reading's graph at a positive place.
+///
+/// Scenario: `a` names `b` later, certainly, `c` for types only, certainly, and `d` at import, possibly, each by an import statement. The imports of `a` and its reach are asked on a reading that follows the edges up to `at-import` naming the parent package alone, on the possible graph and then on the certain one.
+///
+/// Expected behavior:
+/// - on the possible graph its imports are `b`, `c` and `d`, though the reading follows none of their edges, and its reach is `a` alone;
+/// - on the certain graph its imports are `b` and `c`.
+#[test]
+fn imports_follow_no_point_and_no_mechanism_and_read_the_reading_s_graph() {
+    let graph = Graph::new(
+        ["a", "b", "c", "d"].map(str::to_owned).to_vec(),
+        vec![
+            Edge::known("a", "b", Certainty::Certain, Loads::Later, IMPORT_STATEMENT),
+            Edge::known(
+                "a",
+                "c",
+                Certainty::Certain,
+                Loads::ForTypes,
+                IMPORT_STATEMENT,
+            ),
+            Edge::known(
+                "a",
+                "d",
+                Certainty::Possible,
+                Loads::AtImport,
+                IMPORT_STATEMENT,
+            ),
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let rule = Followed::naming(Point::AtImport, &["parent package"]);
+    let reading = |certainty| Reading {
+        followed: &rule,
+        ..on(certainty)
+    };
+    let a = Selector::paths(&["a"]);
+
+    let possible = named(
+        &graph,
+        &Selector::imports(a.clone()),
+        reading(Certainty::Possible),
+    );
+    let reached = named(
+        &graph,
+        &Selector::reach(a.clone()),
+        reading(Certainty::Possible),
+    );
+    let certain = named(&graph, &Selector::imports(a), reading(Certainty::Certain));
+
+    assert_eq!(possible, set(&["b", "c", "d"]));
+    assert_eq!(reached, set(&["a"]));
+    assert_eq!(certain, set(&["b", "c"]));
+}

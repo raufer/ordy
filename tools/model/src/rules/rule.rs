@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A rule: its id, its form, its subject and its grain, a bound's two sides as two rules, and the edges that a rule follows (section 1 of `docs/spec/rules.md`).
+//! A rule: its id, its form, its subject and its grain, a bound's two sides as two rules, the edges that a rule follows, and the files that it judges (section 1 of `docs/spec/rules.md`).
 
-use crate::graph::Followed;
+use crate::graph::{Followed, Graph};
 use crate::selector::Selector;
 
-/// A rule: an id, a form, and the edges that it follows (1.1, 1.2, 1.9).
+/// A rule: an id, a form, the edges that it follows, and the files that it
+/// judges (1.1, 1.2, 1.9, 1.10).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rule {
     /// The rule's id; for a side of a bound, the bound's id, which the side
@@ -15,17 +16,61 @@ pub struct Rule {
     /// The edges that the rule follows: up to its point, which its key
     /// `when` names, and of the mechanisms it names (1.9).
     pub followed: Followed,
+    /// The files that the rule judges (1.10, 1.11).
+    pub universe: Universe,
+}
+
+/// A rule's universe: the files that it judges, by their kind (1.10, 1.11).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Universe {
+    /// The source files alone: what a rule judges where it says nothing of
+    /// tests.
+    #[default]
+    Sources,
+    /// The files of both kinds: what a rule judges where it says that it
+    /// judges the tests too.
+    WithTests,
+}
+
+impl Universe {
+    /// Returns the graph that a rule of this universe is judged on: the
+    /// graph of its source files alone, or the graph itself (1.10).
+    #[must_use]
+    pub fn of(self, graph: &Graph) -> Graph {
+        #[cfg(test)]
+        if super::fault::carries(super::fault::Fault::JudgesTestsByDefault) {
+            return graph.clone();
+        }
+        match self {
+            Self::Sources => graph.sources(),
+            Self::WithTests => graph.clone(),
+        }
+    }
+}
+
+/// What a forbid says that no member does (1.5, 1.13).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Forbids {
+    /// Reach a file of the second set, by a route.
+    Reaching,
+    /// Name a file of the second set, by one hop: a forbid with
+    /// `direct = true`.
+    Naming,
 }
 
 /// The three forms of a rule (1.2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Form {
-    /// No member of `subject` reaches a file of `to` (1.5).
+    /// No member of `subject` reaches a file of `to` (1.5), or, with
+    /// `direct = true`, names one (1.13).
     Forbid {
         /// The members.
         subject: Subject,
         /// The second set, which may hold `self` and `siblings(self)`.
         to: Selector,
+        /// Whether the forbid judges what its members reach or what they
+        /// name.
+        forbids: Forbids,
     },
     /// No two members of `subject` reach each other (1.6).
     Acyclic {
@@ -77,8 +122,9 @@ pub enum Side {
 
 impl Rule {
     /// Returns the rules of a bound declared with an upper limit, a lower
-    /// limit or both, following the edges that `followed` follows: one rule
-    /// for each side given, the lower first (1.8).
+    /// limit or both, following the edges that `followed` follows and
+    /// judging the source files alone: one rule for each side given, the
+    /// lower first (1.8).
     #[must_use]
     pub fn bound(
         id: &str,
@@ -100,6 +146,7 @@ impl Rule {
                         limit: limit?,
                     },
                     followed: followed.clone(),
+                    universe: Universe::Sources,
                 })
             })
             .collect()

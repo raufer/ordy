@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The selector page read a second time, by brute force over small graphs and from its definitions alone: a set is a test of each file of a rule's universe, by its operator's definition and the sets of its parts.
+//!
+//! Nothing here calls `rules`, `selector` or the routes of `graph`: the
+//! edges followed, the edges that files name and a route are those of
+//! `hops.rs`, read by brute force from the graph page.
+
+use crate::graph::{Certainty, Edges, File, Files, Followed, Graph, Kind};
+use crate::selector::Selector;
+
+use super::hops::{edges, named, routed};
+
+/// A reading: the graph at a positive place, then the one at a negative
+/// place, the edges that a reach or a dependents follows for what it is not
+/// given itself, and the files of the universe that it is asked of.
+pub(super) type Reading<'c> = (Certainty, Certainty, &'c Followed, &'c Files);
+
+/// Returns `reading` with its two graphs swapped: the reading of a place of
+/// the other sign.
+pub(super) const fn flipped(reading: Reading<'_>) -> Reading<'_> {
+    (reading.1, reading.0, reading.2, reading.3)
+}
+
+/// The member in hand: its files and its siblings', on the reading and on
+/// the reading flipped.
+#[derive(Clone, Copy)]
+pub(super) struct Hand<'h> {
+    /// The member's files, as the reading gives the subject.
+    pub(super) member: &'h Files,
+    /// Its siblings' files, as the reading gives the subject.
+    pub(super) siblings: &'h Files,
+    /// The member's files, as the flipped reading gives the subject.
+    pub(super) member_flipped: &'h Files,
+    /// Its siblings' files, as the flipped reading gives the subject.
+    pub(super) siblings_flipped: &'h Files,
+}
+
+/// Returns the member in hand with its two readings swapped.
+pub(super) const fn flip(hand: Hand<'_>) -> Hand<'_> {
+    Hand {
+        member: hand.member_flipped,
+        siblings: hand.siblings_flipped,
+        member_flipped: hand.member,
+        siblings_flipped: hand.siblings,
+    }
+}
+
+/// Returns the kind of `file` on `graph`: a test file where the graph gives
+/// it as one, and a source file otherwise (1.5 of the graph page).
+pub(super) fn kind_of(graph: &Graph, file: &File) -> Kind {
+    if graph.tests().contains(file) {
+        Kind::Test
+    } else {
+        Kind::Source
+    }
+}
+
+/// Returns the files of the set that `selector` names on `graph`, read as
+/// `reading` gives, with `hand` as the member in hand: the sets of its parts,
+/// then each file of the reading's universe tested by [`holds`]; `None`
+/// where the selector names a member and none is in hand.
+pub(super) fn set(
+    selector: &Selector,
+    graph: &Graph,
+    reading: Reading<'_>,
+    hand: Option<Hand<'_>>,
+) -> Option<Files> {
+    let of = |part: &Selector| set(part, graph, reading, hand);
+    let parts = match selector {
+        Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) => [Files::new(), Files::new()],
+        Selector::Union(one, other) | Selector::Intersection(one, other) => [of(one)?, of(other)?],
+        Selector::Difference(one, other) => [
+            of(one)?,
+            set(other, graph, flipped(reading), hand.map(flip))?,
+        ],
+        Selector::Reach(part, _)
+        | Selector::Dependents(part, _)
+        | Selector::Imports(part)
+        | Selector::Importers(part) => [of(part)?, Files::new()],
+        Selector::Member => [hand?.member.clone(), Files::new()],
+        Selector::Siblings => [hand?.siblings.clone(), Files::new()],
+    };
+    let hops = match selector {
+        Selector::Reach(_, own) | Selector::Dependents(_, own) => {
+            let mechanisms = own.mechanisms.as_ref().filter(|named| !named.is_empty());
+            let followed = Followed {
+                up_to: own.when.unwrap_or(reading.2.up_to),
+                mechanisms: mechanisms.or(reading.2.mechanisms.as_ref()).cloned(),
+            };
+            edges(graph, reading.0, &followed, reading.3)
+        }
+        Selector::Imports(_) | Selector::Importers(_) => named(graph, reading.0, reading.3),
+        Selector::Paths(_)
+        | Selector::Unit(_)
+        | Selector::Kind(_)
+        | Selector::Union(..)
+        | Selector::Intersection(..)
+        | Selector::Difference(..)
+        | Selector::Member
+        | Selector::Siblings => Edges::new(),
+    };
+    let mut files = Files::new();
+    for file in graph
+        .files()
+        .iter()
+        .filter(|file| reading.3.contains(*file))
+    {
+        if holds(selector, file, graph, &hops, &parts) {
+            files.insert(file.clone());
+        }
+    }
+    Some(files)
+}
+
+/// Returns whether `file` is in the set that `selector` names, by its
+/// operator's definition, given its parts' sets and the edges that routes
+/// take or that files name.
+fn holds(
+    selector: &Selector,
+    file: &File,
+    graph: &Graph,
+    hops: &Edges,
+    [one, other]: &[Files; 2],
+) -> bool {
+    let joins = |from: &File, to: &File| hops.contains(&(from.clone(), to.clone()));
+    match selector {
+        Selector::Paths(paths) => paths.contains(file),
+        Selector::Unit(name) => graph
+            .units()
+            .iter()
+            .any(|unit| unit.name == *name && unit.files.contains(file)),
+        Selector::Kind(kind) => kind_of(graph, file) == *kind,
+        Selector::Union(..) => one.contains(file) || other.contains(file),
+        Selector::Intersection(..) => one.contains(file) && other.contains(file),
+        Selector::Difference(..) => one.contains(file) && !other.contains(file),
+        Selector::Reach(..) => one.iter().any(|start| routed(hops, start, file)),
+        Selector::Dependents(..) => one.iter().any(|end| routed(hops, file, end)),
+        Selector::Imports(_) => one.iter().any(|start| joins(start, file)),
+        Selector::Importers(_) => one.iter().any(|end| joins(file, end)),
+        Selector::Member | Selector::Siblings => one.contains(file),
+    }
+}

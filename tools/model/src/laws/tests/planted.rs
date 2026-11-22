@@ -13,7 +13,7 @@ use crate::selector::{Binding, Reading, Selector, Unbound, evaluate};
 
 /// The place where each planted implementation is wrong.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Kind {
+pub(super) enum Plant {
     /// `self` and `siblings(self)` are never flipped: rules 4.7 dropped.
     SelfUnflipped,
     /// The sign ignores `self`, and the unit graph is asked by that sign.
@@ -39,9 +39,9 @@ pub(super) enum Kind {
     SwapsAcyclicMembersOnSixFiles,
 }
 
-/// An implementation that answers as the model does but where its kind is
-/// wrong.
-pub(super) struct Planted(pub(super) Kind);
+/// An implementation that answers as the model does but in the one place
+/// that its plant makes wrong.
+pub(super) struct Planted(pub(super) Plant);
 
 /// A reading's findings: each breach by its identity, with its proof.
 type Found = BTreeMap<Identity, Proof>;
@@ -92,7 +92,7 @@ fn read_unflipped(rule: &Rule, graph: &Graph, reading: Reading<'_>) -> Result<Fo
     let mut found = Found::new();
     match &rule.form {
         Form::Acyclic { .. } => return rules::read(rule, graph, reading),
-        Form::Forbid { subject, to } => {
+        Form::Forbid { subject, to, .. } => {
             let given = members(subject, graph, reading)?;
             for (member, files) in &given {
                 let others = siblings(&given, member);
@@ -220,7 +220,11 @@ fn view_blind(rule: &Rule, graph: &Graph, picks: fn(&Rule) -> bool) -> Result<Ju
 /// `self` and `siblings(self)` reading none.
 fn reads(selector: &Selector, sign: Sign, signs: &mut BTreeSet<Sign>) {
     match selector {
-        Selector::Paths(_) | Selector::Unit(_) | Selector::Member | Selector::Siblings => {}
+        Selector::Paths(_)
+        | Selector::Unit(_)
+        | Selector::Kind(_)
+        | Selector::Member
+        | Selector::Siblings => {}
         Selector::Union(one, other) | Selector::Intersection(one, other) => {
             reads(one, sign, signs);
             reads(other, sign, signs);
@@ -229,7 +233,10 @@ fn reads(selector: &Selector, sign: Sign, signs: &mut BTreeSet<Sign>) {
             reads(one, sign, signs);
             reads(other, sign.flipped(), signs);
         }
-        Selector::Reach(set, _) | Selector::Dependents(set, _) => {
+        Selector::Reach(set, _)
+        | Selector::Dependents(set, _)
+        | Selector::Imports(set)
+        | Selector::Importers(set) => {
             signs.insert(sign);
             reads(set, sign, signs);
         }
@@ -240,7 +247,7 @@ fn reads(selector: &Selector, sign: Sign, signs: &mut BTreeSet<Sign>) {
 fn holds_ignoring_self(rule: &Rule) -> Holds {
     let mut signs = BTreeSet::new();
     match &rule.form {
-        Form::Forbid { subject, to } => {
+        Form::Forbid { subject, to, .. } => {
             signs.insert(Sign::Positive);
             reads(&subject.set, Sign::Positive, &mut signs);
             reads(to, Sign::Positive, &mut signs);
@@ -310,6 +317,7 @@ fn holey_unit_graph(graph: &Graph) -> Graph {
         }
     }
     Graph::unchecked(graph.files().to_vec(), edges, graph.units().to_vec())
+        .tested(graph.tests().to_vec())
 }
 
 /// Returns what `units`, a unit graph, shows of `rule` under the sign `holds`.
@@ -334,17 +342,17 @@ impl Implementation for Planted {
 
     fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
         match self.0 {
-            Kind::SelfUnflipped => readings(read_unflipped, rule, graph)
+            Plant::SelfUnflipped => readings(read_unflipped, rule, graph)
                 .map(|(strict, lenient)| rules::judgment(strict, &lenient)),
-            Kind::ViewBlindProofs => view_blind(rule, graph, |rule| match &rule.form {
+            Plant::ViewBlindProofs => view_blind(rule, graph, |rule| match &rule.form {
                 Form::Acyclic { .. } => true,
                 Form::Forbid { subject, .. } => subject.grain == Grain::Units,
                 Form::Bound { .. } => false,
             }),
-            Kind::BoundProofStrict => {
+            Plant::BoundProofStrict => {
                 view_blind(rule, graph, |rule| matches!(rule.form, Form::Bound { .. }))
             }
-            Kind::DropsPossibleWhenBroken => {
+            Plant::DropsPossibleWhenBroken => {
                 let mut judgment = Model.judge(graph, rule)?;
                 if judgment.verdict == Verdict::Broken {
                     judgment
@@ -353,8 +361,8 @@ impl Implementation for Planted {
                 }
                 Ok(judgment)
             }
-            Kind::SwapsAcyclicMembers => Ok(swapped(Model.judge(graph, rule)?)),
-            Kind::SwapsAcyclicMembersOnSixFiles => {
+            Plant::SwapsAcyclicMembers => Ok(swapped(Model.judge(graph, rule)?)),
+            Plant::SwapsAcyclicMembersOnSixFiles => {
                 let judgment = Model.judge(graph, rule)?;
                 Ok(if graph.files().len() == 6 {
                     swapped(judgment)
@@ -362,39 +370,39 @@ impl Implementation for Planted {
                     judgment
                 })
             }
-            Kind::SignIgnoresSelf
-            | Kind::SignOnlyIgnoresSelf
-            | Kind::HoleyUnitGraph
-            | Kind::CertaintyBlindOwing => Model.judge(graph, rule),
+            Plant::SignIgnoresSelf
+            | Plant::SignOnlyIgnoresSelf
+            | Plant::HoleyUnitGraph
+            | Plant::CertaintyBlindOwing => Model.judge(graph, rule),
         }
     }
 
     fn holds(&self, rule: &Rule) -> Holds {
         match self.0 {
-            Kind::SignIgnoresSelf | Kind::SignOnlyIgnoresSelf => holds_ignoring_self(rule),
-            Kind::SelfUnflipped
-            | Kind::HoleyUnitGraph
-            | Kind::ViewBlindProofs
-            | Kind::BoundProofStrict
-            | Kind::CertaintyBlindOwing
-            | Kind::DropsPossibleWhenBroken
-            | Kind::SwapsAcyclicMembers
-            | Kind::SwapsAcyclicMembersOnSixFiles => Model.holds(rule),
+            Plant::SignIgnoresSelf | Plant::SignOnlyIgnoresSelf => holds_ignoring_self(rule),
+            Plant::SelfUnflipped
+            | Plant::HoleyUnitGraph
+            | Plant::ViewBlindProofs
+            | Plant::BoundProofStrict
+            | Plant::CertaintyBlindOwing
+            | Plant::DropsPossibleWhenBroken
+            | Plant::SwapsAcyclicMembers
+            | Plant::SwapsAcyclicMembersOnSixFiles => Model.holds(rule),
         }
     }
 
     fn on_units(&self, graph: &Graph, rule: &Rule) -> Result<OnUnits, Unbound> {
         match self.0 {
-            Kind::HoleyUnitGraph => shown_on(rule, &holey_unit_graph(graph), Model.holds(rule)),
-            Kind::SignIgnoresSelf => shown_on(rule, &unit_graph(graph), holds_ignoring_self(rule)),
-            Kind::SelfUnflipped
-            | Kind::SignOnlyIgnoresSelf
-            | Kind::ViewBlindProofs
-            | Kind::BoundProofStrict
-            | Kind::CertaintyBlindOwing
-            | Kind::DropsPossibleWhenBroken
-            | Kind::SwapsAcyclicMembers
-            | Kind::SwapsAcyclicMembersOnSixFiles => Model.on_units(graph, rule),
+            Plant::HoleyUnitGraph => shown_on(rule, &holey_unit_graph(graph), Model.holds(rule)),
+            Plant::SignIgnoresSelf => shown_on(rule, &unit_graph(graph), holds_ignoring_self(rule)),
+            Plant::SelfUnflipped
+            | Plant::SignOnlyIgnoresSelf
+            | Plant::ViewBlindProofs
+            | Plant::BoundProofStrict
+            | Plant::CertaintyBlindOwing
+            | Plant::DropsPossibleWhenBroken
+            | Plant::SwapsAcyclicMembers
+            | Plant::SwapsAcyclicMembersOnSixFiles => Model.on_units(graph, rule),
         }
     }
 
@@ -405,7 +413,7 @@ impl Implementation for Planted {
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
         let (strict, lenient) = readings(rules::read, rule, base)?;
-        let blind = self.0 == Kind::CertaintyBlindOwing;
+        let blind = self.0 == Plant::CertaintyBlindOwing;
         Ok(self
             .judge(head, rule)?
             .breaches

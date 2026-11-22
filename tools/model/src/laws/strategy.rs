@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The strategies: random graphs, selectors and rules of a few files, the edges that each follows, and the graphs and rules that a law compares with a given one.
+//! The strategies: random graphs, selectors and rules of a few files, the edges that each follows, and the rules that a law compares with a given one.
 
 use std::collections::BTreeSet;
 
 use crate::graph::{
-    Certainty, Edge, Followed, Graph, IMPORT_STATEMENT, Loads, Mechanism, Point, Unit,
+    Certainty, Edge, Followed, Graph, IMPORT_STATEMENT, Kind, Loads, Mechanism, Point, Unit,
 };
-use crate::rules::{Form, Grain, Rule, Side, Subject};
+use crate::rules::{Forbids, Form, Grain, Rule, Side, Subject, Universe};
 use crate::selector::{Own, Selector};
 
 use super::random::Random;
+
+mod derived;
+
+pub use derived::{between, changed, larger, learnt, rewired, shuffled, smaller};
 
 /// Whether a selector may name a member in hand: `self` and `siblings(self)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,7 +40,8 @@ pub const MECHANISMS: [&str; 3] = [IMPORT_STATEMENT, "parent package", "folded s
 /// Returns a graph of two to six files, `m0.py` to `m5.py`, an edge between
 /// two distinct files once in three, and each file in one of three units or
 /// in none, each case as likely; each edge's certainty, when and mechanism
-/// are drawn as [`edge`] draws them, its hop word and mechanism after the units.
+/// are drawn as [`edge`] draws them, its hop word and mechanism after the
+/// units; and then each file a test file once in four.
 #[must_use]
 pub fn graph(random: &mut Random, mix: Mix) -> Graph {
     let files: Vec<String> = (0..2 + random.below(5))
@@ -66,7 +71,8 @@ pub fn graph(random: &mut Random, mix: Mix) -> Graph {
     for edge in &mut given {
         (edge.loads, edge.mechanism) = facts(random);
     }
-    Graph::unchecked(files, given, units)
+    let tests = files.iter().filter(|_| random.one_in(4)).cloned().collect();
+    Graph::unchecked(files, given, units).tested(tests)
 }
 
 /// Returns an edge from `from` to `to`: of a certainty that is always
@@ -145,15 +151,16 @@ fn mechanisms(random: &mut Random) -> BTreeSet<Mechanism> {
 
 /// Returns a selector of at most `depth` operators over atoms of `graph`: a
 /// list of some of its paths, now and then with a path that it lacks; a
-/// unit, now and then one that it lacks; and, where `in_hand`, `self` and
-/// `siblings(self)`. A difference is twice as likely as each other operator,
-/// and a reach or a dependents is given what `own` draws.
+/// unit, now and then one that it lacks; a kind; and, where `in_hand`, `self` and
+/// `siblings(self)`. A difference is twice as likely as each other operator
+/// of union, intersection, reach, dependents, imports and importers, and a
+/// reach or a dependents is given what `own` draws.
 #[must_use]
 pub fn selector(random: &mut Random, graph: &Graph, depth: usize, in_hand: Hand) -> Selector {
     if depth == 0 || random.one_in(3) {
         return atom(random, graph, in_hand);
     }
-    let choice = random.below(6);
+    let choice = random.below(8);
     let mut part = || selector(random, graph, depth - 1, in_hand);
     match choice {
         0 => Selector::union(part(), part()),
@@ -163,10 +170,12 @@ pub fn selector(random: &mut Random, graph: &Graph, depth: usize, in_hand: Hand)
             let set = part();
             Selector::Reach(Box::new(set), own(random))
         }
-        _ => {
+        5 => {
             let set = part();
             Selector::Dependents(Box::new(set), own(random))
         }
+        6 => Selector::imports(part()),
+        _ => Selector::importers(part()),
     }
 }
 
@@ -190,7 +199,7 @@ fn own(random: &mut Random) -> Own {
 
 /// Returns an atom of `graph`, as [`selector`] gives one.
 fn atom(random: &mut Random, graph: &Graph, in_hand: Hand) -> Selector {
-    match random.below(if in_hand == Hand::Member { 6 } else { 4 }) {
+    match random.below(if in_hand == Hand::Member { 7 } else { 5 }) {
         0 | 1 => {
             let mut paths: Vec<String> = graph
                 .files()
@@ -212,7 +221,12 @@ fn atom(random: &mut Random, graph: &Graph, in_hand: Hand) -> Selector {
             };
             Selector::Unit(name.unwrap_or_else(|| "absent".to_owned()))
         }
-        4 => Selector::Member,
+        4 => Selector::kind(if random.one_in(2) {
+            Kind::Source
+        } else {
+            Kind::Test
+        }),
+        5 => Selector::Member,
         _ => Selector::Siblings,
     }
 }
@@ -240,16 +254,19 @@ pub fn subject(random: &mut Random, graph: &Graph) -> Subject {
 /// stands at a negative place, of [`at_a_negative_place`]; otherwise a
 /// forbid, an acyclic rule or one side of a bound, each as likely. A bound
 /// has a subject twice in three times, either side, and a limit of zero to
-/// three files. The rule follows the edges that [`followed`] draws.
+/// three files. The rule follows the edges that [`followed`] draws; a forbid
+/// then says `direct = true` once in three; and the rule judges the tests
+/// too once in three.
 #[must_use]
 pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
-    let form = if random.one_in(3) {
+    let mut form = if random.one_in(3) {
         at_a_negative_place(random, graph)
     } else {
         match random.below(3) {
             0 => Form::Forbid {
                 subject: subject(random, graph),
                 to: selector(random, graph, 2, Hand::Member),
+                forbids: Forbids::Reaching,
             },
             1 => Form::Acyclic {
                 subject: subject(random, graph),
@@ -276,10 +293,22 @@ pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
             }
         }
     };
+    let followed = followed(random);
+    if let Form::Forbid { forbids, .. } = &mut form
+        && random.one_in(3)
+    {
+        *forbids = Forbids::Naming;
+    }
+    let universe = if random.one_in(3) {
+        Universe::WithTests
+    } else {
+        Universe::Sources
+    };
     Rule {
         id: "rule".to_owned(),
         form,
-        followed: followed(random),
+        followed,
+        universe,
     }
 }
 
@@ -329,6 +358,7 @@ pub fn at_a_negative_place(random: &mut Random, graph: &Graph) -> Form {
         0 => Form::Forbid {
             subject,
             to: Selector::difference(other, named),
+            forbids: Forbids::Reaching,
         },
         1 => Form::Bound {
             subject: Some(subject),
@@ -343,113 +373,4 @@ pub fn at_a_negative_place(random: &mut Random, graph: &Graph) -> Form {
             limit: random.below(4),
         },
     }
-}
-
-/// Returns `graph` with each of its edges dropped once in two.
-#[must_use]
-pub fn smaller(random: &mut Random, graph: &Graph) -> Graph {
-    let edges = graph
-        .edges()
-        .iter()
-        .filter(|_| !random.one_in(2))
-        .cloned()
-        .collect();
-    Graph::unchecked(graph.files().to_vec(), edges, graph.units().to_vec())
-}
-
-/// Returns `graph` with a certain edge added between two distinct files
-/// once in three.
-#[must_use]
-pub fn larger(random: &mut Random, graph: &Graph) -> Graph {
-    let mut edges = graph.edges().to_vec();
-    for from in graph.files() {
-        for to in graph.files() {
-            if from != to && random.one_in(3) {
-                edges.push(Edge::new(from, to, Certainty::Certain));
-            }
-        }
-    }
-    Graph::unchecked(graph.files().to_vec(), edges, graph.units().to_vec())
-}
-
-/// Returns a graph between the certain and the possible graph of `graph`
-/// (2.5 of `docs/spec/graph.md`): every certain edge, and each possible
-/// edge, made certain, once in two.
-#[must_use]
-pub fn between(random: &mut Random, graph: &Graph) -> Graph {
-    let edges = graph
-        .edges()
-        .iter()
-        .filter(|edge| edge.certainty == Certainty::Certain || random.one_in(2))
-        .map(|edge| Edge {
-            certainty: Certainty::Certain,
-            ..edge.clone()
-        })
-        .collect();
-    Graph::unchecked(graph.files().to_vec(), edges, graph.units().to_vec())
-}
-
-/// Returns `graph` with more learnt of the same code: each possible edge
-/// found certain once in three, found absent once in three, and left
-/// possible otherwise.
-#[must_use]
-pub fn learnt(random: &mut Random, graph: &Graph) -> Graph {
-    let mut edges = Vec::new();
-    for edge in graph.edges() {
-        match (edge.certainty, random.below(3)) {
-            (Certainty::Certain, _) | (Certainty::Possible, 2) => edges.push(edge.clone()),
-            (Certainty::Possible, 0) => edges.push(Edge {
-                certainty: Certainty::Certain,
-                ..edge.clone()
-            }),
-            (Certainty::Possible, _) => {}
-        }
-    }
-    Graph::unchecked(graph.files().to_vec(), edges, graph.units().to_vec())
-}
-
-/// Returns a head made from the base `graph`: each edge dropped once in
-/// four, its certainty turned once in four, and an edge of [`edge`], of
-/// either certainty, added between two distinct files once in six.
-#[must_use]
-pub fn changed(random: &mut Random, graph: &Graph) -> Graph {
-    let mut edges = Vec::new();
-    for edge in graph.edges() {
-        if random.one_in(4) {
-            continue;
-        }
-        let certainty = match (random.one_in(4), edge.certainty) {
-            (true, Certainty::Certain) => Certainty::Possible,
-            (true, Certainty::Possible) => Certainty::Certain,
-            (false, certainty) => certainty,
-        };
-        edges.push(Edge {
-            certainty,
-            ..edge.clone()
-        });
-    }
-    for from in graph.files() {
-        for to in graph.files() {
-            if from != to && random.one_in(6) {
-                edges.push(self::edge(random, from, to, Mix::Mixed));
-            }
-        }
-    }
-    Graph::unchecked(graph.files().to_vec(), edges, graph.units().to_vec())
-}
-
-/// Returns `graph` with its files, its edges, its units and each unit's
-/// files each put in a random order: the same graph, given otherwise.
-#[must_use]
-pub fn shuffled(random: &mut Random, graph: &Graph) -> Graph {
-    let mut files = graph.files().to_vec();
-    let mut edges = graph.edges().to_vec();
-    let mut units = graph.units().to_vec();
-    random.shuffle(&mut files);
-    random.shuffle(&mut edges);
-    random.shuffle(&mut units);
-    for unit in &mut units {
-        random.shuffle(&mut unit.files);
-    }
-    Graph::unchecked(files, edges, units)
 }

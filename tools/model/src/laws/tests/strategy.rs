@@ -3,9 +3,9 @@
 
 use std::ops::Range;
 
-use crate::graph::{Certainty, Graph};
+use crate::graph::{Certainty, Graph, IMPORT_STATEMENT};
 use crate::laws::{Mix, Random, graph, rule};
-use crate::rules::{Form, Grain, Rule, Side, Sign};
+use crate::rules::{Forbids, Form, Grain, Rule, Side, Sign, Universe};
 use crate::selector::Selector;
 
 use super::plants::rule_with_the_member_at_a_positive_place;
@@ -18,7 +18,7 @@ const RANGES: [Range<u64>; 3] = [0..300, 0..1000, 0..2000];
 fn names_a_member_at_a_negative_place(selector: &Selector, sign: Sign) -> bool {
     match selector {
         Selector::Member | Selector::Siblings => sign == Sign::Negative,
-        Selector::Paths(_) | Selector::Unit(_) => false,
+        Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) => false,
         Selector::Union(one, other) | Selector::Intersection(one, other) => {
             names_a_member_at_a_negative_place(one, sign)
                 || names_a_member_at_a_negative_place(other, sign)
@@ -27,20 +27,28 @@ fn names_a_member_at_a_negative_place(selector: &Selector, sign: Sign) -> bool {
             names_a_member_at_a_negative_place(one, sign)
                 || names_a_member_at_a_negative_place(other, sign.flipped())
         }
-        Selector::Reach(set, _) | Selector::Dependents(set, _) => {
-            names_a_member_at_a_negative_place(set, sign)
-        }
+        Selector::Reach(set, _)
+        | Selector::Dependents(set, _)
+        | Selector::Imports(set)
+        | Selector::Importers(set) => names_a_member_at_a_negative_place(set, sign),
     }
 }
 
 /// Returns whether `selector` reads the graph anywhere.
 fn reads_the_graph(selector: &Selector) -> bool {
     match selector {
-        Selector::Member | Selector::Siblings | Selector::Paths(_) | Selector::Unit(_) => false,
+        Selector::Member
+        | Selector::Siblings
+        | Selector::Paths(_)
+        | Selector::Unit(_)
+        | Selector::Kind(_) => false,
         Selector::Union(one, other)
         | Selector::Intersection(one, other)
         | Selector::Difference(one, other) => reads_the_graph(one) || reads_the_graph(other),
-        Selector::Reach(..) | Selector::Dependents(..) => true,
+        Selector::Reach(..)
+        | Selector::Dependents(..)
+        | Selector::Imports(_)
+        | Selector::Importers(_) => true,
     }
 }
 
@@ -63,7 +71,7 @@ fn at_a_negative_place(rule: &Rule) -> Option<Placed> {
         subject.grain == Grain::Units && reads_the_graph(&subject.set)
     };
     match &rule.form {
-        Form::Forbid { subject, to } => (of_units(subject)
+        Form::Forbid { subject, to, .. } => (of_units(subject)
             && names_a_member_at_a_negative_place(to, Sign::Positive))
         .then_some(Placed::Forbid),
         Form::Bound {
@@ -192,4 +200,86 @@ fn a_member_at_a_positive_place_in_a_negative_shape_falls_short_of_the_share() {
     let drawn = counted(rule_with_the_member_at_a_positive_place, 0..2000);
 
     assert!(drawn.negative < drawn.rules / 4, "{drawn:?}");
+}
+
+/// What the strategies drew of a file's kind, of what files name and of what a rule judges, over a range of seeds.
+#[derive(Clone, Copy, Debug, Default)]
+struct Judged {
+    /// The files drawn.
+    files: u64,
+    /// The test files.
+    tests: u64,
+    /// The edges drawn.
+    edges: u64,
+    /// The edges by an import statement, which files name.
+    named: u64,
+    /// The rules drawn.
+    rules: u64,
+    /// The rules that judge the tests too.
+    with_tests: u64,
+    /// The forbids drawn.
+    forbids: u64,
+    /// The forbids with `direct = true`.
+    direct: u64,
+}
+
+/// Returns what `strategy::graph` and `strategy::rule` draw over `seeds`.
+fn judged(seeds: Range<u64>) -> Judged {
+    let mut count = Judged::default();
+    let wide = |number: usize| u64::try_from(number).unwrap();
+    for seed in seeds {
+        let mut random = Random::new(seed);
+        let given = graph(&mut random, Mix::Mixed);
+        let drawn = rule(&mut random, &given);
+        count.files += wide(given.files().len());
+        count.tests += wide(given.tests().len());
+        count.edges += wide(given.edges().len());
+        count.named += wide(
+            given
+                .edges()
+                .iter()
+                .filter(|edge| edge.mechanism == IMPORT_STATEMENT)
+                .count(),
+        );
+        count.rules += 1;
+        count.with_tests += u64::from(drawn.universe == Universe::WithTests);
+        if let Form::Forbid { forbids, .. } = drawn.form {
+            count.forbids += 1;
+            count.direct += u64::from(forbids == Forbids::Naming);
+        }
+    }
+    count
+}
+
+/// The strategies draw test files, edges that files name, rules that judge the tests too and forbids with `direct = true` in their stated shares at every seed range that the tests use.
+///
+/// Scenario: over the seeds 0 to 299, 0 to 999 and 0 to 1999, a graph with certain and possible edges and a rule are drawn from `strategy::graph` and `strategy::rule`, and their files, test files, edges, edges by an import statement, rules that judge the tests too, forbids and forbids with `direct = true` are counted.
+///
+/// Expected behavior:
+/// - at each range, between 20 and 30 in a hundred files are test files, the once in four of `strategy::graph`;
+/// - at each range, between 45 and 55 in a hundred edges are by an import statement, the once in two of `strategy::edge`;
+/// - at each range, between one in four and two in five rules judge the tests too, the once in three of `strategy::rule`;
+/// - at each range, between one in five and one in two forbids say `direct = true`, the once in three of `strategy::rule` over the hundred or so forbids of the smallest range.
+#[test]
+fn the_strategies_draw_test_files_named_edges_universes_and_direct_forbids_in_their_shares() {
+    let shares = RANGES.map(judged);
+
+    for (seeds, drawn) in RANGES.iter().zip(shares) {
+        assert!(
+            (drawn.files * 20 / 100..=drawn.files * 30 / 100).contains(&drawn.tests),
+            "{seeds:?}: {drawn:?}"
+        );
+        assert!(
+            (drawn.edges * 45 / 100..=drawn.edges * 55 / 100).contains(&drawn.named),
+            "{seeds:?}: {drawn:?}"
+        );
+        assert!(
+            (drawn.rules / 4..=drawn.rules * 2 / 5).contains(&drawn.with_tests),
+            "{seeds:?}: {drawn:?}"
+        );
+        assert!(
+            (drawn.forbids / 5..=drawn.forbids / 2).contains(&drawn.direct),
+            "{seeds:?}: {drawn:?}"
+        );
+    }
 }

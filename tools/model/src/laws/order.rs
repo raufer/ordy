@@ -2,7 +2,7 @@
 //! No answer depends on order, and a chain is the one route that the page names, with the strategy that gives a rule in another order (8.1 of `docs/spec/rules.md`; 3.5 to 3.7 of `docs/spec/graph.md`).
 
 use crate::graph::{Edges, File, Graph};
-use crate::rules::{Breach, Form, Identity, Member, Proof, Rule, Subject};
+use crate::rules::{Breach, Forbids, Form, Identity, Member, Proof, Rule, Subject};
 use crate::selector::Selector;
 
 use super::harness::Case;
@@ -17,7 +17,9 @@ use super::strategy::{self, Mix};
 /// given in another order by [`shuffled_rule`] and
 /// [`strategy::shuffled`] (rules 8.1); and the chain of each breach of a
 /// forbid whose member is a file is the shortest route from the member to
-/// the file reached, of the graph its certainty reads, and of the shortest
+/// the file reached, of the graph of the rule's universe that its certainty
+/// reads, on the edges that the forbid follows or, with `direct = true`,
+/// that its files name, and of the shortest
 /// the first, as a search of every route finds (graph 3.5, 3.6). A case
 /// meets the law's premise where the rule has a breach, and could fail
 /// where a breach's proof is a route of at least one edge, which an order
@@ -80,8 +82,9 @@ pub fn no_answer_depends_on_order(
 }
 
 /// Returns, for a forbid's breach whose member is a file, its chain and the
-/// chain that a search of every route finds on the graph its certainty
-/// reads, following the edges that `rule` follows.
+/// chain that a search of every route finds on the graph of the rule's
+/// universe that its certainty reads, following the edges that `rule`
+/// follows, or, with `direct = true`, on the edges that its files name.
 fn chains<'b>(
     graph: &Graph,
     rule: &Rule,
@@ -98,7 +101,16 @@ fn chains<'b>(
     else {
         return None;
     };
-    let edges = graph.followed(breach.certainty, &rule.followed);
+    let judged = rule.universe.of(graph);
+    let edges = match &rule.form {
+        Form::Forbid {
+            forbids: Forbids::Naming,
+            ..
+        } => judged.named(breach.certainty),
+        Form::Forbid { .. } | Form::Acyclic { .. } | Form::Bound { .. } => {
+            judged.followed(breach.certainty, &rule.followed)
+        }
+    };
     Some((chain, first_shortest(&edges, member, reached)))
 }
 
@@ -142,12 +154,17 @@ fn extend(edges: &Edges, to: &File, route: &mut Vec<File>, best: &mut Option<Vec
 pub fn shuffled_rule(random: &mut Random, rule: &Rule) -> Rule {
     let mut shuffle = |selector: &Selector| shuffled_selector(random, selector);
     let form = match &rule.form {
-        Form::Forbid { subject, to } => Form::Forbid {
+        Form::Forbid {
+            subject,
+            to,
+            forbids,
+        } => Form::Forbid {
             subject: Subject {
                 set: shuffle(&subject.set),
                 grain: subject.grain,
             },
             to: shuffle(to),
+            forbids: *forbids,
         },
         Form::Acyclic { subject } => Form::Acyclic {
             subject: Subject {
@@ -174,6 +191,7 @@ pub fn shuffled_rule(random: &mut Random, rule: &Rule) -> Rule {
         id: rule.id.clone(),
         form,
         followed: rule.followed.clone(),
+        universe: rule.universe,
     }
 }
 
@@ -185,7 +203,9 @@ fn shuffled_selector(random: &mut Random, selector: &Selector) -> Selector {
             random.shuffle(&mut paths);
             Selector::Paths(paths)
         }
-        Selector::Unit(_) | Selector::Member | Selector::Siblings => selector.clone(),
+        Selector::Unit(_) | Selector::Kind(_) | Selector::Member | Selector::Siblings => {
+            selector.clone()
+        }
         Selector::Union(first, second) => Selector::Union(
             Box::new(shuffled_selector(random, first)),
             Box::new(shuffled_selector(random, second)),
@@ -204,5 +224,7 @@ fn shuffled_selector(random: &mut Random, selector: &Selector) -> Selector {
         Selector::Dependents(set, own) => {
             Selector::Dependents(Box::new(shuffled_selector(random, set)), own.clone())
         }
+        Selector::Imports(set) => Selector::imports(shuffled_selector(random, set)),
+        Selector::Importers(set) => Selector::importers(shuffled_selector(random, set)),
     }
 }

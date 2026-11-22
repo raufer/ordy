@@ -25,6 +25,13 @@ pub(crate) enum Fault {
     /// words and not a threshold: `loaded` the edges that load later,
     /// `mentioned` those for types only.
     PointIsASet,
+    /// A rule that says nothing of tests judges them too.
+    JudgesTestsByDefault,
+    /// A file names the parent packages loaded on the way, as it names a
+    /// module by an import statement.
+    NamesAParentPackage,
+    /// What a file names follows a rule's point, as a route does.
+    NamesFollowThePoint,
 }
 
 thread_local! {

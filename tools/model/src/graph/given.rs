@@ -1,15 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A graph as it is given: its files, edges and units in the order given, what makes no graph, and the graph followed up to a point (1.1, 2.3, 2.4, 2.11, 4.1 and 4.2 of `docs/spec/graph.md`).
+//! A graph as it is given: its files and the kind of each, edges and units in the order given, what makes no graph, the graph followed up to a point, what its files name, and its source files alone (1.1, 1.5, 2.3, 2.4, 2.11, 2.12, 2.15, 4.1 and 4.2 of `docs/spec/graph.md`, 1.10 of `docs/spec/rules.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::edges::{Certainty, EVERY, Edge, Edges, Followed};
+use super::edges::{Certainty, EVERY, Edge, Edges, Followed, IMPORT_STATEMENT};
 
 /// A file, by its path from the codebase's top, its parts joined by `/`.
 pub type File = String;
 
 /// A set of files: each at most once, in the order of their paths.
 pub type Files = BTreeSet<File>;
+
+/// The kind of a file, read from its path alone (1.5, 1.6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    /// A source file: every file that is no test file.
+    Source,
+    /// A test file: one of the codebase's tests, or a file kept with them.
+    Test,
+}
 
 /// A unit: some of the graph's files, under a name.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -42,22 +51,26 @@ pub enum Malformed {
     Shared(File, String),
     /// Two units have this one name.
     Named(String),
+    /// A path given as a test file is no file of the graph.
+    Test(File),
 }
 
-/// A graph: its files, edges and units, each list kept in the order given,
-/// so that an implementation that reads the order can be told from one that
-/// does not; and, for a unit graph, that each file is joined to every file
-/// of its own unit, whatever is followed.
+/// A graph: its files, edges, units and test files, each list kept in the
+/// order given, so that an implementation that reads the order can be told
+/// from one that does not; and, for a unit graph, that each file is joined
+/// to every file of its own unit, whatever is followed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Graph {
     files: Vec<File>,
     edges: Vec<Edge>,
     units: Vec<Unit>,
+    tests: Vec<File>,
     joined: bool,
 }
 
 impl Graph {
-    /// Returns the graph of `files`, `edges` and `units`.
+    /// Returns the graph of `files`, `edges` and `units`, each file a source
+    /// file.
     ///
     /// # Errors
     ///
@@ -96,24 +109,63 @@ impl Graph {
         Ok(Self::unchecked(files, edges, units))
     }
 
-    /// Returns the graph of parts already known to make one.
+    /// Returns the same graph, its files at `tests` of the kind test and
+    /// every other file a source file (1.5).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Malformed::Test`] where a path of `tests` is no file of the
+    /// graph.
+    pub fn with_tests(self, tests: Vec<File>) -> Result<Self, Malformed> {
+        let known = self.file_set();
+        if let Some(stray) = tests.iter().find(|test| !known.contains(*test)) {
+            return Err(Malformed::Test(stray.clone()));
+        }
+        Ok(self.tested(tests))
+    }
+
+    /// Returns the graph of parts already known to make one, each file a
+    /// source file.
     pub(crate) const fn unchecked(files: Vec<File>, edges: Vec<Edge>, units: Vec<Unit>) -> Self {
         Self {
             files,
             edges,
             units,
+            tests: Vec::new(),
             joined: false,
         }
     }
 
-    /// Returns the graph of parts already known to make one, each file
-    /// joined to every file of its own unit at every point and with every
-    /// set of mechanisms: a unit graph (4.3, 4.6).
-    pub(crate) const fn joined(files: Vec<File>, edges: Vec<Edge>, units: Vec<Unit>) -> Self {
+    /// Returns the same graph, its files at `tests`, known to be files of
+    /// it, of the kind test.
+    pub(crate) fn tested(self, tests: Vec<File>) -> Self {
+        Self { tests, ..self }
+    }
+
+    /// Returns the same graph with `edges`, known to join its files, in
+    /// place of its own: the same files, units and kinds.
+    pub(crate) fn with_edges(&self, edges: Vec<Edge>) -> Self {
+        Self {
+            edges,
+            ..self.clone()
+        }
+    }
+
+    /// Returns the graph of parts already known to make one, its files at
+    /// `tests` of the kind test, each file joined to every file of its own
+    /// unit at every point and with every set of mechanisms: a unit graph
+    /// (4.3, 4.6).
+    pub(crate) const fn joined(
+        files: Vec<File>,
+        edges: Vec<Edge>,
+        units: Vec<Unit>,
+        tests: Vec<File>,
+    ) -> Self {
         Self {
             files,
             edges,
             units,
+            tests,
             joined: true,
         }
     }
@@ -136,10 +188,74 @@ impl Graph {
         &self.units
     }
 
+    /// Returns the files of the kind test, in the order given.
+    #[must_use]
+    pub fn tests(&self) -> &[File] {
+        &self.tests
+    }
+
     /// Returns the set of the graph's files.
     #[must_use]
     pub fn file_set(&self) -> Files {
         self.files.iter().cloned().collect()
+    }
+
+    /// Returns the kind of `file`: a test file where the graph gives it as
+    /// one, and otherwise a source file (1.5).
+    #[must_use]
+    pub fn kind(&self, file: &str) -> Kind {
+        if self.tests.iter().any(|test| test == file) {
+            Kind::Test
+        } else {
+            Kind::Source
+        }
+    }
+
+    /// Returns the set of the graph's files of `kind`.
+    #[must_use]
+    pub fn files_of(&self, kind: Kind) -> Files {
+        self.files
+            .iter()
+            .filter(|file| self.kind(file) == kind)
+            .cloned()
+            .collect()
+    }
+
+    /// Returns the graph of its source files alone: those files, the edges
+    /// between them, and each unit with its source files, a unit graph still
+    /// one (1.10 of `docs/spec/rules.md`).
+    #[must_use]
+    pub fn sources(&self) -> Self {
+        let source = |file: &File| self.kind(file) == Kind::Source;
+        Self {
+            files: self
+                .files
+                .iter()
+                .filter(|file| source(file))
+                .cloned()
+                .collect(),
+            edges: self
+                .edges
+                .iter()
+                .filter(|edge| source(&edge.from) && source(&edge.to))
+                .cloned()
+                .collect(),
+            units: self
+                .units
+                .iter()
+                .map(|unit| Unit {
+                    name: unit.name.clone(),
+                    files: unit
+                        .files
+                        .iter()
+                        .filter(|file| source(file))
+                        .cloned()
+                        .collect(),
+                })
+                .collect(),
+            tests: Vec::new(),
+            joined: self.joined,
+        }
     }
 
     /// Returns the files of the unit `name`, and none where no unit has the
@@ -182,5 +298,28 @@ impl Graph {
             }
         }
         edges
+    }
+
+    /// Returns what the graph's files name, read at `certainty`: its edges
+    /// by an import statement of that certainty, whatever their hop word
+    /// (2.12, 2.14, 2.15); on a unit graph, no edge that joins two files of
+    /// one unit (4.7).
+    #[must_use]
+    pub fn named(&self, certainty: Certainty) -> Edges {
+        self.edges
+            .iter()
+            .filter(|edge| certainty == Certainty::Possible || edge.certainty == Certainty::Certain)
+            .filter(|edge| {
+                #[cfg(test)]
+                {
+                    use crate::rules::fault::{Fault, carries};
+                    if carries(Fault::NamesAParentPackage) && edge.mechanism == "parent package" {
+                        return true;
+                    }
+                }
+                edge.mechanism == IMPORT_STATEMENT
+            })
+            .map(|edge| (edge.from.clone(), edge.to.clone()))
+            .collect()
     }
 }

@@ -2,10 +2,10 @@
 //! The two readings, the three verdicts and what the unit graph shows (sections 5 and 6 of `docs/spec/rules.md`).
 
 use crate::graph::Certainty::{Certain, Possible};
-use crate::graph::Followed;
+use crate::graph::{Followed, Graph, Unit};
 use crate::rules::{
-    Breach, Form, Grain, Identity, Judgment, Member, OnUnits, Proof, Rule, Side, Subject, Verdict,
-    judge, on_units,
+    Breach, Forbids, Form, Grain, Identity, Judgment, Member, OnUnits, Proof, Rule, Side, Subject,
+    Universe, Verdict, judge, on_units,
 };
 use crate::selector::Selector;
 
@@ -18,8 +18,10 @@ fn forbid(from: &[&str], to: &[&str]) -> Rule {
         form: Form::Forbid {
             subject: of_files(from),
             to: Selector::paths(to),
+            forbids: Forbids::Reaching,
         },
         followed: Followed::default(),
+        universe: Universe::Sources,
     }
 }
 
@@ -109,8 +111,10 @@ fn the_strict_reading_reads_the_certain_graph_in_the_second_part_of_a_difference
                 grain: Grain::Files,
             },
             to: Selector::paths(&["c"]),
+            forbids: Forbids::Reaching,
         },
         followed: Followed::default(),
+        universe: Universe::Sources,
     };
 
     let judged = judge(&rule, &graph);
@@ -148,6 +152,7 @@ fn the_unit_graph_shows_kept_what_it_keeps_and_nothing_else() {
             limit: 2,
         },
         followed: Followed::default(),
+        universe: Universe::Sources,
     };
     let rules = [forbid(&["b"], &["c"]), forbid(&["c"], &["a"]), lower];
 
@@ -214,8 +219,13 @@ fn self_in_the_second_part_of_a_difference_names_the_member_as_the_other_reading
     let to = Selector::difference(Selector::paths(&["a", "b", "c"]), Selector::Member);
     let rule = Rule {
         id: "rule".to_owned(),
-        form: Form::Forbid { subject, to },
+        form: Form::Forbid {
+            subject,
+            to,
+            forbids: Forbids::Reaching,
+        },
         followed: Followed::default(),
+        universe: Universe::Sources,
     };
 
     let judged = judge(&rule, &graph);
@@ -261,6 +271,7 @@ fn a_lower_side_whose_count_reads_the_graph_in_a_difference_is_asked_of_the_unit
             limit: 1,
         },
         followed: Followed::default(),
+        universe: Universe::Sources,
     };
     let graph = graph(&["a", "b"], &[], &[("u", &["a", "b"])]);
 
@@ -308,4 +319,54 @@ fn the_unit_graph_is_followed_at_the_rule_s_point() {
 
     assert_eq!((shown, verdict), (OnUnits::Kept, Verdict::Kept));
     assert_eq!(shown_every, OnUnits::NotShown);
+}
+
+/// A rule's unit graph is made from the graph of its universe, and on it a forbid with `direct = true` judges what files name, a unit's joins naming nothing.
+///
+/// Scenario: the unit `u` holds `a` and the test file `t`, the unit `v` holds `b`, and `t` names `b` by an import statement. A forbid of `a` to `b` is asked of the unit graph saying nothing of tests and judging the tests too; then a forbid with `direct = true` of `a` to `t`, judging the tests too, and the same forbid on loads.
+///
+/// Expected behavior:
+/// - saying nothing of tests, the unit graph of the source files keeps the forbid of `a` to `b`;
+/// - judging the tests too, the unit graph, which joins `a` to `b` by `t`'s edge, does not show it kept;
+/// - the forbid with `direct = true` of `a` to `t` is kept on the unit graph, since a unit's joins name nothing, and the same forbid on loads is not shown.
+#[test]
+fn a_rule_s_unit_graph_is_that_of_its_universe_and_a_unit_s_joins_name_nothing() {
+    let given = Graph::new(
+        files(&["a", "b", "t"]),
+        vec![crate::graph::Edge::new("t", "b", Certain)],
+        vec![Unit::new("u", &["a", "t"]), Unit::new("v", &["b"])],
+    )
+    .and_then(|graph| graph.with_tests(files(&["t"])))
+    .unwrap();
+    let forbid = |to: &[&str], forbids, universe| Rule {
+        id: "rule".to_owned(),
+        form: Form::Forbid {
+            subject: of_files(&["a"]),
+            to: Selector::paths(to),
+            forbids,
+        },
+        followed: Followed::default(),
+        universe,
+    };
+
+    let sources = on_units(
+        &forbid(&["b"], Forbids::Reaching, Universe::Sources),
+        &given,
+    );
+    let every = on_units(
+        &forbid(&["b"], Forbids::Reaching, Universe::WithTests),
+        &given,
+    );
+    let named = on_units(
+        &forbid(&["t"], Forbids::Naming, Universe::WithTests),
+        &given,
+    );
+    let loaded = on_units(
+        &forbid(&["t"], Forbids::Reaching, Universe::WithTests),
+        &given,
+    );
+
+    assert_eq!(sources, Ok(OnUnits::Kept));
+    assert_eq!(every, Ok(OnUnits::NotShown));
+    assert_eq!((named, loaded), (Ok(OnUnits::Kept), Ok(OnUnits::NotShown)));
 }

@@ -8,7 +8,7 @@ use model::{Implementation, Model};
 use crate::case::checked;
 use crate::pages::{Pages, numbers};
 use crate::second::{SHELLS, handed};
-use crate::wrong::{LaterAtImport, StrongestHop};
+use crate::wrong::{LaterAtImport, ParentPackageNamed, StrongestHop, TestsByDefault};
 
 /// The canonical cases, each by its file's name under `docs/spec/cases/`.
 const CASES: [&str; 12] = [
@@ -44,6 +44,31 @@ fn pages() -> std::io::Result<Pages> {
     Ok(pages)
 }
 
+/// Returns the names of the cases of `CASES` that fail on `implementation`,
+/// each checked whole with `pages` the pages that its second layer may wait
+/// for.
+fn failing(
+    implementation: &dyn Implementation,
+    pages: &Pages,
+) -> std::io::Result<Vec<&'static str>> {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
+    let mut failing = Vec::new();
+    for name in CASES {
+        let text = std::fs::read_to_string(folder.join(name))?;
+        if checked(
+            &format!("docs/spec/cases/{name}"),
+            &text,
+            implementation,
+            pages,
+        )
+        .is_err()
+        {
+            failing.push(name);
+        }
+    }
+    Ok(failing)
+}
+
 /// The folder of the specification's cases holds the twelve canonical cases and no other file.
 ///
 /// Scenario: the names of the files of `docs/spec/cases/` are listed and sorted, beside the twelve names of `CASES`, in this file.
@@ -70,7 +95,7 @@ fn the_folder_of_the_cases_holds_the_twelve_canonical_cases() {
 /// Expected behavior:
 /// - the pages read are the five of `docs/spec/`, and `graph.md` gives its section 2 and its statement 2.6;
 /// - no case gives a failure;
-/// - the cases compare 24 judgments and 10 sets in all.
+/// - the cases compare 26 judgments and 12 sets in all.
 #[test]
 fn every_canonical_case_holds_on_the_reference_model() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
@@ -101,7 +126,7 @@ fn every_canonical_case_holds_on_the_reference_model() {
     );
     assert!(pages["graph.md"].contains("2") && pages["graph.md"].contains("2.6"));
     assert_eq!(failures, Vec::<String>::new(), "{}", failures.join("\n"));
-    assert_eq!((judged, selected), (24, 10));
+    assert_eq!((judged, selected), (26, 12));
 }
 
 /// Every command line of a canonical case hands its words under bash and under zsh.
@@ -149,27 +174,10 @@ fn every_command_line_of_a_case_hands_its_words_under_bash_and_under_zsh() {
 /// - on `StrongestHop` the cases that fail are exactly U1 and U9, by the same routes, U9's counting `shop/types.py` too, and U2, whose client named for types only shares a route with `send.py`'s import of `invoice.py` at import.
 #[test]
 fn the_cases_catch_a_later_load_followed_at_import_and_a_route_as_strong_as_its_strongest_hop() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
     let pages = pages().unwrap();
-    let failing = |implementation: &dyn Implementation| {
-        CASES
-            .iter()
-            .filter(|name| {
-                let text = std::fs::read_to_string(folder.join(name)).unwrap();
-                checked(
-                    &format!("docs/spec/cases/{name}"),
-                    &text,
-                    implementation,
-                    &pages,
-                )
-                .is_err()
-            })
-            .copied()
-            .collect::<Vec<_>>()
-    };
 
-    let later = failing(&LaterAtImport);
-    let strongest = failing(&StrongestHop);
+    let later = failing(&LaterAtImport, &pages).unwrap();
+    let strongest = failing(&StrongestHop, &pages).unwrap();
 
     assert_eq!(later, ["u01-first-hour.md", "u09-import-time-budget.md"]);
     assert_eq!(
@@ -180,4 +188,22 @@ fn the_cases_catch_a_later_load_followed_at_import_and_a_route_as_strong_as_its_
             "u09-import-time-budget.md"
         ]
     );
+}
+
+/// The canonical cases catch an implementation that judges the tests of a rule that says nothing of them, and one that takes a parent package for a name.
+///
+/// Scenario: each case that `CASES` names is checked whole, its second layer's sections held to the pages read from the tree, on `TestsByDefault`, the model asked each rule as judging the tests too, and on `ParentPackageNamed`, the model given each graph with each edge by a parent package known by an import statement.
+///
+/// Expected behavior:
+/// - on `TestsByDefault` the case that fails is exactly U3, whose forbid with `direct = true` is broken by the test that it does not judge;
+/// - on `ParentPackageNamed` the cases that fail are exactly U1, whose cycles at import over import statements then pass through the shop's `__init__.py`, and U3, whose test then names the library's `__init__.py`.
+#[test]
+fn the_cases_catch_tests_judged_by_default_and_a_parent_package_taken_for_a_name() {
+    let pages = pages().unwrap();
+
+    let tests = failing(&TestsByDefault, &pages).unwrap();
+    let parents = failing(&ParentPackageNamed, &pages).unwrap();
+
+    assert_eq!(tests, ["u03-moved-contracts.md"]);
+    assert_eq!(parents, ["u01-first-hour.md", "u03-moved-contracts.md"]);
 }

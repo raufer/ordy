@@ -50,7 +50,7 @@ pub fn holds(rule: &Rule) -> Holds {
     let mut signs = BTreeSet::new();
     let none = BTreeSet::new();
     match &rule.form {
-        Form::Forbid { subject, to } => {
+        Form::Forbid { subject, to, .. } => {
             signs.insert(Sign::Positive);
             let mut members = BTreeSet::new();
             reads(&subject.set, Sign::Positive, &none, &mut members);
@@ -96,7 +96,7 @@ pub fn holds(rule: &Rule) -> Holds {
 /// at the sign of the place where the name stands.
 fn reads(selector: &Selector, sign: Sign, members: &BTreeSet<Sign>, signs: &mut BTreeSet<Sign>) {
     match selector {
-        Selector::Paths(_) | Selector::Unit(_) => {}
+        Selector::Paths(_) | Selector::Unit(_) | Selector::Kind(_) => {}
         Selector::Member | Selector::Siblings => {
             signs.extend(members.iter().map(|member| match sign {
                 Sign::Positive => *member,
@@ -111,7 +111,10 @@ fn reads(selector: &Selector, sign: Sign, members: &BTreeSet<Sign>, signs: &mut 
             reads(first, sign, members, signs);
             reads(second, sign.flipped(), members, signs);
         }
-        Selector::Reach(set, _) | Selector::Dependents(set, _) => {
+        Selector::Reach(set, _)
+        | Selector::Dependents(set, _)
+        | Selector::Imports(set)
+        | Selector::Importers(set) => {
             signs.insert(sign);
             reads(set, sign, members, signs);
         }

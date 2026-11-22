@@ -87,7 +87,7 @@ pub fn a_later_point_never_follows_fewer_edges(
 
 /// Returns whether every breach of `fewer` is a breach of `more`, each
 /// certain one of `fewer` certain in `more`.
-fn grows(fewer: &Judgment, more: &Judgment) -> bool {
+pub(super) fn grows(fewer: &Judgment, more: &Judgment) -> bool {
     identities(fewer, None).is_subset(&identities(more, None))
         && identities(fewer, Some(Certainty::Certain))
             .is_subset(&identities(more, Some(Certainty::Certain)))

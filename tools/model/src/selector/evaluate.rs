@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The set that a selector names on a reading of a graph, with the member in hand (sections 1 to 4 of `docs/spec/selector.md`).
+//! The set that a selector names on a reading of a graph, with the member in hand, and what a graph's files name on it (sections 1 to 4 of `docs/spec/selector.md`).
 
-use crate::graph::{Certainty, Files, Followed, Graph, dependents, reach};
+use crate::graph::{
+    Certainty, Edges, Files, Followed, Graph, dependents, importers, imports, reach,
+};
 
 use super::set::Selector;
 
@@ -106,6 +108,7 @@ pub fn evaluate(
                 .collect()
         }
         Selector::Unit(name) => graph.unit_files(name),
+        Selector::Kind(kind) => graph.files_of(*kind),
         Selector::Union(first, second) => set(first, reading)?
             .union(&set(second, reading)?)
             .cloned()
@@ -131,7 +134,30 @@ pub fn evaluate(
             &set(part, reading)?,
             &graph.followed(reading.positive, &own.over(reading.followed)),
         ),
+        Selector::Imports(part) => imports(&set(part, reading)?, &names(graph, reading)),
+        Selector::Importers(part) => importers(&set(part, reading)?, &names(graph, reading)),
         Selector::Member => binding.ok_or(Unbound)?.member.clone(),
         Selector::Siblings => binding.ok_or(Unbound)?.siblings.clone(),
     })
+}
+
+/// Returns what the files of `graph` name on the graph that `reading` reads
+/// at a positive place: every edge by an import statement, at no point and
+/// of no mechanism that the reading follows (2.12 to 2.15 of
+/// `docs/spec/graph.md`).
+pub(crate) fn names(graph: &Graph, reading: Reading<'_>) -> Edges {
+    #[cfg(test)]
+    {
+        use crate::graph::IMPORT_STATEMENT;
+        use crate::rules::fault::{Fault, carries};
+        if carries(Fault::NamesFollowThePoint) {
+            let followed = Followed::naming(reading.followed.up_to, &[IMPORT_STATEMENT]);
+            return graph
+                .named(reading.positive)
+                .intersection(&graph.followed(reading.positive, &followed))
+                .cloned()
+                .collect();
+        }
+    }
+    graph.named(reading.positive)
 }

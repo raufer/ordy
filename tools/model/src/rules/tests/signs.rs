@@ -2,7 +2,7 @@
 //! The sign of a rule, from where it reads the graph (section 4 of `docs/spec/rules.md`).
 
 use crate::graph::{Certainty, Followed};
-use crate::rules::{Form, Grain, Holds, Rule, Side, Subject, holds};
+use crate::rules::{Forbids, Form, Grain, Holds, Rule, Side, Subject, Universe, holds};
 use crate::selector::Selector;
 
 use super::given::{of_files, of_units};
@@ -13,6 +13,7 @@ fn rule(form: Form) -> Rule {
         id: "rule".to_owned(),
         form,
         followed: Followed::default(),
+        universe: Universe::Sources,
     }
 }
 
@@ -51,6 +52,7 @@ fn each_rule_s_sign_is_read_from_where_it_reads_the_graph() {
             rule(Form::Forbid {
                 subject: of_files(&["a"]),
                 to: paths(),
+                forbids: Forbids::Reaching,
             }),
             Holds::OnSmaller,
         ),
@@ -84,6 +86,7 @@ fn each_rule_s_sign_is_read_from_where_it_reads_the_graph() {
                     grain: Grain::Files,
                 },
                 to: paths(),
+                forbids: Forbids::Reaching,
             }),
             Holds::Unknown,
         ),
@@ -92,6 +95,7 @@ fn each_rule_s_sign_is_read_from_where_it_reads_the_graph() {
             rule(Form::Forbid {
                 subject: reaching.clone(),
                 to: Selector::difference(paths(), Selector::Siblings),
+                forbids: Forbids::Reaching,
             }),
             Holds::Unknown,
         ),
@@ -99,6 +103,7 @@ fn each_rule_s_sign_is_read_from_where_it_reads_the_graph() {
             rule(Form::Forbid {
                 subject: of_units(&["a"]),
                 to: Selector::difference(paths(), Selector::Member),
+                forbids: Forbids::Reaching,
             }),
             Holds::OnSmaller,
         ),
@@ -192,4 +197,58 @@ fn a_lower_side_whose_count_reads_the_graph_at_both_signs_holds_on_no_graph_that
         verdicts,
         [crate::rules::Verdict::Kept, crate::rules::Verdict::Broken]
     );
+}
+
+/// Imports and importers read the graph at the sign of their place, a kind reads none, and a forbid with `direct = true` reads it where its members name.
+///
+/// Scenario: the members are five rules, each beside the sign that the page gives it: a bound's upper side on the importers of `self`; its lower side on the imports of `self`; a forbid of `a` and `b` less the imports of `b`; a bound with no subject on `kind:test`; and a forbid with `direct = true` of plain paths.
+///
+/// Expected behavior:
+/// - the upper side on importers holds on smaller graphs, and the lower side on imports on larger ones (4.4);
+/// - the forbid of paths less imports reads the graph at both signs, and neither is known;
+/// - the bound on a kind reads no graph, and holds on both;
+/// - the forbid with `direct = true` holds on smaller graphs, since it reads the graph where its members name (4.3).
+#[test]
+fn imports_and_importers_read_the_graph_at_the_sign_of_their_place_and_a_kind_reads_none() {
+    let paths = || Selector::paths(&["a", "b"]);
+    let members: [(Rule, Holds); 5] = [
+        (
+            bound(Selector::importers(Selector::Member), Side::Upper),
+            Holds::OnSmaller,
+        ),
+        (
+            bound(Selector::imports(Selector::Member), Side::Lower),
+            Holds::OnLarger,
+        ),
+        (
+            rule(Form::Forbid {
+                subject: of_files(&["a"]),
+                to: Selector::difference(paths(), Selector::imports(Selector::paths(&["b"]))),
+                forbids: Forbids::Reaching,
+            }),
+            Holds::Unknown,
+        ),
+        (
+            rule(Form::Bound {
+                subject: None,
+                count: Selector::kind(crate::graph::Kind::Test),
+                side: Side::Upper,
+                limit: 0,
+            }),
+            Holds::OnBoth,
+        ),
+        (
+            rule(Form::Forbid {
+                subject: of_files(&["a"]),
+                to: paths(),
+                forbids: Forbids::Naming,
+            }),
+            Holds::OnSmaller,
+        ),
+    ];
+
+    let signs: Vec<Holds> = members.iter().map(|(rule, _)| holds(rule)).collect();
+
+    let stated: Vec<Holds> = members.iter().map(|(_, sign)| *sign).collect();
+    assert_eq!(signs, stated);
 }

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The unit graph, read on files (4.3, 4.4 and 4.6 of `docs/spec/graph.md`).
+//! The unit graph, read on files (4.3, 4.4, 4.6 and 4.7 of `docs/spec/graph.md`).
 
 use super::edges::Edge;
 use super::given::{File, Graph};
 
-/// Returns the unit graph of `graph`: the same files and units, each file
+/// Returns the unit graph of `graph`: the same files, kinds and units, each file
 /// joined by a certain edge to every file of its own unit, followed at every
 /// point and with every set of mechanisms, and each file of one unit, or a
 /// file in none, joined to every file of another wherever an edge of `graph`
@@ -26,7 +26,12 @@ pub fn unit_graph(graph: &Graph) -> Graph {
             }
         }
     }
-    Graph::joined(graph.files().to_vec(), edges, graph.units().to_vec())
+    Graph::joined(
+        graph.files().to_vec(),
+        edges,
+        graph.units().to_vec(),
+        graph.tests().to_vec(),
+    )
 }
 
 /// Returns the files that `file` is merged with: those of its unit, or the

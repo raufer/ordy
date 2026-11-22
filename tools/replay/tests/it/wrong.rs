@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Two implementations of the pages wrong in the edges that they follow, each the model given another graph: one follows the edges that load later at import, and one lets a hop be as strong as the strongest hop of a route through it.
+//! Implementations of the pages wrong in the edges that they follow or the files that they judge: one follows the edges that load later at import, one lets a hop be as strong as the strongest hop of a route through it, one takes a parent package for a name, each the model given another graph, and one judges the tests of every rule.
 
-use model::graph::{dependents, reach};
+use model::graph::{IMPORT_STATEMENT, dependents, reach};
 use model::{
     Breach, Certainty, Edge, Files, Graph, Holds, Implementation, Judgment, Loads, Model, OnUnits,
-    Rule, Selector, State, Unbound,
+    Rule, Selector, State, Unbound, Universe,
 };
 
 /// Wrong for 2.8 of the graph page: the model, given each graph with every
@@ -17,9 +17,19 @@ pub(crate) struct LaterAtImport;
 /// through its hops, and not as weak as its weakest.
 pub(crate) struct StrongestHop;
 
-/// Returns `graph` with `edges` in place of its own.
+/// Wrong for 2.13 of the graph page: the model, given each graph with each
+/// edge by a parent package known by an import statement, so that a file
+/// names the packages that it loads on the way.
+pub(crate) struct ParentPackageNamed;
+
+/// Wrong for 1.11 of the rules page: the model, asked each rule as judging
+/// the tests too, so that a rule that says nothing of tests judges them.
+pub(crate) struct TestsByDefault;
+
+/// Returns `graph` with `edges` in place of its own, its test files kept.
 fn with(graph: &Graph, edges: Vec<Edge>) -> Graph {
     Graph::new(graph.files().to_vec(), edges, graph.units().to_vec())
+        .and_then(|made| made.with_tests(graph.tests().to_vec()))
         .unwrap_or_else(|_| graph.clone())
 }
 
@@ -67,6 +77,55 @@ fn strongest_hop(graph: &Graph) -> Graph {
     with(graph, edges)
 }
 
+/// Returns `graph` with each edge by a parent package known by an import
+/// statement.
+fn parent_package_named(graph: &Graph) -> Graph {
+    let edges = graph
+        .edges()
+        .iter()
+        .map(|edge| Edge {
+            mechanism: if edge.mechanism == "parent package" {
+                IMPORT_STATEMENT.to_owned()
+            } else {
+                edge.mechanism.clone()
+            },
+            ..edge.clone()
+        })
+        .collect();
+    with(graph, edges)
+}
+
+/// Returns `rule` judging the tests too.
+fn with_tests(rule: &Rule) -> Rule {
+    Rule {
+        universe: Universe::WithTests,
+        ..rule.clone()
+    }
+}
+
+impl Implementation for TestsByDefault {
+    fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
+        Model.select(graph, selector)
+    }
+    fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
+        Model.judge(graph, &with_tests(rule))
+    }
+    fn holds(&self, rule: &Rule) -> Holds {
+        Model.holds(rule)
+    }
+    fn on_units(&self, graph: &Graph, rule: &Rule) -> Result<OnUnits, Unbound> {
+        Model.on_units(graph, &with_tests(rule))
+    }
+    fn compare(
+        &self,
+        rule: &Rule,
+        base: &Graph,
+        head: &Graph,
+    ) -> Result<Vec<(Breach, State)>, Unbound> {
+        Model.compare(&with_tests(rule), base, head)
+    }
+}
+
 /// Writes the implementation of each wrong type, as the model asked of the
 /// graph that its function makes.
 macro_rules! the_model_on {
@@ -99,4 +158,5 @@ macro_rules! the_model_on {
 the_model_on! {
     LaterAtImport => later_at_import;
     StrongestHop => strongest_hop;
+    ParentPackageNamed => parent_package_named;
 }

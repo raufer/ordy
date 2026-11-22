@@ -49,9 +49,11 @@ fn reversed(own: &Own) -> Own {
 fn reversing(selector: &Selector, check: Check) -> Selector {
     let part = |inner: &Selector| Box::new(reversing(inner, check));
     match selector {
-        Selector::Paths(_) | Selector::Unit(_) | Selector::Member | Selector::Siblings => {
-            selector.clone()
-        }
+        Selector::Paths(_)
+        | Selector::Unit(_)
+        | Selector::Kind(_)
+        | Selector::Member
+        | Selector::Siblings => selector.clone(),
         Selector::Union(one, other) => Selector::Union(part(one), part(other)),
         Selector::Intersection(one, other) => Selector::Intersection(part(one), part(other)),
         Selector::Difference(one, other) => Selector::Difference(part(one), part(other)),
@@ -63,6 +65,8 @@ fn reversing(selector: &Selector, check: Check) -> Selector {
         }
         Selector::Reach(set, own) => Selector::Reach(part(set), own.clone()),
         Selector::Dependents(set, own) => Selector::Dependents(part(set), own.clone()),
+        Selector::Imports(set) => Selector::Imports(part(set)),
+        Selector::Importers(set) => Selector::Importers(part(set)),
     }
 }
 

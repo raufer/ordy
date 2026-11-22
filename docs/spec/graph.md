@@ -1,17 +1,19 @@
 # The graph
 
-What the graph of a Python codebase holds, as far as the sets of [`selector.md`](selector.md) and the rules of [`rules.md`](rules.md) ask of it: its files, its modules, the edges between them and the facts of each edge, the edges that a rule or a question follows, what each file reaches, and its units. No command of this version answers from a graph. Section 6 names what holds each statement.
+What the graph of a Python codebase holds, as far as the sets of [`selector.md`](selector.md) and the rules of [`rules.md`](rules.md) ask of it: its files and the kind of each, its modules, the edges between them and the facts of each edge, the edges that a rule or a question follows, what each file names and what it reaches, and its units. No command of this version answers from a graph. Section 6 names what holds each statement.
 
 ## 1. Files and modules
 
 1. A **file** is a file of the codebase, named by its **path**: the names of the folders from the codebase's top down to it, and its own name, joined by `/`. Two different paths name two different files.
-2. Each node of the graph is a file, and each file of the graph is one node. This version states no other kind of node.
+2. Each node of the graph is a file, and each file of the graph is one node. This version states no node that is not a file.
 3. A file's **module** is the dotted name by which an import statement names the file, such as `billing.ledger`.
 4. This version states no rule that finds a file's module from its path, or the file that an import statement loads: the edges of section 2 join files.
+5. Every file has one **kind**: it is a **test** file, one of the codebase's tests or a file kept with them, such as a conftest, or a **source** file, which is every other file.
+6. A file's kind is read from its path alone, so that a file keeps its kind whatever it loads and whatever loads it. This version states no rule that reads it (section 5).
 
 ## 2. Edges
 
-1. An **edge** goes from one file to another, and says that the first file can load the second, or, for an edge for types only (2.6), that it names the second and never loads it.
+1. An **edge** goes from one file to another, and says that the first file can load the second, or, for an edge for types only (2.6), that the first mentions the second and never loads it.
 2. Every edge is **certain** or **possible**: a certain edge is surely there, and a possible edge may be.
 3. Between two files, in one direction, there is at most one edge of each hop word and each mechanism (2.6, 2.7). An edge that is given twice, once certain and once possible, is certain.
 4. The **certain graph** holds the graph's files and its certain edges. The **possible graph** holds the graph's files and all its edges, certain and possible.
@@ -22,6 +24,10 @@ What the graph of a Python codebase holds, as far as the sets of [`selector.md`]
 9. A rule or a question **follows** the edges up to a point, which its key `when` names, and of the mechanisms that it names, or of every mechanism where it names none: it follows an edge whose hop word its point includes and whose mechanism it names.
 10. Of two points, the later follows every edge that the earlier follows, of the same mechanisms: a point is a threshold and never a set of hop words, so no point follows the edges for types only and leaves out those that load later.
 11. The certain graph and the possible graph followed up to a point and with a set of mechanisms hold the graph's files and the certain edges, or all the edges, that are so followed.
+12. A file **names** a file where an edge by an import statement goes from the first to the second: the statement names the second file's module (1.3). The edges that a file names are its edges by an import statement, and no other, so that a module's name folded from strings, or found by a call while the program runs, is loaded and never named. The verb keeps its plain sense where a selector, a path, a rule or a file's facts name something.
+13. An edge by a parent package is never named: Python loads the package on the way to the module that an import statement names, and the statement names that module alone.
+14. Naming is one hop and follows no point: what a file names is read from its own import statements, whatever their hop word, for types only among them, and never through a route, while what it reaches follows routes up to a point (section 3). So a file reaches the parent packages loaded on the way to what it names, and what the files that it names reach in turn, and names none of them unless an import statement of its own names it.
+15. An edge that a file names is certain or possible as the edge is (2.2): on the certain graph a file names by its certain edges by an import statement, and on the possible graph by all of them.
 
 ## 3. Routes, reach and dependents
 
@@ -43,6 +49,7 @@ What the graph of a Python codebase holds, as far as the sets of [`selector.md`]
 4. The unit graph holds every edge of its graph: what a file reaches on the graph, it reaches on the unit graph, in the certain graph as in the possible one.
 5. No two units of one graph have one name, so that a unit's name names one set of files: two units given one name make no graph either.
 6. An edge of the unit graph that stands for an edge of the graph has that edge's hop word and mechanism, and an edge that joins two files of one unit is followed at every point and with every set of mechanisms. So 4.4 holds of the two graphs followed alike: what a file reaches on the graph followed up to a point and with a set of mechanisms, it reaches on the unit graph followed so.
+7. What a file names on the graph, it names on the unit graph: an edge of the unit graph that stands for an edge by an import statement is named (2.12), and an edge that joins two files of one unit is not.
 
 ## 5. What is not promised
 
@@ -50,6 +57,7 @@ What the graph of a Python codebase holds, as far as the sets of [`selector.md`]
 - How a project's declared lazy mode is read, and a filter of lazy imports set while the program runs (2.6).
 - What a run of Python loads, as against the hop words read from the text: a branch not taken, a fallback not run, a function called while a module loads; and any position other than those of 2.6 that CPython keeps eager under the mode `all` or for `__lazy_modules__` (2.6).
 - How a file's text is read into its edges: where each statement stands, and each edge's mechanism and certainty.
+- Which paths hold test files: how a file's kind is read from its path, and what of the project's configuration that reading takes (1.6).
 - How a file's module is found, how the name in an import statement resolves to a file, and what loading a module loads besides it (1.4).
 - A node that is not a file, such as a package that the codebase does not hold.
 - Units that hold a file in common, or that nest.
@@ -62,6 +70,8 @@ What the graph of a Python codebase holds, as far as the sets of [`selector.md`]
 |---|---|
 | 1.1, 1.2, 2.1, 2.2, 2.6, 2.7, 4.1 | the code alone: a file is its path, and an edge its two files, its certainty, its hop word and its mechanism, in `tools/model/src/graph/`; that a hop word is read from where a statement stands, in its order, and when a lazy import loads, no test: the facts of a file are read by no code of this version, and the case `docs/spec/cases/u09-import-time-budget.md` reads each of its imports by that order by hand |
 | 1.3, 1.4, 3.9 | no test: a definition, which no answer of this version gives, or what this version does not state |
+| 1.5 | the code alone: a file's kind is one of the closed sum `Kind` of `tools/model/src/graph/given.rs`, given with the graph, each file a source file where it is not given as a test file; `tools/model/src/graph/tests/kinds.rs`, for each kind and for a test file that is no file of the graph, which makes no graph |
+| 1.6 | no test: no code of this version reads a codebase's paths, and each case of `docs/spec/cases/` writes its test files out |
 | 2.3, 2.4 | `tools/model/src/graph/tests.rs` |
 | 2.8, 2.9, 2.11 | `tools/model/src/graph/tests.rs`; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force, on graphs whose edges are of each hop word, certainty and mechanism and rules that follow the edges up to each point and of each set of mechanisms, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
 | 2.10 | `tools/model/src/graph/tests.rs`; the property `a_later_point_never_follows_fewer_edges`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
@@ -70,4 +80,6 @@ What the graph of a Python codebase holds, as far as the sets of [`selector.md`]
 | 3.5, 3.6 | `tools/model/src/graph/tests.rs`; the property `no_answer_depends_on_order`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it, against a search of every route; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
 | 3.7 | the property `no_answer_depends_on_order`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
 | 3.8 | `tools/model/src/graph/tests.rs`; `tools/model/src/laws/tests/caught.rs` and `tools/model/src/laws/tests/apart.rs`, as for 2.8; the cases `docs/spec/cases/u01-first-hour.md` and `docs/spec/cases/u09-import-time-budget.md`, judged by `tools/replay/tests/it/canonical.rs` |
-| 4.2 to 4.6 | `tools/model/src/graph/tests.rs`; for 4.6, `tools/model/src/rules/tests/verdicts.rs`, and the property `the_unit_graph_proves_kept_alone`, in `tools/model/src/laws/tests/laws.rs`, on rules that follow the edges up to each point |
+| 2.12, 2.13, 2.15 | `tools/model/src/graph/tests/kinds.rs`; `tools/model/src/laws/tests/caught.rs` and `tools/model/src/laws/tests/apart.rs`, as for 2.8, on rules whose sets name and forbids that judge what their members name, the reading red where the model takes a parent package for a name; the case `docs/spec/cases/u03-moved-contracts.md`, judged by `tools/replay/tests/it/canonical.rs`, which also catches an implementation that takes a parent package for a name |
+| 2.14 | `tools/model/src/graph/tests/kinds.rs`, and `tools/model/src/selector/tests/naming.rs` for imports read at no point; `tools/model/src/laws/tests/caught.rs` and `tools/model/src/laws/tests/apart.rs`, as for 2.8, the reading red where the model's names follow a rule's point; the property `what_a_file_names_it_reaches`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for each of its checks |
+| 4.2 to 4.7 | `tools/model/src/graph/tests.rs`, and `tools/model/src/graph/tests/kinds.rs` for 4.7; for 4.6 and 4.7, `tools/model/src/rules/tests/verdicts.rs`, and the property `the_unit_graph_proves_kept_alone`, in `tools/model/src/laws/tests/laws.rs`, on rules that follow the edges up to each point, rules whose sets name and forbids that judge what their members name |

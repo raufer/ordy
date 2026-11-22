@@ -2,23 +2,27 @@
 //! A first layer's selectors and rules, in the pages' words: each operator of the selector page by its name, and each form of the rules page with its parts.
 //!
 //! A selector is a list of paths; the text `self` or `siblings(self)`; or
-//! a table of one operator: `unit`, a name; `reach` or `dependents`, a
-//! selector, given its own point, `when`, and its own `mechanisms`, each
-//! where the table gives it;
+//! a table of one operator: `unit`, a name; `kind`, `source` or `test`;
+//! `reach` or `dependents`, a selector, given its own point, `when`, and
+//! its own `mechanisms`, each where the table gives it; `imports` or
+//! `importers`, a selector, given nothing of its own;
 //! `union` or `intersection`, a list of two selectors or more, taken from
 //! the first; `difference`, a list of two. A rule is a table of `id`, `form`
 //! (`forbid`, `acyclic` or `bound`), `subject` and `grain` (`files` or
-//! `units`), and for a forbid `to`, for a bound `count` with `at_least`,
+//! `units`), and for a forbid `to` and `direct`, whether it judges what its
+//! members name, for a bound `count` with `at_least`,
 //! `at_most` or both: one rule for each side given; and `when`, the point
 //! up to which it follows the edges (`at-import`, `loaded` or `mentioned`),
-//! with `mentioned` where none is given, and `mechanisms`, the labels it
-//! names, with every mechanism where none is given. A list of mechanisms
-//! holds a label at least: a table names none by leaving the key out.
+//! with `mentioned` where none is given, `mechanisms`, the labels it
+//! names, with every mechanism where none is given, and `tests`, whether it
+//! judges the tests too, the source files alone where it is not given. A
+//! list of mechanisms holds a label at least: a table names none by leaving
+//! the key out.
 
-use model::{Followed, Form, Grain, Own, Point, Rule, Selector, Subject};
+use model::{Followed, Forbids, Form, Grain, Kind, Own, Point, Rule, Selector, Subject, Universe};
 use toml::de::DeValue;
 
-use super::fields::{At, Fields, Value, list, number, table, text, texts, word};
+use super::fields::{At, Fields, Value, list, number, table, text, texts, truth, word};
 use super::graphs::Known;
 
 /// Returns the selector that `value` spells.
@@ -83,6 +87,14 @@ fn operation(at: At<'_>, name: &str, part: &Value<'_>, known: &Known) -> Result<
                 )))
             }
         }
+        "kind" => Ok(Selector::kind(
+            match word(at, part, &["source", "test"])?.as_str() {
+                "source" => Kind::Source,
+                _ => Kind::Test,
+            },
+        )),
+        "imports" => Ok(Selector::imports(selector(at, part, known)?)),
+        "importers" => Ok(Selector::importers(selector(at, part, known)?)),
         "union" | "intersection" | "difference" => {
             let parts = list(at, part)?
                 .iter()
@@ -105,7 +117,7 @@ fn operation(at: At<'_>, name: &str, part: &Value<'_>, known: &Known) -> Result<
         other => Err(at.fault(
             part.span().start,
             &format!(
-                "`{other}` is no operator: `unit`, `union`, `intersection`, `difference`, `reach` and `dependents` are."
+                "`{other}` is no operator: `unit`, `kind`, `union`, `intersection`, `difference`, `reach`, `dependents`, `imports` and `importers` are."
             ),
         )),
     }
@@ -127,6 +139,7 @@ pub(crate) fn rule(
         &["forbid", "acyclic", "bound"],
     )?;
     let subject = subject(at, &mut fields, known)?;
+    let forbids = forbids(at, &mut fields, &form)?;
     let lacks = |part: &str| {
         at.fault(
             named.span().start,
@@ -139,8 +152,10 @@ pub(crate) fn rule(
             form: Form::Forbid {
                 subject: subject.ok_or_else(|| lacks("a subject"))?,
                 to: selector(at, fields.required("to")?, known)?,
+                forbids,
             },
             followed: Followed::default(),
+            universe: Universe::Sources,
         }],
         "acyclic" => vec![Rule {
             id,
@@ -148,6 +163,7 @@ pub(crate) fn rule(
                 subject: subject.ok_or_else(|| lacks("a subject"))?,
             },
             followed: Followed::default(),
+            universe: Universe::Sources,
         }],
         _ => {
             let count = selector(at, fields.required("count")?, known)?;
@@ -177,15 +193,52 @@ pub(crate) fn rule(
         up_to: own.when.unwrap_or(Point::Mentioned),
         mechanisms: own.mechanisms,
     };
+    let universe = universe(at, &mut fields)?;
     let rules = rules
         .into_iter()
         .map(|rule| Rule {
             followed: following.clone(),
+            universe,
             ..rule
         })
         .collect();
     fields.done()?;
     Ok((rules, named.span().start))
+}
+
+/// Returns what a forbid judges by the table's `direct`: what its members
+/// name where it is `true`, and what they reach otherwise; or a fault where
+/// `direct` is given to a rule of another form than `form`'s forbid.
+fn forbids(at: At<'_>, fields: &mut Fields<'_, '_>, form: &str) -> Result<Forbids, String> {
+    let Some(given) = fields.optional("direct") else {
+        return Ok(Forbids::Reaching);
+    };
+    if form != "forbid" {
+        return Err(at.fault(
+            given.span().start,
+            "`direct` is a key of a forbid alone: an acyclic rule and a bound judge what their members reach.",
+        ));
+    }
+    Ok(if truth(at, given)? {
+        Forbids::Naming
+    } else {
+        Forbids::Reaching
+    })
+}
+
+/// Returns the universe that the table's `tests` gives: the files of both
+/// kinds where it is `true`, and the source files alone otherwise.
+fn universe(at: At<'_>, fields: &mut Fields<'_, '_>) -> Result<Universe, String> {
+    Ok(
+        match fields
+            .optional("tests")
+            .map(|given| truth(at, given))
+            .transpose()?
+        {
+            Some(true) => Universe::WithTests,
+            Some(false) | None => Universe::Sources,
+        },
+    )
 }
 
 /// The constructor of a reach or of dependents, given what it has of its

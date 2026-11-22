@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The runner held like a guard: a fault of each kind planted in a case of this folder, and an implementation wrong for it, each a failure at its case and line.
+//! The runner held like a guard: a fault of each sort planted in a case of this folder, and an implementation wrong for it, each a failure at its case and line.
 //!
 //! `given.rs` holds the planted case, its page and the wrong
 //! implementations; `first.rs` plants in the first layer, `compared.rs` in

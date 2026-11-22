@@ -10,7 +10,10 @@ use crate::stages::quoted;
 use super::answers::{Answers, Check, State};
 use super::description;
 use super::message::{Message, TASK};
-use super::{OWN, held, review, title};
+use super::{held, review, title};
+
+/// The id of every finding of `land`: one reason that holds the pull request.
+pub const OWN: &str = "land";
 
 /// The way a check run ends that lets a pull request land, as GitHub
 /// spells it.

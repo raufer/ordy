@@ -2,6 +2,7 @@
 //! The three forms: what breaks each, a breach's identity, and its proof (sections 1 to 3 of `docs/spec/rules.md`).
 
 use crate::graph::Certainty::Certain;
+use crate::graph::{Edge, Followed, IMPORT_STATEMENT, Loads, Point};
 use crate::rules::{
     Breach, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, Subject, Verdict, judge,
 };
@@ -32,6 +33,7 @@ fn rule(form: Form) -> Rule {
     Rule {
         id: "rule".to_owned(),
         form,
+        followed: Followed::default(),
     }
 }
 
@@ -237,7 +239,7 @@ fn a_bound_with_both_sides_is_two_rules_each_judged_on_its_own() {
     let graph = graph(&["a", "b", "c"], &[], &[]);
     let count = Selector::paths(&["a", "b", "c"]);
 
-    let rules = Rule::bound("rule", None, &count, Some(1), Some(2));
+    let rules = Rule::bound("rule", None, &count, Some(1), Some(2), &Followed::default());
     let judged: Vec<Judgment> = rules
         .iter()
         .map(|rule| judge(rule, &graph).unwrap())
@@ -276,7 +278,10 @@ fn a_bound_with_both_sides_is_two_rules_each_judged_on_its_own() {
             }
         ]
     );
-    assert_eq!(Rule::bound("rule", None, &count, None, None), []);
+    assert_eq!(
+        Rule::bound("rule", None, &count, None, None, &Followed::default()),
+        []
+    );
 }
 
 /// A rule that holds `self` or `siblings(self)` where no member is in hand is an error, judged on no graph; in a forbid's second set it is no error.
@@ -324,5 +329,140 @@ fn a_rule_that_names_a_member_where_none_is_in_hand_is_an_error() {
             forbidden(Member::File("a".to_owned()), "a"),
             Proof::Chain(files(&["a"]))
         )]
+    );
+}
+
+/// Returns the graph of `a`, `b` and `c` that the tests of what a rule follows are given: `a` loads `b` at import and `b` loads `a` for types only, each by an import statement, and `b` loads `c` later, by a parent package.
+fn followed_graph() -> crate::graph::Graph {
+    crate::graph::Graph::new(
+        files(&["a", "b", "c"]),
+        vec![
+            Edge::new("a", "b", Certain),
+            Edge::known("b", "c", Certain, Loads::Later, "parent package"),
+            Edge::known("b", "a", Certain, Loads::ForTypes, IMPORT_STATEMENT),
+        ],
+        Vec::new(),
+    )
+    .unwrap()
+}
+
+/// A rule follows the edges up to its point: a forbid's and an acyclic rule's routes follow them, and so does each reach of a bound for what it is not given itself.
+///
+/// Scenario: on the graph of `followed_graph`, a forbid from `a` to `c`, an acyclic rule of `a` and `b`, and the upper side of a bound with no subject on the reach of `a`, at most 1, are judged following the edges up to `at-import`, `loaded` or `mentioned`; and the bound up to `at-import` with its reach given `mentioned` of its own.
+///
+/// Expected behavior:
+/// - the forbid is kept up to `at-import`, and broken up to `loaded` by the chain `a`, `b`, `c`;
+/// - the acyclic rule is kept up to `loaded`, and broken up to `mentioned` by the pair `a` and `b`;
+/// - the bound up to `at-import` counts `a` and `b`, 2 files;
+/// - its reach given `mentioned` of its own counts `a`, `b` and `c`, 3 files, though the rule follows the edges up to `at-import`.
+#[test]
+fn a_rule_follows_the_edges_up_to_its_point() {
+    let given = followed_graph();
+    let following = |form: Form, point| Rule {
+        followed: Followed::up_to(point),
+        ..rule(form)
+    };
+    let forbid = Form::Forbid {
+        subject: of_files(&["a"]),
+        to: Selector::paths(&["c"]),
+    };
+    let acyclic = Form::Acyclic {
+        subject: of_files(&["a", "b"]),
+    };
+    let bound = |count| Form::Bound {
+        subject: None,
+        count,
+        side: Side::Upper,
+        limit: 1,
+    };
+    let counted = |judgment: Judgment| match judgment.breaches.as_slice() {
+        [breach] => match &breach.proof {
+            Proof::Over { counted, .. } => counted.clone(),
+            Proof::Chain(_) | Proof::Cycle { .. } | Proof::Under { .. } => Vec::new(),
+        },
+        _ => Vec::new(),
+    };
+    let judged = |form: &Form, point| judge(&following(form.clone(), point), &given).unwrap();
+
+    let forbids = [Point::AtImport, Point::Loaded].map(|point| judged(&forbid, point));
+    let cycles = [Point::Loaded, Point::Mentioned].map(|point| judged(&acyclic, point));
+    let inherited = judged(
+        &bound(Selector::reach(Selector::paths(&["a"]))),
+        Point::AtImport,
+    );
+    let own = judged(
+        &bound(Selector::reach_following(
+            Selector::paths(&["a"]),
+            Followed::up_to(Point::Mentioned),
+        )),
+        Point::AtImport,
+    );
+
+    assert_eq!(forbids[0].verdict, Verdict::Kept);
+    assert_eq!(
+        forbids[1].breaches,
+        [certain(
+            forbidden(Member::File("a".to_owned()), "c"),
+            Proof::Chain(files(&["a", "b", "c"]))
+        )]
+    );
+    assert_eq!(cycles[0].verdict, Verdict::Kept);
+    assert_eq!(
+        cycles[1]
+            .breaches
+            .iter()
+            .map(|breach| breach.identity.clone())
+            .collect::<Vec<_>>(),
+        [Identity::Acyclic {
+            rule: "rule".to_owned(),
+            first: Member::File("a".to_owned()),
+            second: Member::File("b".to_owned()),
+        }]
+    );
+    assert_eq!(counted(inherited), files(&["a", "b"]));
+    assert_eq!(counted(own), files(&["a", "b", "c"]));
+}
+
+/// A rule follows the edges of the mechanisms that it names alone, and a bound declared with them gives each of its rules those mechanisms.
+///
+/// Scenario: on the graph of `followed_graph`, a forbid from `a` to `c` is judged following the edges up to `loaded`, naming the import statement alone and then naming none; and a bound of both sides on the paths `a` is declared following the parent package alone up to `at-import`.
+///
+/// Expected behavior:
+/// - naming the import statement alone, the forbid is kept, since `b` loads `c` by a parent package;
+/// - naming none, it is broken;
+/// - the bound declared is two rules, each following the parent package alone up to `at-import`.
+#[test]
+fn a_rule_follows_the_mechanisms_that_it_names_and_a_bound_declared_with_them_gives_them_to_each_side()
+ {
+    let given = followed_graph();
+    let forbid = |followed| Rule {
+        followed,
+        ..rule(Form::Forbid {
+            subject: of_files(&["a"]),
+            to: Selector::paths(&["c"]),
+        })
+    };
+    let parent_alone = Followed::naming(Point::AtImport, &["parent package"]);
+
+    let named = judge(
+        &forbid(Followed::naming(Point::Loaded, &[IMPORT_STATEMENT])),
+        &given,
+    )
+    .unwrap();
+    let none = judge(&forbid(Followed::up_to(Point::Loaded)), &given).unwrap();
+    let declared = Rule::bound(
+        "rule",
+        None,
+        &Selector::paths(&["a"]),
+        Some(1),
+        Some(2),
+        &parent_alone,
+    );
+
+    assert_eq!(named.verdict, Verdict::Kept);
+    assert_eq!(none.verdict, Verdict::Broken);
+    assert!(
+        declared.len() == 2 && declared.iter().all(|rule| rule.followed == parent_alone),
+        "{declared:?}"
     );
 }

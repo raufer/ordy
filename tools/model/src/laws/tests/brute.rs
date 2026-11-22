@@ -3,23 +3,27 @@
 //!
 //! Nothing here calls `rules`, `selector` or the routes of `graph`: a set
 //! is a test of each file, by its operator's definition and the sets of its
-//! parts; a route is found by trying the routes that pass no file twice,
-//! until one arrives; and a chain is the shortest and first of them.
+//! parts; the edges followed, a route and a chain are those of `hops.rs`,
+//! read by brute force from the graph page.
 
 use std::collections::BTreeMap;
 
-use crate::graph::{Certainty, Edges, File, Files, Graph};
+use crate::graph::{Certainty, Edges, File, Files, Followed, Graph};
 use crate::laws::{Case, Implementation, Mix, Random, graph, rule};
 use crate::rules::{
     Breach, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, State, Subject, Verdict,
 };
 use crate::selector::Selector;
 
+use super::hops::{chain, edges, routed};
+
 /// What a reading finds of a rule: each breach by its identity, with its proof.
 type Found = BTreeMap<Identity, Proof>;
 
-/// A reading: the edges at a positive place, then those at a negative one.
-type Reading<'g> = (&'g Edges, &'g Edges);
+/// A reading: the graph at a positive place, then the one at a negative
+/// place, and the edges that a reach or a dependents follows for what it is
+/// not given itself.
+type Reading<'c> = (Certainty, Certainty, &'c Followed);
 
 /// The member in hand: its files and its siblings', on the reading and on
 /// the reading flipped.
@@ -45,70 +49,6 @@ const fn flip(hand: Hand<'_>) -> Hand<'_> {
     }
 }
 
-/// Returns whether some route from `from` to `to` on `edges` passes no file
-/// twice, `from` alone where the two are one.
-fn routed(edges: &Edges, from: &File, to: &File) -> bool {
-    arrives(edges, to, &mut vec![from.clone()])
-}
-
-/// Extends `route` by each edge out of its last file to a file it does not
-/// hold, until one of the routes so made ends at `to`.
-fn arrives(edges: &Edges, to: &File, route: &mut Vec<File>) -> bool {
-    let last = route.last().cloned().unwrap();
-    if last == *to {
-        return true;
-    }
-    for (_, next) in edges.iter().filter(|(before, _)| *before == last) {
-        if !route.contains(next) {
-            route.push(next.clone());
-            let arrived = arrives(edges, to, route);
-            route.pop();
-            if arrived {
-                return true;
-            }
-        }
-    }
-    false
-}
-
-/// Returns the chain from `from` to `to`: of every route from a file of the
-/// first to a file of the second that passes no file twice, the shortest,
-/// then the first by its paths.
-fn chain(edges: &Edges, from: &Files, to: &Files) -> Option<Vec<File>> {
-    let mut best = None;
-    for start in from {
-        shortest(edges, to, &mut vec![start.clone()], &mut best);
-    }
-    best
-}
-
-/// Extends `route` by every edge out of its last file to a file it does not
-/// hold, keeping in `best` the shortest and first route that ends at a file
-/// of `to`. A route stops at the first such file and grows no longer than
-/// `best`, since a longer route is never the shortest.
-fn shortest(edges: &Edges, to: &Files, route: &mut Vec<File>, best: &mut Option<Vec<File>>) {
-    if best.as_ref().is_some_and(|best| route.len() > best.len()) {
-        return;
-    }
-    let last = route.last().cloned().unwrap();
-    if to.contains(&last) {
-        if best
-            .as_ref()
-            .is_none_or(|best| (route.len(), &*route) < (best.len(), best))
-        {
-            *best = Some(route.clone());
-        }
-        return;
-    }
-    for (_, next) in edges.iter().filter(|(before, _)| *before == last) {
-        if !route.contains(next) {
-            route.push(next.clone());
-            shortest(edges, to, route, best);
-            route.pop();
-        }
-    }
-}
-
 /// Returns the files of the set that `selector` names on `graph`, read as
 /// `reading` gives, with `hand` as the member in hand: the sets of its parts,
 /// then each file of the graph tested by [`holds`]; `None` where the selector
@@ -120,18 +60,35 @@ fn set(
     hand: Option<Hand<'_>>,
 ) -> Option<Files> {
     let of = |part: &Selector| set(part, graph, reading, hand);
-    let flipped = (reading.1, reading.0);
+    let flipped = (reading.1, reading.0, reading.2);
     let parts = match selector {
         Selector::Paths(_) | Selector::Unit(_) => [Files::new(), Files::new()],
         Selector::Union(one, other) | Selector::Intersection(one, other) => [of(one)?, of(other)?],
         Selector::Difference(one, other) => [of(one)?, set(other, graph, flipped, hand.map(flip))?],
-        Selector::Reach(part) | Selector::Dependents(part) => [of(part)?, Files::new()],
+        Selector::Reach(part, _) | Selector::Dependents(part, _) => [of(part)?, Files::new()],
         Selector::Member => [hand?.member.clone(), Files::new()],
         Selector::Siblings => [hand?.siblings.clone(), Files::new()],
     };
+    let followed = match selector {
+        Selector::Reach(_, own) | Selector::Dependents(_, own) => {
+            let named = own.mechanisms.as_ref().filter(|named| !named.is_empty());
+            let followed = Followed {
+                up_to: own.when.unwrap_or(reading.2.up_to),
+                mechanisms: named.or(reading.2.mechanisms.as_ref()).cloned(),
+            };
+            edges(graph, reading.0, &followed)
+        }
+        Selector::Paths(_)
+        | Selector::Unit(_)
+        | Selector::Union(..)
+        | Selector::Intersection(..)
+        | Selector::Difference(..)
+        | Selector::Member
+        | Selector::Siblings => Edges::new(),
+    };
     let mut files = Files::new();
     for file in graph.files() {
-        if holds(selector, file, graph, reading.0, &parts) {
+        if holds(selector, file, graph, &followed, &parts) {
             files.insert(file.clone());
         }
     }
@@ -156,8 +113,8 @@ fn holds(
         Selector::Union(..) => one.contains(file) || other.contains(file),
         Selector::Intersection(..) => one.contains(file) && other.contains(file),
         Selector::Difference(..) => one.contains(file) && !other.contains(file),
-        Selector::Reach(_) => one.iter().any(|start| routed(edges, start, file)),
-        Selector::Dependents(_) => one.iter().any(|end| routed(edges, file, end)),
+        Selector::Reach(..) => one.iter().any(|start| routed(edges, start, file)),
+        Selector::Dependents(..) => one.iter().any(|end| routed(edges, file, end)),
         Selector::Member | Selector::Siblings => one.contains(file),
     }
 }
@@ -229,7 +186,7 @@ impl InHand {
 /// siblings' on the reading and on the flipped reading.
 fn in_hand(subject: &Subject, graph: &Graph, reading: Reading<'_>) -> Option<Vec<InHand>> {
     let given = members(subject, graph, reading)?;
-    let flipped = members(subject, graph, (reading.1, reading.0))?;
+    let flipped = members(subject, graph, (reading.1, reading.0, reading.2))?;
     let of = |members: &BTreeMap<Member, Files>, member: &Member| {
         (
             members.get(member).cloned().unwrap_or_default(),
@@ -260,7 +217,7 @@ fn forbidden(
     for hand in in_hand(subject, graph, reading)? {
         for reached in set(to, graph, reading, Some(hand.hand()))? {
             if let Some(route) = chain(
-                reading.0,
+                &edges(graph, reading.0, reading.2),
                 &hand.on_reading.0,
                 &Files::from([reached.clone()]),
             ) {
@@ -291,8 +248,8 @@ fn cyclic(
     for (first, there_from) in &given {
         for (second, back_from) in given.iter().filter(|(second, _)| *second > first) {
             if let (Some(there), Some(back)) = (
-                chain(reading.0, there_from, back_from),
-                chain(reading.0, back_from, there_from),
+                chain(&edges(graph, reading.0, reading.2), there_from, back_from),
+                chain(&edges(graph, reading.0, reading.2), back_from, there_from),
             ) {
                 found.insert(
                     Identity::Acyclic {
@@ -319,7 +276,12 @@ fn bounded(
 ) -> Option<()> {
     let counted = |hand: Option<Hand<'_>>| match side {
         Side::Upper => set(count, graph, reading, hand),
-        Side::Lower => set(count, graph, (reading.1, reading.0), hand.map(flip)),
+        Side::Lower => set(
+            count,
+            graph,
+            (reading.1, reading.0, reading.2),
+            hand.map(flip),
+        ),
     };
     let mut each: Vec<(Option<Member>, Files)> = Vec::new();
     match subject {
@@ -357,8 +319,10 @@ fn bounded(
 }
 
 /// Returns what `reading` of `graph` finds of `rule`, from the page's table
-/// of breaches and proofs; `None` where a member is named with none in hand.
-fn read(rule: &Rule, graph: &Graph, reading: Reading<'_>) -> Option<Found> {
+/// of breaches and proofs, on the edges that the rule follows; `None` where a
+/// member is named with none in hand.
+fn read(rule: &Rule, graph: &Graph, (positive, negative): (Certainty, Certainty)) -> Option<Found> {
+    let reading = (positive, negative, &rule.followed);
     let mut found = Found::new();
     let found_all = match &rule.form {
         Form::Forbid { subject, to } => {
@@ -385,13 +349,9 @@ fn read(rule: &Rule, graph: &Graph, reading: Reading<'_>) -> Option<Found> {
 /// Returns the two readings of `graph`: what the strict reading finds, then
 /// what the lenient reading finds.
 fn readings(rule: &Rule, graph: &Graph) -> Option<(Found, Found)> {
-    let (possible, certain) = (
-        graph.view(Certainty::Possible),
-        graph.view(Certainty::Certain),
-    );
     Some((
-        read(rule, graph, (&possible, &certain))?,
-        read(rule, graph, (&certain, &possible))?,
+        read(rule, graph, (Certainty::Possible, Certainty::Certain))?,
+        read(rule, graph, (Certainty::Certain, Certainty::Possible))?,
     ))
 }
 

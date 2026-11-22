@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A rule: its id, its form, its subject and its grain, and a bound's two sides as two rules (section 1 of `docs/spec/rules.md`).
+//! A rule: its id, its form, its subject and its grain, a bound's two sides as two rules, and the edges that a rule follows (section 1 of `docs/spec/rules.md`).
 
+use crate::graph::Followed;
 use crate::selector::Selector;
 
-/// A rule: an id and a form (1.1, 1.2).
+/// A rule: an id, a form, and the edges that it follows (1.1, 1.2, 1.9).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rule {
     /// The rule's id; for a side of a bound, the bound's id, which the side
@@ -11,6 +12,9 @@ pub struct Rule {
     pub id: String,
     /// What the rule says.
     pub form: Form,
+    /// The edges that the rule follows: up to its point, which its key
+    /// `when` names, and of the mechanisms it names (1.9).
+    pub followed: Followed,
 }
 
 /// The three forms of a rule (1.2).
@@ -73,7 +77,8 @@ pub enum Side {
 
 impl Rule {
     /// Returns the rules of a bound declared with an upper limit, a lower
-    /// limit or both: one rule for each side given, the lower first (1.8).
+    /// limit or both, following the edges that `followed` follows: one rule
+    /// for each side given, the lower first (1.8).
     #[must_use]
     pub fn bound(
         id: &str,
@@ -81,6 +86,7 @@ impl Rule {
         count: &Selector,
         at_least: Option<usize>,
         at_most: Option<usize>,
+        followed: &Followed,
     ) -> Vec<Self> {
         [(Side::Lower, at_least), (Side::Upper, at_most)]
             .into_iter()
@@ -93,6 +99,7 @@ impl Rule {
                         side,
                         limit: limit?,
                     },
+                    followed: followed.clone(),
                 })
             })
             .collect()

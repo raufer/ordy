@@ -27,7 +27,7 @@ fn names_a_member_at_a_negative_place(selector: &Selector, sign: Sign) -> bool {
             names_a_member_at_a_negative_place(one, sign)
                 || names_a_member_at_a_negative_place(other, sign.flipped())
         }
-        Selector::Reach(set) | Selector::Dependents(set) => {
+        Selector::Reach(set, _) | Selector::Dependents(set, _) => {
             names_a_member_at_a_negative_place(set, sign)
         }
     }
@@ -40,7 +40,7 @@ fn reads_the_graph(selector: &Selector) -> bool {
         Selector::Union(one, other)
         | Selector::Intersection(one, other)
         | Selector::Difference(one, other) => reads_the_graph(one) || reads_the_graph(other),
-        Selector::Reach(_) | Selector::Dependents(_) => true,
+        Selector::Reach(..) | Selector::Dependents(..) => true,
     }
 }
 
@@ -132,7 +132,7 @@ fn counted(drawn: fn(&mut Random, &Graph) -> Rule, seeds: Range<u64>) -> Drawn {
             count.subjects += 1;
             count.whole += u64::from(matches!(
                 subject.set,
-                Selector::Reach(_) | Selector::Dependents(_)
+                Selector::Reach(..) | Selector::Dependents(..)
             ));
         }
         count.possible += u64::try_from(

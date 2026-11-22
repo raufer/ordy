@@ -210,7 +210,7 @@ fn a_case_with_nothing_or_no_first_layer_or_two_is_a_failure() {
 
 /// A first layer that cannot be read, or that expects nothing, or that judges a rule nowhere, is a failure at its line.
 ///
-/// Scenario: the planted case is given a list of files left open; a key `when` that no reader takes, after its rule's `to`; a rule's form that is none of the three; no judgment and no set; and a second rule, before the judgment, that no judgment names.
+/// Scenario: the planted case is given a list of files left open; a key `avoiding` that no reader takes, after its rule's `to`; a rule's form that is none of the three; no judgment and no set; and a second rule, before the judgment, that no judgment names.
 ///
 /// Expected behavior:
 /// - the list left open fails at the line where the parser stops, 6, with the parser's message;
@@ -224,7 +224,7 @@ fn a_first_layer_unread_or_expecting_nothing_or_judging_a_rule_nowhere_is_a_fail
         "files = [\"a.py\", \"b.py\", \"c.py\"]\ncertain",
         "files = [\"a.py\", \ncertain",
     );
-    let unknown = planted("to = [\"c.py\"]", "to = [\"c.py\"]\nwhen = \"at-import\"");
+    let unknown = planted("to = [\"c.py\"]", "to = [\"c.py\"]\navoiding = [\"b.py\"]");
     let none = planted("form = \"forbid\"", "form = \"forbids\"");
     let (head, tail) = PLANTED.split_once("[[judged]]").unwrap();
     let expects_nothing = format!("{head}```\n{}", tail.split_once("```\n").unwrap().1);
@@ -240,7 +240,7 @@ fn a_first_layer_unread_or_expecting_nothing_or_judging_a_rule_nowhere_is_a_fail
     );
     assert_eq!(
         failures(&unknown),
-        ["planted.md:14: `when` is no key of this table."]
+        ["planted.md:14: `avoiding` is no key of this table."]
     );
     assert_eq!(
         failures(&none),
@@ -253,5 +253,126 @@ fn a_first_layer_unread_or_expecting_nothing_or_judging_a_rule_nowhere_is_a_fail
     assert_eq!(
         failures(&nowhere),
         ["planted.md:16: The rule `also` is judged nowhere: each rule of a case is judged."]
+    );
+}
+
+/// An edge's hop word, a rule's point and a reach's point that are none of their words are each a failure at their line, and a reach's table takes no other key.
+///
+/// Scenario: the planted case's first edge is given the hop word `early`; its rule is given the point `eventually` after its `to`; its set's reach is given the point `never`; and then the key `avoiding` beside the reach.
+///
+/// Expected behavior:
+/// - the hop word fails at the graph's line, 6, naming the three hop words;
+/// - the rule's point fails at its line, 14, naming the three points;
+/// - the reach's point fails at the set's selector's line, 25, naming the three points;
+/// - the key beside the reach fails at the set's selector's line, 25, as no key of its table.
+#[test]
+fn a_hop_word_or_a_point_that_is_none_of_its_words_is_a_failure_at_its_line() {
+    let when = planted(
+        "certain = [[\"a.py\", \"b.py\"]",
+        "certain = [[\"a.py\", \"b.py\", \"early\"]",
+    );
+    let point = planted("to = [\"c.py\"]", "to = [\"c.py\"]\nwhen = \"eventually\"");
+    let own = planted(
+        "selector = { reach = [\"a.py\"] }",
+        "selector = { reach = [\"a.py\"], when = \"never\" }",
+    );
+    let beside = planted(
+        "selector = { reach = [\"a.py\"] }",
+        "selector = { reach = [\"a.py\"], avoiding = [\"b.py\"] }",
+    );
+
+    assert_eq!(
+        failures(&when),
+        ["planted.md:6: `early` is none of `at import`, `later`, `for types only`."]
+    );
+    assert_eq!(
+        failures(&point),
+        ["planted.md:14: `eventually` is none of `at-import`, `loaded`, `mentioned`."]
+    );
+    assert_eq!(
+        failures(&own),
+        ["planted.md:25: `never` is none of `at-import`, `loaded`, `mentioned`."]
+    );
+    assert_eq!(
+        failures(&beside),
+        ["planted.md:25: `avoiding` is no key of this table."]
+    );
+}
+
+/// A list of mechanisms of no label is refused at its line, in a rule and in a reach's table alike.
+///
+/// Scenario: the planted case's rule is given `mechanisms = []` after its `to`; then its set's reach is given `mechanisms = []`.
+///
+/// Expected behavior:
+/// - the rule's list fails at its line, 14, saying that a table names none by leaving the key out;
+/// - the reach's list fails at the set's selector's line, 25, with the same sentence.
+#[test]
+fn a_list_of_mechanisms_of_no_label_is_refused_at_its_line() {
+    let rule = planted("to = [\"c.py\"]", "to = [\"c.py\"]\nmechanisms = []");
+    let own = planted(
+        "selector = { reach = [\"a.py\"] }",
+        "selector = { reach = [\"a.py\"], mechanisms = [] }",
+    );
+    let said = "A list of mechanisms names a label at least: a table names none by leaving `mechanisms` out.";
+
+    assert_eq!(failures(&rule), [format!("planted.md:14: {said}")]);
+    assert_eq!(failures(&own), [format!("planted.md:25: {said}")]);
+}
+
+/// A case whose bound counts a reach given mechanisms and no point of its own, in a rule up to `at-import`: the reach follows the rule's point.
+const OWN_MECHANISMS: &str = r#"# A reach given mechanisms alone
+
+```toml layer-1
+[graphs.tree]
+files = ["a.py", "b.py", "c.py"]
+certain = [["a.py", "b.py"], ["b.py", "c.py", "later"]]
+
+[[rules]]
+id = "a-starts-light"
+form = "bound"
+count = { reach = ["a.py"], mechanisms = ["import statement"] }
+at_most = 1
+when = "at-import"
+
+[[judged]]
+rule = "a-starts-light"
+side = "upper"
+on = "tree"
+verdict = "broken"
+breaches = [
+  { count = 2, counted = ["a.py", "b.py"], certainty = "certain" },
+]
+```
+
+```toml layer-2
+waits_for = ["graph.md 2.6"]
+tree = { "a.py" = "import b\n" }
+
+[[commands]]
+line = 'importa check'
+words = ["check"]
+exit = 4
+answer = "a sketch"
+```
+
+- **Sketch, [`graph.md`](graph.md) 2.6:** what the answer waits for.
+"#;
+
+/// A reach given mechanisms and no point of its own follows the edges up to the rule's point.
+///
+/// Scenario: a case's bound, up to `at-import`, counts the reach of `a.py` given the import statement and no point, on a graph where `a.py` loads `b.py` at import and `b.py` loads `c.py` later; it is checked on the model.
+///
+/// Expected behavior:
+/// - the case holds, having compared one judgment: the reach counts `a.py` and `b.py`, and not `c.py`, which loads later.
+#[test]
+fn a_reach_given_mechanisms_and_no_point_follows_the_rule_s_point() {
+    let checked = checked("own.md", OWN_MECHANISMS, &Model, &pages());
+
+    assert_eq!(
+        checked.map(|(held, _)| held),
+        Ok(Held {
+            judged: 1,
+            selected: 0
+        })
     );
 }

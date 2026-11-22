@@ -28,8 +28,9 @@ pub(super) struct EveryRuleOnUnits;
 /// edges in the order given finds.
 pub(super) struct GivenOrder;
 
-/// Wrong for `a_head_is_compared_with_its_base_by_identity`: a head's breach is owed only where the base has the same
-/// breach, its proof and certainty too.
+/// Wrong for `a_head_is_compared_with_its_base_by_identity`: a head's breach is owed only where the base's breach of
+/// its identity, on the same reading, has its proof too, so that it is wrong
+/// where 7.4 of the rules page alone decides.
 pub(super) struct WholeBreach;
 
 /// It crashes when asked to judge.
@@ -48,7 +49,9 @@ fn forwards(selector: &Selector) -> Selector {
         Selector::Difference(first, second) => {
             Selector::difference(forwards(first), forwards(second))
         }
-        Selector::Reach(set) | Selector::Dependents(set) => Selector::reach(forwards(set)),
+        Selector::Reach(set, own) | Selector::Dependents(set, own) => {
+            Selector::Reach(Box::new(forwards(set)), own.clone())
+        }
     }
 }
 
@@ -80,24 +83,22 @@ impl Implementation for SignBlind {
         Model.select(graph, selector)
     }
     fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
-        let (possible, certain) = (
-            graph.view(Certainty::Possible),
-            graph.view(Certainty::Certain),
-        );
         let strict = read(
             rule,
             graph,
             Reading {
-                positive: &possible,
-                negative: &possible,
+                positive: Certainty::Possible,
+                negative: Certainty::Possible,
+                followed: &rule.followed,
             },
         )?;
         let lenient = read(
             rule,
             graph,
             Reading {
-                positive: &certain,
-                negative: &certain,
+                positive: Certainty::Certain,
+                negative: Certainty::Certain,
+                followed: &rule.followed,
             },
         )?;
         Ok(rules::judgment(strict, &lenient))
@@ -153,11 +154,7 @@ impl Implementation for EveryRuleOnUnits {
     }
     fn on_units(&self, graph: &Graph, rule: &Rule) -> Result<OnUnits, Unbound> {
         let units = unit_graph(graph);
-        let (possible, certain) = (
-            units.view(Certainty::Possible),
-            units.view(Certainty::Certain),
-        );
-        let found = read(rule, &units, rules::strict(&possible, &certain))?;
+        let found = read(rule, &units, rules::strict())?;
         Ok(if found.is_empty() {
             OnUnits::Kept
         } else {
@@ -261,13 +258,18 @@ impl Implementation for WholeBreach {
         base: &Graph,
         head: &Graph,
     ) -> Result<Vec<(Breach, State)>, Unbound> {
-        let before = Model.judge(base, rule)?.breaches;
+        let on_strict = read(rule, base, rules::strict())?;
+        let on_lenient = read(rule, base, rules::lenient())?;
         Ok(Model
             .judge(head, rule)?
             .breaches
             .into_iter()
             .map(|breach| {
-                let state = if before.contains(&breach) {
+                let same_reading = match breach.certainty {
+                    Certainty::Certain => &on_lenient,
+                    Certainty::Possible => &on_strict,
+                };
+                let state = if same_reading.get(&breach.identity) == Some(&breach.proof) {
                     State::Owed
                 } else {
                     State::New

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::graph::{Certainty, Edges, Graph};
+use crate::graph::{Certainty, EVERY, Graph};
 use crate::selector::{Reading, Unbound};
 
 use super::breach::{Breach, Identity, Proof};
@@ -32,23 +32,24 @@ pub struct Judgment {
     pub breaches: Vec<Breach>,
 }
 
-/// Returns the strict reading of `possible` and `certain`: the possible
-/// graph at every positive position, the certain graph at every negative
-/// one (5.1).
+/// Returns the strict reading: the possible graph at every positive
+/// position, the certain graph at every negative one (5.1), every edge
+/// counted where a rule says nothing else.
 #[must_use]
-pub const fn strict<'g>(possible: &'g Edges, certain: &'g Edges) -> Reading<'g> {
+pub fn strict() -> Reading<'static> {
     Reading {
-        positive: possible,
-        negative: certain,
+        positive: Certainty::Possible,
+        negative: Certainty::Certain,
+        followed: &EVERY,
     }
 }
 
-/// Returns the lenient reading of `possible` and `certain`: the certain
-/// graph at every positive position, the possible graph at every negative
-/// one (5.1).
+/// Returns the lenient reading: the certain graph at every positive
+/// position, the possible graph at every negative one (5.1), every edge
+/// counted where a rule says nothing else.
 #[must_use]
-pub const fn lenient<'g>(possible: &'g Edges, certain: &'g Edges) -> Reading<'g> {
-    strict(possible, certain).flipped()
+pub fn lenient() -> Reading<'static> {
+    strict().flipped()
 }
 
 /// Returns the judgment of `rule` on `graph`: its breaches on the two
@@ -59,10 +60,8 @@ pub const fn lenient<'g>(possible: &'g Edges, certain: &'g Edges) -> Reading<'g>
 /// Returns [`Unbound`] where the rule holds `self` or `siblings(self)` where
 /// no member is in hand.
 pub fn judge(rule: &Rule, graph: &Graph) -> Result<Judgment, Unbound> {
-    let possible = graph.view(Certainty::Possible);
-    let certain = graph.view(Certainty::Certain);
-    let found_strict = read(rule, graph, strict(&possible, &certain))?;
-    let found_lenient = read(rule, graph, lenient(&possible, &certain))?;
+    let found_strict = read(rule, graph, strict())?;
+    let found_lenient = read(rule, graph, lenient())?;
     Ok(judgment(found_strict, &found_lenient))
 }
 

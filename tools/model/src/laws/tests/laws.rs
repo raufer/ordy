@@ -3,11 +3,13 @@
 
 use crate::laws::{
     Implementation, Model, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
-    a_rule_holds_where_its_sign_says, check, lists_every_breach_as_the_model_does,
-    names_each_breach_in_its_canonical_form, no_answer_depends_on_order, selectors_are_an_algebra,
-    the_unit_graph_proves_kept_alone, verdicts_are_three_valued,
+    a_later_point_never_follows_fewer_edges, a_rule_holds_where_its_sign_says, check,
+    lists_every_breach_as_the_model_does, names_each_breach_in_its_canonical_form,
+    no_answer_depends_on_order, selectors_are_an_algebra, the_unit_graph_proves_kept_alone,
+    verdicts_are_three_valued,
 };
 
+use super::points::{Check, WrongFor};
 use super::wrong::{
     EveryRuleOnSmaller, EveryRuleOnUnits, ForwardDependents, GivenOrder, SignBlind, WholeBreach,
 };
@@ -126,7 +128,7 @@ fn what_the_unit_graph_proves_holds_on_the_model_and_fails_on_a_unit_graph_asked
 
 /// The law of order, 8.1 of the rules page, and 3.5 to 3.7 of the graph page, holds on the model, and fails on an implementation whose chains follow the edges in the order given.
 ///
-/// Scenario: `no_answer_depends_on_order` runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with certain and possible edges, each given again by `strategy::shuffled_rule` and `strategy::shuffled`, on the model, and on `GivenOrder`.
+/// Scenario: `no_answer_depends_on_order` runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with certain and possible edges, each given again by `order::shuffled_rule` and `strategy::shuffled`, on the model, and on `GivenOrder`.
 ///
 /// Expected behavior:
 /// - on the model it holds, enough of its met cases able to fail, and exits `0`;
@@ -185,16 +187,60 @@ fn listing_as_the_model_does_holds_on_the_model_and_fails_on_a_reading_blind_to_
     assert_eq!(wrong.exit(), 1);
 }
 
+/// The law that a later point never follows fewer edges, 2.10 of the graph page, 3.8 of the selector page and 4.8 of the rules page, holds on the model, and each of its four checks fails on the implementation wrong for it alone.
+///
+/// Scenario: `a_later_point_never_follows_fewer_edges` runs over the seeds 0 to 1999, its strategy `strategy::rule` and `strategy::later`, and a selector of `strategy::selector` given whole to reach and to dependents up to a point of `strategy::followed` and up to `mentioned`, on `strategy::graph` with edges of each certainty, hop word and mechanism; on the model, and on each implementation of `points.rs`: one that swaps `at-import` and `mentioned` in the reaches it is asked, one that does so in the dependents, one that reads each point as a set of hop words in the rules that hold on smaller graphs, and one that does so in the rules that hold on larger graphs.
+///
+/// Expected behavior:
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
+/// - the reaches' implementation is broken at selector 3.8, reach, and exits `1`;
+/// - the dependents' implementation is broken at selector 3.8, dependents, and exits `1`;
+/// - the smaller graphs' implementation is broken at rules 4.8, on smaller graphs, and exits `1`;
+/// - the larger graphs' implementation is broken at rules 4.8, on larger graphs, and exits `1`.
+#[test]
+fn a_later_point_follows_no_fewer_edges_on_the_model_and_each_check_fails_where_it_alone_is_wrong()
+{
+    let model = check(SEEDS, |random| {
+        a_later_point_never_follows_fewer_edges(&Model, random)
+    });
+    let wrong = [
+        Check::Reach,
+        Check::Dependents,
+        Check::Smaller,
+        Check::Larger,
+    ]
+    .map(|wrong| {
+        check(SEEDS, |random| {
+            a_later_point_never_follows_fewer_edges(&WrongFor(wrong), random)
+        })
+    });
+
+    assert!(met(&model), "{model:?}");
+    assert_eq!(model.exit(), 0);
+    let statements = wrong.each_ref().map(broken_statement);
+    assert_eq!(
+        statements,
+        [
+            Some("selector 3.8, reach"),
+            Some("selector 3.8, dependents"),
+            Some("rules 4.8, on smaller graphs"),
+            Some("rules 4.8, on larger graphs"),
+        ],
+        "{wrong:?}"
+    );
+    assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1, 1]);
+}
+
 /// Each law tells the cases that could fail from those that could not: on the model, some of its met cases could fail and some could not, and enough could.
 ///
-/// Scenario: the members are the eight laws of `crate::laws`, each run on the model over the seeds 0 to 299.
+/// Scenario: the members are the nine laws of `crate::laws`, each run on the model over the seeds 0 to 299.
 ///
 /// Expected behavior:
 /// - each holds with exit `0`, at least one in ten of its met cases able to fail;
 /// - for each, fewer cases could fail than met its premise, so that a law that called every case telling would be seen.
 #[test]
 fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
-    let members: [Law; 8] = [
+    let members: [Law; 9] = [
         verdicts_are_three_valued,
         a_rule_holds_where_its_sign_says,
         selectors_are_an_algebra,
@@ -203,6 +249,7 @@ fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
         a_head_is_compared_with_its_base_by_identity,
         lists_every_breach_as_the_model_does,
         names_each_breach_in_its_canonical_form,
+        a_later_point_never_follows_fewer_edges,
     ];
 
     let outcomes: Vec<Outcome> = members

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of the selector, each against a statement of `docs/spec/selector.md`.
 
-use crate::graph::{Certainty, Edge, Files, Graph, Unit};
+use crate::graph::{Certainty, EVERY, Edge, Files, Followed, Graph, Loads, Point, Unit};
+use crate::laws::{Implementation, Model};
 
-use super::{Binding, Reading, Selector, Unbound, evaluate};
+use super::{Binding, Own, Reading, Selector, Unbound, evaluate};
 
 /// Returns the graph of the files `a` to `e`: certain edges from `a` to `b`
 /// and from `b` to `c`, a possible edge from `d` to `a`, and the unit `u`
@@ -26,13 +27,13 @@ fn set(files: &[&str]) -> Files {
 /// Returns the set that `selector` names on `graph`, every position read on
 /// its possible graph, with no member in hand.
 fn named(graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
-    let edges = graph.view(Certainty::Possible);
     evaluate(
         selector,
         graph,
         Reading {
-            positive: &edges,
-            negative: &edges,
+            positive: Certainty::Possible,
+            negative: Certainty::Possible,
+            followed: &EVERY,
         },
         None,
     )
@@ -92,10 +93,6 @@ fn the_union_the_intersection_and_the_difference_hold_the_files_that_the_page_gi
 #[test]
 fn reach_and_dependents_name_what_the_graph_page_gives_on_the_reading_s_positive_edges() {
     let graph = graph();
-    let (certain, possible) = (
-        graph.view(Certainty::Certain),
-        graph.view(Certainty::Possible),
-    );
 
     let reached = named(&graph, &Selector::reach(Selector::paths(&["a"])));
     let depending = named(&graph, &Selector::dependents(Selector::paths(&["a"])));
@@ -103,8 +100,9 @@ fn reach_and_dependents_name_what_the_graph_page_gives_on_the_reading_s_positive
         &Selector::dependents(Selector::paths(&["a"])),
         &graph,
         Reading {
-            positive: &certain,
-            negative: &possible,
+            positive: Certainty::Certain,
+            negative: Certainty::Possible,
+            followed: &EVERY,
         },
         None,
     );
@@ -124,13 +122,10 @@ fn reach_and_dependents_name_what_the_graph_page_gives_on_the_reading_s_positive
 #[test]
 fn the_second_part_of_a_difference_is_read_on_the_flipped_reading() {
     let graph = graph();
-    let (certain, possible) = (
-        graph.view(Certainty::Certain),
-        graph.view(Certainty::Possible),
-    );
     let strict = Reading {
-        positive: &possible,
-        negative: &certain,
+        positive: Certainty::Possible,
+        negative: Certainty::Certain,
+        followed: &EVERY,
     };
     let (member, siblings, member_flipped, siblings_flipped) =
         (set(&["a", "b"]), set(&["c"]), set(&["a"]), set(&["b"]));
@@ -171,10 +166,10 @@ fn the_second_part_of_a_difference_is_read_on_the_flipped_reading() {
 #[test]
 fn self_and_siblings_name_the_member_in_hand_and_the_others_and_nothing_with_none_in_hand() {
     let graph = graph();
-    let edges = graph.view(Certainty::Possible);
     let reading = Reading {
-        positive: &edges,
-        negative: &edges,
+        positive: Certainty::Possible,
+        negative: Certainty::Possible,
+        followed: &EVERY,
     };
     let (member, siblings) = (set(&["a"]), set(&["c"]));
     let binding = Binding {
@@ -198,4 +193,152 @@ fn self_and_siblings_name_the_member_in_hand_and_the_others_and_nothing_with_non
         (Ok(set(&["a"])), Ok(set(&["c"])))
     );
     assert_eq!(unbound, [Err(Unbound), Err(Unbound), Err(Unbound)]);
+}
+
+/// A reach or a dependents follows the edges up to its own point and of its own mechanisms, each where it is given one, else the rule's, and outside a rule every edge.
+///
+/// Scenario: on `a`, `b` and `c`, `a` loads `b` at import by an import statement, and `b` loads `c` later by a parent package. The model is asked, outside a rule, the reach of `a` given nothing, and given `at-import`, and the dependents of `c` given nothing, and given `at-import`. Then, on the strict reading of a rule that follows the edges up to `at-import`, the reach of `a` is asked given nothing, given `mentioned` of its own, and the reach of `b` given the parent package alone, with no point.
+///
+/// Expected behavior:
+/// - outside a rule the reach given nothing is `a`, `b` and `c`, and given `at-import` it is `a` and `b`;
+/// - outside a rule the dependents of `c` given nothing are `a`, `b` and `c`, and given `at-import` `c` alone;
+/// - on the rule's reading the reach given nothing is `a` and `b`, and given `mentioned` `a`, `b` and `c`;
+/// - the reach of `b` given the parent package alone follows the rule's point, `at-import`, and not `b`'s edge that loads later: `b` alone.
+#[test]
+fn a_reach_follows_its_own_point_and_mechanisms_else_the_rule_s_and_outside_a_rule_every_edge() {
+    let graph = Graph::new(
+        ["a", "b", "c"].map(str::to_owned).to_vec(),
+        vec![
+            Edge::new("a", "b", Certainty::Certain),
+            Edge::known("b", "c", Certainty::Certain, Loads::Later, "parent package"),
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let (from_a, to_c) = (|| Selector::paths(&["a"]), || Selector::paths(&["c"]));
+    let at_import = || Followed::up_to(Point::AtImport);
+    let rule = at_import();
+    let on_the_rule = |selector: &Selector| {
+        evaluate(
+            selector,
+            &graph,
+            Reading {
+                positive: Certainty::Possible,
+                negative: Certainty::Certain,
+                followed: &rule,
+            },
+            None,
+        )
+    };
+    let parent_alone = Own {
+        when: None,
+        mechanisms: Some(["parent package".to_owned()].into()),
+    };
+
+    let reach = [
+        Selector::reach(from_a()),
+        Selector::reach_following(from_a(), at_import()),
+    ]
+    .map(|selector| Model.select(&graph, &selector));
+    let dependents = [
+        Selector::dependents(to_c()),
+        Selector::dependents_following(to_c(), at_import()),
+    ]
+    .map(|selector| Model.select(&graph, &selector));
+    let inherited = on_the_rule(&Selector::reach(from_a()));
+    let own_on_the_rule = on_the_rule(&Selector::reach_following(
+        from_a(),
+        Followed::up_to(Point::Mentioned),
+    ));
+    let mechanisms_alone = on_the_rule(&Selector::Reach(
+        Box::new(Selector::paths(&["b"])),
+        parent_alone,
+    ));
+
+    assert_eq!(reach, [Ok(set(&["a", "b", "c"])), Ok(set(&["a", "b"]))]);
+    assert_eq!(dependents, [Ok(set(&["a", "b", "c"])), Ok(set(&["c"]))]);
+    assert_eq!(
+        (inherited, own_on_the_rule),
+        (Ok(set(&["a", "b"])), Ok(set(&["a", "b", "c"])))
+    );
+    assert_eq!(mechanisms_alone, Ok(set(&["b"])));
+}
+
+/// A selector asked outside a rule reads the possible graph at a positive place and the certain graph at a negative one.
+///
+/// Scenario: on the graph of `graph`, whose edge from `d` to `a` is possible, the model is asked, outside a rule, the dependents of `a`, and the paths `a` and `d` less the dependents of `a`.
+///
+/// Expected behavior:
+/// - the dependents of `a` hold `d`, by the possible edge;
+/// - the difference keeps `d`, since its second part reads the certain graph, on which `d` is no dependent of `a`.
+#[test]
+fn a_selector_asked_outside_a_rule_is_read_as_a_rule_s_strict_reading() {
+    let graph = graph();
+
+    let dependents = Model.select(&graph, &Selector::dependents(Selector::paths(&["a"])));
+    let less = Model.select(
+        &graph,
+        &Selector::difference(
+            Selector::paths(&["a", "d"]),
+            Selector::dependents(Selector::paths(&["a"])),
+        ),
+    );
+
+    assert_eq!(dependents, Ok(set(&["a", "d"])));
+    assert_eq!(less, Ok(set(&["d"])));
+}
+
+/// A reach or a dependents given mechanisms of its own follows them, and one given a set of none follows the mechanisms of the rule that holds it.
+///
+/// Scenario: on `a`, `b` and `c`, `a` loads `b` at import by an import statement, and `b` loads `c` later by a parent package. The model is asked, outside a rule, the reach of `a` given the parent package up to `mentioned`, and the dependents of `c` given the import statement up to `mentioned`. Then, on the strict reading of a rule that follows the parent package alone up to `mentioned`, the reach of `a` is asked given a set of no mechanism and no point.
+///
+/// Expected behavior:
+/// - the reach of `a` given the parent package is `a` alone, since `a` loads `b` by an import statement;
+/// - the dependents of `c` given the import statement are `c` alone, since `b` loads `c` by a parent package;
+/// - the reach given a set of none follows the rule's parent package, and is `a` alone, not the `a`, `b` and `c` of every mechanism.
+#[test]
+fn a_reach_given_mechanisms_follows_them_and_one_given_none_follows_the_rule_s() {
+    let graph = Graph::new(
+        ["a", "b", "c"].map(str::to_owned).to_vec(),
+        vec![
+            Edge::new("a", "b", Certainty::Certain),
+            Edge::known("b", "c", Certainty::Certain, Loads::Later, "parent package"),
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let rule = Followed::naming(Point::Mentioned, &["parent package"]);
+    let none = Own {
+        when: None,
+        mechanisms: Some(std::collections::BTreeSet::new()),
+    };
+
+    let reach = Model.select(
+        &graph,
+        &Selector::reach_following(
+            Selector::paths(&["a"]),
+            Followed::naming(Point::Mentioned, &["parent package"]),
+        ),
+    );
+    let dependents = Model.select(
+        &graph,
+        &Selector::dependents_following(
+            Selector::paths(&["c"]),
+            Followed::naming(Point::Mentioned, &["import statement"]),
+        ),
+    );
+    let inherited = evaluate(
+        &Selector::Reach(Box::new(Selector::paths(&["a"])), none),
+        &graph,
+        Reading {
+            positive: Certainty::Possible,
+            negative: Certainty::Certain,
+            followed: &rule,
+        },
+        None,
+    );
+
+    assert_eq!(reach, Ok(set(&["a"])));
+    assert_eq!(dependents, Ok(set(&["c"])));
+    assert_eq!(inherited, Ok(set(&["a"])));
 }

@@ -3,13 +3,19 @@
 //!
 //! A selector is a list of paths; the text `self` or `siblings(self)`; or
 //! a table of one operator: `unit`, a name; `reach` or `dependents`, a
-//! selector; `union` or `intersection`, a list of two selectors or more,
-//! taken from the first; `difference`, a list of two. A rule is a table of
-//! `id`, `form` (`forbid`, `acyclic` or `bound`), `subject` and `grain`
-//! (`files` or `units`), and for a forbid `to`, for a bound `count` with
-//! `at_least`, `at_most` or both: one rule for each side given.
+//! selector, given its own point, `when`, and its own `mechanisms`, each
+//! where the table gives it;
+//! `union` or `intersection`, a list of two selectors or more, taken from
+//! the first; `difference`, a list of two. A rule is a table of `id`, `form`
+//! (`forbid`, `acyclic` or `bound`), `subject` and `grain` (`files` or
+//! `units`), and for a forbid `to`, for a bound `count` with `at_least`,
+//! `at_most` or both: one rule for each side given; and `when`, the point
+//! up to which it follows the edges (`at-import`, `loaded` or `mentioned`),
+//! with `mentioned` where none is given, and `mechanisms`, the labels it
+//! names, with every mechanism where none is given. A list of mechanisms
+//! holds a label at least: a table names none by leaving the key out.
 
-use model::{Form, Grain, Rule, Selector, Subject};
+use model::{Followed, Form, Grain, Own, Point, Rule, Selector, Subject};
 use toml::de::DeValue;
 
 use super::fields::{At, Fields, Value, list, number, table, text, texts, word};
@@ -36,10 +42,23 @@ pub(crate) fn selector(at: At<'_>, value: &Value<'_>, known: &Known) -> Result<S
             ))),
         },
         DeValue::Table(operator) => {
+            let mut fields = Fields::new(at, operator, value.span().start);
+            let reach = fields.optional("reach");
+            let dependents = fields.optional("dependents");
+            let following = match (reach, dependents) {
+                (Some(part), None) => Some((part, Selector::Reach as Following)),
+                (None, Some(part)) => Some((part, Selector::Dependents as Following)),
+                (None, None) | (Some(_), Some(_)) => None,
+            };
+            if let Some((part, following)) = following {
+                let own = own(at, &mut fields)?;
+                fields.done()?;
+                return Ok(following(Box::new(selector(at, part, known)?), own));
+            }
             let mut entries = operator.iter();
             let (Some((name, part)), None) = (entries.next(), entries.next()) else {
                 return Err(fault(
-                    "A table of a selector holds one operator, and nothing else.",
+                    "A table of a selector holds one operator, and nothing else but the point and the mechanisms of a reach or of dependents.",
                 ));
             };
             operation(at, name.get_ref(), part, known)
@@ -64,8 +83,6 @@ fn operation(at: At<'_>, name: &str, part: &Value<'_>, known: &Known) -> Result<
                 )))
             }
         }
-        "reach" => Ok(Selector::reach(selector(at, part, known)?)),
-        "dependents" => Ok(Selector::dependents(selector(at, part, known)?)),
         "union" | "intersection" | "difference" => {
             let parts = list(at, part)?
                 .iter()
@@ -123,12 +140,14 @@ pub(crate) fn rule(
                 subject: subject.ok_or_else(|| lacks("a subject"))?,
                 to: selector(at, fields.required("to")?, known)?,
             },
+            followed: Followed::default(),
         }],
         "acyclic" => vec![Rule {
             id,
             form: Form::Acyclic {
                 subject: subject.ok_or_else(|| lacks("a subject"))?,
             },
+            followed: Followed::default(),
         }],
         _ => {
             let count = selector(at, fields.required("count")?, known)?;
@@ -143,11 +162,66 @@ pub(crate) fn rule(
             if at_least.is_none() && at_most.is_none() {
                 return Err(lacks("a limit, `at_least` or `at_most`"));
             }
-            Rule::bound(&id, subject.as_ref(), &count, at_least, at_most)
+            Rule::bound(
+                &id,
+                subject.as_ref(),
+                &count,
+                at_least,
+                at_most,
+                &Followed::default(),
+            )
         }
     };
+    let own = own(at, &mut fields)?;
+    let following = Followed {
+        up_to: own.when.unwrap_or(Point::Mentioned),
+        mechanisms: own.mechanisms,
+    };
+    let rules = rules
+        .into_iter()
+        .map(|rule| Rule {
+            followed: following.clone(),
+            ..rule
+        })
+        .collect();
     fields.done()?;
     Ok((rules, named.span().start))
+}
+
+/// The constructor of a reach or of dependents, given what it has of its
+/// own.
+type Following = fn(Box<Selector>, Own) -> Selector;
+
+/// Returns the point and the mechanisms that the table's `when` and
+/// `mechanisms` give, each where the table gives it; or a fault where
+/// `mechanisms` is a list of no label.
+fn own(at: At<'_>, fields: &mut Fields<'_, '_>) -> Result<Own, String> {
+    let when = fields
+        .optional("when")
+        .map(|given| {
+            Ok::<_, String>(
+                match word(at, given, &["at-import", "loaded", "mentioned"])?.as_str() {
+                    "at-import" => Point::AtImport,
+                    "loaded" => Point::Loaded,
+                    _ => Point::Mentioned,
+                },
+            )
+        })
+        .transpose()?;
+    let mechanisms = match fields.optional("mechanisms") {
+        Some(given) => {
+            let named = texts(at, given)?;
+            if named.is_empty() {
+                return Err(at.fault(
+                    given.span().start,
+                    "A list of mechanisms names a label at least: a table names none by leaving `mechanisms` out.",
+                ));
+            }
+            Some(named.into_iter().collect())
+        }
+        None => None,
+    };
+    Ok(Own { when, mechanisms })
 }
 
 /// Returns the subject that `subject` and `grain` give, or none where the

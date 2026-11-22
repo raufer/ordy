@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The graphs of a first layer, each by its name: its files, its certain and its possible edges, and its units.
+//! The graphs of a first layer, each by its name: its files, its certain and its possible edges, each with its hop word and its mechanism, and its units.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use model::{Certainty, Edge, Graph, Unit};
+use model::graph::IMPORT_STATEMENT;
+use model::{Certainty, Edge, Graph, Loads, Unit};
 
 use super::fields::{At, Fields, Value, list, table, texts};
 
@@ -42,8 +43,11 @@ pub(crate) fn graphs(at: At<'_>, value: &Value<'_>) -> Result<Graphs, String> {
 }
 
 /// Returns the graph of the table `value`: `files`, the lists of edges
-/// `certain` and `possible`, each edge two paths, and `units`, each of its
-/// keys a unit's name; or a fault where they make no graph.
+/// `certain` and `possible`, and `units`, each of its keys a unit's name; or
+/// a fault where they make no graph. An edge is two paths, then its hop
+/// word (`at import`, `later` or `for types only`), then its mechanism's
+/// label; one given no hop word loads at import, and one given no label is
+/// known by an import statement.
 fn graph(at: At<'_>, value: &Value<'_>) -> Result<Graph, String> {
     let mut fields = Fields::new(at, table(at, value)?, value.span().start);
     let listed = fields.required("files")?;
@@ -58,13 +62,29 @@ fn graph(at: At<'_>, value: &Value<'_>) -> Result<Graph, String> {
         };
         for pair in list(at, given)? {
             let ends = texts(at, pair)?;
-            let [from, to] = ends.as_slice() else {
-                return Err(at.fault(
-                    pair.span().start,
-                    "An edge is a list of two paths: the file that loads, then the file that it loads.",
-                ));
+            let (from, to, when, mechanism) = match ends.as_slice() {
+                [from, to] => (from, to, "at import", IMPORT_STATEMENT),
+                [from, to, when] => (from, to, when.as_str(), IMPORT_STATEMENT),
+                [from, to, when, mechanism] => (from, to, when.as_str(), mechanism.as_str()),
+                _ => {
+                    return Err(at.fault(
+                        pair.span().start,
+                        "An edge is a list of two paths, the file that loads and the file that it loads, then its hop word and its mechanism if given.",
+                    ));
+                }
             };
-            edges.push(Edge::new(from, to, certainty));
+            let when = match when {
+                "at import" => Loads::AtImport,
+                "later" => Loads::Later,
+                "for types only" => Loads::ForTypes,
+                other => {
+                    return Err(at.fault(
+                        pair.span().start,
+                        &format!("`{other}` is none of `at import`, `later`, `for types only`."),
+                    ));
+                }
+            };
+            edges.push(Edge::known(from, to, certainty, when, mechanism));
         }
     }
     let mut units = Vec::new();

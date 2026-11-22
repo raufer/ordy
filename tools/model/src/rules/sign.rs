@@ -111,7 +111,7 @@ fn reads(selector: &Selector, sign: Sign, members: &BTreeSet<Sign>, signs: &mut 
             reads(first, sign, members, signs);
             reads(second, sign.flipped(), members, signs);
         }
-        Selector::Reach(set) | Selector::Dependents(set) => {
+        Selector::Reach(set, _) | Selector::Dependents(set, _) => {
             signs.insert(sign);
             reads(set, sign, members, signs);
         }

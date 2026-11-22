@@ -13,7 +13,8 @@ use super::rule::{Form, Grain, Rule, Side, Subject};
 type Members = Vec<(Member, Files)>;
 
 /// Returns the breaches that `reading` of `graph` finds of `rule`, each by
-/// its identity, with its proof.
+/// its identity, with its proof, on the edges that the rule follows (1.9):
+/// a reach follows the rule's edges for what it is not given itself.
 ///
 /// # Errors
 ///
@@ -24,6 +25,8 @@ pub fn read(
     graph: &Graph,
     reading: Reading<'_>,
 ) -> Result<BTreeMap<Identity, Proof>, Unbound> {
+    let reading = reading.following(&rule.followed);
+    let routes = graph.followed(reading.positive, &rule.followed);
     let id = rule.id.clone();
     let mut found = BTreeMap::new();
     match &rule.form {
@@ -31,7 +34,7 @@ pub fn read(
             for hand in in_hand(subject, graph, reading)? {
                 for reached in evaluate(to, graph, reading, Some(hand.binding()))? {
                     let target = Files::from([reached.clone()]);
-                    if let Some(route) = chain(&hand.files, &target, reading.positive) {
+                    if let Some(route) = chain(&hand.files, &target, &routes) {
                         let identity = Identity::Forbid {
                             rule: id.clone(),
                             member: hand.member.clone(),
@@ -46,8 +49,8 @@ pub fn read(
             let members = members(subject, graph, reading)?;
             for (at, (first, there_from)) in members.iter().enumerate() {
                 for (second, back_from) in members.iter().skip(at + 1) {
-                    let there = chain(there_from, back_from, reading.positive);
-                    let back = chain(back_from, there_from, reading.positive);
+                    let there = chain(there_from, back_from, &routes);
+                    let back = chain(back_from, there_from, &routes);
                     if let (Some(there), Some(back)) = (there, back) {
                         let identity = Identity::Acyclic {
                             rule: id.clone(),

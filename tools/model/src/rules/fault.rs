@@ -19,6 +19,12 @@ pub(crate) enum Fault {
     ProvesOnTheStrictReading,
     /// An upper side's count that has risen is owed.
     OwesARisenCount,
+    /// The point `at-import` includes the edges that load later.
+    FollowsLaterAtImport,
+    /// A point includes the one hop word of its name alone, as a set of hop
+    /// words and not a threshold: `loaded` the edges that load later,
+    /// `mentioned` those for types only.
+    PointIsASet,
 }
 
 thread_local! {

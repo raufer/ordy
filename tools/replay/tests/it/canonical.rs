@@ -3,11 +3,12 @@
 
 use std::path::Path;
 
-use model::Model;
+use model::{Implementation, Model};
 
 use crate::case::checked;
 use crate::pages::{Pages, numbers};
 use crate::second::{SHELLS, handed};
+use crate::wrong::{LaterAtImport, StrongestHop};
 
 /// The canonical cases, each by its file's name under `docs/spec/cases/`.
 const CASES: [&str; 12] = [
@@ -69,7 +70,7 @@ fn the_folder_of_the_cases_holds_the_twelve_canonical_cases() {
 /// Expected behavior:
 /// - the pages read are the five of `docs/spec/`, and `graph.md` gives its section 2 and its statement 2.6;
 /// - no case gives a failure;
-/// - the cases compare 24 judgments and 7 sets in all.
+/// - the cases compare 24 judgments and 10 sets in all.
 #[test]
 fn every_canonical_case_holds_on_the_reference_model() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
@@ -100,7 +101,7 @@ fn every_canonical_case_holds_on_the_reference_model() {
     );
     assert!(pages["graph.md"].contains("2") && pages["graph.md"].contains("2.6"));
     assert_eq!(failures, Vec::<String>::new(), "{}", failures.join("\n"));
-    assert_eq!((judged, selected), (24, 7));
+    assert_eq!((judged, selected), (24, 10));
 }
 
 /// Every command line of a canonical case hands its words under bash and under zsh.
@@ -137,4 +138,46 @@ fn every_command_line_of_a_case_hands_its_words_under_bash_and_under_zsh() {
 
     assert_eq!(failures, Vec::<String>::new(), "{}", failures.join("\n"));
     assert_eq!(run, 27);
+}
+
+/// The canonical cases catch an implementation that follows the edges that load later at import, and one that lets a route be as strong as its strongest hop.
+///
+/// Scenario: each case that `CASES` names is checked whole, its second layer's sections held to the pages read from the tree, on `LaterAtImport`, the model given each graph with every edge that loads later made to load at import, and on `StrongestHop`, the model given each graph with each edge loading at the strongest hop word of the edges that share a route with it.
+///
+/// Expected behavior:
+/// - on `LaterAtImport` the cases that fail are exactly U1, whose `ledger` and `report` become a pair at import, and U9, whose budget counts `shop/heavy.py`;
+/// - on `StrongestHop` the cases that fail are exactly U1 and U9, by the same routes, U9's counting `shop/types.py` too, and U2, whose client named for types only shares a route with `send.py`'s import of `invoice.py` at import.
+#[test]
+fn the_cases_catch_a_later_load_followed_at_import_and_a_route_as_strong_as_its_strongest_hop() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
+    let pages = pages().unwrap();
+    let failing = |implementation: &dyn Implementation| {
+        CASES
+            .iter()
+            .filter(|name| {
+                let text = std::fs::read_to_string(folder.join(name)).unwrap();
+                checked(
+                    &format!("docs/spec/cases/{name}"),
+                    &text,
+                    implementation,
+                    &pages,
+                )
+                .is_err()
+            })
+            .copied()
+            .collect::<Vec<_>>()
+    };
+
+    let later = failing(&LaterAtImport);
+    let strongest = failing(&StrongestHop);
+
+    assert_eq!(later, ["u01-first-hour.md", "u09-import-time-budget.md"]);
+    assert_eq!(
+        strongest,
+        [
+            "u01-first-hour.md",
+            "u02-layered-monorepo.md",
+            "u09-import-time-budget.md"
+        ]
+    );
 }

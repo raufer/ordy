@@ -15,6 +15,17 @@ type Reading = fn(&dyn Implementation, &mut Random) -> Result<Case, String>;
 /// The text of the brute-force reading, as the crate is built from it.
 const BRUTE: &str = include_str!("brute.rs");
 
+/// The text of the brute-force reading of the edges followed and the routes,
+/// as the crate is built from it.
+const HOPS: &str = include_str!("hops.rs");
+
+/// The two files of the brute-force reading, each with its module as a path
+/// from the crate's root.
+const READING: [(&str, [&str; 3]); 2] = [
+    (BRUTE, ["laws", "tests", "brute"]),
+    (HOPS, ["laws", "tests", "hops"]),
+];
+
 /// The two readings that each fault's test runs: the brute-force reading,
 /// then the planted reading that takes its lists from the model's own code.
 const BOTH: [Reading; 2] = [
@@ -93,17 +104,35 @@ a_test_for_each_fault! {
     /// - the brute-force reading does not pass: the fault is seen;
     /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
     the_brute_force_reading_is_red_where_the_model_owes_a_risen_count => OwesARisenCount;
+
+    /// The brute-force reading is red where the model follows the edges that load later at `at-import`, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` whose point `at-import` includes the edges that load later, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_follows_later_loads_at_import => FollowsLaterAtImport;
+
+    /// The brute-force reading is red where the model reads a point as a set of hop words, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` whose points each include the one when of their name alone, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_reads_a_point_as_a_set => PointIsASet;
 }
 
 /// Each test of a fault carries the fault that it names, through the helper alone: the list that the tests are written from pairs each test with its own fault, and through the helper each fault gives the brute-force reading its own outcome.
 ///
-/// Scenario: the members are the pairs of `FAULTS`, the list that the four tests above are written from, each a test's name and the fault that it carries; they are compared with the four pairs written out here, and each fault is given to `named`, the match on every fault. For each fault, both readings run through `read_under` with `BOTH`, as the tests above run them, and the brute-force reading runs again over the seeds 0 to 999 with no helper, while `carrying` makes the model carry that fault.
+/// Scenario: the members are the pairs of `FAULTS`, the list that the six tests above are written from, each a test's name and the fault that it carries; they are compared with the six pairs written out here, and each fault is given to `named`, the match on every fault. For each fault, both readings run through `read_under` with `BOTH`, as the tests above run them, and the brute-force reading runs again over the seeds 0 to 999 with no helper, while `carrying` makes the model carry that fault.
 ///
 /// Expected behavior:
-/// - the list holds exactly the four pairs written out here, each test with the fault that its name says;
+/// - the list holds exactly the six pairs written out here, each test with the fault that its name says;
 /// - the match gives each fault of the list its own test, so that no two tests carry one fault;
 /// - through the helper, each fault gives the brute-force reading the outcome that it gives with no helper;
-/// - the four outcomes are each a broken law, and no two are equal, so that a helper that carried one fault for another is seen;
+/// - the six outcomes are each a broken law, and no two are equal, so that a helper that carried one fault for another is seen;
 /// - through the helper, the planted reading holds on 1000 cases, the seeds 0 to 999 that the brute-force reading runs on.
 #[test]
 fn each_fault_s_test_carries_the_fault_that_it_names() {
@@ -123,6 +152,14 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
         (
             "the_brute_force_reading_is_red_where_the_model_owes_a_risen_count",
             Fault::OwesARisenCount,
+        ),
+        (
+            "the_brute_force_reading_is_red_where_the_model_follows_later_loads_at_import",
+            Fault::FollowsLaterAtImport,
+        ),
+        (
+            "the_brute_force_reading_is_red_where_the_model_reads_a_point_as_a_set",
+            Fault::PointIsASet,
         ),
     ];
     let alone = |fault| {
@@ -155,7 +192,7 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
             | Outcome::Crashed { .. } => None,
         })
         .collect();
-    assert_eq!(broken.len(), 4, "{outcomes:?}");
+    assert_eq!(broken.len(), 6, "{outcomes:?}");
     assert!(
         helped
             .iter()
@@ -163,9 +200,6 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
         "{helped:?}"
     );
 }
-
-/// The module that `brute.rs` is, as a path from the crate's root.
-const HERE: [&str; 3] = ["laws", "tests", "brute"];
 
 /// The modules whose types alone the brute-force reading may take.
 const MODEL: [&str; 3] = ["rules", "selector", "graph"];
@@ -220,10 +254,10 @@ fn expand(tree: &str, prefix: &[String], paths: &mut Vec<(Vec<String>, Option<St
     }
 }
 
-/// Returns `path`, written from the module of `brute.rs`, as a path from
-/// the crate's root: `crate`, `super` and `self` resolved.
-fn from_the_root(path: &[String]) -> Vec<String> {
-    let mut resolved: Vec<String> = HERE.iter().map(|&segment| segment.to_owned()).collect();
+/// Returns `path`, written from the module `here`, as a path from the
+/// crate's root: `crate`, `super` and `self` resolved.
+fn from_the_root(path: &[String], here: [&str; 3]) -> Vec<String> {
+    let mut resolved: Vec<String> = here.iter().map(|&segment| segment.to_owned()).collect();
     let mut rest = path.iter().peekable();
     match rest.peek().map(|segment| segment.as_str()) {
         Some("crate") => {
@@ -238,7 +272,7 @@ fn from_the_root(path: &[String]) -> Vec<String> {
             "super" => {
                 resolved.pop();
             }
-            "self" if resolved.len() == HERE.len() => {}
+            "self" if resolved.len() == here.len() => {}
             _ => resolved.push(segment.clone()),
         }
     }
@@ -270,17 +304,18 @@ fn statements(text: &str) -> (Vec<String>, String) {
     (uses, rest)
 }
 
-/// Returns the faults of `text`'s reach into the model: each path of a `use`
-/// into `rules`, `selector` or `graph` that is not one type taken by its
-/// own name, and each path into them that stands outside a `use`.
-fn reaches_into_the_model(text: &str) -> Vec<String> {
+/// Returns the faults of the reach into the model of `text`, the module
+/// `here`: each path of a `use` into `rules`, `selector` or `graph` that is
+/// not one type taken by its own name, and each path into them that stands
+/// outside a `use`.
+fn reaches_into_the_model(text: &str, here: [&str; 3]) -> Vec<String> {
     let (uses, rest) = statements(text);
     let mut faults = Vec::new();
     for statement in &uses {
         let mut paths = Vec::new();
         expand(statement, &[], &mut paths);
         for (path, alias) in paths {
-            let resolved = from_the_root(&path);
+            let resolved = from_the_root(&path, here);
             let into_the_model = resolved
                 .first()
                 .is_some_and(|module| MODEL.contains(&module.as_str()));
@@ -302,24 +337,29 @@ fn reaches_into_the_model(text: &str) -> Vec<String> {
     faults
 }
 
-/// The brute-force reading's source reaches nothing of the model but types: every `use` into `rules`, `selector` or `graph`, in any spelling, takes one type by its name, and no other path into them stands in the file.
+/// The brute-force reading's source reaches nothing of the model but types: every `use` into `rules`, `selector` or `graph`, in any spelling, takes one type by its name, and no other path into them stands in either of its two files.
 ///
-/// Scenario: the text of `brute.rs`, as the crate is built from it, is read: each `use` is written out into its paths, its groups expanded, its aliases kept, and `crate`, `super` and `self` resolved from the file's own module; then the same reading is given four lines planted one at a time: the module `rules` taken under another name, a function of it taken inside a group at the crate's root, one taken by a path through `super`, and one called by its whole path.
+/// Scenario: the texts of `brute.rs` and `hops.rs`, as the crate is built from them, are read: each `use` is written out into its paths, its groups expanded, its aliases kept, and `crate`, `super` and `self` resolved from each file's own module; then the reading of `brute.rs` is given four lines planted one at a time: the module `rules` taken under another name, a function of it taken inside a group at the crate's root, one taken by a path through `super`, and one called by its whole path.
 ///
 /// Expected behavior:
-/// - the file takes types from each of the three, and has no fault: no alias of a module, no function and no path into them outside a `use`;
+/// - the two files take types from each of the three, and neither has a fault: no alias of a module, no function and no path into them outside a `use`;
 /// - each of the four planted lines is a fault.
 #[test]
 fn the_brute_force_reading_reaches_nothing_of_the_model_but_types() {
-    let taken: Vec<String> = statements(BRUTE)
-        .0
+    let taken: Vec<String> = READING
         .iter()
-        .flat_map(|statement| {
+        .flat_map(|(text, here)| {
+            statements(text)
+                .0
+                .into_iter()
+                .map(move |statement| (statement, *here))
+        })
+        .flat_map(|(statement, here)| {
             let mut paths = Vec::new();
-            expand(statement, &[], &mut paths);
+            expand(&statement, &[], &mut paths);
             paths
                 .into_iter()
-                .map(|(path, _)| from_the_root(&path))
+                .map(move |(path, _)| from_the_root(&path, here))
                 .filter_map(|path| {
                     MODEL
                         .contains(&path.first()?.as_str())
@@ -334,9 +374,13 @@ fn the_brute_force_reading_reaches_nothing_of_the_model_but_types() {
         "fn read() { let _ = crate::rules::judge; }\n",
     ];
 
-    let faults = reaches_into_the_model(BRUTE);
-    let planted_faults =
-        planted.map(|line| reaches_into_the_model(&format!("{line}{BRUTE}")).len());
+    let faults: Vec<String> = READING
+        .iter()
+        .flat_map(|(text, here)| reaches_into_the_model(text, *here))
+        .collect();
+    let planted_faults = planted.map(|line| {
+        reaches_into_the_model(&format!("{line}{BRUTE}"), ["laws", "tests", "brute"]).len()
+    });
 
     assert!(
         MODEL.iter().all(|module| taken

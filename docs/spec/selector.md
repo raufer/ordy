@@ -25,6 +25,9 @@ What a selector names, and the law of each of its operators. A selector names a 
 4. Each grows with what it is given: the reach of a larger set holds the reach of the smaller, and on a graph with more edges between the same files, the reach of a set holds its reach on the graph with fewer. So do the dependents.
 5. Each is the union of its parts: the reach of the union of two sets is the union of their reaches, and so are the dependents.
 6. The two are a **mirror pair**: the reach of a first set meets a second set exactly when the first set meets the dependents of the second, where two sets **meet** when a file is in both.
+7. Reach and dependents may each be given a point, by the key `when`, and a set of mechanisms (2.8 and 2.9 of [`graph.md`](graph.md)). Each follows the edges up to its own point, or, where it is given none, the point of the rule that holds it (1.9 of [`rules.md`](rules.md)), and `mentioned` outside a rule; and of its own mechanisms, or, where it names none, those of the rule that holds it, and every mechanism outside a rule. So inside a rule that names mechanisms, a reach or a dependents may follow the edges up to another point than the rule's, and never of every mechanism: naming none, it follows the rule's.
+8. Each grows with its point: the reach of a set followed up to a later point holds its reach up to an earlier one, of the same mechanisms, and so do the dependents.
+9. A selector asked outside a rule is read as a rule's strict reading reads (5.1 of [`rules.md`](rules.md)): the possible graph at a positive place, and the certain graph at a negative one, the second part of a difference. So a selection misses no file that the graph may reach.
 
 ## 4. `self` and `siblings(self)`
 
@@ -34,11 +37,11 @@ What a selector names, and the law of each of its operators. A selector names a 
 
 ## 5. What is not promised
 
-- How a selector is spelled: its operators, its atoms, a list of paths, `self` and `siblings(self)` in a rule file, and how a selector is quoted on a command line.
+- How a selector is spelled: its operators, its atoms, a list of paths, the point and the mechanisms of reach and dependents, `self` and `siblings(self)` in a rule file, and how a selector is quoted on a command line.
 - An atom other than a path and a unit, such as a tag, a package that the codebase does not hold, a kind of file, or what a change touches.
 - A path that names a directory, and a pattern that names several paths.
 - What an import statement names, as against what a file loads: section 3 states what a file loads.
-- Which edges reach and dependents follow by when the file that an edge loads is loaded, and a set that a route must avoid.
+- A set that a route must avoid.
 - The units that hold the files of a set, and the files of a set of units, as operators.
 - The order of the files of a set, and how a set is found.
 
@@ -53,5 +56,8 @@ What a selector names, and the law of each of its operators. A selector names a 
 | 2.4 | the property `selectors_are_an_algebra`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
 | 3.1 | `tools/model/src/selector/tests.rs`; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
 | 3.2 to 3.6 | the property `selectors_are_an_algebra`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
+| 3.7 | `tools/model/src/selector/tests.rs`; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force, on selectors whose reach and dependents are given a point, a set of mechanisms, both or neither, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry; the case `docs/spec/cases/u09-import-time-budget.md`, judged by `tools/replay/tests/it/canonical.rs` |
+| 3.8 | the property `a_later_point_never_follows_fewer_edges`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for its reach alone and one wrong for its dependents alone |
+| 3.9 | `tools/model/src/selector/tests.rs`; the case `docs/spec/cases/u05-selection.md`, judged by `tools/replay/tests/it/canonical.rs` |
 | 4.1, 4.2 | `tools/model/src/selector/tests.rs`; `tools/model/src/rules/tests/forms.rs`, for `siblings(self)` at the grain of units; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
 | 4.3 | `tools/model/src/selector/tests.rs`; `tools/model/src/rules/tests/forms.rs`, for a rule that is an error |

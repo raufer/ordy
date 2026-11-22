@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! No answer depends on order, and a chain is the one route that the page names (8.1 of `docs/spec/rules.md`; 3.5 to 3.7 of `docs/spec/graph.md`).
+//! No answer depends on order, and a chain is the one route that the page names, with the strategy that gives a rule in another order (8.1 of `docs/spec/rules.md`; 3.5 to 3.7 of `docs/spec/graph.md`).
 
 use crate::graph::{Edges, File, Graph};
-use crate::rules::{Breach, Identity, Member, Proof};
+use crate::rules::{Breach, Form, Identity, Member, Proof, Rule, Subject};
+use crate::selector::Selector;
 
 use super::harness::Case;
 use super::held::{law, met, refused};
@@ -13,7 +14,7 @@ use super::strategy::{self, Mix};
 /// Holds, on one case, 8.1 of the rules page, and 3.5 to 3.7 of the graph page: a rule of [`strategy::rule`] on a graph of
 /// [`strategy::graph`] with certain and possible edges gives the same
 /// judgment, sign and showing on the unit graph as the same rule and graph
-/// given in another order by [`strategy::shuffled_rule`] and
+/// given in another order by [`shuffled_rule`] and
 /// [`strategy::shuffled`] (rules 8.1); and the chain of each breach of a
 /// forbid whose member is a file is the shortest route from the member to
 /// the file reached, of the graph its certainty reads, and of the shortest
@@ -32,7 +33,7 @@ pub fn no_answer_depends_on_order(
     let graph = strategy::graph(random, Mix::Mixed);
     let rule = strategy::rule(random, &graph);
     let graph_otherwise = strategy::shuffled(random, &graph);
-    let rule_otherwise = strategy::shuffled_rule(random, &rule);
+    let rule_otherwise = shuffled_rule(random, &rule);
     let judgment = implementation
         .judge(&graph, &rule)
         .map_err(|_| refused(&rule))?;
@@ -58,7 +59,7 @@ pub fn no_answer_depends_on_order(
         .map_err(|_| refused(&rule))?;
     law(shown == shown_otherwise, "rules 8.1, the unit graph", &case)?;
     for breach in &judgment.breaches {
-        if let Some((chain, first)) = chains(&graph, breach) {
+        if let Some((chain, first)) = chains(&graph, &rule, breach) {
             law(
                 Some(chain) == first.as_ref(),
                 "graph 3.6, the chain",
@@ -80,8 +81,12 @@ pub fn no_answer_depends_on_order(
 
 /// Returns, for a forbid's breach whose member is a file, its chain and the
 /// chain that a search of every route finds on the graph its certainty
-/// reads.
-fn chains<'b>(graph: &Graph, breach: &'b Breach) -> Option<(&'b Vec<File>, Option<Vec<File>>)> {
+/// reads, following the edges that `rule` follows.
+fn chains<'b>(
+    graph: &Graph,
+    rule: &Rule,
+    breach: &'b Breach,
+) -> Option<(&'b Vec<File>, Option<Vec<File>>)> {
     let (
         Identity::Forbid {
             member: Member::File(member),
@@ -93,7 +98,7 @@ fn chains<'b>(graph: &Graph, breach: &'b Breach) -> Option<(&'b Vec<File>, Optio
     else {
         return None;
     };
-    let edges = graph.view(breach.certainty);
+    let edges = graph.followed(breach.certainty, &rule.followed);
     Some((chain, first_shortest(&edges, member, reached)))
 }
 
@@ -127,6 +132,77 @@ fn extend(edges: &Edges, to: &File, route: &mut Vec<File>, best: &mut Option<Vec
             route.push(after.clone());
             extend(edges, to, route, best);
             route.pop();
+        }
+    }
+}
+
+/// Returns `rule` with each list of paths of its selectors put in a random
+/// order: the same rule, given otherwise.
+#[must_use]
+pub fn shuffled_rule(random: &mut Random, rule: &Rule) -> Rule {
+    let mut shuffle = |selector: &Selector| shuffled_selector(random, selector);
+    let form = match &rule.form {
+        Form::Forbid { subject, to } => Form::Forbid {
+            subject: Subject {
+                set: shuffle(&subject.set),
+                grain: subject.grain,
+            },
+            to: shuffle(to),
+        },
+        Form::Acyclic { subject } => Form::Acyclic {
+            subject: Subject {
+                set: shuffle(&subject.set),
+                grain: subject.grain,
+            },
+        },
+        Form::Bound {
+            subject,
+            count,
+            side,
+            limit,
+        } => Form::Bound {
+            subject: subject.as_ref().map(|subject| Subject {
+                set: shuffle(&subject.set),
+                grain: subject.grain,
+            }),
+            count: shuffle(count),
+            side: *side,
+            limit: *limit,
+        },
+    };
+    Rule {
+        id: rule.id.clone(),
+        form,
+        followed: rule.followed.clone(),
+    }
+}
+
+/// Returns `selector` with each of its lists of paths in a random order.
+fn shuffled_selector(random: &mut Random, selector: &Selector) -> Selector {
+    match selector {
+        Selector::Paths(paths) => {
+            let mut paths = paths.clone();
+            random.shuffle(&mut paths);
+            Selector::Paths(paths)
+        }
+        Selector::Unit(_) | Selector::Member | Selector::Siblings => selector.clone(),
+        Selector::Union(first, second) => Selector::Union(
+            Box::new(shuffled_selector(random, first)),
+            Box::new(shuffled_selector(random, second)),
+        ),
+        Selector::Intersection(first, second) => Selector::Intersection(
+            Box::new(shuffled_selector(random, first)),
+            Box::new(shuffled_selector(random, second)),
+        ),
+        Selector::Difference(first, second) => Selector::Difference(
+            Box::new(shuffled_selector(random, first)),
+            Box::new(shuffled_selector(random, second)),
+        ),
+        Selector::Reach(set, own) => {
+            Selector::Reach(Box::new(shuffled_selector(random, set)), own.clone())
+        }
+        Selector::Dependents(set, own) => {
+            Selector::Dependents(Box::new(shuffled_selector(random, set)), own.clone())
         }
     }
 }

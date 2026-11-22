@@ -2,6 +2,7 @@
 //! The two readings, the three verdicts and what the unit graph shows (sections 5 and 6 of `docs/spec/rules.md`).
 
 use crate::graph::Certainty::{Certain, Possible};
+use crate::graph::Followed;
 use crate::rules::{
     Breach, Form, Grain, Identity, Judgment, Member, OnUnits, Proof, Rule, Side, Subject, Verdict,
     judge, on_units,
@@ -18,6 +19,7 @@ fn forbid(from: &[&str], to: &[&str]) -> Rule {
             subject: of_files(from),
             to: Selector::paths(to),
         },
+        followed: Followed::default(),
     }
 }
 
@@ -108,6 +110,7 @@ fn the_strict_reading_reads_the_certain_graph_in_the_second_part_of_a_difference
             },
             to: Selector::paths(&["c"]),
         },
+        followed: Followed::default(),
     };
 
     let judged = judge(&rule, &graph);
@@ -144,6 +147,7 @@ fn the_unit_graph_shows_kept_what_it_keeps_and_nothing_else() {
             side: Side::Lower,
             limit: 2,
         },
+        followed: Followed::default(),
     };
     let rules = [forbid(&["b"], &["c"]), forbid(&["c"], &["a"]), lower];
 
@@ -168,11 +172,8 @@ fn every_breach_of_the_lenient_reading_is_one_of_the_strict_reading() {
     let property = |random: &mut crate::laws::Random| {
         let graph = crate::laws::graph(random, crate::laws::Mix::Mixed);
         let rule = crate::laws::rule(random, &graph);
-        let (possible, certain) = (graph.view(Possible), graph.view(Certain));
-        let strict =
-            crate::rules::read(&rule, &graph, crate::rules::strict(&possible, &certain)).unwrap();
-        let lenient =
-            crate::rules::read(&rule, &graph, crate::rules::lenient(&possible, &certain)).unwrap();
+        let strict = crate::rules::read(&rule, &graph, crate::rules::strict()).unwrap();
+        let lenient = crate::rules::read(&rule, &graph, crate::rules::lenient()).unwrap();
         if lenient.keys().all(|identity| strict.contains_key(identity)) {
             Ok(if lenient.is_empty() {
                 crate::laws::Case::VACUOUS
@@ -214,6 +215,7 @@ fn self_in_the_second_part_of_a_difference_names_the_member_as_the_other_reading
     let rule = Rule {
         id: "rule".to_owned(),
         form: Form::Forbid { subject, to },
+        followed: Followed::default(),
     };
 
     let judged = judge(&rule, &graph);
@@ -258,6 +260,7 @@ fn a_lower_side_whose_count_reads_the_graph_in_a_difference_is_asked_of_the_unit
             side: Side::Lower,
             limit: 1,
         },
+        followed: Followed::default(),
     };
     let graph = graph(&["a", "b"], &[], &[("u", &["a", "b"])]);
 
@@ -270,4 +273,39 @@ fn a_lower_side_whose_count_reads_the_graph_in_a_difference_is_asked_of_the_unit
     assert_eq!(sign, crate::rules::Holds::OnSmaller);
     assert_eq!(shown, OnUnits::NotShown);
     assert_eq!(verdict, Verdict::Kept);
+}
+
+/// The unit graph is followed at the rule's point, as the graph is: a rule up to `at-import` is shown kept on it where only an edge that loads later would reach.
+///
+/// Scenario: the unit `u` holds `a` and `b`, and `c` is in none; `b` loads `c` later, by an import statement. A forbid from `a` to `c`, at the grain of files, following the edges up to `at-import`, is judged, and the unit graph is asked of it; then the same forbid following every edge.
+///
+/// Expected behavior:
+/// - up to `at-import` the unit graph shows it kept, and it is kept on the graph;
+/// - following every edge the unit graph shows nothing, since `a` reaches `c` there through `b`'s unit.
+#[test]
+fn the_unit_graph_is_followed_at_the_rule_s_point() {
+    let given = crate::graph::Graph::new(
+        files(&["a", "b", "c"]),
+        vec![crate::graph::Edge::known(
+            "b",
+            "c",
+            Certain,
+            crate::graph::Loads::Later,
+            crate::graph::IMPORT_STATEMENT,
+        )],
+        vec![crate::graph::Unit::new("u", &["a", "b"])],
+    )
+    .unwrap();
+    let at_import = Rule {
+        followed: Followed::up_to(crate::graph::Point::AtImport),
+        ..forbid(&["a"], &["c"])
+    };
+    let every = forbid(&["a"], &["c"]);
+
+    let shown = on_units(&at_import, &given).unwrap();
+    let verdict = judge(&at_import, &given).unwrap().verdict;
+    let shown_every = on_units(&every, &given).unwrap();
+
+    assert_eq!((shown, verdict), (OnUnits::Kept, Verdict::Kept));
+    assert_eq!(shown_every, OnUnits::NotShown);
 }

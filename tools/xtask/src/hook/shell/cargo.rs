@@ -7,9 +7,12 @@
 //! After such a subcommand the command is the first word that is neither
 //! its option nor an option's value: `test`, in `cargo hack --depth 2 test`.
 //! An option that the shape does not list is read as one that takes no
-//! value. `cargo llvm-cov` with no command after it runs the tests itself,
-//! and is judged as a run of them; `report`, `clean` and `show-env` after it
-//! run none.
+//! value. After `nextest`, its own options stand before its subcommand,
+//! read by their own lists ([`NEXTEST_VALUED`], [`NEXTEST_FLAGS`]); one that
+//! neither knows makes the line a run of every test where a later word,
+//! before `--`, is `run` or `r`. `cargo llvm-cov` with no command after it
+//! runs the tests itself, and is judged as a run of them; `report`, `clean`
+//! and `show-env` after it run none.
 //!
 //! A run names a crate with `-p` or `--package` and a name that holds no
 //! character of a pattern, since cargo takes `*`, `?` and `[` there for
@@ -145,15 +148,89 @@ pub(super) fn judge(rest: &[&str]) -> Option<Refusal> {
     let (tests, tail) = match word {
         "test" | "t" => ("test", words),
         "nextest" if runs => ("nextest", words),
-        "nextest" if matches!(words.first(), Some(&("run" | "r"))) => {
-            ("nextest run", words.get(1..).unwrap_or_default())
-        }
+        "nextest" => match nextest(words) {
+            Nextest::Runs(tail) => ("nextest run", tail),
+            Nextest::Unread(rest)
+                if rest
+                    .iter()
+                    .take_while(|word| **word != "--")
+                    .any(|word| matches!(*word, "run" | "r")) =>
+            {
+                return Some(Refusal::WholeTests(format!(
+                    "{} nextest run",
+                    names.join(" ")
+                )));
+            }
+            Nextest::Unread(_) | Nextest::Other => return None,
+        },
         _ => return None,
     };
     if prints_alone(tail) {
         return None;
     }
     whole_tests(after, &format!("{} {tests}", names.join(" ")))
+}
+
+/// The options of nextest itself, before its subcommand, that take the
+/// next word as their value, as `cargo nextest --help` lists them; each
+/// takes it joined too, after `=`, and `-P` with nothing between.
+pub(super) const NEXTEST_VALUED: [&str; 7] = [
+    "--color",
+    "--manifest-path",
+    "--config-file",
+    "--user-config-file",
+    "--tool-config-file",
+    "-P",
+    "--profile",
+];
+
+/// The options of nextest itself, before its subcommand, that take no
+/// value, as `cargo nextest --help` lists them.
+pub(super) const NEXTEST_FLAGS: [&str; 8] = [
+    "--no-pager",
+    "-v",
+    "--verbose",
+    "--override-version-check",
+    "-h",
+    "--help",
+    "-V",
+    "--version",
+];
+
+/// Says what the words after `nextest` run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Nextest<'a> {
+    /// Its subcommand is `run` or `r`; the words are those after it.
+    Runs(&'a [&'a str]),
+    /// Its subcommand is another, or it has none.
+    Other,
+    /// An option that neither list knows stands before any subcommand, so
+    /// that the subcommand cannot be told; the words are those from it on.
+    Unread(&'a [&'a str]),
+}
+
+/// Reads the words after `nextest` as cargo's are read: its own options,
+/// with the values of [`NEXTEST_VALUED`], and then its subcommand.
+fn nextest<'a>(words: &'a [&'a str]) -> Nextest<'a> {
+    let mut at = 0;
+    while let Some(word) = words.get(at) {
+        let joined = word
+            .split_once('=')
+            .is_some_and(|(name, _)| NEXTEST_VALUED.contains(&name))
+            || (word.starts_with("-P") && word.len() > 2);
+        if NEXTEST_VALUED.contains(word) {
+            at += 2;
+        } else if joined || NEXTEST_FLAGS.contains(word) {
+            at += 1;
+        } else if word.starts_with('-') {
+            return Nextest::Unread(words.get(at..).unwrap_or_default());
+        } else if matches!(*word, "run" | "r") {
+            return Nextest::Runs(words.get(at + 1..).unwrap_or_default());
+        } else {
+            return Nextest::Other;
+        }
+    }
+    Nextest::Other
 }
 
 /// Whether `words`, those after a run's command, are options of [`PRINTS`]

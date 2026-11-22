@@ -46,4 +46,12 @@ What a selector names, and the law of each of its operators. A selector names a 
 
 | Statement | Held by |
 |---|---|
-| sections 1 to 4 | nothing yet: no test holds this page |
+| 1.1, 1.4 | the code alone: a set of paths, and the closed sum of `tools/model/src/selector/set.rs` |
+| 1.2, 1.3 | `tools/model/src/selector/tests.rs`; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
+| 1.5 | the property `no_answer_depends_on_order`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it, whose rules hold their selectors' paths in another order |
+| 2.1 to 2.3 | `tools/model/src/selector/tests.rs`; the property `selectors_are_an_algebra`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
+| 2.4 | the property `selectors_are_an_algebra`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
+| 3.1 | `tools/model/src/selector/tests.rs`; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
+| 3.2 to 3.6 | the property `selectors_are_an_algebra`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
+| 4.1, 4.2 | `tools/model/src/selector/tests.rs`; `tools/model/src/rules/tests/forms.rs`, for `siblings(self)` at the grain of units; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
+| 4.3 | `tools/model/src/selector/tests.rs`; `tools/model/src/rules/tests/forms.rs`, for a rule that is an error |

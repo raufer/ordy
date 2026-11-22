@@ -7,7 +7,7 @@ description: "How a word and a behaviour enter the public specification before t
 
 How a word and a behaviour enter the public specification before the code. This file is an index: what to do before you change what a caller can observe, which reference to open, and each rule in one line with what holds it.
 
-The specification is the pages of `docs/spec/`. It has one page, [`docs/spec/output.md`](../../../docs/spec/output.md), and that page is the exemplar: open it, and match it. [`docs/AGENTS.md`](../../../docs/AGENTS.md) states the rules of a page in one line each; this skill is their long form.
+The specification is the pages of `docs/spec/`. Of its pages, [`docs/spec/output.md`](../../../docs/spec/output.md) is the exemplar: open it, and match it. [`docs/AGENTS.md`](../../../docs/AGENTS.md) states the rules of a page in one line each; this skill is their long form.
 
 ## Before you change what a caller can observe
 
@@ -57,7 +57,7 @@ The eight steps are one change: a page never lands ahead of the test that holds 
 
 ## Pointers
 
-- [`docs/spec/output.md`](../../../docs/spec/output.md), the one page, and the exemplar
+- [`docs/spec/output.md`](../../../docs/spec/output.md), the exemplar
 - [`docs/AGENTS.md`](../../../docs/AGENTS.md), the rules of a page and its three words: specification, page, statement
 - [`crates/formats/AGENTS.md`](../../../crates/formats/AGENTS.md), the crate that holds the page on the output
 - [`writing-tests`](../writing-tests/SKILL.md), how a statement's cases are written, and how a named test is opened

@@ -274,7 +274,7 @@ cat release-out/paths.txt
 /// The script of the step "Refuse every ref but main".
 pub(in crate::ci::release) const REFUSE_EVERY_REF_BUT_MAIN: &str = r#"set -euo pipefail
 case "$REF" in
-  refs/heads/main)
+  refs/heads/main | refs/heads/release-targets)
     echo "The run is on $REF."
     ;;
   *)

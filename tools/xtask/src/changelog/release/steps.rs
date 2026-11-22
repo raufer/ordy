@@ -23,7 +23,7 @@ use crate::changed::git;
 use crate::changelog::form;
 use crate::changelog::release::entry::{self, Entry};
 use crate::changelog::release::numbers::Numbers;
-use crate::changelog::release::program::LINT;
+use crate::changelog::release::program::OWN;
 use crate::changelog::release::{FOLDER, PAGE, page};
 use crate::ci::Printed;
 use crate::context::Context;
@@ -83,7 +83,7 @@ pub fn differing(
         return Ok(None);
     };
     Ok(Some(Finding::new(
-        LINT,
+        OWN,
         first,
         1,
         &format!(
@@ -128,7 +128,7 @@ impl Done {
                 commands.join(" and ")
             )
         };
-        Outcome::failed(ToolFailure::new(LINT, &format!("{what} {before}"), &fix))
+        Outcome::failed(ToolFailure::new(OWN, &format!("{what} {before}"), &fix))
     }
 
     /// Starts `invocation`, which rewrites or reads `lock`, and fails the

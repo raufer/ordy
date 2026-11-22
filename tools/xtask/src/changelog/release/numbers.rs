@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 
 use toml::de::{DeTable, DeValue};
 
-use crate::changelog::release::program::{self, DISTRIBUTION, LINT, MANIFEST, ROOT, value_at};
+use crate::changelog::release::program::{self, DISTRIBUTION, MANIFEST, OWN, ROOT, value_at};
 use crate::changelog::release::version::Version;
 use crate::context::Context;
 use crate::finding::Finding;
@@ -176,7 +176,7 @@ impl Reader<'_> {
                 self.internal.push((version.patch, path.to_owned()));
             }
             Some(_) | None => self.faults.push(Finding::new(
-                LINT,
+                OWN,
                 path,
                 line_of(text, at.0),
                 &format!(
@@ -191,7 +191,7 @@ impl Reader<'_> {
     /// is no host; `fix` says what its manifest states in place of that.
     fn no_host(&mut self, path: &str, fix: &str) {
         self.faults.push(Finding::new(
-            LINT,
+            OWN,
             path,
             1,
             &format!(
@@ -234,7 +234,7 @@ impl Reader<'_> {
         match stated {
             Some((stated, at)) => self.internal(path, &text, &stated, at),
             None => self.faults.push(Finding::new(
-                LINT,
+                OWN,
                 path,
                 1,
                 &format!("`{path}` states no `version`, and does not take the workspace's."),
@@ -290,7 +290,7 @@ impl Reader<'_> {
             });
         } else {
             self.faults.push(Finding::new(
-                LINT,
+                OWN,
                 path,
                 line_of(text, at.map_or(0, |(start, _)| start)),
                 &format!(
@@ -395,7 +395,7 @@ pub fn located(
         && let Some((other, apart)) = reader.internal.iter().find(|(other, _)| other != number)
     {
         reader.faults.push(Finding::new(
-            LINT,
+            OWN,
             apart,
             1,
             &format!(

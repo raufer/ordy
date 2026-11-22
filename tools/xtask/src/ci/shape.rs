@@ -41,7 +41,7 @@ use super::plan::Job;
 mod secrets;
 
 /// The id of every finding of the structure.
-pub const LINT: &str = "ci";
+pub const OWN: &str = "ci";
 
 /// The one condition on which a run keeps its build for later runs: a push
 /// to `main` that restored no cache of its key.
@@ -78,7 +78,7 @@ impl Found<'_> {
             .and_then(|index| u32::try_from(index + 1).ok())
             .unwrap_or(1);
         self.findings
-            .push(Finding::new(LINT, self.path, line, what, fix));
+            .push(Finding::new(OWN, self.path, line, what, fix));
     }
 }
 

@@ -8,7 +8,7 @@ Judges a pull request and lands it on `main`, squashed at the head that was judg
 - **The reasons and their order are the table of `mod.rs`, and the message is the one `message.rs` states,** so that each has one home. Held by the same tests and `tests/message.rs`.
 - **A record line is read in the form of `REVIEW.md`,** which `tests/review.rs` reads there, so that the standard keeps one home.
 - **The held paths are `held::paths`,** held to `GOVERNANCE.md` and `.github/CODEOWNERS` by `tests/held.rs`: each settings file wherever its program reads it, by the search that `held.rs` cites, with `Cargo.toml` and `python/pyproject.toml` whole. A `conftest.py` is code: the stage `pytest` counts a suite's tests against its files.
-- **A change to a held path lands only when `## Review` holds two record lines and the last is of the judged head,** so that two reads by agents that did not write it, the last of what lands, stand where a person's approval would: no approval is asked, and `.github/CODEOWNERS` gates nothing. Held by `../../tests/verify/land/held.rs`.
+- **A change to a held path lands only when `## Review` holds two record lines, the last of the judged head,** so that two reads by agents that did not write it stand for a person's approval, which is not asked. Held by `../../tests/verify/land/held.rs`.
 - **`land` starts no workflow, waits for nothing, opens no pull request, approves nothing, updates no branch, and takes no option that weakens a reason:** the caller waits for CI and runs it again. Held by `tests/parse.rs`, for the options.
 
 ## Commands

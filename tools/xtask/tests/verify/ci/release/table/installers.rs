@@ -6,7 +6,7 @@
 use crate::ci::release::scripts::build::{
     BUILD_THE_INSTALLERS_THE_FORMULA_AND_THE_CHECKSUMS_WITH_DIST,
     INSTALL_THE_PINNED_RUST_TOOLCHAIN, INSTALL_THE_RELEASE_S_TOOLS_FROM_THEIR_ROWS,
-    INSTALL_UV_FROM_ITS_ROW_OF_THE_TABLE,
+    INSTALL_UV_FROM_ITS_ROW_OF_THE_TABLE, PUT_THE_NOTICES_BESIDE_EACH_PROJECT,
 };
 use crate::ci::release::scripts::hold::{
     HOLD_EVERY_ARTEFACT_FREE_OF_EACH_RUNNER_S_PATHS,
@@ -15,7 +15,7 @@ use crate::ci::release::scripts::hold::{
 use crate::ci::table::Step;
 
 /// Every step of the job `installers`, in the workflow's order.
-pub(super) const STEPS: [Step; 13] = [
+pub(super) const STEPS: [Step; 15] = [
     Step {
         job: "installers",
         name: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -45,6 +45,25 @@ pub(super) const STEPS: [Step; 13] = [
         name: "Install the release's tools from their rows",
         keys: &[],
         run: Some(INSTALL_THE_RELEASE_S_TOOLS_FROM_THEIR_ROWS),
+    },
+    Step {
+        job: "installers",
+        name: "Fetch the notices, by their id",
+        keys: &[
+            (
+                "uses",
+                "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+            ),
+            ("with.artifact-ids", "${{ needs.notices.outputs.artifact }}"),
+            ("with.path", "release-in/notices"),
+        ],
+        run: None,
+    },
+    Step {
+        job: "installers",
+        name: "Put the notices beside each project",
+        keys: &[],
+        run: Some(PUT_THE_NOTICES_BESIDE_EACH_PROJECT),
     },
     Step {
         job: "installers",

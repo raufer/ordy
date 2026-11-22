@@ -96,7 +96,7 @@ expect() {
 }
 meta="$work/meta"
 rm -rf "$meta"
-mkdir -p "$meta"
+mkdir -p "$meta" release-out
 wheels=0
 for target in $(cat "$work/wheels"); do
   case "$target" in
@@ -114,9 +114,10 @@ for target in $(cat "$work/wheels"); do
     found=""
     for file in release-out/"$wheel"-*.whl; do
       platforms=${file#release-out/"$wheel"-}
-      if [ "${platforms%%.*}" = "$tag" ]; then
-        found="$file"
-      fi
+      case ".${platforms%.whl}." in
+        *".$tag."*) found="$file" ;;
+        *) ;;
+      esac
     done
     if [ -z "$found" ]; then
       refuse "no wheel $wheel for $target is tagged $tag, its floor"
@@ -137,9 +138,10 @@ done
 if [ "$SYSTEM" = linux ]; then
   for file in release-out/importa_api-"$py"-cp315-*.whl; do
     platforms=${file##*-}
-    if [ "${platforms%%.*}" != manylinux_2_17_x86_64 ]; then
-      refuse "$file is not tagged manylinux_2_17_x86_64, its floor"
-    fi
+    case ".${platforms%.whl}." in
+      *.manylinux_2_17_x86_64.*) ;;
+      *) refuse "$file is not tagged manylinux_2_17_x86_64, its floor" ;;
+    esac
     unzip -p "$file" '*.dist-info/METADATA' > "$meta/METADATA"
     expect "$meta/METADATA" Name importa-api
     expect "$meta/METADATA" Version "$py"

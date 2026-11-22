@@ -93,8 +93,8 @@ fn the_page_s_table_and_the_committed_table_hold_the_same_surfaces_files_and_tie
 /// - it holds five rows, in this order: the command `importa describe`,
 ///   stated by the goldens of the JSON output; the line, and what
 ///   `describe` returns, each stated by its schema; the registry, stated by
-///   its data; and the Python package, stated by the file that gives its
-///   names;
+///   its data and the data's schema; and the Python package, stated by the
+///   file that gives its names;
 /// - the first four are stable, and the Python package is in preview.
 #[test]
 fn the_committed_table_holds_the_five_surfaces_of_the_tree_each_with_its_tier_and_its_files() {
@@ -109,6 +109,14 @@ fn the_committed_table_holds_the_five_surfaces_of_the_tree_each_with_its_tier_an
         .collect();
 
     let row = |name: &str, tier: Tier, file: &str| (name.to_owned(), tier, vec![file.to_owned()]);
+    let registry = (
+        "registry.v1".to_owned(),
+        Tier::Stable,
+        vec![
+            "crates/formats/registry.v1.json".to_owned(),
+            "crates/formats/schemas/registry.v1.json".to_owned(),
+        ],
+    );
     assert_eq!(
         rows,
         [
@@ -127,11 +135,7 @@ fn the_committed_table_holds_the_five_surfaces_of_the_tree_each_with_its_tier_an
                 Tier::Stable,
                 "crates/formats/schemas/description.v1.json"
             ),
-            row(
-                "registry.v1",
-                Tier::Stable,
-                "crates/formats/registry.v1.json"
-            ),
+            registry,
             row(
                 "import importa",
                 Tier::Preview,

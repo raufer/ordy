@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The stage `schemas` of `verify`: a change that touches the folder of a
+//! generator that judges one ([`Generator::judges`]) is judged against the
+//! base's folder, by that generator itself, so that a break written into the
+//! sources and the committed file alike is `OUT-003`, wherever the file
+//! stands.
+//!
+//! The stage reads every file of the folder at the base from git, writes
+//! each under the target directory, and runs the generator as `gen` does,
+//! with `--against <the base's folder> <the folder>`. The generator pairs
+//! the schemas of the two folders by the format that each states, its
+//! `$id`, wherever it stands, and each `break` line that it prints is
+//! `OUT-003` at the file, with the generator's mend: a format of the base
+//! that the change no longer publishes is one too, at the base's file; a
+//! format that only the change publishes, as a next version beside the one
+//! before, is held to no base. A format whose removal the change declares,
+//! with a waiting file of the kind `removed` that it adds under `changes/`,
+//! that breaks and names the format's surface, is given to the generator
+//! with `--retired`, and its loss is no break: the stage reads the waiting
+//! file, never the change's words. Two files of the folder that state one
+//! format are the stage's own finding, `[schemas]`, at the second. A
+//! generator that does not build judges nothing, and is a failed tool beside
+//! the compiler's findings.
+//!
+//! The crate that holds the schemas is run as any program of the workspace
+//! is, so that the tool depends on nothing of it. Where no base is known,
+//! as outside a git repository, and where the base holds no file in the
+//! folder, the stage judges nothing.
+
+use serde_json::Value;
+
+use crate::base;
+use crate::changed::{Change, Changed};
+use crate::changelog::form;
+use crate::context::Context;
+use crate::finding::{Finding, Outcome, ToolFailure};
+use crate::r#gen::report;
+use crate::r#gen::{GENERATORS, Generator};
+use crate::stage::{Decision, Kind, Stage};
+use crate::system::System;
+
+/// The id of a fault of the folder itself: two files that state one format.
+pub const OWN: &str = "schemas";
+
+/// What this stage reads from git, as a failure of git names it.
+const READING: &str = "the base's committed schemas";
+
+/// The stage that judges a change to a committed schema against its base.
+#[derive(Clone, Copy, Debug)]
+pub struct Schemas;
+
+impl Stage for Schemas {
+    fn name(&self) -> &'static str {
+        "schemas"
+    }
+
+    fn kind(&self) -> Kind {
+        Kind::Lint
+    }
+
+    fn decide(&self, context: &Context) -> Decision {
+        if judged(GENERATORS).any(|(_, folder)| context.change.touches(folder)) {
+            Decision::Run
+        } else {
+            Decision::Skip(context.change.untouched("no committed schema"))
+        }
+    }
+
+    fn run(&self, context: &Context, system: &dyn System) -> Outcome {
+        run(GENERATORS, context, system)
+    }
+}
+
+/// Returns each generator of `generators` that judges a folder, with it.
+fn judged(generators: &[Generator]) -> impl Iterator<Item = (&Generator, &'static str)> {
+    generators
+        .iter()
+        .filter_map(|generator| generator.judges.map(|folder| (generator, folder)))
+}
+
+/// Judges each folder of each generator of `generators` that judges one,
+/// where the change touches it, against the base's folder.
+#[must_use]
+pub fn run(generators: &[Generator], context: &Context, system: &dyn System) -> Outcome {
+    let Change::Known { from, paths, .. } = context.against() else {
+        return Outcome::default();
+    };
+    let retired = match retired(paths, from, context, system) {
+        Ok(retired) => retired,
+        Err(failed) => return Outcome::failed(failed),
+    };
+    let mut outcome = Outcome::default();
+    for (generator, folder) in judged(generators) {
+        if paths.iter().any(|changed| changed.path.starts_with(folder)) {
+            outcome.absorb(judge(
+                generator,
+                generators,
+                (folder, from, &retired),
+                context,
+                system,
+            ));
+            outcome.absorb(Outcome::found(claimed_twice(folder, context, system)));
+        }
+    }
+    outcome.settle();
+    outcome
+}
+
+/// Returns the surfaces that a waiting file which the change adds declares
+/// removed, sorted and once: a file of the kind `removed` that breaks, read
+/// as the changelog reads it. Each is a format whose loss is no break.
+///
+/// # Errors
+///
+/// Returns a failure of git when it cannot list the base.
+fn retired(
+    paths: &[Changed],
+    from: &str,
+    context: &Context,
+    system: &dyn System,
+) -> Result<Vec<String>, ToolFailure> {
+    let prefix = format!("{}/", form::FOLDER);
+    let waiting: Vec<&str> = paths
+        .iter()
+        .filter(|changed| !changed.deleted && changed.path.starts_with(&prefix))
+        .map(|changed| changed.path.as_str())
+        .collect();
+    if waiting.is_empty() {
+        return Ok(Vec::new());
+    }
+    let held = base::files(system, &context.root, from, &waiting, READING)?;
+    let mut found = Vec::new();
+    for path in waiting
+        .into_iter()
+        .filter(|path| !held.iter().any(|held| held == path))
+    {
+        let Ok(text) = system.read(&context.root.join(path)) else {
+            continue;
+        };
+        let said = form::read(path, &text).said;
+        if said.kind.as_deref() == Some("removed") && said.breaks == Some(true) {
+            found.extend(said.surfaces);
+        }
+    }
+    found.sort();
+    found.dedup();
+    Ok(found)
+}
+
+/// Returns the stage's own finding for each schema of `folder`, in the order
+/// of their names, that states a format which an earlier one states too.
+fn claimed_twice(folder: &str, context: &Context, system: &dyn System) -> Vec<Finding> {
+    let shown = folder.trim_end_matches('/');
+    let mut seen: Vec<(String, String)> = Vec::new();
+    let mut found = Vec::new();
+    for file in system.list(&context.root.join(shown)) {
+        let Some(name) = file.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        let Some(stem) = name.strip_suffix(".json") else {
+            continue;
+        };
+        // A schema that is not JSON is the generator's to refuse, and states
+        // no format here.
+        let Some(schema) = system
+            .read(&file)
+            .ok()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        else {
+            continue;
+        };
+        let format = schema
+            .get("$id")
+            .and_then(Value::as_str)
+            .unwrap_or(stem)
+            .to_owned();
+        let path = format!("{shown}/{name}");
+        match seen.iter().find(|(claimed, _)| *claimed == format) {
+            Some((_, first)) => found.push(Finding::new(
+                OWN,
+                &path,
+                1,
+                &format!("The file states the format `{format}`, which `{first}` states too, and a format has one schema"),
+                "Give the file the `$id` of the format that it states, or remove one of the two",
+            )),
+            None => seen.push((format, path)),
+        }
+    }
+    found
+}
+
+/// Judges one folder, `(folder, the commit measured from, the formats whose
+/// removal the change declares)`, by `generator` among `generators`, against
+/// the base's copy of it.
+fn judge(
+    generator: &Generator,
+    generators: &[Generator],
+    (folder, from, retired): (&str, &str, &[String]),
+    context: &Context,
+    system: &dyn System,
+) -> Outcome {
+    let held =
+        match base::files(system, &context.root, from, &[folder], READING).and_then(|files| {
+            let files: Vec<&str> = files.iter().map(String::as_str).collect();
+            base::texts(system, &context.root, from, &files, READING)
+        }) {
+            Ok(held) => held,
+            Err(failed) => return Outcome::failed(failed),
+        };
+    if held.is_empty() {
+        return Outcome::default();
+    }
+    let shown = folder.trim_end_matches('/');
+    let copy = context.scratch("schemas").join("base").join(shown);
+    let written = system.remove_folder(&copy).and_then(|()| {
+        held.iter().try_for_each(|(path, text)| {
+            system.write(&context.scratch("schemas").join("base").join(path), text)
+        })
+    });
+    if let Err(why) = written {
+        return Outcome::failed(ToolFailure::new(
+            "xtask",
+            &format!(
+                "The base's copy of `{shown}` cannot be written to `{}`: {why}",
+                copy.display()
+            ),
+            "Make the target directory writable, and run `cargo xtask verify` again.",
+        ));
+    }
+    let copy = copy.to_string_lossy();
+    let mut args = vec!["--against", copy.as_ref(), shown];
+    for format in retired {
+        args.extend(["--retired", format.as_str()]);
+    }
+    let invocation = generator.invocation(context, &args);
+    let output = match generator.tool().launch(system, &invocation) {
+        Ok(output) => output,
+        Err(failed) => return failed,
+    };
+    let name = generator.name(generators);
+    let mut judged = report::outcome(generator, &name, context, &invocation, &output).0;
+    if unbuilt(&output.stdout) {
+        judged.absorb(Outcome::failed(ToolFailure::new(
+            &name,
+            &format!(
+                "The generator `{name}` could not be built, so nothing under `{shown}` was judged against the base"
+            ),
+            "Mend what the compiler's findings name, and run `cargo xtask verify` again.",
+        )));
+    }
+    judged
+}
+
+/// Returns whether cargo's messages in `stdout` say that the build failed,
+/// so that the generator never ran.
+fn unbuilt(stdout: &str) -> bool {
+    // The generator's own lines are no JSON, and are passed over here.
+    stdout
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .any(|message| {
+            message.get("reason").and_then(serde_json::Value::as_str) == Some("build-finished")
+                && message.get("success").and_then(serde_json::Value::as_bool) == Some(false)
+        })
+}

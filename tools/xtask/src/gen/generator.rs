@@ -22,6 +22,11 @@ pub struct Generator {
     pub example: &'static str,
     /// What to do when it judges a change a break, as an instruction.
     pub mend: &'static str,
+    /// The folder, from the root, of the committed files that `verify`
+    /// judges against the base's folder where a change touches it, through
+    /// this generator's `--against`, in the stage `schemas`; none for a
+    /// generator that judges none.
+    pub judges: Option<&'static str>,
 }
 
 /// Every generator of the repository. A later one is one more item.
@@ -29,17 +34,20 @@ pub const GENERATORS: &[Generator] = &[
     Generator {
         package: "importa-formats",
         example: "schemas",
-        mend: "Undo the change to `crates/formats/src/output/schema.rs` that an older reader cannot read, then run `cargo xtask gen`",
+        mend: "Undo the change under `crates/formats/src/` that an older reader cannot read, one of the kinds that 3.3 of `docs/spec/output.md` lists, then run `cargo xtask gen`",
+        judges: Some("crates/formats/schemas/"),
     },
     Generator {
         package: "xtask",
         example: "hubs",
         mend: "Run `cargo xtask gen`, which writes each hub's first line and map from the parts under it, and commit what it writes",
+        judges: None,
     },
     Generator {
         package: "xtask",
         example: "changelog",
         mend: "Run `cargo xtask gen`, which writes `CHANGELOG.md` from the entries under `releases/`, and commit what it writes",
+        judges: None,
     },
 ];
 

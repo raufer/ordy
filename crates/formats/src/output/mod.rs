@@ -5,11 +5,17 @@
 //! [`refusal`] what it carries when it refuses, [`reason`] the registry of
 //! reasons, [`code`] the codes and the exit classes, [`describe`] what
 //! `describe` returns, [`schema`] the committed schemas and the registry as
-//! data, and [`text`] the characters that a line never carries raw.
+//! data, [`breaks`] what a change to a schema breaks for an older reader,
+//! with [`pairing`] for the alternatives of a list and [`published`] for the
+//! formats of a folder, and [`text`] the characters that a line never
+//! carries raw.
 
+mod breaks;
 mod code;
 mod describe;
 mod line;
+mod pairing;
+mod published;
 mod read;
 mod reason;
 mod refusal;
@@ -19,14 +25,16 @@ mod text;
 #[cfg(test)]
 mod tests;
 
+pub use breaks::breaks;
 pub use code::{Code, ExitClass};
 pub use describe::{Description, Effect, Leaf, Tree, TreeEntry, TreeOption};
 pub use line::{DEPTH, FORMAT_VERSION, NextAction, Outcome, Output, PROGRAM};
+pub use published::published;
 pub use read::ReadError;
 pub use reason::Reason;
 pub use refusal::Refusal;
 pub use schema::{
-    DESCRIPTION_SCHEMA, Generated, OUTPUT_SCHEMA, REGISTRY, description_schema, generated,
-    output_schema, registry,
+    DESCRIPTION_SCHEMA, Generated, OUTPUT_SCHEMA, Owed, REGISTRY, REGISTRY_SCHEMA,
+    description_schema, generated, output_schema, owed, registry, registry_schema,
 };
 pub use text::plain;

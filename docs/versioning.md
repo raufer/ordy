@@ -59,7 +59,7 @@ A surface is a part of what is covered that the tree holds and that a committed 
 | `importa describe` | the command that describes the command tree, with its arguments and the options that every command takes | `crates/faces/cli/tests/it/goldens/json/*.json` | stable |
 | `output.v1` | the one line of JSON that every command prints | `crates/formats/schemas/output.v1.json` | stable |
 | `description.v1` | what `importa describe` returns | `crates/formats/schemas/description.v1.json` | stable |
-| `registry.v1` | the registry as data: the exit classes, the codes with the exit class that each sets, and the reasons | `crates/formats/registry.v1.json` | stable |
+| `registry.v1` | the registry as data: the exit classes, the codes with the exit class that each sets, and the reasons | `crates/formats/registry.v1.json`, `crates/formats/schemas/registry.v1.json` | stable |
 | `import importa` | the names that the Python package gives a caller | `python/src/importa/__init__.py` | preview |
 
 A change names the surfaces it touches by the names in the first column. A command's surface is named `importa` and the command's path, a format's by its name and its version, and the Python package's by the statement that brings it. Every command that `importa describe` lists has its row. `tools/xtask/surfaces.toml` holds this table as data.
@@ -149,7 +149,7 @@ For example, `changes/describe-command.toml`:
 kind = "added"
 breaks = false
 surfaces = ["importa describe"]
-text = "`importa describe` prints the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
+text = "`importa describe` prints the command tree, or one leaf of it with its template, its parameters, the schema of its result and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
 ```
 
 A change of the kind `fixed` that makes a stable rule report more findings, or the default selection narrower, states `breaks = true`.

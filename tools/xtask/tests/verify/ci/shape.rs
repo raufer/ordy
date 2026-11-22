@@ -56,7 +56,9 @@ const DOCTOR: &str = "      - name: Hold every tool to its pin\n";
 /// The committed workflow keeps its structure.
 ///
 /// Scenario: the workflow, as committed, is parsed and judged against the
-/// jobs that a plan can owe.
+/// jobs that a plan can owe; each finding is a line of the assertion's
+/// message, so that the line that `verify` prints for this test, failed,
+/// holds the first.
 ///
 /// Expected behavior:
 /// - nothing is found.
@@ -67,7 +69,7 @@ fn the_committed_workflow_keeps_its_structure() {
         .map(ToString::to_string)
         .collect();
 
-    assert_eq!(found, Vec::<String>::new());
+    assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
 /// A workflow that holds no jobs, or states no event, is found.

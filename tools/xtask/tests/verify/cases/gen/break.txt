@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The line `"args": { "type": "object" },` is removed from the
+# `properties` of the result in crates/formats/src/output/schema.rs, and
+# nothing else. Recorded from real runs on this tree: each generator run as
+# `gen` starts it, with what it printed on standard output, cargo's
+# messages cut to the last, `build-finished`; then `cargo xtask gen --check`
+# and `cargo xtask gen`, with what each printed on standard output. After
+# each run git's status named the planted file alone: neither wrote a file.
+=== cargo run --quiet --message-format json -p importa-formats --example schemas -- --check: exit 1
+{"reason":"build-finished","success":true}
+break crates/formats/schemas/output.v1.json: the property `args` of `#/$defs/Result` is removed
+=== cargo run --quiet --message-format json -p xtask --example hubs -- --check: exit 0
+{"reason":"build-finished","success":true}
+=== cargo run --quiet --message-format json -p xtask --example changelog -- --check: exit 0
+{"reason":"build-finished","success":true}
+=== gen --check: exit 1
+[OUT-003] crates/formats/schemas/output.v1.json:1: The sources now give a file that breaks a reader written against the committed one: the property `args` of `#/$defs/Result` is removed. — fix: Undo the change under `crates/formats/src/` that an older reader cannot read, one of the kinds that 3.3 of `docs/spec/output.md` lists, then run `cargo xtask gen`.
+=== cargo run --quiet --message-format json -p importa-formats --example schemas --: exit 1
+{"reason":"build-finished","success":true}
+break crates/formats/schemas/output.v1.json: the property `args` of `#/$defs/Result` is removed
+=== cargo run --quiet --message-format json -p xtask --example hubs --: exit 0
+{"reason":"build-finished","success":true}
+=== cargo run --quiet --message-format json -p xtask --example changelog --: exit 0
+{"reason":"build-finished","success":true}
+=== gen: exit 1
+[OUT-003] crates/formats/schemas/output.v1.json:1: The sources now give a file that breaks a reader written against the committed one: the property `args` of `#/$defs/Result` is removed. — fix: Undo the change under `crates/formats/src/` that an older reader cannot read, one of the kinds that 3.3 of `docs/spec/output.md` lists, then run `cargo xtask gen`.

@@ -6,7 +6,7 @@
 
 use std::num::NonZeroU32;
 
-use super::{Body, Clause, ContentId, Guard, Import, Imported, Origin, Place, Within};
+use super::{Body, Clause, ContentId, Extractor, Guard, Import, Imported, Origin, Place, Within};
 
 /// Returns an import of `imported`, at the top of its module, in `within`.
 fn import(imported: Imported, within: Vec<Within>) -> Import {
@@ -31,7 +31,8 @@ fn owned(text: &str) -> String {
 /// Expected behavior:
 /// - each of the three is written as the digest that the standard gives, in 64 digits in small letters;
 /// - the id's bytes are those digits read two at a time, so the first of `abc` is `0xba` and the last `0xad`;
-/// - `abd` has another id, and `abc` read twice has one id.
+/// - `abd` has another id, and `abc` read twice has one id;
+/// - the id of `abc` is written for debugging as `ContentId(` and its 64 digits.
 #[test]
 fn facts_are_pure_the_content_id_is_the_sha_256_of_the_bytes_alone() {
     let messages: [&[u8]; 3] = [
@@ -56,6 +57,10 @@ fn facts_are_pure_the_content_id_is_the_sha_256_of_the_bytes_alone() {
     );
     assert_ne!(ContentId::of(b"abd"), ids[1]);
     assert_eq!(ContentId::of(b"abc"), ids[1]);
+    assert_eq!(
+        format!("{:?}", ids[1]),
+        "ContentId(ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad)"
+    );
 }
 
 /// An import binds its alias, else its module's first part, else its name, and a star import binds none.
@@ -122,13 +127,13 @@ fn an_import_binds_its_alias_else_its_module_s_first_part_else_its_name() {
     );
 }
 
-/// An import's bodies and guards are each in the order that they stand, from the outside in.
+/// An import's bodies and guards are each in the order that they stand, every guard and every clause given as written.
 ///
-/// Scenario: an import stands in a `try` clause, then a class body, then an `if`, then a method's body, then a `with`, then a function's body, then the `except` of a `try`.
+/// Scenario: an import stands, from the outside in, in the `try` clause of a statement with no `finally`, a class body, a branch under `TYPE_CHECKING`, an `if`, a method's body, a `with`, a `for`, a function's body, a `while`, a `match`, the `except` of a statement with a `finally`, the `else` of one without, and a `finally`.
 ///
 /// Expected behavior:
 /// - its bodies are the class, the method and the function, in that order;
-/// - its guards are the `try` clause, the `if`, the `with` and the `except`, in that order.
+/// - its guards are the ten blocks, in that order, each clause with its statement's `finally` as given.
 #[test]
 fn an_import_s_bodies_and_guards_are_each_in_the_order_that_they_stand() {
     let class = Body::Class {
@@ -140,33 +145,70 @@ fn an_import_s_bodies_and_guards_are_each_in_the_order_that_they_stand() {
     let function = Body::Function {
         name: owned("inner"),
     };
+    let guards = [
+        Guard::Try(Clause::Try { finally: false }),
+        Guard::TypeChecking,
+        Guard::If,
+        Guard::With,
+        Guard::For,
+        Guard::While,
+        Guard::Match,
+        Guard::Try(Clause::Except { finally: true }),
+        Guard::Try(Clause::Else { finally: false }),
+        Guard::Try(Clause::Finally),
+    ];
+    let [
+        first,
+        checking,
+        plain,
+        with,
+        each,
+        during,
+        matched,
+        except,
+        otherwise,
+        finally,
+    ] = guards.map(Within::Guard);
     let import = import(
         Imported::Module {
             module: owned("json"),
             alias: None,
         },
         vec![
-            Within::Guard(Guard::Try(Clause::Try)),
+            first,
             Within::Body(class.clone()),
-            Within::Guard(Guard::If),
+            checking,
+            plain,
             Within::Body(method.clone()),
-            Within::Guard(Guard::With),
+            with,
+            each,
             Within::Body(function.clone()),
-            Within::Guard(Guard::Try(Clause::Except)),
+            during,
+            matched,
+            except,
+            otherwise,
+            finally,
         ],
     );
 
     let bodies: Vec<&Body> = import.bodies().collect();
-    let guards: Vec<Guard> = import.guards().collect();
+    let given: Vec<Guard> = import.guards().collect();
 
     assert_eq!(bodies, [&class, &method, &function]);
-    assert_eq!(
-        guards,
-        [
-            Guard::Try(Clause::Try),
-            Guard::If,
-            Guard::With,
-            Guard::Try(Clause::Except)
-        ]
-    );
+    assert_eq!(given, guards);
+}
+
+/// An extractor gives the version that it was made with.
+///
+/// Scenario: extractors are made with 0, 7 and the largest number of 32 bits, and each is asked its version.
+///
+/// Expected behavior:
+/// - each gives the number that it was made with, 0, 7 and 4294967295.
+#[test]
+fn an_extractor_gives_the_version_that_it_was_made_with() {
+    let made = [0, 7, u32::MAX].map(Extractor::new);
+
+    let numbers = made.map(Extractor::number);
+
+    assert_eq!(numbers, [0, 7, 4_294_967_295]);
 }

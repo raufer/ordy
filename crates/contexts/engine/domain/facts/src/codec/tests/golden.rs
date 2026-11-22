@@ -25,12 +25,12 @@ fn text(text: &str) -> Vec<u8> {
     bytes
 }
 
-/// The bytes of the guards around `def check`: `Try(Else)`, `With`, `For`,
-/// `While`, `Match`, `If`, each as `Within::Guard`, index 1, then its own
-/// index.
-const AROUND_CHECK: [u8; 14] = [
+/// The bytes of the guards around `def check`: `Try(Else)` of a statement
+/// with a `finally`, `With`, `For`, `While`, `Match`, `If`, each as
+/// `Within::Guard`, index 1, then its own index.
+const AROUND_CHECK: [u8; 15] = [
     0x06, // six of them
-    0x01, 0x01, 0x02, // Guard, Try, Else
+    0x01, 0x01, 0x02, 0x01, // Guard, Try, Else, with a finally
     0x01, 0x03, // Guard, With
     0x01, 0x04, // Guard, For
     0x01, 0x05, // Guard, While
@@ -43,7 +43,7 @@ fn definitions() -> Vec<u8> {
     let mut load = vec![0x01, 0x00, 0x00]; // one: Body, Class
     load.extend(text("Plugin"));
     joined(&[
-        &[0x04], // four definitions
+        &[0x07], // seven definitions
         &[0x02], // Assignment
         &text("SEP"),
         &[0x07, 0x01, 0x00], // line 7, column 1, within nothing
@@ -58,6 +58,16 @@ fn definitions() -> Vec<u8> {
         &text("check"),
         &[0x1b, 0x21], // line 27, column 33
         &AROUND_CHECK,
+        &[0x02], // Assignment
+        &text("__all__"),
+        &[0x1e, 0x05],             // line 30, column 5
+        &[0x01, 0x01, 0x01, 0x03], // one: Guard, Try, Finally
+        &[0x02],                   // Assignment
+        &text("__all__"),
+        &[0x1f, 0x01, 0x00], // line 31, column 1, within nothing
+        &[0x02],             // Assignment
+        &text("__lazy_modules__"),
+        &[0x20, 0x01, 0x00], // line 32, column 1, within nothing
     ])
 }
 
@@ -110,17 +120,17 @@ fn imports_from_typing() -> Vec<u8> {
         &[0x00, 0x00],       // not lazy, unused
         &[0x00],             // Module
         &text("tomllib"),
-        &[0x00, 0x11, 0x05],       // no alias, line 17, column 5
-        &[0x01, 0x01, 0x01, 0x00], // one: Guard, Try, Try
-        &[0x00, 0x00],             // not lazy, unused
-        &[0x00],                   // Module
+        &[0x00, 0x11, 0x05],             // no alias, line 17, column 5
+        &[0x01, 0x01, 0x01, 0x00, 0x01], // one: Guard, Try, Try, with a finally
+        &[0x00, 0x00],                   // not lazy, unused
+        &[0x00],                         // Module
         &text("tomli"),
         &[0x01], // an alias
         &text("tomllib"),
-        &[0x13, 0x05],             // line 19, column 5
-        &[0x01, 0x01, 0x01, 0x01], // one: Guard, Try, Except
-        &[0x00, 0x00],             // not lazy, unused
-        &[0x00],                   // Module
+        &[0x13, 0x05],                   // line 19, column 5
+        &[0x01, 0x01, 0x01, 0x01, 0x01], // one: Guard, Try, Except, with a finally
+        &[0x00, 0x00],                   // not lazy, unused
+        &[0x00],                         // Module
         &text("re"),
         &[0x00, 0x1c, 0x21], // no alias, line 28, column 33
         &re,
@@ -156,11 +166,11 @@ fn plugin_bytes() -> Vec<u8> {
 
 /// Facts are written as the version, then each field in the order of its type, in postcard's wire format.
 ///
-/// Scenario: the facts of a module of 663 bytes that writes each form of import, each body, each guard, each clause, each kind of definition and both changes of a list of names are built by hand and encoded; the bytes expected are written out from the wire format, field by field.
+/// Scenario: the facts of a module of 663 bytes that writes each form of import, each body, each guard, each clause of a `try` statement that has a `finally`, each kind of definition, the three assignments to its lists of names among them, and two changes of a list of names are built by hand and encoded; the bytes expected are written out from the wire format, field by field.
 ///
 /// Expected behavior:
 /// - the module holds 663 bytes;
-/// - the bytes are exactly those written out below, 332 of them;
+/// - the bytes are exactly those written out below, 384 of them;
 /// - they read back as the facts that wrote them.
 #[test]
 fn facts_are_written_as_the_version_then_each_field_in_the_order_of_its_type() {
@@ -171,7 +181,7 @@ fn facts_are_written_as_the_version_then_each_field_in_the_order_of_its_type() {
 
     assert_eq!(PLUGIN.len(), 663);
     assert_eq!(encoded, expected);
-    assert_eq!(encoded.len(), 332);
+    assert_eq!(encoded.len(), 384);
     assert_eq!(Facts::decode(&encoded), Ok(facts));
 }
 

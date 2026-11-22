@@ -110,10 +110,11 @@ fn owned(text: &str) -> String {
     text.to_owned()
 }
 
-/// Returns the guards that `def check` stands in, from the outside in.
+/// Returns the guards that `def check` stands in, from the outside in: the
+/// `else` of a `try` statement that has a `finally`, then the rest.
 fn around_check() -> Vec<Within> {
     [
-        Guard::Try(Clause::Else),
+        Guard::Try(Clause::Else { finally: true }),
         Guard::With,
         Guard::For,
         Guard::While,
@@ -165,6 +166,24 @@ fn definitions() -> Vec<Definition> {
             name: owned("check"),
             place: at(27, 33),
             within: around_check(),
+        },
+        Definition {
+            defined: Defined::Assignment,
+            name: owned("__all__"),
+            place: at(30, 5),
+            within: vec![Within::Guard(Guard::Try(Clause::Finally))],
+        },
+        Definition {
+            defined: Defined::Assignment,
+            name: owned("__all__"),
+            place: at(31, 1),
+            within: Vec::new(),
+        },
+        Definition {
+            defined: Defined::Assignment,
+            name: owned("__lazy_modules__"),
+            place: at(32, 1),
+            within: Vec::new(),
         },
     ]
 }
@@ -254,12 +273,12 @@ fn imports() -> Vec<Import> {
         import(
             module("tomllib", None),
             at(17, 5),
-            vec![Within::Guard(Guard::Try(Clause::Try))],
+            vec![Within::Guard(Guard::Try(Clause::Try { finally: true }))],
         ),
         import(
             module("tomli", Some("tomllib")),
             at(19, 5),
-            vec![Within::Guard(Guard::Try(Clause::Except))],
+            vec![Within::Guard(Guard::Try(Clause::Except { finally: true }))],
         ),
         import(module("re", None), at(28, 33), in_check),
     ]);

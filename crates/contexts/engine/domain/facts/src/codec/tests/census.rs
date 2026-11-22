@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What a set of drawn facts holds, as one word for each thing seen: each
+//! alternative of each sum, by a match in full, each list that holds an
+//! item, each width of UTF-8 and each number. The fuzz holds it whole, so
+//! that a generator that stops drawing a shape is red.
+
+use std::collections::BTreeSet;
+
+use crate::{
+    Body, Cap, Change, Clause, Defined, Definition, Extent, Facts, Guard, Import, Imported, Names,
+    Origin, ParseStatus, Within,
+};
+
+/// The words seen so far.
+#[derive(Default)]
+struct Seen(BTreeSet<String>);
+
+impl Seen {
+    /// Adds `word`.
+    fn saw(&mut self, word: &str) {
+        self.0.insert(word.to_owned());
+    }
+
+    /// Adds `list` when it holds an item.
+    fn list<T>(&mut self, list: &[T], word: &str) {
+        if !list.is_empty() {
+            self.saw(word);
+        }
+    }
+
+    /// Adds the widths of `text`'s characters, and whether it is empty or past 127 bytes.
+    fn text(&mut self, text: &str) {
+        if text.is_empty() {
+            self.saw("a text with no character");
+        }
+        if text.len() > 127 {
+            self.saw("a text of more than 127 bytes");
+        }
+        for character in text.chars() {
+            self.saw(&format!("a character of width {}", character.len_utf8()));
+        }
+    }
+
+    /// Adds a number of 32 bits.
+    fn number(&mut self, number: u32) {
+        self.saw(&format!("number {number}"));
+    }
+
+    /// Adds a guard and, for a `try`, its clause.
+    fn guard(&mut self, guard: Guard) {
+        let word = match guard {
+            Guard::TypeChecking => "guard TypeChecking",
+            Guard::Try(clause) => {
+                self.saw(match clause {
+                    Clause::Try { finally: true } => "clause Try with a finally",
+                    Clause::Try { finally: false } => "clause Try with no finally",
+                    Clause::Except { finally: true } => "clause Except with a finally",
+                    Clause::Except { finally: false } => "clause Except with no finally",
+                    Clause::Else { finally: true } => "clause Else with a finally",
+                    Clause::Else { finally: false } => "clause Else with no finally",
+                    Clause::Finally => "clause Finally",
+                });
+                "guard Try"
+            }
+            Guard::If => "guard If",
+            Guard::With => "guard With",
+            Guard::For => "guard For",
+            Guard::While => "guard While",
+            Guard::Match => "guard Match",
+        };
+        self.saw(word);
+    }
+
+    /// Adds each body and guard of `within`.
+    fn within(&mut self, within: &[Within]) {
+        self.list(within, "some within");
+        for each in within {
+            match each {
+                Within::Body(body) => {
+                    self.saw("within Body");
+                    let (word, name) = match body {
+                        Body::Class { name } => ("body Class", name),
+                        Body::Function { name } => ("body Function", name),
+                        Body::Method { name } => ("body Method", name),
+                    };
+                    self.saw(word);
+                    self.text(name);
+                }
+                Within::Guard(guard) => {
+                    self.saw("within Guard");
+                    self.guard(*guard);
+                }
+            }
+        }
+    }
+
+    /// Adds an alias, or its absence.
+    fn alias(&mut self, alias: Option<&String>) {
+        match alias {
+            Some(alias) => {
+                self.saw("an alias");
+                self.text(alias);
+            }
+            None => self.saw("no alias"),
+        }
+    }
+
+    /// Adds an origin of a `from` statement.
+    fn origin(&mut self, origin: &Origin) {
+        match origin {
+            Origin::Absolute { module } => {
+                self.saw("origin Absolute");
+                self.text(module);
+            }
+            Origin::Relative { level, module } => {
+                self.saw("origin Relative");
+                self.number(level.get());
+                match module {
+                    Some(module) => {
+                        self.saw("a relative origin with a module");
+                        self.text(module);
+                    }
+                    None => self.saw("a relative origin with no module"),
+                }
+            }
+        }
+    }
+
+    /// Adds an import.
+    fn import(&mut self, import: &Import) {
+        match &import.imported {
+            Imported::Module { module, alias } => {
+                self.saw("imported Module");
+                self.text(module);
+                self.alias(alias.as_ref());
+            }
+            Imported::Name {
+                origin,
+                name,
+                alias,
+            } => {
+                self.saw("imported Name");
+                self.origin(origin);
+                self.text(name);
+                self.alias(alias.as_ref());
+            }
+            Imported::Star { origin } => {
+                self.saw("imported Star");
+                self.origin(origin);
+            }
+        }
+        self.number(import.place.line);
+        self.number(import.place.column);
+        self.within(&import.within);
+        self.saw(if import.lazy { "lazy" } else { "not lazy" });
+        match import.used_while_loading {
+            Some(place) => {
+                self.saw("used while loading");
+                self.number(place.line);
+                self.number(place.column);
+            }
+            None => self.saw("not used while loading"),
+        }
+    }
+
+    /// Adds a definition.
+    fn definition(&mut self, definition: &Definition) {
+        self.saw(match definition.defined {
+            Defined::Class => "defined Class",
+            Defined::Function => "defined Function",
+            Defined::Assignment => "defined Assignment",
+        });
+        self.text(&definition.name);
+        self.number(definition.place.line);
+        self.within(&definition.within);
+    }
+
+    /// Adds a statement of a list of names.
+    fn names(&mut self, names: &Names) {
+        self.number(names.place.column);
+        self.list(&names.guards, "some guards of a name list");
+        for guard in &names.guards {
+            self.guard(*guard);
+        }
+        self.saw(match names.change {
+            Change::Sets => "change Sets",
+            Change::Extends => "change Extends",
+            Change::Removes => "change Removes",
+            Change::Deletes => "change Deletes",
+        });
+        self.list(&names.names, "some names of a name list");
+        for name in &names.names {
+            self.text(name);
+        }
+        self.saw(match names.extent {
+            Extent::Whole => "extent Whole",
+            Extent::Partial => "extent Partial",
+        });
+    }
+
+    /// Adds the header.
+    fn header(&mut self, facts: &Facts) {
+        self.number(facts.header.extractor.number());
+        match &facts.header.parse {
+            ParseStatus::Valid => self.saw("parse Valid"),
+            ParseStatus::NotUtf8 { offset } => {
+                self.saw("parse NotUtf8");
+                self.saw(&format!("offset {offset}"));
+            }
+            ParseStatus::Invalid(places) => {
+                self.saw("parse Invalid");
+                self.list(places, "some places refused");
+                for place in places {
+                    self.number(place.line);
+                    self.text(&place.message);
+                }
+            }
+        }
+        self.list(&facts.header.caps, "some caps");
+        for cap in &facts.header.caps {
+            match cap {
+                Cap::Depth { bound, line } => {
+                    self.saw("cap Depth");
+                    self.number(*bound);
+                    self.number(*line);
+                }
+            }
+        }
+    }
+}
+
+/// Returns the words for what `drawn` holds, in their order.
+pub(super) fn census(drawn: &[Facts]) -> Vec<String> {
+    let mut seen = Seen::default();
+    for facts in drawn {
+        seen.header(facts);
+        seen.list(&facts.definitions, "some definitions");
+        seen.list(&facts.imports, "some imports");
+        seen.list(&facts.lazy_modules, "some lazy modules");
+        seen.list(&facts.all, "some public names");
+        facts
+            .definitions
+            .iter()
+            .for_each(|each| seen.definition(each));
+        facts.imports.iter().for_each(|each| seen.import(each));
+        facts
+            .lazy_modules
+            .iter()
+            .chain(&facts.all)
+            .for_each(|each| seen.names(each));
+    }
+    seen.0.into_iter().collect()
+}

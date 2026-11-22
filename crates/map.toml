@@ -153,7 +153,7 @@ says = "What every adapter of a port must do."
 # `facts` alone. So `rules` and `impact` never depend on each other.
 
 [crate."engine.domain.facts"]
-says = "What one file says, from its bytes alone: it sees no root and no other file."
+says = "What one file says, from its bytes alone, and nothing of where the file stands or of any other file."
 # No crate of the workspace, in its tests either (MAP-004).
 depends_on = "nothing of the workspace"
 

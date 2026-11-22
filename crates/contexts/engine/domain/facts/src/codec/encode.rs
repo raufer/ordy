@@ -40,8 +40,13 @@ impl Facts {
     /// Returns an [`EncodeError`] where the codec refuses a value, which it
     /// does for none of the facts' types.
     pub fn encode(&self) -> Result<Vec<u8>, EncodeError> {
-        let versioned = postcard::to_extend(&VERSION, Vec::new())
-            .map_err(|error| EncodeError(error.to_string()))?;
-        postcard::to_extend(self, versioned).map_err(|error| EncodeError(error.to_string()))
+        let versioned =
+            postcard::to_extend(&VERSION, Vec::new()).map_err(|error| refused(&error))?;
+        postcard::to_extend(self, versioned).map_err(|error| refused(&error))
     }
+}
+
+/// Returns the refusal that carries the codec's own words for `error`.
+pub(super) fn refused(error: &postcard::Error) -> EncodeError {
+    EncodeError(error.to_string())
 }

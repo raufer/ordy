@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Facts and bytes drawn at random from a seed, so that a fuzz case is the
-//! same on every machine and every run. The source is `SplitMix64`; the
-//! crate depends on nothing of the workspace, in its tests either, so it
-//! keeps its own.
+//! same on every run: the numbers come from `fastrand`'s generator, fixed
+//! by its seed, each drawn as 32 bits so that no platform's width of
+//! `usize` changes them.
 
 use std::num::NonZeroU32;
 
@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// Texts that reach each length of a varint's first byte and each width of UTF-8.
-const TEXTS: [&str; 8] = [
+pub(super) const TEXTS: [&str; 8] = [
     "",
     "a",
     "os.path",
@@ -24,34 +24,29 @@ const TEXTS: [&str; 8] = [
 ];
 
 /// Numbers at each end of a varint's widths, of 32 bits.
-const NUMBERS: [u32; 7] = [0, 1, 127, 128, 16_383, 16_384, u32::MAX];
+pub(super) const NUMBERS: [u32; 7] = [0, 1, 127, 128, 16_383, 16_384, u32::MAX];
 
-/// A source of random numbers, fixed by its seed.
-pub(super) struct Random(u64);
+/// Offsets at each end of a varint's widths, of 64 bits.
+pub(super) const OFFSETS: [u64; 5] = [0, 1, 127, 128, u64::MAX];
+
+/// A source of random draws, fixed by its seed.
+pub(super) struct Random(fastrand::Rng);
 
 impl Random {
     /// Returns the source of `seed`.
     pub(super) const fn new(seed: u64) -> Self {
-        Self(seed)
-    }
-
-    /// Returns the next number of the source.
-    pub(super) const fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut mixed = self.0;
-        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        mixed ^ (mixed >> 31)
+        Self(fastrand::Rng::with_seed(seed))
     }
 
     /// Returns a number below `bound`, which is not 0.
     pub(super) fn below(&mut self, bound: usize) -> usize {
-        usize::try_from(self.next() % u64::try_from(bound).unwrap()).unwrap()
+        let drawn = self.0.u32(..u32::try_from(bound).unwrap());
+        usize::try_from(drawn).unwrap()
     }
 
     /// Returns a byte.
     pub(super) fn byte(&mut self) -> u8 {
-        self.next().to_le_bytes()[0]
+        self.0.u8(..)
     }
 
     /// Returns one of `items`.
@@ -88,9 +83,16 @@ impl Random {
         }
     }
 
-    /// Returns a guard of any of the seven kinds, a `try` of any of the four clauses.
+    /// Returns a guard of any of the seven kinds, a `try` of any of the four
+    /// clauses, with a `finally` or without.
     fn guard(&mut self) -> Guard {
-        let clause = self.pick(&[Clause::Try, Clause::Except, Clause::Else, Clause::Finally]);
+        let finally = self.below(2) == 0;
+        let clause = self.pick(&[
+            Clause::Try { finally },
+            Clause::Except { finally },
+            Clause::Else { finally },
+            Clause::Finally,
+        ]);
         self.pick(&[
             Guard::TypeChecking,
             Guard::Try(clause),
@@ -167,7 +169,12 @@ impl Random {
         Names {
             place: self.place(),
             guards: self.some(Self::guard),
-            change: self.pick(&[Change::Sets, Change::Extends]),
+            change: self.pick(&[
+                Change::Sets,
+                Change::Extends,
+                Change::Removes,
+                Change::Deletes,
+            ]),
             names: self.some(Self::text),
             extent: self.pick(&[Extent::Whole, Extent::Partial]),
         }
@@ -178,7 +185,7 @@ impl Random {
         match self.below(3) {
             0 => ParseStatus::Valid,
             1 => ParseStatus::NotUtf8 {
-                offset: self.pick(&[0, 1, 127, 128, u64::MAX]),
+                offset: self.pick(&OFFSETS),
             },
             _ => ParseStatus::Invalid(self.some(|random| Unparsed {
                 line: random.number(),

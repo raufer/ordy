@@ -61,15 +61,26 @@ pub enum Guard {
     Match,
 }
 
-/// Names one of the four clauses of a `try` statement.
+/// Names one of the four clauses of a `try` statement, each but `finally`
+/// with whether its statement has a `finally` clause too, as the text
+/// writes it: whatever reads the facts may tell the two statements apart.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Clause {
     /// The statements after `try:`.
-    Try,
+    Try {
+        /// Whether the statement has a `finally` clause.
+        finally: bool,
+    },
     /// An `except` or an `except*` handler.
-    Except,
+    Except {
+        /// Whether the statement has a `finally` clause.
+        finally: bool,
+    },
     /// The statements after `else:`, which run when the `try` clause raised nothing.
-    Else,
+    Else {
+        /// Whether the statement has a `finally` clause.
+        finally: bool,
+    },
     /// The statements after `finally:`.
     Finally,
 }

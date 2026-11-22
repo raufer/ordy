@@ -4,6 +4,7 @@
 //! version are those of [`super::plugin::latin`]'s facts, which hold
 //! nothing but their header.
 
+use super::super::encode::refused;
 use super::plugin::latin;
 use crate::{DecodeError, Facts, VERSION, Version};
 
@@ -104,12 +105,13 @@ fn bytes_that_state_no_version_are_refused_as_unversioned() {
     assert_eq!(read, [const { Err(DecodeError::Unversioned) }; 4]);
 }
 
-/// Bytes after a known version that are no facts are refused as malformed.
+/// Bytes after a known version that are no facts are refused as malformed, in the codec's own words.
 ///
 /// Scenario: under version 1.0, the bytes of a file's facts cut before their last byte; then the facts with the byte of their parse status, `NotUtf8`, set to 3, which no status is.
 ///
 /// Expected behavior:
-/// - each is refused as `Malformed`, with the codec's own words.
+/// - the first is refused as `Malformed`, with postcard's words for bytes that end too soon;
+/// - the second as `Malformed`, with postcard's words for a value that serde refuses.
 #[test]
 fn bytes_after_a_known_version_that_are_no_facts_are_refused_as_malformed() {
     let mut cut = latin().encode().unwrap();
@@ -119,16 +121,27 @@ fn bytes_after_a_known_version_that_are_no_facts_are_refused_as_malformed() {
 
     let read = [cut, status].map(|bytes| Facts::decode(&bytes));
 
-    assert!(matches!(&read[0], Err(DecodeError::Malformed(said)) if !said.is_empty()));
-    assert!(matches!(&read[1], Err(DecodeError::Malformed(said)) if !said.is_empty()));
+    assert_eq!(
+        read[0],
+        Err(DecodeError::Malformed(
+            "Hit the end of buffer, expected more data".to_owned()
+        ))
+    );
+    assert_eq!(
+        read[1],
+        Err(DecodeError::Malformed(
+            "Serde Deserialization Error".to_owned()
+        ))
+    );
 }
 
 /// Each refusal says what happened and what to do, in two sentences.
 ///
-/// Scenario: each of the four ways that bytes are not read as facts is written as text.
+/// Scenario: each of the four ways that bytes are not read as facts is written as text; then the refusal of the writer, made from postcard's error for a sequence whose length it is not told.
 ///
 /// Expected behavior:
-/// - each text is exactly the one below, the last sentence of each saying to read the facts from the file's bytes again.
+/// - each of the reader's texts is exactly the one below, the last sentence of each saying to read the facts from the file's bytes again;
+/// - the writer's text is exactly the one below, with postcard's words in it.
 #[test]
 fn each_refusal_says_what_happened_and_what_to_do() {
     let refusals = [
@@ -139,6 +152,7 @@ fn each_refusal_says_what_happened_and_what_to_do() {
     ];
 
     let texts = refusals.map(|refusal| refusal.to_string());
+    let writer = refused(&postcard::Error::SerializeSeqLengthUnknown).to_string();
 
     assert_eq!(
         texts,
@@ -148,5 +162,9 @@ fn each_refusal_says_what_happened_and_what_to_do() {
             "The bytes after the codec's version are not facts of major 1: Hit the end of buffer, expected more data. Read the file's facts from its bytes again.",
             "The facts are written in version 1.0 of the codec, and 4 bytes follow them that the minor does not write. Read the file's facts from its bytes again.",
         ]
+    );
+    assert_eq!(
+        writer,
+        "The codec could not write the facts: The length of a sequence must be known. Keep no facts for the file, and read them from its bytes when they are asked."
     );
 }

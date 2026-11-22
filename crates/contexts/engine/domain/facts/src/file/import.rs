@@ -25,10 +25,19 @@ pub struct Import {
     /// `lazy import json` and `lazy from json import loads` are.
     pub lazy: bool,
     /// The first place after its statement where the name that it binds is
-    /// used by code that runs while its module loads: at the top level, in
-    /// a class body, a decorator or a default value. None where the file
-    /// writes no such use, and for a star import, which binds no name that
-    /// its file writes.
+    /// used by code that runs while its module loads, as Python 3.15 runs
+    /// it: a statement at the top level or in a class body, a class's
+    /// bases, a decorator, a default value of a `def` or a `lambda`, a list
+    /// comprehension, an f-string or a t-string, and the first iterable of
+    /// a generator expression. No use is an annotation, with or without
+    /// `from __future__ import annotations`, the value of a `type` alias, a
+    /// type parameter's bound, the body of a `lambda` or of a generator
+    /// expression, a `del`, a binding of the name again, a string in
+    /// `__all__`, or `globals()[…]`. A use written before the statement
+    /// counts for it in no case, inside a loop that runs the statement again
+    /// too; a name that two imports bind gives each the first use after its
+    /// own statement. None where the file writes no such use, and for a star
+    /// import, which binds no name that its file writes.
     pub used_while_loading: Option<Place>,
 }
 

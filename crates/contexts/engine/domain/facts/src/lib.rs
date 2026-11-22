@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What one file says, from its bytes alone: it sees no root and no other file.
+//! What one file says, from its bytes alone, and nothing of where the file stands or of any other file.
 //!
 //! [`Facts`] hold what one Python file says, as written: a [`Header`], with
 //! the [`Extractor`] that read the file, its [`ContentId`], its

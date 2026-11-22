@@ -30,6 +30,7 @@ pub enum Defined {
     /// A `def` or an `async def` statement, a method's among them.
     Function,
     /// An assignment statement: `=`, an annotated one or an augmented one,
-    /// for each name that it binds.
+    /// for each name that it binds, `__all__` and `__lazy_modules__` among
+    /// them.
     Assignment,
 }

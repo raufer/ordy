@@ -25,15 +25,22 @@ pub struct Names {
     pub extent: Extent,
 }
 
-/// Names how a statement changes a list of names.
+/// Names how a statement changes a list of names. Every statement at the
+/// top level that changes the list is one of these, and none is left out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Change {
     /// `= [...]`, or an annotated assignment: the list is what the statement
-    /// gives.
+    /// gives. `.clear()` is written as setting it to no name.
     Sets,
-    /// `+= [...]`, `.extend([...])` or `.append("…")`: what the statement
-    /// gives joins the list.
+    /// `+= [...]`, `.extend([...])`, `.append("…")` or `.insert(…, "…")`:
+    /// what the statement gives joins the list.
     Extends,
+    /// `.remove("…")`, `.discard("…")`, `.pop(…)` or `-= {...}`: what the
+    /// statement gives leaves the list; a `pop` gives no literal, and is
+    /// [`Extent::Partial`].
+    Removes,
+    /// `del __all__`: the list is gone, and the statement gives no name.
+    Deletes,
 }
 
 /// Names whether a statement's string literals are every name that it gives.

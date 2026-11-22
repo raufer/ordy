@@ -155,7 +155,9 @@ fn each_crate_and_each_tool_that_the_map_names_keeps_its_says_line() {
         table
             .own("engine.domain.facts")
             .and_then(|own| own.says.as_deref()),
-        Some("What one file says, from its bytes alone: it sees no root and no other file.")
+        Some(
+            "What one file says, from its bytes alone, and nothing of where the file stands or of any other file."
+        )
     );
     assert_eq!(
         table

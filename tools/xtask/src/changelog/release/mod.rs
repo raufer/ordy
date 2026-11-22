@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Prepares a release from the waiting files, and holds `CHANGELOG.md` to the releases' entries.
+//! Prepares a release from the waiting files, and holds `CHANGELOG.md` to the release entries.
 //!
 //! `cargo xtask release` is a maintainer's command, and it writes, as `gen`
 //! does; `verify` rewrites nothing. On a tree that is as its commit holds
 //! it, it works out the release's version ([`version`]), gathers the files
-//! that wait under `changes/` into that version's entry under `releases/`
-//! ([`entry`]) and removes them, writes `CHANGELOG.md` from every entry
+//! that wait under `changes/` into that version's release entry under `releases/`
+//! ([`entry`]) and removes them, writes `CHANGELOG.md` from every release entry
 //! ([`page`]), raises each number where the tree states one ([`numbers`],
 //! [`program`]), brings the lock files in line ([`steps`]), and prints the
-//! entry as one line of JSON, which a release attaches ([`command`]).
+//! release entry as one line of JSON, which a release attaches ([`command`]).
 //!
 //! The day of a release is an argument of the command ([`day`]): nothing
 //! here reads a clock.

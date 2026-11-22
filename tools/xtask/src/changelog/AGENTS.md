@@ -13,7 +13,7 @@ A folder of `xtask`: the stage `changelog`, and the table of surfaces that it re
 ## Map
 
 <!-- begin generated map -->
-- [`release/`](release/AGENTS.md): prepares a release from the waiting files, and holds `CHANGELOG.md` to the releases' entries.
+- [`release/`](release/AGENTS.md): prepares a release from the waiting files, and holds `CHANGELOG.md` to the release entries.
 <!-- end generated map -->
 
 ## Commands

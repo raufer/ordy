@@ -9,6 +9,7 @@ use crate::known::facts::{Declared, Facts};
 fn roots() -> Roots {
     Roots {
         folders: vec!["crates/a".to_owned(), "crates/a/tools/b".to_owned()],
+        sources: Vec::new(),
     }
 }
 
@@ -22,10 +23,55 @@ fn declared(name: &str, skips: &[&str]) -> Declared {
     }
 }
 
-/// A file is a target's root by its place in its crate, and by no other.
+/// A file that cargo names as a target's source is a root wherever it
+/// stands, and declares its `mod`s beside it.
+///
+/// Scenario: the crate at `crates/a` builds its library from
+/// `crates/a/src/root.rs`, as a `[lib] path` gives it, which cargo's
+/// description names; that file declares `mod output;`, and a file of the
+/// same name that no target builds, in another folder, declares the same.
+///
+/// Expected behavior:
+/// - `crates/a/src/root.rs` is a root, and `crates/a/src/other/root.rs` is not;
+/// - the library's `mod output;` names `crates/a/src/output.rs` or
+///   `crates/a/src/output/mod.rs`, beside it;
+/// - the other file's names `crates/a/src/other/root/output.rs` or
+///   `…/root/output/mod.rs` first.
+#[test]
+fn a_file_that_cargo_names_as_a_target_s_source_is_a_root_wherever_it_stands() {
+    let roots = Roots {
+        sources: vec!["crates/a/src/root.rs".to_owned()],
+        ..roots()
+    };
+    let output = declared("output", &[]);
+
+    let beside = places(&roots, "crates/a/src/root.rs", &output);
+    let nested = places(&roots, "crates/a/src/other/root.rs", &output);
+
+    assert!(roots.is_root("crates/a/src/root.rs"));
+    assert!(!roots.is_root("crates/a/src/other/root.rs"));
+    assert_eq!(
+        beside,
+        [vec![
+            "crates/a/src/output.rs".to_owned(),
+            "crates/a/src/output/mod.rs".to_owned()
+        ]]
+    );
+    assert_eq!(
+        nested.first(),
+        Some(&vec![
+            "crates/a/src/other/root/output.rs".to_owned(),
+            "crates/a/src/other/root/output/mod.rs".to_owned()
+        ])
+    );
+}
+
+/// A file is a target's root by its place in its crate, and by no other
+/// where cargo names no other source.
 ///
 /// Scenario: files of a crate at `crates/a`, of a crate inside it at
-/// `crates/a/tools/b`, and of no crate.
+/// `crates/a/tools/b`, and of no crate, for crates whose targets' sources
+/// cargo names none.
 ///
 /// Expected behavior:
 /// - `src/lib.rs`, `src/main.rs` and `build.rs` are roots;

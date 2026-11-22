@@ -5,23 +5,25 @@
 //!
 //! **The file of a declared `mod`** is `<name>.rs` or `<name>/mod.rs`. It
 //! lies beside the declaring file when that is `mod.rs`, `lib.rs` or
-//! `main.rs`, or a target's root by its place in its crate (`build.rs`, a
-//! file of `tests/`, `benches/`, `examples/` or `src/bin/`); else in the
-//! folder of the declaring file's own name, or beside it when that folder
-//! holds neither. A `#[path]` names the one file, from the declaring file's
-//! folder.
+//! `main.rs`, or a target's root: by its place in its crate (`build.rs`, a
+//! file of `tests/`, `benches/`, `examples/` or `src/bin/`), or as the
+//! source that `cargo metadata` gives a target, as a library's `[lib] path`
+//! names it; else in the folder of the declaring file's own name, or beside
+//! it when that folder holds neither. A `#[path]` names the one file, from
+//! the declaring file's folder.
 //!
 //! **A line is taken away** when the change removes it, puts it under a skip
 //! that the base does not hold, or deletes the file that holds it. The file
 //! it named is left without a line unless a file of the change still
 //! declares it: one that the base holds and that is not itself left without
-//! a line, or one that the change adds and that is a root by its place, is
+//! a line, or one that the change adds and that is a target's root, is
 //! declared by such a file, or takes the place of a file that the change
 //! deletes, `name.rs` for `name/mod.rs` or the reverse, while that file is
 //! not itself left without a line. So a root of tests that is renamed out of
-//! its place takes the files it declares with it, and a `mod.rs` renamed to
-//! the file of its folder's name does not. Every file left without a line
-//! takes the files it declares in turn.
+//! its place takes the files it declares with it, a library's root renamed
+//! with its `[lib] path` keeps them, and a `mod.rs` renamed to the file of
+//! its folder's name keeps them too. Every file left without a line takes
+//! the files it declares in turn.
 //!
 //! **Only a line in the file itself counts,** on both sides: a line of the
 //! base is matched with the lines of the change that stand in the file
@@ -44,18 +46,26 @@ use crate::finding::Outcome;
 use crate::known::facts::{Declared, Facts};
 use crate::known::reader::Reader;
 
-/// Holds the folder of each crate of the workspace, by which a file is a
-/// target's root or not.
+/// Holds the folder of each crate of the workspace and the source of each
+/// target that cargo builds, by which a file is a target's root or not.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Roots {
     folders: Vec<String>,
+    sources: Vec<String>,
 }
 
 impl Roots {
-    /// Returns the crates' folders that the context names.
+    /// Returns the crates' folders and the targets' sources that the
+    /// context names, as `cargo metadata` gave them.
     #[must_use]
     pub fn new(context: &Context) -> Self {
         Self {
+            sources: context
+                .packages
+                .iter()
+                .flat_map(|package| &package.built)
+                .map(|built| built.source.clone())
+                .collect(),
             folders: context
                 .packages
                 .iter()
@@ -95,11 +105,15 @@ impl Roots {
         })
     }
 
-    /// Returns whether the file at `path` is a target's root by its place in
-    /// its crate: `src/lib.rs`, `src/main.rs`, `build.rs`, or `<name>.rs` or
+    /// Returns whether the file at `path` is a target's root: a target's
+    /// source as cargo names it, or a root by its place in its crate,
+    /// `src/lib.rs`, `src/main.rs`, `build.rs`, or `<name>.rs` or
     /// `<name>/main.rs` in `tests/`, `benches/`, `examples/` or `src/bin/`.
     #[must_use]
     pub fn is_root(&self, path: &str) -> bool {
+        if self.sources.iter().any(|source| source == path) {
+            return true;
+        }
         let Some(inner) = self.place(path) else {
             return false;
         };

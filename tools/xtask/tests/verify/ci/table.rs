@@ -12,8 +12,9 @@ use super::scripts::{
     HOLD_A_SCANNER_THAT_THE_CHANGE_BRINGS_TO_THE_SAME_CANARY, HOLD_EVERY_TEST_THAT_THE_BASE_RUNS,
     HOLD_EVERY_TOOL_TO_ITS_PIN, HOLD_THE_SCANNER_TO_ITS_CANARY,
     INSTALL_EACH_PINNED_TOOL_FROM_ITS_RELEASE_S_ARCHIVE, INSTALL_THE_PINNED_RUST_TOOLCHAIN,
-    JUDGE_EVERY_STAGE_A_CHANGE_AGAINST_ITS_BASE, JUDGE_THE_RUN,
-    KEEP_THE_TOOLS_OUTSIDE_THE_CHECKOUT, LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_AT_THE_BASE,
+    INSTALL_ZSH_THE_SECOND_SHELL_OF_THE_CASES, JUDGE_EVERY_STAGE_A_CHANGE_AGAINST_ITS_BASE,
+    JUDGE_THE_RUN, KEEP_THE_TOOLS_OUTSIDE_THE_CHECKOUT,
+    LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_AT_THE_BASE,
     LIST_THE_TESTS_THAT_THE_RUNNER_RUNS_IN_THE_CHANGE,
     MAKE_EVERY_TRACKED_FILE_NEWER_THAN_THE_RESTORED_BUILD, PLAN_WHAT_THE_RUN_IS_DUE,
     READ_THIS_ATTEMPT_S_JOBS, SCAN_THE_COMMITS_THAT_THE_RUN_JUDGES,
@@ -34,7 +35,7 @@ pub(super) struct Step {
 }
 
 /// Every step of the workflow, job by job, in the workflow's order.
-pub(super) const STEPS: [Step; 39] = [
+pub(super) const STEPS: [Step; 40] = [
     Step {
         job: "plan",
         name: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -191,6 +192,12 @@ pub(super) const STEPS: [Step; 39] = [
         name: "Hold every tool to its pin",
         keys: &[],
         run: Some(HOLD_EVERY_TOOL_TO_ITS_PIN),
+    },
+    Step {
+        job: "verify",
+        name: "Install zsh, the second shell of the cases",
+        keys: &[],
+        run: Some(INSTALL_ZSH_THE_SECOND_SHELL_OF_THE_CASES),
     },
     Step {
         job: "verify",

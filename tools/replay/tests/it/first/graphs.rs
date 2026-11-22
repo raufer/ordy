@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The graphs of a first layer, each by its name: its files, its certain and its possible edges, and its units.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use model::{Certainty, Edge, Graph, Unit};
+
+use super::fields::{At, Fields, Value, list, table, texts};
+
+/// The graphs of a first layer, by their names.
+pub(crate) type Graphs = BTreeMap<String, Graph>;
+
+/// The files and the units that some graph of a first layer holds, by which
+/// a path or a unit of a selector is held to name something.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Known {
+    /// Every file of every graph.
+    pub(crate) files: BTreeSet<String>,
+    /// The name of every unit of every graph.
+    pub(crate) units: BTreeSet<String>,
+}
+
+/// Returns the files and the units that some graph of `graphs` holds.
+pub(crate) fn known(graphs: &Graphs) -> Known {
+    let mut known = Known::default();
+    for graph in graphs.values() {
+        known.files.extend(graph.files().iter().cloned());
+        known
+            .units
+            .extend(graph.units().iter().map(|unit| unit.name.clone()));
+    }
+    known
+}
+
+/// Returns the graphs of the table `value`, each of its keys a graph's name.
+pub(crate) fn graphs(at: At<'_>, value: &Value<'_>) -> Result<Graphs, String> {
+    let mut graphs = Graphs::new();
+    for (name, given) in table(at, value)? {
+        graphs.insert(name.get_ref().to_string(), graph(at, given)?);
+    }
+    Ok(graphs)
+}
+
+/// Returns the graph of the table `value`: `files`, the lists of edges
+/// `certain` and `possible`, each edge two paths, and `units`, each of its
+/// keys a unit's name; or a fault where they make no graph.
+fn graph(at: At<'_>, value: &Value<'_>) -> Result<Graph, String> {
+    let mut fields = Fields::new(at, table(at, value)?, value.span().start);
+    let listed = fields.required("files")?;
+    let files = texts(at, listed)?;
+    let mut edges = Vec::new();
+    for (key, certainty) in [
+        ("certain", Certainty::Certain),
+        ("possible", Certainty::Possible),
+    ] {
+        let Some(given) = fields.optional(key) else {
+            continue;
+        };
+        for pair in list(at, given)? {
+            let ends = texts(at, pair)?;
+            let [from, to] = ends.as_slice() else {
+                return Err(at.fault(
+                    pair.span().start,
+                    "An edge is a list of two paths: the file that loads, then the file that it loads.",
+                ));
+            };
+            edges.push(Edge::new(from, to, certainty));
+        }
+    }
+    let mut units = Vec::new();
+    if let Some(given) = fields.optional("units") {
+        for (name, held) in table(at, given)? {
+            units.push(Unit {
+                name: name.get_ref().to_string(),
+                files: texts(at, held)?,
+            });
+        }
+    }
+    fields.done()?;
+    Graph::new(files, edges, units).map_err(|malformed| {
+        at.fault(
+            listed.span().start,
+            &format!("The files, edges and units make no graph: {malformed:?}."),
+        )
+    })
+}

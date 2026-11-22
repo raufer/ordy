@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Each fault of a first layer, planted in the planted case, is a failure at its line; and the case holds on the model alone.
+
+use model::Model;
+
+use super::given::{Crashing, Fewer, PLANTED, pages, planted};
+use crate::case::checked;
+use crate::first::Held;
+
+/// The case at `planted.md`, checked on the model, as its failures.
+fn failures(text: &str) -> Vec<String> {
+    checked("planted.md", text, &Model, &pages())
+        .err()
+        .unwrap_or_default()
+}
+
+/// The planted case holds on the model, and compares one judgment and one set.
+///
+/// Scenario: the planted case, as written, is checked on the model.
+///
+/// Expected behavior:
+/// - it holds, having compared one judgment and one set, and gives one line.
+#[test]
+fn the_planted_case_holds_on_the_model() {
+    let checked = checked("planted.md", PLANTED, &Model, &pages()).unwrap();
+
+    assert_eq!(
+        (checked.0, checked.1.len()),
+        (
+            Held {
+                judged: 1,
+                selected: 1
+            },
+            1
+        )
+    );
+}
+
+/// A breach that differs from the model's by its proof is a failure at the breach's line.
+///
+/// Scenario: the planted breach's chain is given as `a.py` to `c.py` directly, a route that the graph does not hold.
+///
+/// Expected behavior:
+/// - one failure, at line 20, that gives the breach expected and the model's breach of that identity.
+#[test]
+fn a_breach_that_differs_by_its_proof_is_a_failure_at_its_line() {
+    let text = planted(
+        r#"chain = ["a.py", "b.py", "c.py"]"#,
+        r#"chain = ["a.py", "c.py"]"#,
+    );
+
+    assert_eq!(
+        failures(&text),
+        [
+            r#"planted.md:20: The implementation gives no such breach: the case expects Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "c.py"]), certainty: Certain } None, and for its identity the implementation gives Some((Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain }, None))."#
+        ]
+    );
+}
+
+/// A breach whose state against the base differs from the model's is a failure at its line, and one whose state agrees holds.
+///
+/// Scenario: the planted judgment is compared against its own graph, so that the model gives its one breach as owed; its breach is given the state `new`, and then the state `owed`.
+///
+/// Expected behavior:
+/// - with `new`, one failure, at the breach's line, 21, that gives both states;
+/// - with `owed`, the case holds, having compared one judgment and one set.
+#[test]
+fn a_breach_whose_state_differs_is_a_failure_at_its_line() {
+    let compared = planted(
+        "on = \"tree\"\nverdict",
+        "on = \"tree\"\nagainst = \"tree\"\nverdict",
+    );
+    let stated = |state: &str| {
+        compared.replacen(
+            r#"certainty = "certain" },"#,
+            &format!(r#"certainty = "certain", state = "{state}" }},"#),
+            1,
+        )
+    };
+
+    assert_eq!(
+        failures(&stated("new")),
+        [
+            r#"planted.md:21: The implementation gives no such breach: the case expects Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain } Some(New), and for its identity the implementation gives Some((Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain }, Some(Owed)))."#
+        ]
+    );
+    assert_eq!(
+        checked("planted.md", &stated("owed"), &Model, &pages()).map(|checked| checked.0),
+        Ok(Held {
+            judged: 1,
+            selected: 1
+        })
+    );
+}
+
+/// A breach that the case does not list, and a verdict that differs, are each a failure.
+///
+/// Scenario: the planted judgment expects the verdict kept and no breach, where the model finds the rule broken by one breach.
+///
+/// Expected behavior:
+/// - a failure at the verdict's line, 18, that gives both verdicts;
+/// - a failure at the judgment's line, 16, that gives the breach not listed.
+#[test]
+fn a_breach_not_listed_and_a_verdict_that_differs_are_each_a_failure() {
+    let text = planted(r#"verdict = "broken""#, r#"verdict = "kept""#).replacen(
+        r#"  { member = "a.py", reached = "c.py", chain = ["a.py", "b.py", "c.py"], certainty = "certain" },"#,
+        "",
+        1,
+    );
+
+    assert_eq!(
+        failures(&text),
+        [
+            "planted.md:18: The verdict is Broken, where the case expects Kept.",
+            r#"planted.md:16: The implementation gives a breach that the case does not list: Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain } None."#,
+        ]
+    );
+}
+
+/// A set that differs from the one the selector names is a failure at its line.
+///
+/// Scenario: the planted set expects the reach of `a.py` to be `a.py` and `b.py` alone.
+///
+/// Expected behavior:
+/// - one failure, at line 26, that gives both sets.
+#[test]
+fn a_set_that_differs_is_a_failure_at_its_line() {
+    let text = planted(
+        r#"files = ["a.py", "b.py", "c.py"]
+```"#,
+        r#"files = ["a.py", "b.py"]
+```"#,
+    );
+
+    assert_eq!(
+        failures(&text),
+        [
+            r#"planted.md:26: The selector names {"a.py", "b.py", "c.py"}, where the case expects {"a.py", "b.py"}."#
+        ]
+    );
+}
+
+/// An implementation that answers less than the model fails the case that the model passes.
+///
+/// Scenario: the planted case, as written, is checked on an implementation that drops the last breach of each judgment and the last file of each set.
+///
+/// Expected behavior:
+/// - a failure at the breach's line, 20, that gives no breach of its identity;
+/// - a failure at the set's line, 26, that gives the two files named.
+#[test]
+fn an_implementation_that_answers_less_fails_the_case() {
+    let found = checked("planted.md", PLANTED, &Fewer, &pages())
+        .err()
+        .unwrap();
+
+    assert_eq!(
+        found,
+        [
+            r#"planted.md:20: The implementation gives no such breach: the case expects Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain } None, and for its identity the implementation gives None."#,
+            r#"planted.md:26: The selector names {"a.py", "b.py"}, where the case expects {"a.py", "b.py", "c.py"}."#,
+        ]
+    );
+}
+
+/// An implementation that crashes is a failure of the case, never a pass.
+///
+/// Scenario: the planted case is checked on an implementation that panics as it judges a rule and as it names a set.
+///
+/// Expected behavior:
+/// - a failure at the judgment's line, 16, that says the implementation crashed as it judged;
+/// - a failure at the set's line, 26, that says it crashed as it named the set.
+#[test]
+fn an_implementation_that_crashes_is_a_failure() {
+    let found = checked("planted.md", PLANTED, &Crashing, &pages())
+        .err()
+        .unwrap();
+
+    assert_eq!(
+        found,
+        [
+            "planted.md:16: The implementation crashed while it judged this rule.",
+            "planted.md:26: The implementation crashed while it named this set.",
+        ]
+    );
+}
+
+/// A case that holds nothing, or no first layer, or a first layer twice, is a failure.
+///
+/// Scenario: an empty case, the planted case with its first block's info string made `toml`, and the planted case with a second block of the first layer at its end, are each checked.
+///
+/// Expected behavior:
+/// - the empty case fails at line 1 as holding nothing;
+/// - the case with no first layer fails at line 1 as holding no block of it;
+/// - the case with two fails at the second block's fence, line 42.
+#[test]
+fn a_case_with_nothing_or_no_first_layer_or_two_is_a_failure() {
+    let none = planted("```toml layer-1", "```toml");
+    let twice = format!("{PLANTED}\n```toml layer-1\n```\n");
+
+    assert_eq!(failures(""), ["planted.md:1: The case holds nothing."]);
+    assert_eq!(
+        failures(&none),
+        ["planted.md:1: The case holds no block of its first layer, `toml layer-1`."]
+    );
+    assert_eq!(
+        failures(&twice),
+        ["planted.md:42: The case holds a second block of its first layer, `toml layer-1`."]
+    );
+}
+
+/// A first layer that cannot be read, or that expects nothing, or that judges a rule nowhere, is a failure at its line.
+///
+/// Scenario: the planted case is given a list of files left open; a key `when` that no reader takes, after its rule's `to`; a rule's form that is none of the three; no judgment and no set; and a second rule, before the judgment, that no judgment names.
+///
+/// Expected behavior:
+/// - the list left open fails at the line where the parser stops, 6, with the parser's message;
+/// - the unknown key fails at its line, 14;
+/// - the form that is none fails at its line, 10, naming the three;
+/// - the layer that expects nothing fails at its first line, 4;
+/// - the rule judged nowhere fails at its id's line, 16.
+#[test]
+fn a_first_layer_unread_or_expecting_nothing_or_judging_a_rule_nowhere_is_a_failure() {
+    let broken = planted(
+        "files = [\"a.py\", \"b.py\", \"c.py\"]\ncertain",
+        "files = [\"a.py\", \ncertain",
+    );
+    let unknown = planted("to = [\"c.py\"]", "to = [\"c.py\"]\nwhen = \"at-import\"");
+    let none = planted("form = \"forbid\"", "form = \"forbids\"");
+    let (head, tail) = PLANTED.split_once("[[judged]]").unwrap();
+    let expects_nothing = format!("{head}```\n{}", tail.split_once("```\n").unwrap().1);
+    let nowhere = planted(
+        "[[judged]]",
+        "[[rules]]\nid = \"also\"\nform = \"acyclic\"\nsubject = [\"a.py\"]\ngrain = \"files\"\n\n[[judged]]",
+    );
+
+    assert!(
+        failures(&broken)[0].starts_with("planted.md:6: The block is no TOML that can be read: "),
+        "{:?}",
+        failures(&broken)
+    );
+    assert_eq!(
+        failures(&unknown),
+        ["planted.md:14: `when` is no key of this table."]
+    );
+    assert_eq!(
+        failures(&none),
+        ["planted.md:10: `forbids` is none of `forbid`, `acyclic`, `bound`."]
+    );
+    assert_eq!(
+        failures(&expects_nothing),
+        ["planted.md:4: The first layer expects nothing: it holds no `judged` and no `selected`."]
+    );
+    assert_eq!(
+        failures(&nowhere),
+        ["planted.md:16: The rule `also` is judged nowhere: each rule of a case is judged."]
+    );
+}

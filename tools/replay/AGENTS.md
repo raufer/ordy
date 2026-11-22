@@ -1,5 +1,5 @@
 The comparers that hold the engine's answers against recorded ones: the verdicts of import-linter against a file of records.
-A tool, outside the rows: it depends on `formats` alone, reads records through its reader, and nothing depends on it.
+A tool, outside the rows: it depends on `formats`, and in its tests on `model`; nothing depends on it.
 
 ## Rules
 

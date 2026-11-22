@@ -76,7 +76,7 @@ The rows' own hubs state the rest: [`crates/faces/AGENTS.md`](../../../../crates
 
 **A tool stands outside the rows,** so that no change to the product rebuilds what judges it.
 
-A tool is a member in `tools/<name>`. It states `publish = false`, and depends on a crate of the workspace only where its section of the map lists it; `xtask` is given none. Nothing depends on a tool, save in tests on one whose section says so.
+A tool is a member in `tools/<name>`. It states `publish = false`, and depends on a crate of the workspace only where its section of the map lists it; `xtask` is given none. Nothing depends on a tool, save in tests on one whose section says so; a tool's own list names such a tool by its place, `tools.<name>`.
 
 Exemplar: [`tools/xtask/Cargo.toml`](../../../../tools/xtask/Cargo.toml). Held by MAP-002: `map_002_the_tools_depend_only_on_what_the_map_lists_and_nothing_depends_on_them`, in [`tools/xtask/tests/verify/map.rs`](../../../../tools/xtask/tests/verify/map.rs).
 

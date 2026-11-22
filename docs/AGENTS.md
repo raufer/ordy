@@ -1,5 +1,5 @@
 The one copy of the public prose: the specification and the project's policies.
-A member outside the workspace. It holds Markdown alone, and no code depends on it but the tests that hold a page to the code.
+A member outside the workspace. It holds Markdown alone, and no code depends on it but the tests that hold a page or a case to the code.
 
 ## Rules
 
@@ -9,10 +9,12 @@ A member outside the workspace. It holds Markdown alone, and no code depends on 
 - **A word of the product enters a page first,** and the hub and the code that use it follow in the same change, so that a word has one definition.
 - **An example line in a page is a golden,** so that an example cannot go stale. Held by `crates/faces/cli/tests/it/goldens.rs`.
 - **A page says what is promised and what is not,** so that a reader knows what a release may change.
+- **Every case of `spec/cases/` holds its first layer on the reference model, its second layer waits only for sections that the pages give, and each of its command lines hands the words it states under bash and under zsh,** so that a case shows only what the pages and the model hold, and a line a reader copies runs in either shell. What no page states yet is a sketch, written in bold in one form, `**Sketch, <page> <number>:**`, with the section of the page that is silent on it, and a case's sketches are exactly the sections that its second layer waits for; a case holds no raw HTML. Held by `tools/replay/tests/it/canonical.rs`, and the runner by `tools/replay/tests/it/planted/`.
 
 ## Map
 
 - `spec/`: the specification, a page for each area. [`spec/output.md`](spec/output.md) states the one line that every command prints; [`spec/graph.md`](spec/graph.md) a graph's files, edges, reach and units; [`spec/selector.md`](spec/selector.md) the sets and each operator's law; [`spec/rules.md`](spec/rules.md) the three forms, their breaches, signs and verdicts; [`spec/record.md`](spec/record.md) a run's record, its rules and its findings.
+- `spec/cases/`: the specification's cases, one for each canonical use of the product, read by the tests of `tools/replay`.
 - [`versioning.md`](versioning.md): the versioning page: what a version promises, and how each change is recorded.
 
 ## Language
@@ -25,6 +27,8 @@ Owns:
 - **surface**: a part of what the versioning page covers that a committed file states, with its tier, as its table of surfaces lists it.
 - **waiting file**: a file of `changes/` that records a change of a surface until a release gathers it.
 - **release entry**: the file of `releases/` into which a release gathers its waiting files, from which `CHANGELOG.md` is written.
+- **case**: one file of `spec/cases/`: who it is for and what they want; its first layer, a graph, its rules and the verdicts and breaches expected; and its second, a tree, its command lines, the words each hands to the program and the answers expected, with the sections of the pages that the answers wait for.
+- **sketch**: a part of a case that no page states yet, marked in bold, `**Sketch, <page> <number>:**`, with the section of the page that is silent on it.
 
 Reads from below: the words of the area that a page states, each defined in that page.
 
@@ -34,6 +38,7 @@ Never says: a name, a path or a title that is not in this repository.
 
 ```sh
 cargo nextest run -p importa-cli -E 'test(the_two_example_lines_of_the_page_are_the_goldens_of_their_cases)'  # the page's examples against the goldens
+cargo nextest run -p replay -E 'binary(it)'  # each case's first layer on the model, and its command lines under bash and zsh
 ```
 
 ## Pointers

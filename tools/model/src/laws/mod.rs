@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The laws of the three pages, each a property of any [`Implementation`] on random graphs and rules, and the harness that runs one.
+//!
+//! `implementation.rs` holds what an implementation answers, and the
+//! [`Model`]'s answers; `harness.rs` runs a property over a range of seeds
+//! and gives an [`Outcome`]; `random.rs` and `strategy.rs` make the cases;
+//! `held.rs` says what broke a law, and what a case that held met.
+//! Each other file is one law, named for what it says, and holds statements
+//! of the pages: `verdicts.rs` the three verdicts (section 5 of the rules
+//! page), `signs.rs` a rule's sign (4.5 of the rules page), `algebra.rs` the
+//! algebra of selectors (sections 2 and 3 of the selector page), `units.rs`
+//! what the unit graph proves (section 6 of the rules page), `order.rs` that
+//! no answer depends on order (8.1 of the rules page, 3.5 to 3.7 of the
+//! graph page), `comparison.rs` two graphs compared (section 7 of the
+//! rules page), `identity.rs` that each breach is named in its canonical
+//! form (2.1 of the rules page), and `listing.rs` that an implementation lists every breach,
+//! its certainty, its proof and each state as the model does (3.2, 5.2,
+//! 5.3, 5.6 and section 7 of the rules page).
+
+mod algebra;
+mod comparison;
+mod harness;
+mod held;
+mod identity;
+mod implementation;
+mod listing;
+mod order;
+mod random;
+mod signs;
+mod strategy;
+mod units;
+mod verdicts;
+
+#[cfg(test)]
+mod tests;
+
+pub use algebra::selectors_are_an_algebra;
+pub use comparison::a_head_is_compared_with_its_base_by_identity;
+pub use harness::{Case, Outcome, SHARE, check};
+pub use identity::names_each_breach_in_its_canonical_form;
+pub use implementation::{Implementation, Model};
+pub use listing::lists_every_breach_as_the_model_does;
+pub use order::no_answer_depends_on_order;
+pub use random::Random;
+pub use signs::a_rule_holds_where_its_sign_says;
+pub use strategy::{
+    Hand, Mix, at_a_negative_place, between, changed, graph, larger, learnt, rule, selector,
+    shuffled, shuffled_rule, smaller, subject,
+};
+pub use units::the_unit_graph_proves_kept_alone;
+pub use verdicts::verdicts_are_three_valued;

@@ -1,0 +1,59 @@
+# The graph
+
+What the graph of a Python codebase holds, as far as the sets of [`selector.md`](selector.md) and the rules of [`rules.md`](rules.md) ask of it: its files, its modules, the edges between them, what each file reaches, and its units. No command of this version answers from a graph. Section 6 names what holds each statement.
+
+## 1. Files and modules
+
+1. A **file** is a file of the codebase, named by its **path**: the names of the folders from the codebase's top down to it, and its own name, joined by `/`. Two different paths name two different files.
+2. Each node of the graph is a file, and each file of the graph is one node. This version states no other kind of node.
+3. A file's **module** is the dotted name by which an import statement names the file, such as `billing.ledger`.
+4. This version states no rule that finds a file's module from its path, or the file that an import statement loads: the edges of section 2 join files.
+
+## 2. Edges
+
+1. An **edge** goes from one file to another, and says that the first file can load the second.
+2. Every edge is **certain** or **possible**: a certain edge is surely there, and a possible edge may be.
+3. Between two files, in one direction, there is at most one edge. An edge that is given twice, once certain and once possible, is certain.
+4. The **certain graph** holds the graph's files and its certain edges. The **possible graph** holds the graph's files and all its edges, certain and possible.
+5. A graph **between** the certain graph and the possible graph holds the same files, every certain edge, any of the possible edges, and no other edge, each of its edges certain.
+6. An edge carries two more facts: when the file that it loads is loaded, and by what mechanism the edge is known. This version states neither.
+
+## 3. Routes, reach and dependents
+
+1. A **route** from one file to another is a list of files that starts with the first and ends with the second, each file joined to the next by an edge. A route may pass a file more than once. A file alone is a route from it to itself, of no edge.
+2. A file **reaches** another when a route goes from the first to the second. So every file reaches itself.
+3. The **reach** of a set of files is the set of the files that some file of the set reaches. The set's own files are in it, so that the files that are not used, those outside the reach of the codebase's entry points and tests, never count the entry points and the tests themselves.
+4. The **dependents** of a set of files is the set of the files that reach some file of the set. The set's own files are in it.
+5. Of two routes, the **shorter** has fewer edges. Of two routes of as many edges, the one that comes **first** is the one whose path comes first at the first place where their paths differ, two paths compared character by character, by code point.
+6. The **chain** from one set of files to another is the shortest route that starts at a file of the first set and ends at a file of the second, and of the shortest such routes the one that comes first. There is no chain where no file of the first set reaches a file of the second.
+7. The reach, the dependents and the chains of a graph are the same whatever order its files and its edges were given in.
+
+## 4. Units, and the unit graph
+
+1. A **unit** is a set of the graph's files under a name, such as a directory and the files under it.
+2. No file is in two units of one graph, and a unit holds only files of its graph. Files and units given otherwise make no graph, and nothing is asked of them.
+3. The **unit graph** of a graph holds the same files and units. It joins each file to every file of its own unit, and each file of one unit to every file of another unit when an edge of the graph goes from a file of the first to a file of the second; a file in no unit stands for itself in both. An edge of the unit graph is certain when some edge of the graph that it stands for is certain, or when it joins two files of one unit, and possible otherwise.
+4. The unit graph holds every edge of its graph: what a file reaches on the graph, it reaches on the unit graph, in the certain graph as in the possible one.
+5. No two units of one graph have one name, so that a unit's name names one set of files: two units given one name make no graph either.
+
+## 5. What is not promised
+
+- When the file that an edge loads is loaded, and by what mechanism an edge is known: the two other facts of an edge (2.6).
+- How a file's module is found, how the name in an import statement resolves to a file, and what loading a module loads besides it (1.4).
+- A node that is not a file, such as a package that the codebase does not hold.
+- Units that hold a file in common, or that nest.
+- How a graph is built, stored or read, and how its reach and its chains are found.
+- The order of the files of a set: a set has none. A route and a chain are lists, and their order is stated.
+
+## 6. What holds each statement
+
+| Statement | Held by |
+|---|---|
+| 1.1, 1.2, 2.1, 2.2, 4.1 | the code alone: a file is its path, and an edge its two files and its certainty, in `tools/model/src/graph/` |
+| 1.3, 1.4, 2.6 | no test: a definition, which no answer of this version gives, or what this version does not state |
+| 2.3, 2.4 | `tools/model/src/graph/tests.rs` |
+| 2.5 | the property `verdicts_are_three_valued`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it: a rule kept, or broken, is so on a graph between the two |
+| 3.1 to 3.4 | `tools/model/src/graph/tests.rs`; the property `selectors_are_an_algebra`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
+| 3.5, 3.6 | `tools/model/src/graph/tests.rs`; the property `no_answer_depends_on_order`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it, against a search of every route; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
+| 3.7 | the property `no_answer_depends_on_order`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
+| 4.2 to 4.5 | `tools/model/src/graph/tests.rs` |

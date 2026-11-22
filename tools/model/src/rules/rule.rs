@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A rule: its id, its form, its subject and its grain, and a bound's two sides as two rules (section 1 of `docs/spec/rules.md`).
+
+use crate::selector::Selector;
+
+/// A rule: an id and a form (1.1, 1.2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rule {
+    /// The rule's id; for a side of a bound, the bound's id, which the side
+    /// completes (1.8).
+    pub id: String,
+    /// What the rule says.
+    pub form: Form,
+}
+
+/// The three forms of a rule (1.2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Form {
+    /// No member of `subject` reaches a file of `to` (1.5).
+    Forbid {
+        /// The members.
+        subject: Subject,
+        /// The second set, which may hold `self` and `siblings(self)`.
+        to: Selector,
+    },
+    /// No two members of `subject` reach each other (1.6).
+    Acyclic {
+        /// The members.
+        subject: Subject,
+    },
+    /// The count holds at most, or at least, `limit` files: for each member
+    /// of `subject`, or once where there is none (1.7).
+    Bound {
+        /// The members, if the bound has any.
+        subject: Option<Subject>,
+        /// The set counted, which may hold `self` and `siblings(self)` where
+        /// the bound has a subject.
+        count: Selector,
+        /// Which side of the limit the count must stay on.
+        side: Side,
+        /// The limit, a whole number of files.
+        limit: usize,
+    },
+}
+
+/// A rule's subject: a set, and the grain of its members (1.3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Subject {
+    /// The set.
+    pub set: Selector,
+    /// The grain of the members.
+    pub grain: Grain,
+}
+
+/// The grain of a subject's members (1.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Grain {
+    /// Each file of the set is a member, which holds itself.
+    Files,
+    /// Each unit that holds a file of the set is a member, which holds the
+    /// files of the set that are in it.
+    Units,
+}
+
+/// A side of a bound (1.7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Side {
+    /// The count holds at most as many files as the limit.
+    Upper,
+    /// The count holds at least as many files as the limit.
+    Lower,
+}
+
+impl Rule {
+    /// Returns the rules of a bound declared with an upper limit, a lower
+    /// limit or both: one rule for each side given, the lower first (1.8).
+    #[must_use]
+    pub fn bound(
+        id: &str,
+        subject: Option<&Subject>,
+        count: &Selector,
+        at_least: Option<usize>,
+        at_most: Option<usize>,
+    ) -> Vec<Self> {
+        [(Side::Lower, at_least), (Side::Upper, at_most)]
+            .into_iter()
+            .filter_map(|(side, limit)| {
+                Some(Self {
+                    id: id.to_owned(),
+                    form: Form::Bound {
+                        subject: subject.cloned(),
+                        count: count.clone(),
+                        side,
+                        limit: limit?,
+                    },
+                })
+            })
+            .collect()
+    }
+}

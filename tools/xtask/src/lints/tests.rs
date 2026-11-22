@@ -35,7 +35,7 @@ fn the_table_holds_the_id_of_each_lint_that_the_tool_reports_in_order() {
     assert_eq!(
         rows,
         [
-            ("CHANGE-001", changelog),
+            ("CHANGE-001", release),
             ("CHANGE-002", changelog),
             ("CHANGE-003", release),
             ("CHANGE-004", release),

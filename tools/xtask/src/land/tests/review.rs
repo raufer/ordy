@@ -105,9 +105,9 @@ fn the_form_of_a_record_line_is_review_md_s_and_its_two_examples_read_as_they_sa
 ///
 /// Expected behavior:
 /// - each changed line reads as no record;
-/// - the line itself, a follow-up, the depth `xhigh`, whole minutes, a head
-///   of digits alone and one of the letters `a` to `f`, `1 finding` and
-///   `0 findings` each read as a record.
+/// - the line itself, a second, a follow-up, the depth `xhigh`, whole
+///   minutes, a head of digits alone and one of the letters `a` to `f`,
+///   `1 finding` and `0 findings` each read as a record.
 #[test]
 fn a_line_out_of_the_form_in_any_one_part_is_no_record_and_one_at_a_range_s_end_is_one() {
     let changed = |from: &str, to: &str| {
@@ -115,7 +115,7 @@ fn a_line_out_of_the_form_in_any_one_part_is_no_record_and_one_at_a_range_s_end_
         LINE.replacen(from, to, 1)
     };
     let refused = [
-        changed("first", "second"),
+        changed("first", "third"),
         changed("high", "High"),
         changed(" high ", "  "),
         changed("cap 7", "cap seven"),
@@ -144,6 +144,7 @@ fn a_line_out_of_the_form_in_any_one_part_is_no_record_and_one_at_a_range_s_end_
     ];
     let accepted = [
         LINE.to_owned(),
+        changed("first", "second"),
         changed("first", "follow-up"),
         changed("high", "xhigh"),
         changed("3.2 min", "33 min"),
@@ -161,19 +162,51 @@ fn a_line_out_of_the_form_in_any_one_part_is_no_record_and_one_at_a_range_s_end_
     }
 }
 
-/// A line opens as a record when it opens with `first` or `follow-up` and
-/// the mark that parts a record's parts.
+/// A line opens as a record when it opens with `first`, `second` or
+/// `follow-up` and the mark that parts a record's parts.
 ///
-/// Scenario: six lines are asked whether they open as a record.
+/// Scenario: seven lines are asked whether they open as a record.
 ///
 /// Expected behavior:
-/// - `first · x` and `follow-up · x` do;
+/// - `first · x`, `second · x` and `follow-up · x` do;
 /// - `first: x`, `firstly · x`, `The first · x` and `follow-up x` do not.
 #[test]
 fn a_line_opens_as_a_record_with_its_kind_and_the_mark_that_parts_its_parts() {
     assert!(opens_as_record("first · x"));
+    assert!(opens_as_record("second · x"));
     assert!(opens_as_record("follow-up · x"));
     for line in ["first: x", "firstly · x", "The first · x", "follow-up x"] {
         assert!(!opens_as_record(line), "{line}");
     }
+}
+
+/// A `second` line reads as the kind `second`, with the rest of its parts.
+///
+/// Scenario: the line of the form whose kind is `second`.
+///
+/// Expected behavior:
+/// - the line of the form names `first` once, which is made `second`;
+/// - it reads as a review of the kind `second` at the depth `high`, cap 7,
+///   412 lines, head `1a2b3c4d5e`, 3.2 minutes, 4 findings of which 3
+///   fixed, 1 declined and none deferred.
+#[test]
+fn a_second_line_reads_as_the_kind_second() {
+    assert_eq!(LINE.matches("first").count(), 1);
+    let second = LINE.replacen("first", "second", 1);
+
+    assert_eq!(
+        record(&second),
+        Some(Record {
+            kind: Kind::Second,
+            depth: "high".to_owned(),
+            cap: 7,
+            lines: 412,
+            head: "1a2b3c4d5e".to_owned(),
+            minutes: "3.2".to_owned(),
+            findings: 4,
+            fixed: 3,
+            declined: 1,
+            deferred: 0,
+        })
+    );
 }

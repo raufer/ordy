@@ -32,6 +32,8 @@ pub struct Pull {
     pub base: String,
     /// The commit at its head.
     pub head: String,
+    /// Who opened it, by login; empty for an account that is gone.
+    pub author: String,
     /// Its title.
     pub title: String,
     /// Its description, empty when it has none.
@@ -102,9 +104,6 @@ pub struct Review {
     /// `APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`, `DISMISSED` or
     /// `PENDING`, as GitHub spells it.
     pub state: String,
-    /// The commit that it reviewed; `None` where GitHub names none, and
-    /// such a review approves no head.
-    pub commit: Option<String>,
 }
 
 /// Holds the check that must succeed on the head, and the app whose report
@@ -227,6 +226,12 @@ pub fn pull(text: &str) -> Result<Pull, String> {
         draft: flag_at(&value, "draft")?,
         base: text_at(&value, "base")?,
         head: text_at(&value, "head")?,
+        // An account that is gone answers `null`, and is no one's.
+        author: value
+            .get("author")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
         title: text_at(&value, "title")?,
         // A pull request with no description answers `null`.
         body: value
@@ -376,10 +381,6 @@ pub fn reviews(text: &str) -> Result<Vec<Review>, String> {
                     .unwrap_or_default()
                     .to_owned(),
                 state: text_at(review, "state")?,
-                commit: review
-                    .get("commit_id")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned),
             })
         })
         .collect()

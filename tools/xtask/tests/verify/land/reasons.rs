@@ -20,7 +20,7 @@ const WAIT: &str = "Wait for the workflow's run on the head to report `ci-ok`, t
 
 /// What a fix writes out as the form of a record line, as `REVIEW.md`
 /// gives it.
-const FORM: &str = "`- <first|follow-up> · <depth> · cap <n> · <lines changed> lines · head <commit> · <minutes> min · <n> findings: fixed <a>, declined <b>, deferred <c>`";
+const FORM: &str = "`- <first|second|follow-up> · <depth> · cap <n> · <lines changed> lines · head <commit> · <minutes> min · <n> findings: fixed <a>, declined <b>, deferred <c>`";
 
 /// A draft, and a base other than `main`, are each a finding of the first
 /// reason.
@@ -45,7 +45,7 @@ fn a_draft_and_a_base_other_than_main_are_each_a_finding_of_the_first_reason() {
     assert_eq!(
         run.out,
         [
-            "[land] pull/83:1: The pull request is a draft. — fix: Mark it ready with `gh pr ready 83` once it is, and run `cargo xtask land --check 83` again.",
+            "[land] pull/83:1: The pull request is a draft. — fix: A draft that the maintainer made is the maintainer's to mark ready, and an agent marks ready only a draft that it made itself, with `gh pr ready 83` once it is; then run `cargo xtask land --check 83` again.",
             "[land] pull/83:1: The pull request is to merge into `release`, and `land` lands on `main` alone. — fix: Change its base with `gh pr edit 83 --base main`, or leave it to whoever merges into `release`.",
         ]
     );
@@ -416,22 +416,30 @@ fn unresolved_review_threads_counted_over_every_page_are_a_finding() {
 ///
 /// Scenario: the recorded answers of pull request 83, which is behind
 /// `main` and changes a held path, are made by hand to hold every other
-/// reason too: a draft, to merge into `release`, its list of commits
-/// ending elsewhere, `ci-ok` failed, a record that does not add up, an
-/// unresolved thread, a title with no scope and no section `## Task`; and
-/// git reads back from the message a trailer that `land` did not write.
+/// reason too: a draft, to merge into `release`, opened by `someone`, its
+/// list of commits ending elsewhere, `ci-ok` failed, a record that does
+/// not add up, an unresolved thread, a request for changes by the code
+/// owner, a title with no scope and no section `## Task`; and git reads
+/// back from the message a trailer that `land` did not write.
 ///
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
 /// - it exits with findings;
-/// - standard output holds eleven findings, each holding the words of its
-///   reason, in this order: the draft, the base, the head that moved, the
-///   check that failed, `main`'s tip, the record, the threads, the held
-///   path, the title, the task, the trailers read back.
+/// - standard output holds fourteen findings, each holding the words of its
+///   reason, in this order: the draft, the base, the author, the head that
+///   moved, the check that failed, `main`'s tip, the record, the threads,
+///   the code owner's stop, the held path with no `second` and with a last
+///   line of another head, the title, the task, the trailers read back.
 #[test]
 fn the_reasons_are_found_in_their_order_through_the_last() {
     let case = assert_edited(OPEN_BEHIND, "\"draft\":false", "\"draft\":true");
     let case = assert_edited(&case, "\"base\":\"main\"", "\"base\":\"release\"");
+    let case = assert_edited(&case, "\"author\":\"raufer\"", "\"author\":\"someone\"");
+    let case = assert_edited(
+        &case,
+        "--jq .[]|{login:.user.login,state}\n",
+        "--jq .[]|{login:.user.login,state}\n{\"login\":\"raufer\",\"state\":\"CHANGES_REQUESTED\"}\n",
+    );
     let case = assert_edited(
         &case,
         "\"sha\":\"afe4349ab471263e3917b4183d11c3318c4db201\"",
@@ -457,12 +465,15 @@ fn the_reasons_are_found_in_their_order_through_the_last() {
     let words = [
         "The pull request is a draft.",
         "is to merge into `release`",
+        "opened by `someone`",
         "the head moved while it was read",
         "ended `FAILURE`",
         "does not hold `main`'s tip",
         "counts 7 finding(s) and answers 6",
         "1 review thread(s) of the pull request are unresolved",
-        "changes the held path(s) `.claude/hooks/hook.sh`",
+        "the code owner `@raufer` that approves or asks for changes",
+        "holds no `second` record line after a `first`",
+        "is of the head `ee08f38cc3`",
         "is not a conventional one",
         "holds no section `## Task`",
         "The trailers that git reads from the squashed commit's message are `Fixes: a thing`",

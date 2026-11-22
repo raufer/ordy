@@ -7,8 +7,9 @@ Judges a pull request and lands it on `main`, squashed at the head that was judg
 - **GitHub is reached through `gh` alone, on the one `System`, under the caller's token,** so that tests run on recorded answers; no call has a time limit, so a hung `gh` hangs `land`. `doctor` holds `gh` where present (`PIN-001`). Held by the same tests.
 - **The reasons and their order are the table of `mod.rs`, and the message is the one `message.rs` states,** so that each has one home. Held by the same tests and `tests/message.rs`.
 - **A record line is read in the form of `REVIEW.md`,** which `tests/review.rs` reads there, so that the standard keeps one home.
-- **The held paths are `held::paths`,** held to `GOVERNANCE.md` and `.github/CODEOWNERS` by `tests/held.rs`: each settings file wherever its program reads it, by the search that `held.rs` cites, with `Cargo.toml` and `python/pyproject.toml` whole. A `conftest.py` is code: the stage `pytest` counts a suite's tests against its files.
-- **A change to a held path lands only on its head's approval by the one user that `main`'s file of code owners names on every line,** so that a person reads what judges a change: with no such file, it is merged by hand. Held by `../../tests/verify/land/owners.rs`.
+- **The held paths are `held::paths`,** held to `GOVERNANCE.md` and `.github/CODEOWNERS` by `tests/held.rs`: each settings file wherever its program reads it, by the search that `held.rs` cites.
+- **A held change lands only on a `first` and then a `second`, of its commits, and a last line of its head,** so that two whole reads stand for a person's approval. Held by `../../tests/verify/land/held.rs`.
+- **Only what the bot or the code owner opened lands, and the code owner's latest request for changes stops it,** so that a person can stop it. Held by `../../tests/verify/land/owners.rs`.
 - **`land` starts no workflow, waits for nothing, opens no pull request, approves nothing, updates no branch, and takes no option that weakens a reason:** the caller waits for CI and runs it again. Held by `tests/parse.rs`, for the options.
 
 ## Commands

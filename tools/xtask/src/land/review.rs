@@ -4,15 +4,16 @@
 //!
 //! A record line is the first line of an item of the section's outer lists
 //! ([`super::description::items`]), seven parts parted by ` · `:
-//! `first` or `follow-up`; the depth, a word of lowercase letters; `cap`
-//! and a number; a number and `lines`; `head` and ten characters of a
-//! commit's id, in lowercase; the minutes, a number that may hold one
-//! decimal point, and `min`; and the findings, `1 finding` or `<n>
-//! findings`, then `: fixed <a>, declined <b>, deferred <c>`. A number is
-//! digits alone. An item that opens as a record (`first · `, `follow-up · `)
-//! and is not in that form is a finding; any other item is prose, such as
-//! an author's account of the findings, and is not read. A line's findings
-//! are answered when the three counts add up to them.
+//! `first`, `second` or `follow-up`; the depth, a word of lowercase
+//! letters; `cap` and a number; a number and `lines`; `head` and ten
+//! characters of a commit's id, in lowercase; the minutes, a number that
+//! may hold one decimal point, and `min`; and the findings, `1 finding` or
+//! `<n> findings`, then `: fixed <a>, declined <b>, deferred <c>`. A number
+//! is digits alone. An item that opens as a record (`first · `,
+//! `second · `, `follow-up · `) and is not in that form is a finding; any
+//! other item is prose, such as an author's account of the findings, and
+//! is not read. A line's findings are answered when the three counts add
+//! up to them.
 
 use crate::finding::Finding;
 
@@ -27,13 +28,16 @@ const PART: &str = " · ";
 
 /// The form, as a fix writes it out: `REVIEW.md`'s, which a test holds
 /// equal to that file's.
-pub const FORM: &str = "- <first|follow-up> · <depth> · cap <n> · <lines changed> lines · head <commit> · <minutes> min · <n> findings: fixed <a>, declined <b>, deferred <c>";
+pub const FORM: &str = "- <first|second|follow-up> · <depth> · cap <n> · <lines changed> lines · head <commit> · <minutes> min · <n> findings: fixed <a>, declined <b>, deferred <c>";
 
 /// Names which review a record is of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// The first review of the pull request.
     First,
+    /// An independent review of the whole change, by a reviewer that read
+    /// none of it before.
+    Second,
     /// A review that comes after a fix.
     FollowUp,
 }
@@ -73,6 +77,7 @@ pub fn record(line: &str) -> Option<Record> {
     };
     let kind = match *kind {
         "first" => Kind::First,
+        "second" => Kind::Second,
         "follow-up" => Kind::FollowUp,
         _ => return None,
     };
@@ -111,10 +116,22 @@ pub fn record(line: &str) -> Option<Record> {
     })
 }
 
+/// Returns each record line of the description's `## Review` that is in
+/// the form, as it is written and as it reads, in the order of the lines;
+/// none when it holds no such section.
+#[must_use]
+pub fn records(description: &str) -> Vec<(String, Record)> {
+    description::items(description, SECTION)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|line| record(&line).map(|read| (line, read)))
+        .collect()
+}
+
 /// Returns whether `line` opens as a record line does.
 #[must_use]
 pub fn opens_as_record(line: &str) -> bool {
-    ["first", "follow-up"].iter().any(|kind| {
+    ["first", "second", "follow-up"].iter().any(|kind| {
         line.strip_prefix(kind)
             .is_some_and(|rest| rest.starts_with(PART))
     })

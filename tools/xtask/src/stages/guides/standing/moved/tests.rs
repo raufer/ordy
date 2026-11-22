@@ -49,8 +49,9 @@ fn machine(renames: &'static str, trailers: &'static str) -> Stub {
     }
 }
 
-/// The lines that `GUIDE-011` prints.
-fn printed(tree: &Tree, context: &Context, stub: &Stub) -> Vec<String> {
+/// Holds that `GUIDE-011` judges with no failed tool, and returns the lines
+/// that it prints.
+fn assert_judged(tree: &Tree, context: &Context, stub: &Stub) -> Vec<String> {
     findings(tree, context, stub)
         .unwrap_or_else(|failed| panic!("{failed:?}"))
         .iter()
@@ -63,6 +64,7 @@ fn printed(tree: &Tree, context: &Context, stub: &Stub) -> Vec<String> {
 /// Scenario: hubs at the top, in `crates` and in `crates/formats`. The change removes a file three folders under `crates/formats`, and a page under `docs`, which holds no hub; no hub is in the change, and git pairs no file.
 ///
 /// Expected behavior:
+/// - the lint judges the stand-in with no failed tool;
 /// - one finding at the hub of `crates/formats`, which names the file and the trailer that would answer;
 /// - one finding at the root hub, for the page;
 /// - the hub of `crates`, which is not the nearest above either file, gives none.
@@ -75,7 +77,7 @@ fn a_removed_file_owes_the_hub_nearest_above_it() {
     ]);
 
     assert_eq!(
-        printed(&tree, &context, &machine("", "")),
+        assert_judged(&tree, &context, &machine("", "")),
         [
             format!(
                 "[GUIDE-011] AGENTS.md:1: The change removes `docs/old.md`, and this hub, the nearest above, is not in the change: what it says of its part may no longer hold. — fix: {FIX} `Guides-Ack: AGENTS.md, <reason>` to a commit of the branch."
@@ -92,6 +94,7 @@ fn a_removed_file_owes_the_hub_nearest_above_it() {
 /// Scenario: hubs at the top, in `crates` and in `crates/formats`, and a file removed under `crates/formats`. First the change also holds the hub of `crates/formats`; then the hub of `crates` in its place; then the hub of `crates/formats` as a path that the change deletes.
 ///
 /// Expected behavior:
+/// - the lint judges the stand-in with no failed tool;
 /// - with its own hub in the change, nothing is found;
 /// - with the hub above in the change, the finding stands at the hub of `crates/formats`;
 /// - a hub that the change deletes is not brought, and the finding stands.
@@ -100,7 +103,7 @@ fn a_hub_in_the_change_answers_for_the_files_under_it_and_no_other_does() {
     let tree = tree(&["", "crates", "crates/formats"]);
     let gone = ("crates/formats/src/text.rs", true);
     let heads = |context: &Context| -> Vec<String> {
-        printed(&tree, context, &machine("", ""))
+        assert_judged(&tree, context, &machine("", ""))
             .iter()
             .filter_map(|line| line.split(": ").next().map(str::to_owned))
             .collect()
@@ -125,6 +128,7 @@ fn a_hub_in_the_change_answers_for_the_files_under_it_and_no_other_does() {
 /// Scenario: hubs in `crates/formats` and `crates/faces/cli`. The change deletes a source of `formats` and adds one of `cli`, and git pairs the two as a rename; it lists a copy and a changed file beside it. First no hub is in the change; then the hub of `cli` is.
 ///
 /// Expected behavior:
+/// - the lint judges the stand-in with no failed tool;
 /// - with no hub in the change, each of the two hubs is a finding, which says where the file moved from and to;
 /// - with the new place's hub in the change, the old place's alone is a finding;
 /// - the copy and the changed file are no move.
@@ -140,7 +144,7 @@ fn a_moved_file_owes_the_hub_above_its_old_place_and_the_hub_above_its_new_one()
         ("README.md", false),
     ];
     let lines = |context: &Context| -> Vec<String> {
-        printed(&tree, context, &machine(listing, ""))
+        assert_judged(&tree, context, &machine(listing, ""))
             .iter()
             .filter_map(|line| line.split(" — fix: ").next().map(str::to_owned))
             .collect()
@@ -166,6 +170,7 @@ fn a_moved_file_owes_the_hub_above_its_old_place_and_the_hub_above_its_new_one()
 /// Scenario: hubs in `crates/formats` and `crates/faces/cli`. The change moves a source of `formats` under the `tests` folder of `cli`, as git pairs it, and brings no hub.
 ///
 /// Expected behavior:
+/// - the lint judges the stand-in with no failed tool;
 /// - the hub of `formats`, above the old place, is the one finding, which says where the file moved to;
 /// - the hub of `cli` gives none: the new place is a file of tests, which this lint does not hold.
 #[test]
@@ -177,7 +182,7 @@ fn a_file_moved_into_a_folder_of_tests_owes_the_hub_above_its_old_place_alone() 
     ]);
     let listing = "R100\0crates/formats/src/data.rs\0crates/faces/cli/tests/it/data.rs\0";
 
-    let lines: Vec<String> = printed(&tree, &context, &machine(listing, ""))
+    let lines: Vec<String> = assert_judged(&tree, &context, &machine(listing, ""))
         .iter()
         .filter_map(|line| line.split(", and this hub").next().map(str::to_owned))
         .collect();
@@ -219,6 +224,7 @@ fn git_s_listing_gives_each_rename_and_no_other_entry_as_a_move() {
 /// Scenario: a hub at the top and in `tools`; the change removes three files under `tools`, and no hub is in the change.
 ///
 /// Expected behavior:
+/// - the lint judges the stand-in with no failed tool;
 /// - one finding at the hub of `tools`, which names the first file by path and says that two more were removed or moved.
 #[test]
 fn one_hub_is_one_finding_which_names_its_first_file_and_counts_the_rest() {
@@ -230,7 +236,7 @@ fn one_hub_is_one_finding_which_names_its_first_file_and_counts_the_rest() {
     ]);
 
     assert_eq!(
-        printed(&tree, &context, &machine("", "")),
+        assert_judged(&tree, &context, &machine("", "")),
         [format!(
             "[GUIDE-011] tools/AGENTS.md:1: The change removes `tools/a.sh`, and removes or moves 2 more file(s) under this hub, and this hub, the nearest above, is not in the change: what it says of its part may no longer hold. — fix: {FIX} `Guides-Ack: tools/AGENTS.md, <reason>` to a commit of the branch."
         )]
@@ -242,6 +248,7 @@ fn one_hub_is_one_finding_which_names_its_first_file_and_counts_the_rest() {
 /// Scenario: hubs at the top and in `tools`, and a file removed under `tools`. The branch's trailers are, in turn: one that names the hub and gives a reason; one that names the hub and stops at the comma; one whose reason is the place a fix leaves for it; one that names the hub with no comma before its words; one that names the root hub; and one of another key.
 ///
 /// Expected behavior:
+/// - the lint judges the stand-in with no failed tool;
 /// - the trailer with a reason leaves nothing;
 /// - the trailer with no reason, and the one with the fix's own place for it, are each a finding that says the trailer gives no reason, with the form to write;
 /// - the trailer with no comma, the trailer for another hub and the trailer of another key do not answer, and the finding of the hub stands.
@@ -249,7 +256,7 @@ fn one_hub_is_one_finding_which_names_its_first_file_and_counts_the_rest() {
 fn a_guides_ack_trailer_answers_for_the_hub_it_names_when_it_gives_a_reason() {
     let tree = tree(&["", "tools"]);
     let context = context(&[("tools/a.sh", true)]);
-    let lines = |trailers: &'static str| printed(&tree, &context, &machine("", trailers));
+    let lines = |trailers: &'static str| assert_judged(&tree, &context, &machine("", trailers));
     let unanswered = format!(
         "[GUIDE-011] tools/AGENTS.md:1: The change removes `tools/a.sh`, and this hub, the nearest above, is not in the change: what it says of its part may no longer hold. — fix: {FIX} `Guides-Ack: tools/AGENTS.md, <reason>` to a commit of the branch."
     );
@@ -319,6 +326,7 @@ fn a_file_of_tests_and_a_file_under_upstream_or_changes_are_not_held() {
 /// Scenario: a hub at the top and a file removed under it. The changed set is unknown; then the repository holds no commit; then the changed set is unknown while the change measured against the base, as `--all` keeps it, removes the file.
 ///
 /// Expected behavior:
+/// - the lint judges the stand-in with no failed tool;
 /// - with an unknown changed set, and with no commit, nothing is found, and git is asked nothing;
 /// - with the change measured against the base, the root hub is a finding.
 #[test]
@@ -341,7 +349,7 @@ fn where_no_change_is_measured_nothing_is_judged_and_under_all_the_change_still_
 
     assert_eq!(findings(&tree, &unknown, &Stub::default()), Ok(Vec::new()));
     assert_eq!(findings(&tree, &none, &Stub::default()), Ok(Vec::new()));
-    let found = printed(&tree, &all, &machine("", ""));
+    let found = assert_judged(&tree, &all, &machine("", ""));
     assert_eq!(
         found
             .iter()

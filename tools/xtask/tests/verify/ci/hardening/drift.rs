@@ -36,8 +36,9 @@ fn answer(case: &str) -> &str {
     case.split_once('\n').map_or(case, |(_, answer)| answer)
 }
 
-/// The committed expectation with the rules said to be in force.
-fn in_force() -> String {
+/// Holds that the committed expectation says once that the rules are not
+/// in force, and returns it saying that they are.
+fn assert_in_force() -> String {
     assert_eq!(EXPECTED.1.matches("in-force = false\n").count(), 1);
     EXPECTED
         .1
@@ -98,6 +99,7 @@ fn today_the_rules_are_not_in_force_and_the_run_says_so() {
 /// the expectation with the rules said to be in force, and no rule.
 ///
 /// Expected behavior:
+/// - the committed expectation says once that the rules are not in force;
 /// - each exits with one finding, at the line of `in-force`, the twelfth;
 /// - the first says how many rules GitHub holds, and its fix which line of
 ///   the expectation to set once the rules were switched on;
@@ -109,7 +111,7 @@ fn today_the_rules_are_not_in_force_and_the_run_says_so() {
 #[test]
 fn an_expectation_and_an_answer_that_disagree_on_whether_rules_are_in_force_are_a_finding() {
     let (behind, first) = compared(EXPECTED.1, answer(IN_FORCE));
-    let (gone, second) = compared(&in_force(), "[]");
+    let (gone, second) = compared(&assert_in_force(), "[]");
 
     assert_eq!(behind.exit, Exit::Findings);
     assert_eq!(
@@ -144,12 +146,13 @@ fn an_expectation_and_an_answer_that_disagree_on_whether_rules_are_in_force_are_
 /// endpoint adds to a rule.
 ///
 /// Expected behavior:
+/// - the committed expectation says once that the rules are not in force;
 /// - it exits clean, with no finding: what a rule says of its own source is
 ///   not read;
 /// - its note says that the rules are in force, and counts five.
 #[test]
 fn with_the_rules_in_force_as_the_expectation_holds_them_the_run_is_clean() {
-    let (run, _) = compared(&in_force(), answer(IN_FORCE));
+    let (run, _) = compared(&assert_in_force(), answer(IN_FORCE));
 
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::new()));
     assert_eq!(
@@ -171,6 +174,7 @@ fn with_the_rules_in_force_as_the_expectation_holds_them_the_run_is_clean() {
 /// app, and under another name.
 ///
 /// Expected behavior:
+/// - the committed expectation says once that the rules are not in force;
 /// - each change stands once in the answer before it is made;
 /// - each gives exactly the one finding beside it, at the line of the key
 ///   that holds it, with the one fix: the rules brought back, or the
@@ -227,7 +231,7 @@ fn each_thing_that_the_expectation_holds_and_the_rules_do_not_is_a_finding() {
             unchecked,
         ),
     ] {
-        let (run, _) = compared(&in_force(), &answered);
+        let (run, _) = compared(&assert_in_force(), &answered);
 
         assert_eq!(run.exit, Exit::Findings, "{said}");
         assert_eq!(
@@ -248,6 +252,7 @@ fn each_thing_that_the_expectation_holds_and_the_rules_do_not_is_a_finding() {
 /// the answer of five rules, which holds the rule against one.
 ///
 /// Expected behavior:
+/// - the committed expectation says once that the rules are not in force;
 /// - the rule of another type is one finding at the line of `in-force`,
 ///   whose fix says where to state it and where to teach it;
 /// - the rule that the expectation asks to be absent is one finding at its
@@ -257,11 +262,11 @@ fn a_rule_that_the_expectation_does_not_name_is_a_finding() {
     let whole = answer(IN_FORCE);
     assert_eq!(whole.matches("\n]").count(), 1);
     let more = whole.replacen("\n]", ",\n  {\"type\": \"required_signatures\"}\n]", 1);
-    let looser = in_force();
+    let looser = assert_in_force();
     assert_eq!(looser.matches("force-push = false\n").count(), 1);
     let looser = looser.replacen("force-push = false\n", "force-push = true\n", 1);
 
-    let (unnamed, _) = compared(&in_force(), &more);
+    let (unnamed, _) = compared(&assert_in_force(), &more);
     let (unasked, _) = compared(&looser, whole);
 
     assert_eq!(
@@ -285,6 +290,7 @@ fn a_rule_that_the_expectation_does_not_name_is_a_finding() {
 /// `allowed_merge_methods`.
 ///
 /// Expected behavior:
+/// - the committed expectation says once that the rules are not in force;
 /// - the key stands once in the answer before it is taken out;
 /// - one finding at the line of `merge`: a pull request may then be merged
 ///   by a merge commit, a rebase and a squash, and the expectation holds
@@ -295,7 +301,7 @@ fn a_rule_that_states_no_ways_of_merging_allows_every_way() {
     let stated = r#", "allowed_merge_methods": ["squash"]"#;
     assert_eq!(whole.matches(stated).count(), 1);
 
-    let (run, _) = compared(&in_force(), &whole.replacen(stated, "", 1));
+    let (run, _) = compared(&assert_in_force(), &whole.replacen(stated, "", 1));
 
     assert_eq!(
         run.out,
@@ -315,6 +321,7 @@ fn a_rule_that_states_no_ways_of_merging_allows_every_way() {
 /// first changed to allow a merge commit too.
 ///
 /// Expected behavior:
+/// - the committed expectation says once that the rules are not in force;
 /// - with the looser rule beside the expected one, in either order, the run
 ///   is clean: a pull request may be squashed alone, since one rule allows
 ///   nothing else, and the review is asked, since one rule asks it;
@@ -339,9 +346,9 @@ fn where_two_rules_of_one_type_hold_the_branch_the_stricter_holds() {
         1,
     );
 
-    let (clean, _) = compared(&in_force(), &both);
-    let (second, _) = compared(&in_force(), &stricter_second);
-    let (found, _) = compared(&in_force(), &merged);
+    let (clean, _) = compared(&assert_in_force(), &both);
+    let (second, _) = compared(&assert_in_force(), &stricter_second);
+    let (found, _) = compared(&assert_in_force(), &merged);
 
     assert_eq!((clean.exit, clean.out), (Exit::Clean, Vec::new()));
     assert_eq!((second.exit, second.out), (Exit::Clean, Vec::new()));

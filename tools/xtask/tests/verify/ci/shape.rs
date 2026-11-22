@@ -21,23 +21,26 @@ pub(super) fn parse(text: &str) -> Value {
     .unwrap_or_default()
 }
 
-/// The messages of the findings of the committed workflow with `old`
-/// replaced by `new`, by name.
-fn planted(old: &str, new: &str) -> Vec<String> {
-    assert_eq!(WORKFLOW.1.matches(old).count(), 1, "{old}");
+/// Returns how many times `old` stands in the committed workflow, and the
+/// messages of the findings of that workflow with `old` replaced by `new`,
+/// by name.
+fn planted(old: &str, new: &str) -> (usize, Vec<String>) {
     let text = WORKFLOW.1.replacen(old, new, 1);
     let mut found: Vec<String> = findings(WORKFLOW.0, &text, &parse(&text), &JOBS)
         .into_iter()
         .map(|finding| finding.message)
         .collect();
     found.sort();
-    found
+    (WORKFLOW.1.matches(old).count(), found)
 }
 
-/// Holds that each planted fault gives exactly the findings beside it.
+/// Holds that the line of each planted fault stands once in the committed
+/// workflow, and that the fault gives exactly the findings beside it.
 pub(super) fn assert_each_is_found(faults: &[(&str, &str, &[&str])]) {
     for (old, new, expected) in faults {
-        assert_eq!(planted(old, new), *expected, "{new}");
+        let (stands, found) = planted(old, new);
+        assert_eq!(stands, 1, "{old}");
+        assert_eq!(found, *expected, "{new}");
     }
 }
 
@@ -233,7 +236,10 @@ fn a_trigger_that_filters_the_workflow_is_found_however_it_is_spelled() {
             "The workflow runs on `pull_request_target`, which gives a stranger's change the repository's secrets.".to_owned(),
         ),
     ] {
-        assert_eq!(planted(on, new), [expected], "{new}");
+        let (stands, found) = planted(on, new);
+
+        assert_eq!(stands, 1, "{on}");
+        assert_eq!(found, [expected], "{new}");
     }
 }
 

@@ -3,9 +3,11 @@
 //! a file past its lines that the list holds is not reported, and its entry
 //! is stale once the file shrinks.
 
+use xtask::finding::Exit;
 use xtask::known::list::{PRODUCERS, read};
 
 use super::{NONE, recorded, replayed};
+use crate::fake::heads;
 
 /// A file past its lines is `STRUCT-001`, with no row for it.
 ///
@@ -13,14 +15,20 @@ use super::{NONE, recorded, replayed};
 /// row to the list.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - one `STRUCT-001` finding at the file's line 501, which states that the
 ///   file holds 522 lines.
 #[test]
 fn a_file_past_its_lines_is_struct_001_with_no_row_for_it() {
     let case = include_str!("../cases/known/sizes-unlisted.txt");
 
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         ["[STRUCT-001] crates/formats/src/long.rs:501"]
     );
     assert!(
@@ -39,14 +47,17 @@ fn a_file_past_its_lines_is_struct_001_with_no_row_for_it() {
 /// carries the `Known-Finding` trailer that names the row.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
 /// - no finding: the list holds the one of the sizes, and the trailer
 ///   admits the row.
 #[test]
 fn a_file_past_its_lines_that_the_list_holds_is_not_reported() {
-    assert_eq!(
-        replayed(include_str!("../cases/known/sizes-listed.txt")),
-        NONE
-    );
+    let (run, printed, exited) = replayed(include_str!("../cases/known/sizes-listed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// An entry of the sizes is stale once its file shrinks.
@@ -55,14 +66,20 @@ fn a_file_past_its_lines_that_the_list_holds_is_not_reported() {
 /// shrinks the file to 102 lines and keeps the row.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - one `[known]` finding at the row, which says that the entry matches no
 ///   finding of `sizes`.
 #[test]
 fn an_entry_of_the_sizes_is_stale_once_its_file_shrinks() {
     let case = include_str!("../cases/known/sizes-stale.txt");
 
-    assert_eq!(replayed(case), ["[known] known.toml:10"]);
-    assert!(recorded(case).run().out.iter().all(|line| line.contains(
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), ["[known] known.toml:10"]);
+    assert!(run.out.iter().all(|line| line.contains(
         "The entry `STRUCT-001 \"crates/formats/src/long.rs\"` matches no finding of `sizes`, so the finding it records is gone."
     )));
 }

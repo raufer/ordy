@@ -12,7 +12,7 @@
 use serde_json::Value;
 use xtask::finding::Exit;
 
-use super::scanned::{ASKED, FIX, added, assert_placed, case};
+use super::scanned::{ASKED, FIX, added, assert_placed, assert_well_made};
 use crate::ci::ask;
 use crate::fake::Fake;
 
@@ -63,6 +63,10 @@ fn one(rule: &str, start: u64, end: u64) -> (String, u64, u64) {
 /// and ends its first piece at byte 125,000, inside the token.
 ///
 /// Expected behavior:
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
 /// - in each recorded stream the line opens at that byte, as line 2,042 of
 ///   the stream, and no two line ends stand in a row between its bytes
 ///   100,000 and 125,000;
@@ -89,7 +93,7 @@ fn a_match_of_one_line_across_the_end_of_a_plain_piece_is_found_in_the_form_that
             "d3a0e278645b",
         ),
     ] {
-        let (stream, report) = case(text);
+        let (stream, report) = assert_well_made(text);
         let (run, _) = assert_placed(text);
         let before = stream.get(..at).unwrap_or_default();
 
@@ -121,6 +125,10 @@ fn a_match_of_one_line_across_the_end_of_a_plain_piece_is_found_in_the_form_that
 /// scanner's own rule for a key needs all three in one piece.
 ///
 /// Expected behavior:
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
 /// - of the first two, handed plain, the scanner reported the opening line
 ///   alone, by the rule of the opening line; handed as the job hands them,
 ///   it reported the whole key too, by its own rule, since no piece ends
@@ -149,7 +157,7 @@ fn a_key_across_the_end_of_a_piece_is_found_by_the_rule_of_its_opening_line() {
             "ca6a68c6defa",
         ),
     ] {
-        let (_, report) = case(text);
+        let (_, report) = assert_well_made(text);
         let (run, _) = assert_placed(text);
 
         assert_eq!(plain(text), Some(vec![one(opens, 136, 136)]));
@@ -167,7 +175,7 @@ fn a_key_across_the_end_of_a_piece_is_found_by_the_rule_of_its_opening_line() {
         );
     }
     let text = include_str!("../../cases/scanned/piece-handed.txt");
-    let (stream, report) = case(text);
+    let (stream, report) = assert_well_made(text);
     let (run, _) = assert_placed(text);
     let at = stream.find("+-----BEGIN <made-up> KEY-----");
     let before = stream.get(..at.unwrap_or_default()).unwrap_or_default();
@@ -202,6 +210,10 @@ fn a_key_across_the_end_of_a_piece_is_found_by_the_rule_of_its_opening_line() {
 /// with the report of the scan with the empty lines alone.
 ///
 /// Expected behavior:
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
 /// - the run opens at byte 120,608 of the stream, as its line 1,851, so
 ///   that byte 125,000 falls in the 105th line of the run, line 1,955;
 /// - handed plain, the scanner reported the token 200 times: on every line
@@ -214,7 +226,7 @@ fn a_key_across_the_end_of_a_piece_is_found_by_the_rule_of_its_opening_line() {
 #[test]
 fn of_the_canary_s_run_of_token_lines_the_plain_stream_loses_one_and_the_handed_stream_none() {
     let text = include_str!("../../cases/scanned/canary.txt");
-    let (stream, report) = case(text);
+    let (stream, report) = assert_well_made(text);
     let (run, _) = assert_placed(text);
     let opens = stream.find("+<the made-up token>").unwrap_or_default();
     let first = stream
@@ -269,6 +281,8 @@ fn of_the_canary_s_run_of_token_lines_the_plain_stream_loses_one_and_the_handed_
 /// and with both.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
 /// - with the empty lines, the scanner reported its own rule of a key once,
 ///   for the first key, and the long key's opening line alone, a line that
 ///   the commit leaves; handed plain, it reported its own rule twice, the
@@ -284,7 +298,7 @@ fn of_the_canary_s_run_of_token_lines_the_plain_stream_loses_one_and_the_handed_
 #[test]
 fn a_match_of_either_scan_is_a_match_and_the_plain_scan_finds_the_long_key_whole() {
     let text = include_str!("../../cases/scanned/canary.txt");
-    let (stream, report) = case(text);
+    let (stream, report) = assert_well_made(text);
     let plainly = text
         .split_once("=== the report of the stream handed plain\n")
         .and_then(|(_, rest)| rest.split_once("=== end"))
@@ -340,6 +354,8 @@ fn a_match_of_either_scan_is_a_match_and_the_plain_scan_finds_the_long_key_whole
 /// piece, whole. Beside it, the recorded run of the canary as it is.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
 /// - the drifted run opens at that byte, as line 1,851 of its stream, and
 ///   byte 125,000 stands one byte into its 96th line;
 /// - of the drifted stream, the scanner reported the token 201 times with
@@ -355,9 +371,14 @@ fn a_canary_whose_run_has_drifted_off_the_cut_is_found_whole_by_the_plain_scan()
             .filter(|(rule, _, _)| rule == "github-pat")
             .count()
     };
-    let counts = |text: &str| (tokens(matches(case(text).1)), tokens(plain(text)));
+    let counts = |text: &str| {
+        (
+            tokens(matches(assert_well_made(text).1)),
+            tokens(plain(text)),
+        )
+    };
     let drifted = include_str!("../../cases/scanned/canary-drifted.txt");
-    let (stream, _) = case(drifted);
+    let (stream, _) = assert_well_made(drifted);
     let opens = stream.find("+<the made-up token>").unwrap_or_default();
     let before = stream.get(..opens).unwrap_or_default();
 
@@ -381,12 +402,14 @@ fn a_canary_whose_run_has_drifted_off_the_cut_is_found_whole_by_the_plain_scan()
 /// report that is an empty list.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
 /// - it exits as a failed tool of `xtask`, with nothing on standard output,
 ///   and names the plain scan's report as one that holds no match: the job
 ///   gives a report only where its scan found one.
 #[test]
 fn a_report_of_the_plain_scan_that_holds_no_match_is_a_failed_tool() {
-    let (stream, report) = case(include_str!("../../cases/scanned/canary.txt"));
+    let (stream, report) = assert_well_made(include_str!("../../cases/scanned/canary.txt"));
     let fake = Fake::clean()
         .with_file("stream.txt", stream)
         .with_file("found.json", report)

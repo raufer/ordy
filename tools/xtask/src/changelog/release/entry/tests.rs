@@ -163,8 +163,8 @@ fn the_line_of_json_holds_no_character_that_ends_a_line() {
     assert_eq!(read["changes"][0]["text"], "One\u{2028}two\u{2029}three.");
 }
 
-/// Returns the fault of the entry's text with `old` replaced by `new`, read under `name`.
-fn fault(name: &str, old: &str, new: &str) -> Option<Fault> {
+/// Holds that the entry's text holds `old`, and returns the fault of that text with `old` replaced by `new`, read under `name`.
+fn assert_planted_fault(name: &str, old: &str, new: &str) -> Option<Fault> {
     assert!(TEXT.contains(old), "{old}");
     read(name, &TEXT.replacen(old, new, 1)).err()
 }
@@ -182,6 +182,7 @@ fn head(fault: Option<Fault>) -> Option<(u32, String)> {
 /// Scenario: the text of the entry of `0.2.0` is read with one thing altered each time: no licence's line; a line that is no TOML; a key that an entry does not hold; a version of two numbers; the file named for another version; a day that the calendar lacks; `change` given as a text.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the entry's text;
 /// - each is a fault, at line 1 but for the line that is no TOML, at line 5, the key, at line 5, and `change`, at line 4;
 /// - the faults open, in turn: `The entry's first line is not`, `The entry is not TOML that`, ``An entry has no key `released`.``, `The entry states no `version` that`, the same again, `The entry states no `day` of`, and ``The entry's `change` is not a``.
 #[test]
@@ -189,11 +190,11 @@ fn an_entry_whose_top_has_not_its_form_does_not_read() {
     let named = "0.2.0.toml";
 
     assert_eq!(
-        head(fault(named, "# SPDX-", "# ")),
+        head(assert_planted_fault(named, "# SPDX-", "# ")),
         Some((1, "The entry's first line is not".to_owned()))
     );
     assert_eq!(
-        head(fault(
+        head(assert_planted_fault(
             named,
             "\n[[change]]\nname = \"drop",
             "\n= = =\n[[change]]\nname = \"drop"
@@ -201,7 +202,7 @@ fn an_entry_whose_top_has_not_its_form_does_not_read() {
         Some((5, "The entry is not TOML that".to_owned()))
     );
     assert_eq!(
-        head(fault(
+        head(assert_planted_fault(
             named,
             "\n[[change]]\nname = \"drop",
             "\nreleased = true\n[[change]]\nname = \"drop"
@@ -209,15 +210,19 @@ fn an_entry_whose_top_has_not_its_form_does_not_read() {
         Some((5, "An entry has no key `released`.".to_owned()))
     );
     assert_eq!(
-        head(fault(named, "version = \"0.2.0\"", "version = \"0.2\"")),
+        head(assert_planted_fault(
+            named,
+            "version = \"0.2.0\"",
+            "version = \"0.2\""
+        )),
         Some((1, "The entry states no `version` that".to_owned()))
     );
     assert_eq!(
-        head(fault("0.2.1.toml", "day", "day")),
+        head(assert_planted_fault("0.2.1.toml", "day", "day")),
         Some((1, "The entry states no `version` that".to_owned()))
     );
     assert_eq!(
-        head(fault(named, "2026-12-01", "2026-12-32")),
+        head(assert_planted_fault(named, "2026-12-01", "2026-12-32")),
         Some((1, "The entry states no `day` of".to_owned()))
     );
     assert_eq!(
@@ -238,6 +243,7 @@ fn an_entry_whose_top_has_not_its_form_does_not_read() {
 /// Scenario: the text of the entry of `0.2.0` is read with one thing altered each time in its first change: a name with a capital; a kind that is none; `breaks` as a text; `surfaces` empty; a surface that is a number; a surface that is empty; a surface of two lines; a text of two lines; a key more; a key missing. Then with its two changes given the same name, and with the second named before the first.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the entry's text;
 /// - each of the ten first is the fault `A change of the entry does`, at line 5, where the change's table starts;
 /// - each of the two last is the fault `The entry's changes are not in`, at line 1.
 #[test]
@@ -273,14 +279,22 @@ fn a_change_that_could_not_have_been_a_change_s_file_does_not_read() {
         ("breaks = true", "breaks = true\nmore = 1"),
         ("breaks = true\n", ""),
     ] {
-        assert_eq!(head(fault(named, old, new)), change, "{new}");
+        assert_eq!(head(assert_planted_fault(named, old, new)), change, "{new}");
     }
     assert_eq!(
-        head(fault(named, "name = \"quote\"", "name = \"drop-a-field\"")),
+        head(assert_planted_fault(
+            named,
+            "name = \"quote\"",
+            "name = \"drop-a-field\""
+        )),
         order
     );
     assert_eq!(
-        head(fault(named, "name = \"quote\"", "name = \"a\"")),
+        head(assert_planted_fault(
+            named,
+            "name = \"quote\"",
+            "name = \"a\""
+        )),
         order
     );
 }

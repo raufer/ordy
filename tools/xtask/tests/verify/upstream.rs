@@ -6,7 +6,8 @@
 //! what the run printed, what git and ast-grep answered it, and the files it
 //! read; the fake machine answers with them, and the run here must print
 //! what the real one printed. `cases/upstream/scan.txt` holds what ast-grep
-//! printed for two samples, which the reader is held to.
+//! printed for two samples, which the reader is held to in
+//! `upstream/reader.rs`.
 //!
 //! What no recorded run reaches is on the fake machine alone: in
 //! `upstream/stage.rs`, what ast-grep is asked and given, a tool that fails
@@ -14,86 +15,18 @@
 //! no base, a base with no ledger, and `verify --all`.
 
 mod base;
+mod reader;
+mod recorded;
 mod stage;
 mod watching;
 
 use xtask::finding::Exit;
-use xtask::upstream::reader::{self, Test};
 
-use crate::fake::{Fake, exits, heads, run};
-
-/// A recorded case: the fake machine that answers as the real one did, the
-/// arguments the run had, and what it printed.
-pub(crate) struct Recorded {
-    pub(crate) fake: Fake,
-    pub(crate) args: String,
-    pub(crate) printed: Vec<String>,
-}
-
-/// Reads a recorded case. A case is a licence line, a comment that says what
-/// it is, then sections, each `=== <title>`, a newline, its body exactly as
-/// the run met it, and a newline; `=== end` closes it. The title
-/// `$ <command line>` holds what a program answered, its exit on the body's
-/// first line, with each NUL written `\0` and each newline of the command
-/// line `\n`; a title that is a path is a file the run read, or one that the
-/// copy held.
-pub(crate) fn recorded(case: &str) -> Recorded {
-    let mut found = Recorded {
-        fake: Fake::clean(),
-        args: String::new(),
-        printed: Vec::new(),
-    };
-    let (_, sections) = case.split_once("=== ").unwrap_or_default();
-    for section in sections.split("\n=== ") {
-        let (title, body) = section.split_once('\n').unwrap_or((section, ""));
-        if let Some(header) = title.strip_prefix("case ") {
-            header
-                .split('`')
-                .nth(1)
-                .and_then(|line| line.strip_prefix("cargo xtask "))
-                .unwrap_or_default()
-                .clone_into(&mut found.args);
-        } else if title == "verify" {
-            found.printed = body.lines().map(str::to_owned).collect();
-        } else if let Some(command) = title.strip_prefix("$ ") {
-            let (code, stdout) = body.split_once('\n').unwrap_or((body, ""));
-            let code = code
-                .strip_prefix("exit ")
-                .and_then(|code| code.parse().ok());
-            found.fake = found.fake.answering(
-                &command.replace("\\n", "\n"),
-                exits(code.unwrap_or(0), &stdout.replace("\\0", "\0")),
-            );
-        } else if title != "end" {
-            found.fake = found.fake.with_file(title, body);
-        }
-    }
-    found
-}
-
-/// Runs a recorded case and holds it to what the real run printed, with the
-/// exit that earns; returns the start of each line.
-fn replayed(case: &str) -> Vec<String> {
-    let recorded = recorded(case);
-
-    let run = run(&recorded.args, &recorded.fake);
-
-    assert_eq!(run.out, recorded.printed);
-    let exit = if recorded.printed.is_empty() {
-        Exit::Clean
-    } else {
-        Exit::Findings
-    };
-    assert_eq!(run.exit, exit);
-    assert!(recorded.fake.ran(SCANS), "the stage read the copies");
-    heads(&run.out)
-}
+pub(crate) use self::recorded::{Recorded, recorded};
+use self::recorded::{SCANS, replayed};
+use crate::fake::heads;
 
 const NONE: [&str; 0] = [];
-
-/// The start of each command line by which this stage, and no other, starts
-/// ast-grep: its own configuration, in its own folder of copies.
-const SCANS: &str = "ast-grep scan --config /r/target/xtask/upstream/";
 
 /// A change that the lint admits prints nothing, and each kind of test
 /// function is counted rightly.
@@ -107,11 +40,18 @@ const SCANS: &str = "ast-grep scan --config /r/target/xtask/upstream/";
 /// row from `not yet covered` to `does not apply`.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits clean, as the real one did: a row too
-///   many or too few would be a finding.
+/// - the run prints and exits as the real run did: clean;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
+/// - no finding: a row too many or too few would be a finding.
 #[test]
 fn a_change_that_the_lint_admits_prints_nothing() {
-    assert_eq!(replayed(include_str!("cases/upstream/control.txt")), NONE);
+    let (run, printed, exited, fake) = replayed(include_str!("cases/upstream/control.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// A pin that moves may bring a test, whose row is added not yet covered.
@@ -121,10 +61,18 @@ fn a_change_that_the_lint_admits_prints_nothing() {
 /// not yet covered.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits clean, as the real one did.
+/// - the run prints and exits as the real run did: clean;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
+/// - no finding.
 #[test]
 fn a_pin_that_moves_may_bring_a_test_whose_row_is_added() {
-    assert_eq!(replayed(include_str!("cases/upstream/pin-moved.txt")), NONE);
+    let (run, printed, exited, fake) = replayed(include_str!("cases/upstream/pin-moved.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// An upstream test function with no row is a finding at the test.
@@ -134,11 +82,20 @@ fn a_pin_that_moves_may_bring_a_test_whose_row_is_added() {
 /// as it was.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
 /// - one `UPSTREAM-001` finding, at line 38 of the copy's file.
 #[test]
 fn an_upstream_test_function_with_no_row_is_a_finding_at_the_test() {
+    let (run, printed, exited, fake) =
+        replayed(include_str!("cases/upstream/test-without-row.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
     assert_eq!(
-        replayed(include_str!("cases/upstream/test-without-row.txt")),
+        heads(&run.out),
         ["[UPSTREAM-001] upstream/grimp/tests/test_graph.py:38"]
     );
 }
@@ -150,12 +107,21 @@ fn an_upstream_test_function_with_no_row_is_a_finding_at_the_test() {
 /// that inherits it.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
 /// - one `UPSTREAM-001` finding at each of the two rows: neither is a test
 ///   function that the copy holds.
 #[test]
 fn a_row_for_a_test_that_the_copy_does_not_hold_is_a_finding_at_the_row() {
+    let (run, printed, exited, fake) =
+        replayed(include_str!("cases/upstream/row-without-test.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
     assert_eq!(
-        replayed(include_str!("cases/upstream/row-without-test.txt")),
+        heads(&run.out),
         [
             "[UPSTREAM-001] upstream/ledger.toml:10",
             "[UPSTREAM-001] upstream/ledger.toml:11",
@@ -171,13 +137,22 @@ fn a_row_for_a_test_that_the_copy_does_not_hold_is_a_finding_at_the_row() {
 /// does not hold; one, at line 12, by a file of a copy.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
 /// - one `UPSTREAM-001` finding at each of the three rows;
 /// - the row that the stand-in covers by a test of the tool, at line 5, is
 ///   none.
 #[test]
 fn a_row_marked_covered_that_names_no_test_is_a_finding_at_the_row() {
+    let (run, printed, exited, fake) =
+        replayed(include_str!("cases/upstream/covered-names-no-test.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
     assert_eq!(
-        replayed(include_str!("cases/upstream/covered-names-no-test.txt")),
+        heads(&run.out),
         [
             "[UPSTREAM-001] upstream/ledger.toml:6",
             "[UPSTREAM-001] upstream/ledger.toml:8",
@@ -192,11 +167,19 @@ fn a_row_marked_covered_that_names_no_test_is_a_finding_at_the_row() {
 /// which did not apply at `main`, are both written `not yet covered`.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
 /// - one `UPSTREAM-001` finding at each of the two rows.
 #[test]
 fn a_row_gone_back_to_not_yet_covered_is_a_finding_at_the_row() {
+    let (run, printed, exited, fake) = replayed(include_str!("cases/upstream/row-went-back.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
     assert_eq!(
-        replayed(include_str!("cases/upstream/row-went-back.txt")),
+        heads(&run.out),
         [
             "[UPSTREAM-001] upstream/ledger.toml:5",
             "[UPSTREAM-001] upstream/ledger.toml:7",
@@ -210,14 +193,22 @@ fn a_row_gone_back_to_not_yet_covered_is_a_finding_at_the_row() {
 /// line 12 of its file, leaves the ledger.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
 /// - one `UPSTREAM-001` finding, at line 12 of the copy's file, which says
 ///   that the change removes the row.
 #[test]
 fn a_row_removed_while_its_copy_holds_its_test_is_a_finding_at_the_test() {
     let case = include_str!("cases/upstream/row-removed.txt");
 
+    let (run, printed, exited, fake) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         ["[UPSTREAM-001] upstream/grimp/tests/test_graph.py:12"]
     );
     assert!(recorded(case).printed[0].contains(
@@ -231,13 +222,21 @@ fn a_row_removed_while_its_copy_holds_its_test_is_a_finding_at_the_test() {
 /// `import-linter` is removed; the change touches no pin.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
 /// - one `UPSTREAM-001` finding at each of the two files;
 /// - one at each of the two rows of `import-linter`, at lines 12 and 13,
 ///   which name tests that the copy no longer holds.
 #[test]
 fn a_file_of_a_copy_changed_without_its_pin_is_a_finding_at_the_file() {
+    let (run, printed, exited, fake) = replayed(include_str!("cases/upstream/copy-changed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
     assert_eq!(
-        replayed(include_str!("cases/upstream/copy-changed.txt")),
+        heads(&run.out),
         [
             "[UPSTREAM-001] upstream/grimp/tests/assets/graph.json:1",
             "[UPSTREAM-001] upstream/import-linter/tests/unit/test_contracts.py:1",
@@ -255,12 +254,20 @@ fn a_file_of_a_copy_changed_without_its_pin_is_a_finding_at_the_file() {
 /// removed.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
 /// - one `UPSTREAM-001` finding at each of the two lines of the first pin;
 /// - one at the first line of the pin that is gone.
 #[test]
 fn a_malformed_pin_is_a_finding_at_its_faulty_line() {
+    let (run, printed, exited, fake) = replayed(include_str!("cases/upstream/pin-malformed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
     assert_eq!(
-        replayed(include_str!("cases/upstream/pin-malformed.txt")),
+        heads(&run.out),
         [
             "[UPSTREAM-001] upstream/grimp/PIN.toml:5",
             "[UPSTREAM-001] upstream/grimp/PIN.toml:6",
@@ -276,11 +283,19 @@ fn a_malformed_pin_is_a_finding_at_its_faulty_line() {
 /// pin's one entry of `omitted`, at line 7, leaves out.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
 /// - one `UPSTREAM-001` finding, at line 7 of the pin.
 #[test]
 fn a_copy_that_holds_a_file_its_pin_leaves_out_is_a_finding_at_the_entry() {
+    let (run, printed, exited, fake) = replayed(include_str!("cases/upstream/omitted-held.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
     assert_eq!(
-        replayed(include_str!("cases/upstream/omitted-held.txt")),
+        heads(&run.out),
         ["[UPSTREAM-001] upstream/grimp/PIN.toml:7"]
     );
 }
@@ -291,13 +306,18 @@ fn a_copy_that_holds_a_file_its_pin_leaves_out_is_a_finding_at_the_entry() {
 /// it at line 5, not yet covered, and the pin of `grimp` stays.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
 /// - one `UPSTREAM-001` finding, at line 5 of the ledger.
 #[test]
 fn a_row_added_as_not_yet_covered_without_its_pin_is_a_finding_at_the_row() {
-    assert_eq!(
-        replayed(include_str!("cases/upstream/row-added.txt")),
-        ["[UPSTREAM-001] upstream/ledger.toml:5"]
-    );
+    let (run, printed, exited, fake) = replayed(include_str!("cases/upstream/row-added.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
+    assert_eq!(heads(&run.out), ["[UPSTREAM-001] upstream/ledger.toml:5"]);
 }
 
 /// A pin that is touched and not moved unlocks nothing of its copy.
@@ -306,14 +326,22 @@ fn a_row_added_as_not_yet_covered_without_its_pin_is_a_finding_at_the_row() {
 /// was, and an assertion of one upstream test is weakened in the copy.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
 /// - one `UPSTREAM-001` finding, at the edited file, which says that the
 ///   change does not move the pin to another commit.
 #[test]
 fn a_pin_that_is_touched_and_not_moved_unlocks_nothing_of_its_copy() {
     let case = include_str!("cases/upstream/pin-touched.txt");
 
+    let (run, printed, exited, fake) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         ["[UPSTREAM-001] upstream/grimp/tests/test_graph.py:1"]
     );
     assert!(
@@ -330,13 +358,19 @@ fn a_pin_that_is_touched_and_not_moved_unlocks_nothing_of_its_copy() {
 /// line, its `commit` as it was.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
 /// - one `UPSTREAM-001` finding, at line 5 of the ledger.
 #[test]
 fn a_pin_that_is_touched_and_not_moved_lets_no_row_arrive_not_yet_covered() {
-    assert_eq!(
-        replayed(include_str!("cases/upstream/pin-touched-row-added.txt")),
-        ["[UPSTREAM-001] upstream/ledger.toml:5"]
-    );
+    let (run, printed, exited, fake) =
+        replayed(include_str!("cases/upstream/pin-touched-row-added.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
+    assert_eq!(heads(&run.out), ["[UPSTREAM-001] upstream/ledger.toml:5"]);
 }
 
 /// An entry that `omitted` gains lets its one file leave the copy.
@@ -345,13 +379,18 @@ fn a_pin_that_is_touched_and_not_moved_lets_no_row_arrive_not_yet_covered() {
 /// `omitted` for one file of data, and that file is deleted from the copy.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits clean, as the real one did.
+/// - the run prints and exits as the real run did: clean;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
+/// - no finding.
 #[test]
 fn an_entry_that_omitted_gains_lets_its_one_file_leave_the_copy() {
-    assert_eq!(
-        replayed(include_str!("cases/upstream/omitted-added.txt")),
-        NONE
-    );
+    let (run, printed, exited, fake) = replayed(include_str!("cases/upstream/omitted-added.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// An entry that `omitted` gains lets no other file leave.
@@ -360,12 +399,21 @@ fn an_entry_that_omitted_gains_lets_its_one_file_leave_the_copy() {
 /// file that no entry names.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
 /// - one `UPSTREAM-001` finding, at the other file;
 /// - none at the file that the entry names.
 #[test]
 fn an_entry_that_omitted_gains_lets_no_other_file_leave() {
+    let (run, printed, exited, fake) =
+        replayed(include_str!("cases/upstream/omitted-added-and-more.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
     assert_eq!(
-        replayed(include_str!("cases/upstream/omitted-added-and-more.txt")),
+        heads(&run.out),
         ["[UPSTREAM-001] upstream/grimp/tests/__init__.py:1"]
     );
 }
@@ -376,13 +424,18 @@ fn an_entry_that_omitted_gains_lets_no_other_file_leave() {
 /// of `omitted`, and the file that the entry named is added to the copy.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits clean, as the real one did.
+/// - the run prints and exits as the real run did: clean;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
+/// - no finding.
 #[test]
 fn an_entry_that_omitted_loses_lets_its_one_file_come_to_the_copy() {
-    assert_eq!(
-        replayed(include_str!("cases/upstream/omitted-removed.txt")),
-        NONE
-    );
+    let (run, printed, exited, fake) = replayed(include_str!("cases/upstream/omitted-removed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// A pin changed in what its `commit` does not admit is a finding at the
@@ -393,6 +446,8 @@ fn an_entry_that_omitted_loses_lets_its_one_file_come_to_the_copy() {
 /// `import-linter` moves its `commit`, at line 5, and leaves its `tag`.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage starts ast-grep on its own copies, with its own configuration;
 /// - one `UPSTREAM-001` finding at each of the three lines;
 /// - the first names `repository`, the second `tag`, and the third says
 ///   that the `commit` moved under a `tag` that stands.
@@ -400,8 +455,14 @@ fn an_entry_that_omitted_loses_lets_its_one_file_come_to_the_copy() {
 fn a_pin_changed_in_what_its_commit_does_not_admit_is_a_finding_at_the_key() {
     let case = include_str!("cases/upstream/pin-keys-changed.txt");
 
+    let (run, printed, exited, fake) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(fake.ran(SCANS));
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         [
             "[UPSTREAM-001] upstream/grimp/PIN.toml:3",
             "[UPSTREAM-001] upstream/grimp/PIN.toml:4",
@@ -412,79 +473,4 @@ fn a_pin_changed_in_what_its_commit_does_not_admit_is_a_finding_at_the_key() {
     assert!(printed[0].contains("changes the pin's `repository` from"));
     assert!(printed[1].contains("changes the pin's `tag` from `v1.0` to `v1.1`"));
     assert!(printed[2].contains("moves the pin's `commit` and leaves its `tag` at `v2.0`"));
-}
-
-/// The tests that the reader gives for the recorded scan of a file; none
-/// when the scan did not answer for it.
-fn scanned(file: &str) -> Vec<(String, u32)> {
-    let case = include_str!("cases/upstream/scan.txt");
-    let (_, stream) = case.split_once("=== $ ast-grep scan").unwrap_or_default();
-    reader::read(stream)
-        .remove(file)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|Test { name, line }| (name, line))
-        .collect()
-}
-
-/// The reader counts each kind of Python test function rightly, from what
-/// ast-grep printed for a sample.
-///
-/// Scenario: the recorded scan of `test_sample.py`, which holds: a test at
-/// the top, defined at line 4 and again at line 48, with a function inside
-/// the first; a parametrised test; a test that is awaited; a class with a
-/// test that holds a function, a parametrised test, a class within it with a
-/// test, and a method that is no test; a class that only others would
-/// inherit, with a test; a test under an `if`; and a function whose name
-/// only opens with `test`.
-///
-/// Expected behavior:
-/// - nine tests, in the order of their lines, each named after its classes;
-/// - the test defined twice is one, at its last line;
-/// - neither function inside a function is a test, nor is the method
-///   `helper`.
-#[test]
-fn the_reader_counts_each_kind_of_python_test_function_rightly() {
-    let named = |name: &str, line: u32| (name.to_owned(), line);
-
-    assert_eq!(
-        scanned("test_sample.py"),
-        [
-            named("test_parametrised", 12),
-            named("test_awaited", 16),
-            named("TestLayers::test_kept", 21),
-            named("TestLayers::test_broken", 26),
-            named("TestLayers::TestDeep::test_deeper", 30),
-            named("_Base::test_inherited", 38),
-            named("test_conditional", 44),
-            named("test_plain", 48),
-            named("tested_elsewhere", 52),
-        ]
-    );
-}
-
-/// The reader counts a Rust test under its attribute, after its `mod`s.
-///
-/// Scenario: the recorded scan of `sample.rs`, which holds: a test at the
-/// top and a function that is none; in a `mod`, a test under a comment and
-/// two attributes, a test under `#[tokio::test]`, a function under
-/// `#[cfg(test)]` alone, and a `mod` with one test.
-///
-/// Expected behavior:
-/// - four tests, in the order of their lines, each named after its `mod`s;
-/// - the function with no attribute and the one under `#[cfg(test)]` alone
-///   are none.
-#[test]
-fn the_reader_counts_a_rust_test_under_its_attribute_after_its_mods() {
-    let named = |name: &str, line: u32| (name.to_owned(), line);
-
-    assert_eq!(
-        scanned("sample.rs"),
-        [
-            named("at_the_top", 4),
-            named("tests::holds", 12),
-            named("tests::waits", 15),
-            named("tests::deep::deeper", 22),
-        ]
-    );
 }

@@ -32,14 +32,6 @@ fn entry<'r>(run: &'r mut Value, key: &str, field: &str, named: &str) -> &'r mut
     found.expect("the list holds the entry")
 }
 
-/// What reading `report` for the recorded file refuses, as its reason.
-fn unreadable(report: &str) -> String {
-    match read(report, "sample/totals.rs") {
-        Err(Unread::Unreadable(why)) => why,
-        other => panic!("the report is unreadable, and gave {other:?}"),
-    }
-}
-
 /// A program that ended with `code` after printing `stdout` and `stderr`.
 fn ended(code: i32, stdout: &str, stderr: &str) -> Output {
     Output {
@@ -136,12 +128,12 @@ fn a_report_is_held_to_the_file_that_was_scanned_and_to_its_own_counts() {
         ))
     );
     assert_eq!(
-        unreadable(&counted),
-        "`run.coverage` does not count the 2 row(s) that `run.broken` lists of `TEST-005.outcomes`"
+        read(&counted, "sample/totals.rs"),
+        Err(Unread::Unreadable("`run.coverage` does not count the 2 row(s) that `run.broken` lists of `TEST-005.outcomes`".to_owned()))
     );
     assert_eq!(
-        unreadable(&dropped),
-        "`run.coverage` does not count the 1 row(s) that `run.broken` lists of `TEST-005.outcomes`"
+        read(&dropped, "sample/totals.rs"),
+        Err(Unread::Unreadable("`run.coverage` does not count the 1 row(s) that `run.broken` lists of `TEST-005.outcomes`".to_owned()))
     );
 }
 
@@ -173,8 +165,14 @@ fn a_probability_lies_from_0_to_1() {
         .flat_map(|ruled| ruled.answers.iter().map(|answer| answer.sure))
         .collect();
     assert_eq!(sure, [10_000]);
-    assert_eq!(unreadable(&at(json!(1.5))), entry);
-    assert_eq!(unreadable(&at(json!(-0.1))), entry);
+    assert_eq!(
+        read(&at(json!(1.5)), "sample/totals.rs"),
+        Err(Unread::Unreadable(entry.to_owned()))
+    );
+    assert_eq!(
+        read(&at(json!(-0.1)), "sample/totals.rs"),
+        Err(Unread::Unreadable(entry.to_owned()))
+    );
 }
 
 /// A report that is not whole gives no scan.
@@ -203,7 +201,12 @@ fn a_report_that_is_not_whole_gives_no_scan() {
         assert!(run.remove("coverage").is_some());
     });
 
-    assert_eq!(unreadable(&running), "`run.status` is not `complete`");
+    assert_eq!(
+        read(&running, "sample/totals.rs"),
+        Err(Unread::Unreadable(
+            "`run.status` is not `complete`".to_owned()
+        ))
+    );
     let Err(Unread::Unanswered { errors, partial }) = read(&failed, "sample/totals.rs") else {
         panic!("a unit left unread is unanswered");
     };
@@ -213,8 +216,14 @@ fn a_report_that_is_not_whole_gives_no_scan() {
         .map(|ruled| (ruled.rule.as_str(), ruled.answers.len()))
         .collect();
     assert_eq!(rows, [("TEST-005.outcomes", 2), ("LANG-X", 1)]);
-    assert_eq!(unreadable(&uncovered), "no list `run.coverage`");
-    assert!(unreadable("perch: nothing").starts_with("no JSON"));
+    assert_eq!(
+        read(&uncovered, "sample/totals.rs"),
+        Err(Unread::Unreadable("no list `run.coverage`".to_owned()))
+    );
+    assert!(matches!(
+        read("perch: nothing", "sample/totals.rs"),
+        Err(Unread::Unreadable(why)) if why.starts_with("no JSON")
+    ));
 }
 
 /// perch's own words say when the far side did not answer.

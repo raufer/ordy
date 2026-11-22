@@ -12,11 +12,12 @@ use crate::fake::{Answer, Fake, exits, run, tool_lines};
 /// What the stage asks the program, whole.
 const ASKED: &str = "zizmor --offline --no-config --no-ignores --strict-collection --no-exit-codes --no-progress --color never --format json-v1 .github";
 
-/// The clean machine with a case on it: the planted workflow as a file of
-/// the tree, and what the pinned program printed of it as the program's
-/// answer. A case holds the workflow under `=== <its path>`, and under
+/// Holds that a case recorded the program asked once, as the stage asks it,
+/// ending with 0; returns the clean machine with the case on it: the
+/// planted workflow as a file of the tree, and what the pinned program
+/// printed of it as the program's answer. A case holds the workflow under `=== <its path>`, and under
 /// `=== $ <the command line>` the program's exit and its report.
-fn machine(case: &str) -> Fake {
+fn assert_recorded_as_asked(case: &str) -> Fake {
     let (_, sections) = case.split_once("=== ").unwrap_or_default();
     let mut fake = Fake::clean();
     let mut answers = 0;
@@ -45,6 +46,8 @@ const UNSWITCHED: &str = "No comment and no file of the tree switches this findi
 /// and `verify --fast` runs with every stage.
 ///
 /// Expected behavior:
+/// - the case recorded the program asked once, as the stage asks it, ending
+///   with 0;
 /// - it exits with findings;
 /// - its one finding is exactly the line below: `zizmor::unpinned-uses` at
 ///   line 16 of the planted workflow;
@@ -53,7 +56,7 @@ const UNSWITCHED: &str = "No comment and no file of the tree switches this findi
 ///   that it cannot read, and the folder `.github` last.
 #[test]
 fn an_action_that_no_commit_pins_is_a_finding_of_the_lint() {
-    let fake = machine(include_str!("../../cases/zizmor/unpinned.txt"));
+    let fake = assert_recorded_as_asked(include_str!("../../cases/zizmor/unpinned.txt"));
 
     let run = run("verify --fast", &fake);
 
@@ -76,12 +79,14 @@ fn an_action_that_no_commit_pins_is_a_finding_of_the_lint() {
 /// tables, line for line, and by no finding of the lint.
 ///
 /// Expected behavior:
+/// - the case recorded the program asked once, as the stage asks it, ending
+///   with 0;
 /// - it exits with findings;
 /// - its one finding is exactly the line below: `zizmor::excessive-permissions`
 ///   at line 13.
 #[test]
 fn write_all_on_a_job_is_a_finding_of_the_lint() {
-    let fake = machine(include_str!("../../cases/zizmor/wide.txt"));
+    let fake = assert_recorded_as_asked(include_str!("../../cases/zizmor/wide.txt"));
 
     let run = run("verify --fast", &fake);
 
@@ -101,12 +106,14 @@ fn write_all_on_a_job_is_a_finding_of_the_lint() {
 /// through an expression, on line 19.
 ///
 /// Expected behavior:
+/// - the case recorded the program asked once, as the stage asks it, ending
+///   with 0;
 /// - it exits with findings;
 /// - its one finding is exactly the line below: `zizmor::template-injection`
 ///   at line 19.
 #[test]
 fn an_expression_of_the_event_s_text_inside_a_script_is_a_finding_of_the_lint() {
-    let fake = machine(include_str!("../../cases/zizmor/injected.txt"));
+    let fake = assert_recorded_as_asked(include_str!("../../cases/zizmor/injected.txt"));
 
     let run = run("verify --fast", &fake);
 
@@ -126,11 +133,13 @@ fn an_expression_of_the_event_s_text_inside_a_script_is_a_finding_of_the_lint() 
 /// to honour no such comment, reports the finding and marks it ignored.
 ///
 /// Expected behavior:
+/// - the case recorded the program asked once, as the stage asks it, ending
+///   with 0;
 /// - it exits with findings;
 /// - the finding is there all the same, at line 16.
 #[test]
 fn a_comment_that_tells_the_lint_to_ignore_a_finding_is_not_honoured() {
-    let fake = machine(include_str!("../../cases/zizmor/ignored.txt"));
+    let fake = assert_recorded_as_asked(include_str!("../../cases/zizmor/ignored.txt"));
 
     let run = run("verify --fast", &fake);
 
@@ -150,10 +159,12 @@ fn a_comment_that_tells_the_lint_to_ignore_a_finding_is_not_honoured() {
 /// request's title through its environment.
 ///
 /// Expected behavior:
+/// - the case recorded the program asked once, as the stage asks it, ending
+///   with 0;
 /// - it exits clean, with no finding.
 #[test]
 fn a_workflow_with_none_of_the_faults_is_clean() {
-    let fake = machine(include_str!("../../cases/zizmor/control.txt"));
+    let fake = assert_recorded_as_asked(include_str!("../../cases/zizmor/control.txt"));
 
     let run = run("verify --fast", &fake);
 

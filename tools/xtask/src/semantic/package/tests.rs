@@ -27,9 +27,9 @@ fn files(package: &str, lock: &str, parsers: &str) -> Files {
     }
 }
 
-/// What `agree` finds for a pin of 1.2.3, each as its file's name, its line
-/// and its message.
-fn found(package: &str, lock: &str, parsers: &str) -> Vec<(String, u32, String)> {
+/// Holds that every finding of `agree` for a pin of 1.2.3 is `PIN-001`, and
+/// returns each as its file's name, its line and its message.
+fn assert_pin_findings(package: &str, lock: &str, parsers: &str) -> Vec<(String, u32, String)> {
     agree("1.2.3", &files(package, lock, parsers))
         .into_iter()
         .map(|finding| {
@@ -48,10 +48,11 @@ fn found(package: &str, lock: &str, parsers: &str) -> Vec<(String, u32, String)>
 /// platform fixed by a SHA-256.
 ///
 /// Expected behavior:
+/// - every finding is `PIN-001`;
 /// - nothing is found.
 #[test]
 fn a_pin_whose_four_parts_agree_gives_no_finding() {
-    assert_eq!(found(PACKAGE, LOCK, PARSERS), []);
+    assert_eq!(assert_pin_findings(PACKAGE, LOCK, PARSERS), []);
 }
 
 /// A part that names another version than the pin is a finding at its line.
@@ -62,6 +63,7 @@ fn a_pin_whose_four_parts_agree_gives_no_finding() {
 /// lock holds the pack at 4.5.6.
 ///
 /// Expected behavior:
+/// - every finding is `PIN-001`;
 /// - the first gives one finding, at line 3 of `package.json`, that the
 ///   file names perch at `^1.2.3` and the pin is 1.2.3;
 /// - the second gives one, at line 3 of the lock, that the lock holds perch
@@ -71,7 +73,7 @@ fn a_pin_whose_four_parts_agree_gives_no_finding() {
 #[test]
 fn a_part_that_names_another_version_than_the_pin_is_a_finding_at_its_line() {
     assert_eq!(
-        found(&PACKAGE.replace("\"1.2.3\"", "\"^1.2.3\""), LOCK, PARSERS),
+        assert_pin_findings(&PACKAGE.replace("\"1.2.3\"", "\"^1.2.3\""), LOCK, PARSERS),
         [(
             "package.json".to_owned(),
             3,
@@ -79,7 +81,7 @@ fn a_part_that_names_another_version_than_the_pin_is_a_finding_at_its_line() {
         )]
     );
     assert_eq!(
-        found(PACKAGE, &LOCK.replace("\"1.2.3\"", "\"1.2.4\""), PARSERS),
+        assert_pin_findings(PACKAGE, &LOCK.replace("\"1.2.3\"", "\"1.2.4\""), PARSERS),
         [(
             "package-lock.json".to_owned(),
             3,
@@ -87,7 +89,7 @@ fn a_part_that_names_another_version_than_the_pin_is_a_finding_at_its_line() {
         )]
     );
     assert_eq!(
-        found(PACKAGE, LOCK, &PARSERS.replace("4.5.6", "4.5.7")),
+        assert_pin_findings(PACKAGE, LOCK, &PARSERS.replace("4.5.6", "4.5.7")),
         [(
             "parsers.json".to_owned(),
             2,
@@ -104,6 +106,7 @@ fn a_part_that_names_another_version_than_the_pin_is_a_finding_at_its_line() {
 /// SHA-256 of 63 digits; and the same digest holds a capital letter.
 ///
 /// Expected behavior:
+/// - every finding is `PIN-001`;
 /// - each of the two locks gives one finding at line 13 of the lock, that
 ///   the lock fixes `node_modules/yaml` by no SHA-512 integrity;
 /// - each of the two manifests gives one at line 4 of the manifest, that
@@ -133,7 +136,7 @@ fn a_package_or_a_bundle_that_nothing_fixes_is_a_finding_at_its_line() {
         (LOCK, short.as_str(), &loose),
         (LOCK, capital.as_str(), &loose),
     ] {
-        let found = found(PACKAGE, lock, parsers);
+        let found = assert_pin_findings(PACKAGE, lock, parsers);
 
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found.first(), Some(expected));
@@ -146,6 +149,7 @@ fn a_package_or_a_bundle_that_nothing_fixes_is_a_finding_at_its_line() {
 /// then the parsers' manifest states an empty `platforms`, on line 3.
 ///
 /// Expected behavior:
+/// - every finding is `PIN-001`;
 /// - the cut lock gives one finding, at line 1 of the lock, that the file
 ///   is not JSON that can be read, and nothing is found in the other two;
 /// - the manifest with no platform gives one, at line 3 of the manifest,
@@ -153,7 +157,7 @@ fn a_package_or_a_bundle_that_nothing_fixes_is_a_finding_at_its_line() {
 #[test]
 fn a_file_that_is_no_json_and_a_manifest_with_no_platform_are_findings() {
     assert_eq!(
-        found(PACKAGE, "{\n", PARSERS),
+        assert_pin_findings(PACKAGE, "{\n", PARSERS),
         [(
             "package-lock.json".to_owned(),
             1,
@@ -161,7 +165,7 @@ fn a_file_that_is_no_json_and_a_manifest_with_no_platform_are_findings() {
         )]
     );
     assert_eq!(
-        found(
+        assert_pin_findings(
             PACKAGE,
             LOCK,
             "{\n  \"version\": \"4.5.6\",\n  \"platforms\": {}\n}\n"

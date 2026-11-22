@@ -2,8 +2,10 @@
 //! The name of an entry as a finding's fix prints it, written in a trailer
 //! to the letter and read back by git's own parser.
 
+use xtask::finding::Exit;
+
 use super::{NONE, recorded, replayed};
-use crate::fake::Answer;
+use crate::fake::{Answer, heads};
 
 /// The trailer that a fix prints admits its entry, whatever white space the
 /// key holds.
@@ -15,6 +17,7 @@ use crate::fake::Answer;
 /// each with a reason.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
 /// - no finding: git's own parser hands each name back as the fix spelt it;
 /// - the trailers spell each character as its escape, and hold none of the
 ///   three as it is.
@@ -22,7 +25,12 @@ use crate::fake::Answer;
 fn the_trailer_that_a_fix_prints_admits_its_entry_whatever_white_space_the_key_holds() {
     let case = include_str!("../cases/known/known-odd-spaces.txt");
 
-    assert_eq!(replayed(case), NONE);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
     let read: String = recorded(case)
         .fake
         .answers

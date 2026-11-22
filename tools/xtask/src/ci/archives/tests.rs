@@ -145,14 +145,14 @@ fn a_row_at_another_version_than_its_pin_is_found_and_so_is_an_address_without_i
     );
 }
 
-/// The one finding of a manifest in which the key at `index` of the row
-/// of `fetcher` is `key`: its message, once its place, line 9, is held.
-fn fault(index: usize, key: &str) -> String {
-    let lines = found(&(fetcher_with(index, key) + &packer()));
-    assert_eq!(lines.len(), 1, "{key}: {lines:?}");
-    let (place, rest) = lines[0].split_at("[PIN-001] tools/xtask/Cargo.toml:9: ".len());
-    assert_eq!(place, "[PIN-001] tools/xtask/Cargo.toml:9: ", "{key}");
-    rest.split(" — fix: ").next().unwrap_or_default().to_owned()
+/// The findings of a manifest in which the key at `index` of the row of
+/// `fetcher` is `key`, each as its id, its place and its message, before
+/// its fix.
+fn faults(index: usize, key: &str) -> Vec<String> {
+    found(&(fetcher_with(index, key) + &packer()))
+        .iter()
+        .map(|line| line.split(" — fix: ").next().unwrap_or_default().to_owned())
+        .collect()
 }
 
 /// A checksum is 64 hexadecimal digits in small letters, and nothing
@@ -164,7 +164,8 @@ fn fault(index: usize, key: &str) -> String {
 /// for `9`, a backtick for `a` and `g` for `f`.
 ///
 /// Expected behavior:
-/// - each is the one finding that the checksum is not 64 hexadecimal
+/// - each is the one `PIN-001` finding, at line 9 of
+///   `tools/xtask/Cargo.toml`, that the checksum is not 64 hexadecimal
 ///   digits in small letters.
 #[test]
 fn a_checksum_is_sixty_four_hexadecimal_digits_in_small_letters() {
@@ -178,8 +179,10 @@ fn a_checksum_is_sixty_four_hexadecimal_digits_in_small_letters() {
         SUM.replace('f', "g"),
     ] {
         assert_eq!(
-            fault(2, &format!("sha256 = \"{digits}\"")),
-            "The `sha256` of `fetcher` is not 64 hexadecimal digits in small letters.",
+            faults(2, &format!("sha256 = \"{digits}\"")),
+            [
+                "[PIN-001] tools/xtask/Cargo.toml:9: The `sha256` of `fetcher` is not 64 hexadecimal digits in small letters."
+            ],
             "{digits}"
         );
     }
@@ -194,32 +197,40 @@ fn a_checksum_is_sixty_four_hexadecimal_digits_in_small_letters() {
 /// and an address that ends with `tar.gz` after no full stop.
 ///
 /// Expected behavior:
-/// - each is one finding, which names what the address or the kind is
-///   not.
+/// - each is one `PIN-001` finding, at line 9 of `tools/xtask/Cargo.toml`,
+///   which names what the address or the kind is not.
 #[test]
 fn an_archive_is_at_an_https_address_that_ends_with_a_kind_the_workflow_unpacks() {
     assert_eq!(
-        fault(
+        faults(
             1,
             &format!("address = \"{}\"", ADDRESS.replace("https", "http"))
         ),
-        "The address of `fetcher` does not open with `https://`."
+        [
+            "[PIN-001] tools/xtask/Cargo.toml:9: The address of `fetcher` does not open with `https://`."
+        ]
     );
     assert_eq!(
-        fault(3, "kind = \"tar.xz\""),
-        "The `kind` of `fetcher` is `tar.xz`, which the workflow does not unpack."
+        faults(3, "kind = \"tar.xz\""),
+        [
+            "[PIN-001] tools/xtask/Cargo.toml:9: The `kind` of `fetcher` is `tar.xz`, which the workflow does not unpack."
+        ]
     );
     assert_eq!(
-        fault(3, "kind = \"zip\""),
-        "The address of `fetcher` does not end with `.zip`, the row's `kind`."
+        faults(3, "kind = \"zip\""),
+        [
+            "[PIN-001] tools/xtask/Cargo.toml:9: The address of `fetcher` does not end with `.zip`, the row's `kind`."
+        ]
     );
     for address in [
         format!("{ADDRESS}.sig"),
         ADDRESS.replace("-linux.tar.gz", "-linuxtar.gz"),
     ] {
         assert_eq!(
-            fault(1, &format!("address = \"{address}\"")),
-            "The address of `fetcher` does not end with `.tar.gz`, the row's `kind`.",
+            faults(1, &format!("address = \"{address}\"")),
+            [
+                "[PIN-001] tools/xtask/Cargo.toml:9: The address of `fetcher` does not end with `.tar.gz`, the row's `kind`."
+            ],
             "{address}"
         );
     }
@@ -233,8 +244,9 @@ fn an_archive_is_at_an_https_address_that_ends_with_a_kind_the_workflow_unpacks(
 /// missing.
 ///
 /// Expected behavior:
-/// - each is the one finding that `programs` is not a list of one or
-///   more files' names.
+/// - each is the one `PIN-001` finding, at line 9 of
+///   `tools/xtask/Cargo.toml`, that `programs` is not a list of one or more
+///   files' names.
 #[test]
 fn a_row_names_one_program_or_more_each_by_a_file_s_name() {
     for programs in [
@@ -247,8 +259,10 @@ fn a_row_names_one_program_or_more_each_by_a_file_s_name() {
         "# no programs",
     ] {
         assert_eq!(
-            fault(4, programs),
-            "The row of `fetcher` does not state `programs` as a list of one or more files' names.",
+            faults(4, programs),
+            [
+                "[PIN-001] tools/xtask/Cargo.toml:9: The row of `fetcher` does not state `programs` as a list of one or more files' names."
+            ],
             "{programs}"
         );
     }
@@ -261,7 +275,8 @@ fn a_row_names_one_program_or_more_each_by_a_file_s_name() {
 /// `sha256`, states its `address` as a number, and its `kind` as a list.
 ///
 /// Expected behavior:
-/// - each is one finding, which names the key.
+/// - each is one `PIN-001` finding, at line 9 of `tools/xtask/Cargo.toml`,
+///   which names the key.
 #[test]
 fn a_key_that_a_row_does_not_state_as_a_string_is_found_by_its_name() {
     for (index, key, name) in [
@@ -271,8 +286,10 @@ fn a_key_that_a_row_does_not_state_as_a_string_is_found_by_its_name() {
         (3, "kind = [\"zip\"]", "kind"),
     ] {
         assert_eq!(
-            fault(index, key),
-            format!("The row of `fetcher` states no `{name}` as a string."),
+            faults(index, key),
+            [format!(
+                "[PIN-001] tools/xtask/Cargo.toml:9: The row of `fetcher` states no `{name}` as a string."
+            )],
             "{key}"
         );
     }

@@ -14,47 +14,11 @@
 //! `cfg(test)` in an example, which no build compiles with that set, and a
 //! filter in the runner's configuration.
 
-use crate::known::{NONE, recorded, replayed};
+use xtask::finding::Exit;
 
-/// The findings' place for a test of the crate `importa-formats`.
-const FORMATS: &str = "[TEST-016] crates/formats/Cargo.toml:1";
-
-/// The eight tests of `crates/formats/src/output/tests/line.rs`, as the
-/// runner names them in the binary `importa-formats`, by name.
-const OF_THE_LINE: [&str; 8] = [
-    "importa-formats output::tests::line::a_line_escapes_every_character_that_the_page_names_and_no_character_beside_them",
-    "importa-formats output::tests::line::a_line_holds_no_control_character_raw_nor_a_quotation_mark_unescaped",
-    "importa-formats output::tests::line::a_refusal_made_before_a_leaf_read_its_words_carries_no_args",
-    "importa-formats output::tests::line::a_refusal_s_line_holds_error_and_fix_and_no_result",
-    "importa-formats output::tests::line::a_result_exits_with_success_and_a_refusal_with_the_class_of_its_code",
-    "importa-formats output::tests::line::a_result_s_line_holds_the_fields_of_the_page_in_order",
-    "importa-formats output::tests::line::every_line_meets_the_committed_schema_which_admits_an_added_field",
-    "importa-formats output::tests::line::no_object_of_a_line_is_closed_in_the_schema",
-];
-
-/// The note of a run in which `went` of the `ran` tests that the base runs
-/// went, each with its trailer.
-fn admitted(went: usize, ran: usize) -> String {
-    format!(
-        "note: `listed` found {went} of the {ran} test(s) that the runner runs at the base not run in the change, each named by a `Test-Change` trailer with its reason."
-    )
-}
-
-/// The tests that the findings of a recorded case name, each as its binary
-/// and its name, in the order of the findings.
-fn named(case: &str) -> Vec<String> {
-    recorded(case)
-        .run()
-        .out
-        .iter()
-        .map(|line| {
-            let (_, after) = line.split_once("the test `").unwrap_or_default();
-            let (name, after) = after.split_once("` of `").unwrap_or_default();
-            let (binary, _) = after.split_once('`').unwrap_or_default();
-            format!("{binary} {name}")
-        })
-        .collect()
-}
+use super::said::{FORMATS, OF_THE_LINE, admitted, named};
+use crate::fake::heads;
+use crate::known::{NONE, replayed};
 
 /// A test deleted without a trailer is `TEST-016`.
 ///
@@ -62,13 +26,19 @@ fn named(case: &str) -> Vec<String> {
 /// `importa-formats`, and its commit carries no trailer.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - one `TEST-016` finding at the crate's manifest;
 /// - it names the test as the runner does: its binary and its full name.
 #[test]
 fn a_test_deleted_without_a_trailer_is_test_016() {
     let case = include_str!("../../cases/listed/removed.txt");
 
-    assert_eq!(replayed(case), [FORMATS]);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), [FORMATS]);
     assert_eq!(named(case), [OF_THE_LINE[3]]);
 }
 
@@ -79,6 +49,7 @@ fn a_test_deleted_without_a_trailer_is_test_016() {
 /// its name in the file, and a reason.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
 /// - no finding;
 /// - the note says that one of the 28 tests that the base runs went, named
 ///   by a trailer.
@@ -86,8 +57,13 @@ fn a_test_deleted_without_a_trailer_is_test_016() {
 fn a_trailer_that_names_a_deleted_test_admits_it() {
     let case = include_str!("../../cases/listed/removed-named.txt");
 
-    assert_eq!(replayed(case), NONE);
-    assert_eq!(recorded(case).run().err, [admitted(1, 28)]);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
+    assert_eq!(run.err, [admitted(1, 28)]);
 }
 
 /// A trailer by a path that names no file of the base admits nothing.
@@ -97,6 +73,7 @@ fn a_trailer_that_names_a_deleted_test_admits_it() {
 /// the crate's folder that the base's tree does not hold.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - one `TEST-016` finding at the crate's manifest, for that test;
 /// - the finding says that the trailer's path is no file that the base
 ///   holds under the crate's folder.
@@ -104,9 +81,14 @@ fn a_trailer_that_names_a_deleted_test_admits_it() {
 fn a_trailer_by_a_path_that_names_no_file_of_the_base_admits_nothing() {
     let case = include_str!("../../cases/listed/removed-no-file.txt");
 
-    assert_eq!(replayed(case), [FORMATS]);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), [FORMATS]);
     assert_eq!(named(case), [OF_THE_LINE[3]]);
-    assert!(recorded(case).run().out[0].contains(
+    assert!(run.out[0].contains(
         "gives the path `crates/formats/src/output/tests/gone.rs`, which is no file that the base holds under `crates/formats/`."
     ));
 }
@@ -119,6 +101,7 @@ fn a_trailer_by_a_path_that_names_no_file_of_the_base_admits_nothing() {
 /// name they share.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - two `TEST-016` findings at the crate's manifest, one for each test;
 /// - each says that 2 tests that the base runs in the crate end as the
 ///   trailer says.
@@ -126,7 +109,12 @@ fn a_trailer_by_a_path_that_names_no_file_of_the_base_admits_nothing() {
 fn one_trailer_for_two_tests_of_one_ending_admits_neither() {
     let case = include_str!("../../cases/listed/same-ending-one-trailer.txt");
 
-    assert_eq!(replayed(case), [FORMATS; 2]);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), [FORMATS; 2]);
     assert_eq!(
         named(case),
         [
@@ -134,7 +122,7 @@ fn one_trailer_for_two_tests_of_one_ending_admits_neither() {
             "importa-formats output::tests::read::a_refusal_s_line_holds_error_and_fix_and_no_result"
         ]
     );
-    for finding in recorded(case).run().out {
+    for finding in run.out {
         assert!(
             finding.contains(
                 "the `Test-Change` trailer for `a_refusal_s_line_holds_error_and_fix_and_no_result` names none: 2 tests that the base runs in this crate end so."
@@ -151,6 +139,7 @@ fn one_trailer_for_two_tests_of_one_ending_admits_neither() {
 /// that held it.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
 /// - no finding;
 /// - the note says that two of the 29 tests that the base runs went, each
 ///   named by a trailer.
@@ -158,8 +147,13 @@ fn one_trailer_for_two_tests_of_one_ending_admits_neither() {
 fn two_trailers_that_tell_two_tests_of_one_ending_apart_admit_both() {
     let case = include_str!("../../cases/listed/same-ending-two-trailers.txt");
 
-    assert_eq!(replayed(case), NONE);
-    assert_eq!(recorded(case).run().err, [admitted(2, 29)]);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
+    assert_eq!(run.err, [admitted(2, 29)]);
 }
 
 /// A test renamed without a trailer is `TEST-016` for the name that went.
@@ -168,6 +162,7 @@ fn two_trailers_that_tell_two_tests_of_one_ending_apart_admit_both() {
 /// `importa-formats`, and its commit carries no trailer.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - one `TEST-016` finding at the crate's manifest;
 /// - it names the test by the name that the base holds, and the new name
 ///   is no finding.
@@ -175,7 +170,12 @@ fn two_trailers_that_tell_two_tests_of_one_ending_apart_admit_both() {
 fn a_test_renamed_without_a_trailer_is_test_016_for_the_name_that_went() {
     let case = include_str!("../../cases/listed/renamed.txt");
 
-    assert_eq!(replayed(case), [FORMATS]);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), [FORMATS]);
     assert_eq!(named(case), [OF_THE_LINE[3]]);
 }
 
@@ -185,13 +185,16 @@ fn a_test_renamed_without_a_trailer_is_test_016_for_the_name_that_went() {
 /// with the test's file and the name that the base holds.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
 /// - no finding.
 #[test]
 fn a_trailer_that_names_a_renamed_test_by_its_old_name_admits_it() {
-    assert_eq!(
-        replayed(include_str!("../../cases/listed/renamed-named.txt")),
-        NONE
-    );
+    let (run, printed, exited) = replayed(include_str!("../../cases/listed/renamed-named.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// A `mod` line dropped without a trailer is `TEST-016` for each test of
@@ -202,13 +205,19 @@ fn a_trailer_that_names_a_renamed_test_by_its_old_name_admits_it() {
 /// commit carries no trailer.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - eight `TEST-016` findings at the crate's manifest;
 /// - they name the eight tests of the file, by name.
 #[test]
 fn a_mod_line_dropped_without_a_trailer_is_test_016_for_each_test_of_its_file() {
     let case = include_str!("../../cases/listed/mod-dropped.txt");
 
-    assert_eq!(replayed(case), [FORMATS; 8]);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), [FORMATS; 8]);
     assert_eq!(named(case), OF_THE_LINE);
 }
 
@@ -219,6 +228,7 @@ fn a_mod_line_dropped_without_a_trailer_is_test_016_for_each_test_of_its_file() 
 /// trailers, one for each test of the file.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
 /// - no finding;
 /// - the note says that eight of the 28 tests that the base runs went,
 ///   each named by a trailer.
@@ -226,8 +236,13 @@ fn a_mod_line_dropped_without_a_trailer_is_test_016_for_each_test_of_its_file() 
 fn a_trailer_for_each_test_of_a_file_whose_mod_line_is_dropped_admits_them() {
     let case = include_str!("../../cases/listed/mod-dropped-named.txt");
 
-    assert_eq!(replayed(case), NONE);
-    assert_eq!(recorded(case).run().err, [admitted(8, 28)]);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
+    assert_eq!(run.err, [admitted(8, 28)]);
 }
 
 /// Tests declared from an example are `TEST-016`: the `mod` line stands,
@@ -239,13 +254,19 @@ fn a_trailer_for_each_test_of_a_file_whose_mod_line_is_dropped_admits_them() {
 /// trailer.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - eight `TEST-016` findings at the crate's manifest;
 /// - they name the eight tests of the file, by name.
 #[test]
 fn tests_declared_from_an_example_are_test_016() {
     let case = include_str!("../../cases/listed/declared-from-example.txt");
 
-    assert_eq!(replayed(case), [FORMATS; 8]);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), [FORMATS; 8]);
     assert_eq!(named(case), OF_THE_LINE);
 }
 
@@ -255,15 +276,18 @@ fn tests_declared_from_an_example_are_test_016() {
 /// trailers, one for each test of the file.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
 /// - no finding.
 #[test]
 fn a_trailer_for_each_test_declared_from_an_example_admits_them() {
-    assert_eq!(
-        replayed(include_str!(
-            "../../cases/listed/declared-from-example-named.txt"
-        )),
-        NONE
-    );
+    let (run, printed, exited) = replayed(include_str!(
+        "../../cases/listed/declared-from-example-named.txt"
+    ));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// A test newly ignored without a trailer is `TEST-016`, with the runner's
@@ -273,6 +297,7 @@ fn a_trailer_for_each_test_declared_from_an_example_admits_them() {
 /// `importa-formats`, and its commit carries no trailer.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - one `TEST-016` finding at the crate's manifest, for that test;
 /// - the finding says that the runner lists the test and does not run it,
 ///   for its reason `ignored`.
@@ -280,12 +305,14 @@ fn a_trailer_for_each_test_declared_from_an_example_admits_them() {
 fn a_test_newly_ignored_without_a_trailer_is_test_016_with_the_runner_s_reason() {
     let case = include_str!("../../cases/listed/ignored.txt");
 
-    assert_eq!(replayed(case), [FORMATS]);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), [FORMATS]);
     assert_eq!(named(case), [OF_THE_LINE[3]]);
-    assert!(
-        recorded(case).run().out[0]
-            .contains("in the change it lists it and does not run it (`ignored`)")
-    );
+    assert!(run.out[0].contains("in the change it lists it and does not run it (`ignored`)"));
 }
 
 /// A trailer that names a newly ignored test admits it.
@@ -294,13 +321,16 @@ fn a_test_newly_ignored_without_a_trailer_is_test_016_with_the_runner_s_reason()
 /// that names the test, with a reason.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
 /// - no finding.
 #[test]
 fn a_trailer_that_names_a_newly_ignored_test_admits_it() {
-    assert_eq!(
-        replayed(include_str!("../../cases/listed/ignored-named.txt")),
-        NONE
-    );
+    let (run, printed, exited) = replayed(include_str!("../../cases/listed/ignored-named.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// A test that a filter of the runner's configuration keeps out of the run
@@ -312,6 +342,7 @@ fn a_trailer_that_names_a_newly_ignored_test_admits_it() {
 /// carries no trailer.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - one `TEST-016` finding at the crate's manifest, for that test;
 /// - the finding says that the runner lists the test and does not run it,
 ///   for its reason `default-filter`.
@@ -319,11 +350,15 @@ fn a_trailer_that_names_a_newly_ignored_test_admits_it() {
 fn a_test_that_a_filter_of_the_runner_keeps_out_is_test_016_with_the_runner_s_reason() {
     let case = include_str!("../../cases/listed/filtered.txt");
 
-    assert_eq!(replayed(case), [FORMATS]);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), [FORMATS]);
     assert_eq!(named(case), [OF_THE_LINE[3]]);
     assert!(
-        recorded(case).run().out[0]
-            .contains("in the change it lists it and does not run it (`default-filter`)")
+        run.out[0].contains("in the change it lists it and does not run it (`default-filter`)")
     );
 }
 
@@ -333,13 +368,16 @@ fn a_test_that_a_filter_of_the_runner_keeps_out_is_test_016_with_the_runner_s_re
 /// that names the test, with a reason.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
 /// - no finding.
 #[test]
 fn a_trailer_that_names_a_test_that_a_filter_keeps_out_admits_it() {
-    assert_eq!(
-        replayed(include_str!("../../cases/listed/filtered-named.txt")),
-        NONE
-    );
+    let (run, printed, exited) = replayed(include_str!("../../cases/listed/filtered-named.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
 }
 
 /// A root of a test binary moved out of where Rust looks is `TEST-016` for
@@ -351,14 +389,20 @@ fn a_trailer_that_names_a_test_that_a_filter_keeps_out_admits_it() {
 /// commit carries no trailer.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
 /// - five `TEST-016` findings at the crate's manifest;
 /// - they name the five tests of the binary `importa::it`, by name.
 #[test]
 fn a_root_moved_out_of_where_rust_looks_is_test_016_for_each_test_of_its_binary() {
     let case = include_str!("../../cases/listed/root-moved.txt");
 
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         ["[TEST-016] crates/hosts/importa/Cargo.toml:1"; 5]
     );
     assert_eq!(
@@ -379,6 +423,7 @@ fn a_root_moved_out_of_where_rust_looks_is_test_016_for_each_test_of_its_binary(
 /// trailers, one for each test of the binary, by the file that holds it.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
 /// - no finding;
 /// - the note says that each of the five tests that the base runs went,
 ///   named by a trailer.
@@ -386,8 +431,13 @@ fn a_root_moved_out_of_where_rust_looks_is_test_016_for_each_test_of_its_binary(
 fn a_trailer_for_each_test_of_a_binary_whose_root_is_moved_admits_them() {
     let case = include_str!("../../cases/listed/root-moved-named.txt");
 
-    assert_eq!(replayed(case), NONE);
-    assert_eq!(recorded(case).run().err, [admitted(5, 5)]);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
+    assert_eq!(run.err, [admitted(5, 5)]);
 }
 
 /// A file of tests moved under the same `mod` path is no finding: each test
@@ -398,6 +448,7 @@ fn a_trailer_for_each_test_of_a_binary_whose_root_is_moved_admits_them() {
 /// test keeps its `mod` path; its commit carries no trailer.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
 /// - no finding;
 /// - the note says that each of the 28 tests that the base runs is still
 ///   run.
@@ -405,9 +456,14 @@ fn a_trailer_for_each_test_of_a_binary_whose_root_is_moved_admits_them() {
 fn a_file_of_tests_moved_under_the_same_mod_path_is_no_finding() {
     let case = include_str!("../../cases/listed/moved-same-path.txt");
 
-    assert_eq!(replayed(case), NONE);
+    let (run, printed, exited) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
     assert_eq!(
-        recorded(case).run().err,
+        run.err,
         [
             "note: `listed` found each of the 28 test(s) that the runner runs at the base still run in the change."
         ]

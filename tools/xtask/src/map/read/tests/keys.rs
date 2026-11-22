@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Each fault of one key or one section of the map, planted in the tree's own.
 
-use super::{faults, small};
+use super::{assert_planted_faults, assert_planted_small};
 use crate::map::read::read;
 
 /// Text that is not TOML is one fault, at the line that stops the reader.
@@ -9,10 +9,11 @@ use crate::map::read::read;
 /// Scenario: the header `[row.formats]`, on line 37 of the map, loses its closing bracket.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the tree's map;
 /// - one `[map]` finding, on line 37, that says the file is not TOML that can be read.
 #[test]
 fn text_that_is_not_toml_is_one_fault_at_its_line() {
-    let found = faults("[row.formats]", "[row.formats");
+    let found = assert_planted_faults("[row.formats]", "[row.formats");
 
     assert_eq!(found.len(), 1);
     assert!(
@@ -26,6 +27,7 @@ fn text_that_is_not_toml_is_one_fault_at_its_line() {
 /// Scenario: the tree's map is read once for each planted fault of a key or a section: an entry of no kind at the top, an unknown key, a `holds` of no kind, a missing `says`, a `says` that is no string, a missing `holds`, a missing `may_depend_on`, a list that is a string, a context's entry that names no layer, an exception with four parts and one with an empty part, a `depends_on` with another value, a `depended_on` with another value, a crate's section with no `says`, and a crate's `says` that is no string.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the tree's map;
 /// - each reading gives exactly one finding, with the line and the message that the fault earns;
 /// - a fault of a value is on the value's line, and a missing key on the line of its section's name.
 #[test]
@@ -104,7 +106,7 @@ fn each_fault_of_a_key_or_a_section_is_one_finding_at_its_line() {
         ),
     ];
     for (old, new, expected) in cases {
-        assert_eq!(faults(old, new), [expected]);
+        assert_eq!(assert_planted_faults(old, new), [expected]);
     }
 }
 
@@ -144,12 +146,13 @@ fn a_section_or_an_entry_that_is_no_table_is_one_fault() {
 /// Scenario: the list `contexts` is taken out of the tree's map.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the tree's map;
 /// - one `[map]` finding on line 1, that the map has no list `contexts`;
 /// - no finding for the two context sections that the missing list no longer names.
 #[test]
 fn a_missing_list_is_one_fault_and_no_other_is_reported() {
     assert_eq!(
-        faults("contexts = [\"engine\", \"session\"]\n", ""),
+        assert_planted_faults("contexts = [\"engine\", \"session\"]\n", ""),
         ["1: The map has no list `contexts`."]
     );
 }
@@ -195,6 +198,7 @@ fn a_crate_s_section_that_states_no_says_is_one_fault_and_one_may_hold_says_alon
 /// Scenario: a small map of every kind of section is read once for each of its five kinds with that section's `says` made empty; then with the row's `says` made three spaces, and made marks alone; then with it made one letter, and one digit.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the small map;
 /// - each of the five empty lines is one finding, at the line of that `says`, which names the section and says that the line holds no word, with the fix to write one sentence;
 /// - the line of spaces and the line of marks are each the same finding as the empty one of the row;
 /// - one letter, and one digit, is a word: the map reads with no fault.
@@ -213,18 +217,22 @@ fn a_says_that_holds_no_word_is_one_fault_at_its_line_in_every_kind_of_section()
         ("says = \"What a text holds.\"", 29, "utils.text"),
         ("says = \"The comparers.\"", 32, "replay"),
     ] {
-        assert_eq!(small(said, "says = \"\""), no_word(line, name), "{name}");
+        assert_eq!(
+            assert_planted_small(said, "says = \"\""),
+            no_word(line, name),
+            "{name}"
+        );
     }
     for marks in ["says = \"   \"", "says = \"—: …\""] {
         assert_eq!(
-            small("says = \"Plumbing.\"", marks),
+            assert_planted_small("says = \"Plumbing.\"", marks),
             no_word(16, "utils"),
             "{marks}"
         );
     }
     for word in ["says = \"a\"", "says = \"7\""] {
         assert_eq!(
-            small("says = \"Plumbing.\"", word),
+            assert_planted_small("says = \"Plumbing.\"", word),
             Vec::<String>::new(),
             "{word}"
         );
@@ -236,13 +244,14 @@ fn a_says_that_holds_no_word_is_one_fault_at_its_line_in_every_kind_of_section()
 /// Scenario: the small map is read as it stands, where its tool states `says`; then with that line taken out.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the small map;
 /// - as it stands, the map reads with no fault;
 /// - without the line, one finding at the line of the tool's section, line 31, that the tool has no `says`, with the fix to add it.
 #[test]
 fn a_tool_s_section_states_says_as_a_crate_s_does() {
-    assert_eq!(small("", ""), Vec::<String>::new());
+    assert_eq!(assert_planted_small("", ""), Vec::<String>::new());
     assert_eq!(
-        small("says = \"The comparers.\"\n", ""),
+        assert_planted_small("says = \"The comparers.\"\n", ""),
         [
             "[map] crates/map.toml:31: `replay` has no `says`. — fix: Add `says = \"...\"` to `replay`."
         ]
@@ -254,12 +263,13 @@ fn a_tool_s_section_states_says_as_a_crate_s_does() {
 /// Scenario: the small map is read with the header of its crate's section written with no quotes, so that TOML reads its dot as a table inside a section named `utils`.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the small map;
 /// - one finding at the header's line, line 28, which names the place as it was meant and says that a crate's place is one key, with the fix to write it in quotes;
 /// - no second finding says that `utils` has no `says`, or that it has no key `text`.
 #[test]
 fn a_crate_s_place_written_with_no_quotes_is_one_fault_that_says_to_quote_it() {
     assert_eq!(
-        small("[crate.\"utils.text\"]", "[crate.utils.text]"),
+        assert_planted_small("[crate.\"utils.text\"]", "[crate.utils.text]"),
         [
             "[map] crates/map.toml:28: `[crate.utils.text]` is written with no quotes, so TOML reads each dot of it as a table inside the one before, and a crate's place is one key. — fix: Write the place in quotes: `[crate.\"utils.text\"]`."
         ]

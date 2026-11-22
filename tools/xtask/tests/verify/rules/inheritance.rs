@@ -10,7 +10,7 @@ use xtask::finding::{Exit, Outcome};
 use xtask::rules::inherit::Inheritance;
 use xtask::stage::Stage;
 
-use crate::fake::{Fake, MANIFEST, run};
+use crate::fake::{Fake, MANIFEST, heads, run};
 use crate::map::{manifest, planted, replayed};
 
 /// The recorded stand-in: `stray` and `loose` escape, and `kept` inherits.
@@ -33,14 +33,17 @@ const FINDING: &str = "The crate's `[lints]` do not inherit the workspace's, so 
 /// - `kept` gives none.
 #[test]
 fn a_crate_whose_own_lints_do_not_inherit_is_found_at_the_line_that_names_them() {
+    let (run, printed) = replayed(CASE);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        replayed(CASE),
+        heads(&run.out),
         [
             "[LINTS-001] crates/mechanisms/loose/Cargo.toml:12",
             "[LINTS-001] crates/mechanisms/stray/Cargo.toml:12",
         ]
     );
-    let (_, printed) = planted(CASE);
     assert_eq!(
         printed,
         [

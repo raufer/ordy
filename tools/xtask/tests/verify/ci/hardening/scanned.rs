@@ -36,8 +36,10 @@ fn none_added(count: usize) -> String {
     )
 }
 
-/// The two files of a case: the stream's copy, and the scanner's report.
-pub(super) fn case(text: &str) -> (&str, &str) {
+/// Holds that a case is well made, with a mark where a secret stood in its
+/// stream and a report that is not empty, and returns its two files: the
+/// stream's copy, and the scanner's report.
+pub(super) fn assert_well_made(text: &str) -> (&str, &str) {
     let (_, rest) = text.split_once("=== stream\n").unwrap_or_default();
     let (stream, rest) = rest.split_once("=== report\n").unwrap_or_default();
     let (report, _) = rest.split_once("=== end").unwrap_or_default();
@@ -46,8 +48,7 @@ pub(super) fn case(text: &str) -> (&str, &str) {
 }
 
 /// The clean machine with the two files of a case on it.
-pub(super) fn machine(text: &str) -> Fake {
-    let (stream, report) = case(text);
+pub(super) fn machine((stream, report): (&str, &str)) -> Fake {
     Fake::clean()
         .with_file("stream.txt", stream)
         .with_file("found.json", report)
@@ -63,11 +64,11 @@ pub(super) const ASKED: [&str; 5] = [
 ];
 
 /// Runs `scanned` over a case, with a summary to write, and returns the run
-/// and the summary. Holds that the tool started no program, and that
-/// nothing the run printed or wrote holds the text that stands where a
-/// secret stood.
+/// and the summary. Holds that the case is well made, that the tool started
+/// no program, and that nothing the run printed or wrote holds the text that
+/// stands where a secret stood.
 pub(super) fn assert_placed(text: &str) -> (Run, String) {
-    let fake = machine(text);
+    let fake = machine(assert_well_made(text));
 
     let run = ask(&[&ASKED[..], &["--summary", "summary.md"]].concat(), &fake);
 
@@ -122,6 +123,10 @@ pub(super) fn assert_noted(text: &str, notes: &[String]) {
 /// binary. The scanner, given the stream, reported four lines of it.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - it exits with findings;
 /// - the four are exactly the lines below, by file: each names the rule,
 ///   the file's own line, and the commit by twelve characters of its hash;
@@ -159,6 +164,10 @@ fn a_line_that_a_commit_adds_is_a_finding_at_its_file_and_its_line_whatever_the_
 /// backslash doubled.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - it exits with one finding, exactly the line below: the name stands in
 ///   git's quotes, with git's two backslashes, and no `/` stands in for
 ///   either.
@@ -179,6 +188,10 @@ fn a_file_s_name_that_git_prints_in_quotes_is_printed_as_git_gives_it() {
 /// on its third line, the seventh line of what git shows of the commit.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - it exits with one finding, placed at the commit by twelve characters
 ///   of its hash and at line 7, which says how to read that line.
 #[test]
@@ -202,6 +215,10 @@ fn a_token_in_a_commit_s_message_alone_is_a_finding_at_the_commit() {
 /// hold the name, and the line of the file.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - it exits with three findings, each placed at the commit, by its line
 ///   in what git prints of the commit: lines 7 and 11, which are no lines of
 ///   the file, and line 13, the line that the commit adds;
@@ -242,6 +259,10 @@ fn a_file_whose_name_the_scanner_matches_is_never_named() {
 /// then with none.
 ///
 /// Expected behavior:
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
 /// - it exits clean, with no finding: the lines are the base's, and the
 ///   change that takes a secret out can pass;
 /// - standard error holds exactly the two notes below, each with the
@@ -263,7 +284,7 @@ fn a_line_that_the_change_removes_or_leaves_is_a_note_that_is_seen_and_no_findin
 
     assert_noted(text, &notes);
 
-    let quiet = ask(&ASKED, &machine(text));
+    let quiet = ask(&ASKED, &machine(assert_well_made(text)));
     assert_eq!(
         (quiet.exit, quiet.err),
         (
@@ -288,11 +309,13 @@ fn a_line_that_the_change_removes_or_leaves_is_a_note_that_is_seen_and_no_findin
 /// handed: the stream's line `n` is its line `2n - 1`.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
 /// - each exits as a failed tool of `xtask`, with nothing on standard
 ///   output, and opens as the sentence beside it.
 #[test]
 fn a_report_or_a_stream_that_cannot_be_judged_is_a_failed_tool() {
-    let (stream, _) = case(include_str!("../../cases/scanned/added.txt"));
+    let (stream, _) = assert_well_made(include_str!("../../cases/scanned/added.txt"));
     let spans = |start: u32, end: u32| {
         Some(format!(
             r#"[{{"RuleID": "github-pat", "StartLine": {}, "EndLine": {}}}]"#,

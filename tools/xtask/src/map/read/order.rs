@@ -6,10 +6,15 @@
 //! `layers`, and by name within one row or one layer; then the tools, by
 //! name.
 //!
-//! A section that stands below one that it comes before is a fault at its
-//! own line, which names the first such section above it. A section whose
-//! name no list holds, and a crate's at no crate's place, have no place in
-//! the order: the map read whole refuses each of them instead.
+//! The sections that stay are a longest run of them, in the text's order,
+//! that keeps the map's order; of several such runs, the one that keeps the
+//! earliest sections. Each other section is the fewest that must move, and
+//! is a fault at its own line: it names a section above it that comes after
+//! it, or else one below it that comes before it, and its fix names where it
+//! goes among the sections that stay. So one section moved is one fault,
+//! however many it passed. A section whose name no list holds, and a
+//! crate's at no crate's place, have no place in the order: the map read
+//! whole refuses each of them instead.
 
 use toml::de::{DeTable, DeValue};
 
@@ -34,8 +39,8 @@ struct Section {
     at: usize,
 }
 
-/// Returns a fault for each section of `document` that stands below a
-/// section that it comes before, at its line of `text`.
+/// Returns a fault for each section of `document` that must move for the
+/// sections to keep the map's order, at its line of `text`.
 #[must_use]
 pub(super) fn faults(
     document: &DeTable<'_>,
@@ -45,29 +50,86 @@ pub(super) fn faults(
 ) -> Vec<Finding> {
     let mut sections = sections(document, table, listed);
     sections.sort_by_key(|section| section.at);
+    let ranks: Vec<&Rank> = sections.iter().map(|section| &section.rank).collect();
+    let kept = kept(&ranks);
+    let stay: Vec<&Section> = sections
+        .iter()
+        .zip(&kept)
+        .filter_map(|(section, keep)| keep.then_some(section))
+        .collect();
     let mut found = Vec::new();
-    for (index, section) in sections.iter().enumerate() {
-        let above = sections
-            .get(..index)
-            .unwrap_or_default()
+    for (index, (section, _)) in sections
+        .iter()
+        .zip(&kept)
+        .enumerate()
+        .filter(|(_, (_, keep))| !**keep)
+    {
+        let (above, below) = sections.split_at(index);
+        let passed = above
             .iter()
-            .find(|earlier| earlier.rank > section.rank);
-        if let Some(above) = above {
+            .find(|earlier| earlier.rank > section.rank)
+            .map(|earlier| ("below", earlier, "after"))
+            .or_else(|| {
+                below
+                    .iter()
+                    .find(|later| later.rank < section.rank)
+                    .map(|later| ("above", later, "before"))
+            });
+        let goes = stay
+            .iter()
+            .find(|staying| staying.rank > section.rank)
+            .map(|staying| ("above", staying))
+            .or_else(|| stay.last().map(|staying| ("below", staying)));
+        if let (Some((stands, other, comes)), Some((side, place))) = (passed, goes) {
             found.push(fault(
                 text,
                 section.at,
                 &format!(
-                    "`{}` stands below `{}`, which comes after it in the order of the map's sections.",
-                    section.header, above.header
+                    "`{}` stands {stands} `{}`, which comes {comes} it in the order of the map's sections.",
+                    section.header, other.header
                 ),
                 &format!(
-                    "Move `{}` above `{}`: the map's first comment states the order.",
-                    section.header, above.header
+                    "Move `{}` {side} `{}`: the map's first comment states the order.",
+                    section.header, place.header
                 ),
             ));
         }
     }
     found
+}
+
+/// Returns, for each of `ranks` in the text's order, whether its section
+/// stays: it is one of a longest run whose ranks rise, of several such runs
+/// the one that keeps the earliest sections.
+fn kept(ranks: &[&Rank]) -> Vec<bool> {
+    let mut longest: Vec<usize> = vec![1; ranks.len()];
+    for (index, rank) in ranks.iter().enumerate().rev() {
+        let from_here = longest
+            .iter()
+            .zip(ranks)
+            .skip(index + 1)
+            .filter(|(_, later)| *later > rank)
+            .map(|(length, _)| length + 1)
+            .max()
+            .unwrap_or(1);
+        if let Some(slot) = longest.get_mut(index) {
+            *slot = from_here;
+        }
+    }
+    // The first section of each length, from the longest down, is the next
+    // that stays: a later one of that length could not rank below it, since
+    // the two would then start a longer run.
+    let mut wanted = longest.iter().copied().max().unwrap_or(0);
+    longest
+        .iter()
+        .map(|length| {
+            let keep = wanted > 0 && *length == wanted;
+            if keep {
+                wanted -= 1;
+            }
+            keep
+        })
+        .collect()
 }
 
 /// Every section of `document`, each with its rank.
@@ -293,6 +355,79 @@ mod tests {
             fixes,
             [
                 "Move `[crate.\"engine.application.run\"]` above `[crate.\"engine.domain.facts\"]`: the map's first comment states the order."
+            ]
+        );
+    }
+
+    /// A section moved up past several is one fault at its own line, whose fix says where it goes.
+    ///
+    /// Scenario: the map is read with the tool `replay`, the last section in the order, moved to the top, above the two rows and every section after them.
+    ///
+    /// Expected behavior:
+    /// - the one fault is at the line of `replay`, and says that it stands above the row `contexts`, which comes before it in the order;
+    /// - its fix says to move it below the tool `model`, the last of the sections that stay.
+    #[test]
+    fn a_section_moved_up_past_several_is_one_fault_whose_fix_says_where_it_goes() {
+        let mut headers: Vec<&str> = SECTIONS.iter().map(|(header, _)| *header).collect();
+        let replay = headers.remove(12);
+        headers.insert(0, replay);
+        let text = map(&headers);
+
+        let found = read(&text).map_or_else(|found| found, |_| Vec::new());
+
+        let fixes: Vec<&str> = found.iter().map(|finding| finding.fix.as_str()).collect();
+        assert_eq!(
+            faults(&text),
+            [format!(
+                "{}: `[tool.replay]` stands above `[row.contexts]`, which comes before it in the order of the map's sections.",
+                line_of(&text, replay)
+            )]
+        );
+        assert_eq!(
+            fixes,
+            [
+                "Move `[tool.replay]` below `[tool.model]`: the map's first comment states the order."
+            ]
+        );
+    }
+
+    /// Two sections moved are two faults, each at its own line with where it goes, and none at a section that stayed.
+    ///
+    /// Scenario: the map is read with the crate `utils.text` moved up above the crate `engine.application.run`, and the layer `domain` moved down to the end.
+    ///
+    /// Expected behavior:
+    /// - the faults are exactly two, in the text's order: at the crate's line, which stands above the run, which comes before it; and at the layer's line, which stands below the crate, which comes after it;
+    /// - their fixes say to move the crate above the tool `model`, and the layer above the run.
+    #[test]
+    fn two_sections_moved_are_two_faults_each_with_where_it_goes() {
+        let mut headers: Vec<&str> = SECTIONS.iter().map(|(header, _)| *header).collect();
+        let text_crate = headers.remove(10);
+        headers.insert(6, text_crate);
+        let domain = headers.remove(5);
+        headers.push(domain);
+        let text = map(&headers);
+
+        let found = read(&text).map_or_else(|found| found, |_| Vec::new());
+
+        let fixes: Vec<&str> = found.iter().map(|finding| finding.fix.as_str()).collect();
+        assert_eq!(
+            faults(&text),
+            [
+                format!(
+                    "{}: `[crate.\"utils.text\"]` stands above `[crate.\"engine.application.run\"]`, which comes before it in the order of the map's sections.",
+                    line_of(&text, text_crate)
+                ),
+                format!(
+                    "{}: `[layer.domain]` stands below `[crate.\"utils.text\"]`, which comes after it in the order of the map's sections.",
+                    line_of(&text, domain)
+                ),
+            ]
+        );
+        assert_eq!(
+            fixes,
+            [
+                "Move `[crate.\"utils.text\"]` above `[tool.model]`: the map's first comment states the order.",
+                "Move `[layer.domain]` above `[crate.\"engine.application.run\"]`: the map's first comment states the order.",
             ]
         );
     }

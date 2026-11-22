@@ -122,6 +122,8 @@ pub fn ensure(
                 .join("package.json"),
         )
         .ok()
+        // An installed manifest that is not JSON states no version, and the
+        // pin is installed again.
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
         .and_then(|package| Some(package.get("version")?.as_str()?.to_owned()));
     if at.as_deref() == Some(pin) {

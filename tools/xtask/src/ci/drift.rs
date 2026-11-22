@@ -51,7 +51,8 @@ use serde_json::Value;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use crate::finding::{Finding, Outcome, ToolFailure};
+use crate::finding::{Finding, Outcome, ToolFailure, sentence};
+use crate::json;
 use crate::stages::quoted;
 use crate::system::System;
 
@@ -223,8 +224,7 @@ pub fn expected(text: &str) -> Result<Expected, String> {
 /// Returns why, as a sentence, when the text is not that list: an error of
 /// the API is an object, and is never read as no rule.
 pub fn rules(text: &str) -> Result<Vec<Value>, String> {
-    let value: Value =
-        serde_json::from_str(text).map_err(|error| format!("It is not JSON: {error}"))?;
+    let value: Value = json::read(text).map_err(|why| sentence(&why))?;
     let listed = value.as_array().ok_or("It is no list of rules.")?;
     if listed
         .iter()

@@ -11,6 +11,7 @@ use toml::de::{DeTable, DeValue};
 
 use crate::context::{self, Context, text_at};
 use crate::finding::{ToolFailure, relative};
+use crate::json;
 use crate::map::table::line_of;
 use crate::system::System;
 
@@ -115,8 +116,7 @@ pub fn read(context: &Context, system: &dyn System) -> Result<Vec<Member>, ToolF
 /// Returns what is missing when the text is not cargo's description of a
 /// workspace.
 pub fn members(text: &str, root: &Path) -> Result<Vec<Member>, String> {
-    let metadata: Value =
-        serde_json::from_str(text).map_err(|error| format!("no JSON: {error}"))?;
+    let metadata: Value = json::read(text)?;
     let packages = metadata
         .get("packages")
         .and_then(Value::as_array)

@@ -53,7 +53,8 @@ use serde_json::Value;
 
 use crate::changed::{self, Base, Change};
 use crate::context::Context;
-use crate::finding::{Finding, Outcome, ToolFailure, relative};
+use crate::finding::{Finding, Outcome, ToolFailure, relative, sentence};
+use crate::json;
 use crate::known::branch::{self, TEST_CHANGE, Trailer};
 
 use self::named::{Answered, Held};
@@ -120,8 +121,7 @@ pub struct Lost {
 /// Returns why, as a sentence, when the text is not such a list: a list
 /// that cannot be read whole is never read in part.
 pub fn read(text: &str) -> Result<Vec<Listed>, String> {
-    let value: Value =
-        serde_json::from_str(text).map_err(|error| format!("It is not JSON: {error}"))?;
+    let value: Value = json::read(text).map_err(|why| sentence(&why))?;
     let suites = value
         .get("rust-suites")
         .and_then(Value::as_object)

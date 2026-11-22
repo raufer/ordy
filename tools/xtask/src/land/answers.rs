@@ -6,6 +6,8 @@
 
 use serde_json::Value;
 
+use crate::finding::sentence;
+use crate::json;
 use crate::known::branch::Trailer;
 
 /// Names where a pull request stands.
@@ -154,10 +156,7 @@ pub struct Answers {
 /// Reads every JSON value of `text`, one after another, with or without
 /// white space between them.
 fn values(text: &str) -> Result<Vec<Value>, String> {
-    serde_json::Deserializer::from_str(text)
-        .into_iter::<Value>()
-        .collect::<Result<Vec<Value>, _>>()
-        .map_err(|error| format!("It is not JSON: {error}."))
+    json::values(text).map_err(|why| sentence(&why))
 }
 
 /// Reads the one JSON value of `text`.

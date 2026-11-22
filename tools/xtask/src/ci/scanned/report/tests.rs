@@ -96,7 +96,7 @@ fn a_line_that_the_scanner_reports_is_the_stream_s_line_by_halving() {
 /// - the empty list is read: it holds no match.
 #[test]
 fn a_report_that_is_no_list_of_matches_is_refused() {
-    assert!(handed("").is_err_and(|why| why.starts_with("It is not JSON: ")));
+    assert!(handed("").is_err_and(|why| why.starts_with("It is not JSON (")));
     assert_eq!(
         handed(r#"{"RuleID": "github-pat", "StartLine": 1, "EndLine": 1}"#),
         Err("It is no list of matches.".to_owned())

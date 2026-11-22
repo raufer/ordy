@@ -223,7 +223,7 @@ fn a_lint_that_fails_prints_no_report_or_is_not_there_is_a_failed_tool() {
         ),
         (
             silent,
-            "tool `zizmor` failed: `zizmor` printed a report that cannot be read. It is not JSON: ",
+            "tool `zizmor` failed: `zizmor` printed a report that cannot be read. It is not JSON (",
         ),
         (
             Answer::Missing,

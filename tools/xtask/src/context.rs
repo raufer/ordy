@@ -12,6 +12,7 @@ use serde_json::Value;
 use crate::affected::reads::Reads;
 use crate::changed::{self, Base, Change};
 use crate::finding::{ToolFailure, relative};
+use crate::json;
 use crate::system::{Invocation, RunError, System};
 
 /// Holds one member of the Rust workspace.
@@ -93,8 +94,7 @@ impl Context {
     /// Returns what is missing when the text is not the metadata of a
     /// workspace that holds this crate.
     pub fn from_metadata(text: &str, cargo: &str) -> Result<Self, String> {
-        let metadata: Value =
-            serde_json::from_str(text).map_err(|error| format!("no JSON: {error}"))?;
+        let metadata = json::read(text)?;
         let root = path_at(&metadata, "workspace_root")?;
         let target = path_at(&metadata, "target_directory")?;
         let members = metadata
@@ -294,7 +294,7 @@ pub fn described(system: &dyn System, cargo: &str, cwd: &Path) -> Result<String,
 pub fn unread(why: &str) -> ToolFailure {
     ToolFailure::new(
         "cargo",
-        &format!("`cargo metadata` printed {why}"),
+        &format!("What `cargo metadata` printed cannot be read: {why}"),
         DESCRIBE,
     )
 }
@@ -377,11 +377,11 @@ mod tests {
     /// Scenario: the context is read from the one word `warning`.
     ///
     /// Expected behavior:
-    /// - the reading is refused, and what it says opens with `no JSON`.
+    /// - the reading is refused, and what it says opens with `it is not JSON (`.
     #[test]
     fn text_that_is_not_json_is_refused() {
         let refused = Context::from_metadata("warning", "cargo").expect_err("not JSON");
 
-        assert!(refused.starts_with("no JSON"));
+        assert!(refused.starts_with("it is not JSON ("));
     }
 }

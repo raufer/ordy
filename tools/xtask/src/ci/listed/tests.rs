@@ -103,7 +103,7 @@ fn a_list_is_read_as_each_test_of_each_binary_with_why_it_is_kept_out() {
 /// - the list with one test that cannot be read gives no test at all.
 #[test]
 fn a_text_that_is_not_the_runner_s_list_is_refused_with_what_it_lacks() {
-    assert!(read("no list").is_err_and(|why| why.starts_with("It is not JSON: ")));
+    assert!(read("no list").is_err_and(|why| why.starts_with("It is not JSON (")));
     for unlisted in ["{}", r#"{"rust-suites":[]}"#] {
         assert_eq!(
             read(unlisted),

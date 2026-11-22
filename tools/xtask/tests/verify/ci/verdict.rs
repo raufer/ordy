@@ -455,7 +455,9 @@ fn each_job_that_keeps_the_run_from_green_has_its_finding() {
 /// Expected behavior:
 /// - the tool starts no program, as in the job that judges, which holds
 ///   no toolchain;
-/// - each ends as a failed tool, with nothing on standard output.
+/// - each ends as a failed tool, with nothing on standard output;
+/// - the list that is no JSON says so in its failure's line, exactly the
+///   first line below, and the file that is not there in the second.
 #[test]
 fn a_list_of_jobs_that_cannot_be_read_is_a_failed_tool_and_never_green() {
     for list in [
@@ -468,10 +470,23 @@ fn a_list_of_jobs_that_cannot_be_read_is_a_failed_tool_and_never_green() {
         assert_eq!(started, Vec::<String>::new(), "{list}");
         assert_eq!(verdict, (Exit::ToolFailed, Vec::new()), "{list}");
     }
+    let unread = Fake::clean()
+        .with_file(".github/workflows/ci.yml", WORKFLOW)
+        .with_file("jobs.json", "not json");
     let fake = Fake::clean();
 
+    let refused = ask(
+        &["verdict", "--due", "plan", "--jobs", "jobs.json"],
+        &unread,
+    );
     let run = ask(&["verdict", "--due", "plan", "--jobs", "jobs.json"], &fake);
 
+    assert_eq!(
+        refused.err,
+        [
+            "tool `xtask` failed: The run's list of jobs cannot be read. It is not JSON (expected ident at line 1 column 2). — fix: Write the answer of GitHub's API for the run's jobs to the file, unchanged."
+        ]
+    );
     assert_eq!((run.exit, run.out), (Exit::ToolFailed, Vec::new()));
     assert_eq!(
         run.err,

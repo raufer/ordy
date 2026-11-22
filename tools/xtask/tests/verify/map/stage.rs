@@ -203,7 +203,7 @@ fn a_description_without_dependencies_is_cargo_s_failure() {
     assert_eq!(
         tool_lines(&run.err),
         [
-            "tool `cargo` failed: `cargo metadata` printed no `dependencies`. — fix: Run `cargo metadata --format-version 1 --no-deps` alone, and correct the manifest that it names."
+            "tool `cargo` failed: What `cargo metadata` printed cannot be read: no `dependencies`. — fix: Run `cargo metadata --format-version 1 --no-deps` alone, and correct the manifest that it names."
         ]
     );
 }

@@ -46,8 +46,8 @@ impl Seen {
         self.saw(&format!("number {number}"));
     }
 
-    /// Adds a guard and, for a `try`, its clause.
-    fn guard(&mut self, guard: Guard) {
+    /// Adds a guard and, for a `try`, its clause, and returns the guard's word.
+    fn guard(&mut self, guard: Guard) -> &'static str {
         let word = match guard {
             Guard::TypeChecking => "guard TypeChecking",
             Guard::Try(clause) => {
@@ -69,6 +69,7 @@ impl Seen {
             Guard::Match => "guard Match",
         };
         self.saw(word);
+        word
     }
 
     /// Adds each body and guard of `within`.
@@ -88,7 +89,8 @@ impl Seen {
                 }
                 Within::Guard(guard) => {
                     self.saw("within Guard");
-                    self.guard(*guard);
+                    let word = self.guard(*guard);
+                    self.saw(&format!("within {word}"));
                 }
             }
         }
@@ -180,7 +182,8 @@ impl Seen {
         self.number(names.place.column.get());
         self.list(&names.guards, "some guards of a name list");
         for guard in &names.guards {
-            self.guard(*guard);
+            let word = self.guard(*guard);
+            self.saw(&format!("name list {word}"));
         }
         self.saw(match names.change {
             Change::Sets => "change Sets",

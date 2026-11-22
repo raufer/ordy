@@ -25,10 +25,11 @@ const DAMAGED: u64 = 5_000;
 const CUT: u64 = 50;
 
 /// Every word that the census gives the drawn facts: each alternative of
-/// each sum, each list holding an item, each width of UTF-8, the empty and
+/// each sum, each guard both in a list of bodies and guards and in a name
+/// list, each list holding an item, each width of UTF-8, the empty and
 /// the long text, and each number of [`super::random::NUMBERS`] and
 /// [`super::random::OFFSETS`], in the order of their bytes.
-const DRAWN: [&str; 72] = [
+const DRAWN: [&str; 86] = [
     "a character of width 1",
     "a character of width 2",
     "a character of width 3",
@@ -69,6 +70,13 @@ const DRAWN: [&str; 72] = [
     "imported Name",
     "imported Star",
     "lazy",
+    "name list guard For",
+    "name list guard If",
+    "name list guard Match",
+    "name list guard Try",
+    "name list guard TypeChecking",
+    "name list guard While",
+    "name list guard With",
     "no alias",
     "not lazy",
     "not used while loading",
@@ -101,6 +109,13 @@ const DRAWN: [&str; 72] = [
     "used while loading",
     "within Body",
     "within Guard",
+    "within guard For",
+    "within guard If",
+    "within guard Match",
+    "within guard Try",
+    "within guard TypeChecking",
+    "within guard While",
+    "within guard With",
 ];
 
 /// Returns what the reader makes of the bytes of `read`'s facts, encoded

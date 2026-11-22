@@ -215,3 +215,22 @@ fn an_extractor_gives_the_version_that_it_was_made_with() {
 
     assert_eq!(numbers, [0, 7, 4_294_967_295]);
 }
+
+/// Places are ordered by their line, then by their column.
+///
+/// Scenario: four places are put in order: line 2, column 1; line 1, column 9; line 2, column 3; line 1, column 1.
+///
+/// Expected behavior:
+/// - their order is line 1 column 1, line 1 column 9, line 2 column 1, line 2 column 3.
+#[test]
+fn places_are_ordered_by_their_line_then_by_their_column() {
+    let place = |line, column| Place {
+        line: NonZeroU32::new(line).unwrap(),
+        column: NonZeroU32::new(column).unwrap(),
+    };
+    let mut places = [place(2, 1), place(1, 9), place(2, 3), place(1, 1)];
+
+    places.sort();
+
+    assert_eq!(places, [place(1, 1), place(1, 9), place(2, 1), place(2, 3)]);
+}

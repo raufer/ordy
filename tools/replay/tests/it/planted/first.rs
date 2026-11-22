@@ -304,7 +304,7 @@ fn a_hop_word_or_a_point_that_is_none_of_its_words_is_a_failure_at_its_line() {
 /// Scenario: the planted case's rule is given `mechanisms = []` after its `to`; then its set's reach is given `mechanisms = []`.
 ///
 /// Expected behavior:
-/// - the rule's list fails at its line, 14, saying that a case names no mechanism by leaving the key out;
+/// - the rule's list fails at its line, 14, saying that a table names none by leaving the key out;
 /// - the reach's list fails at the set's selector's line, 25, with the same sentence.
 #[test]
 fn a_list_of_mechanisms_of_no_label_is_refused_at_its_line() {
@@ -313,7 +313,7 @@ fn a_list_of_mechanisms_of_no_label_is_refused_at_its_line() {
         "selector = { reach = [\"a.py\"] }",
         "selector = { reach = [\"a.py\"], mechanisms = [] }",
     );
-    let said = "A list of mechanisms names a label at least: leave `mechanisms` out to follow every mechanism.";
+    let said = "A list of mechanisms names a label at least: a table names none by leaving `mechanisms` out.";
 
     assert_eq!(failures(&rule), [format!("planted.md:14: {said}")]);
     assert_eq!(failures(&own), [format!("planted.md:25: {said}")]);

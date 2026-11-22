@@ -287,3 +287,58 @@ fn a_selector_asked_outside_a_rule_is_read_as_a_rule_s_strict_reading() {
     assert_eq!(dependents, Ok(set(&["a", "d"])));
     assert_eq!(less, Ok(set(&["d"])));
 }
+
+/// A reach or a dependents given mechanisms of its own follows them, and one given a set of none follows the mechanisms of the rule that holds it.
+///
+/// Scenario: on `a`, `b` and `c`, `a` loads `b` at import by an import statement, and `b` loads `c` later by a parent package. The model is asked, outside a rule, the reach of `a` given the parent package up to `mentioned`, and the dependents of `c` given the import statement up to `mentioned`. Then, on the strict reading of a rule that follows the parent package alone up to `mentioned`, the reach of `a` is asked given a set of no mechanism and no point.
+///
+/// Expected behavior:
+/// - the reach of `a` given the parent package is `a` alone, since `a` loads `b` by an import statement;
+/// - the dependents of `c` given the import statement are `c` alone, since `b` loads `c` by a parent package;
+/// - the reach given a set of none follows the rule's parent package, and is `a` alone, not the `a`, `b` and `c` of every mechanism.
+#[test]
+fn a_reach_given_mechanisms_follows_them_and_one_given_none_follows_the_rule_s() {
+    let graph = Graph::new(
+        ["a", "b", "c"].map(str::to_owned).to_vec(),
+        vec![
+            Edge::new("a", "b", Certainty::Certain),
+            Edge::known("b", "c", Certainty::Certain, Loads::Later, "parent package"),
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let rule = Followed::naming(Point::Mentioned, &["parent package"]);
+    let none = Own {
+        when: None,
+        mechanisms: Some(std::collections::BTreeSet::new()),
+    };
+
+    let reach = Model.select(
+        &graph,
+        &Selector::reach_following(
+            Selector::paths(&["a"]),
+            Followed::naming(Point::Mentioned, &["parent package"]),
+        ),
+    );
+    let dependents = Model.select(
+        &graph,
+        &Selector::dependents_following(
+            Selector::paths(&["c"]),
+            Followed::naming(Point::Mentioned, &["import statement"]),
+        ),
+    );
+    let inherited = evaluate(
+        &Selector::Reach(Box::new(Selector::paths(&["a"])), none),
+        &graph,
+        Reading {
+            positive: Certainty::Possible,
+            negative: Certainty::Certain,
+            followed: &rule,
+        },
+        None,
+    );
+
+    assert_eq!(reach, Ok(set(&["a"])));
+    assert_eq!(dependents, Ok(set(&["c"])));
+    assert_eq!(inherited, Ok(set(&["a"])));
+}

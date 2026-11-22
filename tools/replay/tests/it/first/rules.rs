@@ -214,7 +214,7 @@ fn own(at: At<'_>, fields: &mut Fields<'_, '_>) -> Result<Own, String> {
             if named.is_empty() {
                 return Err(at.fault(
                     given.span().start,
-                    "A list of mechanisms names a label at least: leave `mechanisms` out to follow every mechanism.",
+                    "A list of mechanisms names a label at least: a table names none by leaving `mechanisms` out.",
                 ));
             }
             Some(named.into_iter().collect())

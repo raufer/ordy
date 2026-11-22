@@ -30,7 +30,7 @@ Owns:
 - **case**: one file of `spec/cases/`: who it is for and what they want; its first layer, a graph, its rules and the verdicts and breaches expected; and its second, a tree, its command lines, the words each hands to the program and the answers expected, with the sections of the pages that the answers wait for.
 - **sketch**: a part of a case that no page states yet, marked in bold, `**Sketch, <page> <number>:**`, with the section of the page that is silent on it.
 
-Reads from below: the words of the area that a page states, each defined in that page: of the graph page, the hop words, a point and what follows the edges, for which the model's `Followed` is named; to count is a bound's alone.
+Reads from below: the words of the area that a page states, each defined in that page: of the graph page, the hop words, a point and what follows the edges, for which the model's `Followed` is named, and of the rules page, a bound's count (1.7), the set it counts, the verb keeping its plain sense.
 
 Never says: a name, a path or a title that is not in this repository.
 

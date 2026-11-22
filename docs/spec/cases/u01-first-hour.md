@@ -13,7 +13,7 @@ The rule is acyclic over every file, at the grain of files: a breach is a pair o
 - **Sketch, [`rules.md`](../rules.md) 9:** the rule's id, `new-cycle`, and that it is held with no configuration.
 - **Sketch, [`graph.md`](../graph.md) 1.4:** that every import of the shop loads `shop/__init__.py` first; here each such edge is written out, by a parent package.
 - **Sketch, [`graph.md`](../graph.md) 5:** the second rule held with no configuration, no new missing import: a name that resolves to nothing is no node of this graph.
-- **Sketch, [`graph.md`](../graph.md) 5:** how each edge's hop word and mechanism are found from a file's text; here each is written out.
+- **Sketch, [`graph.md`](../graph.md) 5:** how a file's text is read into its edges; here each is written out, with the hop word that the order of 2.6 gives where its statement stands.
 
 ```toml layer-1
 [graphs.base]

@@ -14,7 +14,7 @@ Two contexts, `billing` and `orders`, two vendors, `post` and `pay`, and the sho
 
 Sketches:
 
-- **Sketch, [`graph.md`](../graph.md) 5:** how each edge's hop word, mechanism and certainty are found from a file's text; here each is written out.
+- **Sketch, [`graph.md`](../graph.md) 5:** how a file's text is read into its edges, each with its mechanism and certainty; here each is written out, with the hop word that the order of 2.6 gives where its statement stands.
 - **Sketch, [`selector.md`](../selector.md) 5:** `ext:` for the client as an external package, `unit:` with a pattern for the vendors and the contexts, and a template's paths relative to its unit. Here the client is a file of the codebase, and each set is written out.
 - **Sketch, [`rules.md`](../rules.md) 9:** `levels` as a key of a rule file that writes the context map once, and `reads` and `publishes`.
 - **Sketch, [`rules.md`](../rules.md) 9:** the door from `billing` to `post`, `contexts/billing/infrastructure/mail.py`, as a grant to name `post`'s words and a constraint that every other file of `billing` reaches `post` only through it, `avoiding=` the door; [`selector.md`](../selector.md) 5 is silent on a set that a route must avoid as well.

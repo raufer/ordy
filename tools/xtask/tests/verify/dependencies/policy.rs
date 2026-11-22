@@ -244,7 +244,7 @@ fn a_diagnostic_with_neither_code_nor_message_is_said_by_its_label_alone() {
     );
 }
 
-/// The licences that the committed policy allows are the seven written
+/// The licences that the committed policy allows are the eight written
 /// here, and it allows none for one crate alone.
 ///
 /// Scenario: the tree's own `deny.toml`, as committed, is parsed as TOML.
@@ -255,7 +255,7 @@ fn a_diagnostic_with_neither_code_nor_message_is_said_by_its_label_alone() {
 ///   reader of the change sees;
 /// - `[licenses]` holds no `exceptions`, the other way of allowing one.
 #[test]
-fn the_licences_that_the_committed_policy_allows_are_the_seven_written_here() {
+fn the_licences_that_the_committed_policy_allows_are_the_eight_written_here() {
     use toml::Spanned;
     use toml::de::{DeTable, DeValue};
 
@@ -294,6 +294,7 @@ fn the_licences_that_the_committed_policy_allows_are_the_seven_written_here() {
             "BSD-3-Clause",
             "Unicode-3.0",
             "Apache-2.0 WITH LLVM-exception",
+            "Unicode-DFS-2016",
         ]
     );
     assert!(licences.get("exceptions").is_none());

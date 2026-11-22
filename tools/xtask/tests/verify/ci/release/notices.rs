@@ -49,7 +49,7 @@ fn listed(text: &str, keys: &[&str]) -> Option<Vec<String>> {
 /// beside each other in the order of their names.
 ///
 /// Expected behavior:
-/// - the policy states its list of seven licences;
+/// - the policy states its list of eight licences;
 /// - cargo-about's configuration states the same list, no licence more and
 ///   none less.
 #[test]
@@ -57,6 +57,6 @@ fn the_notices_accept_exactly_the_licences_that_the_policy_allows() {
     let allowed = listed(POLICY, &["licenses", "allow"]).unwrap_or_default();
     let accepted = listed(ABOUT, &["accepted"]);
 
-    assert_eq!(allowed.len(), 7);
+    assert_eq!(allowed.len(), 8);
     assert_eq!(accepted, Some(allowed));
 }

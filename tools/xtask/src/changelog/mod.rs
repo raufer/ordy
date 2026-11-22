@@ -11,11 +11,11 @@
 //! |---|---|---|
 //! | `CHANGE-001` | a change's file has its form | [`form`] |
 //! | `CHANGE-002` | a change brings the file that it owes: for a surface's file altered or removed, for a row's `files` altered, for a row added, for a row removed; and it removes no file of `changes/`, but with the row of a surface that no release held | [`owed`] |
-//! | `CHANGE-003` | each entry of a release has its form, and `CHANGELOG.md` is what the entries give | [`release::held`] |
-//! | `surfaces` | the table of surfaces reads, and accounts for the folders that it names: no file of a stable surface's kind lies in one unnamed, no row names what the tree lacks, and no part of a surface's path is a link | [`surfaces`], [`census`] |
+//! | `CHANGE-003` | each release entry has its form, and `CHANGELOG.md` is what the release entries give | [`release::held`] |
+//! | `[surfaces]` | the table of surfaces reads, and accounts for the folders that it names: no file of a stable surface's kind lies in one unnamed, no row names what the tree lacks, and no part of a surface's path is a link | [`surfaces`], [`census`] |
 //!
 //! The table of surfaces, `surfaces.toml` in this crate's folder, is the
-//! page's table as data: each surface's name, its tier and the committed
+//! versioning page's table as data: each surface's name, its tier and the committed
 //! files that state it ([`surfaces`]). One stage, `changelog`
 //! ([`stage::Changelog`]), reads the table, the tree and the files and
 //! gives the findings; [`base`] reads from git what the base of a change

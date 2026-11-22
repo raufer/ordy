@@ -257,7 +257,7 @@ fn json_renders_the_same_findings_one_object_a_line() {
 /// Expected behavior:
 /// - it exits 2;
 /// - standard error holds one line of a failed tool;
-/// - its first line is exactly the one below: `xtask` failed, the sentence `` `verify` takes no argument `--slow`. ``, and the usage as its fix, whole: the five commands, each with its options, the sentence that names the five commands the workflows run, `plan`, `listed`, `verdict`, `drift` and `scanned`, and the maintainer's, `release`, the sentence on `land`, and the sentence on `explain`.
+/// - its first line is exactly the one below: `xtask` failed, the sentence `` `verify` takes no argument `--slow`. ``, and the usage as its fix, whole: the commands of its first sentence, each with its options, the sentence that names the commands that the workflows run, `plan`, `listed`, `verdict`, `drift` and `scanned`, and the maintainer's, `release`, the sentence on `land`, and the sentence on `explain`.
 #[test]
 fn a_command_line_that_cannot_be_read_exits_two_with_the_usage() {
     let run = run("verify --slow", &Fake::clean());

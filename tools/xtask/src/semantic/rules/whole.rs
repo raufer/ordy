@@ -8,7 +8,7 @@
 //! `where` that covers no tracked file ([`standing`]), a case whose rule,
 //! file or unit is not there, and a rule that no case and no planted
 //! offender measures ([`held`]). Each is a finding of
-//! [`LINT`](crate::semantic::LINT), and the command gives them whatever it
+//! [`OWN`](crate::semantic::OWN), and the command gives them whatever it
 //! is asked: a change's run and a measurement read through here.
 //!
 //! So does the stage `semantic-files` of `verify` ([`SemanticFiles`]), so

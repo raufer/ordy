@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A stage is one part of `verify`: a lint, or a run of tests. Each stage only
+//! A stage is one part of `verify`: it holds lints, or it runs tests. Each stage only
 //! decides, returning an [`Outcome`]; `verify` alone prints and exits.
 //!
 //! [`judge`] asks each stage whether the change concerns it, runs those that
@@ -19,7 +19,7 @@ use crate::system::System;
 /// Names what a stage is, so that `--fast` and `--tests` can choose among them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// It reads the change and runs no test.
+    /// It holds lints: it reads the change and runs no test.
     Lint,
     /// It runs tests.
     Test,

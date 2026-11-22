@@ -17,7 +17,7 @@
 //! | `3` | the far side did not answer, and nothing had fired: the run fails open, and says so |
 //!
 //! The mode softens only what the model says. A finding of the command's
-//! own, of [`LINT`], is a fault of the tree that a machine knows, and is
+//! own, of [`OWN`], is a fault of the tree that a machine knows, and is
 //! exit `1` under either mode.
 //!
 //! What a run does with an answer ([`change`]):
@@ -32,7 +32,7 @@
 //!
 //! A file that a rule covers is read, or the run says why it was not: a
 //! failed tool where perch would leave the file out in silence, and a
-//! finding of [`LINT`] for a link and for a file that is not text
+//! finding of [`OWN`] for a link and for a file that is not text
 //! ([`ask::unread`], [`change::questions`]).
 //!
 //! Each answer is kept under the target directory, by everything that
@@ -96,7 +96,7 @@ use crate::system::System;
 /// The id of a finding of the command's own: a rule file it cannot read, a
 /// rule or a case that names what is not there, a dismissal that dismisses
 /// nothing, a rule past its cap.
-pub const LINT: &str = "semantic";
+pub const OWN: &str = "semantic";
 
 /// The variable that sets whether a finding fails the run.
 pub const VARIABLE: &str = "IMPORTA_SEMANTIC";

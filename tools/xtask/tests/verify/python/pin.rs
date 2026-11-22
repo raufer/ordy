@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! maturin's pin: `doctor` holds the tool to it, and it lies inside the
 //! range that each project gives its build system, so that the wheel the
-//! tool builds is one that any builder of the project may build.
+//! tool builds is one that any builder of the project may build. And uv's
+//! pin: the member's project requires that one version of uv, so that the
+//! tool's pin is the one home that both state.
 //!
 //! The range is read in one form and in no other: one entry of `requires`
 //! for maturin, `maturin>=<lower>,<<upper>`, each bound numbers joined by
@@ -11,6 +13,8 @@
 //! dependency for this one test; a single stated form that refuses every
 //! other never misreads.
 
+use toml::de::{DeTable, DeValue};
+use xtask::changelog::release::program::value_at;
 use xtask::finding::Exit;
 
 use crate::fake::{Fake, MANIFEST, exits, heads, manifest, metadata, run};
@@ -102,6 +106,40 @@ fn inside(pin: &[u32], lower: &[u32], upper: &[u32]) -> bool {
         padded
     };
     whole(lower) <= whole(pin) && whole(pin) < whole(upper)
+}
+
+/// Returns the string at `keys` of the TOML `text`, one key inside the
+/// other, as the parser reads it; nothing for a key that is missing or a
+/// value that is no string.
+fn string_at(text: &str, keys: &[&str]) -> Option<String> {
+    let document = DeTable::parse(text).ok()?;
+    let value = value_at(document.get_ref(), keys)?;
+    if let DeValue::String(stated) = value.get_ref() {
+        Some(stated.to_string())
+    } else {
+        None
+    }
+}
+
+/// uv's pin is the one version that the member's project requires of uv.
+///
+/// Scenario: uv's pin is read from `[package.metadata.pins]` of the tool's
+/// manifest, and `required-version` of `[tool.uv]` from the member's
+/// project, each as the tree holds it.
+///
+/// Expected behavior:
+/// - the manifest pins uv;
+/// - the project requires exactly that version: `==` and the pin, and no
+///   range.
+#[test]
+fn uv_s_pin_is_the_one_version_that_the_member_s_project_requires() {
+    let manifest = include_str!("../../../Cargo.toml");
+    let project = include_str!("../../../../../python/pyproject.toml");
+    let pin = string_at(manifest, &["package", "metadata", "pins", "uv"]);
+    let required = string_at(project, &["tool", "uv", "required-version"]);
+
+    assert!(pin.is_some(), "the manifest pins no uv");
+    assert_eq!(required, pin.map(|pin| format!("=={pin}")));
 }
 
 /// maturin's pin lies inside the range that each project gives its build system.

@@ -12,7 +12,7 @@
 //! `GUIDE-004`'s finding.
 
 use crate::finding::Finding;
-use crate::stages::guides::allowance::{ID, thousands};
+use crate::stages::guides::allowance::{LINT, thousands};
 use crate::stages::guides::roster::{Guide, Kind};
 use crate::stages::guides::skills::front;
 
@@ -78,7 +78,7 @@ fn over(
         .max_by_key(|(_, characters)| *characters)?;
     (tokens > allowed).then(|| {
         Finding::new(
-            ID,
+            LINT,
             path,
             1,
             &format!(

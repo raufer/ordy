@@ -2,7 +2,9 @@
 //! Which file is which guide, by its place alone, and what the roster reads
 //! of a tree.
 
-use super::{Kind, kind, read, skill_of, skills, watched};
+use super::{Kind, TOP_FILES, kind, read, skill_of, skills, top_files, watched};
+use crate::stages::guides::Scope;
+use crate::stages::guides::claims;
 use crate::stages::guides::stub::{Stub, context};
 use crate::stages::guides::tree::Tree;
 
@@ -162,5 +164,107 @@ fn a_guide_that_cannot_be_read_is_the_tool_s_failure() {
     assert_eq!(
         failed.message,
         "The file `.claude/rules/c.md` cannot be read: Permission denied."
+    );
+}
+
+/// The files at the top that `GUIDE-001` reads are those of the list that the tree holds, each of its own kind and no guide, and a change to one wakes the stage.
+///
+/// Scenario: a tree that holds three of the four files of the list at the top, `GOVERNANCE.md` and `NOTES.md`, two files at the top that the list does not name, and `README.md` in a folder below the top; the roster reads its files at the top and its guides, and is asked whether a change to each of the four, to `GOVERNANCE.md` and to the `README.md` below the top, is one to what it reads.
+///
+/// Expected behavior:
+/// - the files read are the three of the list, in its order, each of the kind of a file at the top and with its text;
+/// - none of them is among the guides that the roster reads;
+/// - a change to each of the four is watched, and one to `GOVERNANCE.md` or to `README.md` below the top is not.
+#[test]
+fn the_files_at_the_top_are_those_of_the_list_that_the_tree_holds_and_a_change_to_one_is_watched() {
+    let stub = Stub {
+        files: vec![
+            ("CONTRIBUTING.md", "contributing\n"),
+            ("GOVERNANCE.md", "governance\n"),
+            ("README.md", "readme\n"),
+            ("SECURITY.md", "security\n"),
+            ("docs/README.md", "below\n"),
+            ("NOTES.md", "notes\n"),
+        ],
+        ..Stub::default()
+    };
+    let tree = walked(&[
+        "CONTRIBUTING.md",
+        "GOVERNANCE.md",
+        "NOTES.md",
+        "README.md",
+        "SECURITY.md",
+        "docs",
+        "docs/README.md",
+    ]);
+
+    let read_top =
+        top_files(&tree, &context(), &stub).unwrap_or_else(|failed| panic!("{failed:?}"));
+    let guides = read(&tree, &context(), &stub).unwrap_or_else(|failed| panic!("{failed:?}"));
+
+    let seen: Vec<(&str, Kind, &str)> = read_top
+        .iter()
+        .map(|file| (file.path.as_str(), file.kind, file.text.as_str()))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("CONTRIBUTING.md", Kind::TopFile, "contributing\n"),
+            ("README.md", Kind::TopFile, "readme\n"),
+            ("SECURITY.md", Kind::TopFile, "security\n"),
+        ]
+    );
+    assert_eq!(guides, Vec::new());
+    for file in TOP_FILES {
+        assert!(watched(file), "{file}");
+    }
+    assert!(!watched("GOVERNANCE.md"));
+    assert!(!watched("docs/README.md"));
+}
+
+/// A file at the top is judged by `GUIDE-001` as a guide is: a link and a path that lead nowhere, a link outside the repository and a lint id that is no row are each a finding at the file.
+///
+/// Scenario: `REVIEW.md` links `CONTRIBUTING.md`, which the tree holds, `gone.md`, which it does not, and `../outside.md`, above the top, on its third line; it names `docs/spec/gone.md` in a code span on its fifth, and the lint ids `GUIDE-001` and `GUIDE-099` on its seventh.
+///
+/// Expected behavior:
+/// - exactly four findings of `GUIDE-001` at `REVIEW.md`: two on line 3, for `gone.md` and `../outside.md`, one on line 5 for the path and one on line 7 for `GUIDE-099`;
+/// - the finding of the link above the top says that a file at the top names nothing outside the repository;
+/// - nothing for the link that resolves, nor for `GUIDE-001`.
+#[test]
+fn a_file_at_the_top_is_judged_by_guide_001_as_a_guide_is() {
+    let tree = walked(&["CONTRIBUTING.md", "REVIEW.md", "docs", "docs/spec"]);
+    let file = super::Guide {
+        path: "REVIEW.md".to_owned(),
+        kind: Kind::TopFile,
+        text: "# Review\n\nRead [the guide](CONTRIBUTING.md), [this](gone.md) and [that](../outside.md).\n\nSee `docs/spec/gone.md`.\n\n`GUIDE-001` and `GUIDE-099`.\n".to_owned(),
+    };
+
+    let found: Vec<String> =
+        claims::findings(&tree, &Scope::All, &[file], &context(), &Stub::default())
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+
+    let heads: Vec<&str> = found
+        .iter()
+        .map(|line| {
+            line.split_once(": ")
+                .map_or(line.as_str(), |(head, _)| head)
+        })
+        .collect();
+    assert_eq!(
+        heads,
+        [
+            "[GUIDE-001] REVIEW.md:3",
+            "[GUIDE-001] REVIEW.md:3",
+            "[GUIDE-001] REVIEW.md:5",
+            "[GUIDE-001] REVIEW.md:7"
+        ]
+    );
+    assert!(
+        found
+            .iter()
+            .any(|line| line.contains("`../outside.md` climbs above the repository's top, and a file at the top names nothing outside the repository")),
+        "{found:?}"
     );
 }

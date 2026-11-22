@@ -26,7 +26,7 @@ use crate::stages::guides::tree::{Tree, hub_folder, hub_path};
 use crate::stages::guides::words::{self, Unread};
 
 /// The lint's id.
-pub const ID: &str = "WORD-003";
+pub const LINT: &str = "WORD-003";
 
 /// How a `## Language` states what it owns, as a fix says it.
 const FORM: &str = "Write `Owns:` on a line of its own and, after it, a list whose items each open with the owned word in bold and a colon; or `Owns: no word.` where the part owns none";
@@ -67,7 +67,7 @@ pub fn findings(tree: &Tree, scope: &Scope) -> Vec<Finding> {
                 .map(|(_, (other, at))| format!("`{other}`, line {at}"))
                 .collect();
             found.push(Finding::new(
-                ID,
+                LINT,
                 path,
                 *line,
                 &format!(
@@ -97,7 +97,7 @@ fn unreadable(path: &str, line: u32, unread: Unread) -> Finding {
         }
         Unread::List => {
             return Finding::new(
-                ID,
+                LINT,
                 path,
                 line,
                 "This list has the form of an `Owns` list, each item opening with bold text and a colon, and the paragraph before it is not `Owns:`, so whether the part owns its words is unknown",
@@ -105,7 +105,7 @@ fn unreadable(path: &str, line: u32, unread: Unread) -> Finding {
             );
         }
     };
-    Finding::new(ID, path, line, what, FORM)
+    Finding::new(LINT, path, line, what, FORM)
 }
 
 #[cfg(test)]

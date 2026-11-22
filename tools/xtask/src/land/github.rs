@@ -53,8 +53,10 @@ pub const COMMITS: &str = ".[]|{sha,parents:(.parents|length),message:.commit.me
 pub const REVIEWS: &str = ".[]|{login:.user.login,state,commit_id}";
 
 /// `main`'s tip, how far the head is behind it, and the runs of one check
-/// in each of the head's check suites, with the suite's app.
-pub const TIP: &str = "query($owner:String!,$repo:String!,$head:String!,$check:String!){repository(owner:$owner,name:$repo){ref(qualifiedName:\"refs/heads/main\"){target{oid} compare(headRef:$head){behindBy}} object(expression:$head){... on Commit{checkSuites(first:100){nodes{app{databaseId} checkRuns(first:100,filterBy:{checkName:$check}){nodes{databaseId status conclusion}}}}}}}}";
+/// in the head's check suites of one app, filtered on GitHub's side: no
+/// other app's suite is read, since GitHub refuses an installation's token
+/// the app of an organisation whose IP allow list it is not on.
+pub const TIP: &str = "query($owner:String!,$repo:String!,$head:String!,$check:String!,$app:Int!){repository(owner:$owner,name:$repo){ref(qualifiedName:\"refs/heads/main\"){target{oid} compare(headRef:$head){behindBy}} object(expression:$head){... on Commit{checkSuites(first:100,filterBy:{appId:$app}){nodes{app{databaseId} checkRuns(first:100,filterBy:{checkName:$check}){nodes{databaseId status conclusion}}}}}}}}";
 
 /// The endpoint that gives `main`'s tip, and the field of it that is read.
 pub const MAIN: [&str; 3] = [
@@ -69,7 +71,7 @@ pub const THREADS: &str = "query($owner:String!,$repo:String!,$number:Int!,$endC
 /// The repository's two placeholders, as GraphQL's variables.
 const REPOSITORY: [&str; 4] = ["-F", "owner={owner}", "-F", "repo={repo}"];
 
-/// Reads everything that the verdict on pull request `number` needs, in
+/// Reads everything that the answer for pull request `number` needs, in
 /// `root`: first `main`'s tip, which the checkout must hold as its code,
 /// and the check and the code owners at that tip; then what GitHub says of
 /// the pull request. Each commit's message is written under `scratch` for
@@ -103,9 +105,10 @@ pub fn read(
     let query = format!("query={TIP}");
     let head = format!("head={}", pull.head);
     let checked = format!("check={}", check.name);
+    let app = format!("app={}", check.app);
     let mut tip_args = vec!["api", "graphql", "-f", &query];
     tip_args.extend(REPOSITORY);
-    tip_args.extend(["-f", &head, "-f", &checked]);
+    tip_args.extend(["-f", &head, "-f", &checked, "-F", &app]);
     let what = "`main`'s tip and the head's checks";
     let tip = read_as(&asked(&tip_args, what)?, answers::tip, what)?;
     if tip.main != main {

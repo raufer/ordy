@@ -24,7 +24,7 @@ enum Mode {
 
 #[expect(
     clippy::disallowed_methods,
-    reason = "this command's report is read by `cargo xtask gen` and by a person, and its failure is one line on standard error"
+    reason = "OUT-001: this command's report is read by `cargo xtask gen` and by a person, and its failure is one line on standard error"
 )]
 fn main() -> ExitCode {
     let mut lines = Vec::new();

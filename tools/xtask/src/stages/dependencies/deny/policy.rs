@@ -20,7 +20,7 @@ use toml::de::DeTable;
 use crate::context::Context;
 use crate::finding::Finding;
 use crate::map::table::line_of;
-use crate::stages::dependencies::deny::{POLICY, UNCODED};
+use crate::stages::dependencies::deny::{OWN, POLICY};
 use crate::system::System;
 
 /// What cargo-deny logs, after the path it was given, when the path names no
@@ -84,7 +84,7 @@ fn reason<'m>(message: &'m str, said: &str) -> Option<&'m str> {
 pub fn finding(fault: &Fault, context: &Context, system: &dyn System) -> Finding {
     match fault {
         Fault::Missing => Finding::new(
-            UNCODED,
+            OWN,
             POLICY,
             1,
             &format!(
@@ -104,7 +104,7 @@ pub fn finding(fault: &Fault, context: &Context, system: &dyn System) -> Finding
                 })
                 .unwrap_or(1);
             Finding::new(
-                UNCODED,
+                OWN,
                 POLICY,
                 line,
                 &format!(

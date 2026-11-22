@@ -37,7 +37,7 @@ use crate::stages::guides::skills::front::{self, DESCRIPTION, Front, NAME, count
 use crate::stages::guides::tree::Tree;
 
 /// The lint's id.
-pub const ID: &str = "GUIDE-004";
+pub const LINT: &str = "GUIDE-004";
 
 /// The most characters that a description holds.
 pub const DESCRIPTION_CHARACTERS: usize = 500;
@@ -54,7 +54,7 @@ const FORM: &str = "Open the index with a `---` line, `name: <the folder's name>
 #[must_use]
 pub const fn sizes(kind: Kind) -> Option<(usize, Option<usize>, &'static str)> {
     match kind {
-        Kind::Hub => None,
+        Kind::Hub | Kind::TopFile => None,
         Kind::Index => Some((300, Some(5_000), "a skill's index")),
         Kind::Reference => Some((500, Some(8_000), "a reference")),
         Kind::Pattern => Some((500, Some(8_000), "a pattern")),
@@ -71,7 +71,7 @@ pub fn findings(tree: &Tree, guides: &[Guide]) -> Vec<Finding> {
         let path = format!("{SKILLS}/{skill}/{INDEX}");
         let Some(index) = guides.iter().find(|guide| guide.path == path) else {
             found.push(Finding::new(
-                ID,
+                LINT,
                 &path,
                 1,
                 &format!("The skill `{skill}` has no index: its folder holds no `{INDEX}`, which is the file that a harness lists a skill by"),
@@ -91,7 +91,7 @@ pub fn findings(tree: &Tree, guides: &[Guide]) -> Vec<Finding> {
         {
             if !linked.contains(&reference.path) {
                 found.push(Finding::new(
-                    ID,
+                    LINT,
                     &reference.path,
                     1,
                     &format!("No link of the skill's index, `{path}`, leads to this reference, so a reader of the skill never learns of it"),
@@ -123,7 +123,7 @@ fn raw_html(guide: &Guide) -> Vec<Finding> {
         .into_iter()
         .map(|line| {
             Finding::new(
-                ID,
+                LINT,
                 &guide.path,
                 line,
                 "The guide holds raw HTML, and a guide is Markdown, so that an agent and the lints read every line of it as it is written",
@@ -136,7 +136,7 @@ fn raw_html(guide: &Guide) -> Vec<Finding> {
 /// The findings of an index's front matter, for the skill in the folder
 /// named `skill`.
 fn front_matter(index: &Guide, skill: &str) -> Vec<Finding> {
-    let at = |message: &str, fix: &str| Finding::new(ID, &index.path, 1, message, fix);
+    let at = |message: &str, fix: &str| Finding::new(LINT, &index.path, 1, message, fix);
     let keys = match front::read(index) {
         Front::Missing => {
             return vec![at(
@@ -211,7 +211,7 @@ fn size(guide: &Guide) -> Vec<Finding> {
     };
     let fix = match guide.kind {
         Kind::Index => "Move a part of it to a reference of its own, and link that from the index",
-        Kind::Hub | Kind::Reference | Kind::Pattern => {
+        Kind::Hub | Kind::Reference | Kind::Pattern | Kind::TopFile => {
             "Split it by subject, each part a file of its own that its index links"
         }
         Kind::Card => {
@@ -222,7 +222,7 @@ fn size(guide: &Guide) -> Vec<Finding> {
     let held = guide.text.lines().count();
     if held > lines {
         found.push(Finding::new(
-            ID,
+            LINT,
             &guide.path,
             u32::try_from(lines + 1).unwrap_or(u32::MAX),
             &format!("The file holds {held} lines, and {name} holds {lines} at most"),
@@ -232,7 +232,7 @@ fn size(guide: &Guide) -> Vec<Finding> {
     let held = tokens(&guide.text);
     if let Some(most) = most.filter(|most| held > *most) {
         found.push(Finding::new(
-            ID,
+            LINT,
             &guide.path,
             1,
             &format!(

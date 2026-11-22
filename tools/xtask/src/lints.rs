@@ -19,8 +19,11 @@
 //!
 //! The tool's tests hold that every row has a case that must fail, and that
 //! the hub a row names states the row's id (`tests/verify/table/census.rs`).
+//! What a stage, a command or the tests of the tool report under their own
+//! word, and no lint holds, is in [`own`].
 
 pub mod explain;
+pub mod own;
 
 use crate::changelog;
 use crate::doctor;
@@ -116,8 +119,8 @@ pub const TABLE: &[Lint] = &[
     own(
         changelog::form::LINT,
         CHANGELOG,
-        "A file of `changes/` has its form: its name, its licence line, its four keys and what each may hold; each change of the entry that a change adds is held as the file that it gathers.",
-        "Write the file in the form that `docs/versioning.md` gives, and leave the writing of an entry to `cargo xtask release`.",
+        "A file of `changes/` has its form: its name, its licence line, its four keys and what each may hold; each change of the release entry that a change adds is held as the file that it gathers.",
+        "Write the file in the form that `docs/versioning.md` gives, and leave the writing of a release entry to `cargo xtask release`.",
     ),
     own(
         changelog::owed::LINT,
@@ -128,59 +131,59 @@ pub const TABLE: &[Lint] = &[
     own(
         changelog::release::held::LINT,
         RELEASE,
-        "Each entry under `releases/` has its form, a patch's entry holds no change that breaks, `CHANGELOG.md` is what the entries give, and the program's version is the newest entry's.",
-        "Run `cargo xtask gen` for the page, restore an entry as its release wrote it, and state the newest entry's version as the program's.",
+        "Each release entry has its form, a patch's holds no change that breaks, `CHANGELOG.md` is what the release entries give, and the program's version is the newest one's.",
+        "Run `cargo xtask gen` for `CHANGELOG.md`, restore a release entry as its release wrote it, and state the newest one's version as the program's.",
     ),
     own(
         changelog::release::history::LINT,
         RELEASE,
-        "A change alters no entry of a release that its base holds and removes none, and adds one at most, above every other.",
-        "Restore each entry as the base holds it, and add none but the entry that `cargo xtask release` writes.",
+        "A change alters no release entry that its base holds and removes none, and adds one at most, above every other.",
+        "Restore each release entry as the base holds it, and add none but the one that `cargo xtask release` writes.",
     ),
     own(
-        claims::ID,
+        claims::LINT,
         GUIDES,
-        "Every link, path, code name and lint id that a guide names resolves, none leads outside the repository, and every hub is reached from the root hub by links.",
+        "Every link, path, code name and lint id that a guide or a file of the project at the top names resolves, none leads outside the repository, and every hub is reached from the root hub by links.",
         "Name the present path, item or lint, or remove the line when the thing is gone.",
     ),
     own(
-        allowance::ID,
+        allowance::LINT,
         GUIDES,
         "Each hub is inside the lines and the tokens of its class, with room after a change grew it, each chain of hubs inside its tokens and its bytes, and the rule cards and the skills' descriptions inside what an agent always reads.",
         "Move a rule to the guide that owns it, or make it a line that points at the rule's one home.",
     ),
     own(
-        shape::ID,
+        shape::LINT,
         GUIDES,
         "Every part that owes a hub has one, in the fixed form, with the first line and the map that `cargo xtask gen` writes.",
         "Write the hub in its form, and run `cargo xtask gen` for its generated lines.",
     ),
     own(
-        form::ID,
+        form::LINT,
         SKILLS,
         "A skill's index opens with front matter that holds `name`, its folder's name, and `description`, at most 500 characters with a \"Use when\" cue, and no other key; an index, a reference, a pattern and a rule card are inside their sizes and hold no raw HTML; and every reference is linked from its index.",
         "Write the front matter in its form, shorten the file, write the line as Markdown, or link the reference from its index.",
     ),
     own(
-        prose::ID,
+        prose::LINT,
         STANDING,
         "A guide's prose holds no calendar date, no `TODO`, `FIXME` or `XXX`, and no \"coming soon\", \"not yet implemented\" or \"will be added\".",
         "Say what holds now: when a thing happened belongs to its commit's message, and what is owed to an issue.",
     ),
     own(
-        tiers::ID,
+        tiers::LINT,
         STANDING,
         "No guide prescribes a command that the guard of the hooks refuses to an agent: a run of a whole tier, as `cargo xtask verify --all` or the tests of the whole workspace, a skipped or moved hook, a push to `main`, a forced push.",
         "Prescribe what the guard says to run instead, as the finding gives it: `cargo xtask verify`, or one crate's tests with `-p`, for a whole tier.",
     ),
     own(
-        beside::ID,
+        beside::LINT,
         GUIDES,
         "No `CLAUDE.md` sits in a folder that holds a hub.",
         "Move each of its lines to the hub, and remove the file.",
     ),
     own(
-        moved::ID,
+        moved::LINT,
         STANDING,
         "A change that removes or moves a file brings the hub nearest above it, or a commit of the branch carries a `Guides-Ack` trailer that names that hub and says why not.",
         "Bring the hub up to the change, or add the trailer with its reason.",
@@ -216,28 +219,28 @@ pub const TABLE: &[Lint] = &[
         "Move the crate to a folder of the map's form, or remove the dependency.",
     ),
     own(
-        judge::PAST,
+        judge::PAST_LINT,
         MAP,
         "A crate depends on no layer of a context that its row does not reach.",
         DEPEND,
     ),
     own(
-        judge::ALONE,
+        judge::ALONE_LINT,
         MAP,
         "A crate that the map gives nothing of the workspace depends on no crate of it.",
         DEPEND,
     ),
     own(
-        judge::ROW_ALONE,
+        judge::ROW_ALONE_LINT,
         MAP,
         "A crate of a row that depends on nothing of the workspace depends on no crate of it.",
         DEPEND,
     ),
     own(
-        deny::SUPPLIERS,
+        deny::LINT,
         MAP,
-        "A supplier's crate enters the workspace through its one wrapper.",
-        "Depend on the wrapper, and never on the supplier's crate.",
+        "A supplier's crate enters the workspace through the crates that its line of `deny.toml` names as its wrappers.",
+        "Depend on a wrapper, and never on the supplier's crate.",
     ),
     own(
         hosts::LINT,
@@ -246,7 +249,7 @@ pub const TABLE: &[Lint] = &[
         DEPEND,
     ),
     own(
-        judge::TESTS_ALONE,
+        judge::TESTS_ALONE_LINT,
         MAP,
         "A crate depends on a suite in its tests alone.",
         "Move the dependency on the suite to the crate's tests.",
@@ -271,10 +274,10 @@ pub const TABLE: &[Lint] = &[
         ]),
     },
     own(
-        r#gen::OUT_003,
+        r#gen::LINT,
         TOOL,
-        "An output only grows: a generator refuses a change that an older client could not read.",
-        "Undo the change that an older client cannot read, and run `cargo xtask gen`.",
+        "An output only grows: a generator refuses a change that an older reader could not read.",
+        "Undo the change that an older reader cannot read, and run `cargo xtask gen`.",
     ),
     own(
         doctor::LINT,
@@ -345,17 +348,17 @@ pub const TABLE: &[Lint] = &[
     own(
         ledger::LINT,
         "tools/xtask/src/upstream/AGENTS.md",
-        "The ledger of `upstream/` accounts for every test function of the copies, each copy is as its pin states, and the rows not yet covered never rise without a moved pin.",
+        "The ledger of `upstream/` accounts for every test function of the copies, each copy is as its pin states, and the rows not yet covered never rise without a copy that moves.",
         "Bring the ledger, the copy and its pin back into agreement, as the finding says.",
     ),
     own(
-        names::ID,
+        names::LINT,
         WORDS,
         "A name in a code span under a hub's `## Language` that has a code name's form is an identifier of the sources that its statement names, outside the tests: the part's own under `Owns`, the repository's under `Reads from` and `Translates at`.",
         "Name the item as the code spells it, or write the word plainly when it names no code.",
     ),
     own(
-        owner::ID,
+        owner::LINT,
         WORDS,
         "A word that one hub's `## Language` owns is owned by no other hub, and a `## Language` states what it owns in the one form that is read.",
         "Keep the word with its one owner: the other hub reads it from there, or takes another word.",

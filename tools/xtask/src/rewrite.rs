@@ -41,7 +41,7 @@ pub const CONFIGURATIONS: [&str; 2] = [".cargo/config.toml", ".cargo/config"];
 
 /// The id of the finding for a variable of [`VARIABLES`] that the tree's
 /// cargo configuration sets.
-pub const LINT: &str = "rewrite";
+pub const OWN: &str = "rewrite";
 
 /// What a stage that runs tests adds to its note when it started none for a
 /// `[rewrite]` finding.
@@ -103,7 +103,7 @@ fn read(path: &str, text: &str, variables: &[&str]) -> (Vec<Finding>, Vec<String
                 .count();
             let name = name.get_ref();
             Finding::new(
-                LINT,
+                OWN,
                 path,
                 u32::try_from(line).unwrap_or(u32::MAX),
                 &format!(

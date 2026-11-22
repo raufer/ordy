@@ -1,8 +1,9 @@
 What the workflows under `.github/workflows/` ask of the tool, so that each of their decisions is code with tests and no YAML.
+A workflow out of the shape that `shape/` states is `[ci]`, in the tool's tests.
 
 ## Rules
 
-- **`ci-ok` answers from the run's own list of jobs,** so that a job that did not run is never read as one that passed: a job that is due and failed, timed out, was cancelled, was skipped or is missing is red, and so is a run with no plan. Held by `../../tests/verify/ci/verdict.rs`.
+- **`ci-ok` answers from the run's own list of jobs,** so that a job that did not run is never read as one that passed: `verdict.rs` says which run is red. Held by `../../tests/verify/ci/verdict.rs`.
 - **A test that the runner runs at the base is run in the change, or a `Test-Change` trailer names it (`TEST-016`),** so that no test goes unseen where Rust does not look: `listed.rs` compares the runner's own lists, a test being its binary and full name. The runner lists no Python test and no doc test, so neither is compared. Held by `listed/tests.rs` and `../../tests/verify/ci/listed.rs`.
 
 ## Map

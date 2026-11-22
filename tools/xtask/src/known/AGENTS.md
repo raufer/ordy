@@ -1,4 +1,4 @@
-Known findings, and the two trailers: a finding that already exists may be recorded in `known.toml`, so that the list only shrinks, and a change that adds to the list, or removes, skips or loosens a test, needs a trailer that names what it admits.
+Known findings and the two trailers: `known.toml` only shrinks, and a change that grows it, or removes, skips or loosens a test, names what it admits.
 A folder of `xtask`: the stage `known`.
 
 ## Rules

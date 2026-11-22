@@ -22,6 +22,9 @@ Owns:
 - **specification**: the pages of `spec/`, which state what the product does in public words.
 - **page**: one file of `docs/` that states what is public: a file of the specification, on one area, or the versioning page.
 - **statement**: one numbered sentence of a page of `spec/`, or one row of its tables, which the code and a test hold.
+- **surface**: a part of what the versioning page covers that a committed file states, with its tier, as its table of surfaces lists it.
+- **waiting file**: a file of `changes/` that records a change of a surface until a release gathers it.
+- **release entry**: the file of `releases/` into which a release gathers its waiting files, from which `CHANGELOG.md` is written.
 
 Reads from below: the words of the area that a page states, each defined in that page.
 

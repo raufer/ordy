@@ -3,7 +3,7 @@
 //!
 //! `cargo xtask land --check <number>` judges and merges nothing, and
 //! `cargo xtask land <number>` judges and then merges what nothing holds.
-//! The verdict is one value, which [`judge::verdict`] gives from what
+//! The answer is one value, which [`judge::answer`] gives from what
 //! GitHub answers ([`github::read`]); only `land` without `--check` carries
 //! it out, by one squash that names the head that was judged
 //! ([`github::squash`]), so that a push between the reading and the merge
@@ -18,7 +18,7 @@
 //!
 //! The exits are the tool's: `0` landed, or with `--check` may land, with
 //! the squashed commit's message on standard output; `1` held, each reason
-//! a finding of [`LINT`] on standard output, in the order below; `2` a tool
+//! a finding of [`OWN`] on standard output, in the order below; `2` a tool
 //! failed.
 //!
 //! What holds a pull request, each a reason of its own, and what is read of
@@ -28,7 +28,7 @@
 //! |---|---|
 //! | 1. it is not open, is a draft, or is to merge into another branch than `main` | `state`, `merged`, `draft` and `base.ref` of the pull request; one that is not open is held by that alone |
 //! | 2. its head is not the commit that was judged | `head.sha`; the list of its commits ends at that head, and holds as many as the pull request counts |
-//! | 3. the check of `.github/rules.toml` at `main`'s tip did not succeed on that head, by that file's app | each check suite of the head with its app's `databaseId`, and in the suites of that app the check run of that name with the highest `databaseId`: `COMPLETED` and `SUCCESS` |
+//! | 3. the check of `.github/rules.toml` at `main`'s tip did not succeed on that head, by that file's app | the head's check suites of that app alone, filtered on GitHub's side so that no other app's suite is read, and among them the check run of that name with the highest `databaseId`: `COMPLETED` and `SUCCESS` |
 //! | 4. the branch does not hold `main`'s tip | `behindBy` of `main` compared with the head |
 //! | 5. the description's `## Review` holds no record line, or a line whose findings are not all answered | [`review`], from the form that `REVIEW.md` gives |
 //! | 6. a review thread is unresolved | `isResolved` of every thread |
@@ -77,15 +77,15 @@ use crate::context::Context;
 use crate::finding::{Outcome, ToolFailure};
 use crate::system::System;
 
-use self::judge::Verdict;
+use self::judge::Answer;
 
 /// The id of every finding of `land`: one reason that holds the pull request.
-pub const LINT: &str = "land";
+pub const OWN: &str = "land";
 
 /// The instruction that every refused command line of `land` gets.
 const USAGE: &str = "Run `cargo xtask land --check <number>` to judge a pull request, or `cargo xtask land <number>` to judge it and land it.";
 
-/// Names what `land` does with its verdict.
+/// Names what `land` does with its answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     /// Judges, and merges nothing.
@@ -185,14 +185,14 @@ pub fn command(ask: &Ask, context: &Context, system: &dyn System) -> Ran {
     let message = message::composed(&pull.title, ask.number, &pull.body, &answers.trailers);
     let printed = github::read_back(system, &context.root, &scratch, &message)
         .map_err(Outcome::failed)
-        .and_then(|read| match judge::verdict(&answers, &message, &read) {
-            Verdict::Lands { head, message } => applied(ask, context, system, &head, &message),
-            Verdict::Held(findings) => Err(Outcome::found(findings)),
+        .and_then(|read| match judge::answer(&answers, &message, &read) {
+            Answer::Lands { head, message } => applied(ask, context, system, &head, &message),
+            Answer::Held(findings) => Err(Outcome::found(findings)),
         });
     Ran { notes, printed }
 }
 
-/// Carries out a verdict that lands `message` at `head`: merges it, or with
+/// Carries out an answer that lands `message` at `head`: merges it, or with
 /// `--check` says that it may land; returns what to print.
 fn applied(
     ask: &Ask,

@@ -103,7 +103,7 @@ fn a_change_that_touches_nothing_the_stage_watches_leaves_it_asleep() {
     assert_eq!(
         note(&run.err),
         Some(
-            "note: `guides` did not run. The change touches no hub, no `CLAUDE.md`, no skill, pattern or rule card, not `crates/map.toml`, no manifest, no Rust file and no Python source of the member, and deletes nothing."
+            "note: `guides` did not run. The change touches no hub, no `CLAUDE.md`, no skill, pattern or rule card, no file at the top that `GUIDE-001` reads, not `crates/map.toml`, no manifest, no Rust file and no Python source of the member, and deletes nothing."
         )
     );
 }

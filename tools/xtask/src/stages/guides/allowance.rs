@@ -4,7 +4,7 @@
 //! along every chain inside 7,800 tokens; and the hubs of a chain inside
 //! 32 KiB of real bytes.
 //!
-//! A token is four characters, rounded up. A chain is what an agent reads
+//! A token is four characters, rounded up. A chain of hubs is what an agent reads
 //! on its way to a file: the root, each hub above, and the hub itself; its
 //! allowance is the sum of theirs, for each place on it that holds a hub or
 //! owes one.
@@ -17,7 +17,7 @@ use crate::stages::guides::class::{CHAIN_BYTES, CHAIN_TOKENS};
 use crate::stages::guides::tree::{Tree, hub_path};
 
 /// The lint's id.
-pub const ID: &str = "GUIDE-002";
+pub const LINT: &str = "GUIDE-002";
 
 /// How far under its allowance a hub that the change grew ends, in percent.
 pub const HEADROOM: usize = 2;
@@ -63,7 +63,7 @@ pub fn findings(tree: &Tree, scope: &Scope, grown: &BTreeSet<String>) -> Vec<Fin
         let lines = text.lines().count();
         if lines > class.lines() {
             found.push(Finding::new(
-                ID,
+                LINT,
                 &path,
                 u32::try_from(class.lines() + 1).unwrap_or(u32::MAX),
                 &format!(
@@ -96,7 +96,7 @@ pub fn findings(tree: &Tree, scope: &Scope, grown: &BTreeSet<String>) -> Vec<Fin
                     thousands(class.tokens())
                 ),
             };
-            found.push(Finding::new(ID, &path, 1, &message, FIX));
+            found.push(Finding::new(LINT, &path, 1, &message, FIX));
         }
         found.extend(chain(tree, folder));
     }
@@ -124,7 +124,7 @@ fn chain(tree: &Tree, folder: &str) -> Vec<Finding> {
             .map(|(hub, tokens)| format!("`{hub}` {}", thousands(*tokens)))
             .collect();
         found.push(Finding::new(
-            ID,
+            LINT,
             &path,
             1,
             &format!(
@@ -146,7 +146,7 @@ fn chain(tree: &Tree, folder: &str) -> Vec<Finding> {
         .sum();
     if bytes > CHAIN_BYTES {
         found.push(Finding::new(
-            ID,
+            LINT,
             &path,
             1,
             &format!(

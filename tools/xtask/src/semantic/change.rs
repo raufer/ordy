@@ -11,7 +11,7 @@
 //!   at the base ([`based`]): it is shown in a note and never fails the run;
 //! - a finding, under the rule's id, otherwise: what the change brought.
 //!
-//! The command's own findings, of [`LINT`]: everything of the rule files
+//! The command's own findings, of [`OWN`]: everything of the rule files
 //! and of their cases that is judged with no far side, whatever the change
 //! touches ([`whole`]); a covered file that is a link or is not text; a
 //! dismissal that no asking can make good; a rule's document that cannot be
@@ -48,7 +48,7 @@ use crate::semantic::change::based::{Based, Head};
 use crate::semantic::dismiss::{self, Dismissed};
 use crate::semantic::perch::Answer;
 use crate::semantic::rules::{FOLDER, Rule, whole};
-use crate::semantic::{Judged, LINT, Mode, VARIABLE, report};
+use crate::semantic::{Judged, Mode, OWN, VARIABLE, report};
 use crate::system::System;
 
 /// The most units that one run puts to one rule.
@@ -195,7 +195,7 @@ fn finish(mut judged: Judged, mode: Mode) -> Judged {
     judged.failures.dedup();
     // A finding of the command's own is no model's answer: it fails the
     // run under either mode, whatever any rule's gate says.
-    let own = |finding: &Finding| finding.lint == LINT;
+    let own = |finding: &Finding| finding.lint == OWN;
     judged.faults = judged.findings.iter().any(own);
     if mode == Mode::Report && !judged.findings.iter().all(own) {
         judged.notes.push(format!(
@@ -226,7 +226,7 @@ fn capped(rules: &[Rule], tallies: &Tallies) -> Vec<Finding> {
             let asked = tallies.get(&rule.id)?.asked;
             (asked > CAP).then(|| {
                 Finding::new(
-                    LINT,
+                    OWN,
                     &rule.file,
                     rule.line,
                     &format!(

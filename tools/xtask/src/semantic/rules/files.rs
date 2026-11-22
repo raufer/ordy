@@ -4,7 +4,7 @@
 //!
 //! perch reads rules from three more places, and a rule that perch would
 //! put and this reader does not would be dropped in silence. So each is a
-//! finding of [`LINT`], at the file:
+//! finding of [`OWN`], at the file:
 //!
 //! - a `.yml` file directly under `.perch/rules/`;
 //! - a folder under `.perch/rules/` that holds a `.yaml` or a `.yml` file,
@@ -19,7 +19,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::finding::Finding;
-use crate::semantic::LINT;
+use crate::semantic::OWN;
 use crate::semantic::rules::{FOLDER, Read, names, parse};
 use crate::system::System;
 
@@ -36,7 +36,7 @@ fn unread(path: &str, what: &str) -> Finding {
     let message = format!(
         "{what}, which perch reads and the tool does not: a rule stated there would be put to nothing."
     );
-    Finding::new(LINT, path, 1, &message, MOVE)
+    Finding::new(OWN, path, 1, &message, MOVE)
 }
 
 /// Reads every rule file of the repository at `root`, and says where rules
@@ -74,7 +74,7 @@ pub fn read(system: &dyn System, root: &Path) -> Read {
             if system.list(&file).is_empty() {
                 read.unread = true;
                 read.faults.push(Finding::new(
-                    LINT,
+                    OWN,
                     &path,
                     1,
                     "The rule file cannot be read as UTF-8 text, so it holds no rule.",
@@ -97,7 +97,7 @@ pub fn read(system: &dyn System, root: &Path) -> Read {
                     rule.id, first.file, first.line
                 );
                 let fix = "Give the rule an id of its own, or remove one of the two.";
-                let fault = Finding::new(LINT, &rule.file, rule.line, &message, fix);
+                let fault = Finding::new(OWN, &rule.file, rule.line, &message, fix);
                 read.faults.push(fault);
             } else {
                 read.rules.push(rule);

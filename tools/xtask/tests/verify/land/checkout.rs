@@ -5,7 +5,7 @@
 
 use xtask::finding::Exit;
 
-use super::{OPEN_BEHIND, TIP, answering, assert_may_land, owning};
+use super::{MESSAGE, OPEN_BEHIND, TIP, answering, assert_may_land, owning};
 use crate::fake::{Answer, exits, metadata, run, tool_lines};
 
 /// What every refusal of a checkout whose code is not `main`'s gives as
@@ -197,16 +197,19 @@ fn a_change_hidden_by_a_flag_of_git_s_index_is_refused() {
 /// anything is asked of GitHub.
 ///
 /// Scenario: `land --check 83` runs over the pull request that may land,
-/// first where cargo says that it builds the checkout into `/shared/target`,
-/// as a `CARGO_TARGET_DIR` makes it; then, as it was, where the program
-/// that runs is `/other/target/debug/xtask`.
+/// in turn: where cargo says that it builds the checkout into
+/// `/shared/target`, as a `CARGO_TARGET_DIR` makes it; where the program
+/// that runs is `/other/target/debug/xtask`; where it is
+/// `/r/tools/xtask/xtask`, inside the checkout and outside its `target/`;
+/// and where the checkout's `/r/target` is a link.
 ///
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
 /// - each exits with a failed tool;
-/// - the first names the target folder and the checkout's own, the second
-///   the program that runs and the checkout's folder; each says to unset the
-///   target folder and run from the checkout;
+/// - the first names the target folder and the checkout's own; the second
+///   and the third name the program that runs and the checkout's folder;
+///   the fourth names the link; each says to unset the target folder, make
+///   `target/` a folder of its own, and run from the checkout;
 /// - GitHub is never asked for `main`'s tip.
 #[test]
 fn a_program_that_is_not_this_checkout_s_own_build_is_refused() {
@@ -214,27 +217,68 @@ fn a_program_that_is_not_this_checkout_s_own_build_is_refused() {
         "\"target_directory\":\"/r/target\"",
         "\"target_directory\":\"/shared/target\"",
     );
-    let elsewhere = answering(&assert_may_land()).answering("cargo metadata", exits(0, &shared));
-    let other = answering(&assert_may_land()).running("/other/target/debug/xtask");
+    let machines = [
+        answering(&assert_may_land()).answering("cargo metadata", exits(0, &shared)),
+        answering(&assert_may_land()).running("/other/target/debug/xtask"),
+        answering(&assert_may_land()).running("/r/tools/xtask/xtask"),
+        answering(&assert_may_land()).linking("/r/target"),
+    ];
 
-    let first = run("land --check 83", &elsewhere);
-    let second = run("land --check 83", &other);
+    let runs: Vec<_> = machines
+        .iter()
+        .map(|fake| run("land --check 83", fake))
+        .collect();
 
-    let fix = "— fix: Unset `CARGO_TARGET_DIR` and any `build.target-dir` of cargo's configuration, and run `cargo xtask land` in the checkout, so that it builds its own `target/` and runs from it.";
-    assert_eq!(first.exit, Exit::ToolFailed);
-    assert_eq!(
-        tool_lines(&first.err),
-        [format!(
-            "tool `xtask` failed: Cargo builds this checkout into `/shared/target`, and not into its own `/r/target`, so the program that runs may be another checkout's build. {fix}"
-        )]
-    );
-    assert_eq!(second.exit, Exit::ToolFailed);
-    assert_eq!(
-        tool_lines(&second.err),
-        [format!(
-            "tool `xtask` failed: The program that runs, `/other/target/debug/xtask`, does not lie under the checkout's own `/r/target`. {fix}"
-        )]
-    );
-    assert_eq!(elsewhere.lines("git/ref/heads/main"), Vec::<String>::new());
-    assert_eq!(other.lines("git/ref/heads/main"), Vec::<String>::new());
+    let fix = "— fix: Unset `CARGO_TARGET_DIR` and any `build.target-dir` of cargo's configuration, make the checkout's `target/` a folder of its own, and run `cargo xtask land` in the checkout, so that it builds into that folder and runs from it.";
+    let said = [
+        "Cargo builds this checkout into `/shared/target`, and not into its own `/r/target`, so the program that runs may be another checkout's build.",
+        "The program that runs, `/other/target/debug/xtask`, does not lie under the checkout's own `/r/target`.",
+        "The program that runs, `/r/tools/xtask/xtask`, does not lie under the checkout's own `/r/target`.",
+        "The checkout's `/r/target` is a link, so the program in it may be another checkout's build.",
+    ];
+    for ((run, fake), said) in runs.iter().zip(&machines).zip(said) {
+        assert_eq!(run.exit, Exit::ToolFailed, "{said}");
+        assert_eq!(
+            tool_lines(&run.err),
+            [format!("tool `xtask` failed: {said} {fix}")]
+        );
+        assert_eq!(
+            fake.lines("git/ref/heads/main"),
+            Vec::<String>::new(),
+            "{said}"
+        );
+    }
+}
+
+/// A target folder that cargo spells otherwise, or that is a link to the
+/// checkout's own `target/`, is that folder, and no refusal.
+///
+/// Scenario: `land --check 83` runs over the pull request that may land,
+/// where cargo says that it builds the checkout into `/r/tools/../target`;
+/// then into `/r/build`, a link that leads to `/r/target`.
+///
+/// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
+/// - each exits clean, with the message that the pull request lands with.
+#[test]
+fn a_target_folder_spelled_otherwise_or_linked_to_the_checkout_s_own_is_no_refusal() {
+    let spelled = |target: &str| {
+        metadata("0.13.6").replace(
+            "\"target_directory\":\"/r/target\"",
+            &format!("\"target_directory\":\"{target}\""),
+        )
+    };
+    let dotted = answering(&assert_may_land())
+        .answering("cargo metadata", exits(0, &spelled("/r/tools/../target")));
+    let linked = answering(&assert_may_land())
+        .answering("cargo metadata", exits(0, &spelled("/r/build")))
+        .with_link("/r/build", "/r/target");
+
+    let first = run("land --check 83", &dotted);
+    let second = run("land --check 83", &linked);
+
+    assert_eq!(first.exit, Exit::Clean);
+    assert_eq!(first.out, MESSAGE);
+    assert_eq!(second.exit, Exit::Clean);
+    assert_eq!(second.out, MESSAGE);
 }

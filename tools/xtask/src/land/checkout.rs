@@ -11,10 +11,12 @@
 //! stands under one, and git's index marks none of their entries as assumed
 //! unchanged or skipped, which would hide a change from the comparison
 //! while cargo builds it. The program that runs must be the checkout's own
-//! build: cargo's target folder is the checkout's `target/`, so that no
-//! `CARGO_TARGET_DIR` or `build.target-dir` points it at a folder that
-//! another checkout builds into, and the running program lies under it
-//! ([`built_here`]). A program put into that folder by hand is not seen.
+//! build: the checkout's `target/` is a folder of its own and no link,
+//! cargo's target folder is it, so that no `CARGO_TARGET_DIR` or
+//! `build.target-dir` points it at a folder that another checkout builds
+//! into, and the running program lies under it, each compared with its
+//! links followed and `..` taken out ([`built_here`]). A program put into
+//! that folder by hand is not seen.
 //! At `main`'s tip it reads [`RULES`], for the check and its app, and the
 //! file of code owners in the first of the places that GitHub reads one
 //! ([`OWNERS`]); never the working tree's.
@@ -141,22 +143,22 @@ fn hidden(tagged: &str) -> Vec<&str> {
         .collect()
 }
 
-/// Returns why the program that runs is not this checkout's own build:
-/// cargo's target folder, as `context` read it from cargo, is not the
-/// checkout's `target/`, or the running program does not lie under it.
+/// Returns why the program that runs is not this checkout's own build: the
+/// checkout's `target/` is a link, cargo's target folder, as `context` read
+/// it from cargo, is not that folder, or the running program does not lie
+/// under it, each with its links followed.
 ///
 /// # Errors
 ///
 /// Returns the failure that names the fix.
 pub fn built_here(system: &dyn System, context: &Context) -> Result<(), ToolFailure> {
     let own = context.root.join("target");
-    let fix = "Unset `CARGO_TARGET_DIR` and any `build.target-dir` of cargo's configuration, and run `cargo xtask land` in the checkout, so that it builds its own `target/` and runs from it.";
-    if context.target != own {
+    let fix = "Unset `CARGO_TARGET_DIR` and any `build.target-dir` of cargo's configuration, make the checkout's `target/` a folder of its own, and run `cargo xtask land` in the checkout, so that it builds into that folder and runs from it.";
+    if system.is_link(&own) {
         return Err(ToolFailure::new(
             "xtask",
             &format!(
-                "Cargo builds this checkout into `{}`, and not into its own `{}`, so the program that runs may be another checkout's build.",
-                context.target.display(),
+                "The checkout's `{}` is a link, so the program in it may be another checkout's build.",
                 own.display()
             ),
             fix,
@@ -165,13 +167,25 @@ pub fn built_here(system: &dyn System, context: &Context) -> Result<(), ToolFail
     let unsaid = |why: String| {
         ToolFailure::new(
             "xtask",
-            &format!("The machine cannot say which program runs: {why}"),
+            &format!("The machine cannot say which program runs, or where its build lies: {why}"),
             "Run `cargo xtask land` in the checkout, through cargo.",
         )
     };
+    let folder = system.canonical(&own).map_err(unsaid)?;
+    let target = system.canonical(&context.target).map_err(unsaid)?;
+    if target != folder {
+        return Err(ToolFailure::new(
+            "xtask",
+            &format!(
+                "Cargo builds this checkout into `{}`, and not into its own `{}`, so the program that runs may be another checkout's build.",
+                target.display(),
+                folder.display()
+            ),
+            fix,
+        ));
+    }
     let running = system.executable().map_err(unsaid)?;
     let running = system.canonical(&running).map_err(unsaid)?;
-    let folder = system.canonical(&own).map_err(unsaid)?;
     if running.starts_with(&folder) {
         return Ok(());
     }

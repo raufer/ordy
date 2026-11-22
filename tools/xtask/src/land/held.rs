@@ -15,14 +15,20 @@
 //! `.rustfmt.toml` in a file's folder and above it (rustfmt's
 //! "Configurations"); rustup reads `rust-toolchain.toml` and
 //! `rust-toolchain` in the folder it runs in and above it (the rustup book,
-//! "Overrides"); ruff reads the nearest `pyproject.toml`, `ruff.toml` or
-//! `.ruff.toml` of a file's folder or above it (ruff's "Configuring Ruff");
-//! pyright reads `pyrightconfig.json` or `pyproject.toml` of the folder it
-//! judges (pyright's "Configuration"); pytest reads `pytest.ini`,
-//! `.pytest.ini`, `pyproject.toml`, `tox.ini` or `setup.cfg` of its
-//! arguments' folder or above it (pytest's "Configuration");
-//! import-linter reads `.importlinter`, `setup.cfg` or `pyproject.toml`
-//! (import-linter's "Usage"); nextest reads the workspace's
+//! "Overrides"). Each Python program's search is read from its source at
+//! the version that `python/uv.lock` holds: ruff 0.17.6 reads `.ruff.toml`,
+//! `ruff.toml` or `pyproject.toml` of a file's folder or of one above it
+//! (`crates/ruff_workspace/src/pyproject.rs`, `settings_toml` and
+//! `find_settings_toml`); pyright 1.1.414 reads `pyrightconfig.json` or
+//! `pyproject.toml` of its project's folder or of one above it
+//! (`packages/pyright-internal/src/common/pathConsts.ts` and
+//! `analyzer/service.ts`, `findConfigFileHereOrUp`); pytest 9.2.0 reads
+//! `pytest.toml`, `.pytest.toml`, `pytest.ini`, `.pytest.ini`,
+//! `pyproject.toml`, `tox.ini` or `setup.cfg` of its arguments' folder or
+//! of one above it, in that order (`_pytest/config/findpaths.py`,
+//! `CONFIG_LOADERS_BY_NAME`); import-linter 2.17 reads `setup.cfg`,
+//! `.importlinter` or `pyproject.toml` (`importlinter/adapters/user_options.py`).
+//! nextest reads the workspace's
 //! `.config/nextest.toml` and the file that `verify` gives it (nextest's
 //! "Configuration"); a coding harness reads `.claude/settings.json` and
 //! `.claude/settings.local.json` of the folder it runs in, and `.mcp.json`
@@ -61,7 +67,7 @@ use super::judge::{held_by, short};
 /// them, a file at the top beside its pattern where the page names both,
 /// less `tools/xtask/`, which that page lets merge as any other change
 /// until the tool is complete.
-const HELD: [&str; 39] = [
+const HELD: [&str; 41] = [
     ".github/workflows/",
     ".claude/hooks/",
     ".claude/settings.json",
@@ -86,6 +92,8 @@ const HELD: [&str; 39] = [
     "**/ruff.toml",
     "**/.ruff.toml",
     "**/pyrightconfig.json",
+    "**/pytest.toml",
+    "**/.pytest.toml",
     "**/pytest.ini",
     "**/.pytest.ini",
     "**/tox.ini",

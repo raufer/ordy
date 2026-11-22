@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# What `gh` answered, run as this repository's own app, when it was asked
+# for every check suite of the head of pull request 102, with each suite's
+# app, as `land` asked before it read the suites of one app alone: the data
+# of the suites that it could read, and the error for the suite of an app
+# whose organisation keeps an IP allow list, on standard output and on
+# standard error, with exit 1. Recorded through the real `gh`; the
+# organisation's name is replaced by a stand-in.
+=== gh api graphql -f query=query($owner:String!,$repo:String!,$head:String!,$check:String!){repository(owner:$owner,name:$repo){ref(qualifiedName:"refs/heads/main"){target{oid} compare(headRef:$head){behindBy}} object(expression:$head){... on Commit{checkSuites(first:100){nodes{app{databaseId} checkRuns(first:100,filterBy:{checkName:$check}){nodes{databaseId status conclusion}}}}}}}} -F owner={owner} -F repo={repo} -f head=7c7e8e2a9c6c128ba6dc764864b1247970545b42 -f check=ci-ok
+{"data":{"repository":{"ref":{"target":{"oid":"c14bcedbcfc151f3bb25ccad5106666478cca1a0"},"compare":{"behindBy":1}},"object":{"checkSuites":{"nodes":[{"app":{"databaseId":8329},"checkRuns":{"nodes":[]}},{"app":{"databaseId":1180400},"checkRuns":{"nodes":[]}},{"app":{"databaseId":12637},"checkRuns":{"nodes":[]}},{"app":null,"checkRuns":{"nodes":[]}},{"app":{"databaseId":15368},"checkRuns":{"nodes":[{"databaseId":137060315771,"status":"COMPLETED","conclusion":"SUCCESS"}]}},{"app":{"databaseId":15368},"checkRuns":{"nodes":[]}}]}}}},"errors":[{"type":"FORBIDDEN","path":["repository","object","checkSuites","nodes",3,"app"],"extensions":{"saml_failure":false,"ip_allow_list_failure":true},"locations":[{"line":1,"column":253}],"message":"Although you appear to have the correct authorization credentials, the `an-organisation` organization has an IP allow list enabled, and your IP address is not permitted to access this resource."}]}
+=== standard error
+gh: Although you appear to have the correct authorization credentials, the `an-organisation` organization has an IP allow list enabled, and your IP address is not permitted to access this resource.

@@ -283,11 +283,12 @@ fn what_a_file_names_it_reaches_on_the_model_and_each_check_fails_where_it_alone
 
 /// The law that a rule that says nothing of tests never judges one, 1.12 and 6.5 of the rules page, holds on the model, and each of its two checks fails on the implementation wrong for it alone.
 ///
-/// Scenario: `a_rule_that_says_nothing_never_judges_a_test` runs over the seeds 0 to 1999, its strategy `strategy::rule` made to say nothing of tests, on `strategy::graph` with test files and on the same graph with the edges of its test files changed by `strategy::rewired`; on the model, and on each implementation of `universe.rs`: one that judges every rule with the tests too, and one that makes a rule's unit graph from every file of the graph.
+/// Scenario: `a_rule_that_says_nothing_never_judges_a_test` runs over the seeds 0 to 1999, its strategy `strategy::rule` made to say nothing of tests, on `strategy::graph` with test files and on the same graph with the edges of its test files changed by `strategy::rewired`; on the model, and on each implementation of `wrong/universe.rs`: one that judges every rule with the tests too, one whose graph joins two files wherever a test file stands between them, and one that makes a rule's unit graph from every file of the graph.
 ///
 /// Expected behavior:
 /// - on the model it holds, enough of its met cases able to fail, and exits `0`;
-/// - the implementation that judges the tests is broken at rules 1.12, and exits `1`;
+/// - the implementation that judges the tests is broken at rules 1.12, no test file, and exits `1`;
+/// - the one that joins files across a test file is broken at rules 1.12, the edges of a test file, and exits `1`;
 /// - the one whose unit graph holds every file is broken at rules 6.5, and exits `1`.
 #[test]
 fn a_rule_that_says_nothing_never_judges_a_test_on_the_model_and_each_check_fails_where_it_alone_is_wrong()
@@ -295,7 +296,7 @@ fn a_rule_that_says_nothing_never_judges_a_test_on_the_model_and_each_check_fail
     let model = check(SEEDS, |random| {
         a_rule_that_says_nothing_never_judges_a_test(&Model, random)
     });
-    let wrong = [Judged::Tests, Judged::Units].map(|judged| {
+    let wrong = [Judged::Tests, Judged::Bridged, Judged::Units].map(|judged| {
         check(SEEDS, |random| {
             a_rule_that_says_nothing_never_judges_a_test(&WrongUniverse(judged), random)
         })
@@ -305,10 +306,14 @@ fn a_rule_that_says_nothing_never_judges_a_test_on_the_model_and_each_check_fail
     assert_eq!(model.exit(), 0);
     assert_eq!(
         wrong.each_ref().map(broken_statement),
-        [Some("rules 1.12"), Some("rules 6.5")],
+        [
+            Some("rules 1.12, no test file"),
+            Some("rules 1.12, the edges of a test file"),
+            Some("rules 6.5"),
+        ],
         "{wrong:?}"
     );
-    assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1]);
+    assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1]);
 }
 
 /// Each law tells the cases that could fail from those that could not: on the model, some of its met cases could fail and some could not, and enough could.

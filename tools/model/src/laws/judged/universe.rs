@@ -13,11 +13,11 @@ use crate::laws::strategy::{self, Mix};
 /// Holds, on one case, 1.12 and 6.5 of the rules page: a rule of
 /// [`strategy::rule`] made to say nothing of tests, on a graph of
 /// [`strategy::graph`] with test files and edges of each certainty, hop
-/// word and mechanism, is judged as on the same graph with the edges of its
-/// test files changed by [`strategy::rewired`], and none of its breaches
-/// names a test file as a member, a file reached, a file of its proof or a
-/// file counted (1.12); and what the unit graph shows of it is the same on
-/// the two graphs (6.5). Every case meets the law's premise, and could fail
+/// word and mechanism, and on the same graph with the edges of its test files
+/// changed by [`strategy::rewired`], has on neither a breach that names a
+/// test file as a member, a file reached, a file of its proof or a file
+/// counted, and is judged alike on the two (1.12); and what the unit graph
+/// shows of it is the same on the two graphs (6.5). Every case meets the law's premise, and could fail
 /// where the two graphs differ.
 ///
 /// # Errors
@@ -39,16 +39,20 @@ pub fn a_rule_that_says_nothing_never_judges_a_test(
             .judge(graph, &rule)
             .map_err(|_| refused(&rule))
     };
-    let judgment = judged(&graph)?;
+    let (judgment, otherwise) = (judged(&graph)?, judged(&rewired)?);
     let test = |file: &File| graph.tests().contains(file);
     law(
-        judgment == judged(&rewired)?
-            && judgment
-                .breaches
-                .iter()
-                .all(|breach| !named(breach).into_iter().any(test)),
-        "rules 1.12",
-        &(&case, &judgment),
+        [&judgment, &otherwise]
+            .iter()
+            .flat_map(|judged| &judged.breaches)
+            .all(|breach| !named(breach).into_iter().any(test)),
+        "rules 1.12, no test file",
+        &(&case, &judgment, &otherwise),
+    )?;
+    law(
+        judgment == otherwise,
+        "rules 1.12, the edges of a test file",
+        &(&case, &judgment, &otherwise),
     )?;
     let shown = |graph: &Graph| {
         implementation

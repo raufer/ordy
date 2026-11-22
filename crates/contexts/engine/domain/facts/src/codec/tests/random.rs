@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Facts and bytes drawn at random from a seed, so that a fuzz case is the
+//! same on every machine and every run. The source is `SplitMix64`; the
+//! crate depends on nothing of the workspace, in its tests either, so it
+//! keeps its own.
+
+use std::num::NonZeroU32;
+
+use crate::{
+    Body, Cap, Change, Clause, ContentId, Defined, Definition, Extent, Extractor, Facts, Guard,
+    Header, Import, Imported, Names, Origin, ParseStatus, Place, Unparsed, Within,
+};
+
+/// Texts that reach each length of a varint's first byte and each width of UTF-8.
+const TEXTS: [&str; 8] = [
+    "",
+    "a",
+    "os.path",
+    "__future__",
+    "café",
+    "日本語",
+    "a\u{0}b\u{1f600}",
+    "a_name_of_more_than_one_hundred_and_twenty_seven_bytes_so_that_its_length_is_written_as_a_varint_of_two_bytes_and_not_of_one_byte",
+];
+
+/// Numbers at each end of a varint's widths, of 32 bits.
+const NUMBERS: [u32; 7] = [0, 1, 127, 128, 16_383, 16_384, u32::MAX];
+
+/// A source of random numbers, fixed by its seed.
+pub(super) struct Random(u64);
+
+impl Random {
+    /// Returns the source of `seed`.
+    pub(super) const fn new(seed: u64) -> Self {
+        Self(seed)
+    }
+
+    /// Returns the next number of the source.
+    pub(super) const fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut mixed = self.0;
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        mixed ^ (mixed >> 31)
+    }
+
+    /// Returns a number below `bound`, which is not 0.
+    pub(super) fn below(&mut self, bound: usize) -> usize {
+        usize::try_from(self.next() % u64::try_from(bound).unwrap()).unwrap()
+    }
+
+    /// Returns a byte.
+    pub(super) fn byte(&mut self) -> u8 {
+        self.next().to_le_bytes()[0]
+    }
+
+    /// Returns one of `items`.
+    fn pick<T: Clone>(&mut self, items: &[T]) -> T {
+        items[self.below(items.len())].clone()
+    }
+
+    /// Returns a text of [`TEXTS`].
+    fn text(&mut self) -> String {
+        self.pick(&TEXTS).to_owned()
+    }
+
+    /// Returns a number of [`NUMBERS`].
+    fn number(&mut self) -> u32 {
+        self.pick(&NUMBERS)
+    }
+
+    /// Returns a text, or none, each half the time.
+    fn maybe_text(&mut self) -> Option<String> {
+        (self.below(2) == 0).then(|| self.text())
+    }
+
+    /// Returns up to three items that `make` draws.
+    fn some<T>(&mut self, make: impl Fn(&mut Self) -> T) -> Vec<T> {
+        let count = self.below(4);
+        (0..count).map(|_| make(self)).collect()
+    }
+
+    /// Returns a place.
+    fn place(&mut self) -> Place {
+        Place {
+            line: self.number(),
+            column: self.number(),
+        }
+    }
+
+    /// Returns a guard of any of the seven kinds, a `try` of any of the four clauses.
+    fn guard(&mut self) -> Guard {
+        let clause = self.pick(&[Clause::Try, Clause::Except, Clause::Else, Clause::Finally]);
+        self.pick(&[
+            Guard::TypeChecking,
+            Guard::Try(clause),
+            Guard::If,
+            Guard::With,
+            Guard::For,
+            Guard::While,
+            Guard::Match,
+        ])
+    }
+
+    /// Returns a body or a guard of any kind.
+    fn within(&mut self) -> Within {
+        let name = self.text();
+        match self.below(4) {
+            0 => Within::Body(Body::Class { name }),
+            1 => Within::Body(Body::Function { name }),
+            2 => Within::Body(Body::Method { name }),
+            _ => Within::Guard(self.guard()),
+        }
+    }
+
+    /// Returns a module that `from` names, from the top or by any level.
+    fn origin(&mut self) -> Origin {
+        if self.below(2) == 0 {
+            Origin::Absolute {
+                module: self.text(),
+            }
+        } else {
+            Origin::Relative {
+                level: NonZeroU32::new(self.number()).unwrap_or(NonZeroU32::MIN),
+                module: self.maybe_text(),
+            }
+        }
+    }
+
+    /// Returns an import of any form.
+    fn import(&mut self) -> Import {
+        let imported = match self.below(3) {
+            0 => Imported::Module {
+                module: self.text(),
+                alias: self.maybe_text(),
+            },
+            1 => Imported::Name {
+                origin: self.origin(),
+                name: self.text(),
+                alias: self.maybe_text(),
+            },
+            _ => Imported::Star {
+                origin: self.origin(),
+            },
+        };
+        Import {
+            imported,
+            place: self.place(),
+            within: self.some(Self::within),
+            lazy: self.below(2) == 0,
+            used_while_loading: (self.below(2) == 0).then(|| self.place()),
+        }
+    }
+
+    /// Returns a definition of any kind.
+    fn definition(&mut self) -> Definition {
+        Definition {
+            defined: self.pick(&[Defined::Class, Defined::Function, Defined::Assignment]),
+            name: self.text(),
+            place: self.place(),
+            within: self.some(Self::within),
+        }
+    }
+
+    /// Returns a statement of a list of names.
+    fn names(&mut self) -> Names {
+        Names {
+            place: self.place(),
+            guards: self.some(Self::guard),
+            change: self.pick(&[Change::Sets, Change::Extends]),
+            names: self.some(Self::text),
+            extent: self.pick(&[Extent::Whole, Extent::Partial]),
+        }
+    }
+
+    /// Returns a parse status of any of the three kinds.
+    fn parse(&mut self) -> ParseStatus {
+        match self.below(3) {
+            0 => ParseStatus::Valid,
+            1 => ParseStatus::NotUtf8 {
+                offset: self.pick(&[0, 1, 127, 128, u64::MAX]),
+            },
+            _ => ParseStatus::Invalid(self.some(|random| Unparsed {
+                line: random.number(),
+                message: random.text(),
+            })),
+        }
+    }
+
+    /// Returns facts of any shape, of the bytes of a text drawn from [`TEXTS`].
+    pub(super) fn facts(&mut self) -> Facts {
+        let bytes = self.text();
+        Facts {
+            header: Header {
+                extractor: Extractor::new(self.number()),
+                content: ContentId::of(bytes.as_bytes()),
+                parse: self.parse(),
+                caps: self.some(|random| Cap::Depth {
+                    bound: random.number(),
+                    line: random.number(),
+                }),
+            },
+            definitions: self.some(Self::definition),
+            imports: self.some(Self::import),
+            lazy_modules: self.some(Self::names),
+            all: self.some(Self::names),
+        }
+    }
+}

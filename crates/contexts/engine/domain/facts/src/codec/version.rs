@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The codec's version, which the bytes of every facts open with, and what
+//! a minor may change.
+
+use serde::{Deserialize, Serialize};
+
+/// Names a version of the codec by its major and its minor.
+///
+/// A minor appends values after the facts of the minor before it, and
+/// changes nothing that an earlier minor wrote, so that a reader of an
+/// earlier minor reads a later one whole and ignores what it appends. Any
+/// other change, a field or an alternative added to a value of minor 0
+/// among them, is a new major, which a reader of another major refuses.
+/// The facts are a cache, so a new major costs one extraction of each file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Version {
+    /// The major: a reader reads its own alone.
+    pub major: u32,
+    /// The minor: a reader reads every minor of its major.
+    pub minor: u32,
+}
+
+/// The version that this crate writes, and the major that it reads: 1.0.
+pub const VERSION: Version = Version { major: 1, minor: 0 };

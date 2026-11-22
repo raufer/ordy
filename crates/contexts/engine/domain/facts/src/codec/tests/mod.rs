@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The tests of the codec, a file for each behaviour: the bytes written out
+//! by hand, the versions, the law that facts are pure, and its seeded fuzz,
+//! with the files and the random facts that they read.
+
+mod fuzz;
+mod golden;
+mod plugin;
+mod purity;
+mod random;
+mod versions;

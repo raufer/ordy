@@ -23,7 +23,7 @@ const ON: &str = "on:\n  workflow_dispatch:\n";
 
 /// Each fault: a text of the committed workflow, what it is replaced by,
 /// and the sentences that the planted workflow gives.
-const FAULTS: [(&str, &str, &[&str]); 37] = [
+const FAULTS: [(&str, &str, &[&str]); 43] = [
     (
         ENV,
         "          UV_PYTHON_DOWNLOADS: never\n          KEY: ${{ SECRETS.KEY }}\n",
@@ -117,6 +117,7 @@ const FAULTS: [(&str, &str, &[&str]); 37] = [
         &[
             "the job `publish` states `uses`",
             "the job `publish` gives `steps` as null, where it is a list",
+            "the job `publish` runs on null, which is no hosted runner of the list",
         ],
     ),
     (
@@ -252,6 +253,36 @@ const FAULTS: [(&str, &str, &[&str]); 37] = [
         "    timeout-minutes: 45\n    permissions:\n      contents: read\n    <<: {environment: release}\n",
         &["the job `build` states `environment`"],
     ),
+    (ON, "on:\n  workflow_dispatch: {}\n", &[]),
+    (
+        ON,
+        "on:\n  workflow_dispatch:\n    inputs:\n      x:\n        type: string\n",
+        &[
+            "the workflow starts on {\"workflow_dispatch\":{\"inputs\":{\"x\":{\"type\":\"string\"}}}}, and not by hand alone",
+        ],
+    ),
+    (
+        "  build:\n    needs: ref\n    runs-on: ubuntu-latest\n",
+        "  build:\n    needs: ref\n    runs-on: [self-hosted, linux]\n",
+        &[
+            "the job `build` runs on [\"self-hosted\",\"linux\"], which is no hosted runner of the list",
+        ],
+    ),
+    (
+        "  build:\n    needs: ref\n    runs-on: ubuntu-latest\n",
+        "  build:\n    needs: ref\n    runs-on: ubuntu-24.04\n",
+        &["the job `build` runs on \"ubuntu-24.04\", which is no hosted runner of the list"],
+    ),
+    (
+        "        env:\n          UV_PYTHON_DOWNLOADS: never\n",
+        "        env: UV_PYTHON_DOWNLOADS\n",
+        &["a step of `build` gives `env` as \"UV_PYTHON_DOWNLOADS\", where it is a map"],
+    ),
+    (
+        "env:\n  CARGO_TERM_COLOR: never\n  CARGO_INCREMENTAL: \"0\"\n",
+        "env: [CARGO_TERM_COLOR]\n",
+        &["the workflow gives `env` as [\"CARGO_TERM_COLOR\"], where it is a map"],
+    ),
 ];
 
 /// Each way in for a credential, and each plain spelling of an upload, is
@@ -271,7 +302,9 @@ const FAULTS: [(&str, &str, &[&str]); 37] = [
 /// `defaults` and `run-name` at the top; a step's condition written bare; the plain
 /// spellings `uv publish` and `curl --upload-file`; the job's permissions
 /// given twice, which the parser refuses; and `environment` brought by a
-/// merge key.
+/// merge key; the trigger with an empty map, accepted, and with inputs;
+/// the build job on a runner of its own and on another hosted label; and a
+/// step's `env` and the workflow's given as no map.
 ///
 /// Expected behavior:
 /// - each text that a pair replaces stands once in the committed workflow;

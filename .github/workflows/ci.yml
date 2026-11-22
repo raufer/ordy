@@ -38,8 +38,10 @@
 # archive, a row of the table beside the pins (`[package.metadata.archives]`
 # of `tools/xtask/Cargo.toml`), and the archive is held to the row's SHA-256.
 # No step installs a tool by its name but the two of `scan` that take a
-# scanner alone, the base's and, in a last step, one that the change brings:
-# a tool that CI must install is a row of that table. The build's cache is
+# scanner alone, the base's and, in a last step, one that the change brings,
+# and the one of `verify` that installs zsh, which comes from Ubuntu's signed
+# archive at the version that the step pins, since no release archive of it
+# exists: every other tool that CI must install is a row of that table. The build's cache is
 # keyed by the runner's system, the toolchain file and the lock file; a push
 # to `main` alone saves it, and every other run only restores it. Every
 # script and every step's environment is held whole by a table of the tool's

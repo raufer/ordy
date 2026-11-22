@@ -52,8 +52,8 @@ answer = "a sketch"
 ```
 "#;
 
-/// A planted page, `graph.md`, of one section, 2, and its statements 2.1 and 2.6.
-pub(crate) const PAGE: &str = "# The graph\n\n## 2. Edges\n\n1. An edge.\n\nA table between.\n\n6. An edge's two more facts.\n";
+/// A planted page, `graph.md`, of one section, 2, and its statements 2.1 and 2.6: a list nested in its first statement numbers no statement, and a heading of the third level opens no section.
+pub(crate) const PAGE: &str = "# The graph\n\n## 2. Edges\n\n1. An edge.\n   1. A nested item.\n   2. Another.\n\n### 3. A heading of the third level\n\n6. An edge's two more facts.\n";
 
 /// The pages that the planted case's second layer may wait for: the planted page alone.
 pub(crate) fn pages() -> Pages {

@@ -13,7 +13,7 @@ use crate::second::{Line, SHELLS, handed};
 
 /// Each line that a terminal reads otherwise, as a TOML string, and the
 /// character that the failure names, as the failure escapes it.
-const READ_OTHERWISE: [(&str, &str); 16] = [
+const READ_OTHERWISE: [(&str, &str); 17] = [
     ("'importa why a.py; c.py'", ";"),
     ("'importa why a.py | c.py'", "|"),
     ("'importa why a.py & c.py'", "&"),
@@ -25,6 +25,7 @@ const READ_OTHERWISE: [(&str, &str); 16] = [
     ("'importa check # a note'", "#"),
     ("'importa why a!b'", "!"),
     ("'importa why \"a!b\"'", "!"),
+    ("'importa why \"a\\!b\"'", "!"),
     ("'importa why a{1,2}'", "{"),
     ("'importa why a}'", "}"),
     ("'importa why a.py \\'", "\\\\"),
@@ -34,7 +35,7 @@ const READ_OTHERWISE: [(&str, &str); 16] = [
 
 /// Each character that a terminal reads otherwise than the shells' `-c`, or that starts a second call, is refused at its line.
 ///
-/// Scenario: the members are the lines of `READ_OTHERWISE`, in this file, each put in place of the planted case's line: `;`, `|`, `&`, a backtick, `$`, `<`, `>` and a line feed anywhere; `#`, `{` and `}` outside quotes; `!` outside quotes and inside double quotes; a `\` that ends the line; and `#` after a quote in single quotes and after one in double quotes, each closed. Beside them, three lines are put in its place: `#`, `{`, `}` and `!` inside single quotes with `#` inside double quotes; `#` after an escaped quote inside double quotes; and `#` escaped outside quotes.
+/// Scenario: the members are the lines of `READ_OTHERWISE`, in this file, each put in place of the planted case's line: `;`, `|`, `&`, a backtick, `$`, `<`, `>` and a line feed anywhere; `#`, `{` and `}` outside quotes; `!` outside quotes and inside double quotes, there escaped as well; a `\` that ends the line; and `#` after a quote in single quotes and after one in double quotes, each closed. Beside them, three lines are put in its place: `#`, `{`, `}` and `!` inside single quotes with `#` inside double quotes; `#` after an escaped quote inside double quotes; and `#` escaped outside quotes.
 ///
 /// Expected behavior:
 /// - each member gives one failure at the line's line, 34, which names its character;
@@ -164,7 +165,7 @@ fn an_exit_and_a_note_on_standard_error_are_each_a_failure() {
 
 /// A second layer waits only for a section or a statement that a page gives.
 ///
-/// Scenario: the planted page gives section 2 and its statements 2.1 and 2.6, read from its ordered lists, the second of which starts at 6; the planted case's `waits_for` is made `graph.md 2.7`, `rules.md 9` and `graph.md`, and then `graph.md 2`.
+/// Scenario: the planted page gives section 2 and its statements 2.1 and 2.6, read from its ordered lists, the second of which starts at 6, with a list of two items nested in 2.1 and a heading `### 3.` before 2.6; the planted case's `waits_for` is made `graph.md 2.7`, `rules.md 9` and `graph.md`, and then `graph.md 2`.
 ///
 /// Expected behavior:
 /// - the page's numbers are exactly 2, 2.1 and 2.6;

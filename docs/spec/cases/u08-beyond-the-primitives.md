@@ -12,6 +12,8 @@
 
 Each rule's sign follows from where it reads the graph (4.5 and 4.6): the upper side of `one-host-per-router` reads it at a positive place alone, so it holds on smaller graphs, and the unit graph, which here is the graph itself since no unit is declared, shows a breach of it, which proves nothing (6.2). Each lower side reads the graph at a negative place alone, and so does `nothing-unused`, whose reach stands in the second part of a difference (4.4): each holds on larger graphs, and is judged on the graph alone (6.3).
 
+Two rules more show the other answers of a sign and of the unit graph. `kernel-loads-no-router` forbids the kernel to reach any router, and is kept: it holds on smaller graphs, and the strict reading of the unit graph finds no breach, so the unit graph keeps it (6.1). `web-beyond-worker` bounds, at two, the files that the web host loads and the worker does not: its count reads the graph at a positive place and at a negative one, so neither sign is known (4.5), and it is judged on the graph alone (6.3). It is kept: the web host's own file and `billing`'s router.
+
 What a declaration cannot say: "each adapter loads its own port" pairs the members of two sets one by one, and a rule has one member in hand, `self`, while a selector holds no other name and no loop (1.4 and 4.1 of [`selector.md`](../selector.md)).
 
 Sketches:
@@ -74,6 +76,36 @@ count = { difference = [
   { reach = ["hosts/web/main.py", "hosts/worker/main.py", "tests/test_billing.py", "tests/test_orders.py", "tests/test_orders_api.py"] },
 ] }
 at_most = 0
+
+[[rules]]
+id = "kernel-loads-no-router"
+form = "forbid"
+subject = ["kernel/app.py"]
+grain = "files"
+to = ["contexts/billing/api/router.py", "contexts/orders/api/router.py", "contexts/users/api/router.py"]
+
+[[rules]]
+id = "web-beyond-worker"
+form = "bound"
+count = { difference = [{ reach = ["hosts/web/main.py"] }, { reach = ["hosts/worker/main.py"] }] }
+at_most = 2
+
+[[judged]]
+rule = "kernel-loads-no-router"
+on = "tree"
+verdict = "kept"
+holds = "smaller"
+on_units = "kept"
+breaches = []
+
+[[judged]]
+rule = "web-beyond-worker"
+side = "upper"
+on = "tree"
+verdict = "kept"
+holds = "unknown"
+on_units = "files alone"
+breaches = []
 
 [[judged]]
 rule = "one-host-per-router"

@@ -143,7 +143,7 @@ fn otherwise(character: char) -> String {
 /// Returns the first character of `typed` that a terminal reads otherwise
 /// than the shells' `-c` does, or that starts more than one call: one of
 /// [`MORE_THAN_ONE`] anywhere; `#`, `{` or `}` outside quotes; `!` outside
-/// single quotes; and a `\` that ends the line.
+/// single quotes, escaped or not; and a `\` that ends the line.
 pub(crate) fn read_otherwise(typed: &str) -> Option<char> {
     if typed.ends_with('\\') {
         return Some('\\');
@@ -164,7 +164,9 @@ pub(crate) fn read_otherwise(typed: &str) -> Option<char> {
             Some(_) => match character {
                 '"' => open = None,
                 '\\' => {
-                    characters.next();
+                    if characters.next() == Some('!') {
+                        return Some('!');
+                    }
                 }
                 '!' => return Some(character),
                 _ => {}

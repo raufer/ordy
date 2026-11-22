@@ -15,7 +15,10 @@ workspace = true
 # The published language, whose record the engine's answers are read in.
 # `serde_json` reads the oracle's lines and the explanations, with the
 # features that `formats` gives it, so that a build of this tool alone and of
-# the workspace are one.
+# the workspace are one. `serde` gives the explanations' reader the fields of
+# a line as written, so that a field given twice is seen; the lock holds it
+# already.
 [dependencies]
 formats = { workspace = true }
+serde = { version = "1.0.229", default-features = false, features = ["std"] }
 serde_json = { version = "1.0.154", default-features = false, features = ["preserve_order", "std"] }

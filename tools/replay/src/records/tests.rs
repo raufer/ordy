@@ -152,14 +152,14 @@ fn each_name_of_a_fingerprint_is_read_as_the_module_that_it_names() {
 /// A record whose one finding names a unit and a file by their paths.
 const KEPT_WITH_FINDING: &str = r#"{"format_version":0,"producer":"importa 0.1.0","commit":"c1","rules":[{"id":"no-client","mode":"hold","verdict":"broken"}],"findings":[{"code":"no-client","mode":"hold","verdict":"broken","state":"new","message":"m.","span":{"file":"billing/ledger/post.py","line":3},"chain":[],"fingerprint":["billing/ledger","billing/client.py"]}]}"#;
 
-/// Two findings of one rule that are one breach once their names are read as modules are refused at their line.
+/// Two findings of one rule that name one pair of modules, as a file and its stub do, are read as one breach.
 ///
-/// Scenario: a record whose broken rule has two findings, one naming `app/b` and `app/client.py`, the other `app/b` and `app/client/__init__.py`, each pair the modules `app.b` and `app.client`.
+/// Scenario: a record whose broken rule has two findings, one naming `app/b` and `app/client.py`, the other `app/b` and `app/client.pyi`, each pair the modules `app.b` and `app.client`.
 ///
 /// Expected behavior:
-/// - the file is refused at its line 1, with the sentence that names the rule.
+/// - the rule's answer at `c1` is broken by the one pair `app.b` and `app.client`.
 #[test]
-fn two_findings_that_are_one_breach_once_read_as_modules_are_refused() {
+fn two_findings_that_name_one_pair_of_modules_are_read_as_one_breach() {
     let finding = |two: &str| {
         format!(
             r#"{{"code":"no-client","mode":"hold","verdict":"broken","state":"new","message":"m.","span":{{"file":"app/b.py","line":1}},"chain":[],"fingerprint":["app/b","{two}"]}}"#
@@ -168,16 +168,19 @@ fn two_findings_that_are_one_breach_once_read_as_modules_are_refused() {
     let record = format!(
         r#"{{"format_version":0,"producer":"importa 0.1.0","commit":"c1","rules":[{{"id":"no-client","mode":"hold","verdict":"broken"}}],"findings":[{},{}]}}"#,
         finding("app/client.py"),
-        finding("app/client/__init__.py")
+        finding("app/client.pyi")
     );
 
-    let read = read(&record);
+    let read = read(&record).unwrap();
 
-    assert_eq!(
-        read,
-        Err(Unread::at(
-            1,
-            "The rule `no-client` has two findings that are one breach once their names are read as modules, as 4.4 of `docs/spec/record.md` reads them."
-        ))
-    );
+    let one = BTreeSet::from([vec!["app.b".to_owned(), "app.client".to_owned()]]);
+    let expected = Answer::Judged(Judged {
+        verdict: Verdict::Broken,
+        breaches: one,
+        acyclic: false,
+    });
+    let Some(Commit::Answered(rules)) = read.get("c1") else {
+        panic!("the record of `c1` is read");
+    };
+    assert_eq!(rules.get("no-client"), Some(&expected));
 }

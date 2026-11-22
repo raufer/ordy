@@ -6,7 +6,10 @@ use std::fmt;
 
 use serde_json::{Map, Value};
 
-use crate::{Edge, Finding, Hop, Mode, RECORD_VERSION, Record, RuleRecord, Span, State, Verdict};
+use crate::depth::levels;
+use crate::{
+    DEPTH, Edge, Finding, Hop, Mode, RECORD_VERSION, Record, RuleRecord, Span, State, Verdict,
+};
 
 /// Why a line was not read as a record.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,7 +18,7 @@ pub enum RecordError {
     NotJson(String),
     /// The line is JSON and not an object.
     NotAnObject,
-    /// The line nests objects and lists deeper than [`RECORD_DEPTH`] levels; its version was not read.
+    /// The line nests objects and lists deeper than [`DEPTH`] levels; its version was not read.
     TooDeep,
     /// The record's `format_version` is not the one this reader reads; it holds what the record gave, as JSON, or `nothing`.
     UnknownVersion(String),
@@ -44,7 +47,7 @@ impl fmt::Display for RecordError {
             ),
             Self::TooDeep => write!(
                 formatter,
-                "The line nests objects and lists deeper than {RECORD_DEPTH} levels, and no record does. Give the reader one record on a line."
+                "The line nests objects and lists deeper than {DEPTH} levels, and no record does. Give the reader one record on a line."
             ),
             Self::NotAnObject => write!(
                 formatter,
@@ -80,36 +83,6 @@ const fn refuse(field: &'static str, expected: &'static str) -> RecordError {
 /// fraction, and refused.
 fn known(version: Option<&Value>) -> bool {
     version.and_then(Value::as_u64) == Some(u64::from(RECORD_VERSION))
-}
-
-/// How deep a record nests objects and lists at most, the record's own object counted; a reader refuses a deeper one.
-pub const RECORD_DEPTH: usize = 64;
-
-/// Returns how deep `line`, read as JSON text, nests objects and lists: the most braces and brackets that stand open at once outside a string.
-fn levels(line: &str) -> usize {
-    let (mut open, mut deepest) = (0_usize, 0_usize);
-    let (mut in_text, mut escaped) = (false, false);
-    for byte in line.bytes() {
-        if in_text {
-            match byte {
-                _ if escaped => escaped = false,
-                b'\\' => escaped = true,
-                b'"' => in_text = false,
-                _ => {}
-            }
-        } else {
-            match byte {
-                b'"' => in_text = true,
-                b'{' | b'[' => {
-                    open += 1;
-                    deepest = deepest.max(open);
-                }
-                b'}' | b']' => open = open.saturating_sub(1),
-                _ => {}
-            }
-        }
-    }
-    deepest
 }
 
 /// Returns the text at `key` of `fields`, which is never empty.
@@ -335,7 +308,7 @@ impl Record {
     /// Reads `line`, one record, with or without its line feed.
     ///
     /// The reader ignores every field that it does not know, refuses a
-    /// line that nests deeper than [`RECORD_DEPTH`] first of all, a
+    /// line that nests deeper than [`DEPTH`] first of all, a
     /// record whose `format_version` is not [`RECORD_VERSION`] in its plain
     /// spelling before it reads any other field, refuses a value outside those that the page
     /// lists for a field, and refuses a record that does not hold together
@@ -350,7 +323,7 @@ impl Record {
     ///
     /// A [`RecordError`] that says what the line is and what to give instead.
     pub fn read(line: &str) -> Result<Self, RecordError> {
-        if levels(line) > RECORD_DEPTH {
+        if levels(line) > DEPTH {
             return Err(RecordError::TooDeep);
         }
         let value: Value =

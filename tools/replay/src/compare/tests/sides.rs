@@ -130,39 +130,50 @@ fn a_side_that_failed_at_any_commit_is_a_failure_whether_or_not_the_other_answer
     );
 }
 
-/// A comparison in which the oracle judges no rule at any commit that both sides answer compares nothing, which is a failure, whatever the engine judges and the explanations say.
+/// A comparison in which the oracle gives no rule a verdict at a commit that both sides answer compares nothing, which is a failure, whatever the engine judges and the explanations say.
 ///
-/// Scenario: the oracle answers `c1` and `c2` with no rule; the engine answers both with no rule, and then judges `no-client`, kept, at each, with an explanation of `no-client` as a whole.
+/// Scenario: the members are three pairs of sides at `c1` and `c2`: the oracle answers both with no rule and so does the engine; the oracle answers both with no rule and the engine keeps `no-client` at each, with an explanation of `no-client` as a whole; and each side answers `no-client` at both with no verdict, as an oracle does for a contract whose options are invalid.
 ///
 /// Expected behavior:
 /// - each comparison fails as one that compared nothing.
 #[test]
-fn a_comparison_of_no_rule_of_the_oracle_s_compares_nothing_which_is_a_failure() {
+fn a_comparison_of_no_verdict_of_the_oracle_s_compares_nothing_which_is_a_failure() {
     let empty = answers(&[("c1", &[]), ("c2", &[])]);
-    let judging = answers(&[
-        ("c1", &[("no-client", Verdict::Kept, &[])]),
-        ("c2", &[("no-client", Verdict::Kept, &[])]),
-    ]);
+    let each = |verdict| {
+        answers(&[
+            ("c1", &[("no-client", verdict, &[])]),
+            ("c2", &[("no-client", verdict, &[])]),
+        ])
+    };
     let whole = [explanation("no-client", None, None)];
+    let members = [
+        (empty.clone(), empty.clone(), Vec::new()),
+        (empty, each(Verdict::Kept), whole.to_vec()),
+        (
+            each(Verdict::NotJudged),
+            each(Verdict::NotJudged),
+            Vec::new(),
+        ),
+    ];
 
-    let (bare, explained) = (
-        compare(&empty, &empty, &[]),
-        compare(&empty, &judging, &whole),
-    );
-
-    assert_eq!(bare, Err(Failure::NothingCompared));
-    assert_eq!(explained, Err(Failure::NothingCompared));
+    for (oracle_side, engine, explanations) in members {
+        let compared = compare(&oracle_side, &engine, &explanations);
+        assert_eq!(compared, Err(Failure::NothingCompared));
+    }
 }
 
-/// An engine that gives one breach of an acyclic rule twice, once in each order, fails the comparison.
+/// An engine that gives one breach of an acyclic rule twice, once in each order, fails the comparison at any commit that both sides answer, and changes nothing at a commit that it alone answers.
 ///
-/// Scenario: the oracle says that `cycles` is acyclic and broken at `c1` by the pair of `app.a` and `app.b`; the engine gives that pair and the same pair the other way round.
+/// Scenario: the oracle says that `cycles` is acyclic and broken at `c1` and at `c2` by the pair of `app.a` and `app.b`; the engine gives that pair at `c1`, and at `c2` that pair and the same pair the other way round; then the engine gives the pair once at both, and both pairs at `c9`, which it alone answers.
 ///
 /// Expected behavior:
-/// - the comparison fails, naming the engine at `c1` on `cycles`, and why.
+/// - the first comparison fails, naming the engine at `c2` on `cycles`, and why;
+/// - the second is equal, with 1 commit of the engine's alone.
 #[test]
-fn an_engine_that_gives_one_acyclic_breach_twice_fails_the_comparison() {
+fn an_engine_that_gives_one_acyclic_breach_twice_fails_the_comparison_at_a_shared_commit() {
     let pair = |one: &str, two: &str| vec![one.to_owned(), two.to_owned()];
+    let once = || vec![pair("app.a", "app.b")];
+    let both = || vec![pair("app.a", "app.b"), pair("app.b", "app.a")];
     let judged = |breaches: Vec<Vec<String>>, acyclic| {
         Answer::Judged(Judged {
             verdict: Verdict::Broken,
@@ -170,25 +181,43 @@ fn an_engine_that_gives_one_acyclic_breach_twice_fails_the_comparison() {
             acyclic,
         })
     };
-    let at_c1 = |answer| {
-        BTreeMap::from([(
-            "c1".to_owned(),
-            Commit::Answered(BTreeMap::from([("cycles".to_owned(), answer)])),
-        )])
+    let at = |commits: Vec<(&str, Answer)>| -> Answers {
+        commits
+            .into_iter()
+            .map(|(commit, answer)| {
+                (
+                    commit.to_owned(),
+                    Commit::Answered(BTreeMap::from([("cycles".to_owned(), answer)])),
+                )
+            })
+            .collect()
     };
-    let oracle_side = at_c1(judged(vec![pair("app.a", "app.b")], true));
-    let engine = at_c1(judged(
-        vec![pair("app.a", "app.b"), pair("app.b", "app.a")],
-        false,
-    ));
+    let oracle_side = at(vec![
+        ("c1", judged(once(), true)),
+        ("c2", judged(once(), true)),
+    ]);
+    let twice_at_c2 = at(vec![
+        ("c1", judged(once(), false)),
+        ("c2", judged(both(), false)),
+    ]);
+    let twice_alone = at(vec![
+        ("c1", judged(once(), false)),
+        ("c2", judged(once(), false)),
+        ("c9", judged(both(), false)),
+    ]);
 
-    let compared = compare(&oracle_side, &engine, &[]);
+    let (shared, alone) = (
+        compare(&oracle_side, &twice_at_c2, &[]),
+        compare(&oracle_side, &twice_alone, &[]),
+    );
 
     let expected = Failed {
         side: Side::Engine,
-        commit: "c1".to_owned(),
+        commit: "c2".to_owned(),
         rule: Some("cycles".to_owned()),
         said: "two findings are one breach once each pair's members are in the order of 2.1 of `docs/spec/rules.md`".to_owned(),
     };
-    assert_eq!(compared, Err(Failure::Failed(vec![expected])));
+    assert_eq!(shared, Err(Failure::Failed(vec![expected])));
+    let alone = alone.unwrap();
+    assert_eq!((alone.outcome, alone.engine_alone), (Outcome::Equal, 1));
 }

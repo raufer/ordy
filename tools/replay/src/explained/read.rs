@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use serde_json::{Map, Value};
 
+use super::fields::repeated;
 use crate::Unread;
 use crate::answers::lines;
 use crate::records::module;
@@ -44,6 +45,14 @@ fn explanation(text: &str, line: usize) -> Result<Explanation, Unread> {
         Ok(_) => return Err(Unread::at(line, "The line is not a JSON object.")),
         Err(said) => return Err(Unread::at(line, format!("The line is not JSON: {said}."))),
     };
+    if let Some(twice) = repeated(text) {
+        return Err(Unread::at(
+            line,
+            format!(
+                "The line gives the field `{twice}` twice, and the reader takes neither value."
+            ),
+        ));
+    }
     if let Some(unknown) = fields.keys().find(|key| !FIELDS.contains(&key.as_str())) {
         return Err(Unread::at(
             line,
@@ -101,8 +110,8 @@ fn explanation(text: &str, line: usize) -> Result<Explanation, Unread> {
 ///
 /// # Errors
 ///
-/// An [`Unread`] at the first line that is not an explanation, that holds a
-/// field that the reader does not know, that names a
+/// An [`Unread`] at the first line that is not an explanation, that gives a
+/// field twice, that holds a field that the reader does not know, that names a
 /// commit and no rule, since a commit that the records do not answer is a
 /// difference that no explanation covers, or that explains what a line
 /// above already explains.

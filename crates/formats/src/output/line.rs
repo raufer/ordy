@@ -12,9 +12,6 @@ use crate::{ExitClass, Refusal};
 /// field never raises it; a change that an older reader would misread does.
 pub const FORMAT_VERSION: u32 = 1;
 
-/// How deep a line nests objects and lists at most, the line's own object counted; a reader may refuse a deeper one.
-pub const DEPTH: usize = 64;
-
 /// The program's name, which opens the `command` of every line and of every next action.
 pub const PROGRAM: &str = "importa";
 
@@ -169,7 +166,7 @@ impl Output {
 
     /// Returns how deep the line nests objects and lists, the line's own object counted.
     ///
-    /// A line that the program prints nests no deeper than [`DEPTH`], which
+    /// A line that the program prints nests no deeper than [`DEPTH`](crate::DEPTH), which
     /// the census holds for every leaf; nothing here stops a result made
     /// deeper than that.
     #[must_use]

@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What an explanation may cover: an extra of the engine's alone, at one commit or at every commit; never a place where the engine says less, nor a rule that a side did not judge.
 
+use std::collections::BTreeMap;
+
 use formats::Verdict;
 
 use super::super::{Difference, Explained, Outcome, compare};
 use super::given::{answers, explained, explanation, oracle, print};
 use crate::explained::Explanation;
+use crate::{Answer, Answers, Commit, Judged};
 
 /// Extras that explanations cover make an explained superset, which exits `0`, a raised verdict included.
 ///
@@ -91,7 +94,7 @@ fn an_explanation_of_one_commit_covers_it_alone_and_one_that_covers_nothing_is_a
 
 /// A rule that neither side judged is equal there, a verdict where the oracle has none may be explained, and no verdict where the oracle has one never is.
 ///
-/// Scenario: the members are three pairs of answers at `c1` for `custom`: neither side judges it; the oracle does not judge it and the engine keeps it; the oracle keeps it and the engine does not judge it. Each is compared with no explanation and with an explanation of `custom` as a whole.
+/// Scenario: the members are three pairs of answers at `c1` for `custom`, beside `no-client`, which both sides keep: neither side judges `custom`; the oracle does not judge it and the engine keeps it; the oracle keeps it and the engine does not judge it. Each is compared with no explanation and with an explanation of `custom` as a whole.
 ///
 /// Expected behavior:
 /// - neither judging is equal, exit `0`, with no explanation; with one, the explanation covers nothing and is a difference;
@@ -99,7 +102,12 @@ fn an_explanation_of_one_commit_covers_it_alone_and_one_that_covers_nothing_is_a
 /// - no verdict of the engine's where the oracle keeps is unexplained, exit `1`, either way, and the explanation is a difference too.
 #[test]
 fn a_rule_neither_side_judged_is_equal_and_a_verdict_the_oracle_lacks_may_be_explained() {
-    let side = |verdict| answers(&[("c1", &[("custom", verdict, &[])])]);
+    let side = |verdict| {
+        answers(&[(
+            "c1",
+            &[("custom", verdict, &[]), ("no-client", Verdict::Kept, &[])],
+        )])
+    };
     let whole = explanation("custom", None, None);
     let unjudged = |oracle, engine| Difference::NotJudged {
         commit: "c1".to_owned(),
@@ -188,14 +196,8 @@ fn a_rule_that_the_engine_alone_judges_may_be_explained() {
     assert_eq!((&compared.outcome, compared.outcome.exit()), (&expected, 0));
 }
 
-/// No explanation turns an engine that says less than the oracle into a superset: the difference stays, and the explanation is one too.
-///
-/// Scenario: the members are five pairs of sides at `c2`, each with an explanation of the place where the engine says less, or does not judge: the oracle breaks the rule by no pair and the engine keeps it; the oracle breaks it by a pair and the engine does not judge it; the oracle's pair is missing from the engine's broken rule, explained by its fingerprint; the engine does not answer the rule; the engine answers as the oracle does and adds a rule `late` that it does not judge.
-///
-/// Expected behavior:
-/// - each comparison is unexplained, exit `1`, with exactly the difference listed beside it and then the explanation as an overreach, and nothing explained.
-#[test]
-fn no_explanation_turns_an_engine_that_says_less_into_a_superset() {
+/// Returns the pairs of sides at `c2` of the test below, each with an explanation of the place where the engine says less, or does not judge, and the difference that the place is.
+fn places_where_the_engine_says_less() -> Vec<(Answers, Answers, Explanation, Difference)> {
     let (c2, rule, pair) = (
         "c2".to_owned(),
         "no-client".to_owned(),
@@ -204,7 +206,7 @@ fn no_explanation_turns_an_engine_that_says_less_into_a_superset() {
     let broken_by = answers(&[("c2", &[("no-client", Verdict::Broken, &[pair])])]);
     let whole = explanation("no-client", None, None);
     let by_pair = explanation("no-client", Some(pair), None);
-    let members = [
+    vec![
         (
             answers(&[("c2", &[("no-client", Verdict::Broken, &[])])]),
             answers(&[("c2", &[("no-client", Verdict::Kept, &[])])]),
@@ -243,7 +245,18 @@ fn no_explanation_turns_an_engine_that_says_less_into_a_superset() {
             whole,
             Difference::MissingRule {
                 commit: c2.clone(),
-                rule,
+                rule: rule.clone(),
+            },
+        ),
+        (
+            answers(&[("c2", &[("no-client", Verdict::Broken, &[])])]),
+            answers(&[("c2", &[("no-client", Verdict::Kept, &[])])]),
+            explanation("no-client", None, Some("c2")),
+            Difference::Verdict {
+                commit: c2.clone(),
+                rule: rule.clone(),
+                oracle: Verdict::Broken,
+                engine: Verdict::Kept,
             },
         ),
         (
@@ -261,8 +274,21 @@ fn no_explanation_turns_an_engine_that_says_less_into_a_superset() {
                 rule: "late".to_owned(),
             },
         ),
-    ];
+    ]
+}
 
+/// No explanation turns an engine that says less than the oracle into a superset: the difference stays, and the explanation is one too.
+///
+/// Scenario: the members are six pairs of sides at `c2`, each with an explanation of the place where the engine says less, or does not judge: the oracle breaks the rule by no pair and the engine keeps it; the oracle breaks it by a pair and the engine does not judge it; the oracle's pair is missing from the engine's broken rule, explained by its fingerprint; the engine does not answer the rule; the engine answers as the oracle does and adds a rule `late` that it does not judge; and the first pair again, with an explanation of `c2` alone.
+///
+/// Expected behavior:
+/// - there are six pairs;
+/// - each comparison is unexplained, exit `1`, with exactly the difference listed beside it and then the explanation as an overreach, and nothing explained.
+#[test]
+fn no_explanation_turns_an_engine_that_says_less_into_a_superset() {
+    let members = places_where_the_engine_says_less();
+
+    assert_eq!(members.len(), 6);
     for (oracle_side, engine, given, difference) in members {
         let compared = compare(&oracle_side, &engine, std::slice::from_ref(&given)).unwrap();
         let expected = Outcome::Unexplained {
@@ -353,4 +379,41 @@ fn an_explanation_both_used_and_overreaching_is_a_difference() {
         explained: vec![explained("c1", "no-client", None)],
     };
     assert_eq!((&compared.outcome, compared.outcome.exit()), (&expected, 1));
+}
+
+/// An explanation of a breach of an acyclic rule covers its pair in either order, as the sides' pairs are compared.
+///
+/// Scenario: the oracle says that `cycles` is acyclic and broken at `c1` by the pair of `app.a` and `app.b`; the engine adds the pair of `app.a` and `app.c`; the explanation gives that pair as `app.c` and `app.a`.
+///
+/// Expected behavior:
+/// - the outcome is an explained superset, exit `0`, whose extra is the pair `app.a` and `app.c`.
+#[test]
+fn an_explanation_of_an_acyclic_pair_covers_it_in_either_order() {
+    let judged = |pairs: &[[&str; 2]], acyclic| {
+        Answer::Judged(Judged {
+            verdict: Verdict::Broken,
+            breaches: pairs.iter().map(|pair| print(*pair)).collect(),
+            acyclic,
+        })
+    };
+    let at_c1 = |answer| {
+        BTreeMap::from([(
+            "c1".to_owned(),
+            Commit::Answered(BTreeMap::from([("cycles".to_owned(), answer)])),
+        )])
+    };
+    let oracle_side = at_c1(judged(&[["app.a", "app.b"]], true));
+    let engine = at_c1(judged(&[["app.a", "app.b"], ["app.a", "app.c"]], false));
+
+    let compared = compare(
+        &oracle_side,
+        &engine,
+        &[explanation("cycles", Some(["app.c", "app.a"]), None)],
+    )
+    .unwrap();
+
+    let expected = Outcome::ExplainedSuperset {
+        explained: vec![explained("c1", "cycles", Some(["app.a", "app.c"]))],
+    };
+    assert_eq!((&compared.outcome, compared.outcome.exit()), (&expected, 0));
 }

@@ -42,7 +42,7 @@ fn each_explanation_is_read_with_its_rule_fingerprint_commit_and_reason() {
 
 /// A line that is no explanation, or that explains what a line above explains, is refused at its line.
 ///
-/// Scenario: the members are nine files: a line that is not JSON; one with no rule and no commit; one that names a commit and no rule; one that names a commit and a fingerprint and no rule; one with no reason; one whose fingerprint holds a number; one whose commit is empty; one with a field that no explanation has; and one explanation given twice.
+/// Scenario: the members are ten files: a line that is not JSON; one with no rule and no commit; one that names a commit and no rule; one that names a commit and a fingerprint and no rule; one with no reason; one whose fingerprint holds a number; one whose commit is empty; one with a field that no explanation has; one that gives its reason twice; and one explanation given twice.
 ///
 /// Expected behavior:
 /// - each is refused at its line, with the sentence that says what is wrong there.
@@ -85,6 +85,10 @@ fn a_line_that_is_no_explanation_or_explains_twice_is_refused_at_its_line() {
         (
             r#"{"rule": "no-client", "fingerprint": ["app.b", "app.client"], "comit": "c1", "reason": "Why."}"#.to_owned(),
             Unread::at(1, "The line holds the field `comit`, which no explanation has: an explanation widens what passes, so a field that the reader does not know is refused."),
+        ),
+        (
+            r#"{"rule": "a", "reason": "First.", "reason": "Second."}"#.to_owned(),
+            Unread::at(1, "The line gives the field `reason` twice, and the reader takes neither value."),
         ),
         (
             format!("{once}\n{once}\n"),

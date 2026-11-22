@@ -299,6 +299,31 @@ fn twice(commit: &str, said: &Commit, other: &Commit) -> Vec<Failed> {
         .collect()
 }
 
+/// Returns `explanations`, each fingerprint of a rule that the oracle says is acyclic at some commit with its names in order, as the comparison puts each side's pairs (2.1 of `docs/spec/rules.md`).
+fn in_order(explanations: &[Explanation], oracle: &Answers) -> Vec<Explanation> {
+    let acyclic: BTreeSet<&String> = oracle
+        .values()
+        .flat_map(|said| {
+            judged(said)
+                .into_iter()
+                .filter(|(_, rule)| rule.acyclic)
+                .map(|(id, _)| id)
+        })
+        .collect();
+    explanations
+        .iter()
+        .map(|given| {
+            let mut given = given.clone();
+            if acyclic.contains(&given.rule)
+                && let Some(names) = given.fingerprint.as_mut()
+            {
+                names.sort();
+            }
+            given
+        })
+        .collect()
+}
+
 /// Returns the rules' answers at a commit that the side did not fail at.
 fn judged(answered: &Commit) -> BTreeMap<&String, &Judged> {
     match answered {
@@ -331,8 +356,8 @@ fn judged(answered: &Commit) -> BTreeMap<&String, &Judged> {
 ///
 /// # Errors
 ///
-/// [`Failure::NothingCompared`] when no rule of the oracle's is answered at
-/// a commit that both sides answer, whatever the explanations say: no commit
+/// [`Failure::NothingCompared`] when the oracle gives no rule a verdict at a
+/// commit that both sides answer, whatever the explanations say: no commit
 /// is answered by both, or the oracle judges no rule at any of them; and
 /// [`Failure::Failed`] when either side failed at any commit, or on a rule
 /// of one, whether or not the other side answers it, or when the engine
@@ -358,7 +383,12 @@ pub fn compare(
         .iter()
         .filter_map(|(commit, said)| engine.get(commit).map(|other| (commit, said, other)))
         .collect();
-    if common.iter().all(|(_, said, _)| judged(said).is_empty()) {
+    let verdict = |said: &Commit| {
+        judged(said)
+            .values()
+            .any(|rule| rule.verdict != Verdict::NotJudged)
+    };
+    if !common.iter().any(|(_, said, _)| verdict(said)) {
         return Err(Failure::NothingCompared);
     }
     let twice: Vec<Failed> = common
@@ -368,7 +398,8 @@ pub fn compare(
     if !twice.is_empty() {
         return Err(Failure::Failed(twice));
     }
-    let mut explained = Explanations::of(explanations);
+    let in_order = in_order(explanations, oracle);
+    let mut explained = Explanations::of(&in_order);
     let mut found = Found::default();
     let (mut commits, mut rules) = (0, 0);
     for (commit, said) in oracle {

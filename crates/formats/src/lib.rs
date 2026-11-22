@@ -32,16 +32,18 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod depth;
 mod output;
 mod record;
 
+pub use depth::DEPTH;
 pub use output::{
-    Code, DEPTH, DESCRIPTION_SCHEMA, Description, Effect, ExitClass, FORMAT_VERSION, Generated,
-    Leaf, NextAction, OUTPUT_SCHEMA, Outcome, Output, Owed, PROGRAM, REGISTRY, REGISTRY_SCHEMA,
+    Code, DESCRIPTION_SCHEMA, Description, Effect, ExitClass, FORMAT_VERSION, Generated, Leaf,
+    NextAction, OUTPUT_SCHEMA, Outcome, Output, Owed, PROGRAM, REGISTRY, REGISTRY_SCHEMA,
     ReadError, Reason, Refusal, Tree, TreeEntry, TreeOption, breaks, description_schema, generated,
     output_schema, owed, plain, published, registry, registry_schema,
 };
 pub use record::{
-    Edge, Finding, Hop, Mode, RECORD_DEPTH, RECORD_SCHEMA, RECORD_VERSION, Record, RecordError,
-    RuleRecord, Span, State, Verdict, record_schema,
+    Edge, Finding, Hop, Mode, RECORD_SCHEMA, RECORD_VERSION, Record, RecordError, RuleRecord, Span,
+    State, Verdict, record_schema,
 };

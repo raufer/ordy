@@ -28,7 +28,7 @@ mod tests;
 pub use breaks::breaks;
 pub use code::{Code, ExitClass};
 pub use describe::{Description, Effect, Leaf, Tree, TreeEntry, TreeOption};
-pub use line::{DEPTH, FORMAT_VERSION, NextAction, Outcome, Output, PROGRAM};
+pub use line::{FORMAT_VERSION, NextAction, Outcome, Output, PROGRAM};
 pub use published::published;
 pub use read::ReadError;
 pub use reason::Reason;

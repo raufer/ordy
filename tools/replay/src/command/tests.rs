@@ -220,7 +220,7 @@ fn inputs_given_the_wrong_way_round_are_a_failed_comparer() {
 /// Scenario: the members are three runs: the records' file is empty; the oracle's file holds its header alone; the records answer `c9` alone, with an explanation of the rule at `c2`.
 ///
 /// Expected behavior:
-/// - each prints on standard error that no rule of the oracle's is answered at a commit that both sides answer, nothing on standard output, and exits `2`.
+/// - each prints on standard error that the oracle judges no rule at a commit that both sides answer, nothing on standard output, and exits `2`.
 #[test]
 fn an_empty_side_or_sides_that_share_no_commit_compare_nothing_and_are_a_failed_comparer() {
     let runs = [
@@ -258,7 +258,7 @@ fn an_empty_side_or_sides_that_share_no_commit_compare_nothing_and_are_a_failed_
         assert_eq!(
             ran.err,
             [
-                "error: no rule of the oracle's is answered at a commit that both sides answer, so nothing is compared."
+                "error: the oracle judges no rule at a commit that both sides answer, so nothing is compared."
             ]
         );
         assert_eq!((ran.out.len(), ran.exit), (0, 2));
@@ -419,4 +419,44 @@ fn an_oracle_that_failed_at_a_commit_makes_the_comparer_fail_with_its_line() {
         ["error: the oracle failed at c3: ImportError: no root"]
     );
     assert_eq!((ran.out.len(), ran.exit), (0, 2));
+}
+
+/// A file and its stub that the records find as two breaches compare equal with the oracle's one pair of modules, and a commit that the records alone answer is not read for breaches.
+///
+/// Scenario: the records of `c2` break `no-client` by `app/a.py` to `app/client.py` and by `app/a.py` to `app/client.pyi`, where the oracle breaks it by `app.a` to `app.client`; the records also answer `c9`, which the oracle does not, with the same two findings.
+///
+/// Expected behavior:
+/// - standard output holds one line, `equal`, with 2 commits and 2 rules compared and 1 commit of the records alone;
+/// - the exit is `0`.
+#[test]
+fn a_file_and_its_stub_compare_equal_with_one_pair_of_modules() {
+    let two = |commit: &str| {
+        let finding = |imported: &str| {
+            format!(
+                r#"{{"code":"no-client","mode":"hold","verdict":"broken","state":"new","message":"m.","span":{{"file":"app/a.py","line":3}},"chain":[],"fingerprint":["app/a.py","{imported}"]}}"#
+            )
+        };
+        format!(
+            r#"{{"format_version":0,"producer":"importa 0.1.0","commit":"{commit}","rules":[{{"id":"no-client","mode":"hold","verdict":"broken"}}],"findings":[{},{}]}}"#,
+            finding("app/client.py"),
+            finding("app/client.pyi")
+        )
+    };
+    let files = [
+        ("oracle.jsonl", ORACLE.to_owned()),
+        (
+            "records.jsonl",
+            format!("{KEPT}\n{}\n{}\n", two("c2"), two("c9")),
+        ),
+    ];
+
+    let ran = ran("verdicts oracle.jsonl records.jsonl", &files);
+
+    assert_eq!(
+        ran.out,
+        [
+            "equal: 2 commits and 2 rules compared; 0 commits of the oracle and 1 of the records stand in one side alone."
+        ]
+    );
+    assert_eq!(ran.exit, 0);
 }

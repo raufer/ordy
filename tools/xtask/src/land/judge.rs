@@ -108,7 +108,7 @@ fn opened(answers: &Answers) -> Vec<Finding> {
             number,
             "The pull request is a draft.",
             &format!(
-                "Mark it ready with `gh pr ready {number}` once it is, and run `cargo xtask land --check {number}` again."
+                "A draft that the maintainer made is the maintainer's to mark ready, and an agent marks ready only a draft that it made itself, with `gh pr ready {number}` once it is; then run `cargo xtask land --check {number}` again."
             ),
         ));
     }

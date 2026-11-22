@@ -14,7 +14,7 @@ use crate::fake::{Run, run};
 const NO_REVIEWS: &str = "--jq .[]|{login:.user.login,state}\n\n";
 
 /// The finding of a stop by the code owner `@raufer`.
-const STOP: &str = "[land] pull/83:1: The latest review of the code owner `@raufer` that approves or asks for changes asks for changes, and a request for changes stops the pull request at any head. — fix: Answer what `@raufer` asked, and ask for a review of theirs that approves, or have the request dismissed; then run `cargo xtask land --check 83` again: a comment does not lift it.";
+const STOP: &str = "[land] pull/83:1: The latest review of the code owner `@raufer` that approves or asks for changes asks for changes, and a request for changes stops the pull request at any head. — fix: Answer what `@raufer` asked: the stop is `@raufer`'s to lift, by approving the pull request or by dismissing the request, and an agent never dismisses a review; then run `cargo xtask land --check 83` again: a comment does not lift it.";
 
 /// What a fix says when the code owner cannot be read.
 const UNREAD: &str = "Leave it to the maintainer to merge by hand after an independent read, and put on `main` a file of code owners whose every line names the same one user, and no team or address.";

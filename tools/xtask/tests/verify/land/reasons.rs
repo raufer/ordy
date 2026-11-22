@@ -45,7 +45,7 @@ fn a_draft_and_a_base_other_than_main_are_each_a_finding_of_the_first_reason() {
     assert_eq!(
         run.out,
         [
-            "[land] pull/83:1: The pull request is a draft. — fix: Mark it ready with `gh pr ready 83` once it is, and run `cargo xtask land --check 83` again.",
+            "[land] pull/83:1: The pull request is a draft. — fix: A draft that the maintainer made is the maintainer's to mark ready, and an agent marks ready only a draft that it made itself, with `gh pr ready 83` once it is; then run `cargo xtask land --check 83` again.",
             "[land] pull/83:1: The pull request is to merge into `release`, and `land` lands on `main` alone. — fix: Change its base with `gh pr edit 83 --base main`, or leave it to whoever merges into `release`.",
         ]
     );

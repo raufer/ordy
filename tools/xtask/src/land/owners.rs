@@ -21,7 +21,9 @@
 //! does a review that was dismissed, which GitHub lists as `DISMISSED`. So
 //! a later approval lifts the stop, and so does the request's dismissal,
 //! while the dismissal of a later approval leaves an earlier request
-//! standing. Logins are compared as GitHub compares them, without case.
+//! standing. Who dismissed a review is not read: GitHub lists a dismissed
+//! review under its author, and the stop is the code owner's to lift. Logins
+//! are compared as GitHub compares them, without case.
 
 use crate::finding::Finding;
 
@@ -155,7 +157,7 @@ pub fn stop(answers: &Answers) -> Vec<Finding> {
                 "The latest review of the code owner `@{login}` that approves or asks for changes asks for changes, and a request for changes stops the pull request at any head."
             ),
             &format!(
-                "Answer what `@{login}` asked, and ask for a review of theirs that approves, or have the request dismissed; then run `cargo xtask land --check {number}` again: a comment does not lift it."
+                "Answer what `@{login}` asked: the stop is `@{login}`'s to lift, by approving the pull request or by dismissing the request, and an agent never dismisses a review; then run `cargo xtask land --check {number}` again: a comment does not lift it."
             ),
         )],
         Ok(_) => Vec::new(),

@@ -352,6 +352,147 @@ target = "python/tests/test_version.py::test_a_version_that_is_not_three_whole_n
 expect = "quiet"
 why = "the member's third test, whose one outcome an expected exception checks"
 
+# A second sample in each language lists a guard of the scenario: an exemplar
+# whose body checks it by calling a helper named `assert_…` that holds it, and
+# an offender whose body calls a helper of another name, which holds nothing.
+
+[[planted]]
+path = "planted/guards.rs"
+text = '''
+//! A sample of two tests that edit a recorded text before they total it.
+
+pub fn total(text: &str) -> u32 {
+    text.lines().filter_map(|line| line.parse::<u32>().ok()).sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::total;
+
+    /// The recorded lines, one number to a line.
+    const RECORDED: &str = "2\n3\n5\n";
+
+    /// Returns `text` with its one `from` made `to`, and holds that `from`
+    /// stands once in it.
+    fn assert_edited(text: &str, from: &str, to: &str) -> String {
+        assert_eq!(text.matches(from).count(), 1, "{from}");
+        text.replacen(from, to, 1)
+    }
+
+    /// Returns `text` with its first `from` made `to`.
+    fn edited(text: &str, from: &str, to: &str) -> String {
+        text.replacen(from, to, 1)
+    }
+
+    /// A line raised in the recorded lines raises their total.
+    ///
+    /// Scenario: of the recorded lines 2, 3 and 5, the 3 is made 7, and the lines are totalled.
+    ///
+    /// Expected behavior:
+    /// - the text that the scenario changes stands once in the recorded lines;
+    /// - the total is `14`.
+    #[test]
+    fn a_line_raised_in_the_recorded_lines_raises_their_total() {
+        let text = assert_edited(RECORDED, "3\n", "7\n");
+
+        let sum = total(&text);
+
+        assert_eq!(sum, 14);
+    }
+
+    /// A line taken out of the recorded lines lowers their total.
+    ///
+    /// Scenario: of the recorded lines 2, 3 and 5, the 5 is taken out, and the lines are totalled.
+    ///
+    /// Expected behavior:
+    /// - the text that the scenario changes stands once in the recorded lines;
+    /// - the total is `5`.
+    #[test]
+    fn a_line_taken_out_of_the_recorded_lines_lowers_their_total() {
+        let text = edited(RECORDED, "5\n", "");
+
+        let sum = total(&text);
+
+        assert_eq!(sum, 5);
+    }
+}
+'''
+
+[[planted]]
+path = "planted/test_guards.py"
+text = '''
+"""A sample of two tests that edit a recorded text before they total it."""
+
+RECORDED = "2\n3\n5\n"
+
+
+def total(text: str) -> int:
+    return sum(int(line) for line in text.splitlines())
+
+
+def assert_edited(text: str, old: str, new: str) -> str:
+    """Returns `text` with its one `old` made `new`, and holds that `old` stands once in it."""
+    assert text.count(old) == 1, old
+    return text.replace(old, new, 1)
+
+
+def edited(text: str, old: str, new: str) -> str:
+    """Returns `text` with its first `old` made `new`."""
+    return text.replace(old, new, 1)
+
+
+def test_a_line_raised_in_the_recorded_lines_raises_their_total() -> None:
+    """A line raised in the recorded lines raises their total.
+
+    Scenario: of the recorded lines 2, 3 and 5, the 3 is made 7, and the lines are totalled.
+
+    Expected behavior:
+    - the text that the scenario changes stands once in the recorded lines;
+    - the total is `14`.
+    """
+    text = assert_edited(RECORDED, "3\n", "7\n")
+
+    assert total(text) == 14
+
+
+def test_a_line_taken_out_of_the_recorded_lines_lowers_their_total() -> None:
+    """A line taken out of the recorded lines lowers their total.
+
+    Scenario: of the recorded lines 2, 3 and 5, the 5 is taken out, and the lines are totalled.
+
+    Expected behavior:
+    - the text that the scenario changes stands once in the recorded lines;
+    - the total is `5`.
+    """
+    text = edited(RECORDED, "5\n", "")
+
+    assert total(text) == 5
+'''
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/guards.rs::a_line_raised_in_the_recorded_lines_raises_their_total"
+expect = "quiet"
+why = "planted, Rust: the listed guard is checked by a call to `assert_edited`, which holds it"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/guards.rs::a_line_taken_out_of_the_recorded_lines_lowers_their_total"
+expect = "fire"
+why = "planted, Rust: the list names a guard that no assertion and no `assert_…` helper of the body holds"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_guards.py::test_a_line_raised_in_the_recorded_lines_raises_their_total"
+expect = "quiet"
+why = "planted, Python: the listed guard is checked by a call to `assert_edited`, which holds it"
+
+[[case]]
+rule = "TEST-005.outcomes"
+target = "planted/test_guards.py::test_a_line_taken_out_of_the_recorded_lines_lowers_their_total"
+expect = "fire"
+why = "planted, Python: the list names a guard that no assertion and no `assert_…` helper of the body holds"
+
 # `LAYER-API`: a face adapts and never decides. The offender is planted in Rust,
 # where the rule reaches, with a twin in Python to compare the two languages;
 # an adapter is planted in each, and eight files of the one face that the tree

@@ -25,6 +25,13 @@ pub struct Text {
     pub text: String,
 }
 
+/// Returns `rules` as the one text that ast-grep takes: each rule after a
+/// line of three dashes, in the order given.
+#[must_use]
+pub fn set(rules: &[&str]) -> String {
+    rules.join("---\n")
+}
+
 /// Holds what one part asks of the reader.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Asked<'a> {

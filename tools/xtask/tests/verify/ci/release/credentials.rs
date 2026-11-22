@@ -20,35 +20,76 @@ use crate::ci::workflow::flat;
 const TOP_KEYS: [&str; 5] = ["name", "on", "permissions", "env", "jobs"];
 
 /// The keys that a job states.
-const JOB_KEYS: [&str; 5] = [
+const JOB_KEYS: [&str; 8] = [
     "needs",
     "runs-on",
     "timeout-minutes",
     "permissions",
+    "defaults",
+    "env",
+    "outputs",
     "steps",
 ];
 
 /// The keys that a step states.
-const STEP_KEYS: [&str; 6] = ["name", "uses", "with", "env", "run", "if"];
+const STEP_KEYS: [&str; 7] = ["name", "id", "uses", "with", "env", "run", "if"];
 
 /// The labels of GitHub's hosted runners that a job runs on, byte for byte:
 /// a runner of the repository's own could hold what a hosted one does not.
-const RUNNERS: [&str; 1] = ["ubuntu-latest"];
+const RUNNERS: [&str; 6] = [
+    "ubuntu-latest",
+    "ubuntu-24.04-arm",
+    "macos-15",
+    "macos-15-intel",
+    "windows-latest",
+    "windows-11-arm",
+];
 
-/// The variables that an `env`, the workflow's or a step's, sets.
+/// The variables that the workflow's `env` or a step's sets.
 const ENV_KEYS: [&str; 4] = [
     "CARGO_TERM_COLOR",
     "CARGO_INCREMENTAL",
     "REF",
-    "UV_PYTHON_DOWNLOADS",
+    "UV_PYTHON_PREFERENCE",
 ];
 
-/// The actions that a step uses, each by its full commit, and with
-/// `persist-credentials: false` alone.
-const ACTIONS: [&str; 1] = ["actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"];
+/// The variables that a job's `env` sets: the job's system, its runner's
+/// triple, the tools it fetches for that triple, and the folder of the
+/// wheels it runs. `TOOLS` and `TRIPLE` are set here alone, so that what
+/// a job fetches is read from one place.
+const JOB_ENV_KEYS: [&str; 4] = ["SYSTEM", "TRIPLE", "TOOLS", "WHEELS"];
 
-/// Every expression that the workflow holds, byte for byte.
-const EXPRESSIONS: [&str; 2] = ["${{ github.ref }}", "${{ always() }}"];
+/// The one value of a job's `defaults`: its scripts run under bash, on
+/// Windows as elsewhere, and under no other program.
+const DEFAULTS: &str = r#"{"run":{"shell":"bash"}}"#;
+
+/// The checkout, by its full commit, which a step uses with
+/// `persist-credentials: false` alone.
+const CHECKOUT: &str = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1";
+
+/// The action that keeps an artefact with the run, by its full commit: a
+/// step uses it with `name`, `path`, `retention-days: 1` and
+/// `if-no-files-found: error`, and nothing else.
+const UPLOAD: &str = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9";
+
+/// The action that fetches an artefact of the run, by its full commit: a
+/// step uses it with `artifact-ids` and `path`, and nothing else.
+const DOWNLOAD: &str = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333";
+
+/// Every expression that the workflow holds, byte for byte: the ref, the
+/// summary's condition, and the ids of the artefacts that jobs keep and
+/// fetch.
+const EXPRESSIONS: [&str; 9] = [
+    "${{ github.ref }}",
+    "${{ always() }}",
+    "${{ steps.keep.outputs.artifact-id }}",
+    "${{ needs.notices.outputs.artifact }}",
+    "${{ needs.linux.outputs.artifact }}",
+    "${{ needs.linux-arm.outputs.artifact }}",
+    "${{ needs.macos-arm64.outputs.artifact }}",
+    "${{ needs.macos-x86_64.outputs.artifact }}",
+    "${{ needs.windows.outputs.artifact }}",
+];
 
 /// Every condition that a step runs on, byte for byte.
 const CONDITIONS: [&str; 1] = ["${{ always() }}"];
@@ -125,7 +166,7 @@ pub(super) fn reaching(text: &str, document: &Value) -> Vec<String> {
             shown(top.get("permissions"))
         ));
     }
-    environment("the workflow", top.get("env"), &mut found);
+    environment("the workflow", top.get("env"), &ENV_KEYS, &mut found);
     match top.get("jobs") {
         Some(Value::Object(jobs)) => {
             for (id, job) in jobs {
@@ -158,6 +199,19 @@ fn job(id: &str, job: &Value, found: &mut Vec<String>) {
             shown(job.get("runs-on"))
         ));
     }
+    if let Some(defaults) = job.get("defaults")
+        && *defaults != serde_json::json!({ "run": { "shell": "bash" } })
+    {
+        found.push(format!(
+            "the job `{id}` gives `defaults` as {defaults}, where it gives `{DEFAULTS}` alone"
+        ));
+    }
+    environment(
+        &format!("the job `{id}`"),
+        job.get("env"),
+        &JOB_ENV_KEYS,
+        found,
+    );
     if job.get("permissions") != Some(&serde_json::json!({ "contents": "read" })) {
         found.push(format!(
             "the job `{id}` is granted {}, where it is granted `contents: read` alone",
@@ -188,20 +242,20 @@ fn step(id: &str, step: &Value, found: &mut Vec<String>) {
     }
     match step.get("uses") {
         Some(action) => {
-            if !action
-                .as_str()
-                .is_some_and(|action| ACTIONS.contains(&action))
-            {
-                found.push(format!(
+            let with = step.get("with");
+            match action.as_str() {
+                Some(known @ (CHECKOUT | UPLOAD | DOWNLOAD)) => {
+                    if !fits(known, with) {
+                        found.push(format!(
+                            "a step of `{id}` gives its action {}, which is not the form of `with` that the list gives it",
+                            shown(with)
+                        ));
+                    }
+                }
+                Some(_) | None => found.push(format!(
                     "a step of `{id}` uses {}, which is no action of the list",
                     shown(Some(action))
-                ));
-            }
-            if step.get("with") != Some(&serde_json::json!({ "persist-credentials": false })) {
-                found.push(format!(
-                    "a step of `{id}` gives its action {}, where it gives `persist-credentials: false` alone",
-                    shown(step.get("with"))
-                ));
+                )),
             }
         }
         None if step.contains_key("with") => {
@@ -219,7 +273,12 @@ fn step(id: &str, step: &Value, found: &mut Vec<String>) {
             shown(Some(condition))
         ));
     }
-    environment(&format!("a step of `{id}`"), step.get("env"), found);
+    environment(
+        &format!("a step of `{id}`"),
+        step.get("env"),
+        &ENV_KEYS,
+        found,
+    );
     let script = step.get("run").and_then(Value::as_str).unwrap_or_default();
     for word in PUBLISHING.iter().filter(|word| script.contains(**word)) {
         found.push(format!("a script of `{id}` holds `{word}`"));
@@ -234,15 +293,40 @@ fn step(id: &str, step: &Value, found: &mut Vec<String>) {
     }
 }
 
-/// What an `env` of `who` admits: a map whose keys are each of the list.
-fn environment(who: &str, env: Option<&Value>, found: &mut Vec<String>) {
+/// Returns whether `with` is the one form that the list gives `action`:
+/// exactly `persist-credentials: false` for the checkout; `name` and `path`
+/// as texts, `retention-days: 1` and `if-no-files-found: error` for keeping
+/// an artefact; and `artifact-ids` and `path` as texts for fetching one.
+fn fits(action: &str, with: Option<&Value>) -> bool {
+    let Some(with) = with.and_then(Value::as_object) else {
+        return false;
+    };
+    let mut keys: Vec<&str> = with.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    let text = |key: &str| with.get(key).is_some_and(Value::is_string);
+    match action {
+        CHECKOUT => {
+            with.get("persist-credentials") == Some(&Value::Bool(false))
+                && keys == ["persist-credentials"]
+        }
+        UPLOAD => {
+            keys == ["if-no-files-found", "name", "path", "retention-days"]
+                && text("name")
+                && text("path")
+                && with.get("retention-days") == Some(&Value::from(1))
+                && with.get("if-no-files-found") == Some(&Value::from("error"))
+        }
+        DOWNLOAD => keys == ["artifact-ids", "path"] && text("artifact-ids") && text("path"),
+        _ => false,
+    }
+}
+
+/// What an `env` of `who` admits: a map whose keys are each of `keys`.
+fn environment(who: &str, env: Option<&Value>, keys: &[&str], found: &mut Vec<String>) {
     match env {
         None => {}
         Some(Value::Object(variables)) => {
-            for key in variables
-                .keys()
-                .filter(|key| !ENV_KEYS.contains(&key.as_str()))
-            {
+            for key in variables.keys().filter(|key| !keys.contains(&key.as_str())) {
                 found.push(format!("{who} sets `{key}` in its `env`"));
             }
         }

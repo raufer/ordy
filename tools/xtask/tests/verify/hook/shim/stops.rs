@@ -136,12 +136,14 @@ fn a_program_that_did_not_end_by_itself_is_told_as_it_ended() {
 /// Scenario: a first stop given a limit of 3 s and a grace of 5 s, with a
 /// `date` that goes on by one second at each call, and a `sleep` that
 /// records each nap of the watch, waits until the program says that it is
-/// ready, ends at once for the first three, and takes a fifth of a second
-/// after them; with a program that says that it is ready, runs for twenty
-/// seconds and ends at the signal the watch sends; in a folder of its own,
-/// with one that holds that signal back before it says so; and, in a third
-/// folder, with that one again and a grace of 0 s; the three beside each
-/// other.
+/// ready, and ends at once for the first three naps; with a program that
+/// says that it is ready, runs for twenty seconds and ends at the signal
+/// the watch sends, where each nap after the third takes a fifth of a
+/// second, so that the program has ended before the watch looks again; in
+/// a folder of its own, with one that holds that signal back before it
+/// says so, where every nap ends at once, since there the watch counts its
+/// naps and waits on no end; and, in a third folder, with that one again
+/// and a grace of 0 s; the three beside each other.
 ///
 /// Expected behavior:
 /// - each run exits 0;
@@ -157,7 +159,7 @@ fn a_program_that_did_not_end_by_itself_is_told_as_it_ended() {
 ///   after, and ended the program at its fifth.
 #[test]
 fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_has_not() {
-    let limited = |(name, first, words): (&str, &str, &str)| {
+    let limited = |(name, first, words, after): (&str, &str, &str, &str)| {
         let scratch = Scratch::new(name).expect("the scratch folder is made");
         let (naps, ready) = (scratch.path("naps"), scratch.path("ready"));
         scratch
@@ -171,7 +173,7 @@ fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_has_not() {
             .program_on_path(
                 "sleep",
                 &format!(
-                    "echo nap >> '{naps}'\nw=0\nwhile [ ! -e '{ready}' ] && [ \"$w\" -lt 100 ]; do /bin/sleep 0.05; w=$((w + 1)); done\nn=0\nwhile read -r line; do n=$((n + 1)); done < '{naps}'\n[ \"$n\" -le 3 ] || /bin/sleep 0.2\n",
+                    "echo nap >> '{naps}'\nw=0\nwhile [ ! -e '{ready}' ] && [ \"$w\" -lt 100 ]; do /bin/sleep 0.05; w=$((w + 1)); done\nn=0\nwhile read -r line; do n=$((n + 1)); done < '{naps}'\n[ \"$n\" -le 3 ] || {after}\n",
                     naps = naps.display(),
                     ready = ready.display()
                 ),
@@ -184,9 +186,9 @@ fn at_its_limit_the_shim_tells_the_program_to_end_and_ends_one_that_has_not() {
         (ran, napped)
     };
     let scenes = vec![
-        ("ended-at-the-limit", "", "stop 3 5"),
-        ("ended-after-the-grace", "trap '' ALRM\n", "stop 3 5"),
-        ("ended-with-no-grace", "trap '' ALRM\n", "stop 3 0"),
+        ("ended-at-the-limit", "", "stop 3 5", "/bin/sleep 0.2"),
+        ("ended-after-the-grace", "trap '' ALRM\n", "stop 3 5", ":"),
+        ("ended-with-no-grace", "trap '' ALRM\n", "stop 3 0", ":"),
     ];
 
     let mut gave = beside(scenes, &limited).into_iter();

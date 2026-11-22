@@ -142,6 +142,8 @@ pub struct Diagnostic {
 pub fn diagnostics(stderr: &str) -> Vec<Diagnostic> {
     let all: Vec<Diagnostic> = stderr
         .lines()
+        // cargo-deny prints lines of its own between its messages, and a line
+        // that is not JSON is no diagnostic.
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
         .filter(|value| value.get("type").and_then(Value::as_str) == Some("diagnostic"))
         .filter_map(|value| value.get("fields").cloned())

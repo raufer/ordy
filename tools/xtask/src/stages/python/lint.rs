@@ -74,6 +74,7 @@ impl Stage for Lint {
 /// ruff's exit decides.
 #[must_use]
 pub fn findings(stdout: &str, context: &Context) -> Vec<Finding> {
+    // Text that is not JSON holds no finding, and ruff's exit decides.
     let Ok(Value::Array(diagnostics)) = serde_json::from_str::<Value>(stdout) else {
         return Vec::new();
     };

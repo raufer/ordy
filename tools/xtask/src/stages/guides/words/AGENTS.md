@@ -1,5 +1,5 @@
 The lints on a hub's words, read from its `## Language`: `WORD-002` and `WORD-003`.
-A folder of the stage `guides`: `mod.rs` reads what a `## Language` owns, for both lints.
+A folder of the stage `guides`: `language.rs` reads what a `## Language` owns, for both lints.
 
 ## Rules
 

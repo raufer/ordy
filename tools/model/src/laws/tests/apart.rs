@@ -10,42 +10,76 @@ use super::plants::listed_by_the_model_itself;
 /// A property that holds an implementation's lists to a second reading.
 type Reading = fn(&dyn Implementation, &mut Random) -> Result<Case, String>;
 
-/// The faults that the model can be made to carry.
-const FAULTS: [Fault; 4] = [
-    Fault::SwapsAcyclicMembers,
-    Fault::DropsPossibleBreaches,
-    Fault::ProvesOnTheStrictReading,
-    Fault::OwesARisenCount,
-];
-
 /// The text of the brute-force reading, as the crate is built from it.
 const BRUTE: &str = include_str!("brute.rs");
 
-/// Returns the faults under which `reading`, run on the model over the seeds
-/// 0 to 999, still passes.
-fn passed_under(reading: Reading) -> Vec<Fault> {
-    FAULTS
-        .into_iter()
-        .filter(|fault| {
-            carrying(*fault, || check(0..1000, |random| reading(&Model, random))).passes()
-        })
-        .collect()
+/// Returns whether the brute-force reading, and then the planted reading
+/// that takes its lists from the model's own code, pass on the model over
+/// the seeds 0 to 999 while it carries `fault`.
+fn passed_under(fault: Fault) -> (bool, bool) {
+    let passes = |reading: Reading| {
+        carrying(fault, || check(0..1000, |random| reading(&Model, random))).passes()
+    };
+    (
+        passes(lists_the_breaches_that_the_pages_define),
+        passes(listed_by_the_model_itself),
+    )
 }
 
-/// The brute-force reading is red on each fault that the model carries, and one that takes its lists from the model passes under every fault.
+/// The brute-force reading is red where the model names an acyclic pair in the wrong order, and one that takes its lists from the model passes.
 ///
-/// Scenario: the members are the four faults of `crate::rules::fault`: an acyclic pair named in the wrong order, a broken rule's possible breaches dropped, a certain breach proved on the strict reading, and a risen count owed. The model carries each in turn while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+/// Scenario: the model carries the fault of `crate::rules::fault` that names an acyclic breach's later member first, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
 ///
 /// Expected behavior:
-/// - the brute-force reading passes under no fault: each is seen;
-/// - the planted reading passes under all four, so that a reading that reaches the model is told from one that stands apart.
+/// - the brute-force reading does not pass: the fault is seen;
+/// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
 #[test]
-fn the_brute_force_reading_is_red_on_every_fault_that_the_model_carries() {
-    let brute = passed_under(lists_the_breaches_that_the_pages_define);
-    let planted = passed_under(listed_by_the_model_itself);
+fn the_brute_force_reading_is_red_where_the_model_names_an_acyclic_pair_in_the_wrong_order() {
+    let passed = passed_under(Fault::SwapsAcyclicMembers);
 
-    assert_eq!(brute, []);
-    assert_eq!(planted, FAULTS);
+    assert_eq!(passed, (false, true));
+}
+
+/// The brute-force reading is red where the model drops a broken rule's possible breaches, and one that takes its lists from the model passes.
+///
+/// Scenario: the model carries the fault of `crate::rules::fault` that lists a broken rule's certain breaches alone, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+///
+/// Expected behavior:
+/// - the brute-force reading does not pass: the fault is seen;
+/// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+#[test]
+fn the_brute_force_reading_is_red_where_the_model_drops_a_broken_rule_s_possible_breaches() {
+    let passed = passed_under(Fault::DropsPossibleBreaches);
+
+    assert_eq!(passed, (false, true));
+}
+
+/// The brute-force reading is red where the model proves a certain breach on the strict reading, and one that takes its lists from the model passes.
+///
+/// Scenario: the model carries the fault of `crate::rules::fault` that gives a certain breach the strict reading's proof, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+///
+/// Expected behavior:
+/// - the brute-force reading does not pass: the fault is seen;
+/// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+#[test]
+fn the_brute_force_reading_is_red_where_the_model_proves_a_certain_breach_on_the_strict_reading() {
+    let passed = passed_under(Fault::ProvesOnTheStrictReading);
+
+    assert_eq!(passed, (false, true));
+}
+
+/// The brute-force reading is red where the model owes an upper side's count that has risen, and one that takes its lists from the model passes.
+///
+/// Scenario: the model carries the fault of `crate::rules::fault` that owes an upper side's breach whose count has risen above the base's, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+///
+/// Expected behavior:
+/// - the brute-force reading does not pass: the fault is seen;
+/// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+#[test]
+fn the_brute_force_reading_is_red_where_the_model_owes_a_risen_count() {
+    let passed = passed_under(Fault::OwesARisenCount);
+
+    assert_eq!(passed, (false, true));
 }
 
 /// The module that `brute.rs` is, as a path from the crate's root.

@@ -119,6 +119,10 @@ codegen-units = 1
 inherits = "release"
 panic = "abort"
 
+# The model's laws run thousands of seeds; overflow checks and debug assertions stay on.
+[profile.test.package.model]
+opt-level = 1
+
 # What `dist` builds for a release, which `.github/workflows/release.yml`
 # runs: the program alone, as an archive for each target, with the shell and
 # PowerShell installers, the checksums and a Homebrew formula. dist plans for

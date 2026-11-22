@@ -12,7 +12,7 @@ use xtask::syntax::found::read;
 use xtask::syntax::rust;
 
 /// What every finding of the lint says happened.
-const HOLDS: &str = "The root holds an item here that is neither doc text, a `mod` line nor a re-export: a `lib.rs` or a `mod.rs` holds those alone, so that a reader finds the way there and the work in the files it names.";
+const HOLDS: &str = "The root holds an item here that is neither doc text, a `mod` line nor a re-export: a root holds those alone, so that a reader finds the way there and the work in the files it names.";
 
 /// The findings of the lint for one sample of the case, as `(line, message)`.
 fn found(name: &str) -> Vec<(u32, String)> {
@@ -189,7 +189,7 @@ fn a_finding_of_a_root_prints_as_one_line_with_its_fix() {
     assert_eq!(
         first,
         [
-            "[STRUCT-005] root/planted/mod.rs:9: The root holds an item here that is neither doc text, a `mod` line nor a re-export: a `lib.rs` or a `mod.rs` holds those alone, so that a reader finds the way there and the work in the files it names. — fix: Move the item into a file of the folder named for what it holds, declared by a `mod` line here, and re-export it with `pub use` or `pub(crate) use` where the crate takes it by this path; a test module goes to the folder's `tests.rs`, declared by `#[cfg(test)] mod tests;`."
+            "[STRUCT-005] root/planted/mod.rs:9: The root holds an item here that is neither doc text, a `mod` line nor a re-export: a root holds those alone, so that a reader finds the way there and the work in the files it names. — fix: Move the item into a file of the folder named for what it holds, declared by a `mod` line here, and re-export it with `pub use` or `pub(crate) use` where the crate takes it by this path; a test module goes to the folder's `tests.rs`, declared by `#[cfg(test)] mod tests;`."
         ]
     );
 }

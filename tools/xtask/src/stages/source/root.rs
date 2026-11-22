@@ -72,7 +72,7 @@ pub fn findings(path: &str, matches: &[Match]) -> Vec<Finding> {
                 LINT,
                 path,
                 found.line,
-                "The root holds an item here that is neither doc text, a `mod` line nor a re-export: a `lib.rs` or a `mod.rs` holds those alone, so that a reader finds the way there and the work in the files it names.",
+                "The root holds an item here that is neither doc text, a `mod` line nor a re-export: a root holds those alone, so that a reader finds the way there and the work in the files it names.",
                 "Move the item into a file of the folder named for what it holds, declared by a `mod` line here, and re-export it with `pub use` or `pub(crate) use` where the crate takes it by this path; a test module goes to the folder's `tests.rs`, declared by `#[cfg(test)] mod tests;`.",
             )
         })

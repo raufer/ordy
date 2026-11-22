@@ -7,7 +7,7 @@
 //! | `TEST-005` | a test's doc holds its three parts, in their order | [`scenario`] |
 //! | `UNSAFE-001` | `unsafe` appears nowhere, and nothing lowers its refusal | [`unsafe_code`] |
 //! | `LINTS-002` | a suppression names its lint and its reason, in place, in one form | [`suppression`] |
-//! | `STRUCT-005` | a crate's root, a `lib.rs` or a `mod.rs`, holds doc text, `mod` lines and re-exports alone | [`root`] |
+//! | `STRUCT-005` | a crate's root, a `lib.rs`, a `mod.rs` or a library's own source, holds doc text, `mod` lines and re-exports alone | [`root`] |
 //!
 //! One stage, `source`, holds them, through the tree's one reader of syntax
 //! ([`crate::syntax`]): one run of ast-grep for both languages.

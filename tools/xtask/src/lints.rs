@@ -294,7 +294,7 @@ pub const TABLE: &[Lint] = &[
     own(
         root::LINT,
         SOURCE,
-        "A crate's root, a `lib.rs` or a `mod.rs`, holds its doc text, its `mod` lines and the re-exports of what it gives, and nothing else.",
+        "A crate's root, a `lib.rs`, a `mod.rs` or a library's own source of another name, holds its doc text, its `mod` lines and the re-exports of what it gives, and nothing else.",
         "Move each item into a file of the folder named for what it holds, and re-export what the crate takes by the root's path.",
     ),
     own(

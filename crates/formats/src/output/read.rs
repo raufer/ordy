@@ -6,6 +6,7 @@ use std::fmt;
 use serde_json::{Map, Value};
 
 use crate::depth::levels;
+use crate::version::reads_as;
 use crate::{Code, DEPTH, FORMAT_VERSION, NextAction, Outcome, Output, Refusal};
 
 /// Why a line was not read as an output.
@@ -60,14 +61,6 @@ impl std::error::Error for ReadError {}
 /// Returns the refusal of the field at `field`, where the reader expected `expected`.
 const fn refuse(field: &'static str, expected: &'static str) -> ReadError {
     ReadError::Field { field, expected }
-}
-
-/// Returns whether `version`, the line's `format_version`, is the number [`FORMAT_VERSION`], however the line writes that number.
-fn known(version: Option<&Value>) -> bool {
-    let read = f64::from(FORMAT_VERSION).to_bits();
-    version
-        .and_then(Value::as_f64)
-        .is_some_and(|given| given.to_bits() == read)
 }
 
 /// Returns the text at `key` of `fields`, which is never empty.
@@ -129,8 +122,9 @@ impl Output {
     /// The reader does a reader's two duties: it ignores every field that it
     /// does not know, and it refuses a line whose `format_version` is not
     /// [`FORMAT_VERSION`] before it reads any other field. The version is
-    /// compared as a number, so `1.0` is version 1, and the text `"1"` is
-    /// not. A line that nests deeper than [`DEPTH`] is refused first of all,
+    /// read in its plain spelling alone, so `1` is version 1, and `1.0`,
+    /// `1e0` and the text `"1"` are not. A line that nests deeper than
+    /// [`DEPTH`] is refused first of all,
     /// whatever its version, since such a line may be too deep to read at
     /// all: a caller that picks a reader by the version must take
     /// [`ReadError::TooDeep`] as a line whose version is not known. A reason
@@ -149,7 +143,7 @@ impl Output {
             return Err(ReadError::NotAnObject);
         };
         let version = fields.get("format_version");
-        if !known(version) {
+        if !reads_as(version, FORMAT_VERSION) {
             let found = version.map_or_else(|| "nothing".to_owned(), Value::to_string);
             return Err(ReadError::UnknownVersion(found));
         }

@@ -58,6 +58,42 @@ fn a_breach_that_differs_by_its_proof_is_a_failure_at_its_line() {
     );
 }
 
+/// A breach whose state against the base differs from the model's is a failure at its line, and one whose state agrees holds.
+///
+/// Scenario: the planted judgment is compared against its own graph, so that the model gives its one breach as owed; its breach is given the state `new`, and then the state `owed`.
+///
+/// Expected behavior:
+/// - with `new`, one failure, at the breach's line, 21, that gives both states;
+/// - with `owed`, the case holds, having compared one judgment and one set.
+#[test]
+fn a_breach_whose_state_differs_is_a_failure_at_its_line() {
+    let compared = planted(
+        "on = \"tree\"\nverdict",
+        "on = \"tree\"\nagainst = \"tree\"\nverdict",
+    );
+    let stated = |state: &str| {
+        compared.replacen(
+            r#"certainty = "certain" },"#,
+            &format!(r#"certainty = "certain", state = "{state}" }},"#),
+            1,
+        )
+    };
+
+    assert_eq!(
+        failures(&stated("new")),
+        [
+            r#"planted.md:21: The implementation gives no such breach: the case expects Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain } Some(New), and for its identity the implementation gives Some((Breach { identity: Forbid { rule: "a-reaches-no-c", member: File("a.py"), reached: "c.py" }, proof: Chain(["a.py", "b.py", "c.py"]), certainty: Certain }, Some(Owed)))."#
+        ]
+    );
+    assert_eq!(
+        checked("planted.md", &stated("owed"), &Model).map(|checked| checked.0),
+        Ok(Held {
+            judged: 1,
+            selected: 1
+        })
+    );
+}
+
 /// A breach that the case does not list, and a verdict that differs, are each a failure.
 ///
 /// Scenario: the planted judgment expects the verdict kept and no breach, where the model finds the rule broken by one breach.

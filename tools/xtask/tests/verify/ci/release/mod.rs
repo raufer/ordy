@@ -12,6 +12,7 @@ mod planted;
 mod profiles;
 mod scripts;
 mod table;
+mod tools;
 
 use serde_json::Value;
 use xtask::ci::LISTED;

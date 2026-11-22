@@ -197,7 +197,7 @@ The command then gathers the waiting files into the version's entry, `releases/<
 | that the hosts alone take the workspace's version, that every other crate states one `0.0.N`, and that the Python package states the program's version | `tools/xtask/tests/verify/changelog/release/numbers.rs`, over the manifests of the members that the root's manifest lists; `python/tests/test_version.py`, which reads the version from the workspace's manifest |
 | that a release leaves a tree on which the whole `cargo xtask verify` passes | no stage: on a copy of the tree, a first release, a patch and a minor are each committed and followed by `cargo xtask verify --base` on the commit before, when the command or a test of the version changes |
 | that `importa --version` gives the version that the program's manifest states | `crates/hosts/importa/tests/it/process.rs`, which reads the manifest as cargo gives it to the build: a version written out in the host that equals today's passes it until a release raises the manifest's |
-| the floor of each system | no test: each dry run of `.github/workflows/release.yml` holds every wheel's platform tag to its floor, and runs each wheel and archive on a runner of its system |
+| the floor of each system | no test: each dry run of `.github/workflows/release.yml` holds every wheel to exactly the platform tags of its floor, and runs each wheel and archive on a runner of its system |
 | what a reader of the output owes | section 10 of [`spec/output.md`](spec/output.md) |
 | the example of a change's file | `tools/xtask/tests/verify/changelog/table.rs`, which holds it to the form |
 | every other statement | no test: it is the rule for whoever makes a release |

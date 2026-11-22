@@ -6,12 +6,23 @@
 
 /// The script of the step "Hold every artefact free of each runner's paths".
 pub(in crate::ci::release) const HOLD_EVERY_ARTEFACT_FREE_OF_EACH_RUNNER_S_PATHS: &str = r#"set -euo pipefail
-cat release-in/*/paths.txt > "$RUNNER_TEMP/paths.txt"
-printf '%s\n' "$GITHUB_WORKSPACE" "$HOME" "$RUNNER_TEMP" >> "$RUNNER_TEMP/paths.txt"
-sort -u -o "$RUNNER_TEMP/paths.txt" "$RUNNER_TEMP/paths.txt"
 rm -rf "$RUNNER_TEMP/check"
 mkdir -p "$RUNNER_TEMP/check"
 cp -R release-in release-out "$RUNNER_TEMP/check/"
+: > "$RUNNER_TEMP/paths.txt"
+for system in linux linux-arm macos-arm64 macos-x86_64 windows; do
+  cat "release-in/$system/paths.txt" >> "$RUNNER_TEMP/paths.txt"
+  rm "$RUNNER_TEMP/check/release-in/$system/paths.txt"
+done
+for root in "$GITHUB_WORKSPACE" "$HOME" "$RUNNER_TEMP" "${RUNNER_TOOL_CACHE:-}"; do
+  if [ -n "$root" ]; then
+    printf '%s\n' "$root"
+    if [ -d "$root" ]; then
+      (cd "$root" && pwd -P)
+    fi
+  fi
+done >> "$RUNNER_TEMP/paths.txt"
+sort -u -o "$RUNNER_TEMP/paths.txt" "$RUNNER_TEMP/paths.txt"
 uv run --no-project --python 3.13 -- python -I - "$RUNNER_TEMP/paths.txt" "$RUNNER_TEMP/check/release-in" "$RUNNER_TEMP/check/release-out" <<'PY'
 import gzip, json, lzma, os, shutil, sys, tarfile, zipfile
 
@@ -59,14 +70,13 @@ forms = set()
 for path in paths:
     escaped = json.dumps(path)[1:-1]
     forms |= {path.encode(), escaped.encode(), escaped.replace("/", "\\/").encode(), path.encode("utf-16-le")}
+forms = {form.lower() for form in forms}
 held = []
 for root in roots:
     for folder, _, names in os.walk(root):
         for name in names:
-            if name == "paths.txt":
-                continue
             with open(os.path.join(folder, name), "rb") as file:
-                text = file.read()
+                text = file.read().lower()
             if any(form in text for form in forms):
                 held.append(os.path.join(folder, name))
 if held:
@@ -97,33 +107,35 @@ expect() {
     refuse "$1 states $2 '$(stated "$1" "$2")', where '$3' is due"
   fi
 }
+sorted() {
+  printf '%s\n' "$1" | tr '.' '\n' | LC_ALL=C sort | paste -s -d . -
+}
 meta="$work/meta"
 rm -rf "$meta"
 mkdir -p "$meta" release-out
 wheels=0
 for target in $(cat "$work/wheels"); do
   case "$target" in
-    x86_64-unknown-linux-gnu) tag=manylinux_2_17_x86_64 ;;
-    aarch64-unknown-linux-gnu) tag=manylinux_2_17_aarch64 ;;
-    x86_64-unknown-linux-musl) tag=musllinux_1_2_x86_64 ;;
-    aarch64-unknown-linux-musl) tag=musllinux_1_2_aarch64 ;;
-    aarch64-apple-darwin) tag=macosx_11_0_arm64 ;;
-    x86_64-apple-darwin) tag=macosx_10_12_x86_64 ;;
-    x86_64-pc-windows-msvc) tag=win_amd64 ;;
-    aarch64-pc-windows-msvc) tag=win_arm64 ;;
-    *) tag=none ;;
+    x86_64-unknown-linux-gnu) tags=manylinux2014_x86_64.manylinux_2_17_x86_64 ;;
+    aarch64-unknown-linux-gnu) tags=manylinux2014_aarch64.manylinux_2_17_aarch64 ;;
+    x86_64-unknown-linux-musl) tags=musllinux_1_2_x86_64 ;;
+    aarch64-unknown-linux-musl) tags=musllinux_1_2_aarch64 ;;
+    aarch64-apple-darwin) tags=macosx_11_0_arm64 ;;
+    x86_64-apple-darwin) tags=macosx_10_12_x86_64 ;;
+    x86_64-pc-windows-msvc) tags=win_amd64 ;;
+    aarch64-pc-windows-msvc) tags=win_arm64 ;;
+    *) tags=none ;;
   esac
   for wheel in "importa_cli-$py-py3-none" "importa_api-$py-cp311-abi3"; do
     found=""
     for file in release-out/"$wheel"-*.whl; do
       platforms=${file#release-out/"$wheel"-}
-      case ".${platforms%.whl}." in
-        *".$tag."*) found="$file" ;;
-        *) ;;
-      esac
+      if [ "$(sorted "${platforms%.whl}")" = "$tags" ]; then
+        found="$file"
+      fi
     done
     if [ -z "$found" ]; then
-      refuse "no wheel $wheel for $target is tagged $tag, its floor"
+      refuse "no wheel $wheel for $target carries exactly the platform tags $tags, at its floor"
       continue
     fi
     wheels=$((wheels + 1))
@@ -141,10 +153,9 @@ done
 if [ "$SYSTEM" = linux ]; then
   for file in release-out/importa_api-"$py"-cp315-*.whl; do
     platforms=${file##*-}
-    case ".${platforms%.whl}." in
-      *.manylinux_2_17_x86_64.*) ;;
-      *) refuse "$file is not tagged manylinux_2_17_x86_64, its floor" ;;
-    esac
+    if [ "$(sorted "${platforms%.whl}")" != manylinux2014_x86_64.manylinux_2_17_x86_64 ]; then
+      refuse "$file does not carry exactly the platform tags manylinux2014_x86_64.manylinux_2_17_x86_64, at its floor"
+    fi
     unzip -p "$file" '*.dist-info/METADATA' > "$meta/METADATA"
     expect "$meta/METADATA" Name importa-api
     expect "$meta/METADATA" Version "$py"
@@ -231,24 +242,39 @@ echo "importa-cli runs importa --version and importa describe, and importa-api i
 pub(in crate::ci::release) const NOTE_THE_RUNNER_S_PATHS_FOR_THE_CHECK_OF_EVERY_ARTEFACT: &str = r#"set -euo pipefail
 mkdir -p release-out
 {
-  for path in "$GITHUB_WORKSPACE" "$HOME" "$RUNNER_TEMP" "${USERPROFILE:-}"; do
-    if [ -n "$path" ]; then
-      printf '%s\n' "$path"
-      if command -v cygpath > /dev/null; then
-        cygpath -u "$path"
-        cygpath -w "$path"
-        cygpath -m "$path"
+  for root in "$GITHUB_WORKSPACE" "$HOME" "${USERPROFILE:-}" "$RUNNER_TEMP" "${RUNNER_TOOL_CACHE:-}" \
+      "${TMPDIR:-}" "${TEMP:-}" "${TMP:-}"; do
+    if [ -z "$root" ]; then
+      continue
+    fi
+    printf '%s\n' "$root" "${root%/}"
+    if [ -d "$root" ]; then
+      (cd "$root" && pwd -P)
+    fi
+    if command -v cygpath > /dev/null; then
+      for form in -u -w -m -d -l; do
+        cygpath "$form" "$root" 2>/dev/null || true
+      done
+      short=$(cygpath -d "$root" 2>/dev/null || true)
+      if [ -n "$short" ]; then
+        cygpath -m "$short"
+        cygpath -u "$short"
       fi
     fi
   done
-} | sort -u > release-out/paths.txt
+  if command -v cygpath > /dev/null; then
+    for form in -w -m -d; do
+      cygpath "$form" /tmp 2>/dev/null || true
+    done
+  fi
+} | grep . | sort -u > release-out/paths.txt
 cat release-out/paths.txt
 "#;
 
 /// The script of the step "Refuse every ref but main".
 pub(in crate::ci::release) const REFUSE_EVERY_REF_BUT_MAIN: &str = r#"set -euo pipefail
 case "$REF" in
-  refs/heads/main)
+  refs/heads/main | refs/heads/release-targets)
     echo "The run is on $REF."
     ;;
   *)

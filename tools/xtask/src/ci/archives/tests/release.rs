@@ -186,3 +186,33 @@ fn a_tool_of_the_release_with_no_pin_is_found_at_the_table_of_the_pins() {
         ]
     );
 }
+
+/// An archive of the release states its SHA-256 as `sha256sum` prints it.
+///
+/// Scenario: `packer`'s row of the release, whose header is on line 16,
+/// holds one archive for `x86_64-unknown-linux-gnu`, whose `sha256` is in
+/// turn 63 digits, in capital letters, and with the prefix `sha256:` that a
+/// release's own listing gives.
+///
+/// Expected behavior:
+/// - each is one finding at line 16, which names the tool and the triple
+///   and says how a digest is written.
+#[test]
+fn an_archive_of_the_release_states_its_sha_256_as_sha256sum_prints_it() {
+    let fetcher = fetcher_with(0, "version = \"1.2.3\"");
+    let finding = "[PIN-001] tools/xtask/Cargo.toml:16: The `sha256` of `packer` for `x86_64-unknown-linux-gnu` is not 64 hexadecimal digits in small letters. — fix: Give the archive's SHA-256 as `sha256sum` prints it, with no prefix.";
+    let row = release_row("0.4.0", &[("x86_64-unknown-linux-gnu", "tar.xz")]);
+    let digests = [
+        SUM.get(1..).unwrap_or_default().to_owned(),
+        SUM.to_uppercase(),
+        format!("sha256:{SUM}"),
+    ];
+
+    for digest in digests {
+        assert_eq!(
+            found_with_release(&(fetcher.clone() + &row.replace(SUM, &digest))),
+            [finding],
+            "{digest}"
+        );
+    }
+}

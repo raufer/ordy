@@ -110,10 +110,10 @@ fn a_reader_ignores_a_field_that_it_does_not_know_in_every_object() {
 
 /// A reader refuses a version that it does not know before any other field, and reads version 0 in its plain spelling alone.
 ///
-/// Scenario: the example record is read with `format_version` given as `1`, the text `"0"`, `-1`, `0.5` and `null`, and with none; then with `1` and no `producer`; then as it is, its version `0`; then with the version written into the line in each other spelling of the number 0: a fraction, `0.0`; an exponent in either case, `0e0` and `0E0`; a sign, `-0`; and `1e-400` and `-1e-330`, which the parser rounds to 0.
+/// Scenario: the example record is read with `format_version` given as `1`, the text `"0"`, `-1`, `0.5`, `null` and `4294967296`, which is 0 once it is cut to 32 bits, and with none; then with `1` and no `producer`; then as it is, its version `0`; then with the version written into the line in each other spelling of the number 0: a fraction, `0.0`; an exponent in either case, `0e0` and `0E0`; a sign, `-0`; and `1e-400` and `-1e-330`, which the parser rounds to 0.
 ///
 /// Expected behavior:
-/// - each of the six is refused as an unknown version, holding what the record gave: `1`, `"0"`, `-1`, `0.5`, `null` and `nothing`;
+/// - each of the seven is refused as an unknown version, holding what the record gave: `1`, `"0"`, `-1`, `0.5`, `null`, `4294967296` and `nothing`;
 /// - the record of version `1` with no producer is refused for its version, and not for the field;
 /// - the record that writes `0` is read as the example;
 /// - each of the six spellings that is not plain is refused as an unknown version, holding the number as the parser reads it: `0.0`, `0.0`, `0.0`, `-0.0`, `0.0` and `-0.0`.
@@ -134,6 +134,7 @@ fn a_reader_refuses_a_version_that_it_does_not_know_before_any_other_field() {
         (Some(json!(-1)), "-1"),
         (Some(json!(0.5)), "0.5"),
         (Some(Value::Null), "null"),
+        (Some(json!(4_294_967_296_u64)), "4294967296"),
         (None, "nothing"),
     ];
     let unknown_and_bare = planted(|value| {

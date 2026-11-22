@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "fixed"
-breaks = true
-surfaces = ["output.v1"]
-text = "A reader of `output.v1` reads `format_version` in its plain spelling alone, digits with no sign, fraction or exponent, as a reader of `record.v0` reads its own, so a line that writes it `1.0` or `1e0` is refused as of a version that it does not know."

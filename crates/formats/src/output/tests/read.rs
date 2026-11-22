@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The line as read: a reader's two duties, and what it refuses.
 
-use crate::{Code, DEPTH, ExitClass, Outcome, Output, ReadError, Reason};
+use serde_json::Value;
+
+use crate::{Code, DEPTH, ExitClass, OUTPUT_SCHEMA, Outcome, Output, ReadError, Reason};
 
 /// A refusal's line, as version 1 writes it.
 const REFUSAL: &str = r#"{"format_version":1,"ok":false,"command":"importa nope","error":{"code":"usage","reason":"unknown_command","message":"No command of the tree has this path.","details":{"command":"nope"}},"fix":"Call a command of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"importa describe","description":"List every leaf."}]}"#;
@@ -25,10 +27,10 @@ fn a_reader_ignores_a_field_that_it_does_not_know() {
 
 /// A reader refuses a line whose `format_version` it does not know before it reads any other field, and a line that nests too deep before it reads the version.
 ///
-/// Scenario: lines that are valid but for their version are read: version 2, version 0, the text `"1"`, version 1.5, and no version at all; the version-2 line also has a `command` of the wrong type. Then a line of version 2 is read whose `result` is 63 lists one inside the other, and one whose `result` is 100.
+/// Scenario: lines that are valid but for their version are read: version 2, version 0, the text `"1"`, version 1.5, version 4294967297, which is 1 once it is cut to 32 bits, and no version at all; the version-2 line also has a `command` of the wrong type. Then a line of version 2 is read whose `result` is 63 lists one inside the other, and one whose `result` is 100.
 ///
 /// Expected behavior:
-/// - each of the first five is refused as an unknown version that names what the line gave, `2`, `0`, `"1"`, `1.5` and `nothing`;
+/// - each of the first six is refused as an unknown version that names what the line gave, `2`, `0`, `"1"`, `1.5`, `4294967297` and `nothing`;
 /// - the wrong `command` of the version-2 line is not what is reported;
 /// - the version-2 line of 64 levels is refused as an unknown version, and the one of 101 levels as too deep: the depth is judged first, whatever the version;
 /// - the refusal says what happened and what to do.
@@ -51,6 +53,14 @@ fn a_reader_refuses_a_format_version_that_it_does_not_know() {
     assert_eq!(
         Output::read(&REFUSAL.replacen(r#""format_version":1"#, r#""format_version":1.5"#, 1)),
         unknown("1.5")
+    );
+    assert_eq!(
+        Output::read(&REFUSAL.replacen(
+            r#""format_version":1"#,
+            r#""format_version":4294967297"#,
+            1
+        )),
+        unknown("4294967297")
     );
     assert_eq!(
         Output::read(&REFUSAL.replacen(r#""format_version":1,"#, "", 1)),
@@ -88,6 +98,40 @@ fn a_reader_reads_version_1_in_its_plain_spelling_alone() {
 
     assert_eq!(read.line(), REFUSAL);
     for spelling in spellings {
+        assert_eq!(
+            Output::read(&spelt(spelling)),
+            Err(ReadError::UnknownVersion("1.0".to_owned())),
+            "{spelling}"
+        );
+    }
+}
+
+/// A line that writes its version `1.0` meets the committed schema, and the reader refuses it: the schema states the version by its value, and the plain spelling is the reader's rule alone.
+///
+/// Scenario: a refusal's line, as version 1 writes it, is given to the validator with the committed schema of an output; then the same line with its version written into it as `1.0`, `1e0`, `1E+0` and `10e-1`, each given to the validator and to the reader.
+///
+/// Expected behavior:
+/// - the line as written meets the schema;
+/// - each of the four other spellings meets the schema too;
+/// - the reader refuses each of the four as an unknown version, holding `1.0`.
+#[test]
+fn a_line_that_writes_its_version_1_0_meets_the_schema_and_the_reader_refuses_it() {
+    let schema: Value = serde_json::from_str(OUTPUT_SCHEMA).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let spelt = |spelling: &str| {
+        REFUSAL.replacen(
+            r#""format_version":1"#,
+            &format!(r#""format_version":{spelling}"#),
+            1,
+        )
+    };
+    let spellings = ["1.0", "1e0", "1E+0", "10e-1"];
+
+    let meets = |line: &str| validator.is_valid(&serde_json::from_str(line).unwrap());
+
+    assert!(meets(REFUSAL));
+    for spelling in spellings {
+        assert!(meets(&spelt(spelling)), "{spelling}");
         assert_eq!(
             Output::read(&spelt(spelling)),
             Err(ReadError::UnknownVersion("1.0".to_owned())),

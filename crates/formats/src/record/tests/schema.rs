@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use super::example::{EXAMPLE, example, planted};
-use crate::{RECORD_SCHEMA, RECORD_VERSION, Record, generated, record_schema};
+use crate::{RECORD_SCHEMA, RECORD_VERSION, Record, RecordError, generated, record_schema};
 
 /// The page that states the record, as the tree holds it.
 const PAGE: &str = include_str!("../../../../../docs/spec/record.md");
@@ -219,7 +219,7 @@ fn no_object_of_a_record_is_closed_in_the_schema() {
     assert!(validator().is_valid(&serde_json::from_str(&grown).unwrap()));
 }
 
-/// A record that the reader refuses for its version, a missing field or a value outside its set fails the schema too.
+/// A record that the reader refuses for a version of another value, a missing field or a value outside its set fails the schema too.
 ///
 /// Scenario: the example record is given to the validator with `format_version` `1`, with no `producer`, with a rule's mode `loud`, and with a finding's verdict `kept`.
 ///
@@ -241,6 +241,39 @@ fn a_record_that_the_reader_refuses_for_its_version_a_field_or_a_value_fails_the
         assert!(
             !validator.is_valid(&serde_json::from_str(&line).unwrap()),
             "{line}"
+        );
+    }
+}
+
+/// A record that writes its version `0.0` meets the committed schema, and the reader refuses it: the schema states the version by its value, and the plain spelling is the reader's rule alone.
+///
+/// Scenario: the example record, which writes its version `0`, is given to the validator; then the same record with its version written into the line as `0.0`, `-0` and `0e0`, each given to the validator and to the reader.
+///
+/// Expected behavior:
+/// - the example meets the schema;
+/// - each of the three other spellings meets the schema too;
+/// - the reader refuses each of the three as an unknown version, holding the number as the parser reads it: `0.0`, `-0.0` and `0.0`.
+#[test]
+fn a_record_that_writes_its_version_0_0_meets_the_schema_and_the_reader_refuses_it() {
+    let validator = validator();
+    let spelt = |spelling: &str| {
+        EXAMPLE.replacen(
+            "\"format_version\":0",
+            &format!("\"format_version\":{spelling}"),
+            1,
+        )
+    };
+    let spellings = [("0.0", "0.0"), ("-0", "-0.0"), ("0e0", "0.0")];
+
+    let meets = |line: &str| validator.is_valid(&serde_json::from_str(line).unwrap());
+
+    assert!(meets(EXAMPLE));
+    for (spelling, shown) in spellings {
+        assert!(meets(&spelt(spelling)), "{spelling}");
+        assert_eq!(
+            Record::read(&spelt(spelling)),
+            Err(RecordError::UnknownVersion(shown.to_owned())),
+            "{spelling}"
         );
     }
 }

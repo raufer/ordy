@@ -1,4 +1,4 @@
-# U8: rules beyond the four primitives
+# U8: bounds for each member, on both sides
 
 **For** a team whose structural rules are hand-written tests today: "each router is mounted by exactly one host", "each router has two tests", "nothing is unused". **They want** each said as a declaration, and to know plainly what a declaration still cannot say.
 

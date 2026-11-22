@@ -18,7 +18,7 @@ const CASES: [&str; 12] = [
     "u05-selection.md",
     "u06-an-agent-s-plan.md",
     "u07-one-debt-item.md",
-    "u08-beyond-the-primitives.md",
+    "u08-bounds-for-each-member.md",
     "u09-import-time-budget.md",
     "u10-the-widest-hub.md",
     "u11-two-agents.md",

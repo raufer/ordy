@@ -66,29 +66,33 @@ fn a_reader_refuses_a_format_version_that_it_does_not_know() {
     );
 }
 
-/// A reader compares the version as a number, however the line writes it.
+/// A reader reads version 1 in its plain spelling alone, and refuses each other spelling of the number 1.
 ///
-/// Scenario: a refusal's line is read with its version written `1`, `1.0` and `1e0`.
+/// Scenario: a refusal's line is read as version 1 writes it, its version `1`; then with its version written into the line in each other spelling of the number 1: a fraction, `1.0`; an exponent in either case, `1e0` and `1E0`; both at once, `10e-1`; and `1.0000000000000000001`, which the parser rounds to 1. JSON gives the number 1 no spelling with a sign.
 ///
 /// Expected behavior:
-/// - the three are read, and give the same output;
-/// - written back, each says `"format_version":1`.
+/// - the line that writes `1` is read, and written back as it was given;
+/// - each of the five others is refused as an unknown version, holding the number as the parser reads it, `1.0`.
 #[test]
-fn a_reader_compares_the_version_as_a_number_however_the_line_writes_it() {
-    let written = Output::read(REFUSAL).unwrap();
-
-    for spelt in ["1.0", "1e0"] {
-        let line = REFUSAL.replacen(
+fn a_reader_reads_version_1_in_its_plain_spelling_alone() {
+    let spelt = |spelling: &str| {
+        REFUSAL.replacen(
             r#""format_version":1"#,
-            &format!(r#""format_version":{spelt}"#),
+            &format!(r#""format_version":{spelling}"#),
             1,
+        )
+    };
+    let spellings = ["1.0", "1e0", "1E0", "10e-1", "1.0000000000000000001"];
+
+    let read = Output::read(REFUSAL).unwrap();
+
+    assert_eq!(read.line(), REFUSAL);
+    for spelling in spellings {
+        assert_eq!(
+            Output::read(&spelt(spelling)),
+            Err(ReadError::UnknownVersion("1.0".to_owned())),
+            "{spelling}"
         );
-        assert_ne!(line, REFUSAL);
-
-        let read = Output::read(&line).unwrap();
-
-        assert_eq!(read, written, "{spelt}");
-        assert_eq!(read.line(), REFUSAL);
     }
 }
 

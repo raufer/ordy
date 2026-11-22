@@ -7,6 +7,7 @@ use std::fmt;
 use serde_json::{Map, Value};
 
 use crate::depth::levels;
+use crate::version::reads_as;
 use crate::{
     DEPTH, Edge, Finding, Hop, Mode, RECORD_VERSION, Record, RuleRecord, Span, State, Verdict,
 };
@@ -74,15 +75,6 @@ impl std::error::Error for RecordError {}
 /// Returns the refusal of the field at `field`, where the reader expected `expected`.
 const fn refuse(field: &'static str, expected: &'static str) -> RecordError {
     RecordError::Field { field, expected }
-}
-
-/// Returns whether `version`, the record's `format_version`, is [`RECORD_VERSION`] in its plain spelling: digits alone, with no sign, fraction or exponent.
-///
-/// The parser reads such a spelling, and it alone, as a whole number that
-/// is not negative; `0.0`, `-0`, `0e0` and `1e-400` are each read as a
-/// fraction, and refused.
-fn known(version: Option<&Value>) -> bool {
-    version.and_then(Value::as_u64) == Some(u64::from(RECORD_VERSION))
 }
 
 /// Returns the text at `key` of `fields`, which is never empty.
@@ -332,7 +324,7 @@ impl Record {
             return Err(RecordError::NotAnObject);
         };
         let version = fields.get("format_version");
-        if !known(version) {
+        if !reads_as(version, RECORD_VERSION) {
             let found = version.map_or_else(|| "nothing".to_owned(), Value::to_string);
             return Err(RecordError::UnknownVersion(found));
         }

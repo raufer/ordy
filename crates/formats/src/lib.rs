@@ -35,6 +35,7 @@
 mod depth;
 mod output;
 mod record;
+mod version;
 
 pub use depth::DEPTH;
 pub use output::{

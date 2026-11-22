@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The release as a dry run. It is started by hand, and on any ref but `main`
-# and the branches that its first job names it is red before anything is
-# built. From one commit it builds, on Linux x86-64, what a release would
+# it is red before anything is built. From one commit it builds, on Linux x86-64, what a release would
 # publish to Python's package index: the program's wheel, the distribution
 # `importa-cli`, and its source distribution; and the Python package's wheel,
 # the distribution `importa-api`, on the stable ABI from 3.11, and its source
@@ -31,10 +30,11 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  # A release is made from `main`. The dry run is also started from the
-  # branches named here, so that a change to this workflow is run before it
-  # merges, since a run by hand takes the workflow from the ref it is given.
-  # Any other ref, a tag among them, is red, and no job builds.
+  # A release is made from `main`, and so is its dry run: any other ref, a
+  # tag among them, is red here, and no job builds. A run by hand takes this
+  # file from the ref that it is given, so a change to it is run from its own
+  # branch, whose copy names that branch while it runs, and merges naming
+  # `main` alone.
   ref:
     runs-on: ubuntu-latest
     # One comparison.
@@ -42,13 +42,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Refuse every ref but main and the branches of the dry run
+      - name: Refuse every ref but main
         env:
           REF: ${{ github.ref }}
         run: |
           set -euo pipefail
           case "$REF" in
-            refs/heads/main | refs/heads/release-dry-run | refs/heads/release-targets)
+            refs/heads/main)
               echo "The run is on $REF."
               ;;
             *)

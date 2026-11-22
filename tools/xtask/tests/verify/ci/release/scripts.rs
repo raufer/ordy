@@ -3,10 +3,10 @@
 //! the name of its step. The table of the steps (`table.rs`) names each,
 //! and the tests hold the workflow's scripts equal to them, line for line.
 
-/// The script of the step "Refuse every ref but main and the branches of the dry run".
-pub(super) const REFUSE_EVERY_REF_BUT_MAIN_AND_THE_BRANCHES_OF_THE_DRY_RUN: &str = r#"set -euo pipefail
+/// The script of the step "Refuse every ref but main".
+pub(super) const REFUSE_EVERY_REF_BUT_MAIN: &str = r#"set -euo pipefail
 case "$REF" in
-  refs/heads/main | refs/heads/release-dry-run | refs/heads/release-targets)
+  refs/heads/main)
     echo "The run is on $REF."
     ;;
   *)

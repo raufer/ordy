@@ -9,8 +9,7 @@ use super::scripts::{
     HOLD_EVERY_ARTEFACT_FREE_OF_THE_RUNNER_S_PATHS, HOLD_EVERY_ARTEFACT_TO_THE_WORKSPACE_S_VERSION,
     INSTALL_EACH_WHEEL_INTO_AN_ENVIRONMENT_OF_ITS_OWN_AND_RUN_IT,
     INSTALL_THE_PINNED_RUST_TOOLCHAIN, INSTALL_UV_FROM_ITS_ROW_OF_THE_TABLE,
-    REFUSE_EVERY_REF_BUT_MAIN_AND_THE_BRANCHES_OF_THE_DRY_RUN,
-    SAY_WHAT_THE_RUN_BUILT_AND_THAT_IT_PUBLISHED_NOTHING,
+    REFUSE_EVERY_REF_BUT_MAIN, SAY_WHAT_THE_RUN_BUILT_AND_THAT_IT_PUBLISHED_NOTHING,
 };
 use crate::ci::table::Step;
 
@@ -18,9 +17,9 @@ use crate::ci::table::Step;
 pub(super) const STEPS: [Step; 10] = [
     Step {
         job: "ref",
-        name: "Refuse every ref but main and the branches of the dry run",
+        name: "Refuse every ref but main",
         keys: &[("env.REF", "${{ github.ref }}")],
-        run: Some(REFUSE_EVERY_REF_BUT_MAIN_AND_THE_BRANCHES_OF_THE_DRY_RUN),
+        run: Some(REFUSE_EVERY_REF_BUT_MAIN),
     },
     Step {
         job: "build",

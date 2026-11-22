@@ -10,6 +10,7 @@
 mod archives;
 mod bench;
 mod cache;
+mod credentials;
 mod hardening;
 mod listed;
 mod plan;

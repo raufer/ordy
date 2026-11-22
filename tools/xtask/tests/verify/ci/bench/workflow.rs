@@ -10,7 +10,7 @@ use crate::ci::shape::parse;
 use crate::ci::workflow::{Held, flat, stated};
 
 /// The workflow, as committed.
-const WORKFLOW: &str = include_str!("../../../../../../.github/workflows/bench.yml");
+pub(super) const WORKFLOW: &str = include_str!("../../../../../../.github/workflows/bench.yml");
 
 /// Every step of the workflow of the benchmark is the table's, with its script whole.
 ///

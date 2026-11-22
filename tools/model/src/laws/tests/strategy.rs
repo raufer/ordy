@@ -283,3 +283,108 @@ fn the_strategies_draw_test_files_named_edges_universes_and_direct_forbids_in_th
         );
     }
 }
+
+/// Returns, of `selector`, how many operators it holds, how many of them
+/// are imports or importers, how many atoms, and how many of them are kinds.
+fn parts(selector: &Selector) -> [u64; 4] {
+    let add = |one: [u64; 4], other: [u64; 4]| [0, 1, 2, 3].map(|at| one[at] + other[at]);
+    match selector {
+        Selector::Kind(_) => [0, 0, 1, 1],
+        Selector::Paths(_) | Selector::Unit(_) | Selector::Member | Selector::Siblings => {
+            [0, 0, 1, 0]
+        }
+        Selector::Union(one, other)
+        | Selector::Intersection(one, other)
+        | Selector::Difference(one, other) => add(add(parts(one), parts(other)), [1, 0, 0, 0]),
+        Selector::Reach(set, _) | Selector::Dependents(set, _) => add(parts(set), [1, 0, 0, 0]),
+        Selector::Imports(set) | Selector::Importers(set) => add(parts(set), [1, 1, 0, 0]),
+    }
+}
+
+/// The selectors draw imports and importers, and the kind atoms, in their stated shares at every seed range that the tests use.
+///
+/// Scenario: over the seeds 0 to 299, 0 to 999 and 0 to 1999, a graph of `strategy::graph` and a selector of `strategy::selector` of depth 2, with no member in hand, are drawn, and the selector's operators and atoms are counted, with the imports and importers among the first and the kinds among the second.
+///
+/// Expected behavior:
+/// - at each range, between 18 and 32 in a hundred operators are imports or importers, two of the eight choices of `strategy::selector`;
+/// - at each range, between 14 and 26 in a hundred atoms are kinds, one of the five atoms drawn with no member in hand.
+#[test]
+fn the_selectors_draw_imports_importers_and_kinds_in_their_shares() {
+    let shares = RANGES.map(|seeds| {
+        let mut count = [0; 4];
+        for seed in seeds {
+            let mut random = Random::new(seed);
+            let given = graph(&mut random, Mix::Mixed);
+            let drawn = crate::laws::selector(&mut random, &given, 2, crate::laws::Hand::Nothing);
+            count = [0, 1, 2, 3].map(|at| count[at] + parts(&drawn)[at]);
+        }
+        count
+    });
+
+    for (seeds, [operators, names, atoms, kinds]) in RANGES.iter().zip(shares) {
+        assert!(
+            (operators * 18 / 100..=operators * 32 / 100).contains(&names),
+            "{seeds:?}: {operators} operators, {names} imports or importers"
+        );
+        assert!(
+            (atoms * 14 / 100..=atoms * 26 / 100).contains(&kinds),
+            "{seeds:?}: {atoms} atoms, {kinds} kinds"
+        );
+    }
+}
+
+/// The rewired graph changes the edges of test files alone, dropping and adding them in their stated shares.
+///
+/// Scenario: over the seeds 0 to 1999, a graph of `strategy::graph` and the graph that `strategy::rewired` makes of it are drawn; their edges that touch no test file are compared, and the edges that touch one are counted: those of the graph, those of them kept, the pairs of distinct files of which one is a test file, and the edges added.
+///
+/// Expected behavior:
+/// - the edges that touch no test file are the same on the two graphs, in the order given;
+/// - between 40 and 60 in a hundred edges that touch a test file are kept, the once in two of `strategy::rewired`;
+/// - between 25 and 42 in a hundred pairs that touch a test file gain an edge, its once in three.
+#[test]
+fn the_rewired_graph_changes_the_edges_of_test_files_alone_in_their_shares() {
+    let (mut untouched, mut touching, mut kept, mut pairs, mut added) = (true, 0_usize, 0, 0, 0);
+    for seed in 0..2000 {
+        let mut random = Random::new(seed);
+        let given = graph(&mut random, Mix::Mixed);
+        let rewired = crate::laws::rewired(&mut random, &given);
+        let test = |file: &str| given.tests().iter().any(|other| other == file);
+        let touches = |edge: &&crate::graph::Edge| test(&edge.from) || test(&edge.to);
+        let away = |graph: &Graph| {
+            graph
+                .edges()
+                .iter()
+                .filter(|edge| !touches(edge))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        untouched &= away(&given) == away(&rewired);
+        let before = given.edges().iter().filter(touches).count();
+        let after = rewired.edges().iter().filter(touches).count();
+        let still = given
+            .edges()
+            .iter()
+            .filter(touches)
+            .filter(|edge| rewired.edges().contains(edge))
+            .count();
+        touching += before;
+        kept += still;
+        added += after - still;
+        pairs += given
+            .files()
+            .iter()
+            .flat_map(|from| given.files().iter().map(move |to| (from, to)))
+            .filter(|(from, to)| from != to && (test(from) || test(to)))
+            .count();
+    }
+
+    assert!(untouched);
+    assert!(
+        (touching * 40 / 100..=touching * 60 / 100).contains(&kept),
+        "{kept} of {touching}"
+    );
+    assert!(
+        (pairs * 25 / 100..=pairs * 42 / 100).contains(&added),
+        "{added} of {pairs}"
+    );
+}

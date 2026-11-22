@@ -460,3 +460,52 @@ fn a_file_and_its_stub_compare_equal_with_one_pair_of_modules() {
     );
     assert_eq!(ran.exit, 0);
 }
+
+/// An explanation that gives a pair the other way round covers nothing at a commit where the oracle says that the rule is not acyclic, though it says so at another commit.
+///
+/// Scenario: the oracle keeps `r` at `c1`, of the type `acyclic_siblings`, and at `c2`, of the type `forbidden`; the records keep `r` at `c1` and break it at `c2` by `app/a` to `app/b.py`; the explanation of `c2` gives the pair as `app.b` and `app.a`.
+///
+/// Expected behavior:
+/// - standard output names the extra breach `app.a` to `app.b` at `c2`, then the explanation as one that covers nothing, then the outcome `unexplained`;
+/// - the exit is `1`.
+#[test]
+fn a_pair_explained_the_other_way_round_covers_nothing_where_the_rule_is_not_acyclic() {
+    let oracle = concat!(
+        r#"{"format": "import-linter.verdicts", "version": 1}"#,
+        "\n",
+        r#"{"kind": "commit", "commit": "c1", "error": null, "verdicts": {"kept": 1}}"#,
+        "\n",
+        r#"{"kind": "contract", "commit": "c1", "id": "r", "type": "acyclic_siblings", "verdict": "kept", "breaches": []}"#,
+        "\n",
+        r#"{"kind": "commit", "commit": "c2", "error": null, "verdicts": {"kept": 1}}"#,
+        "\n",
+        r#"{"kind": "contract", "commit": "c2", "id": "r", "type": "forbidden", "verdict": "kept", "breaches": []}"#,
+        "\n",
+    );
+    let records = concat!(
+        r#"{"format_version":0,"producer":"importa 0.1.0","commit":"c1","rules":[{"id":"r","mode":"hold","verdict":"kept"}],"findings":[]}"#,
+        "\n",
+        r#"{"format_version":0,"producer":"importa 0.1.0","commit":"c2","rules":[{"id":"r","mode":"hold","verdict":"broken"}],"findings":[{"code":"r","mode":"hold","verdict":"broken","state":"new","message":"m.","span":{"file":"app/a.py","line":1},"chain":[],"fingerprint":["app/a","app/b.py"]}]}"#,
+        "\n",
+    );
+    let files = [
+        ("oracle.jsonl", oracle.to_owned()),
+        ("records.jsonl", records.to_owned()),
+        ("why.jsonl", r#"{"rule": "r", "fingerprint": ["app.b", "app.a"], "commit": "c2", "reason": "Ordered."}"#.to_owned()),
+    ];
+
+    let ran = ran(
+        "verdicts oracle.jsonl records.jsonl --explained why.jsonl",
+        &files,
+    );
+
+    assert_eq!(
+        ran.out,
+        [
+            r#"unexplained: c2 r: the records find the breach ["app.a","app.b"], and the oracle does not."#,
+            r#"unexplained: the explanation of r ["app.b","app.a"] at c2 covers nothing that the records find beyond the oracle."#,
+            "unexplained: 2 commits and 2 rules compared; 0 commits of the oracle and 0 of the records stand in one side alone.",
+        ]
+    );
+    assert_eq!(ran.exit, 1);
+}

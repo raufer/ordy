@@ -155,6 +155,13 @@ pub enum Side {
 pub enum Failure {
     /// The oracle gives no rule a verdict at a commit that both sides answer, so nothing is compared.
     NothingCompared,
+    /// Two explanations explain one pair of a rule, each in one order, at a commit where the oracle says that the rule is acyclic: one breach explained twice.
+    ExplainedTwice {
+        /// The commit.
+        commit: String,
+        /// The second of the two explanations.
+        given: Explanation,
+    },
     /// A side failed at a commit, or on a rule of it, whether or not the other side answers that commit, or the engine gives one breach twice: each failure, the oracle's commits first, each side in the order of its commits.
     Failed(Vec<Failed>),
 }

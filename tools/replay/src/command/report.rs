@@ -130,6 +130,10 @@ pub fn failed(failure: &Failure) -> Vec<String> {
         Failure::NothingCompared => {
             vec!["error: the oracle judges no rule at a commit that both sides answer, so nothing is compared.".to_owned()]
         }
+        Failure::ExplainedTwice { commit, given } => vec![format!(
+            "error: the explanation of {} explains at {commit}, where the rule is acyclic, a pair that an explanation above explains in the other order: one breach explained twice.",
+            named(given)
+        )],
         Failure::Failed(each) => each
             .iter()
             .map(

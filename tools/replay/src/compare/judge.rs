@@ -9,8 +9,18 @@ use super::outcome::{Comparison, Difference, Explained, Failed, Failure, Outcome
 use crate::explained::Explanation;
 use crate::{Answer, Answers, Commit, Judged};
 
-/// A place of the comparison: a commit, a rule's id, and a fingerprint or none for the rule as a whole.
-type Place<'a> = (&'a str, &'a str, Option<&'a Vec<String>>);
+/// A place of the comparison: a commit, a rule's id, a fingerprint or none for the rule as a whole, and whether the oracle says at that commit that the rule is acyclic.
+#[derive(Clone, Copy)]
+struct Place<'a> {
+    /// The commit.
+    commit: &'a str,
+    /// The rule's id.
+    rule: &'a str,
+    /// The breach's fingerprint, or none for the rule as a whole; an acyclic rule's pair in order.
+    fingerprint: Option<&'a Vec<String>>,
+    /// Whether the oracle says at the commit that the rule is acyclic, so that an explanation's pair is read in order there.
+    acyclic: bool,
+}
 
 /// The explanations, with which of them the comparison has used, and which have named a place that no explanation covers.
 struct Explanations<'a> {
@@ -32,16 +42,19 @@ impl<'a> Explanations<'a> {
         }
     }
 
-    /// Returns whether `given` names `place`, at its commit for `at` given and at every commit for none.
-    fn names(
-        given: &Explanation,
-        (commit, rule, fingerprint): Place<'_>,
-        at: Option<&str>,
-    ) -> bool {
-        given.rule == rule
-            && given.fingerprint.as_ref() == fingerprint
+    /// Returns whether `given` names `place`, at its commit for `at` given and at every commit for none; its pair is read in order where the oracle says the rule is acyclic at that commit, and as given elsewhere.
+    fn names(given: &Explanation, place: Place<'_>, at: Option<&str>) -> bool {
+        let pair = given.fingerprint.as_ref().map(|names| {
+            let mut names = names.clone();
+            if place.acyclic {
+                names.sort();
+            }
+            names
+        });
+        given.rule == place.rule
+            && pair.as_ref() == place.fingerprint
             && given.commit.as_deref() == at
-            && at.is_none_or(|at| at == commit)
+            && at.is_none_or(|at| at == place.commit)
     }
 
     /// Returns the reason of the explanation that covers `place`, and marks it used: one of that commit before one of every commit.
@@ -49,7 +62,7 @@ impl<'a> Explanations<'a> {
         let found = self
             .given
             .iter()
-            .position(|given| Self::names(given, place, Some(place.0)))
+            .position(|given| Self::names(given, place, Some(place.commit)))
             .or_else(|| {
                 self.given
                     .iter()
@@ -64,7 +77,7 @@ impl<'a> Explanations<'a> {
     /// Marks each explanation that names `place`, where no explanation covers anything.
     fn refuse(&mut self, place: Place<'_>) {
         for (given, overreached) in self.given.iter().zip(&mut self.overreached) {
-            if Self::names(given, place, Some(place.0)) || Self::names(given, place, None) {
+            if Self::names(given, place, Some(place.commit)) || Self::names(given, place, None) {
                 *overreached = true;
             }
         }
@@ -130,9 +143,9 @@ impl Found {
     ) {
         match explanations.cover(place) {
             Some(reason) => self.explained.push(Explained {
-                commit: place.0.to_owned(),
-                rule: place.1.to_owned(),
-                fingerprint: place.2.cloned(),
+                commit: place.commit.to_owned(),
+                rule: place.rule.to_owned(),
+                fingerprint: place.fingerprint.cloned(),
                 reason,
             }),
             None => self.differences.push(unexplained),
@@ -158,7 +171,12 @@ impl Found {
         explanations: &mut Explanations<'_>,
     ) {
         let (owned_commit, owned_rule) = (commit.to_owned(), rule.to_owned());
-        let whole = (commit, rule, None);
+        let whole = Place {
+            commit,
+            rule,
+            fingerprint: None,
+            acyclic: oracle.acyclic,
+        };
         let unjudged = Difference::NotJudged {
             commit: owned_commit.clone(),
             rule: owned_rule.clone(),
@@ -187,7 +205,11 @@ impl Found {
                 rule: owned_rule.clone(),
                 fingerprint: fingerprint.clone(),
             };
-            self.less((commit, rule, Some(fingerprint)), explanations, missing);
+            let at = Place {
+                fingerprint: Some(fingerprint),
+                ..whole
+            };
+            self.less(at, explanations, missing);
         }
         let extras: Vec<&Vec<String>> = engine_breaches.difference(&oracle.breaches).collect();
         for fingerprint in &extras {
@@ -196,7 +218,11 @@ impl Found {
                 rule: owned_rule.clone(),
                 fingerprint: (*fingerprint).clone(),
             };
-            self.extra((commit, rule, Some(fingerprint)), explanations, unexplained);
+            let at = Place {
+                fingerprint: Some(fingerprint),
+                ..whole
+            };
+            self.extra(at, explanations, unexplained);
         }
         let differs = Difference::Verdict {
             commit: owned_commit,
@@ -224,7 +250,12 @@ impl Found {
         let ids: BTreeSet<&&String> = by_oracle.keys().chain(by_engine.keys()).collect();
         for id in &ids {
             let (owned_commit, owned_rule) = (commit.to_owned(), (**id).clone());
-            let whole = (commit, id.as_str(), None);
+            let whole = Place {
+                commit,
+                rule: id.as_str(),
+                fingerprint: None,
+                acyclic: false,
+            };
             match (by_oracle.get(*id), by_engine.get(*id)) {
                 (Some(one), Some(two)) => {
                     self.rule((commit, id.as_str()), (one, two), explanations);
@@ -299,29 +330,37 @@ fn twice(commit: &str, said: &Commit, other: &Commit) -> Vec<Failed> {
         .collect()
 }
 
-/// Returns `explanations`, each fingerprint of a rule that the oracle says is acyclic at some commit with its names in order, as the comparison puts each side's pairs (2.1 of `docs/spec/rules.md`).
-fn in_order(explanations: &[Explanation], oracle: &Answers) -> Vec<Explanation> {
-    let acyclic: BTreeSet<&String> = oracle
-        .values()
-        .flat_map(|said| {
-            judged(said)
-                .into_iter()
-                .filter(|(_, rule)| rule.acyclic)
-                .map(|(id, _)| id)
-        })
-        .collect();
-    explanations
-        .iter()
-        .map(|given| {
-            let mut given = given.clone();
-            if acyclic.contains(&given.rule)
-                && let Some(names) = given.fingerprint.as_mut()
-            {
+/// Returns the first explanation that explains, at a commit of `common` where the oracle says that its rule is acyclic, the pair that an explanation before it explains in the other order, with that commit: one breach explained twice, by 2.1 of `docs/spec/rules.md`.
+fn explained_twice(
+    common: &[(&String, &Commit, &Commit)],
+    explanations: &[Explanation],
+) -> Option<(String, Explanation)> {
+    for (commit, said, _) in common {
+        for (rule, _) in judged(said)
+            .into_iter()
+            .filter(|(_, oracle)| oracle.acyclic)
+        {
+            let mut seen = BTreeSet::new();
+            let pairs = explanations.iter().filter(|given| {
+                given.rule == **rule
+                    && given
+                        .commit
+                        .as_deref()
+                        .is_none_or(|at| at == commit.as_str())
+            });
+            for given in pairs {
+                let Some(names) = &given.fingerprint else {
+                    continue;
+                };
+                let mut names = names.clone();
                 names.sort();
+                if !seen.insert((names, given.commit.clone())) {
+                    return Some(((*commit).clone(), given.clone()));
+                }
             }
-            given
-        })
-        .collect()
+        }
+    }
+    None
 }
 
 /// Returns the rules' answers at a commit that the side did not fail at.
@@ -361,7 +400,10 @@ fn judged(answered: &Commit) -> BTreeMap<&String, &Judged> {
 /// is answered by both, or the oracle judges no rule at any of them; and
 /// [`Failure::Failed`] when either side failed at any commit, or on a rule
 /// of one, whether or not the other side answers it, or when the engine
-/// gives one breach of an acyclic rule twice, once in each order.
+/// gives one breach of an acyclic rule twice, once in each order; and
+/// [`Failure::ExplainedTwice`] when two explanations explain one pair of a
+/// rule, each in one order, at a commit where the oracle says that the rule
+/// is acyclic. An explanation's pair is read in order only at such a commit.
 pub fn compare(
     oracle: &Answers,
     engine: &Answers,
@@ -398,8 +440,10 @@ pub fn compare(
     if !twice.is_empty() {
         return Err(Failure::Failed(twice));
     }
-    let in_order = in_order(explanations, oracle);
-    let mut explained = Explanations::of(&in_order);
+    if let Some((commit, given)) = explained_twice(&common, explanations) {
+        return Err(Failure::ExplainedTwice { commit, given });
+    }
+    let mut explained = Explanations::of(explanations);
     let mut found = Found::default();
     let (mut commits, mut rules) = (0, 0);
     for (commit, said) in oracle {

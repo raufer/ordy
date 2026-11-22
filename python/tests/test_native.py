@@ -4,6 +4,8 @@
 import ast
 import importlib
 import re
+import sys
+import sysconfig
 from importlib import resources
 
 import pytest
@@ -117,3 +119,24 @@ def test_the_package_refuses_to_load_beside_an_extension_module_of_another_versi
 
     with pytest.raises(ImportError, match=f"^{re.escape(message)}$"):
         importlib.reload(importa)
+
+
+def test_loading_the_extension_module_leaves_the_gil_as_the_interpreter_was_built() -> None:
+    """Loading the extension module leaves the GIL as the interpreter was built.
+
+    Scenario: the extension module is loaded, as importing the package loads
+    it, and the interpreter is asked whether its GIL is enabled, beside
+    whether it was built without one. A free-threaded interpreter enables the
+    GIL when it loads a module that does not declare that it needs none; one
+    built with the GIL keeps it, and Python before 3.13 has no way to ask, so
+    it is taken to keep it.
+
+    Expected behavior:
+    - the GIL is enabled exactly when the interpreter was built with one.
+    """
+    importlib.import_module("importa._native")
+    probe = getattr(sys, "_is_gil_enabled", None)
+    enabled = True if probe is None else bool(probe())
+    without = sysconfig.get_config_var("Py_GIL_DISABLED") == 1
+
+    assert enabled is not without

@@ -10,9 +10,14 @@ use std::path::Path;
 use serde_json::Value;
 use xtask::ci::{LISTED, WORKFLOWS};
 
-use super::WORKFLOW;
 use super::shape::parse;
 use super::table::{REST, STEPS};
+
+/// The workflow, as committed, and its path from the root.
+pub(crate) const WORKFLOW: (&str, &str) = (
+    ".github/workflows/ci.yml",
+    include_str!("../../../../../.github/workflows/ci.yml"),
+);
 
 /// One step as the table spells it: its name, or its action where it has no
 /// name; each key it states beside those, by key; and its script.

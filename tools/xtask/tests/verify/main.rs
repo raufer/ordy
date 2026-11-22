@@ -116,7 +116,10 @@
 //! - `cargo xtask land`, which is no stage of `verify`: what `gh` and git
 //!   answered for real pull requests of this repository, recorded under
 //!   `cases/land/`, and answers made from them by hand, one changed at a
-//!   time, in `land/`.
+//!   time, in `land/`;
+//! - `OUT-003`, which no stage gives: what the real generators and `gen`
+//!   printed for a source of the schema of an output that drops a property,
+//!   recorded under `cases/gen/` and replayed in `gen.rs`.
 
 mod changelog;
 mod changes;

@@ -162,32 +162,106 @@ fn gen_writes_and_names_each_file_it_wrote() {
     assert!(fake.ran(RUN) && !fake.ran("--check"));
 }
 
-/// A change that a generator refuses is `OUT-003`, and `gen` names no file as written.
+/// The case of the result's `args` removed from the schema of an output.
+const BREAK: &str = include_str!("cases/gen/break.txt");
+
+/// What a case recorded of one run of `gen`.
+struct Recorded {
+    /// The machine that answers each generator as it answered the real run.
+    fake: Fake,
+    /// What the real run printed on standard output.
+    printed: Vec<String>,
+    /// How the real run ended.
+    exit: u8,
+}
+
+/// Reads the run of `line` that `case` recorded: each `=== <command>: exit
+/// <code>` section before the one of `line` is a generator's answer since the
+/// last run, and the section `=== <line>: exit <code>` holds what `gen`
+/// printed. A run that the case does not hold is read as clean with nothing
+/// printed and an exit that no program gives, so that its replay fails.
+fn recorded(case: &str, line: &str) -> Recorded {
+    let mut fake = Fake::clean();
+    for section in case.split("\n=== ").skip(1) {
+        let (title, body) = section.split_once('\n').unwrap_or((section, ""));
+        let (command, code) = title.rsplit_once(": exit ").unwrap_or((title, ""));
+        if command == line {
+            return Recorded {
+                fake,
+                printed: body.lines().map(str::to_owned).collect(),
+                exit: code.parse().unwrap_or(u8::MAX),
+            };
+        }
+        if command.starts_with("gen") {
+            fake = Fake::clean();
+        } else {
+            fake = fake.answering(command, exits(code.parse().unwrap_or(i32::MIN), body));
+        }
+    }
+    Recorded {
+        fake,
+        printed: Vec::new(),
+        exit: u8::MAX,
+    }
+}
+
+/// Replays the run of `line` that `case` recorded; returns the replay's run and the recording.
+fn replayed(case: &str, line: &str) -> (crate::fake::Run, Recorded) {
+    let recorded = recorded(case, line);
+
+    let run = run(line, &recorded.fake);
+
+    (run, recorded)
+}
+
+/// `gen --check` gives a change to a committed schema that an older reader could not read as `OUT-003`.
 ///
-/// Scenario: the stand-in generator `formats` runs in the mode that writes, on a machine where it exits 1 and prints a `break` of `crates/formats/schemas/output.v1.json`, whose sentence says that the field `note` is removed.
+/// Scenario: the real `gen --check` ran on a tree whose source of the schema of an output drops the result's `args` from its properties, and each generator answers as it did.
 ///
 /// Expected behavior:
-/// - the outcome's exit is that of findings;
-/// - its first finding is `OUT-003`, and its fix opens with the generator's own mend, `Undo the change`;
-/// - what became of the generator names no file as written.
+/// - the run prints what the real run printed;
+/// - it exits with findings, as the real run did;
+/// - what it prints is one finding, `OUT-003` at line 1 of `crates/formats/schemas/output.v1.json`.
+#[test]
+fn gen_check_gives_a_change_that_an_older_reader_could_not_read_as_out_003() {
+    let (run, recorded) = replayed(BREAK, "gen --check");
+
+    assert_eq!(run.out, recorded.printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), recorded.exit);
+    assert_eq!(
+        crate::fake::heads(&run.out),
+        ["[OUT-003] crates/formats/schemas/output.v1.json:1"]
+    );
+}
+
+/// A change that a generator refuses is `OUT-003`, and `gen` names no file as written.
+///
+/// Scenario: the real `gen` ran, in the mode that writes, on a tree whose source of the schema of an output drops the result's `args` from its properties, and each generator answers as it did.
+///
+/// Expected behavior:
+/// - the run prints what the real run printed;
+/// - each line that it prints has the fix that opens with the generator's own mend, `Undo the change`;
+/// - it exits with findings, as the real run did;
+/// - the note of `importa-formats` says that it wrote nothing.
 #[test]
 fn a_change_that_a_generator_refuses_is_out_003_and_gen_names_no_file_as_written() {
-    let fake = Fake::clean().answering(
-        RUN,
-        exits(
-            1,
-            "break crates/formats/schemas/output.v1.json: the shape: the field `note` is removed.\n",
-        ),
+    let (run, recorded) = replayed(BREAK, "gen");
+
+    assert_eq!(run.out, recorded.printed);
+    assert!(
+        run.out
+            .iter()
+            .all(|line| line.contains(" — fix: Undo the change "))
     );
-
-    let context = Context::load(&fake).expect("the fake answers cargo metadata");
-
-    let (outcome, ran) = command::run(STAND_INS, &context, &fake, Mode::Write);
-
-    assert_eq!(outcome.exit(), Exit::Findings);
-    assert_eq!(outcome.findings[0].lint, "OUT-003");
-    assert!(outcome.findings[0].fix.starts_with("Undo the change"));
-    assert_eq!(ran[0].wrote, Vec::<String>::new());
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), recorded.exit);
+    assert_eq!(
+        run.err.first().map(String::as_str),
+        Some(
+            "note: `importa-formats` ran in 0.00 s, with 1 finding(s) and 0 failed tool(s). It wrote nothing."
+        )
+    );
 }
 
 /// What cargo printed for a generator that does not build, cut to the fields

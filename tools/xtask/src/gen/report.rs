@@ -114,11 +114,11 @@ mod tests {
     /// Scenario: the lines of a generator's report are read from a standard output of six lines: one of cargo's JSON messages; `wrote crates/w/a.json`; `stale crates/w/b.json`; a `break` of `crates/w/c.json` with its sentence; a `break` with no sentence; and the one word `noise`.
     ///
     /// Expected behavior:
-    /// - three lines are read, in their order: the file written, the stale file, and the break, with its path and its sentence, ``the shape: the field `x` is removed.``;
+    /// - three lines are read, in their order: the file written, the stale file, and the break, with its path and its sentence, ``the property `x` of `#/$defs/Result` is removed``;
     /// - cargo's message, the break with no sentence and the word `noise` give no line.
     #[test]
     fn each_line_of_a_report_is_read_and_cargo_s_messages_are_not() {
-        let stdout = "{\"reason\":\"build-finished\",\"success\":true}\nwrote crates/w/a.json\nstale crates/w/b.json\nbreak crates/w/c.json: the shape: the field `x` is removed.\nbreak no-sentence\nnoise\n";
+        let stdout = "{\"reason\":\"build-finished\",\"success\":true}\nwrote crates/w/a.json\nstale crates/w/b.json\nbreak crates/w/c.json: the property `x` of `#/$defs/Result` is removed\nbreak no-sentence\nnoise\n";
 
         assert_eq!(
             lines(stdout),
@@ -127,7 +127,7 @@ mod tests {
                 Line::Stale("crates/w/b.json".to_owned()),
                 Line::Break {
                     path: "crates/w/c.json".to_owned(),
-                    how: "the shape: the field `x` is removed.".to_owned()
+                    how: "the property `x` of `#/$defs/Result` is removed".to_owned()
                 },
             ]
         );
@@ -135,7 +135,7 @@ mod tests {
 
     /// A stale file is `[gen]`, and a break is `OUT-003` with the generator's mend.
     ///
-    /// Scenario: the finding is asked, for the generator that notes call `formats`, of three lines of its report: a stale file, a break whose sentence says that the field `note` is removed, and a file that it wrote.
+    /// Scenario: the finding is asked, for the generator that notes call `formats`, of three lines of its report: a stale file, a break whose sentence says that the property `note` of the result is removed, and a file that it wrote.
     ///
     /// Expected behavior:
     /// - the stale file is exactly the first line below: `[gen]` at line 1 of the file, with the fix to run `cargo xtask gen` and commit what it writes;
@@ -146,7 +146,7 @@ mod tests {
         let stale = Line::Stale("crates/formats/schemas/a.json".to_owned());
         let broken = Line::Break {
             path: "crates/formats/schemas/b.json".to_owned(),
-            how: "the shape: the field `note` is removed.".to_owned(),
+            how: "the property `note` of `#/$defs/Result` is removed".to_owned(),
         };
         let shown = |line: &Line| finding(&FORMATS, "formats", line).map(|f| f.to_string());
 
@@ -159,7 +159,7 @@ mod tests {
         assert_eq!(
             shown(&broken).as_deref(),
             Some(
-                "[OUT-003] crates/formats/schemas/b.json:1: The sources now give a file that breaks a reader written against the committed one: the shape: the field `note` is removed. — fix: Undo the change to the types that an older reader cannot read, then run `cargo xtask gen`."
+                "[OUT-003] crates/formats/schemas/b.json:1: The sources now give a file that breaks a reader written against the committed one: the property `note` of `#/$defs/Result` is removed. — fix: Undo the change to the types that an older reader cannot read, then run `cargo xtask gen`."
             )
         );
         assert_eq!(shown(&Line::Wrote("a".to_owned())), None);

@@ -4,8 +4,9 @@
 use serde_json::{Map, Value, json};
 
 use crate::{
-    DESCRIPTION_SCHEMA, Description, Effect, FORMAT_VERSION, Leaf, OUTPUT_SCHEMA, REGISTRY, Reason,
-    Tree, TreeEntry, TreeOption, generated,
+    DESCRIPTION_SCHEMA, Description, Effect, FORMAT_VERSION, Generated, Leaf, OUTPUT_SCHEMA, Owed,
+    REGISTRY, Reason, Tree, TreeEntry, TreeOption, breaks, description_schema, generated,
+    output_schema, owed,
 };
 
 /// Returns a leaf with one example and one refusal, as a description gives it.
@@ -30,12 +31,30 @@ fn meets_the_schema(described: &Value) -> bool {
         .is_valid(described)
 }
 
+/// Returns what a failure of `file` against its `committed` text says: its path, and each break of a reader of the committed schema.
+fn differs(file: &Generated, committed: &str) -> String {
+    let broken = match (&file.schema, serde_json::from_str::<Value>(committed)) {
+        (Some(now), Ok(was)) => breaks(&was, now),
+        _ => Vec::new(),
+    };
+    if broken.is_empty() {
+        file.path.clone()
+    } else {
+        format!(
+            "{}, whose change breaks a reader of the committed file: {}",
+            file.path,
+            broken.join("; ")
+        )
+    }
+}
+
 /// Each committed file is what the code states, and carries the format's version in its name.
 ///
 /// Scenario: the files that the crate generates are listed, and each text is compared with the committed text of the same file.
 ///
 /// Expected behavior:
 /// - the files are `schemas/output.v1.json`, `schemas/description.v1.json` and `registry.v1.json`, the number being the format's version, `1`;
+/// - the two schemas carry the schema that the code states, against which a change to each is judged, and the registry none;
 /// - each committed text is byte for byte the text that the code states, so that a file edited by hand fails here.
 #[test]
 fn each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_name() {
@@ -51,10 +70,116 @@ fn each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_na
             "registry.v1.json"
         ]
     );
+    let judged: Vec<Option<Value>> = files.iter().map(|file| file.schema.clone()).collect();
+    assert_eq!(
+        judged,
+        [Some(output_schema()), Some(description_schema()), None]
+    );
     let committed = [OUTPUT_SCHEMA, DESCRIPTION_SCHEMA, REGISTRY];
     for (file, committed) in files.iter().zip(committed) {
-        assert_eq!(file.text, committed, "{}", file.path);
+        assert_eq!(file.text, committed, "{}", differs(file, committed));
     }
+}
+
+/// Returns the generated file of the schema of an output, its schema changed by `plant`.
+fn output_planted(plant: impl FnOnce(&mut Map<String, Value>)) -> Generated {
+    let mut schema = output_schema();
+    if let Some(result) = schema
+        .pointer_mut("/$defs/Result/properties")
+        .and_then(Value::as_object_mut)
+    {
+        plant(result);
+    }
+    Generated {
+        path: "schemas/output.v1.json".to_owned(),
+        text: format!("{schema:#}\n"),
+        schema: Some(schema),
+    }
+}
+
+/// A run that refuses a break owes each break and no file, not even one whose change breaks nothing.
+///
+/// Scenario: the generator's files are given with their committed texts: the schema of an output drops the result's `args`; the schema of a description is stale, its committed text holding one space more; the registry is as committed.
+///
+/// Expected behavior:
+/// - what is owed is exactly one break, of `schemas/output.v1.json`: `` the property `args` of `#/$defs/Result` is removed ``;
+/// - no file is owed as changed.
+#[test]
+fn a_run_that_refuses_a_break_owes_each_break_and_no_file() {
+    let mut files: Vec<(Generated, Option<String>)> = generated()
+        .into_iter()
+        .zip([OUTPUT_SCHEMA, DESCRIPTION_SCHEMA, REGISTRY])
+        .map(|(file, committed)| (file, Some(committed.to_owned())))
+        .collect();
+    files[0].0 = output_planted(|result| {
+        result.remove("args");
+    });
+    files[1].1 = Some(format!(" {DESCRIPTION_SCHEMA}"));
+
+    let decided = owed(files);
+
+    assert_eq!(
+        decided,
+        Ok(vec![Owed::Break {
+            path: "schemas/output.v1.json".to_owned(),
+            how: "the property `args` of `#/$defs/Result` is removed".to_owned(),
+        }])
+    );
+    assert!(
+        decided
+            .iter()
+            .flatten()
+            .all(|owed| !matches!(owed, Owed::Changed(_)))
+    );
+}
+
+/// A change that breaks no reader, and a file that is not there, are owed as changed, and a file as committed owes nothing.
+///
+/// Scenario: the schema of an output gains a property `planted` in its result, against its committed text; the schema of a description has no committed file; the registry is as committed.
+///
+/// Expected behavior:
+/// - what is owed is the two schemas, each as changed with the text that the code states, in the generator's order;
+/// - the registry is owed nothing.
+#[test]
+fn a_change_that_breaks_no_reader_and_a_missing_file_are_owed_as_changed() {
+    let grown = output_planted(|result| {
+        result.insert("planted".to_owned(), json!({ "type": "string" }));
+    });
+    let [_, description, registry] = <[Generated; 3]>::try_from(generated()).unwrap();
+    let files = vec![
+        (grown.clone(), Some(OUTPUT_SCHEMA.to_owned())),
+        (description.clone(), None),
+        (registry, Some(REGISTRY.to_owned())),
+    ];
+
+    let decided = owed(files).unwrap();
+
+    assert_eq!(decided, [Owed::Changed(grown), Owed::Changed(description)]);
+    assert!(
+        !decided
+            .iter()
+            .any(|owed| matches!(owed, Owed::Changed(file) if file.path == "registry.v1.json"))
+    );
+}
+
+/// A committed schema that is not JSON is refused with a sentence, since a change to it cannot be judged.
+///
+/// Scenario: the schema of an output is given with the committed text `not json`.
+///
+/// Expected behavior:
+/// - the decision is refused with a sentence that opens ``the committed file `schemas/output.v1.json` is not JSON (`` and ends with what to do.
+#[test]
+fn a_committed_schema_that_is_not_json_is_refused_with_a_sentence() {
+    let output = generated().remove(0);
+
+    let refused = owed(vec![(output, Some("not json".to_owned()))]).unwrap_err();
+
+    assert!(refused.starts_with("the committed file `schemas/output.v1.json` is not JSON ("));
+    assert!(
+        refused.ends_with(
+            "so a change to it cannot be judged: restore it, then run the generator again"
+        )
+    );
 }
 
 /// Each committed schema is a JSON Schema that a validator takes.

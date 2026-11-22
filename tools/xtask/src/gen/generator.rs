@@ -29,7 +29,7 @@ pub const GENERATORS: &[Generator] = &[
     Generator {
         package: "importa-formats",
         example: "schemas",
-        mend: "Undo the change to `crates/formats/src/output/schema.rs` that an older reader cannot read, then run `cargo xtask gen`",
+        mend: "Undo the change under `crates/formats/src/` that an older reader cannot read, one of the kinds that 3.3 of `docs/spec/output.md` lists, then run `cargo xtask gen`",
     },
     Generator {
         package: "xtask",

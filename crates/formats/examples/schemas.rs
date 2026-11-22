@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Writes each file that the crate generates, `schemas/<shape>.v1.json` and `registry.v1.json`, from the code: the generator that `cargo xtask gen` runs.
 //!
-//! With no argument it writes each file that is not yet what the code
-//! states. With `--check` it writes nothing, and names each file that it
-//! would write. It prints on standard output one line for each file,
-//! `wrote <path>` or `stale <path>`, each path from the folder it runs in,
-//! and exits 1 when it printed `stale`. A command line that it does not
-//! take, a word that is not Unicode among them, or a file that it cannot
-//! read or write, is one line on standard error and exit 2.
+//! It first judges each schema that the code states against the committed
+//! file, as [`importa_formats::owed`] decides: a change that an older reader
+//! could not read is a break. With no argument it then writes each file that
+//! is not yet what the code states, or, when a schema breaks, writes nothing.
+//! With `--check` it writes nothing, and names each file that it would
+//! write. It prints on standard output one line for each file, `wrote
+//! <path>` or `stale <path>`, or one line for each break, `break <path>:
+//! <how>`, each path from the folder it runs in, and exits 1 when it printed
+//! `stale` or `break`. A command line that it does not take, a word that is
+//! not Unicode among them, a file that it cannot read or write, or a
+//! committed schema that is not JSON, is one line on standard error and
+//! exit 2.
 
 use std::io::Write as _;
 use std::path::Path;
 use std::process::ExitCode;
+
+use importa_formats::Owed;
 
 /// What the command line asks for.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -72,33 +79,34 @@ fn run(lines: &mut Vec<String>) -> Result<ExitCode, Box<dyn std::error::Error>> 
         .canonicalize()?;
     let here = std::env::current_dir()?.canonicalize()?;
     let shown_folder = crate_folder.strip_prefix(&here).unwrap_or(&crate_folder);
-    let mut stale = false;
+    let mut files = Vec::new();
     for file in importa_formats::generated() {
-        let path = crate_folder.join(&file.path);
-        let committed = match std::fs::read_to_string(&path) {
+        let committed = match std::fs::read_to_string(crate_folder.join(&file.path)) {
             Ok(text) => Some(text),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
             Err(error) => return Err(error.into()),
         };
-        if committed.as_deref() == Some(file.text.as_str()) {
-            continue;
-        }
-        let shown = shown_folder
-            .join(&file.path)
-            .to_string_lossy()
-            .replace('\\', "/");
-        match mode {
-            Mode::Write => {
-                std::fs::write(&path, &file.text)?;
-                lines.push(format!("wrote {shown}"));
+        files.push((file, committed));
+    }
+    let shown = |path: &str| shown_folder.join(path).to_string_lossy().replace('\\', "/");
+    let mut found = false;
+    for owed in importa_formats::owed(files)? {
+        match (owed, mode) {
+            (Owed::Break { path, how }, _) => {
+                found = true;
+                lines.push(format!("break {}: {how}", shown(&path)));
             }
-            Mode::Check => {
-                stale = true;
-                lines.push(format!("stale {shown}"));
+            (Owed::Changed(file), Mode::Write) => {
+                std::fs::write(crate_folder.join(&file.path), &file.text)?;
+                lines.push(format!("wrote {}", shown(&file.path)));
+            }
+            (Owed::Changed(file), Mode::Check) => {
+                found = true;
+                lines.push(format!("stale {}", shown(&file.path)));
             }
         }
     }
-    Ok(if stale {
+    Ok(if found {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS

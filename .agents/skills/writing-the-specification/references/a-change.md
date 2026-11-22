@@ -60,9 +60,9 @@ Held by nothing yet, for the statement; by `TEST-016`, for its test.
 
 **A change that a reader of the older format would misread raises the format's version; adding a field never does,** so that a reader that checks the number first is never wrong about what it reads.
 
-Section 3 of the exemplar states the rule, and what a reader does with it. A field removed, renamed, or given another type or another meaning is such a change. A field added to any object is not, and a reader ignores it.
+Section 3 of the exemplar states the rule, every kind of such a change, and what a reader does with it. A field removed, renamed, or given another type or another meaning is such a change. A field added to any object is not, and a reader ignores it.
 
-Held by nothing: the page's last section says of this rule that no test holds it, and that it is the rule for whoever changes the format. That is you.
+Held by `OUT-003` for each kind that a schema spells: `cargo xtask gen` and `gen --check` judge each committed schema against the one that the code states, and refuse such a change before any file is written; the tests of `crates/formats/src/output/tests/breaks.rs` plant each kind. A field given another meaning, which no schema spells, is held by nothing: it is the rule for whoever changes the format. That is you.
 
 ## The committed files follow the code
 

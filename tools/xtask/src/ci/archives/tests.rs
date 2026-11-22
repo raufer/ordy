@@ -363,3 +363,5 @@ fn a_manifest_that_is_not_toml_is_a_finding_and_never_an_empty_table() {
         ]
     );
 }
+
+mod release;

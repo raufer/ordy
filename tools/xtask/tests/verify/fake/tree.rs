@@ -11,14 +11,15 @@ pub(crate) const MANIFEST: &str = "/r/tools/xtask/Cargo.toml";
 /// beside the others.
 pub(crate) fn metadata(uv_pin: &str) -> String {
     format!(
-        r#"{{"packages":[{{"name":"xtask","manifest_path":"{MANIFEST}","dependencies":[],"targets":[{{"name":"xtask","kind":["lib"]}},{{"name":"xtask","kind":["bin"]}},{{"name":"verify","kind":["test"]}}],"metadata":{{"pins":{{"cargo-nextest":"0.9.152","uv":"{uv_pin}","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3","perch":"0.5.2","maturin":"1.16.0","zizmor":"1.32.0","gitleaks":"8.30.1"}}}}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}}"#
+        r#"{{"packages":[{{"name":"xtask","manifest_path":"{MANIFEST}","dependencies":[],"targets":[{{"name":"xtask","kind":["lib"]}},{{"name":"xtask","kind":["bin"]}},{{"name":"verify","kind":["test"]}}],"metadata":{{"pins":{{"cargo-nextest":"0.9.152","uv":"{uv_pin}","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3","perch":"0.5.2","maturin":"1.16.0","zizmor":"1.32.0","gitleaks":"8.30.1","cargo-about":"0.9.3","dist":"0.34.0","zig":"0.15.1"}}}}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}}"#
     )
 }
 
 pub(crate) fn manifest(uv_pin: &str) -> String {
     format!(
-        "[package]\nname = \"xtask\"\n\n[package.metadata.pins]\ncargo-nextest = \"0.9.152\"\nuv = \"{uv_pin}\"\nreuse = \"6.3.0\"\ncargo-deny = \"0.21.0\"\nast-grep = \"0.51.3\"\nmaturin = \"1.16.0\"\nzizmor = \"1.32.0\"\ngitleaks = \"8.30.1\"\n{}",
-        archives(uv_pin)
+        "[package]\nname = \"xtask\"\n\n[package.metadata.pins]\ncargo-nextest = \"0.9.152\"\nuv = \"{uv_pin}\"\nreuse = \"6.3.0\"\ncargo-deny = \"0.21.0\"\nast-grep = \"0.51.3\"\nmaturin = \"1.16.0\"\nzizmor = \"1.32.0\"\ngitleaks = \"8.30.1\"\ncargo-about = \"0.9.3\"\ndist = \"0.34.0\"\nzig = \"0.15.1\"\n{}{}",
+        archives(uv_pin),
+        released()
     )
 }
 
@@ -38,6 +39,26 @@ fn archives(uv_pin: &str) -> String {
     .map(|(name, version, kind, programs)| {
         format!(
             "\n[package.metadata.archives.{name}]\nversion = \"{version}\"\naddress = \"https://example.org/{name}/{version}/{name}.{kind}\"\nsha256 = \"{}\"\nkind = \"{kind}\"\nprograms = [{programs}]\n",
+            "0".repeat(64)
+        )
+    })
+    .collect::<Vec<String>>()
+    .concat()
+}
+
+/// The rows of the archives that the release alone fetches its tools from,
+/// after those of CI: one for each, at its pin, with one archive for Linux
+/// x86-64. Each digest is a stand-in of the right form.
+fn released() -> String {
+    [
+        ("cargo-about", "0.9.3", "cargo-about"),
+        ("dist", "0.34.0", "dist"),
+        ("zig", "0.15.1", "zig"),
+    ]
+    .iter()
+    .map(|(name, version, program)| {
+        format!(
+            "\n[package.metadata.release-archives.{name}]\nversion = \"{version}\"\nprograms = [\"{program}\"]\n\n[package.metadata.release-archives.{name}.x86_64-unknown-linux-gnu]\naddress = \"https://example.org/{name}/{version}/{name}.tar.xz\"\nsha256 = \"{}\"\nkind = \"tar.xz\"\n",
             "0".repeat(64)
         )
     })

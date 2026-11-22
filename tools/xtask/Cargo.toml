@@ -45,6 +45,9 @@ maturin = "1.16.0"
 zizmor = "1.32.0"
 gitleaks = "8.30.1"
 perch = "0.5.2"
+cargo-about = "0.9.3"
+dist = "0.34.0"
+zig = "0.15.1"
 
 # perch is a package of the npm registry, which `cargo xtask semantic` asks a
 # model through; no stage of `verify` runs it, and no archive installs it. Its
@@ -110,3 +113,63 @@ address = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitlea
 sha256 = "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
 kind = "tar.gz"
 programs = ["gitleaks"]
+
+# The archives that the release's workflow alone fetches each tool from,
+# beside its pin: no stage of `verify` runs these tools, and `ci.yml` installs
+# none of them. A tool of the release runs on several systems, so its row
+# states the release's `version` and the `programs` to take out, and one
+# table for each target triple of a runner that fetches it, with the
+# archive's `address`, its `sha256` as the release's own digest gives it,
+# and its `kind`, `tar.gz`, `tar.xz` or `zip`. `src/ci/archives.rs` holds
+# both tables.
+
+# The notices of the crates that the program links, written from the
+# dependency graph for every target by one run on Linux. Its release builds
+# for `x86_64-unknown-linux-musl`.
+[package.metadata.release-archives.cargo-about]
+version = "0.9.3"
+programs = ["cargo-about"]
+
+[package.metadata.release-archives.cargo-about.x86_64-unknown-linux-gnu]
+address = "https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/cargo-about-0.9.3-x86_64-unknown-linux-musl.tar.gz"
+sha256 = "3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4"
+kind = "tar.gz"
+
+# The builder of the archives, the installers, the checksums and the
+# formula, on each system that a target is built on. Its release holds no
+# archive for Windows on arm64, which its x64 program builds by `--target`.
+[package.metadata.release-archives.dist]
+version = "0.34.0"
+programs = ["dist"]
+
+[package.metadata.release-archives.dist.aarch64-apple-darwin]
+address = "https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-aarch64-apple-darwin.tar.xz"
+sha256 = "d1eec30e63eed23e5a5bd48fe96eae314799811bffca254ec1d2264638ba1890"
+kind = "tar.xz"
+
+[package.metadata.release-archives.dist.x86_64-apple-darwin]
+address = "https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-x86_64-apple-darwin.tar.xz"
+sha256 = "6aa89bb1e7c18f51ae8b148ce2fc6ab00ac46ed8173d4f2ed9afa12101218773"
+kind = "tar.xz"
+
+[package.metadata.release-archives.dist.x86_64-pc-windows-msvc]
+address = "https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-x86_64-pc-windows-msvc.zip"
+sha256 = "7bb53fbc998321f77a3bbb044084a52747c8ed041cf6d6a604802aa57b9c80c6"
+kind = "zip"
+
+[package.metadata.release-archives.dist.x86_64-unknown-linux-gnu]
+address = "https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-x86_64-unknown-linux-gnu.tar.xz"
+sha256 = "7fee44ff3ff71ed0064b32d4ec62fee6b58bd37c5887b12a86aedddc5af0c7b5"
+kind = "tar.xz"
+
+# The linker that builds the Linux targets against glibc 2.17, through
+# `maturin --zig`, from the x86-64 runner. Its release is a tarball of
+# ziglang.org, whose `index.json` gives its SHA-256.
+[package.metadata.release-archives.zig]
+version = "0.15.1"
+programs = ["zig"]
+
+[package.metadata.release-archives.zig.x86_64-unknown-linux-gnu]
+address = "https://ziglang.org/download/0.15.1/zig-x86_64-linux-0.15.1.tar.xz"
+sha256 = "c61c5da6edeea14ca51ecd5e4520c6f4189ef5250383db33d01848293bfafe05"
+kind = "tar.xz"

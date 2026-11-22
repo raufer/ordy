@@ -117,7 +117,9 @@ fn every_other_key_of_the_workflow_of_the_release_is_the_table_s() {
 /// parsed document, whatever its tables say, and held to the allow-lists:
 /// its trigger, its permissions, every expression, every action, and every
 /// key of the workflow, of a job, of a step and of an `env`; and its
-/// scripts to the tripwire of plain spellings.
+/// scripts to the tripwire of plain spellings. Each thing found is a line of
+/// the assertion's message, so that the line that `verify` prints for this
+/// test, failed, holds the first.
 ///
 /// Expected behavior:
 /// - nothing is found: it starts by hand alone, grants nothing at its top
@@ -128,8 +130,7 @@ fn every_other_key_of_the_workflow_of_the_release_is_the_table_s() {
 fn no_credential_can_reach_a_step_of_the_workflow_of_the_release() {
     let document = parse(WORKFLOW);
 
-    assert_eq!(
-        super::credentials::reaching(WORKFLOW, &document),
-        Vec::<String>::new()
-    );
+    let reached = super::credentials::reaching(WORKFLOW, &document);
+
+    assert!(reached.is_empty(), "{}", reached.join("\n"));
 }

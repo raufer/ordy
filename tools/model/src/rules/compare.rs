@@ -68,6 +68,8 @@ pub fn state(
         }
     );
     let risen = matches!((&breach.proof, before), (Proof::Over { count: now, .. }, Proof::Over { count: then, .. }) if now > then);
+    #[cfg(test)]
+    let risen = risen && !super::fault::carries(super::fault::Fault::OwesARisenCount);
     if upper && risen {
         State::New
     } else {

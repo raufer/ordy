@@ -71,7 +71,7 @@ pub fn verdicts_are_three_valued(
     Ok(if definite {
         met(has_a_possible_edge(&graph))
     } else {
-        Case::Vacuous
+        Case::VACUOUS
     })
 }
 

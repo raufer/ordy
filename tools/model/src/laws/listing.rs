@@ -58,7 +58,7 @@ pub fn lists_every_breach_as_the_model_does(
     Ok(if listed {
         met(has_a_possible_edge(&base) || has_a_possible_edge(&head))
     } else {
-        Case::Vacuous
+        Case::VACUOUS
     })
 }
 

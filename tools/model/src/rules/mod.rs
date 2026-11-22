@@ -5,10 +5,13 @@
 //! [`Identity`] and [`Proof`]; `read.rs` what one reading of a graph finds;
 //! `sign.rs` the sign of a rule; `verdict.rs` the two readings and the
 //! [`Judgment`]; `units.rs` what the unit graph shows; `compare.rs` a head's
-//! breaches against a base's.
+//! breaches against a base's; `fault.rs`, for the tests alone, the faults
+//! that the model can be made to carry.
 
 mod breach;
 mod compare;
+#[cfg(test)]
+pub(crate) mod fault;
 mod read;
 mod rule;
 mod sign;

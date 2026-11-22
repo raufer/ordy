@@ -175,9 +175,9 @@ fn every_breach_of_the_lenient_reading_is_one_of_the_strict_reading() {
             crate::rules::read(&rule, &graph, crate::rules::lenient(&possible, &certain)).unwrap();
         if lenient.keys().all(|identity| strict.contains_key(identity)) {
             Ok(if lenient.is_empty() {
-                crate::laws::Case::Vacuous
+                crate::laws::Case::VACUOUS
             } else {
-                crate::laws::Case::Telling
+                crate::laws::Case::TELLING
             })
         } else {
             Err(format!("rules 5.3: {rule:?} on {graph:?}"))
@@ -234,4 +234,40 @@ fn self_in_the_second_part_of_a_difference_names_the_member_as_the_other_reading
             breaches: vec![of_u("b", &["b"]), of_u("c", &["b", "c"])]
         })
     );
+}
+
+/// A lower side whose count reads the graph in the second part of a difference holds on smaller graphs, and the unit graph is asked of it.
+///
+/// Scenario: a lower side of 1, with no subject, on the paths `a` and `b` less the reach of `b`; the unit `u` holds `a` and `b`, and no edge is given.
+///
+/// Expected behavior:
+/// - its sign is that it holds on smaller graphs, the reach standing at a positive place after the lower side's flip and the difference's;
+/// - the unit graph does not show it kept: there `b` reaches `a`, and the count is empty;
+/// - it is kept on the graph, where the count holds `a`.
+#[test]
+fn a_lower_side_whose_count_reads_the_graph_in_a_difference_is_asked_of_the_unit_graph() {
+    let count = Selector::difference(
+        Selector::paths(&["a", "b"]),
+        Selector::reach(Selector::paths(&["b"])),
+    );
+    let rule = Rule {
+        id: "rule".to_owned(),
+        form: Form::Bound {
+            subject: None,
+            count,
+            side: Side::Lower,
+            limit: 1,
+        },
+    };
+    let graph = graph(&["a", "b"], &[], &[("u", &["a", "b"])]);
+
+    let (sign, shown, verdict) = (
+        crate::rules::holds(&rule),
+        on_units(&rule, &graph).unwrap(),
+        judge(&rule, &graph).unwrap().verdict,
+    );
+
+    assert_eq!(sign, crate::rules::Holds::OnSmaller);
+    assert_eq!(shown, OnUnits::NotShown);
+    assert_eq!(verdict, Verdict::Kept);
 }

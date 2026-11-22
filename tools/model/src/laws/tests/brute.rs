@@ -431,31 +431,31 @@ fn compared(rule: &Rule, base: &Graph, head: &Graph) -> Option<Vec<(Breach, Stat
 }
 
 /// Holds an implementation's lists to the page's definitions read by brute
-/// force: a rule of `strategy::rule` on a graph of two to five files with
-/// certain and possible edges, a head changed from it, the judgment and the
-/// comparison each equal to what the definitions give. A case meets the
+/// force: a rule of `strategy::rule` on a graph of two to six files, every
+/// size that `strategy::graph` draws, with
+/// certain and possible edges, a head changed from it, the judgment of each
+/// and the comparison equal to what the definitions give. A case meets the
 /// premise where the definitions list a breach, and could fail where the
 /// graph holds a possible edge.
 pub(super) fn lists_the_breaches_that_the_pages_define(
     implementation: &dyn Implementation,
     random: &mut Random,
 ) -> Result<Case, String> {
-    let base = loop {
-        let candidate = graph(random, Mix::Mixed);
-        if candidate.files().len() <= 5 {
-            break candidate;
-        }
-    };
+    let base = graph(random, Mix::Mixed);
     let head = crate::laws::changed(random, &base);
     let rule = rule(random, &base);
-    let defined = judged(&rule, &base).ok_or("the definitions refused a well-made rule")?;
-    let answered = implementation
-        .judge(&base, &rule)
-        .map_err(|_| "the implementation refused a well-made rule")?;
-    if answered != defined {
-        return Err(format!(
-            "rules 3.2, 5.2, 5.3 and 5.6: {rule:?} on {base:?}: {answered:?} where the pages define {defined:?}"
-        ));
+    let mut listed = false;
+    for graph in [&base, &head] {
+        let defined = judged(&rule, graph).ok_or("the definitions refused a well-made rule")?;
+        let answered = implementation
+            .judge(graph, &rule)
+            .map_err(|_| "the implementation refused a well-made rule")?;
+        if answered != defined {
+            return Err(format!(
+                "rules 3.2, 5.2, 5.3 and 5.6: {rule:?} on {graph:?}: {answered:?} where the pages define {defined:?}"
+            ));
+        }
+        listed |= !defined.breaches.is_empty();
     }
     let defined_states =
         compared(&rule, &base, &head).ok_or("the definitions refused a well-made rule")?;
@@ -468,11 +468,11 @@ pub(super) fn lists_the_breaches_that_the_pages_define(
         ));
     }
     let possible = base.view(Certainty::Possible) != base.view(Certainty::Certain);
-    Ok(if defined.breaches.is_empty() {
-        Case::Vacuous
+    Ok(if !listed {
+        Case::VACUOUS
     } else if possible {
-        Case::Telling
+        Case::TELLING
     } else {
-        Case::Met
+        Case::MET
     })
 }

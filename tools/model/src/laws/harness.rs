@@ -10,18 +10,36 @@ use super::random::Random;
 /// telling, one in this many, or the run is thin and no pass.
 pub const SHARE: u64 = 10;
 
-/// What one case of a property gives when the law is not broken.
+/// What one case of a property gives when the law is not broken: whether
+/// it met a premise of the law, and, apart from that, whether an answer
+/// that broke the law would have been seen in it. A case can fail only
+/// where it meets a premise, so a case that says it could fail and met none
+/// is a miscount.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Case {
-    /// The case met a premise of the law, the law held, and an answer that
-    /// broke it would have been seen: the case could have failed.
-    Telling,
-    /// The case met a premise of the law and the law held, but no wrong
-    /// answer could have shown in it, as when the graph compared is the
-    /// graph itself.
-    Met,
-    /// The case met no premise of the law, so it judged nothing.
-    Vacuous,
+pub struct Case {
+    /// The case met a premise of the law.
+    pub met: bool,
+    /// An answer that broke the law would have been seen in the case.
+    pub could_fail: bool,
+}
+
+impl Case {
+    /// A case that met a premise of the law and could have failed.
+    pub const TELLING: Self = Self {
+        met: true,
+        could_fail: true,
+    };
+    /// A case that met a premise of the law, but in which no wrong answer
+    /// could have shown, as when the graph compared is the graph itself.
+    pub const MET: Self = Self {
+        met: true,
+        could_fail: false,
+    };
+    /// A case that met no premise of the law, so it judged nothing.
+    pub const VACUOUS: Self = Self {
+        met: false,
+        could_fail: false,
+    };
 }
 
 /// What a run of a property over a range of seeds gives.
@@ -54,6 +72,12 @@ pub enum Outcome {
         /// How many of those could have failed.
         telling: u64,
     },
+    /// A case said that it could fail where it met no premise of the law: the
+    /// law miscounts, a failed tool, never a pass.
+    Miscounted {
+        /// The seed of the case.
+        seed: u64,
+    },
     /// Every case ran and none met a premise of the law: nothing was judged.
     Vacuous {
         /// How many cases ran.
@@ -79,13 +103,14 @@ pub enum Outcome {
 impl Outcome {
     /// Returns the exit of the outcome, in the repository's contract: `0`
     /// for a law that held, `1` for a law broken, `2` for a run that judged
-    /// nothing or too little, or crashed.
+    /// nothing or too little, miscounted, or crashed.
     #[must_use]
     pub const fn exit(&self) -> u8 {
         match self {
             Self::Held { .. } => 0,
             Self::Broken { .. } => 1,
             Self::Thin { .. }
+            | Self::Miscounted { .. }
             | Self::Vacuous { .. }
             | Self::NoSeed { .. }
             | Self::Crashed { .. } => 2,
@@ -115,9 +140,11 @@ pub fn check(seeds: Range<u64>, property: impl Fn(&mut Random) -> Result<Case, S
         let mut random = Random::new(seed);
         cases += 1;
         match catch_unwind(AssertUnwindSafe(|| property(&mut random))) {
-            Ok(Ok(Case::Telling)) => (met, telling) = (met + 1, telling + 1),
-            Ok(Ok(Case::Met)) => met += 1,
-            Ok(Ok(Case::Vacuous)) => {}
+            Ok(Ok(case)) if case.could_fail && !case.met => return Outcome::Miscounted { seed },
+            Ok(Ok(case)) => {
+                met += u64::from(case.met);
+                telling += u64::from(case.could_fail);
+            }
             Ok(Err(found)) => return Outcome::Broken { seed, found },
             Err(payload) => {
                 let said = payload

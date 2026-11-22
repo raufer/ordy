@@ -76,7 +76,7 @@ pub fn a_head_is_compared_with_its_base_by_identity(
         &(&case, &with_itself),
     )?;
     Ok(if compared.is_empty() {
-        Case::Vacuous
+        Case::VACUOUS
     } else {
         met(decided)
     })

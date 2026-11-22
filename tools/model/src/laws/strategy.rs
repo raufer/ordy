@@ -135,41 +135,45 @@ pub fn subject(random: &mut Random, graph: &Graph) -> Subject {
     Subject { set, grain }
 }
 
-/// Returns a rule named `rule`, each of four kinds as likely: a forbid, an
-/// acyclic rule, one side of a bound, or a rule whose member in hand stands
-/// at a negative place. A bound has a subject
-/// twice in three times, either side, and a limit of zero to three files.
+/// Returns a rule named `rule`: once in three a rule whose member in hand
+/// stands at a negative place, of [`at_a_negative_place`]; otherwise a
+/// forbid, an acyclic rule or one side of a bound, each as likely. A bound
+/// has a subject twice in three times, either side, and a limit of zero to
+/// three files.
 #[must_use]
 pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
-    let form = match random.below(4) {
-        0 => Form::Forbid {
-            subject: subject(random, graph),
-            to: selector(random, graph, 2, Hand::Member),
-        },
-        1 => Form::Acyclic {
-            subject: subject(random, graph),
-        },
-        2 => {
-            let subject = (!random.one_in(3)).then(|| subject(random, graph));
-            let hand = if subject.is_some() {
-                Hand::Member
-            } else {
-                Hand::Nothing
-            };
-            let count = selector(random, graph, 2, hand);
-            let side = if random.one_in(2) {
-                Side::Upper
-            } else {
-                Side::Lower
-            };
-            Form::Bound {
-                subject,
-                count,
-                side,
-                limit: random.below(4),
+    let form = if random.one_in(3) {
+        at_a_negative_place(random, graph)
+    } else {
+        match random.below(3) {
+            0 => Form::Forbid {
+                subject: subject(random, graph),
+                to: selector(random, graph, 2, Hand::Member),
+            },
+            1 => Form::Acyclic {
+                subject: subject(random, graph),
+            },
+            _ => {
+                let subject = (!random.one_in(3)).then(|| subject(random, graph));
+                let hand = if subject.is_some() {
+                    Hand::Member
+                } else {
+                    Hand::Nothing
+                };
+                let count = selector(random, graph, 2, hand);
+                let side = if random.one_in(2) {
+                    Side::Upper
+                } else {
+                    Side::Lower
+                };
+                Form::Bound {
+                    subject,
+                    count,
+                    side,
+                    limit: random.below(4),
+                }
             }
         }
-        _ => at_a_negative_place(random, graph),
     };
     Rule {
         id: "rule".to_owned(),
@@ -178,11 +182,13 @@ pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
 }
 
 /// Returns a forbid or a bound, as likely, whose subject reads the graph at
-/// the grain of units, and whose second set or count is a selector less
-/// `self` or less `siblings(self)`: the member in hand at a negative place,
-/// where it names the member as the other reading gives the subject (4.7 of
+/// the grain of units, and whose second set or count names `self` or
+/// `siblings(self)` at a negative place after every flip: less the name in
+/// a forbid's second set and in an upper side's count, and joined to it in
+/// a lower side's count, whose own place is negative. There the name stands
+/// for the member as the other reading gives the subject (4.7 of
 /// `docs/spec/rules.md`).
-fn at_a_negative_place(random: &mut Random, graph: &Graph) -> Form {
+pub fn at_a_negative_place(random: &mut Random, graph: &Graph) -> Form {
     let set = selector(random, graph, 1, Hand::Nothing);
     let set = if random.one_in(2) {
         Selector::reach(set)
@@ -198,21 +204,24 @@ fn at_a_negative_place(random: &mut Random, graph: &Graph) -> Form {
     } else {
         Selector::Siblings
     };
-    let less = Selector::difference(selector(random, graph, 1, Hand::Nothing), named);
-    if random.one_in(2) {
-        Form::Forbid { subject, to: less }
-    } else {
-        let side = if random.one_in(2) {
-            Side::Upper
-        } else {
-            Side::Lower
-        };
-        Form::Bound {
+    let other = selector(random, graph, 1, Hand::Nothing);
+    match random.below(3) {
+        0 => Form::Forbid {
+            subject,
+            to: Selector::difference(other, named),
+        },
+        1 => Form::Bound {
             subject: Some(subject),
-            count: less,
-            side,
+            count: Selector::difference(other, named),
+            side: Side::Upper,
             limit: random.below(4),
-        }
+        },
+        _ => Form::Bound {
+            subject: Some(subject),
+            count: Selector::union(other, named),
+            side: Side::Lower,
+            limit: random.below(4),
+        },
     }
 }
 

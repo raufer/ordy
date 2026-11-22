@@ -32,6 +32,11 @@ pub(super) enum Kind {
     CertaintyBlindOwing,
     /// A broken rule's judgment lists its certain breaches alone.
     DropsPossibleWhenBroken,
+    /// An acyclic breach names its later member first.
+    SwapsAcyclicMembers,
+    /// An acyclic breach names its later member first, on a graph of six
+    /// files alone.
+    SwapsAcyclicMembersOnSixFiles,
 }
 
 /// An implementation that answers as the model does but where its kind is
@@ -353,6 +358,15 @@ impl Implementation for Planted {
                 }
                 Ok(judgment)
             }
+            Kind::SwapsAcyclicMembers => Ok(swapped(Model.judge(graph, rule)?)),
+            Kind::SwapsAcyclicMembersOnSixFiles => {
+                let judgment = Model.judge(graph, rule)?;
+                Ok(if graph.files().len() == 6 {
+                    swapped(judgment)
+                } else {
+                    judgment
+                })
+            }
             Kind::SignIgnoresSelf
             | Kind::SignOnlyIgnoresSelf
             | Kind::HoleyUnitGraph
@@ -368,7 +382,9 @@ impl Implementation for Planted {
             | Kind::ViewBlindProofs
             | Kind::BoundProofStrict
             | Kind::CertaintyBlindOwing
-            | Kind::DropsPossibleWhenBroken => Model.holds(rule),
+            | Kind::DropsPossibleWhenBroken
+            | Kind::SwapsAcyclicMembers
+            | Kind::SwapsAcyclicMembersOnSixFiles => Model.holds(rule),
         }
     }
 
@@ -381,7 +397,9 @@ impl Implementation for Planted {
             | Kind::ViewBlindProofs
             | Kind::BoundProofStrict
             | Kind::CertaintyBlindOwing
-            | Kind::DropsPossibleWhenBroken => Model.on_units(graph, rule),
+            | Kind::DropsPossibleWhenBroken
+            | Kind::SwapsAcyclicMembers
+            | Kind::SwapsAcyclicMembersOnSixFiles => Model.on_units(graph, rule),
         }
     }
 
@@ -407,4 +425,14 @@ impl Implementation for Planted {
             })
             .collect())
     }
+}
+
+/// Returns `judgment` with each acyclic breach naming its later member first.
+fn swapped(mut judgment: Judgment) -> Judgment {
+    for breach in &mut judgment.breaches {
+        if let Identity::Acyclic { first, second, .. } = &mut breach.identity {
+            std::mem::swap(first, second);
+        }
+    }
+    judgment
 }

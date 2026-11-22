@@ -4,8 +4,8 @@
 use crate::laws::{
     Implementation, Model, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
     a_rule_holds_where_its_sign_says, check, lists_every_breach_as_the_model_does,
-    no_answer_depends_on_order, selectors_are_an_algebra, the_unit_graph_proves_kept_alone,
-    verdicts_are_three_valued,
+    names_each_breach_in_its_canonical_form, no_answer_depends_on_order, selectors_are_an_algebra,
+    the_unit_graph_proves_kept_alone, verdicts_are_three_valued,
 };
 
 use super::wrong::{
@@ -32,6 +32,7 @@ fn broken_statement(outcome: &Outcome) -> Option<&str> {
         Outcome::Broken { found, .. } => found.split(" does not hold").next(),
         Outcome::Held { .. }
         | Outcome::Thin { .. }
+        | Outcome::Miscounted { .. }
         | Outcome::Vacuous { .. }
         | Outcome::NoSeed { .. }
         | Outcome::Crashed { .. } => None,
@@ -186,14 +187,14 @@ fn listing_as_the_model_does_holds_on_the_model_and_fails_on_a_reading_blind_to_
 
 /// Each law tells the cases that could fail from those that could not: on the model, some of its met cases could fail and some could not, and enough could.
 ///
-/// Scenario: the members are the seven laws of `crate::laws`, each run on the model over the seeds 0 to 299.
+/// Scenario: the members are the eight laws of `crate::laws`, each run on the model over the seeds 0 to 299.
 ///
 /// Expected behavior:
 /// - each holds with exit `0`, at least one in ten of its met cases able to fail;
 /// - for each, fewer cases could fail than met its premise, so that a law that called every case telling would be seen.
 #[test]
 fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
-    let members: [Law; 7] = [
+    let members: [Law; 8] = [
         verdicts_are_three_valued,
         a_rule_holds_where_its_sign_says,
         selectors_are_an_algebra,
@@ -201,6 +202,7 @@ fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
         no_answer_depends_on_order,
         a_head_is_compared_with_its_base_by_identity,
         lists_every_breach_as_the_model_does,
+        names_each_breach_in_its_canonical_form,
     ];
 
     let outcomes: Vec<Outcome> = members

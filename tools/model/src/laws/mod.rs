@@ -12,7 +12,8 @@
 //! what the unit graph proves (section 6 of the rules page), `order.rs` that
 //! no answer depends on order (8.1 of the rules page, 3.5 to 3.7 of the
 //! graph page), `comparison.rs` two graphs compared (section 7 of the
-//! rules page), and `listing.rs` that an implementation lists every breach,
+//! rules page), `identity.rs` that each breach is named in its canonical
+//! form (2.1 of the rules page), and `listing.rs` that an implementation lists every breach,
 //! its certainty, its proof and each state as the model does (3.2, 5.2,
 //! 5.3, 5.6 and section 7 of the rules page).
 
@@ -20,6 +21,7 @@ mod algebra;
 mod comparison;
 mod harness;
 mod held;
+mod identity;
 mod implementation;
 mod listing;
 mod order;
@@ -35,14 +37,15 @@ mod tests;
 pub use algebra::selectors_are_an_algebra;
 pub use comparison::a_head_is_compared_with_its_base_by_identity;
 pub use harness::{Case, Outcome, SHARE, check};
+pub use identity::names_each_breach_in_its_canonical_form;
 pub use implementation::{Implementation, Model};
 pub use listing::lists_every_breach_as_the_model_does;
 pub use order::no_answer_depends_on_order;
 pub use random::Random;
 pub use signs::a_rule_holds_where_its_sign_says;
 pub use strategy::{
-    Hand, Mix, between, changed, graph, larger, learnt, rule, selector, shuffled, shuffled_rule,
-    smaller, subject,
+    Hand, Mix, at_a_negative_place, between, changed, graph, larger, learnt, rule, selector,
+    shuffled, shuffled_rule, smaller, subject,
 };
 pub use units::the_unit_graph_proves_kept_alone;
 pub use verdicts::verdicts_are_three_valued;

@@ -53,6 +53,6 @@ pub fn the_unit_graph_proves_kept_alone(
     Ok(if shown == OnUnits::Kept || !on_smaller {
         met(!on_smaller || merged)
     } else {
-        Case::Vacuous
+        Case::VACUOUS
     })
 }

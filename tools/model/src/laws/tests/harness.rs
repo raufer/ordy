@@ -36,9 +36,9 @@ fn a_property_whose_cases_hold_passes_with_exit_zero() {
         0..10,
         counted(&calls, |at| {
             Ok(match at % 3 {
-                0 => Case::Vacuous,
-                1 => Case::Telling,
-                _ => Case::Met,
+                0 => Case::VACUOUS,
+                1 => Case::TELLING,
+                _ => Case::MET,
             })
         }),
     );
@@ -64,7 +64,7 @@ fn a_property_whose_cases_hold_passes_with_exit_zero() {
 #[test]
 fn a_run_with_too_few_cases_that_could_fail_is_thin_and_exits_two() {
     let (ten, eleven) = (Cell::new(0), Cell::new(0));
-    let first_telling = |at: u64| Ok(if at == 0 { Case::Telling } else { Case::Met });
+    let first_telling = |at: u64| Ok(if at == 0 { Case::TELLING } else { Case::MET });
 
     let at_the_share = check(0..10, counted(&ten, first_telling));
     let below_it = check(0..11, counted(&eleven, first_telling));
@@ -113,7 +113,7 @@ fn a_planted_difference_is_broken_at_its_first_seed_with_exit_one() {
             if at == 7 || at == 9 {
                 Err(format!("planted at {at}"))
             } else {
-                Ok(Case::Telling)
+                Ok(Case::TELLING)
             }
         }),
     );
@@ -142,8 +142,8 @@ fn an_empty_or_reversed_range_of_seeds_is_no_pass_and_exits_two() {
     let calls = Cell::new(0);
     let (start, end) = (9, 3);
 
-    let empty = check(5..5, counted(&calls, |_| Ok(Case::Telling)));
-    let reversed = check(start..end, counted(&calls, |_| Ok(Case::Telling)));
+    let empty = check(5..5, counted(&calls, |_| Ok(Case::TELLING)));
+    let reversed = check(start..end, counted(&calls, |_| Ok(Case::TELLING)));
 
     assert_eq!(
         (&empty, &reversed),
@@ -166,7 +166,7 @@ fn an_empty_or_reversed_range_of_seeds_is_no_pass_and_exits_two() {
 /// - it exits `2`, and does not pass.
 #[test]
 fn a_property_that_meets_no_premise_is_no_pass_and_exits_two() {
-    let outcome = check(0..50, |_| Ok(Case::Vacuous));
+    let outcome = check(0..50, |_| Ok(Case::VACUOUS));
 
     assert_eq!(outcome, Outcome::Vacuous { cases: 50 });
     assert_eq!((outcome.exit(), outcome.passes()), (2, false));
@@ -188,7 +188,7 @@ fn a_crash_of_the_property_or_of_the_implementation_is_a_failed_tool_with_exit_t
         0..10,
         counted(&calls, |at| {
             assert!(at != 3, "the property crashed");
-            Ok(Case::Telling)
+            Ok(Case::TELLING)
         }),
     );
     let of_the_implementation = check(0..10, |random| verdicts_are_three_valued(&Crashing, random));
@@ -215,4 +215,36 @@ fn a_crash_of_the_property_or_of_the_implementation_is_a_failed_tool_with_exit_t
         [of_the_property.passes(), of_the_implementation.passes()],
         [false, false]
     );
+}
+
+/// A case that says it could fail where it met no premise is a miscount, at its seed, and no pass: it exits `2`.
+///
+/// Scenario: a property whose first two cases could have failed, and whose third says that it could fail with no premise met, is run over the seeds 0 to 9.
+///
+/// Expected behavior:
+/// - the outcome is miscounted at the seed 2, and no case runs after it: the property was called 3 times;
+/// - it exits `2`, and does not pass.
+#[test]
+fn a_case_that_could_fail_with_no_premise_met_is_a_miscount_and_exits_two() {
+    let calls = Cell::new(0);
+
+    let outcome = check(
+        0..10,
+        counted(&calls, |at| {
+            Ok(if at == 2 {
+                Case {
+                    met: false,
+                    could_fail: true,
+                }
+            } else {
+                Case::TELLING
+            })
+        }),
+    );
+
+    assert_eq!(
+        (&outcome, calls.get()),
+        (&Outcome::Miscounted { seed: 2 }, 3)
+    );
+    assert_eq!((outcome.exit(), outcome.passes()), (2, false));
 }

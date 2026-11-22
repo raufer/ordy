@@ -72,7 +72,7 @@ pub fn no_answer_depends_on_order(
         Proof::Over { .. } | Proof::Under { .. } => false,
     });
     Ok(if judgment.breaches.is_empty() {
-        Case::Vacuous
+        Case::VACUOUS
     } else {
         met(routed)
     })

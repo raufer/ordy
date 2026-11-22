@@ -38,7 +38,7 @@ pub fn a_rule_holds_where_its_sign_says(
     };
     let holds = implementation.holds(&rule);
     if !kept(&graph)? || holds == Holds::Unknown {
-        return Ok(Case::Vacuous);
+        return Ok(Case::VACUOUS);
     }
     let on_smaller = matches!(holds, Holds::OnSmaller | Holds::OnBoth);
     let on_larger = matches!(holds, Holds::OnLarger | Holds::OnBoth);

@@ -96,6 +96,9 @@ pub fn judgment(
         })
         .collect();
     for (identity, proof) in found_lenient {
+        #[cfg(test)]
+        let proof =
+            &super::fault::proved(proof, breaches.get(identity).map(|strict| &strict.proof));
         let breach = Breach {
             identity: identity.clone(),
             proof: proof.clone(),
@@ -103,8 +106,13 @@ pub fn judgment(
         };
         breaches.insert(identity.clone(), breach);
     }
-    Judgment {
-        verdict,
-        breaches: breaches.into_values().collect(),
-    }
+    #[cfg(test)]
+    let breaches = {
+        let mut listed: Vec<Breach> = breaches.into_values().collect();
+        super::fault::listed(verdict, &mut listed);
+        listed
+    };
+    #[cfg(not(test))]
+    let breaches: Vec<Breach> = breaches.into_values().collect();
+    Judgment { verdict, breaches }
 }

@@ -32,7 +32,10 @@ pub(super) fn refused(what: &dyn std::fmt::Debug) -> String {
     reason = "the one argument is whether the case could have failed, which each law computes as a fact"
 )]
 pub(super) const fn met(telling: bool) -> Case {
-    if telling { Case::Telling } else { Case::Met }
+    Case {
+        met: true,
+        could_fail: telling,
+    }
 }
 
 /// Returns whether `graph` holds a possible edge, so that its two readings

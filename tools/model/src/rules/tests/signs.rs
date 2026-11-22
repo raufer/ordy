@@ -150,3 +150,45 @@ fn a_lower_side_whose_subject_reads_the_graph_holds_on_no_graph_that_is_known() 
         [crate::rules::Verdict::Kept, crate::rules::Verdict::Broken]
     );
 }
+
+/// The lower side of a bound whose count reads the graph at both signs holds on no graph that is known, even with no subject: a larger graph can break it.
+///
+/// Scenario: a lower side of 1, with no subject, on the reach of `a` less the reach of `b`; on the files `a`, `b` and `c` with a certain edge `a` to `c`, and then with certain edges `b` to `a` and `b` to `c` added.
+///
+/// Expected behavior:
+/// - its sign is that neither is known (4.6, its count reading the graph at both signs);
+/// - it is kept on the first graph, where the count holds `a` and `c`;
+/// - it is broken on the larger graph, where the reach of `b` holds them both and the count is empty.
+#[test]
+fn a_lower_side_whose_count_reads_the_graph_at_both_signs_holds_on_no_graph_that_is_known() {
+    let count = Selector::difference(
+        Selector::reach(Selector::paths(&["a"])),
+        Selector::reach(Selector::paths(&["b"])),
+    );
+    let rule = rule(Form::Bound {
+        subject: None,
+        count,
+        side: Side::Lower,
+        limit: 1,
+    });
+    let smaller = super::given::graph(&["a", "b", "c"], &[("a", "c", Certainty::Certain)], &[]);
+    let larger = super::given::graph(
+        &["a", "b", "c"],
+        &[
+            ("a", "c", Certainty::Certain),
+            ("b", "a", Certainty::Certain),
+            ("b", "c", Certainty::Certain),
+        ],
+        &[],
+    );
+
+    let sign = holds(&rule);
+    let verdicts =
+        [&smaller, &larger].map(|graph| crate::rules::judge(&rule, graph).unwrap().verdict);
+
+    assert_eq!(sign, Holds::Unknown);
+    assert_eq!(
+        verdicts,
+        [crate::rules::Verdict::Kept, crate::rules::Verdict::Broken]
+    );
+}

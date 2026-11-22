@@ -4,7 +4,8 @@
 use crate::laws::{
     Case, Implementation, Model, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
     a_rule_holds_where_its_sign_says, check, lists_every_breach_as_the_model_does,
-    the_unit_graph_proves_kept_alone, verdicts_are_three_valued,
+    names_each_breach_in_its_canonical_form, the_unit_graph_proves_kept_alone,
+    verdicts_are_three_valued,
 };
 
 use super::brute::lists_the_breaches_that_the_pages_define;
@@ -23,6 +24,7 @@ fn broken_at(outcome: &Outcome) -> Option<&str> {
         Outcome::Broken { found, .. } => found.split(" does not hold").next(),
         Outcome::Held { .. }
         | Outcome::Thin { .. }
+        | Outcome::Miscounted { .. }
         | Outcome::Vacuous { .. }
         | Outcome::NoSeed { .. }
         | Outcome::Crashed { .. } => None,
@@ -36,9 +38,10 @@ fn on(law: Law, kind: Kind) -> Outcome {
 
 /// Each planted implementation is caught by the law named for it, at the statement it breaks.
 ///
-/// Scenario: the members are the eight implementations of `planted.rs`, each wrong in one place, and each is run over the seeds 0 to 1999 by the law that should catch it, with the strategies of `strategy.rs`.
+/// Scenario: the members are the ten implementations of `planted.rs`, each wrong in one place, and each is run over the seeds 0 to 1999 by the law that should catch it, with the strategies of `strategy.rs`.
 ///
 /// Expected behavior:
+/// - an acyclic pair named in the wrong order, always or on a graph of six files alone, is broken by `names_each_breach_in_its_canonical_form` at 2.1;
 /// - `self` never flipped is broken by `verdicts_are_three_valued` at 5.4, or by `lists_every_breach_as_the_model_does` at 3.2, 5.3 or 5.6;
 /// - a sign that ignores `self`, with the unit graph asked by it, is broken by `the_unit_graph_proves_kept_alone` at 6.1 or 6.3;
 /// - a sign alone that ignores `self` is broken by `a_rule_holds_where_its_sign_says` at 4.5;
@@ -46,10 +49,20 @@ fn on(law: Law, kind: Kind) -> Outcome {
 /// - a certain breach of an acyclic rule or of a forbid of units with the strict reading's proof, and a certain breach of a bound with the strict reading's count, are each broken by `lists_every_breach_as_the_model_does` at 3.2;
 /// - a comparison blind to a head breach's certainty is broken by `a_head_is_compared_with_its_base_by_identity` at 7.2;
 /// - a broken rule's judgment that drops its possible breaches is broken by `lists_every_breach_as_the_model_does` at 5.6;
-/// - each of the eight runs exits `1`.
+/// - each of the ten runs exits `1`.
 #[test]
 fn each_planted_implementation_is_caught_by_a_law_at_the_statement_it_breaks() {
-    let members: [(Kind, Law, &[&str]); 8] = [
+    let members: [(Kind, Law, &[&str]); 10] = [
+        (
+            Kind::SwapsAcyclicMembers,
+            names_each_breach_in_its_canonical_form,
+            &["rules 2.1, the acyclic pair in the order of its names"],
+        ),
+        (
+            Kind::SwapsAcyclicMembersOnSixFiles,
+            names_each_breach_in_its_canonical_form,
+            &["rules 2.1, the acyclic pair in the order of its names"],
+        ),
         (
             Kind::SelfUnflipped,
             verdicts_are_three_valued,

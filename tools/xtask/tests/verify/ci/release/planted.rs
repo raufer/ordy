@@ -30,7 +30,22 @@ const ON: &str = "on:\n  workflow_dispatch:\n";
 
 /// Each fault: a text of the committed workflow, what it is replaced by,
 /// and the sentences that the planted workflow gives.
-const FAULTS: [(&str, &str, &[&str]); 49] = [
+const FAULTS: [(&str, &str, &[&str]); 52] = [
+    (
+        REF_ENV,
+        "          REF: ${{ github.ref }}\n          TOOLS: \"dist zig\"\n",
+        &["a step of `ref` sets `TOOLS` in its `env`"],
+    ),
+    (
+        REF_ENV,
+        "          REF: ${{ github.ref }}\n          TRIPLE: x86_64-unknown-linux-gnu\n",
+        &["a step of `ref` sets `TRIPLE` in its `env`"],
+    ),
+    (
+        "env:\n  CARGO_TERM_COLOR: never\n",
+        "env:\n  CARGO_TERM_COLOR: never\n  TOOLS: dist\n",
+        &["the workflow sets `TOOLS` in its `env`"],
+    ),
     (
         REF_ENV,
         "          REF: ${{ github.ref }}\n          KEY: ${{ SECRETS.KEY }}\n",
@@ -333,7 +348,9 @@ const FAULTS: [(&str, &str, &[&str]); 49] = [
 /// Scenario: in turn, one text of the committed workflow is replaced by
 /// each pair of `FAULTS`: a secret read in upper, mixed and lower case, as
 /// an index and through an escape of YAML; the run's context read whole and
-/// its token as an index; `BASH_ENV` in the workflow's `env` and in a job's,
+/// its token as an index; `TOOLS` and `TRIPLE` in a step's `env` and
+/// `TOOLS` in the workflow's, where a job's alone sets them; `BASH_ENV` in
+/// the workflow's `env` and in a job's,
 /// and a step's own `shell`; a local action, the checkout at another
 /// commit, with its credentials kept and with a token given; a job that
 /// calls another workflow; the trigger with `workflow_call` as a list and as

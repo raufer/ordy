@@ -45,17 +45,19 @@ const RUNNERS: [&str; 6] = [
     "windows-11-arm",
 ];
 
-/// The variables that an `env`, the workflow's, a job's or a step's, sets.
-const ENV_KEYS: [&str; 8] = [
+/// The variables that the workflow's `env` or a step's sets.
+const ENV_KEYS: [&str; 4] = [
     "CARGO_TERM_COLOR",
     "CARGO_INCREMENTAL",
     "REF",
-    "SYSTEM",
-    "TRIPLE",
-    "TOOLS",
-    "WHEELS",
     "UV_PYTHON_PREFERENCE",
 ];
+
+/// The variables that a job's `env` sets: the job's system, its runner's
+/// triple, the tools it fetches for that triple, and the folder of the
+/// wheels it runs. `TOOLS` and `TRIPLE` are set here alone, so that what
+/// a job fetches is read from one place.
+const JOB_ENV_KEYS: [&str; 4] = ["SYSTEM", "TRIPLE", "TOOLS", "WHEELS"];
 
 /// The one value of a job's `defaults`: its scripts run under bash, on
 /// Windows as elsewhere, and under no other program.
@@ -164,7 +166,7 @@ pub(super) fn reaching(text: &str, document: &Value) -> Vec<String> {
             shown(top.get("permissions"))
         ));
     }
-    environment("the workflow", top.get("env"), &mut found);
+    environment("the workflow", top.get("env"), &ENV_KEYS, &mut found);
     match top.get("jobs") {
         Some(Value::Object(jobs)) => {
             for (id, job) in jobs {
@@ -204,7 +206,12 @@ fn job(id: &str, job: &Value, found: &mut Vec<String>) {
             "the job `{id}` gives `defaults` as {defaults}, where it gives `{DEFAULTS}` alone"
         ));
     }
-    environment(&format!("the job `{id}`"), job.get("env"), found);
+    environment(
+        &format!("the job `{id}`"),
+        job.get("env"),
+        &JOB_ENV_KEYS,
+        found,
+    );
     if job.get("permissions") != Some(&serde_json::json!({ "contents": "read" })) {
         found.push(format!(
             "the job `{id}` is granted {}, where it is granted `contents: read` alone",
@@ -266,7 +273,12 @@ fn step(id: &str, step: &Value, found: &mut Vec<String>) {
             shown(Some(condition))
         ));
     }
-    environment(&format!("a step of `{id}`"), step.get("env"), found);
+    environment(
+        &format!("a step of `{id}`"),
+        step.get("env"),
+        &ENV_KEYS,
+        found,
+    );
     let script = step.get("run").and_then(Value::as_str).unwrap_or_default();
     for word in PUBLISHING.iter().filter(|word| script.contains(**word)) {
         found.push(format!("a script of `{id}` holds `{word}`"));
@@ -309,15 +321,12 @@ fn fits(action: &str, with: Option<&Value>) -> bool {
     }
 }
 
-/// What an `env` of `who` admits: a map whose keys are each of the list.
-fn environment(who: &str, env: Option<&Value>, found: &mut Vec<String>) {
+/// What an `env` of `who` admits: a map whose keys are each of `keys`.
+fn environment(who: &str, env: Option<&Value>, keys: &[&str], found: &mut Vec<String>) {
     match env {
         None => {}
         Some(Value::Object(variables)) => {
-            for key in variables
-                .keys()
-                .filter(|key| !ENV_KEYS.contains(&key.as_str()))
-            {
+            for key in variables.keys().filter(|key| !keys.contains(&key.as_str())) {
                 found.push(format!("{who} sets `{key}` in its `env`"));
             }
         }

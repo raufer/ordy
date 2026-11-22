@@ -1,0 +1,115 @@
+# The record
+
+What a run leaves for a program to read: the run's record, with the record of each rule that it judged and of each finding. This page states version 0 of the format, in the words of [`rules.md`](rules.md) and [`graph.md`](graph.md). No command of this version writes a record. Section 9 names what holds each statement.
+
+## 1. A record
+
+1. A run's **record** is one JSON object that says which revision a run judged, which rules it was asked to judge, and what it found.
+2. A file of records holds one record on each line, written in UTF-8, each line ended by one line feed. A line that holds nothing is no record.
+3. A reader reads each field by its name; the order of the fields and the spacing are not promised.
+
+A record:
+
+```json
+{"format_version":0,"producer":"importa 0.1.0","commit":"c2","base":"c1","rules":[{"id":"billing/ledger-stays-pure","mode":"hold","verdict":"broken"},{"id":"billing/no-cycles","mode":"report","verdict":"kept"}],"findings":[{"code":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","state":"new","message":"billing/ledger can now load billing/client.","span":{"file":"billing/ledger/post.py","line":3},"chain":[{"file":"billing/ledger/post.py","line":3,"imports":"billing/client.py","edge":"certain"}],"why":"A ledger states its rules in its own words.","fix":"Call the client from the application through a port.","fingerprint":["billing/ledger","billing/client.py"]}]}
+```
+
+## 2. The fields of a record
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `format_version` | whole number | always | The version of this format: `0`. Section 5. |
+| `producer` | text | always | What wrote the record: a program's name and its version, one space apart, such as `importa 0.1.0`. |
+| `commit` | text | always | The revision whose code the run judged: its graph is the **head** (7.1 of [`rules.md`](rules.md)). |
+| `base` | text | when the run compared its head with a base | The revision whose graph is the **base** that each finding's state is against. |
+| `rules` | list | always | A **rule's record** for each rule that the run was asked to judge (section 3). |
+| `findings` | list | always | A **finding's record** for each breach that the run found (section 4). |
+
+A text is never empty. A rule that was asked and has no finding was kept or not judged, as its own record says: a finding that is absent is never read as a rule that was not asked.
+
+## 3. A rule's record
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | text | The rule's id (1.1 of [`rules.md`](rules.md)). |
+| `mode` | text | The rule's mode: `report` or `hold`. |
+| `verdict` | text | The rule's verdict: `kept`, `possibly_broken`, `broken` or `not_judged`. |
+
+1. A rule's **mode** says what it does with its breaches: `report` records them, and `hold` refuses those that are new.
+2. `kept`, `possibly_broken` and `broken` are the three verdicts of section 5 of [`rules.md`](rules.md). `not_judged` says that the run could not judge the rule.
+
+## 4. A finding's record
+
+A **finding** is one breach that a run found (2.1 of [`rules.md`](rules.md)), as one diagnostic.
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `code` | text | always | The id of the rule that the breach breaks. |
+| `mode` | text | always | That rule's mode. |
+| `verdict` | text | always | `broken` when the breach is certain, and `possibly_broken` when it is possible (5.3 of [`rules.md`](rules.md)). |
+| `state` | text | always | The breach's state: `new`, `owed`, `accepted` or `design`. |
+| `message` | text | always | What was found, as one line that stands alone. |
+| `span` | object | always | Where the author acts: `file`, a path (1.1 of [`graph.md`](graph.md)), and `line`, a whole number from `1`. |
+| `chain` | list | always | The breach's chain (3.6 of [`graph.md`](graph.md)), as one **hop** for each of its edges, in the route's order. The list is empty for a breach whose proof is no chain. |
+| `why` | text | when the rule says why it holds | Why the rule holds, as its author wrote it. |
+| `fix` | text | when the rule says how to mend a breach | What to do, as the rule's author wrote it. |
+| `fingerprint` | list of text | always | With `code`, the breach's identity (2.1 of [`rules.md`](rules.md)): for a forbid, the member and the file that it reaches; for an acyclic rule, its two members, the one whose name comes first by code point first; for a bound, its member, or nothing for a bound with no subject. |
+
+A hop:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `file` | text | The path of the file that the edge goes from. |
+| `line` | whole number | The line of `file`, from `1`, that states the edge. |
+| `imports` | text | The path of the file that the edge goes to. |
+| `edge` | text | `certain` or `possible` (2.2 of [`graph.md`](graph.md)). |
+
+1. `new` and `owed` are the states of 7.2 of [`rules.md`](rules.md). A breach is **accepted** when a declaration takes it on, with a reason, to be cleared later, and it is **design** when a declaration says that its route is the architecture.
+2. The **cause** of a new breach is the edges that the head holds on its chain and the base does not. The `span` of a new breach of a forbid is at the first of them.
+3. Two findings of one record are of one breach exactly when their `code` and their `fingerprint` are the same.
+
+## 5. The format's version, and a reader's duties
+
+1. Every record carries its **format version**, `format_version`, a whole number. It is `0`. The committed schema of a record carries the same number in its file name, `crates/formats/schemas/record.v0.json`, and in the format that it states as its `$id`, `record.v0`. A reader compares it as a number, so a record that writes it `0.0` is of version 0, and one that gives the text `"0"` is not.
+2. **A reader ignores a field that it does not know.** A later release may add a field to a record, to a rule's record, to a finding's, to a span or to a hop, and adding one never raises the number.
+3. **A reader refuses a record whose `format_version` it does not know,** and reads no other field of it.
+4. **A reader refuses a record that gives a field a value outside those that sections 3 and 4 list for it.**
+5. The number is raised for a change that a reader of version 0 would misread, of each kind that 3.3 of [`output.md`](output.md) lists for the output.
+
+## 6. What a record holds together
+
+A reader refuses a record that does not hold each of these.
+
+1. No two rules' records have one id.
+2. The `code` of each finding is the id of a rule's record, and the finding's `mode` is that rule's.
+3. A rule that is kept or not judged has no finding; a rule that is broken has a finding that is `broken`; a rule that is possibly broken has a finding, and none that is `broken`.
+4. No two findings are of one breach (4.3).
+5. A record with no `base` holds no finding that is `owed`.
+
+## 7. Order
+
+1. A reader does not rely on the order of `rules` or of `findings`: two records that list the same members in two orders say the same.
+
+## 8. What is not promised
+
+- That an object holds only the fields this page lists: fields are added (section 5).
+- The order of the fields, and of the members of `rules` and `findings` (section 7).
+- The wording of `producer` after the program's name, of `message`, of `why` and of `fix`.
+- A cut and an item of work; a bound's proof, its count and what it lacks; when the file that an edge loads is loaded, and by what mechanism an edge is known.
+- What a run is asked, and how: no command of this version writes a record, or takes a base.
+- How records are stored, gathered or exported.
+
+## 9. What holds each statement
+
+| Statement | Held by |
+|---|---|
+| 1.1, 1.3, sections 2, 3 and 4 | `crates/formats/src/record/tests/read.rs`, which reads a record with every field and with each optional field absent, and refuses one that lacks each field that is always present; `crates/formats/src/record/tests/schema.rs`, for the schema of each table |
+| 1.2 | `tools/replay/src/records/tests.rs`, which reads a file of records and refuses a line that is not one |
+| the example of section 1 | `crates/formats/src/record/tests/schema.rs`, which reads the example from this page, with the reader and against the committed schema |
+| 4.3 | `crates/formats/src/record/tests/read.rs`, with 6.4 |
+| 5.1 | `crates/formats/src/record/tests/schema.rs`, for the number in the file's name and the format that the schema states; `crates/formats/src/record/tests/read.rs`, for the number as a reader compares it |
+| 5.2 to 5.4 | `crates/formats/src/record/tests/read.rs` |
+| 5.5 | `OUT-003`: `cargo xtask gen` refuses each such change to the committed schema, and `cargo xtask verify` judges the committed schema that a change touches against the base's, as for the output; for another meaning, no test: it is the rule for whoever changes the format |
+| section 6 | `crates/formats/src/record/tests/read.rs`, a record planted for each statement |
+| 7.1 | `crates/formats/src/record/tests/read.rs` |
+| 4.1, 4.2 | no test: definitions, which no answer of this version gives |

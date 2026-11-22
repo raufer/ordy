@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The run's record, a rule's record and a finding's, as a reader holds them.
+
+use crate::{Edge, Mode, State, Verdict};
+
+/// The version of the record's format, which every record carries as `format_version`.
+///
+/// It is also the number in the name of the record's committed schema.
+/// Adding a field never raises it; a change that an older reader would
+/// misread does.
+pub const RECORD_VERSION: u32 = 0;
+
+/// What a run judged and what it found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Record {
+    /// What wrote the record: a program's name and its version.
+    pub producer: String,
+    /// The revision whose code the run judged.
+    pub commit: String,
+    /// The revision that each finding's state is against, when the run compared its head with one.
+    pub base: Option<String>,
+    /// Each rule that the run was asked to judge, in the order of their ids.
+    pub rules: Vec<RuleRecord>,
+    /// Each breach that the run found, in the order of their codes and then their fingerprints.
+    pub findings: Vec<Finding>,
+}
+
+/// One rule that a run was asked to judge, and its verdict.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RuleRecord {
+    /// The rule's id.
+    pub id: String,
+    /// What the rule does with its breaches.
+    pub mode: Mode,
+    /// Whether the rule held, or that the run could not judge it.
+    pub verdict: Verdict,
+}
+
+/// One breach that a run found, as one diagnostic.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finding {
+    /// The id of the rule that the breach breaks.
+    pub code: String,
+    /// That rule's mode.
+    pub mode: Mode,
+    /// [`Verdict::Broken`] for a certain breach, [`Verdict::PossiblyBroken`] for a possible one.
+    pub verdict: Verdict,
+    /// Where the breach stands against the base.
+    pub state: State,
+    /// What was found, as one line that stands alone.
+    pub message: String,
+    /// Where the author acts.
+    pub span: Span,
+    /// The breach's chain, one hop for each of its edges.
+    pub chain: Vec<Hop>,
+    /// Why the rule holds, when its author wrote it.
+    pub why: Option<String>,
+    /// What to do, when the rule's author wrote it.
+    pub fix: Option<String>,
+    /// With [`Finding::code`], the breach's identity: the names that its form gives it.
+    pub fingerprint: Vec<String>,
+}
+
+/// A place in a file: its path and a line of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Span {
+    /// The file's path.
+    pub file: String,
+    /// The line, from 1.
+    pub line: u64,
+}
+
+/// One edge of a chain.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hop {
+    /// The path of the file that the edge goes from.
+    pub file: String,
+    /// The line of that file, from 1, that states the edge.
+    pub line: u64,
+    /// The path of the file that the edge goes to.
+    pub imports: String,
+    /// Whether the edge is surely there.
+    pub edge: Edge,
+}

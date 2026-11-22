@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["record.v0"]
+text = "A run's record is published at version 0 of its format, `record.v0`, in preview: the rules that a run judged, each with its mode and verdict, and each finding with its code, state, span, chain and fingerprint."

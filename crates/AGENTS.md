@@ -15,7 +15,7 @@ The Rust workspace: every crate of the product, in the folder of its row.
 <!-- begin generated map -->
 - [`hosts/`](hosts/AGENTS.md): the programs: each composes, and holds no logic.
 - [`faces/`](faces/AGENTS.md): what a caller meets: a face adapts, and never decides.
-- [`formats/`](formats/AGENTS.md): the published language: the one output of a command, its refusals, the registry of codes and reasons, and the tree's description, with their schemas.
+- [`formats/`](formats/AGENTS.md): the published language: the one output of a command, its refusals, the registry of codes and reasons, the tree's description and a run's record, with their schemas.
 <!-- end generated map -->
 
 ## Language

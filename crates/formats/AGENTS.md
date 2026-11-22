@@ -1,14 +1,15 @@
-The published language: the one output of a command, its refusals, the registry of codes and reasons, and the tree's description, with their schemas.
+The published language: the one output of a command, its refusals, the registry of codes and reasons, the tree's description and a run's record, with their schemas.
 The row `formats`, which is this one crate. It depends on nothing of the workspace.
 
 ## Rules
 
-- **The page comes before the code:** [`docs/spec/output.md`](../../docs/spec/output.md) states the format, and a statement enters it in the change that makes the code and a test hold it, so that the page and the crate never differ. The page's last section names the test of each statement.
+- **The page comes before the code:** [`docs/spec/output.md`](../../docs/spec/output.md) states the output and [`docs/spec/record.md`](../../docs/spec/record.md) the record, and a statement enters a page in the change that makes the code and a test hold it, so that the pages and the crate never differ. Each page's last section names the test of each statement.
 - **Every line carries `format_version`, which is the one constant `FORMAT_VERSION` and the number in each committed file's name,** so that a reader knows what it reads. Adding a field never raises it; a change that an older reader would misread does. Held by `src/output/tests/schema.rs`.
+- **Every record carries `format_version` 0, the one constant `RECORD_VERSION` and the number in its schema's name, and `Record::read` refuses another version, a value outside the page's sets and a record that does not hold together,** so that a comparer never reads a record it would misread. Held by `src/record/tests/`.
 - **A reader ignores a field that it does not know, and refuses a `format_version` that it does not know before it reads any other field,** so that a later writer can add and an older reader never misreads. `Output::read` is that reader; it compares the version as a number. Held by `src/output/tests/read.rs`.
 - **No line nests objects and lists deeper than `DEPTH`, 64 levels,** so that a reader can bound what it reads: `Output::read` refuses a deeper line with `ReadError::TooDeep`, first of all and whatever its version. Held by `src/output/tests/read.rs`, and for every line the program prints by the census of `faces/cli`.
 - **No object of a line is closed in its schema,** so that a line with a field added later still meets the schema of version 1. Held by `no_object_of_a_line_is_closed_in_the_schema` and `no_object_of_a_description_is_closed_in_the_schema`, in `src/output/tests/`.
-- **`schemas/output.v1.json`, `schemas/description.v1.json`, `schemas/registry.v1.json` and `registry.v1.json` are what `src/output/schema.rs` states, written only by `cargo xtask gen`,** which runs the example `schemas`; `gen --check` names a stale one. A file edited by hand fails `src/output/tests/schema.rs`: never edit one. Every file that the crate publishes is a schema or has one there. A schema whose change an older reader could not read, as `breaks` judges each kind of 3.3 of the page, is refused by both commands, and `gen` then writes no file; `cargo xtask verify` judges the committed schemas that a change touches against the base's, each by the format that its `$id` states wherever it stands, through the example's `--against` (`OUT-003`). Held by `src/output/tests/breaks.rs` and `src/output/tests/schema.rs`.
+- **`schemas/output.v1.json`, `schemas/description.v1.json`, `schemas/registry.v1.json`, `registry.v1.json` and `schemas/record.v0.json` are what `src/output/schema.rs` and `src/record/schema.rs` state, written only by `cargo xtask gen`,** which runs the example `schemas`; `gen --check` names a stale one. A file edited by hand fails `src/output/tests/schema.rs`: never edit one. Every file that the crate publishes is a schema or has one there. A schema whose change an older reader could not read, as `breaks` judges each kind of 3.3 of the page, is refused by both commands, and `gen` then writes no file; `cargo xtask verify` judges the committed schemas that a change touches against the base's, each by the format that its `$id` states wherever it stands, through the example's `--against` (`OUT-003`). Held by `src/output/tests/breaks.rs` and `src/output/tests/schema.rs`.
 - **Every reason is a member of `Reason`, in `src/output/reason.rs` and nowhere else,** with its one code, its message, its fix and the keys of its details, so that no two crates name one reason. It is added by an edit there and its constructor on `Refusal`; its row enters the page in the same change.
 - **A refusal is made by its reason's constructor,** so that its message and its fix are the registry's text and its details hold the declared keys. One read from a line holds what the line carried, and its reason may be unknown here.
 - **`Code` and `ExitClass` are closed,** because another exit class would change what every script that reads the exit status sees. The number `5` is not used.
@@ -33,10 +34,15 @@ Owns:
 - **description**: what `describe` returns: the tree or a leaf, under one key that names it.
 - **leaf**: a command of the tree, as its description declares it: path, template, parameters, result, examples, effect and errors.
 - **effect**: what a leaf does to what it works on: read, write or destructive.
+- **record**: what a run leaves for a program to read: the rules it was asked to judge, each with its mode and verdict, and its findings.
+- **fingerprint**: with a finding's code, the identity of its breach.
+- **hop**: one edge of a finding's chain: the file, its line, the file it loads, and whether the edge is certain.
 
 Reads from below: nothing.
 
-Never says: a word of the engine's own, such as unit, door, breach, debt or impact, since this crate spells answers and knows no graph; envelope, for the output.
+Reads from the specification: rule, breach, chain, verdict, state, mode and finding, each as [`docs/spec/rules.md`](../../docs/spec/rules.md) and [`docs/spec/record.md`](../../docs/spec/record.md) define it.
+
+Never says: a word of the engine's own that no page states, such as door, debt or impact, since this crate spells answers and knows no graph; envelope, for the output.
 
 Synonyms to avoid: response and reply, for output; status, for exit class; error, for a whole refusal, since `error` is the part of it that holds the code, the reason, the message and the details.
 
@@ -51,6 +57,6 @@ cargo xtask gen --check  # names a stale one, and writes nothing
 
 ## Pointers
 
-- [`docs/spec/output.md`](../../docs/spec/output.md), the page that this crate holds
+- [`docs/spec/output.md`](../../docs/spec/output.md) and [`docs/spec/record.md`](../../docs/spec/record.md), the pages that this crate holds
 - [`src/output/reason.rs`](src/output/reason.rs), the registry of reasons
 - [`schemas/`](schemas/output.v1.json), the committed schemas; [`registry.v1.json`](registry.v1.json), the registry as data

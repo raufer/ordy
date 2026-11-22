@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The committed schema of a record: the file against what the code states, the page's tables and example against the schema.
+
+use serde_json::{Value, json};
+
+use super::example::{EXAMPLE, example, planted};
+use crate::{RECORD_SCHEMA, RECORD_VERSION, Record, generated, record_schema};
+
+/// The page that states the record, as the tree holds it.
+const PAGE: &str = include_str!("../../../../../docs/spec/record.md");
+
+/// Returns the validator of the committed schema of a record.
+fn validator() -> jsonschema::Validator {
+    let schema: Value = serde_json::from_str(RECORD_SCHEMA).unwrap();
+    jsonschema::validator_for(&schema).unwrap()
+}
+
+/// The committed schema of a record is what the code states, and carries version 0 in its name and its format.
+///
+/// Scenario: the record's file is looked for among the files that the crate generates, by its path, and compared with the committed text.
+///
+/// Expected behavior:
+/// - the record's version is `0`;
+/// - the crate generates `schemas/record.v0.json`, whose schema is the one the code states, and whose text is byte for byte the committed one;
+/// - the schema names the dialect of 2020-12, states `record.v0` as its `$id`, and holds `format_version` to the constant `0`.
+#[test]
+fn the_committed_schema_of_a_record_is_what_the_code_states_and_carries_version_0() {
+    let files = generated();
+
+    let file = files
+        .iter()
+        .find(|file| file.path == "schemas/record.v0.json")
+        .unwrap();
+    let schema: Value = serde_json::from_str(RECORD_SCHEMA).unwrap();
+    assert_eq!(RECORD_VERSION, 0);
+    assert_eq!(file.schema, Some(record_schema()));
+    assert_eq!(file.text, RECORD_SCHEMA);
+    assert_eq!(
+        (
+            &schema["$schema"],
+            &schema["$id"],
+            &schema["properties"]["format_version"]
+        ),
+        (
+            &json!("https://json-schema.org/draft/2020-12/schema"),
+            &json!("record.v0"),
+            &json!({ "const": 0 })
+        )
+    );
+}
+
+/// The example record of the page is read by the reader and meets the committed schema.
+///
+/// Scenario: the page is read for the line under `A record:`, in its `json` block; the line is compared with the example that the tests write out, read, and given to the validator.
+///
+/// Expected behavior:
+/// - the page's line is exactly the example;
+/// - the reader reads it as the example's record;
+/// - it meets the committed schema.
+#[test]
+fn the_example_record_of_the_page_is_read_and_meets_the_schema() {
+    let line = PAGE
+        .split("A record:\n\n```json\n")
+        .nth(1)
+        .and_then(|rest| rest.lines().next())
+        .unwrap_or_default();
+
+    assert_eq!(line, EXAMPLE);
+    assert_eq!(Record::read(line), Ok(example()));
+    assert!(validator().is_valid(&serde_json::from_str(line).unwrap()));
+}
+
+/// The schema gives each table of the page its fields, and lists as required those that the page gives as always present.
+///
+/// Scenario: the committed schema is read for the names of the properties and the required names of a record, a rule's record, a finding's, a span and a hop.
+///
+/// Expected behavior:
+/// - a record's fields are those of section 2, all required but `base`;
+/// - a rule's record holds `id`, `mode` and `verdict`, all required;
+/// - a finding's fields are those of section 4, all required but `why` and `fix`;
+/// - a span holds `file` and `line`, and a hop `file`, `line`, `imports` and `edge`, all required;
+/// - the line of a span and of a hop is a whole number from 1.
+#[test]
+fn the_schema_gives_each_table_of_the_page_its_fields_and_requires_those_always_present() {
+    let schema: Value = serde_json::from_str(RECORD_SCHEMA).unwrap();
+    let table = |at: &str| {
+        let object = schema.pointer(at).unwrap();
+        let names: Vec<&String> = object["properties"].as_object().unwrap().keys().collect();
+        json!([names, object["required"]])
+    };
+    let line = json!({ "type": "integer", "minimum": 1 });
+
+    let record = json!([
+        [
+            "format_version",
+            "producer",
+            "commit",
+            "base",
+            "rules",
+            "findings"
+        ],
+        ["format_version", "producer", "commit", "rules", "findings"]
+    ]);
+    let finding = json!([
+        [
+            "code",
+            "mode",
+            "verdict",
+            "state",
+            "message",
+            "span",
+            "chain",
+            "why",
+            "fix",
+            "fingerprint"
+        ],
+        [
+            "code",
+            "mode",
+            "verdict",
+            "state",
+            "message",
+            "span",
+            "chain",
+            "fingerprint"
+        ]
+    ]);
+    assert_eq!(table(""), record);
+    assert_eq!(
+        table("/$defs/Rule"),
+        json!([["id", "mode", "verdict"], ["id", "mode", "verdict"]])
+    );
+    assert_eq!(table("/$defs/Finding"), finding);
+    assert_eq!(
+        table("/$defs/Span"),
+        json!([["file", "line"], ["file", "line"]])
+    );
+    assert_eq!(
+        table("/$defs/Hop"),
+        json!([
+            ["file", "line", "imports", "edge"],
+            ["file", "line", "imports", "edge"]
+        ])
+    );
+    assert_eq!(schema["$defs"]["Span"]["properties"]["line"], line);
+    assert_eq!(schema["$defs"]["Hop"]["properties"]["line"], line);
+}
+
+/// The schema gives each field whose values the page lists exactly those values.
+///
+/// Scenario: the committed schema is read for the `enum` of a rule's mode and verdict, of a finding's mode, verdict and state, and of a hop's edge.
+///
+/// Expected behavior:
+/// - the modes are `report` and `hold`, for a rule and for a finding;
+/// - a rule's verdicts are `kept`, `possibly_broken`, `broken` and `not_judged`, and a finding's `broken` and `possibly_broken`;
+/// - the states are `new`, `owed`, `accepted` and `design`;
+/// - an edge is `certain` or `possible`.
+#[test]
+fn the_schema_gives_each_field_whose_values_the_page_lists_exactly_those_values() {
+    let schema: Value = serde_json::from_str(RECORD_SCHEMA).unwrap();
+    let values = |at: &str| schema.pointer(at).unwrap()["enum"].clone();
+
+    let modes = json!(["report", "hold"]);
+    assert_eq!(values("/$defs/Rule/properties/mode"), modes);
+    assert_eq!(values("/$defs/Finding/properties/mode"), modes);
+    assert_eq!(
+        values("/$defs/Rule/properties/verdict"),
+        json!(["kept", "possibly_broken", "broken", "not_judged"])
+    );
+    assert_eq!(
+        values("/$defs/Finding/properties/verdict"),
+        json!(["broken", "possibly_broken"])
+    );
+    assert_eq!(
+        values("/$defs/Finding/properties/state"),
+        json!(["new", "owed", "accepted", "design"])
+    );
+    assert_eq!(
+        values("/$defs/Hop/properties/edge"),
+        json!(["certain", "possible"])
+    );
+}
+
+/// No object of a record is closed in the schema, so that a record with a field added still meets it.
+///
+/// Scenario: every object of the committed schema is searched for `additionalProperties` and `unevaluatedProperties`; the example record, with a field added to each of its objects, is given to the validator.
+///
+/// Expected behavior:
+/// - no object of the schema states either keyword;
+/// - the grown record meets the schema.
+#[test]
+fn no_object_of_a_record_is_closed_in_the_schema() {
+    fn closes(value: &Value) -> bool {
+        match value {
+            Value::Object(map) => {
+                map.contains_key("additionalProperties")
+                    || map.contains_key("unevaluatedProperties")
+                    || map.values().any(closes)
+            }
+            Value::Array(items) => items.iter().any(closes),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => false,
+        }
+    }
+    let grown = planted(|value| {
+        for pointer in [
+            "",
+            "/rules/0",
+            "/findings/0",
+            "/findings/0/span",
+            "/findings/0/chain/0",
+        ] {
+            let object = value.pointer_mut(pointer).unwrap().as_object_mut().unwrap();
+            object.insert("planted".to_owned(), json!(true));
+        }
+    });
+
+    let schema: Value = serde_json::from_str(RECORD_SCHEMA).unwrap();
+    assert!(!closes(&schema));
+    assert!(validator().is_valid(&serde_json::from_str(&grown).unwrap()));
+}
+
+/// A record that the reader refuses for its version, a missing field or a value outside its set fails the schema too.
+///
+/// Scenario: the example record is given to the validator with `format_version` `1`, with no `producer`, with a rule's mode `loud`, and with a finding's verdict `kept`.
+///
+/// Expected behavior:
+/// - none of the four meets the committed schema.
+#[test]
+fn a_record_that_the_reader_refuses_for_its_version_a_field_or_a_value_fails_the_schema() {
+    let refused = [
+        planted(|value| value["format_version"] = json!(1)),
+        planted(|value| {
+            value.as_object_mut().unwrap().remove("producer");
+        }),
+        planted(|value| value["rules"][0]["mode"] = json!("loud")),
+        planted(|value| value["findings"][0]["verdict"] = json!("kept")),
+    ];
+
+    let validator = validator();
+    for line in refused {
+        assert!(
+            !validator.is_valid(&serde_json::from_str(&line).unwrap()),
+            "{line}"
+        );
+    }
+}

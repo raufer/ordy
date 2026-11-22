@@ -37,18 +37,17 @@ pub(super) fn listed(ended: &[(&str, &str)]) -> String {
     )
 }
 
-/// Runs `cargo xtask verdict` on `due` and the run's `list`, and returns its
-/// exit and what it printed on standard output. The machine must have been
-/// asked to start no program: the job that judges holds no toolchain.
-fn judged(due: &str, list: &str) -> (Exit, Vec<String>) {
+/// Runs `cargo xtask verdict` on `due` and the run's `list`; returns every
+/// program that the tool started, and its exit with what it printed on
+/// standard output.
+fn judged(due: &str, list: &str) -> (Vec<String>, (Exit, Vec<String>)) {
     let fake = Fake::clean()
         .with_file(".github/workflows/ci.yml", WORKFLOW)
         .with_file("jobs.json", list);
 
     let run = ask(&["verdict", "--due", due, "--jobs", "jobs.json"], &fake);
 
-    assert_eq!(fake.lines(""), Vec::<String>::new());
-    (run.exit, run.out)
+    (fake.lines(""), (run.exit, run.out))
 }
 
 /// A run whose due jobs each succeeded is green, and a job that was not due
@@ -69,7 +68,10 @@ fn every_due_job_that_succeeded_is_green_and_a_job_not_due_may_be_skipped() {
         ("listed", "skipped"),
     ]);
 
-    assert_eq!(judged("plan verify", &list), (Exit::Clean, Vec::new()));
+    let (started, verdict) = judged("plan verify", &list);
+
+    assert_eq!(started, Vec::<String>::new());
+    assert_eq!(verdict, (Exit::Clean, Vec::new()));
 }
 
 /// A due job that was skipped is red: a job that did not run is no success.
@@ -86,8 +88,11 @@ fn every_due_job_that_succeeded_is_green_and_a_job_not_due_may_be_skipped() {
 fn a_due_job_that_was_skipped_is_red() {
     let list = listed(&[("plan", "success"), ("verify", "skipped")]);
 
+    let (started, verdict) = judged("plan verify", &list);
+
+    assert_eq!(started, Vec::<String>::new());
     assert_eq!(
-        judged("plan verify", &list),
+        verdict,
         (
             Exit::Findings,
             vec![finding(
@@ -112,8 +117,11 @@ fn a_due_job_that_was_skipped_is_red() {
 fn a_due_job_that_is_missing_from_the_list_is_red() {
     let list = listed(&[("plan", "success")]);
 
+    let (started, verdict) = judged("plan verify", &list);
+
+    assert_eq!(started, Vec::<String>::new());
     assert_eq!(
-        judged("plan verify", &list),
+        verdict,
         (
             Exit::Findings,
             vec![finding(
@@ -151,8 +159,11 @@ fn a_due_job_that_failed_timed_out_or_was_cancelled_is_red() {
     ] {
         let list = listed(&[("plan", "success"), ("verify", conclusion)]);
 
+        let (started, verdict) = judged("plan verify", &list);
+
+        assert_eq!(started, Vec::<String>::new(), "{conclusion}");
         assert_eq!(
-            judged("plan verify", &list),
+            verdict,
             (
                 Exit::Findings,
                 vec![finding("verify", 7, &format!("was due, and {said}."))]
@@ -176,8 +187,11 @@ fn a_due_job_that_failed_timed_out_or_was_cancelled_is_red() {
 fn a_due_job_that_has_not_ended_is_red_and_ci_ok_itself_is_not_judged() {
     let list = r#"{"jobs":[{"name":"plan","conclusion":"success"},{"name":"verify","conclusion":null},{"name":"ci-ok","conclusion":null}]}"#;
 
+    let (started, verdict) = judged("plan verify", list);
+
+    assert_eq!(started, Vec::<String>::new());
     assert_eq!(
-        judged("plan verify", list),
+        verdict,
         (
             Exit::Findings,
             vec![finding("verify", 7, "was due, and it has not ended.")]
@@ -201,8 +215,11 @@ fn a_job_that_the_list_holds_twice_is_judged_each_time() {
     for (first, second) in [("success", "failure"), ("failure", "success")] {
         let list = listed(&[("plan", "success"), ("verify", first), ("verify", second)]);
 
+        let (started, verdict) = judged("plan verify", &list);
+
+        assert_eq!(started, Vec::<String>::new(), "{first}, then {second}");
         assert_eq!(
-            judged("plan verify", &list),
+            verdict,
             (
                 Exit::Findings,
                 vec![finding("verify", 7, "was due, and it failed.")]
@@ -228,8 +245,11 @@ fn a_due_job_is_found_by_its_whole_name_in_its_own_case() {
     for other in ["verify-all", "Verify"] {
         let list = listed(&[("plan", "success"), (other, "success")]);
 
+        let (started, verdict) = judged("plan verify", &list);
+
+        assert_eq!(started, Vec::<String>::new(), "{other}");
         assert_eq!(
-            judged("plan verify", &list),
+            verdict,
             (
                 Exit::Findings,
                 vec![finding(
@@ -258,8 +278,11 @@ fn a_due_job_is_found_by_its_whole_name_in_its_own_case() {
 fn a_job_that_was_not_due_and_has_not_ended_is_red() {
     let list = r#"{"jobs":[{"name":"plan","conclusion":"success"},{"name":"verify","conclusion":"success"},{"name":"listed","conclusion":null},{"name":"ci-ok","conclusion":null}]}"#;
 
+    let (started, verdict) = judged("plan verify", list);
+
+    assert_eq!(started, Vec::<String>::new());
     assert_eq!(
-        judged("plan verify", list),
+        verdict,
         (
             Exit::Findings,
             vec![finding(
@@ -286,8 +309,11 @@ fn a_run_with_no_plan_is_red() {
     let list = listed(&[("plan", "success"), ("verify", "success")]);
 
     for due in ["", "  "] {
+        let (started, verdict) = judged(due, &list);
+
+        assert_eq!(started, Vec::<String>::new(), "{due:?}");
         assert_eq!(
-            judged(due, &list),
+            verdict,
             (
                 Exit::Findings,
                 vec![finding(
@@ -313,8 +339,16 @@ fn a_run_with_no_plan_is_red() {
 /// - with `plan` skipped, one finding that it was skipped.
 #[test]
 fn the_job_that_plans_is_due_on_every_run() {
+    let (missing_started, missing) = judged("verify", &listed(&[("verify", "success")]));
+    let (skipped_started, skipped) = judged(
+        "verify",
+        &listed(&[("plan", "skipped"), ("verify", "success")]),
+    );
+
+    assert_eq!(missing_started, Vec::<String>::new());
+    assert_eq!(skipped_started, Vec::<String>::new());
     assert_eq!(
-        judged("verify", &listed(&[("verify", "success")])),
+        missing,
         (
             Exit::Findings,
             vec![finding(
@@ -325,10 +359,7 @@ fn the_job_that_plans_is_due_on_every_run() {
         )
     );
     assert_eq!(
-        judged(
-            "verify",
-            &listed(&[("plan", "skipped"), ("verify", "success")])
-        ),
+        skipped,
         (
             Exit::Findings,
             vec![finding(
@@ -359,8 +390,11 @@ fn a_job_that_ran_and_failed_is_red_though_the_run_was_not_due_it() {
         ("listed", "failure"),
     ]);
 
+    let (started, verdict) = judged("plan verify", &list);
+
+    assert_eq!(started, Vec::<String>::new());
     assert_eq!(
-        judged("plan verify", &list),
+        verdict,
         (
             Exit::Findings,
             vec![finding(
@@ -393,8 +427,11 @@ fn each_job_that_keeps_the_run_from_green_has_its_finding() {
         ("stray", "timed_out"),
     ]);
 
+    let (started, verdict) = judged("plan verify listed", &list);
+
+    assert_eq!(started, Vec::<String>::new());
     assert_eq!(
-        judged("plan verify listed", &list),
+        verdict,
         (
             Exit::Findings,
             vec![
@@ -426,11 +463,10 @@ fn a_list_of_jobs_that_cannot_be_read_is_a_failed_tool_and_never_green() {
         r#"{"total_count":0}"#,
         r#"{"jobs":[{"conclusion":"success"}]}"#,
     ] {
-        assert_eq!(
-            judged("plan", list),
-            (Exit::ToolFailed, Vec::new()),
-            "{list}"
-        );
+        let (started, verdict) = judged("plan", list);
+
+        assert_eq!(started, Vec::<String>::new(), "{list}");
+        assert_eq!(verdict, (Exit::ToolFailed, Vec::new()), "{list}");
     }
     let fake = Fake::clean();
 

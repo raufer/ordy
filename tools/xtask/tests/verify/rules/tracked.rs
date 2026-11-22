@@ -74,7 +74,7 @@ fn answered<'c>(case: &'c str, command: &str) -> Option<Vec<&'c str>> {
 /// replayed with what git answered the real run.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings;
+/// - the run prints and exits as the real run did: with findings;
 /// - the two findings are `TREE-002` at line 1 of `-t200001010000`, and
 ///   `TREE-001` at line 1 of the Python file;
 /// - git's recorded answers are what the findings say: the Python file is
@@ -84,8 +84,13 @@ fn answered<'c>(case: &'c str, command: &str) -> Option<Vec<&'c str>> {
 fn each_lint_of_the_tracked_files_finds_its_planted_fault_in_the_recorded_run() {
     let planted = "python/src/importa/__pycache__/planted.py";
 
+    let (run, printed, exited) = replayed(FAULTY);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
     assert_eq!(
-        replayed(FAULTY),
+        heads(&run.out),
         [
             "[TREE-002] -t200001010000:1".to_owned(),
             format!("[TREE-001] {planted}:1"),
@@ -107,13 +112,19 @@ fn each_lint_of_the_tracked_files_finds_its_planted_fault_in_the_recorded_run() 
 /// with what git answered the real run.
 ///
 /// Expected behavior:
-/// - the run prints nothing, as the real run did, and exits clean;
+/// - the run prints and exits as the real run did: clean;
+/// - no finding;
 /// - git listed no ignored file;
 /// - the six files are among the tracked paths that git listed, and the
 ///   ignored file that is not tracked is not.
 #[test]
 fn the_recorded_control_of_the_tracked_files_gives_nothing() {
-    assert_eq!(replayed(CONTROL), Vec::<String>::new());
+    let (run, printed, exited) = replayed(CONTROL);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), Vec::<String>::new());
     assert_eq!(answered(CONTROL, IGNORED), Some(Vec::new()));
     let tracked = answered(CONTROL, TRACKED).expect("the case holds the listing");
     for path in [

@@ -2,7 +2,10 @@
 //! The recorded cases of `cases/changelog/`, each run again on the fake
 //! machine and held to what its real run printed.
 
-use super::replayed;
+use xtask::finding::Exit;
+
+use super::{ran, replayed};
+use crate::fake::heads;
 
 /// Seven faulty files under `changes/` are seven findings, one at each
 /// fault's line.
@@ -14,14 +17,21 @@ use super::replayed;
 /// that is none of the six, at line 2. No file of a surface is touched.
 ///
 /// Expected behavior:
-/// - the lines are those that the real run printed, with the exit of
-///   findings, and the stage ran;
-/// - they are seven `CHANGE-001` findings, one for each file, at those
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - seven `CHANGE-001` findings, one for each file, at those
 ///   lines, and at line 1 for the name and for the missing key.
 #[test]
 fn seven_faulty_files_under_changes_are_seven_findings_one_at_each_fault_s_line() {
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/form.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
     assert_eq!(
-        replayed(include_str!("../cases/changelog/form.txt")),
+        heads(&run.out),
         [
             "[CHANGE-001] changes/Upper-Case.toml:1",
             "[CHANGE-001] changes/missing-key.toml:1",
@@ -43,14 +53,21 @@ fn seven_faulty_files_under_changes_are_seven_findings_one_at_each_fault_s_line(
 /// of what it says; no file is added.
 ///
 /// Expected behavior:
-/// - the lines are those that the real run printed, with the exit of
-///   findings, and the stage ran;
-/// - they are two `CHANGE-002` findings, one at the deleted golden and one
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - two `CHANGE-002` findings, one at the deleted golden and one
 ///   at the schema.
 #[test]
 fn a_surface_s_file_altered_or_removed_with_no_file_that_answers_is_a_finding_at_the_file() {
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/altered.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
     assert_eq!(
-        replayed(include_str!("../cases/changelog/altered.txt")),
+        heads(&run.out),
         [
             "[CHANGE-002] crates/faces/cli/tests/it/goldens/json/bare.json:1",
             "[CHANGE-002] crates/formats/schemas/output.v1.json:1",
@@ -66,14 +83,21 @@ fn a_surface_s_file_altered_or_removed_with_no_file_that_answers_is_a_finding_at
 /// words as they were.
 ///
 /// Expected behavior:
-/// - the lines are those that the real run printed, with the exit of
-///   findings, and the stage ran;
-/// - they are two `CHANGE-002` findings: one at the name that the file
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - two `CHANGE-002` findings: one at the name that the file
 ///   left, and one at the schema, for which nothing answers.
 #[test]
 fn a_waiting_file_renamed_answers_nothing_and_the_name_that_it_left_is_a_finding() {
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/renamed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
     assert_eq!(
-        replayed(include_str!("../cases/changelog/renamed.txt")),
+        heads(&run.out),
         [
             "[CHANGE-002] changes/output-line.toml:1",
             "[CHANGE-002] crates/formats/schemas/output.v1.json:1",
@@ -91,14 +115,19 @@ fn a_waiting_file_renamed_answers_nothing_and_the_name_that_it_left_is_a_finding
 /// alters a golden of the rendering for a person, which states no surface.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits clean, as the real one did, and the
-///   stage ran.
+/// - the run prints and exits as the real run did: clean;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - no finding.
 #[test]
 fn a_change_that_brings_what_it_owes_and_adds_a_file_under_a_row_that_stands_prints_nothing() {
-    assert_eq!(
-        replayed(include_str!("../cases/changelog/control.txt")),
-        [""; 0]
-    );
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/control.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
+    assert_eq!(heads(&run.out), [""; 0]);
 }
 
 /// A file with the ending of a surface's file, added beside it and named by
@@ -108,13 +137,20 @@ fn a_change_that_brings_what_it_owes_and_adds_a_file_under_a_row_that_stands_pri
 /// No row of the table names it.
 ///
 /// Expected behavior:
-/// - the lines are those that the real run printed, with the exit of
-///   findings, and the stage ran;
-/// - they are one `[surfaces]` finding, at the added schema.
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - one `[surfaces]` finding, at the added schema.
 #[test]
 fn a_file_with_a_surface_s_ending_added_beside_it_and_named_by_no_row_is_a_finding() {
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/unnamed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
     assert_eq!(
-        replayed(include_str!("../cases/changelog/unnamed.txt")),
+        heads(&run.out),
         ["[surfaces] crates/formats/schemas/output.v2.json:1"]
     );
 }
@@ -128,14 +164,19 @@ fn a_file_with_a_surface_s_ending_added_beside_it_and_named_by_no_row_is_a_findi
 /// either.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits clean, as the real one did, and the
-///   stage ran: such a folder is a review's to see.
+/// - the run prints and exits as the real run did: clean;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - no finding: such a folder is a review's to see.
 #[test]
 fn a_folder_that_held_no_surface_s_file_is_outside_the_census() {
-    assert_eq!(
-        replayed(include_str!("../cases/changelog/beside.txt")),
-        [""; 0]
-    );
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/beside.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
+    assert_eq!(heads(&run.out), [""; 0]);
 }
 
 /// A row added with no file of the kind `added` is a finding at the row.
@@ -145,13 +186,20 @@ fn a_folder_that_held_no_surface_s_file_is_outside_the_census() {
 /// `changes/`.
 ///
 /// Expected behavior:
-/// - the lines are those that the real run printed, with the exit of
-///   findings, and the stage ran;
-/// - they are one `CHANGE-002` finding, at the row's line in the table.
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - one `CHANGE-002` finding, at the row's line in the table.
 #[test]
 fn a_row_added_with_no_file_of_the_kind_added_is_a_finding_at_the_row() {
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/row-added.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
     assert_eq!(
-        replayed(include_str!("../cases/changelog/row-added.txt")),
+        heads(&run.out),
         ["[CHANGE-002] tools/xtask/surfaces.toml:39"]
     );
 }
@@ -165,15 +213,22 @@ fn a_row_added_with_no_file_of_the_kind_added_is_a_finding_at_the_row() {
 /// in the tree.
 ///
 /// Expected behavior:
-/// - the lines are those that the real run printed, with the exit of
-///   findings, and the stage ran;
-/// - they are one `[surfaces]` finding, at the schema that lost its row:
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - one `[surfaces]` finding, at the schema that lost its row:
 ///   the deleted file and the row removed are no finding, since nothing was
 ///   released under that name.
 #[test]
 fn a_row_removed_whose_file_stays_in_the_tree_is_a_finding_at_the_file() {
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/row-removed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
     assert_eq!(
-        replayed(include_str!("../cases/changelog/row-removed.txt")),
+        heads(&run.out),
         ["[surfaces] crates/formats/schemas/output.v1.json:1"]
     );
 }
@@ -188,14 +243,19 @@ fn a_row_removed_whose_file_stays_in_the_tree_is_a_finding_at_the_file() {
 /// file of the kind `removed`.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits clean, as the real one did, and the
-///   stage ran.
+/// - the run prints and exits as the real run did: clean;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - no finding.
 #[test]
 fn a_surface_removed_before_any_release_with_its_waiting_file_owes_nothing() {
-    assert_eq!(
-        replayed(include_str!("../cases/changelog/unreleased.txt")),
-        [""; 0]
-    );
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/unreleased.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
+    assert_eq!(heads(&run.out), [""; 0]);
 }
 
 /// A waiting file that also names a surface that stays is rewritten, and
@@ -207,14 +267,19 @@ fn a_surface_removed_before_any_release_with_its_waiting_file_owes_nothing() {
 /// waiting file to name `output.v1` alone, with another text.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits clean, as the real one did, and the
-///   stage ran.
+/// - the run prints and exits as the real run did: clean;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - no finding.
 #[test]
 fn a_waiting_file_that_also_names_a_surface_that_stays_is_rewritten() {
-    assert_eq!(
-        replayed(include_str!("../cases/changelog/shared-rewritten.txt")),
-        [""; 0]
-    );
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/shared-rewritten.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
+    assert_eq!(heads(&run.out), [""; 0]);
 }
 
 /// A waiting file that also names a surface that stays is a finding when
@@ -226,15 +291,19 @@ fn a_waiting_file_that_also_names_a_surface_that_stays_is_rewritten() {
 /// waiting file.
 ///
 /// Expected behavior:
-/// - the lines are those that the real run printed, with the exit of
-///   findings, and the stage ran;
-/// - they are one `CHANGE-002` finding, at the deleted file.
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - one `CHANGE-002` finding, at the deleted file.
 #[test]
 fn a_waiting_file_that_also_names_a_surface_that_stays_is_a_finding_when_removed() {
-    assert_eq!(
-        replayed(include_str!("../cases/changelog/shared-removed.txt")),
-        ["[CHANGE-002] changes/records.toml:1"]
-    );
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/shared-removed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
+    assert_eq!(heads(&run.out), ["[CHANGE-002] changes/records.toml:1"]);
 }
 
 /// A waiting file removed while its surface stays is a finding at the file.
@@ -243,15 +312,19 @@ fn a_waiting_file_that_also_names_a_surface_that_stays_is_a_finding_when_removed
 /// `output.v1` under `changes/`, and touches nothing else: the row stays.
 ///
 /// Expected behavior:
-/// - the lines are those that the real run printed, with the exit of
-///   findings, and the stage ran;
-/// - they are one `CHANGE-002` finding, at the deleted file.
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - one `CHANGE-002` finding, at the deleted file.
 #[test]
 fn a_waiting_file_removed_while_its_surface_stays_is_a_finding_at_the_file() {
-    assert_eq!(
-        replayed(include_str!("../cases/changelog/waiting-removed.txt")),
-        ["[CHANGE-002] changes/output-line.toml:1"]
-    );
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/waiting-removed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
+    assert_eq!(heads(&run.out), ["[CHANGE-002] changes/output-line.toml:1"]);
 }
 
 /// A row whose path is rewritten to name nothing is a finding at the path,
@@ -263,15 +336,22 @@ fn a_waiting_file_removed_while_its_surface_stays_is_a_finding_at_the_file() {
 /// no row names it. The change brings no file under `changes/`.
 ///
 /// Expected behavior:
-/// - the lines are those that the real run printed, with the exit of
-///   findings, and the stage ran;
-/// - they are three findings: a `[surfaces]` at the schema that lost its
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - three findings: a `[surfaces]` at the schema that lost its
 ///   row, a `CHANGE-002` at the row, whose `files` the change alters, and a
 ///   `[surfaces]` at the path's line in the table.
 #[test]
 fn a_row_whose_path_is_rewritten_to_name_nothing_is_a_finding_at_the_path() {
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/narrowed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
     assert_eq!(
-        replayed(include_str!("../cases/changelog/narrowed.txt")),
+        heads(&run.out),
         [
             "[surfaces] crates/formats/schemas/output.v1.json:1",
             "[CHANGE-002] tools/xtask/surfaces.toml:22",
@@ -287,14 +367,21 @@ fn a_row_whose_path_is_rewritten_to_name_nothing_is_a_finding_at_the_path() {
 /// schema beside it, staged in git's index, and brings no file.
 ///
 /// Expected behavior:
-/// - the lines are those that the real run printed, with the exit of
-///   findings, and the stage ran;
-/// - they are two findings at the schema: a `CHANGE-002`, since the change
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - two findings at the schema: a `CHANGE-002`, since the change
 ///   alters the file, and a `[surfaces]`, since it is a link.
 #[test]
 fn a_surface_s_file_that_git_s_index_holds_as_a_link_is_a_finding_at_the_file() {
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/link.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
     assert_eq!(
-        replayed(include_str!("../cases/changelog/link.txt")),
+        heads(&run.out),
         [
             "[CHANGE-002] crates/formats/schemas/output.v1.json:1",
             "[surfaces] crates/formats/schemas/output.v1.json:1",
@@ -309,13 +396,20 @@ fn a_surface_s_file_that_git_s_index_holds_as_a_link_is_a_finding_at_the_file() 
 /// line 22 of the table. It brings no file under `changes/`.
 ///
 /// Expected behavior:
-/// - the lines are those that the real run printed, with the exit of
-///   findings, and the stage ran;
-/// - they are one `CHANGE-002` finding, at the row's line in the table.
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - one `CHANGE-002` finding, at the row's line in the table.
 #[test]
 fn a_row_that_stands_and_gains_a_path_owes_a_file_that_names_its_surface() {
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/repointed.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
     assert_eq!(
-        replayed(include_str!("../cases/changelog/repointed.txt")),
+        heads(&run.out),
         ["[CHANGE-002] tools/xtask/surfaces.toml:22"]
     );
 }
@@ -329,13 +423,20 @@ fn a_row_that_stands_and_gains_a_path_owes_a_file_that_names_its_surface() {
 /// which says, byte for byte, what the waiting file said.
 ///
 /// Expected behavior:
-/// - the lines are those that the real run printed, with the exit of
-///   findings, and the stage ran;
-/// - they are one `CHANGE-002` finding, at the schema.
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - one `CHANGE-002` finding, at the schema.
 #[test]
 fn a_waiting_file_respaced_and_recased_and_a_copy_of_it_answer_nothing() {
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/same-words.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
     assert_eq!(
-        replayed(include_str!("../cases/changelog/same-words.txt")),
+        heads(&run.out),
         ["[CHANGE-002] crates/formats/schemas/output.v1.json:1"]
     );
 }
@@ -349,13 +450,20 @@ fn a_waiting_file_respaced_and_recased_and_a_copy_of_it_answer_nothing() {
 /// files left their paths.
 ///
 /// Expected behavior:
-/// - the lines are those that the real run printed, with the exit of
-///   findings, and the stage ran;
-/// - they are one `[surfaces]` finding, at the folder that is a link.
+/// - the run prints and exits as the real run did: with findings;
+/// - the stage's note says that it ran, with as many findings as the run
+///   printed, and no failed tool;
+/// - one `[surfaces]` finding, at the folder that is a link.
 #[test]
 fn a_folder_on_the_path_of_a_surface_s_files_that_is_a_link_is_a_finding_at_the_folder() {
+    let (run, printed, exited) = replayed(include_str!("../cases/changelog/folder-link.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert!(ran(&run, printed.len()), "{:?}", run.err);
     assert_eq!(
-        replayed(include_str!("../cases/changelog/folder-link.txt")),
+        heads(&run.out),
         ["[surfaces] crates/faces/cli/tests/it/goldens/json:1"]
     );
 }

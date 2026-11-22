@@ -2,7 +2,7 @@
 //! The keys of a change's file: one that is not of the four, one that the
 //! file lacks, and one that is mistyped.
 
-use super::{but, faults};
+use super::{assert_planted, faults};
 
 /// A key that is not one of the four is a finding that names the nearest.
 ///
@@ -10,6 +10,7 @@ use super::{but, faults};
 /// and a whole file that also states `surface`, at line 6.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the four keys;
 /// - the first is one finding at line 6, which names the key and gives
 ///   `breaks` as the nearest of the four: seven changes away, where each of
 ///   the others is eight or more;
@@ -17,7 +18,7 @@ use super::{but, faults};
 ///   change away.
 #[test]
 fn a_key_that_is_not_one_of_the_four_is_a_finding_that_names_the_nearest() {
-    let whole = but("added", "added");
+    let whole = assert_planted("added", "added");
 
     assert_eq!(
         faults(&format!("{whole}behaviour = true\n")),
@@ -39,6 +40,7 @@ fn a_key_that_is_not_one_of_the_four_is_a_finding_that_names_the_nearest() {
 /// not state: `kind`, `breaks`, `surfaces`, `text`.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the four keys;
 /// - the first is one finding at line 1, which names `kind` and its six
 ///   values;
 /// - the second is one finding at line 1, which names `breaks` and says
@@ -49,7 +51,7 @@ fn a_key_that_is_not_one_of_the_four_is_a_finding_that_names_the_nearest() {
 ///   it holds.
 #[test]
 fn a_key_that_the_file_lacks_is_one_finding_at_the_file_s_first_line() {
-    let lacking = |line: &str| faults(&but(line, ""));
+    let lacking = |line: &str| faults(&assert_planted(line, ""));
 
     assert_eq!(
         lacking("kind = \"added\"\n"),
@@ -84,6 +86,7 @@ fn a_key_that_the_file_lacks_is_one_finding_at_the_file_s_first_line() {
 /// `text` is spelt `txt`, at line 4, and which also lacks `kind`.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the four keys;
 /// - the first is one finding at line 5, which gives `text` as the nearest
 ///   key, and none that says the file states no `text`;
 /// - the second has that finding at line 4, after one at line 1 for `kind`,
@@ -96,9 +99,9 @@ fn a_mistyped_key_is_one_finding_and_not_a_second_for_the_key_that_it_meant() {
         )
     };
 
-    assert_eq!(faults(&but("text = ", "txt = ")), [mistyped(5)]);
+    assert_eq!(faults(&assert_planted("text = ", "txt = ")), [mistyped(5)]);
     assert_eq!(
-        faults(&but("text = ", "txt = ").replace("kind = \"added\"\n", "")),
+        faults(&assert_planted("text = ", "txt = ").replace("kind = \"added\"\n", "")),
         [
             "[CHANGE-001] changes/describe-command.toml:1: The file states no `kind`. — fix: Give `kind` one of `added`, `changed`, `deprecated`, `removed`, `fixed` and `security`, as a text.".to_owned(),
             mistyped(4),

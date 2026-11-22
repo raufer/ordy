@@ -16,6 +16,7 @@
 //! printed in it. That a file which git ignores answers no claim of a guide
 //! is in `held.rs`.
 
+mod case;
 mod every;
 mod held;
 mod markdown;

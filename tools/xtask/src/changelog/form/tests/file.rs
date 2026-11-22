@@ -2,7 +2,7 @@
 //! A change's file whole, and the faults of the file itself: its name, its
 //! first line, and a text that is not TOML or cannot be read.
 
-use super::{KEYS, LINE, PATH, but, faults, faults_at};
+use super::{KEYS, LINE, PATH, assert_planted, faults, faults_at};
 use crate::changelog::form::{Read, Said, file_name, read, unread, well_named};
 
 /// A file that has its form gives no finding, and says what its four keys
@@ -14,6 +14,7 @@ use crate::changelog::form::{Read, Said, file_name, read, unread, well_named};
 /// at line 5 and the second at line 6.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the four keys;
 /// - the first has no fault, and says `added`, `false`, the one surface
 ///   `importa describe`, at line 4, and its text;
 /// - each of the six kinds has no fault, and is the kind that the file says;
@@ -22,7 +23,7 @@ use crate::changelog::form::{Read, Said, file_name, read, unread, well_named};
 ///   lists them, at lines 5 and 6.
 #[test]
 fn a_file_that_has_its_form_gives_no_finding_and_says_what_its_four_keys_hold() {
-    let whole = read(PATH, &but("added", "added"));
+    let whole = read(PATH, &assert_planted("added", "added"));
 
     assert_eq!(
         whole,
@@ -45,16 +46,16 @@ fn a_file_that_has_its_form_gives_no_finding_and_says_what_its_four_keys_hold() 
         "fixed",
         "security",
     ] {
-        let read = read(PATH, &but("added", kind));
+        let read = read(PATH, &assert_planted("added", kind));
         assert_eq!(read.faults, Vec::new(), "{kind}");
         assert_eq!(read.said.kind.as_deref(), Some(kind));
     }
-    let breaking = read(PATH, &but("false", "true"));
+    let breaking = read(PATH, &assert_planted("false", "true"));
     assert_eq!(breaking.faults, Vec::new());
     assert_eq!(breaking.said.breaks, Some(true));
     let two = read(
         PATH,
-        &but(
+        &assert_planted(
             "[\"importa describe\"]",
             "[\n  \"output.v1\",\n  \"importa describe\",\n]",
         ),
@@ -148,12 +149,16 @@ fn a_change_s_file_is_what_lies_directly_under_changes_and_does_not_open_with_a_
 /// `Describe-Command.toml`.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the four keys;
 /// - one `CHANGE-001` finding at line 1, which names the file's name and
 ///   says how to rename it.
 #[test]
 fn a_file_whose_name_is_not_of_the_form_is_one_finding_at_its_first_line() {
     assert_eq!(
-        faults_at("changes/Describe-Command.toml", &but("added", "added")),
+        faults_at(
+            "changes/Describe-Command.toml",
+            &assert_planted("added", "added")
+        ),
         [
             "[CHANGE-001] changes/Describe-Command.toml:1: The name `Describe-Command.toml` is not lower-case words joined by `-` and ended with `.toml`. — fix: Rename the file for the change, in lower-case letters and digits, with `-` between its words and `.toml` at its end."
         ]
@@ -197,13 +202,14 @@ fn a_file_whose_first_line_is_not_the_licence_line_is_one_finding_there() {
 /// Scenario: a file whose third line gives `breaks` no value.
 ///
 /// Expected behavior:
+/// - each text that the scenario replaces stands in the four keys;
 /// - there is one finding;
 /// - it is at line 3, and says that the file is not TOML that can be read;
 /// - its fix says to correct the TOML at that line;
 /// - the file says nothing: no kind, no surface, no text.
 #[test]
 fn a_file_that_is_not_toml_is_one_finding_at_the_faulty_line() {
-    let text = but("breaks = false", "breaks =");
+    let text = assert_planted("breaks = false", "breaks =");
 
     let found = faults(&text);
 

@@ -14,9 +14,9 @@ use xtask::finding::Exit;
 use xtask::stage::Stage;
 use xtask::stages::python::pytest::Pytest;
 
-use crate::fake::{Answer, Fake, PYTEST_REPORT, exits, metadata, run, tool_lines};
+use crate::fake::{Answer, Fake, PYTEST_REPORT, exits, heads, metadata, run, tool_lines};
 use crate::python::disk::Disk;
-use crate::python::{WHEEL, member, note, planted, replayed};
+use crate::python::{WHEEL, asked, member, note, planted, replayed};
 
 /// What the tests' stage adds to its note when it built no wheel.
 const NOT_BUILT: &str = "It ran no test: the wheel of the Python package was not built.";
@@ -378,6 +378,9 @@ fn with_no_pin_for_maturin_the_stage_builds_nothing_and_says_which_pin_to_add() 
 /// line 23 of the crate's `src/lib.rs`, and the tests alone are run.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
 /// - the run prints one finding, under the compiler's code `E0425`, at
 ///   line 23 of the file, and exits 1;
 /// - no tool failed, and neither maturin nor pytest was started.
@@ -385,13 +388,25 @@ fn with_no_pin_for_maturin_the_stage_builds_nothing_and_says_which_pin_to_add() 
 fn an_error_in_the_extension_module_s_crate_is_a_finding_at_its_line_and_no_failed_tool() {
     let case = planted(include_str!("../cases/python/extension-error.txt"));
 
-    let (found, notes) = replayed(&case);
+    let run = replayed(&case);
 
-    assert_eq!(found, ["[E0425] crates/hosts/pymodule/src/lib.rs:23"]);
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
+    assert_eq!(
+        heads(&run.out),
+        ["[E0425] crates/hosts/pymodule/src/lib.rs:23"]
+    );
     assert_eq!(case.exit, 1);
     assert_eq!(case.failed, Vec::<String>::new());
     assert!(!case.fake.ran("maturin build") && !case.fake.ran("uv run --locked pytest"));
-    assert!(note(&notes, "pytest").ends_with(NOT_BUILT), "{notes:?}");
+    assert!(
+        note(&run.err, "pytest").ends_with(NOT_BUILT),
+        "{:?}",
+        run.err
+    );
 }
 
 /// A change to the extension module's crate that the Python package refuses fails the tests that load it.
@@ -401,6 +416,9 @@ fn an_error_in_the_extension_module_s_crate_is_a_finding_at_its_line_and_no_fail
 /// `src/lib.rs` alone, and the tests alone are run.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
 /// - the stage wakes for the crate's file, builds the wheel and runs every
 ///   test;
 /// - the two test files that import the package cannot be collected,
@@ -413,10 +431,15 @@ fn an_error_in_the_extension_module_s_crate_is_a_finding_at_its_line_and_no_fail
 fn a_change_to_the_extension_module_s_crate_that_the_package_refuses_fails_the_tests() {
     let case = planted(include_str!("../cases/python/extension-version.txt"));
 
-    let (found, notes) = replayed(&case);
+    let run = replayed(&case);
 
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
     assert_eq!(
-        found,
+        heads(&run.out),
         [
             "[pytest] python/tests/test_distribution.py:1",
             "[pytest] python/tests/test_native.py:11",
@@ -425,10 +448,10 @@ fn a_change_to_the_extension_module_s_crate_that_the_package_refuses_fails_the_t
     );
     assert_eq!(case.exit, 1);
     assert!(
-        note(&notes, "pytest").ends_with(
+        note(&run.err, "pytest").ends_with(
             "It ran every test of `python/`: the change touches `crates/hosts/pymodule/src/lib.rs`, a file of the extension module's crate or of the workspace's build."
         ),
-        "{notes:?}"
+        "{:?}", run.err
     );
 }
 
@@ -438,6 +461,9 @@ fn a_change_to_the_extension_module_s_crate_that_the_package_refuses_fails_the_t
 /// there for the extension module's crate, and the tests alone are run.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: as a failed tool;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
 /// - the run prints no finding and exits 2, with the one failure of
 ///   `maturin`, as the real run printed it;
 /// - pytest is not started.
@@ -445,9 +471,14 @@ fn a_change_to_the_extension_module_s_crate_that_the_package_refuses_fails_the_t
 fn a_project_that_maturin_cannot_build_is_a_failed_tool_never_a_pass() {
     let case = planted(include_str!("../cases/python/maturin-unusable.txt"));
 
-    let (found, _) = replayed(&case);
+    let run = replayed(&case);
 
-    assert_eq!(found, Vec::<String>::new());
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::ToolFailed);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
+    assert_eq!(heads(&run.out), Vec::<String>::new());
     assert_eq!(case.exit, 2);
     assert_eq!(case.failed.len(), 1);
     assert!(

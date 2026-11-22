@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 use xtask::finding::Exit;
 
-use crate::fake::{Answer, Fake, run, tool_lines};
+use crate::fake::{Answer, Fake, heads, run, tool_lines};
 use crate::map::{manifest as recorded, planted, replayed};
 
 /// What cargo-deny 0.21.0 printed for a `deny.toml` of mode 000, which the
@@ -50,7 +50,8 @@ fn the_stage_gives_cargo_deny_the_policy_by_its_path() {
 /// Scenario: the members are the two places, beside `deny.toml`, where cargo-deny given no path reads a policy: `.cargo/deny.toml` and `.deny.toml`, each a stand-in workspace of its own. In each, `fold` depends on `unicode-ident`, which carries `Unicode-3.0`, a licence that the tree's policy does not allow; the root holds no `deny.toml`, and the policy at the other place allows `Unicode-3.0`. Given `deny.toml` by its path, cargo-deny logged that the path names no file, and refused every crate by its own defaults.
 ///
 /// Expected behavior:
-/// - each run prints what the real run printed, and exits with findings: one `[deny]` finding at line 1 of `deny.toml`;
+/// - the run prints what the real run printed, and exits with findings;
+/// - one `[deny]` finding at line 1 of `deny.toml`;
 /// - that line is exactly the line below, whose fix restores the file;
 /// - the case holds its policy at the member's place, and no `deny.toml`;
 /// - that policy allows `Unicode-3.0`;
@@ -67,8 +68,11 @@ fn a_missing_deny_toml_is_one_finding_and_a_policy_at_another_place_does_not_jud
             include_str!("../cases/deny/deny-policy-dotted.txt"),
         ),
     ] {
-        assert_eq!(replayed(case), ["[deny] deny.toml:1"], "{place}");
-        let (_, printed) = planted(case);
+        let (run, printed) = replayed(case);
+
+        assert_eq!(run.out, printed, "{place}");
+        assert_eq!(run.exit, Exit::Findings, "{place}");
+        assert_eq!(heads(&run.out), ["[deny] deny.toml:1"], "{place}");
         assert_eq!(
             printed,
             [
@@ -127,7 +131,8 @@ fn a_policy_that_is_not_toml_is_one_finding_at_its_line_and_no_failed_tool() {
 /// Scenario: in a stand-in workspace, `deny.toml` is a folder that holds the policy as `deny.toml/policy.toml`; cargo-deny printed one line of its log, that it failed to read the path, with the system's reason, and exited 1.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed, and exits with findings: one `[deny]` finding at line 1 of `deny.toml`;
+/// - the run prints what the real run printed, and exits with findings;
+/// - one `[deny]` finding at line 1 of `deny.toml`;
 /// - that line is exactly the line below, with the system's reason, "Is a directory (os error 21)";
 /// - the case holds the policy inside the folder;
 /// - cargo-deny's own line says that it failed to read `/r/deny.toml`.
@@ -135,8 +140,11 @@ fn a_policy_that_is_not_toml_is_one_finding_at_its_line_and_no_failed_tool() {
 fn a_deny_toml_that_is_a_folder_is_one_finding_at_its_first_line() {
     let case = include_str!("../cases/deny/deny-policy-folder.txt");
 
-    assert_eq!(replayed(case), ["[deny] deny.toml:1"]);
-    let (_, printed) = planted(case);
+    let (run, printed) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), ["[deny] deny.toml:1"]);
     assert_eq!(
         printed,
         [
@@ -180,7 +188,8 @@ fn a_deny_toml_without_permission_is_a_failed_tool_with_the_system_s_words() {
 ///
 /// Expected behavior:
 /// - the recorded policy holds the line `unknown-git = 3`;
-/// - the run prints what the real run printed, and exits with findings: one `[wanted]` finding at that line of `deny.toml`;
+/// - the run prints what the real run printed, and exits with findings;
+/// - one `[wanted]` finding at that line of `deny.toml`;
 /// - that line is exactly the line below: where cargo-deny gave no message it names cargo-deny's code, then the label, and its fix gives the command that the stage runs, with the policy's path;
 /// - cargo-deny's own diagnostic carries an empty message.
 #[test]
@@ -192,8 +201,11 @@ fn a_value_of_the_wrong_type_is_a_finding_at_its_line_said_by_cargo_deny_s_code_
         .map(|before| before + 1)
         .expect("the recorded policy sets `unknown-git = 3`");
 
-    assert_eq!(replayed(case), [format!("[wanted] deny.toml:{mistyped}")]);
-    let (_, printed) = planted(case);
+    let (run, printed) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), [format!("[wanted] deny.toml:{mistyped}")]);
     assert_eq!(
         printed,
         [format!(

@@ -29,6 +29,10 @@ use crate::fake::Fake;
 /// alone.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - each exits with the finding beside it first: the scanner's own rule,
 ///   how many lines of the stream the match spans, the commit, and the file
 ///   and line of the first line of the span that the commit adds: line 1 of
@@ -110,6 +114,10 @@ fn a_match_of_several_lines_is_a_finding_when_the_commit_adds_any_line_of_it() {
 /// line, and the scanner reports nothing of either change.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - each exits with one finding, exactly the line beside it: the rule, how
 ///   many lines of the stream the match spans, the commit, and the file and
 ///   line of the first line of the span that the commit adds: line 8 of the
@@ -152,6 +160,10 @@ fn a_match_that_opens_far_above_what_the_commit_adds_is_a_finding_at_the_first_l
 /// as a line that the commit leaves, far from the edit.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - it exits clean with one note: the file and the line, and that the
 ///   commit leaves the line as it was.
 #[test]
@@ -175,6 +187,10 @@ fn a_match_on_a_line_that_the_commit_leaves_far_from_its_change_is_a_note() {
 /// the merge commit of the pull request carries too.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - the first exits with one finding, said once: `merged.txt`, line 1, in
 ///   the merge commit;
 /// - the second exits with one finding: `side.txt`, line 1, in the side
@@ -218,6 +234,10 @@ fn a_line_that_only_a_merge_brings_is_a_finding_and_a_side_branch_s_is_one_at_it
 /// branch that merged `main` across that line and went on.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - each exits clean, with one note that is seen: the file, the line and
 ///   the merge commit that takes the line from a parent, and that the
 ///   commit that adds it is judged where it stands.
@@ -255,6 +275,10 @@ fn a_line_that_one_parent_of_a_merge_holds_already_is_no_finding_of_the_merge() 
 /// the same.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - the first exits clean with one note: the file, and that the line
 ///   stands above a change of the commit, which leaves it as it was;
 /// - the second exits clean with two notes: the line that the commit
@@ -289,6 +313,10 @@ fn the_line_that_git_prints_above_a_change_is_a_line_of_the_base() {
 /// removed and the line added.
 ///
 /// Expected behavior:
+/// - each case is well made: a mark stands where a secret stood, and its report
+///   is not empty;
+/// - the tool starts no program, and nothing that it prints or writes holds the
+///   mark that stands where a secret stood;
 /// - it exits with findings: one, the line that the commit adds;
 /// - standard error holds no note and no warning: a run that is red says
 ///   its findings;

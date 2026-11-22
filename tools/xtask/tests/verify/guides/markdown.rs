@@ -4,28 +4,33 @@
 //! HTML, and a hub with no header; and, on the fake tree, hubs whose lines
 //! end `\r\n`.
 
+use xtask::finding::Exit;
+
 use super::recorded::{replayed, said};
-use crate::fake::{Fake, HUBS, run};
+use crate::fake::{Fake, HUBS, heads, run};
 
 /// GUIDE-001: a line that only looks like a fence, and a fence that holds a line of the other kind, hide nothing after them.
 ///
 /// Scenario: the same stand-in, where the hub of `cli` holds at line 5 a line that opens with three backticks and is a code span, and at lines 9 to 11 fenced code of backticks that holds a line of three tildes; it links a page that does not exist after each, at lines 7 and 13.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - each of the two links is one finding at its line: neither is read as code.
 #[test]
 fn guide_001_a_line_that_only_looks_like_a_fence_hides_no_link_after_it() {
-    let (heads, lines) = replayed(include_str!("../cases/guides/fence.txt"));
+    let (run, printed) = replayed(include_str!("../cases/guides/fence.txt"));
 
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        heads,
+        heads(&run.out),
         [
             "[GUIDE-001] crates/faces/cli/AGENTS.md:7",
             "[GUIDE-001] crates/faces/cli/AGENTS.md:13",
         ]
     );
     assert_eq!(
-        said(&lines, "[GUIDE-001] crates/faces/cli/AGENTS.md:13"),
+        said(&run.out, "[GUIDE-001] crates/faces/cli/AGENTS.md:13"),
         "The link `gone-too.md` leads to nothing: no file or folder is at `crates/faces/cli/gone-too.md`."
     );
 }
@@ -35,14 +40,17 @@ fn guide_001_a_line_that_only_looks_like_a_fence_hides_no_link_after_it() {
 /// Scenario: the same stand-in, where lines 5 to 8 of the hub of `cli` each link a page that does not exist: by a reference that line 10 defines, with a title, in angle brackets, and after a stray backtick; line 11 defines a reference that nothing uses, to a fifth such page.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - one finding at each of the four lines, and one at line 11, the definition that nothing uses; the definition that a link uses gives none of its own;
 /// - each names the destination alone: what the reference defines, and neither the title nor the angle brackets.
 #[test]
 fn guide_001_a_link_of_any_form_is_read() {
-    let (heads, lines) = replayed(include_str!("../cases/guides/reference.txt"));
+    let (run, printed) = replayed(include_str!("../cases/guides/reference.txt"));
 
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        heads,
+        heads(&run.out),
         [
             "[GUIDE-001] crates/faces/cli/AGENTS.md:5",
             "[GUIDE-001] crates/faces/cli/AGENTS.md:6",
@@ -60,7 +68,7 @@ fn guide_001_a_link_of_any_form_is_read() {
     ] {
         assert_eq!(
             said(
-                &lines,
+                &run.out,
                 &format!("[GUIDE-001] crates/faces/cli/AGENTS.md:{line}")
             ),
             format!(
@@ -75,14 +83,17 @@ fn guide_001_a_link_of_any_form_is_read() {
 /// Scenario: the same stand-in, where the hub of `formats` holds, after its one section, `# Notes` at line 7, `History` underlined with `-` at line 11, and `## Dates` indented by one space at line 16.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - the first-level heading is one finding at line 7, which names it and the five sections;
 /// - the underlined heading and the indented one are second-level headings: one finding each, at lines 11 and 16, which says that it is no section of a hub.
 #[test]
 fn guide_003_a_heading_of_any_form_is_judged_as_the_heading_it_is() {
-    let (heads, lines) = replayed(include_str!("../cases/guides/headings.txt"));
+    let (run, printed) = replayed(include_str!("../cases/guides/headings.txt"));
 
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        heads,
+        heads(&run.out),
         [
             "[GUIDE-003] crates/formats/AGENTS.md:7",
             "[GUIDE-003] crates/formats/AGENTS.md:11",
@@ -91,17 +102,17 @@ fn guide_003_a_heading_of_any_form_is_judged_as_the_heading_it_is() {
     );
     let fixed = "`## Rules`, `## Map`, `## Language`, `## Commands`, `## Pointers` alone.";
     assert_eq!(
-        said(&lines, "[GUIDE-003] crates/formats/AGENTS.md:7"),
+        said(&run.out, "[GUIDE-003] crates/formats/AGENTS.md:7"),
         format!(
             "`# Notes` is a first-level heading, and a hub holds none: its sections are {fixed}"
         )
     );
     assert_eq!(
-        said(&lines, "[GUIDE-003] crates/formats/AGENTS.md:11"),
+        said(&run.out, "[GUIDE-003] crates/formats/AGENTS.md:11"),
         format!("`## History` is no section of a hub, which holds {fixed}")
     );
     assert_eq!(
-        said(&lines, "[GUIDE-003] crates/formats/AGENTS.md:16"),
+        said(&run.out, "[GUIDE-003] crates/formats/AGENTS.md:16"),
         format!("`## Dates` is no section of a hub, which holds {fixed}")
     );
 }
@@ -111,15 +122,18 @@ fn guide_003_a_heading_of_any_form_is_judged_as_the_heading_it_is() {
 /// Scenario: the same stand-in, where the hub of `formats` holds a block of HTML at line 9 and a link written in HTML at line 13, and the hub of the row `faces` a second pair of markers at lines 13 and 15, after its map.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - the block and the link are one finding each at their lines, which says that a hub is Markdown;
 /// - each marker of the second pair is one finding at its line;
 /// - the link written in HTML is not read as a link: nothing says that its page does not exist.
 #[test]
 fn guide_003_raw_html_and_a_marker_beyond_the_one_map_are_findings() {
-    let (heads, lines) = replayed(include_str!("../cases/guides/html.txt"));
+    let (run, printed) = replayed(include_str!("../cases/guides/html.txt"));
 
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        heads,
+        heads(&run.out),
         [
             "[GUIDE-003] crates/faces/AGENTS.md:13",
             "[GUIDE-003] crates/faces/AGENTS.md:15",
@@ -128,11 +142,11 @@ fn guide_003_raw_html_and_a_marker_beyond_the_one_map_are_findings() {
         ]
     );
     assert_eq!(
-        said(&lines, "[GUIDE-003] crates/formats/AGENTS.md:9"),
+        said(&run.out, "[GUIDE-003] crates/formats/AGENTS.md:9"),
         "The hub holds raw HTML, and a hub is Markdown: the only HTML it holds is `<!-- begin generated map -->` and `<!-- end generated map -->`, each flush left on a line of its own."
     );
     assert_eq!(
-        said(&lines, "[GUIDE-003] crates/faces/AGENTS.md:13"),
+        said(&run.out, "[GUIDE-003] crates/faces/AGENTS.md:13"),
         "The hub holds a marker of the generated map beyond the two of its one map."
     );
 }
@@ -142,15 +156,21 @@ fn guide_003_raw_html_and_a_marker_beyond_the_one_map_are_findings() {
 /// Scenario: the same stand-in, where the hub of the program lost its first line and opens with `## Rules`.
 ///
 /// Expected behavior:
+/// - the run prints what the real run printed, and exits with findings;
 /// - one finding at line 1, which says that the hub does not open with its header;
 /// - the map of the row above, which takes the program's own line and not its hub's, gives none.
 #[test]
 fn guide_003_a_hub_with_no_header_is_a_finding() {
-    let (heads, lines) = replayed(include_str!("../cases/guides/header.txt"));
+    let (run, printed) = replayed(include_str!("../cases/guides/header.txt"));
 
-    assert_eq!(heads, ["[GUIDE-003] crates/hosts/importa/AGENTS.md:1"]);
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        said(&lines, "[GUIDE-003] crates/hosts/importa/AGENTS.md:1"),
+        heads(&run.out),
+        ["[GUIDE-003] crates/hosts/importa/AGENTS.md:1"]
+    );
+    assert_eq!(
+        said(&run.out, "[GUIDE-003] crates/hosts/importa/AGENTS.md:1"),
         "The hub does not open with its header, the one sentence that says what the part is: its first line is blank, a heading, or no line of text."
     );
 }

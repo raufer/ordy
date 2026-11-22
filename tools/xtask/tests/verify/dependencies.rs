@@ -20,7 +20,7 @@ use xtask::stage::{Decision, Stage};
 use xtask::stages::dependencies::Members;
 use xtask::stages::dependencies::deny::Deny;
 
-use crate::fake::{Fake, MANIFEST, exits, manifest, metadata, run};
+use crate::fake::{Fake, MANIFEST, exits, heads, manifest, metadata, run};
 use crate::map::{planted, replayed};
 
 /// MAP-006: a supplier's crate enters through its one wrapper.
@@ -28,31 +28,34 @@ use crate::map::{planted, replayed};
 /// Scenario: in a stand-in workspace, `cache-disk`, the wrapper that the policy names for `memmap2`, depends on it; so does `run`, on line 16 of its manifest, and so does `ports` in its tests, on line 16 of its own. In the control, `cache-disk` alone does.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed: one `MAP-006` finding for each of the two crates, at the line that declares the dependency, in tests too;
+/// - the run prints what the real run printed, and exits with findings;
+/// - one `MAP-006` finding for each of the two crates, at the line that declares the dependency, in tests too;
 /// - the finding names the crate by its word, gives the policy's reason and the fix;
+/// - in the control, the run prints what the real run printed, and exits clean;
 /// - the wrapper's own dependency is no finding, in either workspace, and the control prints nothing.
 #[test]
 fn a_second_crate_that_depends_on_a_supplier_s_crate_is_map_006_and_its_wrapper_is_not() {
-    let case = include_str!("cases/deny/deny-supplier.txt");
+    let (run, printed) = replayed(include_str!("cases/deny/deny-supplier.txt"));
+    let (control, control_printed) = replayed(include_str!("cases/deny/deny-supplier-control.txt"));
 
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         [
             "[MAP-006] crates/contexts/engine/application/run/Cargo.toml:16",
             "[MAP-006] crates/contexts/engine/ports/ports/Cargo.toml:16",
         ]
     );
-    let (_, printed) = planted(case);
     assert_eq!(
         printed.first().map(String::as_str),
         Some(
             "[MAP-006] crates/contexts/engine/application/run/Cargo.toml:16: `run` depends on the supplier's crate `memmap2`, and a supplier's crate enters through its wrapper alone, the one crate that `deny.toml` names for it. `deny.toml` gives its reason: MAP-006: a file mapped into memory. — fix: Remove this dependency, and reach `memmap2` through its wrapper, the crate that `deny.toml` names for it."
         )
     );
-    assert_eq!(
-        replayed(include_str!("cases/deny/deny-supplier-control.txt")),
-        Vec::<String>::new()
-    );
+    assert_eq!(control.out, control_printed);
+    assert_eq!(control.exit, Exit::Clean);
+    assert_eq!(heads(&control.out), Vec::<String>::new());
 }
 
 /// A dependency under a licence that the policy does not allow is refused at its line.
@@ -60,24 +63,31 @@ fn a_second_crate_that_depends_on_a_supplier_s_crate_is_map_006_and_its_wrapper_
 /// Scenario: in a stand-in workspace, `fold` depends on `unicode-ident`, which carries `Unicode-3.0` beside its other licences, on line 16 of its manifest; and `clock`, a crate of the workspace, states `MPL-2.0` as its own licence on line 8 of its manifest. In a second workspace, `paths` depends on line 16 on `proc-macro2`, which itself depends on `unicode-ident`.
 ///
 /// Expected behavior:
-/// - each run prints what the real run printed, under cargo-deny's own code, `rejected`;
-/// - the dependency is refused at line 16 of the manifest of `fold`, and the workspace's own crate at the line that states its licence;
+/// - in each workspace, the run prints what the real run printed, and exits with findings;
+/// - under cargo-deny's own code, `rejected`, the dependency is refused at line 16 of the manifest of `fold`, and the workspace's own crate at the line that states its licence;
 /// - a crate reached through another is refused at the line that declares the one it is reached through.
 #[test]
 fn a_licence_the_policy_does_not_allow_is_rejected_at_the_line_that_brings_it() {
+    let case = include_str!("cases/deny/deny-licence-transitive.txt");
+
+    let (direct, direct_printed) = replayed(include_str!("cases/deny/deny-licence.txt"));
+    let (run, printed) = replayed(case);
+
+    assert_eq!(direct.out, direct_printed);
+    assert_eq!(direct.exit, Exit::Findings);
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        replayed(include_str!("cases/deny/deny-licence.txt")),
+        heads(&direct.out),
         [
             "[rejected] crates/mechanisms/fold/Cargo.toml:16",
             "[rejected] crates/utils/clock/Cargo.toml:8",
         ]
     );
-    let case = include_str!("cases/deny/deny-licence-transitive.txt");
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         ["[rejected] crates/utils/paths/Cargo.toml:16"]
     );
-    let (_, printed) = planted(case);
     assert!(printed[0].starts_with(
         "[rejected] crates/utils/paths/Cargo.toml:16: `unicode-ident` 1.0.27 fails `deny.toml`:"
     ));
@@ -89,14 +99,19 @@ fn a_licence_the_policy_does_not_allow_is_rejected_at_the_line_that_brings_it() 
 /// Scenario: in a stand-in workspace, `fold` depends on `unicode-ident` in its tests alone, and `paths` depends on it outside them, on line 16 of its manifest.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed: one `rejected` finding, on the line of `paths`, whose removal mends it;
+/// - the run prints what the real run printed, and exits with findings;
+/// - one `rejected` finding, on the line of `paths`, whose removal mends it;
 /// - nothing is placed on `fold`, whose test's dependency the policy leaves out.
 #[test]
 fn a_licence_is_never_placed_on_a_test_s_dependency() {
     let case = include_str!("cases/deny/deny-licence-dev.txt");
 
+    let (run, printed) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         ["[rejected] crates/utils/paths/Cargo.toml:16"]
     );
     assert!(case.contains("=== crates/mechanisms/fold/Cargo.toml\n"));
@@ -108,14 +123,19 @@ fn a_licence_is_never_placed_on_a_test_s_dependency() {
 /// Scenario: in a stand-in workspace, `fold` depends on `unicode-ident` in its tests alone, the host depends on `fold`, and `text` depends on line 16 on `proc-macro2`, which brings `unicode-ident`.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed: one `rejected` finding, on the line of `text` that brings the crate;
+/// - the run prints what the real run printed, and exits with findings;
+/// - one `rejected` finding, on the line of `text` that brings the crate;
 /// - nothing is placed on the host's line for `fold`, whose removal would mend nothing.
 #[test]
 fn a_licence_is_never_traced_through_a_test_s_dependency() {
     let case = include_str!("cases/deny/deny-licence-through-tests.txt");
 
+    let (run, printed) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         ["[rejected] crates/utils/text/Cargo.toml:16"]
     );
     assert!(case.contains("=== crates/hosts/importa/Cargo.toml\n"));
@@ -127,16 +147,20 @@ fn a_licence_is_never_traced_through_a_test_s_dependency() {
 /// Scenario: in a stand-in workspace, the policy bans `libc` with no wrapper, and `fold` depends on it on line 16 of its manifest.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed: one `banned` finding at line 16 of the manifest of `fold`, with the reason that the policy gives.
+/// - the run prints what the real run printed, and exits with findings;
+/// - one `banned` finding at line 16 of the manifest of `fold`, with the reason that the policy gives.
 #[test]
 fn a_crate_banned_with_no_wrapper_is_a_finding_under_cargo_deny_s_code() {
     let case = include_str!("cases/deny/deny-banned.txt");
 
+    let (run, printed) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
-        replayed(case),
+        heads(&run.out),
         ["[banned] crates/mechanisms/fold/Cargo.toml:16"]
     );
-    let (_, printed) = planted(case);
     assert!(printed[0].contains("`a stand-in ban, with no wrapper` (reason)"));
 }
 
@@ -173,13 +197,17 @@ fn an_error_with_no_code_carries_the_stage_s_id() {
 /// Scenario: in a stand-in workspace, line 24 of `deny.toml` allows `MIT-0`, which no dependency carries.
 ///
 /// Expected behavior:
-/// - the run prints what the real run printed: one finding under cargo-deny's own code, at line 24 of `deny.toml`, with the fix that removes the licence from the list.
+/// - the run prints what the real run printed, and exits with findings;
+/// - one finding under cargo-deny's own code, at line 24 of `deny.toml`, with the fix that removes the licence from the list.
 #[test]
 fn an_allowed_licence_that_no_crate_carries_is_a_finding_on_the_policy_s_line() {
     let case = include_str!("cases/deny/deny-licence-unused.txt");
 
-    assert_eq!(replayed(case), ["[license-not-encountered] deny.toml:24"]);
-    let (_, printed) = planted(case);
+    let (run, printed) = replayed(case);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(heads(&run.out), ["[license-not-encountered] deny.toml:24"]);
     assert_eq!(
         printed,
         [

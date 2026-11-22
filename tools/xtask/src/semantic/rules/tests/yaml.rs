@@ -2,7 +2,7 @@
 //! The rule files as YAML: a value is what a parser of YAML reads, and a
 //! file that is not YAML holds no rule.
 
-use super::{PATH, faults, ids, with};
+use super::{PATH, assert_rule_file_faults, ids, with};
 use crate::semantic::rules::parse;
 
 /// A value is what YAML says it is, whatever stands after it.
@@ -14,6 +14,7 @@ use crate::semantic::rules::parse;
 /// breaks, with `#` inside the text, and a file opens with `---`.
 ///
 /// Expected behavior:
+/// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
 /// - nothing is at fault in either file;
 /// - the first rule's `where` is `src/**/*.rs`, its `except`
 ///   `src/gen/**`, its floor 70, its gate set, and its sentence
@@ -57,7 +58,7 @@ fn a_value_is_what_yaml_says_it_is_whatever_stands_after_it() {
     assert_eq!(found, []);
     let sentences: Vec<&str> = rules.iter().map(|rule| rule.ensure.as_str()).collect();
     assert_eq!(sentences, ["Each test names # its outcome."]);
-    assert_eq!(faults(&format!("---\n{}", with(""))), []);
+    assert_eq!(assert_rule_file_faults(&format!("---\n{}", with(""))), []);
     assert_eq!(ids(&format!("---\n{}", with(""))), ["R-1"]);
 }
 
@@ -70,6 +71,7 @@ fn a_value_is_what_yaml_says_it_is_whatever_stands_after_it() {
 /// `<<` on line 5.
 ///
 /// Expected behavior:
+/// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
 /// - in the first, `R-1` is read with the value that its anchor names, and
 ///   `R-2` is not: one finding on line 7 says that it takes `where` from an
 ///   anchor;
@@ -94,7 +96,7 @@ fn a_rule_file_is_flat_an_alias_and_a_merge_key_are_refused_at_their_line() {
         .collect();
     assert_eq!(covers, [("R-1", Some("src/**/*.rs"))]);
     assert_eq!(
-        faults(alias),
+        assert_rule_file_faults(alias),
         [(
             7,
             "The rule `R-2` takes `where` from an anchor, and a rule file is flat.".to_owned()
@@ -102,7 +104,7 @@ fn a_rule_file_is_flat_an_alias_and_a_merge_key_are_refused_at_their_line() {
     );
     assert_eq!(ids(whole), ["R-1"]);
     assert_eq!(
-        faults(whole),
+        assert_rule_file_faults(whole),
         [(
             6,
             "The rule `R-1` is taken from an anchor, and a rule file is flat.".to_owned()
@@ -110,7 +112,7 @@ fn a_rule_file_is_flat_an_alias_and_a_merge_key_are_refused_at_their_line() {
     );
     assert_eq!(ids(&merge), ["R-1"]);
     assert_eq!(
-        faults(&merge),
+        assert_rule_file_faults(&merge),
         [
             (
                 5,
@@ -131,6 +133,7 @@ fn a_rule_file_is_flat_an_alias_and_a_merge_key_are_refused_at_their_line() {
 /// is a text; and a text in quotes that never closes.
 ///
 /// Expected behavior:
+/// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
 /// - each member gives no rule at all, the sound one neither;
 /// - each gives one finding, at the line of the fault, which says that the
 ///   file is not YAML that reads as a list of rules, and why.
@@ -170,7 +173,7 @@ fn a_file_that_is_not_yaml_or_is_no_list_of_rules_holds_no_rule() {
     for (text, line, why) in members {
         assert_eq!(ids(&text), [""; 0], "{why}");
         assert_eq!(
-            faults(&text),
+            assert_rule_file_faults(&text),
             [(
                 line,
                 format!(
@@ -189,6 +192,7 @@ fn a_file_that_is_not_yaml_or_is_no_list_of_rules_holds_no_rule() {
 /// deeper than the rule's keys, reads `each test`.
 ///
 /// Expected behavior:
+/// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
 /// - no rule is read: the name is `R-1 each test`, which is no id;
 /// - the one finding is on line 1, the name's, and none says that the rule
 ///   is asked of tests.
@@ -196,7 +200,7 @@ fn a_file_that_is_not_yaml_or_is_no_list_of_rules_holds_no_rule() {
 fn a_deeper_line_continues_the_value_above_it_and_is_never_read_as_a_key() {
     let text = "- name: R-1\n   each test\n  min: 70\n  gate: false\n  ensure: It holds.\n";
 
-    let found = faults(text);
+    let found = assert_rule_file_faults(text);
 
     assert_eq!(ids(text), [""; 0]);
     assert_eq!(found.len(), 1, "{found:?}");
@@ -216,12 +220,13 @@ fn a_deeper_line_continues_the_value_above_it_and_is_never_read_as_a_key() {
 /// text that is an empty list.
 ///
 /// Expected behavior:
+/// - every finding is `[semantic]`, at the rule file `.perch/rules/tests.yaml`;
 /// - each gives no rule;
 /// - none is at fault.
 #[test]
 fn an_empty_file_and_a_file_of_comments_alone_hold_no_rule_and_no_fault() {
     for text in ["", "# The rules of tests, none yet.\n", "[]\n"] {
         assert_eq!(ids(text), [""; 0], "{text:?}");
-        assert_eq!(faults(text), [], "{text:?}");
+        assert_eq!(assert_rule_file_faults(text), [], "{text:?}");
     }
 }

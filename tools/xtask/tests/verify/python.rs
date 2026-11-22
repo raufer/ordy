@@ -7,6 +7,7 @@
 //! files. A replay answers each command from the case, and must print what
 //! the real run printed and start each command as it was recorded.
 
+mod case;
 mod disk;
 mod hidden;
 mod licences;
@@ -19,21 +20,8 @@ use std::path::Path;
 
 use xtask::finding::Exit;
 
-use crate::fake::{Answer, Fake, PYTEST_REPORT, exits, heads, run, tool_lines};
-
-/// One recorded case, ready to replay.
-pub(crate) struct Case {
-    /// The machine that answers as the real one did.
-    pub(crate) fake: Fake,
-    /// What the real run of `verify` printed on standard output.
-    pub(crate) printed: Vec<String>,
-    /// How the real run ended.
-    pub(crate) exit: u8,
-    /// Each tool's command, as the real run's stage started it.
-    pub(crate) commands: Vec<String>,
-    /// Each failed tool's line, as the real run printed it on standard error.
-    pub(crate) failed: Vec<String>,
-}
+pub(crate) use self::case::{asked, planted, replayed};
+use crate::fake::{Fake, PYTEST_REPORT, exits, heads, run, tool_lines};
 
 /// The wheel that maturin leaves on the machine of `member`: where the
 /// stage looks for it.
@@ -59,73 +47,6 @@ pub(crate) fn member() -> Fake {
         .answering("uv run --locked pytest", exits(0, "1 passed in 0.01s\n"))
 }
 
-/// Reads a case: the machine in git with the case's change, each command
-/// answered as recorded, the report and the files where the stages read
-/// them. A title that does not read as its kind is kept as it is, with an
-/// exit that no program gives, so that its replay fails.
-pub(crate) fn planted(case: &str) -> Case {
-    let mut fake = Fake::clean();
-    let (mut tracked, mut untracked) = (String::new(), String::new());
-    let (mut printed, mut exit, mut failed) = (Vec::new(), 0, Vec::new());
-    let mut answers: Vec<(String, i32, String, String)> = Vec::new();
-    for section in case.split("\n=== ").skip(1) {
-        let (title, body) = section.split_once('\n').unwrap_or((section, ""));
-        if title == "changed" {
-            tracked = body.trim_end().replace("\\0", "\0");
-        } else if title == "untracked" {
-            untracked = body.trim_end().replace("\\0", "\0");
-        } else if let Some(code) = title.strip_prefix("verify: exit ") {
-            printed = body.lines().map(str::to_owned).collect();
-            exit = code.parse().unwrap_or(u8::MAX);
-        } else if title == "failed" {
-            failed = body.lines().map(str::to_owned).collect();
-        } else if title == "stderr" {
-            if let Some(last) = answers.last_mut() {
-                body.clone_into(&mut last.3);
-            }
-        } else if title == "report" {
-            fake = fake.with_file(PYTEST_REPORT.0, body);
-        } else if let Some(path) = title.strip_prefix("file ") {
-            fake = fake.with_file(&format!("/r/{path}"), body);
-        } else {
-            let (command, code) = title.rsplit_once(": exit ").unwrap_or((title, ""));
-            let code = code.parse().unwrap_or(i32::MIN);
-            answers.push((command.to_owned(), code, body.to_owned(), String::new()));
-        }
-    }
-    let mut commands = Vec::new();
-    for (command, code, stdout, stderr) in answers {
-        fake = fake.answering(&command, Answer::Exits(code, stdout, stderr));
-        commands.push(command);
-    }
-    Case {
-        fake: fake.holding(HUBS).in_git(&tracked, &untracked),
-        printed,
-        exit,
-        commands,
-        failed,
-    }
-}
-
-/// Replays a case, holds what `verify` prints, each tool it says failed and
-/// how it ends to the real run's, and each command to the one recorded; returns the heads of the
-/// findings and the notes.
-pub(crate) fn replayed(case: &Case) -> (Vec<String>, Vec<String>) {
-    let run = run("verify", &case.fake);
-
-    assert_eq!(run.out, case.printed);
-    assert_eq!(tool_lines(&run.err), case.failed);
-    assert_eq!(run.exit.code(), case.exit);
-    for command in &case.commands {
-        assert_eq!(
-            case.fake.lines(command),
-            std::slice::from_ref(command),
-            "{command}"
-        );
-    }
-    (heads(&run.out), run.err)
-}
-
 /// The note of the stage `name`, from the notes of a run.
 pub(crate) fn note<'n>(notes: &'n [String], name: &str) -> &'n str {
     let opening = format!("note: `{name}` ");
@@ -141,22 +62,32 @@ pub(crate) fn note<'n>(notes: &'n [String], name: &str) -> &'n str {
 /// case holds what each tool printed over the member as it is committed.
 ///
 /// Expected behavior:
-/// - the run prints nothing and exits 0;
+/// - the run prints and exits as the real run did: clean;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
+/// - no finding;
 /// - each of the five stages ran, with no finding and no failed tool;
 /// - pytest ran every test, and its note says why.
 #[test]
 fn the_clean_member_gives_no_finding_and_each_of_its_stages_runs() {
-    let (found, notes) = replayed(&planted(include_str!("cases/python/clean.txt")));
+    let case = planted(include_str!("cases/python/clean.txt"));
 
-    assert_eq!(found, Vec::<String>::new());
+    let run = replayed(&case);
+
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
+    assert_eq!(heads(&run.out), Vec::<String>::new());
     for stage in ["ruff-format", "ruff", "pyright", "import-linter"] {
         assert_eq!(
-            note(&notes, stage),
+            note(&run.err, stage),
             format!("note: `{stage}` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s).")
         );
     }
     assert_eq!(
-        note(&notes, "pytest"),
+        note(&run.err, "pytest"),
         "note: `pytest` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It built `importa_api-0.1.0-cp311-abi3-macosx_11_0_arm64.whl` in 0.00 s, and ran the tests on it as installed. It ran every test of `python/`: the change touches `python/AGENTS.md`, which is no test file under `tests/` and which no test file mirrors."
     );
 }
@@ -167,19 +98,32 @@ fn the_clean_member_gives_no_finding_and_each_of_its_stages_runs() {
 /// at line 9 of `version.py`, which ruff's lints and pyright pass.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
 /// - the run prints one finding, of `ruff-format`, at the line of the first
 ///   change;
 /// - pytest ran the mirror of the file alone.
 #[test]
 fn a_file_that_ruff_would_lay_out_again_is_a_finding_of_ruff_format() {
-    let (found, notes) = replayed(&planted(include_str!("cases/python/unformatted.txt")));
+    let case = planted(include_str!("cases/python/unformatted.txt"));
 
-    assert_eq!(found, ["[ruff-format] python/src/importa/version.py:9"]);
+    let run = replayed(&case);
+
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
+    assert_eq!(
+        heads(&run.out),
+        ["[ruff-format] python/src/importa/version.py:9"]
+    );
     assert!(
-        note(&notes, "pytest").ends_with(
+        note(&run.err, "pytest").ends_with(
             "It ran `tests/test_version.py`: each is a test file that the change touches, or the mirror of a source file that it touches."
         ),
-        "{notes:?}"
+        "{:?}", run.err
     );
 }
 
@@ -189,12 +133,22 @@ fn a_file_that_ruff_would_lay_out_again_is_a_finding_of_ruff_format() {
 /// `version.py`, laid out as ruff lays it out and typed in full.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
 /// - the run prints one finding, under ruff's code `D103`, at line 27.
 #[test]
 fn a_diagnostic_of_ruff_is_a_finding_under_ruff_s_own_code() {
-    let (found, _) = replayed(&planted(include_str!("cases/python/lint.txt")));
+    let case = planted(include_str!("cases/python/lint.txt"));
 
-    assert_eq!(found, ["[D103] python/src/importa/version.py:27"]);
+    let run = replayed(&case);
+
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
+    assert_eq!(heads(&run.out), ["[D103] python/src/importa/version.py:27"]);
 }
 
 /// An error of pyright in strict mode is a finding under pyright's rule.
@@ -203,14 +157,24 @@ fn a_diagnostic_of_ruff_is_a_finding_under_ruff_s_own_code() {
 /// of `version.py`, which ruff passes.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
 /// - the run prints one finding, under pyright's rule
 ///   `reportAssignmentType`, at line 9.
 #[test]
 fn an_error_of_pyright_in_strict_mode_is_a_finding_under_pyright_s_rule() {
-    let (found, _) = replayed(&planted(include_str!("cases/python/types.txt")));
+    let case = planted(include_str!("cases/python/types.txt"));
 
+    let run = replayed(&case);
+
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
     assert_eq!(
-        found,
+        heads(&run.out),
         ["[reportAssignmentType] python/src/importa/version.py:9"]
     );
 }
@@ -221,6 +185,9 @@ fn an_error_of_pyright_in_strict_mode_is_a_finding_under_pyright_s_rule() {
 /// above `version`, and `version.py` imports it on line 6.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
 /// - the run prints one finding of `import-linter`, at line 6 of
 ///   `version.py`, which names both modules and the contract;
 /// - pytest ran every test, since no test file mirrors the added module.
@@ -228,9 +195,17 @@ fn an_error_of_pyright_in_strict_mode_is_a_finding_under_pyright_s_rule() {
 fn an_import_that_the_contract_forbids_is_a_finding_at_the_import_s_line() {
     let case = planted(include_str!("cases/python/import.txt"));
 
-    let (found, notes) = replayed(&case);
+    let run = replayed(&case);
 
-    assert_eq!(found, ["[import-linter] python/src/importa/version.py:6"]);
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
+    assert_eq!(
+        heads(&run.out),
+        ["[import-linter] python/src/importa/version.py:6"]
+    );
     assert_eq!(
         case.printed.first().map(String::as_str),
         Some(
@@ -238,10 +213,10 @@ fn an_import_that_the_contract_forbids_is_a_finding_at_the_import_s_line() {
         )
     );
     assert!(
-        note(&notes, "pytest").ends_with(
+        note(&run.err, "pytest").ends_with(
             "It ran every test of `python/`: the change touches `python/pyproject.toml`, which is no test file under `tests/` and which no test file mirrors."
         ),
-        "{notes:?}"
+        "{:?}", run.err
     );
 }
 
@@ -251,13 +226,26 @@ fn an_import_that_the_contract_forbids_is_a_finding_at_the_import_s_line() {
 /// layers are left as they were.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
 /// - the run prints one finding of `import-linter`, at the first line of
 ///   the added module's file.
 #[test]
 fn a_module_with_no_layer_in_the_contract_is_a_finding_at_the_module() {
-    let (found, _) = replayed(&planted(include_str!("cases/python/unlisted.txt")));
+    let case = planted(include_str!("cases/python/unlisted.txt"));
 
-    assert_eq!(found, ["[import-linter] python/src/importa/planted.py:1"]);
+    let run = replayed(&case);
+
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
+    assert_eq!(
+        heads(&run.out),
+        ["[import-linter] python/src/importa/planted.py:1"]
+    );
 }
 
 /// A failing test is a finding at the line where it failed.
@@ -266,6 +254,9 @@ fn a_module_with_no_layer_in_the_contract_is_a_finding_at_the_module() {
 /// added to `tests/test_version.py`, its assertion on line 85.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
 /// - the run prints one finding of `pytest`, at line 85 of the test file,
 ///   and exits 1;
 /// - pytest was asked for that test file alone.
@@ -273,9 +264,17 @@ fn a_module_with_no_layer_in_the_contract_is_a_finding_at_the_module() {
 fn a_failing_test_is_a_finding_at_the_line_where_it_failed() {
     let case = planted(include_str!("cases/python/failing.txt"));
 
-    let (found, _) = replayed(&case);
+    let run = replayed(&case);
 
-    assert_eq!(found, ["[pytest] python/tests/test_version.py:85"]);
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
+    assert_eq!(
+        heads(&run.out),
+        ["[pytest] python/tests/test_version.py:85"]
+    );
     assert_eq!(
         case.printed,
         [
@@ -290,15 +289,26 @@ fn a_failing_test_is_a_finding_at_the_line_where_it_failed() {
 /// `tests/test_version.py`, its sleep on line 86.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
 /// - the run prints one finding of `pytest`, at line 86, which says that
 ///   pytest-timeout stopped the test past 4 seconds.
 #[test]
 fn a_test_past_its_time_fails_and_is_a_finding_at_the_line_it_was_stopped() {
     let case = planted(include_str!("cases/python/late.txt"));
 
-    let (found, _) = replayed(&case);
+    let run = replayed(&case);
 
-    assert_eq!(found, ["[pytest] python/tests/test_version.py:86"]);
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
+    assert_eq!(
+        heads(&run.out),
+        ["[pytest] python/tests/test_version.py:86"]
+    );
     assert_eq!(
         case.printed,
         [
@@ -413,6 +423,9 @@ fn a_module_that_is_a_package_is_found_at_its_init() {
 /// pytest cannot collect the test file that imports it.
 ///
 /// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - the tools that it says failed are those that the real run said failed;
+/// - each tool is started once, as the real run started it;
 /// - the formatter's finding, ruff's and pyright's are at lines 27 to 29
 ///   of the file;
 /// - import-linter's is one finding at line 27, and not its failure;
@@ -423,10 +436,15 @@ fn a_module_that_is_a_package_is_found_at_its_init() {
 fn a_file_that_does_not_parse_is_a_finding_of_each_stage_and_no_failed_tool() {
     let case = planted(include_str!("cases/python/unparsed.txt"));
 
-    let (found, notes) = replayed(&case);
+    let run = replayed(&case);
 
+    assert_eq!(run.out, case.printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), case.exit);
+    assert_eq!(tool_lines(&run.err), case.failed);
+    assert_eq!(asked(&case), case.commands);
     assert_eq!(
-        found,
+        heads(&run.out),
         [
             "[import-linter] python/src/importa/version.py:27",
             "[invalid-syntax] python/src/importa/version.py:27",
@@ -443,7 +461,8 @@ fn a_file_that_does_not_parse_is_a_finding_of_each_stage_and_no_failed_tool() {
         ]
     );
     assert!(
-        notes.iter().all(|note| !note.starts_with("tool `")),
-        "{notes:?}"
+        run.err.iter().all(|note| !note.starts_with("tool `")),
+        "{:?}",
+        run.err
     );
 }

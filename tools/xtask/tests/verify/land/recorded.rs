@@ -63,7 +63,7 @@ fn a_closed_pull_request_is_held_by_that_alone_whatever_else_would_hold_it() {
 ///
 /// Scenario: `land 83` runs over what `gh` and git answered for pull
 /// request 83: open, green, one commit behind `main`, with
-/// `.claude/hooks/hook.sh` among its files and no `.github/CODEOWNERS` on
+/// `.claude/hooks/hook.sh` among its files and no file of code owners on
 /// `main`; it is asked to land.
 ///
 /// Expected behavior:
@@ -83,7 +83,7 @@ fn an_open_pull_request_behind_main_that_changes_a_held_path_is_held_by_both_in_
         run.out,
         [
             "[land] pull/83:1: The branch does not hold `main`'s tip `6901dffa6a`: `main` holds 1 commit(s) that the head `afe4349ab4` does not. — fix: Merge `origin/main` into the branch and push it, then run `cargo xtask land --check 83` again: `land` updates no branch and rewrites none.",
-            "[land] pull/83:1: The pull request changes the held path(s) `.claude/hooks/hook.sh`, and `main`'s tip holds no `.github/CODEOWNERS` yet, so no code owner can approve it. — fix: Leave it to the maintainer to merge: `land` lands a change to a held path once `.github/CODEOWNERS` is on `main` and a code owner approves the head.",
+            "[land] pull/83:1: The pull request changes the held path(s) `.claude/hooks/hook.sh` and `GOVERNANCE.md`, and `main`'s tip holds no file of code owners, so no code owner can approve it. — fix: Leave it to the maintainer to merge by hand after an independent read: `land` lands a change to a held path once a file of code owners is on `main` and its owner approves the head.",
         ]
     );
     assert_eq!(fake.lines("/merge"), Vec::<String>::new());
@@ -98,8 +98,9 @@ fn an_open_pull_request_behind_main_that_changes_a_held_path_is_held_by_both_in_
 /// with no grace`.
 ///
 /// Expected behavior:
-/// - git's parser runs once, as `git interpret-trailers --parse
-///   --no-divider --` and the files;
+/// - git's parser runs on the commits' messages, as `git interpret-trailers
+///   --parse --no-divider --` and the files, and then once more, on the
+///   composed message alone;
 /// - it is given 28 files, each under `/r/target/xtask/land/83/` and named
 ///   for a commit;
 /// - the message of the merge `f95900ce1` is written to no file, and the
@@ -111,7 +112,8 @@ fn the_trailers_are_read_by_git_from_the_message_of_each_commit_that_is_no_merge
     run("land --check 83", &fake);
 
     let parsed = fake.lines("git interpret-trailers");
-    assert_eq!(parsed.len(), 1);
+    assert_eq!(parsed.len(), 2);
+    assert!(parsed[1].ends_with("-- /r/target/xtask/land/83/message.txt"));
     let files: Vec<&str> = parsed[0]
         .strip_prefix("git interpret-trailers --parse --no-divider -- ")
         .expect("the parser is given its options, then the files")

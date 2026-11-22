@@ -4,10 +4,12 @@
 //! the message it lands with. It reads nothing and runs nothing.
 
 use crate::finding::Finding;
+use crate::known::branch::Trailer;
+use crate::stages::quoted;
 
-use super::answers::{Answers, State, Suite};
+use super::answers::{Answers, Check, State, Suite};
 use super::description;
-use super::message::{self, Message, TASK};
+use super::message::{Message, TASK};
 use super::{LINT, held, review, title};
 
 /// The way a check run ends that lets a pull request land, as GitHub
@@ -16,16 +18,6 @@ const SUCCESS: &str = "SUCCESS";
 
 /// The status of a check run that has ended, as GitHub spells it.
 const COMPLETED: &str = "COMPLETED";
-
-/// Holds the check that must succeed on the head, and the app whose report
-/// of it counts.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Check {
-    /// The check's name.
-    pub name: String,
-    /// The app's `databaseId`.
-    pub app: u64,
-}
 
 /// Names what the verdict is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,11 +33,11 @@ pub enum Verdict {
     Held(Vec<Finding>),
 }
 
-/// Returns the verdict on the pull request of `answers`, with `check` the
-/// check that must succeed on its head. A pull request that is not open is
-/// held by that alone.
+/// Returns the verdict on the pull request of `answers`, which would land
+/// with `message`, whose trailers git's own parser reads as `read`. A pull
+/// request that is not open is held by that alone.
 #[must_use]
-pub fn verdict(answers: &Answers, check: &Check) -> Verdict {
+pub fn verdict(answers: &Answers, message: &Message, read: &[Trailer]) -> Verdict {
     let number = answers.number;
     let pull = &answers.pull;
     match pull.state {
@@ -69,17 +61,18 @@ pub fn verdict(answers: &Answers, check: &Check) -> Verdict {
     }
     let mut found = opened(answers);
     found.extend(headed(answers));
-    found.extend(checked(answers, check));
+    found.extend(checked(answers, &answers.check));
     found.extend(based(answers));
     found.extend(review::findings(number, &pull.body));
     found.extend(threads(answers));
     found.extend(held::findings(answers));
     found.extend(title::findings(number, &pull.title));
     found.extend(tasked(answers));
+    found.extend(read_back(answers, message, read));
     if found.is_empty() {
         Verdict::Lands {
             head: pull.head.clone(),
-            message: message::composed(&pull.title, number, &pull.body, &answers.trailers),
+            message: message.clone(),
         }
     } else {
         Verdict::Held(found)
@@ -278,4 +271,66 @@ fn tasked(answers: &Answers) -> Vec<Finding> {
             answers.number
         ),
     )]
+}
+
+/// The tenth reason: git's own parser reads from the squashed commit's
+/// message the trailers that `land` wrote, and no other, so that `## Task`
+/// puts no trailer on `main` that no commit carries.
+fn read_back(answers: &Answers, message: &Message, read: &[Trailer]) -> Vec<Finding> {
+    let read: Vec<String> = read
+        .iter()
+        .map(|trailer| format!("{}: {}", trailer.key, trailer.value))
+        .collect();
+    if read == message.trailers {
+        return Vec::new();
+    }
+    let number = answers.number;
+    let task = description::section(&answers.pull.body, TASK).unwrap_or_default();
+    let foreign = read.iter().find(|line| !message.trailers.contains(line));
+    let in_task = foreign.and_then(|line| {
+        task.lines()
+            .map(str::trim)
+            .find(|text| same(text, line))
+            .map(|text| (line, text))
+    });
+    if let Some((line, text)) = in_task {
+        return vec![held_by(
+            number,
+            &format!(
+                "Git reads `{line}` from the squashed commit's message as a trailer that no commit of the branch carries: it is the line `{text}` of `## {TASK}`."
+            ),
+            &format!(
+                "Reword that line so that it is no `Key: value` line, or end `## {TASK}` with a sentence after it, then run `cargo xtask land --check {number}` again."
+            ),
+        )];
+    }
+    let listed = |lines: &[String]| {
+        if lines.is_empty() {
+            "none".to_owned()
+        } else {
+            quoted(lines)
+        }
+    };
+    vec![held_by(
+        number,
+        &format!(
+            "The trailers that git reads from the squashed commit's message are {}, and those that `land` wrote are {}.",
+            listed(&read),
+            listed(&message.trailers)
+        ),
+        &format!(
+            "Read the message that `cargo xtask land --check {number}` composes with `git interpret-trailers --parse`, and mend `## {TASK}` so that the trailers are the ones that `land` wrote."
+        ),
+    )]
+}
+
+/// Returns whether two `Key: value` lines are one trailer: the same key,
+/// whatever its case, and the same value, white space at its ends aside.
+fn same(text: &str, line: &str) -> bool {
+    match (text.split_once(':'), line.split_once(':')) {
+        (Some((key, value)), Some((other, written))) => {
+            key.trim().eq_ignore_ascii_case(other.trim()) && value.trim() == written.trim()
+        }
+        (Some(_) | None, _) => false,
+    }
 }

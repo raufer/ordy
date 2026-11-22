@@ -24,14 +24,15 @@ const INSTALL: &str =
 ///
 /// Scenario: `doctor` runs on the clean machine, whose manifest needs `gh`
 /// 2.92.0 and whose `gh` reports 2.92.0; then with a `gh` that reports
-/// 2.104.0, the version of GitHub's runner, and one that reports 2.100.0,
-/// which is below the least as text.
+/// 2.104.0, the version of GitHub's runner, one that reports 2.100.0,
+/// which is below the least as text, and one that reports 2.93.0-rc1, a
+/// pre-release above it.
 ///
 /// Expected behavior:
 /// - each exits clean, with no finding.
 #[test]
 fn doctor_passes_a_gh_at_its_least_version_or_later_by_number() {
-    for version in ["2.92.0", "2.104.0", "2.100.0"] {
+    for version in ["2.92.0", "2.104.0", "2.100.0", "2.93.0-rc1"] {
         let run = run(
             "doctor",
             &Fake::clean().answering("gh --version", reporting(version)),
@@ -75,19 +76,22 @@ fn a_gh_below_its_least_version_is_pin_001_at_the_line_that_states_it() {
     );
 }
 
-/// A `gh` that is missing, or that reports no version, has failed.
+/// A `gh` that is missing is a note, and one that reports no version has
+/// failed.
 ///
 /// Scenario: `doctor` runs on the clean machine with no `gh` on `PATH`;
 /// then with a `gh` that prints `not a version` for its version.
 ///
 /// Expected behavior:
-/// - each exits with a failed tool, and prints no finding;
-/// - the first's one line of a failed tool says that `gh` was not found;
-/// - the second's says that `gh --version` reported no version that
-///   `doctor` can compare, and what it printed;
-/// - each gives the fix that installs `gh` at its least version.
+/// - the first exits clean, with no finding, and its one note says that
+///   `gh` is not on `PATH`, that `cargo xtask land` needs it at 2.92.0 or
+///   later, and that no other command does;
+/// - the second exits with a failed tool, with no finding, and its one line
+///   of a failed tool says that `gh --version` reported no version that
+///   `doctor` can compare, and what it printed, with the fix that installs
+///   `gh` at its least version.
 #[test]
-fn a_gh_that_is_missing_or_reports_no_version_has_failed() {
+fn a_gh_that_is_missing_is_a_note_and_one_that_reports_no_version_has_failed() {
     let missing = run(
         "doctor",
         &Fake::clean().answering("gh --version", Answer::Missing),
@@ -97,13 +101,13 @@ fn a_gh_that_is_missing_or_reports_no_version_has_failed() {
         &Fake::clean().answering("gh --version", exits(0, "not a version\n")),
     );
 
-    assert_eq!(missing.exit, Exit::ToolFailed);
+    assert_eq!(missing.exit, Exit::Clean);
     assert_eq!(missing.out, Vec::<String>::new());
     assert_eq!(
-        tool_lines(&missing.err),
-        [format!(
-            "tool `gh` failed: The program `gh` was not found on `PATH`. — fix: {INSTALL}"
-        )]
+        missing.err,
+        [
+            "note: `gh` is not on `PATH`: `cargo xtask land` needs it at 2.92.0 or later, and no other command does."
+        ]
     );
     assert_eq!(wordless.exit, Exit::ToolFailed);
     assert_eq!(wordless.out, Vec::<String>::new());

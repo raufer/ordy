@@ -30,6 +30,9 @@ pub struct Message {
     pub subject: String,
     /// What follows the blank line after the subject; empty for none.
     pub body: String,
+    /// The trailers that `land` wrote as the body's last paragraph, each
+    /// `Key: value`, in their order.
+    pub trailers: Vec<String>,
 }
 
 impl Message {
@@ -69,5 +72,6 @@ pub fn composed(title: &str, number: u64, description: &str, trailers: &[Trailer
     Message {
         subject: format!("{title} (#{number})"),
         body: body.join("\n\n"),
+        trailers: kept,
     }
 }

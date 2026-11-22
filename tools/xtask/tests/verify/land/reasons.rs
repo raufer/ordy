@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Each reason that holds a pull request, but the seventh (`owners.rs`), on
-//! the recorded answers of pull request 83 made by hand into one that may
-//! land ([`super::may_land`]), with the one answer that each test names
-//! changed again.
+//! The first six reasons that hold a pull request, and the order of all
+//! ten, on the recorded answers of pull request 83 made by hand into one
+//! that may land ([`super::assert_may_land`]), with the one answer that
+//! each test names changed again.
 
 use xtask::finding::Exit;
 
-use super::{MESSAGE, OPEN_BEHIND, answering, edited, may_land};
-use crate::fake::{Run, run};
+use super::{OPEN_BEHIND, answering, assert_edited, assert_may_land};
+use crate::fake::{Run, exits, run};
 
 /// Runs `land --check 83` over `case`.
 fn checked(case: &str) -> Run {
@@ -29,14 +29,15 @@ const FORM: &str = "`- <first|follow-up> · <depth> · cap <n> · <lines changed
 /// `release`.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - it exits with findings;
 /// - standard output holds exactly two findings: the draft, with the
 ///   command that marks it ready, then the base, with the command that
 ///   changes it to `main`.
 #[test]
 fn a_draft_and_a_base_other_than_main_are_each_a_finding_of_the_first_reason() {
-    let case = edited(&may_land(), "\"draft\":false", "\"draft\":true");
-    let case = edited(&case, "\"base\":\"main\"", "\"base\":\"release\"");
+    let case = assert_edited(&assert_may_land(), "\"draft\":false", "\"draft\":true");
+    let case = assert_edited(&case, "\"base\":\"main\"", "\"base\":\"release\"");
 
     let run = checked(&case);
 
@@ -58,15 +59,20 @@ fn a_draft_and_a_base_other_than_main_are_each_a_finding_of_the_first_reason() {
 /// end at `0123456789abcdef…` where its head is `afe4349ab4…`.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - the first exits with findings, with exactly one finding that names the
 ///   34 listed of the 35 commits and GitHub's limit;
 /// - the second exits with findings, with exactly one finding that names
 ///   the head and the commit that the list ends at.
 #[test]
 fn a_list_of_commits_cut_short_or_ending_elsewhere_than_the_head_is_a_finding() {
-    let cut = checked(&edited(&may_land(), "\"commits\":34", "\"commits\":35"));
-    let moved = checked(&edited(
-        &may_land(),
+    let cut = checked(&assert_edited(
+        &assert_may_land(),
+        "\"commits\":34",
+        "\"commits\":35",
+    ));
+    let moved = checked(&assert_edited(
+        &assert_may_land(),
         "\"sha\":\"afe4349ab471263e3917b4183d11c3318c4db201\"",
         "\"sha\":\"0123456789abcdef0123456789abcdef01234567\"",
     ));
@@ -87,6 +93,48 @@ fn a_list_of_commits_cut_short_or_ending_elsewhere_than_the_head_is_a_finding() 
     );
 }
 
+/// A list of commits that holds the head but ends at another commit is a
+/// finding of the second reason.
+///
+/// Scenario: in the list of the commits of the pull request that may land,
+/// the head and the commit before it are made to change places, so that
+/// the head stands in the list and is not its last.
+///
+/// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
+/// - it exits with findings;
+/// - standard output holds exactly the one finding that the list ends at
+///   the commit that stood before the head.
+#[test]
+fn a_list_of_commits_that_holds_the_head_and_ends_elsewhere_is_a_finding() {
+    let case = assert_may_land();
+    let lines: Vec<&str> = case.lines().collect();
+    let at = lines
+        .iter()
+        .position(|line| line.contains("\"sha\":\"afe4349ab471263e3917b4183d11c3318c4db201\""))
+        .expect("the head is in the list");
+    let (before, head) = (lines[at - 1], lines[at]);
+    let earlier: String = before
+        .split_once("\"sha\":\"")
+        .map(|(_, rest)| rest.chars().take(10).collect())
+        .expect("the commit before the head names its id");
+    let swapped = assert_edited(
+        &case,
+        &format!("{before}\n{head}"),
+        &format!("{head}\n{before}"),
+    );
+
+    let run = checked(&swapped);
+
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(
+        run.out,
+        [format!(
+            "[land] pull/83:1: GitHub gives `afe4349ab4` as the head, and the list of the pull request's commits ends at `{earlier}`: the head moved while it was read. — fix: Run `cargo xtask land --check 83` again once nothing is pushed to the branch."
+        )]
+    );
+}
+
 /// A check that only another app reports, or that no app reports, is a
 /// finding of the third reason.
 ///
@@ -95,6 +143,7 @@ fn a_list_of_commits_cut_short_or_ending_elsewhere_than_the_head_is_a_finding() 
 /// then, as it was, that suite is made to hold no run.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - each exits with findings, with exactly one finding;
 /// - the first says that no `ci-ok` of the app `15368` is reported, and
 ///   that the app `99` reports one that does not count;
@@ -103,13 +152,13 @@ fn a_list_of_commits_cut_short_or_ending_elsewhere_than_the_head_is_a_finding() 
 ///   nothing.
 #[test]
 fn a_check_that_only_another_app_or_no_app_reports_is_a_finding() {
-    let other = checked(&edited(
-        &may_land(),
+    let other = checked(&assert_edited(
+        &assert_may_land(),
         "{\"databaseId\":15368}",
         "{\"databaseId\":99}",
     ));
-    let none = checked(&edited(
-        &may_land(),
+    let none = checked(&assert_edited(
+        &assert_may_land(),
         "\"checkRuns\":{\"nodes\":[{\"databaseId\":136979210420,\"status\":\"COMPLETED\",\"conclusion\":\"SUCCESS\"}]}",
         "\"checkRuns\":{\"nodes\":[]}",
     ));
@@ -138,6 +187,7 @@ fn a_check_that_only_another_app_or_no_app_reports_is_a_finding() {
 /// `COMPLETED` with no conclusion.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - each exits with findings, with exactly one finding;
 /// - the first says the check has not ended and is `IN_PROGRESS`, and tells
 ///   the caller to wait;
@@ -147,18 +197,18 @@ fn a_check_that_only_another_app_or_no_app_reports_is_a_finding() {
 #[test]
 fn a_check_that_has_not_ended_failed_or_has_no_conclusion_is_a_finding() {
     let ran = "\"status\":\"COMPLETED\",\"conclusion\":\"SUCCESS\"";
-    let running = checked(&edited(
-        &may_land(),
+    let running = checked(&assert_edited(
+        &assert_may_land(),
         ran,
         "\"status\":\"IN_PROGRESS\",\"conclusion\":null",
     ));
-    let failed = checked(&edited(
-        &may_land(),
+    let failed = checked(&assert_edited(
+        &assert_may_land(),
         ran,
         "\"status\":\"COMPLETED\",\"conclusion\":\"FAILURE\"",
     ));
-    let silent = checked(&edited(
-        &may_land(),
+    let silent = checked(&assert_edited(
+        &assert_may_land(),
         ran,
         "\"status\":\"COMPLETED\",\"conclusion\":null",
     ));
@@ -196,21 +246,22 @@ fn a_check_that_has_not_ended_failed_or_has_no_conclusion_is_a_finding() {
 /// one.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - the first exits with findings, with exactly one finding that the check
 ///   ended `FAILURE`;
 /// - the second exits clean, since its latest run succeeded.
 #[test]
 fn the_latest_run_of_the_check_decides_wherever_github_lists_it() {
     let recorded = "{\"databaseId\":136979210420,";
-    let later = checked(&edited(
-        &may_land(),
+    let later = checked(&assert_edited(
+        &assert_may_land(),
         recorded,
         &format!(
             "{{\"databaseId\":136979210421,\"status\":\"COMPLETED\",\"conclusion\":\"FAILURE\"}},{recorded}"
         ),
     ));
-    let earlier = checked(&edited(
-        &may_land(),
+    let earlier = checked(&assert_edited(
+        &assert_may_land(),
         recorded,
         &format!(
             "{{\"databaseId\":136979210419,\"status\":\"COMPLETED\",\"conclusion\":\"FAILURE\"}},{recorded}"
@@ -235,14 +286,19 @@ fn the_latest_run_of_the_check_decides_wherever_github_lists_it() {
 /// follow-up's to answer 7 of its 6.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - it exits with findings;
 /// - standard output holds exactly two findings, the first record's with
 ///   its 7 counted and 6 answered, then the follow-up's with 6 counted and
 ///   7 answered, each quoting its line.
 #[test]
 fn a_record_whose_counts_do_not_add_up_to_its_findings_is_a_finding_for_each_line() {
-    let case = edited(&may_land(), "fixed 7, declined 0", "fixed 6, declined 0");
-    let case = edited(
+    let case = assert_edited(
+        &assert_may_land(),
+        "fixed 7, declined 0",
+        "fixed 6, declined 0",
+    );
+    let case = assert_edited(
         &case,
         "6 findings: fixed 6, declined 0",
         "6 findings: fixed 6, declined 1",
@@ -274,20 +330,29 @@ fn a_record_whose_counts_do_not_add_up_to_its_findings_is_a_finding_for_each_lin
 /// `follow-up`; then its heading `## Review` is made `## Reviews`.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - each exits with findings, with exactly one finding;
 /// - the first quotes the line and gives the form whole;
 /// - the second says that the section holds no record line;
 /// - the third says that the description holds no section `## Review`.
 #[test]
 fn a_line_out_of_form_no_record_line_and_no_section_are_each_a_finding() {
-    let out_of_form = checked(&edited(&may_land(), " · 24 min · ", " · 24 minutes · "));
-    let unrecorded = edited(&may_land(), "- first · xhigh", "- once · xhigh");
-    let unrecorded = checked(&edited(
+    let out_of_form = checked(&assert_edited(
+        &assert_may_land(),
+        " · 24 min · ",
+        " · 24 minutes · ",
+    ));
+    let unrecorded = assert_edited(&assert_may_land(), "- first · xhigh", "- once · xhigh");
+    let unrecorded = checked(&assert_edited(
         &unrecorded,
         "- follow-up · xhigh",
         "- later · xhigh",
     ));
-    let unsectioned = checked(&edited(&may_land(), "## Review\\n", "## Reviews\\n"));
+    let unsectioned = checked(&assert_edited(
+        &assert_may_land(),
+        "## Review\\n",
+        "## Reviews\\n",
+    ));
 
     assert_eq!(out_of_form.exit, Exit::Findings);
     assert_eq!(
@@ -320,6 +385,7 @@ fn a_line_out_of_form_no_record_line_and_no_section_are_each_a_finding() {
 /// second one unresolved thread.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - it exits with findings;
 /// - standard output holds exactly one finding, which counts 3 unresolved
 ///   threads.
@@ -337,7 +403,7 @@ fn unresolved_review_threads_counted_over_every_page_are_a_finding() {
         page("{\"isResolved\":false}")
     );
 
-    let run = checked(&edited(&may_land(), &recorded, &pages));
+    let run = checked(&assert_edited(&assert_may_land(), &recorded, &pages));
 
     assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
@@ -348,109 +414,47 @@ fn unresolved_review_threads_counted_over_every_page_are_a_finding() {
     );
 }
 
-/// A title that is no conventional one is a finding of the eighth reason.
-///
-/// Scenario: the title of the pull request that may land is made to open
-/// `fix: ` with no scope.
-///
-/// Expected behavior:
-/// - it exits with findings;
-/// - standard output holds exactly one finding, which quotes the title and
-///   gives the command that retitles the pull request.
-#[test]
-fn a_title_that_is_no_conventional_one_is_a_finding() {
-    let run = checked(&edited(
-        &may_land(),
-        "\"title\":\"fix(xtask): ",
-        "\"title\":\"fix: ",
-    ));
-
-    assert_eq!(run.exit, Exit::Findings);
-    assert_eq!(
-        run.out,
-        [
-            "[land] pull/83:1: The title `fix: a stop that leaves nothing behind, a call judged by its command, one lock for the program's build, and a guard that reads behind a subcommand of cargo` is not a conventional one, `type(scope): summary`. — fix: Retitle it with `gh pr edit 83 --title '<type>(<scope>): <summary>'`: the title becomes the squashed commit's subject."
-        ]
-    );
-}
-
-/// A description with no section `## Task`, or one that holds a comment
-/// alone, is a finding of the ninth reason.
-///
-/// Scenario: the heading `## Task` of the pull request that may land is
-/// made `## Tasks`; then, as it was, the text under it is made the
-/// template's comment alone.
-///
-/// Expected behavior:
-/// - each exits with findings, with exactly one finding;
-/// - the first says that the description holds no section `## Task`;
-/// - the second says that the section holds no text;
-/// - both say that its text is the squashed commit's body, and tell the
-///   caller what to write there.
-#[test]
-fn a_description_with_no_task_or_an_empty_one_is_a_finding() {
-    let unsectioned = checked(&edited(&may_land(), "## Task\\n", "## Tasks\\n"));
-    let empty = checked(&edited(
-        &may_land(),
-        MESSAGE[2],
-        "<!-- What this change does and why. -->",
-    ));
-
-    let fix = "— fix: Write under `## Task` what holds on `main` once the change lands, and why, in the present tense, then run `cargo xtask land --check 83` again.";
-    assert_eq!(unsectioned.exit, Exit::Findings);
-    assert_eq!(
-        unsectioned.out,
-        [format!(
-            "[land] pull/83:1: The description holds no section `## Task`, and its text is the squashed commit's body. {fix}"
-        )]
-    );
-    assert_eq!(empty.exit, Exit::Findings);
-    assert_eq!(
-        empty.out,
-        [format!(
-            "[land] pull/83:1: The section `## Task` of the description holds no text, and its text is the squashed commit's body. {fix}"
-        )]
-    );
-}
-
 /// The reasons are found in their order, through the last.
 ///
 /// Scenario: the recorded answers of pull request 83, which is behind
 /// `main` and changes a held path, are made by hand to hold every other
 /// reason too: a draft, to merge into `release`, its list of commits
 /// ending elsewhere, `ci-ok` failed, a record that does not add up, an
-/// unresolved thread, a title with no scope and no section `## Task`.
+/// unresolved thread, a title with no scope and no section `## Task`; and
+/// git reads back from the message a trailer that `land` did not write.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - it exits with findings;
-/// - standard output holds ten findings, each holding the words of its
+/// - standard output holds eleven findings, each holding the words of its
 ///   reason, in this order: the draft, the base, the head that moved, the
 ///   check that failed, `main`'s tip, the record, the threads, the held
-///   path, the title, the task.
+///   path, the title, the task, the trailers read back.
 #[test]
 fn the_reasons_are_found_in_their_order_through_the_last() {
-    let case = edited(OPEN_BEHIND, "\"draft\":false", "\"draft\":true");
-    let case = edited(&case, "\"base\":\"main\"", "\"base\":\"release\"");
-    let case = edited(
+    let case = assert_edited(OPEN_BEHIND, "\"draft\":false", "\"draft\":true");
+    let case = assert_edited(&case, "\"base\":\"main\"", "\"base\":\"release\"");
+    let case = assert_edited(
         &case,
         "\"sha\":\"afe4349ab471263e3917b4183d11c3318c4db201\"",
         "\"sha\":\"0123456789abcdef0123456789abcdef01234567\"",
     );
-    let case = edited(
+    let case = assert_edited(
         &case,
         "\"conclusion\":\"SUCCESS\"",
         "\"conclusion\":\"FAILURE\"",
     );
-    let case = edited(&case, "fixed 7, declined 0", "fixed 6, declined 0");
-    let case = edited(
+    let case = assert_edited(&case, "fixed 7, declined 0", "fixed 6, declined 0");
+    let case = assert_edited(
         &case,
         "\"nodes\":[],\"pageInfo\"",
         "\"nodes\":[{\"isResolved\":false}],\"pageInfo\"",
     );
-    let case = edited(&case, "\"title\":\"fix(xtask): ", "\"title\":\"fix: ");
-    let case = edited(&case, "## Task\\n", "## Tasks\\n");
+    let case = assert_edited(&case, "\"title\":\"fix(xtask): ", "\"title\":\"fix: ");
+    let case = assert_edited(&case, "## Task\\n", "## Tasks\\n");
+    let fake = answering(&case).answering("land/83/message.txt", exits(0, "Fixes: a thing\n"));
 
-    let run = checked(&case);
+    let run = run("land --check 83", &fake);
 
     let words = [
         "The pull request is a draft.",
@@ -463,6 +467,7 @@ fn the_reasons_are_found_in_their_order_through_the_last() {
         "changes the held path(s) `.claude/hooks/hook.sh`",
         "is not a conventional one",
         "holds no section `## Task`",
+        "The trailers that git reads from the squashed commit's message are `Fixes: a thing`",
     ];
     assert_eq!(run.exit, Exit::Findings);
     assert_eq!(run.out.len(), words.len());

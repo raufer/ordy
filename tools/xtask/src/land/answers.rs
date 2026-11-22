@@ -100,8 +100,28 @@ pub struct Review {
     /// `APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`, `DISMISSED` or
     /// `PENDING`, as GitHub spells it.
     pub state: String,
-    /// The commit that it reviewed.
-    pub commit: String,
+    /// The commit that it reviewed; `None` where GitHub names none, and
+    /// such a review approves no head.
+    pub commit: Option<String>,
+}
+
+/// Holds the check that must succeed on the head, and the app whose report
+/// of it counts, as `.github/rules.toml` at `main`'s tip states them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Check {
+    /// The check's name.
+    pub name: String,
+    /// The app's `databaseId`.
+    pub app: u64,
+}
+
+/// Holds the file of code owners that GitHub reads at `main`'s tip.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Owners {
+    /// Its path from the repository's root.
+    pub path: String,
+    /// Its text.
+    pub text: String,
 }
 
 /// Holds everything that is read of GitHub for one pull request.
@@ -113,9 +133,11 @@ pub struct Answers {
     pub pull: Pull,
     /// `main`'s tip, and the head's checks.
     pub tip: Tip,
-    /// The text of `.github/CODEOWNERS` at `main`'s tip; `None` when the
-    /// tip holds no such file.
-    pub owners: Option<String>,
+    /// The check that must succeed on the head, from `main`'s tip.
+    pub check: Check,
+    /// The file of code owners at `main`'s tip; `None` when the tip holds
+    /// none in any place that GitHub reads one.
+    pub owners: Option<Owners>,
     /// The changed files.
     pub files: Vec<Changed>,
     /// Its commits, in GitHub's order, the oldest first.
@@ -284,23 +306,19 @@ pub fn tip(text: &str) -> Result<Tip, String> {
     })
 }
 
-/// Reads the text of `.github/CODEOWNERS` at a commit; `None` when the
-/// commit holds no such file.
+/// Reads `main`'s tip, as the projection of [`super::github`] prints it:
+/// the commit's id alone.
 ///
 /// # Errors
 ///
-/// Returns why when the text is not that answer, or the file is not given
-/// whole.
-pub fn owners(text: &str) -> Result<Option<String>, String> {
-    let value = one(text)?;
-    let object = data(&value)?.get("object").ok_or("It holds no `object`.")?;
-    if object.is_null() {
-        return Ok(None);
+/// Returns why when the text is not a commit's id.
+pub fn main(text: &str) -> Result<String, String> {
+    let sha = text.trim();
+    if sha.len() == 40 && sha.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        Ok(sha.to_owned())
+    } else {
+        Err(format!("It is `{sha}`, which is no commit's id."))
     }
-    if flag_at(object, "isTruncated")? {
-        return Err("It gives the file cut short.".to_owned());
-    }
-    text_at(object, "text").map(Some)
 }
 
 /// Reads the changed files, each with its name before for one that was
@@ -359,7 +377,10 @@ pub fn reviews(text: &str) -> Result<Vec<Review>, String> {
                     .unwrap_or_default()
                     .to_owned(),
                 state: text_at(review, "state")?,
-                commit: text_at(review, "commit_id")?,
+                commit: review
+                    .get("commit_id")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
             })
         })
         .collect()

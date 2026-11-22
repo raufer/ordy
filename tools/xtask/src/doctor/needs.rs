@@ -2,11 +2,14 @@
 //! The programs that a command of the tool needs and that no archive of the
 //! table installs, each at a least version: `[package.metadata.needs]` of
 //! this crate's manifest, read by the TOML parser. `doctor` holds each to
-//! it: a program that reports a lower version is a finding of `PIN-001` at
-//! its line, a program with no least version is one at the table's, and a
-//! program that is missing, cannot start or reports no version has failed.
-//! The one such program is `gh`, which `cargo xtask land` asks GitHub
-//! through; a runner of GitHub's ships it.
+//! it where it is present: a program that reports a lower version is a
+//! finding of `PIN-001` at its line, a program with no least version is one
+//! at the table's, and a program that cannot start or reports no version
+//! has failed. A program that is missing is a note, since only its command
+//! needs it, and that command fails without it. A version is compared
+//! number by number, and a pre-release (`2.92.0-rc1`) stands below its
+//! release. The one such program is `gh`, which `cargo xtask land` asks
+//! GitHub through; a runner of GitHub's ships it.
 
 use std::cmp::Ordering;
 use std::path::Path;
@@ -61,10 +64,12 @@ impl Needed {
 }
 
 /// Holds every needed program to its least version in the manifest at
-/// `path` from `root`, whose text is `text`.
+/// `path` from `root`, whose text is `text`; returns what it found, and a
+/// note for each program that is missing.
 #[must_use]
-pub fn judge(system: &dyn System, root: &Path, path: &str, text: &str) -> Outcome {
+pub fn judge(system: &dyn System, root: &Path, path: &str, text: &str) -> (Outcome, Vec<String>) {
     let mut outcome = Outcome::default();
+    let mut notes = Vec::new();
     for program in Needed::ALL {
         let name = program.name();
         let Some(least) = least(text, name) else {
@@ -87,9 +92,10 @@ pub fn judge(system: &dyn System, root: &Path, path: &str, text: &str) -> Outcom
         let output = match system.run(&invocation) {
             Ok(output) => output,
             Err(RunError::NotFound) => {
-                outcome.absorb(failed(&format!(
-                    "The program `{name}` was not found on `PATH`."
-                )));
+                notes.push(format!(
+                    "`{name}` is not on `PATH`: `{}` needs it at {least} or later, and no other command does.",
+                    program.needed_by()
+                ));
                 continue;
             }
             Err(RunError::Refused(why)) => {
@@ -126,7 +132,7 @@ pub fn judge(system: &dyn System, root: &Path, path: &str, text: &str) -> Outcom
             ));
         }
     }
-    outcome
+    (outcome, notes)
 }
 
 /// Returns the least version that the manifest's text states for `name`.
@@ -146,28 +152,32 @@ fn least(text: &str, name: &str) -> Option<String> {
 }
 
 /// Returns how version `found` stands to `least`, number by number, a
-/// missing number being 0; `None` when either holds a part that is no
-/// number.
+/// missing number being 0, and a pre-release, after `-`, below the release
+/// of its numbers; `None` when either holds a part that is no number.
 #[must_use]
 pub fn order(found: &str, least: &str) -> Option<Ordering> {
-    let numbers = |version: &str| -> Option<Vec<u64>> {
-        version
+    let numbers = |version: &str| -> Option<(Vec<u64>, bool)> {
+        let (core, pre) = version
+            .split_once('-')
+            .map_or((version, false), |(core, _)| (core, true));
+        let parts = core
             .split('.')
             .map(|part| {
                 let digits = !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
                 digits.then(|| part.parse().ok()).flatten()
             })
-            .collect()
+            .collect::<Option<Vec<u64>>>()?;
+        Some((parts, pre))
     };
-    let (found, least) = (numbers(found)?, numbers(least)?);
+    let ((found, early), (least, before)) = (numbers(found)?, numbers(least)?);
     let length = found.len().max(least.len());
     let at = |numbers: &[u64], index: usize| numbers.get(index).copied().unwrap_or(0);
-    Some(
-        (0..length)
-            .map(|index| at(&found, index).cmp(&at(&least, index)))
-            .find(|ordered| *ordered != Ordering::Equal)
-            .unwrap_or(Ordering::Equal),
-    )
+    let by_number = (0..length)
+        .map(|index| at(&found, index).cmp(&at(&least, index)))
+        .find(|ordered| *ordered != Ordering::Equal)
+        .unwrap_or(Ordering::Equal);
+    // A release stands above its own pre-release, as a version's number says.
+    Some(by_number.then(before.cmp(&early)))
 }
 
 #[cfg(test)]
@@ -179,15 +189,16 @@ mod tests {
     /// Versions are ordered number by number, not as text, and a missing
     /// number is 0.
     ///
-    /// Scenario: eight versions are ordered against `2.92.0`, and two that
-    /// hold a part that is no number.
+    /// Scenario: ten versions are ordered against `2.92.0`, two of them
+    /// pre-releases, and two that hold a part that is no number.
     ///
     /// Expected behavior:
     /// - `2.92.0` and `2.92` are equal to it;
     /// - `2.92.1`, `2.100.0` and `3.0.0` are above it, though `2.100.0` is
     ///   below it as text;
     /// - `2.91.99`, `1.200.0` and `2.9.200` are below it;
-    /// - `2.92.0-rc1` and `2..0` give no order.
+    /// - `2.92.0-rc1`, a pre-release, is below it, and `2.93.0-rc1` above it;
+    /// - `2..0` and `2.x.0` give no order.
     #[test]
     fn versions_are_ordered_number_by_number_and_a_missing_number_is_zero() {
         let least = "2.92.0";
@@ -203,7 +214,9 @@ mod tests {
         ] {
             assert_eq!(order(found, least), Some(ordered), "{found}");
         }
-        assert_eq!(order("2.92.0-rc1", least), None);
+        assert_eq!(order("2.92.0-rc1", least), Some(Ordering::Less));
+        assert_eq!(order("2.93.0-rc1", least), Some(Ordering::Greater));
         assert_eq!(order("2..0", least), None);
+        assert_eq!(order("2.x.0", least), None);
     }
 }

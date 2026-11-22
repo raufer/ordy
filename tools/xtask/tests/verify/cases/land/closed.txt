@@ -5,13 +5,13 @@
 # the messages of its commits that are no merge. Each `=== ` line is the
 # command line as `land` runs it, and what follows it is what the program
 # printed. Recorded through the real `gh` and git; the co-authors' names and
-# addresses are replaced by stand-ins of `example.org`.
+# addresses are replaced by stand-ins of `example.org`. What `land` asks
+# before these, `main`'s tip and what git holds of the checkout at it, is
+# answered by hand in the tests, at the tip that these answers name.
 === gh api repos/{owner}/{repo}/pulls/92 --jq {state,merged,draft,base:.base.ref,head:.head.sha,title,body,commits,changed_files}
 {"base":"smoke-nf-base","body":"A smoke of the hardening of CI. It is closed once its run has ended, and never merges.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)","changed_files":1,"commits":1,"draft":true,"head":"b773880f88b0ea29923e13cb303d6c57577851ec","merged":false,"state":"closed","title":"test(ci): smoke, the control: a document alone (green, with no warning)"}
 === gh api graphql -f query=query($owner:String!,$repo:String!,$head:String!,$check:String!){repository(owner:$owner,name:$repo){ref(qualifiedName:"refs/heads/main"){target{oid} compare(headRef:$head){behindBy}} object(expression:$head){... on Commit{checkSuites(first:100){nodes{app{databaseId} checkRuns(first:100,filterBy:{checkName:$check}){nodes{databaseId status conclusion}}}}}}}} -F owner={owner} -F repo={repo} -f head=b773880f88b0ea29923e13cb303d6c57577851ec -f check=ci-ok
 {"data":{"repository":{"ref":{"target":{"oid":"6901dffa6ae30bc8d8e9a8ae5a7b0ecf41d4fd55"},"compare":{"behindBy":5}},"object":{"checkSuites":{"nodes":[{"app":{"databaseId":8329},"checkRuns":{"nodes":[]}},{"app":{"databaseId":1180400},"checkRuns":{"nodes":[]}},{"app":{"databaseId":12637},"checkRuns":{"nodes":[]}},{"app":{"databaseId":1210556},"checkRuns":{"nodes":[]}},{"app":{"databaseId":15368},"checkRuns":{"nodes":[{"databaseId":136934428265,"status":"COMPLETED","conclusion":"SUCCESS"}]}}]}}}}}
-=== gh api graphql -f query=query($owner:String!,$repo:String!,$expression:String!){repository(owner:$owner,name:$repo){object(expression:$expression){... on Blob{text isTruncated}}}} -F owner={owner} -F repo={repo} -f expression=6901dffa6ae30bc8d8e9a8ae5a7b0ecf41d4fd55:.github/CODEOWNERS
-{"data":{"repository":{"object":null}}}
 === gh api --paginate repos/{owner}/{repo}/pulls/92/files?per_page=100 --jq .[]|{filename,previous_filename}
 {"filename":"README.md","previous_filename":null}
 === gh api --paginate repos/{owner}/{repo}/pulls/92/commits?per_page=100 --jq .[]|{sha,parents:(.parents|length),message:.commit.message}

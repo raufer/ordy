@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The held paths, the code owners and their approvals.
+//! The held paths, the code owner and the owner's approvals.
 
 use crate::land::answers::Review;
-use crate::land::held::{approved, holds, owners, paths};
+use crate::land::held::{approved, holds, owner, paths, unheaded};
 
 /// The file that names the files that judge a change.
 const GOVERNANCE: &str = include_str!("../../../../../GOVERNANCE.md");
@@ -14,17 +14,18 @@ const HEAD: &str = "afe4349ab471263e3917b4183d11c3318c4db201";
 /// change, less what that page lets merge as any other change.
 ///
 /// Scenario: the line of `GOVERNANCE.md` that opens "Every change to the
-/// files that judge a change" is read from the file itself. Its code spans
-/// that name a path, holding a `/` or a `.` and opening with no `[`, are
-/// the members; `[workspace.lints]` is a table of the root `Cargo.toml`,
-/// which the line names beside it, and `ci-ok` is a check. The exception is
-/// read from the page too: the code spans of the line's sentence that says
-/// a change "merges as any other does".
+/// files that judge a change" is read from the file itself. Its first
+/// sentence and each that opens "So are" list the files; their code spans
+/// are the members, less one that opens with `[`, a table of the root
+/// `Cargo.toml` that the first names beside it. The exception is read from
+/// the page too: the code spans of the line's sentence that says a change
+/// "merges as any other does".
 ///
 /// Expected behavior:
+/// - three sentences list the files;
 /// - the sentence of the exception names `tools/xtask/` alone;
-/// - the line names 12 paths;
-/// - the held paths are exactly those 12 less the exception, as a set.
+/// - the three name 26 paths and patterns;
+/// - the held paths are exactly those 26 less the exception, as a set.
 #[test]
 fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change() {
     let line = GOVERNANCE
@@ -33,13 +34,23 @@ fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change(
         .expect("the line is there");
     let spans =
         |text: &'static str| -> Vec<&'static str> { text.split('`').skip(1).step_by(2).collect() };
-    let path = |span: &&str| span.contains(['/', '.']) && !span.starts_with('[');
-    let exception = line
-        .split(". ")
+    let sentences: Vec<&'static str> = line.split(". ").collect();
+    let listing: Vec<&'static str> = sentences
+        .iter()
+        .enumerate()
+        .filter(|(at, sentence)| *at == 0 || sentence.starts_with("So are"))
+        .map(|(_, sentence)| *sentence)
+        .collect();
+    let exception = sentences
+        .iter()
         .find(|sentence| sentence.contains("merges as any other does"))
         .expect("the page states its exception");
     let excepted = spans(exception);
-    let mut named: Vec<&str> = spans(line).into_iter().filter(path).collect();
+    let mut named: Vec<&str> = listing
+        .iter()
+        .flat_map(|sentence| spans(sentence))
+        .filter(|span| !span.starts_with('['))
+        .collect();
     named.sort_unstable();
     named.dedup();
     let count = named.len();
@@ -47,37 +58,50 @@ fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change(
     let mut held = paths().to_vec();
     held.sort_unstable();
 
+    assert_eq!(listing.len(), 3);
     assert_eq!(excepted, ["tools/xtask/"]);
-    assert_eq!(count, 12);
+    assert_eq!(count, 26);
     assert_eq!(held, named);
 }
 
-/// A path is held when it is a held file or lies in a held folder.
+/// A path is held when it is a held file, lies in a held folder, or bears a
+/// held name in any folder.
 ///
-/// Scenario: each held path is asked of itself, then twelve paths beside
-/// them: files in held folders, a held folder itself, and paths that a
-/// held one only begins or resembles.
+/// Scenario: each held path that is no pattern is asked of itself; then
+/// paths beside them: files in held folders, a settings file of each
+/// program at the top and deeper, each place of a file of code owners and
+/// the page itself; and paths that a held one only begins or resembles.
 ///
 /// Expected behavior:
-/// - each held path holds itself;
-/// - `deny.toml`, `Cargo.toml`, `.github/workflows/ci.yml`,
-///   `.github/workflows/`, `.perch/rules/a/b.yaml` and
-///   `.claude/hooks/hook.sh` are held;
-/// - `crates/formats/Cargo.toml`, `deny.toml.orig`,
-///   `.github/workflowsx/a.yml`, `.github/rules.toml`,
-///   `tools/xtask/src/lib.rs` and `perch.yml` are not.
+/// - each held path that opens with no `**/` holds itself;
+/// - each of the twenty paths of the first list is held;
+/// - none of the nine paths of the second list is held.
 #[test]
-fn a_path_is_held_when_it_is_a_held_file_or_lies_in_a_held_folder() {
-    for path in paths() {
+fn a_path_is_held_when_it_is_a_held_file_lies_in_a_held_folder_or_bears_a_held_name() {
+    for path in paths().iter().filter(|path| !path.starts_with("**/")) {
         assert!(holds(path), "{path}");
     }
     for path in [
         "deny.toml",
         "Cargo.toml",
         ".github/workflows/ci.yml",
-        ".github/workflows/",
         ".perch/rules/a/b.yaml",
         ".claude/hooks/hook.sh",
+        ".claude/settings.local.json",
+        "clippy.toml",
+        "crates/formats/clippy.toml",
+        "crates/formats/.clippy.toml",
+        "rustfmt.toml",
+        "tools/xtask/.rustfmt.toml",
+        "rust-toolchain",
+        "crates/hosts/importa/rust-toolchain.toml",
+        ".cargo/config",
+        "crates/formats/.cargo/config.toml",
+        ".github/rules.toml",
+        ".github/CODEOWNERS",
+        "CODEOWNERS",
+        "docs/CODEOWNERS",
+        "GOVERNANCE.md",
     ] {
         assert!(holds(path), "{path}");
     }
@@ -85,79 +109,112 @@ fn a_path_is_held_when_it_is_a_held_file_or_lies_in_a_held_folder() {
         "crates/formats/Cargo.toml",
         "deny.toml.orig",
         ".github/workflowsx/a.yml",
-        ".github/rules.toml",
         "tools/xtask/src/lib.rs",
         "perch.yml",
+        "crates/formats/myclippy.toml",
+        ".cargo/config.toml.bak",
+        "docs/governance.md",
+        "crates/CODEOWNERS",
     ] {
         assert!(!holds(path), "{path}");
     }
 }
 
-/// The code owners are each user that a line names after its pattern, once,
-/// as the file first spells them.
+/// The code owner is the one user that every line of the file names, as
+/// its first line spells it.
 ///
-/// Scenario: a file of code owners holds a comment, a line that names
-/// `@maintainer`, a team, an address and a comment of its own, a line that
-/// names `@Maintainer` and `@second`, a blank line, and a line that is a
-/// pattern alone.
+/// Scenario: a file of a comment, a line that names `@maintainer` with a
+/// comment of its own after it, a blank line and a line that names
+/// `@Maintainer`; then six files that each break the form in one place, and
+/// three that name no owner.
 ///
 /// Expected behavior:
-/// - the owners are exactly `maintainer` and `second`: no team, no address,
-///   no word of a comment, no pattern, and the second spelling of
-///   `maintainer` not again.
+/// - the first file's owner is `maintainer`, as its first line spells it;
+/// - a line of two users, of a team, of an address, of no owner, of an
+///   owner with no name, and a later line of another user are each the
+///   line that is out of form, by its number and its text;
+/// - a file of comments alone, an empty one, and one of blank lines alone
+///   name no owner: line 1 with no text.
 #[test]
-fn the_code_owners_are_each_user_that_a_line_names_after_its_pattern_once() {
-    let text = "# Who approves.\n* @maintainer @an-org/a-team writer@example.org # @not-an-owner\n/docs/ @Maintainer @second\n\n@a-pattern\n";
+fn the_code_owner_is_the_one_user_that_every_line_names() {
+    let text = "# Who approves.\n* @maintainer # every path\n\n/docs/ @Maintainer\n";
 
-    assert_eq!(owners(text), ["maintainer", "second"]);
+    assert_eq!(owner(text), Ok("maintainer".to_owned()));
+    for (text, line, written) in [
+        ("* @maintainer @other\n", 1, "* @maintainer @other"),
+        ("* @an-org/a-team\n", 1, "* @an-org/a-team"),
+        ("* writer@example.org\n", 1, "* writer@example.org"),
+        ("# owners\n*\n", 2, "*"),
+        ("* @\n", 1, "* @"),
+        (
+            "* @maintainer\n/docs/ @other # not the same\n",
+            2,
+            "/docs/ @other # not the same",
+        ),
+    ] {
+        assert_eq!(owner(text), Err((line, written.to_owned())), "{text}");
+    }
+    for text in ["# owners alone\n", "", "\n\n"] {
+        assert_eq!(owner(text), Err((1, String::new())), "{text:?}");
+    }
 }
 
 /// A user approved a head when their latest review that decides approves
-/// that head.
+/// that head, and a review that names no commit approves none.
 ///
-/// Scenario: the reviews of `maintainer` are asked about the head in ten
-/// sequences, each given as GitHub lists them, the oldest first.
+/// Scenario: the reviews of `maintainer` are asked about the head in eleven
+/// sequences, each given as GitHub lists them, the oldest first; and the
+/// notes of reviews that name no commit are asked.
 ///
 /// Expected behavior:
 /// - no review, an approval of another commit, an approval then a request
-///   for changes, a dismissed review, and another user's approval each
-///   approve nothing;
+///   for changes, a dismissed review, another user's approval, and an
+///   approval that names no commit each approve nothing;
 /// - an approval of the head, an approval then a comment, a request for
 ///   changes then an approval, an approval then a pending review, and an
-///   approval by `Maintainer` each approve the head.
+///   approval by `Maintainer` each approve the head;
+/// - of an approval of the head and two reviews that name no commit, one of
+///   an account that is gone, the notes are exactly the two, in order.
 #[test]
 fn a_user_approved_a_head_when_their_latest_review_that_decides_approves_it() {
-    let review = |login: &str, state: &str, commit: &str| Review {
+    let review = |login: &str, state: &str, commit: Option<&str>| Review {
         login: login.to_owned(),
         state: state.to_owned(),
-        commit: commit.to_owned(),
+        commit: commit.map(str::to_owned),
     };
-    let other = "0123456789abcdef0123456789abcdef01234567";
+    let head = Some(HEAD);
+    let other = Some("0123456789abcdef0123456789abcdef01234567");
     let refused = [
         vec![],
         vec![review("maintainer", "APPROVED", other)],
         vec![
-            review("maintainer", "APPROVED", HEAD),
-            review("maintainer", "CHANGES_REQUESTED", HEAD),
+            review("maintainer", "APPROVED", head),
+            review("maintainer", "CHANGES_REQUESTED", head),
         ],
-        vec![review("maintainer", "DISMISSED", HEAD)],
-        vec![review("someone", "APPROVED", HEAD)],
+        vec![review("maintainer", "DISMISSED", head)],
+        vec![review("someone", "APPROVED", head)],
+        vec![review("maintainer", "APPROVED", None)],
     ];
     let accepted = [
-        vec![review("maintainer", "APPROVED", HEAD)],
+        vec![review("maintainer", "APPROVED", head)],
         vec![
-            review("maintainer", "APPROVED", HEAD),
-            review("maintainer", "COMMENTED", HEAD),
+            review("maintainer", "APPROVED", head),
+            review("maintainer", "COMMENTED", head),
         ],
         vec![
-            review("maintainer", "CHANGES_REQUESTED", HEAD),
-            review("maintainer", "APPROVED", HEAD),
+            review("maintainer", "CHANGES_REQUESTED", head),
+            review("maintainer", "APPROVED", head),
         ],
         vec![
-            review("maintainer", "APPROVED", HEAD),
-            review("maintainer", "PENDING", HEAD),
+            review("maintainer", "APPROVED", head),
+            review("maintainer", "PENDING", head),
         ],
-        vec![review("Maintainer", "APPROVED", HEAD)],
+        vec![review("Maintainer", "APPROVED", head)],
+    ];
+    let noted = [
+        review("maintainer", "APPROVED", head),
+        review("maintainer", "APPROVED", None),
+        review("", "COMMENTED", None),
     ];
 
     for reviews in &refused {
@@ -166,4 +223,11 @@ fn a_user_approved_a_head_when_their_latest_review_that_decides_approves_it() {
     for reviews in &accepted {
         assert!(approved(reviews, "maintainer", HEAD), "{reviews:?}");
     }
+    assert_eq!(
+        unheaded(&noted),
+        [
+            "a review `APPROVED` by `maintainer` names no commit, so it approves no head.",
+            "a review `COMMENTED` by an account that is gone names no commit, so it approves no head.",
+        ]
+    );
 }

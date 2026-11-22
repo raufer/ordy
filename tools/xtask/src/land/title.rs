@@ -3,7 +3,7 @@
 //! summary`, since it becomes the squashed commit's subject. The type is a
 //! word of lowercase letters; the scope, in parentheses, holds no white
 //! space and no parenthesis; a `!` may follow it; then `: ` and a summary
-//! that opens with no white space.
+//! that opens with no white space. A title holds no line end.
 
 use crate::finding::Finding;
 
@@ -12,6 +12,9 @@ use super::judge::held_by;
 /// Returns whether `title` is a conventional one.
 #[must_use]
 pub fn conventional(title: &str) -> bool {
+    if title.contains(['\n', '\r']) {
+        return false;
+    }
     let Some((head, summary)) = title.split_once(": ") else {
         return false;
     };

@@ -5,8 +5,8 @@
 
 use xtask::finding::Exit;
 
-use super::{HEAD, MERGED, MESSAGE, answering, may_land};
-use crate::fake::{Answer, Fake, exits, run, tool_lines};
+use super::{HEAD, MERGED, MESSAGE, answering, assert_may_land};
+use crate::fake::{Answer, exits, run, tool_lines};
 
 /// The command line of the merge of pull request 83, up to its message.
 const MERGE: &str = "gh api --method PUT repos/{owner}/{repo}/pulls/83/merge";
@@ -20,6 +20,7 @@ const MERGED_ANSWER: &str = "{\"sha\":\"0123456789abcdef0123456789abcdef01234567
 /// Scenario: `land --check 83` runs over the pull request that may land.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - it exits clean;
 /// - standard output is exactly the message: the title and ` (#83)`, a
 ///   blank line, the text of `## Task`, a blank line, the one `Test-Change`
@@ -29,7 +30,7 @@ const MERGED_ANSWER: &str = "{\"sha\":\"0123456789abcdef0123456789abcdef01234567
 /// - no merge is asked of GitHub.
 #[test]
 fn check_prints_the_message_it_would_land_with_and_merges_nothing() {
-    let fake = answering(&may_land());
+    let fake = answering(&assert_may_land());
 
     let run = run("land --check 83", &fake);
 
@@ -52,22 +53,26 @@ fn check_prints_the_message_it_would_land_with_and_merges_nothing() {
 /// as its six merges have.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - the answers held 28 commits of one parent before the change;
 /// - it exits clean;
-/// - git's trailer parser is never started, and the head's message is
-///   written to no file;
+/// - git's trailer parser runs once, on the composed message alone, and
+///   the head's message is written to no file;
 /// - standard output is the title and ` (#83)`, a blank line, and the text
 ///   of `## Task` alone.
 #[test]
 fn a_branch_whose_every_commit_is_a_merge_gives_git_nothing_and_its_message_no_trailer() {
-    let case = may_land();
+    let case = assert_may_land();
     assert_eq!(case.matches("\"parents\":1,").count(), 28);
-    let fake = answering(&case.replace("\"parents\":1,", "\"parents\":2,"));
+    let fake = answering(&case.replace("\"parents\":1,", "\"parents\":2,"))
+        .answering("land/83/message.txt", exits(0, ""));
 
     let run = run("land --check 83", &fake);
 
+    let parsed = fake.lines("git interpret-trailers");
     assert_eq!(run.exit, Exit::Clean);
-    assert_eq!(fake.lines("git interpret-trailers"), Vec::<String>::new());
+    assert_eq!(parsed.len(), 1);
+    assert!(parsed[0].ends_with("-- /r/target/xtask/land/83/message.txt"));
     assert_eq!(
         fake.written(&format!("/r/target/xtask/land/83/{HEAD}.txt")),
         None
@@ -81,6 +86,7 @@ fn a_branch_whose_every_commit_is_a_merge_gives_git_nothing_and_its_message_no_t
 /// answers the merge with the commit it made.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - it exits clean;
 /// - one merge is asked, exactly the command line below: a squash that
 ///   names the head as `sha`, the title and ` (#83)` as its subject, and
@@ -90,7 +96,7 @@ fn a_branch_whose_every_commit_is_a_merge_gives_git_nothing_and_its_message_no_t
 ///   commit `0123456789` on `main`.
 #[test]
 fn land_squashes_what_nothing_holds_naming_the_head_and_the_message() {
-    let fake = answering(&may_land()).answering(MERGE, exits(0, MERGED_ANSWER));
+    let fake = answering(&assert_may_land()).answering(MERGE, exits(0, MERGED_ANSWER));
 
     let run = run("land 83", &fake);
 
@@ -119,12 +125,13 @@ fn land_squashes_what_nothing_holds_naming_the_head_and_the_message() {
 /// exits 1 at the merge, saying that the head branch was modified.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - it exits with a failed tool, and prints nothing on standard output;
 /// - standard error holds exactly one line of a failed tool, which quotes
 ///   what `gh` said and names `land --check 83`.
 #[test]
 fn a_merge_that_github_refuses_is_a_failure_of_gh() {
-    let fake = answering(&may_land()).answering(
+    let fake = answering(&assert_may_land()).answering(
         MERGE,
         Answer::Exits(
             1,
@@ -151,12 +158,13 @@ fn a_merge_that_github_refuses_is_a_failure_of_gh() {
 /// answers the merge with `merged` false.
 ///
 /// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
 /// - it exits with a failed tool;
 /// - standard error holds exactly one line of a failed tool, which says
 ///   that the answer for the merge does not say that it merged.
 #[test]
 fn a_merge_whose_answer_does_not_say_it_merged_is_a_failure_of_gh() {
-    let fake = answering(&may_land()).answering(
+    let fake = answering(&assert_may_land()).answering(
         MERGE,
         exits(
             0,
@@ -263,30 +271,4 @@ fn an_answer_that_is_not_json_is_a_failure_of_gh() {
     assert!(lines[0].starts_with(
         "tool `gh` failed: GitHub's answer for the pull request is not what `land` reads. It is not JSON: "
     ));
-}
-
-/// A checkout with no `.github/rules.toml` is a failure of the tool, and
-/// asks nothing of GitHub.
-///
-/// Scenario: `land --check 83` runs on the clean machine, which holds no
-/// `.github/rules.toml`, answering the pull request that may land.
-///
-/// Expected behavior:
-/// - it exits with a failed tool;
-/// - its one line names the file and says that it cannot be read;
-/// - `gh` is never started.
-#[test]
-fn a_checkout_with_no_rules_file_is_a_failure_and_asks_nothing_of_github() {
-    let fake = Fake::clean();
-
-    let run = run("land --check 83", &fake);
-
-    assert_eq!(run.exit, Exit::ToolFailed);
-    assert_eq!(
-        tool_lines(&run.err),
-        [
-            "tool `xtask` failed: The file `.github/rules.toml` cannot be read: No such file or directory. — fix: Run `cargo xtask land` from a checkout of the repository, whose `.github/rules.toml` states `check` and `check-app` under `[held]`."
-        ]
-    );
-    assert!(!fake.ran("gh "));
 }

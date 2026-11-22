@@ -21,7 +21,7 @@ const DESCRIPTION: &str = "## Task\n\n<!-- What this change does. -->\n\nIt land
 /// co-author.
 ///
 /// Scenario: pull request 7, titled `feat(x): y`, with the description
-/// above, is composed from twelve trailers: two co-authors, one twice and
+/// above, is composed from eleven trailers: two co-authors, one twice and
 /// one under a lowercase key; `Test-Change` three times, once repeated and
 /// once with no value; one `Known-Finding`; one `Guides-Ack`; and a
 /// `Signed-off-by` and a `Refs`, which are not kept.
@@ -32,6 +32,8 @@ const DESCRIPTION: &str = "## Task\n\n<!-- What this change does. -->\n\nIt land
 ///   `Test-Change` trailers by their value, the `Known-Finding`, the
 ///   `Guides-Ack`, and the two co-authors by their value, under the key
 ///   `Co-Authored-By`;
+/// - the trailers it says it wrote are exactly the lines of that last
+///   paragraph;
 /// - its lines are the subject, a blank line and the body's lines.
 #[test]
 fn the_message_is_the_title_the_task_and_each_kept_trailer_once_then_the_co_authors() {
@@ -57,6 +59,13 @@ fn the_message_is_the_title_the_task_and_each_kept_trailer_once_then_the_co_auth
         Message {
             subject: "feat(x): y (#7)".to_owned(),
             body: body.to_owned(),
+            trailers: body
+                .split("\n\n")
+                .last()
+                .expect("the body ends with the trailers")
+                .lines()
+                .map(str::to_owned)
+                .collect(),
         }
     );
     let mut lines = vec!["feat(x): y (#7)", ""];

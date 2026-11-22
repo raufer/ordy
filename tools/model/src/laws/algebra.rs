@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! L5: selectors are an algebra (sections 2 and 3 of `docs/spec/selector.md`).
+//! selectors are an algebra (sections 2 and 3 of `docs/spec/selector.md`).
 
 use crate::graph::{Files, Graph};
 use crate::selector::Selector;
@@ -10,7 +10,7 @@ use super::implementation::Implementation;
 use super::random::Random;
 use super::strategy::{self, Hand, Mix};
 
-/// Holds L5 of one case: on a graph of [`strategy::graph`] whose edges are
+/// Holds, on one case, sections 2 and 3 of the selector page: on a graph of [`strategy::graph`] whose edges are
 /// all certain, with two selectors of [`strategy::selector`], the
 /// implementation's sets keep the law of each operator: union,
 /// intersection and difference (2.1 to 2.3), the order of the parts of a
@@ -23,7 +23,7 @@ use super::strategy::{self, Hand, Mix};
 /// # Errors
 ///
 /// Returns the statement that the case broke, with the case.
-pub fn l5_selectors_are_an_algebra(
+pub fn selectors_are_an_algebra(
     implementation: &dyn Implementation,
     random: &mut Random,
 ) -> Result<Case, String> {

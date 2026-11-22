@@ -92,11 +92,11 @@ What a rule says of a graph, what breaks it and what proves each breach, the sig
 | 1.1, 1.2 | the code alone: an id is text, and a form one of the closed sum of `tools/model/src/rules/rule.rs`; that an id stays when files move, no test |
 | 1.3 to 1.8, section 2's table, 3.1 | `tools/model/src/rules/tests/forms.rs` |
 | 2.2 | the code alone: breaches are kept by their identity |
-| 2.3 | `tools/model/src/rules/tests/states.rs`; `tools/model/src/laws/tests/laws.rs`, which runs L11 on the model and sees it fail on an implementation wrong for it |
+| 2.3 | `tools/model/src/rules/tests/states.rs`; `tools/model/src/laws/tests/laws.rs`, whose property `a_head_is_compared_with_its_base_by_identity` holds on the model and fails on an implementation wrong for it |
 | 3.2 | `tools/model/src/rules/tests/verdicts.rs` |
-| 4.1 to 4.7 | `tools/model/src/rules/tests/signs.rs`; `tools/model/src/rules/tests/verdicts.rs`, for the strict reading of a difference's second part and for `self` there (4.7); `tools/model/src/selector/tests.rs`, for the binding flipped with it; `tools/model/src/laws/tests/laws.rs`, which runs L4 on the model and sees it fail on an implementation wrong for it |
-| 5.1 to 5.3 | `tools/model/src/rules/tests/verdicts.rs`; `tools/model/src/laws/tests/laws.rs`, which runs L3 on the model and sees it fail on an implementation wrong for it |
-| 5.4, 5.5 | `tools/model/src/laws/tests/laws.rs`, which runs L3 on the model and sees it fail on an implementation wrong for it |
-| 6.1 to 6.3 | `tools/model/src/rules/tests/verdicts.rs`; `tools/model/src/laws/tests/laws.rs`, which runs L6 on the model and sees it fail on an implementation wrong for it |
-| 7.1 to 7.4 | `tools/model/src/rules/tests/states.rs`; `tools/model/src/laws/tests/laws.rs`, which runs L11 on the model and sees it fail on an implementation wrong for it |
-| 8.1 | `tools/model/src/laws/tests/laws.rs`, which runs L8 on the model and sees it fail on an implementation wrong for it |
+| 4.1 to 4.7 | `tools/model/src/rules/tests/signs.rs`; `tools/model/src/rules/tests/verdicts.rs`, for the strict reading of a difference's second part and for `self` there (4.7); `tools/model/src/selector/tests.rs`, for the binding flipped with it; `tools/model/src/laws/tests/laws.rs`, whose property `a_rule_holds_where_its_sign_says` holds on the model and fails on an implementation wrong for it |
+| 5.1 to 5.3 | `tools/model/src/rules/tests/verdicts.rs`; `tools/model/src/laws/tests/laws.rs`, whose property `verdicts_are_three_valued` holds on the model and fails on an implementation wrong for it |
+| 5.4, 5.5 | `tools/model/src/laws/tests/laws.rs`, whose property `verdicts_are_three_valued` holds on the model and fails on an implementation wrong for it |
+| 6.1 to 6.3 | `tools/model/src/rules/tests/verdicts.rs`; `tools/model/src/laws/tests/laws.rs`, whose property `the_unit_graph_proves_kept_alone` holds on the model and fails on an implementation wrong for it |
+| 7.1 to 7.4 | `tools/model/src/rules/tests/states.rs`; `tools/model/src/laws/tests/laws.rs`, whose property `a_head_is_compared_with_its_base_by_identity` holds on the model and fails on an implementation wrong for it |
+| 8.1 | `tools/model/src/laws/tests/laws.rs`, whose property `no_answer_depends_on_order` holds on the model and fails on an implementation wrong for it |

@@ -2,10 +2,9 @@
 //! Each law, run on the model, where it holds, and on the implementation that is wrong for it, where it is seen to fail.
 
 use crate::laws::{
-    Implementation, Model, Outcome, Random, check, l3_verdicts_are_three_valued,
-    l4_a_rule_holds_where_its_sign_says, l5_selectors_are_an_algebra,
-    l6_the_unit_graph_proves_kept_alone, l8_no_answer_depends_on_order,
-    l11_a_head_is_compared_with_its_base_by_identity,
+    Implementation, Model, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
+    a_rule_holds_where_its_sign_says, check, no_answer_depends_on_order, selectors_are_an_algebra,
+    the_unit_graph_proves_kept_alone, verdicts_are_three_valued,
 };
 
 use super::wrong::{
@@ -42,16 +41,16 @@ fn met(outcome: &Outcome) -> bool {
     matches!(outcome, Outcome::Held { met, .. } if *met > 0)
 }
 
-/// L3 holds on the model, and fails on an implementation that reads every position of a rule alike.
+/// The law of the three verdicts, section 5 of the rules page, holds on the model, and fails on an implementation that reads every position of a rule alike.
 ///
-/// Scenario: L3 runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with certain and possible edges, on the model, and on `SignBlind`, which reads every position on the possible graph for its strict reading and on the certain one for its lenient reading.
+/// Scenario: `verdicts_are_three_valued` runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with certain and possible edges, on the model, and on `SignBlind`, which reads every position on the possible graph for its strict reading and on the certain one for its lenient reading.
 ///
 /// Expected behavior:
 /// - on the model it holds, a case at least meeting its premise, and exits `0`;
 /// - on `SignBlind` it is broken at a statement of section 5 of the rules page, and exits `1`.
 #[test]
-fn l3_holds_on_the_model_and_fails_on_a_reading_blind_to_signs() {
-    let (model, wrong) = on_both(l3_verdicts_are_three_valued, &SignBlind);
+fn the_three_verdicts_hold_on_the_model_and_fail_on_a_reading_blind_to_signs() {
+    let (model, wrong) = on_both(verdicts_are_three_valued, &SignBlind);
 
     assert!(met(&model), "{model:?}");
     assert_eq!(model.exit(), 0);
@@ -62,16 +61,16 @@ fn l3_holds_on_the_model_and_fails_on_a_reading_blind_to_signs() {
     assert_eq!(wrong.exit(), 1);
 }
 
-/// L4 holds on the model, and fails on an implementation that says every rule holds on smaller graphs.
+/// The law of a rule's sign, 4.5 of the rules page, holds on the model, and fails on an implementation that says every rule holds on smaller graphs.
 ///
-/// Scenario: L4 runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with certain edges alone, on the model, and on `EveryRuleOnSmaller`.
+/// Scenario: `a_rule_holds_where_its_sign_says` runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with certain edges alone, on the model, and on `EveryRuleOnSmaller`.
 ///
 /// Expected behavior:
 /// - on the model it holds, a case at least meeting its premise, and exits `0`;
 /// - on `EveryRuleOnSmaller` it is broken at 4.5 of the rules page, on smaller graphs, and exits `1`.
 #[test]
-fn l4_holds_on_the_model_and_fails_on_a_sign_that_every_rule_holds_on_smaller_graphs() {
-    let (model, wrong) = on_both(l4_a_rule_holds_where_its_sign_says, &EveryRuleOnSmaller);
+fn a_rule_s_sign_holds_on_the_model_and_fails_on_a_sign_that_every_rule_holds_on_smaller_graphs() {
+    let (model, wrong) = on_both(a_rule_holds_where_its_sign_says, &EveryRuleOnSmaller);
 
     assert!(met(&model), "{model:?}");
     assert_eq!(model.exit(), 0);
@@ -83,16 +82,17 @@ fn l4_holds_on_the_model_and_fails_on_a_sign_that_every_rule_holds_on_smaller_gr
     assert_eq!(wrong.exit(), 1);
 }
 
-/// L5 holds on the model, and fails on an implementation whose dependents follow each edge forwards.
+/// The law of the algebra of selectors, sections 2 and 3 of the selector page, holds on the model, and fails on an implementation whose dependents follow each edge forwards.
 ///
-/// Scenario: L5 runs over the seeds 0 to 1999, its strategy two of `strategy::selector` on `strategy::graph` with certain edges alone, on the model, and on `ForwardDependents`.
+/// Scenario: `selectors_are_an_algebra` runs over the seeds 0 to 1999, its strategy two of `strategy::selector` on `strategy::graph` with certain edges alone, on the model, and on `ForwardDependents`.
 ///
 /// Expected behavior:
 /// - on the model it holds, a case at least meeting its premise, and exits `0`;
 /// - on `ForwardDependents` it is broken at 3.6 of the selector page, the mirror pair, and exits `1`.
 #[test]
-fn l5_holds_on_the_model_and_fails_on_dependents_that_follow_edges_forwards() {
-    let (model, wrong) = on_both(l5_selectors_are_an_algebra, &ForwardDependents);
+fn the_algebra_of_selectors_holds_on_the_model_and_fails_on_dependents_that_follow_edges_forwards()
+{
+    let (model, wrong) = on_both(selectors_are_an_algebra, &ForwardDependents);
 
     assert!(met(&model), "{model:?}");
     assert_eq!(model.exit(), 0);
@@ -100,16 +100,16 @@ fn l5_holds_on_the_model_and_fails_on_dependents_that_follow_edges_forwards() {
     assert_eq!(wrong.exit(), 1);
 }
 
-/// L6 holds on the model, and fails on an implementation that judges every rule on the unit graph.
+/// The law of what the unit graph proves, section 6 of the rules page, holds on the model, and fails on an implementation that judges every rule on the unit graph.
 ///
-/// Scenario: L6 runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with units and certain and possible edges, on the model, and on `EveryRuleOnUnits`.
+/// Scenario: `the_unit_graph_proves_kept_alone` runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with units and certain and possible edges, on the model, and on `EveryRuleOnUnits`.
 ///
 /// Expected behavior:
 /// - on the model it holds, a case at least meeting its premise, and exits `0`;
 /// - on `EveryRuleOnUnits` it is broken at a statement of section 6 of the rules page, and exits `1`.
 #[test]
-fn l6_holds_on_the_model_and_fails_on_a_unit_graph_asked_of_every_rule() {
-    let (model, wrong) = on_both(l6_the_unit_graph_proves_kept_alone, &EveryRuleOnUnits);
+fn what_the_unit_graph_proves_holds_on_the_model_and_fails_on_a_unit_graph_asked_of_every_rule() {
+    let (model, wrong) = on_both(the_unit_graph_proves_kept_alone, &EveryRuleOnUnits);
 
     assert!(met(&model), "{model:?}");
     assert_eq!(model.exit(), 0);
@@ -120,16 +120,16 @@ fn l6_holds_on_the_model_and_fails_on_a_unit_graph_asked_of_every_rule() {
     assert_eq!(wrong.exit(), 1);
 }
 
-/// L8 holds on the model, and fails on an implementation whose chains follow the edges in the order given.
+/// The law of order, 8.1 of the rules page, and 3.5 to 3.7 of the graph page, holds on the model, and fails on an implementation whose chains follow the edges in the order given.
 ///
-/// Scenario: L8 runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with certain and possible edges, each given again by `strategy::shuffled_rule` and `strategy::shuffled`, on the model, and on `GivenOrder`.
+/// Scenario: `no_answer_depends_on_order` runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with certain and possible edges, each given again by `strategy::shuffled_rule` and `strategy::shuffled`, on the model, and on `GivenOrder`.
 ///
 /// Expected behavior:
 /// - on the model it holds, a case at least meeting its premise, and exits `0`;
 /// - on `GivenOrder` it is broken at 8.1 of the rules page, the judgment, or at 3.6 of the graph page, the chain, and exits `1`.
 #[test]
-fn l8_holds_on_the_model_and_fails_on_chains_that_follow_the_order_given() {
-    let (model, wrong) = on_both(l8_no_answer_depends_on_order, &GivenOrder);
+fn no_answer_depends_on_order_on_the_model_and_one_does_on_chains_that_follow_the_order_given() {
+    let (model, wrong) = on_both(no_answer_depends_on_order, &GivenOrder);
 
     assert!(met(&model), "{model:?}");
     assert_eq!(model.exit(), 0);
@@ -143,19 +143,16 @@ fn l8_holds_on_the_model_and_fails_on_chains_that_follow_the_order_given() {
     assert_eq!(wrong.exit(), 1);
 }
 
-/// L11 holds on the model, and fails on an implementation that owes a head's breach only where the base has the same breach, proof and all.
+/// The law of two graphs compared, section 7 of the rules page, holds on the model, and fails on an implementation that owes a head's breach only where the base has the same breach, proof and all.
 ///
-/// Scenario: L11 runs over the seeds 0 to 1999, its strategy `strategy::rule` with a base of `strategy::graph` and a head of `strategy::changed`, on the model, and on `WholeBreach`.
+/// Scenario: `a_head_is_compared_with_its_base_by_identity` runs over the seeds 0 to 1999, its strategy `strategy::rule` with a base of `strategy::graph` and a head of `strategy::changed`, on the model, and on `WholeBreach`.
 ///
 /// Expected behavior:
 /// - on the model it holds, a case at least meeting its premise, and exits `0`;
 /// - on `WholeBreach` it is broken at 7.2 and 7.3 of the rules page, and exits `1`.
 #[test]
-fn l11_holds_on_the_model_and_fails_on_a_comparison_of_whole_breaches() {
-    let (model, wrong) = on_both(
-        l11_a_head_is_compared_with_its_base_by_identity,
-        &WholeBreach,
-    );
+fn two_graphs_compare_by_identity_on_the_model_and_not_on_a_comparison_of_whole_breaches() {
+    let (model, wrong) = on_both(a_head_is_compared_with_its_base_by_identity, &WholeBreach);
 
     assert!(met(&model), "{model:?}");
     assert_eq!(model.exit(), 0);

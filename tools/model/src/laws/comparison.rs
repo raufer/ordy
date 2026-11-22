@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! L11: a head's breaches are compared with its base's by identity, under the head's rule (section 7 of `docs/spec/rules.md`).
+//! a head's breaches are compared with its base's by identity, under the head's rule (section 7 of `docs/spec/rules.md`).
 
 use crate::graph::Certainty;
 use crate::rules::{Breach, Identity, Judgment, Proof, Side, State};
@@ -10,7 +10,7 @@ use super::implementation::Implementation;
 use super::random::Random;
 use super::strategy::{self, Mix};
 
-/// Holds L11 of one case: a rule of [`strategy::rule`], a base of
+/// Holds, on one case, section 7 of the rules page: a rule of [`strategy::rule`], a base of
 /// [`strategy::graph`] with certain and possible edges, and a head that
 /// [`strategy::changed`] makes from it. The comparison gives the head's
 /// breaches, in the order of the head's judgment (7.1), each with the state
@@ -23,7 +23,7 @@ use super::strategy::{self, Mix};
 /// # Errors
 ///
 /// Returns the statement that the case broke, with the case.
-pub fn l11_a_head_is_compared_with_its_base_by_identity(
+pub fn a_head_is_compared_with_its_base_by_identity(
     implementation: &dyn Implementation,
     random: &mut Random,
 ) -> Result<Case, String> {

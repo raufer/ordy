@@ -1,4 +1,4 @@
-The repository's own tool: `xtask` judges a change, keeps the generated files and answers its callers.
+The repository's own tools: `xtask` judges changes and keeps generated files; `model` reads the pages.
 Members outside the rows: a tool is no part of the product, and each stands in `tools/<name>`.
 
 ## Rules

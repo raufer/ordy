@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! L3: every verdict is three-valued, and a definite one holds in truth (section 5 of `docs/spec/rules.md`).
+//! every verdict is three-valued, and a definite one holds in truth (section 5 of `docs/spec/rules.md`).
 
 use std::collections::BTreeSet;
 
@@ -12,7 +12,7 @@ use super::implementation::Implementation;
 use super::random::Random;
 use super::strategy::{self, Mix};
 
-/// Holds L3 of one case: a rule of [`strategy::rule`] on a graph of
+/// Holds, on one case, section 5 of the rules page: a rule of [`strategy::rule`] on a graph of
 /// [`strategy::graph`] with certain and possible edges. Its verdict is
 /// broken where it has a certain breach, possibly broken where it has only
 /// possible ones, and kept where it has none (5.2, 5.3). Kept, it has no
@@ -25,7 +25,7 @@ use super::strategy::{self, Mix};
 /// # Errors
 ///
 /// Returns the statement that the case broke, with the case.
-pub fn l3_verdicts_are_three_valued(
+pub fn verdicts_are_three_valued(
     implementation: &dyn Implementation,
     random: &mut Random,
 ) -> Result<Case, String> {

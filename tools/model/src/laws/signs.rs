@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! L4: a rule's sign says on which graphs it stays kept (section 4 of `docs/spec/rules.md`).
+//! a rule's sign says on which graphs it stays kept (section 4 of `docs/spec/rules.md`).
 
 use crate::rules::{Holds, Verdict};
 
@@ -9,7 +9,7 @@ use super::implementation::Implementation;
 use super::random::Random;
 use super::strategy::{self, Mix};
 
-/// Holds L4 of one case: a rule of [`strategy::rule`] kept on a graph of
+/// Holds, on one case, 4.5 of the rules page: a rule of [`strategy::rule`] kept on a graph of
 /// [`strategy::graph`] whose edges are all certain is kept on the smaller
 /// graph of [`strategy::smaller`] where its sign says that it holds on
 /// smaller graphs, on the larger graph of [`strategy::larger`] where it
@@ -19,7 +19,7 @@ use super::strategy::{self, Mix};
 /// # Errors
 ///
 /// Returns the statement that the case broke, with the case.
-pub fn l4_a_rule_holds_where_its_sign_says(
+pub fn a_rule_holds_where_its_sign_says(
     implementation: &dyn Implementation,
     random: &mut Random,
 ) -> Result<Case, String> {

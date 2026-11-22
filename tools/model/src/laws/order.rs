@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! L8: no answer depends on order, and a chain is the one route that the page names (8.1 of `docs/spec/rules.md`; 3.5 to 3.7 of `docs/spec/graph.md`).
+//! no answer depends on order, and a chain is the one route that the page names (8.1 of `docs/spec/rules.md`; 3.5 to 3.7 of `docs/spec/graph.md`).
 
 use crate::graph::{Edges, File, Graph};
 use crate::rules::{Breach, Identity, Member, Proof};
@@ -10,7 +10,7 @@ use super::implementation::Implementation;
 use super::random::Random;
 use super::strategy::{self, Mix};
 
-/// Holds L8 of one case: a rule of [`strategy::rule`] on a graph of
+/// Holds, on one case, 8.1 of the rules page, and 3.5 to 3.7 of the graph page: a rule of [`strategy::rule`] on a graph of
 /// [`strategy::graph`] with certain and possible edges gives the same
 /// judgment, sign and showing on the unit graph as the same rule and graph
 /// given in another order by [`strategy::shuffled_rule`] and
@@ -23,7 +23,7 @@ use super::strategy::{self, Mix};
 /// # Errors
 ///
 /// Returns the statement that the case broke, with the case.
-pub fn l8_no_answer_depends_on_order(
+pub fn no_answer_depends_on_order(
     implementation: &dyn Implementation,
     random: &mut Random,
 ) -> Result<Case, String> {

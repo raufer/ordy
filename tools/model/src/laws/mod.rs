@@ -5,35 +5,40 @@
 //! [`Model`]'s answers; `harness.rs` runs a property over a range of seeds
 //! and gives an [`Outcome`]; `random.rs` and `strategy.rs` make the cases; `held.rs` says what
 //! broke a law.
-//! Each other file is one law, named for it: `l3.rs` the three verdicts,
-//! `l4.rs` the signs, `l5.rs` the algebra of selectors, `l6.rs` the unit
-//! graph, `l8.rs` order, `l11.rs` two graphs compared.
+//! Each other file is one law, named for what it says, and holds statements
+//! of the pages: `verdicts.rs` the three verdicts (section 5 of the rules
+//! page), `signs.rs` a rule's sign (4.5 of the rules page), `algebra.rs` the
+//! algebra of selectors (sections 2 and 3 of the selector page), `units.rs`
+//! what the unit graph proves (section 6 of the rules page), `order.rs` that
+//! no answer depends on order (8.1 of the rules page, 3.5 to 3.7 of the
+//! graph page), and `comparison.rs` two graphs compared (section 7 of the
+//! rules page).
 
+mod algebra;
+mod comparison;
 mod harness;
 mod held;
 mod implementation;
-mod l11;
-mod l3;
-mod l4;
-mod l5;
-mod l6;
-mod l8;
+mod order;
 mod random;
+mod signs;
 mod strategy;
+mod units;
+mod verdicts;
 
 #[cfg(test)]
 mod tests;
 
+pub use algebra::selectors_are_an_algebra;
+pub use comparison::a_head_is_compared_with_its_base_by_identity;
 pub use harness::{Case, Outcome, check};
 pub use implementation::{Implementation, Model};
-pub use l3::l3_verdicts_are_three_valued;
-pub use l4::l4_a_rule_holds_where_its_sign_says;
-pub use l5::l5_selectors_are_an_algebra;
-pub use l6::l6_the_unit_graph_proves_kept_alone;
-pub use l8::l8_no_answer_depends_on_order;
-pub use l11::l11_a_head_is_compared_with_its_base_by_identity;
+pub use order::no_answer_depends_on_order;
 pub use random::Random;
+pub use signs::a_rule_holds_where_its_sign_says;
 pub use strategy::{
     Hand, Mix, between, changed, graph, larger, learnt, rule, selector, shuffled, shuffled_rule,
     smaller, subject,
 };
+pub use units::the_unit_graph_proves_kept_alone;
+pub use verdicts::verdicts_are_three_valued;

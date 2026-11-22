@@ -10,25 +10,25 @@ use crate::rules::{
 };
 use crate::selector::{Reading, Selector, Unbound};
 
-/// Wrong for L5: its dependents follow each edge forwards, as reach does.
+/// Wrong for `selectors_are_an_algebra`: its dependents follow each edge forwards, as reach does.
 pub(super) struct ForwardDependents;
 
-/// Wrong for L3: it reads every position of a rule on one graph, the
+/// Wrong for `verdicts_are_three_valued`: it reads every position of a rule on one graph, the
 /// possible graph for its strict reading and the certain one for its
 /// lenient reading, blind to the sign that a difference gives a place.
 pub(super) struct SignBlind;
 
-/// Wrong for L4: it says that every rule holds on smaller graphs.
+/// Wrong for `a_rule_holds_where_its_sign_says`: it says that every rule holds on smaller graphs.
 pub(super) struct EveryRuleOnSmaller;
 
-/// Wrong for L6: it judges every rule on the unit graph, whatever its sign.
+/// Wrong for `the_unit_graph_proves_kept_alone`: it judges every rule on the unit graph, whatever its sign.
 pub(super) struct EveryRuleOnUnits;
 
-/// Wrong for L8: a forbid's chain is the first that a search following the
+/// Wrong for `no_answer_depends_on_order`: a forbid's chain is the first that a search following the
 /// edges in the order given finds.
 pub(super) struct GivenOrder;
 
-/// Wrong for L11: a head's breach is owed only where the base has the same
+/// Wrong for `a_head_is_compared_with_its_base_by_identity`: a head's breach is owed only where the base has the same
 /// breach, its proof and certainty too.
 pub(super) struct WholeBreach;
 

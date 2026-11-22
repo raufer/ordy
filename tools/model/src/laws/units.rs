@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! L6: the unit graph proves a rule kept, and nothing else (section 6 of `docs/spec/rules.md`).
+//! the unit graph proves a rule kept, and nothing else (section 6 of `docs/spec/rules.md`).
 
 use crate::rules::{Holds, OnUnits, Verdict};
 
@@ -9,7 +9,7 @@ use super::implementation::Implementation;
 use super::random::Random;
 use super::strategy::{self, Mix};
 
-/// Holds L6 of one case: of a rule of [`strategy::rule`] on a graph of
+/// Holds, on one case, section 6 of the rules page: of a rule of [`strategy::rule`] on a graph of
 /// [`strategy::graph`] with units, and certain and possible edges, a unit
 /// graph that shows the rule kept is followed by the verdict kept on the
 /// graph (6.1), and a rule whose sign is not that it holds on smaller
@@ -20,7 +20,7 @@ use super::strategy::{self, Mix};
 /// # Errors
 ///
 /// Returns the statement that the case broke, with the case.
-pub fn l6_the_unit_graph_proves_kept_alone(
+pub fn the_unit_graph_proves_kept_alone(
     implementation: &dyn Implementation,
     random: &mut Random,
 ) -> Result<Case, String> {

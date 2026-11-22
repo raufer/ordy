@@ -3,7 +3,7 @@
 
 use std::cell::Cell;
 
-use crate::laws::{Case, Outcome, Random, check, l3_verdicts_are_three_valued};
+use crate::laws::{Case, Outcome, Random, check, verdicts_are_three_valued};
 
 use super::wrong::Crashing;
 
@@ -126,7 +126,7 @@ fn a_property_that_meets_no_premise_is_no_pass_and_exits_two() {
 
 /// A crash, of the property or of the implementation it asks, is a failed tool at its seed, never a pass: it exits `2`.
 ///
-/// Scenario: a property that crashes on its fourth case, the seed 3, saying `the property crashed`, is run over the seeds 0 to 9; then L3 is run over the seeds 0 to 9 on an implementation whose judge crashes, saying `the judge crashed`.
+/// Scenario: a property that crashes on its fourth case, the seed 3, saying `the property crashed`, is run over the seeds 0 to 9; then `verdicts_are_three_valued` is run over the seeds 0 to 9 on an implementation whose judge crashes, saying `the judge crashed`.
 ///
 /// Expected behavior:
 /// - the property's crash is named at the seed 3, with what it said;
@@ -143,9 +143,7 @@ fn a_crash_of_the_property_or_of_the_implementation_is_a_failed_tool_with_exit_t
             Ok(Case::Held)
         }),
     );
-    let of_the_implementation = check(0..10, |random| {
-        l3_verdicts_are_three_valued(&Crashing, random)
-    });
+    let of_the_implementation = check(0..10, |random| verdicts_are_three_valued(&Crashing, random));
 
     assert_eq!(
         of_the_property,

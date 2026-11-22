@@ -5,7 +5,7 @@
 
 use crate::ci::release::scripts::build::{
     INSTALL_THE_PINNED_RUST_TOOLCHAIN, INSTALL_THE_RELEASE_S_TOOLS_FROM_THEIR_ROWS,
-    WRITE_THE_NOTICES_OF_THE_CRATES_THAT_THE_PROGRAM_LINKS,
+    WRITE_THE_NOTICES_OF_THE_CRATES_THAT_EACH_HOST_LINKS,
 };
 use crate::ci::table::Step;
 
@@ -37,9 +37,9 @@ pub(super) const STEPS: [Step; 5] = [
     },
     Step {
         job: "notices",
-        name: "Write the notices of the crates that the program links",
+        name: "Write the notices of the crates that each host links",
         keys: &[],
-        run: Some(WRITE_THE_NOTICES_OF_THE_CRATES_THAT_THE_PROGRAM_LINKS),
+        run: Some(WRITE_THE_NOTICES_OF_THE_CRATES_THAT_EACH_HOST_LINKS),
     },
     Step {
         job: "notices",

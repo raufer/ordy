@@ -23,7 +23,7 @@ const NOTICES_PERMISSIONS: &str =
 const NOTICES_HEAD: &str = "      TOOLS: cargo-about\n      TRIPLE: x86_64-unknown-linux-gnu\n    outputs:\n      artifact: ${{ steps.keep.outputs.artifact-id }}\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n";
 
 /// The last line of the script that writes the notices.
-const NOTICES_LINE: &str = "          grep -c . release-out/THIRD-PARTY-NOTICES.txt\n";
+const NOTICES_LINE: &str = "          grep -c . release-out/program/THIRD-PARTY-NOTICES.txt release-out/module/THIRD-PARTY-NOTICES.txt\n";
 
 /// The workflow's one trigger, as committed.
 const ON: &str = "on:\n  workflow_dispatch:\n";
@@ -257,12 +257,12 @@ const FAULTS: [(&str, &str, &[&str]); 49] = [
     ),
     (
         NOTICES_LINE,
-        "          grep -c . release-out/THIRD-PARTY-NOTICES.txt\n          uv publish release-out/*\n",
+        "          grep -c . release-out/program/THIRD-PARTY-NOTICES.txt release-out/module/THIRD-PARTY-NOTICES.txt\n          uv publish release-out/*\n",
         &["a script of `notices` holds `uv publish`"],
     ),
     (
         NOTICES_LINE,
-        "          grep -c . release-out/THIRD-PARTY-NOTICES.txt\n          curl --upload-file x https://example.org/\n",
+        "          grep -c . release-out/program/THIRD-PARTY-NOTICES.txt release-out/module/THIRD-PARTY-NOTICES.txt\n          curl --upload-file x https://example.org/\n",
         &["a script of `notices` sends with `curl --upload-file`"],
     ),
     (

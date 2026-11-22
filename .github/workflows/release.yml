@@ -59,7 +59,7 @@ jobs:
               ;;
           esac
 
-  # The notices of the crates that the program links, written once for every target.
+  # The notices of the crates that each host links, the program and the extension module, written once for every target.
   notices:
     needs: ref
     runs-on: ubuntu-latest
@@ -130,14 +130,16 @@ jobs:
             echo "installed $tool for $TRIPLE: $programs"
           done
 
-      - name: Write the notices of the crates that the program links
+      - name: Write the notices of the crates that each host links
         run: |
           set -euo pipefail
-          mkdir -p release-out
+          mkdir -p release-out/program release-out/module
           cargo fetch --locked
           cargo-about generate --config about.toml --manifest-path crates/hosts/importa/Cargo.toml \
-            --frozen --fail --output-file release-out/THIRD-PARTY-NOTICES.txt about.hbs
-          grep -c . release-out/THIRD-PARTY-NOTICES.txt
+            --frozen --fail --output-file release-out/program/THIRD-PARTY-NOTICES.txt about.hbs
+          cargo-about generate --config about.toml --manifest-path crates/hosts/pymodule/Cargo.toml \
+            --frozen --fail --output-file release-out/module/THIRD-PARTY-NOTICES.txt about.hbs
+          grep -c . release-out/program/THIRD-PARTY-NOTICES.txt release-out/module/THIRD-PARTY-NOTICES.txt
 
       - name: Keep what the job built with the run
         id: keep
@@ -290,13 +292,15 @@ jobs:
       - name: Put the notices beside each project
         run: |
           set -euo pipefail
-          found=$(find release-in/notices -type f -name THIRD-PARTY-NOTICES.txt)
-          if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
-            echo "::error title=release::the notices were not fetched whole: '$found'"
-            exit 1
-          fi
-          cp "$found" THIRD-PARTY-NOTICES.txt
-          cp "$found" python/THIRD-PARTY-NOTICES.txt
+          for host in program module; do
+            found=$(find release-in/notices -type f -path "*/$host/THIRD-PARTY-NOTICES.txt")
+            if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
+              echo "::error title=release::the notices of the $host were not fetched whole: '$found'"
+              exit 1
+            fi
+          done
+          cp release-in/notices/program/THIRD-PARTY-NOTICES.txt THIRD-PARTY-NOTICES.txt
+          cp release-in/notices/module/THIRD-PARTY-NOTICES.txt python/THIRD-PARTY-NOTICES.txt
 
       - name: Build the wheels and the source distributions
         run: |
@@ -695,13 +699,15 @@ jobs:
       - name: Put the notices beside each project
         run: |
           set -euo pipefail
-          found=$(find release-in/notices -type f -name THIRD-PARTY-NOTICES.txt)
-          if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
-            echo "::error title=release::the notices were not fetched whole: '$found'"
-            exit 1
-          fi
-          cp "$found" THIRD-PARTY-NOTICES.txt
-          cp "$found" python/THIRD-PARTY-NOTICES.txt
+          for host in program module; do
+            found=$(find release-in/notices -type f -path "*/$host/THIRD-PARTY-NOTICES.txt")
+            if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
+              echo "::error title=release::the notices of the $host were not fetched whole: '$found'"
+              exit 1
+            fi
+          done
+          cp release-in/notices/program/THIRD-PARTY-NOTICES.txt THIRD-PARTY-NOTICES.txt
+          cp release-in/notices/module/THIRD-PARTY-NOTICES.txt python/THIRD-PARTY-NOTICES.txt
 
       - name: Fetch what the Linux job built, by its id
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1014,13 +1020,15 @@ jobs:
       - name: Put the notices beside each project
         run: |
           set -euo pipefail
-          found=$(find release-in/notices -type f -name THIRD-PARTY-NOTICES.txt)
-          if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
-            echo "::error title=release::the notices were not fetched whole: '$found'"
-            exit 1
-          fi
-          cp "$found" THIRD-PARTY-NOTICES.txt
-          cp "$found" python/THIRD-PARTY-NOTICES.txt
+          for host in program module; do
+            found=$(find release-in/notices -type f -path "*/$host/THIRD-PARTY-NOTICES.txt")
+            if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
+              echo "::error title=release::the notices of the $host were not fetched whole: '$found'"
+              exit 1
+            fi
+          done
+          cp release-in/notices/program/THIRD-PARTY-NOTICES.txt THIRD-PARTY-NOTICES.txt
+          cp release-in/notices/module/THIRD-PARTY-NOTICES.txt python/THIRD-PARTY-NOTICES.txt
 
       - name: Build the wheels and the source distributions
         run: |
@@ -1369,13 +1377,15 @@ jobs:
       - name: Put the notices beside each project
         run: |
           set -euo pipefail
-          found=$(find release-in/notices -type f -name THIRD-PARTY-NOTICES.txt)
-          if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
-            echo "::error title=release::the notices were not fetched whole: '$found'"
-            exit 1
-          fi
-          cp "$found" THIRD-PARTY-NOTICES.txt
-          cp "$found" python/THIRD-PARTY-NOTICES.txt
+          for host in program module; do
+            found=$(find release-in/notices -type f -path "*/$host/THIRD-PARTY-NOTICES.txt")
+            if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
+              echo "::error title=release::the notices of the $host were not fetched whole: '$found'"
+              exit 1
+            fi
+          done
+          cp release-in/notices/program/THIRD-PARTY-NOTICES.txt THIRD-PARTY-NOTICES.txt
+          cp release-in/notices/module/THIRD-PARTY-NOTICES.txt python/THIRD-PARTY-NOTICES.txt
 
       - name: Build the wheels and the source distributions
         run: |
@@ -1727,13 +1737,15 @@ jobs:
       - name: Put the notices beside each project
         run: |
           set -euo pipefail
-          found=$(find release-in/notices -type f -name THIRD-PARTY-NOTICES.txt)
-          if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
-            echo "::error title=release::the notices were not fetched whole: '$found'"
-            exit 1
-          fi
-          cp "$found" THIRD-PARTY-NOTICES.txt
-          cp "$found" python/THIRD-PARTY-NOTICES.txt
+          for host in program module; do
+            found=$(find release-in/notices -type f -path "*/$host/THIRD-PARTY-NOTICES.txt")
+            if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
+              echo "::error title=release::the notices of the $host were not fetched whole: '$found'"
+              exit 1
+            fi
+          done
+          cp release-in/notices/program/THIRD-PARTY-NOTICES.txt THIRD-PARTY-NOTICES.txt
+          cp release-in/notices/module/THIRD-PARTY-NOTICES.txt python/THIRD-PARTY-NOTICES.txt
 
       - name: Build the wheels and the source distributions
         run: |
@@ -2277,13 +2289,15 @@ jobs:
       - name: Put the notices beside each project
         run: |
           set -euo pipefail
-          found=$(find release-in/notices -type f -name THIRD-PARTY-NOTICES.txt)
-          if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
-            echo "::error title=release::the notices were not fetched whole: '$found'"
-            exit 1
-          fi
-          cp "$found" THIRD-PARTY-NOTICES.txt
-          cp "$found" python/THIRD-PARTY-NOTICES.txt
+          for host in program module; do
+            found=$(find release-in/notices -type f -path "*/$host/THIRD-PARTY-NOTICES.txt")
+            if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
+              echo "::error title=release::the notices of the $host were not fetched whole: '$found'"
+              exit 1
+            fi
+          done
+          cp release-in/notices/program/THIRD-PARTY-NOTICES.txt THIRD-PARTY-NOTICES.txt
+          cp release-in/notices/module/THIRD-PARTY-NOTICES.txt python/THIRD-PARTY-NOTICES.txt
 
       - name: Fetch what the job linux built, by its id
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

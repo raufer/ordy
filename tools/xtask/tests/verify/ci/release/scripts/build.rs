@@ -242,20 +242,24 @@ echo "This system builds wheels for '$wheels', archives for '$archives', and run
 
 /// The script of the step "Put the notices beside each project".
 pub(in crate::ci::release) const PUT_THE_NOTICES_BESIDE_EACH_PROJECT: &str = r#"set -euo pipefail
-found=$(find release-in/notices -type f -name THIRD-PARTY-NOTICES.txt)
-if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
-  echo "::error title=release::the notices were not fetched whole: '$found'"
-  exit 1
-fi
-cp "$found" THIRD-PARTY-NOTICES.txt
-cp "$found" python/THIRD-PARTY-NOTICES.txt
+for host in program module; do
+  found=$(find release-in/notices -type f -path "*/$host/THIRD-PARTY-NOTICES.txt")
+  if [ "$(printf '%s\n' "$found" | grep -c .)" != 1 ]; then
+    echo "::error title=release::the notices of the $host were not fetched whole: '$found'"
+    exit 1
+  fi
+done
+cp release-in/notices/program/THIRD-PARTY-NOTICES.txt THIRD-PARTY-NOTICES.txt
+cp release-in/notices/module/THIRD-PARTY-NOTICES.txt python/THIRD-PARTY-NOTICES.txt
 "#;
 
-/// The script of the step "Write the notices of the crates that the program links".
-pub(in crate::ci::release) const WRITE_THE_NOTICES_OF_THE_CRATES_THAT_THE_PROGRAM_LINKS: &str = r"set -euo pipefail
-mkdir -p release-out
+/// The script of the step "Write the notices of the crates that each host links".
+pub(in crate::ci::release) const WRITE_THE_NOTICES_OF_THE_CRATES_THAT_EACH_HOST_LINKS: &str = r"set -euo pipefail
+mkdir -p release-out/program release-out/module
 cargo fetch --locked
 cargo-about generate --config about.toml --manifest-path crates/hosts/importa/Cargo.toml \
-  --frozen --fail --output-file release-out/THIRD-PARTY-NOTICES.txt about.hbs
-grep -c . release-out/THIRD-PARTY-NOTICES.txt
+  --frozen --fail --output-file release-out/program/THIRD-PARTY-NOTICES.txt about.hbs
+cargo-about generate --config about.toml --manifest-path crates/hosts/pymodule/Cargo.toml \
+  --frozen --fail --output-file release-out/module/THIRD-PARTY-NOTICES.txt about.hbs
+grep -c . release-out/program/THIRD-PARTY-NOTICES.txt release-out/module/THIRD-PARTY-NOTICES.txt
 ";

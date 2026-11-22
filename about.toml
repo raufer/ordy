@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # What cargo-about, which `.github/workflows/release.yml` runs, writes the
-# notices of the crates that the program links from, through `about.hbs`:
+# notices of the crates that each host links from, through `about.hbs`, once
+# for the program and once for the extension module:
 # their licences, each with its text and the crates that carry it. The
 # workspace's own crates are left out, since the program's own licence
 # covers them, and so are the crates of a build or of the tests alone.

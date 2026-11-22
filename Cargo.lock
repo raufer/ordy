@@ -992,8 +992,11 @@ name = "replay"
 version = "0.0.1"
 dependencies = [
  "importa-formats",
+ "model",
+ "pulldown-cmark",
  "serde",
  "serde_json",
+ "toml",
 ]
 
 [[package]]

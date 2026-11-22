@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A case read into its two layers, each fault of its blocks refused, and words written as JSON.
+
+use super::{Block, Case, Layer, Unread, json, read};
+
+/// A case of a heading, a paragraph, a block of another language and the two layers' blocks.
+const CASE: &str = "# A case\n\nWho it is for.\n\n```sh\nimporta check\n```\n\n```toml layer-1\n[graphs.tree]\nfiles = []\n```\n\nThen:\n\n~~~ toml layer-2 \ndelivery = \"D23\"\n~~~\n";
+
+/// A case's two layers are the blocks of their info strings, each with the line where its text starts.
+///
+/// Scenario: the case of this module, whose first layer's text starts on line 10 and whose second layer's, fenced by tildes with white space around its info string, on line 17, is read.
+///
+/// Expected behavior:
+/// - the first layer holds the two lines of its block, from line 10;
+/// - the second layer holds its one line, from line 17, and the block of `sh` is neither.
+#[test]
+fn a_case_s_two_layers_are_the_blocks_of_their_info_strings() {
+    let case = read(CASE);
+
+    assert_eq!(
+        case,
+        Ok(Case {
+            first: Block {
+                text: "[graphs.tree]\nfiles = []\n".to_owned(),
+                line: 10,
+            },
+            second: Block {
+                text: "delivery = \"D23\"\n".to_owned(),
+                line: 17,
+            },
+        })
+    );
+}
+
+/// A case that holds nothing, or lacks a layer, or holds one twice, is refused.
+///
+/// Scenario: an empty text, a text of white space alone, the case with no block of the first layer, the case with no block of the second, and the case with a second block of the first layer after its last line, are each read.
+///
+/// Expected behavior:
+/// - the empty text and the white space are each refused as empty;
+/// - the case with no first layer is refused for it, and so is the case with no second;
+/// - the case with a second block of the first layer is refused at that block's fence, line 20.
+#[test]
+fn a_case_that_holds_nothing_or_lacks_a_layer_or_holds_one_twice_is_refused() {
+    let no_first = CASE.replace("toml layer-1", "toml");
+    let no_second = CASE.replace("toml layer-2", "toml");
+    let twice = format!("{CASE}\n```toml layer-1\n```\n");
+
+    assert_eq!(read(""), Err(Unread::Empty));
+    assert_eq!(read(" \n\t\n"), Err(Unread::Empty));
+    assert_eq!(read(&no_first), Err(Unread::Missing(Layer::First)));
+    assert_eq!(read(&no_second), Err(Unread::Missing(Layer::Second)));
+    assert_eq!(read(&twice), Err(Unread::Twice(Layer::First, 20)));
+}
+
+/// A layer's info string is exactly its language and its name.
+///
+/// Scenario: the info strings `toml layer-1`, `toml layer-2`, ` toml layer-1 `, `toml layer-3`, `toml  layer-1`, `layer-1` and `toml` are each asked for their layer.
+///
+/// Expected behavior:
+/// - the first three name the first, the second and the first layer;
+/// - the other four name none.
+#[test]
+fn a_layer_s_info_string_is_exactly_its_language_and_its_name() {
+    let asked = [
+        "toml layer-1",
+        "toml layer-2",
+        " toml layer-1 ",
+        "toml layer-3",
+        "toml  layer-1",
+        "layer-1",
+        "toml",
+    ];
+
+    let layers: Vec<Option<Layer>> = asked.iter().map(|info| Layer::of(info)).collect();
+
+    assert_eq!(
+        layers,
+        [
+            Some(Layer::First),
+            Some(Layer::Second),
+            Some(Layer::First),
+            None,
+            None,
+            None,
+            None,
+        ]
+    );
+}
+
+/// Words are written as one JSON array, each quotation mark, reverse solidus and control character escaped.
+///
+/// Scenario: no word; the words `check` and `--human`; and one word that holds a quotation mark, a reverse solidus, a tab, the character 0x1f, a space, `é` and a parenthesis, are written.
+///
+/// Expected behavior:
+/// - no word is `[]`;
+/// - the two words are `["check","--human"]`;
+/// - the one word is written with `\"`, `\\`, `\u0009` and `\u001f`, and its space, `é` and parenthesis as they are.
+#[test]
+fn words_are_written_as_one_json_array_with_their_specials_escaped() {
+    let two = ["check".to_owned(), "--human".to_owned()];
+    let one = ["a\"b\\c\td\u{1f}e é(".to_owned()];
+
+    assert_eq!(json(&[]), "[]");
+    assert_eq!(json(&two), r#"["check","--human"]"#);
+    assert_eq!(json(&one), r#"["a\"b\\c\u0009d\u001fe é("]"#);
+}

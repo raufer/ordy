@@ -18,8 +18,13 @@
 //! | `0` | equal, or an explained superset |
 //! | `1` | unexplained: each difference on standard output, one a line |
 //! | `2` | the comparer failed: a file it cannot read, a side that failed at any commit, or a side that answers no commit; one line on standard error |
+//!
+//! [`cases`] reads a case of the specification, `docs/spec/cases/`, into
+//! its two layers, which the integration tests judge on the reference model
+//! and hand through bash and zsh to the stand-in program `words`.
 
 pub mod answers;
+pub mod cases;
 pub mod command;
 pub mod compare;
 pub mod explained;

@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A first layer's selectors and rules, in the pages' words: each operator of the selector page by its name, and each form of the rules page with its parts.
+//!
+//! A selector is a list of paths; the text `self` or `siblings(self)`; or
+//! a table of one operator: `unit`, a name; `reach` or `dependents`, a
+//! selector; `union` or `intersection`, a list of two selectors or more,
+//! taken from the first; `difference`, a list of two. A rule is a table of
+//! `id`, `form` (`forbid`, `acyclic` or `bound`), `subject` and `grain`
+//! (`files` or `units`), and for a forbid `to`, for a bound `count` with
+//! `at_least`, `at_most` or both: one rule for each side given.
+
+use model::{Form, Grain, Rule, Selector, Subject};
+use toml::de::DeValue;
+
+use super::fields::{At, Fields, Value, list, number, table, text, texts, word};
+
+/// Returns the selector that `value` spells.
+pub(crate) fn selector(at: At<'_>, value: &Value<'_>) -> Result<Selector, String> {
+    let fault = |what: &str| at.fault(value.span().start, what);
+    match value.get_ref() {
+        DeValue::Array(_) => Ok(Selector::Paths(texts(at, value)?)),
+        DeValue::String(name) => match name.as_ref() {
+            "self" => Ok(Selector::Member),
+            "siblings(self)" => Ok(Selector::Siblings),
+            other => Err(fault(&format!(
+                "`{other}` names no set: a path is given in a list, `self` and `siblings(self)` alone are text."
+            ))),
+        },
+        DeValue::Table(operator) => {
+            let mut entries = operator.iter();
+            let (Some((name, part)), None) = (entries.next(), entries.next()) else {
+                return Err(fault(
+                    "A table of a selector holds one operator, and nothing else.",
+                ));
+            };
+            operation(at, name.get_ref(), part)
+        }
+        DeValue::Integer(_) | DeValue::Float(_) | DeValue::Boolean(_) | DeValue::Datetime(_) => {
+            Err(fault("The value names no set."))
+        }
+    }
+}
+
+/// Returns the selector of the operator `name` applied to `part`.
+fn operation(at: At<'_>, name: &str, part: &Value<'_>) -> Result<Selector, String> {
+    let fault = |what: &str| at.fault(part.span().start, what);
+    match name {
+        "unit" => Ok(Selector::unit(&text(at, part)?)),
+        "reach" => Ok(Selector::reach(selector(at, part)?)),
+        "dependents" => Ok(Selector::dependents(selector(at, part)?)),
+        "union" | "intersection" | "difference" => {
+            let parts = list(at, part)?
+                .iter()
+                .map(|item| selector(at, item))
+                .collect::<Result<Vec<_>, _>>()?;
+            let mut parts = parts.into_iter();
+            let (Some(first), Some(second)) = (parts.next(), parts.next()) else {
+                return Err(fault(&format!("`{name}` is given two sets.")));
+            };
+            let join: fn(Selector, Selector) -> Selector = match name {
+                "union" => Selector::union,
+                "intersection" => Selector::intersection,
+                _ if !parts.as_slice().is_empty() => {
+                    return Err(fault("`difference` is given two sets, and no more."));
+                }
+                _ => Selector::difference,
+            };
+            Ok(parts.fold(join(first, second), join))
+        }
+        other => Err(at.fault(
+            part.span().start,
+            &format!(
+                "`{other}` is no operator: `unit`, `union`, `intersection`, `difference`, `reach` and `dependents` are."
+            ),
+        )),
+    }
+}
+
+/// Returns the rules of the table `value`, each with the byte of its `id`:
+/// one rule, or one for each side of a bound.
+pub(crate) fn rule(at: At<'_>, value: &Value<'_>) -> Result<(Vec<Rule>, usize), String> {
+    let mut fields = Fields::new(at, table(at, value)?, value.span().start);
+    let named = fields.required("id")?;
+    let id = text(at, named)?;
+    let form = word(
+        at,
+        fields.required("form")?,
+        &["forbid", "acyclic", "bound"],
+    )?;
+    let subject = subject(at, &mut fields)?;
+    let lacks = |part: &str| {
+        at.fault(
+            named.span().start,
+            &format!("A rule of the form `{form}` has {part}."),
+        )
+    };
+    let rules = match form.as_str() {
+        "forbid" => vec![Rule {
+            id,
+            form: Form::Forbid {
+                subject: subject.ok_or_else(|| lacks("a subject"))?,
+                to: selector(at, fields.required("to")?)?,
+            },
+        }],
+        "acyclic" => vec![Rule {
+            id,
+            form: Form::Acyclic {
+                subject: subject.ok_or_else(|| lacks("a subject"))?,
+            },
+        }],
+        _ => {
+            let count = selector(at, fields.required("count")?)?;
+            let at_least = fields
+                .optional("at_least")
+                .map(|limit| number(at, limit))
+                .transpose()?;
+            let at_most = fields
+                .optional("at_most")
+                .map(|limit| number(at, limit))
+                .transpose()?;
+            if at_least.is_none() && at_most.is_none() {
+                return Err(lacks("a limit, `at_least` or `at_most`"));
+            }
+            Rule::bound(&id, subject.as_ref(), &count, at_least, at_most)
+        }
+    };
+    fields.done()?;
+    Ok((rules, named.span().start))
+}
+
+/// Returns the subject that `subject` and `grain` give, or none where the
+/// table gives neither.
+fn subject(at: At<'_>, fields: &mut Fields<'_, '_>) -> Result<Option<Subject>, String> {
+    let set = fields.optional("subject");
+    let grain = fields.optional("grain");
+    match (set, grain) {
+        (Some(set), Some(grain)) => Ok(Some(Subject {
+            set: selector(at, set)?,
+            grain: match word(at, grain, &["files", "units"])?.as_str() {
+                "files" => Grain::Files,
+                _ => Grain::Units,
+            },
+        })),
+        (None, None) => Ok(None),
+        (Some(given), None) | (None, Some(given)) => Err(at.fault(
+            given.span().start,
+            "A subject is given with its grain, and a grain with its subject.",
+        )),
+    }
+}

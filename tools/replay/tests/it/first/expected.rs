@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What a first layer expects: each rule's verdict and breaches on a graph, with their states against a base where one is named, and the set that a selector names.
+//!
+//! A `[[judged]]` table names the `rule` (and its `side`, for a bound), the
+//! graph it is judged `on`, the graph it is compared `against` if any, its
+//! `verdict` (`kept`, `possibly broken` or `broken`) and its `breaches`. A
+//! breach is a table of the identity and the proof of its form, as section 2
+//! and 3 of the rules page give them, its `certainty`, and its `state` (`new`
+//! or `owed`) where the rule is compared: a forbid's `member`, `reached` and
+//! `chain`; an acyclic rule's `first`, `second`, `there` and `back`; a bound's
+//! `member` where it has a subject, `count`, and `counted` for its upper side
+//! or `lacks` for its lower. A `[[selected]]` table names the graph `on`, the
+//! `selector` and the `files` it names, on the strict reading.
+
+use model::{
+    Breach, Certainty, Files, Form, Grain, Identity, Member, Proof, Rule, Selector, Side, State,
+    Verdict,
+};
+
+use super::fields::{At, Fields, Value, list, number, table, text, texts, word};
+use super::rules::selector;
+
+/// One rule's judgment that a case expects.
+pub(crate) struct Judged {
+    /// Which of the layer's rules: its place in their list.
+    pub(crate) rule: usize,
+    /// The graph that the rule is judged on.
+    pub(crate) on: String,
+    /// The graph that each breach is compared against, if any.
+    pub(crate) against: Option<String>,
+    /// The verdict expected, and the byte of the block where it is given.
+    pub(crate) verdict: (Verdict, usize),
+    /// The breaches expected, each with its state where the rule is
+    /// compared, and the byte of the block where it is given.
+    pub(crate) breaches: Vec<(Breach, Option<State>, usize)>,
+    /// The byte of the block where the judgment is given.
+    pub(crate) start: usize,
+}
+
+/// One set that a case expects a selector to name.
+pub(crate) struct Selected {
+    /// The graph that the selector is asked of.
+    pub(crate) on: String,
+    /// The selector.
+    pub(crate) selector: Selector,
+    /// The files expected, and the byte of the block where they are given.
+    pub(crate) files: (Files, usize),
+}
+
+/// Returns the judgment of the table `value`, of one of `rules`.
+pub(crate) fn judged(
+    at: At<'_>,
+    value: &Value<'_>,
+    rules: &[(Rule, usize)],
+) -> Result<Judged, String> {
+    let mut fields = Fields::new(at, table(at, value)?, value.span().start);
+    let named = fields.required("rule")?;
+    let id = text(at, named)?;
+    let side = fields
+        .optional("side")
+        .map(|side| word(at, side, &["lower", "upper"]))
+        .transpose()?;
+    let rule = rules
+        .iter()
+        .position(|(rule, _)| rule.id == id && side_of(rule).map(name_of) == side.as_deref())
+        .ok_or_else(|| {
+            at.fault(
+                named.span().start,
+                &format!(
+                    "No rule of the layer is `{id}`{}.",
+                    side.map_or_else(String::new, |side| format!(" on its {side} side"))
+                ),
+            )
+        })?;
+    let on = text(at, fields.required("on")?)?;
+    let against = fields
+        .optional("against")
+        .map(|base| text(at, base))
+        .transpose()?;
+    let given = fields.required("verdict")?;
+    let verdict = match word(at, given, &["kept", "possibly broken", "broken"])?.as_str() {
+        "kept" => Verdict::Kept,
+        "possibly broken" => Verdict::PossiblyBroken,
+        _ => Verdict::Broken,
+    };
+    let mut breaches = Vec::new();
+    let judging = rules.get(rule).map(|(rule, _)| rule);
+    for item in list(at, fields.required("breaches")?)? {
+        let (breach, state) = judging.map_or_else(
+            || Err(at.fault(item.span().start, "No rule of the layer is judged here.")),
+            |judging| breach(at, item, judging, against.as_deref()),
+        )?;
+        breaches.push((breach, state, item.span().start));
+    }
+    fields.done()?;
+    Ok(Judged {
+        rule,
+        on,
+        against,
+        verdict: (verdict, given.span().start),
+        breaches,
+        start: named.span().start,
+    })
+}
+
+/// Returns the set that the table `value` expects.
+pub(crate) fn selected(at: At<'_>, value: &Value<'_>) -> Result<Selected, String> {
+    let mut fields = Fields::new(at, table(at, value)?, value.span().start);
+    let on = text(at, fields.required("on")?)?;
+    let selector = selector(at, fields.required("selector")?)?;
+    let given = fields.required("files")?;
+    let files = texts(at, given)?.into_iter().collect();
+    fields.done()?;
+    Ok(Selected {
+        on,
+        selector,
+        files: (files, given.span().start),
+    })
+}
+
+/// Returns the side of `rule`, if it is a bound.
+pub(crate) const fn side_of(rule: &Rule) -> Option<Side> {
+    match &rule.form {
+        Form::Bound { side, .. } => Some(*side),
+        Form::Forbid { .. } | Form::Acyclic { .. } => None,
+    }
+}
+
+/// Returns the word of `side`.
+pub(crate) const fn name_of(side: Side) -> &'static str {
+    match side {
+        Side::Lower => "lower",
+        Side::Upper => "upper",
+    }
+}
+
+/// Returns the breach of `rule` that the table `value` gives, with its state
+/// where the rule is compared `against` a graph.
+fn breach(
+    at: At<'_>,
+    value: &Value<'_>,
+    rule: &Rule,
+    against: Option<&str>,
+) -> Result<(Breach, Option<State>), String> {
+    let mut fields = Fields::new(at, table(at, value)?, value.span().start);
+    let id = rule.id.clone();
+    let (identity, proof) = match &rule.form {
+        Form::Forbid { subject, .. } => (
+            Identity::Forbid {
+                rule: id,
+                member: member(at, fields.required("member")?, subject.grain)?,
+                reached: text(at, fields.required("reached")?)?,
+            },
+            Proof::Chain(texts(at, fields.required("chain")?)?),
+        ),
+        Form::Acyclic { subject } => (
+            Identity::Acyclic {
+                rule: id,
+                first: member(at, fields.required("first")?, subject.grain)?,
+                second: member(at, fields.required("second")?, subject.grain)?,
+            },
+            Proof::Cycle {
+                there: texts(at, fields.required("there")?)?,
+                back: texts(at, fields.required("back")?)?,
+            },
+        ),
+        Form::Bound { subject, side, .. } => {
+            let member = match subject {
+                Some(subject) => Some(member(at, fields.required("member")?, subject.grain)?),
+                None => None,
+            };
+            let count = number(at, fields.required("count")?)?;
+            let proof = match side {
+                Side::Upper => Proof::Over {
+                    count,
+                    counted: texts(at, fields.required("counted")?)?,
+                },
+                Side::Lower => Proof::Under {
+                    count,
+                    lacks: number(at, fields.required("lacks")?)?,
+                },
+            };
+            (
+                Identity::Bound {
+                    rule: id,
+                    side: *side,
+                    member,
+                },
+                proof,
+            )
+        }
+    };
+    let certainty =
+        match word(at, fields.required("certainty")?, &["certain", "possible"])?.as_str() {
+            "certain" => Certainty::Certain,
+            _ => Certainty::Possible,
+        };
+    let state = if against.is_some() {
+        Some(
+            match word(at, fields.required("state")?, &["new", "owed"])?.as_str() {
+                "new" => State::New,
+                _ => State::Owed,
+            },
+        )
+    } else {
+        None
+    };
+    fields.done()?;
+    Ok((
+        Breach {
+            identity,
+            proof,
+            certainty,
+        },
+        state,
+    ))
+}
+
+/// Returns the member that `value` names, at `grain`.
+fn member(at: At<'_>, value: &Value<'_>, grain: Grain) -> Result<Member, String> {
+    let name = text(at, value)?;
+    Ok(match grain {
+        Grain::Files => Member::File(name),
+        Grain::Units => Member::Unit(name),
+    })
+}

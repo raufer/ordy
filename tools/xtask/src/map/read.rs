@@ -15,7 +15,9 @@ use crate::map::reader::Reader;
 use crate::map::table::{Lines, Table, fault};
 use crate::map::whole;
 
+mod moves;
 mod order;
+mod rank;
 
 /// Reads the map from its text.
 ///

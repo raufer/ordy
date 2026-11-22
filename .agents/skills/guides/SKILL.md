@@ -119,7 +119,7 @@ Read the hub against the change before you write the trailer. It records that th
 
 1. **A rule moves, word for word, to the hub of the part that owns every file it governs.** Find the rule of the full hub that governs the files of one part below it, and no file outside that part. Where the part has no hub yet, a folder that carries rules of its own gains one, as [`class.rs`](../../../tools/xtask/src/stages/guides/class.rs) says that a folder inside a crate may; it gains one for that reason, and never because the hub above is full. Then make the hub above show the part: where it holds no generated map, put `## Map` at its place among the sections, with the two markers below on lines of their own, and run `cargo xtask gen`. The generator writes a map between markers that stand, and writes none where they do not.
 2. **A rule that a skill or the code's own doc states in full becomes one line that points at that one home.**
-3. **Where neither is so, the work stops there, and you report it:** which hub, which rule, and why no part below owns it and no other home states it. An allowance is the maintainer's to change, as [`GOVERNANCE.md`](../../../GOVERNANCE.md) says of the tool.
+3. **Where neither is so, the work stops there, and you report it:** which hub, which rule, and why no part below owns it and no other home states it. An allowance is never raised to fit a rule: it is the tool's, among the files that judge a change that [`GOVERNANCE.md`](../../../GOVERNANCE.md) lists.
 
 ```markdown
 ## Map

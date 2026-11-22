@@ -5,7 +5,7 @@
 
 use xtask::finding::Exit;
 
-use super::{MESSAGE, OPEN_BEHIND, TIP, answering, assert_may_land, owning};
+use super::{MESSAGE, OPEN_BEHIND, TIP, answering, assert_may_land};
 use crate::fake::{Answer, exits, metadata, run, tool_lines};
 
 /// What every refusal of a checkout whose code is not `main`'s gives as
@@ -148,7 +148,7 @@ fn a_main_that_moves_while_it_is_read_stops_the_run() {
         1,
     );
 
-    let run = run("land --check 83", &owning(answering(&case), &[]));
+    let run = run("land --check 83", &answering(&case));
 
     assert_eq!(run.exit, Exit::ToolFailed);
     assert_eq!(

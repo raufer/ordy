@@ -41,8 +41,7 @@ const INSTALL: &str = "Install GitHub's command line, `gh`, and sign it in with 
 const ASK_AGAIN: &str = "Mend what `gh` said, such as its sign-in or the pull request's number, and run `cargo xtask land --check` again";
 
 /// The fields of the pull request that are read.
-pub const PULL: &str =
-    "{state,merged,draft,base:.base.ref,head:.head.sha,title,body,commits,changed_files}";
+pub const PULL: &str = "{state,merged,draft,base:.base.ref,head:.head.sha,author:.user.login,title,body,commits,changed_files}";
 
 /// The fields of each changed file that are read.
 pub const FILES: &str = ".[]|{filename,previous_filename}";
@@ -51,7 +50,7 @@ pub const FILES: &str = ".[]|{filename,previous_filename}";
 pub const COMMITS: &str = ".[]|{sha,parents:(.parents|length),message:.commit.message}";
 
 /// The fields of each review that are read.
-pub const REVIEWS: &str = ".[]|{login:.user.login,state,commit_id}";
+pub const REVIEWS: &str = ".[]|{login:.user.login,state}";
 
 /// `main`'s tip, how far the head is behind it, and the runs of one check
 /// in the head's check suites of one app, filtered on GitHub's side: no

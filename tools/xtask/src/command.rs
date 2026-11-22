@@ -100,8 +100,7 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
     }
 }
 
-/// Runs `land`, prints its notes and then what it found, and returns the
-/// exit it earns.
+/// Runs `land`, prints what it found, and returns the exit it earns.
 fn landed(
     ask: &land::Ask,
     context: &Context,
@@ -109,11 +108,7 @@ fn landed(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Exit {
-    let ran = land::command(ask, context, system);
-    if noted(&ran.notes, err).is_err() {
-        return Exit::ToolFailed;
-    }
-    match ran.printed {
+    match land::command(ask, context, system) {
         Ok(printed) => print(&printed, out, err),
         Err(outcome) => finish(&outcome, Format::Text, out, err),
     }

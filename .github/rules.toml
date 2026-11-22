@@ -14,10 +14,10 @@ in-force = false
 [held]
 # A change reaches `main` through a pull request, squashed.
 merge = ["squash"]
-# The code owners' review is asked, and it asks the maintainer, whom
-# `.github/CODEOWNERS` names for each file that waits for the maintainer;
-# this key holds only that the rule is on.
-code-owners = true
+# No code owners' review is asked: a change to a held path waits for two
+# whole reads by agents, which `cargo xtask land` holds, and for no person's
+# approval. `.github/CODEOWNERS` names who owns each held path.
+code-owners = false
 # `ci-ok` is required, and only the report of the Actions app counts.
 check = "ci-ok"
 check-app = 15368

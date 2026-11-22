@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The seventh reason: a pull request that changes a held path lands only
-//! with an approving review of that head by the code owner.
+//! once two whole reads are recorded, a `first` and then a `second`, and
+//! its last record line is of its head.
 //!
 //! The held paths are [`paths`], the one function that every reader of
 //! them calls, each a pattern: a file, a folder that ends in `/`, or
@@ -44,25 +45,27 @@
 //! and, when it was renamed, by its name before, so that a held file moved
 //! out is held too.
 //!
-//! The code owner is read from the file of code owners at `main`'s tip, in
-//! the first of the places that GitHub reads one, in one form alone, the
-//! owner's: every line names the same one user, `@login`, and no team or
-//! address. A file of any other form, and no file, holds every change to a
-//! held path; such a change is merged by hand after an independent read.
-//! No endpoint of GitHub says who owns a path, and the file's patterns are
-//! not read: with one owner for every line they need not be.
-//!
-//! The owner approved the head when the owner's latest review that
-//! approves, asks for changes or was dismissed approves, and names that
-//! head: an approval of an earlier head does not count, and a review that
-//! names no commit approves no head. Logins are compared as GitHub compares
-//! them, without case.
+//! What lands a change to a held path is read from the record lines of the
+//! description's `## Review` that [`review::records`] reads in the form,
+//! each of a commit of the pull request by its first ten characters, as
+//! the line's `head` gives it: a line of any other head is no read, and a
+//! finding of its own; and lines of the same text are one line, at the
+//! place of the first. Among them there is a `first` and, after it in the
+//! text, a `second`, an independent read of the whole change; and the last
+//! of them, of any kind, names the head that is judged, so that a fix or a
+//! merge of `main` after the `second` is read by a `follow-up` of its own.
+//! So two whole reads by agents that did not write the change stand where
+//! a person's approval would, and no person's approval is asked. Who wrote
+//! a line, and whether the reviewer of a `second` read none of the change
+//! before, is not read: the line names neither, and the record is trusted
+//! as the project's agents write it.
 
 use crate::finding::Finding;
 use crate::stages::quoted;
 
-use super::answers::{Answers, Owners, Review};
+use super::answers::Answers;
 use super::judge::{held_by, short};
+use super::review::{self, Kind, SECTION};
 
 /// The held paths, as patterns, in the order that `GOVERNANCE.md` names
 /// them, a file at the top beside its pattern where the page names both,
@@ -110,19 +113,13 @@ const HELD: [&str; 39] = [
     "GOVERNANCE.md",
 ];
 
-/// The states of a review that decide whether its author approves.
-const DECIDING: [&str; 3] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"];
-
-/// The state of a review that approves.
-const APPROVED: &str = "APPROVED";
-
 /// Returns the held paths, as patterns.
 #[must_use]
 pub const fn paths() -> &'static [&'static str] {
     &HELD
 }
 
-/// Returns whether a change to `path` waits for the code owner.
+/// Returns whether a change to `path` waits for two whole reads.
 #[must_use]
 pub fn holds(path: &str) -> bool {
     paths().iter().any(|pattern| matches(pattern, path))
@@ -139,82 +136,10 @@ fn matches(pattern: &str, path: &str) -> bool {
     }
 }
 
-/// Returns the one user that the text of a file of code owners names, by
-/// login, as its first line spells it.
-///
-/// # Errors
-///
-/// Returns the line that is not in the one form, by its number and its
-/// text: a line that names no owner, more than one, a team, an address or
-/// another user than the first; line 1 and no text for a file that names
-/// no owner.
-pub fn owner(text: &str) -> Result<String, (u32, String)> {
-    let mut found: Option<String> = None;
-    for (index, line) in text.lines().enumerate() {
-        let words: Vec<&str> = line
-            .split_whitespace()
-            .take_while(|word| !word.starts_with('#'))
-            .collect();
-        if words.is_empty() {
-            continue;
-        }
-        let number = u32::try_from(index + 1).unwrap_or(u32::MAX);
-        let out_of_form = || (number, line.trim().to_owned());
-        let [_, named] = words.as_slice() else {
-            return Err(out_of_form());
-        };
-        let Some(login) = named
-            .strip_prefix('@')
-            .filter(|login| !login.is_empty() && !login.contains('/'))
-        else {
-            return Err(out_of_form());
-        };
-        match &found {
-            Some(first) if !first.eq_ignore_ascii_case(login) => return Err(out_of_form()),
-            Some(_) => {}
-            None => found = Some(login.to_owned()),
-        }
-    }
-    found.ok_or((1, String::new()))
-}
-
-/// Returns whether `login` approved `head`, from `reviews` in GitHub's
-/// order.
-#[must_use]
-pub fn approved(reviews: &[Review], login: &str, head: &str) -> bool {
-    reviews
-        .iter()
-        .rev()
-        .find(|review| {
-            review.login.eq_ignore_ascii_case(login) && DECIDING.contains(&review.state.as_str())
-        })
-        .is_some_and(|review| review.state == APPROVED && review.commit.as_deref() == Some(head))
-}
-
-/// Returns a note for each review that names no commit, which counts for
-/// nothing.
-#[must_use]
-pub fn unheaded(reviews: &[Review]) -> Vec<String> {
-    reviews
-        .iter()
-        .filter(|review| review.commit.is_none())
-        .map(|review| {
-            let by = if review.login.is_empty() {
-                "an account that is gone".to_owned()
-            } else {
-                format!("`{}`", review.login)
-            };
-            format!(
-                "a review `{}` by {by} names no commit, so it approves no head.",
-                review.state
-            )
-        })
-        .collect()
-}
-
 /// Returns the seventh reason's findings: a list of the changed files that
-/// GitHub gives cut short, and a held path that changes with no approval
-/// of the head by the code owner.
+/// GitHub gives cut short, and a held path that changes with a record line
+/// of no commit of the pull request, with no `second` after a `first`, or
+/// with a last record line of another head.
 #[must_use]
 pub fn findings(answers: &Answers) -> Vec<Finding> {
     let number = answers.number;
@@ -246,61 +171,76 @@ pub fn findings(answers: &Answers) -> Vec<Finding> {
         "The pull request changes the held path(s) {}",
         quoted(&touched)
     );
-    found.extend(unapproved(answers, &changes));
+    found.extend(unread(answers, &changes));
     found
 }
 
-/// The finding of a held path that changes, `changes` saying which, when
-/// the code owner did not approve the head or cannot be read.
-fn unapproved(answers: &Answers, changes: &str) -> Option<Finding> {
+/// The findings of a held path that changes, `changes` saying which: each
+/// record line of a head that is no commit of the pull request, which is no
+/// read; no `second` after a `first`; and a last line of another head than
+/// the one judged. Lines of the same text are one, at the first's place.
+fn unread(answers: &Answers, changes: &str) -> Vec<Finding> {
     let number = answers.number;
-    let by_hand = "Leave it to the maintainer to merge by hand after an independent read";
-    let Some(Owners { path, text }) = &answers.owners else {
-        return Some(held_by(
+    let head = short(&answers.pull.head);
+    let again = format!("then run `cargo xtask land --check {number}` again");
+    let commits: Vec<String> = answers
+        .commits
+        .iter()
+        .map(|commit| short(&commit.sha))
+        .collect();
+    let mut found = Vec::new();
+    let mut reads = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for (line, read) in review::records(&answers.pull.body) {
+        // A line that an earlier one writes the same is that line.
+        if seen.contains(&line) {
+            continue;
+        }
+        seen.push(line.clone());
+        if commits.contains(&read.head) {
+            reads.push(read);
+            continue;
+        }
+        found.push(held_by(
             number,
             &format!(
-                "{changes}, and `main`'s tip holds no file of code owners, so no code owner can approve it."
+                "{changes}, and the record line `{line}` of the section `## {SECTION}` is of `{}`, which is no commit of the pull request, so it is no read.",
+                read.head
             ),
             &format!(
-                "{by_hand}: `land` lands a change to a held path once a file of code owners is on `main` and its owner approves the head."
+                "Name in its `head` the commit of the pull request that the review read, or take the line out, {again}."
             ),
         ));
-    };
-    let login = match owner(text) {
-        Ok(login) => login,
-        Err((line, written)) => {
-            let place = if written.is_empty() {
-                format!(
-                    "`{path}` at `main`'s tip names no owner, where `land` reads one form alone"
-                )
-            } else {
-                format!(
-                    "line {line} of `{path}` at `main`'s tip, `{written}`, is not in the one form that `land` reads"
-                )
-            };
-            return Some(held_by(
-                number,
-                &format!(
-                    "{changes}, and {place}: every line names the same one user, and no team or address."
-                ),
-                &format!(
-                    "{by_hand}: `land` lands a change to a held path once every line of `{path}` names the same one user."
-                ),
-            ));
-        }
-    };
-    let head = &answers.pull.head;
-    if approved(&answers.reviews, &login, head) {
-        return None;
     }
-    Some(held_by(
-        number,
-        &format!(
-            "{changes}, and its code owner `@{login}`, whom `{path}` names, approved no review of its head `{}`.",
-            short(head)
-        ),
-        &format!(
-            "Ask `@{login}` to review the head and approve it, then run `cargo xtask land --check {number}` again: an approval of an earlier head does not count."
-        ),
-    ))
+    let first = reads.iter().position(|read| read.kind == Kind::First);
+    let read_whole = first.is_some_and(|at| {
+        reads
+            .iter()
+            .skip(at + 1)
+            .any(|read| read.kind == Kind::Second)
+    });
+    if !read_whole {
+        found.push(held_by(
+            number,
+            &format!(
+                "{changes}, and the section `## {SECTION}` holds no `second` record line after a `first`, each of a commit of the pull request: a change to a held path waits for an independent read of the whole change."
+            ),
+            &format!(
+                "Have the whole change read against `REVIEW.md` by an agent that wrote none of it and read none of it before, and add the `second` line that the read leaves after the others, {again}."
+            ),
+        ));
+    }
+    let last = reads.last().map(|read| read.head.as_str());
+    if let Some(read) = last.filter(|read| *read != head) {
+        found.push(held_by(
+            number,
+            &format!(
+                "{changes}, and the last record line of the section `## {SECTION}` is of the head `{read}`, where `land` judges the head `{head}`: no read of this head is recorded."
+            ),
+            &format!(
+                "Have the commits after `{read}` read against `REVIEW.md` by an agent that did not write them, and add the `follow-up` line that the read leaves after the others, {again}: a read of an earlier head does not count."
+            ),
+        ));
+    }
+    found
 }

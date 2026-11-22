@@ -194,7 +194,7 @@ fn a_commit_that_moves_under_a_tag_that_stands_is_a_finding_at_its_line() {
     assert_eq!(
         printed(&held("main", PATH, &was, &now)),
         [
-            "[UPSTREAM-001] upstream/grimp/PIN.toml:5: The change against `main` moves the pin's `commit` and leaves its `tag` at `v1.0`. — fix: Move `tag` to the release that the commit is, or restore `commit`; a pin moves from one release to another, and a release's tag names one commit."
+            "[UPSTREAM-001] upstream/grimp/PIN.toml:5: The change against `main` moves the pin's `commit` and leaves its `tag` at `v1.0`. — fix: Move `tag` to the release that the commit is, or restore `commit`; a copy moves from one release to another, and a release's tag names one commit."
         ]
     );
 }

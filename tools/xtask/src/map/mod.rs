@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The map lint: holds every crate of the workspace to `crates/map.toml`, from
-//! what the manifests declare and never from a crate's source.
+//! The map lint: holds every crate to `crates/map.toml`, by what its manifest
+//! declares and never by its source.
 //!
 //! It reads the map ([`read`] into the types of [`table`], held together by
 //! [`whole`]), cargo's own description of the members and of the dependencies
@@ -101,7 +101,7 @@ impl Stage for Map {
     }
 }
 
-/// Returns whether a change to `path` can change the map lint's verdict: a
+/// Returns whether a change to `path` can change the map lint's answer: a
 /// manifest, which declares a crate and its dependencies or moves it; the
 /// map; or an example or a bench, which `MAP-007` reads.
 #[must_use]

@@ -71,7 +71,7 @@ pub const THREADS: &str = "query($owner:String!,$repo:String!,$number:Int!,$endC
 /// The repository's two placeholders, as GraphQL's variables.
 const REPOSITORY: [&str; 4] = ["-F", "owner={owner}", "-F", "repo={repo}"];
 
-/// Reads everything that the verdict on pull request `number` needs, in
+/// Reads everything that the answer for pull request `number` needs, in
 /// `root`: first `main`'s tip, which the checkout must hold as its code,
 /// and the check and the code owners at that tip; then what GitHub says of
 /// the pull request. Each commit's message is written under `scratch` for

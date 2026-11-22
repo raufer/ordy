@@ -5,7 +5,7 @@
 
 use crate::context::Context;
 use crate::finding::{Finding, Outcome};
-use crate::r#gen::{Generator, OUT_003, STALE};
+use crate::r#gen::{Generator, LINT, OWN};
 use crate::stages::at_file;
 use crate::stages::cargo_messages::{Levels, compiler_findings};
 use crate::system::{Invocation, Output};
@@ -17,11 +17,11 @@ pub enum Line {
     Wrote(String),
     /// The file at this path is not what it writes.
     Stale(String),
-    /// The file at this path breaks an older client, as the sentence says.
+    /// The file at this path breaks an older reader, as the sentence says.
     Break {
         /// The file, from the root.
         path: String,
-        /// How it breaks an older client, in the generator's words.
+        /// How it breaks an older reader, in the generator's words.
         how: String,
     },
 }
@@ -54,7 +54,7 @@ pub fn finding(generator: &Generator, name: &str, line: &Line) -> Option<Finding
     match line {
         Line::Wrote(_) => None,
         Line::Stale(path) => Some(at_file(
-            STALE,
+            OWN,
             path,
             &format!(
                 "The file is not what the generator `{name}` writes from the sources as they stand"
@@ -62,10 +62,10 @@ pub fn finding(generator: &Generator, name: &str, line: &Line) -> Option<Finding
             "Run `cargo xtask gen`, and commit what it writes",
         )),
         Line::Break { path, how } => Some(at_file(
-            OUT_003,
+            LINT,
             path,
             &format!(
-                "The sources now give a file that breaks a client written against the committed one: {how}"
+                "The sources now give a file that breaks a reader written against the committed one: {how}"
             ),
             generator.mend,
         )),
@@ -106,7 +106,7 @@ mod tests {
     const FORMATS: Generator = Generator {
         package: "formats",
         example: "schemas",
-        mend: "Undo the change to the types that an older client cannot read, then run `cargo xtask gen`",
+        mend: "Undo the change to the types that an older reader cannot read, then run `cargo xtask gen`",
     };
 
     /// Each line of a report is read, and cargo's messages are not.
@@ -159,7 +159,7 @@ mod tests {
         assert_eq!(
             shown(&broken).as_deref(),
             Some(
-                "[OUT-003] crates/formats/schemas/b.json:1: The sources now give a file that breaks a client written against the committed one: the shape: the field `note` is removed. — fix: Undo the change to the types that an older client cannot read, then run `cargo xtask gen`."
+                "[OUT-003] crates/formats/schemas/b.json:1: The sources now give a file that breaks a reader written against the committed one: the shape: the field `note` is removed. — fix: Undo the change to the types that an older reader cannot read, then run `cargo xtask gen`."
             )
         );
         assert_eq!(shown(&Line::Wrote("a".to_owned())), None);

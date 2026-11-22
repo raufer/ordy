@@ -4,9 +4,15 @@
 //! the page's table of surfaces against `surfaces.toml`, the rows of the
 //! commands against the tree's committed description, the page's table of
 //! keys against the four keys and the six kinds, and its example against
-//! the form.
+//! the form and against the file that it names: this test reads that file,
+//! and the release entries, from the tree when it runs, since a release
+//! gathers the file and removes it.
 
-use xtask::changelog::form::{self, Left};
+use std::fs;
+use std::path::Path;
+
+use xtask::changelog::form::{self, Left, Said};
+use xtask::changelog::release::entry;
 use xtask::changelog::surfaces::{self, Table, Tier};
 use xtask::finding::Finding;
 
@@ -233,4 +239,52 @@ fn the_page_s_example_of_a_change_s_file_has_the_form_that_the_page_gives() {
         ),
         Vec::new()
     );
+}
+
+/// Returns what a release entry under `releases` gathered of the file
+/// `name`, as the file said it; nothing when no entry gathered it.
+fn gathered(releases: &Path, name: &str) -> Option<Said> {
+    let mut versions: Vec<_> = fs::read_dir(releases)
+        .map_or_default(|listed| listed.flatten().map(|file| file.path()).collect());
+    versions.sort();
+    versions.iter().find_map(|path| {
+        let text = fs::read_to_string(path).ok()?;
+        let file = path.file_name()?.to_string_lossy().into_owned();
+        let read = entry::read(&file, &text).ok()?;
+        read.changes
+            .into_iter()
+            .find(|change| change.name == name)
+            .map(|change| Said {
+                kind: Some(change.kind),
+                breaks: Some(change.breaks),
+                surfaces: change.surfaces,
+                text: Some(change.text),
+            })
+    })
+}
+
+/// The page's example of a change's file says what the file that it names says: the waiting file while it waits, and what a release entry gathered of it once a release has.
+///
+/// Scenario: the one block of TOML in the page is read as a change's file, and `changes/describe-command.toml`, the file that the page names beside it, is read from the tree; were the file gone, the release entries under `releases/` would be read for the change of its name.
+///
+/// Expected behavior:
+/// - the block is read with no fault;
+/// - its four keys say what the named file says, or what a release entry gathered of it.
+#[test]
+fn the_page_s_example_of_a_change_s_file_says_what_the_file_that_it_names_says() {
+    let (_, rest) = PAGE
+        .split_once("```toml\n")
+        .expect("the page holds an example");
+    let (example, _) = rest.split_once("```").expect("the example is closed");
+    let waiting = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../changes/describe-command.toml");
+    let releases = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../releases");
+
+    let shown = form::read("changes/describe-command.toml", example);
+    let named = fs::read_to_string(&waiting).map_or_else(
+        |_| gathered(&releases, "describe-command"),
+        |text| Some(form::read("changes/describe-command.toml", &text).said),
+    );
+
+    assert_eq!(shown.faults, Vec::new());
+    assert_eq!(Some(shown.said), named);
 }

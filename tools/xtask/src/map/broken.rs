@@ -28,7 +28,7 @@ pub const fn verb(section: Section) -> &'static str {
 
 /// Names what one lint says of a dependency.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Verdict {
+pub enum Answer {
     /// The lint does not speak of it.
     Silent,
     /// The lint allows it, and no later lint is asked.

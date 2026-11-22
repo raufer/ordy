@@ -3,7 +3,7 @@
 //! save a crate in its tests on a tool that states so, and a tool depends
 //! only on the crates that the map lists for it.
 
-use crate::map::broken::{Broken, Verdict, moved, verb};
+use crate::map::broken::{Answer, Broken, moved, verb};
 use crate::map::place::{self, Place, Placed};
 use crate::map::table::{DependedOn, Table};
 use crate::map::workspace::{Dependency, Section};
@@ -12,12 +12,7 @@ use crate::stages::quoted;
 /// Returns what `MAP-002` says of a dependency on a tool, or of a tool's
 /// dependency; silent when neither crate is a tool.
 #[must_use]
-pub fn tools(
-    table: &Table,
-    from: &Placed<'_>,
-    to: &Placed<'_>,
-    dependency: &Dependency,
-) -> Verdict {
+pub fn tools(table: &Table, from: &Placed<'_>, to: &Placed<'_>, dependency: &Dependency) -> Answer {
     let (a, b) = (&from.member.word, &to.member.word);
     let verb = verb(dependency.section);
     if let Place::Tool(tool) = &to.place {
@@ -25,7 +20,7 @@ pub fn tools(
             .tool(tool)
             .is_some_and(|known| known.depended_on == DependedOn::InTestsAlone);
         if !in_tests {
-            return Verdict::Breaks(Broken {
+            return Answer::Breaks(Broken {
                 lint: place::LINT,
                 message: format!(
                     "`{a}` {verb} `{b}`, the tool in `{}`, and nothing depends on that tool.",
@@ -37,7 +32,7 @@ pub fn tools(
             });
         }
         if dependency.section != Section::Tests {
-            return Verdict::Breaks(Broken {
+            return Answer::Breaks(Broken {
                 lint: place::LINT,
                 message: format!(
                     "`{a}` {verb} `{b}`, the tool in `{}`, and a crate depends on that tool in its tests alone.",
@@ -52,8 +47,8 @@ pub fn tools(
         }
         if !matches!(from.place, Place::Tool(_)) {
             return match from.member.examples_and_benches.first() {
-                None => Verdict::Holds,
-                Some(target) => Verdict::Breaks(Broken {
+                None => Answer::Holds,
+                Some(target) => Answer::Breaks(Broken {
                     lint: place::LINT,
                     message: format!(
                         "`{a}` depends in its tests on `{b}`, the tool in `{}`, and Cargo gives its {target} that dependency too, while a crate depends on that tool in its tests alone.",
@@ -65,13 +60,13 @@ pub fn tools(
         }
     }
     let Place::Tool(tool) = &from.place else {
-        return Verdict::Silent;
+        return Answer::Silent;
     };
     let may_depend_on = table
         .tool(tool)
         .map_or_else(Vec::new, |known| known.may_depend_on.clone());
     if may_depend_on.contains(&to.spelled(table)) {
-        return Verdict::Holds;
+        return Answer::Holds;
     }
     // By its place, since a crate of the same word may sit elsewhere.
     let may = if may_depend_on.is_empty() {
@@ -79,7 +74,7 @@ pub fn tools(
     } else {
         format!("may depend only on {}", quoted(&may_depend_on))
     };
-    Verdict::Breaks(Broken {
+    Answer::Breaks(Broken {
         lint: place::LINT,
         message: format!(
             "The tool `{a}` {verb} `{b}`, in {}, and the tool `{a}` {may}.",

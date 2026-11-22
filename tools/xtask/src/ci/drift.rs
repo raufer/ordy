@@ -56,7 +56,7 @@ use crate::stages::quoted;
 use crate::system::System;
 
 /// The id of every finding of the comparison.
-pub const LINT: &str = "drift";
+pub const OWN: &str = "drift";
 
 /// The keys that the expectation states at its top, and no other.
 const TOP: [&str; 2] = ["in-force", "held"];
@@ -258,7 +258,7 @@ fn fix(path: &str) -> String {
 #[must_use]
 pub fn findings(path: &str, expected: &Expected, rules: &[Value]) -> Vec<Finding> {
     let at =
-        |key: &str, what: &str, fix: &str| Finding::new(LINT, path, expected.line(key), what, fix);
+        |key: &str, what: &str, fix: &str| Finding::new(OWN, path, expected.line(key), what, fix);
     if !expected.in_force {
         if rules.is_empty() {
             return Vec::new();
@@ -333,7 +333,7 @@ fn ways(rule: &Value) -> Vec<&str> {
 
 /// What the rules `pull_request` do not hold of the expectation.
 fn merged(path: &str, expected: &Expected, rules: &[Value]) -> Vec<Finding> {
-    let at = |key: &str, what: &str| Finding::new(LINT, path, expected.line(key), what, &fix(path));
+    let at = |key: &str, what: &str| Finding::new(OWN, path, expected.line(key), what, &fix(path));
     let stated = of(rules, "pull_request");
     let Some(first) = stated.first() else {
         return vec![at(
@@ -395,7 +395,7 @@ fn checked(path: &str, expected: &Expected, rules: &[Value]) -> Vec<Finding> {
         return Vec::new();
     }
     vec![Finding::new(
-        LINT,
+        OWN,
         path,
         expected.line("check"),
         &format!(

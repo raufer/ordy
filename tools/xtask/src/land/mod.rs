@@ -3,7 +3,7 @@
 //!
 //! `cargo xtask land --check <number>` judges and merges nothing, and
 //! `cargo xtask land <number>` judges and then merges what nothing holds.
-//! The verdict is one value, which [`judge::verdict`] gives from what
+//! The answer is one value, which [`judge::answer`] gives from what
 //! GitHub answers ([`github::read`]); only `land` without `--check` carries
 //! it out, by one squash that names the head that was judged
 //! ([`github::squash`]), so that a push between the reading and the merge
@@ -18,7 +18,7 @@
 //!
 //! The exits are the tool's: `0` landed, or with `--check` may land, with
 //! the squashed commit's message on standard output; `1` held, each reason
-//! a finding of [`LINT`] on standard output, in the order below; `2` a tool
+//! a finding of [`OWN`] on standard output, in the order below; `2` a tool
 //! failed.
 //!
 //! What holds a pull request, each a reason of its own, and what is read of
@@ -77,15 +77,15 @@ use crate::context::Context;
 use crate::finding::{Outcome, ToolFailure};
 use crate::system::System;
 
-use self::judge::Verdict;
+use self::judge::Answer;
 
 /// The id of every finding of `land`: one reason that holds the pull request.
-pub const LINT: &str = "land";
+pub const OWN: &str = "land";
 
 /// The instruction that every refused command line of `land` gets.
 const USAGE: &str = "Run `cargo xtask land --check <number>` to judge a pull request, or `cargo xtask land <number>` to judge it and land it.";
 
-/// Names what `land` does with its verdict.
+/// Names what `land` does with its answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     /// Judges, and merges nothing.
@@ -185,14 +185,14 @@ pub fn command(ask: &Ask, context: &Context, system: &dyn System) -> Ran {
     let message = message::composed(&pull.title, ask.number, &pull.body, &answers.trailers);
     let printed = github::read_back(system, &context.root, &scratch, &message)
         .map_err(Outcome::failed)
-        .and_then(|read| match judge::verdict(&answers, &message, &read) {
-            Verdict::Lands { head, message } => applied(ask, context, system, &head, &message),
-            Verdict::Held(findings) => Err(Outcome::found(findings)),
+        .and_then(|read| match judge::answer(&answers, &message, &read) {
+            Answer::Lands { head, message } => applied(ask, context, system, &head, &message),
+            Answer::Held(findings) => Err(Outcome::found(findings)),
         });
     Ran { notes, printed }
 }
 
-/// Carries out a verdict that lands `message` at `head`: merges it, or with
+/// Carries out an answer that lands `message` at `head`: merges it, or with
 /// `--check` says that it may land; returns what to print.
 fn applied(
     ask: &Ask,

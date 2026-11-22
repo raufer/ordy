@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Holds the sizes and the names of a crate's files and folders, each crate's inheritance of the workspace's lints, and a test's time allowance.
+//! Holds the sizes and names of a crate's files and folders, its inheritance of the workspace's lints, and a test's time allowance.
 //!
 //! These are what every crate is written to and neither the compiler nor
 //! Clippy can hold:

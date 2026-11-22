@@ -2,7 +2,7 @@
 //! The rules that the changed files are due, restated for a session that
 //! starts or has just had its context compacted, within [`ALLOWANCE`].
 //!
-//! A changed file is due the `## Rules` of each hub on its chain: the
+//! A changed file is due the `## Rules` of each hub on its chain of hubs: the
 //! `AGENTS.md` at the root, then the one in each folder down to its own. A
 //! rule is restated as the bold clause that opens it, which stands alone;
 //! the hub keeps the rest. When the clauses of every hub do not fit, the
@@ -32,7 +32,7 @@ pub struct Hub {
     pub clauses: Vec<String>,
 }
 
-/// Returns the hubs on the chain of each of `paths`, each once, the root's
+/// Returns the hubs on the chain of hubs of each of `paths`, each once, the root's
 /// first and then by path: every `AGENTS.md` that exists from the root down
 /// to a changed file's folder, with the clauses of its `## Rules`.
 #[must_use]

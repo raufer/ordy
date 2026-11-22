@@ -46,7 +46,7 @@ fn an_id_that_the_table_does_not_hold_exits_two_with_the_nearest_ids() {
     assert_eq!(
         run.err,
         [
-            "tool `xtask` failed: `WORD-001` is no lint id of the tool's table. — fix: Ask for an id of the table, as a finding prints it between `[` and `]`. The nearest are `WORD-002`, `WORD-003` and `OUT-001`."
+            "tool `xtask` failed: `WORD-001` is no lint id of the tool's table, and no word of an own finding. — fix: Ask for a lint id of the table or the word of an own finding, as a finding prints it between `[` and `]`. The nearest are `WORD-002`, `WORD-003` and `OUT-001`."
         ]
     );
     assert_eq!(run.exit, Exit::ToolFailed);
@@ -67,7 +67,9 @@ fn explain_answers_where_cargo_cannot_describe_the_workspace() {
 
     assert_eq!(
         run.out.first().map(String::as_str),
-        Some("MAP-006: A supplier's crate enters the workspace through its one wrapper.")
+        Some(
+            "MAP-006: A supplier's crate enters the workspace through the crates that its line of `deny.toml` names as its wrappers."
+        )
     );
     assert_eq!(run.exit, Exit::Clean);
     assert!(!fake.ran("cargo metadata"));

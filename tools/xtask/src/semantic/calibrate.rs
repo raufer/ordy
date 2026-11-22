@@ -10,7 +10,7 @@
 //! target wherever the rule's `where` reaches.
 //!
 //! A case that the run could not measure is a finding of
-//! [`LINT`](crate::semantic::LINT) at the case's line, and never a pass: a
+//! [`OWN`](crate::semantic::OWN) at the case's line, and never a pass: a
 //! case whose rule has no document for the target, and one whose target
 //! names no unit that the rule gave an answer for. A case that names what is not there is told before anything is
 //! asked ([`held`](cases::held)), and is not asked.

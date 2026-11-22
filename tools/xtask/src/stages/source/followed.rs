@@ -29,9 +29,7 @@ use crate::affected::follow::Unfollowed;
 use crate::affected::reads::Reads;
 use crate::context::Context;
 use crate::finding::Finding;
-
-/// What a finding of this judgment is reported as: the stage's own name.
-const STAGE: &str = "source";
+use crate::stages::source::entry::OWN;
 
 /// Returns a finding for each read that the reader follows nowhere, at the
 /// line that names it, in the order of the reads, which hold each place
@@ -45,7 +43,7 @@ pub fn findings(context: &Context) -> Vec<Finding> {
         .iter()
         .filter_map(|read| {
             let (message, fix) = said(read.unfollowed?);
-            Some(Finding::new(STAGE, &read.at.0, read.at.1, message, fix))
+            Some(Finding::new(OWN, &read.at.0, read.at.1, message, fix))
         })
         .collect()
 }

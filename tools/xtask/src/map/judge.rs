@@ -30,7 +30,7 @@
 //! A crate's own section of the map is found by the crate's place, never by
 //! its word alone, and so is each crate that a section names.
 
-use crate::map::broken::{Broken, Verdict, moved, verb};
+use crate::map::broken::{Answer, Broken, moved, verb};
 use crate::map::gives::{self, allowed, refused, test_crate};
 use crate::map::hosts::hosts_alone;
 use crate::map::place::{Place, Placed};
@@ -40,13 +40,13 @@ use crate::map::workspace::{Dependency, Section};
 use crate::stages::quoted;
 
 /// The id of a dependency on a layer of a context that the row does not reach.
-pub const PAST: &str = "MAP-003";
+pub const PAST_LINT: &str = "MAP-003";
 /// The id of a dependency on the workspace of a crate that has none there.
-pub const ALONE: &str = "MAP-004";
+pub const ALONE_LINT: &str = "MAP-004";
 /// The id of a dependency on the workspace of a crate whose row has none there.
-pub const ROW_ALONE: &str = "MAP-005";
+pub const ROW_ALONE_LINT: &str = "MAP-005";
 /// The id of a dependency on a suite outside a crate's tests.
-pub const TESTS_ALONE: &str = "MAP-012";
+pub const TESTS_ALONE_LINT: &str = "MAP-012";
 
 /// Returns the lint that `dependency` of `from` breaks, if any. `placed`
 /// holds every member that has a place; a dependency on a member with none
@@ -64,14 +64,14 @@ pub fn judge(
     if let Some(broken) = alone(table, from, to, verb) {
         return Some(broken);
     }
-    for verdict in [
+    for answer in [
         tools(table, from, to, dependency),
         hosts_alone(table, from, to, dependency),
     ] {
-        match verdict {
-            Verdict::Silent => {}
-            Verdict::Holds => return None,
-            Verdict::Breaks(broken) => return Some(broken),
+        match answer {
+            Answer::Silent => {}
+            Answer::Holds => return None,
+            Answer::Breaks(broken) => return Some(broken),
         }
     }
     past(table, from, to, verb)
@@ -110,7 +110,7 @@ fn alone(table: &Table, from: &Placed<'_>, to: &Placed<'_>, verb: &str) -> Optio
     let fix = format!("Remove the dependency, and write what `{a}` needs from `{b}` inside `{a}`.");
     if table.own(&from.spelled(table)).is_some_and(|own| own.alone) {
         return Some(Broken {
-            lint: ALONE,
+            lint: ALONE_LINT,
             message: format!(
                 "`{a}` {verb} `{b}`, a crate of the workspace, and `{a}` depends on no crate of the workspace, in its tests either."
             ),
@@ -122,7 +122,7 @@ fn alone(table: &Table, from: &Placed<'_>, to: &Placed<'_>, verb: &str) -> Optio
     };
     let (_, found) = table.row(row)?;
     found.may_depend_on.is_empty().then(|| Broken {
-        lint: ROW_ALONE,
+        lint: ROW_ALONE_LINT,
         message: format!(
             "`{a}`, in row `{row}`, {verb} `{b}`, a crate of the workspace, and a crate of row `{row}` depends on no crate of the workspace, in its tests either."
         ),
@@ -146,7 +146,7 @@ fn past(table: &Table, from: &Placed<'_>, to: &Placed<'_>, verb: &str) -> Option
     let (a, b) = (&from.member.word, &to.member.word);
     let reached = quoted(&found.of_a_context);
     Some(Broken {
-        lint: PAST,
+        lint: PAST_LINT,
         message: format!(
             "`{a}`, in row `{row}`, {verb} `{b}`, in {}, and of a context a crate of row `{row}` depends only on a crate of layer {reached}.",
             to.place.shown()
@@ -175,7 +175,7 @@ fn only_by(table: &Table, from: &Placed<'_>, to: &Placed<'_>, verb: &str) -> Opt
     // By its place, since a crate of the same word may sit elsewhere.
     let named = quoted(only);
     Some(Broken {
-        lint: if narrowed { PAST } else { gives::LINT },
+        lint: if narrowed { PAST_LINT } else { gives::LINT },
         message: format!(
             "`{a}`, in {}, {verb} `{b}`, in {}, and only {named} may depend on `{b}`.",
             from.place.shown(),
@@ -199,7 +199,7 @@ fn suite(
     let (a, b) = (&from.member.word, &to.member.word);
     if dependency.section != Section::Tests {
         return Some(Broken {
-            lint: TESTS_ALONE,
+            lint: TESTS_ALONE_LINT,
             message: format!(
                 "`{a}` {} `{b}`, a suite by its name, and a suite is only ever a test's dependency.",
                 verb(dependency.section)
@@ -213,7 +213,7 @@ fn suite(
     }
     let target = from.member.examples_and_benches.first()?;
     Some(Broken {
-        lint: TESTS_ALONE,
+        lint: TESTS_ALONE_LINT,
         message: format!(
             "`{a}` depends in its tests on `{b}`, and Cargo gives its {target} that dependency too, while a suite is only ever a test's dependency."
         ),

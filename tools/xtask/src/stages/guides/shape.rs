@@ -22,7 +22,7 @@ use crate::stages::guides::markdown::{self, BEGIN, Block, END, Heading, Page};
 use crate::stages::guides::tree::{Tree, hub_path};
 
 /// The lint's id.
-pub const ID: &str = "GUIDE-003";
+pub const LINT: &str = "GUIDE-003";
 
 /// The sections of a hub, in their fixed order.
 pub const SECTIONS: [&str; 5] = ["Rules", "Map", "Language", "Commands", "Pointers"];
@@ -43,7 +43,7 @@ pub fn findings(tree: &Tree, scope: &Scope) -> Vec<Finding> {
     for (folder, text) in tree.hubs.iter().filter(|(folder, _)| scope.covers(folder)) {
         if tree.links.contains(folder) {
             found.push(Finding::new(
-                ID,
+                LINT,
                 &hub_path(folder),
                 1,
                 "The hub is a symbolic link, and a hub is a file of its own: what a link leads to may lie outside the repository, and `cargo xtask gen` writes through no link",
@@ -53,7 +53,7 @@ pub fn findings(tree: &Tree, scope: &Scope) -> Vec<Finding> {
         match tree.class(folder) {
             Some(class) => found.extend(hub(tree, folder, text, class)),
             None => found.push(Finding::new(
-                ID,
+                LINT,
                 &hub_path(folder),
                 1,
                 "No hub is owed here, and none may stand here: the folder is no crate and lies in none, is no folder between a crate and the repository's top, and is no member",
@@ -89,7 +89,7 @@ fn missing(tree: &Tree, folder: &str) -> Finding {
         parts.push("`## Language`".to_owned());
     }
     Finding::new(
-        ID,
+        LINT,
         &path,
         1,
         &what,
@@ -115,14 +115,14 @@ fn hub(tree: &Tree, folder: &str, text: &str, class: Class) -> Vec<Finding> {
     let language = sections.iter().find(|heading| heading.title == "Language");
     match (class.speaks(), language) {
         (true, None) => found.push(Finding::new(
-            ID,
+            LINT,
             &path,
             1,
             &format!("The hub is {} and has no `## Language`", class.name()),
             "Add `## Language` after `## Map`, with what the part owns, reads from below, translates at and never says",
         )),
         (false, Some(heading)) => found.push(Finding::new(
-            ID,
+            LINT,
             &path,
             heading.line,
             &format!("The hub is {} and carries `## Language`, which only the workspace hub and a language hub carry", class.name()),
@@ -148,7 +148,7 @@ fn header(tree: &Tree, folder: &str, path: &str, text: &str, page: &Page) -> Vec
             "Write on the first line the one sentence that says what the part is"
         };
         found.push(Finding::new(
-            ID,
+            LINT,
             path,
             1,
             "The hub does not open with its header, the one sentence that says what the part is: its first line is blank, a heading, or no line of text",
@@ -163,7 +163,7 @@ fn header(tree: &Tree, folder: &str, path: &str, text: &str, page: &Page) -> Vec
     for heading in page.headings.iter().filter(|heading| heading.line > 1) {
         if heading.line < end {
             found.push(Finding::new(
-                ID,
+                LINT,
                 path,
                 heading.line,
                 &format!("The header holds the heading `{}`, and a hub's header holds none", heading.title),
@@ -171,7 +171,7 @@ fn header(tree: &Tree, folder: &str, path: &str, text: &str, page: &Page) -> Vec
             ));
         } else if heading.level == 1 {
             found.push(Finding::new(
-                ID,
+                LINT,
                 path,
                 heading.line,
                 &format!("`# {}` is a first-level heading, and a hub holds none: its sections are {} alone", heading.title, fixed()),
@@ -190,7 +190,7 @@ fn outside_markdown(path: &str, page: &Page) -> Vec<Finding> {
         .iter()
         .map(|line| {
             Finding::new(
-                ID,
+                LINT,
                 path,
                 *line,
                 &format!("The hub holds raw HTML, and a hub is Markdown: the only HTML it holds is `{BEGIN}` and `{END}`, each flush left on a line of its own"),
@@ -203,7 +203,7 @@ fn outside_markdown(path: &str, page: &Page) -> Vec<Finding> {
     if !matches!(markdown::block(page), Some(Block { closes: None, .. })) {
         found.extend(markdown::stray_markers(page).into_iter().map(|line| {
             Finding::new(
-                ID,
+                LINT,
                 path,
                 line,
                 "The hub holds a marker of the generated map beyond the two of its one map",
@@ -222,7 +222,7 @@ fn order(path: &str, sections: &[&Heading]) -> Vec<Finding> {
     for heading in sections {
         let Some(rank) = SECTIONS.iter().position(|title| *title == heading.title) else {
             found.push(Finding::new(
-                ID,
+                LINT,
                 path,
                 heading.line,
                 &format!("`## {}` is no section of a hub, which holds {} alone", heading.title, fixed()),
@@ -232,7 +232,7 @@ fn order(path: &str, sections: &[&Heading]) -> Vec<Finding> {
         };
         if let Some((first, _)) = placed.iter().find(|(_, earlier)| *earlier == rank) {
             found.push(Finding::new(
-                ID,
+                LINT,
                 path,
                 heading.line,
                 &format!(
@@ -249,7 +249,7 @@ fn order(path: &str, sections: &[&Heading]) -> Vec<Finding> {
     for (at, (heading, _)) in placed.iter().enumerate() {
         if !kept.contains(&at) {
             found.push(Finding::new(
-                ID,
+                LINT,
                 path,
                 heading.line,
                 &format!(
@@ -306,7 +306,7 @@ fn first_line(tree: &Tree, folder: &str, path: &str, text: &str) -> Option<Findi
     let source = tree.sources.get(folder)?;
     (text.lines().next() != Some(wanted)).then(|| {
         Finding::new(
-            ID,
+            LINT,
             path,
             1,
             &format!(
@@ -339,7 +339,7 @@ fn map(
             .and_then(|index| sections.get(index))
             .map_or(1, |heading| heading.line);
         return Some(Finding::new(
-            ID,
+            LINT,
             path,
             at,
             &format!(
@@ -353,7 +353,7 @@ fn map(
     };
     if lines.is_empty() {
         return Some(Finding::new(
-            ID,
+            LINT,
             path,
             block.opens,
             "The hub has a generated map, and its folder holds no crate and no place that a map lists",
@@ -369,7 +369,7 @@ fn map(
     });
     if !inside {
         return Some(Finding::new(
-            ID,
+            LINT,
             path,
             block.opens,
             "The generated map sits outside `## Map`",
@@ -378,7 +378,7 @@ fn map(
     }
     if block.closes.is_none() {
         return Some(Finding::new(
-            ID,
+            LINT,
             path,
             block.opens,
             "The generated map never closes before the next heading",
@@ -394,7 +394,7 @@ fn map(
         .count();
     (held != wanted).then(|| {
         Finding::new(
-            ID,
+            LINT,
             path,
             block
                 .opens

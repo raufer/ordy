@@ -31,7 +31,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::changed::git;
-use crate::changelog::surfaces::{LINT, Pattern, Surface, Table, Tier};
+use crate::changelog::surfaces::{OWN, Pattern, Surface, Table, Tier};
 use crate::finding::{Finding, ToolFailure, relative};
 use crate::system::System;
 
@@ -73,7 +73,7 @@ pub fn unnamed(table: &Table, was: &[Surface], files: &[String]) -> Vec<Finding>
         .filter_map(|path| {
             if let Some(before) = was.iter().find(|row| row.stated_by(path)) {
                 return Some(Finding::new(
-                    LINT,
+                    OWN,
                     path,
                     1,
                     &format!(
@@ -91,7 +91,7 @@ pub fn unnamed(table: &Table, was: &[Surface], files: &[String]) -> Vec<Finding>
                     && row.files.iter().any(|pattern| pattern.of_its_kind(path))
             })?;
             Some(Finding::new(
-                LINT,
+                OWN,
                 path,
                 1,
                 &format!(
@@ -119,7 +119,7 @@ pub fn naming_nothing(table: &Table, files: &[String]) -> Vec<Finding> {
         .filter(|(_, pattern)| !files.iter().any(|path| pattern.names(path)))
         .map(|(row, pattern)| {
             Finding::new(
-                LINT,
+                OWN,
                 &table.path,
                 pattern.line,
                 &format!(
@@ -175,7 +175,7 @@ pub fn links(
             if named.contains(&path) {
                 let row = table.rows.iter().find(|row| row.stated_by(path))?;
                 return Some(Finding::new(
-                    LINT,
+                    OWN,
                     path,
                     1,
                     &format!(
@@ -187,7 +187,7 @@ pub fn links(
             }
             let name = folders.get(path)?;
             Some(Finding::new(
-                LINT,
+                OWN,
                 path,
                 1,
                 &format!(

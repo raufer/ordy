@@ -12,7 +12,7 @@
 //!
 //! | Id | What it holds |
 //! |---|---|
-//! | `GUIDE-001` | every link, path, code name and lint id that a guide names resolves, none leads outside the repository, and every hub is reached from the root hub by links ([`claims`]) |
+//! | `GUIDE-001` | every link, path, code name and lint id that a guide or a file of the project at the top names resolves, none leads outside the repository, and every hub is reached from the root hub by links ([`claims`]) |
 //! | `GUIDE-002` | each hub inside its class's lines and tokens, at least 2% under them when the change grew it, the allowances along every chain inside 7,800 tokens, and a chain's hubs inside 32 KiB of real bytes ([`allowance`]); the rule cards and the skills' descriptions inside what an agent always reads ([`skills::loaded`]) |
 //! | `GUIDE-003` | every part that owes a hub has one, and every hub has a class and is a file of its own; the header, and the fixed sections in their order; no raw HTML; `## Language` where the class requires it alone; the first line and the map as `cargo xtask gen` writes them ([`shape`]) |
 //! | `GUIDE-004` | a skill's front matter, the sizes of an index, a reference, a pattern and a rule card, no raw HTML in any of them, and each reference linked from its index ([`skills::form`]) |
@@ -24,7 +24,8 @@
 //! | `WORD-003` | a word that one hub's `## Language` owns is owned by no other hub, and the section states what it owns in the form that is read ([`words::owner`]) |
 //!
 //! The stage runs for a change that touches a hub, a `CLAUDE.md`, a skill,
-//! a pattern or a rule card, `crates/map.toml`, a manifest, which adds or
+//! a pattern or a rule card, a file of the project at the top that
+//! `GUIDE-001` reads ([`roster::TOP_FILES`]), `crates/map.toml`, a manifest, which adds or
 //! moves a crate, a Rust file, whose first doc paragraph may be a hub's
 //! first line and whose items a guide may name, or a Python source of the
 //! member, whose names the member's hub may state, and for a change that
@@ -99,7 +100,7 @@ impl Stage for Guides {
                 Decision::Run
             }
             Change::Known { .. } => Decision::Skip(context.change.untouched(
-                "no hub, no `CLAUDE.md`, no skill, pattern or rule card, not `crates/map.toml`, no manifest, no Rust file and no Python source of the member, and deletes nothing",
+                "no hub, no `CLAUDE.md`, no skill, pattern or rule card, no file at the top that `GUIDE-001` reads, not `crates/map.toml`, no manifest, no Rust file and no Python source of the member, and deletes nothing",
             )),
         }
     }
@@ -113,6 +114,10 @@ impl Stage for Guides {
             Ok(others) => others,
             Err(failed) => return Outcome::failed(failed),
         };
+        let named = match roster::top_files(&tree, context, system) {
+            Ok(top) => [others.clone(), top].concat(),
+            Err(failed) => return Outcome::failed(failed),
+        };
         let mut outcome = Outcome::default();
         let grown = grown(&tree, context, system).unwrap_or_else(|failed| {
             outcome.failures.push(failed);
@@ -121,7 +126,7 @@ impl Stage for Guides {
         let scope = Scope::of(&context.change);
         outcome
             .findings
-            .extend(claims::findings(&tree, &scope, &others, context, system));
+            .extend(claims::findings(&tree, &scope, &named, context, system));
         outcome
             .findings
             .extend(allowance::findings(&tree, &scope, &grown));
@@ -223,7 +228,7 @@ impl Scope {
     }
 }
 
-/// Returns whether a changed path can change the stage's verdict. A
+/// Returns whether a changed path can change the stage's answer. A
 /// manifest, the root's too, adds or moves a crate, a Rust file anywhere
 /// may give a part its own line, define an item that a guide names, or be
 /// the table of the lints, and a Python source of the member may define a

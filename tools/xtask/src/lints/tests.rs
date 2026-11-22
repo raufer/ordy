@@ -2,6 +2,7 @@
 //! The table of lints, held whole: its ids, their order, the families, and
 //! what each row states.
 
+use super::own::OWN_FINDINGS;
 use super::{FAMILIES, Reported, TABLE, holds, of_a_family, row};
 
 /// The ids of the table, in its order.
@@ -174,4 +175,66 @@ fn one_lint_alone_is_reported_under_the_codes_of_an_outside_tool() {
         };
         assert_eq!(lint.reported, wanted, "{}", lint.id);
     }
+}
+
+/// The table of own findings holds each word that the tool reports one under, in the order of the words, each with what reports it and the hub that states it.
+///
+/// Scenario: the table of own findings is read whole: the word, what reports it and the hub of each.
+///
+/// Expected behavior:
+/// - it holds these twelve words, in this order, and no other;
+/// - each names what reports it, a stage, a command or the tool's tests, and the hub written beside its word;
+/// - no word is a lint id of the table.
+#[test]
+fn the_table_of_own_findings_holds_each_word_with_what_reports_it_and_its_hub() {
+    let ci = "tools/xtask/src/ci/AGENTS.md";
+    let changelog = "tools/xtask/src/changelog/AGENTS.md";
+    let map = "tools/xtask/src/map/AGENTS.md";
+    let owned: Vec<(&str, &str, &str)> = OWN_FINDINGS
+        .iter()
+        .map(|own| (own.word, own.by, own.hub))
+        .collect();
+
+    assert_eq!(
+        owned,
+        [
+            ("ci", "the tool's tests, of the workflow's shape", ci),
+            ("deny", "the stage `deny`", map),
+            (
+                "drift",
+                "the command `drift`",
+                "tools/xtask/src/ci/drift/AGENTS.md"
+            ),
+            ("gen", "the command `gen`", "tools/xtask/AGENTS.md"),
+            (
+                "known",
+                "the stage `known`",
+                "tools/xtask/src/known/AGENTS.md"
+            ),
+            (
+                "land",
+                "the command `land`",
+                "tools/xtask/src/land/AGENTS.md"
+            ),
+            ("map", "the stage `map`", map),
+            ("release", "the command `release`", changelog),
+            (
+                "rewrite",
+                "the stages that run tests",
+                "tools/xtask/src/stages/AGENTS.md"
+            ),
+            (
+                "semantic",
+                "the command `semantic` and the stage `semantic-files`",
+                "tools/xtask/src/semantic/AGENTS.md"
+            ),
+            (
+                "source",
+                "the stage `source`",
+                "tools/xtask/src/stages/source/AGENTS.md"
+            ),
+            ("surfaces", "the stage `changelog`", changelog),
+        ]
+    );
+    assert!(OWN_FINDINGS.iter().all(|own| !holds(own.word)));
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
 //!
-//! The contract of the three commands:
+//! The contract of every command:
 //!
 //! | Exit | Meaning |
 //! |---|---|
@@ -22,7 +22,7 @@
 //! judge a change so, which read it through [`Context::against`].
 //!
 //! A stage is a [`stage::Stage`]. The stages that `verify` runs are the list
-//! that [`stages::standard`] returns, and a later lint is one more entry there.
+//! that [`stages::standard`] returns, and a later lint is one more item there.
 //! The generated files, their generators and `gen` are under `src/gen/`.
 //! `cargo xtask hook` answers the hooks of a coding harness, by the same
 //! exits and with a reply in the harness's own form: [`hook`].

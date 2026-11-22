@@ -8,11 +8,11 @@
 //! measurement asks three times ([`thrice`]): a rule of whole files that
 //! sends a document and has no labelled case.
 //!
-//! The verdict is taken as soon as [`QUORUM`] answers agree. The first
+//! The rule's answer is what [`QUORUM`] askings agree on. The first
 //! asking is the round that every rule is in. [`settle`] asks each such
 //! rule once more; where the two answers agree, both past the floor or
-//! both not, that is the verdict, whatever a third would say, and no third
-//! is asked. Only where they differ is the file asked a third time, which
+//! both not, that is the rule's answer, whatever a third would say, and no
+//! third is asked. Only where they differ is the file asked a third time, which
 //! decides. So a file costs two requests where its answers agree, and
 //! three where they differ. The measurement asks all three, since it shows
 //! each.
@@ -23,7 +23,7 @@
 //! with an answer past the floor has a note that gives them all.
 //!
 //! Where the far side falls silent, or a tool fails, before a file's
-//! verdict is decided, the rule has no answer for that file: fewer answers
+//! answer is decided, the rule has no answer for that file: fewer answers
 //! judge nothing, and the silence is the run's.
 
 use crate::semantic::ask::{Answers, Asker, Question, Recall};
@@ -47,7 +47,7 @@ struct Place<'r> {
 }
 
 impl Place<'_> {
-    /// Returns whether the answers given decide the verdict: [`QUORUM`] of
+    /// Returns whether the answers given decide the rule's: [`QUORUM`] of
     /// them fire, or so many are quiet that [`QUORUM`] of the [`TIMES`]
     /// cannot fire.
     fn decided(&self) -> bool {
@@ -60,7 +60,7 @@ impl Place<'_> {
 }
 
 /// Asks again each rule of `questions` that is judged by [`QUORUM`] of
-/// [`TIMES`] askings, until its verdict is decided, and returns `first`,
+/// [`TIMES`] askings, until its answer is decided, and returns `first`,
 /// the answers of the first round, with each such rule's answer settled
 /// from those given, and with what the further rounds cost and how they
 /// failed. A note for each file with an answer past its rule's floor is
@@ -78,7 +78,7 @@ pub fn settle(
         for (put, asked) in file.puts.iter().enumerate() {
             let slot = first.ruled.get_mut(question);
             let answer = slot.and_then(|slot| slot.get_mut(put));
-            // Until its verdict is decided, the rule has no answer here.
+            // Until its answer is decided, the rule has none here.
             let given = answer.filter(|_| thrice(asked.rule, cases));
             if let Some(given) = given.and_then(Option::take) {
                 places.push(Place {
@@ -190,7 +190,7 @@ fn middle(path: &str, rule: &Rule, given: &[Ruled]) -> (Ruled, Option<String>) {
         let shown: Vec<String> = (sure.iter())
             .map(|sure| format!("{}%", percent(*sure)))
             .collect();
-        let verdict = if settled > floor {
+        let said = if settled > floor {
             "fires"
         } else {
             "stays quiet"
@@ -201,7 +201,7 @@ fn middle(path: &str, rule: &Rule, given: &[Ruled]) -> (Ruled, Option<String>) {
             format!(", by {QUORUM} of the {TIMES}")
         };
         format!(
-            "`{}` `{path}` was asked {} times: {} against a floor of {}%, so it {verdict}{by}.",
+            "`{}` `{path}` was asked {} times: {} against a floor of {}%, so it {said}{by}.",
             rule.id,
             given.len(),
             shown.join(", "),

@@ -4,15 +4,21 @@
 //! rule, what its findings are reported as, and how they are mended. What a
 //! finding prints between `[` and `]` is what is asked for: a lint's own id,
 //! or the code of the outside tool that holds the lint, which gives the
-//! same row. White space around the word is no part of it.
+//! same row; or the word of an own finding, which gives what reports it and
+//! the hub that states it ([`super::own`]). White space around the word is
+//! no part of it.
 //!
-//! An id that the table does not hold is refused, as a command line that
-//! cannot be read is: the refusal names the three ids nearest to it, by the
-//! fewest single-character edits, the table's order deciding between equals.
+//! A word that neither table holds is refused, as a command line that
+//! cannot be read is: the refusal names the three nearest of the lint ids
+//! and the own findings' words together, by the fewest single-character
+//! edits, the lints' order and then the own findings' deciding between
+//! equals.
 
 use crate::args::refused;
 use crate::finding::ToolFailure;
+use crate::lints::own::{OWN_FINDINGS, named};
 use crate::lints::{Reported, TABLE, reported_as};
+use crate::stages::joined;
 
 /// How many of the nearest ids a refusal names.
 const NEAREST: usize = 3;
@@ -21,17 +27,24 @@ const NEAREST: usize = 3;
 ///
 /// # Errors
 ///
-/// Returns a refusal that names the nearest ids when the table holds no
-/// such id.
+/// Returns a refusal that names the nearest ids when neither the table of
+/// lints nor that of the own findings holds `id`.
 pub fn lines(id: &str) -> Result<Vec<String>, ToolFailure> {
     let id = id.trim();
+    if let Some(own) = named(id) {
+        return Ok(vec![
+            format!("{id}: an own finding, `[{id}]`, which no lint of the table holds."),
+            format!("Reported by: {}.", own.by),
+            format!("Stated in: {}", own.hub),
+        ]);
+    }
     let Some(lint) = reported_as(id) else {
         let near: Vec<String> = nearest(id).iter().map(|near| format!("`{near}`")).collect();
         return Err(refused(
-            &format!("`{id}` is no lint id of the tool's table."),
+            &format!("`{id}` is no lint id of the tool's table, and no word of an own finding."),
             &format!(
-                "Ask for an id of the table, as a finding prints it between `[` and `]`. The nearest are {}.",
-                listed(&near)
+                "Ask for a lint id of the table or the word of an own finding, as a finding prints it between `[` and `]`. The nearest are {}.",
+                joined(&near)
             ),
         ));
     };
@@ -39,7 +52,7 @@ pub fn lines(id: &str) -> Result<Vec<String>, ToolFailure> {
         Reported::Own => format!("its own id, `[{}]`", lint.id),
         Reported::As(codes) => {
             let codes: Vec<String> = codes.iter().map(|code| format!("`[{code}]`")).collect();
-            format!("{}, the codes of the tool that holds it", listed(&codes))
+            format!("{}, the codes of the tool that holds it", joined(&codes))
         }
     };
     Ok(vec![
@@ -50,12 +63,15 @@ pub fn lines(id: &str) -> Result<Vec<String>, ToolFailure> {
     ])
 }
 
-/// The ids of the table nearest to `asked`, the nearest first.
+/// The lint ids and the own findings' words nearest to `asked`, the nearest
+/// first.
 fn nearest(asked: &str) -> Vec<&'static str> {
     let mut ranked: Vec<(usize, usize, &'static str)> = TABLE
         .iter()
+        .map(|lint| lint.id)
+        .chain(OWN_FINDINGS.iter().map(|own| own.word))
         .enumerate()
-        .map(|(at, lint)| (edits(asked, lint.id), at, lint.id))
+        .map(|(at, word)| (edits(asked, word), at, word))
         .collect();
     ranked.sort_unstable();
     ranked
@@ -63,15 +79,6 @@ fn nearest(asked: &str) -> Vec<&'static str> {
         .take(NEAREST)
         .map(|(_, _, id)| id)
         .collect()
-}
-
-/// `items` as a list in a sentence: `a`, `a and b`, `a, b and c`.
-fn listed(items: &[String]) -> String {
-    match items.split_last() {
-        None => String::new(),
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
-    }
 }
 
 /// How many single-character edits, each an insertion, a removal or a
@@ -120,6 +127,64 @@ mod tests {
         );
     }
 
+    /// The word of an own finding is answered with what reports it and the hub that states it.
+    ///
+    /// Scenario: the words `map`, which the stage `map` reports under, `land`, which the command `land` does, and `ci`, which the tool's tests do, are asked for, and `map` again with white space around it.
+    ///
+    /// Expected behavior:
+    /// - `map` gives three lines: that it is an own finding, which no lint of the table holds, that the stage `map` reports it, and the map lint's hub;
+    /// - `land` is reported by the command `land`, and stated in the hub of `land`;
+    /// - `ci` is reported by the tool's tests, of the workflow's shape;
+    /// - the word with white space around it gives what `map` gives.
+    #[test]
+    fn the_word_of_an_own_finding_is_answered_with_what_reports_it_and_its_hub() {
+        assert_eq!(
+            lines("map"),
+            Ok(vec![
+                "map: an own finding, `[map]`, which no lint of the table holds.".to_owned(),
+                "Reported by: the stage `map`.".to_owned(),
+                "Stated in: tools/xtask/src/map/AGENTS.md".to_owned(),
+            ])
+        );
+        assert_eq!(
+            lines("land").map(|printed| printed.get(1..).map(<[String]>::to_vec)),
+            Ok(Some(vec![
+                "Reported by: the command `land`.".to_owned(),
+                "Stated in: tools/xtask/src/land/AGENTS.md".to_owned(),
+            ]))
+        );
+        assert_eq!(
+            lines("ci").map(|printed| printed.get(1).cloned()),
+            Ok(Some(
+                "Reported by: the tool's tests, of the workflow's shape.".to_owned()
+            ))
+        );
+        assert_eq!(lines(" map\n"), lines("map"));
+    }
+
+    /// A refusal draws the nearest from the lint ids and the own findings' words together.
+    ///
+    /// Scenario: `mpa`, two edits from the word `map`, and `GUIDE-0011`, one edit from `GUIDE-001`, are asked for.
+    ///
+    /// Expected behavior:
+    /// - `mpa` is refused, and its fix names `map` first among the nearest;
+    /// - `GUIDE-0011` is refused, and its fix names `GUIDE-001` first.
+    #[test]
+    fn a_refusal_draws_the_nearest_from_both_tables() {
+        let fix = |asked: &str| lines(asked).expect_err("no table holds it").fix;
+
+        assert!(
+            fix("mpa").contains("The nearest are `map`, "),
+            "{}",
+            fix("mpa")
+        );
+        assert!(
+            fix("GUIDE-0011").contains("The nearest are `GUIDE-001`, "),
+            "{}",
+            fix("GUIDE-0011")
+        );
+    }
+
     /// A lint that an outside tool holds is explained with the codes that its findings carry.
     ///
     /// Scenario: the row of `OUT-001` is asked for, which Clippy holds.
@@ -162,7 +227,7 @@ mod tests {
         assert_eq!(lines("clippy::disallowed_methods"), Ok(row));
         assert_eq!(
             lines("clippy::unwrap_used").map_err(|refused| refused.message),
-            Err("`clippy::unwrap_used` is no lint id of the tool's table.".to_owned())
+            Err("`clippy::unwrap_used` is no lint id of the tool's table, and no word of an own finding.".to_owned())
         );
     }
 
@@ -180,7 +245,7 @@ mod tests {
         assert!(lines("OUT-001").is_ok() && lines("GUIDE-009").is_ok());
         assert_eq!(
             lines("  ").map_err(|refused| refused.message),
-            Err("`` is no lint id of the tool's table.".to_owned())
+            Err("`` is no lint id of the tool's table, and no word of an own finding.".to_owned())
         );
     }
 
@@ -204,18 +269,18 @@ mod tests {
             refusal("MAP-099"),
             (
                 "xtask".to_owned(),
-                "`MAP-099` is no lint id of the tool's table.".to_owned(),
-                "Ask for an id of the table, as a finding prints it between `[` and `]`. The nearest are `MAP-001`, `MAP-002` and `MAP-003`.".to_owned()
+                "`MAP-099` is no lint id of the tool's table, and no word of an own finding.".to_owned(),
+                "Ask for a lint id of the table or the word of an own finding, as a finding prints it between `[` and `]`. The nearest are `MAP-001`, `MAP-002` and `MAP-003`.".to_owned()
             )
         );
         assert_eq!(
             refusal("GUIDE-006").2,
-            "Ask for an id of the table, as a finding prints it between `[` and `]`. The nearest are `GUIDE-001`, `GUIDE-002` and `GUIDE-003`."
+            "Ask for a lint id of the table or the word of an own finding, as a finding prints it between `[` and `]`. The nearest are `GUIDE-001`, `GUIDE-002` and `GUIDE-003`."
         );
         assert_eq!(nearest("map-001").first(), Some(&"MAP-001"));
         assert_eq!(
             refusal("nothing").1,
-            "`nothing` is no lint id of the tool's table."
+            "`nothing` is no lint id of the tool's table, and no word of an own finding."
         );
         assert_eq!(nearest("nothing").len(), 3);
     }

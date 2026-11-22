@@ -11,7 +11,7 @@ use crate::stages::guides::Scope;
 use crate::stages::guides::tree::{Tree, hub_path};
 
 /// The lint's id.
-pub const ID: &str = "GUIDE-009";
+pub const LINT: &str = "GUIDE-009";
 
 /// The name of the file that no folder holds beside a hub.
 pub const NAME: &str = "CLAUDE.md";
@@ -31,7 +31,7 @@ pub fn findings(tree: &Tree, scope: &Scope) -> Vec<Finding> {
             };
             tree.entries.contains(&beside).then(|| {
                 Finding::new(
-                    ID,
+                    LINT,
                     &beside,
                     1,
                     &format!(

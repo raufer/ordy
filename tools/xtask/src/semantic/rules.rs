@@ -26,7 +26,7 @@
 //! their cases together, for the command and for the stage
 //! `semantic-files`.
 //!
-//! Each fault is a finding of [`LINT`] at its line. A fault anywhere in an
+//! Each fault is a finding of [`OWN`] at its line. A fault anywhere in an
 //! item makes the item unsound, and a file that is not YAML holds no item:
 //! an unsound rule is put to nothing. [`files`] says which files of the
 //! tree hold rules, and which hold rules that perch would read and this
@@ -50,7 +50,7 @@ use serde_json::{Value, json};
 use serde_saphyr::{MergeKeyPolicy, Spanned};
 
 use crate::finding::Finding;
-use crate::semantic::{LINT, glob};
+use crate::semantic::{OWN, glob};
 use crate::stages::quoted;
 
 /// The folder of the rule files, from the repository's root.
@@ -66,7 +66,7 @@ const FLOORS: std::ops::RangeInclusive<u64> = 50..=99;
 
 /// The names that no document has: the files that perch and git read as
 /// their own settings wherever a view holds them.
-const OWN: [&str; 2] = ["perch.yaml", ".gitattributes"];
+const SETTINGS_FILES: [&str; 2] = ["perch.yaml", ".gitattributes"];
 
 /// Names what a rule is asked of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -220,7 +220,7 @@ pub fn parse(path: &str, text: &str) -> (Vec<Rule>, Vec<Finding>) {
             return (
                 Vec::new(),
                 vec![Finding::new(
-                    LINT,
+                    OWN,
                     path,
                     at,
                     &format!(
@@ -233,7 +233,7 @@ pub fn parse(path: &str, text: &str) -> (Vec<Rule>, Vec<Finding>) {
     };
     let mut faults = Vec::new();
     let mut fault = |at: u32, message: &str, fix: &str| {
-        faults.push(Finding::new(LINT, path, at, message, fix));
+        faults.push(Finding::new(OWN, path, at, message, fix));
     };
     let rules = items
         .iter()
@@ -344,7 +344,7 @@ impl<'a, 'f> Stated<'a, 'f> {
         let id = self.text(
             "name",
             "an id of letters, digits, `-`, `.` and `_`, and other than `semantic`, the id of the command's own findings",
-            &|text| word(text) && text != LINT,
+            &|text| word(text) && text != OWN,
         );
         let covers = self.text("where", a_glob, &covering);
         let spares = self.text("except", a_glob, &glob::reads);
@@ -435,7 +435,7 @@ pub fn open(text: &str) -> bool {
     !text.contains('\\')
         && !(parts.iter()).any(|part| part.is_empty() || *part == ".." || named(part, ".git"))
         && !(parts.first()).is_some_and(|first| first.contains(':') || named(first, ".perch"))
-        && !(parts.last()).is_some_and(|last| OWN.iter().any(|own| named(last, own)))
+        && !(parts.last()).is_some_and(|last| SETTINGS_FILES.iter().any(|own| named(last, own)))
 }
 
 #[cfg(test)]

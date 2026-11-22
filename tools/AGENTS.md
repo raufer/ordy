@@ -1,4 +1,4 @@
-The repository's own tool: `xtask` judges a change, writes the generated files and checks the pinned tools.
+The repository's own tool: `xtask` judges a change, keeps the generated files and answers its callers.
 Members outside the rows: a tool is no part of the product, and each stands in `tools/<name>`.
 
 ## Rules

@@ -37,7 +37,7 @@ use crate::stages::guides::markdown::blocks::{self, Block, Kind};
 use crate::stages::guides::roster::Guide;
 
 /// The lint's id.
-pub const ID: &str = "GUIDE-005";
+pub const LINT: &str = "GUIDE-005";
 
 /// The months, each in full, then as its first three letters.
 const MONTHS: [&str; 23] = [
@@ -144,7 +144,7 @@ fn finding(path: &str, block: &Block, at: usize, form: Form, written: &str) -> F
         ),
     };
     Finding::new(
-        ID,
+        LINT,
         path,
         block.line_at(at),
         &format!("The prose holds {what}"),

@@ -39,7 +39,7 @@ use crate::system::System;
 use crate::upstream;
 
 /// The lint's id.
-pub const ID: &str = "GUIDE-011";
+pub const LINT: &str = "GUIDE-011";
 
 /// The trailer that answers for a hub that a change does not bring.
 pub const ACK: &str = "Guides-Ack";
@@ -121,14 +121,14 @@ pub fn findings(
             match branch::named(&trailers, ACK, &name, Spelling::Exact) {
                 Named::WithReason => None,
                 Named::WithoutReason => Some(Finding::new(
-                    ID,
+                    LINT,
                     &path,
                     1,
                     &format!("A `{ACK}` trailer of the branch names this hub and gives no reason, and the change {}", told(what)),
                     &format!("Say after the comma why the hub needs no change: `{ACK}: {path}, <reason>`"),
                 )),
                 Named::No => Some(Finding::new(
-                    ID,
+                    LINT,
                     &path,
                     1,
                     &format!("The change {}, and this hub, the nearest above, is not in the change: what it says of its part may no longer hold", told(what)),

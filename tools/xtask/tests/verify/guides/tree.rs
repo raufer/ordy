@@ -308,3 +308,23 @@ fn a_lint_id_may_hold_digits_after_its_first_capital() {
         ["B2B-123", "A1-001"]
     );
 }
+
+/// A file of the project at the top is read for what it names, on the fake tree, and one of its name below the top is not.
+///
+/// Scenario: the fake tree, outside git, gains `README.md` at the top, whose third line links `gone.md`, which the tree lacks; and a second tree gains the same text at `docs/README.md` instead.
+///
+/// Expected behavior:
+/// - `verify --fast` on the first finds the link at `README.md`, line 3, under `GUIDE-001`;
+/// - on the second it finds nothing at `docs/README.md`, which is no file of the list at the top.
+#[test]
+fn a_file_of_the_project_at_the_top_is_read_for_what_it_names() {
+    let text = "# importa\n\nRead [this](gone.md).\n";
+    let top = Fake::clean().with_file("/r/README.md", text);
+    let below = Fake::clean().with_file("/r/docs/README.md", text);
+
+    assert_eq!(
+        heads(&about(&top, "README.md")),
+        ["[GUIDE-001] README.md:3"]
+    );
+    assert_eq!(about(&below, "docs/README.md"), Vec::<String>::new());
+}

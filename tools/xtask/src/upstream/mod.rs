@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The upstream lint, `UPSTREAM-001`: holds the ledger of `upstream/` to the
-//! copies beside it, each copy to its pin, and both to the base of a change.
+//! The upstream lint, `UPSTREAM-001`: holds the ledger, the copies and their
+//! pins to each other and to the base of a change.
 //!
 //! A copy is a folder of `upstream/`: another project's published tests, as
 //! the commit of its `PIN.toml` holds them ([`pin`]). The ledger is
@@ -161,7 +161,7 @@ impl Stage for Upstream {
     }
 }
 
-/// Returns whether a change to `path` can change the lint's verdict: a file
+/// Returns whether a change to `path` can change the lint's answer: a file
 /// under `upstream/`, or a Rust or a Python file, in which a covered row may
 /// name a test.
 #[must_use]

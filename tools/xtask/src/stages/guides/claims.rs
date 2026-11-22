@@ -5,7 +5,7 @@
 //!
 //! A guide is a hub, a skill's index or reference, a pattern or a rule card
 //! ([`roster`](crate::stages::guides::roster)), and each is read the same
-//! way. A link is any that Markdown reads, an image's too, and a link
+//! way, as are the project's own files at the top that the roster names. A link is any that Markdown reads, an image's too, and a link
 //! definition that no link uses is judged like one ([`markdown`]). It is
 //! resolved from its guide's folder, as a renderer does, or from the top
 //! when it opens with `/`, without its anchor and its query; one with a
@@ -37,7 +37,7 @@ use crate::stages::guides::{Scope, markdown};
 use crate::system::System;
 
 /// The lint's id.
-pub const ID: &str = "GUIDE-001";
+pub const LINT: &str = "GUIDE-001";
 
 /// What a span that claims a path never holds.
 const NOT_IN_A_PATH: &[char] = &[
@@ -91,7 +91,7 @@ pub fn findings(
             .filter(|folder| scope.covers(folder))
             .map(|folder| {
                 Finding::new(
-                    ID,
+                    LINT,
                     &hub_path(&folder),
                     1,
                     "No chain of links from the root hub reaches this hub, so an agent reading down from the root never meets it",
@@ -117,6 +117,7 @@ fn named(
     let noun = match guide.kind {
         Kind::Hub => "a hub",
         Kind::Index | Kind::Reference | Kind::Pattern | Kind::Card => "a guide",
+        Kind::TopFile => "a file at the top",
     };
     let page = markdown::read_with(&guide.text, guide.options());
     let exists = |at: &String| tree.exists(context, system, at);
@@ -142,7 +143,7 @@ fn named(
             .or_insert_with(|| crate_text(tree, context, system, &home));
         if !defines(text, item) {
             found.push(Finding::new(
-                ID,
+                LINT,
                 path,
                 *line,
                 &format!("The code name `{span}` names nothing: no source of `{home}/src/` defines `{item}`"),
@@ -153,7 +154,7 @@ fn named(
     for (line, id) in &page.ids {
         if lints::of_a_family(id) && !lints::holds(id) {
             found.push(Finding::new(
-                ID,
+                LINT,
                 path,
                 *line,
                 &format!("`{id}` names no lint: the table of the lints that the tool holds, `{}/{}`, has no such id", context.home, lints::PATH),
@@ -202,7 +203,7 @@ fn unmet(
     match claim {
         Claim::Nothing => None,
         Claim::Outside => Some(Finding::new(
-            ID,
+            LINT,
             path,
             line,
             &format!(
@@ -212,7 +213,7 @@ fn unmet(
         )),
         Claim::Paths(paths) if paths.iter().any(exists) => None,
         Claim::Paths(paths) => Some(Finding::new(
-            ID,
+            LINT,
             path,
             line,
             &format!(

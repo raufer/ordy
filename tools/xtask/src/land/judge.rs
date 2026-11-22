@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The verdict on a pull request, from what GitHub answered for it: each
+//! What `land` answers for a pull request, from what GitHub answered for it: each
 //! reason that holds it, in the order of the part's table, or the head and
 //! the message it lands with. It reads nothing and runs nothing.
 
@@ -10,7 +10,7 @@ use crate::stages::quoted;
 use super::answers::{Answers, Check, State};
 use super::description;
 use super::message::{Message, TASK};
-use super::{LINT, held, review, title};
+use super::{OWN, held, review, title};
 
 /// The way a check run ends that lets a pull request land, as GitHub
 /// spells it.
@@ -19,9 +19,9 @@ const SUCCESS: &str = "SUCCESS";
 /// The status of a check run that has ended, as GitHub spells it.
 const COMPLETED: &str = "COMPLETED";
 
-/// Names what the verdict is.
+/// Names what `land` answers for a pull request.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Verdict {
+pub enum Answer {
     /// Nothing holds the pull request: it lands at `head`, with `message`.
     Lands {
         /// The head that was judged, which the merge names.
@@ -33,24 +33,24 @@ pub enum Verdict {
     Held(Vec<Finding>),
 }
 
-/// Returns the verdict on the pull request of `answers`, which would land
+/// Returns the answer for the pull request of `answers`, which would land
 /// with `message`, whose trailers git's own parser reads as `read`. A pull
 /// request that is not open is held by that alone.
 #[must_use]
-pub fn verdict(answers: &Answers, message: &Message, read: &[Trailer]) -> Verdict {
+pub fn answer(answers: &Answers, message: &Message, read: &[Trailer]) -> Answer {
     let number = answers.number;
     let pull = &answers.pull;
     match pull.state {
         State::Open => {}
         State::Merged => {
-            return Verdict::Held(vec![held_by(
+            return Answer::Held(vec![held_by(
                 number,
                 "The pull request is merged already, and nothing lands twice.",
                 "Name a pull request that is open: `gh pr list --state open` lists them.",
             )]);
         }
         State::Closed => {
-            return Verdict::Held(vec![held_by(
+            return Answer::Held(vec![held_by(
                 number,
                 "The pull request is closed, and a closed pull request does not land.",
                 &format!(
@@ -70,12 +70,12 @@ pub fn verdict(answers: &Answers, message: &Message, read: &[Trailer]) -> Verdic
     found.extend(tasked(answers));
     found.extend(read_back(answers, message, read));
     if found.is_empty() {
-        Verdict::Lands {
+        Answer::Lands {
             head: pull.head.clone(),
             message: message.clone(),
         }
     } else {
-        Verdict::Held(found)
+        Answer::Held(found)
     }
 }
 
@@ -83,7 +83,7 @@ pub fn verdict(answers: &Answers, message: &Message, read: &[Trailer]) -> Verdic
 /// and what to do.
 #[must_use]
 pub fn held_by(number: u64, what: &str, fix: &str) -> Finding {
-    Finding::new(LINT, &format!("pull/{number}"), 1, what, fix)
+    Finding::new(OWN, &format!("pull/{number}"), 1, what, fix)
 }
 
 /// Returns the first ten characters of a commit's id, as the findings name

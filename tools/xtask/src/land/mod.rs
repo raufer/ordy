@@ -12,9 +12,9 @@
 //! environment gives it: `land` mints no token and reads no key.
 //!
 //! The judge is `main`'s: `land` runs only as the build of a checkout
-//! whose code is `main`'s tip, and reads the check at that tip from git,
-//! never from the working tree ([`checkout`]), so that no branch judges
-//! itself.
+//! whose code is `main`'s tip, and reads the check and the code owners at
+//! that tip from git, never from the working tree ([`checkout`]), so that
+//! no branch judges itself.
 //!
 //! The exits are the tool's: `0` landed, or with `--check` may land, with
 //! the squashed commit's message on standard output; `1` held, each reason
@@ -26,13 +26,13 @@
 //!
 //! | Reason | Read |
 //! |---|---|
-//! | 1. it is not open, is a draft, or is to merge into another branch than `main` | `state`, `merged`, `draft` and `base.ref` of the pull request; one that is not open is held by that alone |
+//! | 1. it is not open, is a draft, is to merge into another branch than `main`, or was opened by neither the project's bot nor the code owner | `state`, `merged`, `draft`, `base.ref` and `user.login` of the pull request, and the code owner ([`owners`]); one that is not open is held by that alone |
 //! | 2. its head is not the commit that was judged | `head.sha`; the list of its commits ends at that head, and holds as many as the pull request counts |
 //! | 3. the check of `.github/rules.toml` at `main`'s tip did not succeed on that head, by that file's app | the head's check suites of that app alone, filtered on GitHub's side so that no other app's suite is read, and among them the check run of that name with the highest `databaseId`: `COMPLETED` and `SUCCESS` |
 //! | 4. the branch does not hold `main`'s tip | `behindBy` of `main` compared with the head |
 //! | 5. the description's `## Review` holds no record line, or a line whose findings are not all answered | [`review`], from the form that `REVIEW.md` gives |
-//! | 6. a review thread is unresolved | `isResolved` of every thread |
-//! | 7. a held path changes, and the description's `## Review` holds fewer than two record lines, or its last is of another head | [`held`], from the record lines that [`review`] reads in the form |
+//! | 6. a review thread is unresolved, or the code owner's latest review that decides asks for changes, at any head | `isResolved` of every thread, and the reviews ([`owners`]) |
+//! | 7. a held path changes, and the description's `## Review` holds a record line of no commit of the pull request, no `second` line after a `first`, or a last line of another head | [`held`], from the record lines that [`review`] reads in the form, and the pull request's commits |
 //! | 8. the title is no conventional one, `type(scope): summary` | [`title`] |
 //! | 9. the description's `## Task` holds no text, which is the squashed commit's body | the description's section, as [`description`] reads it |
 //! | 10. git's own parser reads from the squashed commit's message other trailers than those that `land` wrote | the message, read back by `git interpret-trailers --parse` ([`github::read_back`]) |
@@ -42,9 +42,9 @@
 //! two heads, and the merge, which names the head, then refuses; GitHub
 //! lists at most 250 commits and 3,000 files of a pull request, and a pull
 //! request beyond either is held, since what is not listed cannot be read;
-//! and the merge names the head and not `main`'s tip, so a commit that reaches
+//! the merge names the head and not `main`'s tip, so a commit that reaches
 //! `main` in the seconds between the reading and the merge is not in the
-//! branch.
+//! branch; and no endpoint says who owns a path ([`owners`]).
 //!
 //! The squashed commit's message is [`message::composed`]: the title and
 //! ` (#<number>)`, then the text of the description's `## Task`, then each
@@ -67,6 +67,7 @@ pub mod github;
 pub mod held;
 pub mod judge;
 pub mod message;
+pub mod owners;
 pub mod review;
 pub mod title;
 

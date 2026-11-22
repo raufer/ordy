@@ -19,7 +19,7 @@ cargo xtask verify  # judges a change: exit 0 clean, 1 findings, 2 a tool failed
 
 ## How changes are reviewed
 
-Agents write and review most changes, each review held to [`REVIEW.md`](REVIEW.md), and a change of theirs merges on a green `ci-ok`. One maintainer approves each release and reads every pull request from outside the project before it merges; a change to the files that judge a change waits for two reads by agents that did not write it. [`GOVERNANCE.md`](GOVERNANCE.md) says who decides what.
+Agents write and review most changes, each review held to [`REVIEW.md`](REVIEW.md), and a change of theirs merges on a green `ci-ok`. One maintainer approves each release and reads every pull request from outside the project before it merges; a change to the files that judge a change waits for two whole reads by agents that did not write it. [`GOVERNANCE.md`](GOVERNANCE.md) says who decides what.
 
 ## Licence
 

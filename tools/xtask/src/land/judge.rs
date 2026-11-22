@@ -10,7 +10,7 @@ use crate::stages::quoted;
 use super::answers::{Answers, Check, State};
 use super::description;
 use super::message::{Message, TASK};
-use super::{held, review, title};
+use super::{held, owners, review, title};
 
 /// The id of every finding of `land`: one reason that holds the pull request.
 pub const OWN: &str = "land";
@@ -68,6 +68,7 @@ pub fn answer(answers: &Answers, message: &Message, read: &[Trailer]) -> Answer 
     found.extend(based(answers));
     found.extend(review::findings(number, &pull.body));
     found.extend(threads(answers));
+    found.extend(owners::stop(answers));
     found.extend(held::findings(answers));
     found.extend(title::findings(number, &pull.title));
     found.extend(tasked(answers));
@@ -96,8 +97,9 @@ pub fn short(sha: &str) -> String {
     sha.chars().take(10).collect()
 }
 
-/// The first reason, for a pull request that is open: a draft, and a base
-/// other than `main`.
+/// The first reason, for a pull request that is open: a draft, a base
+/// other than `main`, and an author who is neither the project's bot nor
+/// the code owner.
 fn opened(answers: &Answers) -> Vec<Finding> {
     let number = answers.number;
     let mut found = Vec::new();
@@ -120,6 +122,7 @@ fn opened(answers: &Answers) -> Vec<Finding> {
             ),
         ));
     }
+    found.extend(owners::authored(answers));
     found
 }
 
@@ -225,7 +228,8 @@ fn based(answers: &Answers) -> Vec<Finding> {
     )]
 }
 
-/// The sixth reason: no review thread is unresolved.
+/// The sixth reason's first part: no review thread is unresolved. Its
+/// second is [`owners::stop`].
 fn threads(answers: &Answers) -> Vec<Finding> {
     let number = answers.number;
     let unresolved = answers.unresolved;

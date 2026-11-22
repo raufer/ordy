@@ -32,6 +32,8 @@ pub struct Pull {
     pub base: String,
     /// The commit at its head.
     pub head: String,
+    /// Who opened it, by login; empty for an account that is gone.
+    pub author: String,
     /// Its title.
     pub title: String,
     /// Its description, empty when it has none.
@@ -94,6 +96,16 @@ pub struct Commit {
     pub message: String,
 }
 
+/// Holds one review of the pull request.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Review {
+    /// Who left it; empty for an account that is gone.
+    pub login: String,
+    /// `APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`, `DISMISSED` or
+    /// `PENDING`, as GitHub spells it.
+    pub state: String,
+}
+
 /// Holds the check that must succeed on the head, and the app whose report
 /// of it counts, as `.github/rules.toml` at `main`'s tip states them.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,6 +114,15 @@ pub struct Check {
     pub name: String,
     /// The app's `databaseId`.
     pub app: u64,
+}
+
+/// Holds the file of code owners that GitHub reads at `main`'s tip.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Owners {
+    /// Its path from the repository's root.
+    pub path: String,
+    /// Its text.
+    pub text: String,
 }
 
 /// Holds everything that is read of GitHub for one pull request.
@@ -115,10 +136,15 @@ pub struct Answers {
     pub tip: Tip,
     /// The check that must succeed on the head, from `main`'s tip.
     pub check: Check,
+    /// The file of code owners at `main`'s tip; `None` when the tip holds
+    /// none in any place that GitHub reads one.
+    pub owners: Option<Owners>,
     /// The changed files.
     pub files: Vec<Changed>,
     /// Its commits, in GitHub's order, the oldest first.
     pub commits: Vec<Commit>,
+    /// Its reviews, in GitHub's order, the oldest first.
+    pub reviews: Vec<Review>,
     /// How many of its review threads are unresolved.
     pub unresolved: usize,
     /// The trailers of its commits that are no merge, as git's own parser
@@ -200,6 +226,12 @@ pub fn pull(text: &str) -> Result<Pull, String> {
         draft: flag_at(&value, "draft")?,
         base: text_at(&value, "base")?,
         head: text_at(&value, "head")?,
+        // An account that is gone answers `null`, and is no one's.
+        author: value
+            .get("author")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
         title: text_at(&value, "title")?,
         // A pull request with no description answers `null`.
         body: value
@@ -327,6 +359,28 @@ pub fn commits(text: &str) -> Result<Vec<Commit>, String> {
                 sha: text_at(commit, "sha")?,
                 parents: number_at(commit, "parents")?,
                 message: text_at(commit, "message")?,
+            })
+        })
+        .collect()
+}
+
+/// Reads the reviews, in the order that GitHub lists them.
+///
+/// # Errors
+///
+/// Returns why when a line is not a review of that answer.
+pub fn reviews(text: &str) -> Result<Vec<Review>, String> {
+    values(text)?
+        .iter()
+        .map(|review| {
+            Ok(Review {
+                // An account that is gone answers `null`, and approves nothing.
+                login: review
+                    .get("login")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                state: text_at(review, "state")?,
             })
         })
         .collect()

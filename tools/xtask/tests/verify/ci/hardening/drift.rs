@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The rules that GitHub holds for `main`, compared with the repository's
-//! expectation through `cargo xtask drift` on the fake machine. The answers
-//! are under `cases/drift/`: `today.txt` is what the endpoint answered for
-//! this repository on the day the comparison was written, when no rule was
-//! in force; `in-force.txt` is written in the endpoint's own form, as it
-//! answers for repositories whose rules are in force, since this one has
-//! none to record.
+//! expectation through `cargo xtask drift` on the fake machine. Of the
+//! answers under `cases/drift/`, `today.txt` is what the endpoint answered
+//! for this repository, when no rule was in force; `in-force.txt` is in the
+//! endpoint's own form for rules in force, since this one has none.
 
 use xtask::finding::Exit;
 
@@ -27,8 +25,7 @@ const IN_FORCE: &str = include_str!("../../cases/drift/in-force.txt");
 /// What the endpoint adds to each rule of the answer in force: its source.
 const SOURCE: &str = r#""ruleset_source_type": "Organization", "ruleset_source": "an-organisation", "ruleset_id": 1"#;
 
-/// What every finding of a difference in what the rules hold gives as its
-/// fix.
+/// The fix of every finding of a difference in what the rules hold.
 const FIX: &str = "Have the rules for `main` brought back to what `.github/rules.toml` states; or, where they were changed on purpose, change `.github/rules.toml` in a change that says why.";
 
 /// The answer of a case: its text after the licence line.
@@ -36,8 +33,8 @@ fn answer(case: &str) -> &str {
     case.split_once('\n').map_or(case, |(_, answer)| answer)
 }
 
-/// Holds that the committed expectation says once that the rules are not
-/// in force, and returns it saying that they are.
+/// Returns the committed expectation saying that the rules are in force;
+/// holds that it says once that they are not.
 fn assert_in_force() -> String {
     assert_eq!(EXPECTED.1.matches("in-force = false\n").count(), 1);
     EXPECTED
@@ -45,8 +42,8 @@ fn assert_in_force() -> String {
         .replacen("in-force = false\n", "in-force = true\n", 1)
 }
 
-/// Runs `drift` over `expected` and `answer`, with a summary to write, and
-/// returns the run and the machine.
+/// Returns the run of `drift` over `expected` and `answer`, with a summary
+/// to write, and its machine.
 fn compared(expected: &str, answer: &str) -> (Run, Fake) {
     let fake = Fake::clean()
         .with_file(EXPECTED.0, expected)
@@ -171,18 +168,14 @@ fn with_the_rules_in_force_as_the_expectation_holds_them_the_run_is_clean() {
 /// deletion gone; the rule against a force push gone; the rule of a linear
 /// history gone; a pull request allowed to be merged as a merge commit too;
 /// the code owners' review asked; and the check required from another
-/// app, and under another name. Then the expectation is changed to ask the
-/// code owners' review, beside the answer of five rules, which asks none.
+/// app, and under another name.
 ///
 /// Expected behavior:
-/// - the committed expectation says once that the rules are not in force,
-///   and once that no code owners' review is asked;
+/// - the committed expectation says once that the rules are not in force;
 /// - each change stands once in the answer before it is made;
 /// - each gives exactly the one finding beside it, at the line of the key
 ///   that holds it, with the one fix: the rules brought back, or the
-///   expectation changed in a change that says why;
-/// - the expectation that asks the review gives exactly the one finding at
-///   the line of `code-owners`, that no rule asks it, with the same fix.
+///   expectation changed in a change that says why.
 #[test]
 fn each_thing_that_the_expectation_holds_and_the_rules_do_not_is_a_finding() {
     let whole = answer(IN_FORCE);
@@ -245,18 +238,6 @@ fn each_thing_that_the_expectation_holds_and_the_rules_do_not_is_a_finding() {
             )]
         );
     }
-    let asking = assert_in_force();
-    assert_eq!(asking.matches("code-owners = false\n").count(), 1);
-    let asking = asking.replacen("code-owners = false\n", "code-owners = true\n", 1);
-
-    let (unasked, _) = compared(&asking, whole);
-
-    assert_eq!(
-        unasked.out,
-        [format!(
-            "[drift] .github/rules.toml:20: No rule `pull_request` for `main` asks the code owners' review, and `code-owners` in `.github/rules.toml` is true. — fix: {FIX}"
-        )]
-    );
 }
 
 /// A rule that the expectation does not name is a finding, and so is each
@@ -333,16 +314,20 @@ fn a_rule_that_states_no_ways_of_merging_allows_every_way() {
 /// answer of five rules with a second rule `pull_request`, from another set
 /// of rules, which allows every way of merging and asks no code owners'
 /// review, in turn: after the first, which is as expected; before it, so
-/// that the stricter rule is read second; and after it again, with the
-/// first changed to allow a merge commit too.
+/// that the stricter rule is read second; and after it, with the first
+/// allowing a merge commit too. Then an expectation that asks the review,
+/// beside the second rule before a first that asks it, and the five alone.
 ///
 /// Expected behavior:
-/// - the committed expectation says once that the rules are not in force;
+/// - the committed expectation says once each that the rules are not in
+///   force and that no code owners' review is asked;
 /// - with the looser rule beside the expected one, in either order, the run
 ///   is clean: a pull request may be squashed alone, since one rule allows
 ///   nothing else, and neither asks the code owners' review;
 /// - with both rules allowing a merge commit, it is one finding at the line
-///   of `merge`: what every rule allows is what a pull request may do.
+///   of `merge`: what every rule allows is what a pull request may do;
+/// - with the second of two rules asking the review, that expectation is
+///   clean; with none asking it, one finding at the line of `code-owners`.
 #[test]
 fn where_two_rules_of_one_type_hold_the_branch_the_stricter_holds() {
     let whole = answer(IN_FORCE);
@@ -362,9 +347,19 @@ fn where_two_rules_of_one_type_hold_the_branch_the_stricter_holds() {
         1,
     );
 
+    assert_eq!(EXPECTED.1.matches("code-owners = false\n").count(), 1);
+    let asking = assert_in_force().replacen("code-owners = false\n", "code-owners = true\n", 1);
+    let asks = stricter_second.replacen(
+        "\"require_code_owner_review\": false, \"require_last",
+        "\"require_code_owner_review\": true, \"require_last",
+        1,
+    );
+
     let (clean, _) = compared(&assert_in_force(), &both);
     let (second, _) = compared(&assert_in_force(), &stricter_second);
     let (found, _) = compared(&assert_in_force(), &merged);
+    let (asked, _) = compared(&asking, &asks);
+    let (unasked, _) = compared(&asking, whole);
 
     assert_eq!((clean.exit, clean.out), (Exit::Clean, Vec::new()));
     assert_eq!((second.exit, second.out), (Exit::Clean, Vec::new()));
@@ -372,6 +367,13 @@ fn where_two_rules_of_one_type_hold_the_branch_the_stricter_holds() {
         found.out,
         [format!(
             "[drift] .github/rules.toml:16: A pull request into `main` may be merged by `merge` and `squash`, and `merge` in `.github/rules.toml` holds `squash`. — fix: {FIX}"
+        )]
+    );
+    assert_eq!((asked.exit, asked.out), (Exit::Clean, Vec::new()));
+    assert_eq!(
+        unasked.out,
+        [format!(
+            "[drift] .github/rules.toml:20: No rule `pull_request` for `main` asks the code owners' review, and `code-owners` in `.github/rules.toml` is true. — fix: {FIX}"
         )]
     );
 }

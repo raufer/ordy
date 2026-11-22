@@ -2,8 +2,10 @@
 //! The seventh reason, on the recorded answers of pull request 83 made by
 //! hand one commit nearer `main`, so that its held paths,
 //! `.claude/hooks/hook.sh` and `GOVERNANCE.md`, are all that can hold it:
-//! how many reads its `## Review` records, and which head the last is of;
-//! and the pull request that may land, which touches no held path.
+//! which record lines its `## Review` holds, of which kinds, in which order
+//! and of which heads; and the pull request that may land, which touches no
+//! held path. The pull request's commits include `9f16a8886c`,
+//! `ee08f38cc3` and its head `afe4349ab4`.
 
 use xtask::finding::Exit;
 
@@ -13,9 +15,13 @@ use crate::fake::{Run, run};
 /// The changes that every finding of a held path names.
 const CHANGES: &str = "[land] pull/83:1: The pull request changes the held path(s) `.claude/hooks/hook.sh` and `GOVERNANCE.md`";
 
-/// The second record line of pull request 83, the follow-up's, as the
-/// description's JSON writes it after the first.
-const FOLLOW_UP: &str = "\\n- follow-up · xhigh · cap 12 · 2987 lines · head ee08f38cc3 · 29 min · 6 findings: fixed 6, declined 0, deferred 0";
+/// The two record lines of pull request 83 as the description's JSON
+/// writes them: a `first` of `9f16a8886c` and a `follow-up` of
+/// `ee08f38cc3`.
+const RECORDED: &str = "- first · xhigh · cap 12 · 1434 lines · head 9f16a8886c · 24 min · 7 findings: fixed 7, declined 0, deferred 0\\n- follow-up · xhigh · cap 12 · 2987 lines · head ee08f38cc3 · 29 min · 6 findings: fixed 6, declined 0, deferred 0";
+
+/// The finding of a held path with no `second` after a `first`.
+const NO_SECOND: &str = "[land] pull/83:1: The pull request changes the held path(s) `.claude/hooks/hook.sh` and `GOVERNANCE.md`, and the section `## Review` holds no `second` record line after a `first`, each of a commit of the pull request: a change to a held path waits for an independent read of the whole change. — fix: Have the whole change read against `REVIEW.md` by an agent that wrote none of it and read none of it before, and add the `second` line that the read leaves after the others, then run `cargo xtask land --check 83` again.";
 
 /// Runs `land --check 83` over `case`.
 fn checked(case: &str) -> Run {
@@ -28,127 +34,139 @@ fn assert_nearer() -> String {
     assert_edited(OPEN_BEHIND, "\"behindBy\":1", "\"behindBy\":0")
 }
 
-/// The finding of a held path whose `## Review` holds `count` record lines
-/// in the form.
-fn too_few(count: usize) -> String {
+/// Returns the record line of `kind` and `head`, as it renders.
+fn line(kind: &str, head: &str) -> String {
     format!(
-        "{CHANGES}, and the section `## Review` holds {count} record line(s) in the form, where a change to a held path waits for two reads by agents that did not write it. — fix: Have the head `afe4349ab4` read against `REVIEW.md` by an agent that did not write the change and has not read it, and add the line that the read leaves after the others, then run `cargo xtask land --check 83` again."
+        "{kind} · xhigh · cap 12 · 100 lines · head {head} · 5 min · 0 findings: fixed 0, declined 0, deferred 0"
     )
 }
 
-/// The finding of a held path whose last record line is of the head
-/// `read`.
-fn unread(read: &str) -> String {
+/// Returns `case` with its two record lines made `lines`, each written as
+/// an item of the list; holds that the recorded two stand once.
+fn assert_reviewed(case: &str, lines: &[String]) -> String {
+    let written: Vec<String> = lines.iter().map(|line| format!("- {line}")).collect();
+    assert_edited(case, RECORDED, &written.join("\\n"))
+}
+
+/// Returns the finding of a held path whose last record line is of the
+/// head `read`.
+fn last_of(read: &str) -> String {
     format!(
-        "{CHANGES}, and the last record line of the section `## Review` is of the head `{read}`, where `land` judges the head `afe4349ab4`: no read of this head is recorded. — fix: Have the head `afe4349ab4` read against `REVIEW.md` by an agent that did not write the change, and add the line that the read leaves after the others, then run `cargo xtask land --check 83` again: a read of an earlier head does not count."
+        "{CHANGES}, and the last record line of the section `## Review` is of the head `{read}`, where `land` judges the head `afe4349ab4`: no read of this head is recorded. — fix: Have the commits after `{read}` read against `REVIEW.md` by an agent that did not write them, and add the `follow-up` line that the read leaves after the others, then run `cargo xtask land --check 83` again: a read of an earlier head does not count."
     )
 }
 
-/// One read, though of the head, holds a change to a held path.
+/// A `first` and a `follow-up` of the head hold a change to a held path:
+/// the follow-up read the fix commits alone.
 ///
-/// Scenario: the follow-up's record line is taken out of the description,
-/// and the first's is made to name the head `afe4349ab4`.
+/// Scenario: the record lines are a `first` of `9f16a8886c` and a
+/// `follow-up` of the head.
 ///
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
 /// - it exits with findings;
-/// - standard output holds exactly the one finding that `## Review` holds 1
-///   record line, where a held path waits for two reads.
+/// - standard output holds exactly the one finding that no `second` stands
+///   after a `first`.
 #[test]
-fn one_read_of_the_head_holds_a_change_to_a_held_path() {
-    let case = assert_edited(&assert_nearer(), FOLLOW_UP, "");
-    let case = assert_edited(&case, "head 9f16a8886c", "head afe4349ab4");
+fn a_first_and_a_follow_up_of_the_head_hold_a_change_to_a_held_path() {
+    let case = assert_reviewed(
+        &assert_nearer(),
+        &[line("first", "9f16a8886c"), line("follow-up", "afe4349ab4")],
+    );
 
     let run = checked(&case);
 
     assert_eq!(run.exit, Exit::Findings);
-    assert_eq!(run.out, [too_few(1)]);
+    assert_eq!(run.out, [NO_SECOND]);
 }
 
-/// Two reads whose last is of an earlier head hold a change to a held
-/// path, and so do two whose first alone is of the head.
+/// A `first`, a `second` and a `follow-up` of the head land a change to a
+/// held path, and so do a `first` and a `second` that are both of the head.
 ///
-/// Scenario: the description as recorded, whose two record lines are of the
-/// heads `9f16a8886c` and `ee08f38cc3`; then, as it was, with the first
-/// made to name the head `afe4349ab4`.
+/// Scenario: the record lines are a `first` of `9f16a8886c`, a `second` of
+/// `ee08f38cc3` and a `follow-up` of the head; then a `first` and a
+/// `second`, both of the head, two lines of one head that differ.
+///
+/// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
+/// - each exits clean;
+/// - standard output of each is the message that the pull request lands
+///   with.
+#[test]
+fn a_first_a_second_and_a_follow_up_of_the_head_land_a_change_to_a_held_path() {
+    let three = assert_reviewed(
+        &assert_nearer(),
+        &[
+            line("first", "9f16a8886c"),
+            line("second", "ee08f38cc3"),
+            line("follow-up", "afe4349ab4"),
+        ],
+    );
+    let two = assert_reviewed(
+        &assert_nearer(),
+        &[line("first", "afe4349ab4"), line("second", "afe4349ab4")],
+    );
+
+    for run in [checked(&three), checked(&two)] {
+        assert_eq!(run.exit, Exit::Clean);
+        assert_eq!(run.out, MESSAGE);
+    }
+}
+
+/// A `second` before any `first`, two `first` lines, two identical `first`
+/// lines and a lone `second` each hold a change to a held path.
+///
+/// Scenario: the record lines are, in turn: a `second` of `9f16a8886c`
+/// and then a `first` of the head; a `first` of `9f16a8886c` and a `first`
+/// of the head; two identical `first` lines of the head; and one `second`
+/// of the head alone.
 ///
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
 /// - each exits with findings;
-/// - standard output of each holds exactly the one finding that the last
-///   record line is of the head `ee08f38cc3`, and no read of the head is
-///   recorded.
+/// - standard output of each holds exactly the one finding that no `second`
+///   stands after a `first`: the last line of each is of the head.
 #[test]
-fn two_reads_whose_last_is_of_an_earlier_head_hold_a_change_to_a_held_path() {
-    let first = assert_edited(&assert_nearer(), "head 9f16a8886c", "head afe4349ab4");
+fn a_second_before_a_first_two_firsts_or_a_lone_second_hold_a_change_to_a_held_path() {
+    let head = line("first", "afe4349ab4");
+    let cases = [
+        vec![line("second", "9f16a8886c"), head.clone()],
+        vec![line("first", "9f16a8886c"), head.clone()],
+        vec![head.clone(), head],
+        vec![line("second", "afe4349ab4")],
+    ];
 
-    let recorded = checked(&assert_nearer());
-    let first = checked(&first);
+    for lines in &cases {
+        let run = checked(&assert_reviewed(&assert_nearer(), lines));
 
-    for run in [&recorded, &first] {
-        assert_eq!(run.exit, Exit::Findings);
-        assert_eq!(run.out, [unread("ee08f38cc3")]);
+        assert_eq!(run.exit, Exit::Findings, "{lines:?}");
+        assert_eq!(run.out, [NO_SECOND], "{lines:?}");
     }
 }
 
-/// Two reads whose last is of the head let a change to a held path land.
+/// A record line of a head that is no commit of the pull request is no
+/// read, and a finding of its own.
 ///
-/// Scenario: the follow-up's record line is made to name the head
-/// `afe4349ab4`, after the first's of `9f16a8886c`.
-///
-/// Expected behavior:
-/// - each text that the scenario changes stands once in the recorded answers;
-/// - it exits clean;
-/// - standard output is the message that the pull request lands with.
-#[test]
-fn two_reads_whose_last_is_of_the_head_let_a_change_to_a_held_path_land() {
-    let case = assert_edited(&assert_nearer(), "head ee08f38cc3", "head afe4349ab4");
-
-    let run = checked(&case);
-
-    assert_eq!(run.exit, Exit::Clean);
-    assert_eq!(run.out, MESSAGE);
-}
-
-/// One read of an earlier head says both what is missing: a second read,
-/// and a read of the head.
-///
-/// Scenario: the follow-up's record line is taken out of the description,
-/// which leaves the first's, of the head `9f16a8886c`.
+/// Scenario: the record lines are a `first` of `9f16a8886c`, a `second` of
+/// `0123456789`, which is no commit of the pull request, and a `follow-up`
+/// of the head.
 ///
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
 /// - it exits with findings;
-/// - standard output holds exactly two findings: that `## Review` holds 1
-///   record line, then that the last is of the head `9f16a8886c`.
+/// - standard output holds exactly two findings: the `second`'s, quoted,
+///   which is of no commit of the pull request; then that no `second`
+///   stands after a `first`.
 #[test]
-fn one_read_of_an_earlier_head_says_both_what_is_missing() {
-    let case = assert_edited(&assert_nearer(), FOLLOW_UP, "");
-
-    let run = checked(&case);
-
-    assert_eq!(run.exit, Exit::Findings);
-    assert_eq!(run.out, [too_few(1), unread("9f16a8886c")]);
-}
-
-/// A line that opens as a record and is not in the form is no read.
-///
-/// Scenario: the follow-up's record line is made to name the head
-/// `afe4349ab4` and to say `29 minutes` for `29 min`.
-///
-/// Expected behavior:
-/// - each text that the scenario changes stands once in the recorded answers;
-/// - it exits with findings;
-/// - standard output holds exactly three findings: the fifth reason's, that
-///   the line is not in the form; then that `## Review` holds 1 record line
-///   in the form; then that the last of those, the first's, is of the head
-///   `9f16a8886c`.
-#[test]
-fn a_line_that_opens_as_a_record_and_is_not_in_the_form_is_no_read() {
-    let case = assert_edited(
+fn a_record_line_of_no_commit_of_the_pull_request_is_no_read() {
+    let second = line("second", "0123456789");
+    let case = assert_reviewed(
         &assert_nearer(),
-        "head ee08f38cc3 · 29 min",
-        "head afe4349ab4 · 29 minutes",
+        &[
+            line("first", "9f16a8886c"),
+            second.clone(),
+            line("follow-up", "afe4349ab4"),
+        ],
     );
 
     let run = checked(&case);
@@ -157,18 +175,141 @@ fn a_line_that_opens_as_a_record_and_is_not_in_the_form_is_no_read() {
     assert_eq!(
         run.out,
         [
-            "[land] pull/83:1: The section `## Review` holds the line `follow-up · xhigh · cap 12 · 2987 lines · head afe4349ab4 · 29 minutes · 6 findings: fixed 6, declined 0, deferred 0`, which opens as a record and is not in the form that `REVIEW.md` gives. — fix: Write it in that form: `- <first|follow-up> · <depth> · cap <n> · <lines changed> lines · head <commit> · <minutes> min · <n> findings: fixed <a>, declined <b>, deferred <c>`.".to_owned(),
-            too_few(1),
-            unread("9f16a8886c"),
+            format!(
+                "{CHANGES}, and the record line `{second}` of the section `## Review` is of `0123456789`, which is no commit of the pull request, so it is no read. — fix: Name in its `head` the commit of the pull request that the review read, or take the line out, then run `cargo xtask land --check 83` again."
+            ),
+            NO_SECOND.to_owned(),
         ]
     );
 }
 
-/// A change that touches no held path lands on one read, of any head.
+/// The last record line is the last in the text, whatever its kind and
+/// head.
+///
+/// Scenario: the record lines are a `first` of the head and then a `second`
+/// of `ee08f38cc3`; then a `first` of `9f16a8886c`, a `follow-up` of the
+/// head, and a `second` of `ee08f38cc3`.
+///
+/// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
+/// - each exits with findings;
+/// - standard output of each holds exactly the one finding that the last
+///   record line is of the head `ee08f38cc3`.
+#[test]
+fn the_last_record_line_is_the_last_in_the_text_whatever_its_kind_and_head() {
+    let cases = [
+        vec![line("first", "afe4349ab4"), line("second", "ee08f38cc3")],
+        vec![
+            line("first", "9f16a8886c"),
+            line("follow-up", "afe4349ab4"),
+            line("second", "ee08f38cc3"),
+        ],
+    ];
+
+    for lines in &cases {
+        let run = checked(&assert_reviewed(&assert_nearer(), lines));
+
+        assert_eq!(run.exit, Exit::Findings, "{lines:?}");
+        assert_eq!(run.out, [last_of("ee08f38cc3")], "{lines:?}");
+    }
+}
+
+/// No record line holds a change to a held path by the fifth reason and by
+/// the seventh.
+///
+/// Scenario: both record lines are taken out of the description.
+///
+/// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
+/// - it exits with findings;
+/// - standard output holds exactly two findings: the fifth reason's, that
+///   `## Review` holds no record line in the form; then that no `second`
+///   stands after a `first`.
+#[test]
+fn no_record_line_holds_a_change_to_a_held_path_by_the_fifth_reason_and_the_seventh() {
+    let run = checked(&assert_reviewed(&assert_nearer(), &[]));
+
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(
+        run.out,
+        [
+            "[land] pull/83:1: The section `## Review` holds no record line in the form that `REVIEW.md` gives. — fix: Have the change reviewed against `REVIEW.md`, and add the line that the review leaves: `- <first|second|follow-up> · <depth> · cap <n> · <lines changed> lines · head <commit> · <minutes> min · <n> findings: fixed <a>, declined <b>, deferred <c>`.",
+            NO_SECOND,
+        ]
+    );
+}
+
+/// A head that shares nine characters with the judged head and differs at
+/// the tenth is another head.
+///
+/// Scenario: the pull request's commit `ee08f38cc3…` is given the id
+/// `afe4349ab5…`, which shares nine characters with the head `afe4349ab4`;
+/// the record lines are a `first` of `9f16a8886c` and a `second` of
+/// `afe4349ab5`.
+///
+/// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
+/// - it exits with findings;
+/// - standard output holds exactly the one finding that the last record
+///   line is of the head `afe4349ab5`.
+#[test]
+fn a_head_that_differs_from_the_judged_one_at_its_tenth_character_is_another() {
+    let case = assert_edited(
+        &assert_nearer(),
+        "\"sha\":\"ee08f38cc3",
+        "\"sha\":\"afe4349ab5",
+    );
+    let case = assert_reviewed(
+        &case,
+        &[line("first", "9f16a8886c"), line("second", "afe4349ab5")],
+    );
+
+    let run = checked(&case);
+
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.out, [last_of("afe4349ab5")]);
+}
+
+/// A line that opens as a record and is not in the form is no read.
+///
+/// Scenario: the record lines are a `first` of `9f16a8886c` and a `second`
+/// of the head that says `29 minutes` for its minutes.
+///
+/// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
+/// - it exits with findings;
+/// - standard output holds exactly three findings: the fifth reason's, that
+///   the line is not in the form; then that no `second` stands after a
+///   `first`; then that the last record line in the form, the `first`, is
+///   of the head `9f16a8886c`.
+#[test]
+fn a_line_that_opens_as_a_record_and_is_not_in_the_form_is_no_read() {
+    let second = line("second", "afe4349ab4").replace("5 min", "29 minutes");
+    let case = assert_reviewed(
+        &assert_nearer(),
+        &[line("first", "9f16a8886c"), second.clone()],
+    );
+
+    let run = checked(&case);
+
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(
+        run.out,
+        [
+            format!(
+                "[land] pull/83:1: The section `## Review` holds the line `{second}`, which opens as a record and is not in the form that `REVIEW.md` gives. — fix: Write it in that form: `- <first|second|follow-up> · <depth> · cap <n> · <lines changed> lines · head <commit> · <minutes> min · <n> findings: fixed <a>, declined <b>, deferred <c>`."
+            ),
+            NO_SECOND.to_owned(),
+            last_of("9f16a8886c"),
+        ]
+    );
+}
+
+/// A change that touches no held path lands on one record line, of any
+/// head.
 ///
 /// Scenario: the pull request that may land, whose files hold no held
-/// path, with the follow-up's record line taken out of its description,
-/// which leaves the first's, of the head `9f16a8886c`.
+/// path, with one record line, a `first` of `9f16a8886c`.
 ///
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
@@ -176,7 +317,7 @@ fn a_line_that_opens_as_a_record_and_is_not_in_the_form_is_no_read() {
 /// - standard output is the message that the pull request lands with.
 #[test]
 fn a_change_that_touches_no_held_path_lands_on_one_read() {
-    let case = assert_edited(&assert_may_land(), FOLLOW_UP, "");
+    let case = assert_reviewed(&assert_may_land(), &[line("first", "9f16a8886c")]);
 
     let run = checked(&case);
 
@@ -188,13 +329,15 @@ fn a_change_that_touches_no_held_path_lands_on_one_read() {
 ///
 /// Scenario: the recorded answers of pull request 83, one commit nearer
 /// `main`, with `.claude/hooks/hook.sh` renamed to `tools/hook.sh`, and its
-/// two record lines as recorded, the last of the head `ee08f38cc3`.
+/// two record lines as recorded, a `first` and a `follow-up` of
+/// `ee08f38cc3`.
 ///
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
 /// - it exits with findings;
-/// - standard output holds exactly the one finding that names
-///   `.claude/hooks/hook.sh` and `GOVERNANCE.md`, and no read of the head.
+/// - standard output holds exactly two findings, each naming
+///   `.claude/hooks/hook.sh` and `GOVERNANCE.md`: no `second` after a
+///   `first`, and a last record line of `ee08f38cc3`.
 #[test]
 fn a_held_file_moved_out_of_its_place_is_a_change_to_a_held_path() {
     let case = assert_edited(
@@ -206,7 +349,7 @@ fn a_held_file_moved_out_of_its_place_is_a_change_to_a_held_path() {
     let run = checked(&case);
 
     assert_eq!(run.exit, Exit::Findings);
-    assert_eq!(run.out, [unread("ee08f38cc3")]);
+    assert_eq!(run.out, [NO_SECOND.to_owned(), last_of("ee08f38cc3")]);
 }
 
 /// A list of the changed files that GitHub gives cut short is a finding,
@@ -218,9 +361,9 @@ fn a_held_file_moved_out_of_its_place_is_a_change_to_a_held_path() {
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
 /// - it exits with findings;
-/// - standard output holds exactly two findings: the 31 listed of the 32
-///   files with GitHub's limit, then the held path with no read of the
-///   head.
+/// - standard output holds exactly three findings: the 31 listed of the 32
+///   files with GitHub's limit, then the held path with no `second` after a
+///   `first`, then its last record line of `ee08f38cc3`.
 #[test]
 fn a_list_of_the_changed_files_cut_short_is_a_finding_beside_the_held_path() {
     let case = assert_edited(
@@ -236,7 +379,8 @@ fn a_list_of_the_changed_files_cut_short_is_a_finding_beside_the_held_path() {
         run.out,
         [
             "[land] pull/83:1: GitHub lists 31 of the 32 changed files of the pull request, and a held path among the rest cannot be seen. — fix: Split the change into pull requests of fewer files: GitHub lists 3,000 files of a pull request at most.".to_owned(),
-            unread("ee08f38cc3"),
+            NO_SECOND.to_owned(),
+            last_of("ee08f38cc3"),
         ]
     );
 }

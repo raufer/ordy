@@ -11,8 +11,11 @@
 # answer for the head's checks is the one that GitHub gives when it is asked
 # for the suites of the app `15368` alone, made by hand from the recorded
 # answer by leaving out the suites of other apps, as the filter does.
-=== gh api repos/{owner}/{repo}/pulls/92 --jq {state,merged,draft,base:.base.ref,head:.head.sha,title,body,commits,changed_files}
-{"base":"smoke-nf-base","body":"A smoke of the hardening of CI. It is closed once its run has ended, and never merges.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)","changed_files":1,"commits":1,"draft":true,"head":"b773880f88b0ea29923e13cb303d6c57577851ec","merged":false,"state":"closed","title":"test(ci): smoke, the control: a document alone (green, with no warning)"}
+# The pull request's `author`, and the questions for it and for the reviews
+# as `land` asks them, were written in by hand: GitHub gives `raufer` as
+# the pull request's `user.login`, and the reviews were answered empty.
+=== gh api repos/{owner}/{repo}/pulls/92 --jq {state,merged,draft,base:.base.ref,head:.head.sha,author:.user.login,title,body,commits,changed_files}
+{"author":"raufer","base":"smoke-nf-base","body":"A smoke of the hardening of CI. It is closed once its run has ended, and never merges.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)","changed_files":1,"commits":1,"draft":true,"head":"b773880f88b0ea29923e13cb303d6c57577851ec","merged":false,"state":"closed","title":"test(ci): smoke, the control: a document alone (green, with no warning)"}
 === gh api graphql -f query=query($owner:String!,$repo:String!,$head:String!,$check:String!,$app:Int!){repository(owner:$owner,name:$repo){ref(qualifiedName:"refs/heads/main"){target{oid} compare(headRef:$head){behindBy}} object(expression:$head){... on Commit{checkSuites(first:100,filterBy:{appId:$app}){nodes{app{databaseId} checkRuns(first:100,filterBy:{checkName:$check}){nodes{databaseId status conclusion}}}}}}}} -F owner={owner} -F repo={repo} -f head=b773880f88b0ea29923e13cb303d6c57577851ec -f check=ci-ok -F app=15368
 {"data":{"repository":{"ref":{"target":{"oid":"6901dffa6ae30bc8d8e9a8ae5a7b0ecf41d4fd55"},"compare":{"behindBy":5}},"object":{"checkSuites":{"nodes":[{"app":{"databaseId":15368},"checkRuns":{"nodes":[{"databaseId":136934428265,"status":"COMPLETED","conclusion":"SUCCESS"}]}}]}}}}}
 
@@ -20,6 +23,8 @@
 {"filename":"README.md","previous_filename":null}
 === gh api --paginate repos/{owner}/{repo}/pulls/92/commits?per_page=100 --jq .[]|{sha,parents:(.parents|length),message:.commit.message}
 {"message":"test(ci): the smoke of the check changes a document alone\n\nCo-Authored-By: A Writer \u003cwriter@example.org\u003e","parents":1,"sha":"b773880f88b0ea29923e13cb303d6c57577851ec"}
+=== gh api --paginate repos/{owner}/{repo}/pulls/92/reviews?per_page=100 --jq .[]|{login:.user.login,state}
+
 === gh api graphql --paginate -f query=query($owner:String!,$repo:String!,$number:Int!,$endCursor:String){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(first:100,after:$endCursor){nodes{isResolved} pageInfo{hasNextPage endCursor}}}}} -F owner={owner} -F repo={repo} -F number=92
 {"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}}}
 === git interpret-trailers --parse --no-divider --

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The seventh reason: a pull request that changes a held path lands only
-//! once two reads are recorded, the last of them of its head.
+//! once two whole reads are recorded, a `first` and then a `second`, and
+//! its last record line is of its head.
 //!
 //! The held paths are [`paths`], the one function that every reader of
 //! them calls, each a pattern: a file, a folder that ends in `/`, or
@@ -44,22 +45,26 @@
 //! and, when it was renamed, by its name before, so that a held file moved
 //! out is held too.
 //!
-//! What lands a change to a held path is read from the description's
-//! `## Review`, the record lines that [`review::records`] reads in the
-//! form: at least [`READS`] of them, the last naming the head that is
-//! judged by its first ten characters, as the line's `head` gives it. So
-//! two reads by agents that did not write the change, the last of what
-//! lands, stand where a person's approval would: no person's approval is
-//! asked, and the file of code owners names who owns each held path and
-//! gates nothing. Who read the change, and how, is not read: the record
-//! line names neither.
+//! What lands a change to a held path is read from the record lines of the
+//! description's `## Review` that [`review::records`] reads in the form,
+//! each of a commit of the pull request by its first ten characters, as
+//! the line's `head` gives it: a line of any other head is no read, and a
+//! finding of its own. Among them there is a `first` and, after it in the
+//! text, a `second`, an independent read of the whole change; and the last
+//! of them, of any kind, names the head that is judged, so that a fix or a
+//! merge of `main` after the `second` is read by a `follow-up` of its own.
+//! So two whole reads by agents that did not write the change stand where
+//! a person's approval would, and no person's approval is asked. Who wrote
+//! a line, and whether the reviewer of a `second` read none of the change
+//! before, is not read: the line names neither, and the record is trusted
+//! as the project's agents write it.
 
 use crate::finding::Finding;
 use crate::stages::quoted;
 
 use super::answers::Answers;
 use super::judge::{held_by, short};
-use super::review::{self, SECTION};
+use super::review::{self, Kind, SECTION};
 
 /// The held paths, as patterns, in the order that `GOVERNANCE.md` names
 /// them, a file at the top beside its pattern where the page names both,
@@ -107,16 +112,13 @@ const HELD: [&str; 39] = [
     "GOVERNANCE.md",
 ];
 
-/// How many record lines a change to a held path waits for.
-pub const READS: usize = 2;
-
 /// Returns the held paths, as patterns.
 #[must_use]
 pub const fn paths() -> &'static [&'static str] {
     &HELD
 }
 
-/// Returns whether a change to `path` waits for two reads.
+/// Returns whether a change to `path` waits for two whole reads.
 #[must_use]
 pub fn holds(path: &str) -> bool {
     paths().iter().any(|pattern| matches(pattern, path))
@@ -134,8 +136,9 @@ fn matches(pattern: &str, path: &str) -> bool {
 }
 
 /// Returns the seventh reason's findings: a list of the changed files that
-/// GitHub gives cut short, and a held path that changes with fewer than
-/// two reads recorded, or with no read of the head as the last.
+/// GitHub gives cut short, and a held path that changes with a record line
+/// of no commit of the pull request, with no `second` after a `first`, or
+/// with a last record line of another head.
 #[must_use]
 pub fn findings(answers: &Answers) -> Vec<Finding> {
     let number = answers.number;
@@ -171,30 +174,56 @@ pub fn findings(answers: &Answers) -> Vec<Finding> {
     found
 }
 
-/// The findings of a held path that changes, `changes` saying which: fewer
-/// than [`READS`] record lines, and a last line of another head than the
-/// one judged.
+/// The findings of a held path that changes, `changes` saying which: each
+/// record line of a head that is no commit of the pull request, which is no
+/// read; no `second` after a `first`; and a last line of another head than
+/// the one judged.
 fn unread(answers: &Answers, changes: &str) -> Vec<Finding> {
     let number = answers.number;
-    let records = review::records(&answers.pull.body);
     let head = short(&answers.pull.head);
-    let again = format!(
-        "add the line that the read leaves after the others, then run `cargo xtask land --check {number}` again"
-    );
+    let again = format!("then run `cargo xtask land --check {number}` again");
+    let commits: Vec<String> = answers
+        .commits
+        .iter()
+        .map(|commit| short(&commit.sha))
+        .collect();
     let mut found = Vec::new();
-    if records.len() < READS {
+    let mut reads = Vec::new();
+    for (line, read) in review::records(&answers.pull.body) {
+        if commits.contains(&read.head) {
+            reads.push(read);
+            continue;
+        }
         found.push(held_by(
             number,
             &format!(
-                "{changes}, and the section `## {SECTION}` holds {} record line(s) in the form, where a change to a held path waits for two reads by agents that did not write it.",
-                records.len()
+                "{changes}, and the record line `{line}` of the section `## {SECTION}` is of `{}`, which is no commit of the pull request, so it is no read.",
+                read.head
             ),
             &format!(
-                "Have the head `{head}` read against `REVIEW.md` by an agent that did not write the change and has not read it, and {again}."
+                "Name in its `head` the commit of the pull request that the review read, or take the line out, {again}."
             ),
         ));
     }
-    let last = records.last().map(|record| record.head.as_str());
+    let first = reads.iter().position(|read| read.kind == Kind::First);
+    let whole = first.is_some_and(|at| {
+        reads
+            .iter()
+            .skip(at + 1)
+            .any(|read| read.kind == Kind::Second)
+    });
+    if !whole {
+        found.push(held_by(
+            number,
+            &format!(
+                "{changes}, and the section `## {SECTION}` holds no `second` record line after a `first`, each of a commit of the pull request: a change to a held path waits for an independent read of the whole change."
+            ),
+            &format!(
+                "Have the whole change read against `REVIEW.md` by an agent that wrote none of it and read none of it before, and add the `second` line that the read leaves after the others, {again}."
+            ),
+        ));
+    }
+    let last = reads.last().map(|read| read.head.as_str());
     if let Some(read) = last.filter(|read| *read != head) {
         found.push(held_by(
             number,
@@ -202,7 +231,7 @@ fn unread(answers: &Answers, changes: &str) -> Vec<Finding> {
                 "{changes}, and the last record line of the section `## {SECTION}` is of the head `{read}`, where `land` judges the head `{head}`: no read of this head is recorded."
             ),
             &format!(
-                "Have the head `{head}` read against `REVIEW.md` by an agent that did not write the change, and {again}: a read of an earlier head does not count."
+                "Have the commits after `{read}` read against `REVIEW.md` by an agent that did not write them, and add the `follow-up` line that the read leaves after the others, {again}: a read of an earlier head does not count."
             ),
         ));
     }

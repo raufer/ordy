@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What `land` reads of the checkout it runs in, from git, so that the
 //! judge is `main`'s and no branch judges itself: that its code is `main`'s
-//! tip, and the file at that tip that the judgment reads.
+//! tip, and the files at that tip that the judgment reads.
 //!
 //! The code is every path that builds or starts the program that runs
 //! ([`CODE`]): the tool's folder, the workspace's manifest and lock, cargo's
@@ -17,8 +17,9 @@
 //! into, and the running program lies under it, each compared with its
 //! links followed and `..` taken out ([`built_here`]). A program put into
 //! that folder by hand is not seen.
-//! At `main`'s tip it reads [`RULES`], for the check and its app; never
-//! the working tree's.
+//! At `main`'s tip it reads [`RULES`], for the check and its app, and the
+//! file of code owners in the first of the places that GitHub reads one
+//! ([`OWNERS`]); never the working tree's.
 
 use std::path::Path;
 
@@ -29,7 +30,7 @@ use crate::finding::ToolFailure;
 use crate::stages::quoted;
 use crate::system::{Invocation, System};
 
-use super::answers::Check;
+use super::answers::{Check, Owners};
 use super::judge::short;
 
 /// Every path whose text builds or starts the program that judges.
@@ -40,6 +41,10 @@ pub const CODE: [&str; 5] = [
     ".cargo",
     "rust-toolchain.toml",
 ];
+
+/// The places that GitHub reads a file of code owners from, in the order it
+/// reads them: the first that a commit holds is the one.
+pub const OWNERS: [&str; 3] = [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"];
 
 /// The file that names the check that must succeed, and its app.
 pub const RULES: &str = ".github/rules.toml";
@@ -195,14 +200,27 @@ pub fn built_here(system: &dyn System, context: &Context) -> Result<(), ToolFail
     ))
 }
 
-/// Returns the check that must succeed, as `main`'s tip `tip` holds it.
+/// Returns the check that must succeed, and the file of code owners, as
+/// `main`'s tip `tip` holds them.
 ///
 /// # Errors
 ///
 /// Returns the failure of git, or of a tip that holds no [`RULES`] that
 /// can be read.
-pub fn at_tip(system: &dyn System, root: &Path, tip: &str) -> Result<Check, ToolFailure> {
-    let texts = base::texts(system, root, tip, &[RULES], READING)?;
+pub fn at_tip(
+    system: &dyn System,
+    root: &Path,
+    tip: &str,
+) -> Result<(Check, Option<Owners>), ToolFailure> {
+    let mut paths = vec![RULES];
+    paths.extend(OWNERS);
+    let texts = base::texts(system, root, tip, &paths, READING)?;
+    let text_of = |path: &str| {
+        texts
+            .iter()
+            .find(|(held, _)| held == path)
+            .map(|(_, text)| text.clone())
+    };
     let unread = |why: &str| {
         ToolFailure::new(
             "xtask",
@@ -215,16 +233,21 @@ pub fn at_tip(system: &dyn System, root: &Path, tip: &str) -> Result<Check, Tool
             ),
         )
     };
-    let rules = texts
-        .into_iter()
-        .find(|(held, _)| held == RULES)
-        .map(|(_, text)| text)
-        .ok_or_else(|| unread("the tip holds no such file."))?;
+    let rules = text_of(RULES).ok_or_else(|| unread("the tip holds no such file."))?;
     let expected = drift::expected(&rules).map_err(|why| unread(&why))?;
-    Ok(Check {
-        name: expected.check,
-        app: expected.check_app,
-    })
+    let owners = OWNERS.iter().find_map(|path| {
+        text_of(path).map(|text| Owners {
+            path: (*path).to_owned(),
+            text,
+        })
+    });
+    Ok((
+        Check {
+            name: expected.check,
+            app: expected.check_app,
+        },
+        owners,
+    ))
 }
 
 /// Runs git with `args` in `root`, and returns how it exited and what it

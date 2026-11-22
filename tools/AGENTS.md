@@ -1,4 +1,4 @@
-The repository's own tools: `xtask` judges changes and keeps generated files; `model` reads the pages.
+The repository's own tools: `xtask` judges changes, `model` reads pages, `replay` compares answers.
 Members outside the rows: a tool is no part of the product, and each stands in `tools/<name>`.
 
 ## Rules
@@ -9,5 +9,6 @@ Members outside the rows: a tool is no part of the product, and each stands in `
 
 <!-- begin generated map -->
 - [`model/`](model/AGENTS.md): the reference model: the plainest reading of the specification, which every fast path is tested against.
+- [`replay/`](replay/AGENTS.md): the comparers that hold the engine's answers against recorded ones: the verdicts of import-linter against a file of records.
 - [`xtask/`](xtask/AGENTS.md): judges a change to the repository, writes the generated files, checks the pinned tools, and answers the hooks, the workflows and a maintainer.
 <!-- end generated map -->

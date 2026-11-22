@@ -10,7 +10,9 @@
 
 use serde_json::{Value, json};
 
-use crate::{Code, Effect, ExitClass, FORMAT_VERSION, PROGRAM, Reason};
+use crate::{
+    Code, Effect, ExitClass, FORMAT_VERSION, PROGRAM, RECORD_VERSION, Reason, record_schema,
+};
 
 /// The committed JSON Schema of an output, version 1, as its file holds it.
 pub const OUTPUT_SCHEMA: &str = include_str!("../../schemas/output.v1.json");
@@ -40,18 +42,24 @@ pub struct Generated {
     pub schema: Option<Value>,
 }
 
-/// Returns every file that the crate generates, each with the text that the code states for it.
+/// Returns every file that the crate generates, each with the text that the code states for it, and the version of its format in its name.
 #[must_use]
 pub fn generated() -> Vec<Generated> {
     [
-        ("schemas/output", output_schema(), true),
-        ("schemas/description", description_schema(), true),
-        ("schemas/registry", registry_schema(), true),
-        ("registry", registry(), false),
+        ("schemas/output", FORMAT_VERSION, output_schema(), true),
+        (
+            "schemas/description",
+            FORMAT_VERSION,
+            description_schema(),
+            true,
+        ),
+        ("schemas/registry", FORMAT_VERSION, registry_schema(), true),
+        ("registry", FORMAT_VERSION, registry(), false),
+        ("schemas/record", RECORD_VERSION, record_schema(), true),
     ]
     .into_iter()
-    .map(|(stem, value, judged)| Generated {
-        path: format!("{stem}.v{FORMAT_VERSION}.json"),
+    .map(|(stem, version, value, judged)| Generated {
+        path: format!("{stem}.v{version}.json"),
         text: format!("{value:#}\n"),
         schema: judged.then_some(value),
     })

@@ -15,6 +15,7 @@ members = [
     "crates/formats",
     "tools/xtask",
     "tools/model",
+    "tools/replay",
 ]
 
 # Every crate inherits these, but `version`, which is the product's: the

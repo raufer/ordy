@@ -12,7 +12,7 @@ A member outside the workspace. It holds Markdown alone, and no code depends on 
 
 ## Map
 
-- `spec/`: the specification, a page for each area. [`spec/output.md`](spec/output.md) states the one line that every command prints; [`spec/graph.md`](spec/graph.md) a graph's files, edges, reach and units; [`spec/selector.md`](spec/selector.md) the sets and each operator's law; [`spec/rules.md`](spec/rules.md) the three forms, their breaches, signs and verdicts.
+- `spec/`: the specification, a page for each area. [`spec/output.md`](spec/output.md) states the one line that every command prints; [`spec/graph.md`](spec/graph.md) a graph's files, edges, reach and units; [`spec/selector.md`](spec/selector.md) the sets and each operator's law; [`spec/rules.md`](spec/rules.md) the three forms, their breaches, signs and verdicts; [`spec/record.md`](spec/record.md) a run's record, its rules and its findings.
 - [`versioning.md`](versioning.md): the versioning page: what a version promises, and how each change is recorded.
 
 ## Language
@@ -39,4 +39,5 @@ cargo nextest run -p importa-cli -E 'test(the_two_example_lines_of_the_page_are_
 ## Pointers
 
 - [`spec/output.md`](spec/output.md), the output
-- [`../crates/formats/AGENTS.md`](../crates/formats/AGENTS.md), the crate that holds it
+- [`spec/record.md`](spec/record.md), the record
+- [`../crates/formats/AGENTS.md`](../crates/formats/AGENTS.md), the crate that holds them

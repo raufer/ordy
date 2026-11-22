@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The taxonomy of a comparison, a closed sum of three, with what each alternative holds, and why a comparison gives no outcome.
+
+use formats::Verdict;
+
+use crate::explained::Explanation;
+
+/// One thing that the engine says beyond the oracle, with the explanation that covers it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Explained {
+    /// The commit.
+    pub commit: String,
+    /// The rule's id.
+    pub rule: String,
+    /// The breach's fingerprint, or none, for the rule as a whole.
+    pub fingerprint: Option<Vec<String>>,
+    /// The reason that the explanation gives.
+    pub reason: String,
+}
+
+/// One difference between the two sides that no explanation covers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Difference {
+    /// The oracle answers for a commit, and the engine does not: no explanation covers it.
+    MissingCommit {
+        /// The commit.
+        commit: String,
+    },
+    /// The oracle answers for a rule at a commit, and the engine does not.
+    MissingRule {
+        /// The commit.
+        commit: String,
+        /// The rule's id.
+        rule: String,
+    },
+    /// The engine answers for a rule at a commit, and the oracle does not.
+    ExtraRule {
+        /// The commit.
+        commit: String,
+        /// The rule's id.
+        rule: String,
+    },
+    /// One side judged the rule and the other did not.
+    NotJudged {
+        /// The commit.
+        commit: String,
+        /// The rule's id.
+        rule: String,
+        /// The oracle's verdict.
+        oracle: Verdict,
+        /// The engine's verdict.
+        engine: Verdict,
+    },
+    /// The oracle finds a breach that the engine does not.
+    MissingBreach {
+        /// The commit.
+        commit: String,
+        /// The rule's id.
+        rule: String,
+        /// The breach's fingerprint.
+        fingerprint: Vec<String>,
+    },
+    /// The engine finds a breach that the oracle does not.
+    ExtraBreach {
+        /// The commit.
+        commit: String,
+        /// The rule's id.
+        rule: String,
+        /// The breach's fingerprint.
+        fingerprint: Vec<String>,
+    },
+    /// The verdicts differ, and no breach that the engine adds accounts for it.
+    Verdict {
+        /// The commit.
+        commit: String,
+        /// The rule's id.
+        rule: String,
+        /// The oracle's verdict.
+        oracle: Verdict,
+        /// The engine's verdict.
+        engine: Verdict,
+    },
+    /// An explanation covers nothing that the engine finds beyond the oracle.
+    Unused(Explanation),
+    /// An explanation names a place where the engine says less than the oracle, or a rule that a side did not judge, which no explanation covers.
+    Overreach(Explanation),
+}
+
+/// What the comparison of the engine's answers with the oracle's is: one of three.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// The engine answers what the oracle answers, at every commit compared.
+    Equal,
+    /// The engine's answers hold the oracle's and more, and each extra is explained: the engine says more, never less.
+    ExplainedSuperset {
+        /// Each extra, with its explanation.
+        explained: Vec<Explained>,
+    },
+    /// Some difference is not explained: the engine lacks something of the oracle's, or adds something that no explanation covers.
+    Unexplained {
+        /// Each difference that no explanation covers.
+        differences: Vec<Difference>,
+        /// Each extra that an explanation covers.
+        explained: Vec<Explained>,
+    },
+}
+
+impl Outcome {
+    /// Returns the outcome's name, as the report spells it.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        match self {
+            Self::Equal => "equal",
+            Self::ExplainedSuperset { .. } => "explained superset",
+            Self::Unexplained { .. } => "unexplained",
+        }
+    }
+
+    /// Returns the exit of the outcome: `0` for equal and for an explained superset, and `1` for unexplained.
+    #[must_use]
+    pub const fn exit(&self) -> u8 {
+        match self {
+            Self::Equal | Self::ExplainedSuperset { .. } => 0,
+            Self::Unexplained { .. } => 1,
+        }
+    }
+}
+
+/// What the comparer judged, and how much it compared.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Comparison {
+    /// The outcome.
+    pub outcome: Outcome,
+    /// How many commits of the oracle the engine answers for, each of which was compared.
+    pub commits: usize,
+    /// How many rules were compared, counted once at each commit.
+    pub rules: usize,
+    /// How many commits the oracle alone answers for: each is a difference.
+    pub oracle_alone: usize,
+    /// How many commits the engine alone answers for, which change no outcome.
+    pub engine_alone: usize,
+}
+
+/// The side of a comparison.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// The recorded answers that the engine is held against.
+    Oracle,
+    /// The engine's answers.
+    Engine,
+}
+
+/// Why the comparer gives no outcome: its exit is `2`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Failure {
+    /// The oracle gives no rule a verdict at a commit that both sides answer, so nothing is compared.
+    NothingCompared,
+    /// Two explanations explain one pair of a rule, each in one order, at a commit where the oracle says that the rule is acyclic: one breach explained twice.
+    ExplainedTwice {
+        /// The commit.
+        commit: String,
+        /// The second of the two explanations.
+        given: Explanation,
+    },
+    /// A side failed at a commit, or on a rule of it, whether or not the other side answers that commit, or the engine gives one breach twice: each failure, the oracle's commits first, each side in the order of its commits.
+    Failed(Vec<Failed>),
+}
+
+/// One failure of a side.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failed {
+    /// The side that failed.
+    pub side: Side,
+    /// The commit.
+    pub commit: String,
+    /// The rule's id, when the side failed on one rule.
+    pub rule: Option<String>,
+    /// What the side said.
+    pub said: String,
+}
+
+impl Failure {
+    /// The exit of a comparison that gives no outcome.
+    pub const EXIT: u8 = 2;
+}

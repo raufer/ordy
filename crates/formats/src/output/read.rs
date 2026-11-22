@@ -5,6 +5,7 @@ use std::fmt;
 
 use serde_json::{Map, Value};
 
+use crate::depth::levels;
 use crate::{Code, DEPTH, FORMAT_VERSION, NextAction, Outcome, Output, Refusal};
 
 /// Why a line was not read as an output.
@@ -59,33 +60,6 @@ impl std::error::Error for ReadError {}
 /// Returns the refusal of the field at `field`, where the reader expected `expected`.
 const fn refuse(field: &'static str, expected: &'static str) -> ReadError {
     ReadError::Field { field, expected }
-}
-
-/// Returns how deep `line`, read as JSON text, nests objects and lists: the most braces and brackets that stand open at once outside a string.
-fn levels(line: &str) -> usize {
-    let (mut open, mut deepest) = (0_usize, 0_usize);
-    let (mut in_text, mut escaped) = (false, false);
-    for byte in line.bytes() {
-        if in_text {
-            match byte {
-                _ if escaped => escaped = false,
-                b'\\' => escaped = true,
-                b'"' => in_text = false,
-                _ => {}
-            }
-        } else {
-            match byte {
-                b'"' => in_text = true,
-                b'{' | b'[' => {
-                    open += 1;
-                    deepest = deepest.max(open);
-                }
-                b'}' | b']' => open = open.saturating_sub(1),
-                _ => {}
-            }
-        }
-    }
-    deepest
 }
 
 /// Returns whether `version`, the line's `format_version`, is the number [`FORMAT_VERSION`], however the line writes that number.

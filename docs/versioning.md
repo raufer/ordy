@@ -60,6 +60,7 @@ A surface is a part of what is covered that the tree holds and that a committed 
 | `output.v1` | the one line of JSON that every command prints | `crates/formats/schemas/output.v1.json` | stable |
 | `description.v1` | what `importa describe` returns | `crates/formats/schemas/description.v1.json` | stable |
 | `registry.v1` | the registry as data: the exit classes, the codes with the exit class that each sets, and the reasons | `crates/formats/registry.v1.json`, `crates/formats/schemas/registry.v1.json` | stable |
+| `record.v0` | the record that a run leaves for a program to read: its rules, each with its verdict, and its findings | `crates/formats/schemas/record.v0.json` | preview |
 | `import importa` | the names that the Python package gives a caller | `python/src/importa/__init__.py` | preview |
 
 A change names the surfaces it touches by the names in the first column. A command's surface is named `importa` and the command's path, a format's by its name and its version, and the Python package's by the statement that brings it. Every command that `importa describe` lists has its row. `tools/xtask/surfaces.toml` holds this table as data.

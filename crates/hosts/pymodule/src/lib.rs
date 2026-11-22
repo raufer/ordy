@@ -14,8 +14,11 @@ const fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
-/// Fills the module `importa._native` with what Python may call.
-#[pymodule(name = "_native")]
+/// Fills the module `importa._native` with what Python may call. It holds
+/// no state that Python's lock would guard, so it declares that it does not
+/// need it, and a free-threaded interpreter loads it without taking the lock
+/// again.
+#[pymodule(name = "_native", gil_used = false)]
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(version, module)?)
 }

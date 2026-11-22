@@ -7,7 +7,7 @@ use crate::finding::Finding;
 use crate::known::branch::Trailer;
 use crate::stages::quoted;
 
-use super::answers::{Answers, Check, State, Suite};
+use super::answers::{Answers, Check, State};
 use super::description;
 use super::message::{Message, TASK};
 use super::{LINT, held, review, title};
@@ -155,7 +155,8 @@ fn headed(answers: &Answers) -> Vec<Finding> {
 }
 
 /// The third reason: the latest run of the check, among the suites of the
-/// check's app, succeeded on the head.
+/// check's app, which GitHub alone was asked for, succeeded on the head; a
+/// suite of another app that the filter let through counts for nothing.
 fn checked(answers: &Answers, check: &Check) -> Vec<Finding> {
     let number = answers.number;
     let name = &check.name;
@@ -170,20 +171,14 @@ fn checked(answers: &Answers, check: &Check) -> Vec<Finding> {
         .flat_map(|suite| &suite.runs)
         .max_by_key(|run| run.id);
     let Some(latest) = latest else {
-        let others = reporting(suites, check.app);
-        let beside = if others.is_empty() {
-            String::new()
-        } else {
-            format!(
-                " The app(s) {} report one, and their report does not count.",
-                crate::stages::quoted(&others)
-            )
-        };
-        let what = format!(
-            "No check `{name}` of the app `{}` is reported on the head `{head}`.{beside}",
-            check.app
-        );
-        return vec![held_by(number, &what, &wait)];
+        return vec![held_by(
+            number,
+            &format!(
+                "No check `{name}` of the app `{}` is reported on the head `{head}`.",
+                check.app
+            ),
+            &wait,
+        )];
     };
     if latest.status != COMPLETED {
         return vec![held_by(
@@ -205,18 +200,6 @@ fn checked(answers: &Answers, check: &Check) -> Vec<Finding> {
         &format!("The check `{name}` on the head `{head}` {ended}, and only `{SUCCESS}` lands."),
         "Read the run's log, mend what it reports, and push: `land` judges the head that follows.",
     )]
-}
-
-/// The apps other than `app` whose suites hold a run of the check, sorted.
-fn reporting(suites: &[Suite], app: u64) -> Vec<String> {
-    let mut apps: Vec<u64> = suites
-        .iter()
-        .filter(|suite| suite.app != app && !suite.runs.is_empty())
-        .map(|suite| suite.app)
-        .collect();
-    apps.sort_unstable();
-    apps.dedup();
-    apps.iter().map(u64::to_string).collect()
 }
 
 /// The fourth reason: the branch holds `main`'s tip.

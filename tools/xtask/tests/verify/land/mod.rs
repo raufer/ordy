@@ -4,10 +4,12 @@
 //! answers made by hand from those, one changed at a time. `recorded.rs`
 //! replays the recordings as they are; `reasons.rs`, `owners.rs` and
 //! `task.rs` hold each reason that keeps a pull request from landing; `landing.rs` holds
-//! the merge, and what `land` does when a program fails; `checkout.rs`
+//! the merge, and what `land` does when a program fails; `apps.rs` that
+//! the head's suites are asked of the check's own app alone; `checkout.rs`
 //! holds that the judge is `main`'s; `needs.rs` holds `gh` to its least
 //! version through `doctor`.
 
+mod apps;
 mod checkout;
 mod landing;
 mod needs;

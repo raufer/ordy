@@ -139,17 +139,15 @@ fn a_list_of_commits_that_holds_the_head_and_ends_elsewhere_is_a_finding() {
 /// finding of the third reason.
 ///
 /// Scenario: the suite that holds the run of `ci-ok` is said to be of the
-/// app `99` instead of `15368`, the app that `.github/rules.toml` names;
-/// then, as it was, that suite is made to hold no run.
+/// app `99` instead of `15368`, the app that `.github/rules.toml` names, as
+/// if GitHub's filter on the app let it through; then, as it was, that
+/// suite is made to hold no run.
 ///
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
-/// - each exits with findings, with exactly one finding;
-/// - the first says that no `ci-ok` of the app `15368` is reported, and
-///   that the app `99` reports one that does not count;
-/// - the second says the first sentence alone;
-/// - both tell the caller to wait for the run, since `land` waits for
-///   nothing.
+/// - each exits with findings, with exactly the one finding that no
+///   `ci-ok` of the app `15368` is reported on the head, which tells the
+///   caller to wait for the run, since `land` waits for nothing.
 #[test]
 fn a_check_that_only_another_app_or_no_app_reports_is_a_finding() {
     let other = checked(&assert_edited(
@@ -167,7 +165,7 @@ fn a_check_that_only_another_app_or_no_app_reports_is_a_finding() {
     assert_eq!(
         other.out,
         [format!(
-            "[land] pull/83:1: No check `ci-ok` of the app `15368` is reported on the head `afe4349ab4`. The app(s) `99` report one, and their report does not count. — fix: {WAIT}"
+            "[land] pull/83:1: No check `ci-ok` of the app `15368` is reported on the head `afe4349ab4`. — fix: {WAIT}"
         )]
     );
     assert_eq!(none.exit, Exit::Findings);

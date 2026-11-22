@@ -22,5 +22,5 @@ mod words;
 mod tests;
 
 pub use read::{Block, Case, Layer, Unread, read};
-pub use sketches::{Sketch, sketches};
+pub use sketches::{Sketch, Sketched, sketches};
 pub use words::json;

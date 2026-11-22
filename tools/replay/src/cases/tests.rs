@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A case read into its two layers, each fault of its blocks refused, and words written as JSON.
 
-use super::{Block, Case, Layer, Sketch, Unread, json, read, sketches};
+use super::{Block, Case, Layer, Sketch, Sketched, Unread, json, read, sketches};
 
 /// A case of a heading, a paragraph, a block of another language and the two layers' blocks.
 const CASE: &str = "# A case\n\nWho it is for.\n\n```sh\nimporta check\n```\n\n```toml layer-1\n[graphs.tree]\nfiles = []\n```\n\nThen:\n\n~~~ toml layer-2 \nwaits_for = [\"graph.md 2.6\"]\n~~~\n";
@@ -106,29 +106,72 @@ fn words_are_written_as_one_json_array_with_their_specials_escaped() {
     assert_eq!(json(&one), r#"["a\"b\\c\u0009d\u001fe é("]"#);
 }
 
-/// A case's sketches are its strong spans that open with `Sketch, `, each read as the page and the number it cites.
+/// A case's sketches are its strong spans that open with `Sketch, `, each read as the page and the number it cites, a line break in one read as a space.
 ///
-/// Scenario: a text holds, on line 3, a sketch whose page is a link with code; on line 4, a sketch of plain text whose span ends with no colon; on line 5, a strong span of other words; and on line 7, a code block that holds the words of a sketch.
+/// Scenario: a text holds, on line 3, a sketch whose page is a link with code; on line 4, a sketch of plain text whose span ends with no colon; on line 5, a sketch wrapped onto line 6 between its page and its number; on line 7, a strong span of other words; on line 8, the word `Sketches` opening a paragraph; and on line 11, a code block that holds the words of a sketch.
 ///
 /// Expected behavior:
-/// - the sketches are `graph.md 2.6` on line 3 and `rules.md 9` on line 4, and no other.
+/// - the sketches are `graph.md 2.6` on line 3, `rules.md 9` on line 4 and `selector.md 3.1` on line 5, and no other;
+/// - no text opens with the word `Sketch` otherwise.
 #[test]
 fn a_case_s_sketches_are_its_strong_spans_that_open_with_sketch() {
-    let text = "# A case\n\n- **Sketch, [`graph.md`](../graph.md) 2.6:** a part.\n- **Sketch, rules.md 9** a part.\n- **For** a person.\n\n```text\n**Sketch, output.md 6.1:**\n```\n";
+    let text = "# A case\n\n- **Sketch, [`graph.md`](../graph.md) 2.6:** a part.\n- **Sketch, rules.md 9** a part.\n- **Sketch, [`selector.md`](../selector.md)\n  3.1:** a wrapped part.\n- **For** a person.\n\nSketches:\n\n```text\n**Sketch, output.md 6.1:**\n```\n";
 
     let found = sketches(text);
 
     assert_eq!(
         found,
-        [
-            Sketch {
-                cited: "graph.md 2.6".to_owned(),
-                line: 3,
-            },
-            Sketch {
-                cited: "rules.md 9".to_owned(),
-                line: 4,
-            },
-        ]
+        Sketched {
+            cited: vec![
+                Sketch {
+                    cited: "graph.md 2.6".to_owned(),
+                    line: 3,
+                },
+                Sketch {
+                    cited: "rules.md 9".to_owned(),
+                    line: 4,
+                },
+                Sketch {
+                    cited: "selector.md 3.1".to_owned(),
+                    line: 5,
+                },
+            ],
+            otherwise: Vec::new(),
+        }
+    );
+}
+
+/// Each text that opens with the word `Sketch` in another form than the bold one is found at its line, and is no sketch.
+///
+/// Scenario: the members are seven lines, each a list item of its own text, from line 1: the sketch in one emphasis; plain; the bold word alone with the rest after it; bold with its citation in parentheses; bold in small letters; in raw HTML; and in one emphasis of underscores.
+///
+/// Expected behavior:
+/// - each member's line is found, 1 to 7, and none is read as a sketch.
+#[test]
+fn each_text_that_opens_with_sketch_in_another_form_is_found() {
+    let forms = [
+        "*Sketch, [`graph.md`](../graph.md) 9.9:* a part.",
+        "Sketch, [`graph.md`](../graph.md) 9.9: a part.",
+        "**Sketch**, [`graph.md`](../graph.md) 9.9: a part.",
+        "**Sketch (graph.md 9.9):** a part.",
+        "**sketch, [`graph.md`](../graph.md) 9.9:** a part.",
+        "<strong>Sketch, graph.md 9.9:</strong> a part.",
+        "_Sketch, graph.md 9.9:_ a part.",
+    ];
+    let text = forms.iter().fold(String::new(), |mut text, form| {
+        text.push_str("- ");
+        text.push_str(form);
+        text.push('\n');
+        text
+    });
+
+    let found = sketches(&text);
+
+    assert_eq!(
+        found,
+        Sketched {
+            cited: Vec::new(),
+            otherwise: (1..=7).collect()
+        }
     );
 }

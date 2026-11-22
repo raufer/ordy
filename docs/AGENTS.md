@@ -9,7 +9,7 @@ A member outside the workspace. It holds Markdown alone, and no code depends on 
 - **A word of the product enters a page first,** and the hub and the code that use it follow in the same change, so that a word has one definition.
 - **An example line in a page is a golden,** so that an example cannot go stale. Held by `crates/faces/cli/tests/it/goldens.rs`.
 - **A page says what is promised and what is not,** so that a reader knows what a release may change.
-- **Every case of `spec/cases/` holds its first layer on the reference model, its second layer waits only for sections that the pages give, and each of its command lines hands the words it states under bash and under zsh,** so that a case shows only what the pages and the model hold, and a line a reader copies runs in either shell. What no page states yet is a sketch, marked with the section of the page that is silent on it. Held by `tools/replay/tests/it/canonical.rs`, and the runner by `tools/replay/tests/it/planted/`.
+- **Every case of `spec/cases/` holds its first layer on the reference model, its second layer waits only for sections that the pages give, and each of its command lines hands the words it states under bash and under zsh,** so that a case shows only what the pages and the model hold, and a line a reader copies runs in either shell. What no page states yet is a sketch, written in bold in one form, `**Sketch, <page> <number>:**`, with the section of the page that is silent on it, and a case's sketches are exactly the sections that its second layer waits for. Held by `tools/replay/tests/it/canonical.rs`, and the runner by `tools/replay/tests/it/planted/`.
 
 ## Map
 
@@ -28,7 +28,7 @@ Owns:
 - **waiting file**: a file of `changes/` that records a change of a surface until a release gathers it.
 - **release entry**: the file of `releases/` into which a release gathers its waiting files, from which `CHANGELOG.md` is written.
 - **case**: one file of `spec/cases/`: who it is for and what they want; its first layer, a graph, its rules and the verdicts and breaches expected; and its second, a tree, its command lines, the words each hands to the program and the answers expected, with the sections of the pages that the answers wait for.
-- **sketch**: a part of a case that no page states yet, marked with the section of the page that is silent on it.
+- **sketch**: a part of a case that no page states yet, marked in bold, `**Sketch, <page> <number>:**`, with the section of the page that is silent on it.
 
 Reads from below: the words of the area that a page states, each defined in that page.
 

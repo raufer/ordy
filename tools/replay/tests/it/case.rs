@@ -24,14 +24,18 @@ pub(crate) fn checked(
     let layers = read(text).map_err(|unread| vec![unread_at(case, &unread)])?;
     let held = first_layer(case, &layers.first, implementation);
     let second = second_layer(case, &layers.second).map_err(|fault| vec![fault]);
-    let cited = second.as_ref().map_or_else(
+    let sketched = sketches(text);
+    let mut cited = second.as_ref().map_or_else(
         |_| Vec::new(),
         |(waits, _)| {
             let mut failures = uncited(case, waits, pages);
-            failures.extend(unmatched(case, waits, &sketches(text)));
+            failures.extend(unmatched(case, waits, &sketched.cited));
             failures
         },
     );
+    cited.extend(sketched.otherwise.iter().map(|line| {
+        format!("{case}:{line}: A sketch is written in bold as `**Sketch, <page> <number>:**`, and this text opens with the word `Sketch` otherwise.")
+    }));
     match (held, second) {
         (Ok(held), Ok((_, lines))) if cited.is_empty() => Ok((held, lines)),
         (held, second) => Err(held

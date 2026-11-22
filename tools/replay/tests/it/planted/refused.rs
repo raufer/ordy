@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use model::Model;
 
-use super::given::{pages, planted};
+use super::given::{PLANTED, pages, planted};
 use crate::case::checked;
 use crate::pages::{Pages, numbers, uncited};
 use crate::second::{Cited, Line, SHELLS, handed};
@@ -269,4 +269,45 @@ fn a_case_s_sketches_and_what_it_waits_for_are_one_set() {
             "planted.md:30: `waits_for` names `graph.md 2.6`, and no sketch of the case's prose cites it.",
         ]
     );
+}
+
+/// Each text of a case that opens with the word `Sketch` in another form than the bold one is a failure at its line, and a wrapped sketch in the bold form holds.
+///
+/// Scenario: the members are seven forms, each put after the planted case's own sketch, after a blank line, on line 42: one emphasis, plain, the bold word alone, bold with parentheses, bold in small letters, raw HTML, and underscores. Beside them, the planted sketch is wrapped onto a second line between its page and its number.
+///
+/// Expected behavior:
+/// - each member gives one failure, at line 42, which says that a sketch is written in bold in its one form;
+/// - the wrapped sketch gives no failure.
+#[test]
+fn a_text_that_opens_with_sketch_in_another_form_is_a_failure() {
+    let forms = [
+        "- *Sketch, [`graph.md`](graph.md) 2.6:* a part.",
+        "Sketch, [`graph.md`](graph.md) 2.6: a part.",
+        "- **Sketch**, [`graph.md`](graph.md) 2.6: a part.",
+        "- **Sketch (graph.md 2.6):** a part.",
+        "- **sketch, [`graph.md`](graph.md) 2.6:** a part.",
+        "- <strong>Sketch, graph.md 2.6:</strong> a part.",
+        "- _Sketch, graph.md 2.6:_ a part.",
+    ];
+    let wrapped = planted(
+        "[`graph.md`](graph.md) 2.6:**",
+        "[`graph.md`](graph.md)\n  2.6:**",
+    );
+
+    for form in forms {
+        let text = format!("{PLANTED}\n{form}\n");
+
+        let found = checked("planted.md", &text, &Model, &pages())
+            .err()
+            .unwrap_or_default();
+
+        assert_eq!(
+            found,
+            [
+                "planted.md:42: A sketch is written in bold as `**Sketch, <page> <number>:**`, and this text opens with the word `Sketch` otherwise."
+            ],
+            "{form}"
+        );
+    }
+    assert!(checked("planted.md", &wrapped, &Model, &pages()).is_ok());
 }

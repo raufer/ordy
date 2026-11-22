@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The workspace's dependency policy, which cargo-deny holds. The stage `deny`
-# of `cargo xtask verify` runs `cargo deny --offline --config deny.toml check
-# licenses bans sources`, which needs no network.
+# of `cargo xtask verify` runs `cargo deny --offline --format json --config
+# deny.toml check licenses bans sources`, which needs no network.
 
 [graph]
 # Every feature of every workspace crate, so that no optional dependency
@@ -49,8 +49,10 @@ allow = [
 # A licence that no crate carries any longer is a finding, so that the list
 # stays the list of what is in fact carried.
 unused-allowed-license = "deny"
-# The crates that only tests use are not held, as no artefact holds them; a
-# build script's crates are, as they shape what is built.
+# The licences of the crates that only tests use are not judged, as no
+# artefact holds them, and those of a build script's crates are, as they
+# shape what is built. `[bans]` and `[sources]` judge every crate, a test's
+# too.
 include-dev = false
 
 [bans]

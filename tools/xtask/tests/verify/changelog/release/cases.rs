@@ -380,8 +380,16 @@ fn a_release_is_a_change_in_which_the_stage_finds_nothing() {
     assert_eq!(kept.out, kept_printed);
     assert_eq!(kept.exit, Exit::Clean);
     assert_eq!(kept.exit.code(), kept_exited);
-    assert!(changelog::ran(&made, made_printed.len()), "{:?}", made.err);
-    assert!(changelog::ran(&kept, kept_printed.len()), "{:?}", kept.err);
+    assert!(
+        changelog::case::ran(&made, made_printed.len()),
+        "{:?}",
+        made.err
+    );
+    assert!(
+        changelog::case::ran(&kept, kept_printed.len()),
+        "{:?}",
+        kept.err
+    );
     assert_eq!(heads(&made.out), NONE);
     assert_eq!(heads(&kept.out), NONE);
 }
@@ -409,12 +417,12 @@ fn the_stage_finds_a_released_entry_that_a_change_alters() {
     assert_eq!(rewritten.exit, Exit::Findings);
     assert_eq!(rewritten.exit.code(), rewritten_exited);
     assert!(
-        changelog::ran(&altered, altered_printed.len()),
+        changelog::case::ran(&altered, altered_printed.len()),
         "{:?}",
         altered.err
     );
     assert!(
-        changelog::ran(&rewritten, rewritten_printed.len()),
+        changelog::case::ran(&rewritten, rewritten_printed.len()),
         "{:?}",
         rewritten.err
     );

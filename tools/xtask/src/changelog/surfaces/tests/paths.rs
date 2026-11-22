@@ -2,7 +2,7 @@
 //! Which files a path of a row names, which folder and ending it gives, and
 //! which files state a surface.
 
-use super::{PATH, WHOLE, pattern};
+use super::given::{PATH, WHOLE, pattern};
 use crate::changelog::surfaces::read;
 
 /// A path of a row names the files that its last name spells, in its own

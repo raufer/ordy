@@ -6,7 +6,7 @@
 
 use xtask::finding::Exit;
 
-use super::{asked_of_the_base, measured_from, ran};
+use super::case::{asked_of_the_base, measured_from, ran};
 use crate::changes::stage_names;
 use crate::fake::{Answer, Fake, NOT_A_REPOSITORY, exits, heads, run, tool_lines};
 use crate::upstream::recorded;

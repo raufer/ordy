@@ -1,4 +1,4 @@
-The repository's own tools: `xtask` judges changes and keeps generated files; `model` reads the pages; `replay` compares answers.
+The repository's own tools: `xtask` judges changes, `model` reads pages, `replay` compares answers.
 Members outside the rows: a tool is no part of the product, and each stands in `tools/<name>`.
 
 ## Rules

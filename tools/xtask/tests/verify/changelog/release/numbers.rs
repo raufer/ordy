@@ -143,7 +143,11 @@ fn the_hosts_alone_take_the_workspace_s_version_and_every_other_crate_states_one
     assert!(manifests.iter().any(|path| path == PROGRAM));
     assert_eq!(
         tools,
-        ["tools/xtask/Cargo.toml", "tools/model/Cargo.toml", "tools/replay/Cargo.toml"]
+        [
+            "tools/xtask/Cargo.toml",
+            "tools/model/Cargo.toml",
+            "tools/replay/Cargo.toml"
+        ]
     );
     let others: Vec<&str> = manifests
         .iter()

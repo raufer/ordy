@@ -1,5 +1,5 @@
 The Python member: the typed package `importa`, a project of its own.
-A member outside the workspace. It holds the package's version and the extension module that it loads, and no logic that a crate of `crates/` could hold.
+A member outside the workspace. It holds the package's version and the extension module that it loads, and no logic that a crate of `crates/` could hold. The pytest plugins, which apply a selection inside a run of pytest, belong here.
 
 ## Rules
 

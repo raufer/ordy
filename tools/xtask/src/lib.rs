@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Judges a change to the repository with `cargo xtask verify`, writes every generated file with `cargo xtask gen`, and checks the pinned tools with `cargo xtask doctor`.
+//! Judges a change to the repository, writes the generated files, checks the pinned tools, and answers the hooks, the workflows and a maintainer.
 //!
 //! The contract of every command:
 //!

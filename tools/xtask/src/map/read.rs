@@ -4,7 +4,9 @@
 //!
 //! A map with a fault is a finding of its own, `[map]`, at the faulty line,
 //! and no crate is judged by it. Every key the map may hold is read, and an
-//! unknown one is a fault, so that a mistyped key never passes as no key.
+//! unknown one is a fault, so that a mistyped key never passes as no key; a
+//! section out of the order that the map's first comment states is one too
+//! (`read/order.rs`).
 
 use toml::de::{DeTable, DeValue};
 
@@ -12,6 +14,8 @@ use crate::finding::Finding;
 use crate::map::reader::Reader;
 use crate::map::table::{Lines, Table, fault};
 use crate::map::whole;
+
+mod order;
 
 /// Reads the map from its text.
 ///
@@ -39,7 +43,8 @@ pub fn read(text: &str) -> Result<Table, Vec<Finding>> {
     if !reader.faults.is_empty() {
         return Err(reader.faults);
     }
-    let faults = whole::faults(&table, &listed, text, &lines(document.get_ref()));
+    let mut faults = whole::faults(&table, &listed, text, &lines(document.get_ref()));
+    faults.extend(order::faults(document.get_ref(), &table, &listed, text));
     if faults.is_empty() {
         Ok(table)
     } else {

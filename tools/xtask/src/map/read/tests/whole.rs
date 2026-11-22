@@ -354,7 +354,7 @@ fn a_crate_that_a_list_names_has_a_section_and_a_row_that_is_one_crate_needs_non
 
 /// A section of the row that is one crate states no `says`: its row says what it holds.
 ///
-/// Scenario: the small map is read with a section added for the row that is one crate: first one that holds nothing, then one that states that the crate depends on nothing of the workspace, then one that states `says`, on line 32.
+/// Scenario: the small map is read with a section added for the row that is one crate, in its place above the crate of `utils`: first one that holds nothing, then one that states that the crate depends on nothing of the workspace, then one that states `says`, on line 29.
 ///
 /// Expected behavior:
 /// - each text that the scenario replaces stands in the small map;
@@ -364,8 +364,8 @@ fn a_crate_that_a_list_names_has_a_section_and_a_row_that_is_one_crate_needs_non
 fn a_section_of_the_row_that_is_one_crate_states_no_says() {
     let with = |keys: &str| {
         assert_planted_small(
-            "\n[tool.replay]",
-            &format!("\n[crate.\"formats\"]\n{keys}\n[tool.replay]"),
+            "\n[crate.\"utils.text\"]",
+            &format!("\n[crate.\"formats\"]\n{keys}\n[crate.\"utils.text\"]"),
         )
     };
 
@@ -377,7 +377,7 @@ fn a_section_of_the_row_that_is_one_crate_states_no_says() {
     assert_eq!(
         with("says = \"The published language, said again.\"\n"),
         [
-            "[map] crates/map.toml:32: `[crate.\"formats\"]` states `says`, and `formats` is a row that is one crate, which its row says. — fix: Remove `says` from `[crate.\"formats\"]`: `says` of `[row.formats]` is the one home of what the crate holds."
+            "[map] crates/map.toml:29: `[crate.\"formats\"]` states `says`, and `formats` is a row that is one crate, which its row says. — fix: Remove `says` from `[crate.\"formats\"]`: `says` of `[row.formats]` is the one home of what the crate holds."
         ]
     );
 }

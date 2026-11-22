@@ -201,8 +201,8 @@ const PLANTED: &str = "tools/xtask/src/planted.rs";
 /// `src/main.rs` to `src/program.rs` and names it in a `[[bin]] path`, as
 /// `cargo metadata` then describes it. The base's `main.rs` declares
 /// `mod planted;`, whose file, which the change does not touch, holds one
-/// test; the new root declares it too where `kept` says so.
-fn binary_renamed(kept: bool) -> Fake {
+/// test; the new root declares each of `declares`.
+fn binary_renamed(declares: &[&str]) -> Fake {
     let mut scan = vec![
         read_at(&base(MAIN), "rust"),
         declared_at(&base(MAIN), "planted"),
@@ -210,8 +210,8 @@ fn binary_renamed(kept: bool) -> Fake {
         read_at(&base(PLANTED), "rust"),
         test_at(&base(PLANTED), "rust-test", "sums", 1),
     ];
-    if kept {
-        scan.push(declared_at(&head(PROGRAM), "planted"));
+    for name in declares {
+        scan.push(declared_at(&head(PROGRAM), name));
     }
     let built = metadata("0.13.6").replace(
         r#"{"name":"xtask","kind":["bin"]}"#,
@@ -240,7 +240,7 @@ fn binary_renamed(kept: bool) -> Fake {
 ///   file beside it, as the root that the change deletes did.
 #[test]
 fn a_binary_s_root_renamed_by_its_bin_path_keeps_the_tests_of_the_files_it_declares() {
-    let fake = binary_renamed(true);
+    let fake = binary_renamed(&["planted"]);
 
     let run = run("verify --fast", &fake);
 
@@ -259,7 +259,7 @@ fn a_binary_s_root_renamed_by_its_bin_path_keeps_the_tests_of_the_files_it_decla
 ///   deleted root and the line that it held.
 #[test]
 fn a_mod_line_taken_away_beside_a_binary_s_root_renamed_by_its_bin_path_takes_its_tests() {
-    let fake = binary_renamed(false);
+    let fake = binary_renamed(&[]);
 
     let run = run("verify --fast", &fake);
 

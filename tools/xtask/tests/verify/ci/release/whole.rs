@@ -21,7 +21,7 @@ pub(super) const WORKFLOW: &str = include_str!("../../../../../../.github/workfl
 /// name and its script; and its script.
 ///
 /// Expected behavior:
-/// - the workflow is the second that the tool lists, `release.yml`;
+/// - the workflow is the third that the tool lists, `release.yml`;
 /// - its jobs are the nine of the table, in its order: `ref`, `notices`,
 ///   `linux`, `linux-arm`, `macos-arm64`, `macos-x86_64`, `windows`,
 ///   `windows-arm` and `installers`, and each job's table holds steps of
@@ -38,7 +38,7 @@ fn every_step_of_the_workflow_of_the_release_is_the_table_s() {
         .map_or_default(|jobs| jobs.keys().cloned().collect());
     let tabled: Vec<&str> = JOBS.iter().map(|(job, _)| *job).collect();
 
-    assert_eq!(LISTED.get(1), Some(&"release.yml"));
+    assert_eq!(LISTED.get(2), Some(&"release.yml"));
     assert_eq!(
         tabled,
         [

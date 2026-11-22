@@ -324,6 +324,48 @@ mod tests {
     use crate::context::{Context, Package};
     use crate::junit::Failed;
     use std::path::{Path, PathBuf};
+    use toml::de::DeTable;
+
+    /// The repository's own configuration of nextest, which every run reads.
+    const REPOSITORY: &str = include_str!("../../../../.config/nextest.toml");
+
+    /// The configuration that `verify` gives nextest.
+    const TOOL: &str = include_str!("../../nextest.toml");
+
+    /// Returns `period` and `terminate-after` of the `slow-timeout` of the
+    /// profile `profile` of the configuration `text`, as they are written.
+    fn bound(text: &str, profile: &str) -> Option<(String, String)> {
+        let document = DeTable::parse(text).ok()?;
+        let timeout = document
+            .get_ref()
+            .get("profile")?
+            .get_ref()
+            .get(profile)?
+            .get_ref()
+            .get("slow-timeout")?
+            .get_ref();
+        let period = timeout.get("period")?.get_ref().as_str()?;
+        let after = timeout.get("terminate-after")?.get_ref().as_integer()?;
+        Some((period.to_owned(), after.as_str().to_owned()))
+    }
+
+    /// A plain run of nextest ends a test that hangs at the bound that `verify` gives one.
+    ///
+    /// Scenario: the `slow-timeout` of the profile `default` of `.config/nextest.toml`, which every run of nextest reads, and of the profiles `verify` and `verify-alone` of `tools/xtask/nextest.toml`, which `verify` gives nextest, are read with TOML's parser.
+    ///
+    /// Expected behavior:
+    /// - the profile `default` marks a test slow at `2s` and ends it after `30` such periods, a minute;
+    /// - the profiles `verify` and `verify-alone` give the same two values.
+    #[test]
+    fn a_plain_run_of_nextest_ends_a_test_that_hangs_at_the_bound_that_verify_gives_one() {
+        let default = bound(REPOSITORY, "default");
+
+        assert_eq!(default, Some(("2s".to_owned(), "30".to_owned())));
+        assert_eq!(
+            (bound(TOOL, "verify"), bound(TOOL, "verify-alone")),
+            (default.clone(), default)
+        );
+    }
 
     /// The store is written as a TOML string, with its escapes.
     ///

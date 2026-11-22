@@ -19,8 +19,8 @@
 //!
 //! The tool's tests hold that every row has a case that must fail, and that
 //! the hub a row names states the row's id (`tests/verify/table/census.rs`).
-//! What a stage reports under its own word, and no lint holds, is in
-//! [`own`].
+//! What a stage, a command or the tests of the tool report under their own
+//! word, and no lint holds, is in [`own`].
 
 pub mod explain;
 pub mod own;

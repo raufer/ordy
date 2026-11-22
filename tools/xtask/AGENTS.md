@@ -40,7 +40,7 @@ Owns:
 
 - **lint**: an invariant that a tool holds over a change, named by the id its findings carry.
 - **finding**: one thing wrong with a change: a lint's id, a path and a line, what happened, and the fix.
-- **own finding**: a stage's finding that no lint holds, under the stage's word, as `[map]`.
+- **own finding**: a finding of a stage, a command or the tests of the tool that no lint holds, under its own word, as `[map]`.
 - **tool failure**: a tool that could not do its work, which is never the change's fault.
 - **stage**: one part of `verify`: it holds lints, or it runs tests.
 - **outcome**: what a stage or a run found, and which tools failed.

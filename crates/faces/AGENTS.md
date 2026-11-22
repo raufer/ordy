@@ -29,8 +29,8 @@ Owns:
 - **tree**: every command, in order, in the one list that the census of the leaves reads.
 - **command line**: the words after the program's name.
 - **option**: a word of the command line that begins with `-` and is longer than that one character; every other word is positional.
-- **form**: what a reader is given: the one line, or the rendering.
-- **rendering**: the output laid out for a person, made from the output alone.
+- **form**: what a reader is given: the one line, or a rendering.
+- **rendering**: the output laid out for a reader who is no program, as a person at a terminal (`--human`), made from the output alone.
 - **golden**: the committed text of one answer, in one form.
 
 Reads from below: output, line, refusal, reason, setting, code, exit class, next action, description and leaf, from `formats`.

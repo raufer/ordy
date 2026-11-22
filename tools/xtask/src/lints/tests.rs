@@ -183,7 +183,7 @@ fn one_lint_alone_is_reported_under_the_codes_of_an_outside_tool() {
 /// Scenario: the table of own findings is read whole: the word, what reports it and the hub of each.
 ///
 /// Expected behavior:
-/// - it holds these twelve words, in this order, and no other;
+/// - it holds these thirteen words, in this order, and no other;
 /// - each names what reports it, a stage, a command or the tool's tests, and the hub written beside its word;
 /// - no word is a lint id of the table.
 #[test]
@@ -224,6 +224,7 @@ fn the_table_of_own_findings_holds_each_word_with_what_reports_it_and_its_hub() 
                 "the stages that run tests",
                 "tools/xtask/src/stages/AGENTS.md"
             ),
+            ("schemas", "the stage `schemas`", "tools/xtask/AGENTS.md"),
             (
                 "semantic",
                 "the command `semantic` and the stage `semantic-files`",

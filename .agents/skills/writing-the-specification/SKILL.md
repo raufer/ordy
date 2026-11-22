@@ -52,7 +52,7 @@ The eight steps are one change: a page never lands ahead of the test that holds 
 | A word enters the page first, and its hub's `## Language` in the same change | the fifth check of [`REVIEW.md`](../../../REVIEW.md), for the hub; nothing yet for the page |
 | A behaviour and its page change together | the sixth check of [`REVIEW.md`](../../../REVIEW.md), where a page states the behaviour; nothing yet for a behaviour that no page states |
 | A statement leaves the page in the change that stops holding it | nothing yet |
-| A change that a reader of the older format would misread raises the format's version | nothing: the page's own last section says so |
+| A change that a reader of the older format would misread raises the format's version | `OUT-003`, which `cargo xtask gen` gives for each kind that a schema spells, held by `a_property_removed_is_a_break_named_by_its_place` and its neighbours; nothing for another meaning |
 | The committed files of a format are what the code states | `each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_name` |
 
 ## Pointers

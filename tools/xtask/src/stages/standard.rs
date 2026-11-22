@@ -22,6 +22,8 @@ use crate::stages::{
 /// - the rule files of the semantic tier and their cases, as far as no model
 ///   is asked ([`crate::semantic::rules::whole`]);
 /// - the changelog's data, of [`crate::changelog`];
+/// - each committed schema that the change alters, against the base's, of
+///   the stage `schemas` in `src/gen/stage.rs`;
 /// - the lints that read the source's syntax, of [`source`];
 /// - the workflows' own lint, of [`crate::ci::zizmor`];
 /// - the tests, and the doc tests, which read the workspace from `graph`;
@@ -49,6 +51,7 @@ pub fn standard(graph: &Graph) -> Vec<Box<dyn Stage>> {
         Box::new(guides::Guides),
         Box::new(crate::semantic::rules::whole::SemanticFiles),
         Box::new(crate::changelog::stage::Changelog),
+        Box::new(crate::r#gen::stage::Schemas),
         Box::new(source::Source),
         Box::new(crate::ci::zizmor::Zizmor),
         Box::new(nextest::Nextest),

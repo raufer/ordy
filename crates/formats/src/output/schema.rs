@@ -2,7 +2,9 @@
 //! The committed schemas and the registry as data: what the code states, and the text that the repository commits.
 //!
 //! `cargo xtask gen` writes each file of [`generated`] from the functions
-//! here, and the tests hold each committed text to what its function gives.
+//! here, and refuses a schema that breaks a reader of the committed one, as
+//! [`crate::breaks`] judges it; the tests hold each committed text to what
+//! its function gives.
 //! A schema of version 1 admits a field that a later release adds: no object
 //! of a line is closed.
 
@@ -15,6 +17,9 @@ pub const OUTPUT_SCHEMA: &str = include_str!("../../schemas/output.v1.json");
 
 /// The committed JSON Schema of what `describe` returns, version 1, as its file holds it.
 pub const DESCRIPTION_SCHEMA: &str = include_str!("../../schemas/description.v1.json");
+
+/// The committed JSON Schema of the registry's data, version 1, as its file holds it.
+pub const REGISTRY_SCHEMA: &str = include_str!("../../schemas/registry.v1.json");
 
 /// The committed registry of exit classes, codes and reasons, version 1, as its file holds it.
 pub const REGISTRY: &str = include_str!("../../registry.v1.json");
@@ -29,22 +34,75 @@ pub struct Generated {
     pub path: String,
     /// The file's whole text, as the code states it.
     pub text: String,
+    /// The JSON Schema that the file states, against which a change to it is
+    /// judged ([`crate::breaks`]); none for the registry's data, whose
+    /// schema is a file of its own.
+    pub schema: Option<Value>,
 }
 
 /// Returns every file that the crate generates, each with the text that the code states for it.
 #[must_use]
 pub fn generated() -> Vec<Generated> {
     [
-        ("schemas/output", output_schema()),
-        ("schemas/description", description_schema()),
-        ("registry", registry()),
+        ("schemas/output", output_schema(), true),
+        ("schemas/description", description_schema(), true),
+        ("schemas/registry", registry_schema(), true),
+        ("registry", registry(), false),
     ]
     .into_iter()
-    .map(|(stem, value)| Generated {
+    .map(|(stem, value, judged)| Generated {
         path: format!("{stem}.v{FORMAT_VERSION}.json"),
         text: format!("{value:#}\n"),
+        schema: judged.then_some(value),
     })
     .collect()
+}
+
+/// Names what the generator owes one generated file that is not what the code states.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Owed {
+    /// The file, whose change breaks no reader: `cargo xtask gen` writes it, and `--check` names it stale.
+    Changed(Generated),
+    /// A change to a committed schema that a reader of it could not read.
+    Break {
+        /// The file, from the crate's folder.
+        path: String,
+        /// How it breaks a reader, as [`crate::breaks`] says it.
+        how: String,
+    },
+}
+
+/// Returns what the generator owes each of `files`, each given with its committed text, none where no file is, in their order: each file that is not what the code states is [`Owed::Changed`]; and when a change to a committed schema breaks a reader, each break and nothing else, so that a run that refuses a break writes no file.
+///
+/// # Errors
+///
+/// Returns a sentence when a committed schema is not JSON, since a change to it cannot be judged.
+pub fn owed(files: Vec<(Generated, Option<String>)>) -> Result<Vec<Owed>, String> {
+    let mut changed = Vec::new();
+    let mut broken = Vec::new();
+    for (file, committed) in files {
+        if committed.as_deref() == Some(file.text.as_str()) {
+            continue;
+        }
+        if let (Some(now), Some(text)) = (&file.schema, &committed) {
+            let was: Value = serde_json::from_str(text).map_err(|error| {
+                format!(
+                    "the committed file `{}` is not JSON ({error}), so a change to it cannot be judged: restore it, then run the generator again",
+                    file.path
+                )
+            })?;
+            broken.extend(
+                crate::output::published::judged(&file.path, &was, now)
+                    .into_iter()
+                    .map(|how| Owed::Break {
+                        path: file.path.clone(),
+                        how,
+                    }),
+            );
+        }
+        changed.push(Owed::Changed(file));
+    }
+    Ok(if broken.is_empty() { changed } else { broken })
 }
 
 /// Returns the schema of a text, which is never empty.
@@ -60,6 +118,7 @@ pub fn output_schema() -> Value {
     let command = json!({ "type": "string", "pattern": format!("^{PROGRAM}( [\\s\\S]+)?$") });
     json!({
         "$schema": DIALECT,
+        "$id": format!("output.v{FORMAT_VERSION}"),
         "title": "Output",
         "description": "What every command of `importa` prints: one JSON value, written as one line. Version 1.",
         "oneOf": [{ "$ref": "#/$defs/Result" }, { "$ref": "#/$defs/Refusal" }],
@@ -168,6 +227,7 @@ pub fn description_schema() -> Value {
     };
     json!({
         "$schema": DIALECT,
+        "$id": format!("description.v{FORMAT_VERSION}"),
         "title": "Description",
         "description": "What `describe` returns: one object whose one key names what it describes. Version 1.",
         "oneOf": [named("tree", "Tree"), named("leaf", "Leaf")],
@@ -194,6 +254,47 @@ pub fn description_schema() -> Value {
                 "pattern": "^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$"
             }
         }
+    })
+}
+
+/// Returns the JSON Schema of the registry's data, version 1.
+#[must_use]
+pub fn registry_schema() -> Value {
+    let codes: Vec<&str> = Code::ALL.iter().map(|code| code.name()).collect();
+    let classes: Vec<u8> = ExitClass::ALL.iter().map(|class| class.number()).collect();
+    let list = |properties: Value, required: &[&str]| {
+        json!({
+            "type": "array",
+            "items": { "type": "object", "properties": properties, "required": required }
+        })
+    };
+    json!({
+        "$schema": DIALECT,
+        "$id": format!("registry.v{FORMAT_VERSION}"),
+        "title": "Registry",
+        "description": "The exit classes, the codes with the exit class that each sets, and the reasons, as data. Version 1.",
+        "type": "object",
+        "properties": {
+            "exit_classes": list(
+                json!({ "number": { "enum": classes }, "name": text(), "meaning": text() }),
+                &["number", "name", "meaning"]
+            ),
+            "codes": list(
+                json!({ "name": { "enum": codes }, "exit_class": { "enum": classes }, "meaning": text() }),
+                &["name", "exit_class", "meaning"]
+            ),
+            "reasons": list(
+                json!({
+                    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+                    "code": { "enum": codes },
+                    "message": text(),
+                    "fix": text(),
+                    "details": { "type": "object" }
+                }),
+                &["name", "code", "message", "fix", "details"]
+            )
+        },
+        "required": ["exit_classes", "codes", "reasons"]
     })
 }
 

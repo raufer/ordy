@@ -8,6 +8,7 @@ const fn generator(package: &'static str, example: &'static str) -> Generator {
         package,
         example,
         mend: "Run `cargo xtask gen`",
+        judges: None,
     }
 }
 

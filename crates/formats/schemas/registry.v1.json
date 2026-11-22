@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "registry.v1",
+  "title": "Registry",
+  "description": "The exit classes, the codes with the exit class that each sets, and the reasons, as data. Version 1.",
+  "type": "object",
+  "properties": {
+    "exit_classes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              6,
+              7
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "meaning": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "meaning"
+        ]
+      }
+    },
+    "codes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "enum": [
+              "generic",
+              "usage",
+              "not_found",
+              "refused",
+              "invalid_input",
+              "transient"
+            ]
+          },
+          "exit_class": {
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              6,
+              7
+            ]
+          },
+          "meaning": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name",
+          "exit_class",
+          "meaning"
+        ]
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "code": {
+            "enum": [
+              "generic",
+              "usage",
+              "not_found",
+              "refused",
+              "invalid_input",
+              "transient"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fix": {
+            "type": "string",
+            "minLength": 1
+          },
+          "details": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "code",
+          "message",
+          "fix",
+          "details"
+        ]
+      }
+    }
+  },
+  "required": [
+    "exit_classes",
+    "codes",
+    "reasons"
+  ]
+}

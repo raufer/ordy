@@ -82,6 +82,11 @@ pub const OWN_FINDINGS: &[OwnFinding] = &[
         "tools/xtask/src/stages/AGENTS.md",
     ),
     own(
+        r#gen::stage::OWN,
+        "the stage `schemas`",
+        "tools/xtask/AGENTS.md",
+    ),
+    own(
         semantic::OWN,
         "the command `semantic` and the stage `semantic-files`",
         "tools/xtask/src/semantic/AGENTS.md",

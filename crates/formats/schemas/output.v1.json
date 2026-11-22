@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "output.v1",
   "title": "Output",
   "description": "What every command of `importa` prints: one JSON value, written as one line. Version 1.",
   "oneOf": [

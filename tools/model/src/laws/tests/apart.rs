@@ -22,85 +22,109 @@ const BOTH: [Reading; 2] = [
     listed_by_the_model_itself,
 ];
 
-/// The four faults of `crate::rules::fault`, one for each test of a fault.
-const FAULTS: [Fault; 4] = [
-    Fault::SwapsAcyclicMembers,
-    Fault::DropsPossibleBreaches,
-    Fault::ProvesOnTheStrictReading,
-    Fault::OwesARisenCount,
-];
-
 /// Returns the outcome of each of `readings` on the model over the seeds 0
 /// to 999 while it carries `fault`.
 fn read_under<const N: usize>(fault: Fault, readings: [Reading; N]) -> [Outcome; N] {
     readings.map(|reading| carrying(fault, || check(0..1000, |random| reading(&Model, random))))
 }
 
-/// The brute-force reading is red where the model names an acyclic pair in the wrong order, and one that takes its lists from the model passes.
-///
-/// Scenario: the model carries the fault of `crate::rules::fault` that names an acyclic breach's later member first, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
-///
-/// Expected behavior:
-/// - the brute-force reading does not pass: the fault is seen;
-/// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
-#[test]
-fn the_brute_force_reading_is_red_where_the_model_names_an_acyclic_pair_in_the_wrong_order() {
-    let [brute, planted] = read_under(Fault::SwapsAcyclicMembers, BOTH);
+/// Writes, from one list of a test's name and the fault that it carries,
+/// the test of each fault, `FAULTS`, the list itself, and `named`, a match
+/// on every fault, so that a fault of the model with no test here does not
+/// compile.
+macro_rules! a_test_for_each_fault {
+    ($($(#[$doc:meta])* $name:ident => $fault:ident;)+) => {
+        /// The test of each fault by its name, beside the fault that it
+        /// carries, in the order of the tests.
+        const FAULTS: &[(&str, Fault)] = &[$((stringify!($name), Fault::$fault)),+];
 
-    assert_eq!((brute.passes(), planted.passes()), (false, true));
+        /// Returns the name of the test that carries `fault`.
+        const fn named(fault: Fault) -> &'static str {
+            match fault {
+                $(Fault::$fault => stringify!($name),)+
+            }
+        }
+
+        $(
+            $(#[$doc])*
+            #[test]
+            fn $name() {
+                let [brute, planted] = read_under(Fault::$fault, BOTH);
+
+                assert_eq!((brute.passes(), planted.passes()), (false, true));
+            }
+        )+
+    };
 }
 
-/// The brute-force reading is red where the model drops a broken rule's possible breaches, and one that takes its lists from the model passes.
-///
-/// Scenario: the model carries the fault of `crate::rules::fault` that lists a broken rule's certain breaches alone, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
-///
-/// Expected behavior:
-/// - the brute-force reading does not pass: the fault is seen;
-/// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
-#[test]
-fn the_brute_force_reading_is_red_where_the_model_drops_a_broken_rule_s_possible_breaches() {
-    let [brute, planted] = read_under(Fault::DropsPossibleBreaches, BOTH);
+a_test_for_each_fault! {
+    /// The brute-force reading is red where the model names an acyclic pair in the wrong order, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` that names an acyclic breach's later member first, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_names_an_acyclic_pair_in_the_wrong_order => SwapsAcyclicMembers;
 
-    assert_eq!((brute.passes(), planted.passes()), (false, true));
+    /// The brute-force reading is red where the model drops a broken rule's possible breaches, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` that lists a broken rule's certain breaches alone, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_drops_a_broken_rule_s_possible_breaches => DropsPossibleBreaches;
+
+    /// The brute-force reading is red where the model proves a certain breach on the strict reading, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` that gives a certain breach the strict reading's proof, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_proves_a_certain_breach_on_the_strict_reading => ProvesOnTheStrictReading;
+
+    /// The brute-force reading is red where the model owes an upper side's count that has risen, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` that owes an upper side's breach whose count has risen above the base's, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_owes_a_risen_count => OwesARisenCount;
 }
 
-/// The brute-force reading is red where the model proves a certain breach on the strict reading, and one that takes its lists from the model passes.
+/// Each test of a fault carries the fault that it names, through the helper alone: the list that the tests are written from pairs each test with its own fault, and through the helper each fault gives the brute-force reading its own outcome.
 ///
-/// Scenario: the model carries the fault of `crate::rules::fault` that gives a certain breach the strict reading's proof, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
-///
-/// Expected behavior:
-/// - the brute-force reading does not pass: the fault is seen;
-/// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
-#[test]
-fn the_brute_force_reading_is_red_where_the_model_proves_a_certain_breach_on_the_strict_reading() {
-    let [brute, planted] = read_under(Fault::ProvesOnTheStrictReading, BOTH);
-
-    assert_eq!((brute.passes(), planted.passes()), (false, true));
-}
-
-/// The brute-force reading is red where the model owes an upper side's count that has risen, and one that takes its lists from the model passes.
-///
-/// Scenario: the model carries the fault of `crate::rules::fault` that owes an upper side's breach whose count has risen above the base's, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+/// Scenario: the members are the pairs of `FAULTS`, the list that the four tests above are written from, each a test's name and the fault that it carries; they are compared with the four pairs written out here, and each fault is given to `named`, the match on every fault. For each fault, both readings run through `read_under` with `BOTH`, as the tests above run them, and the brute-force reading runs again over the seeds 0 to 999 with no helper, while `carrying` makes the model carry that fault.
 ///
 /// Expected behavior:
-/// - the brute-force reading does not pass: the fault is seen;
-/// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
-#[test]
-fn the_brute_force_reading_is_red_where_the_model_owes_a_risen_count() {
-    let [brute, planted] = read_under(Fault::OwesARisenCount, BOTH);
-
-    assert_eq!((brute.passes(), planted.passes()), (false, true));
-}
-
-/// Each fault's test carries the fault that it names: through the helper, the brute-force reading gives the outcome that the fault gives it, and no two faults give one outcome.
-///
-/// Scenario: the members are the four faults of `crate::rules::fault`, one for each test above; for each, the brute-force reading runs on the model over the seeds 0 to 999 through `read_under`, the helper that those tests call, given the fault; and again with no helper, while `carrying` makes the model carry that fault.
-///
-/// Expected behavior:
-/// - each fault gives through the helper the outcome that it gives with no helper;
-/// - the four outcomes are each a broken law, and no two are equal, so that a helper that carried one fault for another is seen.
+/// - the list holds exactly the four pairs written out here, each test with the fault that its name says;
+/// - the match gives each fault of the list its own test, so that no two tests carry one fault;
+/// - through the helper, each fault gives the brute-force reading the outcome that it gives with no helper;
+/// - the four outcomes are each a broken law, and no two are equal, so that a helper that carried one fault for another is seen;
+/// - through the helper, the planted reading holds on 1000 cases, the seeds 0 to 999 that the brute-force reading runs on.
 #[test]
 fn each_fault_s_test_carries_the_fault_that_it_names() {
+    let written = [
+        (
+            "the_brute_force_reading_is_red_where_the_model_names_an_acyclic_pair_in_the_wrong_order",
+            Fault::SwapsAcyclicMembers,
+        ),
+        (
+            "the_brute_force_reading_is_red_where_the_model_drops_a_broken_rule_s_possible_breaches",
+            Fault::DropsPossibleBreaches,
+        ),
+        (
+            "the_brute_force_reading_is_red_where_the_model_proves_a_certain_breach_on_the_strict_reading",
+            Fault::ProvesOnTheStrictReading,
+        ),
+        (
+            "the_brute_force_reading_is_red_where_the_model_owes_a_risen_count",
+            Fault::OwesARisenCount,
+        ),
+    ];
     let alone = |fault| {
         carrying(fault, || {
             check(0..1000, |random| {
@@ -108,11 +132,17 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
             })
         })
     };
+    let outcomes: Vec<Outcome> = FAULTS.iter().map(|(_, fault)| alone(*fault)).collect();
 
-    let helped = FAULTS.map(|fault| read_under(fault, [lists_the_breaches_that_the_pages_define]));
+    let helped: Vec<[Outcome; 2]> = FAULTS
+        .iter()
+        .map(|(_, fault)| read_under(*fault, BOTH))
+        .collect();
 
-    let outcomes = FAULTS.map(alone);
-    assert_eq!(helped, outcomes.clone().map(|outcome| [outcome]));
+    assert_eq!(FAULTS, written);
+    assert!(FAULTS.iter().all(|(name, fault)| named(*fault) == *name));
+    let brute: Vec<Outcome> = helped.iter().map(|[brute, _]| brute.clone()).collect();
+    assert_eq!(brute, outcomes);
     let broken: BTreeSet<(u64, &str)> = outcomes
         .iter()
         .filter_map(|outcome| match outcome {
@@ -126,6 +156,12 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
         })
         .collect();
     assert_eq!(broken.len(), 4, "{outcomes:?}");
+    assert!(
+        helped
+            .iter()
+            .all(|[_, planted]| matches!(planted, Outcome::Held { cases: 1000, .. })),
+        "{helped:?}"
+    );
 }
 
 /// The module that `brute.rs` is, as a path from the crate's root.

@@ -84,6 +84,8 @@ python3 -I - "$unpacked" "$GITHUB_WORKSPACE" "$HOME" "$RUNNER_TEMP" <<'PY'
 import gzip, json, os, shutil, sys, tarfile, zipfile
 
 root, paths = sys.argv[1], sys.argv[2:]
+if sys.version_info < (3, 12):
+    sys.exit(f"::error title=release::the path check needs Python 3.12 or later, whose tarfile refuses a member that leaves its folder, and {sys.version.split()[0]} runs it")
 
 
 def unpack(path, into):

@@ -2,10 +2,10 @@
 //! What could reach a step of the release's workflow, held by allow-lists:
 //! no upload, tag or release can authenticate without an identity token or
 //! a secret, so the workflow is held to admit no credential by structure,
-//! whatever its scripts say. Its trigger, its permissions, every expression,
-//! every action and every key of the workflow, of a job, of a step and of
-//! an `env` are each one of a fixed list written out here, and anything
-//! else is a finding, in any spelling. A list of refused spellings over the
+//! whatever its scripts say. Its trigger, its permissions, its runners,
+//! every expression, every action and every key of the workflow, of a job,
+//! of a step and of an `env` are each one of a fixed list written out here,
+//! and anything else is a finding, in any spelling. A list of refused spellings over the
 //! scripts stays beside them as a tripwire for the plain ones alone: a
 //! script can always be written another way, and the hold is that no
 //! credential reaches it.
@@ -30,6 +30,10 @@ const JOB_KEYS: [&str; 5] = [
 
 /// The keys that a step states.
 const STEP_KEYS: [&str; 6] = ["name", "uses", "with", "env", "run", "if"];
+
+/// The labels of GitHub's hosted runners that a job runs on, byte for byte:
+/// a runner of the repository's own could hold what a hosted one does not.
+const RUNNERS: [&str; 1] = ["ubuntu-latest"];
 
 /// The variables that an `env`, the workflow's or a step's, sets.
 const ENV_KEYS: [&str; 4] = [
@@ -99,7 +103,10 @@ pub(super) fn reaching(text: &str, document: &Value) -> Vec<String> {
         Some(Value::String(event)) => event == "workflow_dispatch",
         Some(Value::Array(events)) => events.as_slice() == [Value::from("workflow_dispatch")],
         Some(Value::Object(events)) => {
-            events.len() == 1 && events.get("workflow_dispatch") == Some(&Value::Null)
+            events.len() == 1
+                && events.get("workflow_dispatch").is_some_and(|given| {
+                    given.is_null() || given.as_object().is_some_and(Map::is_empty)
+                })
         }
         Some(Value::Null | Value::Bool(_) | Value::Number(_)) | None => false,
     };
@@ -131,7 +138,8 @@ pub(super) fn reaching(text: &str, document: &Value) -> Vec<String> {
     found
 }
 
-/// What one job, `id`, admits: its keys, its permissions and its steps.
+/// What one job, `id`, admits: its keys, its runner, its permissions and its
+/// steps.
 fn job(id: &str, job: &Value, found: &mut Vec<String>) {
     let Some(job) = job.as_object() else {
         found.push(format!("the job `{id}` is not a map"));
@@ -139,6 +147,16 @@ fn job(id: &str, job: &Value, found: &mut Vec<String>) {
     };
     for key in job.keys().filter(|key| !JOB_KEYS.contains(&key.as_str())) {
         found.push(format!("the job `{id}` states `{key}`"));
+    }
+    if !job
+        .get("runs-on")
+        .and_then(Value::as_str)
+        .is_some_and(|label| RUNNERS.contains(&label))
+    {
+        found.push(format!(
+            "the job `{id}` runs on {}, which is no hosted runner of the list",
+            shown(job.get("runs-on"))
+        ));
     }
     if job.get("permissions") != Some(&serde_json::json!({ "contents": "read" })) {
         found.push(format!(

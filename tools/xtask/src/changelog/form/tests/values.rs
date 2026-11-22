@@ -2,7 +2,7 @@
 //! What each key of a change's file holds: a kind, a boolean, a list of
 //! surfaces and a text of one line.
 
-use super::{PATH, assert_planted, faults};
+use super::given::{PATH, assert_planted, faults};
 use crate::changelog::form::read;
 
 /// A kind that is none of the six is a finding at the key.

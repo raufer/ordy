@@ -2,7 +2,7 @@
 //! What a row of the table holds, and each fault of the table with its
 //! finding.
 
-use super::{FILES, PATH, WHOLE, faults};
+use super::given::{FILES, PATH, WHOLE, faults};
 use crate::changelog::surfaces::{Pattern, Surface, Table, Tier, read, unread};
 
 /// A table states the name, the tier and the files of both its rows, in the

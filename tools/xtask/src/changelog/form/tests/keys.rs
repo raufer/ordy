@@ -2,7 +2,7 @@
 //! The keys of a change's file: one that is not of the four, one that the
 //! file lacks, and one that is mistyped.
 
-use super::{assert_planted, faults};
+use super::given::{assert_planted, faults};
 
 /// A key that is not one of the four is a finding that names the nearest.
 ///

@@ -2,7 +2,7 @@
 //! The findings of what a change removes: a row of the table, with and
 //! without the file that waited for its surface, and a file of `changes/`.
 
-use super::{fix, owed, read, said, table};
+use super::given::{fix, owed, read, said, table};
 use crate::changelog::base::Base;
 use crate::changelog::form::Said;
 use crate::changelog::owed::{Files, findings, released};

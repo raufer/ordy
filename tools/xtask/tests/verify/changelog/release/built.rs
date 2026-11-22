@@ -69,7 +69,7 @@ fn a_patch_writes_each_number_where_it_is_stated_and_brings_the_lock_files_in_li
             ),
             (
                 "/r/python/pyproject.toml".to_owned(),
-                "[project]\nname = \"importa-api\"\nversion = \"0.1.1\"\ndependencies = [\"importa==0.1.1\"]\n".to_owned()
+                "[project]\nname = \"importa-api\"\nversion = \"0.1.1\"\ndependencies = [\"importa-cli==0.1.1\"]\n".to_owned()
             ),
             (
                 "/r/python/src/importa/version.py".to_owned(),

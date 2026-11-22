@@ -231,8 +231,8 @@ fn a_later_release_whose_files_do_not_break_is_the_next_patch_and_raises_each_nu
         [
             pair("version = \"0.1.0\"", "version = \"0.1.1\""),
             pair(
-                "dependencies = [\"importa==0.1.0\"]",
-                "dependencies = [\"importa==0.1.1\"]"
+                "dependencies = [\"importa-cli==0.1.0\"]",
+                "dependencies = [\"importa-cli==0.1.1\"]"
             ),
         ]
     );

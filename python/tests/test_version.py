@@ -104,7 +104,7 @@ def test_the_distribution_states_the_package_s_version_and_requires_the_program_
 
     Expected behavior:
     - the distribution's version is the package's;
-    - it requires one distribution, the program's, at exactly that version.
+    - it requires one distribution, the program's, `importa-cli`, at exactly that version.
     """
     assert metadata.version("importa-api") == VERSION
-    assert metadata.requires("importa-api") == [f"importa=={VERSION}"]
+    assert metadata.requires("importa-api") == [f"importa-cli=={VERSION}"]

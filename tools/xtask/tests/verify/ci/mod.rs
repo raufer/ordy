@@ -4,7 +4,8 @@
 //! the fake machine; and the repository's
 //! own files, as committed: the table of archives held to the pins, and the
 //! workflow held to its structure and, whole, to the tables of `table.rs`
-//! and `scripts.rs`.
+//! and `scripts.rs`; and the release's dry run, held whole and to
+//! publishing nothing (`release/`).
 
 mod archives;
 mod cache;
@@ -12,6 +13,7 @@ mod hardening;
 mod listed;
 mod plan;
 mod refused;
+mod release;
 mod scripts;
 mod secrets;
 mod shape;

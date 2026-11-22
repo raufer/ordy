@@ -44,7 +44,7 @@ name = "describe-command"
 kind = "added"
 breaks = false
 surfaces = ["importa describe"]
-text = "`importa describe` prints the command tree, or one leaf of it with its form, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
+text = "`importa describe` prints the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
 
 [[change]]
 name = "description-shape"
@@ -129,7 +129,7 @@ files = ["crates/formats/registry.v1.json"]
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
 name = "importa"
-description = "The program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic."
+description = "The program `importa`: it composes the command tree with the process's command line and variables, writes the one output, and holds no logic."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -191,8 +191,11 @@ formats = { package = "importa-formats", path = "crates/formats", version = "0.0
 # The thresholds and the disallowed methods are in `clippy.toml`. Each lint
 # named below has a case that must fail among the tests of `tools/xtask`.
 [workspace.lints.rust]
-# `unsafe` is denied and not forbidden: a crate that must map a file lifts the
-# lint in place, with its reason, and `forbid` cannot be lifted.
+# `unsafe` is denied for every crate, and nothing lifts it today: `UNSAFE-001`
+# refuses the word, and any attribute that lowers this refusal. An exception
+# arrives with the crate that needs it, stated where `crates/map.toml` states
+# what a crate is held to. It is denied and not forbidden, since a `forbid`
+# could not be lifted for that one crate.
 unsafe_code = "deny"
 missing_docs = "deny"
 # An `expect` that no longer fires fails.
@@ -232,8 +235,8 @@ dbg_macro = "deny"
 exit = "deny"
 # No answer depends on order: a hash container is never iterated.
 iter_over_hash_type = "deny"
-# Where `unsafe` is lifted, each block states why it is sound and holds one
-# operation.
+# For a crate that is given an exception: each `unsafe` block states why it is
+# sound, and holds one operation. No crate has one today.
 undocumented_unsafe_blocks = "deny"
 multiple_unsafe_ops_per_block = "deny"
 # A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.
@@ -249,11 +252,25 @@ missing_crate_level_docs = "deny"
 [workspace.lints.cargo]
 unused_dependencies = "deny"
 
+# What a release ships is built with full link-time optimisation and one
+# codegen unit: slower to build, smaller and faster to run. The extension
+# module is built under `release`, so that a panic in it is unwound into a
+# Python exception. The program, in its wheel and in its archive, is built
+# under `dist`, which also aborts on a panic. `verify` builds under neither;
+# `tools/xtask/tests/verify/ci/release/profiles.rs` holds both.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[profile.dist]
+inherits = "release"
+panic = "abort"
+
 === /r/crates/faces/cli/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
 name = "importa-cli"
-description = "The command tree: its leaves, the reading of a line, and the rendering for a person. It returns the output, and never prints."
+description = "The command tree: its leaves, the reading of a command line, and the rendering for a person. It returns the output, and never prints."
 version = "0.0.2"
 edition.workspace = true
 rust-version.workspace = true
@@ -274,7 +291,7 @@ serde_json = { version = "1.0.154", default-features = false, features = ["std"]
 # pinned exactly, and takes no feature: the schemas it reads carry no
 # reference to fetch.
 [dev-dependencies]
-jsonschema = { version = "=0.60.2", default-features = false }
+jsonschema = { version = "=0.61.2", default-features = false }
 
 === /r/crates/formats/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
@@ -301,7 +318,7 @@ serde_json = { version = "1.0.154", default-features = false, features = ["prese
 # validator; no program ships it. It is pinned exactly, and takes no feature:
 # the schemas it reads carry no reference to fetch.
 [dev-dependencies]
-jsonschema = { version = "=0.60.2", default-features = false }
+jsonschema = { version = "=0.61.2", default-features = false }
 
 === /r/crates/hosts/pymodule/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
@@ -367,7 +384,13 @@ quick-xml = "0.42.0"
 # skill's front matter reads it as a harness does, and the tests read the
 # workflow whose structure they hold to `src/ci/shape.rs`.
 serde-saphyr = { version = "2.1.1", default-features = false, features = ["deserialize"] }
-serde_json = "1.0.154"
+# `preserve_order` is stated because a build of the whole workspace has it
+# anyway: a crate of the workspace switches it on, and cargo then builds
+# `serde_json` with it for every crate. Left unstated, a build of the tool
+# alone (`-p xtask`) would read a map sorted where the workspace's build reads
+# it in the order given, and a test could pass in the one and fail in the
+# other. Stated, the two builds are one.
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse"] }
 
 # The version of each tool that `verify` runs and that the workspace's own
@@ -381,6 +404,8 @@ reuse = "6.3.0"
 cargo-deny = "0.21.0"
 ast-grep = "0.51.3"
 maturin = "1.16.0"
+zizmor = "1.32.0"
+gitleaks = "8.30.1"
 perch = "0.5.2"
 
 # perch is a package of the npm registry, which `cargo xtask semantic` asks a
@@ -393,7 +418,7 @@ perch = "0.5.2"
 # command installs from them.
 
 # The archive that CI installs each pinned tool from, on GitHub's Linux x86-64
-# runner: the workflow installs every row here in one loop, and names no tool.
+# runner: the workflow installs every row here in one loop that names no tool.
 # A row states the release's `version`, which is the tool's pin above; the
 # archive's `address`, with that version in it; the archive's `sha256`, as the
 # release's own digest gives it; its `kind`, `tar.gz` or `zip`; and the
@@ -431,6 +456,23 @@ sha256 = "22803eb0c5bf83164fb7fd76d4721d355ecf0c8466ef47342c1ec7d80897ca47"
 kind = "zip"
 programs = ["ast-grep"]
 
+# The lint of the workflows. Its release holds one archive for each platform,
+# with the program at its top.
+[package.metadata.archives.zizmor]
+version = "1.32.0"
+address = "https://github.com/zizmorcore/zizmor/releases/download/v1.32.0/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+sha256 = "bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b"
+kind = "tar.gz"
+programs = ["zizmor"]
+
+# The scanner of secrets, which the job `scan` of the workflow runs.
+[package.metadata.archives.gitleaks]
+version = "8.30.1"
+address = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+sha256 = "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+kind = "tar.gz"
+programs = ["gitleaks"]
+
 === /r/python/pyproject.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Python member: one typed package, `importa`, a project of its own.
@@ -446,8 +488,8 @@ license = "MIT OR Apache-2.0"
 # Copies of the three files at the repository's top: a wheel takes its licence
 # files from its own project's folder alone.
 license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]
-# The program, at this same version.
-dependencies = ["importa==0.1.1"]
+# The program, at this same version: its distribution is `importa-cli`.
+dependencies = ["importa-cli==0.1.1"]
 
 # maturin builds the wheel: the package under `src/`, with the extension
 # module of `crates/hosts/pymodule` inside it as `importa._native`. The tool
@@ -462,6 +504,11 @@ build-backend = "maturin"
 manifest-path = "../crates/hosts/pymodule/Cargo.toml"
 module-name = "importa._native"
 python-source = "src"
+
+# maturin's bill of materials names a crate of the workspace by the path of
+# the folder that it was built in, so the wheel carries none.
+[tool.maturin.sbom]
+rust = false
 
 # The tools that `verify` runs over this member, and nothing else.
 [dependency-groups]
@@ -481,7 +528,7 @@ required-version = "==0.13.6"
 # waits for a Rust build, and it never looks for the program's distribution,
 # so that nothing asks a package index for it.
 package = false
-exclude-dependencies = ["importa"]
+exclude-dependencies = ["importa-cli"]
 
 [tool.ruff]
 line-length = 100
@@ -610,7 +657,7 @@ Each release of importa and what it changed on a surface, newest first. `cargo x
 
 ### Added
 
-- `importa describe` prints the command tree, or one leaf of it with its form, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person. [`importa describe`]
+- `importa describe` prints the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person. [`importa describe`]
 - What `importa describe` returns is one object whose one key names what it describes: `tree` or `leaf`. [`description.v1`]
 - Every command prints one line of JSON, at version 1 of the format, which says whether the command ran and holds its result or its refusal, with the commands that may follow. [`output.v1`]
 - The registry is published as data: the seven exit classes, the six codes with the exit class that each sets, and the reasons, each with its code and the keys of its details. [`registry.v1`]
@@ -662,7 +709,7 @@ Each release of importa and what it changed on a surface, newest first. `cargo x
 
 ### Added
 
-- `importa describe` prints the command tree, or one leaf of it with its form, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person. [`importa describe`]
+- `importa describe` prints the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person. [`importa describe`]
 - What `importa describe` returns is one object whose one key names what it describes: `tree` or `leaf`. [`description.v1`]
 - Every command prints one line of JSON, at version 1 of the format, which says whether the command ran and holds its result or its refusal, with the commands that may follow. [`output.v1`]
 - The registry is published as data: the seven exit classes, the six codes with the exit class that each sets, and the reasons, each with its code and the keys of its details. [`registry.v1`]
@@ -712,8 +759,11 @@ formats = { package = "importa-formats", path = "crates/formats", version = "0.0
 # The thresholds and the disallowed methods are in `clippy.toml`. Each lint
 # named below has a case that must fail among the tests of `tools/xtask`.
 [workspace.lints.rust]
-# `unsafe` is denied and not forbidden: a crate that must map a file lifts the
-# lint in place, with its reason, and `forbid` cannot be lifted.
+# `unsafe` is denied for every crate, and nothing lifts it today: `UNSAFE-001`
+# refuses the word, and any attribute that lowers this refusal. An exception
+# arrives with the crate that needs it, stated where `crates/map.toml` states
+# what a crate is held to. It is denied and not forbidden, since a `forbid`
+# could not be lifted for that one crate.
 unsafe_code = "deny"
 missing_docs = "deny"
 # An `expect` that no longer fires fails.
@@ -753,8 +803,8 @@ dbg_macro = "deny"
 exit = "deny"
 # No answer depends on order: a hash container is never iterated.
 iter_over_hash_type = "deny"
-# Where `unsafe` is lifted, each block states why it is sound and holds one
-# operation.
+# For a crate that is given an exception: each `unsafe` block states why it is
+# sound, and holds one operation. No crate has one today.
 undocumented_unsafe_blocks = "deny"
 multiple_unsafe_ops_per_block = "deny"
 # A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.
@@ -770,11 +820,25 @@ missing_crate_level_docs = "deny"
 [workspace.lints.cargo]
 unused_dependencies = "deny"
 
+# What a release ships is built with full link-time optimisation and one
+# codegen unit: slower to build, smaller and faster to run. The extension
+# module is built under `release`, so that a panic in it is unwound into a
+# Python exception. The program, in its wheel and in its archive, is built
+# under `dist`, which also aborts on a panic. `verify` builds under neither;
+# `tools/xtask/tests/verify/ci/release/profiles.rs` holds both.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[profile.dist]
+inherits = "release"
+panic = "abort"
+
 === wrote /r/crates/faces/cli/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
 name = "importa-cli"
-description = "The command tree: its leaves, the reading of a line, and the rendering for a person. It returns the output, and never prints."
+description = "The command tree: its leaves, the reading of a command line, and the rendering for a person. It returns the output, and never prints."
 version = "0.0.3"
 edition.workspace = true
 rust-version.workspace = true
@@ -795,7 +859,7 @@ serde_json = { version = "1.0.154", default-features = false, features = ["std"]
 # pinned exactly, and takes no feature: the schemas it reads carry no
 # reference to fetch.
 [dev-dependencies]
-jsonschema = { version = "=0.60.2", default-features = false }
+jsonschema = { version = "=0.61.2", default-features = false }
 
 === wrote /r/crates/formats/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
@@ -822,7 +886,7 @@ serde_json = { version = "1.0.154", default-features = false, features = ["prese
 # validator; no program ships it. It is pinned exactly, and takes no feature:
 # the schemas it reads carry no reference to fetch.
 [dev-dependencies]
-jsonschema = { version = "=0.60.2", default-features = false }
+jsonschema = { version = "=0.61.2", default-features = false }
 
 === wrote /r/python/pyproject.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
@@ -839,8 +903,8 @@ license = "MIT OR Apache-2.0"
 # Copies of the three files at the repository's top: a wheel takes its licence
 # files from its own project's folder alone.
 license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]
-# The program, at this same version.
-dependencies = ["importa==0.2.0"]
+# The program, at this same version: its distribution is `importa-cli`.
+dependencies = ["importa-cli==0.2.0"]
 
 # maturin builds the wheel: the package under `src/`, with the extension
 # module of `crates/hosts/pymodule` inside it as `importa._native`. The tool
@@ -855,6 +919,11 @@ build-backend = "maturin"
 manifest-path = "../crates/hosts/pymodule/Cargo.toml"
 module-name = "importa._native"
 python-source = "src"
+
+# maturin's bill of materials names a crate of the workspace by the path of
+# the folder that it was built in, so the wheel carries none.
+[tool.maturin.sbom]
+rust = false
 
 # The tools that `verify` runs over this member, and nothing else.
 [dependency-groups]
@@ -874,7 +943,7 @@ required-version = "==0.13.6"
 # waits for a Rust build, and it never looks for the program's distribution,
 # so that nothing asks a package index for it.
 package = false
-exclude-dependencies = ["importa"]
+exclude-dependencies = ["importa-cli"]
 
 [tool.ruff]
 line-length = 100

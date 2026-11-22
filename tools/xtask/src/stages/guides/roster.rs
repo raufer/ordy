@@ -34,11 +34,14 @@ pub const CARDS: &str = ".claude/rules";
 /// The name of a skill's index.
 pub const INDEX: &str = "SKILL.md";
 
-/// The project's own files at the top, which `GUIDE-001` reads. Not
-/// `GOVERNANCE.md`, which names the file of code owners in each place that
-/// GitHub reads one, while the tree holds none: what it names is held by
-/// nothing.
-pub const TOP_FILES: [&str; 4] = ["CONTRIBUTING.md", "README.md", "REVIEW.md", "SECURITY.md"];
+/// The project's own files at the top, which `GUIDE-001` reads.
+pub const TOP_FILES: [&str; 5] = [
+    "CONTRIBUTING.md",
+    "GOVERNANCE.md",
+    "README.md",
+    "REVIEW.md",
+    "SECURITY.md",
+];
 
 /// What a file's name ends with when it is Markdown.
 const MARKDOWN: &str = ".md";

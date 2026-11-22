@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The repository's own configuration of nextest, which every run of it
+# reads: `cargo nextest run` with no profile runs under `default`. It ends a
+# test that runs for a minute (30 periods of 2 s), the bound that
+# `tools/xtask/nextest.toml` gives the profiles of `verify`, so that a test
+# that hangs holds no run past it. A test of the stage `nextest` holds the
+# two bounds equal.
+[profile.default]
+slow-timeout = { period = "2s", terminate-after = 30 }

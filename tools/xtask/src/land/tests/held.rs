@@ -24,8 +24,8 @@ const HEAD: &str = "afe4349ab471263e3917b4183d11c3318c4db201";
 /// Expected behavior:
 /// - two sentences list the files;
 /// - the sentence of the exception names `tools/xtask/` alone;
-/// - the two name 42 paths and patterns;
-/// - the held paths are exactly those 42 less the exception, as a set.
+/// - the two name 40 paths and patterns;
+/// - the held paths are exactly those 40 less the exception, as a set.
 #[test]
 fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change() {
     let line = GOVERNANCE
@@ -60,7 +60,7 @@ fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change(
 
     assert_eq!(listing.len(), 2);
     assert_eq!(excepted, ["tools/xtask/"]);
-    assert_eq!(count, 42);
+    assert_eq!(count, 40);
     assert_eq!(held, named);
 }
 
@@ -69,13 +69,14 @@ fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change(
 ///
 /// Scenario: each held path that is no pattern is asked of itself; then
 /// paths beside them: files in held folders, a settings file of each
-/// program at the top and deeper, each place of a file of code owners and
-/// the page itself; and paths that a held one only begins or resembles.
+/// program at the top and deeper, each place of a file of code owners, one
+/// deeper, and the page itself; and paths that a held one only begins or
+/// resembles.
 ///
 /// Expected behavior:
 /// - each held path that opens with no `**/` holds itself;
-/// - each of the thirty-four paths of the first list is held;
-/// - none of the eleven paths of the second list is held, a `conftest.py`
+/// - each of the thirty-five paths of the first list is held;
+/// - none of the ten paths of the second list is held, a `conftest.py`
 ///   among them.
 #[test]
 fn a_path_is_held_when_it_is_a_held_file_lies_in_a_held_folder_or_bears_a_held_name() {
@@ -102,6 +103,7 @@ fn a_path_is_held_when_it_is_a_held_file_lies_in_a_held_folder_or_bears_a_held_n
         ".github/CODEOWNERS",
         "CODEOWNERS",
         "docs/CODEOWNERS",
+        "crates/CODEOWNERS",
         "GOVERNANCE.md",
         "python/pyproject.toml",
         "pyproject.toml",
@@ -129,7 +131,6 @@ fn a_path_is_held_when_it_is_a_held_file_lies_in_a_held_folder_or_bears_a_held_n
         "crates/formats/myclippy.toml",
         ".cargo/config.toml.bak",
         "docs/governance.md",
-        "crates/CODEOWNERS",
         "python/tests/conftest.py",
         ".config/other.toml",
     ] {

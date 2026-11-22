@@ -98,6 +98,13 @@ pub(super) const HOLD_EVERY_TOOL_TO_ITS_PIN: &str = r"set -euo pipefail
 cargo xtask doctor
 ";
 
+/// The script of the step "Install zsh, the second shell of the cases".
+pub(super) const INSTALL_ZSH_THE_SECOND_SHELL_OF_THE_CASES: &str = r"set -euo pipefail
+sudo apt-get update --quiet
+sudo apt-get install --yes --no-install-recommends zsh
+zsh --version
+";
+
 /// The script of the step "Judge every stage, a change against its base".
 pub(super) const JUDGE_EVERY_STAGE_A_CHANGE_AGAINST_ITS_BASE: &str = r#"set -euo pipefail
 cargo xtask verify --all --base "$AGAINST"

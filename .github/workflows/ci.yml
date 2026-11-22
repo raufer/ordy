@@ -296,6 +296,15 @@ jobs:
           set -euo pipefail
           cargo xtask doctor
 
+      # The specification's cases run each of their command lines under bash
+      # and under zsh, and the runner's image holds bash alone.
+      - name: Install zsh, the second shell of the cases
+        run: |
+          set -euo pipefail
+          sudo apt-get update --quiet
+          sudo apt-get install --yes --no-install-recommends zsh
+          zsh --version
+
       # Every stage over the whole workspace, on a pull request and on `main`
       # alike: on a laptop `verify` chooses by the change, and CI never does.
       # The plan gives the base. On a pull request it is the commit the

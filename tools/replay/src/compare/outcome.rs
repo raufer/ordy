@@ -5,13 +5,13 @@ use formats::Verdict;
 
 use crate::explained::Explanation;
 
-/// One thing that the engine finds beyond the oracle, with the explanation that covers it.
+/// One thing that the engine finds beyond the oracle, or a commit that it does not answer, with the explanation that covers it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Explained {
     /// The commit.
     pub commit: String,
-    /// The rule's id.
-    pub rule: String,
+    /// The rule's id, or none, for a commit that the engine does not answer.
+    pub rule: Option<String>,
     /// The breach's fingerprint, or none, for the rule as a whole.
     pub fingerprint: Option<Vec<String>>,
     /// The reason that the explanation gives.
@@ -21,6 +21,11 @@ pub struct Explained {
 /// One difference between the two sides that no explanation covers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Difference {
+    /// The oracle answers for a commit, and the engine does not.
+    MissingCommit {
+        /// The commit.
+        commit: String,
+    },
     /// The oracle answers for a rule at a commit, and the engine does not.
     MissingRule {
         /// The commit.
@@ -77,6 +82,8 @@ pub enum Difference {
     },
     /// An explanation covers nothing that the engine finds beyond the oracle.
     Unused(Explanation),
+    /// An explanation names a place where the engine says less than the oracle, or a rule that a side did not judge, which no explanation covers.
+    Overreach(Explanation),
 }
 
 /// What the comparison of the engine's answers with the oracle's is: one of three.
@@ -84,7 +91,7 @@ pub enum Difference {
 pub enum Outcome {
     /// The engine answers what the oracle answers, at every commit compared.
     Equal,
-    /// The engine's answers hold the oracle's and more, and each extra is explained.
+    /// The engine's answers hold the oracle's and more, and each extra is explained: the engine says more, never less.
     ExplainedSuperset {
         /// Each extra, with its explanation.
         explained: Vec<Explained>,
@@ -124,13 +131,13 @@ impl Outcome {
 pub struct Comparison {
     /// The outcome.
     pub outcome: Outcome,
-    /// How many commits both sides answer for, each of which was compared.
+    /// How many commits of the oracle the engine answers for, each of which was compared.
     pub commits: usize,
     /// How many rules were compared, counted once at each commit.
     pub rules: usize,
-    /// How many commits the oracle alone answers for.
+    /// How many commits the oracle alone answers for: each is a difference, or explained.
     pub oracle_alone: usize,
-    /// How many commits the engine alone answers for.
+    /// How many commits the engine alone answers for, which change no outcome.
     pub engine_alone: usize,
 }
 
@@ -146,9 +153,9 @@ pub enum Side {
 /// Why the comparer gives no outcome: its exit is `2`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failure {
-    /// The two sides share no commit, so nothing is compared.
+    /// A side answers no commit, so nothing is compared.
     NothingCompared,
-    /// A side failed at a commit that both answer for, or on a rule of it: each failure, in the order of the commits.
+    /// A side failed at a commit, or on a rule of it, whether or not the other side answers that commit: each failure, the oracle's commits first, each side in the order of its commits.
     Failed(Vec<Failed>),
 }
 

@@ -5,10 +5,11 @@ use std::collections::BTreeMap;
 
 use formats::Record;
 
+use super::module;
 use crate::answers::lines;
 use crate::{Answer, Answers, Commit, Judged, Unread};
 
-/// Returns the answers that `record` gives at its commit: each rule's verdict, with the fingerprint of each finding of it.
+/// Returns the answers that `record` gives at its commit: each rule's verdict, with the fingerprint of each finding of it, each name read as its module.
 fn answered(record: &Record) -> Commit {
     let rules = record
         .rules
@@ -18,11 +19,19 @@ fn answered(record: &Record) -> Commit {
                 .findings
                 .iter()
                 .filter(|finding| finding.code == rule.id)
-                .map(|finding| finding.fingerprint.clone())
+                .map(|finding| {
+                    finding
+                        .fingerprint
+                        .iter()
+                        .map(String::as_str)
+                        .map(module)
+                        .collect()
+                })
                 .collect();
             let judged = Judged {
                 verdict: rule.verdict,
                 breaches,
+                acyclic: false,
             };
             (rule.id.clone(), Answer::Judged(judged))
         })
@@ -35,6 +44,8 @@ fn answered(record: &Record) -> Commit {
 /// Each line that holds something is one record, read by
 /// [`Record::read`], which refuses a record of another version or one
 /// that does not hold together; a line that holds nothing is no record.
+/// Each name of a fingerprint is read as the module that it names
+/// ([`module`]), the grain at which import-linter answers.
 ///
 /// # Errors
 ///

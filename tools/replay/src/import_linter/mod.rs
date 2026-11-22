@@ -10,4 +10,4 @@ mod read;
 #[cfg(test)]
 mod tests;
 
-pub use read::{FORMAT, VERSION, read};
+pub use read::{ACYCLIC, FORMAT, VERSION, read};

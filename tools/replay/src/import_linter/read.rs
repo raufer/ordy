@@ -15,6 +15,9 @@ pub const FORMAT: &str = "import-linter.verdicts";
 /// The version of that format that this reader reads.
 pub const VERSION: u64 = 1;
 
+/// import-linter's type of the contract that the record states as an acyclic rule, whose breach is a pair of two members in no direction.
+pub const ACYCLIC: &str = "acyclic_siblings";
+
 /// Returns the text at `key` of `fields`, which is never empty, or a refusal at `line`.
 fn text<'a>(fields: &'a Map<String, Value>, key: &str, line: usize) -> Result<&'a str, Unread> {
     match fields.get(key) {
@@ -126,16 +129,21 @@ fn answer(fields: &Map<String, Value>, line: usize) -> Result<Answer, Unread> {
     let Some(Value::Array(items)) = fields.get("breaches") else {
         return Err(Unread::at(line, "`breaches` is not a list."));
     };
+    let acyclic = text(fields, "type", line)? == ACYCLIC;
     let breaches = items
         .iter()
         .map(|item| {
             let pair = item
                 .as_object()
                 .ok_or(Unread::at(line, "A breach is not an object."))?;
-            Ok(vec![
+            let mut names = vec![
                 text(pair, "importer", line)?.to_owned(),
                 text(pair, "imported", line)?.to_owned(),
-            ])
+            ];
+            if acyclic {
+                names.sort();
+            }
+            Ok(names)
         })
         .collect::<Result<BTreeSet<_>, Unread>>()?;
     if verdict == Verdict::Kept && !breaches.is_empty() {
@@ -144,7 +152,11 @@ fn answer(fields: &Map<String, Value>, line: usize) -> Result<Answer, Unread> {
             "The contract is kept, and its line lists a breach.",
         ));
     }
-    Ok(Answer::Judged(Judged { verdict, breaches }))
+    Ok(Answer::Judged(Judged {
+        verdict,
+        breaches,
+        acyclic,
+    }))
 }
 
 /// Reads the contract's line at `line`, `fields`, into the commit that it names in `read`.
@@ -195,15 +207,17 @@ fn contract(
 /// how many contracts it judged or that the oracle failed there, or a
 /// contract's, which follows its commit's line. A contract's verdict is
 /// read as the record's: `kept` and `broken` as themselves, `not_judged`
-/// and `invalid` as not judged, and `error` as a failure; each breaching
-/// pair is a fingerprint, the importer first. A field that the reader does
-/// not use is ignored.
+/// and `invalid` as not judged, and `error` as a failure. Each breaching
+/// pair is a fingerprint of two module names, as 2.1 of `docs/spec/rules.md`
+/// orders a breach's identity: the importer and then the imported for every
+/// type but [`ACYCLIC`], whose two members are in the order of their names by
+/// code point. A field that the reader does not use is ignored.
 ///
 /// # Errors
 ///
 /// An [`Unread`] at the first line that is not of the format: no header, a
 /// line that is not a JSON object, a kind that the format has not, a field
-/// missing, a commit given twice, a contract given twice or before its
+/// missing, the type of a contract among them, a commit given twice, a contract given twice or before its
 /// commit, a kept contract with a breach, or a commit whose count of
 /// contracts is not the number of lines that follow it.
 pub fn read(text: &str) -> Result<Answers, Unread> {

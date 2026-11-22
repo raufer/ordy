@@ -1,6 +1,6 @@
 # The record
 
-What a run leaves for a program to read: the run's record, with the record of each rule that it judged and of each finding. This page states version 0 of the format, in the words of [`rules.md`](rules.md) and [`graph.md`](graph.md). No command of this version writes a record. Section 9 names what holds each statement.
+What a run leaves for a program to read: the run's record, with the record of each rule that it judged and of each finding. This page states version 0 of the format, in the words of [`rules.md`](rules.md) and [`graph.md`](graph.md). No command of this version writes a record. Section 10 names what holds each statement.
 
 ## 1. A record
 
@@ -67,6 +67,7 @@ A hop:
 1. `new` and `owed` are the states of 7.2 of [`rules.md`](rules.md). A breach is **accepted** when a declaration takes it on, with a reason, to be cleared later, and it is **design** when a declaration says that its route is the architecture.
 2. The **cause** of a new breach is the edges that the head holds on its chain and the base does not. The `span` of a new breach of a forbid is at the first of them.
 3. Two findings of one record are of one breach exactly when their `code` and their `fingerprint` are the same.
+4. Where a record is compared with answers that name modules, as import-linter's do, each name of a fingerprint is read as the **module** that it names: its ending `.py` is dropped, and with it a last name `__init__` that follows a folder, and then each `/` is read as `.`. So `billing/client.py`, `billing/client/__init__.py` and the unit `billing/client` each name `billing.client`. A name is read from the codebase's top.
 
 ## 5. The format's version, and a reader's duties
 
@@ -90,7 +91,20 @@ A reader refuses a record that does not hold each of these.
 
 1. A reader does not rely on the order of `rules` or of `findings`: two records that list the same members in two orders say the same.
 
-## 8. What is not promised
+## 8. Comparing records with recorded answers
+
+Records are held against answers recorded elsewhere, an **oracle**'s, such as import-linter's verdicts.
+
+1. A comparison is over the oracle's commits: each must be answered by a record, and is compared rule by rule. A commit that a record alone answers changes no outcome.
+2. Its outcome is **equal** when the records answer what the oracle answers; an **explained superset** when they answer more and an explanation covers each extra; and **unexplained** when a difference is left.
+3. A superset is the records saying more, never less. An explanation covers an extra of the records alone: a breach that the oracle lacks; a verdict that says more broken than the oracle's, kept then possibly broken then broken, where no such breach accounts for it; or a rule that the oracle does not answer and that a record judges.
+4. Where the records say less, a rule or a breach of the oracle's that they lack, or a verdict that says less broken, and where either side did not judge a rule, the difference is unexplained whatever the explanations say, and an explanation that names it is a difference too.
+5. A commit of the oracle's that no record answers is a difference, unless an explanation names that commit alone.
+6. An explanation that covers nothing is a difference.
+7. Two breaches are one when their rule's id and their fingerprints, read as 4.4 says, are the same; an acyclic rule's two members are compared in the order of 2.1 of [`rules.md`](rules.md), whatever order either side gives them in.
+8. A comparison whose oracle failed at any commit, or that compares a side that answers no commit, gives no outcome.
+
+## 9. What is not promised
 
 - That an object holds only the fields this page lists: fields are added (section 5).
 - The order of the fields, and of the members of `rules` and `findings` (section 7).
@@ -99,8 +113,10 @@ A reader refuses a record that does not hold each of these.
 - Where a rule's mode, the verdict `not_judged`, the states `accepted` and `design`, and the cause of a new breach are defined: [`rules.md`](rules.md) does not state them, so this page defines each as far as a record uses it (3.1, 3.2, 4.1, 4.2), and once that page states one, its definition is that page's and leaves this one.
 - What a run is asked, and how: no command of this version writes a record, or takes a base.
 - How records are stored, gathered or exported.
+- The module of a name for a codebase whose top package lies below a folder of its top (4.4).
+- The form of an explanation, and the wording of a comparison's report.
 
-## 9. What holds each statement
+## 10. What holds each statement
 
 | Statement | Held by |
 |---|---|
@@ -114,3 +130,9 @@ A reader refuses a record that does not hold each of these.
 | section 6 | `crates/formats/src/record/tests/read.rs`, a record planted for each statement |
 | 7.1 | `crates/formats/src/record/tests/read.rs` |
 | 4.1, 4.2 | no test: definitions, which no answer of this version gives |
+| 4.4 | `tools/replay/src/records/tests.rs`, for each form of a name; `tools/replay/src/command/tests.rs`, for a breach spelled by paths against one spelled by modules |
+| 8.1, 8.5 | `tools/replay/src/compare/tests/sides.rs` and `tools/replay/src/compare/tests/differences.rs`, for a commit that a record alone answers |
+| 8.2, 8.6 | `tools/replay/src/compare/tests/differences.rs` and `tools/replay/src/compare/tests/explanations.rs` |
+| 8.3, 8.4 | `tools/replay/src/compare/tests/explanations.rs`, which plants each place where the records say less beside an explanation of it |
+| 8.7 | `tools/replay/src/compare/tests/differences.rs` and `tools/replay/src/import_linter/tests.rs`, for both orders; `tools/replay/src/command/tests.rs`, for both spellings |
+| 8.8 | `tools/replay/src/compare/tests/sides.rs` |

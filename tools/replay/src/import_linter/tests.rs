@@ -26,7 +26,11 @@ fn judged(verdict: Verdict, pairs: &[[&str; 2]]) -> Answer {
         .iter()
         .map(|pair| pair.iter().map(|name| (*name).to_owned()).collect())
         .collect();
-    Answer::Judged(Judged { verdict, breaches })
+    Answer::Judged(Judged {
+        verdict,
+        breaches,
+        acyclic: false,
+    })
 }
 
 /// A file of the oracle's shape is read into each commit's answers, each contract's verdict read as the record's and each breaching pair as a fingerprint.
@@ -83,7 +87,7 @@ fn a_process_that_exited_otherwise_and_a_contract_that_raised_are_read_as_failur
         "\n",
         r#"{"kind": "commit", "commit": "c2", "error": null, "process_exit": 0, "verdicts": {"error": 1}}"#,
         "\n",
-        r#"{"kind": "contract", "commit": "c2", "id": "boom", "verdict": "error", "message": "KeyError: 'x'", "breaches": []}"#,
+        r#"{"kind": "contract", "commit": "c2", "id": "boom", "type": "forbidden", "verdict": "error", "message": "KeyError: 'x'", "breaches": []}"#,
         "\n",
     );
 
@@ -107,7 +111,7 @@ fn a_process_that_exited_otherwise_and_a_contract_that_raised_are_read_as_failur
 
 /// A file that is not of the format is refused at the line where it stops being so.
 ///
-/// Scenario: the members are fourteen files, each the made-up file of this module, or its header, with one fault: no line at all; a header of another format; a header of version 2; a line that is not JSON; a line that is a list; a line of another kind; a contract before its commit; a contract given twice; a commit given twice; a kept contract that lists a breach; a commit that counts three contracts with two that follow; a verdict that the format does not give; a contract with no list of breaches; and a contract of a commit at which the oracle failed.
+/// Scenario: the members are fifteen files, each the made-up file of this module, or its header, with one fault: no line at all; a header of another format; a header of version 2; a line that is not JSON; a line that is a list; a line of another kind; a contract before its commit; a contract given twice; a commit given twice; a kept contract that lists a breach; a commit that counts three contracts with two that follow; a verdict that the format does not give; a contract with no list of breaches; a contract with no type; and a contract of a commit at which the oracle failed.
 ///
 /// Expected behavior:
 /// - each is refused at its line, with the sentence that says what is wrong there.
@@ -121,12 +125,12 @@ fn a_file_that_is_not_of_the_format_is_refused_at_its_line() {
     };
     let contract = |name: &str, id: &str| {
         format!(
-            r#"{{"kind": "contract", "commit": "{name}", "id": "{id}", "verdict": "kept", "breaches": []}}"#
+            r#"{{"kind": "contract", "commit": "{name}", "id": "{id}", "type": "forbidden", "verdict": "kept", "breaches": []}}"#
         )
     };
     let file = |lines: &[String]| lines.join("\n");
     let not_of_the_format = "The first line is not the header of `import-linter.verdicts` at version 1, so the file is not a file of import-linter's verdicts that this reader reads.";
-    let faults: [(String, Unread); 14] = [
+    let faults: [(String, Unread); 15] = [
         (String::new(), Unread::at(1, "The file holds no line, and so no header.")),
         (r#"{"format": "import-linter.commits", "version": 1}"#.to_owned(), Unread::at(1, not_of_the_format)),
         (r#"{"format": "import-linter.verdicts", "version": 2}"#.to_owned(), Unread::at(1, not_of_the_format)),
@@ -137,7 +141,7 @@ fn a_file_that_is_not_of_the_format_is_refused_at_its_line() {
         (file(&[header.to_owned(), commit("c1", 2), contract("c1", "a"), contract("c1", "a")]), Unread::at(4, "The contract `a` has a second line for the commit `c1`.")),
         (file(&[header.to_owned(), commit("c1", 0), commit("c1", 0)]), Unread::at(3, "The commit `c1` has a second line.")),
         (
-            file(&[header.to_owned(), commit("c1", 1), r#"{"kind": "contract", "commit": "c1", "id": "a", "verdict": "kept", "breaches": [{"importer": "x", "imported": "y"}]}"#.to_owned()]),
+            file(&[header.to_owned(), commit("c1", 1), r#"{"kind": "contract", "commit": "c1", "id": "a", "type": "forbidden", "verdict": "kept", "breaches": [{"importer": "x", "imported": "y"}]}"#.to_owned()]),
             Unread::at(3, "The contract is kept, and its line lists a breach."),
         ),
         (file(&[header.to_owned(), commit("c1", 3), contract("c1", "a"), contract("c1", "b")]), Unread::at(2, "The commit `c1` counts 3 contracts, and the file holds 2 for it.")),
@@ -150,6 +154,10 @@ fn a_file_that_is_not_of_the_format_is_refused_at_its_line() {
             Unread::at(3, "`breaches` is not a list."),
         ),
         (
+            file(&[header.to_owned(), commit("c1", 1), r#"{"kind": "contract", "commit": "c1", "id": "a", "verdict": "kept", "breaches": []}"#.to_owned()]),
+            Unread::at(3, "`type` is not a text that is not empty."),
+        ),
+        (
             file(&[header.to_owned(), r#"{"kind": "commit", "commit": "c1", "error": "boom"}"#.to_owned(), contract("c1", "a")]),
             Unread::at(3, "The contract names the commit `c1`, at which the line above says the oracle failed."),
         ),
@@ -158,4 +166,48 @@ fn a_file_that_is_not_of_the_format_is_refused_at_its_line() {
     for (text, refused) in faults {
         assert_eq!(read(&text), Err(refused.clone()), "{refused}");
     }
+}
+
+/// A breaching pair of an acyclic contract is read in the order of its names, and a pair of any other contract in the oracle's order.
+///
+/// Scenario: a file holds one commit with a contract of the type `acyclic_siblings` and one of the type `forbidden`, each broken by the pair whose importer is `app.b` and whose imported is `app.a`.
+///
+/// Expected behavior:
+/// - the acyclic contract's answer is marked acyclic, and its pair is `app.a` then `app.b`;
+/// - the forbidden contract's answer is not, and its pair is `app.b` then `app.a`.
+#[test]
+fn an_acyclic_contract_s_pair_is_read_in_the_order_of_its_names_and_another_s_as_given() {
+    let text = concat!(
+        r#"{"format": "import-linter.verdicts", "version": 1}"#,
+        "\n",
+        r#"{"kind": "commit", "commit": "c1", "error": null, "verdicts": {"broken": 2}}"#,
+        "\n",
+        r#"{"kind": "contract", "commit": "c1", "id": "cycles", "type": "acyclic_siblings", "verdict": "broken", "breaches": [{"importer": "app.b", "imported": "app.a", "package": "app", "count": 1}]}"#,
+        "\n",
+        r#"{"kind": "contract", "commit": "c1", "id": "forbid", "type": "forbidden", "verdict": "broken", "breaches": [{"importer": "app.b", "imported": "app.a"}]}"#,
+        "\n",
+    );
+
+    let read = read(text).unwrap();
+
+    let pair = |one: &str, two: &str| BTreeSet::from([vec![one.to_owned(), two.to_owned()]]);
+    let expected = BTreeMap::from([
+        (
+            "cycles".to_owned(),
+            Answer::Judged(Judged {
+                verdict: Verdict::Broken,
+                breaches: pair("app.a", "app.b"),
+                acyclic: true,
+            }),
+        ),
+        (
+            "forbid".to_owned(),
+            Answer::Judged(Judged {
+                verdict: Verdict::Broken,
+                breaches: pair("app.b", "app.a"),
+                acyclic: false,
+            }),
+        ),
+    ]);
+    assert_eq!(read.get("c1"), Some(&Commit::Answered(expected)));
 }

@@ -13,6 +13,8 @@ pub struct Judged {
     pub verdict: Verdict,
     /// The fingerprint of each breach that the side found of the rule.
     pub breaches: BTreeSet<Vec<String>>,
+    /// Whether the side says that the rule is acyclic, whose breach is a pair of two members in no direction: each pair is then compared with its two names in the order of 2.1 of `docs/spec/rules.md`.
+    pub acyclic: bool,
 }
 
 /// What one side answered for one rule at one commit.

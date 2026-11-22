@@ -2,6 +2,7 @@
 //! What the comparer prints: a line for each difference and each explained extra, then the outcome; or why it gives none.
 
 use crate::compare::{Comparison, Difference, Explained, Failed, Failure, Outcome, Side};
+use crate::explained::Explanation;
 
 /// Returns `fingerprint` as the report shows it: a JSON list of texts, or `as a whole` for none.
 fn shown(fingerprint: Option<&Vec<String>>) -> String {
@@ -11,9 +12,24 @@ fn shown(fingerprint: Option<&Vec<String>>) -> String {
     )
 }
 
+/// Returns where `given` explains: its rule and its fingerprint, or the rule as a whole, at its commit or at every commit; or the commit alone.
+fn named(given: &Explanation) -> String {
+    let at = given
+        .commit
+        .as_ref()
+        .map_or_else(String::new, |commit| format!(" at {commit}"));
+    match &given.rule {
+        Some(rule) => format!("{rule} {}{at}", shown(given.fingerprint.as_ref())),
+        None => format!("the commit{at}"),
+    }
+}
+
 /// Returns the line of one difference that no explanation covers.
 fn difference(found: &Difference) -> String {
     match found {
+        Difference::MissingCommit { commit } => {
+            format!("unexplained: {commit}: the oracle answers the commit, and the records do not.")
+        }
         Difference::MissingRule { commit, rule } => {
             format!(
                 "unexplained: {commit} {rule}: the oracle judges the rule, and the records do not."
@@ -21,7 +37,7 @@ fn difference(found: &Difference) -> String {
         }
         Difference::ExtraRule { commit, rule } => {
             format!(
-                "unexplained: {commit} {rule}: the records judge the rule, and the oracle does not."
+                "unexplained: {commit} {rule}: the records answer the rule, and the oracle does not."
             )
         }
         Difference::NotJudged {
@@ -61,26 +77,23 @@ fn difference(found: &Difference) -> String {
             engine.name()
         ),
         Difference::Unused(given) => format!(
-            "unexplained: the explanation of {} {}{} covers nothing that the records find beyond the oracle.",
-            given.rule,
-            shown(given.fingerprint.as_ref()),
-            given
-                .commit
-                .as_ref()
-                .map_or_else(String::new, |commit| format!(" at {commit}"))
+            "unexplained: the explanation of {} covers nothing that the records find beyond the oracle.",
+            named(given)
+        ),
+        Difference::Overreach(given) => format!(
+            "unexplained: the explanation of {} names where the records say less than the oracle, or a rule that a side did not judge, which no explanation covers.",
+            named(given)
         ),
     }
 }
 
 /// Returns the line of one extra that an explanation covers.
 fn explained(extra: &Explained) -> String {
-    format!(
-        "explained: {} {} {}: {}",
-        extra.commit,
-        extra.rule,
-        shown(extra.fingerprint.as_ref()),
-        extra.reason
-    )
+    let rule = extra.rule.as_ref().map_or_else(
+        || "the commit".to_owned(),
+        |rule| format!("{rule} {}", shown(extra.fingerprint.as_ref())),
+    );
+    format!("explained: {} {rule}: {}", extra.commit, extra.reason)
 }
 
 /// Returns the lines that the comparer prints of `comparison`, on standard output: each difference, each explained extra, then the outcome with what was compared.
@@ -116,7 +129,7 @@ pub fn lines(comparison: &Comparison) -> Vec<String> {
 pub fn failed(failure: &Failure) -> Vec<String> {
     match failure {
         Failure::NothingCompared => {
-            vec!["error: the two sides share no commit, so nothing is compared.".to_owned()]
+            vec!["error: a side answers no commit, so nothing is compared.".to_owned()]
         }
         Failure::Failed(each) => each
             .iter()

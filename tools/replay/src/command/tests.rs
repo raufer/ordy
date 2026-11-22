@@ -11,11 +11,11 @@ const ORACLE: &str = concat!(
     "\n",
     r#"{"kind": "commit", "commit": "c1", "error": null, "process_exit": 0, "verdicts": {"kept": 1}}"#,
     "\n",
-    r#"{"kind": "contract", "commit": "c1", "id": "no-client", "verdict": "kept", "breaches": []}"#,
+    r#"{"kind": "contract", "commit": "c1", "id": "no-client", "type": "forbidden", "verdict": "kept", "breaches": []}"#,
     "\n",
     r#"{"kind": "commit", "commit": "c2", "error": null, "process_exit": 0, "verdicts": {"broken": 1}}"#,
     "\n",
-    r#"{"kind": "contract", "commit": "c2", "id": "no-client", "verdict": "broken", "breaches": [{"importer": "app.a", "imported": "app.client", "direct": [], "chains": []}]}"#,
+    r#"{"kind": "contract", "commit": "c2", "id": "no-client", "type": "forbidden", "verdict": "broken", "breaches": [{"importer": "app.a", "imported": "app.client", "direct": [], "chains": []}]}"#,
     "\n",
 );
 
@@ -220,7 +220,7 @@ fn inputs_given_the_wrong_way_round_are_a_failed_comparer() {
 /// Scenario: the members are two runs: the records' file is empty; the oracle's file holds its header alone.
 ///
 /// Expected behavior:
-/// - each prints on standard error that the two sides share no commit, nothing on standard output, and exits `2`.
+/// - each prints on standard error that a side answers no commit, nothing on standard output, and exits `2`.
 #[test]
 fn an_empty_side_compares_nothing_and_is_a_failed_comparer() {
     let runs = [
@@ -243,7 +243,7 @@ fn an_empty_side_compares_nothing_and_is_a_failed_comparer() {
     for ran in runs {
         assert_eq!(
             ran.err,
-            ["error: the two sides share no commit, so nothing is compared."]
+            ["error: a side answers no commit, so nothing is compared."]
         );
         assert_eq!((ran.out.len(), ran.exit), (0, 2));
     }
@@ -272,4 +272,109 @@ fn a_command_line_that_the_comparer_does_not_take_is_a_failed_comparer_with_its_
             "{words}"
         );
     }
+}
+
+/// A breach that the records spell by paths, and an acyclic pair that they give in the other order, compare equal with the oracle's.
+///
+/// Scenario: the oracle breaks `no-client`, of the type `forbidden`, by `billing.ledger` and `billing.client`, and `cycles`, of the type `acyclic_siblings`, by `app.b` and `app.a`; the record names the first breach `billing/ledger` and `billing/client.py`, and the second `app/a` and `app/b`.
+///
+/// Expected behavior:
+/// - standard output holds one line, `equal`, with 1 commit and 2 rules compared;
+/// - the exit is `0`.
+#[test]
+fn a_breach_spelled_by_paths_and_an_acyclic_pair_in_the_other_order_compare_equal() {
+    let oracle = concat!(
+        r#"{"format": "import-linter.verdicts", "version": 1}"#,
+        "\n",
+        r#"{"kind": "commit", "commit": "c1", "error": null, "verdicts": {"broken": 2}}"#,
+        "\n",
+        r#"{"kind": "contract", "commit": "c1", "id": "cycles", "type": "acyclic_siblings", "verdict": "broken", "breaches": [{"importer": "app.b", "imported": "app.a"}]}"#,
+        "\n",
+        r#"{"kind": "contract", "commit": "c1", "id": "no-client", "type": "forbidden", "verdict": "broken", "breaches": [{"importer": "billing.ledger", "imported": "billing.client"}]}"#,
+        "\n",
+    );
+    let finding = |code: &str, one: &str, two: &str| {
+        format!(
+            r#"{{"code":"{code}","mode":"hold","verdict":"broken","state":"new","message":"m.","span":{{"file":"a.py","line":1}},"chain":[],"fingerprint":["{one}","{two}"]}}"#
+        )
+    };
+    let record = format!(
+        r#"{{"format_version":0,"producer":"importa 0.1.0","commit":"c1","rules":[{{"id":"cycles","mode":"hold","verdict":"broken"}},{{"id":"no-client","mode":"hold","verdict":"broken"}}],"findings":[{},{}]}}"#,
+        finding("cycles", "app/a", "app/b"),
+        finding("no-client", "billing/ledger", "billing/client.py")
+    );
+
+    let ran = ran(
+        "verdicts oracle.jsonl records.jsonl",
+        &[
+            ("oracle.jsonl", oracle.to_owned()),
+            ("records.jsonl", record),
+        ],
+    );
+
+    assert_eq!(
+        ran.out,
+        [
+            "equal: 1 commits and 2 rules compared; 0 commits of the oracle and 0 of the records stand in one side alone."
+        ]
+    );
+    assert_eq!(ran.exit, 0);
+}
+
+/// A commit that the records do not answer is printed as a difference, and the comparison exits `1`.
+///
+/// Scenario: the records answer `c1` alone of the oracle's two commits.
+///
+/// Expected behavior:
+/// - standard output names `c2` as answered by the oracle alone, then the outcome `unexplained`, with 1 commit compared and 1 of the oracle's alone;
+/// - the exit is `1`.
+#[test]
+fn a_commit_that_the_records_do_not_answer_is_printed_and_the_comparison_exits_1() {
+    let files = [
+        ("oracle.jsonl", ORACLE.to_owned()),
+        ("records.jsonl", format!("{KEPT}\n")),
+    ];
+
+    let ran = ran("verdicts oracle.jsonl records.jsonl", &files);
+
+    assert_eq!(
+        ran.out,
+        [
+            "unexplained: c2: the oracle answers the commit, and the records do not.",
+            "unexplained: 1 commits and 1 rules compared; 1 commits of the oracle and 0 of the records stand in one side alone.",
+        ]
+    );
+    assert_eq!(ran.exit, 1);
+}
+
+/// An explanation of a rule whose records say less than the oracle is printed as a difference beside the difference it names, and the comparison exits `1`.
+///
+/// Scenario: the records of `c2` keep `no-client`, which the oracle breaks by one pair, and the explanations explain `no-client` as a whole.
+///
+/// Expected behavior:
+/// - standard output holds the missing breach, the verdict that differs, then the explanation as one that names where the records say less, and the outcome `unexplained`;
+/// - the exit is `1`.
+#[test]
+fn an_explanation_of_records_that_say_less_is_printed_as_a_difference_and_exits_1() {
+    let mut files = sides(&broken("kept", &[]));
+    files.push((
+        "why.jsonl",
+        r#"{"rule": "no-client", "reason": "Broad."}"#.to_owned(),
+    ));
+
+    let ran = ran(
+        "verdicts oracle.jsonl records.jsonl --explained why.jsonl",
+        &files,
+    );
+
+    assert_eq!(
+        ran.out,
+        [
+            r#"unexplained: c2 no-client: the oracle finds the breach ["app.a","app.client"], and the records do not."#,
+            "unexplained: c2 no-client: the oracle's verdict is `broken` and the records' `kept`, and no breach that the records add accounts for it.",
+            "unexplained: the explanation of no-client as a whole names where the records say less than the oracle, or a rule that a side did not judge, which no explanation covers.",
+            "unexplained: 2 commits and 2 rules compared; 0 commits of the oracle and 0 of the records stand in one side alone.",
+        ]
+    );
+    assert_eq!(ran.exit, 1);
 }

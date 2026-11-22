@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A made-up file of records, read; and a line that is no record, and a second record of a commit, refused at their lines.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use formats::Verdict;
 
-use super::read;
+use super::{module, read};
 use crate::{Answer, Answers, Commit, Judged, Unread};
 
 /// A made-up file of two records and a line that holds nothing: `c1` keeps a rule, and `c2` breaks it by two findings and does not judge a second rule.
@@ -34,7 +34,11 @@ fn a_file_of_records_is_read_into_each_commit_s_answers() {
             .iter()
             .map(|pair| pair.map(str::to_owned).to_vec())
             .collect();
-        Answer::Judged(Judged { verdict, breaches })
+        Answer::Judged(Judged {
+            verdict,
+            breaches,
+            acyclic: false,
+        })
     };
     let expected: Answers = BTreeMap::from([
         (
@@ -102,3 +106,46 @@ fn a_line_that_is_no_record_and_a_second_record_of_a_commit_are_refused_at_their
         ))
     );
 }
+
+/// Each name of a fingerprint is read as the module that it names, as 4.4 of the record page states.
+///
+/// Scenario: the members are five names given to the mapping: a file, a package's `__init__.py`, a unit's name, a file at the top, and a name with no folder; then a record whose finding names a unit and a file is read.
+///
+/// Expected behavior:
+/// - `billing/client.py`, `billing/client/__init__.py` and `billing/client` each name `billing.client`, `ledger.py` names `ledger`, and `httpx` names itself;
+/// - the record's breach is read as the fingerprint `billing.ledger` and `billing.client`.
+#[test]
+fn each_name_of_a_fingerprint_is_read_as_the_module_that_it_names() {
+    let names = [
+        ("billing/client.py", "billing.client"),
+        ("billing/client/__init__.py", "billing.client"),
+        ("billing/client", "billing.client"),
+        ("ledger.py", "ledger"),
+        ("httpx", "httpx"),
+    ];
+    let record = KEPT_WITH_FINDING;
+
+    let read = read(record).unwrap();
+
+    for (name, named) in names {
+        assert_eq!(module(name), named, "{name}");
+    }
+    let Some(Commit::Answered(rules)) = read.get("c1") else {
+        panic!("the record of `c1` is read");
+    };
+    let expected = BTreeSet::from([vec![
+        "billing.ledger".to_owned(),
+        "billing.client".to_owned(),
+    ]]);
+    assert_eq!(
+        rules.get("no-client"),
+        Some(&Answer::Judged(Judged {
+            verdict: Verdict::Broken,
+            breaches: expected,
+            acyclic: false
+        }))
+    );
+}
+
+/// A record whose one finding names a unit and a file by their paths.
+const KEPT_WITH_FINDING: &str = r#"{"format_version":0,"producer":"importa 0.1.0","commit":"c1","rules":[{"id":"no-client","mode":"hold","verdict":"broken"}],"findings":[{"code":"no-client","mode":"hold","verdict":"broken","state":"new","message":"m.","span":{"file":"billing/ledger/post.py","line":3},"chain":[],"fingerprint":["billing/ledger","billing/client.py"]}]}"#;

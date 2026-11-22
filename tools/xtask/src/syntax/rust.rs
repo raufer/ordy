@@ -352,15 +352,18 @@ rule:
 const NAMED: &str = "files: ['**/lib.rs', '**/mod.rs']";
 
 /// Returns [`ROOT`] with each of `sources` among its `files`, after the two
-/// names of a root: each a file's path from the root of the copies, a
-/// library's own source of another name. Each path is matched as it is
-/// spelt: a character that a glob reads, and the quote that closes the
-/// text, are each written as itself. With no source it is [`ROOT`].
+/// names of a root: each a library's own source of another name, from the
+/// root of the tree, matched as the end of a copy's path, since ast-grep
+/// reads a copy's path from the folder it runs in and the copies lie under
+/// the target directory, each at its path from the root. Each path is
+/// matched as it is spelt: a character that a glob reads, and the quote
+/// that closes the text, are each written as itself. With no source it is
+/// [`ROOT`].
 #[must_use]
 pub fn root(sources: &[String]) -> String {
     let mut files = NAMED.trim_end_matches(']').to_owned();
     for source in sources {
-        files.push_str(", '");
+        files.push_str(", '**/");
         for character in source.chars() {
             match character {
                 '*' | '?' | '[' | ']' | '{' | '}' => {

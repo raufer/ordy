@@ -28,13 +28,16 @@ fn found(name: &str) -> Vec<(u32, String)> {
 
 /// The findings of the lint for one sample of the case of the libraries'
 /// own sources, as `(line, message)`, and whether ast-grep answered for it.
+/// The case was read as the stage reads: from the root, each copy under the
+/// target directory and given by its whole path.
 fn named(name: &str) -> (Vec<(u32, String)>, bool) {
     let case = include_str!("../cases/source/named.txt");
     let (_, scan) = case.split_once("=== $ ast-grep scan").unwrap_or_default();
     let (_, printed) = scan.split_once('\n').unwrap_or_default();
+    let copy = format!("/r/target/xtask/source/{name}");
     let mut read = read(printed);
-    let answered = read.contains_key(name);
-    let matches = read.remove(name).unwrap_or_default();
+    let answered = read.contains_key(&copy);
+    let matches = read.remove(&copy).unwrap_or_default();
     let found = root::findings(name, &matches)
         .into_iter()
         .map(|finding| (finding.line, finding.message))
@@ -290,11 +293,11 @@ fn the_libraries_were_read_with_the_rules_that_the_stage_sends_for_them() {
 fn the_rule_of_a_root_names_a_library_s_own_source_beside_the_two_names() {
     assert_eq!(rust::root(&[]), rust::ROOT);
     assert!(rust::root(&sources()).contains(
-        "files: ['**/lib.rs', '**/mod.rs', 'crates/formats/src/root.rs', 'crates/odd[[]1[]]/src/a[*]b.rs']\n"
+        "files: ['**/lib.rs', '**/mod.rs', '**/crates/formats/src/root.rs', '**/crates/odd[[]1[]]/src/a[*]b.rs']\n"
     ));
     assert!(
         rust::root(&["crates/it's/src/{a}?.rs".to_owned()])
-            .contains("files: ['**/lib.rs', '**/mod.rs', 'crates/it''s/src/[{]a[}][?].rs']\n")
+            .contains("files: ['**/lib.rs', '**/mod.rs', '**/crates/it''s/src/[{]a[}][?].rs']\n")
     );
 }
 

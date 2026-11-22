@@ -424,5 +424,5 @@ fn the_stage_names_a_library_s_own_source_of_another_name_to_the_rule_of_a_root(
 
     let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
     assert_eq!(scans.len(), 1);
-    assert!(scans[0].contains("files: ['**/lib.rs', '**/mod.rs', 'tools/xtask/src/root.rs']"));
+    assert!(scans[0].contains("files: ['**/lib.rs', '**/mod.rs', '**/tools/xtask/src/root.rs']"));
 }

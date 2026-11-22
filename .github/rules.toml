@@ -14,9 +14,9 @@ in-force = false
 [held]
 # A change reaches `main` through a pull request, squashed.
 merge = ["squash"]
-# The code owners' review is asked. Until the tree holds a file of code
-# owners, which arrives in a pull request that the maintainer approves and
-# merges by hand, the rule asks no one; this key holds only that it is on.
+# The code owners' review is asked, and it asks the maintainer, whom
+# `.github/CODEOWNERS` names for each file that waits for the maintainer;
+# this key holds only that the rule is on.
 code-owners = true
 # `ci-ok` is required, and only the report of the Actions app counts.
 check = "ci-ok"

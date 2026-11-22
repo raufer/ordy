@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The code owners: the one user whose approval of a pull request's head a
+# change to a held path waits for, as `GOVERNANCE.md` says. `cargo xtask land`
+# reads this file at `main`'s tip in one form alone: the same one user on
+# every line, and no team or address.
+#
+# The lines are `held::paths` of `tools/xtask/src/land/held.rs`, one for each
+# and in its order, and a test of the tool holds the two equal both ways: a
+# change to that list changes this file with it. A pattern is spelt as there,
+# but where GitHub's syntax differs. GitHub reads a pattern as git reads one
+# of a `.gitignore` (GitHub's "About code owners"), so a pattern with no slash
+# but at its end names that name in any folder: `deny.toml` alone would name
+# every `deny.toml` of the tree. Each held path that opens with no `**/`
+# therefore opens here with `/`, which anchors it at the top; a pattern that
+# opens with `**/` names its name in any folder in both, and stands as it is.
+/.github/workflows/ @raufer
+/.claude/hooks/ @raufer
+/.claude/settings.json @raufer
+/crates/map.toml @raufer
+/deny.toml @raufer
+/clippy.toml @raufer
+/rust-toolchain.toml @raufer
+/.cargo/config.toml @raufer
+/Cargo.toml @raufer
+/perch.yaml @raufer
+/.perch/rules/ @raufer
+**/clippy.toml @raufer
+**/.clippy.toml @raufer
+**/rustfmt.toml @raufer
+**/.rustfmt.toml @raufer
+**/rust-toolchain.toml @raufer
+**/rust-toolchain @raufer
+**/.cargo/config.toml @raufer
+**/.cargo/config @raufer
+/python/pyproject.toml @raufer
+**/pyproject.toml @raufer
+**/ruff.toml @raufer
+**/.ruff.toml @raufer
+**/pyrightconfig.json @raufer
+**/pytest.toml @raufer
+**/.pytest.toml @raufer
+**/pytest.ini @raufer
+**/.pytest.ini @raufer
+**/tox.ini @raufer
+**/setup.cfg @raufer
+**/.importlinter @raufer
+/.config/nextest.toml @raufer
+/tools/xtask/nextest.toml @raufer
+**/.claude/settings.json @raufer
+**/.claude/settings.local.json @raufer
+**/.mcp.json @raufer
+/.github/rules.toml @raufer
+**/CODEOWNERS @raufer
+/GOVERNANCE.md @raufer

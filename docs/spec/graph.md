@@ -22,7 +22,7 @@ What the graph of a Python codebase holds, as far as the sets of [`selector.md`]
 
 1. A **route** from one file to another is a list of files that starts with the first and ends with the second, each file joined to the next by an edge. A route may pass a file more than once. A file alone is a route from it to itself, of no edge.
 2. A file **reaches** another when a route goes from the first to the second. So every file reaches itself.
-3. The **reach** of a set of files is the set of the files that some file of the set reaches. The set's own files are in it.
+3. The **reach** of a set of files is the set of the files that some file of the set reaches. The set's own files are in it, so that the files that are not used, those outside the reach of the codebase's entry points and tests, never count the entry points and the tests themselves.
 4. The **dependents** of a set of files is the set of the files that reach some file of the set. The set's own files are in it.
 5. Of two routes, the **shorter** has fewer edges. Of two routes of as many edges, the one that comes **first** is the one whose path comes first at the first place where their paths differ, two paths compared character by character, by code point.
 6. The **chain** from one set of files to another is the shortest route that starts at a file of the first set and ends at a file of the second, and of the shortest such routes the one that comes first. There is no chain where no file of the first set reaches a file of the second.

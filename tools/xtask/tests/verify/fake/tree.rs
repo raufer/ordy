@@ -17,7 +17,7 @@ pub(crate) fn metadata(uv_pin: &str) -> String {
 
 pub(crate) fn manifest(uv_pin: &str) -> String {
     format!(
-        "[package]\nname = \"xtask\"\n\n[package.metadata.pins]\ncargo-nextest = \"0.9.152\"\nuv = \"{uv_pin}\"\nreuse = \"6.3.0\"\ncargo-deny = \"0.21.0\"\nast-grep = \"0.51.3\"\nmaturin = \"1.16.0\"\nzizmor = \"1.32.0\"\ngitleaks = \"8.30.1\"\ncargo-about = \"0.9.3\"\ndist = \"0.34.0\"\nzig = \"0.15.1\"\n{}{}",
+        "[package]\nname = \"xtask\"\n\n[package.metadata.pins]\ncargo-nextest = \"0.9.152\"\nuv = \"{uv_pin}\"\nreuse = \"6.3.0\"\ncargo-deny = \"0.21.0\"\nast-grep = \"0.51.3\"\nmaturin = \"1.16.0\"\nzizmor = \"1.32.0\"\ngitleaks = \"8.30.1\"\ncargo-about = \"0.9.3\"\ndist = \"0.34.0\"\nzig = \"0.15.1\"\n{}{}\n[package.metadata.needs]\ngh = \"2.92.0\"\n",
         archives(uv_pin),
         released()
     )

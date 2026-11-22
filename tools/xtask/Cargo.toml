@@ -114,6 +114,14 @@ sha256 = "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
 kind = "tar.gz"
 programs = ["gitleaks"]
 
+# The programs that a command of the tool needs and that no archive above
+# installs, each at its least version: `gh`, which `cargo xtask land` asks
+# GitHub through, and which GitHub's runners ship. `cargo xtask doctor`
+# holds each to it (`src/doctor/needs.rs`); the version is the one that the
+# recorded answers of `land` come from.
+[package.metadata.needs]
+gh = "2.92.0"
+
 # The archives that the release's workflow alone fetches each tool from,
 # beside its pin: no stage of `verify` runs these tools, and `ci.yml` installs
 # none of them. A tool of the release runs on several systems, so its row

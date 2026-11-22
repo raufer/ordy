@@ -5,6 +5,7 @@ Its layers stand from `application` down to `domain`, and what each may depend o
 
 <!-- begin generated map -->
 - [`infrastructure/`](infrastructure/AGENTS.md): the driven side: what implements a trait of ports, one adapter for each supplier's crate or thing outside the process, and its only way in.
+- [`domain/`](domain/AGENTS.md): the pure core: no file, no clock, no thread, no environment.
 <!-- end generated map -->
 
 ## Language

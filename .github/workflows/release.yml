@@ -588,7 +588,7 @@ jobs:
                 cygpath "$form" /tmp 2>/dev/null || true
               done
             fi
-          } | grep . | sort -u > release-out/paths.txt
+          } | grep . | grep -vx /tmp | sort -u > release-out/paths.txt
           cat release-out/paths.txt
 
       - name: Keep what the job built with the run
@@ -925,7 +925,7 @@ jobs:
                 cygpath "$form" /tmp 2>/dev/null || true
               done
             fi
-          } | grep . | sort -u > release-out/paths.txt
+          } | grep . | grep -vx /tmp | sort -u > release-out/paths.txt
           cat release-out/paths.txt
 
       - name: Keep what the job built with the run
@@ -1298,7 +1298,7 @@ jobs:
                 cygpath "$form" /tmp 2>/dev/null || true
               done
             fi
-          } | grep . | sort -u > release-out/paths.txt
+          } | grep . | grep -vx /tmp | sort -u > release-out/paths.txt
           cat release-out/paths.txt
 
       - name: Keep what the job built with the run
@@ -1671,7 +1671,7 @@ jobs:
                 cygpath "$form" /tmp 2>/dev/null || true
               done
             fi
-          } | grep . | sort -u > release-out/paths.txt
+          } | grep . | grep -vx /tmp | sort -u > release-out/paths.txt
           cat release-out/paths.txt
 
       - name: Keep what the job built with the run
@@ -2047,7 +2047,7 @@ jobs:
                 cygpath "$form" /tmp 2>/dev/null || true
               done
             fi
-          } | grep . | sort -u > release-out/paths.txt
+          } | grep . | grep -vx /tmp | sort -u > release-out/paths.txt
           cat release-out/paths.txt
 
       - name: Keep what the job built with the run
@@ -2446,16 +2446,18 @@ jobs:
       # content and not by its name. Every file is then read as bytes for
       # each root that a runner of the run noted: its checkout, its home, its
       # temporary folders (`RUNNER_TEMP`, and `TMPDIR`, `TEMP` and `TMP`
-      # where its system sets them), its tool cache, and on Windows `/tmp`;
-      # each as given, resolved through its links, and on Windows in each
-      # form of `cygpath`, the 8.3 short name among them. Each of those is
-      # sought plain, escaped as JSON (a backslash doubled, and a slash as
-      # `\/` too) and in UTF-16LE, in any case of its ASCII letters. The
-      # runners' notes are taken out of the copy by their exact paths before
-      # it is read. A link is refused, since its target is not read. It runs
-      # under the CPython that uv provides at 3.13, never the runner's own.
-      # What stays unseen: a root that no runner noted (Linux's `/tmp` among
-      # them); a path in percent-encoding, in another encoding or in another
+      # where its system sets them), its tool cache, and on Windows the
+      # folder that `/tmp` stands for; each as given, resolved through its
+      # links, and on Windows in each form of `cygpath`, the 8.3 short name
+      # among them. Each of those is sought plain, escaped as JSON (a
+      # backslash doubled, and a slash as `\/` too) and in UTF-16LE, in any
+      # case of its ASCII letters. The runners' notes are taken out of the
+      # copy by their exact paths before it is read. A link is refused,
+      # since its target is not read. It runs under the CPython that uv
+      # provides at 3.13, never the runner's own. What stays unseen: a root
+      # that no runner noted, a bare `/tmp` among them, Linux's or the one
+      # that Git's bash gives for `TEMP` on Windows, since every system holds
+      # one; a path in percent-encoding, in another encoding or in another
       # case than ASCII's; one inside an archive of another kind; and one
       # split across a file.
       - name: Hold every artefact free of each runner's paths

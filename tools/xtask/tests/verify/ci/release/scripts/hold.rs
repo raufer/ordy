@@ -267,7 +267,7 @@ mkdir -p release-out
       cygpath "$form" /tmp 2>/dev/null || true
     done
   fi
-} | grep . | sort -u > release-out/paths.txt
+} | grep . | grep -vx /tmp | sort -u > release-out/paths.txt
 cat release-out/paths.txt
 "#;
 

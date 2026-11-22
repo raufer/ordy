@@ -1,0 +1,6 @@
+The archives that CI and the release fetch the pinned tools from, beside the pins.
+
+## Rules
+
+- **A tool that CI must install is a row of `[package.metadata.archives]` in `../../../Cargo.toml`, beside its pin and its arm of `Pinned::source` in `../../doctor.rs`,** so that no step installs a tool by name; `scan` takes its scanner from the base's row. Held by `archives::judge` (`PIN-001`), which `doctor` runs, `tests.rs` and `../../../tests/verify/ci/archives.rs`.
+- **A tool that the release alone fetches is a row of `[package.metadata.release-archives]` and a name of `RELEASED`: `release.yml` alone fetches it, and `doctor` holds its row and its pin and looks for no program on the machine,** so that where a row stands says who fetches it, and `ci.yml` installs none of these. Such a row has another form: its tool runs on several systems, so it states `version` and `programs` and one table for each triple of `TRIPLES` that a runner fetches it on, where a row of CI holds the one archive of GitHub's Linux x86-64 runner; one form for both would change `ci.yml`. No tool has a row in both tables. Held by `archives::judge` (`PIN-001`), `tests/release.rs` and `../../../tests/verify/ci/archives.rs`.

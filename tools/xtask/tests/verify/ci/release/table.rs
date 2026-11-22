@@ -1,99 +1,144 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The committed workflow of the release, whole, as two tables, in the form
-//! of the first workflow's (`../table.rs`): every step of its jobs, with its
-//! script and each key it states, and every other key and value. The tests
-//! hold the workflow equal to them.
+//! The committed workflow of the release, whole, as tables, in the form
+//! of the first workflow's (`../table.rs`): every step of each job, in a
+//! file of the job's own under `table/`, and here the jobs in their order
+//! and every other key and value. The tests hold the workflow equal to
+//! them.
 
-use super::scripts::{
-    BUILD_A_WHEEL_FROM_EACH_SOURCE_DISTRIBUTION, BUILD_THE_FOUR_DISTRIBUTIONS,
-    HOLD_EVERY_ARTEFACT_FREE_OF_THE_RUNNER_S_PATHS, HOLD_EVERY_ARTEFACT_TO_THE_WORKSPACE_S_VERSION,
-    INSTALL_EACH_WHEEL_INTO_AN_ENVIRONMENT_OF_ITS_OWN_AND_RUN_IT,
-    INSTALL_THE_PINNED_RUST_TOOLCHAIN, INSTALL_UV_FROM_ITS_ROW_OF_THE_TABLE,
-    REFUSE_EVERY_REF_BUT_MAIN, SAY_WHAT_THE_RUN_BUILT_AND_THAT_IT_PUBLISHED_NOTHING,
-};
+mod guard;
+mod installers;
+mod linux;
+mod linux_arm;
+mod macos_arm64;
+mod macos_x86_64;
+mod notices;
+mod windows;
+mod windows_arm;
+
 use crate::ci::table::Step;
 
-/// Every step of the workflow, job by job, in the workflow's order.
-pub(super) const STEPS: [Step; 10] = [
-    Step {
-        job: "ref",
-        name: "Refuse every ref but main",
-        keys: &[("env.REF", "${{ github.ref }}")],
-        run: Some(REFUSE_EVERY_REF_BUT_MAIN),
-    },
-    Step {
-        job: "build",
-        name: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-        keys: &[
-            (
-                "uses",
-                "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-            ),
-            ("with.persist-credentials", "false"),
-        ],
-        run: None,
-    },
-    Step {
-        job: "build",
-        name: "Install the pinned Rust toolchain",
-        keys: &[],
-        run: Some(INSTALL_THE_PINNED_RUST_TOOLCHAIN),
-    },
-    Step {
-        job: "build",
-        name: "Install uv from its row of the table",
-        keys: &[],
-        run: Some(INSTALL_UV_FROM_ITS_ROW_OF_THE_TABLE),
-    },
-    Step {
-        job: "build",
-        name: "Build the four distributions",
-        keys: &[],
-        run: Some(BUILD_THE_FOUR_DISTRIBUTIONS),
-    },
-    Step {
-        job: "build",
-        name: "Hold every artefact free of the runner's paths",
-        keys: &[],
-        run: Some(HOLD_EVERY_ARTEFACT_FREE_OF_THE_RUNNER_S_PATHS),
-    },
-    Step {
-        job: "build",
-        name: "Hold every artefact to the workspace's version",
-        keys: &[],
-        run: Some(HOLD_EVERY_ARTEFACT_TO_THE_WORKSPACE_S_VERSION),
-    },
-    Step {
-        job: "build",
-        name: "Build a wheel from each source distribution",
-        keys: &[],
-        run: Some(BUILD_A_WHEEL_FROM_EACH_SOURCE_DISTRIBUTION),
-    },
-    Step {
-        job: "build",
-        name: "Install each wheel into an environment of its own and run it",
-        keys: &[("env.UV_PYTHON_DOWNLOADS", "never")],
-        run: Some(INSTALL_EACH_WHEEL_INTO_AN_ENVIRONMENT_OF_ITS_OWN_AND_RUN_IT),
-    },
-    Step {
-        job: "build",
-        name: "Say what the run built, and that it published nothing",
-        keys: &[("if", "${{ always() }}")],
-        run: Some(SAY_WHAT_THE_RUN_BUILT_AND_THAT_IT_PUBLISHED_NOTHING),
-    },
+/// Every job of the workflow, in its order, with its steps.
+pub(super) const JOBS: [(&str, &[Step]); 9] = [
+    ("ref", &guard::STEPS),
+    ("notices", &notices::STEPS),
+    ("linux", &linux::STEPS),
+    ("linux-arm", &linux_arm::STEPS),
+    ("macos-arm64", &macos_arm64::STEPS),
+    ("macos-x86_64", &macos_x86_64::STEPS),
+    ("windows", &windows::STEPS),
+    ("windows-arm", &windows_arm::STEPS),
+    ("installers", &installers::STEPS),
 ];
 
 /// Every key of the workflow outside its jobs' steps, with its value, by key.
-pub(super) const REST: [(&str, &str); 12] = [
+pub(super) const REST: [(&str, &str); 89] = [
     ("env.CARGO_INCREMENTAL", "0"),
     ("env.CARGO_TERM_COLOR", "never"),
-    ("jobs.build.needs", "ref"),
-    ("jobs.build.permissions.contents", "read"),
-    ("jobs.build.runs-on", "ubuntu-latest"),
-    ("jobs.build.timeout-minutes", "45"),
+    ("jobs.installers.env.TOOLS", "dist"),
+    ("jobs.installers.env.TRIPLE", "x86_64-unknown-linux-gnu"),
+    ("jobs.installers.needs.0", "ref"),
+    ("jobs.installers.needs.1", "notices"),
+    ("jobs.installers.needs.2", "linux"),
+    ("jobs.installers.needs.3", "linux-arm"),
+    ("jobs.installers.needs.4", "macos-arm64"),
+    ("jobs.installers.needs.5", "macos-x86_64"),
+    ("jobs.installers.needs.6", "windows"),
+    ("jobs.installers.needs.7", "windows-arm"),
+    (
+        "jobs.installers.outputs.artifact",
+        "${{ steps.keep.outputs.artifact-id }}",
+    ),
+    ("jobs.installers.permissions.contents", "read"),
+    ("jobs.installers.runs-on", "ubuntu-latest"),
+    ("jobs.installers.timeout-minutes", "30"),
+    ("jobs.linux-arm.env.SYSTEM", "linux-arm"),
+    ("jobs.linux-arm.env.TOOLS", "dist"),
+    ("jobs.linux-arm.env.TRIPLE", "aarch64-unknown-linux-gnu"),
+    ("jobs.linux-arm.env.WHEELS", "release-in/linux"),
+    ("jobs.linux-arm.needs.0", "ref"),
+    ("jobs.linux-arm.needs.1", "notices"),
+    ("jobs.linux-arm.needs.2", "linux"),
+    (
+        "jobs.linux-arm.outputs.artifact",
+        "${{ steps.keep.outputs.artifact-id }}",
+    ),
+    ("jobs.linux-arm.permissions.contents", "read"),
+    ("jobs.linux-arm.runs-on", "ubuntu-24.04-arm"),
+    ("jobs.linux-arm.timeout-minutes", "30"),
+    ("jobs.linux.env.SYSTEM", "linux"),
+    ("jobs.linux.env.TOOLS", "dist zig"),
+    ("jobs.linux.env.TRIPLE", "x86_64-unknown-linux-gnu"),
+    ("jobs.linux.env.WHEELS", "release-out"),
+    ("jobs.linux.needs.0", "ref"),
+    ("jobs.linux.needs.1", "notices"),
+    (
+        "jobs.linux.outputs.artifact",
+        "${{ steps.keep.outputs.artifact-id }}",
+    ),
+    ("jobs.linux.permissions.contents", "read"),
+    ("jobs.linux.runs-on", "ubuntu-latest"),
+    ("jobs.linux.timeout-minutes", "60"),
+    ("jobs.macos-arm64.env.SYSTEM", "macos-arm64"),
+    ("jobs.macos-arm64.env.TOOLS", "dist"),
+    ("jobs.macos-arm64.env.TRIPLE", "aarch64-apple-darwin"),
+    ("jobs.macos-arm64.env.WHEELS", "release-out"),
+    ("jobs.macos-arm64.needs.0", "ref"),
+    ("jobs.macos-arm64.needs.1", "notices"),
+    (
+        "jobs.macos-arm64.outputs.artifact",
+        "${{ steps.keep.outputs.artifact-id }}",
+    ),
+    ("jobs.macos-arm64.permissions.contents", "read"),
+    ("jobs.macos-arm64.runs-on", "macos-15"),
+    ("jobs.macos-arm64.timeout-minutes", "45"),
+    ("jobs.macos-x86_64.env.SYSTEM", "macos-x86_64"),
+    ("jobs.macos-x86_64.env.TOOLS", "dist"),
+    ("jobs.macos-x86_64.env.TRIPLE", "x86_64-apple-darwin"),
+    ("jobs.macos-x86_64.env.WHEELS", "release-out"),
+    ("jobs.macos-x86_64.needs.0", "ref"),
+    ("jobs.macos-x86_64.needs.1", "notices"),
+    (
+        "jobs.macos-x86_64.outputs.artifact",
+        "${{ steps.keep.outputs.artifact-id }}",
+    ),
+    ("jobs.macos-x86_64.permissions.contents", "read"),
+    ("jobs.macos-x86_64.runs-on", "macos-15-intel"),
+    ("jobs.macos-x86_64.timeout-minutes", "45"),
+    ("jobs.notices.env.TOOLS", "cargo-about"),
+    ("jobs.notices.env.TRIPLE", "x86_64-unknown-linux-gnu"),
+    ("jobs.notices.needs", "ref"),
+    (
+        "jobs.notices.outputs.artifact",
+        "${{ steps.keep.outputs.artifact-id }}",
+    ),
+    ("jobs.notices.permissions.contents", "read"),
+    ("jobs.notices.runs-on", "ubuntu-latest"),
+    ("jobs.notices.timeout-minutes", "15"),
     ("jobs.ref.permissions.contents", "read"),
     ("jobs.ref.runs-on", "ubuntu-latest"),
     ("jobs.ref.timeout-minutes", "5"),
+    ("jobs.windows-arm.defaults.run.shell", "bash"),
+    ("jobs.windows-arm.env.SYSTEM", "windows-arm"),
+    ("jobs.windows-arm.env.WHEELS", "release-in/windows"),
+    ("jobs.windows-arm.needs.0", "ref"),
+    ("jobs.windows-arm.needs.1", "windows"),
+    ("jobs.windows-arm.permissions.contents", "read"),
+    ("jobs.windows-arm.runs-on", "windows-11-arm"),
+    ("jobs.windows-arm.timeout-minutes", "30"),
+    ("jobs.windows.defaults.run.shell", "bash"),
+    ("jobs.windows.env.SYSTEM", "windows"),
+    ("jobs.windows.env.TOOLS", "dist"),
+    ("jobs.windows.env.TRIPLE", "x86_64-pc-windows-msvc"),
+    ("jobs.windows.env.WHEELS", "release-out"),
+    ("jobs.windows.needs.0", "ref"),
+    ("jobs.windows.needs.1", "notices"),
+    (
+        "jobs.windows.outputs.artifact",
+        "${{ steps.keep.outputs.artifact-id }}",
+    ),
+    ("jobs.windows.permissions.contents", "read"),
+    ("jobs.windows.runs-on", "windows-latest"),
+    ("jobs.windows.timeout-minutes", "60"),
     ("name", "release"),
     ("on.workflow_dispatch", "null"),
     ("permissions", "{}"),

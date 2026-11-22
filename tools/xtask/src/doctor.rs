@@ -93,6 +93,10 @@ pub enum Source {
     Archive,
     /// `uvx` fetches it at its pin, each time it runs.
     Uvx,
+    /// `release.yml` alone fetches it, from its row of
+    /// `[package.metadata.release-archives]`; `doctor` holds the row and
+    /// the pin, and looks for no program on the machine.
+    Release,
 }
 
 impl Pinned {
@@ -291,6 +295,7 @@ pub fn check(context: &Context, system: &dyn System) -> (Outcome, Vec<String>) {
     for pin in &context.pins {
         let homed = |tool: &Pinned| tool.name() == pin.tool;
         if pin.tool == perch::TOOL
+            || archives::RELEASED.contains(&pin.tool.as_str())
             || Pinned::ALL
                 .iter()
                 .any(|tool| homed(tool) && tool.pin_file() == PinFile::Manifest)

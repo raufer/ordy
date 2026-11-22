@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The committed workflow of the release's dry run: held whole by equality
-//! with the tables of `table.rs` and `scripts.rs`, as the other workflows are
-//! by theirs; and held to admit no credential, by the allow-lists of
+//! with the tables of `table.rs`, `table/` and `scripts/`, as the other
+//! workflows are by theirs; and held to admit no credential, by the allow-lists of
 //! `credentials.rs`, so that an edit that changes the workflow and its
 //! tables together still cannot make it publish. `planted.rs` plants each
 //! way in, and `profiles.rs` holds what it builds with.
 
 mod credentials;
+mod notices;
 mod planted;
 mod profiles;
 mod scripts;
 mod table;
+mod tools;
 
 use serde_json::Value;
 use xtask::ci::LISTED;
 
-use self::table::{REST, STEPS};
+use self::table::{JOBS, REST};
 use super::shape::parse;
 use super::workflow::{Held, flat, stated};
 
@@ -26,17 +28,19 @@ const WORKFLOW: &str = include_str!("../../../../../../.github/workflows/release
 /// script whole.
 ///
 /// Scenario: the committed workflow is parsed, and the steps of each of its
-/// two jobs are set beside the table's steps of that job, in order: a step's
+/// jobs are set beside the steps of that job's table, in order: a step's
 /// name, or its action where it has no name; each key it states beside its
 /// name and its script; and its script.
 ///
 /// Expected behavior:
 /// - the workflow is the second that the tool lists, `release.yml`;
-/// - its jobs are `ref` and `build`, and the table holds steps of no other
-///   job;
-/// - each job states as many steps as the table holds for it, each in its
-///   place with the same name, the same keys with the same values, and the
-///   same script, line for line.
+/// - its jobs are the nine of the table, in its order: `ref`, `notices`,
+///   `linux`, `linux-arm`, `macos-arm64`, `macos-x86_64`, `windows`,
+///   `windows-arm` and `installers`, and each job's table holds steps of
+///   that job alone;
+/// - each job states as many steps as its table holds, each in its place
+///   with the same name, the same keys with the same values, and the same
+///   script, line for line.
 #[test]
 fn every_step_of_the_workflow_of_the_release_is_the_table_s() {
     let document = parse(WORKFLOW);
@@ -44,10 +48,27 @@ fn every_step_of_the_workflow_of_the_release_is_the_table_s() {
         .get("jobs")
         .and_then(Value::as_object)
         .map_or_default(|jobs| jobs.keys().cloned().collect());
-    let tabled = |job: &str| -> Vec<Held> {
-        STEPS
+    let tabled: Vec<&str> = JOBS.iter().map(|(job, _)| *job).collect();
+
+    assert_eq!(LISTED.get(1), Some(&"release.yml"));
+    assert_eq!(
+        tabled,
+        [
+            "ref",
+            "notices",
+            "linux",
+            "linux-arm",
+            "macos-arm64",
+            "macos-x86_64",
+            "windows",
+            "windows-arm",
+            "installers"
+        ]
+    );
+    assert_eq!(jobs, tabled);
+    for (job, steps) in JOBS {
+        let held: Vec<Held> = steps
             .iter()
-            .filter(|step| step.job == job)
             .map(|step| {
                 let keys = step
                     .keys
@@ -56,21 +77,12 @@ fn every_step_of_the_workflow_of_the_release_is_the_table_s() {
                     .collect();
                 (step.name.to_owned(), keys, step.run.map(str::to_owned))
             })
-            .collect()
-    };
-
-    assert_eq!(LISTED.get(1), Some(&"release.yml"));
-    assert_eq!(jobs, ["ref", "build"]);
-    assert!(
-        STEPS
-            .iter()
-            .all(|step| step.job == "ref" || step.job == "build")
-    );
-    for job in &jobs {
-        let (stated, tabled) = (stated(&document, job), tabled(job));
-        assert_eq!(stated.len(), tabled.len(), "the job `{job}`");
-        for (place, (stated, tabled)) in stated.iter().zip(&tabled).enumerate() {
-            assert_eq!(stated, tabled, "the job `{job}`, step {place}");
+            .collect();
+        let stated = stated(&document, job);
+        assert!(steps.iter().all(|step| step.job == job), "the job `{job}`");
+        assert_eq!(stated.len(), held.len(), "the job `{job}`");
+        for (place, (stated, held)) in stated.iter().zip(&held).enumerate() {
+            assert_eq!(stated, held, "the job `{job}`, step {place}");
         }
     }
 }
@@ -80,7 +92,7 @@ fn every_step_of_the_workflow_of_the_release_is_the_table_s() {
 /// Scenario: the committed workflow is parsed, its jobs' steps are left
 /// out, and every key that remains is flattened: the name, the one event,
 /// the permissions and the environment at the top, and each job's needs,
-/// runner, time limit and permissions.
+/// runner, time limit, permissions, shell, environment and outputs.
 ///
 /// Expected behavior:
 /// - the keys and their values are the table's: no key more, none less, and

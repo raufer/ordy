@@ -48,5 +48,11 @@ What the graph of a Python codebase holds, as far as the sets of [`selector.md`]
 
 | Statement | Held by |
 |---|---|
-| sections 1 to 4 | nothing yet: no test holds this page |
-| 1.3 | no test: a definition, which no answer of this version gives |
+| 1.1, 1.2, 2.1, 2.2, 4.1 | the code alone: a file is its path, and an edge its two files and its certainty, in `tools/model/src/graph/` |
+| 1.3, 1.4, 2.6 | no test: a definition, which no answer of this version gives, or what this version does not state |
+| 2.3, 2.4 | `tools/model/src/graph/tests.rs` |
+| 2.5 | `tools/model/src/laws/tests/laws.rs`, which runs L3 on the model and sees it fail on an implementation wrong for it: a rule kept, or broken, is so on a graph between the two |
+| 3.1 to 3.4 | `tools/model/src/graph/tests.rs`; `tools/model/src/laws/tests/laws.rs`, which runs L5 on the model and sees it fail on an implementation wrong for it |
+| 3.5, 3.6 | `tools/model/src/graph/tests.rs`; `tools/model/src/laws/tests/laws.rs`, which runs L8 on the model and sees it fail on an implementation wrong for it, against a search of every route |
+| 3.7 | `tools/model/src/laws/tests/laws.rs`, which runs L8 on the model and sees it fail on an implementation wrong for it |
+| 4.2 to 4.4 | `tools/model/src/graph/tests.rs` |

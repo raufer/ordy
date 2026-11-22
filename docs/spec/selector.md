@@ -46,4 +46,12 @@ What a selector names, and the law of each of its operators. A selector names a 
 
 | Statement | Held by |
 |---|---|
-| sections 1 to 4 | nothing yet: no test holds this page |
+| 1.1, 1.4 | the code alone: a set of paths, and the closed sum of `tools/model/src/selector/set.rs` |
+| 1.2, 1.3 | `tools/model/src/selector/tests.rs` |
+| 1.5 | `tools/model/src/laws/tests/laws.rs`, which runs L8 on the model and sees it fail on an implementation wrong for it, whose rules hold their selectors' paths in another order |
+| 2.1 to 2.3 | `tools/model/src/selector/tests.rs`; `tools/model/src/laws/tests/laws.rs`, which runs L5 on the model and sees it fail on an implementation wrong for it |
+| 2.4 | `tools/model/src/laws/tests/laws.rs`, which runs L5 on the model and sees it fail on an implementation wrong for it |
+| 3.1 | `tools/model/src/selector/tests.rs` |
+| 3.2 to 3.6 | `tools/model/src/laws/tests/laws.rs`, which runs L5 on the model and sees it fail on an implementation wrong for it |
+| 4.1, 4.2 | `tools/model/src/selector/tests.rs`; `tools/model/src/rules/tests/forms.rs`, for `siblings(self)` at the grain of units |
+| 4.3 | `tools/model/src/selector/tests.rs`; `tools/model/src/rules/tests/forms.rs`, for a rule that is an error |

@@ -2,7 +2,7 @@
 
 How a page of the specification is written. Open this before you add or change a statement, a row of a table or an example, before you say what is not promised, and before you start a page.
 
-The exemplar is [`docs/spec/output.md`](../../../../docs/spec/output.md), the one page. Each rule below names the part of it to read.
+The exemplar is [`docs/spec/output.md`](../../../../docs/spec/output.md), the first page. Each rule below names the part of it to read.
 
 ## What a page states
 

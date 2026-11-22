@@ -48,6 +48,7 @@ What a rule says of a graph, what breaks it and what proves each breach, the sig
 4. Inside a set, each part of a union and of an intersection, the argument of reach and of dependents, and the first part of a difference keep the sign of their place; the second part of a difference takes the other sign. Reach and dependents read the graph at the sign of their place.
 5. A rule's **sign** follows from where it reads the graph. A rule that reads it at positive positions alone **holds on smaller graphs**: kept on a graph, it is kept on every graph of the same files with fewer edges. A rule that reads it at negative positions alone **holds on larger graphs**: kept on a graph, it is kept on every graph of the same files with more edges. A rule that never reads it holds on both, and of a rule that reads it at both signs neither is known.
 6. So the lower side of a bound whose count reads the graph at a positive place holds on larger graphs, the reverse of a forbid and of an acyclic rule, and each side of a bound with both sides has its one sign (1.8).
+7. `self` and `siblings(self)` read the graph where the subject's set reads it, at the sign of the place where they stand: on one reading of the rule (section 5), a name that stands at a negative place names the member in hand as the other reading gives the subject.
 
 ## 5. Verdicts
 
@@ -88,4 +89,14 @@ What a rule says of a graph, what breaks it and what proves each breach, the sig
 
 | Statement | Held by |
 |---|---|
-| sections 1 to 8 | nothing yet: no test holds this page |
+| 1.1, 1.2 | the code alone: an id is text, and a form one of the closed sum of `tools/model/src/rules/rule.rs`; that an id stays when files move, no test |
+| 1.3 to 1.8, section 2's table, 3.1 | `tools/model/src/rules/tests/forms.rs` |
+| 2.2 | the code alone: breaches are kept by their identity |
+| 2.3 | `tools/model/src/rules/tests/states.rs`; `tools/model/src/laws/tests/laws.rs`, which runs L11 on the model and sees it fail on an implementation wrong for it |
+| 3.2 | `tools/model/src/rules/tests/verdicts.rs` |
+| 4.1 to 4.7 | `tools/model/src/rules/tests/signs.rs`; `tools/model/src/rules/tests/verdicts.rs`, for the strict reading of a difference's second part and for `self` there (4.7); `tools/model/src/selector/tests.rs`, for the binding flipped with it; `tools/model/src/laws/tests/laws.rs`, which runs L4 on the model and sees it fail on an implementation wrong for it |
+| 5.1 to 5.3 | `tools/model/src/rules/tests/verdicts.rs`; `tools/model/src/laws/tests/laws.rs`, which runs L3 on the model and sees it fail on an implementation wrong for it |
+| 5.4, 5.5 | `tools/model/src/laws/tests/laws.rs`, which runs L3 on the model and sees it fail on an implementation wrong for it |
+| 6.1 to 6.3 | `tools/model/src/rules/tests/verdicts.rs`; `tools/model/src/laws/tests/laws.rs`, which runs L6 on the model and sees it fail on an implementation wrong for it |
+| 7.1 to 7.4 | `tools/model/src/rules/tests/states.rs`; `tools/model/src/laws/tests/laws.rs`, which runs L11 on the model and sees it fail on an implementation wrong for it |
+| 8.1 | `tools/model/src/laws/tests/laws.rs`, which runs L8 on the model and sees it fail on an implementation wrong for it |

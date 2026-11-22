@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The reference model: the plainest reading of the specification, which every fast path is tested against.
+//!
+//! [`graph`] reads `docs/spec/graph.md`: files, certain and possible
+//! edges, routes, reach, dependents, chains and the unit graph.
+//! [`selector`] reads `docs/spec/selector.md`: what a [`Selector`] names,
+//! under a [`Reading`] and with `self` bound. [`rules`] reads
+//! `docs/spec/rules.md`: the three forms, their breaches and proofs, the
+//! sign of each rule, the three verdicts, the unit graph and the
+//! comparison of a base and a head. [`laws`] holds each law of those pages
+//! as a property of any [`Implementation`], and the harness that runs a
+//! property over a range of seeds.
+//!
+//! The model depends on nothing, and every answer is a set or a sorted
+//! list, so that no answer depends on the order in which anything was
+//! given. A crate depends on it in its tests alone.
+
+pub mod graph;
+pub mod laws;
+pub mod rules;
+pub mod selector;
+
+pub use graph::{Certainty, Edge, Edges, File, Files, Graph, Malformed, Unit};
+pub use laws::{Implementation, Model};
+pub use rules::{
+    Breach, Form, Grain, Holds, Identity, Judgment, Member, OnUnits, Proof, Rule, Side, State,
+    Subject, Verdict,
+};
+pub use selector::{Binding, Reading, Selector, Unbound};

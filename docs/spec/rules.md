@@ -1,0 +1,104 @@
+# The rules
+
+What a rule says of a graph, what breaks it and what proves each breach, the sign of each rule, its three verdicts, and how the breaches of two graphs are compared. A rule is written with the selectors of [`selector.md`](selector.md), over a graph as [`graph.md`](graph.md) states it. This page states what a rule means, and not how a rule is declared in a file: no command of this version judges a rule. Section 10 names what holds each statement.
+
+## 1. Rules, their subjects and their members
+
+1. A **rule** says something of a graph that is kept there or broken. It has an **id**: a short name, scoped to the unit that declares it and never a file's path, such as `placement/domain-loads-no-client`, so that it stays the same when files move.
+2. A rule has one of three **forms**: **forbid**, **acyclic** and **bound**.
+3. A rule's **subject** is a set and a **grain**. At the grain of files its **members** are the set's files, each a member that holds itself. At the grain of units they are the units that hold a file of the set, each a member that holds the files of the set that are in it.
+4. A member is named by its file's path, or by its unit's name.
+5. A **forbid** has a subject and a second set, and says that no member reaches a file of the second set. The second set may hold `self` and `siblings(self)` (section 4 of [`selector.md`](selector.md)).
+6. An **acyclic** rule has a subject, and says that no two members reach each other.
+7. A **bound** has a **count**, a set, and a **limit**, a whole number, on one **side**: its **upper side** says that the count holds at most as many files as the limit, and its **lower side** at least as many. A bound that has a subject says it of each member, and its count may hold `self` and `siblings(self)`; a bound with none says it once.
+8. A bound with both sides is two rules, one for each side, and each has its own breaches, its own verdict and its own sign (section 4). The id of each is the bound's id with its side.
+
+## 2. Breaches and their identities
+
+1. A **breach** is what breaks a rule, of one kind for each form and side, as the table says.
+
+| Form | A breach is | Its identity |
+|---|---|---|
+| forbid | a pair: a member, and a file of the second set that the member reaches | the rule's id, the member and the file |
+| acyclic | a pair of two members, each of which reaches the other | the rule's id and the two members, the one whose name comes first by code point first |
+| bound, upper side | a member whose count holds more files than the limit, or for a bound with no subject the count itself | the rule's id, the side, and the member, or no member |
+| bound, lower side | a member whose count holds fewer files than the limit, or for a bound with no subject the count itself | the rule's id, the side, and the member, or no member |
+
+2. Two breaches of one identity are one breach.
+3. The identity holds no proof, no number and no certainty, so a breach whose chain or count is another on another graph is the same breach.
+
+## 3. Proofs
+
+1. Every breach carries its **proof**, as the table says.
+
+| Form | Its proof |
+|---|---|
+| forbid | the chain from the member's files to the file (3.6 of [`graph.md`](graph.md)) |
+| acyclic | the cycle: the chain from the first member's files to the second's, and the chain from the second's back to the first's |
+| bound, upper side | how many files the count holds, and those files |
+| bound, lower side | how many files the count holds, and how many it lacks: the limit less that number |
+
+2. A proof is read on the reading of the graph that found its breach: a certain breach's on the lenient reading, a possible breach's on the strict one (section 5).
+
+## 4. Signs
+
+1. Each **position** of a rule, a place where it names a set or reads the graph, has a **sign**: it is **positive** where a larger set, or a graph with more edges, makes the rule stricter, and **negative** where either makes it looser.
+2. The subject of each form is positive, and so are the second set of a forbid and the count of a bound's upper side. The count of a bound's lower side is negative.
+3. A forbid and an acyclic rule read the graph at a positive position, where they ask what their members reach.
+4. Inside a set, each part of a union and of an intersection, the argument of reach and of dependents, and the first part of a difference keep the sign of their place; the second part of a difference takes the other sign. Reach and dependents read the graph at the sign of their place.
+5. A rule's **sign** follows from where it reads the graph. A rule that reads it at positive positions alone **holds on smaller graphs**: kept on a graph, it is kept on every graph of the same files with fewer edges. A rule that reads it at negative positions alone **holds on larger graphs**: kept on a graph, it is kept on every graph of the same files with more edges. A rule that never reads it holds on both, and of a rule that reads it at both signs neither is known.
+6. So the lower side of a bound whose count reads the graph at positive places alone, and whose subject reads no graph, holds on larger graphs, the reverse of a forbid and of an acyclic rule; where its count reads the graph at both signs, or its subject reads the graph too, neither is known. Each side of a bound with both sides has its own sign (1.8).
+7. `self` and `siblings(self)` read the graph where the subject's set reads it, at the sign of the place where they stand: on one reading of the rule (section 5), a name that stands at a negative place names the member in hand as the other reading gives the subject.
+
+## 5. Verdicts
+
+1. A rule is judged on two **readings** of a graph. Its **strict reading** reads the possible graph at every positive position and the certain graph at every negative one. Its **lenient reading** reads the certain graph at every positive position and the possible graph at every negative one.
+2. A rule is **kept** when its strict reading finds no breach, **broken** when its lenient reading finds a breach, and **possibly broken** otherwise. These are its three **verdicts**.
+3. A breach that the lenient reading finds is **certain**, and one that the strict reading alone finds is **possible**. Every breach that the lenient reading finds, the strict reading finds too.
+4. A rule kept is kept on every graph between the certain and the possible graph (2.5 of [`graph.md`](graph.md)). A rule broken is broken on each of them, by every one of its certain breaches.
+5. Learning more of the same code never turns a kept rule into a broken one, or a broken rule into a kept one: a possible edge found certain, or found to be absent, leaves a kept rule kept and a broken rule broken.
+6. A rule's judgment lists every breach that its strict reading finds, each once, as certain or possible, with the proof of the reading that found it (3.2).
+
+## 6. On the unit graph
+
+1. A rule that holds on smaller graphs, and that the strict reading of the unit graph (4.3 of [`graph.md`](graph.md)) keeps, is kept on the graph.
+2. A breach on the unit graph proves nothing of the graph.
+3. A rule that holds on larger graphs alone, or of which neither is known (4.5), is judged on the graph alone.
+
+## 7. Two graphs
+
+1. Two graphs, a **base** and a **head**, are compared under one set of rules, the head's: each rule is judged on the base and on the head.
+2. Each breach of the head has a **state**: **new** or **owed**. A certain breach of the head is new when no certain breach of the base has its identity, and a possible breach of the head is new when no breach of the base has its identity; a breach that is not new is owed.
+3. A breach of the upper side of a bound is new, too, when its count holds more files than the count of the base's breach of the same identity on the same reading: the count is held as a ratchet, never above the larger of the limit and the base's count, a certain breach's against the lenient reading's and a possible breach's against the strict reading's.
+4. A breach is compared by its identity alone (2.3): a breach whose chain is shorter on the head than on the base is owed.
+
+## 8. Order
+
+1. No answer of this page depends on order: the breaches of a rule, their proofs, its verdict, its sign and each breach's state are the same whatever order the graph's files, edges and units, the paths of a selector and the rules were given in.
+
+## 9. What is not promised
+
+- How a rule is declared: its file, its keys and their spelling, and how the id of each side of a bound is spelled.
+- A forbid that judges what an import statement names, as against what a file loads; a set that a route must avoid; which edges a rule counts by when the file that an edge loads is loaded.
+- A bound on a measure, as against the size of a set; and, in the proof of an upper side, which part of the count adds most to it.
+- Doors, grants, exceptions, a rule's mode, a state other than new and owed, and the verdict of a rule that could not be judged.
+- The cause of a new breach, a cut, and an item of work.
+- Which breaches a codebase is counted as owing, and how they are counted.
+- The order in which breaches are listed, and how a rule is judged: whether on the unit graph first, among others.
+
+## 10. What holds each statement
+
+| Statement | Held by |
+|---|---|
+| 1.1, 1.2 | the code alone: an id is text, and a form one of the closed sum of `tools/model/src/rules/rule.rs`; that an id stays when files move, no test |
+| 1.3 to 1.8, section 2's table, 3.1 | `tools/model/src/rules/tests/forms.rs`; the property `names_each_breach_in_its_canonical_form`, in `tools/model/src/laws/tests/caught.rs`, for each identity's form on every size the strategies draw; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
+| 2.2 | the code alone: breaches are kept by their identity |
+| 2.3 | `tools/model/src/rules/tests/states.rs`; the property `a_head_is_compared_with_its_base_by_identity`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
+| 3.2 | `tools/model/src/rules/tests/verdicts.rs`; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry, for every form and grain, a bound's count included; the property `lists_every_breach_as_the_model_does`, in `tools/model/src/laws/tests/laws.rs` and `tools/model/src/laws/tests/caught.rs`, for an implementation against the model |
+| 4.1 to 4.7 | `tools/model/src/rules/tests/signs.rs`, which also holds 4.6's two conditions, on the count and on the subject; `tools/model/src/rules/tests/verdicts.rs`, for the strict reading of a difference's second part and for `self` there (4.7); `tools/model/src/selector/tests.rs`, for the binding flipped with it; the property `a_rule_holds_where_its_sign_says`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
+| 5.1 to 5.3 | `tools/model/src/rules/tests/verdicts.rs`; the property `verdicts_are_three_valued`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
+| 5.4, 5.5 | the property `verdicts_are_three_valued`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
+| 5.6 | `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry; the property `lists_every_breach_as_the_model_does`, in `tools/model/src/laws/tests/laws.rs` and `tools/model/src/laws/tests/caught.rs`, for an implementation against the model |
+| 6.1 to 6.3 | `tools/model/src/rules/tests/verdicts.rs`, which also holds that a lower side may be asked of the unit graph; the property `the_unit_graph_proves_kept_alone`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
+| 7.1 to 7.4 | `tools/model/src/rules/tests/states.rs`, which also holds 7.3's reading; the property `a_head_is_compared_with_its_base_by_identity`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it, against the model's readings of the base; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
+| 8.1 | the property `no_answer_depends_on_order`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |

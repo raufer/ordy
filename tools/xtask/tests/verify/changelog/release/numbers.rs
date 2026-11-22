@@ -20,7 +20,7 @@ const HOSTS: &str = "crates/hosts/";
 /// The texts that these tests read, each by its path from the repository's
 /// top: the root's manifest, the manifest of each member, and the Python
 /// package's two files that state the program's version.
-const HELD: [(&str, &str); 9] = [
+const HELD: [(&str, &str); 10] = [
     ("Cargo.toml", include_str!("../../../../../../Cargo.toml")),
     (
         "crates/contexts/engine/infrastructure/parse-ruff/Cargo.toml",
@@ -51,6 +51,10 @@ const HELD: [(&str, &str); 9] = [
     (
         "python/src/importa/version.py",
         include_str!("../../../../../../python/src/importa/version.py"),
+    ),
+    (
+        "tools/model/Cargo.toml",
+        include_str!("../../../../../model/Cargo.toml"),
     ),
     (
         "tools/xtask/Cargo.toml",
@@ -107,7 +111,7 @@ fn manifests() -> Vec<String> {
 ///
 /// Expected behavior:
 /// - the manifests that this file embeds beside the root's are exactly those of the root's members;
-/// - the root lists the program, `crates/hosts/importa`, and one member outside `crates/`, the tool;
+/// - the root lists the program, `crates/hosts/importa`, and two members outside `crates/`, the tool and then the reference model, which is numbered as a crate that is no host;
 /// - the numbers read, with no finding, which holds the Python package's three places to the program's version and every requirement of the workspace on a crate of its own to one N; that N is 1 or more;
 /// - the files that state a number are the root's manifest, the manifest of each crate that is no host and the Python package's two files, in the order of their paths;
 /// - a member takes the workspace's version when it lies under `crates/hosts/`, and in no other case;
@@ -133,11 +137,11 @@ fn the_hosts_alone_take_the_workspace_s_version_and_every_other_crate_states_one
         .filter(|path| !path.starts_with("crates/"))
         .collect();
     assert!(manifests.iter().any(|path| path == PROGRAM));
-    assert_eq!(tools, ["tools/xtask/Cargo.toml"]);
+    assert_eq!(tools, ["tools/xtask/Cargo.toml", "tools/model/Cargo.toml"]);
     let others: Vec<&str> = manifests
         .iter()
         .map(String::as_str)
-        .filter(|path| *path != PROGRAM && !tools.contains(path))
+        .filter(|path| *path != PROGRAM && *path != tools[0])
         .collect();
 
     let numbers = located(&others, tools[0], &text).unwrap();

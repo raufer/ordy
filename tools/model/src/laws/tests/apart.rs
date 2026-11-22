@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The brute-force reading stands apart from the model: it is red on every fault that the model is made to carry, and its source reaches nothing that the model decides with.
+
+use crate::laws::{Case, Implementation, Model, Outcome, Random, check};
+use crate::rules::fault::{Fault, carrying};
+
+use super::brute::lists_the_breaches_that_the_pages_define;
+use super::plants::listed_by_the_model_itself;
+
+/// A property that holds an implementation's lists to a second reading.
+type Reading = fn(&dyn Implementation, &mut Random) -> Result<Case, String>;
+
+/// The faults that the model can be made to carry.
+const FAULTS: [Fault; 4] = [
+    Fault::SwapsAcyclicMembers,
+    Fault::DropsPossibleBreaches,
+    Fault::ProvesOnTheStrictReading,
+    Fault::OwesARisenCount,
+];
+
+/// The text of the brute-force reading, as the crate is built from it.
+const BRUTE: &str = include_str!("brute.rs");
+
+/// Returns the faults under which `reading`, run on the model over the seeds
+/// 0 to 999, still passes.
+fn passed_under(reading: Reading) -> Vec<Fault> {
+    FAULTS
+        .into_iter()
+        .filter(|fault| {
+            carrying(*fault, || check(0..1000, |random| reading(&Model, random))).passes()
+        })
+        .collect()
+}
+
+/// The brute-force reading is red on each fault that the model carries, and one that takes its lists from the model passes under every fault.
+///
+/// Scenario: the members are the four faults of `crate::rules::fault`: an acyclic pair named in the wrong order, a broken rule's possible breaches dropped, a certain breach proved on the strict reading, and a risen count owed. The model carries each in turn while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+///
+/// Expected behavior:
+/// - the brute-force reading passes under no fault: each is seen;
+/// - the planted reading passes under all four, so that a reading that reaches the model is told from one that stands apart.
+#[test]
+fn the_brute_force_reading_is_red_on_every_fault_that_the_model_carries() {
+    let brute = passed_under(lists_the_breaches_that_the_pages_define);
+    let planted = passed_under(listed_by_the_model_itself);
+
+    assert_eq!(brute, []);
+    assert_eq!(planted, FAULTS);
+}
+
+/// The module that `brute.rs` is, as a path from the crate's root.
+const HERE: [&str; 3] = ["laws", "tests", "brute"];
+
+/// The modules whose types alone the brute-force reading may take.
+const MODEL: [&str; 3] = ["rules", "selector", "graph"];
+
+/// Returns the parts of `text` that commas split outside any braces.
+fn parts(text: &str) -> Vec<&str> {
+    let (mut parts, mut depth, mut from) = (Vec::new(), 0_u32, 0);
+    for (at, character) in text.char_indices() {
+        match character {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            ',' if depth == 0 => {
+                parts.push(text.get(from..at).unwrap());
+                from = at + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(text.get(from..).unwrap());
+    parts
+        .into_iter()
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect()
+}
+
+/// Adds to `paths` each path that the `use` tree `tree` names under
+/// `prefix`, its groups written out, with its alias where it has one.
+fn expand(tree: &str, prefix: &[String], paths: &mut Vec<(Vec<String>, Option<String>)>) {
+    let segments = |text: &str| {
+        text.split("::")
+            .map(str::trim)
+            .filter(|segment| !segment.is_empty())
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    let mut path = prefix.to_vec();
+    if let Some(open) = tree.find('{') {
+        path.extend(segments(tree.get(..open).unwrap()));
+        let inner = tree.get(open + 1..tree.rfind('}').unwrap()).unwrap();
+        for part in parts(inner) {
+            expand(part, &path, paths);
+        }
+    } else {
+        let (named, alias) = tree
+            .split_once(" as ")
+            .map_or((tree, None), |(named, alias)| {
+                (named, Some(alias.trim().to_owned()))
+            });
+        path.extend(segments(named));
+        paths.push((path, alias));
+    }
+}
+
+/// Returns `path`, written from the module of `brute.rs`, as a path from
+/// the crate's root: `crate`, `super` and `self` resolved.
+fn from_the_root(path: &[String]) -> Vec<String> {
+    let mut resolved: Vec<String> = HERE.iter().map(|&segment| segment.to_owned()).collect();
+    let mut rest = path.iter().peekable();
+    match rest.peek().map(|segment| segment.as_str()) {
+        Some("crate") => {
+            resolved.clear();
+            rest.next();
+        }
+        Some("super" | "self") => {}
+        Some(_) | None => return path.to_vec(),
+    }
+    for segment in rest {
+        match segment.as_str() {
+            "super" => {
+                resolved.pop();
+            }
+            "self" if resolved.len() == HERE.len() => {}
+            _ => resolved.push(segment.clone()),
+        }
+    }
+    resolved
+}
+
+/// Returns each `use` statement of `text`, whole, and the text outside them.
+fn statements(text: &str) -> (Vec<String>, String) {
+    let (mut uses, mut rest) = (Vec::new(), String::new());
+    let mut lines = text.lines();
+    while let Some(line) = lines.next() {
+        let trimmed = line.trim_start();
+        let Some(tree) = trimmed
+            .strip_prefix("use ")
+            .or_else(|| trimmed.strip_prefix("pub use "))
+            .or_else(|| trimmed.split_once(") use ").map(|(_, tree)| tree))
+        else {
+            rest.push_str(line);
+            rest.push('\n');
+            continue;
+        };
+        let mut statement = tree.to_owned();
+        while !statement.trim_end().ends_with(';') {
+            statement.push(' ');
+            statement.push_str(lines.next().unwrap().trim());
+        }
+        uses.push(statement.trim_end().trim_end_matches(';').to_owned());
+    }
+    (uses, rest)
+}
+
+/// Returns the faults of `text`'s reach into the model: each path of a `use`
+/// into `rules`, `selector` or `graph` that is not one type taken by its
+/// own name, and each path into them that stands outside a `use`.
+fn reaches_into_the_model(text: &str) -> Vec<String> {
+    let (uses, rest) = statements(text);
+    let mut faults = Vec::new();
+    for statement in &uses {
+        let mut paths = Vec::new();
+        expand(statement, &[], &mut paths);
+        for (path, alias) in paths {
+            let resolved = from_the_root(&path);
+            let into_the_model = resolved
+                .first()
+                .is_some_and(|module| MODEL.contains(&module.as_str()));
+            let a_type = resolved.len() >= 2
+                && resolved
+                    .last()
+                    .is_some_and(|name| name.starts_with(|c: char| c.is_ascii_uppercase()));
+            if into_the_model && (!a_type || alias.is_some()) {
+                faults.push(format!("use {statement}: {}", resolved.join("::")));
+            }
+        }
+    }
+    faults.extend(
+        MODEL
+            .iter()
+            .filter(|module| rest.contains(&format!("{module}::")))
+            .map(|module| format!("a path into `{module}` outside a use")),
+    );
+    faults
+}
+
+/// The brute-force reading's source reaches nothing of the model but types: every `use` into `rules`, `selector` or `graph`, in any spelling, takes one type by its name, and no other path into them stands in the file.
+///
+/// Scenario: the text of `brute.rs`, as the crate is built from it, is read: each `use` is written out into its paths, its groups expanded, its aliases kept, and `crate`, `super` and `self` resolved from the file's own module; then the same reading is given four lines planted one at a time: the module `rules` taken under another name, a function of it taken inside a group at the crate's root, one taken by a path through `super`, and one called by its whole path.
+///
+/// Expected behavior:
+/// - the file takes types from each of the three, and has no fault: no alias of a module, no function and no path into them outside a `use`;
+/// - each of the four planted lines is a fault.
+#[test]
+fn the_brute_force_reading_reaches_nothing_of_the_model_but_types() {
+    let taken: Vec<String> = statements(BRUTE)
+        .0
+        .iter()
+        .flat_map(|statement| {
+            let mut paths = Vec::new();
+            expand(statement, &[], &mut paths);
+            paths
+                .into_iter()
+                .map(|(path, _)| from_the_root(&path))
+                .filter_map(|path| {
+                    MODEL
+                        .contains(&path.first()?.as_str())
+                        .then(|| path.join("::"))
+                })
+        })
+        .collect();
+    let planted = [
+        "use crate::rules as model;\n",
+        "use crate::{laws::Case, rules::judge};\n",
+        "use super::super::super::rules::judge;\n",
+        "fn read() { let _ = crate::rules::judge; }\n",
+    ];
+
+    let faults = reaches_into_the_model(BRUTE);
+    let planted_faults =
+        planted.map(|line| reaches_into_the_model(&format!("{line}{BRUTE}")).len());
+
+    assert!(
+        MODEL.iter().all(|module| taken
+            .iter()
+            .any(|path| path.starts_with(&format!("{module}::")))),
+        "{taken:?}"
+    );
+    assert_eq!(faults, Vec::<String>::new());
+    assert_eq!(planted_faults, [1, 1, 1, 1]);
+}
+
+/// A law that says a case could fail where it met no premise is miscounted, and no pass: it exits `2`.
+///
+/// Scenario: the planted law that is the sign's law but says of each case that met no premise that it could fail is run on the model over the seeds 0 to 299.
+///
+/// Expected behavior:
+/// - the run is miscounted at the first such case, exits `2`, and does not pass.
+#[test]
+fn a_law_that_counts_a_case_with_no_premise_as_able_to_fail_is_miscounted() {
+    let outcome = check(0..300, |random| {
+        super::plants::signs_miscounted(&Model, random)
+    });
+
+    assert!(matches!(outcome, Outcome::Miscounted { .. }), "{outcome:?}");
+    assert_eq!((outcome.exit(), outcome.passes()), (2, false));
+}

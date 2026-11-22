@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What an implementation of the pages answers, which each law is asked of, and the model's own answers.
+
+use crate::graph::{Certainty, Files, Graph};
+use crate::rules::{self, Breach, Holds, Judgment, OnUnits, Rule, State};
+use crate::selector::{self, Selector, Unbound};
+
+/// What an implementation of the three pages answers. Each law of
+/// [`crate::laws`] is a property of these answers, so that the model and
+/// every faster implementation are held by one text.
+pub trait Implementation {
+    /// Returns the set that `selector` names on `graph`, on its strict
+    /// reading, with no member in hand.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unbound`] where the selector holds `self` or
+    /// `siblings(self)`.
+    fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound>;
+
+    /// Returns the judgment of `rule` on `graph`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unbound`] where the rule holds `self` or `siblings(self)`
+    /// where no member is in hand.
+    fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound>;
+
+    /// Returns the sign of `rule`.
+    fn holds(&self, rule: &Rule) -> Holds;
+
+    /// Returns what the unit graph of `graph` shows of `rule`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unbound`] as [`Implementation::judge`] does.
+    fn on_units(&self, graph: &Graph, rule: &Rule) -> Result<OnUnits, Unbound>;
+
+    /// Returns each breach of `rule` on `head`, with its state against
+    /// `base`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unbound`] as [`Implementation::judge`] does.
+    fn compare(
+        &self,
+        rule: &Rule,
+        base: &Graph,
+        head: &Graph,
+    ) -> Result<Vec<(Breach, State)>, Unbound>;
+}
+
+/// The reference model: each answer as the pages state it, in the plainest
+/// code.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Model;
+
+impl Implementation for Model {
+    fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
+        let possible = graph.view(Certainty::Possible);
+        let certain = graph.view(Certainty::Certain);
+        selector::evaluate(selector, graph, rules::strict(&possible, &certain), None)
+    }
+
+    fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
+        rules::judge(rule, graph)
+    }
+
+    fn holds(&self, rule: &Rule) -> Holds {
+        rules::holds(rule)
+    }
+
+    fn on_units(&self, graph: &Graph, rule: &Rule) -> Result<OnUnits, Unbound> {
+        rules::on_units(rule, graph)
+    }
+
+    fn compare(
+        &self,
+        rule: &Rule,
+        base: &Graph,
+        head: &Graph,
+    ) -> Result<Vec<(Breach, State)>, Unbound> {
+        rules::compare(rule, base, head)
+    }
+}

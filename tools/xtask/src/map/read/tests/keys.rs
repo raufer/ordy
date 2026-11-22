@@ -1,145 +1,30 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Each fault of one key or one section of the map, planted in the tree's own.
 
-use super::{assert_planted_faults, assert_planted_small, line_of};
+use super::{assert_planted_faults, assert_planted_small};
 use crate::map::read::read;
 
 /// Text that is not TOML is one fault, at the line that stops the reader.
 ///
-/// Scenario: the header `[row.formats]` of the tree's map loses its closing bracket.
+/// Scenario: the header `[row.formats]`, on line 37 of the map, loses its closing bracket.
 ///
 /// Expected behavior:
 /// - each text that the scenario replaces stands in the tree's map;
-/// - one `[map]` finding, on the header's line, that says the file is not TOML that can be read.
+/// - one `[map]` finding, on line 37, that says the file is not TOML that can be read.
 #[test]
 fn text_that_is_not_toml_is_one_fault_at_its_line() {
     let found = assert_planted_faults("[row.formats]", "[row.formats");
 
     assert_eq!(found.len(), 1);
     assert!(
-        found[0].starts_with(&format!(
-            "{}: The file is not TOML that can be read:",
-            line_of("[row.formats]")
-        )),
+        found[0].starts_with("37: The file is not TOML that can be read:"),
         "{found:?}"
     );
 }
 
-/// Each fault of one key or one section planted in the tree's map: the text that it replaces, the text that it plants, and the text of the map on whose line the finding stands with the finding's message.
-const KEY_FAULTS: [(&str, &str, (&str, &str)); 15] = [
-    (
-        "rows = [",
-        "extra = 1\nrows = [",
-        ("rows = [", "The map has no entry `extra`."),
-    ),
-    (
-        "holds = \"itself\"",
-        "holds = \"itself\"\nhold = 1",
-        (
-            "holds = \"itself\"\nmay_depend_on = []",
-            "`formats` has no key `hold`.",
-        ),
-    ),
-    (
-        "holds = \"itself\"",
-        "holds = \"one\"",
-        (
-            "holds = \"itself\"",
-            "`holds` is not one of `crates`, `itself` and `contexts`.",
-        ),
-    ),
-    (
-        "says = \"The published language: one crate, and its folder is its row.\"\n",
-        "",
-        ("[row.formats]", "`formats` has no `says`."),
-    ),
-    (
-        "says = \"The published language: one crate, and its folder is its row.\"",
-        "says = 1",
-        (
-            "says = \"The published language: one crate, and its folder is its row.\"",
-            "`says` is not a string.",
-        ),
-    ),
-    (
-        "holds = \"itself\"\n",
-        "",
-        ("[row.formats]", "`formats` has no `holds`."),
-    ),
-    (
-        "holds = \"itself\"\nmay_depend_on = []\n",
-        "holds = \"itself\"\n",
-        ("[row.formats]", "`formats` has no `may_depend_on`."),
-    ),
-    (
-        "may_depend_on = [\"formats\", \"mechanisms\", \"utils\"]",
-        "may_depend_on = \"utils\"",
-        (
-            "may_depend_on = [\"formats\", \"mechanisms\", \"utils\"]",
-            "This value is not a list of strings.",
-        ),
-    ),
-    (
-        "[\"engine.ports\", \"engine.domain\"]",
-        "[\"engine.ports\", \"domain\"]",
-        (
-            "[\"engine.ports\", \"engine.domain\"]",
-            "`domain` names no layer of a context.",
-        ),
-    ),
-    (
-        "[\"engine.application.run\", \"faces\"]",
-        "[\"engine.application.run.tests\", \"faces\"]",
-        (
-            "tests_of = [\"engine.application.run\", \"faces\"]",
-            "`engine.application.run.tests` names no row, context, layer or crate.",
-        ),
-    ),
-    (
-        "[\"engine.application.run\", \"faces\"]",
-        "[\"engine..run\", \"faces\"]",
-        (
-            "tests_of = [\"engine.application.run\", \"faces\"]",
-            "`engine..run` names no row, context, layer or crate.",
-        ),
-    ),
-    (
-        "depends_on = \"nothing of the workspace\"",
-        "depends_on = \"nothing\"",
-        (
-            "depends_on = \"nothing of the workspace\"",
-            "`depends_on` is not `nothing of the workspace`.",
-        ),
-    ),
-    (
-        "may_depend_on = []\ndepended_on = \"in tests alone\"",
-        "may_depend_on = []\ndepended_on = \"in tests\"",
-        (
-            "may_depend_on = []\ndepended_on = \"in tests alone\"",
-            "`depended_on` is not `in tests alone`.",
-        ),
-    ),
-    (
-        "says = \"What one file says, from its bytes alone: it sees no root and no other file.\"\n",
-        "",
-        (
-            "[crate.\"engine.domain.facts\"]",
-            "`engine.domain.facts` has no `says`.",
-        ),
-    ),
-    (
-        "says = \"What one file says, from its bytes alone: it sees no root and no other file.\"",
-        "says = 1",
-        (
-            "says = \"What one file says, from its bytes alone: it sees no root and no other file.\"",
-            "`says` is not a string.",
-        ),
-    ),
-];
-
 /// Each fault of one key or one section is one finding, at the line of that key or that section.
 ///
-/// Scenario: the tree's map is read once for each planted fault of `KEY_FAULTS`, of a key or a section: an entry of no kind at the top, an unknown key, a `holds` of no kind, a missing `says`, a `says` that is no string, a missing `holds`, a missing `may_depend_on`, a list that is a string, a context's entry that names no layer, an exception with four parts and one with an empty part, a `depends_on` with another value, a `depended_on` with another value, a crate's section with no `says`, and a crate's `says` that is no string.
+/// Scenario: the tree's map is read once for each planted fault of a key or a section: an entry of no kind at the top, an unknown key, a `holds` of no kind, a missing `says`, a `says` that is no string, a missing `holds`, a missing `may_depend_on`, a list that is a string, a context's entry that names no layer, an exception with four parts and one with an empty part, a `depends_on` with another value, a `depended_on` with another value, a crate's section with no `says`, and a crate's `says` that is no string.
 ///
 /// Expected behavior:
 /// - each text that the scenario replaces stands in the tree's map;
@@ -147,11 +32,81 @@ const KEY_FAULTS: [(&str, &str, (&str, &str)); 15] = [
 /// - a fault of a value is on the value's line, and a missing key on the line of its section's name.
 #[test]
 fn each_fault_of_a_key_or_a_section_is_one_finding_at_its_line() {
-    for (old, new, (at, message)) in KEY_FAULTS {
-        assert_eq!(
-            assert_planted_faults(old, new),
-            [format!("{}: {message}", line_of(at))]
-        );
+    let cases = [
+        (
+            "rows = [",
+            "extra = 1\nrows = [",
+            "10: The map has no entry `extra`.",
+        ),
+        (
+            "holds = \"itself\"",
+            "holds = \"itself\"\nhold = 1",
+            "40: `formats` has no key `hold`.",
+        ),
+        (
+            "holds = \"itself\"",
+            "holds = \"one\"",
+            "39: `holds` is not one of `crates`, `itself` and `contexts`.",
+        ),
+        (
+            "says = \"The published language: one crate, and its folder is its row.\"\n",
+            "",
+            "37: `formats` has no `says`.",
+        ),
+        (
+            "says = \"The published language: one crate, and its folder is its row.\"",
+            "says = 1",
+            "38: `says` is not a string.",
+        ),
+        ("holds = \"itself\"\n", "", "37: `formats` has no `holds`."),
+        (
+            "holds = \"itself\"\nmay_depend_on = []\n",
+            "holds = \"itself\"\n",
+            "37: `formats` has no `may_depend_on`.",
+        ),
+        (
+            "may_depend_on = [\"formats\", \"mechanisms\", \"utils\"]",
+            "may_depend_on = \"utils\"",
+            "35: This value is not a list of strings.",
+        ),
+        (
+            "[\"engine.ports\", \"engine.domain\"]",
+            "[\"engine.ports\", \"domain\"]",
+            "61: `domain` names no layer of a context.",
+        ),
+        (
+            "[\"engine.application.run\", \"faces\"]",
+            "[\"engine.application.run.tests\", \"faces\"]",
+            "141: `engine.application.run.tests` names no row, context, layer or crate.",
+        ),
+        (
+            "[\"engine.application.run\", \"faces\"]",
+            "[\"engine..run\", \"faces\"]",
+            "141: `engine..run` names no row, context, layer or crate.",
+        ),
+        (
+            "depends_on = \"nothing of the workspace\"",
+            "depends_on = \"nothing\"",
+            "108: `depends_on` is not `nothing of the workspace`.",
+        ),
+        (
+            "may_depend_on = []\ndepended_on = \"in tests alone\"",
+            "may_depend_on = []\ndepended_on = \"in tests\"",
+            "171: `depended_on` is not `in tests alone`.",
+        ),
+        (
+            "says = \"What one file says, from its bytes alone: it sees no root and no other file.\"\n",
+            "",
+            "105: `engine.domain.facts` has no `says`.",
+        ),
+        (
+            "says = \"What one file says, from its bytes alone: it sees no root and no other file.\"",
+            "says = 1",
+            "106: `says` is not a string.",
+        ),
+    ];
+    for (old, new, expected) in cases {
+        assert_eq!(assert_planted_faults(old, new), [expected]);
     }
 }
 

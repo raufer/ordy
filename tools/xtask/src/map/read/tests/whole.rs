@@ -1,81 +1,61 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Each fault that only the map read whole shows, planted in the tree's own.
 
-use super::{assert_planted_faults, assert_planted_small, line_of};
-
-/// Each fault of the lists and the rows planted in the tree's map: the text that it replaces, the text that it plants, and the text of the map on whose line the finding stands with the finding's message.
-const WHOLE_FAULTS: [(&str, &str, (&str, &str)); 8] = [
-    (
-        "\"mechanisms\", \"utils\"]\ncontexts",
-        "\"mechanisms\", \"utils\", \"utils\"]\ncontexts",
-        ("rows = [", "`rows` names `utils` twice."),
-    ),
-    (
-        "layers = [\"application\",",
-        "layers = [\"api\", \"application\",",
-        (
-            "layers = [",
-            "`layers` names `api`, and the map has no `[layer.api]`.",
-        ),
-    ),
-    (
-        "[context.engine]",
-        "[row.extra]\nsays = \"x\"\nholds = \"crates\"\nmay_depend_on = []\n\n[context.engine]",
-        ("[context.engine]", "`[row.extra]` is not named in `rows`."),
-    ),
-    (
-        "may_depend_on = [\"contexts\", \"formats\", \"utils\"]",
-        "may_depend_on = [\"contexts\", \"formats\", \"util\"]",
-        ("[row.faces]", "`faces` names `util`, which is no row."),
-    ),
-    (
-        "may_depend_on = []\n\n[row.mechanisms]",
-        "may_depend_on = [\"faces\"]\n\n[row.mechanisms]",
-        (
-            "[row.formats]",
-            "`formats` may depend on `faces`, a row above it, and dependencies run downward.",
-        ),
-    ),
-    (
-        "of_a_context = [\"application\"]",
-        "of_a_context = [\"aplication\"]",
-        (
-            "[row.faces]",
-            "`of_a_context` of `faces` names `aplication`, which is no layer.",
-        ),
-    ),
-    (
-        "may_depend_on = [\"contexts\", \"formats\", \"utils\"]",
-        "may_depend_on = [\"formats\", \"utils\"]",
-        (
-            "[row.faces]",
-            "`faces` states `of_a_context`, and may depend on no context.",
-        ),
-    ),
-    (
-        "two crates use.\"\nholds = \"crates\"",
-        "two crates use.\"\nholds = \"contexts\"",
-        (
-            "rows = [",
-            "2 rows hold the contexts, and the contexts need one.",
-        ),
-    ),
-];
+use super::{assert_planted_faults, assert_planted_small};
 
 /// Each fault of the lists and the rows read whole is one finding, at the line of its section or its list.
 ///
-/// Scenario: the tree's map is read once for each planted fault of `WHOLE_FAULTS`, each one that only the whole map shows: a list that names a row twice, a list that names a layer with no section, a section that no list names, a row that names no row, a row that may depend on a row above it, `of_a_context` that names no layer, `of_a_context` on a row that reaches no context, and a second row that holds the contexts.
+/// Scenario: the tree's map is read once for each planted fault that only the whole map shows: a list that names a row twice, a list that names a layer with no section, a section that no list names, a row that names no row, a row that may depend on a row above it, `of_a_context` that names no layer, `of_a_context` on a row that reaches no context, and a second row that holds the contexts.
 ///
 /// Expected behavior:
 /// - each text that the scenario replaces stands in the tree's map;
 /// - each reading gives exactly one finding, with the line and the message that the fault earns.
 #[test]
 fn each_fault_of_the_lists_and_the_rows_read_whole_is_one_finding_at_its_section() {
-    for (old, new, (at, message)) in WHOLE_FAULTS {
-        assert_eq!(
-            assert_planted_faults(old, new),
-            [format!("{}: {message}", line_of(at))]
-        );
+    let cases = [
+        (
+            "\"mechanisms\", \"utils\"]\ncontexts",
+            "\"mechanisms\", \"utils\", \"utils\"]\ncontexts",
+            "10: `rows` names `utils` twice.",
+        ),
+        (
+            "layers = [\"application\",",
+            "layers = [\"api\", \"application\",",
+            "12: `layers` names `api`, and the map has no `[layer.api]`.",
+        ),
+        (
+            "[context.engine]",
+            "[row.extra]\nsays = \"x\"\nholds = \"crates\"\nmay_depend_on = []\n\n[context.engine]",
+            "55: `[row.extra]` is not named in `rows`.",
+        ),
+        (
+            "may_depend_on = [\"contexts\", \"formats\", \"utils\"]",
+            "may_depend_on = [\"contexts\", \"formats\", \"util\"]",
+            "26: `faces` names `util`, which is no row.",
+        ),
+        (
+            "may_depend_on = []\n\n[row.mechanisms]",
+            "may_depend_on = [\"faces\"]\n\n[row.mechanisms]",
+            "37: `formats` may depend on `faces`, a row above it, and dependencies run downward.",
+        ),
+        (
+            "of_a_context = [\"application\"]",
+            "of_a_context = [\"aplication\"]",
+            "26: `of_a_context` of `faces` names `aplication`, which is no layer.",
+        ),
+        (
+            "may_depend_on = [\"contexts\", \"formats\", \"utils\"]",
+            "may_depend_on = [\"formats\", \"utils\"]",
+            "26: `faces` states `of_a_context`, and may depend on no context.",
+        ),
+        (
+            "two crates use.\"\nholds = \"crates\"",
+            "two crates use.\"\nholds = \"contexts\"",
+            "10: 2 rows hold the contexts, and the contexts need one.",
+        ),
+    ];
+    for (old, new, expected) in cases {
+        assert_eq!(assert_planted_faults(old, new), [expected]);
     }
 }
 
@@ -92,190 +72,122 @@ fn each_fault_of_the_contexts_and_the_layers_is_one_finding_at_its_section() {
         (
             "[\"engine.ports\", \"engine.domain\"]",
             "[\"engine.ports\", \"session.domain\"]",
-            (
-                "[context.session]",
-                "`session` may depend on `session.domain`, which is no layer of another context.",
-            ),
+            "59: `session` may depend on `session.domain`, which is no layer of another context.",
         ),
         (
             "[\"engine.ports\", \"engine.domain\"]",
             "[\"engin.ports\", \"engine.domain\"]",
-            (
-                "[context.session]",
-                "`session` may depend on `engin.ports`, which is no layer of another context.",
-            ),
+            "59: `session` may depend on `engin.ports`, which is no layer of another context.",
         ),
         (
             "[\"engine.ports\", \"engine.domain\"]",
             "[\"engine.port\", \"engine.domain\"]",
-            (
-                "[context.session]",
-                "`session` may depend on `engine.port`, which is no layer of another context.",
-            ),
+            "59: `session` may depend on `engine.port`, which is no layer of another context.",
         ),
         (
             "may_depend_on = [\"ports\", \"domain\", \"utils\"]",
             "may_depend_on = [\"ports\", \"domain\", \"utils\", \"hosts\"]",
-            (
-                "[layer.infrastructure]",
-                "`infrastructure` may depend on `hosts`, which is neither a layer below it nor a row that the contexts may depend on.",
-            ),
+            "71: `infrastructure` may depend on `hosts`, which is neither a layer below it nor a row that the contexts may depend on.",
         ),
         (
             "may_depend_on = [\"domain\", \"utils\"]",
             "may_depend_on = [\"domain\", \"utils\", \"application\"]",
-            (
-                "[layer.ports]",
-                "`ports` may depend on `application`, which is neither a layer below it nor a row that the contexts may depend on.",
-            ),
+            "77: `ports` may depend on `application`, which is neither a layer below it nor a row that the contexts may depend on.",
         ),
         (
             "depended_on_only_by = [\"hosts\"]",
             "depended_on_only_by = [\"host\"]",
-            (
-                "[layer.infrastructure]",
-                "`depended_on_only_by` of `infrastructure` names `host`, which is no row.",
-            ),
+            "71: `depended_on_only_by` of `infrastructure` names `host`, which is no row.",
         ),
     ];
-    for (old, new, (at, message)) in cases {
-        assert_eq!(
-            assert_planted_faults(old, new),
-            [format!("{}: {message}", line_of(at))]
-        );
+    for (old, new, expected) in cases {
+        assert_eq!(assert_planted_faults(old, new), [expected]);
     }
 }
 
-/// Each fault of a crate's section, of a tool's list and of an exception planted in the tree's map: the text that it replaces, the text that it plants, and the text of the map on whose line the finding stands with the finding's message.
-const SECTION_FAULTS: [(&str, &str, (&str, &str)); 14] = [
-    (
-        "[\"engine.application.run\", \"faces\"]",
-        "[\"engine.application.run\", \"facse\"]",
-        (
-            "[crate.\"engine.infrastructure.parse-ruff\"]",
-            "`tests_of` of `engine.infrastructure.parse-ruff` names `facse`, which is no row, no context and no layer or crate of one.",
-        ),
-    ),
-    (
-        "[\"engine.application.run\", \"faces\"]",
-        "[\"engine.aplication.run\", \"faces\"]",
-        (
-            "[crate.\"engine.infrastructure.parse-ruff\"]",
-            "`tests_of` of `engine.infrastructure.parse-ruff` names `engine.aplication.run`, which is no row, no context and no layer or crate of one.",
-        ),
-    ),
-    (
-        "[crate.\"engine.domain.rules\"]",
-        "[crate.\"engine.domain\"]",
-        (
-            "[crate.\"engine.domain.rules\"]",
-            "`[crate.engine.domain]` is at no crate's place.",
-        ),
-    ),
-    (
-        "[crate.\"engine.domain.rules\"]",
-        "[crate.\"engin.domain.rules\"]",
-        (
-            "[crate.\"engine.domain.rules\"]",
-            "`[crate.engin.domain.rules]` is at no crate's place.",
-        ),
-    ),
-    (
-        "[crate.\"engine.domain.rules\"]",
-        "[crate.\"faces\"]",
-        (
-            "[crate.\"engine.domain.rules\"]",
-            "`[crate.faces]` is at no crate's place.",
-        ),
-    ),
-    (
-        "may_also_depend_on = [\"engine.domain.facts\"]",
-        "may_also_depend_on = [\"facts\"]",
-        (
-            "[crate.\"engine.domain.graph\"]",
-            "`may_also_depend_on` names `facts`, which is no crate's place.",
-        ),
-    ),
-    (
-        "depended_on_only_by = [\"engine.application.run\"]",
-        "depended_on_only_by = [\"engine.aplication.run\"]",
-        (
-            "[crate.\"engine.application.compat\"]",
-            "`depended_on_only_by` names `engine.aplication.run`, which is no crate's place.",
-        ),
-    ),
-    (
-        "may_depend_on = [\"formats\"]",
-        "may_depend_on = [\"formats.output\"]",
-        (
-            "[tool.replay]",
-            "`may_depend_on` names `formats.output`, which is no crate's place.",
-        ),
-    ),
-    (
-        "no thread, no environment.\"\nmay_depend_on = []",
-        "no thread, no environment.\"\nmay_depend_on = [\"domain\"]",
-        (
-            "[layer.domain]",
-            "`domain` may depend on `domain`, which is neither a layer below it nor a row that the contexts may depend on.",
-        ),
-    ),
-    (
-        "[\"engine.application.run\", \"faces\"]",
-        "[\"engine.application.run\", \"faces.application\"]",
-        (
-            "[crate.\"engine.infrastructure.parse-ruff\"]",
-            "`tests_of` of `engine.infrastructure.parse-ruff` names `faces.application`, which is no row, no context and no layer or crate of one.",
-        ),
-    ),
-    (
-        "\n[crate.\"mechanisms.fold\"]\nsays = \"The values that a string may take, as closed formal machinery.\"\n",
-        "",
-        (
-            "[crate.\"engine.infrastructure.parse-ruff\"]",
-            "`may_also_depend_on` names `mechanisms.fold`, and the map has no `[crate.\"mechanisms.fold\"]`, so nothing says what that crate holds.",
-        ),
-    ),
-    (
-        "depended_on_only_by = [\"engine.application.run\"]",
-        "depended_on_only_by = [\"engine.application.walk\"]",
-        (
-            "[crate.\"engine.application.compat\"]",
-            "`depended_on_only_by` names `engine.application.walk`, and the map has no `[crate.\"engine.application.walk\"]`, so nothing says what that crate holds.",
-        ),
-    ),
-    (
-        "[\"engine.application.run\", \"faces\"]",
-        "[\"engine.application.walk\", \"faces\"]",
-        (
-            "[crate.\"engine.infrastructure.parse-ruff\"]",
-            "`tests_of` names `engine.application.walk`, and the map has no `[crate.\"engine.application.walk\"]`, so nothing says what that crate holds.",
-        ),
-    ),
-    (
-        "may_depend_on = [\"formats\"]",
-        "may_depend_on = [\"mechanisms.sum\"]",
-        (
-            "[tool.replay]",
-            "`may_depend_on` names `mechanisms.sum`, and the map has no `[crate.\"mechanisms.sum\"]`, so nothing says what that crate holds.",
-        ),
-    ),
-];
-
 /// Each fault of a crate's section, of a tool's list and of an exception is one finding, at the line of its section.
 ///
-/// Scenario: the tree's map is read once for each planted fault of `SECTION_FAULTS`: an exception that names no row, a layer that is none, and a row with a layer; a section at a place of two parts in a context, in a context that is none, and in a row that holds crates; a list that names a crate by its word alone, and one that names a layer that is none; a tool's list that names a crate under the row that is one crate; a layer that may depend on itself; and a crate that a list names with no section of its own, in each of the four lists that name crates: a crate's `may_also_depend_on`, once its section is taken out, its `depended_on_only_by`, its `tests_of`, and a tool's `may_depend_on`.
+/// Scenario: the tree's map is read once for each planted fault: an exception that names no row, a layer that is none, and a row with a layer; a section at a place of two parts in a context, in a context that is none, and in a row that holds crates; a list that names a crate by its word alone, and one that names a layer that is none; a tool's list that names a crate under the row that is one crate; a layer that may depend on itself; and a crate that a list names with no section of its own, in each of the four lists that name crates: a crate's `may_also_depend_on`, once its section is taken out, its `depended_on_only_by`, its `tests_of`, and a tool's `may_depend_on`.
 ///
 /// Expected behavior:
 /// - each text that the scenario replaces stands in the tree's map;
 /// - each reading gives exactly one finding, with the line and the message that the fault earns.
 #[test]
 fn each_fault_of_a_crate_s_section_a_tool_s_list_and_an_exception_is_one_finding() {
-    for (old, new, (at, message)) in SECTION_FAULTS {
-        assert_eq!(
-            assert_planted_faults(old, new),
-            [format!("{}: {message}", line_of(at))]
-        );
+    let cases = [
+        (
+            "[\"engine.application.run\", \"faces\"]",
+            "[\"engine.application.run\", \"facse\"]",
+            "135: `tests_of` of `engine.infrastructure.parse-ruff` names `facse`, which is no row, no context and no layer or crate of one.",
+        ),
+        (
+            "[\"engine.application.run\", \"faces\"]",
+            "[\"engine.aplication.run\", \"faces\"]",
+            "135: `tests_of` of `engine.infrastructure.parse-ruff` names `engine.aplication.run`, which is no row, no context and no layer or crate of one.",
+        ),
+        (
+            "[crate.\"engine.domain.rules\"]",
+            "[crate.\"engine.domain\"]",
+            "118: `[crate.engine.domain]` is at no crate's place.",
+        ),
+        (
+            "[crate.\"engine.domain.rules\"]",
+            "[crate.\"engin.domain.rules\"]",
+            "118: `[crate.engin.domain.rules]` is at no crate's place.",
+        ),
+        (
+            "[crate.\"engine.domain.rules\"]",
+            "[crate.\"faces\"]",
+            "118: `[crate.faces]` is at no crate's place.",
+        ),
+        (
+            "may_also_depend_on = [\"engine.domain.facts\"]",
+            "may_also_depend_on = [\"facts\"]",
+            "110: `may_also_depend_on` names `facts`, which is no crate's place.",
+        ),
+        (
+            "depended_on_only_by = [\"engine.application.run\"]",
+            "depended_on_only_by = [\"engine.aplication.run\"]",
+            "130: `depended_on_only_by` names `engine.aplication.run`, which is no crate's place.",
+        ),
+        (
+            "may_depend_on = [\"formats\"]",
+            "may_depend_on = [\"formats.output\"]",
+            "173: `may_depend_on` names `formats.output`, which is no crate's place.",
+        ),
+        (
+            "no thread, no environment.\"\nmay_depend_on = []",
+            "no thread, no environment.\"\nmay_depend_on = [\"domain\"]",
+            "85: `domain` may depend on `domain`, which is neither a layer below it nor a row that the contexts may depend on.",
+        ),
+        (
+            "[\"engine.application.run\", \"faces\"]",
+            "[\"engine.application.run\", \"faces.application\"]",
+            "135: `tests_of` of `engine.infrastructure.parse-ruff` names `faces.application`, which is no row, no context and no layer or crate of one.",
+        ),
+        (
+            "\n[crate.\"mechanisms.fold\"]\nsays = \"The values that a string may take, as closed formal machinery.\"\n",
+            "",
+            "135: `may_also_depend_on` names `mechanisms.fold`, and the map has no `[crate.\"mechanisms.fold\"]`, so nothing says what that crate holds.",
+        ),
+        (
+            "depended_on_only_by = [\"engine.application.run\"]",
+            "depended_on_only_by = [\"engine.application.walk\"]",
+            "130: `depended_on_only_by` names `engine.application.walk`, and the map has no `[crate.\"engine.application.walk\"]`, so nothing says what that crate holds.",
+        ),
+        (
+            "[\"engine.application.run\", \"faces\"]",
+            "[\"engine.application.walk\", \"faces\"]",
+            "135: `tests_of` names `engine.application.walk`, and the map has no `[crate.\"engine.application.walk\"]`, so nothing says what that crate holds.",
+        ),
+        (
+            "may_depend_on = [\"formats\"]",
+            "may_depend_on = [\"mechanisms.sum\"]",
+            "173: `may_depend_on` names `mechanisms.sum`, and the map has no `[crate.\"mechanisms.sum\"]`, so nothing says what that crate holds.",
+        ),
+    ];
+    for (old, new, expected) in cases {
+        assert_eq!(assert_planted_faults(old, new), [expected]);
     }
 }
 
@@ -309,10 +221,7 @@ fn a_map_in_which_no_row_holds_the_contexts_says_so() {
     let found = assert_planted_faults("holds = \"contexts\"", "holds = \"crates\"");
 
     assert!(
-        found.contains(&format!(
-            "{}: 0 rows hold the contexts, and the contexts need one.",
-            line_of("rows = [")
-        )),
+        found.contains(&"10: 0 rows hold the contexts, and the contexts need one.".to_owned()),
         "{found:?}"
     );
 }

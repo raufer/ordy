@@ -4,7 +4,7 @@
 
 use xtask::finding::Exit;
 
-use super::{ran, replayed};
+use super::case::{ran, replayed};
 use crate::fake::heads;
 
 /// Seven faulty files under `changes/` are seven findings, one at each

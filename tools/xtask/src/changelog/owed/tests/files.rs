@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{kept, removed, said};
+use super::given::{kept, removed, said};
 use crate::changelog::base::Base;
 use crate::changelog::form::Said;
 use crate::changelog::owed::files;

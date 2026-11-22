@@ -2,7 +2,7 @@
 //! The surfaces that a change's file names, held to the table: a name that
 //! the table does not hold, and the one case where it may be named.
 
-use super::{PATH, assert_planted};
+use super::given::{PATH, assert_planted};
 use crate::changelog::form::{Left, held, read};
 use crate::changelog::surfaces::{self, Table};
 

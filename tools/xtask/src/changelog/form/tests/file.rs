@@ -2,7 +2,7 @@
 //! A change's file whole, and the faults of the file itself: its name, its
 //! first line, and a text that is not TOML or cannot be read.
 
-use super::{KEYS, LINE, PATH, assert_planted, faults, faults_at};
+use super::given::{KEYS, LINE, PATH, assert_planted, faults, faults_at};
 use crate::changelog::form::{Read, Said, file_name, read, unread, well_named};
 
 /// A file that has its form gives no finding, and says what its four keys

@@ -24,8 +24,8 @@ const HEAD: &str = "afe4349ab471263e3917b4183d11c3318c4db201";
 /// Expected behavior:
 /// - two sentences list the files;
 /// - the sentence of the exception names `tools/xtask/` alone;
-/// - the two name 26 paths and patterns;
-/// - the held paths are exactly those 26 less the exception, as a set.
+/// - the two name 40 paths and patterns;
+/// - the held paths are exactly those 40 less the exception, as a set.
 #[test]
 fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change() {
     let line = GOVERNANCE
@@ -60,7 +60,7 @@ fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change(
 
     assert_eq!(listing.len(), 2);
     assert_eq!(excepted, ["tools/xtask/"]);
-    assert_eq!(count, 26);
+    assert_eq!(count, 40);
     assert_eq!(held, named);
 }
 
@@ -74,8 +74,9 @@ fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change(
 ///
 /// Expected behavior:
 /// - each held path that opens with no `**/` holds itself;
-/// - each of the twenty paths of the first list is held;
-/// - none of the nine paths of the second list is held.
+/// - each of the thirty-two paths of the first list is held;
+/// - none of the eleven paths of the second list is held, a `conftest.py`
+///   among them.
 #[test]
 fn a_path_is_held_when_it_is_a_held_file_lies_in_a_held_folder_or_bears_a_held_name() {
     for path in paths().iter().filter(|path| !path.starts_with("**/")) {
@@ -102,6 +103,18 @@ fn a_path_is_held_when_it_is_a_held_file_lies_in_a_held_folder_or_bears_a_held_n
         "CODEOWNERS",
         "docs/CODEOWNERS",
         "GOVERNANCE.md",
+        "python/pyproject.toml",
+        "pyproject.toml",
+        "python/ruff.toml",
+        "python/src/.ruff.toml",
+        "python/pyrightconfig.json",
+        "python/pytest.ini",
+        "setup.cfg",
+        "python/.importlinter",
+        ".config/nextest.toml",
+        "tools/xtask/nextest.toml",
+        "crates/formats/.claude/settings.json",
+        ".mcp.json",
     ] {
         assert!(holds(path), "{path}");
     }
@@ -115,6 +128,8 @@ fn a_path_is_held_when_it_is_a_held_file_lies_in_a_held_folder_or_bears_a_held_n
         ".cargo/config.toml.bak",
         "docs/governance.md",
         "crates/CODEOWNERS",
+        "python/tests/conftest.py",
+        ".config/other.toml",
     ] {
         assert!(!holds(path), "{path}");
     }

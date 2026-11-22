@@ -6,11 +6,15 @@
 use xtask::finding::Exit;
 
 use super::{OPEN_BEHIND, TIP, answering, assert_may_land, owning};
-use crate::fake::{Answer, exits, run, tool_lines};
+use crate::fake::{Answer, exits, metadata, run, tool_lines};
 
 /// What every refusal of a checkout whose code is not `main`'s gives as
 /// its fix.
 const SWITCH: &str = "Run `cargo xtask land` from a checkout at `main`'s tip with nothing changed or untracked under those paths: `git fetch origin main` and `git switch --detach origin/main`.";
+
+/// What every refusal of a checkout whose code cannot be shown to be
+/// `main`'s tip opens with.
+const UNSHOWN: &str = "tool `xtask` failed: The checkout's code under `tools/xtask`, `Cargo.toml`, `Cargo.lock`, `.cargo` and `rust-toolchain.toml` cannot be shown to be `main`'s tip `6901dffa6a`, and `land` judges by `main`'s code alone.";
 
 /// A checkout whose code differs from `main`'s tip, or holds an untracked
 /// file there, is refused before the pull request is read.
@@ -23,8 +27,9 @@ const SWITCH: &str = "Run `cargo xtask land` from a checkout at `main`'s tip wit
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
 /// - each exits with a failed tool, and prints no finding;
-/// - each line of a failed tool names the tip and every path of the code,
-///   and the second names the untracked file too;
+/// - each line of a failed tool names every path of the code and the tip;
+///   the first says that git finds the code changed, the second names the
+///   untracked file;
 /// - the pull request is never asked of GitHub.
 #[test]
 fn a_checkout_whose_code_is_not_main_s_tip_is_refused_before_the_pull_request_is_read() {
@@ -38,19 +43,18 @@ fn a_checkout_whose_code_is_not_main_s_tip_is_refused_before_the_pull_request_is
     let first = run("land --check 83", &changed);
     let second = run("land --check 83", &untracked);
 
-    let differs = "tool `xtask` failed: The checkout's code differs from `main`'s tip `6901dffa6a` under `tools/xtask`, `Cargo.toml`, `Cargo.lock`, `.cargo` and `rust-toolchain.toml`, and `land` judges by `main`'s code alone.";
     assert_eq!(first.exit, Exit::ToolFailed);
     assert_eq!(first.out, Vec::<String>::new());
     assert_eq!(
         tool_lines(&first.err),
-        [format!("{differs} — fix: {SWITCH}")]
+        [format!("{UNSHOWN} Git finds it changed. — fix: {SWITCH}")]
     );
     assert_eq!(second.exit, Exit::ToolFailed);
     assert_eq!(second.out, Vec::<String>::new());
     assert_eq!(
         tool_lines(&second.err),
         [format!(
-            "{differs} Untracked there: `tools/xtask/src/new.rs`. — fix: {SWITCH}"
+            "{UNSHOWN} Untracked there: `tools/xtask/src/new.rs`. — fix: {SWITCH}"
         )]
     );
     assert_eq!(changed.lines("pulls/83"), Vec::<String>::new());
@@ -153,4 +157,84 @@ fn a_main_that_moves_while_it_is_read_stops_the_run() {
             "tool `xtask` failed: GitHub gave `main`'s tip as `6901dffa6a` and then as `0123456789`: `main` moved while it was read. — fix: Run `cargo xtask land --check 83` again from a checkout at `main`'s tip."
         ]
     );
+}
+
+/// A change hidden from the comparison by a flag of git's index is refused.
+///
+/// Scenario: `land --check 83` runs over the pull request that may land,
+/// on a checkout whose code git finds equal to the tip, and whose index
+/// marks `tools/xtask/src/lib.rs` as assumed unchanged and
+/// `tools/xtask/Cargo.toml` as skipped, beside `Cargo.toml` unmarked.
+///
+/// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
+/// - it exits with a failed tool;
+/// - its one line names the two marked entries, and not the unmarked one;
+/// - the pull request is never asked of GitHub.
+#[test]
+fn a_change_hidden_by_a_flag_of_git_s_index_is_refused() {
+    let fake = answering(&assert_may_land()).answering(
+        "ls-files -v",
+        exits(
+            0,
+            "H Cargo.toml\0h tools/xtask/src/lib.rs\0S tools/xtask/Cargo.toml\0",
+        ),
+    );
+
+    let run = run("land --check 83", &fake);
+
+    assert_eq!(run.exit, Exit::ToolFailed);
+    assert_eq!(
+        tool_lines(&run.err),
+        [format!(
+            "{UNSHOWN} Marked in git's index as assumed unchanged or skipped there, so that a change of theirs is not compared: `tools/xtask/src/lib.rs` and `tools/xtask/Cargo.toml`. — fix: {SWITCH}"
+        )]
+    );
+    assert_eq!(fake.lines("pulls/83"), Vec::<String>::new());
+}
+
+/// A program that is not this checkout's own build is refused, before
+/// anything is asked of GitHub.
+///
+/// Scenario: `land --check 83` runs over the pull request that may land,
+/// first where cargo says that it builds the checkout into `/shared/target`,
+/// as a `CARGO_TARGET_DIR` makes it; then, as it was, where the program
+/// that runs is `/other/target/debug/xtask`.
+///
+/// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
+/// - each exits with a failed tool;
+/// - the first names the target folder and the checkout's own, the second
+///   the program that runs and the checkout's folder; each says to unset the
+///   target folder and run from the checkout;
+/// - GitHub is never asked for `main`'s tip.
+#[test]
+fn a_program_that_is_not_this_checkout_s_own_build_is_refused() {
+    let shared = metadata("0.13.6").replace(
+        "\"target_directory\":\"/r/target\"",
+        "\"target_directory\":\"/shared/target\"",
+    );
+    let elsewhere = answering(&assert_may_land()).answering("cargo metadata", exits(0, &shared));
+    let other = answering(&assert_may_land()).running("/other/target/debug/xtask");
+
+    let first = run("land --check 83", &elsewhere);
+    let second = run("land --check 83", &other);
+
+    let fix = "— fix: Unset `CARGO_TARGET_DIR` and any `build.target-dir` of cargo's configuration, and run `cargo xtask land` in the checkout, so that it builds its own `target/` and runs from it.";
+    assert_eq!(first.exit, Exit::ToolFailed);
+    assert_eq!(
+        tool_lines(&first.err),
+        [format!(
+            "tool `xtask` failed: Cargo builds this checkout into `/shared/target`, and not into its own `/r/target`, so the program that runs may be another checkout's build. {fix}"
+        )]
+    );
+    assert_eq!(second.exit, Exit::ToolFailed);
+    assert_eq!(
+        tool_lines(&second.err),
+        [format!(
+            "tool `xtask` failed: The program that runs, `/other/target/debug/xtask`, does not lie under the checkout's own `/r/target`. {fix}"
+        )]
+    );
+    assert_eq!(elsewhere.lines("git/ref/heads/main"), Vec::<String>::new());
+    assert_eq!(other.lines("git/ref/heads/main"), Vec::<String>::new());
 }

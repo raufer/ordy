@@ -146,3 +146,40 @@ fn trailers_read_back_that_differ_from_those_written_are_a_finding() {
         )]
     );
 }
+
+/// A line of `## Task` that git rewrites as it reads it as a trailer is
+/// still named, as the Task writes it.
+///
+/// Scenario: the pull request that may land keeps no trailer, each of its
+/// commits said to have two parents, and its `## Task` ends with the
+/// paragraph `Test-Change:a::b reason`, with no space after the colon; git's
+/// parser reads it back as `Test-Change: a::b reason`.
+///
+/// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
+/// - it exits with findings;
+/// - standard output holds exactly the one finding that names what git read
+///   and the line as `## Task` writes it.
+#[test]
+fn a_line_of_the_task_that_git_rewrites_as_a_trailer_is_named_as_the_task_writes_it() {
+    let case = assert_edited(
+        &assert_may_land(),
+        MESSAGE[2],
+        "It mends the stop.\\n\\nTest-Change:a::b reason",
+    )
+    .replace("\"parents\":1,", "\"parents\":2,");
+    let fake = answering(&case).answering(
+        "land/83/message.txt",
+        exits(0, "Test-Change: a::b reason\n"),
+    );
+
+    let run = run("land --check 83", &fake);
+
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(
+        run.out,
+        [
+            "[land] pull/83:1: Git reads `Test-Change: a::b reason` from the squashed commit's message as a trailer that no commit of the branch carries: it is the line `Test-Change:a::b reason` of `## Task`. — fix: Reword that line so that it is no `Key: value` line, or end `## Task` with a sentence after it, then run `cargo xtask land --check 83` again."
+        ]
+    );
+}

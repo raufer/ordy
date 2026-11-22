@@ -7,15 +7,23 @@
 //! ([`CODE`]): the tool's folder, the workspace's manifest and lock, cargo's
 //! configuration, which holds the alias `cargo xtask`, and the toolchain
 //! file. `land` refuses to run, as a failed tool, unless git holds `main`'s
-//! tip, the working tree equals it at every such path, and no untracked
-//! file stands under one. At that tip it reads [`RULES`], for the check
-//! and its app, and the file of code owners in the first of the places that
-//! GitHub reads one ([`OWNERS`]); never the working tree's.
+//! tip, the working tree equals it at every such path, no untracked file
+//! stands under one, and git's index marks none of their entries as assumed
+//! unchanged or skipped, which would hide a change from the comparison
+//! while cargo builds it. The program that runs must be the checkout's own
+//! build: cargo's target folder is the checkout's `target/`, so that no
+//! `CARGO_TARGET_DIR` or `build.target-dir` points it at a folder that
+//! another checkout builds into, and the running program lies under it
+//! ([`built_here`]). A program put into that folder by hand is not seen.
+//! At `main`'s tip it reads [`RULES`], for the check and its app, and the
+//! file of code owners in the first of the places that GitHub reads one
+//! ([`OWNERS`]); never the working tree's.
 
 use std::path::Path;
 
 use crate::base;
 use crate::ci::drift;
+use crate::context::Context;
 use crate::finding::ToolFailure;
 use crate::stages::quoted;
 use crate::system::{Invocation, System};
@@ -84,24 +92,97 @@ pub fn judged_here(system: &dyn System, root: &Path, tip: &str) -> Result<(), To
     args.extend(CODE);
     let listed = run(system, root, &args)?.1;
     let untracked: Vec<&str> = listed.split('\0').filter(|path| !path.is_empty()).collect();
-    if !differs && untracked.is_empty() {
+    let mut args = vec!["ls-files", "-v", "-z", "--"];
+    args.extend(CODE);
+    let tagged = run(system, root, &args)?.1;
+    let flagged = hidden(&tagged);
+    if !differs && untracked.is_empty() && flagged.is_empty() {
         return Ok(());
     }
-    let beside = if untracked.is_empty() {
-        String::new()
-    } else {
-        format!(" Untracked there: {}.", quoted(&untracked))
-    };
+    let mut said = Vec::new();
+    if differs {
+        said.push(" Git finds it changed.".to_owned());
+    }
+    if !untracked.is_empty() {
+        said.push(format!(" Untracked there: {}.", quoted(&untracked)));
+    }
+    if !flagged.is_empty() {
+        said.push(format!(
+            " Marked in git's index as assumed unchanged or skipped there, so that a change of theirs is not compared: {}.",
+            quoted(&flagged)
+        ));
+    }
+    let beside = said.concat();
     Err(ToolFailure::new(
         "xtask",
         &format!(
-            "The checkout's code differs from `main`'s tip `{}` under {}, and `land` judges by `main`'s code alone.{beside}",
-            short(tip),
-            quoted(&CODE)
+            "The checkout's code under {} cannot be shown to be `main`'s tip `{}`, and `land` judges by `main`'s code alone.{beside}",
+            quoted(&CODE),
+            short(tip)
         ),
         &format!(
             "Run `cargo xtask land` from a checkout at `main`'s tip with nothing changed or untracked under those paths: {switch}."
         ),
+    ))
+}
+
+/// Returns each path of `git ls-files -v -z` whose tag marks it as assumed
+/// unchanged, a letter in lowercase, or as skipped in the working tree,
+/// `S`.
+fn hidden(tagged: &str) -> Vec<&str> {
+    tagged
+        .split('\0')
+        .filter_map(|entry| entry.split_once(' '))
+        .filter(|(tag, _)| {
+            tag.chars()
+                .any(|mark| mark.is_ascii_lowercase() || mark == 'S')
+        })
+        .map(|(_, path)| path)
+        .collect()
+}
+
+/// Returns why the program that runs is not this checkout's own build:
+/// cargo's target folder, as `context` read it from cargo, is not the
+/// checkout's `target/`, or the running program does not lie under it.
+///
+/// # Errors
+///
+/// Returns the failure that names the fix.
+pub fn built_here(system: &dyn System, context: &Context) -> Result<(), ToolFailure> {
+    let own = context.root.join("target");
+    let fix = "Unset `CARGO_TARGET_DIR` and any `build.target-dir` of cargo's configuration, and run `cargo xtask land` in the checkout, so that it builds its own `target/` and runs from it.";
+    if context.target != own {
+        return Err(ToolFailure::new(
+            "xtask",
+            &format!(
+                "Cargo builds this checkout into `{}`, and not into its own `{}`, so the program that runs may be another checkout's build.",
+                context.target.display(),
+                own.display()
+            ),
+            fix,
+        ));
+    }
+    let unsaid = |why: String| {
+        ToolFailure::new(
+            "xtask",
+            &format!("The machine cannot say which program runs: {why}"),
+            "Run `cargo xtask land` in the checkout, through cargo.",
+        )
+    };
+    let running = system.executable().map_err(unsaid)?;
+    let running = system.canonical(&running).map_err(unsaid)?;
+    let folder = system.canonical(&own).map_err(unsaid)?;
+    if running.starts_with(&folder) {
+        return Ok(());
+    }
+    Err(ToolFailure::new(
+        "xtask",
+        &format!(
+            "The program that runs, `{}`, does not lie under the checkout's own `{}`.",
+            running.display(),
+            folder.display()
+        ),
+        fix,
     ))
 }
 

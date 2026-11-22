@@ -11,10 +11,10 @@
 //! one [`System`], under whatever token the environment gives it: `land`
 //! mints no token and reads no key.
 //!
-//! The judge is `main`'s: `land` runs only from a checkout whose code is
-//! `main`'s tip, and reads the check and the code owners at that tip from
-//! git, never from the working tree ([`checkout`]), so that no branch
-//! judges itself.
+//! The judge is `main`'s: `land` runs only as the build of a checkout
+//! whose code is `main`'s tip, and reads the check and the code owners at
+//! that tip from git, never from the working tree ([`checkout`]), so that
+//! no branch judges itself.
 //!
 //! The exits are the tool's: `0` landed, or with `--check` may land, with
 //! the squashed commit's message on standard output; `1` held, each reason
@@ -169,7 +169,9 @@ pub struct Ran {
 #[must_use]
 pub fn command(ask: &Ask, context: &Context, system: &dyn System) -> Ran {
     let scratch = context.scratch("land").join(ask.number.to_string());
-    let answers = match github::read(system, &context.root, &scratch, ask.number) {
+    let read = checkout::built_here(system, context)
+        .and_then(|()| github::read(system, &context.root, &scratch, ask.number));
+    let answers = match read {
         Ok(answers) => answers,
         Err(failed) => {
             return Ran {

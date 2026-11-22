@@ -61,6 +61,8 @@ pub(crate) struct Fake {
     leads: Option<Vec<(PathBuf, PathBuf)>>,
     /// The paths that are symbolic links.
     links: Vec<PathBuf>,
+    /// The program that runs, as the machine names it.
+    executable: PathBuf,
 }
 
 /// The instant at which the fake's clock stands still. `Instant` has no other
@@ -143,6 +145,7 @@ impl Fake {
             lock: Lock::Free,
             leads: Some(Vec::new()),
             links: Vec::new(),
+            executable: PathBuf::from("/r/target/debug/xtask"),
         }
     }
 
@@ -270,6 +273,12 @@ impl Fake {
             .is_ok_and(|removed| removed.iter().any(|file| file == Path::new(path)))
     }
 
+    /// The same machine, whose running program is the one at `path`.
+    pub(crate) fn running(mut self, path: &str) -> Self {
+        self.executable = PathBuf::from(path);
+        self
+    }
+
     /// The same machine, on which the file at `path` is a symbolic link.
     pub(crate) fn linking(mut self, path: &str) -> Self {
         self.links.push(PathBuf::from(path));
@@ -375,6 +384,10 @@ impl System for Fake {
 
     fn canonical(&self, path: &Path) -> Result<PathBuf, String> {
         self.led(path)
+    }
+
+    fn executable(&self) -> Result<PathBuf, String> {
+        Ok(self.executable.clone())
     }
 
     fn is_link(&self, path: &Path) -> bool {

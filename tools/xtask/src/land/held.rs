@@ -15,11 +15,25 @@
 //! `.rustfmt.toml` in a file's folder and above it (rustfmt's
 //! "Configurations"); rustup reads `rust-toolchain.toml` and
 //! `rust-toolchain` in the folder it runs in and above it (the rustup book,
-//! "Overrides"); a harness reads `.claude/settings.local.json` beside
-//! `.claude/settings.json`; GitHub reads a file of code owners in
-//! `.github/`, at the top and in `docs/` (GitHub's "About code owners").
-//! The root `Cargo.toml` is held whole, since its `[workspace.lints]` is
-//! held and a path cannot tell a table. A changed file is read by its name
+//! "Overrides"); ruff reads the nearest `pyproject.toml`, `ruff.toml` or
+//! `.ruff.toml` of a file's folder or above it (ruff's "Configuring Ruff");
+//! pyright reads `pyrightconfig.json` or `pyproject.toml` of the folder it
+//! judges (pyright's "Configuration"); pytest reads `pytest.ini`,
+//! `.pytest.ini`, `pyproject.toml`, `tox.ini` or `setup.cfg` of its
+//! arguments' folder or above it (pytest's "Configuration");
+//! import-linter reads `.importlinter`, `setup.cfg` or `pyproject.toml`
+//! (import-linter's "Usage"); nextest reads the workspace's
+//! `.config/nextest.toml` and the file that `verify` gives it (nextest's
+//! "Configuration"); a coding harness reads `.claude/settings.json` and
+//! `.claude/settings.local.json` of the folder it runs in, and `.mcp.json`
+//! for the servers it starts (the harness's "Settings"); GitHub reads a
+//! file of code owners in `.github/`, at the top and in `docs/` (GitHub's
+//! "About code owners"). The root `Cargo.toml` is held whole, since its
+//! `[workspace.lints]` is held and a path cannot tell a table, and so is
+//! `python/pyproject.toml`, which holds the Python programs' settings and
+//! the member's contract of layers. A `conftest.py` is code and not a
+//! setting, and is not held: the stage `pytest` counts a suite's tests
+//! against its files, which holds what one could hide. A changed file is read by its name
 //! and, when it was renamed, by its name before, so that a held file moved
 //! out is held too.
 //!
@@ -47,7 +61,7 @@ use super::judge::{held_by, short};
 /// them, a file at the top beside its pattern where the page names both,
 /// less `tools/xtask/`, which that page lets merge as any other change
 /// until the tool is complete.
-const HELD: [&str; 25] = [
+const HELD: [&str; 39] = [
     ".github/workflows/",
     ".claude/hooks/",
     ".claude/settings.json",
@@ -67,7 +81,21 @@ const HELD: [&str; 25] = [
     "**/rust-toolchain",
     "**/.cargo/config.toml",
     "**/.cargo/config",
-    ".claude/settings.local.json",
+    "python/pyproject.toml",
+    "**/pyproject.toml",
+    "**/ruff.toml",
+    "**/.ruff.toml",
+    "**/pyrightconfig.json",
+    "**/pytest.ini",
+    "**/.pytest.ini",
+    "**/tox.ini",
+    "**/setup.cfg",
+    "**/.importlinter",
+    ".config/nextest.toml",
+    "tools/xtask/nextest.toml",
+    "**/.claude/settings.json",
+    "**/.claude/settings.local.json",
+    "**/.mcp.json",
     ".github/rules.toml",
     ".github/CODEOWNERS",
     "CODEOWNERS",

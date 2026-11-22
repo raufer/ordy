@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of the graph, each against a statement of `docs/spec/graph.md`.
 
-use super::{Certainty, Edge, Files, Graph, Malformed, Unit, chain, dependents, reach, unit_graph};
+use super::{
+    Certainty, Counted, Edge, Files, Graph, IMPORT_STATEMENT, Malformed, Point, Unit, When, chain,
+    dependents, reach, unit_graph,
+};
 
 use Certainty::{Certain, Possible};
 
@@ -271,5 +274,184 @@ fn two_units_of_one_name_make_no_graph() {
             Err(Malformed::Named("u".to_owned())),
             Err(Malformed::Named("u".to_owned()))
         ]
+    );
+}
+
+/// Each point counts the whens that it includes, each including what the one before it includes, and a rule that names mechanisms counts theirs alone.
+///
+/// Scenario: on `a` to `d`, a certain edge from `a` to `b` at import, one from `a` to `c` later and one from `a` to `d` for types only, each by an import statement, and a possible edge from `b` to `c` at import by a parent package, the graph is read counted up to each point, then up to `mentioned` naming the import statement alone, then the certain graph up to `at-import`.
+///
+/// Expected behavior:
+/// - up to `at-import` the possible graph holds `a` to `b` and `b` to `c`;
+/// - up to `loaded` it holds those and `a` to `c`;
+/// - up to `mentioned` it holds every edge, `a` to `d` among them;
+/// - each point's edges are among the next point's;
+/// - naming the import statement alone, it holds the three edges from `a` and not `b` to `c`;
+/// - the certain graph up to `at-import` holds `a` to `b` alone.
+#[test]
+fn each_point_counts_the_whens_that_it_includes_and_a_rule_its_mechanisms() {
+    let graph = Graph::new(
+        ["a", "b", "c", "d"].map(str::to_owned).to_vec(),
+        vec![
+            Edge::new("a", "b", Certain),
+            Edge::known("a", "c", Certain, When::Later, IMPORT_STATEMENT),
+            Edge::known("a", "d", Certain, When::ForTypes, IMPORT_STATEMENT),
+            Edge::known("b", "c", Possible, When::AtImport, "parent package"),
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let pairs = |pairs: &[(&str, &str)]| {
+        pairs
+            .iter()
+            .map(|&(from, to)| (from.to_owned(), to.to_owned()))
+            .collect::<super::Edges>()
+    };
+
+    let at = [Point::AtImport, Point::Loaded, Point::Mentioned]
+        .map(|point| graph.counted(Possible, &Counted::up_to(point)));
+    let named = graph.counted(
+        Possible,
+        &Counted::naming(Point::Mentioned, &[IMPORT_STATEMENT]),
+    );
+    let certain = graph.counted(Certain, &Counted::up_to(Point::AtImport));
+
+    assert_eq!(at[0], pairs(&[("a", "b"), ("b", "c")]));
+    assert_eq!(at[1], pairs(&[("a", "b"), ("a", "c"), ("b", "c")]));
+    assert_eq!(
+        at[2],
+        pairs(&[("a", "b"), ("a", "c"), ("a", "d"), ("b", "c")])
+    );
+    assert!(at[0].is_subset(&at[1]) && at[1].is_subset(&at[2]));
+    assert_eq!(named, pairs(&[("a", "b"), ("a", "c"), ("a", "d")]));
+    assert_eq!(certain, pairs(&[("a", "b")]));
+}
+
+/// Two edges between two files of two whens are two edges, each counted, and certain, at its own point.
+///
+/// Scenario: a possible edge from `a` to `b` at import and a certain edge from `a` to `b` later, both by an import statement, are read at each certainty up to `at-import` and up to `loaded`.
+///
+/// Expected behavior:
+/// - up to `at-import` the possible graph joins `a` to `b`, and the certain graph does not;
+/// - up to `loaded` both join `a` to `b`, by the certain edge that loads later.
+#[test]
+fn two_edges_of_two_whens_between_two_files_are_each_counted_at_their_own_point() {
+    let graph = Graph::new(
+        vec!["a".to_owned(), "b".to_owned()],
+        vec![
+            Edge::new("a", "b", Possible),
+            Edge::known("a", "b", Certain, When::Later, IMPORT_STATEMENT),
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let joined = || super::Edges::from([("a".to_owned(), "b".to_owned())]);
+
+    let at_import = Counted::up_to(Point::AtImport);
+    let loaded = Counted::up_to(Point::Loaded);
+
+    assert_eq!(
+        (
+            graph.counted(Possible, &at_import),
+            graph.counted(Certain, &at_import)
+        ),
+        (joined(), super::Edges::new())
+    );
+    assert_eq!(
+        (
+            graph.counted(Possible, &loaded),
+            graph.counted(Certain, &loaded)
+        ),
+        (joined(), joined())
+    );
+}
+
+/// A route is as weak as its weakest hop: a chain with a hop for types only is there at `mentioned` alone, and `at-import` counts a route whose every hop loads at import.
+///
+/// Scenario: `s` loads `x` at import, `x` loads `t` for types only, `s` loads `y` later, `y` loads `z` and `z` loads `t` at import; the chain from `{s}` to `{t}` and the reach of `{s}` are asked up to each point.
+///
+/// Expected behavior:
+/// - up to `mentioned` the chain is `s`, `x`, `t`, the shorter route;
+/// - up to `loaded` it is `s`, `y`, `z`, `t`, since the shorter route has a hop for types only;
+/// - up to `at-import` there is none, since the longer route has a hop that loads later;
+/// - up to `at-import` the reach of `{s}` is `s` and `x`.
+#[test]
+fn a_route_is_as_weak_as_its_weakest_hop() {
+    let graph = Graph::new(
+        ["s", "t", "x", "y", "z"].map(str::to_owned).to_vec(),
+        vec![
+            Edge::new("s", "x", Certain),
+            Edge::known("x", "t", Certain, When::ForTypes, IMPORT_STATEMENT),
+            Edge::known("s", "y", Certain, When::Later, IMPORT_STATEMENT),
+            Edge::new("y", "z", Certain),
+            Edge::new("z", "t", Certain),
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let up_to = |point| graph.counted(Certain, &Counted::up_to(point));
+    let route = |files: &[&str]| {
+        Some(
+            files
+                .iter()
+                .map(|&file| file.to_owned())
+                .collect::<Vec<_>>(),
+        )
+    };
+
+    let chains = [Point::Mentioned, Point::Loaded, Point::AtImport]
+        .map(|point| chain(&set(&["s"]), &set(&["t"]), &up_to(point)));
+    let reached = reach(&set(&["s"]), &up_to(Point::AtImport));
+
+    assert_eq!(
+        chains,
+        [route(&["s", "x", "t"]), route(&["s", "y", "z", "t"]), None]
+    );
+    assert_eq!(reached, set(&["s", "x"]));
+}
+
+/// The unit graph carries each edge's when and mechanism, and joins the files of a unit at every point and with every set of mechanisms.
+///
+/// Scenario: the unit `u` holds `a` and `b`, and `c` is in none; `b` loads `c` later, by a folded string. The unit graph is read up to `at-import`, up to `loaded` naming the folded string, and up to `mentioned` naming the import statement alone.
+///
+/// Expected behavior:
+/// - up to `at-import` it joins `a` and `b` each to both, and holds nothing else;
+/// - up to `loaded`, naming the folded string, it joins `a` and `b` each to `c` too;
+/// - up to `mentioned`, naming the import statement alone, it joins `a` and `b` each to both, and holds nothing else.
+#[test]
+fn the_unit_graph_carries_each_edge_s_when_and_joins_a_unit_at_every_point() {
+    let graph = Graph::new(
+        ["a", "b", "c"].map(str::to_owned).to_vec(),
+        vec![Edge::known("b", "c", Certain, When::Later, "folded string")],
+        vec![Unit::new("u", &["a", "b"])],
+    )
+    .unwrap();
+    let joins = [("a", "a"), ("a", "b"), ("b", "a"), ("b", "b")];
+    let pairs = |pairs: &[(&str, &str)]| {
+        pairs
+            .iter()
+            .map(|&(from, to)| (from.to_owned(), to.to_owned()))
+            .collect::<super::Edges>()
+    };
+
+    let units = unit_graph(&graph);
+
+    assert_eq!(
+        units.counted(Possible, &Counted::up_to(Point::AtImport)),
+        pairs(&joins)
+    );
+    assert_eq!(
+        units.counted(
+            Possible,
+            &Counted::naming(Point::Loaded, &["folded string"])
+        ),
+        pairs(&[&joins[..], &[("a", "c"), ("b", "c")]].concat())
+    );
+    assert_eq!(
+        units.counted(
+            Possible,
+            &Counted::naming(Point::Mentioned, &[IMPORT_STATEMENT])
+        ),
+        pairs(&joins)
     );
 }

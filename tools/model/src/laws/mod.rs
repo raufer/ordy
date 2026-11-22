@@ -13,9 +13,11 @@
 //! no answer depends on order (8.1 of the rules page, 3.5 to 3.7 of the
 //! graph page), `comparison.rs` two graphs compared (section 7 of the
 //! rules page), `identity.rs` that each breach is named in its canonical
-//! form (2.1 of the rules page), and `listing.rs` that an implementation lists every breach,
+//! form (2.1 of the rules page), `listing.rs` that an implementation lists every breach,
 //! its certainty, its proof and each state as the model does (3.2, 5.2,
-//! 5.3, 5.6 and section 7 of the rules page).
+//! 5.3, 5.6 and section 7 of the rules page), and `points.rs` that a later
+//! point never counts fewer edges (2.10 of the graph page, 3.8 of the
+//! selector page, 4.8 of the rules page).
 
 mod algebra;
 mod comparison;
@@ -25,6 +27,7 @@ mod identity;
 mod implementation;
 mod listing;
 mod order;
+mod points;
 mod random;
 mod signs;
 mod strategy;
@@ -41,11 +44,12 @@ pub use identity::names_each_breach_in_its_canonical_form;
 pub use implementation::{Implementation, Model};
 pub use listing::lists_every_breach_as_the_model_does;
 pub use order::no_answer_depends_on_order;
+pub use points::a_later_point_never_counts_fewer_edges;
 pub use random::Random;
 pub use signs::a_rule_holds_where_its_sign_says;
 pub use strategy::{
-    Hand, Mix, at_a_negative_place, between, changed, graph, larger, learnt, rule, selector,
-    shuffled, shuffled_rule, smaller, subject,
+    Hand, MECHANISMS, Mix, at_a_negative_place, between, changed, counted, edge, graph, larger,
+    later, learnt, rule, selector, shuffled, shuffled_rule, smaller, subject,
 };
 pub use units::the_unit_graph_proves_kept_alone;
 pub use verdicts::verdicts_are_three_valued;

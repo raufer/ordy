@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What an implementation of the pages answers, which each law is asked of, and the model's own answers.
 
-use crate::graph::{Certainty, Files, Graph};
+use crate::graph::{Files, Graph};
 use crate::rules::{self, Breach, Holds, Judgment, OnUnits, Rule, State};
 use crate::selector::{self, Selector, Unbound};
 
@@ -9,8 +9,9 @@ use crate::selector::{self, Selector, Unbound};
 /// [`crate::laws`] is a property of these answers, so that the model and
 /// every faster implementation are held by one text.
 pub trait Implementation {
-    /// Returns the set that `selector` names on `graph`, on its strict
-    /// reading, with no member in hand.
+    /// Returns the set that `selector` names on `graph`, asked outside a
+    /// rule: on its strict reading, every edge counted where its reach and
+    /// dependents are given no point, with no member in hand.
     ///
     /// # Errors
     ///
@@ -57,9 +58,7 @@ pub struct Model;
 
 impl Implementation for Model {
     fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
-        let possible = graph.view(Certainty::Possible);
-        let certain = graph.view(Certainty::Certain);
-        selector::evaluate(selector, graph, rules::strict(&possible, &certain), None)
+        selector::evaluate(selector, graph, rules::strict(), None)
     }
 
     fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {

@@ -1,6 +1,6 @@
 # The graph
 
-What the graph of a Python codebase holds, as far as the sets of [`selector.md`](selector.md) and the rules of [`rules.md`](rules.md) ask of it: its files, its modules, the edges between them, what each file reaches, and its units. No command of this version answers from a graph. Section 6 names what holds each statement.
+What the graph of a Python codebase holds, as far as the sets of [`selector.md`](selector.md) and the rules of [`rules.md`](rules.md) ask of it: its files, its modules, the edges between them and the facts of each edge, the edges that a rule or a question counts, what each file reaches, and its units. No command of this version answers from a graph. Section 6 names what holds each statement.
 
 ## 1. Files and modules
 
@@ -13,10 +13,15 @@ What the graph of a Python codebase holds, as far as the sets of [`selector.md`]
 
 1. An **edge** goes from one file to another, and says that the first file can load the second.
 2. Every edge is **certain** or **possible**: a certain edge is surely there, and a possible edge may be.
-3. Between two files, in one direction, there is at most one edge. An edge that is given twice, once certain and once possible, is certain.
+3. Between two files, in one direction, there is at most one edge of each when and each mechanism (2.6, 2.7). An edge that is given twice, once certain and once possible, is certain.
 4. The **certain graph** holds the graph's files and its certain edges. The **possible graph** holds the graph's files and all its edges, certain and possible.
 5. A graph **between** the certain graph and the possible graph holds the same files, every certain edge, any of the possible edges, and no other edge, each of its edges certain.
-6. An edge carries two more facts: when the file that it loads is loaded, and by what mechanism the edge is known. This version states neither.
+6. An edge's **when** says when the file that it loads is loaded, in one of three **hop words**: **at import**, while the file that loads it is itself being loaded, as an import statement at the top of a module loads; **later**, when code of that file runs after it has loaded, as an import inside a function loads; and **for types only**, never while the program runs, as an import that only a type checker reads. An import that Python 3.15 lets a project defer, a lazy import, loads at import where the project's declared lazy mode loads it at once, and later where that mode defers it.
+7. An edge's **mechanism** says how the edge is known, as a label: an import statement; a parent package, which Python loads on the way to a module that an import statement names; a module's name folded from strings; a call that discovers modules while the program runs; and others. The labels are an open set: the facts of a file name the label of each of its edges.
+8. A **point** is one of three, in this order, each of which includes what the one before it includes: **`at-import`** includes the edges that load at import; **`loaded`**, those that load at import or later; and **`mentioned`**, every edge, those for types only among them.
+9. A rule or a question **counts** the edges up to a point, its **`when`**, and of the mechanisms that it names, or of every mechanism where it names none: it counts an edge whose when its point includes and whose mechanism it names.
+10. Of two points, the later counts every edge that the earlier counts, of the same mechanisms: a point is a threshold and never a set of whens, so no point counts the edges for types only and leaves out those that load later.
+11. The certain graph and the possible graph **counted** up to a point and with a set of mechanisms hold the graph's files and the certain edges, or all the edges, that are so counted.
 
 ## 3. Routes, reach and dependents
 
@@ -27,6 +32,8 @@ What the graph of a Python codebase holds, as far as the sets of [`selector.md`]
 5. Of two routes, the **shorter** has fewer edges. Of two routes of as many edges, the one that comes **first** is the one whose path comes first at the first place where their paths differ, two paths compared character by character, by code point.
 6. The **chain** from one set of files to another is the shortest route that starts at a file of the first set and ends at a file of the second, and of the shortest such routes the one that comes first. There is no chain where no file of the first set reaches a file of the second.
 7. The reach, the dependents and the chains of a graph are the same whatever order its files and its edges were given in.
+8. Routes, and so reach, dependents and chains, are read on a graph counted up to a point and with a set of mechanisms (2.11). Each edge of a route is a **hop**, and a route is there at a point only where each of its hops is counted: a route is as weak as its weakest hop. So a route with one hop for types only is there at `mentioned` alone, and `at-import` counts a route only where every hop loads at import.
+9. A hop's when is said by its hop word, at import, later or for types only, and a point by its name, `at-import`, `loaded` or `mentioned`: a hop has a when, and only a rule or a question has a point.
 
 ## 4. Units, and the unit graph
 
@@ -35,10 +42,12 @@ What the graph of a Python codebase holds, as far as the sets of [`selector.md`]
 3. The **unit graph** of a graph holds the same files and units. It joins each file to every file of its own unit, and each file of one unit to every file of another unit when an edge of the graph goes from a file of the first to a file of the second; a file in no unit stands for itself in both. An edge of the unit graph is certain when some edge of the graph that it stands for is certain, or when it joins two files of one unit, and possible otherwise.
 4. The unit graph holds every edge of its graph: what a file reaches on the graph, it reaches on the unit graph, in the certain graph as in the possible one.
 5. No two units of one graph have one name, so that a unit's name names one set of files: two units given one name make no graph either.
+6. An edge of the unit graph that stands for an edge of the graph has that edge's when and mechanism, and an edge that joins two files of one unit is counted at every point and with every set of mechanisms. So 4.4 holds of the two graphs counted alike: what a file reaches on the graph counted up to a point and with a set of mechanisms, it reaches on the unit graph counted so.
 
 ## 5. What is not promised
 
-- When the file that an edge loads is loaded, and by what mechanism an edge is known: the two other facts of an edge (2.6).
+- The labels of the mechanisms, their spelling, and which label the facts of a file give each edge (2.7); how a project's declared lazy mode is read (2.6).
+- How the when, the mechanism and the certainty of an edge are found from a file's text.
 - How a file's module is found, how the name in an import statement resolves to a file, and what loading a module loads besides it (1.4).
 - A node that is not a file, such as a package that the codebase does not hold.
 - Units that hold a file in common, or that nest.
@@ -49,11 +58,14 @@ What the graph of a Python codebase holds, as far as the sets of [`selector.md`]
 
 | Statement | Held by |
 |---|---|
-| 1.1, 1.2, 2.1, 2.2, 4.1 | the code alone: a file is its path, and an edge its two files and its certainty, in `tools/model/src/graph/` |
-| 1.3, 1.4, 2.6 | no test: a definition, which no answer of this version gives, or what this version does not state |
+| 1.1, 1.2, 2.1, 2.2, 2.6, 2.7, 4.1 | the code alone: a file is its path, and an edge its two files, its certainty, its when and its mechanism, in `tools/model/src/graph/`; that a lazy import loads as the declared lazy mode says, no test |
+| 1.3, 1.4, 3.9 | no test: a definition, which no answer of this version gives, or what this version does not state |
 | 2.3, 2.4 | `tools/model/src/graph/tests.rs` |
+| 2.8, 2.9, 2.11 | `tools/model/src/graph/tests.rs`; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force, on graphs whose edges are of each when, certainty and mechanism and rules that count up to each point, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
+| 2.10 | `tools/model/src/graph/tests.rs`; the property `a_later_point_never_counts_fewer_edges`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
 | 2.5 | the property `verdicts_are_three_valued`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it: a rule kept, or broken, is so on a graph between the two |
 | 3.1 to 3.4 | `tools/model/src/graph/tests.rs`; the property `selectors_are_an_algebra`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
 | 3.5, 3.6 | `tools/model/src/graph/tests.rs`; the property `no_answer_depends_on_order`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it, against a search of every route; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
 | 3.7 | the property `no_answer_depends_on_order`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
-| 4.2 to 4.5 | `tools/model/src/graph/tests.rs` |
+| 3.8 | `tools/model/src/graph/tests.rs`; `tools/model/src/laws/tests/caught.rs` and `tools/model/src/laws/tests/apart.rs`, as for 2.8; the cases `docs/spec/cases/u01-first-hour.md` and `docs/spec/cases/u09-import-time-budget.md`, judged by `tools/replay/tests/it/canonical.rs` |
+| 4.2 to 4.6 | `tools/model/src/graph/tests.rs`; for 4.6, the property `the_unit_graph_proves_kept_alone`, in `tools/model/src/laws/tests/laws.rs`, on rules that count up to each point |

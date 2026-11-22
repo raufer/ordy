@@ -88,6 +88,7 @@ fn siblings(members: &[(Member, Files)], member: &Member) -> Files {
 /// The model's reading of `rule`, but with `self` and `siblings(self)`
 /// named on the reading at every place.
 fn read_unflipped(rule: &Rule, graph: &Graph, reading: Reading<'_>) -> Result<Found, Unbound> {
+    let reading = reading.counting(&rule.counted);
     let mut found = Found::new();
     match &rule.form {
         Form::Acyclic { .. } => return rules::read(rule, graph, reading),
@@ -102,9 +103,11 @@ fn read_unflipped(rule: &Rule, graph: &Graph, reading: Reading<'_>) -> Result<Fo
                     siblings_flipped: &others,
                 };
                 for reached in evaluate(to, graph, reading, Some(binding))? {
-                    if let Some(route) =
-                        chain(files, &Files::from([reached.clone()]), reading.positive)
-                    {
+                    if let Some(route) = chain(
+                        files,
+                        &Files::from([reached.clone()]),
+                        &graph.counted(reading.positive, &rule.counted),
+                    ) {
                         found.insert(
                             Identity::Forbid {
                                 rule: rule.id.clone(),
@@ -193,13 +196,9 @@ fn readings(
     rule: &Rule,
     graph: &Graph,
 ) -> Result<(Found, Found), Unbound> {
-    let (possible, certain) = (
-        graph.view(Certainty::Possible),
-        graph.view(Certainty::Certain),
-    );
     Ok((
-        read(rule, graph, rules::strict(&possible, &certain))?,
-        read(rule, graph, rules::lenient(&possible, &certain))?,
+        read(rule, graph, rules::strict())?,
+        read(rule, graph, rules::lenient())?,
     ))
 }
 
@@ -230,7 +229,7 @@ fn reads(selector: &Selector, sign: Sign, signs: &mut BTreeSet<Sign>) {
             reads(one, sign, signs);
             reads(other, sign.flipped(), signs);
         }
-        Selector::Reach(set) | Selector::Dependents(set) => {
+        Selector::Reach(set, _) | Selector::Dependents(set, _) => {
             signs.insert(sign);
             reads(set, sign, signs);
         }
@@ -317,11 +316,7 @@ fn holey_unit_graph(graph: &Graph) -> Graph {
 fn shown_on(rule: &Rule, units: &Graph, holds: Holds) -> Result<OnUnits, Unbound> {
     match holds {
         Holds::OnSmaller | Holds::OnBoth => {
-            let (possible, certain) = (
-                units.view(Certainty::Possible),
-                units.view(Certainty::Certain),
-            );
-            let found = rules::read(rule, units, rules::strict(&possible, &certain))?;
+            let found = rules::read(rule, units, rules::strict())?;
             Ok(if found.is_empty() {
                 OnUnits::Kept
             } else {

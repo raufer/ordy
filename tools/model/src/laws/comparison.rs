@@ -42,14 +42,8 @@ pub fn a_head_is_compared_with_its_base_by_identity(
         .judge(&head, &rule)
         .map_err(|_| refused(&rule))?
         .breaches;
-    let (possible, certain) = (
-        base.view(Certainty::Possible),
-        base.view(Certainty::Certain),
-    );
-    let on_strict = rules::read(&rule, &base, rules::strict(&possible, &certain))
-        .map_err(|_| refused(&rule))?;
-    let on_lenient = rules::read(&rule, &base, rules::lenient(&possible, &certain))
-        .map_err(|_| refused(&rule))?;
+    let on_strict = rules::read(&rule, &base, rules::strict()).map_err(|_| refused(&rule))?;
+    let on_lenient = rules::read(&rule, &base, rules::lenient()).map_err(|_| refused(&rule))?;
     let case = (&rule, &base, &head, &compared);
     let breaches: Vec<&Breach> = compared.iter().map(|(breach, _)| breach).collect();
     law(

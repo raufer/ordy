@@ -210,7 +210,7 @@ fn a_case_with_nothing_or_no_first_layer_or_two_is_a_failure() {
 
 /// A first layer that cannot be read, or that expects nothing, or that judges a rule nowhere, is a failure at its line.
 ///
-/// Scenario: the planted case is given a list of files left open; a key `when` that no reader takes, after its rule's `to`; a rule's form that is none of the three; no judgment and no set; and a second rule, before the judgment, that no judgment names.
+/// Scenario: the planted case is given a list of files left open; a key `avoiding` that no reader takes, after its rule's `to`; a rule's form that is none of the three; no judgment and no set; and a second rule, before the judgment, that no judgment names.
 ///
 /// Expected behavior:
 /// - the list left open fails at the line where the parser stops, 6, with the parser's message;
@@ -224,7 +224,7 @@ fn a_first_layer_unread_or_expecting_nothing_or_judging_a_rule_nowhere_is_a_fail
         "files = [\"a.py\", \"b.py\", \"c.py\"]\ncertain",
         "files = [\"a.py\", \ncertain",
     );
-    let unknown = planted("to = [\"c.py\"]", "to = [\"c.py\"]\nwhen = \"at-import\"");
+    let unknown = planted("to = [\"c.py\"]", "to = [\"c.py\"]\navoiding = [\"b.py\"]");
     let none = planted("form = \"forbid\"", "form = \"forbids\"");
     let (head, tail) = PLANTED.split_once("[[judged]]").unwrap();
     let expects_nothing = format!("{head}```\n{}", tail.split_once("```\n").unwrap().1);
@@ -240,7 +240,7 @@ fn a_first_layer_unread_or_expecting_nothing_or_judging_a_rule_nowhere_is_a_fail
     );
     assert_eq!(
         failures(&unknown),
-        ["planted.md:14: `when` is no key of this table."]
+        ["planted.md:14: `avoiding` is no key of this table."]
     );
     assert_eq!(
         failures(&none),
@@ -253,5 +253,48 @@ fn a_first_layer_unread_or_expecting_nothing_or_judging_a_rule_nowhere_is_a_fail
     assert_eq!(
         failures(&nowhere),
         ["planted.md:16: The rule `also` is judged nowhere: each rule of a case is judged."]
+    );
+}
+
+/// An edge's when, a rule's point and a reach's point that are none of their words are each a failure at their line, and a reach's table takes no other key.
+///
+/// Scenario: the planted case's first edge is given the when `early`; its rule is given the point `eventually` after its `to`; its set's reach is given the point `never`; and then the key `avoiding` beside the reach.
+///
+/// Expected behavior:
+/// - the when fails at the graph's line, 6, naming the three hop words;
+/// - the rule's point fails at its line, 14, naming the three points;
+/// - the reach's point fails at the set's selector's line, 25, naming the three points;
+/// - the key beside the reach fails at the set's selector's line, 25, as no key of its table.
+#[test]
+fn a_when_or_a_point_that_is_none_of_its_words_is_a_failure_at_its_line() {
+    let when = planted(
+        "certain = [[\"a.py\", \"b.py\"]",
+        "certain = [[\"a.py\", \"b.py\", \"early\"]",
+    );
+    let point = planted("to = [\"c.py\"]", "to = [\"c.py\"]\nwhen = \"eventually\"");
+    let own = planted(
+        "selector = { reach = [\"a.py\"] }",
+        "selector = { reach = [\"a.py\"], when = \"never\" }",
+    );
+    let beside = planted(
+        "selector = { reach = [\"a.py\"] }",
+        "selector = { reach = [\"a.py\"], avoiding = [\"b.py\"] }",
+    );
+
+    assert_eq!(
+        failures(&when),
+        ["planted.md:6: `early` is none of `at import`, `later`, `for types only`."]
+    );
+    assert_eq!(
+        failures(&point),
+        ["planted.md:14: `eventually` is none of `at-import`, `loaded`, `mentioned`."]
+    );
+    assert_eq!(
+        failures(&own),
+        ["planted.md:25: `never` is none of `at-import`, `loaded`, `mentioned`."]
+    );
+    assert_eq!(
+        failures(&beside),
+        ["planted.md:25: `avoiding` is no key of this table."]
     );
 }

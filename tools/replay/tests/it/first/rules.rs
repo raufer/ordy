@@ -3,13 +3,17 @@
 //!
 //! A selector is a list of paths; the text `self` or `siblings(self)`; or
 //! a table of one operator: `unit`, a name; `reach` or `dependents`, a
-//! selector; `union` or `intersection`, a list of two selectors or more,
-//! taken from the first; `difference`, a list of two. A rule is a table of
-//! `id`, `form` (`forbid`, `acyclic` or `bound`), `subject` and `grain`
-//! (`files` or `units`), and for a forbid `to`, for a bound `count` with
-//! `at_least`, `at_most` or both: one rule for each side given.
+//! selector, with its own point, `when`, and `mechanisms` if given;
+//! `union` or `intersection`, a list of two selectors or more, taken from
+//! the first; `difference`, a list of two. A rule is a table of `id`, `form`
+//! (`forbid`, `acyclic` or `bound`), `subject` and `grain` (`files` or
+//! `units`), and for a forbid `to`, for a bound `count` with `at_least`,
+//! `at_most` or both: one rule for each side given; and `when`, its point
+//! (`at-import`, `loaded` or `mentioned`), with `mentioned` where none is
+//! given, and `mechanisms`, the labels it names, with every mechanism where
+//! none are given.
 
-use model::{Form, Grain, Rule, Selector, Subject};
+use model::{Counted, Form, Grain, Point, Rule, Selector, Subject};
 use toml::de::DeValue;
 
 use super::fields::{At, Fields, Value, list, number, table, text, texts, word};
@@ -36,10 +40,23 @@ pub(crate) fn selector(at: At<'_>, value: &Value<'_>, known: &Known) -> Result<S
             ))),
         },
         DeValue::Table(operator) => {
+            let mut fields = Fields::new(at, operator, value.span().start);
+            let reach = fields.optional("reach");
+            let dependents = fields.optional("dependents");
+            let followed = match (reach, dependents) {
+                (Some(part), None) => Some((part, Selector::Reach as Following)),
+                (None, Some(part)) => Some((part, Selector::Dependents as Following)),
+                (None, None) | (Some(_), Some(_)) => None,
+            };
+            if let Some((part, following)) = followed {
+                let own = counted(at, &mut fields)?;
+                fields.done()?;
+                return Ok(following(Box::new(selector(at, part, known)?), own));
+            }
             let mut entries = operator.iter();
             let (Some((name, part)), None) = (entries.next(), entries.next()) else {
                 return Err(fault(
-                    "A table of a selector holds one operator, and nothing else.",
+                    "A table of a selector holds one operator, and nothing else but the point and the mechanisms of a reach or of dependents.",
                 ));
             };
             operation(at, name.get_ref(), part, known)
@@ -64,8 +81,6 @@ fn operation(at: At<'_>, name: &str, part: &Value<'_>, known: &Known) -> Result<
                 )))
             }
         }
-        "reach" => Ok(Selector::reach(selector(at, part, known)?)),
-        "dependents" => Ok(Selector::dependents(selector(at, part, known)?)),
         "union" | "intersection" | "difference" => {
             let parts = list(at, part)?
                 .iter()
@@ -123,12 +138,14 @@ pub(crate) fn rule(
                 subject: subject.ok_or_else(|| lacks("a subject"))?,
                 to: selector(at, fields.required("to")?, known)?,
             },
+            counted: Counted::default(),
         }],
         "acyclic" => vec![Rule {
             id,
             form: Form::Acyclic {
                 subject: subject.ok_or_else(|| lacks("a subject"))?,
             },
+            counted: Counted::default(),
         }],
         _ => {
             let count = selector(at, fields.required("count")?, known)?;
@@ -143,11 +160,57 @@ pub(crate) fn rule(
             if at_least.is_none() && at_most.is_none() {
                 return Err(lacks("a limit, `at_least` or `at_most`"));
             }
-            Rule::bound(&id, subject.as_ref(), &count, at_least, at_most)
+            Rule::bound(
+                &id,
+                subject.as_ref(),
+                &count,
+                at_least,
+                at_most,
+                &Counted::default(),
+            )
         }
     };
+    let counting = counted(at, &mut fields)?.unwrap_or_default();
+    let rules = rules
+        .into_iter()
+        .map(|rule| Rule {
+            counted: counting.clone(),
+            ..rule
+        })
+        .collect();
     fields.done()?;
     Ok((rules, named.span().start))
+}
+
+/// The constructor of a reach or of dependents, given its own point.
+type Following = fn(Box<Selector>, Option<Counted>) -> Selector;
+
+/// Returns what the table's `when` and `mechanisms` count, or none where it
+/// gives neither: mechanisms given with no point count up to `mentioned`.
+fn counted(at: At<'_>, fields: &mut Fields<'_, '_>) -> Result<Option<Counted>, String> {
+    let point = fields
+        .optional("when")
+        .map(|given| {
+            Ok::<_, String>(
+                match word(at, given, &["at-import", "loaded", "mentioned"])?.as_str() {
+                    "at-import" => Point::AtImport,
+                    "loaded" => Point::Loaded,
+                    _ => Point::Mentioned,
+                },
+            )
+        })
+        .transpose()?;
+    let mechanisms = fields
+        .optional("mechanisms")
+        .map(|given| texts(at, given))
+        .transpose()?;
+    Ok(match (point, mechanisms) {
+        (None, None) => None,
+        (point, mechanisms) => Some(Counted {
+            up_to: point.unwrap_or(Point::Mentioned),
+            mechanisms: mechanisms.map(|named| named.into_iter().collect()),
+        }),
+    })
 }
 
 /// Returns the subject that `subject` and `grain` give, or none where the

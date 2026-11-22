@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A selector: its atoms, its operators and the two names of a member in hand (1.2 to 1.4 of `docs/spec/selector.md`).
+//! A selector: its atoms, its operators, the point of reach and dependents, and the two names of a member in hand (1.2 to 1.4 and 3.7 of `docs/spec/selector.md`).
 
-use crate::graph::File;
+use crate::graph::{Counted, File};
 
 /// A selector: an atom, an operator over selectors, or a name of the member
 /// in hand. Nothing else builds one (1.4).
@@ -17,10 +17,12 @@ pub enum Selector {
     Intersection(Box<Self>, Box<Self>),
     /// The difference of two sets: the files of the first not in the second (2.3).
     Difference(Box<Self>, Box<Self>),
-    /// The reach of a set (3.1).
-    Reach(Box<Self>),
-    /// The dependents of a set (3.1).
-    Dependents(Box<Self>),
+    /// The reach of a set (3.1), following the edges that its own point and
+    /// mechanisms count, or, given none, those of the rule that holds it
+    /// (3.7).
+    Reach(Box<Self>, Option<Counted>),
+    /// The dependents of a set (3.1), following the edges as reach does.
+    Dependents(Box<Self>, Option<Counted>),
     /// `self`: the files of the member in hand (4.1).
     Member,
     /// `siblings(self)`: the files of every other member of the subject (4.2).
@@ -58,16 +60,29 @@ impl Selector {
         Self::Difference(Box::new(first), Box::new(second))
     }
 
-    /// Returns the reach of `set`.
+    /// Returns the reach of `set`, given no point.
     #[must_use]
     pub fn reach(set: Self) -> Self {
-        Self::Reach(Box::new(set))
+        Self::Reach(Box::new(set), None)
     }
 
-    /// Returns the dependents of `set`.
+    /// Returns the dependents of `set`, given no point.
     #[must_use]
     pub fn dependents(set: Self) -> Self {
-        Self::Dependents(Box::new(set))
+        Self::Dependents(Box::new(set), None)
+    }
+
+    /// Returns the reach of `set` that follows the edges `counted` counts.
+    #[must_use]
+    pub fn reach_counting(set: Self, counted: Counted) -> Self {
+        Self::Reach(Box::new(set), Some(counted))
+    }
+
+    /// Returns the dependents of `set` that follow the edges `counted`
+    /// counts.
+    #[must_use]
+    pub fn dependents_counting(set: Self, counted: Counted) -> Self {
+        Self::Dependents(Box::new(set), Some(counted))
     }
 
     /// Returns whether the selector holds `self` or `siblings(self)`.
@@ -79,7 +94,7 @@ impl Selector {
             Self::Union(first, second)
             | Self::Intersection(first, second)
             | Self::Difference(first, second) => first.names_a_member() || second.names_a_member(),
-            Self::Reach(set) | Self::Dependents(set) => set.names_a_member(),
+            Self::Reach(set, _) | Self::Dependents(set, _) => set.names_a_member(),
         }
     }
 }

@@ -2,7 +2,7 @@
 //! No answer depends on order, and a chain is the one route that the page names (8.1 of `docs/spec/rules.md`; 3.5 to 3.7 of `docs/spec/graph.md`).
 
 use crate::graph::{Edges, File, Graph};
-use crate::rules::{Breach, Identity, Member, Proof};
+use crate::rules::{Breach, Identity, Member, Proof, Rule};
 
 use super::harness::Case;
 use super::held::{law, met, refused};
@@ -58,7 +58,7 @@ pub fn no_answer_depends_on_order(
         .map_err(|_| refused(&rule))?;
     law(shown == shown_otherwise, "rules 8.1, the unit graph", &case)?;
     for breach in &judgment.breaches {
-        if let Some((chain, first)) = chains(&graph, breach) {
+        if let Some((chain, first)) = chains(&graph, &rule, breach) {
             law(
                 Some(chain) == first.as_ref(),
                 "graph 3.6, the chain",
@@ -80,8 +80,12 @@ pub fn no_answer_depends_on_order(
 
 /// Returns, for a forbid's breach whose member is a file, its chain and the
 /// chain that a search of every route finds on the graph its certainty
-/// reads.
-fn chains<'b>(graph: &Graph, breach: &'b Breach) -> Option<(&'b Vec<File>, Option<Vec<File>>)> {
+/// reads, counted as `rule` counts.
+fn chains<'b>(
+    graph: &Graph,
+    rule: &Rule,
+    breach: &'b Breach,
+) -> Option<(&'b Vec<File>, Option<Vec<File>>)> {
     let (
         Identity::Forbid {
             member: Member::File(member),
@@ -93,7 +97,7 @@ fn chains<'b>(graph: &Graph, breach: &'b Breach) -> Option<(&'b Vec<File>, Optio
     else {
         return None;
     };
-    let edges = graph.view(breach.certainty);
+    let edges = graph.counted(breach.certainty, &rule.counted);
     Some((chain, first_shortest(&edges, member, reached)))
 }
 

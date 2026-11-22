@@ -1,32 +1,32 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The unit graph, read on files (4.3 and 4.4 of `docs/spec/graph.md`).
+//! The unit graph, read on files (4.3, 4.4 and 4.6 of `docs/spec/graph.md`).
 
-use super::edges::{Certainty, Edge};
+use super::edges::Edge;
 use super::given::{File, Graph};
 
 /// Returns the unit graph of `graph`: the same files and units, each file
-/// joined by a certain edge to every file of its own unit, and each file of
-/// one unit, or a file in none, joined to every file of another wherever an
-/// edge of `graph` goes from the first to the second, certain where such an
-/// edge is certain (4.3).
+/// joined by a certain edge to every file of its own unit, counted at every
+/// point and with every set of mechanisms, and each file of one unit, or a
+/// file in none, joined to every file of another wherever an edge of `graph`
+/// goes from the first to the second, by an edge of that edge's certainty,
+/// when and mechanism (4.3, 4.6).
 #[must_use]
 pub fn unit_graph(graph: &Graph) -> Graph {
     let mut edges = Vec::new();
-    for unit in graph.units() {
-        for from in &unit.files {
-            for to in &unit.files {
-                edges.push(Edge::new(from, to, Certainty::Certain));
-            }
-        }
-    }
     for edge in graph.edges() {
         for from in node(graph, &edge.from) {
             for to in node(graph, &edge.to) {
-                edges.push(Edge::new(&from, &to, edge.certainty));
+                edges.push(Edge::known(
+                    &from,
+                    &to,
+                    edge.certainty,
+                    edge.when,
+                    &edge.mechanism,
+                ));
             }
         }
     }
-    Graph::unchecked(graph.files().to_vec(), edges, graph.units().to_vec())
+    Graph::joined(graph.files().to_vec(), edges, graph.units().to_vec())
 }
 
 /// Returns the files that `file` is merged with: those of its unit, or the

@@ -2,6 +2,7 @@
 //! The two readings, the three verdicts and what the unit graph shows (sections 5 and 6 of `docs/spec/rules.md`).
 
 use crate::graph::Certainty::{Certain, Possible};
+use crate::graph::Counted;
 use crate::rules::{
     Breach, Form, Grain, Identity, Judgment, Member, OnUnits, Proof, Rule, Side, Subject, Verdict,
     judge, on_units,
@@ -18,6 +19,7 @@ fn forbid(from: &[&str], to: &[&str]) -> Rule {
             subject: of_files(from),
             to: Selector::paths(to),
         },
+        counted: Counted::default(),
     }
 }
 
@@ -108,6 +110,7 @@ fn the_strict_reading_reads_the_certain_graph_in_the_second_part_of_a_difference
             },
             to: Selector::paths(&["c"]),
         },
+        counted: Counted::default(),
     };
 
     let judged = judge(&rule, &graph);
@@ -144,6 +147,7 @@ fn the_unit_graph_shows_kept_what_it_keeps_and_nothing_else() {
             side: Side::Lower,
             limit: 2,
         },
+        counted: Counted::default(),
     };
     let rules = [forbid(&["b"], &["c"]), forbid(&["c"], &["a"]), lower];
 
@@ -168,11 +172,8 @@ fn every_breach_of_the_lenient_reading_is_one_of_the_strict_reading() {
     let property = |random: &mut crate::laws::Random| {
         let graph = crate::laws::graph(random, crate::laws::Mix::Mixed);
         let rule = crate::laws::rule(random, &graph);
-        let (possible, certain) = (graph.view(Possible), graph.view(Certain));
-        let strict =
-            crate::rules::read(&rule, &graph, crate::rules::strict(&possible, &certain)).unwrap();
-        let lenient =
-            crate::rules::read(&rule, &graph, crate::rules::lenient(&possible, &certain)).unwrap();
+        let strict = crate::rules::read(&rule, &graph, crate::rules::strict()).unwrap();
+        let lenient = crate::rules::read(&rule, &graph, crate::rules::lenient()).unwrap();
         if lenient.keys().all(|identity| strict.contains_key(identity)) {
             Ok(if lenient.is_empty() {
                 crate::laws::Case::VACUOUS
@@ -214,6 +215,7 @@ fn self_in_the_second_part_of_a_difference_names_the_member_as_the_other_reading
     let rule = Rule {
         id: "rule".to_owned(),
         form: Form::Forbid { subject, to },
+        counted: Counted::default(),
     };
 
     let judged = judge(&rule, &graph);
@@ -258,6 +260,7 @@ fn a_lower_side_whose_count_reads_the_graph_in_a_difference_is_asked_of_the_unit
             side: Side::Lower,
             limit: 1,
         },
+        counted: Counted::default(),
     };
     let graph = graph(&["a", "b"], &[], &[("u", &["a", "b"])]);
 

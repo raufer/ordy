@@ -3,13 +3,15 @@
 
 use crate::laws::{
     Implementation, Model, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
-    a_rule_holds_where_its_sign_says, check, lists_every_breach_as_the_model_does,
-    names_each_breach_in_its_canonical_form, no_answer_depends_on_order, selectors_are_an_algebra,
-    the_unit_graph_proves_kept_alone, verdicts_are_three_valued,
+    a_later_point_never_counts_fewer_edges, a_rule_holds_where_its_sign_says, check,
+    lists_every_breach_as_the_model_does, names_each_breach_in_its_canonical_form,
+    no_answer_depends_on_order, selectors_are_an_algebra, the_unit_graph_proves_kept_alone,
+    verdicts_are_three_valued,
 };
 
 use super::wrong::{
-    EveryRuleOnSmaller, EveryRuleOnUnits, ForwardDependents, GivenOrder, SignBlind, WholeBreach,
+    EveryRuleOnSmaller, EveryRuleOnUnits, ForwardDependents, GivenOrder, PointAsASet, SignBlind,
+    WholeBreach,
 };
 
 /// A law: a property of an implementation, on one case.
@@ -185,16 +187,38 @@ fn listing_as_the_model_does_holds_on_the_model_and_fails_on_a_reading_blind_to_
     assert_eq!(wrong.exit(), 1);
 }
 
+/// The law that a later point never counts fewer edges, 2.10 of the graph page, 3.8 of the selector page and 4.8 of the rules page, holds on the model, and fails on an implementation that reads a point as a set of whens.
+///
+/// Scenario: `a_later_point_never_counts_fewer_edges` runs over the seeds 0 to 1999, its strategy `strategy::rule` and `strategy::later`, and a selector of `strategy::selector` given whole to reach and to dependents up to a point of `strategy::counted` and up to `mentioned`, on `strategy::graph` with edges of each certainty, when and mechanism, on the model, and on `PointAsASet`.
+///
+/// Expected behavior:
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
+/// - on `PointAsASet` it is broken at 3.8 of the selector page or at 4.8 of the rules page, and exits `1`.
+#[test]
+fn a_later_point_counts_no_fewer_edges_on_the_model_and_does_on_a_point_read_as_a_set() {
+    let (model, wrong) = on_both(a_later_point_never_counts_fewer_edges, &PointAsASet);
+
+    assert!(met(&model), "{model:?}");
+    assert_eq!(model.exit(), 0);
+    assert!(
+        broken_statement(&wrong)
+            .is_some_and(|statement| statement.starts_with("selector 3.8")
+                || statement.starts_with("rules 4.8")),
+        "{wrong:?}"
+    );
+    assert_eq!(wrong.exit(), 1);
+}
+
 /// Each law tells the cases that could fail from those that could not: on the model, some of its met cases could fail and some could not, and enough could.
 ///
-/// Scenario: the members are the eight laws of `crate::laws`, each run on the model over the seeds 0 to 299.
+/// Scenario: the members are the nine laws of `crate::laws`, each run on the model over the seeds 0 to 299.
 ///
 /// Expected behavior:
 /// - each holds with exit `0`, at least one in ten of its met cases able to fail;
 /// - for each, fewer cases could fail than met its premise, so that a law that called every case telling would be seen.
 #[test]
 fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
-    let members: [Law; 8] = [
+    let members: [Law; 9] = [
         verdicts_are_three_valued,
         a_rule_holds_where_its_sign_says,
         selectors_are_an_algebra,
@@ -203,6 +227,7 @@ fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
         a_head_is_compared_with_its_base_by_identity,
         lists_every_breach_as_the_model_does,
         names_each_breach_in_its_canonical_form,
+        a_later_point_never_counts_fewer_edges,
     ];
 
     let outcomes: Vec<Outcome> = members

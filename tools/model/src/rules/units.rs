@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What the unit graph shows of a rule (section 6 of `docs/spec/rules.md`).
 
-use crate::graph::{Certainty, Graph, unit_graph};
+use crate::graph::{Graph, unit_graph};
 use crate::selector::Unbound;
 
 use super::read::read;
@@ -32,10 +32,7 @@ pub enum OnUnits {
 pub fn on_units(rule: &Rule, graph: &Graph) -> Result<OnUnits, Unbound> {
     match holds(rule) {
         Holds::OnSmaller | Holds::OnBoth => {
-            let units = unit_graph(graph);
-            let possible = units.view(Certainty::Possible);
-            let certain = units.view(Certainty::Certain);
-            let found = read(rule, &units, strict(&possible, &certain))?;
+            let found = read(rule, &unit_graph(graph), strict())?;
             Ok(if found.is_empty() {
                 OnUnits::Kept
             } else {

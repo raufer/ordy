@@ -13,7 +13,7 @@ A member outside the workspace. It holds Markdown alone, and no code depends on 
 
 ## Map
 
-- `spec/`: the specification, a page for each area. [`spec/output.md`](spec/output.md) states the one line that every command prints; [`spec/graph.md`](spec/graph.md) a graph's files, edges, reach and units; [`spec/selector.md`](spec/selector.md) the sets and each operator's law; [`spec/rules.md`](spec/rules.md) the three forms, their breaches, signs and verdicts; [`spec/record.md`](spec/record.md) a run's record, its rules and its findings.
+- `spec/`: the specification, a page for each area. [`spec/output.md`](spec/output.md) states the one line that every command prints; [`spec/graph.md`](spec/graph.md) a graph's files, edges, each edge's when and mechanism, what a rule or a question counts, reach and units; [`spec/selector.md`](spec/selector.md) the sets and each operator's law; [`spec/rules.md`](spec/rules.md) the three forms, their breaches, signs and verdicts; [`spec/record.md`](spec/record.md) a run's record, its rules and its findings.
 - `spec/cases/`: the specification's cases, one for each canonical use of the product, read by the tests of `tools/replay`.
 - [`versioning.md`](versioning.md): the versioning page: what a version promises, and how each change is recorded.
 

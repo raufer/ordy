@@ -2,6 +2,7 @@
 //! The three forms: what breaks each, a breach's identity, and its proof (sections 1 to 3 of `docs/spec/rules.md`).
 
 use crate::graph::Certainty::Certain;
+use crate::graph::{Counted, Edge, IMPORT_STATEMENT, Point, When};
 use crate::rules::{
     Breach, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, Subject, Verdict, judge,
 };
@@ -32,6 +33,7 @@ fn rule(form: Form) -> Rule {
     Rule {
         id: "rule".to_owned(),
         form,
+        counted: Counted::default(),
     }
 }
 
@@ -237,7 +239,7 @@ fn a_bound_with_both_sides_is_two_rules_each_judged_on_its_own() {
     let graph = graph(&["a", "b", "c"], &[], &[]);
     let count = Selector::paths(&["a", "b", "c"]);
 
-    let rules = Rule::bound("rule", None, &count, Some(1), Some(2));
+    let rules = Rule::bound("rule", None, &count, Some(1), Some(2), &Counted::default());
     let judged: Vec<Judgment> = rules
         .iter()
         .map(|rule| judge(rule, &graph).unwrap())
@@ -276,7 +278,10 @@ fn a_bound_with_both_sides_is_two_rules_each_judged_on_its_own() {
             }
         ]
     );
-    assert_eq!(Rule::bound("rule", None, &count, None, None), []);
+    assert_eq!(
+        Rule::bound("rule", None, &count, None, None, &Counted::default()),
+        []
+    );
 }
 
 /// A rule that holds `self` or `siblings(self)` where no member is in hand is an error, judged on no graph; in a forbid's second set it is no error.
@@ -325,4 +330,90 @@ fn a_rule_that_names_a_member_where_none_is_in_hand_is_an_error() {
             Proof::Chain(files(&["a"]))
         )]
     );
+}
+
+/// A rule counts the edges up to its point: a forbid's and an acyclic rule's routes follow them, and so does each reach of a bound given no point of its own.
+///
+/// Scenario: on `a`, `b` and `c`, `a` loads `b` at import, `b` loads `c` later, and `b` loads `a` for types only, each by an import statement. A forbid from `a` to `c`, an acyclic rule of `a` and `b`, and the upper side of a bound with no subject on the reach of `a`, at most 1, are judged counting up to `at-import`, `loaded` or `mentioned`; and the bound up to `at-import` with its reach given `mentioned` of its own.
+///
+/// Expected behavior:
+/// - the forbid is kept up to `at-import`, and broken up to `loaded` by the chain `a`, `b`, `c`;
+/// - the acyclic rule is kept up to `loaded`, and broken up to `mentioned` by the pair `a` and `b`;
+/// - the bound up to `at-import` counts `a` and `b`, 2 files;
+/// - its reach given `mentioned` of its own counts `a`, `b` and `c`, 3 files, though the rule counts up to `at-import`.
+#[test]
+fn a_rule_counts_the_edges_up_to_its_point() {
+    let given = crate::graph::Graph::new(
+        files(&["a", "b", "c"]),
+        vec![
+            Edge::new("a", "b", Certain),
+            Edge::known("b", "c", Certain, When::Later, IMPORT_STATEMENT),
+            Edge::known("b", "a", Certain, When::ForTypes, IMPORT_STATEMENT),
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let counting = |form: Form, point| Rule {
+        counted: Counted::up_to(point),
+        ..rule(form)
+    };
+    let forbid = Form::Forbid {
+        subject: of_files(&["a"]),
+        to: Selector::paths(&["c"]),
+    };
+    let acyclic = Form::Acyclic {
+        subject: of_files(&["a", "b"]),
+    };
+    let bound = |count| Form::Bound {
+        subject: None,
+        count,
+        side: Side::Upper,
+        limit: 1,
+    };
+    let counted = |judgment: Judgment| match judgment.breaches.as_slice() {
+        [breach] => match &breach.proof {
+            Proof::Over { counted, .. } => counted.clone(),
+            Proof::Chain(_) | Proof::Cycle { .. } | Proof::Under { .. } => Vec::new(),
+        },
+        _ => Vec::new(),
+    };
+    let judged = |form: &Form, point| judge(&counting(form.clone(), point), &given).unwrap();
+
+    let forbids = [Point::AtImport, Point::Loaded].map(|point| judged(&forbid, point));
+    let cycles = [Point::Loaded, Point::Mentioned].map(|point| judged(&acyclic, point));
+    let inherited = judged(
+        &bound(Selector::reach(Selector::paths(&["a"]))),
+        Point::AtImport,
+    );
+    let own = judged(
+        &bound(Selector::reach_counting(
+            Selector::paths(&["a"]),
+            Counted::up_to(Point::Mentioned),
+        )),
+        Point::AtImport,
+    );
+
+    assert_eq!(forbids[0].verdict, Verdict::Kept);
+    assert_eq!(
+        forbids[1].breaches,
+        [certain(
+            forbidden(Member::File("a".to_owned()), "c"),
+            Proof::Chain(files(&["a", "b", "c"]))
+        )]
+    );
+    assert_eq!(cycles[0].verdict, Verdict::Kept);
+    assert_eq!(
+        cycles[1]
+            .breaches
+            .iter()
+            .map(|breach| breach.identity.clone())
+            .collect::<Vec<_>>(),
+        [Identity::Acyclic {
+            rule: "rule".to_owned(),
+            first: Member::File("a".to_owned()),
+            second: Member::File("b".to_owned()),
+        }]
+    );
+    assert_eq!(counted(inherited), files(&["a", "b"]));
+    assert_eq!(counted(own), files(&["a", "b", "c"]));
 }

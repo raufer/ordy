@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of the selector, each against a statement of `docs/spec/selector.md`.
 
-use crate::graph::{Certainty, Edge, Files, Graph, Unit};
+use crate::graph::{
+    Certainty, Counted, EVERY, Edge, Files, Graph, IMPORT_STATEMENT, Point, Unit, When,
+};
+use crate::laws::{Implementation, Model};
 
 use super::{Binding, Reading, Selector, Unbound, evaluate};
 
@@ -26,13 +29,13 @@ fn set(files: &[&str]) -> Files {
 /// Returns the set that `selector` names on `graph`, every position read on
 /// its possible graph, with no member in hand.
 fn named(graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
-    let edges = graph.view(Certainty::Possible);
     evaluate(
         selector,
         graph,
         Reading {
-            positive: &edges,
-            negative: &edges,
+            positive: Certainty::Possible,
+            negative: Certainty::Possible,
+            counted: &EVERY,
         },
         None,
     )
@@ -92,10 +95,6 @@ fn the_union_the_intersection_and_the_difference_hold_the_files_that_the_page_gi
 #[test]
 fn reach_and_dependents_name_what_the_graph_page_gives_on_the_reading_s_positive_edges() {
     let graph = graph();
-    let (certain, possible) = (
-        graph.view(Certainty::Certain),
-        graph.view(Certainty::Possible),
-    );
 
     let reached = named(&graph, &Selector::reach(Selector::paths(&["a"])));
     let depending = named(&graph, &Selector::dependents(Selector::paths(&["a"])));
@@ -103,8 +102,9 @@ fn reach_and_dependents_name_what_the_graph_page_gives_on_the_reading_s_positive
         &Selector::dependents(Selector::paths(&["a"])),
         &graph,
         Reading {
-            positive: &certain,
-            negative: &possible,
+            positive: Certainty::Certain,
+            negative: Certainty::Possible,
+            counted: &EVERY,
         },
         None,
     );
@@ -124,13 +124,10 @@ fn reach_and_dependents_name_what_the_graph_page_gives_on_the_reading_s_positive
 #[test]
 fn the_second_part_of_a_difference_is_read_on_the_flipped_reading() {
     let graph = graph();
-    let (certain, possible) = (
-        graph.view(Certainty::Certain),
-        graph.view(Certainty::Possible),
-    );
     let strict = Reading {
-        positive: &possible,
-        negative: &certain,
+        positive: Certainty::Possible,
+        negative: Certainty::Certain,
+        counted: &EVERY,
     };
     let (member, siblings, member_flipped, siblings_flipped) =
         (set(&["a", "b"]), set(&["c"]), set(&["a"]), set(&["b"]));
@@ -171,10 +168,10 @@ fn the_second_part_of_a_difference_is_read_on_the_flipped_reading() {
 #[test]
 fn self_and_siblings_name_the_member_in_hand_and_the_others_and_nothing_with_none_in_hand() {
     let graph = graph();
-    let edges = graph.view(Certainty::Possible);
     let reading = Reading {
-        positive: &edges,
-        negative: &edges,
+        positive: Certainty::Possible,
+        negative: Certainty::Possible,
+        counted: &EVERY,
     };
     let (member, siblings) = (set(&["a"]), set(&["c"]));
     let binding = Binding {
@@ -198,4 +195,81 @@ fn self_and_siblings_name_the_member_in_hand_and_the_others_and_nothing_with_non
         (Ok(set(&["a"])), Ok(set(&["c"])))
     );
     assert_eq!(unbound, [Err(Unbound), Err(Unbound), Err(Unbound)]);
+}
+
+/// A reach given a point follows the edges that its point counts, one given none the rule's, and outside a rule every edge.
+///
+/// Scenario: on `a`, `b` and `c`, `a` loads `b` at import and `b` loads `c` later; the reach of `a` is asked outside a rule, up to `at-import` by a point of its own, and, given no point, on a reading of a rule that counts up to `at-import`, beside a reach given `mentioned` of its own on that reading.
+///
+/// Expected behavior:
+/// - outside a rule the reach given no point is `a`, `b` and `c`;
+/// - given `at-import` of its own it is `a` and `b`;
+/// - on the rule's reading, given no point, it is `a` and `b`, and given `mentioned` of its own `a`, `b` and `c`.
+#[test]
+fn a_reach_follows_its_own_point_else_the_rule_s_and_outside_a_rule_every_edge() {
+    let graph = Graph::new(
+        ["a", "b", "c"].map(str::to_owned).to_vec(),
+        vec![
+            Edge::new("a", "b", Certainty::Certain),
+            Edge::known("b", "c", Certainty::Certain, When::Later, IMPORT_STATEMENT),
+        ],
+        Vec::new(),
+    )
+    .unwrap();
+    let from_a = || Selector::paths(&["a"]);
+    let rule = Counted::up_to(Point::AtImport);
+    let on_the_rule = |selector: &Selector| {
+        evaluate(
+            selector,
+            &graph,
+            Reading {
+                positive: Certainty::Possible,
+                negative: Certainty::Certain,
+                counted: &rule,
+            },
+            None,
+        )
+    };
+
+    let outside = named(&graph, &Selector::reach(from_a()));
+    let own = named(
+        &graph,
+        &Selector::reach_counting(from_a(), Counted::up_to(Point::AtImport)),
+    );
+    let inherited = on_the_rule(&Selector::reach(from_a()));
+    let own_on_the_rule = on_the_rule(&Selector::reach_counting(
+        from_a(),
+        Counted::up_to(Point::Mentioned),
+    ));
+
+    assert_eq!(outside, Ok(set(&["a", "b", "c"])));
+    assert_eq!(own, Ok(set(&["a", "b"])));
+    assert_eq!(
+        (inherited, own_on_the_rule),
+        (Ok(set(&["a", "b"])), Ok(set(&["a", "b", "c"])))
+    );
+}
+
+/// A selector asked outside a rule reads the possible graph at a positive place and the certain graph at a negative one.
+///
+/// Scenario: on the graph of `graph`, whose edge from `d` to `a` is possible, the model is asked, outside a rule, the dependents of `a`, and the paths `a` and `d` less the dependents of `a`.
+///
+/// Expected behavior:
+/// - the dependents of `a` hold `d`, by the possible edge;
+/// - the difference keeps `d`, since its second part reads the certain graph, on which `d` is no dependent of `a`.
+#[test]
+fn a_selector_asked_outside_a_rule_is_read_as_a_rule_s_strict_reading() {
+    let graph = graph();
+
+    let dependents = Model.select(&graph, &Selector::dependents(Selector::paths(&["a"])));
+    let less = Model.select(
+        &graph,
+        &Selector::difference(
+            Selector::paths(&["a", "d"]),
+            Selector::dependents(Selector::paths(&["a"])),
+        ),
+    );
+
+    assert_eq!(dependents, Ok(set(&["a", "d"])));
+    assert_eq!(less, Ok(set(&["d"])));
 }

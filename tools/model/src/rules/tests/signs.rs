@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The sign of a rule, from where it reads the graph (section 4 of `docs/spec/rules.md`).
 
-use crate::graph::Certainty;
+use crate::graph::{Certainty, Counted};
 use crate::rules::{Form, Grain, Holds, Rule, Side, Subject, holds};
 use crate::selector::Selector;
 
@@ -12,6 +12,7 @@ fn rule(form: Form) -> Rule {
     Rule {
         id: "rule".to_owned(),
         form,
+        counted: Counted::default(),
     }
 }
 

@@ -28,10 +28,8 @@ pub enum State {
 /// Returns [`Unbound`] where the rule holds `self` or `siblings(self)` where
 /// no member is in hand.
 pub fn compare(rule: &Rule, base: &Graph, head: &Graph) -> Result<Vec<(Breach, State)>, Unbound> {
-    let possible = base.view(Certainty::Possible);
-    let certain = base.view(Certainty::Certain);
-    let on_strict = read(rule, base, strict(&possible, &certain))?;
-    let on_lenient = read(rule, base, lenient(&possible, &certain))?;
+    let on_strict = read(rule, base, strict())?;
+    let on_lenient = read(rule, base, lenient())?;
     Ok(judge(rule, head)?
         .breaches
         .into_iter()

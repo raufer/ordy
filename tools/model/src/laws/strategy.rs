@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The strategies: random graphs, selectors and rules of a few files, and the graphs that a law compares with a given one.
+//! The strategies: random graphs, selectors and rules of a few files, what each counts, and the graphs and rules that a law compares with a given one.
 
-use crate::graph::{Certainty, Edge, Graph, Unit};
+use crate::graph::{Certainty, Counted, Edge, Graph, IMPORT_STATEMENT, Point, Unit, When};
 use crate::rules::{Form, Grain, Rule, Side, Subject};
 use crate::selector::Selector;
 
@@ -25,9 +25,14 @@ pub enum Mix {
     Mixed,
 }
 
+/// The labels of the mechanisms that the strategies give edges and name in
+/// what a rule or a selector counts.
+pub const MECHANISMS: [&str; 3] = [IMPORT_STATEMENT, "parent package", "folded string"];
+
 /// Returns a graph of two to six files, `m0.py` to `m5.py`, an edge between
-/// two distinct files once in three, and each file in one of three units
-/// or in none, each case as likely.
+/// two distinct files once in three, and each file in one of three units or
+/// in none, each case as likely; each edge's certainty, when and mechanism
+/// are drawn as [`edge`] draws them, its when and mechanism after the units.
 #[must_use]
 pub fn graph(random: &mut Random, mix: Mix) -> Graph {
     let files: Vec<String> = (0..2 + random.below(5))
@@ -54,11 +59,25 @@ pub fn graph(random: &mut Random, mix: Mix) -> Graph {
         }
     }
     units.retain(|unit| !unit.files.is_empty());
+    for edge in &mut given {
+        (edge.when, edge.mechanism) = facts(random);
+    }
     Graph::unchecked(files, given, units)
 }
 
-/// Returns a certainty: always certain for [`Mix::AllCertain`], and possible
-/// once in two for [`Mix::Mixed`].
+/// Returns an edge from `from` to `to`: of a certainty that is always
+/// certain for [`Mix::AllCertain`] and possible once in two for
+/// [`Mix::Mixed`]; loading at import once in two, later once in four and for
+/// types only once in four; and known by an import statement once in two,
+/// and otherwise by either other label of [`MECHANISMS`], as likely.
+#[must_use]
+pub fn edge(random: &mut Random, from: &str, to: &str, mix: Mix) -> Edge {
+    let certainty = certainty(random, mix);
+    let (when, mechanism) = facts(random);
+    Edge::known(from, to, certainty, when, &mechanism)
+}
+
+/// Returns a certainty, as [`edge`] draws one.
 fn certainty(random: &mut Random, mix: Mix) -> Certainty {
     if mix == Mix::Mixed && random.one_in(2) {
         Certainty::Possible
@@ -67,10 +86,54 @@ fn certainty(random: &mut Random, mix: Mix) -> Certainty {
     }
 }
 
+/// Returns a when and a mechanism, as [`edge`] draws them.
+fn facts(random: &mut Random) -> (When, String) {
+    let when = match random.below(4) {
+        0 => When::Later,
+        1 => When::ForTypes,
+        _ => When::AtImport,
+    };
+    let mechanism = match random.below(4) {
+        0 => MECHANISMS[1],
+        1 => MECHANISMS[2],
+        _ => MECHANISMS[0],
+    };
+    (when, mechanism.to_owned())
+}
+
+/// Returns what a rule counts: up to `mentioned` once in two, and up to
+/// `loaded` and up to `at-import` once in four each; of every mechanism
+/// three times in four, and otherwise of one or two labels of
+/// [`MECHANISMS`], an import statement among them.
+#[must_use]
+pub fn counted(random: &mut Random) -> Counted {
+    let up_to = match random.below(4) {
+        0 => Point::AtImport,
+        1 => Point::Loaded,
+        _ => Point::Mentioned,
+    };
+    if random.one_in(4) {
+        let other = if random.one_in(2) {
+            MECHANISMS[1]
+        } else {
+            MECHANISMS[2]
+        };
+        if random.one_in(2) {
+            Counted::naming(up_to, &[MECHANISMS[0]])
+        } else {
+            Counted::naming(up_to, &[MECHANISMS[0], other])
+        }
+    } else {
+        Counted::up_to(up_to)
+    }
+}
+
 /// Returns a selector of at most `depth` operators over atoms of `graph`: a
 /// list of some of its paths, now and then with a path that it lacks; a
 /// unit, now and then one that it lacks; and, where `in_hand`, `self` and
-/// `siblings(self)`. A difference is twice as likely as each other operator.
+/// `siblings(self)`. A difference is twice as likely as each other operator,
+/// and a reach or a dependents is given a point of its own, of [`counted`],
+/// once in four.
 #[must_use]
 pub fn selector(random: &mut Random, graph: &Graph, depth: usize, in_hand: Hand) -> Selector {
     if depth == 0 || random.one_in(3) {
@@ -82,9 +145,21 @@ pub fn selector(random: &mut Random, graph: &Graph, depth: usize, in_hand: Hand)
         0 => Selector::union(part(), part()),
         1 => Selector::intersection(part(), part()),
         2 | 3 => Selector::difference(part(), part()),
-        4 => Selector::reach(part()),
-        _ => Selector::dependents(part()),
+        4 => {
+            let set = part();
+            Selector::Reach(Box::new(set), own(random))
+        }
+        _ => {
+            let set = part();
+            Selector::Dependents(Box::new(set), own(random))
+        }
     }
+}
+
+/// Returns a point of a reach's or a dependents' own, of [`counted`], once
+/// in four, and none otherwise.
+fn own(random: &mut Random) -> Option<Counted> {
+    random.one_in(4).then(|| counted(random))
 }
 
 /// Returns an atom of `graph`, as [`selector`] gives one.
@@ -139,7 +214,7 @@ pub fn subject(random: &mut Random, graph: &Graph) -> Subject {
 /// stands at a negative place, of [`at_a_negative_place`]; otherwise a
 /// forbid, an acyclic rule or one side of a bound, each as likely. A bound
 /// has a subject twice in three times, either side, and a limit of zero to
-/// three files.
+/// three files. The rule counts as [`counted`] draws.
 #[must_use]
 pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
     let form = if random.one_in(3) {
@@ -178,6 +253,25 @@ pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
     Rule {
         id: "rule".to_owned(),
         form,
+        counted: counted(random),
+    }
+}
+
+/// Returns `rule` counting up to a point no earlier than its own, and of the
+/// same mechanisms: up to `mentioned` once in two, and otherwise up to the
+/// point after its own where there is one.
+#[must_use]
+pub fn later(random: &mut Random, rule: &Rule) -> Rule {
+    let up_to = match (random.one_in(2), rule.counted.up_to) {
+        (true, _) | (false, Point::Loaded | Point::Mentioned) => Point::Mentioned,
+        (false, Point::AtImport) => Point::Loaded,
+    };
+    Rule {
+        counted: Counted {
+            up_to,
+            mechanisms: rule.counted.mechanisms.clone(),
+        },
+        ..rule.clone()
     }
 }
 
@@ -261,7 +355,10 @@ pub fn between(random: &mut Random, graph: &Graph) -> Graph {
         .edges()
         .iter()
         .filter(|edge| edge.certainty == Certainty::Certain || random.one_in(2))
-        .map(|edge| Edge::new(&edge.from, &edge.to, Certainty::Certain))
+        .map(|edge| Edge {
+            certainty: Certainty::Certain,
+            ..edge.clone()
+        })
         .collect();
     Graph::unchecked(graph.files().to_vec(), edges, graph.units().to_vec())
 }
@@ -275,9 +372,10 @@ pub fn learnt(random: &mut Random, graph: &Graph) -> Graph {
     for edge in graph.edges() {
         match (edge.certainty, random.below(3)) {
             (Certainty::Certain, _) | (Certainty::Possible, 2) => edges.push(edge.clone()),
-            (Certainty::Possible, 0) => {
-                edges.push(Edge::new(&edge.from, &edge.to, Certainty::Certain));
-            }
+            (Certainty::Possible, 0) => edges.push(Edge {
+                certainty: Certainty::Certain,
+                ..edge.clone()
+            }),
             (Certainty::Possible, _) => {}
         }
     }
@@ -285,8 +383,8 @@ pub fn learnt(random: &mut Random, graph: &Graph) -> Graph {
 }
 
 /// Returns a head made from the base `graph`: each edge dropped once in
-/// four, its certainty turned once in four, and an edge of either certainty
-/// added between two distinct files once in six.
+/// four, its certainty turned once in four, and an edge of [`edge`], of
+/// either certainty, added between two distinct files once in six.
 #[must_use]
 pub fn changed(random: &mut Random, graph: &Graph) -> Graph {
     let mut edges = Vec::new();
@@ -299,12 +397,15 @@ pub fn changed(random: &mut Random, graph: &Graph) -> Graph {
             (true, Certainty::Possible) => Certainty::Certain,
             (false, certainty) => certainty,
         };
-        edges.push(Edge::new(&edge.from, &edge.to, certainty));
+        edges.push(Edge {
+            certainty,
+            ..edge.clone()
+        });
     }
     for from in graph.files() {
         for to in graph.files() {
             if from != to && random.one_in(6) {
-                edges.push(Edge::new(from, to, certainty(random, Mix::Mixed)));
+                edges.push(self::edge(random, from, to, Mix::Mixed));
             }
         }
     }
@@ -364,6 +465,7 @@ pub fn shuffled_rule(random: &mut Random, rule: &Rule) -> Rule {
     Rule {
         id: rule.id.clone(),
         form,
+        counted: rule.counted.clone(),
     }
 }
 
@@ -388,7 +490,11 @@ fn shuffled_selector(random: &mut Random, selector: &Selector) -> Selector {
             Box::new(shuffled_selector(random, first)),
             Box::new(shuffled_selector(random, second)),
         ),
-        Selector::Reach(set) => Selector::Reach(Box::new(shuffled_selector(random, set))),
-        Selector::Dependents(set) => Selector::Dependents(Box::new(shuffled_selector(random, set))),
+        Selector::Reach(set, own) => {
+            Selector::Reach(Box::new(shuffled_selector(random, set)), own.clone())
+        }
+        Selector::Dependents(set, own) => {
+            Selector::Dependents(Box::new(shuffled_selector(random, set)), own.clone())
+        }
     }
 }

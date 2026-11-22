@@ -10,8 +10,8 @@ use crate::laws::{
 };
 
 use super::wrong::{
-    EveryRuleOnSmaller, EveryRuleOnUnits, ForwardDependents, GivenOrder, PointAsASet, SignBlind,
-    WholeBreach,
+    EveryRuleOnSmaller, EveryRuleOnUnits, ForwardDependents, GivenOrder, PointAsASet,
+    PointAsASetInRules, SignBlind, WholeBreach,
 };
 
 /// A law: a property of an implementation, on one case.
@@ -187,26 +187,34 @@ fn listing_as_the_model_does_holds_on_the_model_and_fails_on_a_reading_blind_to_
     assert_eq!(wrong.exit(), 1);
 }
 
-/// The law that a later point never counts fewer edges, 2.10 of the graph page, 3.8 of the selector page and 4.8 of the rules page, holds on the model, and fails on an implementation that reads a point as a set of whens.
+/// The law that a later point never counts fewer edges, 2.10 of the graph page, 3.8 of the selector page and 4.8 of the rules page, holds on the model, and fails on an implementation that reads a point as a set of whens, in its sets and in its rules.
 ///
-/// Scenario: `a_later_point_never_counts_fewer_edges` runs over the seeds 0 to 1999, its strategy `strategy::rule` and `strategy::later`, and a selector of `strategy::selector` given whole to reach and to dependents up to a point of `strategy::counted` and up to `mentioned`, on `strategy::graph` with edges of each certainty, when and mechanism, on the model, and on `PointAsASet`.
+/// Scenario: `a_later_point_never_counts_fewer_edges` runs over the seeds 0 to 1999, its strategy `strategy::rule` and `strategy::later`, and a selector of `strategy::selector` given whole to reach and to dependents up to a point of `strategy::counted` and up to `mentioned`, on `strategy::graph` with edges of each certainty, when and mechanism, on the model, on `PointAsASet`, which reads a point as a set in the sets it names alone, and on `PointAsASetInRules`, which does so in the rules it judges alone.
 ///
 /// Expected behavior:
 /// - on the model it holds, enough of its met cases able to fail, and exits `0`;
-/// - on `PointAsASet` it is broken at 3.8 of the selector page or at 4.8 of the rules page, and exits `1`.
+/// - on `PointAsASet` it is broken at 3.8 of the selector page, and exits `1`;
+/// - on `PointAsASetInRules` it is broken at 4.8 of the rules page, on smaller graphs, and exits `1`.
 #[test]
 fn a_later_point_counts_no_fewer_edges_on_the_model_and_does_on_a_point_read_as_a_set() {
-    let (model, wrong) = on_both(a_later_point_never_counts_fewer_edges, &PointAsASet);
+    let (model, in_sets) = on_both(a_later_point_never_counts_fewer_edges, &PointAsASet);
+    let in_rules = check(SEEDS, |random| {
+        a_later_point_never_counts_fewer_edges(&PointAsASetInRules, random)
+    });
 
     assert!(met(&model), "{model:?}");
     assert_eq!(model.exit(), 0);
     assert!(
-        broken_statement(&wrong)
-            .is_some_and(|statement| statement.starts_with("selector 3.8")
-                || statement.starts_with("rules 4.8")),
-        "{wrong:?}"
+        broken_statement(&in_sets).is_some_and(|statement| statement.starts_with("selector 3.8")),
+        "{in_sets:?}"
     );
-    assert_eq!(wrong.exit(), 1);
+    assert_eq!(in_sets.exit(), 1);
+    assert_eq!(
+        broken_statement(&in_rules),
+        Some("rules 4.8, on smaller graphs"),
+        "{in_rules:?}"
+    );
+    assert_eq!(in_rules.exit(), 1);
 }
 
 /// Each law tells the cases that could fail from those that could not: on the model, some of its met cases could fail and some could not, and enough could.

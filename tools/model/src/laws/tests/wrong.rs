@@ -35,8 +35,14 @@ pub(super) struct GivenOrder;
 pub(super) struct WholeBreach;
 
 /// Wrong for `a_later_point_never_counts_fewer_edges`: it is the model reading each point as a
-/// set of whens, the one of its name alone, and not as a threshold.
+/// set of whens, the one of its name alone, and not as a threshold, in the
+/// sets it names and nowhere else.
 pub(super) struct PointAsASet;
+
+/// Wrong for `a_later_point_never_counts_fewer_edges`: it is the model reading each point as a
+/// set of whens, as [`PointAsASet`] does, in the rules it judges and nowhere
+/// else.
+pub(super) struct PointAsASetInRules;
 
 /// It crashes when asked to judge.
 pub(super) struct Crashing;
@@ -288,6 +294,29 @@ impl Implementation for WholeBreach {
 impl Implementation for PointAsASet {
     fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
         carrying(Fault::PointIsASet, || Model.select(graph, selector))
+    }
+    fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
+        Model.judge(graph, rule)
+    }
+    fn holds(&self, rule: &Rule) -> Holds {
+        Model.holds(rule)
+    }
+    fn on_units(&self, graph: &Graph, rule: &Rule) -> Result<OnUnits, Unbound> {
+        Model.on_units(graph, rule)
+    }
+    fn compare(
+        &self,
+        rule: &Rule,
+        base: &Graph,
+        head: &Graph,
+    ) -> Result<Vec<(Breach, State)>, Unbound> {
+        Model.compare(rule, base, head)
+    }
+}
+
+impl Implementation for PointAsASetInRules {
+    fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
+        Model.select(graph, selector)
     }
     fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
         carrying(Fault::PointIsASet, || Model.judge(graph, rule))

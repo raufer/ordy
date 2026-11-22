@@ -47,7 +47,7 @@ home=${USERPROFILE:-$HOME}
 export RUSTFLAGS="--remap-path-prefix=$home=~ --remap-path-prefix=$GITHUB_WORKSPACE=."
 mkdir -p release-out
 for target in $(cat "$work/archives"); do
-  dist build --artifacts=local --no-local-paths --target "$target" --output-format=json > "release-out/dist-manifest-$target.json"
+  dist build --artifacts=local --no-local-paths --target "$target" --output-format=json > "release-out/$target-dist-manifest.json"
 done
 find target/distrib -maxdepth 1 -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' -o -name 'importa-*.sha256' \) \
   -exec cp {} release-out/ \;
@@ -58,9 +58,26 @@ ls -l release-out
 pub(in crate::ci::release) const BUILD_THE_INSTALLERS_THE_FORMULA_AND_THE_CHECKSUMS_WITH_DIST:
     &str = r#"set -euo pipefail
 mkdir -p target/distrib release-out
-find release-in -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' -o -name 'importa-*.sha256' \) \
+find release-in -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' -o -name 'importa-*.sha256' -o -name '*-dist-manifest.json' \) \
   -exec cp {} target/distrib/ \;
 dist build --artifacts=global --no-local-paths --output-format=json > release-out/dist-manifest-global.json
+archives=$(find target/distrib -maxdepth 1 -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' \) | sort)
+if [ "$(printf '%s\n' "$archives" | grep -c .)" != 6 ]; then
+  echo "::error title=release::dist's global build found $(printf '%s\n' "$archives" | grep -c .) archives, where the six targets owe six"
+  exit 1
+fi
+for archive in $archives; do
+  name=$(basename "$archive")
+  sum=$(sha256sum "$archive" | cut -d' ' -f1)
+  if ! grep -qFx "$sum *$name" target/distrib/sha256.sum; then
+    echo "::error title=release::dist's sha256.sum does not give $name its SHA-256, $sum"
+    exit 1
+  fi
+done
+if [ "$(grep -c 'sha256 "' target/distrib/importa.rb)" != 4 ]; then
+  echo "::error title=release::the formula does not give each of its four archives a SHA-256"
+  exit 1
+fi
 for file in importa-installer.sh importa-installer.ps1 importa.rb sha256.sum source.tar.gz source.tar.gz.sha256; do
   cp "target/distrib/$file" release-out/
 done

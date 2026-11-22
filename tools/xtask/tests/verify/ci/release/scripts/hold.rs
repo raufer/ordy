@@ -9,7 +9,10 @@ pub(in crate::ci::release) const HOLD_EVERY_ARTEFACT_FREE_OF_EACH_RUNNER_S_PATHS
 cat release-in/*/paths.txt > "$RUNNER_TEMP/paths.txt"
 printf '%s\n' "$GITHUB_WORKSPACE" "$HOME" "$RUNNER_TEMP" >> "$RUNNER_TEMP/paths.txt"
 sort -u -o "$RUNNER_TEMP/paths.txt" "$RUNNER_TEMP/paths.txt"
-uv run --no-project --python 3.13 -- python -I - "$RUNNER_TEMP/paths.txt" release-in release-out <<'PY'
+rm -rf "$RUNNER_TEMP/check"
+mkdir -p "$RUNNER_TEMP/check"
+cp -R release-in release-out "$RUNNER_TEMP/check/"
+uv run --no-project --python 3.13 -- python -I - "$RUNNER_TEMP/paths.txt" "$RUNNER_TEMP/check/release-in" "$RUNNER_TEMP/check/release-out" <<'PY'
 import gzip, json, lzma, os, shutil, sys, tarfile, zipfile
 
 if sys.version_info < (3, 12):

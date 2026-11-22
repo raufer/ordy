@@ -348,7 +348,7 @@ jobs:
           export RUSTFLAGS="--remap-path-prefix=$home=~ --remap-path-prefix=$GITHUB_WORKSPACE=."
           mkdir -p release-out
           for target in $(cat "$work/archives"); do
-            dist build --artifacts=local --no-local-paths --target "$target" --output-format=json > "release-out/dist-manifest-$target.json"
+            dist build --artifacts=local --no-local-paths --target "$target" --output-format=json > "release-out/$target-dist-manifest.json"
           done
           find target/distrib -maxdepth 1 -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' -o -name 'importa-*.sha256' \) \
             -exec cp {} release-out/ \;
@@ -717,7 +717,7 @@ jobs:
           export RUSTFLAGS="--remap-path-prefix=$home=~ --remap-path-prefix=$GITHUB_WORKSPACE=."
           mkdir -p release-out
           for target in $(cat "$work/archives"); do
-            dist build --artifacts=local --no-local-paths --target "$target" --output-format=json > "release-out/dist-manifest-$target.json"
+            dist build --artifacts=local --no-local-paths --target "$target" --output-format=json > "release-out/$target-dist-manifest.json"
           done
           find target/distrib -maxdepth 1 -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' -o -name 'importa-*.sha256' \) \
             -exec cp {} release-out/ \;
@@ -1072,7 +1072,7 @@ jobs:
           export RUSTFLAGS="--remap-path-prefix=$home=~ --remap-path-prefix=$GITHUB_WORKSPACE=."
           mkdir -p release-out
           for target in $(cat "$work/archives"); do
-            dist build --artifacts=local --no-local-paths --target "$target" --output-format=json > "release-out/dist-manifest-$target.json"
+            dist build --artifacts=local --no-local-paths --target "$target" --output-format=json > "release-out/$target-dist-manifest.json"
           done
           find target/distrib -maxdepth 1 -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' -o -name 'importa-*.sha256' \) \
             -exec cp {} release-out/ \;
@@ -1427,7 +1427,7 @@ jobs:
           export RUSTFLAGS="--remap-path-prefix=$home=~ --remap-path-prefix=$GITHUB_WORKSPACE=."
           mkdir -p release-out
           for target in $(cat "$work/archives"); do
-            dist build --artifacts=local --no-local-paths --target "$target" --output-format=json > "release-out/dist-manifest-$target.json"
+            dist build --artifacts=local --no-local-paths --target "$target" --output-format=json > "release-out/$target-dist-manifest.json"
           done
           find target/distrib -maxdepth 1 -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' -o -name 'importa-*.sha256' \) \
             -exec cp {} release-out/ \;
@@ -1785,7 +1785,7 @@ jobs:
           export RUSTFLAGS="--remap-path-prefix=$home=~ --remap-path-prefix=$GITHUB_WORKSPACE=."
           mkdir -p release-out
           for target in $(cat "$work/archives"); do
-            dist build --artifacts=local --no-local-paths --target "$target" --output-format=json > "release-out/dist-manifest-$target.json"
+            dist build --artifacts=local --no-local-paths --target "$target" --output-format=json > "release-out/$target-dist-manifest.json"
           done
           find target/distrib -maxdepth 1 -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' -o -name 'importa-*.sha256' \) \
             -exec cp {} release-out/ \;
@@ -2319,20 +2319,38 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p target/distrib release-out
-          find release-in -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' -o -name 'importa-*.sha256' \) \
+          find release-in -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' -o -name 'importa-*.sha256' -o -name '*-dist-manifest.json' \) \
             -exec cp {} target/distrib/ \;
           dist build --artifacts=global --no-local-paths --output-format=json > release-out/dist-manifest-global.json
+          archives=$(find target/distrib -maxdepth 1 -type f \( -name 'importa-*.tar.xz' -o -name 'importa-*.zip' \) | sort)
+          if [ "$(printf '%s\n' "$archives" | grep -c .)" != 6 ]; then
+            echo "::error title=release::dist's global build found $(printf '%s\n' "$archives" | grep -c .) archives, where the six targets owe six"
+            exit 1
+          fi
+          for archive in $archives; do
+            name=$(basename "$archive")
+            sum=$(sha256sum "$archive" | cut -d' ' -f1)
+            if ! grep -qFx "$sum *$name" target/distrib/sha256.sum; then
+              echo "::error title=release::dist's sha256.sum does not give $name its SHA-256, $sum"
+              exit 1
+            fi
+          done
+          if [ "$(grep -c 'sha256 "' target/distrib/importa.rb)" != 4 ]; then
+            echo "::error title=release::the formula does not give each of its four archives a SHA-256"
+            exit 1
+          fi
           for file in importa-installer.sh importa-installer.ps1 importa.rb sha256.sum source.tar.gz source.tar.gz.sha256; do
             cp "target/distrib/$file" release-out/
           done
           ls -l release-out
 
-      # Every artefact of every job is unpacked, and so is every archive
-      # inside it, to any depth: a zip, a tar, a gzip and an xz member, each
-      # known by its content and not by its name. Every file is then read as
-      # bytes for each path that a runner of the run noted, its checkout's,
-      # its home folder's and its temporary folder's, in each form that its
-      # system writes, and each of those plain, escaped as JSON (a backslash
+      # A copy of every artefact of every job is unpacked, so that what is
+      # kept stays as it was built, and so is every archive inside it, to
+      # any depth: a zip, a tar, a gzip and an xz member, each known by its
+      # content and not by its name. Every file is then read as bytes for
+      # each path that a runner of the run noted, its checkout's, its home
+      # folder's and its temporary folder's, in each form that its system
+      # writes, and each of those plain, escaped as JSON (a backslash
       # doubled, and a slash as `\/` too) and in UTF-16LE. A link is refused,
       # since its target is not read. It runs under the CPython that uv
       # provides at 3.13, never the runner's own. What stays unseen: a path in
@@ -2346,7 +2364,10 @@ jobs:
           cat release-in/*/paths.txt > "$RUNNER_TEMP/paths.txt"
           printf '%s\n' "$GITHUB_WORKSPACE" "$HOME" "$RUNNER_TEMP" >> "$RUNNER_TEMP/paths.txt"
           sort -u -o "$RUNNER_TEMP/paths.txt" "$RUNNER_TEMP/paths.txt"
-          uv run --no-project --python 3.13 -- python -I - "$RUNNER_TEMP/paths.txt" release-in release-out <<'PY'
+          rm -rf "$RUNNER_TEMP/check"
+          mkdir -p "$RUNNER_TEMP/check"
+          cp -R release-in release-out "$RUNNER_TEMP/check/"
+          uv run --no-project --python 3.13 -- python -I - "$RUNNER_TEMP/paths.txt" "$RUNNER_TEMP/check/release-in" "$RUNNER_TEMP/check/release-out" <<'PY'
           import gzip, json, lzma, os, shutil, sys, tarfile, zipfile
 
           if sys.version_info < (3, 12):

@@ -13,22 +13,34 @@
 //! `OUT-003` at the file, with the generator's mend: a format of the base
 //! that the change no longer publishes is one too, at the base's file; a
 //! format that only the change publishes, as a next version beside the one
-//! before, is held to no base. A generator that does not build judges
-//! nothing, and is a failed tool beside the compiler's findings.
+//! before, is held to no base. A format whose removal the change declares,
+//! with a waiting file of the kind `removed` that it adds under `changes/`,
+//! that breaks and names the format's surface, is given to the generator
+//! with `--retired`, and its loss is no break: the stage reads the waiting
+//! file, never the change's words. Two files of the folder that state one
+//! format are the stage's own finding, `[schemas]`, at the second. A
+//! generator that does not build judges nothing, and is a failed tool beside
+//! the compiler's findings.
 //!
 //! The crate that holds the schemas is run as any program of the workspace
 //! is, so that the tool depends on nothing of it. Where no base is known,
 //! as outside a git repository, and where the base holds no file in the
 //! folder, the stage judges nothing.
 
+use serde_json::Value;
+
 use crate::base;
-use crate::changed::Change;
+use crate::changed::{Change, Changed};
+use crate::changelog::form;
 use crate::context::Context;
-use crate::finding::{Outcome, ToolFailure};
+use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::r#gen::report;
 use crate::r#gen::{GENERATORS, Generator};
 use crate::stage::{Decision, Kind, Stage};
 use crate::system::System;
+
+/// The id of a fault of the folder itself: two files that state one format.
+pub const OWN: &str = "schemas";
 
 /// What this stage reads from git, as a failure of git names it.
 const READING: &str = "the base's committed schemas";
@@ -73,28 +85,117 @@ pub fn run(generators: &[Generator], context: &Context, system: &dyn System) -> 
     let Change::Known { from, paths, .. } = context.against() else {
         return Outcome::default();
     };
+    let retired = match retired(paths, from, context, system) {
+        Ok(retired) => retired,
+        Err(failed) => return Outcome::failed(failed),
+    };
     let mut outcome = Outcome::default();
     for (generator, folder) in judged(generators) {
         if paths.iter().any(|changed| changed.path.starts_with(folder)) {
             outcome.absorb(judge(
                 generator,
                 generators,
-                (folder, from),
+                (folder, from, &retired),
                 context,
                 system,
             ));
+            outcome.absorb(Outcome::found(claimed_twice(folder, context, system)));
         }
     }
     outcome.settle();
     outcome
 }
 
-/// Judges one folder, `(folder, the commit measured from)`, by `generator`
-/// among `generators`, against the base's copy of it.
+/// Returns the surfaces that a waiting file which the change adds declares
+/// removed, sorted and once: a file of the kind `removed` that breaks, read
+/// as the changelog reads it. Each is a format whose loss is no break.
+///
+/// # Errors
+///
+/// Returns a failure of git when it cannot list the base.
+fn retired(
+    paths: &[Changed],
+    from: &str,
+    context: &Context,
+    system: &dyn System,
+) -> Result<Vec<String>, ToolFailure> {
+    let prefix = format!("{}/", form::FOLDER);
+    let waiting: Vec<&str> = paths
+        .iter()
+        .filter(|changed| !changed.deleted && changed.path.starts_with(&prefix))
+        .map(|changed| changed.path.as_str())
+        .collect();
+    if waiting.is_empty() {
+        return Ok(Vec::new());
+    }
+    let held = base::files(system, &context.root, from, &waiting, READING)?;
+    let mut found = Vec::new();
+    for path in waiting
+        .into_iter()
+        .filter(|path| !held.iter().any(|held| held == path))
+    {
+        let Ok(text) = system.read(&context.root.join(path)) else {
+            continue;
+        };
+        let said = form::read(path, &text).said;
+        if said.kind.as_deref() == Some("removed") && said.breaks == Some(true) {
+            found.extend(said.surfaces);
+        }
+    }
+    found.sort();
+    found.dedup();
+    Ok(found)
+}
+
+/// Returns the stage's own finding for each schema of `folder`, in the order
+/// of their names, that states a format which an earlier one states too.
+fn claimed_twice(folder: &str, context: &Context, system: &dyn System) -> Vec<Finding> {
+    let shown = folder.trim_end_matches('/');
+    let mut seen: Vec<(String, String)> = Vec::new();
+    let mut found = Vec::new();
+    for file in system.list(&context.root.join(shown)) {
+        let Some(name) = file.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        let Some(stem) = name.strip_suffix(".json") else {
+            continue;
+        };
+        // A schema that is not JSON is the generator's to refuse, and states
+        // no format here.
+        let Some(schema) = system
+            .read(&file)
+            .ok()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        else {
+            continue;
+        };
+        let format = schema
+            .get("$id")
+            .and_then(Value::as_str)
+            .unwrap_or(stem)
+            .to_owned();
+        let path = format!("{shown}/{name}");
+        match seen.iter().find(|(claimed, _)| *claimed == format) {
+            Some((_, first)) => found.push(Finding::new(
+                OWN,
+                &path,
+                1,
+                &format!("The file states the format `{format}`, which `{first}` states too, and a format has one schema"),
+                "Give the file the `$id` of the format that it states, or remove one of the two",
+            )),
+            None => seen.push((format, path)),
+        }
+    }
+    found
+}
+
+/// Judges one folder, `(folder, the commit measured from, the formats whose
+/// removal the change declares)`, by `generator` among `generators`, against
+/// the base's copy of it.
 fn judge(
     generator: &Generator,
     generators: &[Generator],
-    (folder, from): (&str, &str),
+    (folder, from, retired): (&str, &str, &[String]),
     context: &Context,
     system: &dyn System,
 ) -> Outcome {
@@ -127,7 +228,11 @@ fn judge(
         ));
     }
     let copy = copy.to_string_lossy();
-    let invocation = generator.invocation(context, &["--against", &copy, shown]);
+    let mut args = vec!["--against", copy.as_ref(), shown];
+    for format in retired {
+        args.extend(["--retired", format.as_str()]);
+    }
+    let invocation = generator.invocation(context, &args);
     let output = match generator.tool().launch(system, &invocation) {
         Ok(output) => output,
         Err(failed) => return failed,

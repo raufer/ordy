@@ -194,6 +194,76 @@ fn a_generator_that_does_not_build_is_a_failed_tool_of_the_stage() {
     );
 }
 
+/// A waiting file that the change adds, of the kind `removed` that breaks, gives the generator its surface as a format retired; one that does not break, or that the base holds already, gives none.
+///
+/// Scenario: the change removes `output.v1.json`, adds `output.v2.json` and adds `changes/output-retired.toml`, which the base does not hold; the file says, in turn, `kind = "removed"` with `breaks = true` and with `breaks = false`, naming `output.v1`; then the base holds the file that breaks already.
+///
+/// Expected behavior:
+/// - the file that breaks gives the generator's run `--retired output.v1`;
+/// - the file that does not break gives no `--retired`;
+/// - the file that breaks, where the base holds it already, gives none either.
+#[test]
+fn a_waiting_file_that_removes_and_breaks_retires_its_surface() {
+    let ran = |breaks: bool, held: &str| {
+        let waiting = format!(
+            "kind = \"removed\"\nbreaks = {breaks}\nsurfaces = [\"output.v1\"]\ntext = \"The first version of the line is no longer published.\"\n"
+        );
+        let fake = with_the_base_s_folder(Fake::clean().in_git(
+            "D\0crates/formats/schemas/output.v1.json\0A\0crates/formats/schemas/output.v2.json\0A\0changes/output-retired.toml\0",
+            "",
+        ))
+        .answering("git ls-tree -z 0123456789ab -- changes/output-retired.toml", exits(0, held))
+        .with_file("/r/changes/output-retired.toml", &waiting)
+        .answering("--against", exits(0, ""));
+        let _ = judged(&fake);
+        fake.lines("--against")
+    };
+    let plain =
+        format!("cargo run --quiet --message-format json -p importa-formats {AGAINST_THE_COPY}");
+    let held =
+        "100644 blob 3333333333333333333333333333333333333333\tchanges/output-retired.toml\u{0}";
+
+    assert_eq!(ran(true, ""), [format!("{plain} --retired output.v1")]);
+    assert_eq!(ran(false, ""), [plain.as_str()]);
+    assert_eq!(ran(true, held), [plain.as_str()]);
+}
+
+/// Two files of the folder that state one format are the stage's own finding, at the second.
+///
+/// Scenario: the change alters the folder, which holds `output.v1.json` and `zz.v1.json`, each stating `output.v1` as its `$id`, and `description.v1.json`, which states its own.
+///
+/// Expected behavior:
+/// - the one finding is exactly the line below, at `zz.v1.json`, which names the format and the file that states it first.
+#[test]
+fn two_files_that_state_one_format_are_the_stage_s_own_finding_at_the_second() {
+    let fake = with_the_base_s_folder(
+        Fake::clean().in_git("M\0crates/formats/schemas/output.v1.json\0", ""),
+    )
+    .answering("--against", exits(0, ""))
+    .with_file(
+        "/r/crates/formats/schemas/description.v1.json",
+        "{\"$id\":\"description.v1\"}",
+    )
+    .with_file(
+        "/r/crates/formats/schemas/output.v1.json",
+        "{\"$id\":\"output.v1\"}",
+    )
+    .with_file(
+        "/r/crates/formats/schemas/zz.v1.json",
+        "{\"$id\":\"output.v1\"}",
+    );
+
+    let (_, found) = judged(&fake).expect("the fake answers cargo and git");
+
+    let lines: Vec<String> = found.findings.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        lines,
+        [
+            "[schemas] crates/formats/schemas/zz.v1.json:1: The file states the format `output.v1`, which `crates/formats/schemas/output.v1.json` states too, and a format has one schema. — fix: Give the file the `$id` of the format that it states, or remove one of the two."
+        ]
+    );
+}
+
 /// Outside a git repository the stage judges nothing and starts no program.
 ///
 /// Scenario: the machine answers git's question for the repository's top as no repository does, and the change is therefore unknown.

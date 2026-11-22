@@ -91,10 +91,14 @@ pub fn owed(files: Vec<(Generated, Option<String>)>) -> Result<Vec<Owed>, String
                     file.path
                 )
             })?;
-            broken.extend(crate::breaks(&was, now).into_iter().map(|how| Owed::Break {
-                path: file.path.clone(),
-                how,
-            }));
+            broken.extend(
+                crate::output::published::judged(&file.path, &was, now)
+                    .into_iter()
+                    .map(|how| Owed::Break {
+                        path: file.path.clone(),
+                        how,
+                    }),
+            );
         }
         changed.push(Owed::Changed(file));
     }

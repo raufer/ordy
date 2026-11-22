@@ -9,7 +9,8 @@
 //! write. With `--against <committed> <changed>` it writes nothing either,
 //! and judges the formats that the schemas of the folder `changed` publish
 //! against those of the folder `committed`, each by its `$id`, as `cargo
-//! xtask verify` asks it of a change against its base. It prints on standard output one line for each file,
+//! xtask verify` asks it of a change against its base; each `--retired
+//! <format>` after them names a format whose removal the change declares. It prints on standard output one line for each file,
 //! `wrote <path>` or `stale <path>`, or one line for each break, `break
 //! <path>: <how>`, each path from the folder it runs in, or as
 //! `--against` was given it, and exits 1 when it printed `stale` or
@@ -55,14 +56,15 @@ fn schemas(folder: &str) -> Result<Vec<(String, serde_json::Value)>, Box<dyn std
 }
 
 /// Judges the formats that the schemas of the folder `changed` publish
-/// against those of the folder `committed`, puts a `break <changed>/<name>:
+/// against those of the folder `committed`, each format of `retired` one
+/// whose removal the change declares, puts a `break <changed>/<name>:
 /// <how>` line in `lines` for each break, and returns the exit.
 fn against(
-    committed: &str,
-    changed: &str,
+    (committed, changed): (&str, &str),
+    retired: &[String],
     lines: &mut Vec<String>,
 ) -> Result<ExitCode, Box<dyn std::error::Error>> {
-    let breaks = importa_formats::published(&schemas(committed)?, &schemas(changed)?);
+    let breaks = importa_formats::published(&schemas(committed)?, &schemas(changed)?, retired);
     lines.extend(
         breaks
             .iter()
@@ -73,6 +75,20 @@ fn against(
     } else {
         ExitCode::FAILURE
     })
+}
+
+/// Returns the formats that `--retired` names, each given after the word, or
+/// none when the words are not pairs of `--retired` and a format.
+fn retired(words: &[std::ffi::OsString]) -> Option<Vec<String>> {
+    words
+        .chunks(2)
+        .map(|pair| match pair {
+            [flag, format] if flag.to_str() == Some("--retired") => {
+                format.to_str().map(str::to_owned)
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 #[expect(
@@ -105,11 +121,13 @@ fn run(lines: &mut Vec<String>) -> Result<ExitCode, Box<dyn std::error::Error>> 
     let mode = match args.as_slice() {
         [] => Mode::Write,
         [flag] if flag.to_str() == Some("--check") => Mode::Check,
-        [flag, committed, changed] if flag.to_str() == Some("--against") => {
-            if let (Some(committed), Some(changed)) = (committed.to_str(), changed.to_str()) {
-                return against(committed, changed, lines);
+        [flag, committed, changed, rest @ ..] if flag.to_str() == Some("--against") => {
+            if let (Some(committed), Some(changed), Some(gone)) =
+                (committed.to_str(), changed.to_str(), retired(rest))
+            {
+                return against((committed, changed), &gone, lines);
             }
-            return Err("the paths that `--against` is given are not Unicode".into());
+            return Err("the words that `--against` is given are not two paths and pairs of `--retired` and a format, in Unicode".into());
         }
         _ => {
             let given: Vec<String> = args
@@ -117,7 +135,7 @@ fn run(lines: &mut Vec<String>) -> Result<ExitCode, Box<dyn std::error::Error>> 
                 .map(|word| word.to_string_lossy().into_owned())
                 .collect();
             return Err(format!(
-                "the command line `{}` is not one this command takes: give nothing, `--check`, or `--against <committed> <changed>`",
+                "the command line `{}` is not one this command takes: give nothing, `--check`, or `--against <committed> <changed> [--retired <format>]...`",
                 given.join(" ")
             )
             .into());

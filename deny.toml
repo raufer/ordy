@@ -25,10 +25,13 @@ allow = [
     # Apache-2.0`: pyo3, pyo3-build-config, pyo3-ffi, pyo3-macros,
     # pyo3-macros-backend, heck, libc, once_cell, portable-atomic,
     # proc-macro2, quote and syn.
+    # And the crates of Ruff's parser, which `parse-ruff` wraps, with what
+    # they bring, each as one of the two or as both but those named below:
+    # is-macro as `Apache-2.0` alone, and ryu as `Apache-2.0 OR BSL-1.0`.
     "Apache-2.0",
     # Those, and memchr, pulldown-cmark, quick-xml, winnow and zmij.
     "MIT",
-    # memchr, as `Unlicense OR MIT`.
+    # memchr and aho-corasick, as `Unlicense OR MIT`.
     "Unlicense",
     # foldhash, which serde_json brings where `preserve_order` is on, as it is
     # for `formats`.
@@ -39,12 +42,18 @@ allow = [
     "BSD-3-Clause",
     # unicode-ident, as `(MIT OR Apache-2.0) AND Unicode-3.0`, which PyO3's
     # macros bring through proc-macro2: a crate of the build, and not in what
-    # ships.
+    # ships. Ruff's parser links unicode-ident and unicode-normalization under
+    # the same expression, and they ship in a program that links the parser.
     "Unicode-3.0",
     # target-lexicon, as `Apache-2.0 WITH LLVM-exception`, which PyO3's build
     # scripts read the target with: a crate of the build, and not in what
     # ships.
     "Apache-2.0 WITH LLVM-exception",
+    # ruff_unicode_names2, as `(MIT OR Apache-2.0) AND Unicode-DFS-2016`: the
+    # table of the names of Unicode's characters that Ruff's parser reads
+    # `\N{...}` with, which `parse-ruff` brings through ruff_python_parser,
+    # and which ships in a program that links the parser.
+    "Unicode-DFS-2016",
 ]
 # A licence that no crate carries any longer is a finding, so that the list
 # stays the list of what is in fact carried.

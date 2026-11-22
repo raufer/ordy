@@ -4,7 +4,7 @@ The Rust workspace: every crate of the product, in the folder of its row.
 
 - **A crate's folder is its row, and its last folder is its word,** so that a path says where a crate stands: its package is `importa-<word>`, the program's is `importa`, and `members` of the root `Cargo.toml` names it once, by its folder. Held by MAP-002.
 - **Dependencies run downward only: `hosts`, then `faces`, then `formats`,** which depends on nothing of the workspace, so that the published language stays free of what prints it. Cargo refuses a cycle. Held by MAP-001 and MAP-005.
-- **A crate's root is its `//!` text, its `mod` lines and what it publishes; inside it the concept is the folder and the role is the file,** so that a path says what a file is for. No name gathers one role across concepts: held by `NAME-004`, for the names that its hub lists.
+- **A crate is laid out as [`inside-a-crate.md`](../.agents/skills/architecture/references/inside-a-crate.md) says:** its root, its folders and the names of its files.
 - **A test sits where [`kinds-and-places.md`](../.agents/skills/writing-tests/references/kinds-and-places.md) says its kind does.**
 - **A test has the form that [`form.md`](../.agents/skills/writing-tests/references/form.md) states.** The reference says what holds each part.
 - **[`map.toml`](map.toml) states what each row, context and layer may depend on,** so that a crate's place comes first: the domain's one order, a face on an application alone, only a host on `infrastructure`, a suite in tests alone, a supplier through the crates that its line of `deny.toml` names as its wrappers. Held by MAP-001 to MAP-007, MAP-012.
@@ -15,6 +15,7 @@ The Rust workspace: every crate of the product, in the folder of its row.
 <!-- begin generated map -->
 - [`hosts/`](hosts/AGENTS.md): the programs: each composes, and holds no logic.
 - [`faces/`](faces/AGENTS.md): what a caller meets: a face adapts, and never decides.
+- [`contexts/`](contexts/AGENTS.md): the two bounded contexts, the engine and the session.
 - [`formats/`](formats/AGENTS.md): the published language: the one output of a command, its refusals, the registry of codes and reasons, and the tree's description, with their schemas.
 <!-- end generated map -->
 

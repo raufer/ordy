@@ -8,5 +8,6 @@ Members outside the rows: a tool is no part of the product, and each stands in `
 ## Map
 
 <!-- begin generated map -->
+- [`model/`](model/AGENTS.md): the reference model: the plainest reading of the specification, which every fast path is tested against.
 - [`xtask/`](xtask/AGENTS.md): judges a change to the repository, writes the generated files, checks the pinned tools, and answers the hooks, the workflows and a maintainer.
 <!-- end generated map -->

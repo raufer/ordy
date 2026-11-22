@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! L8: no answer depends on order, and a chain is the one route that the page names (8.1 of `docs/spec/rules.md`; 3.5 to 3.7 of `docs/spec/graph.md`).
+
+use crate::graph::{Edges, File, Graph};
+use crate::rules::{Breach, Identity, Member, Proof};
+
+use super::harness::Case;
+use super::held::{law, refused};
+use super::implementation::Implementation;
+use super::random::Random;
+use super::strategy::{self, Mix};
+
+/// Holds L8 of one case: a rule of [`strategy::rule`] on a graph of
+/// [`strategy::graph`] with certain and possible edges gives the same
+/// judgment, sign and showing on the unit graph as the same rule and graph
+/// given in another order by [`strategy::shuffled_rule`] and
+/// [`strategy::shuffled`] (rules 8.1); and the chain of each breach of a
+/// forbid whose member is a file is the shortest route from the member to
+/// the file reached, of the graph its certainty reads, and of the shortest
+/// the first, as a search of every route finds (graph 3.5, 3.6). A case
+/// meets the law's premise where the rule has a breach.
+///
+/// # Errors
+///
+/// Returns the statement that the case broke, with the case.
+pub fn l8_no_answer_depends_on_order(
+    implementation: &dyn Implementation,
+    random: &mut Random,
+) -> Result<Case, String> {
+    let graph = strategy::graph(random, Mix::Mixed);
+    let rule = strategy::rule(random, &graph);
+    let graph_otherwise = strategy::shuffled(random, &graph);
+    let rule_otherwise = strategy::shuffled_rule(random, &rule);
+    let judgment = implementation
+        .judge(&graph, &rule)
+        .map_err(|_| refused(&rule))?;
+    let otherwise = implementation
+        .judge(&graph_otherwise, &rule_otherwise)
+        .map_err(|_| refused(&rule))?;
+    let case = (&graph, &rule, &graph_otherwise, &rule_otherwise);
+    law(
+        judgment == otherwise,
+        "rules 8.1, the judgment",
+        &(&case, &judgment, &otherwise),
+    )?;
+    law(
+        implementation.holds(&rule) == implementation.holds(&rule_otherwise),
+        "rules 8.1, the sign",
+        &case,
+    )?;
+    let shown = implementation
+        .on_units(&graph, &rule)
+        .map_err(|_| refused(&rule))?;
+    let shown_otherwise = implementation
+        .on_units(&graph_otherwise, &rule_otherwise)
+        .map_err(|_| refused(&rule))?;
+    law(shown == shown_otherwise, "rules 8.1, the unit graph", &case)?;
+    for breach in &judgment.breaches {
+        if let Some((chain, first)) = chains(&graph, breach) {
+            law(
+                Some(chain) == first.as_ref(),
+                "graph 3.6, the chain",
+                &(&graph, breach, &first),
+            )?;
+        }
+    }
+    Ok(if judgment.breaches.is_empty() {
+        Case::Vacuous
+    } else {
+        Case::Held
+    })
+}
+
+/// Returns, for a forbid's breach whose member is a file, its chain and the
+/// chain that a search of every route finds on the graph its certainty
+/// reads.
+fn chains<'b>(graph: &Graph, breach: &'b Breach) -> Option<(&'b Vec<File>, Option<Vec<File>>)> {
+    let (
+        Identity::Forbid {
+            member: Member::File(member),
+            reached,
+            ..
+        },
+        Proof::Chain(chain),
+    ) = (&breach.identity, &breach.proof)
+    else {
+        return None;
+    };
+    let edges = graph.view(breach.certainty);
+    Some((chain, first_shortest(&edges, member, reached)))
+}
+
+/// Returns, of every route from `from` to `to` on `edges` that passes no
+/// file twice, the shortest, and of the shortest the first by its paths:
+/// each route is found and compared, with no search of distances.
+fn first_shortest(edges: &Edges, from: &File, to: &File) -> Option<Vec<File>> {
+    let mut best: Option<Vec<File>> = None;
+    let mut route = vec![from.clone()];
+    extend(edges, to, &mut route, &mut best);
+    best
+}
+
+/// Extends `route` by every edge out of its last file to a file it does not
+/// hold, keeping in `best` the shortest and first route that ends at `to`.
+fn extend(edges: &Edges, to: &File, route: &mut Vec<File>, best: &mut Option<Vec<File>>) {
+    let Some(last) = route.last().cloned() else {
+        return;
+    };
+    if last == *to {
+        let better = best
+            .as_ref()
+            .is_none_or(|best| (route.len(), &*route) < (best.len(), best));
+        if better {
+            *best = Some(route.clone());
+        }
+        return;
+    }
+    for (_, after) in edges.iter().filter(|(before, _)| *before == last) {
+        if !route.contains(after) {
+            route.push(after.clone());
+            extend(edges, to, route, best);
+            route.pop();
+        }
+    }
+}

@@ -131,9 +131,9 @@ Records are held against answers recorded elsewhere, an **oracle**'s, such as im
 | section 6 | `crates/formats/src/record/tests/read.rs`, a record planted for each statement |
 | 7.1 | `crates/formats/src/record/tests/read.rs` |
 | 4.1, 4.2 | no test: definitions, which no answer of this version gives |
-| 4.4 | `tools/replay/src/records/tests.rs`, for each form of a name; `tools/replay/src/command/tests.rs`, for a breach spelled by paths against one spelled by modules |
+| 4.4 | `tools/replay/src/records/tests.rs`, for each form of a name; `tools/replay/src/command/tests/outcomes.rs`, for a breach spelled by paths against one spelled by modules |
 | 8.1, 8.5 | `tools/replay/src/compare/tests/sides.rs` and `tools/replay/src/compare/tests/differences.rs`, for a commit that a record alone answers; `tools/replay/src/explained/tests.rs`, for an explanation that names a commit and no rule |
 | 8.2, 8.6 | `tools/replay/src/compare/tests/differences.rs` and `tools/replay/src/compare/tests/explanations.rs` |
 | 8.3, 8.4 | `tools/replay/src/compare/tests/explanations.rs`, which plants each place where the records say less beside an explanation of it, and the three pairs of a rule with no verdict on one side or both |
-| 8.7 | `tools/replay/src/compare/tests/differences.rs` and `tools/replay/src/import_linter/tests.rs`, for both orders; `tools/replay/src/command/tests.rs`, for both spellings; `tools/replay/src/explained/tests.rs` and `tools/replay/src/compare/tests/explanations.rs`, for an explanation's fingerprint; `tools/replay/src/records/tests.rs` and `tools/replay/src/command/tests.rs`, for a file and its stub; `tools/replay/src/compare/tests/sides.rs`, for an acyclic pair given twice |
-| 8.8 | `tools/replay/src/compare/tests/sides.rs` and `tools/replay/src/command/tests.rs` |
+| 8.7 | `tools/replay/src/compare/tests/differences.rs` and `tools/replay/src/import_linter/tests.rs`, for both orders; `tools/replay/src/command/tests/outcomes.rs`, for both spellings; `tools/replay/src/explained/tests.rs` and `tools/replay/src/compare/tests/acyclic.rs`, for an explanation's fingerprint and its order; `tools/replay/src/records/tests.rs` and `tools/replay/src/command/tests/outcomes.rs`, for a file and its stub; `tools/replay/src/compare/tests/sides.rs`, for an acyclic pair given twice |
+| 8.8 | `tools/replay/src/compare/tests/sides.rs` and `tools/replay/src/command/tests/failures.rs` |

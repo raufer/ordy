@@ -10,7 +10,7 @@ use std::io;
 use std::path::Path;
 use std::process::Command;
 
-use crate::hook::shim::builds::{ends_the_wait, leaves, owner_of, product, removes};
+use crate::hook::shim::builds::{ends_the_wait, gated, leaves, owner_of, product, removes};
 use crate::hook::shim::{KEY, MACHINE, Ran, SHIM, Scratch, beside, shell_call};
 
 /// Makes the folder `lock` as the lock of a build whose process is
@@ -116,20 +116,29 @@ struct Scene {
 
 /// Runs one scene of a lock: in the folder `name`, a lock of these sources
 /// that is `minutes` old and owned by the process numbered `owner`, a
-/// `cargo` that records its start and leaves a program where cargo would,
-/// and a `sleep` that records a wait and ends the shim; then `event`, a
-/// forced push for `shell` and a build by hand for `build`. A build that a
+/// `cargo` that records its start, waits until the call has answered and
+/// leaves a program where cargo would, and a `sleep` that records a wait
+/// and ends the shim; then `event`, a forced push for `shell` and a build
+/// by hand for `build`, whose own `cargo` waits for nothing. A build that a
 /// call starts is waited for. The lock is removed at the scene's end.
 fn scene((name, event, owner, minutes): (&str, &str, &str, u32)) -> io::Result<Scene> {
     let scratch = Scratch::new(name)?;
     let (made, record) = (scratch.path("product"), scratch.path("cargo-ran"));
+    let release = scratch.path("release");
     fs::write(&made, product())?;
     scratch.program_on_path(
         "cargo",
-        &format!("echo started >> '{}'\n{}", record.display(), leaves(&made)),
+        &format!(
+            "echo started >> '{}'\n{}",
+            record.display(),
+            gated(&release, &leaves(&made))
+        ),
     )?;
     scratch.program_on_path("sleep", &ends_the_wait(&scratch.path("waited")))?;
     held(&scratch.lock(), owner, minutes)?;
+    if event != "shell" {
+        fs::write(&release, "")?;
+    }
     let input = if event == "shell" {
         shell_call("git push --force")
     } else {
@@ -137,6 +146,7 @@ fn scene((name, event, owner, minutes): (&str, &str, &str, u32)) -> io::Result<S
     };
 
     let ran = scratch.run(event, &input, &scratch.with_machine(), &[])?;
+    fs::write(&release, "")?;
     if ran.err.contains("was started behind this call") {
         Scratch::settled(&scratch.lock())?;
     }

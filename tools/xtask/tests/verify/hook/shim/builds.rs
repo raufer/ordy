@@ -26,6 +26,18 @@ pub(crate) fn leaves(product: &Path) -> String {
     )
 }
 
+/// The lines of a stand-in for `cargo` that wait until the file `release`
+/// is there, ten seconds at most, and then run `then`. A test whose call
+/// starts a build behind itself makes the file once the call has answered,
+/// so that the build cannot end while the call still looks for the
+/// program, and the call is answered as one whose program is missing.
+pub(crate) fn gated(release: &Path, then: &str) -> String {
+    format!(
+        "n=0\nwhile [ ! -e '{}' ] && [ \"$n\" -lt 100 ]; do /bin/sleep 0.1; n=$((n + 1)); done\n{then}",
+        release.display()
+    )
+}
+
 /// What the shim says of a lock that is held: the one command that removes
 /// it, with the lock's path as one word of a shell.
 pub(crate) fn removes(lock: &Path) -> String {

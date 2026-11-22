@@ -6,6 +6,7 @@ use std::fs;
 
 use std::os::unix::fs::PermissionsExt;
 
+use crate::hook::shim::builds::gated;
 use crate::hook::shim::{DENIED, KEY, Scratch, beside, first_stop, shell_call, write_call};
 
 /// Which lines the guard judges and which go ahead, as the shim says it
@@ -266,8 +267,9 @@ fn the_answer_of_a_call_that_starts_a_build_does_not_wait_for_the_build() {
 /// Where no cache folder can be had, the program is built under the
 /// checkout's own build folder, and the next judged line reaches it.
 ///
-/// Scenario: a `cargo` whose build leaves a program that denies every
-/// call; a forced push with neither `XDG_CACHE_HOME` nor `HOME` set, and,
+/// Scenario: a `cargo` whose build waits until the first push has answered
+/// and leaves a program that denies every call; a forced push with neither
+/// `XDG_CACHE_HOME` nor `HOME` set, and,
 /// in a folder of its own, with a cache folder that cannot be written,
 /// since a file stands where it would be; in each, once the build has let
 /// go of its lock, the push again.
@@ -295,9 +297,12 @@ fn where_no_cache_folder_can_be_had_the_program_is_built_in_the_checkout() {
         scratch
             .program_on_path(
                 "cargo",
-                &format!(
-                    "for word; do target=$word; done\nmkdir -p \"$target/debug\" && cp '{}' \"$target/debug/xtask\"\n",
-                    product.display()
+                &gated(
+                    &scratch.path("release"),
+                    &format!(
+                        "for word; do target=$word; done\nmkdir -p \"$target/debug\" && cp '{}' \"$target/debug/xtask\"\n",
+                        product.display()
+                    ),
                 ),
             )
             .expect("the stand-in is written");
@@ -314,6 +319,7 @@ fn where_no_cache_folder_can_be_had_the_program_is_built_in_the_checkout() {
         let first = scratch
             .run("shell", &push, &path, &vars)
             .expect("the shim runs");
+        fs::write(scratch.path("release"), "").expect("the file is written");
         let own = scratch.own();
         let let_go = Scratch::settled(&own.join(format!("{KEY}.lock"))).expect("the wait runs");
         let program = own.join(KEY).join("xtask").is_file();

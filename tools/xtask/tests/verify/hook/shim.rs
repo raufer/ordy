@@ -19,11 +19,12 @@
 //! for a link to one it has; a test has four seconds.
 
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, Read};
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 mod builds;
 mod called;
@@ -254,17 +255,34 @@ impl Scratch {
         vars: &[(&str, &str)],
     ) -> io::Result<Ran> {
         let mut command = self.shell(cwd, path, vars);
-        command.arg(SHIM).args(event.split(' '));
-        let mut child = command.spawn()?;
-        if let Some(mut stdin) = child.stdin.take() {
-            stdin.write_all(input.as_bytes())?;
-        }
-        let output = child.wait_with_output()?;
+        command
+            .arg(SHIM)
+            .args(event.split(' '))
+            .stdin(self.input(input)?);
+        let output = command.spawn()?.wait_with_output()?;
         Ok(Ran {
             code: output.status.code(),
             out: String::from_utf8_lossy(&output.stdout).into_owned(),
             err: String::from_utf8_lossy(&output.stderr).into_owned(),
         })
+    }
+
+    /// Writes `input` to a file of its own in the folder, and opens it for
+    /// the shim's standard input. A file, and not a pipe, so that the shim
+    /// reads its input to its end whatever else runs: where a pipe's end and
+    /// the mark that keeps it from a program are set in two steps, as on
+    /// macOS, a program that a test starts at the same moment may be given
+    /// that end and hold it, and the shim would wait for that program.
+    ///
+    /// # Errors
+    ///
+    /// Returns the machine's error when the file cannot be written or read.
+    fn input(&self, input: &str) -> io::Result<fs::File> {
+        static INPUTS: AtomicUsize = AtomicUsize::new(0);
+        let at = INPUTS.fetch_add(1, Ordering::Relaxed);
+        let path = self.path(&format!("input-{at}"));
+        fs::write(&path, input)?;
+        fs::File::open(path)
     }
 
     /// A start of `/bin/sh` in `cwd` with the three streams piped, `path`
@@ -313,11 +331,8 @@ impl Scratch {
     ) -> io::Result<Ran> {
         let mut command = self.shell(&self.path("checkout"), path, vars);
         command.args(["-c", "exec /bin/sh \"$0\" \"$@\" 3>&2", SHIM]);
-        command.args(event.split(' '));
+        command.args(event.split(' ')).stdin(self.input(input)?);
         let mut child = command.spawn()?;
-        if let Some(mut stdin) = child.stdin.take() {
-            stdin.write_all(input.as_bytes())?;
-        }
         running(&mut child)?;
         let status = child.wait()?;
         ended()?;

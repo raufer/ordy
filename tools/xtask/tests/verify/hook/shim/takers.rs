@@ -12,7 +12,7 @@ use std::path::Path;
 
 use crate::hook::shim::builds::{leaves, product};
 use crate::hook::shim::locks::aged;
-use crate::hook::shim::{DENIED, KEY, SHIM, Scratch, beside, shell_call};
+use crate::hook::shim::{DENIED, KEY, Ran, SHIM, Scratch, beside, shell_call};
 
 /// How many rounds the test runs, beside each other.
 const ROUNDS: usize = 24;
@@ -34,10 +34,15 @@ struct Round {
 /// shim that started it, by the signal that no program can answer, so that
 /// the lock is left as a build leaves it that was ended, with its export.
 /// Then six takers at once, three builds by hand and three
-/// forced pushes, with a `cargo` that records the folder it is started in,
-/// takes a fifth of a second and leaves a program where cargo would, and a
-/// `sleep` that takes a twentieth of a second and ends the shim at its
-/// 400th wait. The round ends once the lock is let go.
+/// forced pushes, with a `cargo` that waits until the three pushes have
+/// answered, ten seconds at most, so that no build ends while a push still
+/// looks for the program; records the folder it is started in, takes a
+/// fifth of a second and leaves a program where cargo would; and a `sleep`
+/// that takes a twentieth of a second and ends the shim at its 400th wait.
+/// Once a push's own shim has ended, the test makes a file `answered` and
+/// the push's place: the shim's end, and not the end of its streams, which
+/// a program that another taker started may hold a while. The round ends
+/// once the lock is let go.
 fn round(at: usize) -> io::Result<Round> {
     let scratch = Scratch::new(&format!("takers-{at}"))?;
     let (made, record, waited, first) = (
@@ -50,11 +55,12 @@ fn round(at: usize) -> io::Result<Round> {
     scratch.program_on_path(
         "cargo",
         &format!(
-            "if [ ! -e '{first}' ]; then\n  : > '{first}'\n  for owner in '{lock}'/*; do kill -s KILL \"${{owner##*/}}\"; done\n  exit 1\nfi\npwd >> '{}'\n/bin/sleep 0.2\n{}",
+            "if [ ! -e '{first}' ]; then\n  : > '{first}'\n  for owner in '{lock}'/*; do kill -s KILL \"${{owner##*/}}\"; done\n  exit 1\nfi\nn=0\nwhile [ \"$n\" -lt 100 ]; do\n  c=0\n  for push in '{answered}'-*; do [ -e \"$push\" ] && c=$((c + 1)); done\n  [ \"$c\" -lt 3 ] || break\n  /bin/sleep 0.1\n  n=$((n + 1))\ndone\npwd >> '{}'\n/bin/sleep 0.2\n{}",
             record.display(),
             leaves(&made),
             first = first.display(),
-            lock = scratch.lock().display()
+            lock = scratch.lock().display(),
+            answered = scratch.path("answered").display()
         ),
     )?;
     scratch.program_on_path(
@@ -66,16 +72,26 @@ fn round(at: usize) -> io::Result<Round> {
     )?;
     let (path, push) = (scratch.with_machine(), shell_call("git push --force"));
     let ended = scratch.run("build", "", &path, &[])?.code.is_none() && scratch.lock().is_dir();
-    let takers = vec!["build", "shell", "build", "shell", "build", "shell"];
+    let takers = ["build", "shell", "build", "shell", "build", "shell"];
 
-    let take = |event: &str| {
-        let input = if event == "shell" { push.as_str() } else { "" };
-        scratch.run(event, input, &path, &[])
+    let take = |(place, event): (usize, &str)| -> io::Result<Ran> {
+        if event != "shell" {
+            return scratch.run(event, "", &path, &[]);
+        }
+        let answered = scratch.path(&format!("answered-{place}"));
+        scratch.run_to_the_last(
+            event,
+            &push,
+            &path,
+            &[],
+            |_| Ok(()),
+            || fs::write(&answered, ""),
+        )
     };
     let ran: Vec<_> = takers
         .iter()
         .copied()
-        .zip(beside(takers.clone(), &take))
+        .zip(beside(takers.iter().copied().enumerate().collect(), &take))
         .collect();
     Scratch::settled(&scratch.lock())?;
 
@@ -111,7 +127,8 @@ fn round(at: usize) -> io::Result<Round> {
 /// can answer, and leaves its lock; then six takers start at once with the
 /// program missing: three builds by hand and three forced pushes, each of
 /// which starts its build behind itself when it takes the lock. `cargo`
-/// records the folder it is started in, and takes a fifth of a second.
+/// waits until the three pushes have answered, records the folder it is
+/// started in, and takes a fifth of a second.
 ///
 /// Expected behavior:
 /// - in each round the first build was ended by the signal, and its lock

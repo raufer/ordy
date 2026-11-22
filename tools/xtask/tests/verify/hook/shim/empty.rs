@@ -8,7 +8,7 @@ use std::io;
 use std::path::Path;
 use std::process::Command;
 
-use crate::hook::shim::builds::{ends_the_wait, leaves, product};
+use crate::hook::shim::builds::{ends_the_wait, gated, leaves, product};
 use crate::hook::shim::{MACHINE, Ran, Scratch, beside, shell_call};
 
 /// Makes the folder `lock` as a lock that holds nothing, `seconds` old by
@@ -47,20 +47,29 @@ struct Emptied {
 }
 
 /// Runs one scene in the folder `name`: a lock of these sources that holds
-/// nothing, `seconds` old, a `cargo` that records its start and leaves a
-/// program where cargo would, a `sleep` that records a wait and ends the
-/// shim, and then `event`, a forced push for `shell` and a build by hand
-/// for `build`. A build that a call starts is waited for.
+/// nothing, `seconds` old, a `cargo` that records its start, waits until
+/// the call has answered and leaves a program where cargo would, a `sleep`
+/// that records a wait and ends the shim, and then `event`, a forced push
+/// for `shell` and a build by hand for `build`, whose own `cargo` waits for
+/// nothing. A build that a call starts is waited for.
 fn emptied((name, event, seconds): (&str, &str, u32)) -> io::Result<Emptied> {
     let scratch = Scratch::new(name)?;
     let (made, record) = (scratch.path("product"), scratch.path("cargo-ran"));
+    let release = scratch.path("release");
     fs::write(&made, product())?;
     scratch.program_on_path(
         "cargo",
-        &format!("echo started >> '{}'\n{}", record.display(), leaves(&made)),
+        &format!(
+            "echo started >> '{}'\n{}",
+            record.display(),
+            gated(&release, &leaves(&made))
+        ),
     )?;
     scratch.program_on_path("sleep", &ends_the_wait(&scratch.path("waited")))?;
     empty(&scratch.lock(), seconds)?;
+    if event != "shell" {
+        fs::write(&release, "")?;
+    }
     let input = if event == "shell" {
         shell_call("git push --force")
     } else {
@@ -68,6 +77,7 @@ fn emptied((name, event, seconds): (&str, &str, u32)) -> io::Result<Emptied> {
     };
 
     let ran = scratch.run(event, &input, &scratch.with_machine(), &[])?;
+    fs::write(&release, "")?;
     if ran.err.contains("was started behind this call") {
         Scratch::settled(&scratch.lock())?;
     }

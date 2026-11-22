@@ -6,14 +6,15 @@ The door is this case's one claim that waits on a page: a door is two rules, a g
 
 ## Layer 1: the graph and its rules
 
-Two contexts, `billing` and `orders`, two vendors, `post` and `pay`, and the shop's HTTP client, `clients/http.py`. `billing`'s domain is `invoice.py` and `rates.py`. `rates.py` may load the client: a dotted name handed to a loader at run time, so the edge is possible, not certain. `invoice.py` names the client for types only (2.6 of [`graph.md`](../graph.md)), a certain edge that never loads it.
+Two contexts, `billing` and `orders`, two vendors, `post` and `pay`, and the shop's HTTP client, `clients/http.py`. `billing`'s domain is `invoice.py` and `rates.py`. `rates.py` may load the client: a dotted name handed to a loader inside a function, when it runs, so the edge is possible, not certain, and loads later (2.6 of [`graph.md`](../graph.md)). `invoice.py` names the client for types only, a certain edge that never loads it.
 
-- `billing/domain-loads-no-client` forbids the domain's files to reach the client, counting up to `loaded` (1.9 of [`rules.md`](../rules.md)), so that `invoice.py`'s edge for types only does not count. Its strict reading, on the possible graph, finds a breach for each of the two files, and its lenient reading, on the certain graph, finds none: the rule is possibly broken (5.2 of [`rules.md`](../rules.md)), and each breach is possible.
+- `billing/domain-loads-no-client` forbids the domain's files to reach the client, following the edges up to `loaded` (1.9 of [`rules.md`](../rules.md)), so that `rates.py`'s edge, which loads later, is followed, and `invoice.py`'s edge for types only is not. Its strict reading, on the possible graph, finds a breach for each of the two files, and its lenient reading, on the certain graph, finds none: the rule is possibly broken (5.2 of [`rules.md`](../rules.md)), and each breach is possible.
 - `vendors-are-peers` forbids each vendor, a member at the grain of units, to reach the files of every other vendor, `siblings(self)` ([`selector.md`](../selector.md) 4.2). `pay` imports `post`: one breach, certain.
 - `context-map/billing-loads-no-orders` says the context map's levels: `orders` stands above `billing`, so `orders` may load `billing`, and `billing` never loads `orders`. It is kept.
 
 Sketches:
 
+- **Sketch, [`graph.md`](../graph.md) 5:** how each edge's hop word, mechanism and certainty are found from a file's text; here each is written out.
 - **Sketch, [`selector.md`](../selector.md) 5:** `ext:` for the client as an external package, `unit:` with a pattern for the vendors and the contexts, and a template's paths relative to its unit. Here the client is a file of the codebase, and each set is written out.
 - **Sketch, [`rules.md`](../rules.md) 9:** `levels` as a key of a rule file that writes the context map once, and `reads` and `publishes`.
 - **Sketch, [`rules.md`](../rules.md) 9:** the door from `billing` to `post`, `contexts/billing/infrastructure/mail.py`, as a grant to name `post`'s words and a constraint that every other file of `billing` reaches `post` only through it, `avoiding=` the door; [`selector.md`](../selector.md) 5 is silent on a set that a route must avoid as well.
@@ -42,7 +43,7 @@ certain = [
   ["vendors/pay/api.py", "vendors/post/api.py"],
 ]
 possible = [
-  ["contexts/billing/domain/rates.py", "clients/http.py"],
+  ["contexts/billing/domain/rates.py", "clients/http.py", "later", "discovery call"],
 ]
 
 [graphs.tree.units]
@@ -105,7 +106,7 @@ The rule file and the answers below are sketches:
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "rules.md 9", "selector.md 5"]
+waits_for = ["output.md 6.1", "rules.md 9", "selector.md 5", "graph.md 5"]
 
 [tree]
 "importa.toml" = '''
@@ -141,7 +142,7 @@ foreign = "//vendors/post"
 at = "infrastructure/mail.py"
 '''
 "contexts/billing/domain/invoice.py" = "from typing import TYPE_CHECKING\n\nfrom contexts.billing.domain import rates\n\nif TYPE_CHECKING:\n    from clients import http\n"
-"contexts/billing/domain/rates.py" = "import importlib\nclient = importlib.import_module(CLIENT)\n"
+"contexts/billing/domain/rates.py" = "import importlib\n\n\ndef client():\n    return importlib.import_module(CLIENT)\n"
 "vendors/pay/api.py" = "from vendors.post import api\n"
 
 [[commands]]
@@ -154,7 +155,7 @@ answer = "Sketch: a refusal of the code `refused` for the new breach of `vendors
 line = "importa why contexts/billing/domain/invoice.py --to clients/http.py"
 words = ["why", "contexts/billing/domain/invoice.py", "--to", "clients/http.py"]
 exit = 0
-answer = "Sketch: the chain `invoice.py`, `rates.py`, `clients/http.py`, its last edge possible."
+answer = "Sketch: the chain that `why` follows, up to a point that no page states for it: up to `loaded`, `invoice.py`, `rates.py`, `clients/http.py`, its last edge possible and loading later; up to `mentioned`, `invoice.py`, `clients/http.py`, by the import for types only."
 
 [[commands]]
 line = "importa scope contexts/billing/domain/invoice.py"

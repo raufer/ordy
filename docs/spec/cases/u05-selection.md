@@ -2,7 +2,7 @@
 
 **For** a developer whose change touches a data file, a conftest, the lock file and a module at once, and for the CI that runs what the change owes. **They want** the tests that the change owes, and to know which part of the answer the pages state.
 
-The first clause of a selection is a selector, and its first layer is that clause alone: the dependents of what the change touches, intersected with the tests, asked of the base and of the head. Its claim on a possible edge is 3.9 of [`selector.md`](../selector.md): a selector asked outside a rule reads the possible graph at a positive place, as a rule's strict reading does, and counts every edge (3.7), so that a selection misses no file that the graph may reach. The rest of a selection is what no page states: what a test was recorded opening (the YAML file), a policy that may only widen a selection (the lock file, for which a policy may take every test), and every test as the top.
+The first clause of a selection is a selector, and its first layer is that clause alone: the dependents of what the change touches, intersected with the tests, asked of the base and of the head. Its claim on a possible edge is 3.9 of [`selector.md`](../selector.md): a selector asked outside a rule reads the possible graph at a positive place, as a rule's strict reading does, and follows every edge (3.7), so that a selection misses no file that the graph may reach. The rest of a selection is what no page states: what a test was recorded opening (the YAML file), a policy that may only widen a selection (the lock file, for which a policy may take every test), and every test as the top.
 
 ## Layer 1: the graph and the selector
 

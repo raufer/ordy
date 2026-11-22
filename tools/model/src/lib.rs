@@ -22,7 +22,7 @@ pub mod rules;
 pub mod selector;
 
 pub use graph::{
-    Certainty, Counted, EVERY, Edge, Edges, File, Files, Graph, Malformed, Mechanism, Point, Unit,
+    Certainty, EVERY, Edge, Edges, File, Files, Followed, Graph, Malformed, Mechanism, Point, Unit,
     When,
 };
 pub use laws::{Implementation, Model};
@@ -30,4 +30,4 @@ pub use rules::{
     Breach, Form, Grain, Holds, Identity, Judgment, Member, OnUnits, Proof, Rule, Side, State,
     Subject, Verdict,
 };
-pub use selector::{Binding, Reading, Selector, Unbound};
+pub use selector::{Binding, Own, Reading, Selector, Unbound};

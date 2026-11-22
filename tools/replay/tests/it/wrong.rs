@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Two implementations of the pages wrong in what they count, each the model given another graph: one counts the edges that load later at import, and one lets a hop be as strong as the strongest hop of a route through it.
+//! Two implementations of the pages wrong in the edges that they follow, each the model given another graph: one follows the edges that load later at import, and one lets a hop be as strong as the strongest hop of a route through it.
 
 use model::graph::{dependents, reach};
 use model::{

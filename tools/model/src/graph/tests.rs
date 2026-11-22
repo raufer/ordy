@@ -2,7 +2,7 @@
 //! The tests of the graph, each against a statement of `docs/spec/graph.md`.
 
 use super::{
-    Certainty, Counted, Edge, Files, Graph, IMPORT_STATEMENT, Malformed, Point, Unit, When, chain,
+    Certainty, Edge, Files, Followed, Graph, IMPORT_STATEMENT, Malformed, Point, Unit, When, chain,
     dependents, reach, unit_graph,
 };
 
@@ -277,9 +277,9 @@ fn two_units_of_one_name_make_no_graph() {
     );
 }
 
-/// Each point counts the whens that it includes, each including what the one before it includes, and a rule that names mechanisms counts theirs alone.
+/// Each point follows the edges whose hop words it includes, each including what the one before it includes, and a rule that names mechanisms follows theirs alone, and every mechanism where it names none.
 ///
-/// Scenario: on `a` to `d`, a certain edge from `a` to `b` at import, one from `a` to `c` later and one from `a` to `d` for types only, each by an import statement, and a possible edge from `b` to `c` at import by a parent package, the graph is read counted up to each point, then up to `mentioned` naming the import statement alone, then the certain graph up to `at-import`.
+/// Scenario: on `a` to `d`, a certain edge from `a` to `b` at import, one from `a` to `c` later and one from `a` to `d` for types only, each by an import statement, and a possible edge from `b` to `c` at import by a parent package, the graph is read following the edges up to each point, then up to `mentioned` naming the import statement alone, the parent package alone, and a list of no label, then the certain graph up to `at-import`.
 ///
 /// Expected behavior:
 /// - up to `at-import` the possible graph holds `a` to `b` and `b` to `c`;
@@ -287,9 +287,11 @@ fn two_units_of_one_name_make_no_graph() {
 /// - up to `mentioned` it holds every edge, `a` to `d` among them;
 /// - each point's edges are among the next point's;
 /// - naming the import statement alone, it holds the three edges from `a` and not `b` to `c`;
+/// - naming the parent package alone, it holds `b` to `c` alone;
+/// - naming a list of no label, it names none, and holds every edge;
 /// - the certain graph up to `at-import` holds `a` to `b` alone.
 #[test]
-fn each_point_counts_the_whens_that_it_includes_and_a_rule_its_mechanisms() {
+fn each_point_follows_the_edges_whose_hop_words_it_includes_and_a_rule_its_mechanisms() {
     let graph = Graph::new(
         ["a", "b", "c", "d"].map(str::to_owned).to_vec(),
         vec![
@@ -309,12 +311,24 @@ fn each_point_counts_the_whens_that_it_includes_and_a_rule_its_mechanisms() {
     };
 
     let at = [Point::AtImport, Point::Loaded, Point::Mentioned]
-        .map(|point| graph.counted(Possible, &Counted::up_to(point)));
-    let named = graph.counted(
+        .map(|point| graph.followed(Possible, &Followed::up_to(point)));
+    let named = graph.followed(
         Possible,
-        &Counted::naming(Point::Mentioned, &[IMPORT_STATEMENT]),
+        &Followed::naming(Point::Mentioned, &[IMPORT_STATEMENT]),
     );
-    let certain = graph.counted(Certain, &Counted::up_to(Point::AtImport));
+    let parent = graph.followed(
+        Possible,
+        &Followed::naming(Point::Mentioned, &["parent package"]),
+    );
+    let none = [
+        Followed::naming(Point::Mentioned, &[]),
+        Followed {
+            up_to: Point::Mentioned,
+            mechanisms: Some(std::collections::BTreeSet::new()),
+        },
+    ]
+    .map(|followed| graph.followed(Possible, &followed));
+    let certain = graph.followed(Certain, &Followed::up_to(Point::AtImport));
 
     assert_eq!(at[0], pairs(&[("a", "b"), ("b", "c")]));
     assert_eq!(at[1], pairs(&[("a", "b"), ("a", "c"), ("b", "c")]));
@@ -324,10 +338,12 @@ fn each_point_counts_the_whens_that_it_includes_and_a_rule_its_mechanisms() {
     );
     assert!(at[0].is_subset(&at[1]) && at[1].is_subset(&at[2]));
     assert_eq!(named, pairs(&[("a", "b"), ("a", "c"), ("a", "d")]));
+    assert_eq!(parent, pairs(&[("b", "c")]));
+    assert_eq!(none, [at[2].clone(), at[2].clone()]);
     assert_eq!(certain, pairs(&[("a", "b")]));
 }
 
-/// Two edges between two files of two whens are two edges, each counted, and certain, at its own point.
+/// Two edges between two files of two hop words are two edges, each followed, and certain, at its own point.
 ///
 /// Scenario: a possible edge from `a` to `b` at import and a certain edge from `a` to `b` later, both by an import statement, are read at each certainty up to `at-import` and up to `loaded`.
 ///
@@ -335,7 +351,7 @@ fn each_point_counts_the_whens_that_it_includes_and_a_rule_its_mechanisms() {
 /// - up to `at-import` the possible graph joins `a` to `b`, and the certain graph does not;
 /// - up to `loaded` both join `a` to `b`, by the certain edge that loads later.
 #[test]
-fn two_edges_of_two_whens_between_two_files_are_each_counted_at_their_own_point() {
+fn two_edges_of_two_hop_words_between_two_files_are_each_followed_at_their_own_point() {
     let graph = Graph::new(
         vec!["a".to_owned(), "b".to_owned()],
         vec![
@@ -347,26 +363,26 @@ fn two_edges_of_two_whens_between_two_files_are_each_counted_at_their_own_point(
     .unwrap();
     let joined = || super::Edges::from([("a".to_owned(), "b".to_owned())]);
 
-    let at_import = Counted::up_to(Point::AtImport);
-    let loaded = Counted::up_to(Point::Loaded);
+    let at_import = Followed::up_to(Point::AtImport);
+    let loaded = Followed::up_to(Point::Loaded);
 
     assert_eq!(
         (
-            graph.counted(Possible, &at_import),
-            graph.counted(Certain, &at_import)
+            graph.followed(Possible, &at_import),
+            graph.followed(Certain, &at_import)
         ),
         (joined(), super::Edges::new())
     );
     assert_eq!(
         (
-            graph.counted(Possible, &loaded),
-            graph.counted(Certain, &loaded)
+            graph.followed(Possible, &loaded),
+            graph.followed(Certain, &loaded)
         ),
         (joined(), joined())
     );
 }
 
-/// A route is as weak as its weakest hop: a chain with a hop for types only is there at `mentioned` alone, and `at-import` counts a route whose every hop loads at import.
+/// A route is as weak as its weakest hop: a chain with a hop for types only is there at `mentioned` alone, and `at-import` follows a route whose every hop loads at import.
 ///
 /// Scenario: `s` loads `x` at import, `x` loads `t` for types only, `s` loads `y` later, `y` loads `z` and `z` loads `t` at import; the chain from `{s}` to `{t}` and the reach of `{s}` are asked up to each point.
 ///
@@ -389,7 +405,7 @@ fn a_route_is_as_weak_as_its_weakest_hop() {
         Vec::new(),
     )
     .unwrap();
-    let up_to = |point| graph.counted(Certain, &Counted::up_to(point));
+    let up_to = |point| graph.followed(Certain, &Followed::up_to(point));
     let route = |files: &[&str]| {
         Some(
             files
@@ -410,7 +426,7 @@ fn a_route_is_as_weak_as_its_weakest_hop() {
     assert_eq!(reached, set(&["s", "x"]));
 }
 
-/// The unit graph carries each edge's when and mechanism, and joins the files of a unit at every point and with every set of mechanisms.
+/// The unit graph carries each edge's hop word and mechanism, and joins the files of a unit at every point and with every set of mechanisms.
 ///
 /// Scenario: the unit `u` holds `a` and `b`, and `c` is in none; `b` loads `c` later, by a folded string. The unit graph is read up to `at-import`, up to `loaded` naming the folded string, and up to `mentioned` naming the import statement alone.
 ///
@@ -437,20 +453,20 @@ fn the_unit_graph_carries_each_edge_s_when_and_joins_a_unit_at_every_point() {
     let units = unit_graph(&graph);
 
     assert_eq!(
-        units.counted(Possible, &Counted::up_to(Point::AtImport)),
+        units.followed(Possible, &Followed::up_to(Point::AtImport)),
         pairs(&joins)
     );
     assert_eq!(
-        units.counted(
+        units.followed(
             Possible,
-            &Counted::naming(Point::Loaded, &["folded string"])
+            &Followed::naming(Point::Loaded, &["folded string"])
         ),
         pairs(&[&joins[..], &[("a", "c"), ("b", "c")]].concat())
     );
     assert_eq!(
-        units.counted(
+        units.followed(
             Possible,
-            &Counted::naming(Point::Mentioned, &[IMPORT_STATEMENT])
+            &Followed::naming(Point::Mentioned, &[IMPORT_STATEMENT])
         ),
         pairs(&joins)
     );

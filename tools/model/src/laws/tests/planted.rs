@@ -88,7 +88,7 @@ fn siblings(members: &[(Member, Files)], member: &Member) -> Files {
 /// The model's reading of `rule`, but with `self` and `siblings(self)`
 /// named on the reading at every place.
 fn read_unflipped(rule: &Rule, graph: &Graph, reading: Reading<'_>) -> Result<Found, Unbound> {
-    let reading = reading.counting(&rule.counted);
+    let reading = reading.following(&rule.followed);
     let mut found = Found::new();
     match &rule.form {
         Form::Acyclic { .. } => return rules::read(rule, graph, reading),
@@ -106,7 +106,7 @@ fn read_unflipped(rule: &Rule, graph: &Graph, reading: Reading<'_>) -> Result<Fo
                     if let Some(route) = chain(
                         files,
                         &Files::from([reached.clone()]),
-                        &graph.counted(reading.positive, &rule.counted),
+                        &graph.followed(reading.positive, &rule.followed),
                     ) {
                         found.insert(
                             Identity::Forbid {

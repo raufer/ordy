@@ -10,7 +10,7 @@ use crate::selector::{self, Selector, Unbound};
 /// every faster implementation are held by one text.
 pub trait Implementation {
     /// Returns the set that `selector` names on `graph`, asked outside a
-    /// rule: on its strict reading, every edge counted where its reach and
+    /// rule: on its strict reading, every edge followed where its reach and
     /// dependents are given no point, with no member in hand.
     ///
     /// # Errors

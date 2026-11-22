@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 
 use crate::graph::{Certainty, File, Files, Graph, unit_graph};
 use crate::laws::{Implementation, Model};
-use crate::rules::fault::{Fault, carrying};
 use crate::rules::{
     self, Breach, Holds, Identity, Judgment, Member, OnUnits, Proof, Rule, State, read,
 };
@@ -33,16 +32,6 @@ pub(super) struct GivenOrder;
 /// its identity, on the same reading, has its proof too, so that it is wrong
 /// where 7.4 of the rules page alone decides.
 pub(super) struct WholeBreach;
-
-/// Wrong for `a_later_point_never_counts_fewer_edges`: it is the model reading each point as a
-/// set of whens, the one of its name alone, and not as a threshold, in the
-/// sets it names and nowhere else.
-pub(super) struct PointAsASet;
-
-/// Wrong for `a_later_point_never_counts_fewer_edges`: it is the model reading each point as a
-/// set of whens, as [`PointAsASet`] does, in the rules it judges and nowhere
-/// else.
-pub(super) struct PointAsASetInRules;
 
 /// It crashes when asked to judge.
 pub(super) struct Crashing;
@@ -100,7 +89,7 @@ impl Implementation for SignBlind {
             Reading {
                 positive: Certainty::Possible,
                 negative: Certainty::Possible,
-                counted: &rule.counted,
+                followed: &rule.followed,
             },
         )?;
         let lenient = read(
@@ -109,7 +98,7 @@ impl Implementation for SignBlind {
             Reading {
                 positive: Certainty::Certain,
                 negative: Certainty::Certain,
-                counted: &rule.counted,
+                followed: &rule.followed,
             },
         )?;
         Ok(rules::judgment(strict, &lenient))
@@ -288,52 +277,6 @@ impl Implementation for WholeBreach {
                 (breach, state)
             })
             .collect())
-    }
-}
-
-impl Implementation for PointAsASet {
-    fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
-        carrying(Fault::PointIsASet, || Model.select(graph, selector))
-    }
-    fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
-        Model.judge(graph, rule)
-    }
-    fn holds(&self, rule: &Rule) -> Holds {
-        Model.holds(rule)
-    }
-    fn on_units(&self, graph: &Graph, rule: &Rule) -> Result<OnUnits, Unbound> {
-        Model.on_units(graph, rule)
-    }
-    fn compare(
-        &self,
-        rule: &Rule,
-        base: &Graph,
-        head: &Graph,
-    ) -> Result<Vec<(Breach, State)>, Unbound> {
-        Model.compare(rule, base, head)
-    }
-}
-
-impl Implementation for PointAsASetInRules {
-    fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
-        Model.select(graph, selector)
-    }
-    fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
-        carrying(Fault::PointIsASet, || Model.judge(graph, rule))
-    }
-    fn holds(&self, rule: &Rule) -> Holds {
-        Model.holds(rule)
-    }
-    fn on_units(&self, graph: &Graph, rule: &Rule) -> Result<OnUnits, Unbound> {
-        carrying(Fault::PointIsASet, || Model.on_units(graph, rule))
-    }
-    fn compare(
-        &self,
-        rule: &Rule,
-        base: &Graph,
-        head: &Graph,
-    ) -> Result<Vec<(Breach, State)>, Unbound> {
-        carrying(Fault::PointIsASet, || Model.compare(rule, base, head))
     }
 }
 

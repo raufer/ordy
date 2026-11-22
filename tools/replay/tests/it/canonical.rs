@@ -140,7 +140,7 @@ fn every_command_line_of_a_case_hands_its_words_under_bash_and_under_zsh() {
     assert_eq!(run, 27);
 }
 
-/// The canonical cases catch an implementation that counts the edges that load later at import, and one that lets a route be as strong as its strongest hop.
+/// The canonical cases catch an implementation that follows the edges that load later at import, and one that lets a route be as strong as its strongest hop.
 ///
 /// Scenario: each case that `CASES` names is checked whole, its second layer's sections held to the pages read from the tree, on `LaterAtImport`, the model given each graph with every edge that loads later made to load at import, and on `StrongestHop`, the model given each graph with each edge loading at the strongest when of the edges that share a route with it.
 ///
@@ -148,7 +148,7 @@ fn every_command_line_of_a_case_hands_its_words_under_bash_and_under_zsh() {
 /// - on `LaterAtImport` the cases that fail are exactly U1, whose `ledger` and `report` become a pair at import, and U9, whose budget counts `shop/heavy.py`;
 /// - on `StrongestHop` the cases that fail are exactly U1 and U9, by the same routes, U9's counting `shop/types.py` too, and U2, whose client named for types only shares a route with `send.py`'s import of `invoice.py` at import.
 #[test]
-fn the_cases_catch_a_later_load_counted_at_import_and_a_route_as_strong_as_its_strongest_hop() {
+fn the_cases_catch_a_later_load_followed_at_import_and_a_route_as_strong_as_its_strongest_hop() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/spec/cases");
     let pages = pages().unwrap();
     let failing = |implementation: &dyn Implementation| {

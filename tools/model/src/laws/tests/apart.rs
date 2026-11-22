@@ -15,7 +15,7 @@ type Reading = fn(&dyn Implementation, &mut Random) -> Result<Case, String>;
 /// The text of the brute-force reading, as the crate is built from it.
 const BRUTE: &str = include_str!("brute.rs");
 
-/// The text of the brute-force reading of the edges counted and the routes,
+/// The text of the brute-force reading of the edges followed and the routes,
 /// as the crate is built from it.
 const HOPS: &str = include_str!("hops.rs");
 
@@ -105,14 +105,14 @@ a_test_for_each_fault! {
     /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
     the_brute_force_reading_is_red_where_the_model_owes_a_risen_count => OwesARisenCount;
 
-    /// The brute-force reading is red where the model counts the edges that load later at `at-import`, and one that takes its lists from the model passes.
+    /// The brute-force reading is red where the model follows the edges that load later at `at-import`, and one that takes its lists from the model passes.
     ///
     /// Scenario: the model carries the fault of `crate::rules::fault` whose point `at-import` includes the edges that load later, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
     ///
     /// Expected behavior:
     /// - the brute-force reading does not pass: the fault is seen;
     /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
-    the_brute_force_reading_is_red_where_the_model_counts_later_loads_at_import => CountsLaterAtImport;
+    the_brute_force_reading_is_red_where_the_model_follows_later_loads_at_import => FollowsLaterAtImport;
 
     /// The brute-force reading is red where the model reads a point as a set of whens, and one that takes its lists from the model passes.
     ///
@@ -154,8 +154,8 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
             Fault::OwesARisenCount,
         ),
         (
-            "the_brute_force_reading_is_red_where_the_model_counts_later_loads_at_import",
-            Fault::CountsLaterAtImport,
+            "the_brute_force_reading_is_red_where_the_model_follows_later_loads_at_import",
+            Fault::FollowsLaterAtImport,
         ),
         (
             "the_brute_force_reading_is_red_where_the_model_reads_a_point_as_a_set",

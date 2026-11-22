@@ -13,8 +13,8 @@ use super::rule::{Form, Grain, Rule, Side, Subject};
 type Members = Vec<(Member, Files)>;
 
 /// Returns the breaches that `reading` of `graph` finds of `rule`, each by
-/// its identity, with its proof, on the edges that the rule counts (1.9):
-/// what `reading` says a reach given no point counts is the rule's.
+/// its identity, with its proof, on the edges that the rule follows (1.9):
+/// a reach follows the rule's edges for what it is not given itself.
 ///
 /// # Errors
 ///
@@ -25,8 +25,8 @@ pub fn read(
     graph: &Graph,
     reading: Reading<'_>,
 ) -> Result<BTreeMap<Identity, Proof>, Unbound> {
-    let reading = reading.counting(&rule.counted);
-    let routes = graph.counted(reading.positive, &rule.counted);
+    let reading = reading.following(&rule.followed);
+    let routes = graph.followed(reading.positive, &rule.followed);
     let id = rule.id.clone();
     let mut found = BTreeMap::new();
     match &rule.form {

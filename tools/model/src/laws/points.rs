@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A later point never counts fewer edges (2.10 of `docs/spec/graph.md`, 3.8 of `docs/spec/selector.md`, 4.8 of `docs/spec/rules.md`).
+//! A later point never follows fewer edges (2.10 of `docs/spec/graph.md`, 3.8 of `docs/spec/selector.md`, 4.8 of `docs/spec/rules.md`).
 
 use std::collections::BTreeSet;
 
-use crate::graph::{Certainty, Counted, Graph, Point};
+use crate::graph::{Certainty, Followed, Graph, Point};
 use crate::rules::{Holds, Identity, Judgment, Rule};
 use crate::selector::Selector;
 
@@ -16,7 +16,7 @@ use super::strategy::{self, Hand, Mix};
 /// Holds, on one case, 3.8 of the selector page and 4.8 of the rules page:
 /// on a graph of [`strategy::graph`] whose edges are of each certainty, when
 /// and mechanism, a selector of [`strategy::selector`] given whole to reach
-/// and to dependents, each up to a point of [`strategy::counted`] and up to
+/// and to dependents, each up to a point of [`strategy::followed`] and up to
 /// `mentioned` with the same mechanisms, names at the later point every file
 /// that it names at the earlier (3.8). A rule of [`strategy::rule`], and
 /// the same rule with a later point of [`strategy::later`], find on each
@@ -24,12 +24,12 @@ use super::strategy::{self, Hand, Mix};
 /// earlier at the later, each certain one certain there; where it holds on
 /// larger graphs, no breach at the later that the earlier lacks (4.8). Every
 /// case meets the law's premise, and could fail where the later point
-/// counts an edge of the graph that the earlier does not.
+/// follows an edge of the graph that the earlier does not.
 ///
 /// # Errors
 ///
 /// Returns the statement that the case broke, with the case.
-pub fn a_later_point_never_counts_fewer_edges(
+pub fn a_later_point_never_follows_fewer_edges(
     implementation: &dyn Implementation,
     random: &mut Random,
 ) -> Result<Case, String> {
@@ -37,8 +37,8 @@ pub fn a_later_point_never_counts_fewer_edges(
     let rule = strategy::rule(random, &graph);
     let later = strategy::later(random, &rule);
     let set = strategy::selector(random, &graph, 1, Hand::Nothing);
-    let earlier = strategy::counted(random);
-    let further = Counted {
+    let earlier = strategy::followed(random);
+    let further = Followed {
         up_to: Point::Mentioned,
         mechanisms: earlier.mechanisms.clone(),
     };
@@ -51,9 +51,9 @@ pub fn a_later_point_never_counts_fewer_edges(
     for (name, operator) in [
         (
             "reach",
-            Selector::reach_counting as fn(Selector, Counted) -> Selector,
+            Selector::reach_following as fn(Selector, Followed) -> Selector,
         ),
-        ("dependents", Selector::dependents_counting),
+        ("dependents", Selector::dependents_following),
     ] {
         let at_earlier = select(&operator(set.clone(), earlier.clone()))?;
         let at_further = select(&operator(set.clone(), further.clone()))?;
@@ -81,8 +81,8 @@ pub fn a_later_point_never_counts_fewer_edges(
     if matches!(holds, Holds::OnLarger | Holds::OnBoth) {
         law(grows(&after, &before), "rules 4.8, on larger graphs", &case)?;
     }
-    Ok(met(counts_more(&graph, &rule.counted, &later.counted)
-        || counts_more(&graph, &earlier, &further)))
+    Ok(met(follows_more(&graph, &rule.followed, &later.followed)
+        || follows_more(&graph, &earlier, &further)))
 }
 
 /// Returns whether every breach of `fewer` is a breach of `more`, each
@@ -104,8 +104,8 @@ fn identities(judgment: &Judgment, certainty: Option<Certainty>) -> BTreeSet<Ide
         .collect()
 }
 
-/// Returns whether `graph` counted as `later` holds an edge that it does
-/// not hold counted as `earlier`.
-fn counts_more(graph: &Graph, earlier: &Counted, later: &Counted) -> bool {
-    graph.counted(Certainty::Possible, later) != graph.counted(Certainty::Possible, earlier)
+/// Returns whether `graph`, following the edges that `later` follows,
+/// holds an edge that it does not hold following those of `earlier`.
+fn follows_more(graph: &Graph, earlier: &Followed, later: &Followed) -> bool {
+    graph.followed(Certainty::Possible, later) != graph.followed(Certainty::Possible, earlier)
 }

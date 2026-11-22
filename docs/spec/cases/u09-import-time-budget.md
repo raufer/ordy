@@ -1,18 +1,19 @@
 # U9: an import-time budget
 
-**For** the owner of a service whose start-up time matters. **They want** a bound on what the service's entry point loads at import, which an import inside a function, or an import for types only, never spends, and which a service already over it never exceeds further.
+**For** the owner of a service whose start-up time matters. **They want** a bound on what the service's entry point loads at import by its statements, which a route through an import inside a function, or an import for types only, does not reach, since such a route is not followed up to `at-import`; and which a service already over it never exceeds further.
 
-The bound counts the reach of the entry point up to `at-import` (3.7 of [`selector.md`](../selector.md)), where loads later and names for types only do not count (2.8 of [`graph.md`](../graph.md)). Its first layer holds the bound on a graph of every edge, each with its when.
+The bound counts the reach of the entry point followed up to `at-import` (3.7 of [`selector.md`](../selector.md)), which follows no edge that loads later and none for types only (2.8 of [`graph.md`](../graph.md)): what loads at import by statements alone, a lower bound of what Python loads then (2.6). Its first layer holds the bound on a graph of every edge, each with its hop word.
 
-## Layer 1: the graph, each edge with its when, and its bound
+## Layer 1: the graph, each edge with its hop word, and its bound
 
 `the-api-starts-light` is a bound with no subject: the reach of `hosts/api.py` up to `at-import` holds at most four files. The base already reaches five, so the upper side is broken there, and that breach is owed. Two heads are compared with it, and the count is held as a ratchet, never above the larger of the limit and the base's count (7.3 of [`rules.md`](../rules.md)):
 
 - `wider` adds one import at import, `shop/app.py` to `shop/report.py`: the reach holds six, more than the base's five, so its breach is new, though the base has a breach of its identity;
 - `same` adds an import between two files that the API already loads, `shop/config.py` to `shop/db.py`: the reach still holds five, and its breach is owed.
 
-The base also has `shop/app.py` import `shop/heavy.py` inside a function, which loads later, and `shop/types.py` for types only. Both are edges of the graphs below, and a route through either is not counted up to `at-import`, which counts a route only where every hop loads at import (3.8 of [`graph.md`](../graph.md)): so neither file is counted. Asked with no point, outside a rule, the reach of `hosts/api.py` counts every edge, and holds both.
+The base also has `shop/app.py` import `shop/heavy.py` inside a function, which loads later, and `shop/types.py` for types only. Both are edges of the graphs below, and a route through either is not followed up to `at-import`, which follows a route only where every hop loads at import (3.8 of [`graph.md`](../graph.md)): so neither file is counted. Asked with no point, outside a rule, the reach of `hosts/api.py` follows every edge, and holds both.
 
+- **Sketch, [`graph.md`](../graph.md) 5:** how each edge's hop word and mechanism are found from a file's text; here each is written out.
 - **Sketch, [`selector.md`](../selector.md) 5:** how a reach's point is spelled in a rule file's selector, `when=at-import`.
 
 ```toml layer-1
@@ -92,7 +93,7 @@ on = "wider"
 selector = { reach = ["hosts/api.py"], when = "at-import" }
 files = ["hosts/api.py", "shop/app.py", "shop/config.py", "shop/db.py", "shop/driver.py", "shop/report.py"]
 
-# Asked with no point, the reach counts every edge.
+# Asked with no point, the reach follows every edge.
 [[selected]]
 on = "wider"
 selector = { reach = ["hosts/api.py"] }
@@ -107,7 +108,7 @@ The rule file and the answers below are sketches:
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "selector.md 5", "rules.md 9"]
+waits_for = ["output.md 6.1", "graph.md 5", "selector.md 5", "rules.md 9"]
 
 [tree]
 "importa.toml" = '''

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A graph as it is given: its files, edges and units in the order given, what makes no graph, and the graph counted up to a point (1.1, 2.3, 2.4, 2.11, 4.1 and 4.2 of `docs/spec/graph.md`).
+//! A graph as it is given: its files, edges and units in the order given, what makes no graph, and the graph followed up to a point (1.1, 2.3, 2.4, 2.11, 4.1 and 4.2 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::edges::{Certainty, Counted, EVERY, Edge, Edges};
+use super::edges::{Certainty, EVERY, Edge, Edges, Followed};
 
 /// A file, by its path from the codebase's top, its parts joined by `/`.
 pub type File = String;
@@ -47,7 +47,7 @@ pub enum Malformed {
 /// A graph: its files, edges and units, each list kept in the order given,
 /// so that an implementation that reads the order can be told from one that
 /// does not; and, for a unit graph, that each file is joined to every file
-/// of its own unit, whatever is counted.
+/// of its own unit, whatever is followed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Graph {
     files: Vec<File>,
@@ -153,24 +153,25 @@ impl Graph {
             .collect()
     }
 
-    /// Returns the graph read at `certainty`, every edge counted: the
+    /// Returns the graph read at `certainty`, every edge followed: the
     /// certain graph's edges, or the possible graph's (2.4). An edge given as
     /// certain and as possible is in both (2.3).
     #[must_use]
     pub fn view(&self, certainty: Certainty) -> Edges {
-        self.counted(certainty, &EVERY)
+        self.followed(certainty, &EVERY)
     }
 
-    /// Returns the graph read at `certainty` and counted as `counted` says:
-    /// the certain or the possible graph of the edges counted (2.11), and on
+    /// Returns the graph read at `certainty`, following the edges that
+    /// `followed` follows: the certain or the possible graph of those edges
+    /// (2.11), and on
     /// a unit graph each file joined to every file of its own unit (4.6).
     #[must_use]
-    pub fn counted(&self, certainty: Certainty, counted: &Counted) -> Edges {
+    pub fn followed(&self, certainty: Certainty, followed: &Followed) -> Edges {
         let mut edges: Edges = self
             .edges
             .iter()
             .filter(|edge| certainty == Certainty::Possible || edge.certainty == Certainty::Certain)
-            .filter(|edge| counted.counts(edge))
+            .filter(|edge| followed.follows(edge))
             .map(|edge| (edge.from.clone(), edge.to.clone()))
             .collect();
         if self.joined {

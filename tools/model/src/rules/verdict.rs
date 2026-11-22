@@ -40,7 +40,7 @@ pub fn strict() -> Reading<'static> {
     Reading {
         positive: Certainty::Possible,
         negative: Certainty::Certain,
-        counted: &EVERY,
+        followed: &EVERY,
     }
 }
 

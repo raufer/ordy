@@ -298,3 +298,81 @@ fn a_when_or_a_point_that_is_none_of_its_words_is_a_failure_at_its_line() {
         ["planted.md:25: `avoiding` is no key of this table."]
     );
 }
+
+/// A list of mechanisms of no label is refused at its line, in a rule and in a reach's table alike.
+///
+/// Scenario: the planted case's rule is given `mechanisms = []` after its `to`; then its set's reach is given `mechanisms = []`.
+///
+/// Expected behavior:
+/// - the rule's list fails at its line, 14, saying that a case names no mechanism by leaving the key out;
+/// - the reach's list fails at the set's selector's line, 25, with the same sentence.
+#[test]
+fn a_list_of_mechanisms_of_no_label_is_refused_at_its_line() {
+    let rule = planted("to = [\"c.py\"]", "to = [\"c.py\"]\nmechanisms = []");
+    let own = planted(
+        "selector = { reach = [\"a.py\"] }",
+        "selector = { reach = [\"a.py\"], mechanisms = [] }",
+    );
+    let said = "A list of mechanisms names a label at least: leave `mechanisms` out to follow every mechanism.";
+
+    assert_eq!(failures(&rule), [format!("planted.md:14: {said}")]);
+    assert_eq!(failures(&own), [format!("planted.md:25: {said}")]);
+}
+
+/// A case whose bound counts a reach given mechanisms and no point of its own, in a rule up to `at-import`: the reach follows the rule's point.
+const OWN_MECHANISMS: &str = r#"# A reach given mechanisms alone
+
+```toml layer-1
+[graphs.tree]
+files = ["a.py", "b.py", "c.py"]
+certain = [["a.py", "b.py"], ["b.py", "c.py", "later"]]
+
+[[rules]]
+id = "a-starts-light"
+form = "bound"
+count = { reach = ["a.py"], mechanisms = ["import statement"] }
+at_most = 1
+when = "at-import"
+
+[[judged]]
+rule = "a-starts-light"
+side = "upper"
+on = "tree"
+verdict = "broken"
+breaches = [
+  { count = 2, counted = ["a.py", "b.py"], certainty = "certain" },
+]
+```
+
+```toml layer-2
+waits_for = ["graph.md 2.6"]
+tree = { "a.py" = "import b\n" }
+
+[[commands]]
+line = 'importa check'
+words = ["check"]
+exit = 4
+answer = "a sketch"
+```
+
+- **Sketch, [`graph.md`](graph.md) 2.6:** what the answer waits for.
+"#;
+
+/// A reach given mechanisms and no point of its own follows the edges up to the rule's point.
+///
+/// Scenario: a case's bound, up to `at-import`, counts the reach of `a.py` given the import statement and no point, on a graph where `a.py` loads `b.py` at import and `b.py` loads `c.py` later; it is checked on the model.
+///
+/// Expected behavior:
+/// - the case holds, having compared one judgment: the reach counts `a.py` and `b.py`, and not `c.py`, which loads later.
+#[test]
+fn a_reach_given_mechanisms_and_no_point_follows_the_rule_s_point() {
+    let checked = checked("own.md", OWN_MECHANISMS, &Model, &pages());
+
+    assert_eq!(
+        checked.map(|(held, _)| held),
+        Ok(Held {
+            judged: 1,
+            selected: 0
+        })
+    );
+}

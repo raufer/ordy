@@ -2,7 +2,7 @@
 //! A head's breaches against a base's: new or owed (section 7 of `docs/spec/rules.md`).
 
 use crate::graph::Certainty::{Certain, Possible};
-use crate::graph::Counted;
+use crate::graph::Followed;
 use crate::rules::{Breach, Form, Rule, Side, State, compare};
 use crate::selector::Selector;
 
@@ -62,7 +62,7 @@ fn a_head_s_breach_is_owed_by_its_identity_in_the_same_reading_and_new_otherwise
             subject: of_files(&["a"]),
             to: Selector::paths(&["c", "d"]),
         },
-        counted: Counted::default(),
+        followed: Followed::default(),
     };
 
     let on_shorter = compare(&rule, &base, &shorter).unwrap();
@@ -115,7 +115,7 @@ fn an_upper_side_s_breach_is_new_where_its_count_rises_above_the_base_s() {
             side: Side::Upper,
             limit: 1,
         },
-        counted: Counted::default(),
+        followed: Followed::default(),
     };
 
     let compared = heads.map(|head| states(&compare(&rule, &base, &head).unwrap()));
@@ -149,7 +149,7 @@ fn an_upper_side_s_count_is_compared_with_the_base_s_on_the_same_reading() {
             side: Side::Upper,
             limit: 1,
         },
-        counted: Counted::default(),
+        followed: Followed::default(),
     };
 
     let compared = compare(&rule, &base, &head).unwrap();

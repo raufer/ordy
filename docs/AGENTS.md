@@ -13,7 +13,7 @@ A member outside the workspace. It holds Markdown alone, and no code depends on 
 
 ## Map
 
-- `spec/`: the specification, a page for each area. [`spec/output.md`](spec/output.md) states the one line that every command prints; [`spec/graph.md`](spec/graph.md) a graph's files, edges, each edge's when and mechanism, what a rule or a question counts, reach and units; [`spec/selector.md`](spec/selector.md) the sets and each operator's law; [`spec/rules.md`](spec/rules.md) the three forms, their breaches, signs and verdicts; [`spec/record.md`](spec/record.md) a run's record, its rules and its findings.
+- `spec/`: the specification, a page for each area. [`spec/output.md`](spec/output.md) states the one line that every command prints; [`spec/graph.md`](spec/graph.md) a graph's files, edges, each edge's hop word and mechanism, the edges that a rule or a question follows, reach and units; [`spec/selector.md`](spec/selector.md) the sets and each operator's law; [`spec/rules.md`](spec/rules.md) the three forms, their breaches, signs and verdicts; [`spec/record.md`](spec/record.md) a run's record, its rules and its findings.
 - `spec/cases/`: the specification's cases, one for each canonical use of the product, read by the tests of `tools/replay`.
 - [`versioning.md`](versioning.md): the versioning page: what a version promises, and how each change is recorded.
 
@@ -30,7 +30,7 @@ Owns:
 - **case**: one file of `spec/cases/`: who it is for and what they want; its first layer, a graph, its rules and the verdicts and breaches expected; and its second, a tree, its command lines, the words each hands to the program and the answers expected, with the sections of the pages that the answers wait for.
 - **sketch**: a part of a case that no page states yet, marked in bold, `**Sketch, <page> <number>:**`, with the section of the page that is silent on it.
 
-Reads from below: the words of the area that a page states, each defined in that page.
+Reads from below: the words of the area that a page states, each defined in that page: of the graph page, the hop words, a point and what follows the edges, for which the model's `Followed` is named; to count is a bound's alone.
 
 Never says: a name, a path or a title that is not in this repository.
 

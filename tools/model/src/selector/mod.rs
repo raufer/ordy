@@ -11,4 +11,4 @@ mod set;
 mod tests;
 
 pub use evaluate::{Binding, Reading, Unbound, evaluate};
-pub use set::Selector;
+pub use set::{Own, Selector};

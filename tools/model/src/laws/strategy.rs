@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The strategies: random graphs, selectors and rules of a few files, what each counts, and the graphs and rules that a law compares with a given one.
+//! The strategies: random graphs, selectors and rules of a few files, the edges that each follows, and the graphs and rules that a law compares with a given one.
 
-use crate::graph::{Certainty, Counted, Edge, Graph, IMPORT_STATEMENT, Point, Unit, When};
+use std::collections::BTreeSet;
+
+use crate::graph::{
+    Certainty, Edge, Followed, Graph, IMPORT_STATEMENT, Mechanism, Point, Unit, When,
+};
 use crate::rules::{Form, Grain, Rule, Side, Subject};
-use crate::selector::Selector;
+use crate::selector::{Own, Selector};
 
 use super::random::Random;
 
@@ -26,7 +30,7 @@ pub enum Mix {
 }
 
 /// The labels of the mechanisms that the strategies give edges and name in
-/// what a rule or a selector counts.
+/// the edges that a rule or a selector follows.
 pub const MECHANISMS: [&str; 3] = [IMPORT_STATEMENT, "parent package", "folded string"];
 
 /// Returns a graph of two to six files, `m0.py` to `m5.py`, an edge between
@@ -101,39 +105,49 @@ fn facts(random: &mut Random) -> (When, String) {
     (when, mechanism.to_owned())
 }
 
-/// Returns what a rule counts: up to `mentioned` once in two, and up to
-/// `loaded` and up to `at-import` once in four each; of every mechanism
-/// three times in four, and otherwise of one or two labels of
-/// [`MECHANISMS`], an import statement among them.
+/// Returns the edges that a rule follows: up to `mentioned` once in two,
+/// and up to `loaded` and up to `at-import` once in four each; of every
+/// mechanism three times in four, and otherwise of a set of [`MECHANISMS`]
+/// drawn from seven as likely: each label alone, each pair of labels, and a
+/// set of none, which names none and so follows every mechanism.
 #[must_use]
-pub fn counted(random: &mut Random) -> Counted {
+pub fn followed(random: &mut Random) -> Followed {
     let up_to = match random.below(4) {
         0 => Point::AtImport,
         1 => Point::Loaded,
         _ => Point::Mentioned,
     };
     if random.one_in(4) {
-        let other = if random.one_in(2) {
-            MECHANISMS[1]
-        } else {
-            MECHANISMS[2]
-        };
-        if random.one_in(2) {
-            Counted::naming(up_to, &[MECHANISMS[0]])
-        } else {
-            Counted::naming(up_to, &[MECHANISMS[0], other])
+        Followed {
+            up_to,
+            mechanisms: Some(mechanisms(random)),
         }
     } else {
-        Counted::up_to(up_to)
+        Followed::up_to(up_to)
     }
+}
+
+/// Returns one of seven sets of [`MECHANISMS`], as likely: each label
+/// alone, each pair of labels, and the set of none.
+fn mechanisms(random: &mut Random) -> BTreeSet<Mechanism> {
+    let [first, second, third] = MECHANISMS;
+    let named: &[&str] = match random.below(7) {
+        0 => &[first],
+        1 => &[second],
+        2 => &[third],
+        3 => &[first, second],
+        4 => &[first, third],
+        5 => &[second, third],
+        _ => &[],
+    };
+    named.iter().map(|&label| label.to_owned()).collect()
 }
 
 /// Returns a selector of at most `depth` operators over atoms of `graph`: a
 /// list of some of its paths, now and then with a path that it lacks; a
 /// unit, now and then one that it lacks; and, where `in_hand`, `self` and
 /// `siblings(self)`. A difference is twice as likely as each other operator,
-/// and a reach or a dependents is given a point of its own, of [`counted`],
-/// once in four.
+/// and a reach or a dependents is given what `own` draws.
 #[must_use]
 pub fn selector(random: &mut Random, graph: &Graph, depth: usize, in_hand: Hand) -> Selector {
     if depth == 0 || random.one_in(3) {
@@ -156,10 +170,22 @@ pub fn selector(random: &mut Random, graph: &Graph, depth: usize, in_hand: Hand)
     }
 }
 
-/// Returns a point of a reach's or a dependents' own, of [`counted`], once
-/// in four, and none otherwise.
-fn own(random: &mut Random) -> Option<Counted> {
-    random.one_in(4).then(|| counted(random))
+/// Returns what a reach or a dependents is given of its own, from eight as
+/// likely: a point and a set of mechanisms of [`followed`], once; a point
+/// alone, once; a set of mechanisms alone, once; and nothing otherwise.
+fn own(random: &mut Random) -> Own {
+    match random.below(8) {
+        0 => Own::of(followed(random)),
+        1 => Own {
+            when: Some(followed(random).up_to),
+            mechanisms: None,
+        },
+        2 => Own {
+            when: None,
+            mechanisms: Some(mechanisms(random)),
+        },
+        _ => Own::default(),
+    }
 }
 
 /// Returns an atom of `graph`, as [`selector`] gives one.
@@ -214,7 +240,7 @@ pub fn subject(random: &mut Random, graph: &Graph) -> Subject {
 /// stands at a negative place, of [`at_a_negative_place`]; otherwise a
 /// forbid, an acyclic rule or one side of a bound, each as likely. A bound
 /// has a subject twice in three times, either side, and a limit of zero to
-/// three files. The rule counts as [`counted`] draws.
+/// three files. The rule follows the edges that [`followed`] draws.
 #[must_use]
 pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
     let form = if random.one_in(3) {
@@ -253,23 +279,23 @@ pub fn rule(random: &mut Random, graph: &Graph) -> Rule {
     Rule {
         id: "rule".to_owned(),
         form,
-        counted: counted(random),
+        followed: followed(random),
     }
 }
 
-/// Returns `rule` counting up to a point no earlier than its own, and of the
-/// same mechanisms: up to `mentioned` once in two, and otherwise up to the
+/// Returns `rule` following the edges up to a point no earlier than its
+/// own, and of the same mechanisms: up to `mentioned` once in two, and otherwise up to the
 /// point after its own where there is one.
 #[must_use]
 pub fn later(random: &mut Random, rule: &Rule) -> Rule {
-    let up_to = match (random.one_in(2), rule.counted.up_to) {
+    let up_to = match (random.one_in(2), rule.followed.up_to) {
         (true, _) | (false, Point::Loaded | Point::Mentioned) => Point::Mentioned,
         (false, Point::AtImport) => Point::Loaded,
     };
     Rule {
-        counted: Counted {
+        followed: Followed {
             up_to,
-            mechanisms: rule.counted.mechanisms.clone(),
+            mechanisms: rule.followed.mechanisms.clone(),
         },
         ..rule.clone()
     }
@@ -426,75 +452,4 @@ pub fn shuffled(random: &mut Random, graph: &Graph) -> Graph {
         random.shuffle(&mut unit.files);
     }
     Graph::unchecked(files, edges, units)
-}
-
-/// Returns `rule` with each list of paths of its selectors put in a random
-/// order: the same rule, given otherwise.
-#[must_use]
-pub fn shuffled_rule(random: &mut Random, rule: &Rule) -> Rule {
-    let mut shuffle = |selector: &Selector| shuffled_selector(random, selector);
-    let form = match &rule.form {
-        Form::Forbid { subject, to } => Form::Forbid {
-            subject: Subject {
-                set: shuffle(&subject.set),
-                grain: subject.grain,
-            },
-            to: shuffle(to),
-        },
-        Form::Acyclic { subject } => Form::Acyclic {
-            subject: Subject {
-                set: shuffle(&subject.set),
-                grain: subject.grain,
-            },
-        },
-        Form::Bound {
-            subject,
-            count,
-            side,
-            limit,
-        } => Form::Bound {
-            subject: subject.as_ref().map(|subject| Subject {
-                set: shuffle(&subject.set),
-                grain: subject.grain,
-            }),
-            count: shuffle(count),
-            side: *side,
-            limit: *limit,
-        },
-    };
-    Rule {
-        id: rule.id.clone(),
-        form,
-        counted: rule.counted.clone(),
-    }
-}
-
-/// Returns `selector` with each of its lists of paths in a random order.
-fn shuffled_selector(random: &mut Random, selector: &Selector) -> Selector {
-    match selector {
-        Selector::Paths(paths) => {
-            let mut paths = paths.clone();
-            random.shuffle(&mut paths);
-            Selector::Paths(paths)
-        }
-        Selector::Unit(_) | Selector::Member | Selector::Siblings => selector.clone(),
-        Selector::Union(first, second) => Selector::Union(
-            Box::new(shuffled_selector(random, first)),
-            Box::new(shuffled_selector(random, second)),
-        ),
-        Selector::Intersection(first, second) => Selector::Intersection(
-            Box::new(shuffled_selector(random, first)),
-            Box::new(shuffled_selector(random, second)),
-        ),
-        Selector::Difference(first, second) => Selector::Difference(
-            Box::new(shuffled_selector(random, first)),
-            Box::new(shuffled_selector(random, second)),
-        ),
-        Selector::Reach(set, own) => {
-            Selector::Reach(Box::new(shuffled_selector(random, set)), own.clone())
-        }
-        Selector::Dependents(set, own) => {
-            Selector::Dependents(Box::new(shuffled_selector(random, set)), own.clone())
-        }
-    }
 }

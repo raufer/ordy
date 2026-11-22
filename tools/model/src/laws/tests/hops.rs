@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The edges that a rule or a question counts, and routes and chains on them, read a second time by brute force from the graph page's definitions alone (2.8 to 2.11 and section 3 of `docs/spec/graph.md`).
+//! The edges that a rule or a question follows, and routes and chains on them, read a second time by brute force from the graph page's definitions alone (2.8 to 2.11 and section 3 of `docs/spec/graph.md`).
 //!
-//! Nothing here calls `rules`, `selector`, the routes of `graph` or what
-//! it counts: an edge is counted by the page's list of what each point
-//! includes, and a route is found by trying the routes that pass no file
+//! Nothing here calls `rules`, `selector`, the routes of `graph` or the
+//! edges it follows: an edge is followed by the page's list of what each
+//! point includes, and a route is found by trying the routes that pass no file
 //! twice, until one arrives.
 
-use crate::graph::{Certainty, Counted, Edges, File, Files, Graph, Point, When};
+use crate::graph::{Certainty, Edges, File, Files, Followed, Graph, Point, When};
 
 /// Returns whether `point` includes an edge of `when`: the whens that the
 /// page lists for it, each point listing those of the one before it.
@@ -21,20 +21,19 @@ fn includes(point: Point, when: When) -> bool {
     }
 }
 
-/// Returns the edges of `graph` that `counted` counts, read at `certainty`:
-/// each certain edge, or each edge, whose when the point includes and whose
-/// mechanism is named, or of any mechanism where none is named.
-pub(super) fn edges(graph: &Graph, certainty: Certainty, counted: &Counted) -> Edges {
+/// Returns the edges of `graph` that `followed` follows, read at
+/// `certainty`: each certain edge, or each edge, whose hop word the point
+/// includes and whose mechanism is named, or of any mechanism where none is
+/// named, a set of none naming none.
+pub(super) fn edges(graph: &Graph, certainty: Certainty, followed: &Followed) -> Edges {
     graph
         .edges()
         .iter()
         .filter(|edge| certainty == Certainty::Possible || edge.certainty == Certainty::Certain)
-        .filter(|edge| includes(counted.up_to, edge.when))
-        .filter(|edge| {
-            counted
-                .mechanisms
-                .as_ref()
-                .is_none_or(|named| named.contains(&edge.mechanism))
+        .filter(|edge| includes(followed.up_to, edge.when))
+        .filter(|edge| match &followed.mechanisms {
+            Some(named) if !named.is_empty() => named.contains(&edge.mechanism),
+            Some(_) | None => true,
         })
         .map(|edge| (edge.from.clone(), edge.to.clone()))
         .collect()

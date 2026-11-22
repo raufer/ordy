@@ -10,8 +10,8 @@
 //! which `cargo run -p replay` runs, and the stand-in.
 //! `planted/` plants a fault of each kind that the runner must report, and
 //! an implementation of the pages that is wrong for a case; `wrong.rs` holds
-//! two implementations wrong in what they count, which the canonical cases
-//! catch.
+//! two implementations wrong in the edges that they follow, which the
+//! canonical cases catch.
 
 mod canonical;
 mod case;

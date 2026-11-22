@@ -3,12 +3,12 @@
 //!
 //! Nothing here calls `rules`, `selector` or the routes of `graph`: a set
 //! is a test of each file, by its operator's definition and the sets of its
-//! parts; the edges counted, a route and a chain are those of `hops.rs`,
+//! parts; the edges followed, a route and a chain are those of `hops.rs`,
 //! read by brute force from the graph page.
 
 use std::collections::BTreeMap;
 
-use crate::graph::{Certainty, Counted, Edges, File, Files, Graph};
+use crate::graph::{Certainty, Edges, File, Files, Followed, Graph};
 use crate::laws::{Case, Implementation, Mix, Random, graph, rule};
 use crate::rules::{
     Breach, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, State, Subject, Verdict,
@@ -21,8 +21,9 @@ use super::hops::{chain, edges, routed};
 type Found = BTreeMap<Identity, Proof>;
 
 /// A reading: the graph at a positive place, then the one at a negative
-/// place, and what a reach or a dependents given no point counts.
-type Reading<'c> = (Certainty, Certainty, &'c Counted);
+/// place, and the edges that a reach or a dependents follows for what it is
+/// not given itself.
+type Reading<'c> = (Certainty, Certainty, &'c Followed);
 
 /// The member in hand: its files and its siblings', on the reading and on
 /// the reading flipped.
@@ -70,7 +71,12 @@ fn set(
     };
     let followed = match selector {
         Selector::Reach(_, own) | Selector::Dependents(_, own) => {
-            edges(graph, reading.0, own.as_ref().unwrap_or(reading.2))
+            let named = own.mechanisms.as_ref().filter(|named| !named.is_empty());
+            let followed = Followed {
+                up_to: own.when.unwrap_or(reading.2.up_to),
+                mechanisms: named.or(reading.2.mechanisms.as_ref()).cloned(),
+            };
+            edges(graph, reading.0, &followed)
         }
         Selector::Paths(_)
         | Selector::Unit(_)
@@ -313,10 +319,10 @@ fn bounded(
 }
 
 /// Returns what `reading` of `graph` finds of `rule`, from the page's table
-/// of breaches and proofs, on the edges that the rule counts; `None` where a
+/// of breaches and proofs, on the edges that the rule follows; `None` where a
 /// member is named with none in hand.
 fn read(rule: &Rule, graph: &Graph, (positive, negative): (Certainty, Certainty)) -> Option<Found> {
-    let reading = (positive, negative, &rule.counted);
+    let reading = (positive, negative, &rule.followed);
     let mut found = Found::new();
     let found_all = match &rule.form {
         Form::Forbid { subject, to } => {

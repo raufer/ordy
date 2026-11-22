@@ -1,23 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The set that a selector names on a reading of a graph, with the member in hand (sections 1 to 4 of `docs/spec/selector.md`).
 
-use crate::graph::{Certainty, Counted, Files, Graph, dependents, reach};
+use crate::graph::{Certainty, Files, Followed, Graph, dependents, reach};
 
 use super::set::Selector;
 
 /// A reading of a graph: the graph read at every positive position, and
 /// the one read at every negative position (5.1 of `docs/spec/rules.md`),
-/// with what a reach or a dependents given no point counts: the rule's, or
-/// every edge outside a rule (3.7). The right part of a difference is read
-/// with the two swapped (4.4).
+/// with the edges that a reach or a dependents follows for what it is not
+/// given itself: the rule's, or every edge outside a rule (3.7). The right
+/// part of a difference is read with the two swapped (4.4).
 #[derive(Clone, Copy, Debug)]
 pub struct Reading<'c> {
     /// The graph that reach and dependents follow at a positive position.
     pub positive: Certainty,
     /// The graph that reach and dependents follow at a negative position.
     pub negative: Certainty,
-    /// What a reach or a dependents given no point counts.
-    pub counted: &'c Counted,
+    /// The edges that a reach or a dependents follows for what it is not
+    /// given itself.
+    pub followed: &'c Followed,
 }
 
 impl Reading<'_> {
@@ -28,18 +29,18 @@ impl Reading<'_> {
         Self {
             positive: self.negative,
             negative: self.positive,
-            counted: self.counted,
+            followed: self.followed,
         }
     }
 
-    /// Returns the reading with `counted` as what a reach or a dependents
-    /// given no point counts.
+    /// Returns the reading with `followed` as the edges that a reach or a
+    /// dependents follows for what it is not given itself.
     #[must_use]
-    pub const fn counting(self, counted: &Counted) -> Reading<'_> {
+    pub const fn following(self, followed: &Followed) -> Reading<'_> {
         Reading {
             positive: self.positive,
             negative: self.negative,
-            counted,
+            followed,
         }
     }
 }
@@ -124,11 +125,11 @@ pub fn evaluate(
         }
         Selector::Reach(part, own) => reach(
             &set(part, reading)?,
-            &graph.counted(reading.positive, own.as_ref().unwrap_or(reading.counted)),
+            &graph.followed(reading.positive, &own.over(reading.followed)),
         ),
         Selector::Dependents(part, own) => dependents(
             &set(part, reading)?,
-            &graph.counted(reading.positive, own.as_ref().unwrap_or(reading.counted)),
+            &graph.followed(reading.positive, &own.over(reading.followed)),
         ),
         Selector::Member => binding.ok_or(Unbound)?.member.clone(),
         Selector::Siblings => binding.ok_or(Unbound)?.siblings.clone(),

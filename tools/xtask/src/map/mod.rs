@@ -101,7 +101,7 @@ impl Stage for Map {
     }
 }
 
-/// Returns whether a change to `path` can change the map lint's verdict: a
+/// Returns whether a change to `path` can change the map lint's answer: a
 /// manifest, which declares a crate and its dependencies or moves it; the
 /// map; or an example or a bench, which `MAP-007` reads.
 #[must_use]

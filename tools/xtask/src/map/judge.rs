@@ -30,7 +30,7 @@
 //! A crate's own section of the map is found by the crate's place, never by
 //! its word alone, and so is each crate that a section names.
 
-use crate::map::broken::{Broken, Verdict, moved, verb};
+use crate::map::broken::{Answer, Broken, moved, verb};
 use crate::map::gives::{self, allowed, refused, test_crate};
 use crate::map::hosts::hosts_alone;
 use crate::map::place::{Place, Placed};
@@ -64,14 +64,14 @@ pub fn judge(
     if let Some(broken) = alone(table, from, to, verb) {
         return Some(broken);
     }
-    for verdict in [
+    for answer in [
         tools(table, from, to, dependency),
         hosts_alone(table, from, to, dependency),
     ] {
-        match verdict {
-            Verdict::Silent => {}
-            Verdict::Holds => return None,
-            Verdict::Breaks(broken) => return Some(broken),
+        match answer {
+            Answer::Silent => {}
+            Answer::Holds => return None,
+            Answer::Breaks(broken) => return Some(broken),
         }
     }
     past(table, from, to, verb)

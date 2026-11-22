@@ -228,7 +228,7 @@ impl Scope {
     }
 }
 
-/// Returns whether a changed path can change the stage's verdict. A
+/// Returns whether a changed path can change the stage's answer. A
 /// manifest, the root's too, adds or moves a crate, a Rust file anywhere
 /// may give a part its own line, define an item that a guide names, or be
 /// the table of the lints, and a Python source of the member may define a

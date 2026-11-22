@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A rule over a part's language is judged on a changed file by two of
-//! three askings: the verdict is taken as soon as two answers agree, and a
-//! third is asked only where the first two differ.
+//! three askings: the rule's answer is taken as soon as two askings agree,
+//! and a third is asked only where the first two differ.
 
 use xtask::finding::Exit;
 
@@ -69,8 +69,8 @@ fn asked(far: &Far) -> (Vec<String>, Option<String>, Exit) {
     (run.out.clone(), note.map(str::to_owned), run.exit)
 }
 
-/// The verdict of a rule over a part's language is taken as soon as two
-/// answers agree.
+/// The answer of a rule over a part's language is taken as soon as two
+/// askings agree.
 ///
 /// Scenario: a change edits one file under a rule of whole files that
 /// sends a hub and has no labelled case; the rule gates, and the run
@@ -89,14 +89,14 @@ fn asked(far: &Far) -> (Vec<String>, Option<String>, Exit) {
 ///   printed;
 /// - a finding is exit 1, and no finding exit 0;
 /// - a member with an answer past the floor has a note that gives each
-///   answer in the order asked, and the verdict; the member with none has
-///   no such note;
+///   answer in the order asked, and the rule's answer; the member with
+///   none has no such note;
 /// - the scans started are those askings and no more, with two of the
 ///   base's text, which agree, where the head fires.
 #[test]
-fn the_verdict_of_a_rule_over_a_part_s_language_is_taken_as_soon_as_two_answers_agree() {
-    let agree = |verdict: &str| format!("so it {verdict}: the two agree, and no third is asked.");
-    let third = |verdict: &str| format!("so it {verdict}, by 2 of the 3.");
+fn the_answer_of_a_rule_over_a_part_s_language_is_taken_as_soon_as_two_askings_agree() {
+    let agree = |said: &str| format!("so it {said}: the two agree, and no third is asked.");
+    let third = |said: &str| format!("so it {said}, by 2 of the 3.");
     let members: [(&[f64], bool, Option<String>, usize); 6] = [
         (
             &[0.81, 0.74],
@@ -279,7 +279,7 @@ fn a_rule_with_a_labelled_case_is_asked_once() {
     assert_eq!(far.fake.lines(" scan crates/a/src/lib.rs ").len(), 2);
 }
 
-/// Silence before a verdict is decided leaves the rule with no answer.
+/// Silence before a rule's answer is decided leaves it with none.
 ///
 /// Scenario: a change's one file is asked under the rule, and a scan ends
 /// with perch's words for a refused connection. The members are two runs:
@@ -290,7 +290,7 @@ fn a_rule_with_a_labelled_case_is_asked_once() {
 /// - each prints nothing on standard output: no two answers agree;
 /// - each exits 3: the far side did not answer, and nothing had fired.
 #[test]
-fn silence_before_a_verdict_is_decided_leaves_the_rule_with_no_answer() {
+fn silence_before_a_rule_s_answer_is_decided_leaves_it_with_none() {
     let members = [
         vec![given(0.81), silent()],
         vec![given(0.81), given(0.12), silent()],

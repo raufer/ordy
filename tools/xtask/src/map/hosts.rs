@@ -2,7 +2,7 @@
 //! `MAP-007` for a layer that hosts alone depend on, and its one exception:
 //! the tests of the places that the depended crate's own section names.
 
-use crate::map::broken::{Broken, Verdict, moved, verb};
+use crate::map::broken::{Answer, Broken, moved, verb};
 use crate::map::place::{Place, Placed};
 use crate::map::table::{Table, Within};
 use crate::map::workspace::{Dependency, Section};
@@ -20,12 +20,12 @@ pub fn hosts_alone(
     from: &Placed<'_>,
     to: &Placed<'_>,
     dependency: &Dependency,
-) -> Verdict {
+) -> Answer {
     let Place::Layer { layer, .. } = &to.place else {
-        return Verdict::Silent;
+        return Answer::Silent;
     };
     let Some((_, found)) = table.layer(layer) else {
-        return Verdict::Silent;
+        return Answer::Silent;
     };
     let only = &found.depended_on_only_by;
     if only.is_empty()
@@ -34,7 +34,7 @@ pub fn hosts_alone(
             .row(table)
             .is_some_and(|row| only.iter().any(|host| host == row))
     {
-        return Verdict::Silent;
+        return Answer::Silent;
     }
     let (a, b) = (&from.member.word, &to.member.word);
     let tests_of = table
@@ -43,8 +43,8 @@ pub fn hosts_alone(
     let excepted = dependency.section == Section::Tests && reaches(from, &tests_of);
     if excepted {
         return match from.member.examples_and_benches.first() {
-            None => Verdict::Holds,
-            Some(target) => Verdict::Breaks(Broken {
+            None => Answer::Holds,
+            Some(target) => Answer::Breaks(Broken {
                 lint: LINT,
                 message: format!(
                     "`{a}` depends in its tests on `{b}`, and Cargo gives its {target} that dependency too, while only tests may reach `{b}`."
@@ -60,7 +60,7 @@ pub fn hosts_alone(
     } else {
         format!(" The tests {} alone may depend on `{b}`.", joined(&places))
     };
-    Verdict::Breaks(Broken {
+    Answer::Breaks(Broken {
         lint: LINT,
         message: format!(
             "`{a}`, in {}, {} `{b}`, in {}, and only {} may depend on layer `{layer}`.{exception}",

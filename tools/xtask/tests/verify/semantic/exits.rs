@@ -417,7 +417,7 @@ fn a_scan_whose_report_is_not_perch_s_is_a_failed_tool() {
     assert_eq!(failed.len(), 1);
     assert!(
         failed[0].starts_with(&format!(
-            "tool `perch` failed: The report of the scan of `{PATH}` cannot be read: no JSON"
+            "tool `perch` failed: The report of the scan of `{PATH}` cannot be read: it is not JSON ("
         )),
         "{}",
         failed[0]

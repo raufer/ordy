@@ -32,7 +32,8 @@ use serde_json::Value;
 
 use crate::context::Context;
 use crate::doctor::Pinned;
-use crate::finding::{Finding, Outcome, ToolFailure};
+use crate::finding::{Finding, Outcome, ToolFailure, sentence};
+use crate::json;
 use crate::stage::{Decision, Kind, Stage};
 use crate::stages::Tool;
 use crate::system::{Invocation, System};
@@ -118,8 +119,7 @@ impl Stage for Zizmor {
 /// Returns why, as a sentence, when the text is not such a report: a report
 /// that cannot be read whole is never read in part.
 pub fn findings(report: &str) -> Result<Vec<Finding>, String> {
-    let value: Value =
-        serde_json::from_str(report).map_err(|error| format!("It is not JSON: {error}"))?;
+    let value: Value = json::read(report).map_err(|why| sentence(&why))?;
     let listed = value.as_array().ok_or("It is no list of findings.")?;
     let mut found = Vec::new();
     for finding in listed {

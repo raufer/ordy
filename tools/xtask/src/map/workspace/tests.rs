@@ -246,7 +246,9 @@ fn metadata_without_dependencies_or_with_an_unknown_kind_is_refused() {
         members(kind, Path::new("/r")),
         Err("a dependency of the unknown kind `test`".to_owned())
     );
-    assert!(members("warning", Path::new("/r")).is_err_and(|why| why.starts_with("no JSON")));
+    assert!(
+        members("warning", Path::new("/r")).is_err_and(|why| why.starts_with("it is not JSON ("))
+    );
     assert_eq!(
         members(r#"{"workspace_root":"/r"}"#, Path::new("/r")),
         Err("no `packages`".to_owned())

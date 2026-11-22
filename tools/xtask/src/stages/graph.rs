@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use crate::affected::{Scope, scope};
 use crate::context::Context;
+use crate::json;
 use crate::stages::cargo;
 use crate::system::System;
 
@@ -46,8 +47,13 @@ impl Graph {
         }
         let invocation = cargo(context, &["metadata", "--format-version", "1", "--no-deps"]);
         match system.run(&invocation) {
-            Ok(output) if output.succeeded() => Self::from_metadata(&output.stdout)
-                .unwrap_or_else(|why| Self::Unknown(format!("`cargo metadata` printed {why}."))),
+            Ok(output) if output.succeeded() => {
+                Self::from_metadata(&output.stdout).unwrap_or_else(|why| {
+                    Self::Unknown(format!(
+                        "What `cargo metadata` printed cannot be read: {why}."
+                    ))
+                })
+            }
             Ok(output) => {
                 Self::Unknown(format!("`cargo metadata` failed: {}", output.last_words()))
             }
@@ -63,8 +69,7 @@ impl Graph {
     /// Returns what is missing when the text is not cargo's description of a
     /// workspace.
     pub fn from_metadata(text: &str) -> Result<Self, String> {
-        let metadata: Value =
-            serde_json::from_str(text).map_err(|error| format!("no JSON: {error}"))?;
+        let metadata: Value = json::read(text)?;
         let packages = metadata
             .get("packages")
             .and_then(Value::as_array)
@@ -148,7 +153,7 @@ mod tests {
     /// Expected behavior:
     /// - the first is refused with `` no `packages` ``;
     /// - the second is refused with `` no `name` ``;
-    /// - the third is refused.
+    /// - the third is refused with `it is not JSON (expected value at line 1 column 1)`.
     #[test]
     fn a_description_without_packages_or_a_name_is_refused() {
         assert_eq!(
@@ -159,6 +164,9 @@ mod tests {
             Graph::from_metadata(r#"{"packages":[{"targets":[]}]}"#),
             Err("no `name`".to_owned())
         );
-        assert!(Graph::from_metadata("warning").is_err());
+        assert_eq!(
+            Graph::from_metadata("warning"),
+            Err("it is not JSON (expected value at line 1 column 1)".to_owned())
+        );
     }
 }

@@ -22,7 +22,8 @@
 
 use serde_json::Value;
 
-use crate::finding::{Finding, Outcome, ToolFailure};
+use crate::finding::{Finding, Outcome, ToolFailure, sentence};
+use crate::json;
 
 use super::plan::PLAN;
 use super::{REQUIRED, WORKFLOW};
@@ -52,8 +53,7 @@ pub struct Job {
 ///
 /// Returns why, as a sentence, when the text is not that answer.
 pub fn jobs(text: &str) -> Result<Vec<Job>, String> {
-    let value: Value =
-        serde_json::from_str(text).map_err(|error| format!("It is not JSON: {error}"))?;
+    let value: Value = json::read(text).map_err(|why| sentence(&why))?;
     let listed = value
         .get("jobs")
         .and_then(Value::as_array)

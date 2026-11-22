@@ -151,7 +151,8 @@ fn a_package_or_a_bundle_that_nothing_fixes_is_a_finding_at_its_line() {
 /// Expected behavior:
 /// - every finding is `PIN-001`;
 /// - the cut lock gives one finding, at line 1 of the lock, that the file
-///   is not JSON that can be read, and nothing is found in the other two;
+///   cannot be read since it is not JSON, in the one clause of the tool's
+///   reader of JSON, and nothing is found in the other two;
 /// - the manifest with no platform gives one, at line 3 of the manifest,
 ///   that it states no platform.
 #[test]
@@ -161,7 +162,7 @@ fn a_file_that_is_no_json_and_a_manifest_with_no_platform_are_findings() {
         [(
             "package-lock.json".to_owned(),
             1,
-            "The file is not JSON that can be read.".to_owned()
+            "The file cannot be read: it is not JSON (EOF while parsing an object at line 2 column 0).".to_owned()
         )]
     );
     assert_eq!(

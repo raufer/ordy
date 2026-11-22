@@ -69,6 +69,7 @@ impl Kept {
     /// reads.
     #[must_use]
     pub fn recall(&self, system: &dyn System, key: &str, rule: &str) -> Option<Ruled> {
+        // An entry that is not JSON keeps no answer, and the model is asked again.
         let entry: Value = serde_json::from_str(&system.read(&self.entry(key)).ok()?).ok()?;
         let answers = entry
             .get("answers")?

@@ -79,6 +79,7 @@ impl Stage for Types {
 /// exit decides.
 #[must_use]
 pub fn findings(stdout: &str, context: &Context) -> Vec<Finding> {
+    // Text that is not JSON holds no finding, and pyright's exit decides.
     let Ok(report) = serde_json::from_str::<Value>(stdout) else {
         return Vec::new();
     };

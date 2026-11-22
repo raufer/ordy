@@ -112,7 +112,7 @@ pub fn read(text: &str) -> Result<Case, Unread> {
 }
 
 /// Returns the line, from 1, of the byte `at` of `text`.
-fn line_of(text: &str, at: usize) -> usize {
+pub(super) fn line_of(text: &str, at: usize) -> usize {
     text.get(..at)
         .map_or(0, |before| before.matches('\n').count())
         + 1

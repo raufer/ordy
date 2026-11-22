@@ -2,7 +2,7 @@
 //! A case checked whole: read into its two layers, its first judged on an implementation of the pages, its second read, and what the second waits for held to the pages and to the sketches of its prose.
 
 use model::Implementation;
-use replay::cases::{Layer, Sketch, Unread, read, sketches};
+use replay::cases::{Layer, Sketch, Unread, raw_html, read, sketches};
 
 use crate::first::{Held, first_layer};
 use crate::pages::{Pages, uncited};
@@ -33,6 +33,9 @@ pub(crate) fn checked(
             failures
         },
     );
+    cited.extend(raw_html(text).iter().map(|line| {
+        format!("{case}:{line}: A case holds no raw HTML, which a reader of its Markdown takes otherwise: write the line in Markdown.")
+    }));
     cited.extend(sketched.otherwise.iter().map(|line| {
         format!("{case}:{line}: A sketch is written in bold as `**Sketch, <page> <number>:**`, and this text opens with the word `Sketch` otherwise.")
     }));

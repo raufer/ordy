@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A case read into its two layers, each fault of its blocks refused, and words written as JSON.
 
-use super::{Block, Case, Layer, Sketch, Sketched, Unread, json, read, sketches};
+use super::{Block, Case, Layer, Sketch, Sketched, Unread, json, raw_html, read, sketches};
 
 /// A case of a heading, a paragraph, a block of another language and the two layers' blocks.
 const CASE: &str = "# A case\n\nWho it is for.\n\n```sh\nimporta check\n```\n\n```toml layer-1\n[graphs.tree]\nfiles = []\n```\n\nThen:\n\n~~~ toml layer-2 \nwaits_for = [\"graph.md 2.6\"]\n~~~\n";
@@ -108,14 +108,14 @@ fn words_are_written_as_one_json_array_with_their_specials_escaped() {
 
 /// A case's sketches are its strong spans that open with `Sketch, `, each read as the page and the number it cites, a line break in one read as a space.
 ///
-/// Scenario: a text holds, on line 3, a sketch whose page is a link with code; on line 4, a sketch of plain text whose span ends with no colon; on line 5, a sketch wrapped onto line 6 between its page and its number; on line 7, a strong span of other words; on line 8, the word `Sketches` opening a paragraph; and on line 11, a code block that holds the words of a sketch.
+/// Scenario: a text holds, on line 3, a sketch whose page is a link with code; on line 4, a sketch of plain text whose span ends with no colon; on line 5, a sketch wrapped onto line 6 between its page and its number; on line 7, a sketch wrapped onto line 8 after its comma; on line 9, a strong span of other words; on line 10, the word `Sketches` opening a paragraph; and on line 13, a code block that holds the words of a sketch.
 ///
 /// Expected behavior:
-/// - the sketches are `graph.md 2.6` on line 3, `rules.md 9` on line 4 and `selector.md 3.1` on line 5, and no other;
+/// - the sketches are `graph.md 2.6` on line 3, `rules.md 9` on line 4, `selector.md 3.1` on line 5 and `output.md 6.1` on line 7, and no other;
 /// - no text opens with the word `Sketch` otherwise.
 #[test]
 fn a_case_s_sketches_are_its_strong_spans_that_open_with_sketch() {
-    let text = "# A case\n\n- **Sketch, [`graph.md`](../graph.md) 2.6:** a part.\n- **Sketch, rules.md 9** a part.\n- **Sketch, [`selector.md`](../selector.md)\n  3.1:** a wrapped part.\n- **For** a person.\n\nSketches:\n\n```text\n**Sketch, output.md 6.1:**\n```\n";
+    let text = "# A case\n\n- **Sketch, [`graph.md`](../graph.md) 2.6:** a part.\n- **Sketch, rules.md 9** a part.\n- **Sketch, [`selector.md`](../selector.md)\n  3.1:** a wrapped part.\n- **Sketch,\n  [`output.md`](../output.md) 6.1:** wrapped after its comma.\n- **For** a person.\n\nSketches:\n\n```text\n**Sketch, output.md 6.1:**\n```\n";
 
     let found = sketches(text);
 
@@ -135,6 +135,10 @@ fn a_case_s_sketches_are_its_strong_spans_that_open_with_sketch() {
                     cited: "selector.md 3.1".to_owned(),
                     line: 5,
                 },
+                Sketch {
+                    cited: "output.md 6.1".to_owned(),
+                    line: 7,
+                },
             ],
             otherwise: Vec::new(),
         }
@@ -143,10 +147,10 @@ fn a_case_s_sketches_are_its_strong_spans_that_open_with_sketch() {
 
 /// Each text that opens with the word `Sketch` in another form than the bold one is found at its line, and is no sketch.
 ///
-/// Scenario: the members are seven lines, each a list item of its own text, from line 1: the sketch in one emphasis; plain; the bold word alone with the rest after it; bold with its citation in parentheses; bold in small letters; in raw HTML; and in one emphasis of underscores.
+/// Scenario: the members are six lines, each a list item of its own text, from line 1: the sketch in one emphasis; plain; the bold word alone with the rest after it; bold with its citation in parentheses; bold in small letters; and in one emphasis of underscores.
 ///
 /// Expected behavior:
-/// - each member's line is found, 1 to 7, and none is read as a sketch.
+/// - each member's line is found, 1 to 6, and none is read as a sketch.
 #[test]
 fn each_text_that_opens_with_sketch_in_another_form_is_found() {
     let forms = [
@@ -155,7 +159,6 @@ fn each_text_that_opens_with_sketch_in_another_form_is_found() {
         "**Sketch**, [`graph.md`](../graph.md) 9.9: a part.",
         "**Sketch (graph.md 9.9):** a part.",
         "**sketch, [`graph.md`](../graph.md) 9.9:** a part.",
-        "<strong>Sketch, graph.md 9.9:</strong> a part.",
         "_Sketch, graph.md 9.9:_ a part.",
     ];
     let text = forms.iter().fold(String::new(), |mut text, form| {
@@ -171,7 +174,22 @@ fn each_text_that_opens_with_sketch_in_another_form_is_found() {
         found,
         Sketched {
             cited: Vec::new(),
-            otherwise: (1..=7).collect()
+            otherwise: (1..=6).collect()
         }
     );
+}
+
+/// A case's raw HTML is found at each line that holds it, each line once.
+///
+/// Scenario: a text holds an HTML block on line 1, a list item of inline HTML, two tags of one line, on line 3, inline HTML nested in a list inside a block quote on line 4, and a code span and a code block that hold the text of tags, on lines 6 and 8.
+///
+/// Expected behavior:
+/// - the lines found are exactly 1, 3 and 4.
+#[test]
+fn a_case_s_raw_html_is_found_at_each_line() {
+    let text = "<p><strong>Sketch, graph.md 9.9:</strong> another part.</p>\n\n- a part, <strong>a word</strong>.\n> - a <em>part</em>.\n\nA code span, `<p>`.\n\n```text\n<p>a part</p>\n```\n";
+
+    let found = raw_html(text);
+
+    assert_eq!(found, [1, 3, 4]);
 }

@@ -273,11 +273,11 @@ fn a_case_s_sketches_and_what_it_waits_for_are_one_set() {
 
 /// Each text of a case that opens with the word `Sketch` in another form than the bold one is a failure at its line, and a wrapped sketch in the bold form holds.
 ///
-/// Scenario: the members are seven forms, each put after the planted case's own sketch, after a blank line, on line 42: one emphasis, plain, the bold word alone, bold with parentheses, bold in small letters, raw HTML, and underscores. Beside them, the planted sketch is wrapped onto a second line between its page and its number.
+/// Scenario: the members are six forms, each put after the planted case's own sketch, after a blank line, on line 42: one emphasis, plain, the bold word alone, bold with parentheses, bold in small letters, and underscores. Beside them, the planted sketch is wrapped onto a second line between its page and its number, and then after its comma.
 ///
 /// Expected behavior:
 /// - each member gives one failure, at line 42, which says that a sketch is written in bold in its one form;
-/// - the wrapped sketch gives no failure.
+/// - neither wrapped sketch gives a failure.
 #[test]
 fn a_text_that_opens_with_sketch_in_another_form_is_a_failure() {
     let forms = [
@@ -286,13 +286,13 @@ fn a_text_that_opens_with_sketch_in_another_form_is_a_failure() {
         "- **Sketch**, [`graph.md`](graph.md) 2.6: a part.",
         "- **Sketch (graph.md 2.6):** a part.",
         "- **sketch, [`graph.md`](graph.md) 2.6:** a part.",
-        "- <strong>Sketch, graph.md 2.6:</strong> a part.",
         "- _Sketch, graph.md 2.6:_ a part.",
     ];
     let wrapped = planted(
         "[`graph.md`](graph.md) 2.6:**",
         "[`graph.md`](graph.md)\n  2.6:**",
     );
+    let after_comma = planted("**Sketch, [`graph.md`]", "**Sketch,\n  [`graph.md`]");
 
     for form in forms {
         let text = format!("{PLANTED}\n{form}\n");
@@ -310,4 +310,36 @@ fn a_text_that_opens_with_sketch_in_another_form_is_a_failure() {
         );
     }
     assert!(checked("planted.md", &wrapped, &Model, &pages()).is_ok());
+    assert!(checked("planted.md", &after_comma, &Model, &pages()).is_ok());
+}
+
+/// A case that holds raw HTML, as a block, inline or nested, is a failure at its line, once for each line.
+///
+/// Scenario: the members are three lines, each put after the planted case's own sketch, after a blank line, on line 42: an HTML block that holds a sketch in tags; a list item of inline HTML, two tags of one line; and inline HTML nested in a list inside a block quote.
+///
+/// Expected behavior:
+/// - each member gives one failure, at line 42, which says that a case holds no raw HTML.
+#[test]
+fn a_case_that_holds_raw_html_is_a_failure() {
+    let lines = [
+        "<p><strong>Sketch, graph.md 9.9:</strong> another part.</p>",
+        "- a part, <strong>Sketch, graph.md 9.9:</strong> after it.",
+        "> - a <em>part</em>.",
+    ];
+
+    for html in lines {
+        let text = format!("{PLANTED}\n{html}\n");
+
+        let found = checked("planted.md", &text, &Model, &pages())
+            .err()
+            .unwrap_or_default();
+
+        assert_eq!(
+            found,
+            [
+                "planted.md:42: A case holds no raw HTML, which a reader of its Markdown takes otherwise: write the line in Markdown."
+            ],
+            "{html}"
+        );
+    }
 }

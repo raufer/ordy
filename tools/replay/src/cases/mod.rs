@@ -8,12 +8,14 @@
 //! `toml layer-2`: a tree, the command lines a person or an agent types in
 //! it, the words each hands to the program, and the answers expected, with
 //! the sections of the pages that the answers wait for, which the sketches
-//! of the case's prose cite, as [`sketches()`] reads them. [`read()`] finds
+//! of the case's prose cite, as [`sketches()`] reads them; a case holds no
+//! raw HTML, which [`raw_html`] finds. [`read()`] finds
 //! the two blocks, as a
 //! parser of Markdown reads them (`pulldown-cmark`, with no extension), and
 //! [`json`] writes a command line's words as the stand-in program `words`
 //! prints them, so that the tests can hold what bash and zsh hand over.
 
+mod html;
 mod read;
 mod sketches;
 mod words;
@@ -21,6 +23,7 @@ mod words;
 #[cfg(test)]
 mod tests;
 
+pub use html::raw_html;
 pub use read::{Block, Case, Layer, Unread, read};
 pub use sketches::{Sketch, Sketched, sketches};
 pub use words::json;

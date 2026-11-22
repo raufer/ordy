@@ -215,14 +215,14 @@ fn inputs_given_the_wrong_way_round_are_a_failed_comparer() {
     assert_eq!((ran.out.len(), ran.exit), (0, 2));
 }
 
-/// An empty side compares nothing, and is a failed comparer, never a pass.
+/// An empty side, or two sides that share no commit, compare nothing, and are a failed comparer, never a pass.
 ///
-/// Scenario: the members are two runs: the records' file is empty; the oracle's file holds its header alone.
+/// Scenario: the members are three runs: the records' file is empty; the oracle's file holds its header alone; the records answer `c9` alone, with an explanation of the rule at `c2`.
 ///
 /// Expected behavior:
-/// - each prints on standard error that a side answers no commit, nothing on standard output, and exits `2`.
+/// - each prints on standard error that no commit is answered by both sides, nothing on standard output, and exits `2`.
 #[test]
-fn an_empty_side_compares_nothing_and_is_a_failed_comparer() {
+fn an_empty_side_or_sides_that_share_no_commit_compare_nothing_and_are_a_failed_comparer() {
     let runs = [
         ran(
             "verdicts oracle.jsonl records.jsonl",
@@ -238,12 +238,26 @@ fn an_empty_side_compares_nothing_and_is_a_failed_comparer() {
                 ("records.jsonl", format!("{KEPT}\n")),
             ],
         ),
+        ran(
+            "verdicts oracle.jsonl records.jsonl --explained why.jsonl",
+            &[
+                ("oracle.jsonl", ORACLE.to_owned()),
+                (
+                    "records.jsonl",
+                    format!("{}\n", KEPT.replace("\"c1\"", "\"c9\"")),
+                ),
+                (
+                    "why.jsonl",
+                    r#"{"rule": "no-client", "commit": "c2", "reason": "Not run."}"#.to_owned(),
+                ),
+            ],
+        ),
     ];
 
     for ran in runs {
         assert_eq!(
             ran.err,
-            ["error: a side answers no commit, so nothing is compared."]
+            ["error: no commit is answered by both sides, so nothing is compared."]
         );
         assert_eq!((ran.out.len(), ran.exit), (0, 2));
     }
@@ -372,7 +386,7 @@ fn an_explanation_of_records_that_say_less_is_printed_as_a_difference_and_exits_
         [
             r#"unexplained: c2 no-client: the oracle finds the breach ["app.a","app.client"], and the records do not."#,
             "unexplained: c2 no-client: the oracle's verdict is `broken` and the records' `kept`, and no breach that the records add accounts for it.",
-            "unexplained: the explanation of no-client as a whole names where the records say less than the oracle, or a rule that a side did not judge, which no explanation covers.",
+            "unexplained: the explanation of no-client as a whole names where the records say less than the oracle, which no explanation covers.",
             "unexplained: 2 commits and 2 rules compared; 0 commits of the oracle and 0 of the records stand in one side alone.",
         ]
     );

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The reader of the explanations: one on each line, each a rule or none, a fingerprint or none, a commit or none, and a reason.
+//! The reader of the explanations: one on each line, each a rule, a fingerprint or none, a commit or none, and a reason.
 
 use std::collections::BTreeSet;
 
@@ -8,11 +8,11 @@ use serde_json::{Map, Value};
 use crate::Unread;
 use crate::answers::lines;
 
-/// What a person says of something that the engine finds beyond the oracle, or of a commit that the engine does not answer.
+/// What a person says of something that the engine says beyond the oracle.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Explanation {
-    /// The id of the rule that it explains, or none, for a commit that the engine does not answer.
-    pub rule: Option<String>,
+    /// The id of the rule that it explains.
+    pub rule: String,
     /// The fingerprint of the breach that it explains, or none, for the rule as a whole.
     pub fingerprint: Option<Vec<String>>,
     /// The commit that it explains, or none, for every commit.
@@ -55,16 +55,19 @@ fn explanation(text: &str, line: usize) -> Result<Explanation, Unread> {
         ),
         Some(_) => return Err(Unread::at(line, "`fingerprint` is not a list of texts.")),
     };
-    let (rule, commit) = (
-        optional(&fields, "rule", line)?,
-        optional(&fields, "commit", line)?,
-    );
-    if rule.is_none() && (fingerprint.is_some() || commit.is_none()) {
-        return Err(Unread::at(
-            line,
-            "The line names no `rule`, and an explanation with no rule names a `commit` and no `fingerprint`.",
-        ));
-    }
+    let commit = optional(&fields, "commit", line)?;
+    let rule = match (optional(&fields, "rule", line)?, &commit) {
+        (Some(rule), _) => rule,
+        (None, Some(_)) => {
+            return Err(Unread::at(
+                line,
+                "The line names a commit and no rule: a commit that the records do not answer is a difference, and no explanation covers it.",
+            ));
+        }
+        (None, None) => {
+            return Err(Unread::at(line, "`rule` is not a text that is not empty."));
+        }
+    };
     let reason = optional(&fields, "reason", line)?.ok_or(Unread::at(
         line,
         "`reason` is not a text that is not empty.",
@@ -80,15 +83,15 @@ fn explanation(text: &str, line: usize) -> Result<Explanation, Unread> {
 /// Reads `text`, a file of explanations, one JSON object on each line that holds something.
 ///
 /// Each names a `rule` and a `reason`, and may name a `fingerprint`, for
-/// one breach of the rule, and a `commit`, for one commit alone; or it
-/// names a `commit` and a `reason` alone, for a commit that the engine does
-/// not answer. A field that the reader does not use is ignored.
+/// one breach of the rule, and a `commit`, for one commit alone. A field
+/// that the reader does not use is ignored.
 ///
 /// # Errors
 ///
-/// An [`Unread`] at the first line that is not an explanation, that names
-/// neither a rule nor a commit or a fingerprint with no rule, or that
-/// explains what a line above already explains.
+/// An [`Unread`] at the first line that is not an explanation, that names a
+/// commit and no rule, since a commit that the records do not answer is a
+/// difference that no explanation covers, or that explains what a line
+/// above already explains.
 pub fn read(text: &str) -> Result<Vec<Explanation>, Unread> {
     let mut seen = BTreeSet::new();
     let mut explained = Vec::new();

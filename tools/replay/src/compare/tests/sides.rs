@@ -6,33 +6,31 @@ use std::collections::BTreeMap;
 use formats::Verdict;
 
 use super::super::{Comparison, Difference, Failed, Failure, Outcome, Side, compare};
-use super::given::{answers, explained, of_commit, oracle};
+use super::given::{answers, explanation, oracle};
 use crate::{Answer, Answers, Commit};
 
-/// A commit of the oracle's that the engine does not answer is a difference, unless an explanation names that commit alone.
+/// A commit of the oracle's that the engine does not answer is a difference that no explanation covers.
 ///
-/// Scenario: the engine answers `c1` of the oracle's two commits, with no explanation and then with one that names `c2`; then an engine answers `c9` alone.
+/// Scenario: the engine answers `c1` of the oracle's two commits; the comparison is made with no explanation, and with an explanation of the rule as a whole at `c2`.
 ///
 /// Expected behavior:
 /// - with no explanation, the outcome is unexplained, exit `1`, by the missing `c2`, with 1 commit compared and 1 of the oracle's alone;
-/// - with the explanation of `c2`, it is an explained superset that holds that commit, exit `0`;
-/// - against the engine of `c9`, it is unexplained by both of the oracle's commits, with no commit compared, 2 of the oracle's alone and 1 of the engine's.
+/// - with the explanation, it is unexplained, exit `1`, by the missing `c2` and by the explanation, which covers nothing.
 #[test]
-fn a_commit_that_the_engine_does_not_answer_is_a_difference_unless_an_explanation_names_it() {
+fn a_commit_that_the_engine_does_not_answer_is_a_difference_that_no_explanation_covers() {
     let first: Answers = oracle()
         .into_iter()
         .filter(|(commit, _)| commit == "c1")
         .collect();
-    let elsewhere = answers(&[("c9", &[("no-client", Verdict::Kept, &[])])]);
+    let at_c2 = explanation("no-client", None, Some("c2"));
 
-    let (bare, covered, apart) = (
+    let (bare, explained) = (
         compare(&oracle(), &first, &[]).unwrap(),
-        compare(&oracle(), &first, &[of_commit("c2")]).unwrap(),
-        compare(&oracle(), &elsewhere, &[]).unwrap(),
+        compare(&oracle(), &first, std::slice::from_ref(&at_c2)).unwrap(),
     );
 
-    let missing = |commit: &str| Difference::MissingCommit {
-        commit: commit.to_owned(),
+    let missing = Difference::MissingCommit {
+        commit: "c2".to_owned(),
     };
     let unexplained = |differences| Outcome::Unexplained {
         differences,
@@ -40,39 +38,34 @@ fn a_commit_that_the_engine_does_not_answer_is_a_difference_unless_an_explanatio
     };
     assert_eq!(
         (&bare.outcome, bare.outcome.exit()),
-        (&unexplained(vec![missing("c2")]), 1)
+        (&unexplained(vec![missing.clone()]), 1)
     );
     assert_eq!((bare.commits, bare.oracle_alone), (1, 1));
-    let superset = Outcome::ExplainedSuperset {
-        explained: vec![explained("c2", None, None)],
-    };
-    assert_eq!((&covered.outcome, covered.outcome.exit()), (&superset, 0));
     assert_eq!(
-        apart.outcome,
-        unexplained(vec![missing("c1"), missing("c2")])
-    );
-    assert_eq!(
-        (apart.commits, apart.oracle_alone, apart.engine_alone),
-        (0, 2, 1)
+        (&explained.outcome, explained.outcome.exit()),
+        (&unexplained(vec![missing, Difference::Unused(at_c2)]), 1)
     );
 }
 
-/// A side that answers no commit compares nothing, which is a failure and never a pass.
+/// Two sides that share no commit compare nothing, which is a failure and never a pass, whatever the explanations say.
 ///
-/// Scenario: the members are three pairs of sides: both empty; the oracle empty and the engine not; the engine empty and the oracle not.
+/// Scenario: the members are four pairs of sides: both empty; the oracle empty and the engine not; the engine empty and the oracle not; and an oracle of `c1` and `c2` with an engine of `c9` alone. Each is compared with an explanation of the rule at `c2`.
 ///
 /// Expected behavior:
 /// - each comparison fails as one that compared nothing, whose exit is `2`.
 #[test]
-fn a_side_that_answers_no_commit_compares_nothing_which_is_a_failure() {
+fn two_sides_that_share_no_commit_compare_nothing_which_is_a_failure() {
+    let elsewhere = answers(&[("c9", &[("no-client", Verdict::Kept, &[])])]);
     let pairs = [
         (Answers::new(), Answers::new()),
         (Answers::new(), oracle()),
         (oracle(), Answers::new()),
+        (oracle(), elsewhere),
     ];
+    let at_c2 = [explanation("no-client", None, Some("c2"))];
 
     for (oracle_side, engine) in pairs {
-        let compared: Result<Comparison, Failure> = compare(&oracle_side, &engine, &[]);
+        let compared: Result<Comparison, Failure> = compare(&oracle_side, &engine, &at_c2);
         assert_eq!(compared, Err(Failure::NothingCompared));
     }
     assert_eq!(Failure::EXIT, 2);

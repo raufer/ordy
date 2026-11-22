@@ -9,8 +9,8 @@ use super::outcome::{Comparison, Difference, Explained, Failed, Failure, Outcome
 use crate::explained::Explanation;
 use crate::{Answer, Answers, Commit, Judged};
 
-/// A place of the comparison: a commit, a rule's id or none for the commit itself, and a fingerprint or none for the rule as a whole.
-type Place<'a> = (&'a str, Option<&'a str>, Option<&'a Vec<String>>);
+/// A place of the comparison: a commit, a rule's id, and a fingerprint or none for the rule as a whole.
+type Place<'a> = (&'a str, &'a str, Option<&'a Vec<String>>);
 
 /// The explanations, with which of them the comparison has used, and which have named a place that no explanation covers.
 struct Explanations<'a> {
@@ -38,7 +38,7 @@ impl<'a> Explanations<'a> {
         (commit, rule, fingerprint): Place<'_>,
         at: Option<&str>,
     ) -> bool {
-        given.rule.as_deref() == rule
+        given.rule == rule
             && given.fingerprint.as_ref() == fingerprint
             && given.commit.as_deref() == at
             && at.is_none_or(|at| at == commit)
@@ -121,7 +121,7 @@ struct Found {
 }
 
 impl Found {
-    /// Puts in `self` what is found where the engine says more than the oracle at `place`, or does not answer its commit: an explained extra, or `unexplained`.
+    /// Puts in `self` what is found where the engine says more than the oracle at `place`: an explained extra, or `unexplained`.
     fn extra(
         &mut self,
         place: Place<'_>,
@@ -131,7 +131,7 @@ impl Found {
         match explanations.cover(place) {
             Some(reason) => self.explained.push(Explained {
                 commit: place.0.to_owned(),
-                rule: place.1.map(str::to_owned),
+                rule: place.1.to_owned(),
                 fingerprint: place.2.cloned(),
                 reason,
             }),
@@ -158,16 +158,27 @@ impl Found {
         explanations: &mut Explanations<'_>,
     ) {
         let (owned_commit, owned_rule) = (commit.to_owned(), rule.to_owned());
-        let whole = (commit, Some(rule), None);
-        if oracle.verdict == Verdict::NotJudged || engine.verdict == Verdict::NotJudged {
-            let unjudged = Difference::NotJudged {
-                commit: owned_commit,
-                rule: owned_rule,
-                oracle: oracle.verdict,
-                engine: engine.verdict,
-            };
-            self.less(whole, explanations, unjudged);
-            return;
+        let whole = (commit, rule, None);
+        let unjudged = Difference::NotJudged {
+            commit: owned_commit.clone(),
+            rule: owned_rule.clone(),
+            oracle: oracle.verdict,
+            engine: engine.verdict,
+        };
+        match (
+            oracle.verdict == Verdict::NotJudged,
+            engine.verdict == Verdict::NotJudged,
+        ) {
+            (true, true) => return,
+            (true, false) => {
+                self.extra(whole, explanations, unjudged);
+                return;
+            }
+            (false, true) => {
+                self.less(whole, explanations, unjudged);
+                return;
+            }
+            (false, false) => {}
         }
         let engine_breaches = ordered(&engine.breaches, oracle);
         for fingerprint in oracle.breaches.difference(&engine_breaches) {
@@ -176,11 +187,7 @@ impl Found {
                 rule: owned_rule.clone(),
                 fingerprint: fingerprint.clone(),
             };
-            self.less(
-                (commit, Some(rule), Some(fingerprint)),
-                explanations,
-                missing,
-            );
+            self.less((commit, rule, Some(fingerprint)), explanations, missing);
         }
         let extras: Vec<&Vec<String>> = engine_breaches.difference(&oracle.breaches).collect();
         for fingerprint in &extras {
@@ -189,11 +196,7 @@ impl Found {
                 rule: owned_rule.clone(),
                 fingerprint: (*fingerprint).clone(),
             };
-            self.extra(
-                (commit, Some(rule), Some(fingerprint)),
-                explanations,
-                unexplained,
-            );
+            self.extra((commit, rule, Some(fingerprint)), explanations, unexplained);
         }
         let differs = Difference::Verdict {
             commit: owned_commit,
@@ -221,7 +224,7 @@ impl Found {
         let ids: BTreeSet<&&String> = by_oracle.keys().chain(by_engine.keys()).collect();
         for id in &ids {
             let (owned_commit, owned_rule) = (commit.to_owned(), (**id).clone());
-            let whole = (commit, Some(id.as_str()), None);
+            let whole = (commit, id.as_str(), None);
             match (by_oracle.get(*id), by_engine.get(*id)) {
                 (Some(one), Some(two)) => {
                     self.rule((commit, id.as_str()), (one, two), explanations);
@@ -298,19 +301,20 @@ fn judged(answered: &Commit) -> BTreeMap<&String, &Judged> {
 /// only an extra of the engine's: a breach that the oracle lacks, a verdict
 /// that says more broken than the oracle's with no such breach to account
 /// for it, or a rule that the oracle does not answer and that the engine
-/// judges. Where the engine says less, a rule or a breach of the oracle's
-/// that it lacks or a verdict that says less broken, and where either side
-/// did not judge a rule, the difference is unexplained, and an explanation
-/// that names it is a difference too. A commit of the oracle's that the
-/// engine does not answer is a difference that only an explanation naming
-/// that commit alone covers. An explanation that covers nothing is a
-/// difference. A commit that the engine alone answers changes no outcome.
+/// judges, or judges where the oracle did not. A rule that neither side
+/// judged is equal there. Where the engine says less, a commit, a rule or a
+/// breach of the oracle's that it lacks, a verdict that says less broken, or
+/// no verdict where the oracle has one, the difference is unexplained, and
+/// an explanation that names it is a difference too. An explanation that
+/// covers nothing is a difference. A commit that the engine alone answers
+/// changes no outcome.
 /// The outcome is unexplained when a difference is left, an explained
 /// superset when an explanation covered something, and equal otherwise.
 ///
 /// # Errors
 ///
-/// [`Failure::NothingCompared`] when a side answers no commit, and
+/// [`Failure::NothingCompared`] when no commit is answered by both sides,
+/// whatever the explanations say, and
 /// [`Failure::Failed`] when either side failed at any commit, or on a rule
 /// of one, whether or not the other side answers it.
 pub fn compare(
@@ -318,7 +322,7 @@ pub fn compare(
     engine: &Answers,
     explanations: &[Explanation],
 ) -> Result<Comparison, Failure> {
-    if oracle.is_empty() || engine.is_empty() {
+    if !oracle.keys().any(|commit| engine.contains_key(commit)) {
         return Err(Failure::NothingCompared);
     }
     let sides = [(Side::Oracle, oracle), (Side::Engine, engine)];
@@ -341,7 +345,7 @@ pub fn compare(
             let missing = Difference::MissingCommit {
                 commit: commit.clone(),
             };
-            found.extra((commit, None, None), &mut explained, missing);
+            found.differences.push(missing);
             continue;
         };
         commits += 1;

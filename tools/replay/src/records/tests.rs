@@ -109,16 +109,18 @@ fn a_line_that_is_no_record_and_a_second_record_of_a_commit_are_refused_at_their
 
 /// Each name of a fingerprint is read as the module that it names, as 4.4 of the record page states.
 ///
-/// Scenario: the members are five names given to the mapping: a file, a package's `__init__.py`, a unit's name, a file at the top, and a name with no folder; then a record whose finding names a unit and a file is read.
+/// Scenario: the members are seven names given to the mapping: a file, its stub, a package's `__init__.py` and its stub `__init__.pyi`, a unit's name, a file at the top, and a name with no folder; then a record whose finding names a unit and a file is read.
 ///
 /// Expected behavior:
-/// - `billing/client.py`, `billing/client/__init__.py` and `billing/client` each name `billing.client`, `ledger.py` names `ledger`, and `httpx` names itself;
+/// - `billing/client.py`, `billing/client.pyi`, `billing/client/__init__.py`, `billing/client/__init__.pyi` and `billing/client` each name `billing.client`, `ledger.py` names `ledger`, and `httpx` names itself;
 /// - the record's breach is read as the fingerprint `billing.ledger` and `billing.client`.
 #[test]
 fn each_name_of_a_fingerprint_is_read_as_the_module_that_it_names() {
     let names = [
         ("billing/client.py", "billing.client"),
+        ("billing/client.pyi", "billing.client"),
         ("billing/client/__init__.py", "billing.client"),
+        ("billing/client/__init__.pyi", "billing.client"),
         ("billing/client", "billing.client"),
         ("ledger.py", "ledger"),
         ("httpx", "httpx"),

@@ -5,13 +5,13 @@ use formats::Verdict;
 
 use crate::explained::Explanation;
 
-/// One thing that the engine finds beyond the oracle, or a commit that it does not answer, with the explanation that covers it.
+/// One thing that the engine says beyond the oracle, with the explanation that covers it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Explained {
     /// The commit.
     pub commit: String,
-    /// The rule's id, or none, for a commit that the engine does not answer.
-    pub rule: Option<String>,
+    /// The rule's id.
+    pub rule: String,
     /// The breach's fingerprint, or none, for the rule as a whole.
     pub fingerprint: Option<Vec<String>>,
     /// The reason that the explanation gives.
@@ -21,7 +21,7 @@ pub struct Explained {
 /// One difference between the two sides that no explanation covers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Difference {
-    /// The oracle answers for a commit, and the engine does not.
+    /// The oracle answers for a commit, and the engine does not: no explanation covers it.
     MissingCommit {
         /// The commit.
         commit: String,
@@ -40,7 +40,7 @@ pub enum Difference {
         /// The rule's id.
         rule: String,
     },
-    /// A side did not judge the rule, so nothing of it is compared.
+    /// One side judged the rule and the other did not.
     NotJudged {
         /// The commit.
         commit: String,
@@ -135,7 +135,7 @@ pub struct Comparison {
     pub commits: usize,
     /// How many rules were compared, counted once at each commit.
     pub rules: usize,
-    /// How many commits the oracle alone answers for: each is a difference, or explained.
+    /// How many commits the oracle alone answers for: each is a difference.
     pub oracle_alone: usize,
     /// How many commits the engine alone answers for, which change no outcome.
     pub engine_alone: usize,
@@ -153,7 +153,7 @@ pub enum Side {
 /// Why the comparer gives no outcome: its exit is `2`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failure {
-    /// A side answers no commit, so nothing is compared.
+    /// No commit is answered by both sides, so nothing is compared.
     NothingCompared,
     /// A side failed at a commit, or on a rule of it, whether or not the other side answers that commit: each failure, the oracle's commits first, each side in the order of its commits.
     Failed(Vec<Failed>),

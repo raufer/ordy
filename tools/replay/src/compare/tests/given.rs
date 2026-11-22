@@ -42,28 +42,18 @@ pub(super) fn explanation(
     commit: Option<&str>,
 ) -> Explanation {
     Explanation {
-        rule: Some(rule.to_owned()),
+        rule: rule.to_owned(),
         fingerprint: pair.map(print),
         commit: commit.map(str::to_owned),
         reason: REASON.to_owned(),
     }
 }
 
-/// Returns the explanation of the commit `commit` alone, which the engine does not answer.
-pub(super) fn of_commit(commit: &str) -> Explanation {
-    Explanation {
-        rule: None,
-        fingerprint: None,
-        commit: Some(commit.to_owned()),
-        reason: REASON.to_owned(),
-    }
-}
-
-/// Returns the extra at `commit` of `rule` and `pair`, each or none, covered with [`REASON`].
-pub(super) fn explained(commit: &str, rule: Option<&str>, pair: Option<[&str; 2]>) -> Explained {
+/// Returns the extra at `commit` of `rule`, its breach `pair` or the rule as a whole for none, covered with [`REASON`].
+pub(super) fn explained(commit: &str, rule: &str, pair: Option<[&str; 2]>) -> Explained {
     Explained {
         commit: commit.to_owned(),
-        rule: rule.map(str::to_owned),
+        rule: rule.to_owned(),
         fingerprint: pair.map(print),
         reason: REASON.to_owned(),
     }

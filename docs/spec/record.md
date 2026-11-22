@@ -67,7 +67,7 @@ A hop:
 1. `new` and `owed` are the states of 7.2 of [`rules.md`](rules.md). A breach is **accepted** when a declaration takes it on, with a reason, to be cleared later, and it is **design** when a declaration says that its route is the architecture.
 2. The **cause** of a new breach is the edges that the head holds on its chain and the base does not. The `span` of a new breach of a forbid is at the first of them.
 3. Two findings of one record are of one breach exactly when their `code` and their `fingerprint` are the same.
-4. Where a record is compared with answers that name modules, as import-linter's do, each name of a fingerprint is read as the **module** that it names: its ending `.py` is dropped, and with it a last name `__init__` that follows a folder, and then each `/` is read as `.`. So `billing/client.py`, `billing/client/__init__.py` and the unit `billing/client` each name `billing.client`. A name is read from the codebase's top.
+4. Where a record is compared with answers that name modules, as import-linter's do, each name of a fingerprint is read as the **module** that it names: its ending `.py` or `.pyi` is dropped, and with it a last name `__init__` that follows a folder, and then each `/` is read as `.`. So `billing/client.py`, its stub `billing/client.pyi`, `billing/client/__init__.py` and the unit `billing/client` each name `billing.client`. A name is read from the codebase's top.
 
 ## 5. The format's version, and a reader's duties
 
@@ -97,12 +97,12 @@ Records are held against answers recorded elsewhere, an **oracle**'s, such as im
 
 1. A comparison is over the oracle's commits: each must be answered by a record, and is compared rule by rule. A commit that a record alone answers changes no outcome.
 2. Its outcome is **equal** when the records answer what the oracle answers; an **explained superset** when they answer more and an explanation covers each extra; and **unexplained** when a difference is left.
-3. A superset is the records saying more, never less. An explanation covers an extra of the records alone: a breach that the oracle lacks; a verdict that says more broken than the oracle's, kept then possibly broken then broken, where no such breach accounts for it; or a rule that the oracle does not answer and that a record judges.
-4. Where the records say less, a rule or a breach of the oracle's that they lack, or a verdict that says less broken, and where either side did not judge a rule, the difference is unexplained whatever the explanations say, and an explanation that names it is a difference too.
-5. A commit of the oracle's that no record answers is a difference, unless an explanation names that commit alone.
+3. A superset is the records saying more, never less. An explanation covers an extra of the records alone: a breach that the oracle lacks; a verdict that says more broken than the oracle's, kept then possibly broken then broken, where no such breach accounts for it; a rule that the oracle does not answer and that a record judges; or a verdict of a record's where the oracle has none.
+4. Where the records say less, a commit, a rule or a breach of the oracle's that they lack, a verdict that says less broken, or no verdict where the oracle has one, the difference is unexplained whatever the explanations say, and an explanation that names it is a difference too. A rule that neither side judged, the oracle's `not_judged` or `invalid` beside a record's `not_judged`, is equal there.
+5. A commit of the oracle's that no record answers is a difference that no explanation covers, and an explanation that names a commit and no rule is refused. A run that cannot judge a commit answers it with each rule `not_judged`, which is an answer and not an absence.
 6. An explanation that covers nothing is a difference.
 7. Two breaches are one when their rule's id and their fingerprints, read as 4.4 says, are the same; an acyclic rule's two members are compared in the order of 2.1 of [`rules.md`](rules.md), whatever order either side gives them in.
-8. A comparison whose oracle failed at any commit, or that compares a side that answers no commit, gives no outcome.
+8. A comparison whose oracle failed at any commit, or in which no commit is answered by both sides, gives no outcome, whatever the explanations say.
 
 ## 9. What is not promised
 
@@ -131,8 +131,8 @@ Records are held against answers recorded elsewhere, an **oracle**'s, such as im
 | 7.1 | `crates/formats/src/record/tests/read.rs` |
 | 4.1, 4.2 | no test: definitions, which no answer of this version gives |
 | 4.4 | `tools/replay/src/records/tests.rs`, for each form of a name; `tools/replay/src/command/tests.rs`, for a breach spelled by paths against one spelled by modules |
-| 8.1, 8.5 | `tools/replay/src/compare/tests/sides.rs` and `tools/replay/src/compare/tests/differences.rs`, for a commit that a record alone answers |
+| 8.1, 8.5 | `tools/replay/src/compare/tests/sides.rs` and `tools/replay/src/compare/tests/differences.rs`, for a commit that a record alone answers; `tools/replay/src/explained/tests.rs`, for an explanation that names a commit and no rule |
 | 8.2, 8.6 | `tools/replay/src/compare/tests/differences.rs` and `tools/replay/src/compare/tests/explanations.rs` |
-| 8.3, 8.4 | `tools/replay/src/compare/tests/explanations.rs`, which plants each place where the records say less beside an explanation of it |
+| 8.3, 8.4 | `tools/replay/src/compare/tests/explanations.rs`, which plants each place where the records say less beside an explanation of it, and the three pairs of a rule with no verdict on one side or both |
 | 8.7 | `tools/replay/src/compare/tests/differences.rs` and `tools/replay/src/import_linter/tests.rs`, for both orders; `tools/replay/src/command/tests.rs`, for both spellings |
-| 8.8 | `tools/replay/src/compare/tests/sides.rs` |
+| 8.8 | `tools/replay/src/compare/tests/sides.rs` and `tools/replay/src/command/tests.rs` |

@@ -37,8 +37,8 @@ fn extras_that_explanations_cover_make_an_explained_superset_that_exits_0() {
 
     let expected = Outcome::ExplainedSuperset {
         explained: vec![
-            explained("c1", Some("no-client"), Some(["app.c", "app.client"])),
-            explained("c2", Some("no-client"), Some(["app.b", "app.client"])),
+            explained("c1", "no-client", Some(["app.c", "app.client"])),
+            explained("c2", "no-client", Some(["app.b", "app.client"])),
         ],
     };
     assert_eq!((&compared.outcome, compared.outcome.exit()), (&expected, 0));
@@ -83,67 +83,108 @@ fn an_explanation_of_one_commit_covers_it_alone_and_one_that_covers_nothing_is_a
             },
             Difference::Unused(explanations[1].clone()),
         ],
-        explained: vec![explained(
-            "c1",
-            Some("no-client"),
-            Some(["app.b", "app.client"]),
-        )],
+        explained: vec![explained("c1", "no-client", Some(["app.b", "app.client"]))],
     };
     assert_eq!((&compared.outcome, compared.outcome.exit()), (&expected, 1));
 }
 
-/// A rule that the engine alone judges may be explained, and a rule that a side did not judge never is: its explanation is a difference.
+/// A rule that neither side judged is equal there, a verdict where the oracle has none may be explained, and no verdict where the oracle has one never is.
 ///
-/// Scenario: at `c1` both sides do not judge `custom`, and the engine alone judges `extra`, kept; the comparison is made with an explanation of each rule as a whole, and with none.
+/// Scenario: the members are three pairs of answers at `c1` for `custom`: neither side judges it; the oracle does not judge it and the engine keeps it; the oracle keeps it and the engine does not judge it. Each is compared with no explanation and with an explanation of `custom` as a whole.
 ///
 /// Expected behavior:
-/// - with the explanations, the outcome is unexplained, exit `1`: `custom` not judged on both sides, and its explanation a difference; `extra` is explained;
-/// - with none, it is unexplained, exit `1`: `custom` not judged on both sides, and `extra` answered by the engine alone.
+/// - neither judging is equal, exit `0`, with no explanation; with one, the explanation covers nothing and is a difference;
+/// - the engine's verdict where the oracle has none is unexplained, exit `1`, with no explanation, and an explained superset, exit `0`, with one;
+/// - no verdict of the engine's where the oracle keeps is unexplained, exit `1`, either way, and the explanation is a difference too.
 #[test]
-fn a_rule_the_engine_alone_judges_may_be_explained_and_one_not_judged_never_is() {
-    let oracle_side = answers(&[("c1", &[("custom", Verdict::NotJudged, &[])])]);
+fn a_rule_neither_side_judged_is_equal_and_a_verdict_the_oracle_lacks_may_be_explained() {
+    let side = |verdict| answers(&[("c1", &[("custom", verdict, &[])])]);
+    let whole = explanation("custom", None, None);
+    let unjudged = |oracle, engine| Difference::NotJudged {
+        commit: "c1".to_owned(),
+        rule: "custom".to_owned(),
+        oracle,
+        engine,
+    };
+    let unexplained = |differences| Outcome::Unexplained {
+        differences,
+        explained: Vec::new(),
+    };
+    let members = [
+        (
+            (Verdict::NotJudged, Verdict::NotJudged),
+            (Outcome::Equal, 0),
+            (unexplained(vec![Difference::Unused(whole.clone())]), 1),
+        ),
+        (
+            (Verdict::NotJudged, Verdict::Kept),
+            (
+                unexplained(vec![unjudged(Verdict::NotJudged, Verdict::Kept)]),
+                1,
+            ),
+            (
+                Outcome::ExplainedSuperset {
+                    explained: vec![explained("c1", "custom", None)],
+                },
+                0,
+            ),
+        ),
+        (
+            (Verdict::Kept, Verdict::NotJudged),
+            (
+                unexplained(vec![unjudged(Verdict::Kept, Verdict::NotJudged)]),
+                1,
+            ),
+            (
+                unexplained(vec![
+                    unjudged(Verdict::Kept, Verdict::NotJudged),
+                    Difference::Overreach(whole.clone()),
+                ]),
+                1,
+            ),
+        ),
+    ];
+
+    for ((oracle_verdict, engine_verdict), (bare, bare_exit), (covered, covered_exit)) in members {
+        let (oracle_side, engine) = (side(oracle_verdict), side(engine_verdict));
+        let without = compare(&oracle_side, &engine, &[]).unwrap();
+        let with = compare(&oracle_side, &engine, std::slice::from_ref(&whole)).unwrap();
+        assert_eq!(
+            (&without.outcome, without.outcome.exit()),
+            (&bare, bare_exit),
+            "{oracle_verdict:?}, {engine_verdict:?}"
+        );
+        assert_eq!(
+            (&with.outcome, with.outcome.exit()),
+            (&covered, covered_exit),
+            "{oracle_verdict:?}, {engine_verdict:?}"
+        );
+    }
+}
+
+/// A rule that the engine alone judges may be explained.
+///
+/// Scenario: at `c1` the oracle keeps `no-client`, and the engine keeps it and judges `extra`, kept; an explanation of `extra` as a whole is given.
+///
+/// Expected behavior:
+/// - the outcome is an explained superset of `extra`, exit `0`.
+#[test]
+fn a_rule_that_the_engine_alone_judges_may_be_explained() {
+    let oracle_side = answers(&[("c1", &[("no-client", Verdict::Kept, &[])])]);
     let engine = answers(&[(
         "c1",
         &[
-            ("custom", Verdict::NotJudged, &[]),
             ("extra", Verdict::Kept, &[]),
+            ("no-client", Verdict::Kept, &[]),
         ],
     )]);
-    let explanations = [
-        explanation("custom", None, None),
-        explanation("extra", None, None),
-    ];
 
-    let (covered, bare) = (
-        compare(&oracle_side, &engine, &explanations).unwrap(),
-        compare(&oracle_side, &engine, &[]).unwrap(),
-    );
+    let compared = compare(&oracle_side, &engine, &[explanation("extra", None, None)]).unwrap();
 
-    let unjudged = Difference::NotJudged {
-        commit: "c1".to_owned(),
-        rule: "custom".to_owned(),
-        oracle: Verdict::NotJudged,
-        engine: Verdict::NotJudged,
+    let expected = Outcome::ExplainedSuperset {
+        explained: vec![explained("c1", "extra", None)],
     };
-    let with = Outcome::Unexplained {
-        differences: vec![
-            unjudged.clone(),
-            Difference::Overreach(explanations[0].clone()),
-        ],
-        explained: vec![explained("c1", Some("extra"), None)],
-    };
-    let without = Outcome::Unexplained {
-        differences: vec![
-            unjudged,
-            Difference::ExtraRule {
-                commit: "c1".to_owned(),
-                rule: "extra".to_owned(),
-            },
-        ],
-        explained: Vec::new(),
-    };
-    assert_eq!((&covered.outcome, covered.outcome.exit()), (&with, 1));
-    assert_eq!((&bare.outcome, bare.outcome.exit()), (&without, 1));
+    assert_eq!((&compared.outcome, compared.outcome.exit()), (&expected, 0));
 }
 
 /// No explanation turns an engine that says less than the oracle into a superset: the difference stays, and the explanation is one too.

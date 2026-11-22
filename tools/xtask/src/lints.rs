@@ -36,7 +36,7 @@ use crate::stages::guides::skills::form;
 use crate::stages::guides::standing::{moved, prose, tiers};
 use crate::stages::guides::words::{names, owner};
 use crate::stages::guides::{allowance, beside, claims, shape};
-use crate::stages::source::{oracle, scenario, suppression, unsafe_code};
+use crate::stages::source::{oracle, root, scenario, suppression, unsafe_code};
 use crate::upstream::ledger;
 
 /// Where the table is, from the tool's folder, as a finding names it.
@@ -290,6 +290,12 @@ pub const TABLE: &[Lint] = &[
         RULES,
         "A Rust file holds at most 500 lines.",
         "Split the file by concept, each part a file of its own.",
+    ),
+    own(
+        root::LINT,
+        SOURCE,
+        "A crate's root, a `lib.rs`, a `mod.rs` or a library's own source of another name, holds its doc text, its `mod` lines and the re-exports of what it gives, and nothing else.",
+        "Move each item into a file of the folder named for what it holds, and re-export what the crate takes by the root's path.",
     ),
     own(
         size::FOLDER_LINT,

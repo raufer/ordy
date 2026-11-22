@@ -63,6 +63,7 @@ fn the_table_holds_the_id_of_each_lint_that_the_tool_reports_in_order() {
             ("OUT-003", tool),
             ("PIN-001", tool),
             ("STRUCT-001", rules),
+            ("STRUCT-005", source),
             ("STRUCT-006", rules),
             ("STRUCT-009", rules),
             ("TEST-005", source),

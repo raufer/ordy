@@ -375,3 +375,54 @@ fn a_file_that_the_folders_of_two_affected_crates_hold_is_read_once() {
     assert_eq!(scans.len(), 1);
     assert!(scans[0].ends_with(&format!("--json=stream -- {} {}", copy(inner), copy(LIB))));
 }
+
+/// The stage judges a crate's root by the reader's matches of the rule of a
+/// root, as `STRUCT-005`.
+///
+/// Scenario: the change edits the tool's `lib.rs`; ast-grep answers that
+/// the file holds, at line 11, an item that the rule of a root matches.
+///
+/// Expected behavior:
+/// - the run prints one finding, `STRUCT-005` at that line of the file;
+/// - it exits 1.
+#[test]
+fn an_item_of_a_root_that_the_reader_matches_is_one_finding_of_the_stage() {
+    let answer = [
+        read_at(&copy(LIB), "rust"),
+        test_at(&copy(LIB), "rust-root", "a", 1),
+    ]
+    .join("\n");
+    let fake = machine("M\0tools/xtask/src/lib.rs\0")
+        .answering("/r/target/xtask/source/sgconfig.yml", exits(0, &answer));
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(heads(&run.out), ["[STRUCT-005] tools/xtask/src/lib.rs:11"]);
+    assert_eq!(run.exit, Exit::Findings);
+}
+
+/// The stage gives the reader the rule of a root naming each library's own
+/// source of another name, as `cargo metadata` describes it.
+///
+/// Scenario: the tool's library is described with its source at
+/// `src/root.rs`, and the change edits a Rust file of the tool's crate.
+///
+/// Expected behavior:
+/// - ast-grep is started once for the stage, with the rule of a root whose
+///   `files` names `tools/xtask/src/root.rs` after the two names of a root.
+#[test]
+fn the_stage_names_a_library_s_own_source_of_another_name_to_the_rule_of_a_root() {
+    let described = metadata("0.13.6").replacen(
+        r#"{"name":"xtask","kind":["lib"]}"#,
+        r#"{"name":"xtask","kind":["lib"],"src_path":"/r/tools/xtask/src/root.rs"}"#,
+        1,
+    );
+    let fake =
+        machine("M\0tools/xtask/src/lib.rs\0").answering("cargo metadata", exits(0, &described));
+
+    run("verify --fast", &fake);
+
+    let scans = fake.lines("/r/target/xtask/source/sgconfig.yml");
+    assert_eq!(scans.len(), 1);
+    assert!(scans[0].contains("files: ['**/lib.rs', '**/mod.rs', '**/tools/xtask/src/root.rs']"));
+}

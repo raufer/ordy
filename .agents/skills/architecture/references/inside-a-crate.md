@@ -10,6 +10,8 @@ Each rule says what holds it: a lint where one does, and nothing yet where none 
 
 Exemplar: [`crates/formats/src/lib.rs`](../../../../crates/formats/src/lib.rs) is its documentation, `mod output;` and one `pub use`. [`crates/faces/cli/src/answer/mod.rs`](../../../../crates/faces/cli/src/answer/mod.rs) is one sentence, three `mod` lines, its tests' `mod` and what the folder gives the crate.
 
+Held by `STRUCT-005`, in the stage `source`: an item of a `lib.rs`, a `mod.rs` or a library's own source of another name, as `[lib] path` names it, that is neither doc text, a `mod` line nor a re-export is a finding at its line, in a crate's sources and its tests alike, as [`root.rs`](../../../../tools/xtask/src/stages/source/root.rs) states. A `foo.rs` that declares its parts in `foo/` is no root, held by its size alone, so a `mod.rs` renamed to it passes the lint and review refuses it; a program's `main.rs` holds its `main`.
+
 **Nothing is `pub` that its crate does not publish.** What a folder gives the rest of its crate is `pub(crate)`, as in [`crates/faces/cli/src/describe/mod.rs`](../../../../crates/faces/cli/src/describe/mod.rs). Held by `unreachable_pub`.
 
 ## The concept is the folder, and the role is the file

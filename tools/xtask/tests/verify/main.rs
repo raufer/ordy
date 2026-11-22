@@ -104,6 +104,10 @@
 //!   samples that the real ast-grep read, recorded under `cases/source/`,
 //!   and their findings in `source/samples.rs`; what the stage reads and
 //!   starts, in `source/stage.rs`.
+//! - `cargo xtask land`, which is no stage of `verify`: what `gh` and git
+//!   answered for real pull requests of this repository, recorded under
+//!   `cases/land/`, and answers made from them by hand, one changed at a
+//!   time, in `land/`.
 
 mod changelog;
 mod changes;
@@ -115,6 +119,7 @@ mod r#gen;
 mod guides;
 mod hook;
 mod known;
+mod land;
 mod lints;
 mod map;
 mod python;

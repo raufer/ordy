@@ -37,6 +37,9 @@
 //!
 //! `cargo xtask release`, a maintainer's command, prepares a release:
 //! [`changelog::release`].
+//!
+//! `cargo xtask land [--check] NUMBER` judges a pull request and lands it on
+//! `main`, squashed at the head it judged, by the same exits: [`land`].
 
 pub mod affected;
 pub mod args;
@@ -51,6 +54,7 @@ pub mod r#gen;
 pub mod hook;
 pub mod junit;
 pub mod known;
+pub mod land;
 pub mod lints;
 pub mod map;
 pub mod render;
@@ -128,7 +132,13 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
             }
             finish(&outcome, format, out, err)
         }
-        Command::Doctor { format } => finish(&doctor::check(&context, system), format, out, err),
+        Command::Doctor { format } => {
+            let (outcome, notes) = doctor::check(&context, system);
+            if noted(&notes, err).is_err() {
+                return Exit::ToolFailed;
+            }
+            finish(&outcome, format, out, err)
+        }
         Command::Hook(ask) => hook::answer(ask, system, out, err),
         Command::Semantic {
             asking,
@@ -144,7 +154,34 @@ pub fn run(args: &[String], system: &dyn System, out: &mut dyn Write, err: &mut 
             Err(outcome) => finish(&outcome, Format::Text, out, err),
         },
         Command::Explain { id } => explain(&id, out, err),
+        Command::Land(ask) => landed(&ask, &context, system, out, err),
     }
+}
+
+/// Runs `land`, prints its notes and then what it found, and returns the
+/// exit it earns.
+fn landed(
+    ask: &land::Ask,
+    context: &Context,
+    system: &dyn System,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Exit {
+    let ran = land::command(ask, context, system);
+    if noted(&ran.notes, err).is_err() {
+        return Exit::ToolFailed;
+    }
+    match ran.printed {
+        Ok(printed) => print(&printed, out, err),
+        Err(outcome) => finish(&outcome, Format::Text, out, err),
+    }
+}
+
+/// Writes each note to `err`, after `note: `.
+fn noted(notes: &[String], err: &mut dyn Write) -> std::io::Result<()> {
+    notes
+        .iter()
+        .try_for_each(|note| writeln!(err, "note: {note}"))
 }
 
 /// Prints the row of the lint `id`, or refuses an id that the table does

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# What `gh` answered to each question that `cargo xtask land` asks of pull
+# request 92 of this repository: closed without a merge, a draft, to merge
+# into a branch other than `main`, and what git's trailer parser printed for
+# the messages of its commits that are no merge. Each `=== ` line is the
+# command line as `land` runs it, and what follows it is what the program
+# printed. Recorded through the real `gh` and git; the co-authors' names and
+# addresses are replaced by stand-ins of `example.org`. What `land` asks
+# before these, `main`'s tip and what git holds of the checkout at it, is
+# answered by hand in the tests, at the tip that these answers name.
+=== gh api repos/{owner}/{repo}/pulls/92 --jq {state,merged,draft,base:.base.ref,head:.head.sha,title,body,commits,changed_files}
+{"base":"smoke-nf-base","body":"A smoke of the hardening of CI. It is closed once its run has ended, and never merges.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)","changed_files":1,"commits":1,"draft":true,"head":"b773880f88b0ea29923e13cb303d6c57577851ec","merged":false,"state":"closed","title":"test(ci): smoke, the control: a document alone (green, with no warning)"}
+=== gh api graphql -f query=query($owner:String!,$repo:String!,$head:String!,$check:String!){repository(owner:$owner,name:$repo){ref(qualifiedName:"refs/heads/main"){target{oid} compare(headRef:$head){behindBy}} object(expression:$head){... on Commit{checkSuites(first:100){nodes{app{databaseId} checkRuns(first:100,filterBy:{checkName:$check}){nodes{databaseId status conclusion}}}}}}}} -F owner={owner} -F repo={repo} -f head=b773880f88b0ea29923e13cb303d6c57577851ec -f check=ci-ok
+{"data":{"repository":{"ref":{"target":{"oid":"6901dffa6ae30bc8d8e9a8ae5a7b0ecf41d4fd55"},"compare":{"behindBy":5}},"object":{"checkSuites":{"nodes":[{"app":{"databaseId":8329},"checkRuns":{"nodes":[]}},{"app":{"databaseId":1180400},"checkRuns":{"nodes":[]}},{"app":{"databaseId":12637},"checkRuns":{"nodes":[]}},{"app":{"databaseId":1210556},"checkRuns":{"nodes":[]}},{"app":{"databaseId":15368},"checkRuns":{"nodes":[{"databaseId":136934428265,"status":"COMPLETED","conclusion":"SUCCESS"}]}}]}}}}}
+=== gh api --paginate repos/{owner}/{repo}/pulls/92/files?per_page=100 --jq .[]|{filename,previous_filename}
+{"filename":"README.md","previous_filename":null}
+=== gh api --paginate repos/{owner}/{repo}/pulls/92/commits?per_page=100 --jq .[]|{sha,parents:(.parents|length),message:.commit.message}
+{"message":"test(ci): the smoke of the check changes a document alone\n\nCo-Authored-By: A Writer \u003cwriter@example.org\u003e","parents":1,"sha":"b773880f88b0ea29923e13cb303d6c57577851ec"}
+=== gh api --paginate repos/{owner}/{repo}/pulls/92/reviews?per_page=100 --jq .[]|{login:.user.login,state,commit_id}
+
+=== gh api graphql --paginate -f query=query($owner:String!,$repo:String!,$number:Int!,$endCursor:String){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(first:100,after:$endCursor){nodes{isResolved} pageInfo{hasNextPage endCursor}}}}} -F owner={owner} -F repo={repo} -F number=92
+{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}}}
+=== git interpret-trailers --parse --no-divider --
+Co-Authored-By: A Writer <writer@example.org>

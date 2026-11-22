@@ -25,6 +25,7 @@ A tool, outside the rows: it depends on nothing of the workspace, and nothing de
 - [`src/ci/`](src/ci/AGENTS.md): what the workflows under `.github/workflows/` ask of the tool, so that each of their decisions is code with tests and no YAML.
 - [`src/hook/`](src/hook/AGENTS.md): the hooks of a coding harness, as one command of the tool.
 - [`src/known/`](src/known/AGENTS.md): known findings, and the two trailers: a finding that already exists may be recorded in `known.toml`, so that the list only shrinks, and a change that adds to the list, or removes, skips or loosens a test, needs a trailer that names what it admits.
+- [`src/land/`](src/land/AGENTS.md): judges a pull request and lands it on `main`, squashed at the head that was judged: `cargo xtask land`.
 - [`src/map/`](src/map/AGENTS.md): the map lint: holds every crate of the workspace to `crates/map.toml`, from what the manifests declare and never from a crate's source.
 - [`src/rules/`](src/rules/AGENTS.md): holds the sizes and the names of a crate's files and folders, each crate's inheritance of the workspace's lints, and a test's time allowance.
 - [`src/semantic/`](src/semantic/AGENTS.md): asks a model, through `perch`, what no lint can answer about a change, with `cargo xtask semantic`.
@@ -58,6 +59,7 @@ Owns:
 - **trailer**: a `Key: value` line in the last paragraph of a commit's message, as git reads it.
 - **oracle**: what a test asserts with: an assertion, an expected panic, or its message.
 - **skip**: an attribute that keeps a test from running or from being compiled, known by its text.
+- **held path**: a file, a folder or a pattern whose change lands only with its code owner's approval of its head.
 
 Reads from [`../../upstream/AGENTS.md`](../../upstream/AGENTS.md): copy and ledger.
 

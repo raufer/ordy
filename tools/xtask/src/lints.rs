@@ -279,8 +279,8 @@ pub const TABLE: &[Lint] = &[
     own(
         doctor::LINT,
         TOOL,
-        "Each pinned tool in use is at the version of its pin.",
-        "Install the tool at its pin, or move the pin in its one home.",
+        "Each pinned tool in use is at the version of its pin, and each needed program at its least version or later.",
+        "Install the tool at its pin, or move the pin in its one home; install a needed program at its least version or later.",
     ),
     own(
         size::FILE_LINT,

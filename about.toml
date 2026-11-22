@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# What cargo-about, which `.github/workflows/release.yml` runs, writes the
+# notices of the crates that the program links from, through `about.hbs`:
+# their licences, each with its text and the crates that carry it. The
+# workspace's own crates are left out, since the program's own licence
+# covers them, and so are the crates of a build or of the tests alone.
+#
+# The licences that it accepts are the policy's: `deny.toml`, `[licenses]`,
+# `allow`, is their home, and a test of the tool holds this list equal to it
+# (`tools/xtask/tests/verify/ci/release/notices.rs`).
+accepted = [
+    "Apache-2.0",
+    "MIT",
+    "Unlicense",
+    "Zlib",
+    "BSD-3-Clause",
+    "Unicode-3.0",
+    "Apache-2.0 WITH LLVM-exception",
+]
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "aarch64-pc-windows-msvc",
+    "x86_64-pc-windows-msvc",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-musl",
+    "x86_64-unknown-linux-musl",
+]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+private = { ignore = true }

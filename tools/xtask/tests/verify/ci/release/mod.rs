@@ -7,6 +7,7 @@
 //! way in, and `profiles.rs` holds what it builds with.
 
 mod credentials;
+mod notices;
 mod planted;
 mod profiles;
 mod scripts;

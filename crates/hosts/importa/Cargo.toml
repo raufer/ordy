@@ -13,6 +13,11 @@ publish = false
 [lints]
 workspace = true
 
+# The one crate that `dist` builds for a release; its `publish = false`
+# would otherwise keep it out.
+[package.metadata.dist]
+dist = true
+
 [dependencies]
 cli.workspace = true
 

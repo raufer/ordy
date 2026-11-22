@@ -1,0 +1,21 @@
+Third-party notices of the program importa
+
+The program importa is built with the crates below, each under the licence
+that this file gives with its text. importa itself is under MIT OR
+Apache-2.0, as its own LICENSE-MIT and LICENSE-APACHE say.
+
+{{#each overview}}
+- {{name}} ({{id}}): {{count}} crate(s)
+{{/each}}
+{{#each licenses}}
+
+================================================================================
+{{name}} ({{id}})
+
+Used by:
+{{#each used_by}}
+- {{crate.name}} {{crate.version}}
+{{/each}}
+
+{{{text}}}
+{{/each}}

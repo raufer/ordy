@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Each fault of one key or one section of the map, planted in the tree's own.
 
-use super::{assert_planted_faults, assert_planted_small, line_of};
+use super::planted::{assert_planted_faults, assert_planted_small, line_of};
 use crate::map::read::read;
 
 /// Text that is not TOML is one fault, at the line that stops the reader.

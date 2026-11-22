@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tree's own map, read as it stands.
 
-use super::MAP;
+use super::planted::MAP;
 use crate::map::read::read;
 use crate::map::table::{DependedOn, Holds, Within};
 

@@ -14,7 +14,7 @@ use crate::fake::{Run, run};
 const NO_REVIEWS: &str = "--jq .[]|{login:.user.login,state}\n\n";
 
 /// The finding of a stop by the code owner `@raufer`.
-const STOP: &str = "[land] pull/83:1: The latest review of the code owner `@raufer` that approves, asks for changes, comments or was dismissed asks for changes, and a request for changes stops the pull request at any head. — fix: Answer what `@raufer` asked, and ask for a review of theirs that approves or comments, or have the request dismissed; then run `cargo xtask land --check 83` again.";
+const STOP: &str = "[land] pull/83:1: The latest review of the code owner `@raufer` that approves or asks for changes asks for changes, and a request for changes stops the pull request at any head. — fix: Answer what `@raufer` asked, and ask for a review of theirs that approves, or have the request dismissed; then run `cargo xtask land --check 83` again: a comment does not lift it.";
 
 /// What a fix says when the code owner cannot be read.
 const UNREAD: &str = "Leave it to the maintainer to merge by hand after an independent read, and put on `main` a file of code owners whose every line names the same one user, and no team or address.";
@@ -49,55 +49,50 @@ fn opened_by(by: &str) -> String {
     )
 }
 
-/// A request for changes by the code owner stops a change at any head, and
-/// a later approval, comment or dismissal of theirs lifts it.
+/// A request for changes by the code owner stops a change at any head
+/// until an approval of theirs or the request's dismissal lifts it, and a
+/// comment lifts nothing.
 ///
 /// Scenario: the pull request that may land, which touches no held path,
 /// opened by `raufer`, whom the committed `.github/CODEOWNERS` names; its
 /// reviews are, in turn: `raufer` approves and then asks for changes;
-/// asks for changes and then leaves a pending review; asks for changes
-/// and then approves; asks for changes and then comments; the request
-/// dismissed, which GitHub lists as the one review `DISMISSED`; and
+/// `Raufer` asks for changes and then `raufer` comments, as a reply in a
+/// thread is listed; asks for changes and then leaves a pending review;
+/// asks for changes and then approves, the approval later dismissed, which
+/// GitHub lists as a review `DISMISSED`; asks for changes and then
+/// approves; the request dismissed, the one review `DISMISSED`; and
 /// `someone` asks for changes.
 ///
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
-/// - the first two exit with findings, each with exactly the one finding
+/// - the first four exit with findings, each with exactly the one finding
 ///   that the code owner's latest review asks for changes;
-/// - the other four exit clean, with the message that the pull request
+/// - the other three exit clean, with the message that the pull request
 ///   lands with.
 #[test]
-fn a_request_for_changes_by_the_code_owner_stops_a_change_until_a_later_review_lifts_it() {
+fn a_request_for_changes_by_the_code_owner_stops_a_change_until_an_approval_or_its_dismissal() {
     let owners = [(".github/CODEOWNERS", CODEOWNERS)];
     let author = "\"raufer\"";
-    let approved_then_asked = assert_judged(
-        author,
-        &[("raufer", "APPROVED"), ("raufer", "CHANGES_REQUESTED")],
-        &owners,
-    );
-    let pending = assert_judged(
-        author,
-        &[("raufer", "CHANGES_REQUESTED"), ("raufer", "PENDING")],
-        &owners,
-    );
-    let lifted = [
-        assert_judged(
-            author,
-            &[("raufer", "CHANGES_REQUESTED"), ("raufer", "APPROVED")],
-            &owners,
-        ),
+    let asked = ("raufer", "CHANGES_REQUESTED");
+    let stopped = [
+        assert_judged(author, &[("raufer", "APPROVED"), asked], &owners),
         assert_judged(
             author,
             &[("Raufer", "CHANGES_REQUESTED"), ("raufer", "COMMENTED")],
             &owners,
         ),
+        assert_judged(author, &[asked, ("raufer", "PENDING")], &owners),
+        assert_judged(author, &[asked, ("raufer", "DISMISSED")], &owners),
+    ];
+    let lifted = [
+        assert_judged(author, &[asked, ("raufer", "APPROVED")], &owners),
         assert_judged(author, &[("raufer", "DISMISSED")], &owners),
         assert_judged(author, &[("someone", "CHANGES_REQUESTED")], &owners),
     ];
 
-    for stopped in [&approved_then_asked, &pending] {
-        assert_eq!(stopped.exit, Exit::Findings);
-        assert_eq!(stopped.out, [STOP]);
+    for run in &stopped {
+        assert_eq!(run.exit, Exit::Findings);
+        assert_eq!(run.out, [STOP]);
     }
     for run in &lifted {
         assert_eq!(run.exit, Exit::Clean);

@@ -44,19 +44,20 @@ fn the_code_owner_is_the_one_user_that_every_line_of_a_file_names() {
     }
 }
 
-/// A code owner stops a change when their latest review that decides asks
-/// for changes, and a later approval, comment or dismissal lifts it.
+/// A code owner stops a change when their latest review that approves or
+/// asks for changes asks for changes: a later approval or the request's
+/// dismissal lifts it, and a comment does not.
 ///
-/// Scenario: the reviews of `maintainer` are asked about in eleven
+/// Scenario: the reviews of `maintainer` are asked about in twelve
 /// sequences, each given as GitHub lists them, the oldest first.
 ///
 /// Expected behavior:
 /// - a request for changes, an approval then a request, a request then a
-///   pending review, a request in another case of the login, and a comment
-///   then a request each stop the change;
-/// - no review, an approval, a request then an approval, a request then a
-///   comment, a dismissed review, and another user's request each leave it
-///   unstopped.
+///   pending review, a request in another case of the login, a comment then
+///   a request, a request then a comment, and a request then a dismissed
+///   approval each stop the change;
+/// - no review, an approval, a request then an approval, a dismissed
+///   request, and another user's request each leave it unstopped.
 #[test]
 fn a_code_owner_stops_a_change_when_their_latest_review_that_decides_asks_for_changes() {
     let review = |login: &str, state: &str| Review {
@@ -70,12 +71,13 @@ fn a_code_owner_stops_a_change_when_their_latest_review_that_decides_asks_for_ch
         vec![asked.clone(), review("maintainer", "PENDING")],
         vec![review("Maintainer", "CHANGES_REQUESTED")],
         vec![review("maintainer", "COMMENTED"), asked.clone()],
+        vec![asked.clone(), review("maintainer", "COMMENTED")],
+        vec![asked.clone(), review("maintainer", "DISMISSED")],
     ];
     let unstopped = [
         vec![],
         vec![review("maintainer", "APPROVED")],
         vec![asked.clone(), review("maintainer", "APPROVED")],
-        vec![asked.clone(), review("maintainer", "COMMENTED")],
         vec![review("maintainer", "DISMISSED")],
         vec![review("someone", "CHANGES_REQUESTED")],
     ];

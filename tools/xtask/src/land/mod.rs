@@ -31,7 +31,7 @@
 //! | 3. the check of `.github/rules.toml` at `main`'s tip did not succeed on that head, by that file's app | the head's check suites of that app alone, filtered on GitHub's side so that no other app's suite is read, and among them the check run of that name with the highest `databaseId`: `COMPLETED` and `SUCCESS` |
 //! | 4. the branch does not hold `main`'s tip | `behindBy` of `main` compared with the head |
 //! | 5. the description's `## Review` holds no record line, or a line whose findings are not all answered | [`review`], from the form that `REVIEW.md` gives |
-//! | 6. a review thread is unresolved, or the code owner's latest review that decides asks for changes, at any head | `isResolved` of every thread, and the reviews ([`owners`]) |
+//! | 6. a review thread is unresolved, or the code owner's latest review that approves or asks for changes asks for changes, at any head | `isResolved` of every thread, and the reviews ([`owners`]) |
 //! | 7. a held path changes, and the description's `## Review` holds a record line of no commit of the pull request, no `second` line after a `first`, or a last line of another head | [`held`], from the record lines that [`review`] reads in the form, and the pull request's commits |
 //! | 8. the title is no conventional one, `type(scope): summary` | [`title`] |
 //! | 9. the description's `## Task` holds no text, which is the squashed commit's body | the description's section, as [`description`] reads it |

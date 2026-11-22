@@ -4,8 +4,8 @@
 //! `.claude/hooks/hook.sh` and `GOVERNANCE.md`, are all that can hold it:
 //! which record lines its `## Review` holds, of which kinds, in which order
 //! and of which heads; and the pull request that may land, which touches no
-//! held path. The pull request's commits include `9f16a8886c`,
-//! `ee08f38cc3` and its head `afe4349ab4`.
+//! held path. The pull request's commits include `bade2bf132`,
+//! `9f16a8886c`, `ee08f38cc3` and its head `afe4349ab4`.
 
 use xtask::finding::Exit;
 
@@ -285,6 +285,59 @@ fn a_head_that_differs_from_the_judged_one_at_its_tenth_character_is_another() {
 
     assert_eq!(run.exit, Exit::Findings);
     assert_eq!(run.out, [last_of("afe4349ab5")]);
+}
+
+/// Record lines of the same text are one line, at the place of the first.
+///
+/// Scenario: the record lines are a `second` of the head, a `first` of
+/// `9f16a8886c`, and the same `second` of the head again.
+///
+/// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
+/// - it exits with findings;
+/// - standard output holds exactly two findings: that no `second` stands
+///   after a `first`, and that the last record line is the `first`'s, of
+///   the head `9f16a8886c`.
+#[test]
+fn record_lines_of_the_same_text_are_one_line_at_the_place_of_the_first() {
+    let second = line("second", "afe4349ab4");
+    let case = assert_reviewed(
+        &assert_nearer(),
+        &[second.clone(), line("first", "9f16a8886c"), second],
+    );
+
+    let run = checked(&case);
+
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.out, [NO_SECOND.to_owned(), last_of("9f16a8886c")]);
+}
+
+/// A `second` after the earliest `first` makes the whole read, though
+/// another `first` follows it.
+///
+/// Scenario: the record lines are a `first` of `9f16a8886c`, a `second` of
+/// `ee08f38cc3`, a `first` of `bade2bf132`, and a `follow-up` of the head.
+///
+/// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
+/// - it exits clean;
+/// - standard output is the message that the pull request lands with.
+#[test]
+fn a_second_after_the_earliest_first_makes_the_whole_read_though_another_first_follows() {
+    let case = assert_reviewed(
+        &assert_nearer(),
+        &[
+            line("first", "9f16a8886c"),
+            line("second", "ee08f38cc3"),
+            line("first", "bade2bf132"),
+            line("follow-up", "afe4349ab4"),
+        ],
+    );
+
+    let run = checked(&case);
+
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.out, MESSAGE);
 }
 
 /// A line that opens as a record and is not in the form is no read.

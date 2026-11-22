@@ -49,7 +49,8 @@
 //! description's `## Review` that [`review::records`] reads in the form,
 //! each of a commit of the pull request by its first ten characters, as
 //! the line's `head` gives it: a line of any other head is no read, and a
-//! finding of its own. Among them there is a `first` and, after it in the
+//! finding of its own; and lines of the same text are one line, at the
+//! place of the first. Among them there is a `first` and, after it in the
 //! text, a `second`, an independent read of the whole change; and the last
 //! of them, of any kind, names the head that is judged, so that a fix or a
 //! merge of `main` after the `second` is read by a `follow-up` of its own.
@@ -177,7 +178,7 @@ pub fn findings(answers: &Answers) -> Vec<Finding> {
 /// The findings of a held path that changes, `changes` saying which: each
 /// record line of a head that is no commit of the pull request, which is no
 /// read; no `second` after a `first`; and a last line of another head than
-/// the one judged.
+/// the one judged. Lines of the same text are one, at the first's place.
 fn unread(answers: &Answers, changes: &str) -> Vec<Finding> {
     let number = answers.number;
     let head = short(&answers.pull.head);
@@ -189,7 +190,13 @@ fn unread(answers: &Answers, changes: &str) -> Vec<Finding> {
         .collect();
     let mut found = Vec::new();
     let mut reads = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
     for (line, read) in review::records(&answers.pull.body) {
+        // A line that an earlier one writes the same is that line.
+        if seen.contains(&line) {
+            continue;
+        }
+        seen.push(line.clone());
         if commits.contains(&read.head) {
             reads.push(read);
             continue;

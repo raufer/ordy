@@ -15,11 +15,13 @@
 //! The first reason holds a pull request that neither the bot nor the code
 //! owner opened: the maintainer reads it and merges it. The sixth holds one
 //! whose code owner's latest review that decides asks for changes, at any
-//! head. A review decides when it approves, asks for changes, comments or
-//! was dismissed, so a later approval or comment of theirs lifts the stop,
-//! and so does the request's dismissal, which GitHub lists as a review
-//! `DISMISSED`; a pending review decides nothing. Logins are compared as
-//! GitHub compares them, without case.
+//! head, as GitHub's own reading of reviews for a merge has it: a review
+//! decides when it approves or asks for changes. A comment decides nothing,
+//! since GitHub lists every reply in a thread as a review `COMMENTED`; nor
+//! does a review that was dismissed, which GitHub lists as `DISMISSED`. So
+//! a later approval lifts the stop, and so does the request's dismissal,
+//! while the dismissal of a later approval leaves an earlier request
+//! standing. Logins are compared as GitHub compares them, without case.
 
 use crate::finding::Finding;
 
@@ -30,7 +32,7 @@ use super::judge::held_by;
 pub const BOT: &str = "importa-bot[bot]";
 
 /// The states of a review that decide whether its author stops a change.
-const DECIDING: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED"];
+const DECIDING: [&str; 2] = ["APPROVED", "CHANGES_REQUESTED"];
 
 /// The state of a review that asks for changes.
 const CHANGES: &str = "CHANGES_REQUESTED";
@@ -150,10 +152,10 @@ pub fn stop(answers: &Answers) -> Vec<Finding> {
         Ok(login) if stops(&answers.reviews, &login) => vec![held_by(
             number,
             &format!(
-                "The latest review of the code owner `@{login}` that approves, asks for changes, comments or was dismissed asks for changes, and a request for changes stops the pull request at any head."
+                "The latest review of the code owner `@{login}` that approves or asks for changes asks for changes, and a request for changes stops the pull request at any head."
             ),
             &format!(
-                "Answer what `@{login}` asked, and ask for a review of theirs that approves or comments, or have the request dismissed; then run `cargo xtask land --check {number}` again."
+                "Answer what `@{login}` asked, and ask for a review of theirs that approves, or have the request dismissed; then run `cargo xtask land --check {number}` again: a comment does not lift it."
             ),
         )],
         Ok(_) => Vec::new(),

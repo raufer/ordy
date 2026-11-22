@@ -471,7 +471,7 @@ fn the_reasons_are_found_in_their_order_through_the_last() {
         "does not hold `main`'s tip",
         "counts 7 finding(s) and answers 6",
         "1 review thread(s) of the pull request are unresolved",
-        "the code owner `@raufer` that approves, asks for changes",
+        "the code owner `@raufer` that approves or asks for changes",
         "holds no `second` record line after a `first`",
         "is of the head `ee08f38cc3`",
         "is not a conventional one",

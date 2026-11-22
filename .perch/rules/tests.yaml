@@ -9,8 +9,11 @@
   ensure: >-
     Every outcome that the "Expected behavior" list in this test's doc
     comment or docstring names is checked by an assertion in the test's
-    body, and every assertion in the body checks an outcome that the list
-    names. The test breaks this rule when the list names an outcome that no
-    assertion checks, or when the body asserts something that no item of
+    body, or by a call in the body to a helper whose name opens with
+    `assert_` and that checks it, and every assertion in the body, and every
+    check of a helper so named that the body calls, checks an outcome that
+    the list names. The test breaks this rule when the list names an outcome
+    that neither an assertion nor such a helper checks, or when the body
+    asserts something, itself or through a helper so named, that no item of
     the list names. A test whose doc has no "Expected behavior" list keeps
     this rule.

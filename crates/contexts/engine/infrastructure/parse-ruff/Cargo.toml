@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "importa-parse-ruff"
+description = "The parser's one way in: a file's syntax read into facts."
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+# Ruff's parser and its syntax tree, which Astral publishes on crates.io at
+# `0.0.N`. Cargo reads `0.0.N` as that one version alone, so each line is
+# exact, and the two move together. The supplier's crates enter here and
+# nowhere else (MAP-006, `deny.toml`).
+[dependencies]
+ruff_python_ast = "0.0.22"
+ruff_python_parser = "0.0.22"
+
+# The benchmark is a program of its own, and not a test: `AGENTS.md` says
+# what it measures and how it is run.
+[[bench]]
+name = "parse"
+path = "benches/parse/main.rs"
+harness = false

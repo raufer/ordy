@@ -284,7 +284,7 @@ fn kept() -> Fake {
 fn with_python(fake: Fake) -> Fake {
     fake.with_file(
         "/r/python/pyproject.toml",
-        "[project]\nname = \"importa-api\"\nversion = \"0.1.0\"\ndependencies = [\"importa==0.1.0\"]\n",
+        "[project]\nname = \"importa-api\"\nversion = \"0.1.0\"\ndependencies = [\"importa-cli==0.1.0\"]\n",
     )
     .with_file(
         "/r/python/src/importa/version.py",

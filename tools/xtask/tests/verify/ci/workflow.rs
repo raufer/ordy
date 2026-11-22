@@ -165,8 +165,8 @@ fn every_other_key_of_the_workflow_is_the_table_s() {
 /// whether it is a file or a folder.
 ///
 /// Expected behavior:
-/// - the folder's entries, by name, are the tool's list: `ci.yml` and
-///   `rules.yml`, and no other;
+/// - the folder's entries, by name, are the tool's list: `ci.yml`,
+///   `release.yml` and `rules.yml`, and no other;
 /// - the first listed workflow is the workflow that these tests hold, at
 ///   its path from the root.
 #[test]
@@ -183,6 +183,6 @@ fn the_folder_of_workflows_holds_the_listed_workflows_and_no_other() {
     names.sort();
 
     assert_eq!(names, LISTED);
-    assert_eq!(LISTED, ["ci.yml", "rules.yml"]);
+    assert_eq!(LISTED, ["ci.yml", "release.yml", "rules.yml"]);
     assert_eq!(format!("{WORKFLOWS}/{}", LISTED[0]), WORKFLOW.0);
 }

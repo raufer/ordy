@@ -22,7 +22,7 @@ const WORKFLOW: &str = include_str!("../../../../../../.github/workflows/rules.y
 /// its script.
 ///
 /// Expected behavior:
-/// - the workflow is the second that the tool lists, `rules.yml`;
+/// - the workflow is the third that the tool lists, `rules.yml`;
 /// - its one job is `drift`, and the table holds steps of no other job;
 /// - the job states the seven steps of the table, each in its place with
 ///   the same name, the same keys with the same values, and the same script,
@@ -46,7 +46,7 @@ fn every_step_of_the_workflow_that_looks_at_the_rules_is_the_table_s() {
         })
         .collect();
 
-    assert_eq!(LISTED.get(1), Some(&"rules.yml"));
+    assert_eq!(LISTED.get(2), Some(&"rules.yml"));
     assert_eq!(jobs, ["drift"]);
     assert!(STEPS.iter().all(|step| step.job == "drift"));
     let stated = stated(&document, "drift");

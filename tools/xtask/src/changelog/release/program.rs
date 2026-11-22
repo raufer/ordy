@@ -21,6 +21,11 @@ use crate::system::System;
 /// The crate whose version a release carries.
 pub const PROGRAM: &str = "importa";
 
+/// The program's distribution on Python's package index, which the Python
+/// package requires at the program's version: the index refuses the crate's
+/// own name, as too like another project's.
+pub const DISTRIBUTION: &str = "importa-cli";
+
 /// The id of a finding that refuses to prepare a release.
 pub const LINT: &str = "release";
 

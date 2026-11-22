@@ -10,13 +10,13 @@ exit 0
 
 === $ git rev-parse --verify --quiet before^{commit}
 exit 0
-8c001f8248731bba4a5de506c94a8cfcaa85b052
+137d5151bf08a27ca80987827299ae422f80e2a7
 
-=== $ git merge-base 8c001f8248731bba4a5de506c94a8cfcaa85b052 HEAD
+=== $ git merge-base 137d5151bf08a27ca80987827299ae422f80e2a7 HEAD
 exit 0
-8c001f8248731bba4a5de506c94a8cfcaa85b052
+137d5151bf08a27ca80987827299ae422f80e2a7
 
-=== $ git diff --name-status -z --no-renames --relative 8c001f8248731bba4a5de506c94a8cfcaa85b052
+=== $ git diff --name-status -z --no-renames --relative 137d5151bf08a27ca80987827299ae422f80e2a7
 exit 0
 A\0CHANGELOG.md\0D\0changes/describe-command.toml\0D\0changes/description-shape.toml\0D\0changes/output-line.toml\0D\0changes/registry-data.toml\0D\0changes/version-option.toml\0A\0releases/0.1.0.toml\0
 === $ git ls-files -z --others --exclude-standard
@@ -30,25 +30,25 @@ exit 0
 exit 0
 /r
 
-=== $ git rev-parse --verify --quiet 8c001f824873^{commit}
+=== $ git rev-parse --verify --quiet 137d5151bf08^{commit}
 exit 0
-8c001f8248731bba4a5de506c94a8cfcaa85b052
+137d5151bf08a27ca80987827299ae422f80e2a7
 
-=== $ git ls-tree -r -z --name-only 8c001f824873 -- changes/describe-command.toml changes/description-shape.toml changes/output-line.toml changes/registry-data.toml changes/version-option.toml releases/0.1.0.toml
+=== $ git ls-tree -r -z --name-only 137d5151bf08 -- changes/describe-command.toml changes/description-shape.toml changes/output-line.toml changes/registry-data.toml changes/version-option.toml releases/0.1.0.toml
 exit 0
 changes/describe-command.toml\0changes/description-shape.toml\0changes/output-line.toml\0changes/registry-data.toml\0changes/version-option.toml\0
-=== $ git -c core.ignoreCase=false ls-files -z --others --ignored --exclude-standard --directory
-exit 0
-
-=== $ git show 8c001f824873:./changes/describe-command.toml
+=== $ git show 137d5151bf08:./changes/describe-command.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
 breaks = false
 surfaces = ["importa describe"]
-text = "`importa describe` prints the command tree, or one leaf of it with its form, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
+text = "`importa describe` prints the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
 
-=== $ git show 8c001f824873:./changes/description-shape.toml
+=== $ git -c core.ignoreCase=false ls-files -z --others --ignored --exclude-standard --directory
+exit 0
+
+=== $ git show 137d5151bf08:./changes/description-shape.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -56,7 +56,7 @@ breaks = false
 surfaces = ["description.v1"]
 text = "What `importa describe` returns is one object whose one key names what it describes: `tree` or `leaf`."
 
-=== $ git show 8c001f824873:./changes/output-line.toml
+=== $ git show 137d5151bf08:./changes/output-line.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -64,7 +64,7 @@ breaks = false
 surfaces = ["output.v1"]
 text = "Every command prints one line of JSON, at version 1 of the format, which says whether the command ran and holds its result or its refusal, with the commands that may follow."
 
-=== $ git show 8c001f824873:./changes/registry-data.toml
+=== $ git show 137d5151bf08:./changes/registry-data.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -72,7 +72,7 @@ breaks = false
 surfaces = ["registry.v1"]
 text = "The registry is published as data: the seven exit classes, the six codes with the exit class that each sets, and the reasons, each with its code and the keys of its details."
 
-=== $ git show 8c001f824873:./changes/version-option.toml
+=== $ git show 137d5151bf08:./changes/version-option.toml
 exit 0
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
@@ -82,7 +82,7 @@ text = "Every command takes `--version`, which gives the program's version as on
 
 === $ git ls-files -z -s -- :(literal)crates/faces/cli/tests/it/goldens/json/bare.json :(literal)crates/faces/cli/tests/it/goldens/json/escape.json :(literal)crates/faces/cli/tests/it/goldens/json/help.json :(literal)crates/faces/cli/tests/it/goldens/json/invalid-setting.json :(literal)crates/faces/cli/tests/it/goldens/json/leaf.json :(literal)crates/faces/cli/tests/it/goldens/json/long-name.json :(literal)crates/faces/cli/tests/it/goldens/json/tree.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-command.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-name.json :(literal)crates/faces/cli/tests/it/goldens/json/unknown-option.json :(literal)crates/faces/cli/tests/it/goldens/json/version.json :(literal)crates/formats/registry.v1.json :(literal)crates/formats/schemas/description.v1.json :(literal)crates/formats/schemas/output.v1.json :(glob)crates* :(glob)crates/faces* :(glob)crates/faces/cli* :(glob)crates/faces/cli/tests* :(glob)crates/faces/cli/tests/it* :(glob)crates/faces/cli/tests/it/goldens* :(glob)crates/faces/cli/tests/it/goldens/json* :(glob)crates/formats* :(glob)crates/formats/schemas*
 exit 0
-100644 107e85b94dca3f2287a7e1494d623eceb7823e03 0	crates/faces/cli/tests/it/goldens.rs\0100644 79713d0a198d6072c188d3c96eee0993882731a0 0	crates/faces/cli/tests/it/goldens/json/bare.json\0100644 9a5940a6534dac764046817d1667dac8cdd1b74d 0	crates/faces/cli/tests/it/goldens/json/escape.json\0100644 b686e8a9d25a4be2335472cace707010700f2d3d 0	crates/faces/cli/tests/it/goldens/json/help.json\0100644 4105ec2a253682e630738fe5d87ae935b2e3b470 0	crates/faces/cli/tests/it/goldens/json/invalid-setting.json\0100644 b686e8a9d25a4be2335472cace707010700f2d3d 0	crates/faces/cli/tests/it/goldens/json/leaf.json\0100644 c4b88687e1bcfdc3b85d740f4636dae7c743aa2b 0	crates/faces/cli/tests/it/goldens/json/long-name.json\0100644 79713d0a198d6072c188d3c96eee0993882731a0 0	crates/faces/cli/tests/it/goldens/json/tree.json\0100644 25745ffd76009d60d456fffa9a90858f55156fe1 0	crates/faces/cli/tests/it/goldens/json/unknown-command.json\0100644 384381544c322643dfdc56ebefab4c511e357d42 0	crates/faces/cli/tests/it/goldens/json/unknown-name.json\0100644 81d900d8de18af766f48b19f7c23ff82b74c97cb 0	crates/faces/cli/tests/it/goldens/json/unknown-option.json\0100644 ba573fa9945e92aba754ac5376a3f3b33de006cb 0	crates/faces/cli/tests/it/goldens/json/version.json\0100644 c8e19a6dc88313468ab89daac36d332764f7c565 0	crates/formats/registry.v1.json\0100644 b58dcf8d71f1f2b5da121ae450c671e36a46a861 0	crates/formats/schemas/description.v1.json\0100644 fa1813b42f4679e32931b0b986814cc435eb6ec2 0	crates/formats/schemas/output.v1.json\0
+100644 107e85b94dca3f2287a7e1494d623eceb7823e03 0	crates/faces/cli/tests/it/goldens.rs\0100644 cfdbd3be7d8aea88b75c74ae8afe77835fa4db36 0	crates/faces/cli/tests/it/goldens/json/bare.json\0100644 9a5940a6534dac764046817d1667dac8cdd1b74d 0	crates/faces/cli/tests/it/goldens/json/escape.json\0100644 790b76e53e2a2fb437bc1583ac332e7441913e43 0	crates/faces/cli/tests/it/goldens/json/help.json\0100644 4105ec2a253682e630738fe5d87ae935b2e3b470 0	crates/faces/cli/tests/it/goldens/json/invalid-setting.json\0100644 790b76e53e2a2fb437bc1583ac332e7441913e43 0	crates/faces/cli/tests/it/goldens/json/leaf.json\0100644 c4b88687e1bcfdc3b85d740f4636dae7c743aa2b 0	crates/faces/cli/tests/it/goldens/json/long-name.json\0100644 cfdbd3be7d8aea88b75c74ae8afe77835fa4db36 0	crates/faces/cli/tests/it/goldens/json/tree.json\0100644 25745ffd76009d60d456fffa9a90858f55156fe1 0	crates/faces/cli/tests/it/goldens/json/unknown-command.json\0100644 384381544c322643dfdc56ebefab4c511e357d42 0	crates/faces/cli/tests/it/goldens/json/unknown-name.json\0100644 d6c662d4c7ae05a72d1c8f55fc78f9a70f5bbf75 0	crates/faces/cli/tests/it/goldens/json/unknown-option.json\0100644 ba573fa9945e92aba754ac5376a3f3b33de006cb 0	crates/faces/cli/tests/it/goldens/json/version.json\0100644 c8e19a6dc88313468ab89daac36d332764f7c565 0	crates/formats/registry.v1.json\0100644 b58dcf8d71f1f2b5da121ae450c671e36a46a861 0	crates/formats/schemas/description.v1.json\0100644 fa1813b42f4679e32931b0b986814cc435eb6ec2 0	crates/formats/schemas/output.v1.json\0
 === /r/tools/xtask/surfaces.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The surfaces of importa, as data: one row for each surface that the table of
@@ -132,7 +132,7 @@ name = "describe-command"
 kind = "added"
 breaks = false
 surfaces = ["importa describe"]
-text = "`importa describe` prints the command tree, or one leaf of it with its form, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
+text = "`importa describe` prints the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
 
 [[change]]
 name = "description-shape"
@@ -171,7 +171,7 @@ Each release of importa and what it changed on a surface, newest first. `cargo x
 
 ### Added
 
-- `importa describe` prints the command tree, or one leaf of it with its form, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person. [`importa describe`]
+- `importa describe` prints the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person. [`importa describe`]
 - What `importa describe` returns is one object whose one key names what it describes: `tree` or `leaf`. [`description.v1`]
 - Every command prints one line of JSON, at version 1 of the format, which says whether the command ran and holds its result or its refusal, with the commands that may follow. [`output.v1`]
 - The registry is published as data: the seven exit classes, the six codes with the exit class that each sets, and the reasons, each with its code and the keys of its details. [`registry.v1`]
@@ -181,7 +181,7 @@ Each release of importa and what it changed on a surface, newest first. `cargo x
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
 name = "importa"
-description = "The program `importa`: it composes the command tree with the process's line and variables, writes the one output, and holds no logic."
+description = "The program `importa`: it composes the command tree with the process's command line and variables, writes the one output, and holds no logic."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -243,8 +243,11 @@ formats = { package = "importa-formats", path = "crates/formats", version = "0.0
 # The thresholds and the disallowed methods are in `clippy.toml`. Each lint
 # named below has a case that must fail among the tests of `tools/xtask`.
 [workspace.lints.rust]
-# `unsafe` is denied and not forbidden: a crate that must map a file lifts the
-# lint in place, with its reason, and `forbid` cannot be lifted.
+# `unsafe` is denied for every crate, and nothing lifts it today: `UNSAFE-001`
+# refuses the word, and any attribute that lowers this refusal. An exception
+# arrives with the crate that needs it, stated where `crates/map.toml` states
+# what a crate is held to. It is denied and not forbidden, since a `forbid`
+# could not be lifted for that one crate.
 unsafe_code = "deny"
 missing_docs = "deny"
 # An `expect` that no longer fires fails.
@@ -284,8 +287,8 @@ dbg_macro = "deny"
 exit = "deny"
 # No answer depends on order: a hash container is never iterated.
 iter_over_hash_type = "deny"
-# Where `unsafe` is lifted, each block states why it is sound and holds one
-# operation.
+# For a crate that is given an exception: each `unsafe` block states why it is
+# sound, and holds one operation. No crate has one today.
 undocumented_unsafe_blocks = "deny"
 multiple_unsafe_ops_per_block = "deny"
 # A clone of a shared pointer says so: `Arc::clone(&x)`, never `x.clone()`.
@@ -300,6 +303,20 @@ missing_crate_level_docs = "deny"
 
 [workspace.lints.cargo]
 unused_dependencies = "deny"
+
+# What a release ships is built with full link-time optimisation and one
+# codegen unit: slower to build, smaller and faster to run. The extension
+# module is built under `release`, so that a panic in it is unwound into a
+# Python exception. The program, in its wheel and in its archive, is built
+# under `dist`, which also aborts on a panic. `verify` builds under neither;
+# `tools/xtask/tests/verify/ci/release/profiles.rs` holds both.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[profile.dist]
+inherits = "release"
+panic = "abort"
 
 === /r/.claude/settings.json
 (cut by the recorder: the stage reads this file's name alone)

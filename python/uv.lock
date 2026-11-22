@@ -3,7 +3,7 @@ revision = 5
 requires-python = ">=3.11"
 
 [manifest]
-excludes = ["importa"]
+excludes = ["importa-cli"]
 
 [[package]]
 name = "click"
@@ -151,7 +151,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "importa", specifier = "==0.1.0" }]
+requires-dist = [{ name = "importa-cli", specifier = "==0.1.0" }]
 
 [package.metadata.requires-dev]
 dev = [

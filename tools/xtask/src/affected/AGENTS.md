@@ -8,7 +8,7 @@ A folder of `xtask`: the crates that a changed file affects, and the files that 
 - **A read that no form follows is taken for the repository's top, and the stage `source` refuses it where it stands,** so that the safe side is never what a run rests on. A read that is followed to the top is said in the note of the tests' stage. Held by `reads/refused.rs` and `reads.rs` of `../../tests/verify/selection/`.
 - **A file of the workspace's build affects every crate, and so does a change whose readers were not read or cannot be;** a file that no crate holds or reads, and that the build does not read, affects none. A row of `WORKSPACE_FILES` is read by the build, the lints or the run of every crate's tests, never by a crate's source alone. Held by `tests.rs`.
 - **A context is made by `Context::measure` wherever a change is judged by its crates:** one given its change by hand has read no source, so its change affects every crate. Held by `a_context_that_is_given_its_change_by_hand_affects_every_crate` of `tests.rs`, and for the hook's stop by `../../tests/verify/selection/reads.rs`.
-- **The crates that depend on an affected one are not affected,** for the reason `../stages/mod.rs` gives.
+- **The crates that depend on an affected one are not affected,** for the reason `../stages/standard.rs` gives.
 
 ## Commands
 

@@ -20,11 +20,12 @@ Held by the fifth check of [`REVIEW.md`](../../../../REVIEW.md), a name with no 
 **Go down these questions in order, and place the concept at the first yes,** so that two people place one concept alike.
 
 1. Is it a program that somebody runs? `hosts`.
-2. Is it what a caller meets: the reading of a caller's words, or a rendering? `faces`.
-3. Does it speak a context's language? That context, `engine` or `session`. What both speak of is the engine's, since the session reads the engine. Then its layer, below.
-4. Is it closed formal machinery that knows no word of importa? `mechanisms`.
-5. Is it a published spelling, which a reader outside the repository relies on? `formats`.
-6. Is it plumbing with no policy, which two crates use? `utils`.
+2. Is it what Python's own machinery calls: a hook of pytest, or the Python side of a handle? The member [`python/`](../../../../python/AGENTS.md), which applies the engine's answers and holds no decision that a crate could hold.
+3. Is it what a caller meets: the reading of a caller's words, or a rendering? `faces`.
+4. Does it speak a context's language? That context, `engine` or `session`. What both speak of is the engine's, since the session reads the engine. Then its layer, below.
+5. Is it closed formal machinery that knows no word of importa? `mechanisms`.
+6. Is it a published spelling, which a reader outside the repository relies on? `formats`.
+7. Is it plumbing with no policy, which two crates use? `utils`.
 
 Inside a context, the layer is the first yes of these:
 

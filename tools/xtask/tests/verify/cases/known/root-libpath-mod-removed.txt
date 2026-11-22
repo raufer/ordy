@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
+# A command line that another holds stands before it, so that the fake machine, which answers a line
+# by the latest section that the line holds, gives each its own.
 === case root-libpath-mod-removed: `cargo xtask verify --fast` exited 1
 
 === verify
@@ -12,6 +14,9 @@
 [TEST-016] crates/formats/src/output/tests/schema.rs:297: The change removes `mod schema;` from `crates/formats/src/output/tests/mod.rs`, so the test `a_leaf_is_described_under_leaf_with_the_fields_of_the_page` of this file may not be compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: crates/formats/src/output/tests/schema.rs::a_leaf_is_described_under_leaf_with_the_fields_of_the_page <reason>` to a commit of the branch.
 [TEST-016] crates/formats/src/output/tests/schema.rs:352: The change removes `mod schema;` from `crates/formats/src/output/tests/mod.rs`, so the test `no_object_of_a_description_is_closed_in_the_schema` of this file may not be compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: crates/formats/src/output/tests/schema.rs::no_object_of_a_description_is_closed_in_the_schema <reason>` to a commit of the branch.
 [TEST-016] crates/formats/src/output/tests/schema.rs:402: The change removes `mod schema;` from `crates/formats/src/output/tests/mod.rs`, so the test `the_three_effects_are_spelt_read_write_and_destructive` of this file may not be compiled, and no commit of the branch carries a `Test-Change` trailer that names it. — fix: Keep the test and change the code, or add the trailer `Test-Change: crates/formats/src/output/tests/schema.rs::the_three_effects_are_spelt_read_write_and_destructive <reason>` to a commit of the branch.
+
+=== $ git ls-tree -z --name-only aaa5d1b6ef20 -- crates/formats/src/output.rs
+exit 0
 
 === $ cargo metadata --format-version 1 --no-deps
 exit 0
@@ -175,9 +180,6 @@ exit 0
 {"ruleId":"rust-oracle","file":"/r/target/xtask/known/base/crates/formats/src/output/tests/schema.rs","range":{"byteOffset":{"start":14985,"end":15011},"start":{"line":388}}}
 {"ruleId":"rust-oracle","file":"/r/target/xtask/known/base/crates/formats/src/output/tests/schema.rs","range":{"byteOffset":{"start":15050,"end":15102},"start":{"line":390}}}
 {"ruleId":"rust-oracle","file":"/r/target/xtask/known/base/crates/formats/src/output/tests/schema.rs","range":{"byteOffset":{"start":15501,"end":15552},"start":{"line":404}}}
-
-=== $ git ls-tree -z --name-only aaa5d1b6ef20 -- crates/formats/src/output.rs
-exit 0
 
 === $ git ls-tree -z --name-only aaa5d1b6ef20 -- crates/formats/src/output/tests/schema/mod.rs
 exit 0

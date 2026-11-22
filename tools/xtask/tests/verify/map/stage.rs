@@ -30,10 +30,10 @@ fn the_tree_s_own_map_holds_its_own_crates() {
 
 /// A map that cannot be judged by is a finding, and no crate is judged by it.
 ///
-/// Scenario: the stand-in of `MAP-001`, which earns ten findings, is judged by a map in which `mechanisms`, on line 42, may depend on `faces`, a row above it.
+/// Scenario: the stand-in of `MAP-001`, which earns ten findings, is judged by a map in which the row `mechanisms` may depend on `faces`, a row above it.
 ///
 /// Expected behavior:
-/// - the one finding is `[map]` at line 42, with its fix;
+/// - the one finding is `[map]` at the line of `[row.mechanisms]`, with its fix;
 /// - none of the ten findings is printed.
 #[test]
 fn a_map_that_cannot_be_judged_by_is_a_finding_and_no_crate_is_judged() {
@@ -49,9 +49,12 @@ fn a_map_that_cannot_be_judged_by_is_a_finding_and_no_crate_is_judged() {
     assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
         run.out,
-        [
-            "[map] crates/map.toml:42: `mechanisms` may depend on `faces`, a row above it, and dependencies run downward. — fix: Remove `faces` from `may_depend_on` of `mechanisms`."
-        ]
+        [format!(
+            "[map] crates/map.toml:{}: `mechanisms` may depend on `faces`, a row above it, and dependencies run downward. — fix: Remove `faces` from `may_depend_on` of `mechanisms`.",
+            map.lines()
+                .position(|line| line == "[row.mechanisms]")
+                .map_or(0, |at| at + 1)
+        )]
     );
 }
 

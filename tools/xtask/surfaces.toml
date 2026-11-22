@@ -30,11 +30,11 @@ tier = "stable"
 files = ["crates/formats/schemas/description.v1.json"]
 
 # The registry's data also states the exit classes and the code that sets
-# each: they are part of this surface.
+# each: they are part of this surface, and so is the data's schema.
 [[surface]]
 name = "registry.v1"
 tier = "stable"
-files = ["crates/formats/registry.v1.json"]
+files = ["crates/formats/registry.v1.json", "crates/formats/schemas/registry.v1.json"]
 
 # The names that the Python package gives a caller. The modules beside this
 # file are not the surface's own: a surface in preview holds its files, and

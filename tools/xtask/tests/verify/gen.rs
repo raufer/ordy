@@ -10,11 +10,14 @@ use xtask::r#gen::command::{self, Mode};
 
 use crate::fake::{Answer, Fake, exits, run};
 
+mod schemas;
+
 /// A stand-in list: one generator, an example of a crate named `formats`.
 const STAND_INS: &[Generator] = &[Generator {
     package: "formats",
     example: "schemas",
     mend: "Undo the change to the types that an older reader cannot read, then run `cargo xtask gen`",
+    judges: None,
 }];
 
 /// The stand-in's run, as `gen` starts it, before its mode.

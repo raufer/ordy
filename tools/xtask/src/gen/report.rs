@@ -107,6 +107,7 @@ mod tests {
         package: "formats",
         example: "schemas",
         mend: "Undo the change to the types that an older reader cannot read, then run `cargo xtask gen`",
+        judges: None,
     };
 
     /// Each line of a report is read, and cargo's messages are not.

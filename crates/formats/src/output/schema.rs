@@ -18,6 +18,9 @@ pub const OUTPUT_SCHEMA: &str = include_str!("../../schemas/output.v1.json");
 /// The committed JSON Schema of what `describe` returns, version 1, as its file holds it.
 pub const DESCRIPTION_SCHEMA: &str = include_str!("../../schemas/description.v1.json");
 
+/// The committed JSON Schema of the registry's data, version 1, as its file holds it.
+pub const REGISTRY_SCHEMA: &str = include_str!("../../schemas/registry.v1.json");
+
 /// The committed registry of exit classes, codes and reasons, version 1, as its file holds it.
 pub const REGISTRY: &str = include_str!("../../registry.v1.json");
 
@@ -32,7 +35,8 @@ pub struct Generated {
     /// The file's whole text, as the code states it.
     pub text: String,
     /// The JSON Schema that the file states, against which a change to it is
-    /// judged ([`crate::breaks`]); none for the registry, which is data.
+    /// judged ([`crate::breaks`]); none for the registry's data, whose
+    /// schema is a file of its own.
     pub schema: Option<Value>,
 }
 
@@ -42,6 +46,7 @@ pub fn generated() -> Vec<Generated> {
     [
         ("schemas/output", output_schema(), true),
         ("schemas/description", description_schema(), true),
+        ("schemas/registry", registry_schema(), true),
         ("registry", registry(), false),
     ]
     .into_iter()
@@ -243,6 +248,46 @@ pub fn description_schema() -> Value {
                 "pattern": "^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$"
             }
         }
+    })
+}
+
+/// Returns the JSON Schema of the registry's data, version 1.
+#[must_use]
+pub fn registry_schema() -> Value {
+    let codes: Vec<&str> = Code::ALL.iter().map(|code| code.name()).collect();
+    let classes: Vec<u8> = ExitClass::ALL.iter().map(|class| class.number()).collect();
+    let list = |properties: Value, required: &[&str]| {
+        json!({
+            "type": "array",
+            "items": { "type": "object", "properties": properties, "required": required }
+        })
+    };
+    json!({
+        "$schema": DIALECT,
+        "title": "Registry",
+        "description": "The exit classes, the codes with the exit class that each sets, and the reasons, as data. Version 1.",
+        "type": "object",
+        "properties": {
+            "exit_classes": list(
+                json!({ "number": { "enum": classes }, "name": text(), "meaning": text() }),
+                &["number", "name", "meaning"]
+            ),
+            "codes": list(
+                json!({ "name": { "enum": codes }, "exit_class": { "enum": classes }, "meaning": text() }),
+                &["name", "exit_class", "meaning"]
+            ),
+            "reasons": list(
+                json!({
+                    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+                    "code": { "enum": codes },
+                    "message": text(),
+                    "fix": text(),
+                    "details": { "type": "object" }
+                }),
+                &["name", "code", "message", "fix", "details"]
+            )
+        },
+        "required": ["exit_classes", "codes", "reasons"]
     })
 }
 

@@ -10,6 +10,9 @@
 //! - with no mode it writes its files, or it refuses a change that it judges
 //!   a break and writes nothing;
 //! - with `--check` it writes nothing;
+//! - a generator that judges a folder ([`Generator::judges`]) takes
+//!   `--against <committed> <changed>`, writes nothing, and judges the file
+//!   at `changed` against the one at `committed`;
 //! - it prints on standard output one line for each file it wrote or found,
 //!   `wrote <path>`, `stale <path>` or `break <path>: <how>`, each path from
 //!   the root, and exits 1 when it printed `stale` or `break`, else 0.
@@ -19,8 +22,11 @@
 //! | `[gen]` | a generated file is what its generator writes from the sources as they stand |
 //! | `OUT-003` | an output only grows: a generator refuses a change that an older reader could not read |
 //!
-//! No stage of `verify` reads the list: `gen` alone runs a generator, and a
-//! crate's own test holds each committed file to what its generator writes.
+//! `gen` runs every generator, and a crate's own test holds each committed
+//! file to what its generator writes. The one stage of `verify` that reads
+//! the list, `schemas` ([`stage`]), runs a generator that judges a folder
+//! with `--against`, on each file there that a change alters, against the
+//! base's file.
 //! A hub's generated lines are held by the stage `guides` (`GUIDE-003`),
 //! which reads the rendering that the hubs' generator writes, and
 //! `CHANGELOG.md` by the stage `changelog` (`CHANGE-003`), which reads the
@@ -29,6 +35,7 @@
 pub mod command;
 mod generator;
 pub mod report;
+pub mod stage;
 
 #[cfg(test)]
 mod tests;

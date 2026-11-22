@@ -11,11 +11,15 @@
 //!   always present made optional;
 //! - a `type` that admits a type the committed one does not, or no `type`
 //!   where one stood;
-//! - an `enum` that drops a value or adds one, since every set that a
-//!   schema lists is closed, or no `enum` where one stood;
+//! - an `enum` that drops a value, or no `enum` where one stood; and an
+//!   `enum` that adds a value at a place of [`CLOSED`], a set that 3.4 of
+//!   the page declares closed, while any other `enum` may grow;
 //! - a `const` changed or removed;
 //! - a `minLength` lowered or removed, so that a text may be shorter;
-//! - a different number of alternatives under `oneOf`, `anyOf` or `allOf`;
+//! - an alternative of `oneOf`, `anyOf` or `allOf` dropped or added, the
+//!   alternatives compared as a set by their content, so that an order
+//!   changed is no break and an alternative reworded is one dropped and one
+//!   added;
 //! - every other keyword, a `pattern` or a `$ref` among them, changed or
 //!   removed, since what it admits cannot be compared in general.
 //!
@@ -24,6 +28,30 @@
 //! section 9 of the page leaves uncovered.
 
 use serde_json::{Map, Value};
+
+/// Each set of values that 3.4 of `docs/spec/output.md` declares closed, by
+/// its words there, with each place of the committed schemas whose `enum`
+/// lists it: a value added at one of these places is a break, and an
+/// `enum` anywhere else may grow.
+pub(crate) const CLOSED: &[(&str, &[&str])] = &[
+    (
+        "codes",
+        &[
+            "#/$defs/Error/properties/code",
+            "#/$defs/Leaf/properties/errors/items/properties/code",
+            "#/properties/codes/items/properties/name",
+            "#/properties/reasons/items/properties/code",
+        ],
+    ),
+    (
+        "exit classes",
+        &[
+            "#/$defs/Leaf/properties/errors/items/properties/exit_class",
+            "#/properties/codes/items/properties/exit_class",
+            "#/properties/exit_classes/items/properties/number",
+        ],
+    ),
+];
 
 /// Returns each change from `committed` to `now` that a reader of `committed` could not read, as a clause that names its place; none when `now` only adds.
 #[must_use]
@@ -152,7 +180,7 @@ fn typed(at: &str, stated: &Value, kept: Option<&Value>, found: &mut Vec<String>
     }
 }
 
-/// Puts in `found` each value that an `enum` drops, and each that it adds.
+/// Puts in `found` each value that an `enum` drops, and each that it adds at a place of [`CLOSED`].
 fn listed(at: &str, stated: &Value, kept: Option<&Value>, found: &mut Vec<String>) {
     let Value::Array(was) = stated else {
         return other(at, "enum", stated, kept, found);
@@ -166,7 +194,8 @@ fn listed(at: &str, stated: &Value, kept: Option<&Value>, found: &mut Vec<String
     for value in was.iter().filter(|value| !now.contains(value)) {
         found.push(format!("`{at}` no longer admits `{value}`"));
     }
-    for value in now.iter().filter(|value| !was.contains(value)) {
+    let closed = CLOSED.iter().any(|(_, places)| places.contains(&at));
+    for value in now.iter().filter(|value| closed && !was.contains(value)) {
         found.push(format!(
             "`{at}` admits `{value}`, outside the closed set that the committed schema lists"
         ));
@@ -188,7 +217,7 @@ fn least(at: &str, stated: &Value, kept: Option<&Value>, found: &mut Vec<String>
     }
 }
 
-/// Puts in `found` a list of alternatives whose length changed, or else the breaks of each alternative in its place.
+/// Puts in `found` each alternative that `now` drops and each that it adds, compared by content.
 fn alternatives(
     at: &str,
     keyword: &str,
@@ -199,14 +228,14 @@ fn alternatives(
     let (Value::Array(was), Some(Value::Array(now))) = (stated, kept) else {
         return other(at, keyword, stated, kept, found);
     };
-    if was.len() != now.len() {
-        return found.push(format!(
-            "`{at}` holds {} alternatives under `{keyword}`, and the committed schema {}",
-            now.len(),
-            was.len()
+    for alternative in was.iter().filter(|alternative| !now.contains(alternative)) {
+        found.push(format!(
+            "`{at}` no longer holds the alternative `{alternative}` under `{keyword}`"
         ));
     }
-    for (index, (was, now)) in was.iter().zip(now).enumerate() {
-        judge(&format!("{at}/{keyword}/{index}"), was, now, found);
+    for alternative in now.iter().filter(|alternative| !was.contains(alternative)) {
+        found.push(format!(
+            "`{at}` holds the alternative `{alternative}` under `{keyword}`, which the committed schema does not"
+        ));
     }
 }

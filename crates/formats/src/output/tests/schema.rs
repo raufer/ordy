@@ -5,8 +5,8 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     DESCRIPTION_SCHEMA, Description, Effect, FORMAT_VERSION, Generated, Leaf, OUTPUT_SCHEMA, Owed,
-    REGISTRY, Reason, Tree, TreeEntry, TreeOption, breaks, description_schema, generated,
-    output_schema, owed,
+    REGISTRY, REGISTRY_SCHEMA, Reason, Tree, TreeEntry, TreeOption, breaks, description_schema,
+    generated, output_schema, owed, registry_schema,
 };
 
 /// Returns a leaf with one example and one refusal, as a description gives it.
@@ -53,8 +53,8 @@ fn differs(file: &Generated, committed: &str) -> String {
 /// Scenario: the files that the crate generates are listed, and each text is compared with the committed text of the same file.
 ///
 /// Expected behavior:
-/// - the files are `schemas/output.v1.json`, `schemas/description.v1.json` and `registry.v1.json`, the number being the format's version, `1`;
-/// - the two schemas carry the schema that the code states, against which a change to each is judged, and the registry none;
+/// - the files are `schemas/output.v1.json`, `schemas/description.v1.json`, `schemas/registry.v1.json` and `registry.v1.json`, the number being the format's version, `1`;
+/// - the three schemas carry the schema that the code states, against which a change to each is judged, and the registry's data none;
 /// - each committed text is byte for byte the text that the code states, so that a file edited by hand fails here.
 #[test]
 fn each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_name() {
@@ -67,15 +67,21 @@ fn each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_na
         [
             "schemas/output.v1.json",
             "schemas/description.v1.json",
+            "schemas/registry.v1.json",
             "registry.v1.json"
         ]
     );
     let judged: Vec<Option<Value>> = files.iter().map(|file| file.schema.clone()).collect();
     assert_eq!(
         judged,
-        [Some(output_schema()), Some(description_schema()), None]
+        [
+            Some(output_schema()),
+            Some(description_schema()),
+            Some(registry_schema()),
+            None
+        ]
     );
-    let committed = [OUTPUT_SCHEMA, DESCRIPTION_SCHEMA, REGISTRY];
+    let committed = [OUTPUT_SCHEMA, DESCRIPTION_SCHEMA, REGISTRY_SCHEMA, REGISTRY];
     for (file, committed) in files.iter().zip(committed) {
         assert_eq!(file.text, committed, "{}", differs(file, committed));
     }
@@ -99,7 +105,7 @@ fn output_planted(plant: impl FnOnce(&mut Map<String, Value>)) -> Generated {
 
 /// A run that refuses a break owes each break and no file, not even one whose change breaks nothing.
 ///
-/// Scenario: the generator's files are given with their committed texts: the schema of an output drops the result's `args`; the schema of a description is stale, its committed text holding one space more; the registry is as committed.
+/// Scenario: the generator's files are given with their committed texts: the schema of an output drops the result's `args`; the schema of a description is stale, its committed text holding one space more; the registry's schema and its data are as committed.
 ///
 /// Expected behavior:
 /// - what is owed is exactly one break, of `schemas/output.v1.json`: `` the property `args` of `#/$defs/Result` is removed ``;
@@ -108,7 +114,7 @@ fn output_planted(plant: impl FnOnce(&mut Map<String, Value>)) -> Generated {
 fn a_run_that_refuses_a_break_owes_each_break_and_no_file() {
     let mut files: Vec<(Generated, Option<String>)> = generated()
         .into_iter()
-        .zip([OUTPUT_SCHEMA, DESCRIPTION_SCHEMA, REGISTRY])
+        .zip([OUTPUT_SCHEMA, DESCRIPTION_SCHEMA, REGISTRY_SCHEMA, REGISTRY])
         .map(|(file, committed)| (file, Some(committed.to_owned())))
         .collect();
     files[0].0 = output_planted(|result| {
@@ -135,7 +141,7 @@ fn a_run_that_refuses_a_break_owes_each_break_and_no_file() {
 
 /// A change that breaks no reader, and a file that is not there, are owed as changed, and a file as committed owes nothing.
 ///
-/// Scenario: the schema of an output gains a property `planted` in its result, against its committed text; the schema of a description has no committed file; the registry is as committed.
+/// Scenario: the schema of an output gains a property `planted` in its result, against its committed text; the schema of a description has no committed file; the registry's data is as committed.
 ///
 /// Expected behavior:
 /// - what is owed is the two schemas, each as changed with the text that the code states, in the generator's order;
@@ -145,7 +151,7 @@ fn a_change_that_breaks_no_reader_and_a_missing_file_are_owed_as_changed() {
     let grown = output_planted(|result| {
         result.insert("planted".to_owned(), json!({ "type": "string" }));
     });
-    let [_, description, registry] = <[Generated; 3]>::try_from(generated()).unwrap();
+    let [_, description, _, registry] = <[Generated; 4]>::try_from(generated()).unwrap();
     let files = vec![
         (grown.clone(), Some(OUTPUT_SCHEMA.to_owned())),
         (description.clone(), None),
@@ -182,15 +188,51 @@ fn a_committed_schema_that_is_not_json_is_refused_with_a_sentence() {
     );
 }
 
+/// Every file that the crate publishes is a schema, or data whose schema the crate publishes beside the other schemas.
+///
+/// Scenario: each file that the crate generates and that states no schema is looked for among the schemas by its name; the registry's data is then given to the validator with its committed schema.
+///
+/// Expected behavior:
+/// - the one file of data is `registry.v1.json`, and `schemas/registry.v1.json` is a schema that the crate generates;
+/// - the committed registry meets its committed schema, and the registry with a code renamed does not.
+#[test]
+fn every_file_that_the_crate_publishes_is_a_schema_or_has_one() {
+    let files = generated();
+
+    let data: Vec<(&str, bool)> = files
+        .iter()
+        .filter(|file| file.schema.is_none())
+        .map(|file| {
+            let beside = format!("schemas/{}", file.path);
+            let has = files
+                .iter()
+                .any(|other| other.path == beside && other.schema.is_some());
+            (file.path.as_str(), has)
+        })
+        .collect();
+    let schema: Value = serde_json::from_str(REGISTRY_SCHEMA).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let registry: Value = serde_json::from_str(REGISTRY).unwrap();
+    let mut renamed = registry.clone();
+    renamed["codes"][0]["name"] = json!("planted");
+
+    assert_eq!(data, [("registry.v1.json", true)]);
+    assert!(
+        validator.is_valid(&registry),
+        "the committed registry does not meet its committed schema"
+    );
+    assert!(!validator.is_valid(&renamed));
+}
+
 /// Each committed schema is a JSON Schema that a validator takes.
 ///
-/// Scenario: the two committed schemas are given to the validator.
+/// Scenario: the three committed schemas, of an output, of a description and of the registry's data, are given to the validator.
 ///
 /// Expected behavior:
 /// - each is JSON, names the dialect of 2020-12, and is taken as a schema.
 #[test]
 fn each_committed_schema_is_a_json_schema_that_a_validator_takes() {
-    for committed in [OUTPUT_SCHEMA, DESCRIPTION_SCHEMA] {
+    for committed in [OUTPUT_SCHEMA, DESCRIPTION_SCHEMA, REGISTRY_SCHEMA] {
         let schema: Value = serde_json::from_str(committed).unwrap();
 
         assert_eq!(

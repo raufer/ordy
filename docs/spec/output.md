@@ -56,7 +56,7 @@ A text is never empty. A line whose `ok` is `true` carries `result` and neither 
 
 1. Every line carries its **format version**, `format_version`, a whole number. It is `1`. The committed schema of the line carries the same number in its file name: `crates/formats/schemas/output.v1.json`. A reader compares it as a number, so a line that writes it `1.0` is of version 1, and one that gives the text `"1"` is not.
 2. **A reader ignores a field that it does not know.** A later release may add a field to the line, to `error`, to a next action, to a result or to a description, and adding one never raises the number.
-3. **A reader refuses a line whose `format_version` it does not know,** and reads no other field of it. A line that nests deeper than 8.6 allows is refused for its depth first, whatever its version, since a reader may be unable to read so deep a line at all. The number is raised only for a change that a reader of the older one would misread: a field removed or renamed; a field given another type or another constant value; a field that is always present made optional; a value removed from a closed set, such as the codes and the exit classes (3.4), or one added to it; a text allowed a form that it did not have, such as a shorter length or another pattern; another number of the alternatives that a value may be, such as the result and the refusal; or a field given another meaning.
+3. **A reader refuses a line whose `format_version` it does not know,** and reads no other field of it. A line that nests deeper than 8.6 allows is refused for its depth first, whatever its version, since a reader may be unable to read so deep a line at all. The number is raised only for a change that a reader of the older one would misread: a field removed or renamed; a field given another type or another constant value; a field that is always present made optional; a value removed from those that a field takes, or one added to a set that 3.4 declares closed; a text allowed a form that it did not have, such as a shorter length or another pattern; an alternative removed from or added to those that a value may be, such as the result and the refusal, in whatever order they stand; or a field given another meaning.
 4. The set of reasons may grow. A reader that meets a reason it does not know still has the `code`, the `fix` and the exit class. The six codes and the seven exit classes are closed.
 
 ## 4. The exit classes
@@ -79,7 +79,7 @@ The exit status of the process gives the **exit class** of the outcome, so that 
 
 ## 5. The registry of codes and reasons
 
-The registry is data: `crates/formats/registry.v1.json` holds the exit classes, the codes and the reasons, written from the code by `cargo xtask gen`.
+The registry is data: `crates/formats/registry.v1.json` holds the exit classes, the codes and the reasons, written from the code by `cargo xtask gen`, and `crates/formats/schemas/registry.v1.json` is its schema, written with it.
 
 The codes, each with the exit class it sets:
 
@@ -191,10 +191,10 @@ A **leaf**, under `leaf`:
 | 3.1 | `crates/formats/src/output/tests/schema.rs`, for the number in each file's name; `crates/formats/src/output/tests/read.rs`, for the number as a reader compares it |
 | what a reader does (3.2 to 3.4) | `crates/formats/src/output/tests/read.rs` |
 | that a field can be added to any object (3.2) | `crates/formats/src/output/tests/line.rs` and `crates/formats/src/output/tests/schema.rs` |
-| when the number is raised (3.2, 3.3) | `crates/formats/src/output/tests/breaks.rs`, which plants each kind but the last in the committed schema of an output, and an added field, which raises nothing; `cargo xtask gen` refuses each such change to a committed schema, and writes nothing (`OUT-003`); for another meaning, no test: it is the rule for whoever changes the format |
+| when the number is raised (3.2, 3.3) | `crates/formats/src/output/tests/breaks.rs`, which plants each kind but the last in the committed schema of an output, and an added field and an `enum` that no set of 3.4 closes grown, which raise nothing, and holds the closed sets to 3.4; `cargo xtask gen` refuses each such change to a committed schema and writes nothing, and `cargo xtask verify` judges a committed schema that a change alters against the base's (`OUT-003`); for another meaning, no test: it is the rule for whoever changes the format |
 | section 4's table, 4.1, the codes and the reasons of section 5 with their keys | `crates/formats/src/output/tests/registry.rs` |
 | the exit `1` of a write that the system refuses, and the two streams that are not detected (section 4) | `crates/hosts/importa/tests/it/process.rs` |
-| that the registry's file is what the code states (section 5) | `crates/formats/src/output/tests/schema.rs` |
+| that the registry's file and its schema are what the code states, and that the registry meets its schema (section 5) | `crates/formats/src/output/tests/schema.rs` |
 | the program's version (5.5) | `crates/faces/cli/src/answer/tests.rs`, for the line; `crates/faces/cli/src/line/tests.rs`, for the option anywhere on the command line; `crates/hosts/importa/tests/it/process.rs`, for the version that the program's manifest states |
 | when each reason is given, and how a command line's words are read (5.1, 5.2, 5.4) | `crates/faces/cli/src/line/tests.rs`; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs` |
 | the order of the refusals (5.3) | `crates/faces/cli/src/line/tests.rs`, for the path before the option; `crates/faces/cli/src/answer/tests.rs`, for the command line before the setting and the setting before the leaf |

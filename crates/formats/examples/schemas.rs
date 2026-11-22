@@ -6,13 +6,16 @@
 //! could not read is a break. With no argument it then writes each file that
 //! is not yet what the code states, or, when a schema breaks, writes nothing.
 //! With `--check` it writes nothing, and names each file that it would
-//! write. It prints on standard output one line for each file, `wrote
-//! <path>` or `stale <path>`, or one line for each break, `break <path>:
-//! <how>`, each path from the folder it runs in, and exits 1 when it printed
-//! `stale` or `break`. A command line that it does not take, a word that is
-//! not Unicode among them, a file that it cannot read or write, or a
-//! committed schema that is not JSON, is one line on standard error and
-//! exit 2.
+//! write. With `--against <committed> <changed>` it writes nothing either,
+//! and judges the schema at the path `changed` against the one at
+//! `committed`, as `cargo xtask verify` asks it of a change's schema
+//! against its base. It prints on standard output one line for each file,
+//! `wrote <path>` or `stale <path>`, or one line for each break, `break
+//! <path>: <how>`, each path from the folder it runs in, or as
+//! `--against` was given it, and exits 1 when it printed `stale` or
+//! `break`. A command line that it does not take, a word that is not
+//! Unicode among them, a file that it cannot read or write, or a committed
+//! schema that is not JSON, is one line on standard error and exit 2.
 
 use std::io::Write as _;
 use std::path::Path;
@@ -27,6 +30,30 @@ enum Mode {
     Write,
     /// Write nothing, and name each stale file.
     Check,
+}
+
+/// Judges the schema at `changed` against the one at `committed`, puts a
+/// `break <changed>: <how>` line in `lines` for each break, and returns the
+/// exit.
+fn against(
+    committed: &str,
+    changed: &str,
+    lines: &mut Vec<String>,
+) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    let read = |path: &str| -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+        let text = std::fs::read_to_string(path)?;
+        serde_json::from_str(&text).map_err(|error| {
+            format!("the file `{path}` is not JSON ({error}), so a change to it cannot be judged")
+                .into()
+        })
+    };
+    let breaks = importa_formats::breaks(&read(committed)?, &read(changed)?);
+    lines.extend(breaks.iter().map(|how| format!("break {changed}: {how}")));
+    Ok(if breaks.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
 }
 
 #[expect(
@@ -59,13 +86,19 @@ fn run(lines: &mut Vec<String>) -> Result<ExitCode, Box<dyn std::error::Error>> 
     let mode = match args.as_slice() {
         [] => Mode::Write,
         [flag] if flag.to_str() == Some("--check") => Mode::Check,
+        [flag, committed, changed] if flag.to_str() == Some("--against") => {
+            if let (Some(committed), Some(changed)) = (committed.to_str(), changed.to_str()) {
+                return against(committed, changed, lines);
+            }
+            return Err("the paths that `--against` is given are not Unicode".into());
+        }
         _ => {
             let given: Vec<String> = args
                 .iter()
                 .map(|word| word.to_string_lossy().into_owned())
                 .collect();
             return Err(format!(
-                "the command line `{}` is not one this command takes: give nothing, or `--check`",
+                "the command line `{}` is not one this command takes: give nothing, `--check`, or `--against <committed> <changed>`",
                 given.join(" ")
             )
             .into());

@@ -29,7 +29,7 @@ pub use read::ReadError;
 pub use reason::Reason;
 pub use refusal::Refusal;
 pub use schema::{
-    DESCRIPTION_SCHEMA, Generated, OUTPUT_SCHEMA, Owed, REGISTRY, description_schema, generated,
-    output_schema, owed, registry,
+    DESCRIPTION_SCHEMA, Generated, OUTPUT_SCHEMA, Owed, REGISTRY, REGISTRY_SCHEMA,
+    description_schema, generated, output_schema, owed, registry, registry_schema,
 };
 pub use text::plain;

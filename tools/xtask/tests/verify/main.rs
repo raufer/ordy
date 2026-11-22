@@ -117,9 +117,12 @@
 //!   answered for real pull requests of this repository, recorded under
 //!   `cases/land/`, and answers made from them by hand, one changed at a
 //!   time, in `land/`;
-//! - `OUT-003`, which no stage gives: what the real generators and `gen`
-//!   printed for a source of the schema of an output that drops a property,
-//!   recorded under `cases/gen/` and replayed in `gen.rs`.
+//! - `OUT-003`: what the real generators and `gen` printed for a source of
+//!   the schema of an output that drops a property, recorded under
+//!   `cases/gen/` and replayed in `gen.rs`; and what git and the generator
+//!   answered the stage `schemas` in a real `verify` of a break written into
+//!   the source and the committed schema alike, in `cases/gen/against.txt`,
+//!   replayed in `gen/schemas.rs`.
 
 mod changelog;
 mod changes;

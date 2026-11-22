@@ -8,9 +8,9 @@
 //! `describe` returns a [`Description`]: the [`Tree`], or one [`Leaf`] of it.
 //! Each published shape has a JSON Schema committed beside the crate,
 //! [`OUTPUT_SCHEMA`] and [`DESCRIPTION_SCHEMA`], and the registry is data,
-//! [`REGISTRY`]. `docs/spec/output.md` states what a reader may rely on, and
-//! [`breaks`] names each change to a schema that an older reader could not
-//! read.
+//! [`REGISTRY`], with its own schema, [`REGISTRY_SCHEMA`].
+//! `docs/spec/output.md` states what a reader may rely on, and [`breaks`]
+//! names each change to a schema that an older reader could not read.
 //!
 //! # Examples
 //!
@@ -33,7 +33,7 @@ mod output;
 
 pub use output::{
     Code, DEPTH, DESCRIPTION_SCHEMA, Description, Effect, ExitClass, FORMAT_VERSION, Generated,
-    Leaf, NextAction, OUTPUT_SCHEMA, Outcome, Output, Owed, PROGRAM, REGISTRY, ReadError, Reason,
-    Refusal, Tree, TreeEntry, TreeOption, breaks, description_schema, generated, output_schema,
-    owed, plain, registry,
+    Leaf, NextAction, OUTPUT_SCHEMA, Outcome, Output, Owed, PROGRAM, REGISTRY, REGISTRY_SCHEMA,
+    ReadError, Reason, Refusal, Tree, TreeEntry, TreeOption, breaks, description_schema, generated,
+    output_schema, owed, plain, registry, registry_schema,
 };

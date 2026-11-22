@@ -3,10 +3,12 @@
 //!
 //! A section is a heading of the second level whose text opens with its
 //! number and a full stop, as `## 2. Edges`, and a heading of another level
-//! opens none; a statement is an item of an ordered list directly under a
-//! section, numbered from its list's first number, as `2.6`, and an item of
-//! a list nested in it is none. A page is named by its file's name, as
-//! `graph.md`.
+//! opens none: one of the first level closes the section, and one below the
+//! second leaves it open. A statement is an item of an ordered list directly
+//! under a section, numbered from its list's first number, as `2.6`, and an
+//! item of a list nested in it is none. A section that gives one number
+//! twice gives none that a citation can name. A page is named by its file's
+//! name, as `graph.md`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -22,6 +24,8 @@ pub(crate) type Pages = BTreeMap<String, BTreeSet<String>>;
 pub(crate) fn numbers(text: &str) -> BTreeSet<String> {
     let mut numbers = BTreeSet::new();
     let mut section: Option<String> = None;
+    // The sections that give a number twice, whose numbers none can cite.
+    let mut twice: BTreeSet<String> = BTreeSet::new();
     let mut heading: Option<String> = None;
     // The depth of lists, and the number of the next item of the outer one.
     let mut depth = 0_usize;
@@ -41,9 +45,13 @@ pub(crate) fn numbers(text: &str) -> BTreeSet<String> {
                         let (number, _) = words.split_once(". ")?;
                         number.parse::<u64>().ok().map(|number| number.to_string())
                     });
-                    if let Some(section) = &section {
-                        numbers.insert(section.clone());
+                    if let Some(section) = &section
+                        && !numbers.insert(section.clone())
+                    {
+                        twice.insert(section.clone());
                     }
+                } else if level == HeadingLevel::H1 {
+                    section = None;
                 }
             }
             Event::Start(Tag::List(first)) => {
@@ -59,8 +67,10 @@ pub(crate) fn numbers(text: &str) -> BTreeSet<String> {
                 }
             }
             Event::Start(Tag::Item) if depth == 1 && next > 0 => {
-                if let Some(section) = &section {
-                    numbers.insert(format!("{section}.{next}"));
+                if let Some(section) = &section
+                    && !numbers.insert(format!("{section}.{next}"))
+                {
+                    twice.insert(section.clone());
                 }
                 next += 1;
             }
@@ -78,6 +88,11 @@ pub(crate) fn numbers(text: &str) -> BTreeSet<String> {
             | Event::TaskListMarker(_) => {}
         }
     }
+    numbers.retain(|number| {
+        !twice
+            .iter()
+            .any(|section| number == section || number.starts_with(&format!("{section}.")))
+    });
     numbers
 }
 

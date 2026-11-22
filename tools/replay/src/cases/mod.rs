@@ -7,16 +7,20 @@
 //! judge on the reference model. Its **second layer** is the one block of
 //! `toml layer-2`: a tree, the command lines a person or an agent types in
 //! it, the words each hands to the program, and the answers expected, with
-//! the sections of the pages that the answers wait for. [`read()`] finds the two blocks, as a
+//! the sections of the pages that the answers wait for, which the sketches
+//! of the case's prose cite, as [`sketches()`] reads them. [`read()`] finds
+//! the two blocks, as a
 //! parser of Markdown reads them (`pulldown-cmark`, with no extension), and
 //! [`json`] writes a command line's words as the stand-in program `words`
 //! prints them, so that the tests can hold what bash and zsh hand over.
 
 mod read;
+mod sketches;
 mod words;
 
 #[cfg(test)]
 mod tests;
 
 pub use read::{Block, Case, Layer, Unread, read};
+pub use sketches::{Sketch, sketches};
 pub use words::json;

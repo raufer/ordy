@@ -71,10 +71,12 @@ breaches = [
 
 ## Layer 2: the first minute
 
-The head's tree, with no rule file and no `[tool.importa]` table. `report.py` imports `ledger` inside a function. The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)), so no page states what `check` answers.
+The head's tree, with no rule file and no `[tool.importa]` table. `report.py` imports `ledger` inside a function. The answers are sketches:
+
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "graph.md 2.6", "graph.md 5", "rules.md 9"]
+waits_for = ["output.md 6.1", "graph.md 1.4", "graph.md 2.6", "graph.md 5", "rules.md 9"]
 
 [tree]
 "pyproject.toml" = '''

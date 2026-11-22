@@ -8,8 +8,8 @@ use model::Model;
 
 use super::given::{pages, planted};
 use crate::case::checked;
-use crate::pages::numbers;
-use crate::second::{Line, SHELLS, handed};
+use crate::pages::{Pages, numbers, uncited};
+use crate::second::{Cited, Line, SHELLS, handed};
 
 /// Each line that a terminal reads otherwise, as a TOML string, and the
 /// character that the failure names, as the failure escapes it.
@@ -163,33 +163,61 @@ fn an_exit_and_a_note_on_standard_error_are_each_a_failure() {
     );
 }
 
-/// A second layer waits only for a section or a statement that a page gives.
+/// A second layer waits only for a section or a statement that a page gives, and a page's numbers are read from its second-level sections alone.
 ///
-/// Scenario: the planted page gives section 2 and its statements 2.1 and 2.6, read from its ordered lists, the second of which starts at 6, with a list of two items nested in 2.1 and a heading `### 3.` before 2.6; the planted case's `waits_for` is made `graph.md 2.7`, `rules.md 9` and `graph.md`, and then `graph.md 2`.
+/// Scenario: the planted page gives section 2 and its statements 2.1 and 2.6, read from its ordered lists, the second of which starts at 6, with a list of two items nested in 2.1 and a heading `### 3.` before 2.6. A page whose first-level heading follows section 2's one statement, before a list of two, and a page whose section 2 gives 2.1 twice, under a heading of the third level, before a section 4 of one statement, are read too. The planted case's `waits_for` and its prose's sketches are made `graph.md 2.7`, `rules.md 9` and `graph.md`, and then `graph.md 2`; and a citation of 2.1 is held to the page that gives it twice.
 ///
 /// Expected behavior:
-/// - the page's numbers are exactly 2, 2.1 and 2.6;
-/// - each of the first three fails at its line, 30, as naming no section or statement;
+/// - the planted page's numbers are exactly 2, 2.1 and 2.6;
+/// - the page with the first-level heading gives exactly 2 and 2.1;
+/// - the page that gives 2.1 twice gives exactly 4 and 4.1, and its 2.1 is cited by nothing;
+/// - each of the three fails at its line, 30, as naming no section or statement;
 /// - `graph.md 2` holds.
 #[test]
 fn a_second_layer_waits_only_for_what_a_page_gives() {
+    let first_level = "## 2. Edges\n\n1. One.\n\n# Another part\n\n1. Under it.\n2. Second.\n";
+    let twice = "## 2. Edges\n\n1. One.\n\n### 3. A heading of the third level\n\n1. Again.\n\n## 4. Other\n\n1. Kept.\n";
+    let sketch = "- **Sketch, [`graph.md`](graph.md) 2.6:** what the planted answer waits for.";
     let wrong = planted(
         r#"waits_for = ["graph.md 2.6"]"#,
         r#"waits_for = ["graph.md 2.7", "rules.md 9", "graph.md"]"#,
+    )
+    .replacen(
+        sketch,
+        "- **Sketch, graph.md 2.7:** a.\n- **Sketch, rules.md 9:** b.\n- **Sketch, graph.md:** c.",
+        1,
     );
     let section = planted(
         r#"waits_for = ["graph.md 2.6"]"#,
         r#"waits_for = ["graph.md 2"]"#,
-    );
+    )
+    .replacen(sketch, "- **Sketch, graph.md 2:** a.", 1);
     let failure = |named: &str| {
         format!(
             "planted.md:30: `{named}` names no section or statement of a page of `docs/spec/`: a page's file, a space, and a number that the page gives, as `graph.md 2.6`."
         )
     };
+    let into_twice = [Cited {
+        named: "graph.md 2.1".to_owned(),
+        at: 30,
+    }];
 
     assert_eq!(
         numbers(super::given::PAGE).into_iter().collect::<Vec<_>>(),
         ["2", "2.1", "2.6"]
+    );
+    assert_eq!(
+        numbers(first_level).into_iter().collect::<Vec<_>>(),
+        ["2", "2.1"]
+    );
+    assert_eq!(numbers(twice).into_iter().collect::<Vec<_>>(), ["4", "4.1"]);
+    assert_eq!(
+        uncited(
+            "planted.md",
+            &into_twice,
+            &Pages::from([("graph.md".to_owned(), numbers(twice))])
+        ),
+        [failure("graph.md 2.1")]
     );
     assert_eq!(
         checked("planted.md", &wrong, &Model, &pages())
@@ -202,4 +230,43 @@ fn a_second_layer_waits_only_for_what_a_page_gives() {
         ]
     );
     assert!(checked("planted.md", &section, &Model, &pages()).is_ok());
+}
+
+/// The sketches of a case's prose and what its second layer waits for are one set, each held to the other.
+///
+/// Scenario: the planted case's `waits_for` gains `graph.md 2`, which no sketch cites; then its one sketch is made to cite `graph.md 2.1` while `waits_for` still names `graph.md 2.6`.
+///
+/// Expected behavior:
+/// - the first fails once, at the `waits_for` line, 30, for `graph.md 2`;
+/// - the second fails twice: at the sketch's line, 40, for `graph.md 2.1`, and at line 30 for `graph.md 2.6`.
+#[test]
+fn a_case_s_sketches_and_what_it_waits_for_are_one_set() {
+    let unsketched = planted(
+        r#"waits_for = ["graph.md 2.6"]"#,
+        r#"waits_for = ["graph.md 2.6", "graph.md 2"]"#,
+    );
+    let unwaited = planted(
+        "[`graph.md`](graph.md) 2.6:**",
+        "[`graph.md`](graph.md) 2.1:**",
+    );
+
+    let failed = |text: &str| {
+        checked("planted.md", text, &Model, &pages())
+            .err()
+            .unwrap_or_default()
+    };
+
+    assert_eq!(
+        failed(&unsketched),
+        [
+            "planted.md:30: `waits_for` names `graph.md 2`, and no sketch of the case's prose cites it."
+        ]
+    );
+    assert_eq!(
+        failed(&unwaited),
+        [
+            "planted.md:40: A sketch cites `graph.md 2.1`, and the second layer's `waits_for` does not name it.",
+            "planted.md:30: `waits_for` names `graph.md 2.6`, and no sketch of the case's prose cites it.",
+        ]
+    );
 }

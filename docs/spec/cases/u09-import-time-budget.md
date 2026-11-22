@@ -84,7 +84,10 @@ breaches = [
 
 ## Layer 2: the budget, asked and held
 
-The rule file is a sketch of keys that no page states (section 9 of [`rules.md`](../rules.md)). The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)).
+The rule file and the answers below are sketches:
+
+- **Sketch, [`rules.md`](../rules.md) 9:** the rule file's keys and their spelling.
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
 ```toml layer-2
 waits_for = ["output.md 6.1", "graph.md 2.6", "selector.md 5", "rules.md 9"]

@@ -82,7 +82,9 @@ breaches = [
 
 ## Layer 2: the item, handed and paid
 
-The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)).
+The answers are sketches:
+
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
 ```toml layer-2
 waits_for = ["output.md 6.1", "rules.md 9", "graph.md 5"]

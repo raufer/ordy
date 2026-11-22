@@ -55,7 +55,10 @@ breaches = [
 
 ## Layer 2: the terminal
 
-`--human` is an option of every command (5.1 of [`output.md`](../output.md)), and the rendering for a person is not covered (7.5). The answers are sketches: the output page's tree holds one leaf, `describe` (6.1).
+`--human` is an option of every command (5.1 of [`output.md`](../output.md)). The answers are sketches:
+
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
+- **Sketch, [`output.md`](../output.md) 7.5:** the rendering for a person, which is not covered.
 
 ```toml layer-2
 waits_for = ["output.md 6.1", "output.md 7.5", "graph.md 1.4", "rules.md 9"]

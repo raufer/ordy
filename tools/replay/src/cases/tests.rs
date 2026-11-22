@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A case read into its two layers, each fault of its blocks refused, and words written as JSON.
 
-use super::{Block, Case, Layer, Unread, json, read};
+use super::{Block, Case, Layer, Sketch, Unread, json, read, sketches};
 
 /// A case of a heading, a paragraph, a block of another language and the two layers' blocks.
 const CASE: &str = "# A case\n\nWho it is for.\n\n```sh\nimporta check\n```\n\n```toml layer-1\n[graphs.tree]\nfiles = []\n```\n\nThen:\n\n~~~ toml layer-2 \nwaits_for = [\"graph.md 2.6\"]\n~~~\n";
@@ -104,4 +104,31 @@ fn words_are_written_as_one_json_array_with_their_specials_escaped() {
     assert_eq!(json(&[]), "[]");
     assert_eq!(json(&two), r#"["check","--human"]"#);
     assert_eq!(json(&one), r#"["a\"b\\c\u0009d\u001fe é("]"#);
+}
+
+/// A case's sketches are its strong spans that open with `Sketch, `, each read as the page and the number it cites.
+///
+/// Scenario: a text holds, on line 3, a sketch whose page is a link with code; on line 4, a sketch of plain text whose span ends with no colon; on line 5, a strong span of other words; and on line 7, a code block that holds the words of a sketch.
+///
+/// Expected behavior:
+/// - the sketches are `graph.md 2.6` on line 3 and `rules.md 9` on line 4, and no other.
+#[test]
+fn a_case_s_sketches_are_its_strong_spans_that_open_with_sketch() {
+    let text = "# A case\n\n- **Sketch, [`graph.md`](../graph.md) 2.6:** a part.\n- **Sketch, rules.md 9** a part.\n- **For** a person.\n\n```text\n**Sketch, output.md 6.1:**\n```\n";
+
+    let found = sketches(text);
+
+    assert_eq!(
+        found,
+        [
+            Sketch {
+                cited: "graph.md 2.6".to_owned(),
+                line: 3,
+            },
+            Sketch {
+                cited: "rules.md 9".to_owned(),
+                line: 4,
+            },
+        ]
+    );
 }

@@ -46,10 +46,13 @@ files = ["tests/test_ledger.py"]
 
 ## Layer 2: the what-if
 
-The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)).
+The answers are sketches:
+
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
+- **Sketch, [`selector.md`](../selector.md) 5:** `kind:test`, which `--only` and `query` name; the first layer writes the tests out.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "graph.md 5", "selector.md 5"]
+waits_for = ["output.md 6.1", "graph.md 5", "rules.md 9", "selector.md 5"]
 
 [tree]
 "shop/cart.py" = "from kernel import util\n"

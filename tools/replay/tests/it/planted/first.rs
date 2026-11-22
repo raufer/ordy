@@ -191,7 +191,7 @@ fn an_implementation_that_crashes_is_a_failure() {
 /// Expected behavior:
 /// - the empty case fails at line 1 as holding nothing;
 /// - the case with no first layer fails at line 1 as holding no block of it;
-/// - the case with two fails at the second block's fence, line 40.
+/// - the case with two fails at the second block's fence, line 42.
 #[test]
 fn a_case_with_nothing_or_no_first_layer_or_two_is_a_failure() {
     let none = planted("```toml layer-1", "```toml");
@@ -204,7 +204,7 @@ fn a_case_with_nothing_or_no_first_layer_or_two_is_a_failure() {
     );
     assert_eq!(
         failures(&twice),
-        ["planted.md:40: The case holds a second block of its first layer, `toml layer-1`."]
+        ["planted.md:42: The case holds a second block of its first layer, `toml layer-1`."]
     );
 }
 

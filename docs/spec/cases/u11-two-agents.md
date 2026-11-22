@@ -41,7 +41,9 @@ files = ["shop/ledger.py", "tests/test_ledger.py"]
 
 ## Layer 2: the overlap, asked
 
-The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)).
+The answers are sketches:
+
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
 ```toml layer-2
 waits_for = ["output.md 6.1", "selector.md 5"]

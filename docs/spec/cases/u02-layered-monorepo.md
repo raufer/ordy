@@ -98,7 +98,10 @@ breaches = []
 
 ## Layer 2: the structure said once, and asked
 
-The rule file below is a sketch of keys that no page states (section 9 of [`rules.md`](../rules.md)). The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)).
+The rule file and the answers below are sketches:
+
+- **Sketch, [`rules.md`](../rules.md) 9:** the rule file's keys and their spelling.
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
 ```toml layer-2
 waits_for = ["output.md 6.1", "rules.md 9", "selector.md 5", "graph.md 2.6"]

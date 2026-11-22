@@ -72,10 +72,12 @@ files = ["tests/api/test_api.py", "tests/api/test_orders.py", "tests/test_rates.
 
 ## Layer 2: the tests owed, and why
 
-Only `query` takes a selector, and it is quoted. The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)).
+Only `query` takes a selector, and it is quoted. The answers are sketches:
+
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "selector.md 3.1", "selector.md 5", "graph.md 5"]
+waits_for = ["output.md 6.1", "graph.md 1.4", "graph.md 5", "selector.md 3.1", "selector.md 5"]
 
 [tree]
 "tests/api/conftest.py" = "import pytest\n"

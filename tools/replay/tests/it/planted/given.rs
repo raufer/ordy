@@ -11,7 +11,8 @@ use model::{
 /// that its forbid is broken by one breach, and the reach of `a.py` names the
 /// three files. Its first layer's text starts on line 4, its judgment on
 /// line 16, its breach on line 20, its expected set on line 26, and its
-/// second layer's one command line on line 34.
+/// second layer's one command line on line 34; the sketch of its prose
+/// stands after its second layer, on line 40.
 pub(crate) const PLANTED: &str = r#"# A planted case
 
 ```toml layer-1
@@ -50,6 +51,8 @@ words = ["why", "a.py", "--to", "c.py"]
 exit = 0
 answer = "a sketch"
 ```
+
+- **Sketch, [`graph.md`](graph.md) 2.6:** what the planted answer waits for.
 "#;
 
 /// A planted page, `graph.md`, of one section, 2, and its statements 2.1 and 2.6: a list nested in its first statement numbers no statement, and a heading of the third level opens no section.

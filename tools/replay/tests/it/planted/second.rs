@@ -157,7 +157,8 @@ fn a_second_layer_that_waits_for_nothing_or_opens_otherwise_or_gives_no_line_is_
     let nothing = planted(r#"waits_for = ["graph.md 2.6"]"#, "waits_for = []");
     let other = planted("line = 'importa why a.py --to c.py'", "line = 'rm a.py'");
     let (head, _) = PLANTED.split_once("[[commands]]").unwrap();
-    let none = format!("{head}commands = []\n```\n");
+    let (_, sketch) = PLANTED.rsplit_once("```\n").unwrap();
+    let none = format!("{head}commands = []\n```\n{sketch}");
 
     let failed = |text: &str| {
         checked("planted.md", text, &Model, &pages())

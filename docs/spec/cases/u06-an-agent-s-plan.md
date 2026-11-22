@@ -72,7 +72,9 @@ breaches = [
 
 ## Layer 2: the plan, the edit, the stop
 
-The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)). The hook's line is one call that reads the harness's event on standard input.
+The hook's line is one call that reads the harness's event on standard input. The answers are sketches:
+
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
 ```toml layer-2
 waits_for = ["output.md 6.1", "graph.md 5", "selector.md 5"]

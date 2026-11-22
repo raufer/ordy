@@ -62,10 +62,12 @@ files = [
 
 ## Layer 2: the contract file, moved
 
-The contract file is import-linter's own form, and import-linter keeps it on this tree: `checkout.py` names no module of `sdk.pay`, its import of the library is indirect, and `tests` is no root package, so the test is not judged. The answers are sketches: the output page's tree holds one leaf, `describe` (6.1 of [`output.md`](../output.md)).
+The contract file is import-linter's own form, and import-linter keeps it on this tree: `checkout.py` names no module of `sdk.pay`, its import of the library is indirect, and `tests` is no root package, so the test is not judged. The answers are sketches:
+
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "rules.md 9", "selector.md 5"]
+waits_for = ["output.md 6.1", "graph.md 1.4", "rules.md 9", "selector.md 5"]
 
 [tree]
 ".importlinter" = '''

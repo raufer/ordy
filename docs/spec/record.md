@@ -96,6 +96,7 @@ A reader refuses a record that does not hold each of these.
 - The order of the fields, and of the members of `rules` and `findings` (section 7).
 - The wording of `producer` after the program's name, of `message`, of `why` and of `fix`.
 - A cut and an item of work; a bound's proof, its count and what it lacks; when the file that an edge loads is loaded, and by what mechanism an edge is known.
+- Where a rule's mode, the verdict `not_judged`, the states `accepted` and `design`, and the cause of a new breach are defined: [`rules.md`](rules.md) does not state them, so this page defines each as far as a record uses it (3.1, 3.2, 4.1, 4.2), and once that page states one, its definition is that page's and leaves this one.
 - What a run is asked, and how: no command of this version writes a record, or takes a base.
 - How records are stored, gathered or exported.
 

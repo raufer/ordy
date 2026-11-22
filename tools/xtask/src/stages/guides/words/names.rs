@@ -39,7 +39,7 @@ use crate::stages::guides::words::{self, Stands};
 use crate::system::System;
 
 /// The lint's id.
-pub const ID: &str = "WORD-002";
+pub const LINT: &str = "WORD-002";
 
 /// Returns `WORD-002`'s findings over the hubs that `scope` judges.
 #[must_use]
@@ -85,7 +85,7 @@ pub fn findings(
             };
             if !held.iter().any(|source| holds(source, name)) {
                 found.push(Finding::new(
-                    ID,
+                    LINT,
                     &path,
                     line,
                     &format!("`{name}`, under `## Language`, has a code name's form, {lacks}"),

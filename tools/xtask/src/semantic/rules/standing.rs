@@ -2,7 +2,7 @@
 //! Holds what a rule states against the tree, with no far side.
 //!
 //! A rule that reads nothing judges nothing, and no run says so. So each of
-//! these is a finding of [`LINT`], whenever the rule files are read:
+//! these is a finding of [`OWN`], whenever the rule files are read:
 //!
 //! - a rule whose `context` names a path from the root where no file is, or
 //!   where a link is: at the line of its `context`;
@@ -30,7 +30,7 @@ use std::path::Path;
 use crate::changed::git;
 use crate::finding::{Finding, ToolFailure};
 use crate::rules::tracked::TRACKED;
-use crate::semantic::LINT;
+use crate::semantic::OWN;
 use crate::semantic::ask::{Lacking, document};
 use crate::semantic::change::SPARED;
 use crate::semantic::rules::Rule;
@@ -75,7 +75,7 @@ pub fn faults(
             .collect();
         if covered.is_empty() {
             faults.push(Finding::new(
-                LINT,
+                OWN,
                 &rule.file,
                 rule.where_line,
                 &format!(
@@ -138,7 +138,7 @@ fn nearest(
             )
         };
         faults.push(Finding::new(
-            LINT,
+            OWN,
             &rule.file,
             rule.context_line,
             &format!(
@@ -160,7 +160,7 @@ fn unspoken(system: &dyn System, root: &Path, rule: &Rule, covered: &[&str]) -> 
             "The rule `{}` is a rule over a part's language, by its id, and {what}.",
             rule.id
         );
-        Finding::new(LINT, &rule.file, rule.context_line, &message, HUB)
+        Finding::new(OWN, &rule.file, rule.context_line, &message, HUB)
     };
     if rule.context.is_none() {
         return vec![said(
@@ -196,7 +196,7 @@ pub fn undocumented(rule: &Rule, lacking: &Lacking) -> Finding {
         Lacking::Nearest | Lacking::Itself => ("", "no folder above the unit holds one"),
     };
     Finding::new(
-        LINT,
+        OWN,
         &rule.file,
         rule.context_line,
         &format!(

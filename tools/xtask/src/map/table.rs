@@ -10,7 +10,7 @@ use crate::finding::Finding;
 pub const PATH: &str = "crates/map.toml";
 
 /// The id of a fault in the map itself.
-pub const LINT: &str = "map";
+pub const OWN: &str = "map";
 
 /// Names what a row's folder holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -199,7 +199,7 @@ impl Table {
 /// Returns a `[map]` finding at the line that holds byte `at` of `text`.
 #[must_use]
 pub fn fault(text: &str, at: usize, message: &str, fix: &str) -> Finding {
-    Finding::new(LINT, PATH, line_of(text, at), message, fix)
+    Finding::new(OWN, PATH, line_of(text, at), message, fix)
 }
 
 /// Returns the line, counted from 1, that holds byte `at` of `text`.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The upstream lint, `UPSTREAM-001`: holds the ledger of `upstream/` to the
-//! copies beside it, each copy to its pin, and both to the base of a change.
+//! The upstream lint, `UPSTREAM-001`: holds the ledger, the copies and their
+//! pins to each other and to the base of a change.
 //!
 //! A copy is a folder of `upstream/`: another project's published tests, as
 //! the commit of its `PIN.toml` holds them ([`pin`]). The ledger is

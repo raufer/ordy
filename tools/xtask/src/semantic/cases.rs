@@ -6,7 +6,7 @@
 //! `target`, a file from the root, with `::` and a unit's name after it for
 //! a rule of methods or of tests; `expect`, `fire` or `quiet`; and `why`,
 //! what makes the target a case. A case of another form is a finding of
-//! [`LINT`] at its line, and is not asked.
+//! [`OWN`] at its line, and is not asked.
 //!
 //! A target need not be a file of the tree. A `[[planted]]` item states a
 //! `path` and a `text`: a case whose target is that path is asked of that
@@ -27,7 +27,7 @@ use toml::de::{DeTable, DeValue};
 
 use crate::finding::Finding;
 use crate::map::table::line_of;
-use crate::semantic::{LINT, rules};
+use crate::semantic::{OWN, rules};
 use crate::stages::quoted;
 
 /// The file of the cases, from the repository's root.
@@ -94,7 +94,7 @@ impl Case {
     #[must_use]
     pub fn fault(&self, message: &str) -> Finding {
         Finding::new(
-            LINT,
+            OWN,
             PATH,
             self.line,
             message,
@@ -136,7 +136,7 @@ pub fn parse(text: &str) -> Cases {
         quoted(&KEYS),
         quoted(&PLANTED)
     );
-    let fault = |start: usize, message: &str| Finding::new(LINT, PATH, line(start), message, &form);
+    let fault = |start: usize, message: &str| Finding::new(OWN, PATH, line(start), message, &form);
     let mut read = Cases::default();
     let Ok(document) = DeTable::parse(text) else {
         let message = "The file of the cases is not TOML that can be read.";

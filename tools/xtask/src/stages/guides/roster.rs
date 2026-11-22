@@ -9,6 +9,11 @@
 //! `.agents/patterns/`, and a rule card one under `.claude/rules/`. A
 //! Markdown file is one whose name ends `.md`. A file directly in
 //! `.agents/skills/` belongs to no skill, and is no guide.
+//!
+//! The project's own files at the top ([`TOP_FILES`]) are no guide either,
+//! and are read beside the guides for `GUIDE-001` alone ([`top_files`]):
+//! what such a file names resolves as a guide's does, and no other lint on
+//! a guide judges one.
 
 use pulldown_cmark::Options;
 
@@ -29,6 +34,15 @@ pub const CARDS: &str = ".claude/rules";
 /// The name of a skill's index.
 pub const INDEX: &str = "SKILL.md";
 
+/// The project's own files at the top, which `GUIDE-001` reads.
+pub const TOP_FILES: [&str; 5] = [
+    "CONTRIBUTING.md",
+    "GOVERNANCE.md",
+    "README.md",
+    "REVIEW.md",
+    "SECURITY.md",
+];
+
 /// What a file's name ends with when it is Markdown.
 const MARKDOWN: &str = ".md";
 
@@ -45,6 +59,8 @@ pub enum Kind {
     Pattern,
     /// A rule card.
     Card,
+    /// A file of the project at the top, read by `GUIDE-001` alone.
+    TopFile,
 }
 
 /// Holds one guide.
@@ -75,7 +91,9 @@ impl Guide {
     pub fn options(&self) -> Options {
         match self.kind {
             Kind::Index => Options::ENABLE_YAML_STYLE_METADATA_BLOCKS,
-            Kind::Hub | Kind::Reference | Kind::Pattern | Kind::Card => Options::empty(),
+            Kind::Hub | Kind::Reference | Kind::Pattern | Kind::Card | Kind::TopFile => {
+                Options::empty()
+            }
         }
     }
 
@@ -128,13 +146,50 @@ pub fn kind(path: &str) -> Option<Kind> {
 }
 
 /// Returns whether a change to `path` is a change to what this file reads:
-/// anything under the folders of the skills, the patterns and the cards.
+/// anything under the folders of the skills, the patterns and the cards,
+/// and a file of [`TOP_FILES`].
 #[must_use]
 pub fn watched(path: &str) -> bool {
-    [SKILLS, PATTERNS, CARDS].iter().any(|folder| {
-        path.strip_prefix(folder)
-            .is_some_and(|rest| rest.starts_with('/'))
+    TOP_FILES.contains(&path)
+        || [SKILLS, PATTERNS, CARDS].iter().any(|folder| {
+            path.strip_prefix(folder)
+                .is_some_and(|rest| rest.starts_with('/'))
+        })
+}
+
+/// Returns the text of the file at `path`, from the top.
+fn text_of(path: &str, context: &Context, system: &dyn System) -> Result<String, ToolFailure> {
+    system.read(&context.root.join(path)).map_err(|why| {
+        ToolFailure::new(
+            "xtask",
+            &format!("The file `{path}` cannot be read: {why}"),
+            &format!("Make `{path}` readable, and run `cargo xtask verify` again"),
+        )
     })
+}
+
+/// Reads each file of [`TOP_FILES`] that the tree holds, in that order.
+///
+/// # Errors
+///
+/// Returns this tool's failure when such a file cannot be read.
+pub fn top_files(
+    tree: &Tree,
+    context: &Context,
+    system: &dyn System,
+) -> Result<Vec<Guide>, ToolFailure> {
+    let mut found = Vec::new();
+    for path in TOP_FILES
+        .iter()
+        .filter(|path| tree.entries.contains(**path))
+    {
+        found.push(Guide {
+            path: (*path).to_owned(),
+            kind: Kind::TopFile,
+            text: text_of(path, context, system)?,
+        });
+    }
+    Ok(found)
 }
 
 /// Reads every guide of the tree that is no hub, in the order of their
@@ -163,13 +218,7 @@ pub fn read(
         {
             continue;
         }
-        let text = system.read(&context.root.join(path)).map_err(|why| {
-            ToolFailure::new(
-                "xtask",
-                &format!("The file `{path}` cannot be read: {why}"),
-                &format!("Make `{path}` readable, and run `cargo xtask verify` again"),
-            )
-        })?;
+        let text = text_of(path, context, system)?;
         guides.push(Guide {
             path: path.clone(),
             kind,

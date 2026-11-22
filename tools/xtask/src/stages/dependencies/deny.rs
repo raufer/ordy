@@ -36,7 +36,7 @@ pub const POLICY: &str = "deny.toml";
 
 /// The id of a crate that reaches a supplier's crate other than through its
 /// wrapper.
-pub const SUPPLIERS: &str = "MAP-006";
+pub const LINT: &str = "MAP-006";
 
 /// cargo-deny's code for a direct dependent of a supplier that is not its
 /// wrapper.
@@ -49,7 +49,7 @@ const LICENCES: [&str; 2] = ["rejected", "unlicensed"];
 
 /// The id of an error that cargo-deny prints with no code of its own, and of
 /// a policy that is missing, is not TOML or is a folder: the stage's own.
-pub const UNCODED: &str = "deny";
+pub const OWN: &str = "deny";
 
 /// What the stage asks cargo-deny to hold: all but the advisories, which need
 /// the network.
@@ -217,8 +217,8 @@ pub fn findings(diagnostics: &[Diagnostic], members: &Members) -> Vec<Finding> {
         .map(|diagnostic| {
             let (path, line) = place(diagnostic, members);
             let id = match diagnostic.code.as_str() {
-                UNMATCHED_WRAPPER => SUPPLIERS,
-                "" => UNCODED,
+                UNMATCHED_WRAPPER => LINT,
+                "" => OWN,
                 code => code,
             };
             Finding::new(id, &path, line, &message(diagnostic), &fix(diagnostic))

@@ -4,11 +4,13 @@
 //! under `cases/map/` holds what cargo printed in that workspace, what
 //! `verify --fast` printed there, and its manifests; the fake machine answers
 //! with them, and the run must print what the real one printed. Which crate
-//! a section of the map or a dependency names is in `map/places.rs`, and what
-//! the stage does around the judgments in `map/stage.rs`.
+//! a section of the map or a dependency names is in `map/places.rs`, what
+//! the stage does around the judgments in `map/stage.rs`, and that each
+//! wrapper of ours that `deny.toml` names is placed in `map/wrappers.rs`.
 
 mod places;
 mod stage;
+mod wrappers;
 
 use xtask::finding::Exit;
 

@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The known findings, each a finding that `cargo xtask verify` does not report
 # while its entry is here: a table for each lint, an entry for each key, the reason
-# beside it. An entry of a lint of sizes is
-# `"<path>" = { size = <n>, reason = "..." }`, any other
-# `"<path>: <the finding's line, trimmed>" = "<reason>"`. The list only
+# beside it. Only a lint of sizes may be listed, and its entry is
+# `"<path>" = { size = <n>, reason = "..." }`. The list only
 # shrinks: `tools/xtask/src/known/AGENTS.md` says how an entry is admitted.

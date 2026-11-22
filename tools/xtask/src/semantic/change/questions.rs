@@ -2,7 +2,7 @@
 //! The questions of a change: each file that it edited and did not delete,
 //! with the rules that cover it.
 //!
-//! A file that a rule covers is asked, or a finding of [`LINT`] says why it
+//! A file that a rule covers is asked, or a finding of [`OWN`] says why it
 //! is not: a link, which is never read through, and a file that does not
 //! read as UTF-8 text. So is a rule whose document is named and is not
 //! there, or is a link. The files under [`SPARED`] are put to no rule, and
@@ -11,7 +11,7 @@
 use crate::changed::Changed;
 use crate::context::Context;
 use crate::finding::Finding;
-use crate::semantic::LINT;
+use crate::semantic::OWN;
 use crate::semantic::ask::{Lacking, Put, Question, document};
 use crate::semantic::rules::Rule;
 use crate::semantic::rules::standing::undocumented;
@@ -45,7 +45,7 @@ pub fn questions<'r>(
         let ids: Vec<&str> = covering.iter().map(|rule| rule.id.as_str()).collect();
         let unasked = |what: &str, or: &str| {
             Finding::new(
-                LINT,
+                OWN,
                 path,
                 1,
                 &format!("The file {what}, so it cannot be put to {}.", quoted(&ids)),

@@ -7,7 +7,7 @@ description: "How a guide is written and kept true in this repository: the kinds
 
 How a guide is written, and how it is kept true. This file is an index: what a guide is, what to do before you write one, the form that each part of it takes, the one reference to open for a lint, and each rule in one line with what holds it.
 
-Two kinds of file state the facts, and this skill repeats neither. The hubs of the stage `guides` state what each lint holds: [the stage's own](../../../tools/xtask/src/stages/guides/AGENTS.md), and below it [`skills/`](../../../tools/xtask/src/stages/guides/skills/AGENTS.md), [`standing/`](../../../tools/xtask/src/stages/guides/standing/AGENTS.md) and [`words/`](../../../tools/xtask/src/stages/guides/words/AGENTS.md). With them, [`class.rs`](../../../tools/xtask/src/stages/guides/class.rs) and [`allowance.rs`](../../../tools/xtask/src/stages/guides/allowance.rs) state a chain's and a hub's numbers: the first the classes of hub, the allowance of each and what the hubs along a chain may add up to, the second the room that a hub which grew leaves under its own.
+Two kinds of file state the facts, and this skill repeats neither. The hubs of the stage `guides` state what each lint holds: [the stage's own](../../../tools/xtask/src/stages/guides/AGENTS.md), and below it [`skills/`](../../../tools/xtask/src/stages/guides/skills/AGENTS.md), [`standing/`](../../../tools/xtask/src/stages/guides/standing/AGENTS.md) and [`words/`](../../../tools/xtask/src/stages/guides/words/AGENTS.md). With them, [`class.rs`](../../../tools/xtask/src/stages/guides/class.rs) and [`allowance.rs`](../../../tools/xtask/src/stages/guides/allowance.rs) state a chain of hubs' and a hub's numbers: the first the classes of hub, the allowance of each and what the hubs along a chain of hubs may add up to, the second the room that a hub which grew leaves under its own.
 
 ## The kinds of guide
 
@@ -56,7 +56,7 @@ Held by the census of [`census.rs`](../../../tools/xtask/tests/verify/table/cens
 | `## Commands` | one code block of a shell: what is run in this part, each command with a comment that says what it runs |
 | `## Pointers` | a list of links to what to read next, each with what it is |
 
-A hub's class comes from its folder's place, and sets its allowance and whether it carries `## Language`: [`class.rs`](../../../tools/xtask/src/stages/guides/class.rs) states both, and [the tool's hub](../../../tools/xtask/AGENTS.md) owns the words class, allowance and chain. A hub that a change grows ends with room under its allowance, the share that [`allowance.rs`](../../../tools/xtask/src/stages/guides/allowance.rs) states. So a hub that is full needs room before it takes a line: the last section says how.
+A hub's class comes from its folder's place, and sets its allowance and whether it carries `## Language`: [`class.rs`](../../../tools/xtask/src/stages/guides/class.rs) states both, and [the tool's hub](../../../tools/xtask/AGENTS.md) owns the words class, allowance and chain of hubs. A hub that a change grows ends with room under its allowance, the share that [`allowance.rs`](../../../tools/xtask/src/stages/guides/allowance.rs) states. So a hub that is full needs room before it takes a line: the last section says how.
 
 Held by `GUIDE-002` and `GUIDE-003`. Nothing holds what a section's lines say beyond their form.
 

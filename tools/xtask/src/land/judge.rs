@@ -10,7 +10,7 @@ use crate::stages::quoted;
 use super::answers::{Answers, Check, State, Suite};
 use super::description;
 use super::message::{Message, TASK};
-use super::{LINT, held, review, title};
+use super::{OWN, held, review, title};
 
 /// The way a check run ends that lets a pull request land, as GitHub
 /// spells it.
@@ -83,7 +83,7 @@ pub fn verdict(answers: &Answers, message: &Message, read: &[Trailer]) -> Verdic
 /// and what to do.
 #[must_use]
 pub fn held_by(number: u64, what: &str, fix: &str) -> Finding {
-    Finding::new(LINT, &format!("pull/{number}"), 1, what, fix)
+    Finding::new(OWN, &format!("pull/{number}"), 1, what, fix)
 }
 
 /// Returns the first ten characters of a commit's id, as the findings name

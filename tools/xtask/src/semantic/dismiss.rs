@@ -4,7 +4,7 @@
 //! A dismissal with a reason, directly above a unit that fires under the
 //! rule it names, takes that unit away: it is counted, and never a finding.
 //! Every dismissal of the file is read, so that none is silent. One that
-//! no asking can make good is a finding of [`LINT`], at its own line:
+//! no asking can make good is a finding of [`OWN`], at its own line:
 //!
 //! - one that names no rule that the file is put to;
 //! - one that stands directly above no unit that its rule is asked of, or,
@@ -24,7 +24,7 @@
 //! that it is not whole.
 
 use crate::finding::Finding;
-use crate::semantic::LINT;
+use crate::semantic::OWN;
 use crate::semantic::ask::Question;
 use crate::semantic::change::Fired;
 use crate::semantic::marks::{self, Mark};
@@ -122,7 +122,7 @@ pub fn settle(index: usize, question: &Question<'_>, ruled: &[Option<Ruled>]) ->
 
 /// A finding at the line of `mark`.
 fn fault(question: &Question<'_>, mark: &Mark, message: &str, fix: &str) -> Finding {
-    Finding::new(LINT, &question.path, mark.line, message, fix)
+    Finding::new(OWN, &question.path, mark.line, message, fix)
 }
 
 /// Applies `mark`, a dismissal of the rule at `put`, which is one of

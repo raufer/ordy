@@ -11,6 +11,7 @@ Each section is a lint's rule in one sentence. What is named under it, a hub and
 - A path in a code span is read beside the guide, then from the top. A link is read from the guide's own folder, as it renders.
 - An example of a place is written so that it claims nothing: with one of the marks that [`skills/AGENTS.md`](../../../../tools/xtask/src/stages/guides/skills/AGENTS.md) lists in it, or in a code block.
 - A file that git ignores answers no claim, so a guide that is true on one machine alone is a finding on every machine.
+- The project's own files at the top, `README.md`, `CONTRIBUTING.md`, `GOVERNANCE.md`, `REVIEW.md` and `SECURITY.md`, are read for the same claims, and by no other lint on a guide.
 
 Not held: a Markdown file directly in `.agents/skills/`, which belongs to no skill; a file of a skill that is no Markdown; and anything under `.claude/` but the rule cards. A path or a code name written outside a code span and outside a link is read by no lint.
 

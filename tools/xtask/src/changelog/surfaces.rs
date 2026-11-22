@@ -26,7 +26,7 @@ pub const FILE: &str = "surfaces.toml";
 
 /// The id of a fault in the table itself, and of a tree that the table does
 /// not account for.
-pub const LINT: &str = "surfaces";
+pub const OWN: &str = "surfaces";
 
 /// The page that lists the surfaces and gives the form of a change's file.
 pub const PAGE: &str = "docs/versioning.md";
@@ -144,7 +144,7 @@ impl Table {
 #[must_use]
 pub fn unread(path: &str) -> Finding {
     Finding::new(
-        LINT,
+        OWN,
         path,
         1,
         &format!("The table of surfaces, `{path}`, is missing or is not UTF-8 text."),
@@ -197,7 +197,7 @@ pub fn read(path: &str, text: &str) -> Result<Table, Vec<Finding>> {
             .any(|before| before.name == row.name)
         {
             reader.faults.push(Finding::new(
-                LINT,
+                OWN,
                 path,
                 row.line,
                 &format!("The table holds the surface `{}` twice.", row.name),
@@ -226,7 +226,7 @@ impl Reader<'_> {
     fn refuse(&mut self, at: usize, message: &str, fix: &str) {
         let line = line_of(self.text, at);
         self.faults
-            .push(Finding::new(LINT, self.path, line, message, fix));
+            .push(Finding::new(OWN, self.path, line, message, fix));
     }
 
     /// Reads one row; none when it has a fault.

@@ -64,8 +64,9 @@ use crate::syntax::copy::slice;
 use crate::syntax::found::Match;
 use crate::system::System;
 
-/// What a finding of this judgment is reported as: the stage's own name.
-const STAGE: &str = "source";
+/// The stage's own finding, under its own name: what this judgment and
+/// `followed` report.
+pub const OWN: &str = "source";
 
 /// Returns a finding for each `path` attribute and each `include!` of the
 /// file at `path` that brings code from a file the stage does not read,
@@ -107,7 +108,7 @@ pub fn findings(
                 None => "what is no one plain string literal".to_owned(),
             };
             Some(Finding::new(
-                STAGE,
+                OWN,
                 path,
                 found.line,
                 &format!(
@@ -139,7 +140,7 @@ fn in_a_doc_test(path: &str, line: u32, what: Brought) -> Finding {
             "The `use` gives the macro `include` another name in this doc test, and the stage follows the macro by its own name alone: a doc test brings in no code."
         }
     };
-    Finding::new(STAGE, path, line, message, "Write the code in the example.")
+    Finding::new(OWN, path, line, message, "Write the code in the example.")
 }
 
 /// The finding for a `use` that gives another name to `include`, to `test`
@@ -168,7 +169,7 @@ fn renamed(path: &str, line: u32, clause: &str) -> Finding {
             format!("Call `{read}!` by its own name, and remove the `as`."),
         ),
     };
-    Finding::new(STAGE, path, line, &message, &fix)
+    Finding::new(OWN, path, line, &message, &fix)
 }
 
 /// Returns a finding for each target and each build script of the crates
@@ -201,7 +202,7 @@ pub fn built(context: &Context, system: &dyn System, crates: &[String]) -> Vec<F
                 format!("target `{}`", built.name)
             };
             findings.push(Finding::new(
-                STAGE,
+                OWN,
                 &package.manifest,
                 line.and_then(|at| u32::try_from(at + 1).ok()).unwrap_or(1),
                 &format!(

@@ -281,8 +281,9 @@ fn an_untracked_file_is_no_tracked_path_and_its_name_is_not_judged() {
 /// Git is asked for the tree's own rules alone, as they are spelled, and for
 /// every tracked path, each once and at the root.
 ///
-/// Scenario: in git, with one document changed, `verify --fast` runs, and
-/// the command lines that the machine was given are read.
+/// Scenario: in git, with one document changed, `NOTES.md`, which no stage
+/// that reads the tree's guides reads, `verify --fast` runs, and the command
+/// lines that the machine was given are read.
 ///
 /// Expected behavior:
 /// - the run exits clean;
@@ -294,7 +295,7 @@ fn an_untracked_file_is_no_tracked_path_and_its_name_is_not_judged() {
 /// - both run at the root, `/r`.
 #[test]
 fn git_is_asked_for_the_tree_s_own_rules_alone_and_for_every_tracked_path() {
-    let fake = Fake::clean().in_git("M\0README.md\0", "");
+    let fake = Fake::clean().in_git("M\0NOTES.md\0", "");
 
     let run = run("verify --fast", &fake);
 

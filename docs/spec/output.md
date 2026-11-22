@@ -5,7 +5,7 @@ What every command of `importa` prints, and what a program that reads it may rel
 ## 1. The one line
 
 1. Every call of `importa` prints exactly one JSON object, its **output**, on one **line** of standard output, ended by one line feed. The program does not ask what its output is attached to: it prints the same line to a terminal as to a pipe. Section 7 gives the one other **form**, which a person asks for.
-2. A call that is not answered with what was asked is answered with a line too: a **refusal**. An unknown command, an unknown option and a setting with a value that is not understood are each a refusal, never text of another form.
+2. A call that is not answered with what was asked is answered with a line too: a **refusal**. A **setting** is a variable of the environment that the program reads, with the values that it takes. An unknown command, an unknown option and a setting with a value that is not understood are each a refusal, never text of another form.
 3. The line is written in UTF-8, with no space between tokens, and its fields in the order of section 2. A reader reads each field by its name; the order and the spacing are not promised.
 4. When the line is printed, nothing else is written to standard output. In this version nothing is written to standard error either. A later release may write a note there, such as a warning that a command, an option or a field is to be removed, and a program never reads standard error for a value.
 

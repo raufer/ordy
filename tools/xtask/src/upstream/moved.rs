@@ -8,12 +8,12 @@
 //! its `commit` as it was moves nothing.
 //!
 //! While the `commit` **stands**, the copy is as its base holds it, but for
-//! the files that the pin's `omitted` names: an entry added lets its one file
-//! leave the copy, and an entry taken away lets that one file come. Nothing
+//! the files that the pin's `omitted` names: an item added lets its one file
+//! leave the copy, and an item taken away lets that one file come. Nothing
 //! else of a standing pin changes: its `repository`, its `tag`, and the
-//! `bytes` and the `sha256` of an entry each stand with the commit.
+//! `bytes` and the `sha256` of an item each stand with the commit.
 //!
-//! A `commit` moves with its `tag`. A pin moves from one release to another,
+//! A `commit` moves with its `tag`. A copy moves from one release to another,
 //! so a commit that moves under a tag that stands is either a mistake or a
 //! release that upstream gave another commit, and a person should see both.
 //!

@@ -18,7 +18,7 @@
 //!
 //! The exits are the tool's: `0` landed, or with `--check` may land, with
 //! the squashed commit's message on standard output; `1` held, each reason
-//! a finding of [`LINT`] on standard output, in the order below; `2` a tool
+//! a finding of [`OWN`] on standard output, in the order below; `2` a tool
 //! failed.
 //!
 //! What holds a pull request, each a reason of its own, and what is read of
@@ -80,7 +80,7 @@ use crate::system::System;
 use self::judge::Verdict;
 
 /// The id of every finding of `land`: one reason that holds the pull request.
-pub const LINT: &str = "land";
+pub const OWN: &str = "land";
 
 /// The instruction that every refused command line of `land` gets.
 const USAGE: &str = "Run `cargo xtask land --check <number>` to judge a pull request, or `cargo xtask land <number>` to judge it and land it.";

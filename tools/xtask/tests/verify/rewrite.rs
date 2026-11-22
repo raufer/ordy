@@ -121,7 +121,7 @@ fn verify_says_in_its_last_note_that_the_tests_ran_without_a_variable_that_was_s
 /// With no such variable set, `verify` adds no note.
 ///
 /// Scenario: the environment sets `HOME` and not `GOLDENS`, and `verify
-/// --tests` runs the two stages that run tests.
+/// --tests` runs the stages that run tests.
 ///
 /// Expected behavior:
 /// - no line on standard error is the note;
@@ -145,7 +145,7 @@ fn with_no_such_variable_set_verify_adds_no_note() {
 ///
 /// Scenario: `GOLDENS=overwrite` is set; `verify --fast` runs the lints
 /// alone, and then, in git, `verify` judges a change to a document alone,
-/// for which neither stage that runs tests runs.
+/// for which no stage that runs tests runs.
 ///
 /// Expected behavior:
 /// - neither run starts nextest or the doc tests;

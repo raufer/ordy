@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The contract of `cargo xtask verify`, `cargo xtask gen` and `cargo xtask
-//! doctor`, end to end, over a fake machine: no program starts, no file is
-//! touched, no clock runs. It holds each lint of the workspace and each stage
-//! of `verify` with a case that must fail.
+//! The contract of the tool's commands, end to end, over a fake machine: no
+//! program starts, no file is touched, no clock runs. Two kinds of test are
+//! the exceptions: the tests of the hooks' script, which start `sh`, as the
+//! hooks' hub says; and the tests that hold a committed file or folder to the
+//! code, which read it from the tree when they run: `table/census.rs`, which
+//! reads the tool's sources and hubs, `ci/workflow.rs`, which lists the
+//! folder of the workflows, and `changelog/table.rs`, which reads the file
+//! that the versioning page's example names, or the release entries. It holds each lint of the workspace and each
+//! stage of `verify` with a case that must fail.
 //!
 //! Where each kind of lint keeps its case:
 //!
@@ -67,43 +72,47 @@
 //!   with stand-ins for git and for the program, in `hook/shim.rs`;
 //! - a lint of the tracked files (`TREE-001`, `TREE-002`): a branch of a
 //!   scratch repository, recorded under `cases/rules/` beside a control,
-//!   and replayed in `rules/tracked.rs`.
+//!   and replayed in `rules/tracked.rs`;
 //! - a lint on the hubs (`GUIDE-001` to `GUIDE-003`, `GUIDE-009`): a stand-in
 //!   workspace with its hubs and one plant, recorded under `cases/guides/`,
 //!   and its finding in `guides/`; what the stage does around its judgments, in
 //!   `guides/stage.rs`, and what it reads of the tree, in `guides/tree.rs`.
 //!   Every recorded stand-in workspace of this binary holds its hubs too, as
 //!   `cargo xtask gen` wrote them there; the hubs of the fake tree are `HUBS`
-//!   of `fake.rs`, written by hand in a hub's form.
+//!   of `fake.rs`, written by hand in a hub's form;
 //! - a lint of the changelog (`CHANGE-001`, `CHANGE-002`) and the census of
 //!   the table of surfaces: a change to a copy of this tree in a scratch
 //!   repository, recorded under `cases/changelog/` and replayed in
 //!   `changelog/recorded.rs`; what no recorded run reaches, in
-//!   `changelog/stage.rs` and `changelog/folder.rs`.
+//!   `changelog/stage.rs` and `changelog/folder.rs`;
 //! - a lint on the other guides, on a guide's prose and on a hub's words
 //!   (`GUIDE-004`, `GUIDE-005`, `GUIDE-007`, `GUIDE-011`, `WORD-002`,
 //!   `WORD-003`, and what `GUIDE-001` and `GUIDE-002` hold of a skill, a
 //!   pattern and a rule card): a stand-in workspace with its guides and one
 //!   plant, recorded under `cases/guides/`, and its finding in
 //!   `guides/every.rs`; `GUIDE-011` in a scratch repository's branch, beside
-//!   a control whose commit carries the trailer, in `guides/moved.rs`.
+//!   a control whose commit carries the trailer, in `guides/moved.rs`;
 //! - the table of lints itself: `table/census.rs` fails while a row has no
-//!   case that must fail, or names a hub that does not state its id, and
-//!   `table/explain.rs` holds the command `explain`.
+//!   case that must fail, or names a hub that does not state its id, or an
+//!   own finding a hub that does not state its word, and `table/explain.rs`
+//!   holds the command `explain`;
 //! - the command that prepares a release and the lints of a release's data
 //!   (`CHANGE-003`, `CHANGE-004`): real runs on one scratch repository,
 //!   recorded under `cases/changelog/` as `release-<case>.txt` and replayed
-//!   in `changelog/release/cases.rs`.
+//!   in `changelog/release/cases.rs`;
 //! - `cargo xtask semantic`, which is no stage of `verify`: what perch and
 //!   the two programs of its install printed in real runs, recorded under
 //!   `cases/semantic/`, and each of the command's judgments on a fake far
-//!   side, in `semantic/`.
+//!   side, in `semantic/`;
 //! - the reader of syntax: what it writes, starts and answers, on the fake
 //!   machine in `syntax/`; the parts that read through it hold their lints;
 //! - a lint that reads the source's syntax (`TEST-005`, `TEST-017`): two
 //!   samples that the real ast-grep read, recorded under `cases/source/`,
 //!   and their findings in `source/samples.rs`; what the stage reads and
-//!   starts, in `source/stage.rs`.
+//!   starts, in `source/stage.rs`;
+//! - a lint of the source's own form (`UNSAFE-001`, `LINTS-002`): samples
+//!   that the real ast-grep read, recorded in `cases/source/forms.txt`, and
+//!   their findings in `source/forms.rs` and `source/spellings.rs`;
 //! - `cargo xtask land`, which is no stage of `verify`: what `gh` and git
 //!   answered for real pull requests of this repository, recorded under
 //!   `cases/land/`, and answers made from them by hand, one changed at a

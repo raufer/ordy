@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The map lint: holds every crate of the workspace to `crates/map.toml`, from
-//! what the manifests declare and never from a crate's source.
+//! The map lint: holds every crate to `crates/map.toml`, by what its manifest
+//! declares and never by its source.
 //!
 //! It reads the map ([`read`] into the types of [`table`], held together by
 //! [`whole`]), cargo's own description of the members and of the dependencies

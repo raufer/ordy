@@ -33,22 +33,24 @@ use crate::system::{Invocation, Output, RunError, System};
 pub const CARGO_INSTALL: &str =
     "Install the Rust toolchain with `rustup`, and put `cargo` on `PATH`.";
 
-/// Returns every stage of `verify`, in the order their notes are shown: the
-/// lints, which are the format, the compiler's, Clippy's and cargo's own
-/// lints, the documentation, the licences, the known findings with the
-/// trailers of [`crate::known`], the map, the dependencies' policy and the
-/// upstream ledger; then the tests and the doc tests; then the stages of
-/// the Python member, its own lints before its tests. `graph` is what the
-/// doc tests read of the workspace. After the upstream ledger come each
-/// crate's inheritance of the workspace's lints and the sizes of
-/// [`crate::rules`].
-/// The tracked files of [`crate::rules::tracked`] follow the sizes, and the
-/// hubs of [`guides`] follow those.
-/// The rule files of the semantic tier and their cases, as far as no model is
-/// asked ([`crate::semantic::rules::whole`]), follow the hubs.
-/// The changelog's data, of [`crate::changelog`], follows them, and the lints
-/// that read the source's syntax ([`source`]) follow it; the workflows' own
-/// lint, of [`crate::ci::zizmor`], follows those.
+/// Returns every stage of `verify`, in the order their notes are shown:
+///
+/// - the format, the compiler's, Clippy's and cargo's own lints, and the
+///   documentation;
+/// - the licences;
+/// - the known findings with the trailers of [`crate::known`];
+/// - the map, and the dependencies' policy;
+/// - the upstream ledger;
+/// - each crate's inheritance of the workspace's lints, the sizes and the
+///   tracked files, of [`crate::rules`];
+/// - the hubs, of [`guides`];
+/// - the rule files of the semantic tier and their cases, as far as no model
+///   is asked ([`crate::semantic::rules::whole`]);
+/// - the changelog's data, of [`crate::changelog`];
+/// - the lints that read the source's syntax, of [`source`];
+/// - the workflows' own lint, of [`crate::ci::zizmor`];
+/// - the tests, and the doc tests, which read the workspace from `graph`;
+/// - the stages of the Python member, its own lints before its tests.
 ///
 /// No stage compiles the crates that depend on a changed one: they are CI's,
 /// so that `verify` after a one-line edit stays within seconds.

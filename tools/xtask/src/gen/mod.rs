@@ -3,7 +3,7 @@
 //! and `cargo xtask gen --check`, which writes nothing and finds each stale
 //! one ([`command`]).
 //!
-//! A generator is one entry of [`GENERATORS`]: an example of a crate of the
+//! A generator is one item of [`GENERATORS`]: an example of a crate of the
 //! workspace that writes files the repository commits, run at the root as
 //! `cargo run -p <crate> --example <example> -- <mode>`. Its contract:
 //!
@@ -17,7 +17,7 @@
 //! | Id | What it holds |
 //! |---|---|
 //! | `[gen]` | a generated file is what its generator writes from the sources as they stand |
-//! | `OUT-003` | an output only grows: a generator refuses a change that an older client could not read |
+//! | `OUT-003` | an output only grows: a generator refuses a change that an older reader could not read |
 //!
 //! No stage of `verify` reads the list: `gen` alone runs a generator, and a
 //! crate's own test holds each committed file to what its generator writes.
@@ -34,10 +34,10 @@ use crate::stages::{CARGO_INSTALL, Tool, cargo};
 use crate::system::Invocation;
 
 /// The id of a stale generated file.
-pub const STALE: &str = "gen";
+pub const OWN: &str = "gen";
 
-/// The id of a change that an older client could not read.
-pub const OUT_003: &str = "OUT-003";
+/// The id of a change that an older reader could not read.
+pub const LINT: &str = "OUT-003";
 
 /// Holds one generator: what runs it, and what to do when it refuses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,12 +51,12 @@ pub struct Generator {
     pub mend: &'static str,
 }
 
-/// Every generator of the repository. A later one is one more entry.
+/// Every generator of the repository. A later one is one more item.
 pub const GENERATORS: &[Generator] = &[
     Generator {
         package: "importa-formats",
         example: "schemas",
-        mend: "Undo the change to `crates/formats/src/output/schema.rs` that an older client cannot read, then run `cargo xtask gen`",
+        mend: "Undo the change to `crates/formats/src/output/schema.rs` that an older reader cannot read, then run `cargo xtask gen`",
     },
     Generator {
         package: "xtask",

@@ -38,7 +38,7 @@ use crate::stages::guides::markdown::blocks::{self, Block, Kind};
 use crate::stages::guides::roster::Guide;
 
 /// The lint's id.
-pub const ID: &str = "GUIDE-007";
+pub const LINT: &str = "GUIDE-007";
 
 /// The section in which a code span is a command to run.
 const COMMANDS: &str = "Commands";
@@ -117,7 +117,7 @@ fn commands(block: &Block) -> Vec<(u32, String)> {
 /// `why`: the guard's own reason, and what it says to run instead.
 fn finding(path: &str, line: u32, command: &str, why: &Refusal) -> Finding {
     Finding::new(
-        ID,
+        LINT,
         path,
         line,
         &format!(

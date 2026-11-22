@@ -18,6 +18,7 @@
 use std::fs;
 use std::path::Path;
 
+use xtask::lints::own::OWN_FINDINGS;
 use xtask::lints::{Lint, Reported, TABLE, of_a_family};
 use xtask::stages::guides::markdown::ids_in;
 use xtask::stages::guides::tree::of_tests;
@@ -245,6 +246,30 @@ fn the_hub_that_a_row_names_states_the_row_s_id() {
         silent,
         Vec::<String>::new(),
         "each of these hubs is missing, or does not name the id of the row that names it"
+    );
+}
+
+/// The hub that an own finding names is a hub of the tree, and states the finding's word as a finding prints it.
+///
+/// Scenario: for each own finding of the tool's table of them, the hub that it names is read, as the test above reads a row's.
+///
+/// Expected behavior:
+/// - each hub is there, and holds the word between `[` and `]` in a code span, as `` `[map]` ``.
+#[test]
+fn the_hub_that_an_own_finding_names_states_its_word() {
+    let silent: Vec<String> = OWN_FINDINGS
+        .iter()
+        .filter(|own| {
+            let text = hub_text(own.hub).unwrap_or_default();
+            !text.contains(&format!("`[{}]`", own.word))
+        })
+        .map(|own| format!("{} in {}", own.word, own.hub))
+        .collect();
+
+    assert_eq!(
+        silent,
+        Vec::<String>::new(),
+        "each of these hubs is missing, or does not name the own finding that names it"
     );
 }
 

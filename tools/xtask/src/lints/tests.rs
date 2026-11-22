@@ -2,6 +2,7 @@
 //! The table of lints, held whole: its ids, their order, the families, and
 //! what each row states.
 
+use super::own::OWN_FINDINGS;
 use super::{FAMILIES, Reported, TABLE, holds, of_a_family, row};
 
 /// The ids of the table, in its order.
@@ -174,4 +175,39 @@ fn one_lint_alone_is_reported_under_the_codes_of_an_outside_tool() {
         };
         assert_eq!(lint.reported, wanted, "{}", lint.id);
     }
+}
+
+/// The table of own findings holds the word of each stage that reports one, in the order of the words, each with the hub that states it.
+///
+/// Scenario: the table of own findings is read whole: the word and the hub of each.
+///
+/// Expected behavior:
+/// - it holds these twelve words, in this order, and no other;
+/// - each names the hub written beside its word;
+/// - no word is a lint id of the table.
+#[test]
+fn the_table_of_own_findings_holds_each_stage_s_word_in_order() {
+    let ci = "tools/xtask/src/ci/AGENTS.md";
+    let changelog = "tools/xtask/src/changelog/AGENTS.md";
+    let map = "tools/xtask/src/map/AGENTS.md";
+    let owned: Vec<(&str, &str)> = OWN_FINDINGS.iter().map(|own| (own.word, own.hub)).collect();
+
+    assert_eq!(
+        owned,
+        [
+            ("ci", ci),
+            ("deny", map),
+            ("drift", "tools/xtask/src/ci/drift/AGENTS.md"),
+            ("gen", "tools/xtask/AGENTS.md"),
+            ("known", "tools/xtask/src/known/AGENTS.md"),
+            ("land", "tools/xtask/src/land/AGENTS.md"),
+            ("map", map),
+            ("release", changelog),
+            ("rewrite", "tools/xtask/src/stages/AGENTS.md"),
+            ("semantic", "tools/xtask/src/semantic/AGENTS.md"),
+            ("source", "tools/xtask/src/stages/source/AGENTS.md"),
+            ("surfaces", changelog),
+        ]
+    );
+    assert!(OWN_FINDINGS.iter().all(|own| !holds(own.word)));
 }

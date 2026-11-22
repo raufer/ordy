@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Reads `known.toml`: a table for each lint, a row for each key, and the
-//! reason beside it; and says which lints the list may hold, and which stage
-//! judges each.
+//! Reads `known.toml`: a table for each lint, an entry for each key, and
+//! the reason beside it; and says which lints the list may hold, and which
+//! stage judges each.
 //!
 //! A key survives an edit elsewhere in its file, so it holds no line number.
 //! For a lint of sizes the key is the finding's path, of which there is one
-//! finding at most, and the row also holds the size that the list admits: the
-//! ledger of sizes. For any other lint the key is the finding's path, `: `,
-//! and the text of the line it points at, trimmed.
+//! finding at most, and the entry also holds the size that the list admits.
+//! For any other lint the key would be the finding's path, `: `, and the
+//! text of the line it points at, trimmed; no such lint may be listed today.
 //!
 //! A lint may be listed only when a stage of `verify` produces it and can
 //! find its entry stale, which is a [`Producer`] of the roster that the list
 //! is read with: an entry that no run could judge would never leave the list.
-//! A table of any other lint is a fault, and none of its rows is read: a row
-//! that can never stand needs one finding. A few lints may never be listed at
+//! A table of any other lint is a fault, and none of its entries is read: an
+//! entry that can never stand needs one finding. A few lints may never be listed at
 //! all ([`NEVER`]).
 
 use std::fmt::Write;
@@ -32,7 +32,7 @@ pub const PATH: &str = "known.toml";
 /// The id of a fault of the list itself: a file that cannot be read, a table
 /// it may not hold, an entry of the wrong form, an entry whose finding is
 /// gone.
-pub const LINT: &str = "known";
+pub const OWN: &str = "known";
 
 /// Names what a stage covers when it runs, so that an entry outside it is not
 /// judged.
@@ -51,7 +51,7 @@ pub struct Producer {
     pub stage: &'static str,
     /// The lints it produces that the list may hold.
     pub lints: &'static [&'static str],
-    /// Those of `lints` whose rows hold a size, the ledger of sizes.
+    /// Those of `lints` whose entries hold a size.
     pub sized: &'static [&'static str],
     /// What it covers when it runs.
     pub covers: Covers,
@@ -102,7 +102,7 @@ pub const NEVER: [(&str, &str, &str); 3] = [
         "Remove the table, and answer `TEST-016` with a `Test-Change` trailer that names the test.",
     ),
     (
-        LINT,
+        OWN,
         "`known` is a fault of this list itself.",
         "Remove the table, and correct the fault that `verify` reports.",
     ),
@@ -386,7 +386,7 @@ pub fn quoted_key(key: &str) -> String {
 /// Returns a `[known]` finding at `line` of the list.
 #[must_use]
 pub fn fault(line: u32, message: &str, fix: &str) -> Finding {
-    Finding::new(LINT, PATH, line, message, fix)
+    Finding::new(OWN, PATH, line, message, fix)
 }
 
 /// The line, counted from 1, that holds byte `at` of `text`.

@@ -4,15 +4,18 @@
 //! rule, what its findings are reported as, and how they are mended. What a
 //! finding prints between `[` and `]` is what is asked for: a lint's own id,
 //! or the code of the outside tool that holds the lint, which gives the
-//! same row. White space around the word is no part of it.
+//! same row; or a stage's own word, which gives the hub that states its own
+//! finding ([`super::own`]). White space around the word is no part of it.
 //!
-//! An id that the table does not hold is refused, as a command line that
+//! A word that neither table holds is refused, as a command line that
 //! cannot be read is: the refusal names the three ids nearest to it, by the
 //! fewest single-character edits, the table's order deciding between equals.
 
 use crate::args::refused;
 use crate::finding::ToolFailure;
+use crate::lints::own::named;
 use crate::lints::{Reported, TABLE, reported_as};
+use crate::stages::joined;
 
 /// How many of the nearest ids a refusal names.
 const NEAREST: usize = 3;
@@ -21,17 +24,23 @@ const NEAREST: usize = 3;
 ///
 /// # Errors
 ///
-/// Returns a refusal that names the nearest ids when the table holds no
-/// such id.
+/// Returns a refusal that names the nearest ids when neither the table of
+/// lints nor that of the own findings holds `id`.
 pub fn lines(id: &str) -> Result<Vec<String>, ToolFailure> {
     let id = id.trim();
+    if let Some(own) = named(id) {
+        return Ok(vec![
+            format!("{id}: a stage's own finding, `[{id}]`, which no lint of the table holds."),
+            format!("Stated in: {}", own.hub),
+        ]);
+    }
     let Some(lint) = reported_as(id) else {
         let near: Vec<String> = nearest(id).iter().map(|near| format!("`{near}`")).collect();
         return Err(refused(
-            &format!("`{id}` is no lint id of the tool's table."),
+            &format!("`{id}` is no lint id of the tool's table, and no stage's own finding."),
             &format!(
                 "Ask for an id of the table, as a finding prints it between `[` and `]`. The nearest are {}.",
-                listed(&near)
+                joined(&near)
             ),
         ));
     };
@@ -39,7 +48,7 @@ pub fn lines(id: &str) -> Result<Vec<String>, ToolFailure> {
         Reported::Own => format!("its own id, `[{}]`", lint.id),
         Reported::As(codes) => {
             let codes: Vec<String> = codes.iter().map(|code| format!("`[{code}]`")).collect();
-            format!("{}, the codes of the tool that holds it", listed(&codes))
+            format!("{}, the codes of the tool that holds it", joined(&codes))
         }
     };
     Ok(vec![
@@ -63,15 +72,6 @@ fn nearest(asked: &str) -> Vec<&'static str> {
         .take(NEAREST)
         .map(|(_, _, id)| id)
         .collect()
-}
-
-/// `items` as a list in a sentence: `a`, `a and b`, `a, b and c`.
-fn listed(items: &[String]) -> String {
-    match items.split_last() {
-        None => String::new(),
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
-    }
 }
 
 /// How many single-character edits, each an insertion, a removal or a
@@ -120,6 +120,30 @@ mod tests {
         );
     }
 
+    /// A stage's own word is answered with the hub that states its own finding.
+    ///
+    /// Scenario: the words `map` and `gen` are asked for, which the stage `map` and the generators report under, and `map` again with white space around it.
+    ///
+    /// Expected behavior:
+    /// - `map` gives two lines: that it is a stage's own finding, which no lint of the table holds, and the map lint's hub;
+    /// - `gen` names the tool's own hub;
+    /// - the word with white space around it gives what `map` gives.
+    #[test]
+    fn a_stage_s_own_word_is_answered_with_the_hub_that_states_it() {
+        assert_eq!(
+            lines("map"),
+            Ok(vec![
+                "map: a stage's own finding, `[map]`, which no lint of the table holds.".to_owned(),
+                "Stated in: tools/xtask/src/map/AGENTS.md".to_owned(),
+            ])
+        );
+        assert_eq!(
+            lines("gen").map(|printed| printed.get(1).cloned()),
+            Ok(Some("Stated in: tools/xtask/AGENTS.md".to_owned()))
+        );
+        assert_eq!(lines(" map\n"), lines("map"));
+    }
+
     /// A lint that an outside tool holds is explained with the codes that its findings carry.
     ///
     /// Scenario: the row of `OUT-001` is asked for, which Clippy holds.
@@ -162,7 +186,7 @@ mod tests {
         assert_eq!(lines("clippy::disallowed_methods"), Ok(row));
         assert_eq!(
             lines("clippy::unwrap_used").map_err(|refused| refused.message),
-            Err("`clippy::unwrap_used` is no lint id of the tool's table.".to_owned())
+            Err("`clippy::unwrap_used` is no lint id of the tool's table, and no stage's own finding.".to_owned())
         );
     }
 
@@ -180,7 +204,7 @@ mod tests {
         assert!(lines("OUT-001").is_ok() && lines("GUIDE-009").is_ok());
         assert_eq!(
             lines("  ").map_err(|refused| refused.message),
-            Err("`` is no lint id of the tool's table.".to_owned())
+            Err("`` is no lint id of the tool's table, and no stage's own finding.".to_owned())
         );
     }
 
@@ -204,7 +228,7 @@ mod tests {
             refusal("MAP-099"),
             (
                 "xtask".to_owned(),
-                "`MAP-099` is no lint id of the tool's table.".to_owned(),
+                "`MAP-099` is no lint id of the tool's table, and no stage's own finding.".to_owned(),
                 "Ask for an id of the table, as a finding prints it between `[` and `]`. The nearest are `MAP-001`, `MAP-002` and `MAP-003`.".to_owned()
             )
         );
@@ -215,7 +239,7 @@ mod tests {
         assert_eq!(nearest("map-001").first(), Some(&"MAP-001"));
         assert_eq!(
             refusal("nothing").1,
-            "`nothing` is no lint id of the tool's table."
+            "`nothing` is no lint id of the tool's table, and no stage's own finding."
         );
         assert_eq!(nearest("nothing").len(), 3);
     }

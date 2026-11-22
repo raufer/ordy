@@ -256,17 +256,17 @@ fn a_first_layer_unread_or_expecting_nothing_or_judging_a_rule_nowhere_is_a_fail
     );
 }
 
-/// An edge's when, a rule's point and a reach's point that are none of their words are each a failure at their line, and a reach's table takes no other key.
+/// An edge's hop word, a rule's point and a reach's point that are none of their words are each a failure at their line, and a reach's table takes no other key.
 ///
-/// Scenario: the planted case's first edge is given the when `early`; its rule is given the point `eventually` after its `to`; its set's reach is given the point `never`; and then the key `avoiding` beside the reach.
+/// Scenario: the planted case's first edge is given the hop word `early`; its rule is given the point `eventually` after its `to`; its set's reach is given the point `never`; and then the key `avoiding` beside the reach.
 ///
 /// Expected behavior:
-/// - the when fails at the graph's line, 6, naming the three hop words;
+/// - the hop word fails at the graph's line, 6, naming the three hop words;
 /// - the rule's point fails at its line, 14, naming the three points;
 /// - the reach's point fails at the set's selector's line, 25, naming the three points;
 /// - the key beside the reach fails at the set's selector's line, 25, as no key of its table.
 #[test]
-fn a_when_or_a_point_that_is_none_of_its_words_is_a_failure_at_its_line() {
+fn a_hop_word_or_a_point_that_is_none_of_its_words_is_a_failure_at_its_line() {
     let when = planted(
         "certain = [[\"a.py\", \"b.py\"]",
         "certain = [[\"a.py\", \"b.py\", \"early\"]",

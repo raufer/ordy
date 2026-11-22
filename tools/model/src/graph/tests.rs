@@ -2,8 +2,8 @@
 //! The tests of the graph, each against a statement of `docs/spec/graph.md`.
 
 use super::{
-    Certainty, Edge, Files, Followed, Graph, IMPORT_STATEMENT, Malformed, Point, Unit, When, chain,
-    dependents, reach, unit_graph,
+    Certainty, Edge, Files, Followed, Graph, IMPORT_STATEMENT, Loads, Malformed, Point, Unit,
+    chain, dependents, reach, unit_graph,
 };
 
 use Certainty::{Certain, Possible};
@@ -296,9 +296,9 @@ fn each_point_follows_the_edges_whose_hop_words_it_includes_and_a_rule_its_mecha
         ["a", "b", "c", "d"].map(str::to_owned).to_vec(),
         vec![
             Edge::new("a", "b", Certain),
-            Edge::known("a", "c", Certain, When::Later, IMPORT_STATEMENT),
-            Edge::known("a", "d", Certain, When::ForTypes, IMPORT_STATEMENT),
-            Edge::known("b", "c", Possible, When::AtImport, "parent package"),
+            Edge::known("a", "c", Certain, Loads::Later, IMPORT_STATEMENT),
+            Edge::known("a", "d", Certain, Loads::ForTypes, IMPORT_STATEMENT),
+            Edge::known("b", "c", Possible, Loads::AtImport, "parent package"),
         ],
         Vec::new(),
     )
@@ -356,7 +356,7 @@ fn two_edges_of_two_hop_words_between_two_files_are_each_followed_at_their_own_p
         vec!["a".to_owned(), "b".to_owned()],
         vec![
             Edge::new("a", "b", Possible),
-            Edge::known("a", "b", Certain, When::Later, IMPORT_STATEMENT),
+            Edge::known("a", "b", Certain, Loads::Later, IMPORT_STATEMENT),
         ],
         Vec::new(),
     )
@@ -397,8 +397,8 @@ fn a_route_is_as_weak_as_its_weakest_hop() {
         ["s", "t", "x", "y", "z"].map(str::to_owned).to_vec(),
         vec![
             Edge::new("s", "x", Certain),
-            Edge::known("x", "t", Certain, When::ForTypes, IMPORT_STATEMENT),
-            Edge::known("s", "y", Certain, When::Later, IMPORT_STATEMENT),
+            Edge::known("x", "t", Certain, Loads::ForTypes, IMPORT_STATEMENT),
+            Edge::known("s", "y", Certain, Loads::Later, IMPORT_STATEMENT),
             Edge::new("y", "z", Certain),
             Edge::new("z", "t", Certain),
         ],
@@ -435,10 +435,16 @@ fn a_route_is_as_weak_as_its_weakest_hop() {
 /// - up to `loaded`, naming the folded string, it joins `a` and `b` each to `c` too;
 /// - up to `mentioned`, naming the import statement alone, it joins `a` and `b` each to both, and holds nothing else.
 #[test]
-fn the_unit_graph_carries_each_edge_s_when_and_joins_a_unit_at_every_point() {
+fn the_unit_graph_carries_each_edge_s_hop_word_and_joins_a_unit_at_every_point() {
     let graph = Graph::new(
         ["a", "b", "c"].map(str::to_owned).to_vec(),
-        vec![Edge::known("b", "c", Certain, When::Later, "folded string")],
+        vec![Edge::known(
+            "b",
+            "c",
+            Certain,
+            Loads::Later,
+            "folded string",
+        )],
         vec![Unit::new("u", &["a", "b"])],
     )
     .unwrap();

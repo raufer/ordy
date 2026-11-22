@@ -16,7 +16,7 @@ mod units;
 mod tests;
 
 pub use edges::{
-    Certainty, EVERY, Edge, Edges, Followed, IMPORT_STATEMENT, Mechanism, Point, When,
+    Certainty, EVERY, Edge, Edges, Followed, IMPORT_STATEMENT, Loads, Mechanism, Point,
 };
 pub use given::{File, Files, Graph, Malformed, Unit};
 pub use route::{chain, dependents, reach};

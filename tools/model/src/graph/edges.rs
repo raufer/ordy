@@ -17,7 +17,7 @@ pub enum Certainty {
 /// Says when an edge's target loads, by its hop word: a fact of where the
 /// edge's statement stands in its own file (2.6).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum When {
+pub enum Loads {
     /// At import: a statement at the top level of its file.
     AtImport,
     /// Later: a statement inside a function or a method.
@@ -39,30 +39,31 @@ pub enum Point {
 }
 
 impl Point {
-    /// Returns whether the point includes an edge of `when` (2.8).
+    /// Returns whether the point includes an edge whose target `loads` so (2.8).
     #[must_use]
-    pub fn includes(self, when: When) -> bool {
+    pub fn includes(self, loads: Loads) -> bool {
         #[cfg(test)]
         {
             use crate::rules::fault::{Fault, carries};
-            if carries(Fault::FollowsLaterAtImport) && (self, when) == (Self::AtImport, When::Later)
+            if carries(Fault::FollowsLaterAtImport)
+                && (self, loads) == (Self::AtImport, Loads::Later)
             {
                 return true;
             }
             if carries(Fault::PointIsASet) {
                 return matches!(
-                    (self, when),
-                    (Self::AtImport, When::AtImport)
-                        | (Self::Loaded, When::Later)
-                        | (Self::Mentioned, When::ForTypes)
+                    (self, loads),
+                    (Self::AtImport, Loads::AtImport)
+                        | (Self::Loaded, Loads::Later)
+                        | (Self::Mentioned, Loads::ForTypes)
                 );
             }
         }
-        match (self, when) {
-            (Self::AtImport | Self::Loaded | Self::Mentioned, When::AtImport)
-            | (Self::Loaded | Self::Mentioned, When::Later)
-            | (Self::Mentioned, When::ForTypes) => true,
-            (Self::AtImport, When::Later | When::ForTypes) | (Self::Loaded, When::ForTypes) => {
+        match (self, loads) {
+            (Self::AtImport | Self::Loaded | Self::Mentioned, Loads::AtImport)
+            | (Self::Loaded | Self::Mentioned, Loads::Later)
+            | (Self::Mentioned, Loads::ForTypes) => true,
+            (Self::AtImport, Loads::Later | Loads::ForTypes) | (Self::Loaded, Loads::ForTypes) => {
                 false
             }
         }
@@ -107,8 +108,7 @@ impl Followed {
     pub fn naming(point: Point, named: &[&str]) -> Self {
         Self {
             up_to: point,
-            mechanisms: (!named.is_empty())
-                .then(|| named.iter().map(|&label| label.to_owned()).collect()),
+            mechanisms: Some(named.iter().map(|&label| label.to_owned()).collect()),
         }
     }
 
@@ -116,7 +116,7 @@ impl Followed {
     /// point, and its mechanism named, or none named (2.9).
     #[must_use]
     pub fn follows(&self, edge: &Edge) -> bool {
-        self.up_to.includes(edge.when)
+        self.up_to.includes(edge.loads)
             && self
                 .mechanisms
                 .as_ref()
@@ -140,7 +140,7 @@ pub struct Edge {
     /// How sure the graph is of the edge.
     pub certainty: Certainty,
     /// When `to` loads, by its hop word.
-    pub when: When,
+    pub loads: Loads,
     /// How the edge is known.
     pub mechanism: Mechanism,
 }
@@ -150,18 +150,24 @@ impl Edge {
     /// import and is known by an import statement.
     #[must_use]
     pub fn new(from: &str, to: &str, certainty: Certainty) -> Self {
-        Self::known(from, to, certainty, When::AtImport, IMPORT_STATEMENT)
+        Self::known(from, to, certainty, Loads::AtImport, IMPORT_STATEMENT)
     }
 
-    /// Returns an edge from `from` to `to` of `certainty`, `when` and
-    /// `mechanism`.
+    /// Returns an edge from `from` to `to` of `certainty`, whose target
+    /// `loads` so, known by `mechanism`.
     #[must_use]
-    pub fn known(from: &str, to: &str, certainty: Certainty, when: When, mechanism: &str) -> Self {
+    pub fn known(
+        from: &str,
+        to: &str,
+        certainty: Certainty,
+        loads: Loads,
+        mechanism: &str,
+    ) -> Self {
         Self {
             from: from.to_owned(),
             to: to.to_owned(),
             certainty,
-            when,
+            loads,
             mechanism: mechanism.to_owned(),
         }
     }

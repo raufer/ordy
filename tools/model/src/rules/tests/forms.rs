@@ -2,7 +2,7 @@
 //! The three forms: what breaks each, a breach's identity, and its proof (sections 1 to 3 of `docs/spec/rules.md`).
 
 use crate::graph::Certainty::Certain;
-use crate::graph::{Edge, Followed, IMPORT_STATEMENT, Point, When};
+use crate::graph::{Edge, Followed, IMPORT_STATEMENT, Loads, Point};
 use crate::rules::{
     Breach, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, Subject, Verdict, judge,
 };
@@ -338,8 +338,8 @@ fn followed_graph() -> crate::graph::Graph {
         files(&["a", "b", "c"]),
         vec![
             Edge::new("a", "b", Certain),
-            Edge::known("b", "c", Certain, When::Later, "parent package"),
-            Edge::known("b", "a", Certain, When::ForTypes, IMPORT_STATEMENT),
+            Edge::known("b", "c", Certain, Loads::Later, "parent package"),
+            Edge::known("b", "a", Certain, Loads::ForTypes, IMPORT_STATEMENT),
         ],
         Vec::new(),
     )

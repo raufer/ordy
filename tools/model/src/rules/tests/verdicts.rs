@@ -290,7 +290,7 @@ fn the_unit_graph_is_followed_at_the_rule_s_point() {
             "b",
             "c",
             Certain,
-            crate::graph::When::Later,
+            crate::graph::Loads::Later,
             crate::graph::IMPORT_STATEMENT,
         )],
         vec![crate::graph::Unit::new("u", &["a", "b"])],

@@ -21,9 +21,9 @@ pub(crate) enum Fault {
     OwesARisenCount,
     /// The point `at-import` includes the edges that load later.
     FollowsLaterAtImport,
-    /// A point includes the one when of its name alone, as a set of whens and
-    /// not a threshold: `loaded` the edges that load later, `mentioned`
-    /// those for types only.
+    /// A point includes the one hop word of its name alone, as a set of hop
+    /// words and not a threshold: `loaded` the edges that load later,
+    /// `mentioned` those for types only.
     PointIsASet,
 }
 

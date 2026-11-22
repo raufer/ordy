@@ -16,10 +16,10 @@ pub(super) enum Check {
     /// The same of a dependents: selector 3.8, dependents.
     Dependents,
     /// A rule that holds on smaller graphs reads each point as a set of
-    /// whens: rules 4.8, on smaller graphs.
+    /// hop words: rules 4.8, on smaller graphs.
     Smaller,
     /// A rule that holds on larger graphs reads each point as a set of
-    /// whens: rules 4.8, on larger graphs.
+    /// hop words: rules 4.8, on larger graphs.
     Larger,
 }
 
@@ -68,7 +68,7 @@ fn reversing(selector: &Selector, check: Check) -> Selector {
 
 impl WrongFor {
     /// Returns what `run` returns, carrying the fault that reads a point as
-    /// a set of whens where the check is the sign of `rule`.
+    /// a set of hop words where the check is the sign of `rule`.
     fn on<T>(&self, rule: &Rule, run: impl FnOnce() -> T) -> T {
         if matches!(
             (self.0, Model.holds(rule)),

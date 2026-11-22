@@ -83,7 +83,7 @@ What a rule says of a graph, what breaks it and what proves each breach, the sig
 
 - How a rule is declared: its file, its keys and their spelling, and how the id of each side of a bound is spelled.
 - A forbid that judges what an import statement names, as against what a file loads; a set that a route must avoid.
-- How a rule's point and mechanisms are declared, and the point of a rule whose declaration names none; the when and the mechanism of each hop of a chain, as a proof would show them.
+- How a rule's point and mechanisms are declared, and the point of a rule whose declaration names none; the hop word and the mechanism of each hop of a chain, as a proof would show them.
 - A bound on a measure, as against the size of a set; and, in the proof of an upper side, which part of the count adds most to it.
 - Doors, grants, exceptions, a rule's mode, a state other than new and owed, and the verdict of a rule that could not be judged.
 - The cause of a new breach, a cut, and an item of work.

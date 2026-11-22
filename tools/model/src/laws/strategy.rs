@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use crate::graph::{
-    Certainty, Edge, Followed, Graph, IMPORT_STATEMENT, Mechanism, Point, Unit, When,
+    Certainty, Edge, Followed, Graph, IMPORT_STATEMENT, Loads, Mechanism, Point, Unit,
 };
 use crate::rules::{Form, Grain, Rule, Side, Subject};
 use crate::selector::{Own, Selector};
@@ -36,7 +36,7 @@ pub const MECHANISMS: [&str; 3] = [IMPORT_STATEMENT, "parent package", "folded s
 /// Returns a graph of two to six files, `m0.py` to `m5.py`, an edge between
 /// two distinct files once in three, and each file in one of three units or
 /// in none, each case as likely; each edge's certainty, when and mechanism
-/// are drawn as [`edge`] draws them, its when and mechanism after the units.
+/// are drawn as [`edge`] draws them, its hop word and mechanism after the units.
 #[must_use]
 pub fn graph(random: &mut Random, mix: Mix) -> Graph {
     let files: Vec<String> = (0..2 + random.below(5))
@@ -64,7 +64,7 @@ pub fn graph(random: &mut Random, mix: Mix) -> Graph {
     }
     units.retain(|unit| !unit.files.is_empty());
     for edge in &mut given {
-        (edge.when, edge.mechanism) = facts(random);
+        (edge.loads, edge.mechanism) = facts(random);
     }
     Graph::unchecked(files, given, units)
 }
@@ -90,12 +90,12 @@ fn certainty(random: &mut Random, mix: Mix) -> Certainty {
     }
 }
 
-/// Returns a when and a mechanism, as [`edge`] draws them.
-fn facts(random: &mut Random) -> (When, String) {
+/// Returns a hop word and a mechanism, as [`edge`] draws them.
+fn facts(random: &mut Random) -> (Loads, String) {
     let when = match random.below(4) {
-        0 => When::Later,
-        1 => When::ForTypes,
-        _ => When::AtImport,
+        0 => Loads::Later,
+        1 => Loads::ForTypes,
+        _ => Loads::AtImport,
     };
     let mechanism = match random.below(4) {
         0 => MECHANISMS[1],

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of the selector, each against a statement of `docs/spec/selector.md`.
 
-use crate::graph::{Certainty, EVERY, Edge, Files, Followed, Graph, Point, Unit, When};
+use crate::graph::{Certainty, EVERY, Edge, Files, Followed, Graph, Loads, Point, Unit};
 use crate::laws::{Implementation, Model};
 
 use super::{Binding, Own, Reading, Selector, Unbound, evaluate};
@@ -210,7 +210,7 @@ fn a_reach_follows_its_own_point_and_mechanisms_else_the_rule_s_and_outside_a_ru
         ["a", "b", "c"].map(str::to_owned).to_vec(),
         vec![
             Edge::new("a", "b", Certainty::Certain),
-            Edge::known("b", "c", Certainty::Certain, When::Later, "parent package"),
+            Edge::known("b", "c", Certainty::Certain, Loads::Later, "parent package"),
         ],
         Vec::new(),
     )

@@ -114,7 +114,7 @@ a_test_for_each_fault! {
     /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
     the_brute_force_reading_is_red_where_the_model_follows_later_loads_at_import => FollowsLaterAtImport;
 
-    /// The brute-force reading is red where the model reads a point as a set of whens, and one that takes its lists from the model passes.
+    /// The brute-force reading is red where the model reads a point as a set of hop words, and one that takes its lists from the model passes.
     ///
     /// Scenario: the model carries the fault of `crate::rules::fault` whose points each include the one when of their name alone, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
     ///

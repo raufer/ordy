@@ -6,18 +6,19 @@
 //! point includes, and a route is found by trying the routes that pass no file
 //! twice, until one arrives.
 
-use crate::graph::{Certainty, Edges, File, Files, Followed, Graph, Point, When};
+use crate::graph::{Certainty, Edges, File, Files, Followed, Graph, Loads, Point};
 
-/// Returns whether `point` includes an edge of `when`: the whens that the
-/// page lists for it, each point listing those of the one before it.
-fn includes(point: Point, when: When) -> bool {
-    let at_import = [When::AtImport];
-    let loaded = [When::AtImport, When::Later];
-    let mentioned = [When::AtImport, When::Later, When::ForTypes];
+/// Returns whether `point` includes an edge whose target `loads` so: the
+/// hop words that the page lists for it, each point listing those of the
+/// one before it.
+fn includes(point: Point, loads: Loads) -> bool {
+    let at_import = [Loads::AtImport];
+    let loaded = [Loads::AtImport, Loads::Later];
+    let mentioned = [Loads::AtImport, Loads::Later, Loads::ForTypes];
     match point {
-        Point::AtImport => at_import.contains(&when),
-        Point::Loaded => loaded.contains(&when),
-        Point::Mentioned => mentioned.contains(&when),
+        Point::AtImport => at_import.contains(&loads),
+        Point::Loaded => loaded.contains(&loads),
+        Point::Mentioned => mentioned.contains(&loads),
     }
 }
 
@@ -30,7 +31,7 @@ pub(super) fn edges(graph: &Graph, certainty: Certainty, followed: &Followed) ->
         .edges()
         .iter()
         .filter(|edge| certainty == Certainty::Possible || edge.certainty == Certainty::Certain)
-        .filter(|edge| includes(followed.up_to, edge.when))
+        .filter(|edge| includes(followed.up_to, edge.loads))
         .filter(|edge| match &followed.mechanisms {
             Some(named) if !named.is_empty() => named.contains(&edge.mechanism),
             Some(_) | None => true,

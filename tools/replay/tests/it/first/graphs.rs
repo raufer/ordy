@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use model::graph::IMPORT_STATEMENT;
-use model::{Certainty, Edge, Graph, Unit, When};
+use model::{Certainty, Edge, Graph, Loads, Unit};
 
 use super::fields::{At, Fields, Value, list, table, texts};
 
@@ -74,9 +74,9 @@ fn graph(at: At<'_>, value: &Value<'_>) -> Result<Graph, String> {
                 }
             };
             let when = match when {
-                "at import" => When::AtImport,
-                "later" => When::Later,
-                "for types only" => When::ForTypes,
+                "at import" => Loads::AtImport,
+                "later" => Loads::Later,
+                "for types only" => Loads::ForTypes,
                 other => {
                     return Err(at.fault(
                         pair.span().start,

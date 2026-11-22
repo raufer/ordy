@@ -3,8 +3,8 @@
 
 use model::graph::{dependents, reach};
 use model::{
-    Breach, Certainty, Edge, Files, Graph, Holds, Implementation, Judgment, Model, OnUnits, Rule,
-    Selector, State, Unbound, When,
+    Breach, Certainty, Edge, Files, Graph, Holds, Implementation, Judgment, Loads, Model, OnUnits,
+    Rule, Selector, State, Unbound,
 };
 
 /// Wrong for 2.8 of the graph page: the model, given each graph with every
@@ -12,7 +12,7 @@ use model::{
 pub(crate) struct LaterAtImport;
 
 /// Wrong for 3.8 of the graph page: the model, given each graph with each
-/// edge loading at the strongest when of the edges that share a route with
+/// edge loading at the strongest hop word of the edges that share a route with
 /// it, so that a route is as strong as the strongest hop of the routes
 /// through its hops, and not as weak as its weakest.
 pub(crate) struct StrongestHop;
@@ -29,10 +29,10 @@ fn later_at_import(graph: &Graph) -> Graph {
         .edges()
         .iter()
         .map(|edge| Edge {
-            when: if edge.when == When::Later {
-                When::AtImport
+            loads: if edge.loads == Loads::Later {
+                Loads::AtImport
             } else {
-                edge.when
+                edge.loads
             },
             ..edge.clone()
         })
@@ -40,7 +40,7 @@ fn later_at_import(graph: &Graph) -> Graph {
     with(graph, edges)
 }
 
-/// Returns `graph` with each edge loading at the strongest when of the
+/// Returns `graph` with each edge loading at the strongest hop word of the
 /// edges that share a route with it, on every edge: itself, each edge whose
 /// second file reaches its first file, and each edge whose first file its
 /// second file reaches.
@@ -52,14 +52,14 @@ fn strongest_hop(graph: &Graph) -> Graph {
         .map(|edge| {
             let before = dependents(&Files::from([edge.from.clone()]), &every);
             let after = reach(&Files::from([edge.to.clone()]), &every);
-            let when = graph
+            let loads = graph
                 .edges()
                 .iter()
                 .filter(|other| before.contains(&other.to) || after.contains(&other.from))
-                .map(|other| other.when)
-                .fold(edge.when, Ord::min);
+                .map(|other| other.loads)
+                .fold(edge.loads, Ord::min);
             Edge {
-                when,
+                loads,
                 ..edge.clone()
             }
         })

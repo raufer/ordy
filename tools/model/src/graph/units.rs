@@ -20,7 +20,7 @@ pub fn unit_graph(graph: &Graph) -> Graph {
                     &from,
                     &to,
                     edge.certainty,
-                    edge.when,
+                    edge.loads,
                     &edge.mechanism,
                 ));
             }

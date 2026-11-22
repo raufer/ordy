@@ -142,7 +142,7 @@ fn every_command_line_of_a_case_hands_its_words_under_bash_and_under_zsh() {
 
 /// The canonical cases catch an implementation that follows the edges that load later at import, and one that lets a route be as strong as its strongest hop.
 ///
-/// Scenario: each case that `CASES` names is checked whole, its second layer's sections held to the pages read from the tree, on `LaterAtImport`, the model given each graph with every edge that loads later made to load at import, and on `StrongestHop`, the model given each graph with each edge loading at the strongest when of the edges that share a route with it.
+/// Scenario: each case that `CASES` names is checked whole, its second layer's sections held to the pages read from the tree, on `LaterAtImport`, the model given each graph with every edge that loads later made to load at import, and on `StrongestHop`, the model given each graph with each edge loading at the strongest hop word of the edges that share a route with it.
 ///
 /// Expected behavior:
 /// - on `LaterAtImport` the cases that fail are exactly U1, whose `ledger` and `report` become a pair at import, and U9, whose budget counts `shop/heavy.py`;

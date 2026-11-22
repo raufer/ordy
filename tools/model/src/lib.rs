@@ -2,7 +2,8 @@
 //! The reference model: the plainest reading of the specification, which every fast path is tested against.
 //!
 //! [`graph`] reads `docs/spec/graph.md`: files, certain and possible
-//! edges, each edge's when and mechanism, what a rule or a question counts,
+//! edges, each edge's hop word and mechanism, the edges that a rule or a
+//! question follows,
 //! routes, reach, dependents, chains and the unit graph.
 //! [`selector`] reads `docs/spec/selector.md`: what a [`Selector`] names,
 //! under a [`Reading`] and with `self` bound. [`rules`] reads
@@ -22,8 +23,8 @@ pub mod rules;
 pub mod selector;
 
 pub use graph::{
-    Certainty, EVERY, Edge, Edges, File, Files, Followed, Graph, Malformed, Mechanism, Point, Unit,
-    When,
+    Certainty, EVERY, Edge, Edges, File, Files, Followed, Graph, Loads, Malformed, Mechanism,
+    Point, Unit,
 };
 pub use laws::{Implementation, Model};
 pub use rules::{

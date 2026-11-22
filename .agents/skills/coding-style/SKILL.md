@@ -13,7 +13,7 @@ A rule states its principle once, in words that hold for any language. The mecha
 
 1. **Read the hubs,** from the root [`AGENTS.md`](../../../AGENTS.md) down to the folder you change. A hub's `## Rules` are the invariants of its part, and its `## Language` the words to use.
 2. **Place the code first,** with [`architecture`](../architecture/SKILL.md).
-3. **Open the reference of each family the change touches,** from the table below, and the exemplar that the rule names. Match the exemplar.
+3. **Open the reference of each family the change touches,** from the table below, and the exemplar that the rule names. Follow the exemplar.
 4. **Write the test with the code,** with [`writing-tests`](../writing-tests/SKILL.md).
 5. **Run `cargo xtask verify`.** Mend a finding by changing the code. A suppression is for the one place that must do what the lint refuses, and it says why.
 

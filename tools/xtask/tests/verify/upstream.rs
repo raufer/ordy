@@ -18,6 +18,7 @@ mod base;
 mod reader;
 mod recorded;
 mod stage;
+mod watching;
 
 use xtask::finding::Exit;
 

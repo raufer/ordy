@@ -16,7 +16,7 @@
 //! - `git`, `commit` or `am`, and a short option with an `n`: one dash, then
 //!   letters with an `n` among them;
 //! - `git` and a word that holds `alias.`, `include.` or `includeif.`;
-//! - `cargo` and one of `test`, `t` and `nextest`;
+//! - `cargo` and one of `test`, `t`, `nextest` and `llvm-cov`;
 //! - `cargo` or `xtask`, with `verify` and `--all`;
 //!
 //! or when a word holds `hookspath`, in any case of letters, or
@@ -58,9 +58,10 @@ pub fn plain(text: &str) -> String {
         .collect()
 }
 
-/// Returns whether `text` is judged: the test that the shim makes on the
-/// harness's input before it starts this program, so that a command the
-/// guard would pass starts none.
+/// Returns whether `text` is judged: the test that the shim makes before it
+/// starts this program, on the command of a call, so that a command the
+/// guard would pass starts none. A call whose command the shim cannot tell
+/// starts the program untested.
 #[must_use]
 pub fn judged(text: &str) -> bool {
     let taken = plain(text);
@@ -99,6 +100,6 @@ pub fn judged(text: &str) -> bool {
         || (commits && words.iter().any(|word| short_with_n(word)));
     let configured = says("alias.") || says("include.") || says("includeif.");
     (git && (pushes || skips || configured))
-        || (cargo && (holds("test") || holds("t") || holds("nextest")))
+        || (cargo && (holds("test") || holds("t") || holds("nextest") || holds("llvm-cov")))
         || ((cargo || xtask) && holds("verify") && holds("--all"))
 }

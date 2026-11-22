@@ -4,7 +4,8 @@
 //!
 //! The list is the one that `GOVERNANCE.md` gives for what its maintainer
 //! approves: the workflows, this tool, the hooks' shim and table, the map,
-//! the dependencies' policy, and the lint, build and dependency settings.
+//! the dependencies' policy, the lint, build and dependency settings, and
+//! the rules that a model is asked of a change, with their labelled cases.
 //! The workspace's lints are a table of the root `Cargo.toml`, so the whole
 //! file is held. A path is judged as it leads from the root, once followed;
 //! a file that a shell command writes is not held here.
@@ -12,10 +13,15 @@
 use crate::hook::event::Session;
 
 /// The folders whose every file judges a change, each from the root.
-pub const FOLDERS: [&str; 3] = [".github/workflows/", "tools/xtask/", ".claude/hooks/"];
+pub const FOLDERS: [&str; 4] = [
+    ".github/workflows/",
+    "tools/xtask/",
+    ".claude/hooks/",
+    ".perch/rules/",
+];
 
 /// The files that judge a change, each from the root.
-pub const FILES: [&str; 7] = [
+pub const FILES: [&str; 8] = [
     ".claude/settings.json",
     "crates/map.toml",
     "deny.toml",
@@ -23,6 +29,7 @@ pub const FILES: [&str; 7] = [
     "rust-toolchain.toml",
     ".cargo/config.toml",
     "Cargo.toml",
+    "perch.yaml",
 ];
 
 /// Returns the entry of the list that holds `path`, a path from the root,
@@ -61,9 +68,10 @@ mod tests {
     /// sentence of its paragraph on the files that judge a change.
     ///
     /// Expected behavior:
-    /// - what the sentence names in backticks is the three folders of the
-    ///   list, then its seven files, in the page's order, with the table
-    ///   `[workspace.lints]` before the file that holds it.
+    /// - what the sentence names in backticks is the first three folders of
+    ///   the list, then its first seven files, with the table
+    ///   `[workspace.lints]` before the file that holds it, then its eighth
+    ///   file and its fourth folder, in the page's order.
     #[test]
     fn the_list_is_the_one_that_the_governance_page_gives() {
         let page = include_str!("../../../../GOVERNANCE.md");
@@ -77,27 +85,30 @@ mod tests {
             .expect("the page lists the files that judge a change");
         let named: Vec<&str> = held.split('`').skip(1).step_by(2).collect();
 
-        let mut listed: Vec<&str> = FOLDERS.to_vec();
+        let mut listed: Vec<&str> = FOLDERS[..3].to_vec();
         listed.extend(&FILES[..6]);
         listed.push("[workspace.lints]");
         listed.extend(&FILES[6..]);
+        listed.extend(&FOLDERS[3..]);
         assert_eq!(named, listed);
     }
 
     /// A file is held by the folder it lies in, or by its own name at the
     /// root.
     ///
-    /// Scenario: a file under each of the three folders of the list, each of
-    /// its seven files, a manifest that is not the root's, a file whose name
-    /// only starts like a folder of the list, a file beside the hooks'
-    /// folder, a file under a folder of the list's name that is not at the
-    /// root, and a document.
+    /// Scenario: a file under each of the four folders of the list, the
+    /// labelled cases among them, each of its eight files, a manifest that
+    /// is not the root's, a file whose name only starts like a folder of the
+    /// list, a file beside the hooks' folder, a file under a folder of the
+    /// list's name that is not at the root, a document, a file beside the
+    /// folder of rules, and a file of the rules' settings' name that is not
+    /// at the root.
     ///
     /// Expected behavior:
-    /// - the first ten are held, each by its entry;
+    /// - the first thirteen are held, each by its entry;
     /// - `crates/formats/Cargo.toml`, `tools/xtask.md`,
-    ///   `.claude/rules/skills.md`, `docs/tools/xtask/notes.md` and
-    ///   `README.md` are not held.
+    ///   `.claude/rules/skills.md`, `docs/tools/xtask/notes.md`, `README.md`,
+    ///   `.perch/notes.md` and `docs/perch.yaml` are not held.
     #[test]
     fn a_file_is_held_by_its_folder_or_by_its_name_at_the_root() {
         assert_eq!(
@@ -106,6 +117,8 @@ mod tests {
         );
         assert_eq!(judging("tools/xtask/src/lib.rs"), Some("tools/xtask/"));
         assert_eq!(judging(".claude/hooks/hook.sh"), Some(".claude/hooks/"));
+        assert_eq!(judging(".perch/rules/names.yaml"), Some(".perch/rules/"));
+        assert_eq!(judging(".perch/rules/cases.toml"), Some(".perch/rules/"));
         assert_eq!(
             judging(".claude/settings.json"),
             Some(".claude/settings.json")
@@ -116,11 +129,14 @@ mod tests {
         assert_eq!(judging("rust-toolchain.toml"), Some("rust-toolchain.toml"));
         assert_eq!(judging(".cargo/config.toml"), Some(".cargo/config.toml"));
         assert_eq!(judging("Cargo.toml"), Some("Cargo.toml"));
+        assert_eq!(judging("perch.yaml"), Some("perch.yaml"));
         assert_eq!(judging("crates/formats/Cargo.toml"), None);
         assert_eq!(judging("tools/xtask.md"), None);
         assert_eq!(judging(".claude/rules/skills.md"), None);
         assert_eq!(judging("docs/tools/xtask/notes.md"), None);
         assert_eq!(judging("README.md"), None);
+        assert_eq!(judging(".perch/notes.md"), None);
+        assert_eq!(judging("docs/perch.yaml"), None);
     }
 
     /// A session that can show no prompt is refused a file that judges a

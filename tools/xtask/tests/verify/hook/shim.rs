@@ -8,7 +8,10 @@
 //! it. In it stand a checkout that is a plain folder, a `git` that answers
 //! what the shim asks of git, a program at the cache's path that records
 //! that it was started and prints a reply, and where a test needs one a
-//! `cargo`. `HOME` and `XDG_CACHE_HOME` point into it.
+//! `cargo`. `HOME` and `XDG_CACHE_HOME` point into it. No test waits on a
+//! nap of the machine's own: the folder's `sleep` ends the shim that calls
+//! it, and a test in which the shim naps puts a `sleep` of its own there
+//! that says how long.
 //!
 //! One file is written beside those folders and left there: the one program
 //! that every stand-in is a link to ([`stand_in`]). A machine may take a
@@ -16,26 +19,36 @@
 //! for a link to one it has; a test has four seconds.
 
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read};
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
+mod builds;
+mod called;
+mod clock;
+mod empty;
 mod guards;
+mod locks;
+mod logs;
 mod missing;
 mod passes;
 mod stops;
+mod takers;
+mod watch;
 
 /// The shim, as the repository holds it.
-const SHIM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.claude/hooks/hook.sh");
+pub(crate) const SHIM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.claude/hooks/hook.sh");
 
 /// The key that the stand-in `git` gives the tool's sources.
 pub(crate) const KEY: &str = "aaaa-bbbb";
 
 /// The programs of the machine that a build or a stop needs beside the
-/// stand-ins: `mkdir`, `tar`, `cp`, `mv`, `rm`, `find`, `sleep`.
-const MACHINE: &str = "/usr/bin:/bin";
+/// stand-ins: `mkdir`, `tar`, `cp`, `mv`, `rm`, `find`, `sleep`, and for a
+/// test's own lock `touch` and `date`.
+pub(crate) const MACHINE: &str = "/usr/bin:/bin";
 
 /// Returns the one program that every stand-in is a link to: it runs the
 /// lines kept beside the name it was started by, in the file of that name
@@ -82,8 +95,10 @@ pub(crate) struct Ran {
 
 impl Scratch {
     /// Makes the folder `name`, with a checkout, the folder that `git`
-    /// exports as the commit, a `git` that answers for both, and an empty
-    /// folder to stand for a `PATH` with nothing on it.
+    /// exports as the commit, a `git` that answers for both, a `sleep` that
+    /// records in the file `napped` that it was called and ends the shim
+    /// that called it, and an empty folder to stand for a `PATH` with
+    /// nothing on it.
     ///
     /// # Errors
     ///
@@ -111,6 +126,13 @@ impl Scratch {
                 "case \"$*\" in\n*'rev-parse --show-toplevel'*) printf '%s\\n' '{}' aaaa bbbb cccc ;;\n*archive*) tar -cf - -C '{}' . ;;\nesac\n",
                 scratch.path("checkout").display(),
                 scratch.path("export").display(),
+            ),
+        )?;
+        scratch.program_on_path(
+            "sleep",
+            &format!(
+                "echo napped >> '{}'\nkill \"$PPID\"\n",
+                scratch.path("napped").display()
             ),
         )?;
         Ok(scratch)
@@ -203,7 +225,8 @@ impl Scratch {
 
     /// Runs the shim for `event` in the checkout, with `input` on standard
     /// input, `path` as its `PATH`, the scratch cache, and `vars` after
-    /// them; a variable given an empty value is left unset.
+    /// them; a variable given an empty value is left unset. `event` may
+    /// hold more words after the event's own, each cut at a blank.
     ///
     /// # Errors
     ///
@@ -231,10 +254,43 @@ impl Scratch {
         path: &str,
         vars: &[(&str, &str)],
     ) -> io::Result<Ran> {
-        let mut command = Command::new("/bin/sh");
+        let mut command = self.shell(cwd, path, vars);
         command
             .arg(SHIM)
-            .arg(event)
+            .args(event.split(' '))
+            .stdin(self.input(input)?);
+        let output = command.spawn()?.wait_with_output()?;
+        Ok(Ran {
+            code: output.status.code(),
+            out: String::from_utf8_lossy(&output.stdout).into_owned(),
+            err: String::from_utf8_lossy(&output.stderr).into_owned(),
+        })
+    }
+
+    /// Writes `input` to a file of its own in the folder, and opens it for
+    /// the shim's standard input. A file, and not a pipe, so that the shim
+    /// reads its input to its end whatever else runs: where a pipe's end and
+    /// the mark that keeps it from a program are set in two steps, as on
+    /// macOS, a program that a test starts at the same moment may be given
+    /// that end and hold it, and the shim would wait for that program.
+    ///
+    /// # Errors
+    ///
+    /// Returns the machine's error when the file cannot be written or read.
+    fn input(&self, input: &str) -> io::Result<fs::File> {
+        static INPUTS: AtomicUsize = AtomicUsize::new(0);
+        let at = INPUTS.fetch_add(1, Ordering::Relaxed);
+        let path = self.path(&format!("input-{at}"));
+        fs::write(&path, input)?;
+        fs::File::open(path)
+    }
+
+    /// A start of `/bin/sh` in `cwd` with the three streams piped, `path`
+    /// as its `PATH`, the scratch cache, and `vars` after them; a variable
+    /// given an empty value is left unset.
+    fn shell(&self, cwd: &Path, path: &str, vars: &[(&str, &str)]) -> Command {
+        let mut command = Command::new("/bin/sh");
+        command
             .current_dir(cwd)
             .env_clear()
             .env("PATH", path)
@@ -250,15 +306,47 @@ impl Scratch {
                 command.env(name, value);
             }
         }
+        command
+    }
+
+    /// Runs the shim as [`Scratch::run`] does, and returns once the shim
+    /// and every program that it started have ended: each holds the test's
+    /// end of standard error a second time, as its third descriptor, which
+    /// no redirection of the shim's takes from it, and the test reads that
+    /// stream to its end. `running` is called with the shim once it has
+    /// its input, and `ended` once the shim itself has ended.
+    ///
+    /// # Errors
+    ///
+    /// Returns the machine's error when `/bin/sh` cannot start or be fed,
+    /// and the error of `running` and of `ended`.
+    pub(crate) fn run_to_the_last(
+        &self,
+        event: &str,
+        input: &str,
+        path: &str,
+        vars: &[(&str, &str)],
+        running: impl FnOnce(&mut Child) -> io::Result<()>,
+        ended: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<Ran> {
+        let mut command = self.shell(&self.path("checkout"), path, vars);
+        command.args(["-c", "exec /bin/sh \"$0\" \"$@\" 3>&2", SHIM]);
+        command.args(event.split(' ')).stdin(self.input(input)?);
         let mut child = command.spawn()?;
-        if let Some(mut stdin) = child.stdin.take() {
-            stdin.write_all(input.as_bytes())?;
+        running(&mut child)?;
+        let status = child.wait()?;
+        ended()?;
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        if let Some(mut stream) = child.stdout.take() {
+            stream.read_to_end(&mut out)?;
         }
-        let output = child.wait_with_output()?;
+        if let Some(mut stream) = child.stderr.take() {
+            stream.read_to_end(&mut err)?;
+        }
         Ok(Ran {
-            code: output.status.code(),
-            out: String::from_utf8_lossy(&output.stdout).into_owned(),
-            err: String::from_utf8_lossy(&output.stderr).into_owned(),
+            code: status.code(),
+            out: String::from_utf8_lossy(&out).into_owned(),
+            err: String::from_utf8_lossy(&err).into_owned(),
         })
     }
 }

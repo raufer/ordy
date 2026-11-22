@@ -6,7 +6,8 @@ use std::path::Path;
 use xtask::finding::Exit;
 use xtask::system::System as _;
 
-use super::{Released, Watched, assert_nothing_was_written, left, ran, released};
+use super::machine::{Watched, assert_nothing_was_written, ran};
+use super::released::{Released, left, released};
 use crate::changelog::{self, replayed};
 use crate::fake::{Run, heads};
 
@@ -149,7 +150,7 @@ fn the_command_run_again_on_the_released_tree_writes_nothing() {
     let (again, released) = assert_replays_what_the_real_run_did(include_str!(
         "../../cases/changelog/release-again.txt"
     ));
-    let after = left(super::released(include_str!(
+    let after = left(super::released::released(include_str!(
         "../../cases/changelog/release-first.txt"
     )));
     let machine = Watched::over(&after);

@@ -5,8 +5,8 @@
 //! do not hold, and each is found by the allow-lists of `credentials.rs`;
 //! and the two plain spellings of an upload that the tripwire finds.
 
-use super::WORKFLOW;
 use super::credentials::reaching;
+use super::whole::WORKFLOW;
 use crate::ci::shape::parse;
 
 /// The variable that the guard's step reads the ref through.

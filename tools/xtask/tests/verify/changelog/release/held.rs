@@ -3,7 +3,7 @@
 //! what the entries give, a link where release data lies, and a change that
 //! rewrites a release.
 
-use super::{LICENCE, MANIFEST, PROGRAM, TOP, entry, kept, page, waiting};
+use super::stand_in::{LICENCE, MANIFEST, PROGRAM, TOP, entry, kept, page, waiting};
 use crate::fake::{Fake, exits, heads, run};
 
 /// Returns the stand-in's tree in git, whose change against `main` is `tracked` (`git diff --name-status -z`) and adds the files of `untracked`, and whose base holds the paths of `held`, one after each NUL. A commit of the branch answers for the root hub above a file that the change removes (`Guides-Ack`), so that the lints of a release's data are seen alone.

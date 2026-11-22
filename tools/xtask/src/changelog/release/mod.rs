@@ -38,9 +38,5 @@ pub mod program;
 pub mod steps;
 pub mod version;
 
-/// The folder that holds the gathered entries, one file for each version,
-/// from the root.
-pub const FOLDER: &str = "releases";
-
-/// The page that the entries give, from the root.
-pub const PAGE: &str = "CHANGELOG.md";
+pub use entry::FOLDER;
+pub use page::PAGE;

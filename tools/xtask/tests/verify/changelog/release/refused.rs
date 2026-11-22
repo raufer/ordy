@@ -4,7 +4,8 @@
 
 use xtask::finding::Exit;
 
-use super::{ROOT, Watched, assert_nothing_was_written, entry, ran, tree, waiting, with_python};
+use super::machine::{Watched, assert_nothing_was_written, ran};
+use super::stand_in::{ROOT, entry, tree, waiting, with_python};
 use crate::fake::{exits, heads, tool_lines};
 
 /// The command refuses, with nothing written, what does not read or does not agree.

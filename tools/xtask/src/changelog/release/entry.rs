@@ -24,6 +24,10 @@ use crate::changelog::surfaces::entry as value_at;
 use crate::known::list::quoted_key;
 use crate::map::table::line_of;
 
+/// The folder that holds the gathered entries, one file for each version,
+/// from the root.
+pub const FOLDER: &str = "releases";
+
 /// The version of the form of the line that [`json`] gives.
 pub const FORMAT: u32 = 1;
 

@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{GEN, printed, with};
+use super::stand_in::{GEN, clean, printed, with};
 use crate::stages::guides::Scope;
 use crate::stages::guides::shape::{findings, rising};
 
@@ -139,7 +139,7 @@ fn a_hub_holds_no_raw_html_and_no_marker_beyond_its_one_map_s_two() {
 /// - nothing else is found: the hub is read through the link, and is in its form.
 #[test]
 fn a_hub_that_is_a_symbolic_link_is_a_finding() {
-    let mut tree = super::clean();
+    let mut tree = clean();
     tree.links.insert("tools".to_owned());
 
     assert_eq!(
@@ -387,7 +387,7 @@ fn a_hub_s_map_is_generated_placed_closed_and_current() {
 /// - nothing is found: each marker is one marker, each map is current, and each first line is its part's own.
 #[test]
 fn a_hub_whose_lines_end_with_a_carriage_return_is_judged_as_the_hub_it_is() {
-    let mut tree = super::clean();
+    let mut tree = clean();
     for text in tree.hubs.values_mut() {
         *text = text.replace('\n', "\r\n");
     }

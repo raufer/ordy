@@ -56,6 +56,8 @@ pub enum Fault {
 pub fn fault(stderr: &str) -> Option<Fault> {
     stderr
         .lines()
+        // cargo-deny prints lines of its own between its messages, and a line
+        // that is not JSON states no fault.
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
         .find_map(|value| {
             let message = value.pointer("/fields/message").and_then(Value::as_str)?;

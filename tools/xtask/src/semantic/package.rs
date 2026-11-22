@@ -30,6 +30,7 @@ use serde_json::Value;
 use crate::context::Context;
 use crate::doctor::{LINT, line_of, version};
 use crate::finding::{Finding, Outcome, ToolFailure};
+use crate::json;
 use crate::semantic::answers::digest;
 use crate::semantic::perch::{PACKAGE, TOOL};
 use crate::system::{Invocation, RunError, System};
@@ -165,7 +166,7 @@ fn found(file: &File, needle: &str, message: &str) -> Finding {
 /// lock and the parsers' manifest do not agree, in the order of the files.
 #[must_use]
 pub fn agree(pin: &str, files: &Files) -> Vec<Finding> {
-    let read = |file: &File| serde_json::from_str::<Value>(&file.text);
+    let read = |file: &File| json::read(&file.text);
     let (Ok(package), Ok(lock), Ok(parsers)) = (
         read(&files.package),
         read(&files.lock),
@@ -173,8 +174,14 @@ pub fn agree(pin: &str, files: &Files) -> Vec<Finding> {
     ) else {
         return [&files.package, &files.lock, &files.parsers]
             .into_iter()
-            .filter(|file| read(file).is_err())
-            .map(|file| found(file, "\u{0}", "The file is not JSON that can be read."))
+            .filter_map(|file| {
+                let why = read(file).err()?;
+                Some(found(
+                    file,
+                    "\u{0}",
+                    &format!("The file cannot be read: {why}"),
+                ))
+            })
             .collect();
     };
     let text = |value: Option<&Value>| value.and_then(Value::as_str).map(str::to_owned);
@@ -272,6 +279,7 @@ enum Node {
 /// Returns what the lock says of the Node that perch runs on: the `node`
 /// of the `engines` in perch's own entry.
 fn oldest_node(lock: &str) -> Node {
+    // A lock that is not JSON is `agree`'s finding; here it states no Node.
     let stated = serde_json::from_str::<Value>(lock).ok().and_then(|lock| {
         let range = locked(&lock, PACKAGE)?.get("engines")?.get("node")?;
         range.as_str().map(str::to_owned)

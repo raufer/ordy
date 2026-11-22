@@ -49,6 +49,7 @@ impl Match {
 #[must_use]
 pub fn read(stdout: &str) -> BTreeMap<String, Vec<Match>> {
     let mut files: BTreeMap<String, Vec<Match>> = BTreeMap::new();
+    // A line of the stream that is not JSON is ast-grep's own text, and no match.
     for found in stdout
         .lines()
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())

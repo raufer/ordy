@@ -11,6 +11,9 @@
 
 use serde_json::Value;
 
+use crate::finding::sentence;
+use crate::json;
+
 /// Holds one match of the scanner's report.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Found {
@@ -58,8 +61,7 @@ pub fn plain(report: &str) -> Result<Vec<Found>, String> {
 /// Reads a report: a list, each entry with its rule and the lines that it
 /// matched, first and last, each given as the stream's line by `line`.
 fn found(report: &str, line: fn(usize) -> usize) -> Result<Vec<Found>, String> {
-    let value: Value =
-        serde_json::from_str(report).map_err(|error| format!("It is not JSON: {error}"))?;
+    let value: Value = json::read(report).map_err(|why| sentence(&why))?;
     let listed = value.as_array().ok_or("It is no list of matches.")?;
     let mut found = Vec::new();
     for entry in listed {

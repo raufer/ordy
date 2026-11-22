@@ -134,7 +134,7 @@ fn a_report_with_no_finding_is_clean_and_findings_come_by_file_and_line() {
 ///   what is missing.
 #[test]
 fn a_text_that_is_not_the_program_s_report_is_refused_with_what_it_lacks() {
-    assert!(findings("").is_err_and(|why| why.starts_with("It is not JSON: ")));
+    assert!(findings("").is_err_and(|why| why.starts_with("It is not JSON (")));
     let no_file = r#"{"symbolic":{"key":{"Remote":{}},"kind":"Primary"},"concrete":{"location":{"start_point":{"row":1}}}}"#;
     let no_line = r#"{"symbolic":{"key":{"Local":{"verbatim_path":"a.yml"}},"kind":"Primary"},"concrete":{}}"#;
     for (report, lacks) in [

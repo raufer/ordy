@@ -222,7 +222,7 @@ fn a_report_that_is_not_whole_gives_no_scan() {
     );
     assert!(matches!(
         read("perch: nothing", "sample/totals.rs"),
-        Err(Unread::Unreadable(why)) if why.starts_with("no JSON")
+        Err(Unread::Unreadable(why)) if why.starts_with("it is not JSON (")
     ));
 }
 
@@ -400,9 +400,9 @@ fn how_a_scan_ended_says_whether_it_answered_went_unanswered_or_failed() {
         panic!("text that is no report is a failure");
     };
     assert!(
-        failure
-            .message
-            .starts_with("The report of the scan of `sample/totals.rs` cannot be read: no JSON"),
+        failure.message.starts_with(
+            "The report of the scan of `sample/totals.rs` cannot be read: it is not JSON ("
+        ),
         "{}",
         failure.message
     );

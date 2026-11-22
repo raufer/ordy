@@ -104,13 +104,15 @@ fn a_request_for_changes_by_the_code_owner_stops_a_change_until_an_approval_or_i
 /// opened it.
 ///
 /// Scenario: the pull request that may land, with no review, opened in turn
-/// by `ordy-bot[bot]`, by `Raufer`, by `someone`, and by an account that
-/// is gone, which GitHub answers as `null`.
+/// by `ordy-bot[bot]`, by `importa-bot[bot]`, the login that the bot
+/// carries until its App is renamed, by `Raufer`, by `someone`, and by an
+/// account that is gone, which GitHub answers as `null`.
 ///
 /// Expected behavior:
 /// - each text that the scenario changes stands once in the recorded answers;
-/// - the first two exit clean, with the message that the pull request
-///   lands with: the code owner's login is compared without case;
+/// - the first three exit clean, with the message that the pull request
+///   lands with: either login of the bot is the bot's, and the code owner's
+///   login is compared without case;
 /// - the other two exit with findings, each with exactly the one finding
 ///   that names who opened it and leaves it to the maintainer.
 #[test]
@@ -118,11 +120,12 @@ fn a_pull_request_lands_only_when_the_bot_or_the_code_owner_opened_it() {
     let owners = [(".github/CODEOWNERS", CODEOWNERS)];
 
     let bot = assert_judged("\"ordy-bot[bot]\"", &[], &owners);
+    let former = assert_judged("\"importa-bot[bot]\"", &[], &owners);
     let owner = assert_judged("\"Raufer\"", &[], &owners);
     let someone = assert_judged("\"someone\"", &[], &owners);
     let gone = assert_judged("null", &[], &owners);
 
-    for run in [&bot, &owner] {
+    for run in [&bot, &former, &owner] {
         assert_eq!(run.exit, Exit::Clean);
         assert_eq!(run.out, MESSAGE);
     }

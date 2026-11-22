@@ -33,6 +33,11 @@ use super::judge::held_by;
 /// The login of the project's bot, as GitHub's REST API spells it.
 pub const BOT: &str = "ordy-bot[bot]";
 
+/// The login that the bot carries until the maintainer renames its App: a
+/// pull request that either login opened is the bot's. This one goes once
+/// the App carries [`BOT`].
+pub const FORMER_BOT: &str = "importa-bot[bot]";
+
 /// The states of a review that decide whether its author stops a change.
 const DECIDING: [&str; 2] = ["APPROVED", "CHANGES_REQUESTED"];
 
@@ -117,7 +122,10 @@ fn read(answers: &Answers) -> Result<String, String> {
 #[must_use]
 pub fn authored(answers: &Answers) -> Vec<Finding> {
     let author = &answers.pull.author;
-    if author.eq_ignore_ascii_case(BOT) {
+    if [BOT, FORMER_BOT]
+        .iter()
+        .any(|bot| author.eq_ignore_ascii_case(bot))
+    {
         return Vec::new();
     }
     let number = answers.number;

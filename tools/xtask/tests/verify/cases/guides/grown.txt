@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # A stand-in workspace of the program, its face and the published language, in a git repository whose one commit is the base, recorded from a real run:
 # what cargo and git printed in it, what `cargo xtask verify --fast` printed there, its manifests, its hubs, and each crate's source cut to its first doc line.
-# After the commit, the hub of the row `hosts` grew to 593 tokens: inside the 600 of a hub, and past the 588 that a grown one keeps to.
+# After the commit, the hub of the row `hosts` grew to 591 tokens: inside the 600 of a hub, and past the 588 that a grown one keeps to.
 === cargo metadata --format-version 1 --no-deps
 {"packages":[{"name":"ordy-cli","manifest_path":"/r/crates/faces/cli/Cargo.toml","dependencies":[{"name":"ordy-formats","kind":null,"rename":"formats","path":"/r/crates/formats","target":null}],"targets":[{"name":"ordy_cli","kind":["lib"]}]},{"name":"ordy-formats","manifest_path":"/r/crates/formats/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_formats","kind":["lib"]}]},{"name":"ordy","manifest_path":"/r/crates/hosts/ordy/Cargo.toml","dependencies":[{"name":"ordy-cli","kind":null,"rename":"cli","path":"/r/crates/faces/cli","target":null}],"targets":[{"name":"ordy","kind":["bin"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"hubs","kind":["example"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
-[GUIDE-002] crates/hosts/AGENTS.md:1: The change grew the hub to 593 tokens, four characters each, and a hub that a change grows ends 2% under its allowance of 600: 588 at most. — fix: Bring the hub inside its allowance without dropping a rule: move each rule to the hub that owns it, or make it a line that points at the rule's one home.
+[GUIDE-002] crates/hosts/AGENTS.md:1: The change grew the hub to 591 tokens, four characters each, and a hub that a change grows ends 2% under its allowance of 600: 588 at most. — fix: Bring the hub inside its allowance without dropping a rule: move each rule to the hub that owns it, or make it a line that points at the rule's one home.
 === $ git rev-parse --show-toplevel: exit 0
 /r
 === $ quiet origin/main: exit 1

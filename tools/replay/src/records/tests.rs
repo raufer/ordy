@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A made-up file of records, read; and a line that is no record, and a second record of a commit, refused at their lines.
+
+use std::collections::BTreeMap;
+
+use formats::Verdict;
+
+use super::read;
+use crate::{Answer, Answers, Commit, Judged, Unread};
+
+/// A made-up file of two records and a line that holds nothing: `c1` keeps a rule, and `c2` breaks it by two findings and does not judge a second rule.
+const RECORDS: &str = concat!(
+    r#"{"format_version":0,"producer":"importa 0.1.0","commit":"c1","rules":[{"id":"no-client","mode":"hold","verdict":"kept"}],"findings":[]}"#,
+    "\n\n",
+    r#"{"format_version":0,"producer":"importa 0.1.0","commit":"c2","base":"c1","rules":[{"id":"no-client","mode":"hold","verdict":"broken"},{"id":"custom","mode":"report","verdict":"not_judged"}],"findings":["#,
+    r#"{"code":"no-client","mode":"hold","verdict":"broken","state":"new","message":"app.a can now load app.client.","span":{"file":"app/a.py","line":3},"chain":[],"fingerprint":["app.a","app.client"]},"#,
+    r#"{"code":"no-client","mode":"hold","verdict":"possibly_broken","state":"new","message":"app.b may load app.client.","span":{"file":"app/b.py","line":1},"chain":[],"fingerprint":["app.b","app.client"]}]}"#,
+    "\n",
+);
+
+/// A file of records is read into each commit's answers: each rule's verdict, with the fingerprint of each of its findings.
+///
+/// Scenario: the made-up file of this module, whose two records stand on lines one and three with a line between them that holds nothing, is read.
+///
+/// Expected behavior:
+/// - `c1` answers `no-client` kept, with no breach;
+/// - `c2` answers `no-client` broken by the two fingerprints of its findings, and `custom` not judged.
+#[test]
+fn a_file_of_records_is_read_into_each_commit_s_answers() {
+    let read = read(RECORDS);
+
+    let judged = |verdict, pairs: &[[&str; 2]]| {
+        let breaches = pairs
+            .iter()
+            .map(|pair| pair.map(str::to_owned).to_vec())
+            .collect();
+        Answer::Judged(Judged { verdict, breaches })
+    };
+    let expected: Answers = BTreeMap::from([
+        (
+            "c1".to_owned(),
+            Commit::Answered(BTreeMap::from([(
+                "no-client".to_owned(),
+                judged(Verdict::Kept, &[]),
+            )])),
+        ),
+        (
+            "c2".to_owned(),
+            Commit::Answered(BTreeMap::from([
+                ("custom".to_owned(), judged(Verdict::NotJudged, &[])),
+                (
+                    "no-client".to_owned(),
+                    judged(
+                        Verdict::Broken,
+                        &[["app.a", "app.client"], ["app.b", "app.client"]],
+                    ),
+                ),
+            ])),
+        ),
+    ]);
+    assert_eq!(read, Ok(expected));
+}
+
+/// A line that is no record of version 0, and a second record of a commit, are refused at their lines with the reader's words.
+///
+/// Scenario: the made-up file gains, after its two records, a third line that is a record of version 1; then, in place of that, a second record of `c1`; then a record whose finding names no rule.
+///
+/// Expected behavior:
+/// - the record of version 1 is refused at line 4, with the record reader's sentence on its version;
+/// - the second record of `c1` is refused at line 4 as a second record of the commit;
+/// - the record that does not hold together is refused at line 4, with the statement that it fails.
+#[test]
+fn a_line_that_is_no_record_and_a_second_record_of_a_commit_are_refused_at_their_lines() {
+    let first = RECORDS.lines().next().unwrap();
+    let with = |line: &str| format!("{RECORDS}{line}\n");
+    let unlisted = first.replace(r#""findings":[]"#, r#""findings":[{"code":"elsewhere","mode":"hold","verdict":"broken","state":"new","message":"m.","span":{"file":"a.py","line":1},"chain":[],"fingerprint":[]}]"#).replace("\"c1\"", "\"c3\"");
+
+    let (versioned, twice, apart) = (
+        read(&with(
+            &first.replace("\"format_version\":0", "\"format_version\":1"),
+        )),
+        read(&with(first)),
+        read(&with(&unlisted)),
+    );
+
+    assert_eq!(
+        versioned,
+        Err(Unread::at(
+            4,
+            "The record states `format_version` 1, and this reader reads version 0. Read the record with a reader of its own version."
+        ))
+    );
+    assert_eq!(
+        twice,
+        Err(Unread::at(4, "The commit `c1` has a second record."))
+    );
+    assert_eq!(
+        apart,
+        Err(Unread::at(
+            4,
+            "The record does not hold statement 6.2 of `docs/spec/record.md`, at `elsewhere`. Give the reader a record that holds together."
+        ))
+    );
+}

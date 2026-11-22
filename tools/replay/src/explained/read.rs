@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The reader of the explanations: one on each line, each a rule, a fingerprint or none, a commit or none, and a reason.
+
+use std::collections::BTreeSet;
+
+use serde_json::{Map, Value};
+
+use crate::Unread;
+use crate::answers::lines;
+
+/// What a person says of something that the engine finds beyond the oracle.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Explanation {
+    /// The id of the rule that it explains.
+    pub rule: String,
+    /// The fingerprint of the breach that it explains, or none, for the rule as a whole.
+    pub fingerprint: Option<Vec<String>>,
+    /// The commit that it explains, or none, for every commit.
+    pub commit: Option<String>,
+    /// Why the engine's answer differs there, as a sentence.
+    pub reason: String,
+}
+
+/// Returns the text at `key` of `fields` when it is there, which is never empty, or a refusal at `line`.
+fn optional(fields: &Map<String, Value>, key: &str, line: usize) -> Result<Option<String>, Unread> {
+    match fields.get(key) {
+        None => Ok(None),
+        Some(Value::String(text)) if !text.is_empty() => Ok(Some(text.clone())),
+        Some(_) => Err(Unread::at(
+            line,
+            format!("`{key}` is not a text that is not empty."),
+        )),
+    }
+}
+
+/// Returns the explanation that the line at `line`, `text`, holds.
+fn explanation(text: &str, line: usize) -> Result<Explanation, Unread> {
+    let fields = match serde_json::from_str(text) {
+        Ok(Value::Object(fields)) => fields,
+        Ok(_) => return Err(Unread::at(line, "The line is not a JSON object.")),
+        Err(said) => return Err(Unread::at(line, format!("The line is not JSON: {said}."))),
+    };
+    let fingerprint = match fields.get("fingerprint") {
+        None => None,
+        Some(Value::Array(names)) => Some(
+            names
+                .iter()
+                .map(|name| {
+                    name.as_str()
+                        .filter(|name| !name.is_empty())
+                        .map(str::to_owned)
+                        .ok_or(Unread::at(line, "`fingerprint` is not a list of texts."))
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+        ),
+        Some(_) => return Err(Unread::at(line, "`fingerprint` is not a list of texts.")),
+    };
+    let required = |key: &str| {
+        optional(&fields, key, line)?.ok_or(Unread::at(
+            line,
+            format!("`{key}` is not a text that is not empty."),
+        ))
+    };
+    Ok(Explanation {
+        rule: required("rule")?,
+        fingerprint,
+        commit: optional(&fields, "commit", line)?,
+        reason: required("reason")?,
+    })
+}
+
+/// Reads `text`, a file of explanations, one JSON object on each line that holds something.
+///
+/// Each names a `rule` and a `reason`, and may name a `fingerprint`, for
+/// one breach of the rule, and a `commit`, for one commit alone. A field
+/// that the reader does not use is ignored.
+///
+/// # Errors
+///
+/// An [`Unread`] at the first line that is not an explanation, or that
+/// explains what a line above already explains.
+pub fn read(text: &str) -> Result<Vec<Explanation>, Unread> {
+    let mut seen = BTreeSet::new();
+    let mut explained = Vec::new();
+    for (number, line) in lines(text) {
+        let given = explanation(line, number)?;
+        let key = (
+            given.rule.clone(),
+            given.fingerprint.clone(),
+            given.commit.clone(),
+        );
+        if !seen.insert(key) {
+            return Err(Unread::at(
+                number,
+                "The line explains what a line above already explains.",
+            ));
+        }
+        explained.push(given);
+    }
+    Ok(explained)
+}

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of the output, a file for each behaviour: the line as written, the line as read, the registry, the committed schemas, and what a change to a schema breaks.
+//! The tests of the output, a file for each behaviour: the line as written, the line as read, the registry, the committed schemas, what a change to a schema breaks, the closed sets, and the formats that a folder publishes.
 
 mod breaks;
+mod closed;
 mod line;
+mod published;
 mod read;
 mod registry;
 mod schema;

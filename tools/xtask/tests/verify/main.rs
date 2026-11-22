@@ -120,8 +120,10 @@
 //! - `OUT-003`: what the real generators and `gen` printed for a source of
 //!   the schema of an output that drops a property, recorded under
 //!   `cases/gen/` and replayed in `gen.rs`; and what git and the generator
-//!   answered the stage `schemas` in a real `verify` of a break written into
-//!   the source and the committed schema alike, in `cases/gen/against.txt`,
+//!   answered the stage `schemas` in real runs of `verify`, of a break
+//!   written into the source and the committed schema alike, and of the
+//!   schema moved to another file with that break and without it, in
+//!   `cases/gen/against.txt`, `renamed.txt` and `renamed-whole.txt`,
 //!   replayed in `gen/schemas.rs`.
 
 mod changelog;

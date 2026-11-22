@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "registry.v1",
   "title": "Registry",
   "description": "The exit classes, the codes with the exit class that each sets, and the reasons, as data. Version 1.",
   "type": "object",

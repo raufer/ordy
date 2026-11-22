@@ -35,5 +35,5 @@ pub use output::{
     Code, DEPTH, DESCRIPTION_SCHEMA, Description, Effect, ExitClass, FORMAT_VERSION, Generated,
     Leaf, NextAction, OUTPUT_SCHEMA, Outcome, Output, Owed, PROGRAM, REGISTRY, REGISTRY_SCHEMA,
     ReadError, Reason, Refusal, Tree, TreeEntry, TreeOption, breaks, description_schema, generated,
-    output_schema, owed, plain, registry, registry_schema,
+    output_schema, owed, plain, published, registry, registry_schema,
 };

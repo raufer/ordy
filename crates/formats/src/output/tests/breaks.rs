@@ -3,14 +3,7 @@
 
 use serde_json::{Value, json};
 
-use crate::output::breaks::CLOSED;
-use crate::{
-    Code, DESCRIPTION_SCHEMA, ExitClass, OUTPUT_SCHEMA, REGISTRY_SCHEMA, breaks,
-    description_schema, output_schema,
-};
-
-/// The page that states what a reader may rely on, as the tree holds it.
-const PAGE: &str = include_str!("../../../../../docs/spec/output.md");
+use crate::{DESCRIPTION_SCHEMA, OUTPUT_SCHEMA, breaks, description_schema, output_schema};
 
 /// Returns the committed schema of an output, as its file holds it.
 fn committed() -> Value {
@@ -242,16 +235,16 @@ fn a_least_length_lowered_or_removed_is_a_break() {
     );
 }
 
-/// An alternative dropped or added is a break, and the alternatives in another order are none.
+/// An alternative added to a `oneOf` is a break, and one removed or the alternatives in another order are none.
 ///
 /// Scenario: the root's `oneOf`, which holds the result and the refusal, is planted in turn with the two in the other order, with a third alternative, the empty schema, and without the refusal.
 ///
 /// Expected behavior:
 /// - the other order gives no break;
 /// - the third is `` `#` holds the alternative `{}` under `oneOf`, which the committed schema does not ``;
-/// - the refusal dropped is `` `#` no longer holds the alternative `{"$ref":"#/$defs/Refusal"}` under `oneOf` ``.
+/// - the refusal removed, which narrows what a reader meets, gives no break.
 #[test]
-fn an_alternative_dropped_or_added_is_a_break_and_another_order_is_none() {
+fn an_alternative_added_to_a_one_of_is_a_break_and_one_removed_or_another_order_is_none() {
     let alternatives = |plant: fn(&mut Vec<Value>)| {
         planted(|now| {
             if let Some(Value::Array(alternatives)) = now.get_mut("oneOf") {
@@ -269,8 +262,79 @@ fn an_alternative_dropped_or_added_is_a_break_and_another_order_is_none() {
         alternatives(|all| {
             all.pop();
         }),
-        ["`#` no longer holds the alternative `{\"$ref\":\"#/$defs/Refusal\"}` under `oneOf`"]
+        Vec::<String>::new()
     );
+}
+
+/// The alternatives are paired by what tells each from the others, and each pair is judged as a schema is.
+///
+/// Scenario: the committed schema of an output, whose `oneOf` refers to the result and the refusal, is given a `description` beside the result's `$ref`; the committed schema of a description, whose `oneOf` holds an object that requires `tree` and one that requires `leaf`, is given in turn: the two alternatives, each with a `description` and an optional property `note` added; the tree's alternative requiring `forest` in place of `tree`; then a stand-in `oneOf` of two alternatives told apart by the `const` of `kind`, the first of which gives its `size` another type.
+///
+/// Expected behavior:
+/// - the words beside the `$ref`, and the words and the optional property added to the description's alternatives, give no break;
+/// - the tree's alternative requiring `forest` is no pair of the committed one, so the new one is an alternative added: `` `#` holds the alternative `{"type":"object","properties":{"forest":{"$ref":"#/$defs/Tree"}},"required":["forest"]}` under `oneOf`, which the committed schema does not ``;
+/// - the type changed inside the paired alternative is `` the type of `#/oneOf/0/properties/size` admits `string`, which the committed schema does not ``.
+#[test]
+fn the_alternatives_are_paired_by_what_tells_each_from_the_others_and_each_pair_is_judged() {
+    let description: Value = serde_json::from_str(DESCRIPTION_SCHEMA).unwrap();
+    let mut grown = description.clone();
+    for alternative in grown["oneOf"].as_array_mut().unwrap() {
+        alternative["description"] = json!("One of the two.");
+        alternative["properties"]["note"] = json!({ "type": "string" });
+    }
+    let mut renamed = description.clone();
+    renamed["oneOf"][0] = json!({
+        "type": "object",
+        "properties": { "forest": { "$ref": "#/$defs/Tree" } },
+        "required": ["forest"]
+    });
+    let kinds = |size: &str| {
+        json!({ "oneOf": [
+            { "properties": { "kind": { "const": "a" }, "size": { "type": size } } },
+            { "properties": { "kind": { "const": "b" } } }
+        ] })
+    };
+
+    let described = planted(|now| {
+        now["oneOf"][0]["description"] = json!("The command ran.");
+    });
+
+    assert_eq!(
+        (described, breaks(&description, &grown)),
+        (Vec::<String>::new(), Vec::<String>::new())
+    );
+    assert_eq!(
+        breaks(&description, &renamed),
+        [
+            "`#` holds the alternative `{\"type\":\"object\",\"properties\":{\"forest\":{\"$ref\":\"#/$defs/Tree\"}},\"required\":[\"forest\"]}` under `oneOf`, which the committed schema does not"
+        ]
+    );
+    assert_eq!(
+        breaks(&kinds("integer"), &kinds("string")),
+        [
+            "the type of `#/oneOf/0/properties/size` admits `string`, which the committed schema does not"
+        ]
+    );
+}
+
+/// A constraint removed from an `allOf` is a break, and one added is none.
+///
+/// Scenario: a stand-in schema whose `allOf` holds a type and a required name is given in turn without the required name, and with a third constraint, a least number of properties.
+///
+/// Expected behavior:
+/// - the required name removed is `` `#` no longer holds the alternative `{"required":["a"]}` under `allOf` ``;
+/// - the constraint added gives no break.
+#[test]
+fn a_constraint_removed_from_an_all_of_is_a_break_and_one_added_is_none() {
+    let was = json!({ "allOf": [{ "type": "object" }, { "required": ["a"] }] });
+    let narrower =
+        json!({ "allOf": [{ "type": "object" }, { "required": ["a"] }, { "minProperties": 1 }] });
+
+    assert_eq!(
+        breaks(&was, &json!({ "allOf": [{ "type": "object" }] })),
+        ["`#` no longer holds the alternative `{\"required\":[\"a\"]}` under `allOf`"]
+    );
+    assert_eq!(breaks(&was, &narrower), Vec::<String>::new());
 }
 
 /// Any other keyword changed or removed is a break, as is a schema that is no object changed.
@@ -367,93 +431,5 @@ fn an_addition_a_narrowing_or_a_change_of_words_breaks_no_reader() {
     assert_eq!(
         breaks(&json!({ "type": "number" }), &json!({ "type": "integer" })),
         Vec::<String>::new()
-    );
-}
-
-/// Puts in `found` the place of each `enum` under `value`, which stands at `at`, with its values.
-fn enums(value: &Value, at: &str, found: &mut Vec<(String, Vec<Value>)>) {
-    match value {
-        Value::Object(map) => {
-            if let Some(Value::Array(values)) = map.get("enum") {
-                found.push((at.to_owned(), values.clone()));
-            }
-            for (key, inner) in map {
-                let step = key.replace('~', "~0").replace('/', "~1");
-                enums(inner, &format!("{at}/{step}"), found);
-            }
-        }
-        Value::Array(items) => {
-            for (index, inner) in items.iter().enumerate() {
-                enums(inner, &format!("{at}/{index}"), found);
-            }
-        }
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
-    }
-}
-
-/// The closed sets are those that 3.4 of the page declares, and each lists every place of the committed schemas whose `enum` holds its values.
-///
-/// Scenario: statement 3.4 of `docs/spec/output.md` is read for its sentence on what is closed; every `enum` of the three committed schemas is found, with its place, and sorted into those whose values are codes, those whose values are exit classes, and the rest.
-///
-/// Expected behavior:
-/// - 3.4 says `The six codes and the seven exit classes are closed.`, and the crate has six codes and seven exit classes;
-/// - the closed sets are named `codes` and `exit classes`, in that order;
-/// - the places of `codes` are each `enum` of code names, and those of `exit classes` each `enum` of exit classes' numbers;
-/// - the one other `enum`, a leaf's effects, is at no place of a closed set.
-#[test]
-fn the_closed_sets_are_those_of_3_4_and_each_lists_every_place_of_its_values() {
-    let statement = PAGE
-        .lines()
-        .find(|line| line.starts_with("4. The set of reasons may grow."))
-        .unwrap_or_default();
-    let mut found = Vec::new();
-    for committed in [OUTPUT_SCHEMA, DESCRIPTION_SCHEMA, REGISTRY_SCHEMA] {
-        enums(&serde_json::from_str(committed).unwrap(), "#", &mut found);
-    }
-    let codes: Vec<Value> = Code::ALL.iter().map(|code| json!(code.name())).collect();
-    let classes: Vec<Value> = ExitClass::ALL
-        .iter()
-        .map(|class| json!(class.number()))
-        .collect();
-    let places = |of: &[Value]| -> Vec<String> {
-        let mut places: Vec<String> = found
-            .iter()
-            .filter(|(_, values)| values.iter().all(|value| of.contains(value)))
-            .map(|(place, _)| place.clone())
-            .collect();
-        places.sort();
-        places
-    };
-    let closed = |name: &str| -> Vec<String> {
-        let mut places: Vec<String> = CLOSED
-            .iter()
-            .filter(|(set, _)| *set == name)
-            .flat_map(|(_, places)| places.iter().map(|place| (*place).to_owned()))
-            .collect();
-        places.sort();
-        places
-    };
-    let others: Vec<&str> = found
-        .iter()
-        .filter(|(place, _)| !places(&codes).contains(place) && !places(&classes).contains(place))
-        .map(|(place, _)| place.as_str())
-        .collect();
-
-    assert!(statement.ends_with("The six codes and the seven exit classes are closed."));
-    assert_eq!((Code::ALL.len(), ExitClass::ALL.len()), (6, 7));
-    assert_eq!(
-        CLOSED.iter().map(|(set, _)| *set).collect::<Vec<_>>(),
-        ["codes", "exit classes"]
-    );
-    assert_eq!(
-        (closed("codes"), closed("exit classes")),
-        (places(&codes), places(&classes))
-    );
-    assert_eq!(others, ["#/$defs/Leaf/properties/effect"]);
-    assert!(
-        !closed("codes")
-            .iter()
-            .chain(&closed("exit classes"))
-            .any(|place| place == others[0])
     );
 }

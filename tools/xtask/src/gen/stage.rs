@@ -1,20 +1,25 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The stage `schemas` of `verify`: a change that alters a committed file of
-//! a generator that judges one ([`Generator::judges`]) is judged against
-//! the base's file, by that generator itself, so that a break written into
-//! the sources and the committed file alike is `OUT-003`.
+//! The stage `schemas` of `verify`: a change that touches the folder of a
+//! generator that judges one ([`Generator::judges`]) is judged against the
+//! base's folder, by that generator itself, so that a break written into the
+//! sources and the committed file alike is `OUT-003`, wherever the file
+//! stands.
 //!
-//! For each such file that the change alters and the base holds, the stage
-//! reads the base's text from git, writes it under the target directory,
-//! and runs the generator as `gen` does, with `--against <the base's copy>
-//! <the file>`; each `break` line that it prints is `OUT-003` at the file,
-//! with the generator's mend. A file that the change adds, as a format's
-//! next version beside the one before, is held to no base; a file that it
-//! removes is the changelog's to answer for.
+//! The stage reads every file of the folder at the base from git, writes
+//! each under the target directory, and runs the generator as `gen` does,
+//! with `--against <the base's folder> <the folder>`. The generator pairs
+//! the schemas of the two folders by the format that each states, its
+//! `$id`, wherever it stands, and each `break` line that it prints is
+//! `OUT-003` at the file, with the generator's mend: a format of the base
+//! that the change no longer publishes is one too, at the base's file; a
+//! format that only the change publishes, as a next version beside the one
+//! before, is held to no base. A generator that does not build judges
+//! nothing, and is a failed tool beside the compiler's findings.
 //!
 //! The crate that holds the schemas is run as any program of the workspace
 //! is, so that the tool depends on nothing of it. Where no base is known,
-//! as outside a git repository, the stage judges nothing.
+//! as outside a git repository, and where the base holds no file in the
+//! folder, the stage judges nothing.
 
 use crate::base;
 use crate::changed::Change;
@@ -61,8 +66,8 @@ fn judged(generators: &[Generator]) -> impl Iterator<Item = (&Generator, &'stati
         .filter_map(|generator| generator.judges.map(|folder| (generator, folder)))
 }
 
-/// Judges each file that the change alters under the folder of each
-/// generator of `generators` that judges one, against the base's file.
+/// Judges each folder of each generator of `generators` that judges one,
+/// where the change touches it, against the base's folder.
 #[must_use]
 pub fn run(generators: &[Generator], context: &Context, system: &dyn System) -> Outcome {
     let Change::Known { from, paths, .. } = context.against() else {
@@ -70,25 +75,13 @@ pub fn run(generators: &[Generator], context: &Context, system: &dyn System) -> 
     };
     let mut outcome = Outcome::default();
     for (generator, folder) in judged(generators) {
-        let altered: Vec<&str> = paths
-            .iter()
-            .filter(|changed| !changed.deleted && changed.path.starts_with(folder))
-            .map(|changed| changed.path.as_str())
-            .collect();
-        if altered.is_empty() {
-            continue;
-        }
-        let held = match base::texts(system, &context.root, from, &altered, READING) {
-            Ok(held) => held,
-            Err(failed) => return Outcome::failed(failed),
-        };
-        for (path, text) in held {
+        if paths.iter().any(|changed| changed.path.starts_with(folder)) {
             outcome.absorb(judge(
                 generator,
                 generators,
+                (folder, from),
                 context,
                 system,
-                (&path, &text),
             ));
         }
     }
@@ -96,32 +89,72 @@ pub fn run(generators: &[Generator], context: &Context, system: &dyn System) -> 
     outcome
 }
 
-/// Judges one file, `(path, base's text)`, by `generator` among `generators`.
+/// Judges one folder, `(folder, the commit measured from)`, by `generator`
+/// among `generators`, against the base's copy of it.
 fn judge(
     generator: &Generator,
     generators: &[Generator],
+    (folder, from): (&str, &str),
     context: &Context,
     system: &dyn System,
-    (path, text): (&str, &str),
 ) -> Outcome {
-    let copy = context.scratch("schemas").join("base").join(path);
-    if let Err(why) = system.write(&copy, text) {
+    let held =
+        match base::files(system, &context.root, from, &[folder], READING).and_then(|files| {
+            let files: Vec<&str> = files.iter().map(String::as_str).collect();
+            base::texts(system, &context.root, from, &files, READING)
+        }) {
+            Ok(held) => held,
+            Err(failed) => return Outcome::failed(failed),
+        };
+    if held.is_empty() {
+        return Outcome::default();
+    }
+    let shown = folder.trim_end_matches('/');
+    let copy = context.scratch("schemas").join("base").join(shown);
+    let written = system.remove_folder(&copy).and_then(|()| {
+        held.iter().try_for_each(|(path, text)| {
+            system.write(&context.scratch("schemas").join("base").join(path), text)
+        })
+    });
+    if let Err(why) = written {
         return Outcome::failed(ToolFailure::new(
             "xtask",
             &format!(
-                "The base's copy of `{path}` cannot be written to `{}`: {why}",
+                "The base's copy of `{shown}` cannot be written to `{}`: {why}",
                 copy.display()
             ),
             "Make the target directory writable, and run `cargo xtask verify` again.",
         ));
     }
     let copy = copy.to_string_lossy();
-    let invocation = generator.invocation(context, &["--against", &copy, path]);
-    match generator.tool().launch(system, &invocation) {
-        Ok(output) => {
-            let name = generator.name(generators);
-            report::outcome(generator, &name, context, &invocation, &output).0
-        }
-        Err(failed) => failed,
+    let invocation = generator.invocation(context, &["--against", &copy, shown]);
+    let output = match generator.tool().launch(system, &invocation) {
+        Ok(output) => output,
+        Err(failed) => return failed,
+    };
+    let name = generator.name(generators);
+    let mut judged = report::outcome(generator, &name, context, &invocation, &output).0;
+    if unbuilt(&output.stdout) {
+        judged.absorb(Outcome::failed(ToolFailure::new(
+            &name,
+            &format!(
+                "The generator `{name}` could not be built, so nothing under `{shown}` was judged against the base"
+            ),
+            "Mend what the compiler's findings name, and run `cargo xtask verify` again.",
+        )));
     }
+    judged
+}
+
+/// Returns whether cargo's messages in `stdout` say that the build failed,
+/// so that the generator never ran.
+fn unbuilt(stdout: &str) -> bool {
+    // The generator's own lines are no JSON, and are passed over here.
+    stdout
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .any(|message| {
+            message.get("reason").and_then(serde_json::Value::as_str) == Some("build-finished")
+                && message.get("success").and_then(serde_json::Value::as_bool) == Some(false)
+        })
 }

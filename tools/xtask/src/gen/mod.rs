@@ -11,8 +11,8 @@
 //!   a break and writes nothing;
 //! - with `--check` it writes nothing;
 //! - a generator that judges a folder ([`Generator::judges`]) takes
-//!   `--against <committed> <changed>`, writes nothing, and judges the file
-//!   at `changed` against the one at `committed`;
+//!   `--against <committed> <changed>`, writes nothing, and judges the
+//!   files of the folder `changed` against those of the folder `committed`;
 //! - it prints on standard output one line for each file it wrote or found,
 //!   `wrote <path>`, `stale <path>` or `break <path>: <how>`, each path from
 //!   the root, and exits 1 when it printed `stale` or `break`, else 0.
@@ -25,8 +25,7 @@
 //! `gen` runs every generator, and a crate's own test holds each committed
 //! file to what its generator writes. The one stage of `verify` that reads
 //! the list, `schemas` ([`stage`]), runs a generator that judges a folder
-//! with `--against`, on each file there that a change alters, against the
-//! base's file.
+//! with `--against`, where a change touches the folder, against the base's.
 //! A hub's generated lines are held by the stage `guides` (`GUIDE-003`),
 //! which reads the rendering that the hubs' generator writes, and
 //! `CHANGELOG.md` by the stage `changelog` (`CHANGE-003`), which reads the

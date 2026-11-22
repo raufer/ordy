@@ -16,16 +16,28 @@
 //!   the page declares closed, while any other `enum` may grow;
 //! - a `const` changed or removed;
 //! - a `minLength` lowered or removed, so that a text may be shorter;
-//! - an alternative of `oneOf`, `anyOf` or `allOf` dropped or added, the
-//!   alternatives compared as a set by their content, so that an order
-//!   changed is no break and an alternative reworded is one dropped and one
-//!   added;
+//! - an alternative of `oneOf` or `anyOf` added, which widens what a reader
+//!   may meet, and one of `allOf` removed, which loosens what a value must
+//!   meet; the alternatives are paired across the two schemas by what tells
+//!   each from the others, the target of its `$ref`, else the `const`s of its
+//!   properties, else the names it requires, else its whole content, and
+//!   each pair is judged as any schema is, so that an order changed is no
+//!   break, nor is an alternative removed from a `oneOf` or `anyOf`, nor one
+//!   added to an `allOf`;
 //! - every other keyword, a `pattern` or a `$ref` among them, changed or
 //!   removed, since what it admits cannot be compared in general.
 //!
 //! A name, a keyword or a value that is added is no break, and neither are
 //! the words of `title`, `description`, `$comment` and `examples`, which
 //! section 9 of the page leaves uncovered.
+//!
+//! [`published`] judges the formats that a folder of schemas publishes: each
+//! schema is the format that its `$id` names, such as `output.v1`, or else
+//! the name of its file without `.json`, wherever it stands, and a format
+//! that the committed schemas publish and the new
+//! ones do not is a break, since a reader of it loses it; a format that
+//! only the new ones publish, as a next version beside the one before, is
+//! held to nothing.
 
 use serde_json::{Map, Value};
 
@@ -217,7 +229,32 @@ fn least(at: &str, stated: &Value, kept: Option<&Value>, found: &mut Vec<String>
     }
 }
 
-/// Puts in `found` each alternative that `now` drops and each that it adds, compared by content.
+/// Returns what tells an alternative from the others of its list: the
+/// target of its `$ref`, else the `const` of each of its properties that
+/// states one, else the names it requires, else the alternative whole.
+fn identity(alternative: &Value) -> Value {
+    if let Some(target) = alternative.get("$ref") {
+        return serde_json::json!({ "$ref": target });
+    }
+    let constants: Map<String, Value> = alternative
+        .get("properties")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter_map(|(name, schema)| Some((name.clone(), schema.get("const")?.clone())))
+        .collect();
+    if !constants.is_empty() {
+        return serde_json::json!({ "const": constants });
+    }
+    alternative.get("required").map_or_else(
+        || alternative.clone(),
+        |names| serde_json::json!({ "required": names }),
+    )
+}
+
+/// Puts in `found` the breaks of each pair of alternatives, and each that a
+/// reader could not read unpaired: one added to a `oneOf` or an `anyOf`, one
+/// removed from an `allOf`.
 fn alternatives(
     at: &str,
     keyword: &str,
@@ -228,14 +265,67 @@ fn alternatives(
     let (Value::Array(was), Some(Value::Array(now))) = (stated, kept) else {
         return other(at, keyword, stated, kept, found);
     };
-    for alternative in was.iter().filter(|alternative| !now.contains(alternative)) {
-        found.push(format!(
-            "`{at}` no longer holds the alternative `{alternative}` under `{keyword}`"
-        ));
+    let mut unpaired: Vec<&Value> = now.iter().collect();
+    for (index, alternative) in was.iter().enumerate() {
+        let key = identity(alternative);
+        match unpaired
+            .iter()
+            .position(|candidate| identity(candidate) == key)
+        {
+            Some(place) => {
+                let paired = unpaired.remove(place);
+                judge(
+                    &format!("{at}/{keyword}/{index}"),
+                    alternative,
+                    paired,
+                    found,
+                );
+            }
+            None if keyword == "allOf" => found.push(format!(
+                "`{at}` no longer holds the alternative `{alternative}` under `allOf`"
+            )),
+            None => {}
+        }
     }
-    for alternative in now.iter().filter(|alternative| !was.contains(alternative)) {
-        found.push(format!(
-            "`{at}` holds the alternative `{alternative}` under `{keyword}`, which the committed schema does not"
-        ));
+    if keyword != "allOf" {
+        for alternative in unpaired {
+            found.push(format!(
+                "`{at}` holds the alternative `{alternative}` under `{keyword}`, which the committed schema does not"
+            ));
+        }
     }
+}
+
+/// Returns the format that a schema states: its `$id`, else the name of
+/// its file, `name`, without its ending `.json`, as a schema written before
+/// it stated an `$id` is named.
+fn format_of<'a>(name: &'a str, schema: &'a Value) -> &'a str {
+    schema
+        .get("$id")
+        .and_then(Value::as_str)
+        .unwrap_or_else(|| name.strip_suffix(".json").unwrap_or(name))
+}
+
+/// Returns each break of a reader of the formats that `committed` publishes,
+/// each schema given with the name of its file, against those that `now`
+/// publishes, as the name of the file to tell it at and the clause: each
+/// committed format is judged against the schema of `now` that states the
+/// same format, wherever it stands, and one that `now` does not publish is
+/// a break at its committed file's name.
+#[must_use]
+pub fn published(committed: &[(String, Value)], now: &[(String, Value)]) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    for (name, was) in committed {
+        let format = format_of(name, was);
+        match now.iter().find(|(other, schema)| format_of(other, schema) == format) {
+            Some((other, schema)) => {
+                found.extend(breaks(was, schema).into_iter().map(|how| (other.clone(), how)));
+            }
+            None => found.push((
+                name.clone(),
+                format!("the format `{format}`, which the committed schemas publish, is no longer published, and a reader of it loses it"),
+            )),
+        }
+    }
+    found
 }

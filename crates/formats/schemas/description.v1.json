@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "description.v1",
   "title": "Description",
   "description": "What `describe` returns: one object whose one key names what it describes. Version 1.",
   "oneOf": [

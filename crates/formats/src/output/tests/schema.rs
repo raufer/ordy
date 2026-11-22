@@ -55,6 +55,7 @@ fn differs(file: &Generated, committed: &str) -> String {
 /// Expected behavior:
 /// - the files are `schemas/output.v1.json`, `schemas/description.v1.json`, `schemas/registry.v1.json` and `registry.v1.json`, the number being the format's version, `1`;
 /// - the three schemas carry the schema that the code states, against which a change to each is judged, and the registry's data none;
+/// - each schema states as its `$id` the name of its file without `.json`, `output.v1`, `description.v1` and `registry.v1`;
 /// - each committed text is byte for byte the text that the code states, so that a file edited by hand fails here.
 #[test]
 fn each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_name() {
@@ -79,6 +80,19 @@ fn each_committed_file_is_what_the_code_states_and_carries_the_version_in_its_na
             Some(description_schema()),
             Some(registry_schema()),
             None
+        ]
+    );
+    let ids: Vec<Option<&str>> = judged
+        .iter()
+        .flatten()
+        .map(|schema| schema.get("$id").and_then(Value::as_str))
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            Some("output.v1"),
+            Some("description.v1"),
+            Some("registry.v1")
         ]
     );
     let committed = [OUTPUT_SCHEMA, DESCRIPTION_SCHEMA, REGISTRY_SCHEMA, REGISTRY];

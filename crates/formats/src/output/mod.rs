@@ -21,7 +21,7 @@ mod text;
 #[cfg(test)]
 mod tests;
 
-pub use breaks::breaks;
+pub use breaks::{breaks, published};
 pub use code::{Code, ExitClass};
 pub use describe::{Description, Effect, Leaf, Tree, TreeEntry, TreeOption};
 pub use line::{DEPTH, FORMAT_VERSION, NextAction, Outcome, Output, PROGRAM};

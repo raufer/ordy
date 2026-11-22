@@ -114,6 +114,7 @@ pub fn output_schema() -> Value {
     let command = json!({ "type": "string", "pattern": format!("^{PROGRAM}( [\\s\\S]+)?$") });
     json!({
         "$schema": DIALECT,
+        "$id": format!("output.v{FORMAT_VERSION}"),
         "title": "Output",
         "description": "What every command of `importa` prints: one JSON value, written as one line. Version 1.",
         "oneOf": [{ "$ref": "#/$defs/Result" }, { "$ref": "#/$defs/Refusal" }],
@@ -222,6 +223,7 @@ pub fn description_schema() -> Value {
     };
     json!({
         "$schema": DIALECT,
+        "$id": format!("description.v{FORMAT_VERSION}"),
         "title": "Description",
         "description": "What `describe` returns: one object whose one key names what it describes. Version 1.",
         "oneOf": [named("tree", "Tree"), named("leaf", "Leaf")],
@@ -264,6 +266,7 @@ pub fn registry_schema() -> Value {
     };
     json!({
         "$schema": DIALECT,
+        "$id": format!("registry.v{FORMAT_VERSION}"),
         "title": "Registry",
         "description": "The exit classes, the codes with the exit class that each sets, and the reasons, as data. Version 1.",
         "type": "object",

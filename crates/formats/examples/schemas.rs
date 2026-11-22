@@ -7,9 +7,9 @@
 //! is not yet what the code states, or, when a schema breaks, writes nothing.
 //! With `--check` it writes nothing, and names each file that it would
 //! write. With `--against <committed> <changed>` it writes nothing either,
-//! and judges the schema at the path `changed` against the one at
-//! `committed`, as `cargo xtask verify` asks it of a change's schema
-//! against its base. It prints on standard output one line for each file,
+//! and judges the formats that the schemas of the folder `changed` publish
+//! against those of the folder `committed`, each by its `$id`, as `cargo
+//! xtask verify` asks it of a change against its base. It prints on standard output one line for each file,
 //! `wrote <path>` or `stale <path>`, or one line for each break, `break
 //! <path>: <how>`, each path from the folder it runs in, or as
 //! `--against` was given it, and exits 1 when it printed `stale` or
@@ -32,23 +32,42 @@ enum Mode {
     Check,
 }
 
-/// Judges the schema at `changed` against the one at `committed`, puts a
-/// `break <changed>: <how>` line in `lines` for each break, and returns the
-/// exit.
+/// Returns each schema that the folder at `folder` holds, by its file's
+/// name, in the order of the names: each file of it that ends in `.json`.
+fn schemas(folder: &str) -> Result<Vec<(String, serde_json::Value)>, Box<dyn std::error::Error>> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(folder)? {
+        let path = entry?.path();
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path)?;
+        let schema = serde_json::from_str(&text).map_err(|error| {
+            format!("the file `{folder}/{name}` is not JSON ({error}), so a change to it cannot be judged")
+        })?;
+        found.push((name.to_owned(), schema));
+    }
+    found.sort_by(|(one, _), (other, _)| one.cmp(other));
+    Ok(found)
+}
+
+/// Judges the formats that the schemas of the folder `changed` publish
+/// against those of the folder `committed`, puts a `break <changed>/<name>:
+/// <how>` line in `lines` for each break, and returns the exit.
 fn against(
     committed: &str,
     changed: &str,
     lines: &mut Vec<String>,
 ) -> Result<ExitCode, Box<dyn std::error::Error>> {
-    let read = |path: &str| -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-        let text = std::fs::read_to_string(path)?;
-        serde_json::from_str(&text).map_err(|error| {
-            format!("the file `{path}` is not JSON ({error}), so a change to it cannot be judged")
-                .into()
-        })
-    };
-    let breaks = importa_formats::breaks(&read(committed)?, &read(changed)?);
-    lines.extend(breaks.iter().map(|how| format!("break {changed}: {how}")));
+    let breaks = importa_formats::published(&schemas(committed)?, &schemas(changed)?);
+    lines.extend(
+        breaks
+            .iter()
+            .map(|(name, how)| format!("break {changed}/{name}: {how}")),
+    );
     Ok(if breaks.is_empty() {
         ExitCode::SUCCESS
     } else {

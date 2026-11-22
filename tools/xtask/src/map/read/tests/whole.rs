@@ -147,7 +147,7 @@ fn each_fault_of_the_contexts_and_the_layers_is_one_finding_at_its_section() {
 }
 
 /// Each fault of a crate's section, of a tool's list and of an exception planted in the tree's map: the text that it replaces, the text that it plants, and the text of the map on whose line the finding stands with the finding's message.
-const SECTION_FAULTS: [(&str, &str, (&str, &str)); 14] = [
+const SECTION_FAULTS: [(&str, &str, (&str, &str)); 17] = [
     (
         "[\"engine.application.run\", \"faces\"]",
         "[\"engine.application.run\", \"facse\"]",
@@ -205,8 +205,8 @@ const SECTION_FAULTS: [(&str, &str, (&str, &str)); 14] = [
         ),
     ),
     (
-        "may_depend_on = [\"formats\"]",
-        "may_depend_on = [\"formats.output\"]",
+        "may_depend_on = [\"formats\", \"tools.model\"]",
+        "may_depend_on = [\"formats.output\", \"tools.model\"]",
         (
             "[tool.replay]",
             "`may_depend_on` names `formats.output`, which is no crate's place.",
@@ -253,18 +253,42 @@ const SECTION_FAULTS: [(&str, &str, (&str, &str)); 14] = [
         ),
     ),
     (
-        "may_depend_on = [\"formats\"]",
-        "may_depend_on = [\"mechanisms.sum\"]",
+        "may_depend_on = [\"formats\", \"tools.model\"]",
+        "may_depend_on = [\"mechanisms.sum\", \"tools.model\"]",
         (
             "[tool.replay]",
             "`may_depend_on` names `mechanisms.sum`, and the map has no `[crate.\"mechanisms.sum\"]`, so nothing says what that crate holds.",
+        ),
+    ),
+    (
+        "may_depend_on = [\"formats\", \"tools.model\"]",
+        "may_depend_on = [\"formats\", \"tools.nothing\"]",
+        (
+            "[tool.replay]",
+            "`may_depend_on` names `tools.nothing`, which is no tool that states `depended_on = \"in tests alone\"`.",
+        ),
+    ),
+    (
+        "may_depend_on = [\"formats\", \"tools.model\"]",
+        "may_depend_on = [\"formats\", \"tools.xtask\"]",
+        (
+            "[tool.replay]",
+            "`may_depend_on` names `tools.xtask`, which is no tool that states `depended_on = \"in tests alone\"`.",
+        ),
+    ),
+    (
+        "may_also_depend_on = [\"engine.domain.facts\"]",
+        "may_also_depend_on = [\"engine.domain.facts\", \"tools.model\"]",
+        (
+            "[crate.\"engine.domain.graph\"]",
+            "`may_also_depend_on` names `tools.model`, which is no crate's place.",
         ),
     ),
 ];
 
 /// Each fault of a crate's section, of a tool's list and of an exception is one finding, at the line of its section.
 ///
-/// Scenario: the tree's map is read once for each planted fault of `SECTION_FAULTS`: an exception that names no row, a layer that is none, and a row with a layer; a section at a place of two parts in a context, in a context that is none, and in a row that holds crates; a list that names a crate by its word alone, and one that names a layer that is none; a tool's list that names a crate under the row that is one crate; a layer that may depend on itself; and a crate that a list names with no section of its own, in each of the four lists that name crates: a crate's `may_also_depend_on`, once its section is taken out, its `depended_on_only_by`, its `tests_of`, and a tool's `may_depend_on`.
+/// Scenario: the tree's map is read once for each planted fault of `SECTION_FAULTS`: an exception that names no row, a layer that is none, and a row with a layer; a section at a place of two parts in a context, in a context that is none, and in a row that holds crates; a list that names a crate by its word alone, and one that names a layer that is none; a tool's list that names a crate under the row that is one crate; a layer that may depend on itself; a crate that a list names with no section of its own, in each of the four lists that name crates: a crate's `may_also_depend_on`, once its section is taken out, its `depended_on_only_by`, its `tests_of`, and a tool's `may_depend_on`; a tool's list that names, by a tool's place, a tool that the map has not, and one that states no `depended_on`; and a crate's list that names a tool by its place.
 ///
 /// Expected behavior:
 /// - each text that the scenario replaces stands in the tree's map;

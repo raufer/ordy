@@ -178,7 +178,8 @@ says = "The values that a string may take, as closed formal machinery."
 
 # The members outside the rows, in `tools/<name>`. `says` is what the tool
 # holds, in one sentence, and every tool states it. `may_depend_on` names
-# crates, each by its place. Nothing depends on a tool, save one that states
+# crates, each by its place, and a tool that states `depended_on = "in tests
+# alone"` as `tools.<name>`. Nothing depends on a tool, save one that states
 # `depended_on = "in tests alone"`: in tests, and never a bench or an example.
 
 [tool.model]
@@ -188,7 +189,9 @@ depended_on = "in tests alone"
 
 [tool.replay]
 says = "The comparers that hold the engine's answers against recorded ones, and the runner of the corpus."
-may_depend_on = ["formats"]
+# The runner of the specification's cases judges each case's first layer on
+# the reference model, in the tool's tests alone.
+may_depend_on = ["formats", "tools.model"]
 
 [tool.xtask]
 says = "Judges a change to the repository, writes the generated files, checks the pinned tools, and answers the hooks, the workflows and a maintainer."

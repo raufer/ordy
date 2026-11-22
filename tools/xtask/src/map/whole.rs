@@ -10,7 +10,7 @@
 //! `says`. Every other crate's section states one.
 
 use crate::finding::Finding;
-use crate::map::table::{Crate, Holds, Lines, Listed, Table, Within, fault};
+use crate::map::table::{Crate, DependedOn, Holds, Lines, Listed, Table, Within, fault};
 use crate::stages::quoted;
 
 /// Returns each fault of a map that reads, at its section's line.
@@ -302,12 +302,25 @@ impl Whole<'_> {
     }
 
     /// A tool's list names crates by their places, each with a section of
-    /// its own.
+    /// its own, and a tool that a member may depend on in its tests by its
+    /// place, `tools.<name>`.
     fn tools(&mut self, table: &Table) {
         for tool in &table.tools {
             let section = format!("tool.{}", tool.name);
-            self.places(table, &section, Some("may_depend_on"), &tool.may_depend_on);
-            self.said(table, &section, "may_depend_on", &tool.may_depend_on);
+            let (tools, crates): (Vec<String>, Vec<String>) = tool
+                .may_depend_on
+                .iter()
+                .cloned()
+                .partition(|at| at.starts_with(TOOLS));
+            for at in tools.iter().filter(|at| !is_tool_in_tests(table, at)) {
+                self.refuse(
+                    &section,
+                    &format!("`may_depend_on` names `{at}`, which is no tool that states `depended_on = \"in tests alone\"`."),
+                    "Name a tool of the map that states `depended_on = \"in tests alone\"`, as `tools.<name>`, or remove the name.",
+                );
+            }
+            self.places(table, &section, Some("may_depend_on"), &crates);
+            self.said(table, &section, "may_depend_on", &crates);
         }
     }
 
@@ -371,6 +384,17 @@ impl Whole<'_> {
             }
         }
     }
+}
+
+/// The head of a tool's place in a tool's list: `tools.<name>`.
+const TOOLS: &str = "tools.";
+
+/// Returns whether `at` is the place of a tool of `table` that states
+/// `depended_on = "in tests alone"`, spelled `tools.<name>`.
+fn is_tool_in_tests(table: &Table, at: &str) -> bool {
+    at.strip_prefix(TOOLS)
+        .and_then(|name| table.tool(name))
+        .is_some_and(|tool| tool.depended_on == DependedOn::InTestsAlone)
 }
 
 /// Whether `at` spells a crate's place in `table`: a layer of a context and a

@@ -155,15 +155,15 @@ fn a_tool_s_list_and_the_parser_s_exception_name_a_crate_at_its_place() {
 
 /// A tool's finding names what the tool may depend on as the map spells it.
 ///
-/// Scenario: the stand-in of the tools, in which `replay` depends on `fold` on line 16, is judged by the tree's map with `engine.domain.facts` added to the list of `[tool.replay]`.
+/// Scenario: the stand-in of the tools, in which `replay` depends on `fold` on line 16, is judged by the tree's map with `engine.domain.facts` put into the list of `[tool.replay]`, between `formats` and `tools.model`.
 ///
 /// Expected behavior:
-/// - the finding names both by their places, `formats` and `engine.domain.facts`: the word `facts` alone could be a crate of another context.
+/// - the finding names the three by their places, `formats`, `engine.domain.facts` and `tools.model`: the word `facts` alone could be a crate of another context.
 #[test]
 fn a_tool_s_finding_names_what_the_tool_may_depend_on_by_place() {
     let map = MAP.1.replace(
-        "may_depend_on = [\"formats\"]",
-        "may_depend_on = [\"formats\", \"engine.domain.facts\"]",
+        "may_depend_on = [\"formats\", \"tools.model\"]",
+        "may_depend_on = [\"formats\", \"engine.domain.facts\", \"tools.model\"]",
     );
     let (fake, _) = planted(include_str!("../cases/map/map-002-tools.txt"));
     let fake = fake.with_file(MAP.0, &map);
@@ -171,5 +171,5 @@ fn a_tool_s_finding_names_what_the_tool_may_depend_on_by_place() {
     let run = run("verify --fast", &fake);
 
     assert_eq!(run.exit, Exit::Findings);
-    assert!(run.out.contains(&"[MAP-002] tools/replay/Cargo.toml:16: The tool `replay` depends on `fold`, in row `mechanisms`, and the tool `replay` may depend only on `formats` and `engine.domain.facts`. — fix: Remove the dependency: `[tool.replay]` in `crates/map.toml` lists what `replay` may depend on.".to_owned()));
+    assert!(run.out.contains(&"[MAP-002] tools/replay/Cargo.toml:16: The tool `replay` depends on `fold`, in row `mechanisms`, and the tool `replay` may depend only on `formats`, `engine.domain.facts` and `tools.model`. — fix: Remove the dependency: `[tool.replay]` in `crates/map.toml` lists what `replay` may depend on.".to_owned()));
 }

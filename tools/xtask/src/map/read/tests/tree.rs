@@ -202,7 +202,7 @@ fn the_line_of_the_tool_xtask_is_the_first_line_of_its_hub() {
 /// Expected behavior:
 /// - `run` alone may depend on `compat`, and the tests of `run` and of the row `faces` alone on `parse-ruff`; no other section states either;
 /// - the engine depends on no layer of another context, and the session on two;
-/// - the three tools, read in the order of their names, are `model`, `replay` and `xtask`: a crate may depend on `model` in its tests alone, nothing depends on the other two, and `replay` alone depends on a crate, `formats`.
+/// - the three tools, read in the order of their names, are `model`, `replay` and `xtask`: a member may depend on `model` in its tests alone, nothing depends on the other two, and `replay` alone depends on a crate, `formats`, and on a tool, by its place `tools.model`.
 #[test]
 fn the_tree_s_map_holds_its_exceptions_its_tools_and_the_map_of_contexts() {
     let table = read(MAP).expect("the tree's map reads");
@@ -250,7 +250,7 @@ fn the_tree_s_map_holds_its_exceptions_its_tools_and_the_map_of_contexts() {
             .collect::<Vec<_>>(),
         [
             ("model", DependedOn::InTestsAlone, String::new()),
-            ("replay", DependedOn::Never, "formats".to_owned()),
+            ("replay", DependedOn::Never, "formats tools.model".to_owned()),
             ("xtask", DependedOn::Never, String::new()),
         ]
     );

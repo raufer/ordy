@@ -2,7 +2,7 @@
 //! What the format, the lints, the types and the boundaries read from
 //! their tools' own words.
 
-use super::{context, lines};
+use super::given::{context, lines};
 use crate::stages::python::boundaries::{Broken, broken, unparsed};
 use crate::stages::python::{format, lint, types};
 

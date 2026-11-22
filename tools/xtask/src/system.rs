@@ -169,10 +169,8 @@ pub trait System: Sync {
     fn list(&self, directory: &Path) -> Vec<PathBuf>;
 
     /// Returns whether `path` is itself a symbolic link, whatever it leads
-    /// to. A machine that holds no link answers `false`.
-    fn is_link(&self, _path: &Path) -> bool {
-        false
-    }
+    /// to.
+    fn is_link(&self, path: &Path) -> bool;
 
     /// Returns a variable of the environment this program was started with.
     fn var(&self, name: &str) -> Option<String>;

@@ -22,9 +22,9 @@ const HEAD: &str = "afe4349ab471263e3917b4183d11c3318c4db201";
 /// "merges as any other does".
 ///
 /// Expected behavior:
-/// - three sentences list the files;
+/// - two sentences list the files;
 /// - the sentence of the exception names `tools/xtask/` alone;
-/// - the three name 26 paths and patterns;
+/// - the two name 26 paths and patterns;
 /// - the held paths are exactly those 26 less the exception, as a set.
 #[test]
 fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change() {
@@ -58,7 +58,7 @@ fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change(
     let mut held = paths().to_vec();
     held.sort_unstable();
 
-    assert_eq!(listing.len(), 3);
+    assert_eq!(listing.len(), 2);
     assert_eq!(excepted, ["tools/xtask/"]);
     assert_eq!(count, 26);
     assert_eq!(held, named);

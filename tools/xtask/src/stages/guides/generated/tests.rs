@@ -57,6 +57,12 @@ impl System for Recording {
         Vec::new()
     }
 
+    // This machine holds no file: it reads none and lists none, so no path
+    // of it is a link.
+    fn is_link(&self, _path: &Path) -> bool {
+        false
+    }
+
     fn var(&self, _name: &str) -> Option<String> {
         None
     }

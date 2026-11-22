@@ -6,11 +6,12 @@ use std::fs;
 
 use std::os::unix::fs::PermissionsExt;
 
+use crate::hook::shim::builds::gated;
 use crate::hook::shim::{DENIED, KEY, Scratch, beside, first_stop, shell_call, write_call};
 
 /// Which lines the guard judges and which go ahead, as the shim says it
 /// while the program is missing.
-const JUDGES: &str = "A line is judged when it holds `git` with `push` or `send-pack`, with a word that opens with `--no-v`, with `commit` or `am` and a short option that has an `n`, or with `alias.` or `include.`; `cargo` with `test`, `t` or `nextest`; `cargo` or `xtask` with `verify` and `--all`; or `hooksPath`, `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM`; the description of a call is read with its command, and a call of more than 8192 characters is not read here at all. Every other line goes ahead meanwhile, `cargo xtask verify --fast` and `--tests` among them, and so does a commit whose message is given in a file, as in `git commit -F <file>`.";
+const JUDGES: &str = "A line is judged when it holds `git` with `push` or `send-pack`, with a word that opens with `--no-v`, with `commit` or `am` and a short option that has an `n`, or with `alias.` or `include.`; `cargo` with `test`, `t`, `nextest` or `llvm-cov`; `cargo` or `xtask` with `verify` and `--all`; or `hooksPath`, `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM`; and a call that the script does not read is handed to the program, so it is refused too: one of more than 8192 characters, one whose command holds `\\u`, and one in which it finds no one command. Every other line goes ahead meanwhile, `cargo xtask verify --fast` and `--tests` among them, and so does a commit whose message is given in a file, as in `git commit -F <file>`.";
 
 /// What the guard of a shell command says on standard error when the
 /// program is missing, with `state` as what became of its build.
@@ -232,7 +233,7 @@ fn the_answer_of_a_call_that_starts_a_build_does_not_wait_for_the_build() {
         .program_on_path(
             "cargo",
             &format!(
-                "echo started >> '{record}'\nn=0\nwhile [ ! -e '{release}' ] && [ \"$n\" -lt 100 ]; do sleep 0.1; n=$((n + 1)); done\nif [ -e '{release}' ]; then echo released; else echo 'gave up'; fi >> '{record}'\nexit 1\n",
+                "echo started >> '{record}'\nn=0\nwhile [ ! -e '{release}' ] && [ \"$n\" -lt 100 ]; do /bin/sleep 0.1; n=$((n + 1)); done\nif [ -e '{release}' ]; then echo released; else echo 'gave up'; fi >> '{record}'\nexit 1\n",
                 record = record.display(),
                 release = release.display(),
             ),
@@ -266,8 +267,9 @@ fn the_answer_of_a_call_that_starts_a_build_does_not_wait_for_the_build() {
 /// Where no cache folder can be had, the program is built under the
 /// checkout's own build folder, and the next judged line reaches it.
 ///
-/// Scenario: a `cargo` whose build leaves a program that denies every
-/// call; a forced push with neither `XDG_CACHE_HOME` nor `HOME` set, and,
+/// Scenario: a `cargo` whose build waits until the first push has answered
+/// and leaves a program that denies every call; a forced push with neither
+/// `XDG_CACHE_HOME` nor `HOME` set, and,
 /// in a folder of its own, with a cache folder that cannot be written,
 /// since a file stands where it would be; in each, once the build has let
 /// go of its lock, the push again.
@@ -295,9 +297,12 @@ fn where_no_cache_folder_can_be_had_the_program_is_built_in_the_checkout() {
         scratch
             .program_on_path(
                 "cargo",
-                &format!(
-                    "for word; do target=$word; done\nmkdir -p \"$target/debug\" && cp '{}' \"$target/debug/xtask\"\n",
-                    product.display()
+                &gated(
+                    &scratch.path("release"),
+                    &format!(
+                        "for word; do target=$word; done\nmkdir -p \"$target/debug\" && cp '{}' \"$target/debug/xtask\"\n",
+                        product.display()
+                    ),
                 ),
             )
             .expect("the stand-in is written");
@@ -314,6 +319,7 @@ fn where_no_cache_folder_can_be_had_the_program_is_built_in_the_checkout() {
         let first = scratch
             .run("shell", &push, &path, &vars)
             .expect("the shim runs");
+        fs::write(scratch.path("release"), "").expect("the file is written");
         let own = scratch.own();
         let let_go = Scratch::settled(&own.join(format!("{KEY}.lock"))).expect("the wait runs");
         let program = own.join(KEY).join("xtask").is_file();
@@ -369,9 +375,10 @@ fn where_no_cache_folder_can_be_had_the_program_is_built_in_the_checkout() {
 /// Expected behavior:
 /// - the build exits 0 and says where the program was built;
 /// - the program is at the cache's path for the key of the sources;
-/// - `cargo` ran in a folder of the cache, not in the working tree, with
-///   the export's files in it and without the tree's extra file;
-/// - the export is removed once the program is built.
+/// - `cargo` ran in a folder of the cache that is this build's own, named
+///   by the key, a process's number and `.src`, not in the working tree,
+///   with the export's files in it and without the tree's extra file;
+/// - no export is left once the program is built.
 #[test]
 fn the_program_is_built_from_an_export_of_the_commit() {
     let scratch = Scratch::new("build").expect("the scratch folder is made");
@@ -402,16 +409,18 @@ fn the_program_is_built_from_an_export_of_the_commit() {
         .expect("the shim runs");
 
     let program = scratch.program();
-    let export = scratch.built().join(format!("{KEY}.src"));
     assert_eq!(ran.code, Some(0), "{}", ran.err);
     assert_eq!(ran.out, format!("Built {}\n", program.display()));
     assert!(program.is_file());
     let saw = fs::read_to_string(seen).expect("cargo recorded what it saw");
     let lines: Vec<&str> = saw.lines().collect();
+    let own = lines
+        .first()
+        .and_then(|folder| folder.strip_suffix(".src"))
+        .and_then(|folder| folder.rsplit_once(&format!("importa/xtask/{KEY}.")))
+        .map(|(_, number)| number);
     assert!(
-        lines
-            .first()
-            .is_some_and(|folder| folder.ends_with(&format!("importa/xtask/{KEY}.src"))),
+        own.is_some_and(|number| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())),
         "{saw}"
     );
     assert!(
@@ -419,5 +428,11 @@ fn the_program_is_built_from_an_export_of_the_commit() {
         "{saw}"
     );
     assert!(!saw.contains("uncommitted.rs"), "{saw}");
-    assert!(!export.exists());
+    let left: Vec<String> = fs::read_dir(scratch.built())
+        .expect("the cache folder is read")
+        .filter_map(|entry| entry.ok().map(|entry| entry.file_name()))
+        .map(|name| name.to_string_lossy().into_owned())
+        .filter(|name| name.contains(".src"))
+        .collect();
+    assert_eq!(left, Vec::<String>::new());
 }

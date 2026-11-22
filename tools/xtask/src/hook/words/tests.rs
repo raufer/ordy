@@ -400,17 +400,17 @@ fn a_here_string_opens_no_here_document() {
     );
 }
 
-/// `<<-` takes tabs off a body's lines, and nothing else.
+/// `<<-` ends a body at its delimiter behind a tab, and not behind spaces.
 ///
 /// Scenario: a `<<-END` body whose first line is the delimiter behind two
-/// blanks and whose second is the delimiter behind a tab, then one more
+/// spaces and whose second is the delimiter behind a tab, then one more
 /// command.
 ///
 /// Expected behavior:
-/// - the line behind blanks does not end the body, so it is no command;
+/// - the line behind spaces does not end the body, so it is no command;
 /// - the line behind a tab ends it, and the command after it is read.
 #[test]
-fn a_dashed_here_document_takes_off_tabs_alone() {
+fn a_dashed_here_document_ends_at_its_delimiter_behind_a_tab_and_not_behind_spaces() {
     assert_eq!(
         read("cat <<-END\n  END\n\tEND\nls"),
         [command(&["cat"]), command(&["ls"])]

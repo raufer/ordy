@@ -7,8 +7,8 @@ Judges a pull request and lands it on `main`, squashed at the head that was judg
 - **GitHub is reached through `gh` alone, on the one `System`, under the caller's token,** so that tests run on recorded answers; no call has a time limit, so a hung `gh` hangs `land`. `doctor` holds `gh` where present (`PIN-001`). Held by the same tests.
 - **The reasons and their order are the table of `mod.rs`, and the message is the one `message.rs` states,** so that each has one home. Held by the same tests and `tests/message.rs`.
 - **A record line is read in the form of `REVIEW.md`,** which `tests/review.rs` reads there, so that the standard keeps one home.
-- **The held paths are `held::paths`,** held to `GOVERNANCE.md` by `tests/held.rs`: each settings file wherever its program reads it, by the search that `held.rs` cites, with `Cargo.toml` and `python/pyproject.toml` whole. A `conftest.py` is code: the stage `pytest` counts a suite's tests against its files.
-- **Until `main` holds a file of code owners that names one user on every line, a change to a held path does not land:** it is merged by hand after an independent read, and the file arrives in a pull request the maintainer approves.
+- **The held paths are `held::paths`,** held to `GOVERNANCE.md` and `.github/CODEOWNERS` by `tests/held.rs`: each settings file wherever its program reads it, by the search that `held.rs` cites, with `Cargo.toml` and `python/pyproject.toml` whole. A `conftest.py` is code: the stage `pytest` counts a suite's tests against its files.
+- **A change to a held path lands only on its head's approval by the one user that `main`'s file of code owners names on every line,** so that a person reads what judges a change: with no such file, it is merged by hand. Held by `../../tests/verify/land/owners.rs`.
 - **`land` starts no workflow, waits for nothing, opens no pull request, approves nothing, updates no branch, and takes no option that weakens a reason:** the caller waits for CI and runs it again. Held by `tests/parse.rs`, for the options.
 
 ## Commands

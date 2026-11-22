@@ -29,6 +29,9 @@ const NO_FILE: &str = "[land] pull/83:1: The pull request changes the held path(
 const OWNERS: &str =
     "# Who approves a held path.\n* @maintainer\n/docs/ @Maintainer # the same user\n";
 
+/// The file of code owners that this tree commits.
+const COMMITTED: &str = include_str!("../../../../../.github/CODEOWNERS");
+
 /// Runs `land --check 83` over pull request 83 one commit nearer `main`,
 /// whose tip holds each file of code owners of `owners`, as `(path, text)`,
 /// and whose reviews are `reviews`, each as `(login, state, commit)`; holds
@@ -73,6 +76,40 @@ fn the_owner_s_approval_of_the_head_lets_a_held_path_land() {
 
     assert_eq!(run.exit, Exit::Clean);
     assert_eq!(run.out, MESSAGE);
+}
+
+/// The committed file of code owners holds a change to a held path for its
+/// owner's approval of the head, and that approval lets it land.
+///
+/// Scenario: `main`'s tip holds `.github/CODEOWNERS` as this tree commits
+/// it, beside the recorded answers of pull request 83 one commit nearer
+/// `main`, which hold no review; then, as it was, the one review is
+/// `raufer`'s approval of the head.
+///
+/// Expected behavior:
+/// - each text that the scenario changes stands once in the recorded answers;
+/// - with no review, it exits with findings, with exactly the one finding
+///   that `@raufer`, whom `.github/CODEOWNERS` names, approved no review of
+///   the head `afe4349ab4`, which asks `@raufer` to approve it;
+/// - with the approval, it exits clean, and standard output is the message
+///   that the pull request lands with.
+#[test]
+fn the_committed_file_of_code_owners_holds_a_held_path_for_its_owner_s_approval_of_the_head() {
+    let owners = [(".github/CODEOWNERS", COMMITTED)];
+    let case = assert_edited(OPEN_BEHIND, "\"behindBy\":1", "\"behindBy\":0");
+
+    let unreviewed = run("land --check 83", &owning(answering(&case), &owners));
+    let approved = assert_judged(&owners, &[("raufer", "APPROVED", Some(HEAD))]);
+
+    assert_eq!(unreviewed.exit, Exit::Findings);
+    assert_eq!(
+        unreviewed.out,
+        [format!(
+            "{CHANGES}, and its code owner `@raufer`, whom `.github/CODEOWNERS` names, approved no review of its head `afe4349ab4`. — fix: Ask `@raufer` to review the head and approve it, then run `cargo xtask land --check 83` again: an approval of an earlier head does not count."
+        )]
+    );
+    assert_eq!(approved.exit, Exit::Clean);
+    assert_eq!(approved.out, MESSAGE);
 }
 
 /// An approval of an earlier head, by another user, or of no commit does

@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The held paths, the code owner and the owner's approvals.
+//! The held paths, the file of code owners, the code owner and the owner's
+//! approvals.
 
 use crate::land::answers::Review;
 use crate::land::held::{approved, holds, owner, paths, unheaded};
 
 /// The file that names the files that judge a change.
 const GOVERNANCE: &str = include_str!("../../../../../GOVERNANCE.md");
+
+/// The file of code owners, in the first of the places that GitHub reads
+/// one.
+const CODEOWNERS: &str = include_str!("../../../../../.github/CODEOWNERS");
 
 /// The head that the reviews of these tests are about.
 const HEAD: &str = "afe4349ab471263e3917b4183d11c3318c4db201";
@@ -62,6 +67,61 @@ fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change(
     assert_eq!(excepted, ["tools/xtask/"]);
     assert_eq!(count, 40);
     assert_eq!(held, named);
+}
+
+/// The file of code owners has a line for each held path and no other, and
+/// every line names the same one user.
+///
+/// Scenario: `.github/CODEOWNERS` is read from the file itself, each line
+/// that holds more than a comment as its pattern, its first word, as the
+/// reader of the code owner splits a line. Each held path is spelt as
+/// GitHub reads a pattern: one that opens with `**/` as it is, any other
+/// behind a `/`, which anchors it at the top of the tree.
+///
+/// Expected behavior:
+/// - the reader of the code owner reads the file: every line names the
+///   same one user, and no team or address;
+/// - no held path, so spelt, lacks its line;
+/// - no line's pattern is other than a held path so spelt;
+/// - the patterns are the held paths so spelt, one line for each, in the
+///   order of `held::paths`.
+#[test]
+fn the_file_of_code_owners_has_a_line_for_each_held_path_and_no_other() {
+    let patterns: Vec<&str> = CODEOWNERS
+        .lines()
+        .filter_map(|line| {
+            line.split_whitespace()
+                .take_while(|word| !word.starts_with('#'))
+                .next()
+        })
+        .collect();
+    let spelt: Vec<String> = paths()
+        .iter()
+        .map(|path| {
+            if path.starts_with("**/") {
+                (*path).to_owned()
+            } else {
+                format!("/{path}")
+            }
+        })
+        .collect();
+    let lacking: Vec<&str> = spelt
+        .iter()
+        .map(String::as_str)
+        .filter(|path| !patterns.contains(path))
+        .collect();
+    let other: Vec<&str> = patterns
+        .iter()
+        .copied()
+        .filter(|pattern| !spelt.iter().any(|path| path == pattern))
+        .collect();
+
+    let read = owner(CODEOWNERS);
+
+    assert!(read.is_ok(), "{read:?}");
+    assert_eq!(lacking, Vec::<&str>::new());
+    assert_eq!(other, Vec::<&str>::new());
+    assert_eq!(patterns, spelt);
 }
 
 /// A path is held when it is a held file, lies in a held folder, or bears a

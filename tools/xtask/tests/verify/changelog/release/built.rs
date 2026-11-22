@@ -5,7 +5,8 @@
 
 use xtask::finding::Exit;
 
-use super::{LICENCE, TOP, Watched, ran, tree, waiting, with_python};
+use super::machine::{Watched, ran};
+use super::stand_in::{LICENCE, TOP, tree, waiting, with_python};
 use crate::fake::Fake;
 
 /// Returns the command line of each program that `fake` was asked to start for the lock files, in order.
@@ -287,5 +288,5 @@ fn a_release_gathers_a_removal_of_a_surface_that_a_release_held() {
         crate::fake::heads(&refused.out),
         ["[CHANGE-001] changes/a-fix.toml:4"]
     );
-    super::assert_nothing_was_written(&second);
+    super::machine::assert_nothing_was_written(&second);
 }

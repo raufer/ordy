@@ -7,7 +7,8 @@ use std::path::Path;
 use xtask::changelog::release::page::report;
 use xtask::r#gen::command::Mode;
 
-use super::{TOP, Watched, assert_nothing_was_written, entry, kept, page};
+use super::machine::{Watched, assert_nothing_was_written};
+use super::stand_in::{TOP, entry, kept, page};
 
 /// The generator writes a stale page, and under `--check` names it and writes nothing.
 ///

@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 use toml::de::{DeTable, DeValue};
 
-use super::WORKFLOW;
+use super::whole::WORKFLOW;
 use crate::ci::shape::parse;
 
 /// The tool's manifest, as committed, which holds the release's table.

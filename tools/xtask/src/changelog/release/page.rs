@@ -27,11 +27,14 @@ use std::path::Path;
 
 use crate::changelog::form::KINDS;
 use crate::changelog::release::entry::{Change, Entry};
-use crate::changelog::release::{PAGE, held};
+use crate::changelog::release::held;
 use crate::changelog::text::{Piece, pieces};
 use crate::r#gen::command::Mode;
 use crate::stages::guides::generated::Report;
 use crate::system::System;
+
+/// The page that the entries give, from the root.
+pub const PAGE: &str = "CHANGELOG.md";
 
 /// What opens the page, above the first version.
 const TOP: &str = "# Changelog\n\nEach release of importa and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.\n";

@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The edges of what `TEST-016` reads, as recorded cases: a file of `mod`
-//! lines deleted, a root of tests renamed, a `mod` line moved into a `mod`
-//! with a body, the files of tests declared from an example, a test moved
-//! where the compiler collects none, an assertion put under a `cfg`, a file
-//! that does not parse, a test moved under `cfg_attr`, the words that the
-//! copies spell otherwise, a skip given its reason, and the place that a fix
-//! leaves for a reason.
+//! lines deleted, a root of tests renamed, a library's root renamed by its
+//! `[lib] path` with and without a `mod` line taken away, a `mod` line moved
+//! into a `mod` with a body, the files of tests declared from an example, a
+//! test moved where the compiler collects none, an assertion put under a
+//! `cfg`, a file that does not parse, a test moved under `cfg_attr`, the
+//! words that the copies spell otherwise, a skip given its reason, and the
+//! place that a fix leaves for a reason.
 
 use xtask::finding::Exit;
 
-use crate::fake::heads;
-use crate::known::{NONE, replayed};
+use crate::fake::{Run, exits, heads};
+use crate::known::{NONE, recorded, replayed};
 
 /// The files of the findings of a case, each once, in their order.
 fn files(heads: &[String]) -> Vec<&str> {
@@ -22,6 +23,30 @@ fn files(heads: &[String]) -> Vec<&str> {
         .collect();
     files.dedup();
     files
+}
+
+/// Runs a case of the library's root renamed; returns the run, what the
+/// real run printed, and the exit that the case states. The case holds a
+/// file of the Python member, which a crate reads, so it is replayed on the
+/// member's stand-in hubs too (`cases/known/hubs-member.txt`); and the
+/// branch's commit answers for the crate's hub with the trailer that it
+/// carried (`Guides-Ack`), which the recorder leaves to the replay.
+fn replayed_on_its_hubs(case: &str) -> (Run, Vec<String>, u8) {
+    let mut recorded = recorded(case);
+    recorded.fake = recorded
+        .fake
+        .holding(include_str!("../cases/known/hubs-member.txt"))
+        .answering(
+            "trailers:key=Guides-Ack",
+            exits(
+                0,
+                "Guides-Ack: crates/formats/AGENTS.md, the crate's root keeps its text under the name that its manifest gives it\n",
+            ),
+        );
+
+    let run = recorded.run();
+
+    (run, recorded.printed, recorded.exit)
 }
 
 /// A file of `mod` lines deleted with the line that declares it takes the
@@ -119,6 +144,61 @@ fn a_root_of_tests_renamed_takes_the_tests_of_every_file_it_declared() {
             "The change deletes `crates/faces/cli/tests/it/main.rs`, which declares `mod ",
         )
     }));
+}
+
+/// A library's root renamed by its manifest's `[lib] path` keeps the tests
+/// of every file it declares.
+///
+/// Scenario: on the tree's own layout, where the skills link another file
+/// of the crate, a branch moves `crates/formats/src/lib.rs` to
+/// `src/root.rs` and names it in the manifest's `[lib] path`, with a
+/// `Guides-Ack` for the crate's hub; the files that the root declares,
+/// untouched, hold the crate's tests. The case holds too what the branch
+/// gave a reader that takes no target's source for a root, as `main`'s
+/// does, whose run found 52 `TEST-016` findings, one for each of those
+/// tests.
+///
+/// Expected behavior:
+/// - the run prints and exits as the real run did: clean;
+/// - no finding: the root that cargo names declares the same files.
+#[test]
+fn a_library_s_root_renamed_by_its_lib_path_keeps_the_tests_of_every_file_it_declares() {
+    let (run, printed, exited) =
+        replayed_on_its_hubs(include_str!("../cases/known/root-libpath.txt"));
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(heads(&run.out), NONE);
+}
+
+/// A `mod` line taken away beside a root renamed by its `[lib] path` takes
+/// the tests of its file, and of no other.
+///
+/// Scenario: as the case of the renamed root, and the branch also removes
+/// `mod schema;` from `crates/formats/src/output/tests/mod.rs`, which
+/// declares the file of ten tests.
+///
+/// Expected behavior:
+/// - the run prints and exits as the real run did: with findings;
+/// - one `TEST-016` finding for each of the ten tests, all at
+///   `crates/formats/src/output/tests/schema.rs`;
+/// - each names the line that the change removes and the file that held it.
+#[test]
+fn a_mod_line_taken_away_beside_a_root_renamed_by_its_lib_path_takes_the_tests_of_its_file() {
+    let case = include_str!("../cases/known/root-libpath-mod-removed.txt");
+
+    let (run, printed, exited) = replayed_on_its_hubs(case);
+    let found = heads(&run.out);
+
+    assert_eq!(run.out, printed);
+    assert_eq!(run.exit, Exit::Findings);
+    assert_eq!(run.exit.code(), exited);
+    assert_eq!(found.len(), 10);
+    assert_eq!(files(&found), ["crates/formats/src/output/tests/schema.rs"]);
+    assert!(run.out.iter().all(|line| line.contains(
+        "The change removes `mod schema;` from `crates/formats/src/output/tests/mod.rs`"
+    )));
 }
 
 /// A file that does not parse is compared as far as it is read, and is no

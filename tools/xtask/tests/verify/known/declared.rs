@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A `mod` line that the change takes away, on the fake machine: the file it
 //! declared is found and read at the base, and so is each file that one
-//! declares in turn, unless a file of the change still declares it.
+//! declares in turn, unless a file of the change still declares it: a
+//! binary's root renamed by its `[[bin]] path` among them.
 
 use super::NONE;
 use super::reader::{base, declared_at, head, machine};
-use crate::fake::{Fake, exits, run, tool_lines};
+use crate::fake::{Fake, exits, metadata, run, tool_lines};
 use crate::syntax::{read_at, test_at};
 
 /// The fake machine in a git repository whose change is `tracked`, whose
@@ -188,6 +189,88 @@ fn the_mod_lines_of_a_deleted_file_are_followed_as_removed_lines() {
             1,
             "reads",
             "deletes `tools/xtask/src/o/tests/mod.rs`, which declares `mod line;`"
+        )]
+    );
+}
+
+const MAIN: &str = "tools/xtask/src/main.rs";
+const PROGRAM: &str = "tools/xtask/src/program.rs";
+const PLANTED: &str = "tools/xtask/src/planted.rs";
+
+/// The machine of a change that renames the tool's binary's root from
+/// `src/main.rs` to `src/program.rs` and names it in a `[[bin]] path`, as
+/// `cargo metadata` then describes it. The base's `main.rs` declares
+/// `mod planted;`, whose file, which the change does not touch, holds one
+/// test; the new root declares each of `declares`.
+fn binary_renamed(declares: &[&str]) -> Fake {
+    let mut scan = vec![
+        read_at(&base(MAIN), "rust"),
+        declared_at(&base(MAIN), "planted"),
+        read_at(&head(PROGRAM), "rust"),
+        read_at(&base(PLANTED), "rust"),
+        test_at(&base(PLANTED), "rust-test", "sums", 1),
+    ];
+    for name in declares {
+        scan.push(declared_at(&head(PROGRAM), name));
+    }
+    let built = metadata("0.13.6").replace(
+        r#"{"name":"xtask","kind":["bin"]}"#,
+        &format!(r#"{{"name":"xtask","kind":["bin"],"src_path":"/r/{PROGRAM}"}}"#),
+    );
+    repository(
+        &format!("D\0{MAIN}\0A\0{PROGRAM}\0"),
+        &[MAIN],
+        &[PROGRAM],
+        &[PLANTED],
+        &scan,
+    )
+    .answering("cargo metadata", exits(0, &built))
+}
+
+/// A binary's root renamed by its `[[bin]] path` keeps the tests of the
+/// files it declares.
+///
+/// Scenario: the change renames the binary's root `src/main.rs` to
+/// `src/program.rs`, which `cargo metadata` names as the binary's source,
+/// and both declare `mod planted;`; `src/planted.rs`, untouched, holds one
+/// test.
+///
+/// Expected behavior:
+/// - no finding and no failed tool: the root that cargo names declares the
+///   file beside it, as the root that the change deletes did.
+#[test]
+fn a_binary_s_root_renamed_by_its_bin_path_keeps_the_tests_of_the_files_it_declares() {
+    let fake = binary_renamed(&["planted"]);
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(tool_lines(&run.err), NONE);
+    assert_eq!(run.out, NONE);
+}
+
+/// A `mod` line taken away beside a binary's root renamed by its
+/// `[[bin]] path` takes the tests of its file.
+///
+/// Scenario: as the binary's root renamed, but `src/program.rs` does not
+/// declare `mod planted;`.
+///
+/// Expected behavior:
+/// - the test of `planted.rs` is one `TEST-016` finding, which names the
+///   deleted root and the line that it held.
+#[test]
+fn a_mod_line_taken_away_beside_a_binary_s_root_renamed_by_its_bin_path_takes_its_tests() {
+    let fake = binary_renamed(&[]);
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(tool_lines(&run.err), NONE);
+    assert_eq!(
+        run.out,
+        [told(
+            PLANTED,
+            1,
+            "sums",
+            "deletes `tools/xtask/src/main.rs`, which declares `mod planted;`"
         )]
     );
 }

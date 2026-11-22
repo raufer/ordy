@@ -61,9 +61,11 @@
 //!   writes; and a file that `include!` reads;
 //! - a doc test;
 //! - a `cfg` whose condition is made false elsewhere, as by a feature;
-//! - what a manifest decides: a test target that it names or stops naming, a
-//!   root that it places elsewhere, a target whose tests it turns on or off,
-//!   a crate that the workspace stops naming;
+//! - what a manifest decides: a test target that it names or stops naming; a
+//!   root that it moves off a file that the change keeps, or that the base's
+//!   manifest placed elsewhere, as `cargo metadata` describes the change's
+//!   side alone; a target whose tests it turns on or off; a crate that the
+//!   workspace stops naming;
 //! - the tests of a file that a nested `mod` declares, whose file lies
 //!   deeper, and a `#[path]` that a `cfg_attr` gives;
 //! - a skip in a file that does not parse, where it stands on what ast-grep

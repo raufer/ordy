@@ -29,7 +29,7 @@ use crate::changelog::form::{self, Left, Read};
 use crate::changelog::release::day::is_day;
 use crate::changelog::release::entry::{Change, Entry};
 use crate::changelog::release::numbers::Numbers;
-use crate::changelog::release::program::{self, LINT};
+use crate::changelog::release::program::{self, OWN};
 use crate::changelog::release::version::{Step, Version};
 use crate::changelog::release::{FOLDER, PAGE, held, numbers, steps};
 use crate::changelog::stage::{held_by, read_files};
@@ -126,14 +126,14 @@ fn changes(files: &[(String, Read)]) -> Vec<Change> {
 fn gathers(ask: &Ask, changes: &[Change]) -> Result<(), Finding> {
     match (changes.first(), ask.empty) {
         (None, false) => Err(Finding::new(
-            LINT,
+            OWN,
             form::FOLDER,
             1,
             "No file waits under `changes/`, so a release would record no change.",
             "Add the file of each change that the release holds; for a release that changes no surface, run the command with `--empty`.",
         )),
         (Some(first), true) => Err(Finding::new(
-            LINT,
+            OWN,
             &format!("{}/{}.toml", form::FOLDER, first.name),
             1,
             &format!(
@@ -172,7 +172,7 @@ pub fn version(
     };
     let Some(following) = stated.next(step) else {
         return Err(Finding::new(
-            LINT,
+            OWN,
             home,
             1,
             &format!(
@@ -193,7 +193,7 @@ pub fn version(
     let kept = format!("{FOLDER}/{last}.toml");
     if version <= last {
         return Err(Finding::new(
-            LINT,
+            OWN,
             &kept,
             1,
             &format!(
@@ -206,7 +206,7 @@ pub fn version(
     }
     if ask.day < newest.day {
         return Err(Finding::new(
-            LINT,
+            OWN,
             &kept,
             1,
             &format!(

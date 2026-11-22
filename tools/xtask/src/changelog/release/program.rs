@@ -27,7 +27,7 @@ pub const PROGRAM: &str = "importa";
 pub const DISTRIBUTION: &str = "importa-cli";
 
 /// The id of a finding that refuses to prepare a release.
-pub const LINT: &str = "release";
+pub const OWN: &str = "release";
 
 /// The manifest at the root, which states the version that a member takes
 /// from the workspace.
@@ -84,7 +84,7 @@ pub fn inherits(text: &str) -> bool {
 /// to be read.
 fn unread(path: &str, line: u32, what: &str) -> Finding {
     Finding::new(
-        LINT,
+        OWN,
         path,
         line,
         what,

@@ -41,7 +41,7 @@ const fn own(word: &'static str, by: &'static str, hub: &'static str) -> OwnFind
 /// Every own finding of the tool, in the order of the words.
 pub const OWN_FINDINGS: &[OwnFinding] = &[
     own(
-        shape::LINT,
+        shape::OWN,
         "the tool's tests, of the workflow's shape",
         "tools/xtask/src/ci/AGENTS.md",
     ),
@@ -72,7 +72,7 @@ pub const OWN_FINDINGS: &[OwnFinding] = &[
         "tools/xtask/src/map/AGENTS.md",
     ),
     own(
-        program::LINT,
+        program::OWN,
         "the command `release`",
         "tools/xtask/src/changelog/AGENTS.md",
     ),

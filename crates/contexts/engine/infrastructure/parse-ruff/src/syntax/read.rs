@@ -66,9 +66,21 @@ pub fn read(bytes: &[u8], python: Python) -> Syntax {
 }
 
 /// Returns the line, counted from 1, that holds the byte at `offset` of
-/// `text`: one more than the line feeds before it, so that the end of a text
-/// that ends in a line feed is on the line after its last.
+/// `text`, as Python counts lines: `\n`, `\r\n` and a bare `\r` each end
+/// one. An offset at the end of the text, or past it, is on the text's last
+/// line, as Python reports a place at the end of a file, whether or not the
+/// text ends in a line end. The parser offers no index of lines of its own,
+/// so the count is made here.
 fn line_of(text: &str, offset: usize) -> usize {
-    let before = text.as_bytes().get(..offset).unwrap_or(text.as_bytes());
-    before.split(|byte| *byte == b'\n').count()
+    let bytes = text.as_bytes();
+    let at = offset.min(bytes.len().saturating_sub(1));
+    let before = bytes.get(..at).unwrap_or(bytes);
+    let ends = before
+        .iter()
+        .enumerate()
+        .filter(|(place, byte)| {
+            **byte == b'\n' || (**byte == b'\r' && bytes.get(place + 1) != Some(&b'\n'))
+        })
+        .count();
+    ends + 1
 }

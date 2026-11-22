@@ -21,11 +21,16 @@ pub enum Syntax {
 /// Holds one place where a version's grammar refuses a file.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SyntaxError {
-    /// The line that the place starts on, counted from 1.
+    /// The line that the place starts on, counted from 1 as Python counts
+    /// lines: `\n`, `\r\n` and a bare `\r` each end one. A place at the end
+    /// of the file is on its last line, as Python reports it, whether or not
+    /// the file ends in a line end.
     pub line: usize,
     /// Whether no version of Python admits it, or only another version.
     pub kind: Kind,
-    /// What the parser says of it.
+    /// What the parser says of it, in the parser's own words: a new version
+    /// of the parser may change them, so they are for a person to read, and
+    /// nothing matches on them.
     pub message: String,
 }
 

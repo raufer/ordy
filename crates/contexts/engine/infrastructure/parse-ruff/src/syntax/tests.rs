@@ -128,3 +128,50 @@ fn the_parser_admits_a_lazy_import_inside_a_function() {
 
     assert_eq!(syntax, Syntax::Valid);
 }
+
+/// Each line end of Python ends one line, alone or mixed with the others.
+///
+/// Scenario: the members are four files whose last line holds `= =`, which no grammar admits: three lines that each end in `\n`, three that each end in `\r\n`, three that each end in a bare `\r`, and four whose lines end in `\n`, `\r\n`, `\r` and `\n`; each is read under Python 3.15, whose language reference says that each of the three sequences ends one physical line.
+///
+/// Expected behavior:
+/// - the first place of each of the three-line files is a syntax error on line 3;
+/// - the first place of the mixed file is a syntax error on line 4.
+#[test]
+fn each_line_end_of_python_ends_one_line_alone_or_mixed() {
+    let files: [(&[u8], usize); 4] = [
+        (b"x = 1\ny = 2\nz = = 3\n", 3),
+        (b"x = 1\r\ny = 2\r\nz = = 3\r\n", 3),
+        (b"x = 1\ry = 2\rz = = 3\r", 3),
+        (b"x = 1\ny = 2\r\nw = 3\rz = = 4\n", 4),
+    ];
+
+    for (file, line) in files {
+        let found = places(&read(file, Python::new(3, 15)));
+        assert_eq!(found.first(), Some(&(line, Kind::Error)), "{file:?}");
+    }
+}
+
+/// A place at the end of a file is on its last line, as Python reports it.
+///
+/// Scenario: the members are three files of two lines whose second line, `y = (`, leaves a bracket open to the end of the file: one that ends in a line end, one that does not, and one that opens with the byte order mark of UTF-8 and ends in a line end; each is read under Python 3.15, which reports the open bracket on line 2.
+///
+/// Expected behavior:
+/// - each file has at least one place;
+/// - every place of each file is a syntax error on line 2, and none is on a line that the file does not have.
+#[test]
+fn a_place_at_the_end_of_a_file_is_on_its_last_line() {
+    let files: [&[u8]; 3] = [
+        b"x = 1\ny = (\n",
+        b"x = 1\ny = (",
+        b"\xef\xbb\xbfx = 1\ny = (\n",
+    ];
+
+    for file in files {
+        let found = places(&read(file, Python::new(3, 15)));
+        assert!(!found.is_empty(), "{file:?}");
+        assert!(
+            found.iter().all(|place| *place == (2, Kind::Error)),
+            "{file:?}: {found:?}"
+        );
+    }
+}

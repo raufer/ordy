@@ -57,4 +57,4 @@ pub mod walk;
 #[cfg(test)]
 mod tests;
 
-pub use stage::{FOLDER, RULES, Source};
+pub use stage::{FOLDER, RULES, Source, rules};

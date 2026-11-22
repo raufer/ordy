@@ -302,7 +302,8 @@ rule:
 /// attribute.
 ///
 /// A root is a file named `lib.rs` or `mod.rs`, which `files` states, and
-/// a file of any other name is never matched. What is matched is a kind of
+/// each library's own source of another name, which [`root`] adds to that
+/// line; a file of any other name is never matched. What is matched is a kind of
 /// the grammar's items, each a part of a file of its own: a function, a
 /// struct, an enum, a union, an `impl`, a trait, a `const`, a `static`, a
 /// type, a macro and the call of one, a statement, an `extern` crate or
@@ -346,3 +347,33 @@ rule:
           kind: attribute
           has: { kind: identifier, regex: '^(r#)?doc$' }
 ";
+
+/// The globs of [`ROOT`]'s `files`, which name every root by its name.
+const NAMED: &str = "files: ['**/lib.rs', '**/mod.rs']";
+
+/// Returns [`ROOT`] with each of `sources` among its `files`, after the two
+/// names of a root: each a file's path from the root of the copies, a
+/// library's own source of another name. Each path is matched as it is
+/// spelt: a character that a glob reads, and the quote that closes the
+/// text, are each written as itself. With no source it is [`ROOT`].
+#[must_use]
+pub fn root(sources: &[String]) -> String {
+    let mut files = NAMED.trim_end_matches(']').to_owned();
+    for source in sources {
+        files.push_str(", '");
+        for character in source.chars() {
+            match character {
+                '*' | '?' | '[' | ']' | '{' | '}' => {
+                    files.push('[');
+                    files.push(character);
+                    files.push(']');
+                }
+                '\'' => files.push_str("''"),
+                other => files.push(other),
+            }
+        }
+        files.push('\'');
+    }
+    files.push(']');
+    ROOT.replacen(NAMED, &files, 1)
+}

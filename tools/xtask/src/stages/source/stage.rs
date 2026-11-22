@@ -48,6 +48,24 @@ pub const RULES: [&str; 22] = [
     python::ADDRESSED,
 ];
 
+/// Returns the rules of [`RULES`] as the one text that ast-grep takes, the
+/// rule of a root naming each of `sources` too ([`rust::root`]).
+#[must_use]
+pub fn rules(sources: &[String]) -> String {
+    let named = rust::root(sources);
+    let rules: Vec<&str> = RULES
+        .iter()
+        .map(|rule| {
+            if *rule == rust::ROOT {
+                named.as_str()
+            } else {
+                rule
+            }
+        })
+        .collect();
+    crate::syntax::set(&rules)
+}
+
 /// The lints of the tree's own source that read its syntax.
 #[derive(Clone, Copy, Debug)]
 pub struct Source;
@@ -106,7 +124,7 @@ impl Stage for Source {
                 )),
             }
         }
-        let rules = crate::syntax::set(&RULES);
+        let rules = rules(&root::sources(context));
         let asked = Asked {
             folder: FOLDER,
             rules: &rules,

@@ -178,37 +178,107 @@ fn a_forbid_with_direct_judges_what_its_members_name_by_one_hop_up_to_its_point(
     assert_eq!(on_loads.breaches, [forbidden(a(), "p", &["a", "p"])]);
 }
 
-/// A rule whose subject holds no file of its universe has no member and is kept, on nothing.
+/// A rule with no member in its universe, or a forbid whose second set holds none of its files, is kept on nothing, and a bound with no subject counts once.
 ///
-/// Scenario: on the files `a` and the test file `t`, `t` loading `a`, a forbid of `kind:test` to `a` and an acyclic rule of `kind:test`, each at the grain of files, are judged saying nothing of tests.
+/// Scenario: on the files `a` and the test file `t`, `t` loading `a`, five rules saying nothing of tests are judged: a forbid of `t` to `a`; a forbid of `kind:test` to `a`; a forbid of `a` to `kind:test`; a lower side of at least five, for each member of `kind:test`, counting `a`; and a lower side of at least one, with no subject, counting `kind:test`.
 ///
 /// Expected behavior:
-/// - each is kept, and lists no breach.
+/// - the three forbids and the bound for each member are kept, and list no breach;
+/// - the bound with no subject is broken by its one breach, a count of no file that lacks one.
 #[test]
-fn a_rule_whose_subject_holds_no_file_of_its_universe_is_kept_on_nothing() {
+fn a_rule_with_no_member_in_its_universe_is_kept_and_a_bound_with_no_subject_counts_once() {
     let given = graph(&["a", "t"], &[Edge::new("t", "a", Certain)], &[]);
-    let tests = || crate::rules::Subject {
-        set: Selector::kind(Kind::Test),
+    let of = |set| crate::rules::Subject {
+        set,
         grain: crate::rules::Grain::Files,
     };
-    let forms = [
-        Form::Forbid {
-            subject: tests(),
-            to: Selector::paths(&["a"]),
-            forbids: Forbids::Reaching,
-        },
-        Form::Acyclic { subject: tests() },
+    let forbid = |subject, to| Form::Forbid {
+        subject: of(subject),
+        to,
+        forbids: Forbids::Reaching,
+    };
+    let lower = |subject, count, limit| Form::Bound {
+        subject,
+        count,
+        side: Side::Lower,
+        limit,
+    };
+    let kept = [
+        forbid(Selector::paths(&["t"]), Selector::paths(&["a"])),
+        forbid(Selector::kind(Kind::Test), Selector::paths(&["a"])),
+        forbid(Selector::paths(&["a"]), Selector::kind(Kind::Test)),
+        lower(
+            Some(of(Selector::kind(Kind::Test))),
+            Selector::paths(&["a"]),
+            5,
+        ),
     ];
+    let once = lower(None, Selector::kind(Kind::Test), 1);
+    let judged = |form| judge(&rule(form, EVERY.clone(), Universe::Sources), &given).unwrap();
 
-    let judged =
-        forms.map(|form| judge(&rule(form, EVERY.clone(), Universe::Sources), &given).unwrap());
+    let judgments = kept.map(judged);
+    let counted = judged(once);
 
     assert!(
-        judged
+        judgments
             .iter()
             .all(|judgment| (judgment.verdict, judgment.breaches.len()) == (Verdict::Kept, 0)),
-        "{judged:?}"
+        "{judgments:?}"
     );
+    assert_eq!(
+        counted
+            .breaches
+            .iter()
+            .map(|breach| &breach.proof)
+            .collect::<Vec<_>>(),
+        [&Proof::Under { count: 0, lacks: 1 }]
+    );
+}
+
+/// A forbid with `direct = true` finds no breach that the same forbid on loads finds not, up to the same point, and the forbid on loads at a later point may keep what it breaks.
+///
+/// Scenario: on the files `a`, `b` and `x`, `b` names `a` for types only and `a` names `x` at import, each by an import statement; a forbid of `a` less the reach of `b`, to `x`, is judged with `direct = true` up to `at-import`, on loads up to `at-import`, and on loads up to `mentioned`.
+///
+/// Expected behavior:
+/// - with `direct = true` up to `at-import` it is broken by `a` with `x`, by `a`, `x`;
+/// - on loads up to `at-import`, the same point, it is broken by the same breach;
+/// - on loads up to `mentioned` it is kept, since there the reach of `b` holds `a`, and the subject is empty.
+#[test]
+fn a_forbid_with_direct_finds_nothing_that_the_forbid_on_loads_finds_not_at_its_point() {
+    let given = graph(
+        &["a", "b", "t", "x"],
+        &[
+            Edge::known("b", "a", Certain, Loads::ForTypes, IMPORT_STATEMENT),
+            Edge::new("a", "x", Certain),
+        ],
+        &[],
+    );
+    let forbid = |forbids, point| {
+        rule(
+            Form::Forbid {
+                subject: crate::rules::Subject {
+                    set: Selector::difference(
+                        Selector::paths(&["a"]),
+                        Selector::reach(Selector::paths(&["b"])),
+                    ),
+                    grain: crate::rules::Grain::Files,
+                },
+                to: Selector::paths(&["x"]),
+                forbids,
+            },
+            Followed::up_to(point),
+            Universe::Sources,
+        )
+    };
+
+    let named = judge(&forbid(Forbids::Naming, Point::AtImport), &given).unwrap();
+    let loaded = judge(&forbid(Forbids::Reaching, Point::AtImport), &given).unwrap();
+    let later = judge(&forbid(Forbids::Reaching, Point::Mentioned), &given).unwrap();
+
+    let breach = || forbidden(Member::File("a".to_owned()), "x", &["a", "x"]);
+    assert_eq!(named.breaches, [breach()]);
+    assert_eq!(loaded.breaches, [breach()]);
+    assert_eq!((later.verdict, later.breaches.len()), (Verdict::Kept, 0));
 }
 
 /// A forbid with `direct = true` at the grain of units is proved by the first of the member's files that names the file reached, and a member's own file that none of them names is no breach.

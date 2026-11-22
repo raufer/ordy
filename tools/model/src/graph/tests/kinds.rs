@@ -8,17 +8,14 @@ use crate::graph::{
 
 use Certainty::{Certain, Possible};
 
+use super::set;
+
 /// Returns the pairs `pairs` as a set of edges.
 fn pairs(pairs: &[(&str, &str)]) -> Edges {
     pairs
         .iter()
         .map(|&(from, to)| (from.to_owned(), to.to_owned()))
         .collect()
-}
-
-/// Returns the set of `files`.
-fn set(files: &[&str]) -> Files {
-    files.iter().map(|&file| file.to_owned()).collect()
 }
 
 /// A file is a source file unless the graph gives it as a test file, and a test file that is no file of the graph makes no graph.

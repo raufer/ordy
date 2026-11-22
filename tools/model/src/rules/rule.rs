@@ -21,11 +21,10 @@ pub struct Rule {
 }
 
 /// A rule's universe: the files that it judges, by their kind (1.10, 1.11).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Universe {
     /// The source files alone: what a rule judges where it says nothing of
     /// tests.
-    #[default]
     Sources,
     /// The files of both kinds: what a rule judges where it says that it
     /// judges the tests too.

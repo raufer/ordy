@@ -8,10 +8,7 @@ use crate::laws::{Implementation, Model};
 use crate::rules::{Proof, Rule, Universe, Verdict};
 use crate::selector::{Reading, Selector, evaluate};
 
-/// Returns the set of `files`.
-fn set(files: &[&str]) -> Files {
-    files.iter().map(|&file| file.to_owned()).collect()
-}
+use super::set;
 
 /// Returns the set that `selector` names on `graph` on `reading`, with no
 /// member in hand.
@@ -209,4 +206,40 @@ fn imports_follow_their_point_or_the_rule_s_and_no_mechanism_and_read_the_readin
     );
     assert_eq!(certain, set(&["b", "c"]));
     assert_eq!(outside, set(&["b", "c", "d"]));
+}
+
+/// A selector names a member in hand wherever `self` or `siblings(self)` stands, through imports and importers as through reach, and a kind names none.
+///
+/// Scenario: the members are six selectors: the imports of `self`, the importers of `siblings(self)`, the imports of a reach of `self` up to `loaded`, the union of a kind and the imports of a path, the reach of `self`, and `kind:test`.
+///
+/// Expected behavior:
+/// - the first three and the reach of `self` name a member in hand;
+/// - the union of a kind and the imports of a path, and `kind:test`, name none.
+#[test]
+fn a_selector_names_a_member_through_imports_and_importers_and_a_kind_names_none() {
+    let members = [
+        (Selector::imports(Selector::Member), true),
+        (Selector::importers(Selector::Siblings), true),
+        (
+            Selector::imports_up_to(Selector::reach(Selector::Member), Point::Loaded),
+            true,
+        ),
+        (
+            Selector::union(
+                Selector::kind(Kind::Source),
+                Selector::imports(Selector::paths(&["a"])),
+            ),
+            false,
+        ),
+        (Selector::reach(Selector::Member), true),
+        (Selector::kind(Kind::Test), false),
+    ];
+
+    let named: Vec<bool> = members
+        .iter()
+        .map(|(selector, _)| selector.names_a_member())
+        .collect();
+
+    let stated: Vec<bool> = members.iter().map(|(_, stated)| *stated).collect();
+    assert_eq!(named, stated);
 }

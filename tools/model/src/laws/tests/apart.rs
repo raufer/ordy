@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The brute-force reading stands apart from the model: it is red on every fault that the model is made to carry, and its source reaches nothing that the model decides with.
+//! The brute-force reading stands apart from the model: it is red on every fault that the model is made to carry, and its source reaches nothing that the model decides with: no path of the model but its types, here, and no method of a graph but its plain accessors, in `apart/methods.rs`.
 
 use std::collections::BTreeSet;
 
@@ -8,6 +8,8 @@ use crate::rules::fault::{Fault, carrying};
 
 use super::brute::lists_the_breaches_that_the_pages_define;
 use super::plants::listed_by_the_model_itself;
+
+mod methods;
 
 /// A property that holds an implementation's lists to a second reading.
 type Reading = fn(&dyn Implementation, &mut Random) -> Result<Case, String>;

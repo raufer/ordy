@@ -382,7 +382,10 @@ pub(super) fn lists_the_breaches_that_the_pages_define(
             "rules section 7: {rule:?}, {base:?} to {head:?}: {answered_states:?} where the pages define {defined_states:?}"
         ));
     }
-    let possible = base.view(Certainty::Possible) != base.view(Certainty::Certain);
+    let possible = base
+        .edges()
+        .iter()
+        .any(|edge| edge.certainty == Certainty::Possible);
     Ok(if !listed {
         Case::VACUOUS
     } else if possible {

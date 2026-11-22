@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A case's imports and importers, each given a point of its own or following its rule's, and refused mechanisms.
+//! A case's imports and importers, each given a point of its own or following its rule's, and refused mechanisms; and the keys of a rule said `false`, a bound's universe on its two sides, and a `tests` that is no truth.
 
 use model::Model;
 
@@ -97,6 +97,128 @@ fn imports_given_mechanisms_are_refused_at_their_line() {
         failures,
         Err(vec![
             "planted.md:25: `mechanisms` is no key of this table.".to_owned()
+        ])
+    );
+}
+
+/// A case whose rules say `direct = false` and `tests = false`, and whose
+/// bound of two sides judges the tests too, on a graph where `a.py` reaches
+/// `b.py` through the test file `t.py`.
+const KEYS: &str = r#"# Keys said false, and a bound of two sides
+
+```toml layer-1
+[graphs.tree]
+files = ["a.py", "b.py", "t.py"]
+tests = ["t.py"]
+certain = [["a.py", "t.py"], ["t.py", "b.py"]]
+
+[[rules]]
+id = "a-reaches-no-b"
+form = "forbid"
+subject = ["a.py"]
+grain = "files"
+to = ["b.py"]
+tests = false
+
+[[rules]]
+id = "a-loads-no-b"
+form = "forbid"
+subject = ["a.py"]
+grain = "files"
+to = ["b.py"]
+direct = false
+tests = true
+
+[[rules]]
+id = "a-reaches-three"
+form = "bound"
+subject = ["a.py"]
+grain = "files"
+count = { reach = "self" }
+at_least = 3
+at_most = 2
+tests = true
+
+[[judged]]
+rule = "a-reaches-no-b"
+on = "tree"
+verdict = "kept"
+breaches = []
+
+[[judged]]
+rule = "a-loads-no-b"
+on = "tree"
+verdict = "broken"
+breaches = [
+  { member = "a.py", reached = "b.py", chain = ["a.py", "t.py", "b.py"], certainty = "certain" },
+]
+
+[[judged]]
+rule = "a-reaches-three"
+side = "lower"
+on = "tree"
+verdict = "kept"
+breaches = []
+
+[[judged]]
+rule = "a-reaches-three"
+side = "upper"
+on = "tree"
+verdict = "broken"
+breaches = [
+  { member = "a.py", count = 3, counted = ["a.py", "b.py", "t.py"], certainty = "certain" },
+]
+```
+
+```toml layer-2
+waits_for = ["graph.md 2.6"]
+tree = { "a.py" = "import t\n" }
+
+[[commands]]
+line = 'importa check'
+words = ["check"]
+exit = 4
+answer = "a sketch"
+```
+
+- **Sketch, [`graph.md`](graph.md) 2.6:** what the answer waits for.
+"#;
+
+/// A rule that says `tests = false` judges the source files alone, one that says `direct = false` judges what its members reach, and each side of a bound of two sides takes the bound's universe.
+///
+/// Scenario: on a graph where `a.py` loads the test file `t.py` and `t.py` loads `b.py`, a case judges a forbid of `a.py` to `b.py` saying `tests = false`; the same forbid saying `direct = false` and judging the tests too; and a bound of `a.py` on its reach, at least three and at most two files, judging the tests too; it is checked on the model.
+///
+/// Expected behavior:
+/// - the case holds, having compared four judgments: the forbid that says `tests = false` is kept, the route passing a test file; the one that says `direct = false` is broken by the chain through `t.py`; the bound's lower side is kept and its upper side broken, each counting `t.py`.
+#[test]
+fn keys_said_false_read_as_left_out_and_a_bound_s_two_sides_take_its_universe() {
+    let checked = checked("keys.md", KEYS, &Model, &pages());
+
+    assert_eq!(
+        checked.map(|(held, _)| held),
+        Ok(Held {
+            judged: 4,
+            selected: 0
+        })
+    );
+}
+
+/// A rule's `tests` that is no truth is refused at its line.
+///
+/// Scenario: the planted case's forbid is given `tests = "yes"` after its `to`.
+///
+/// Expected behavior:
+/// - it fails once, at that line, 14, as neither `true` nor `false`.
+#[test]
+fn a_rule_s_tests_that_is_no_truth_is_refused_at_its_line() {
+    let given = planted("to = [\"c.py\"]", "to = [\"c.py\"]\ntests = \"yes\"");
+
+    let failures = checked("planted.md", &given, &Model, &pages()).map(|_| ());
+
+    assert_eq!(
+        failures,
+        Err(vec![
+            "planted.md:14: The value is neither `true` nor `false`.".to_owned()
         ])
     );
 }

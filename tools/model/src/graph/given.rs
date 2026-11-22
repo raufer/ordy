@@ -314,8 +314,11 @@ impl Graph {
 
     /// Returns what the graph's files name up to `point`, read at
     /// `certainty`: its edges by an import statement of that certainty whose
-    /// hop word the point includes (2.12, 2.15, 2.16); on a unit graph, each
-    /// edge that stands for one, and no join of two files of one unit (4.7).
+    /// hop word the point includes (2.12, 2.15, 2.16). On a unit graph an
+    /// import from a file of one unit to a file of a unit, the same unit
+    /// included, is stood for by an edge from every file of the first to
+    /// every file of the second, each named; a join that stands for no
+    /// import names nothing (4.7).
     #[must_use]
     pub fn named(&self, certainty: Certainty, point: Point) -> Edges {
         self.edges

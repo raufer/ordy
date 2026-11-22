@@ -371,13 +371,13 @@ fn a_rule_s_unit_graph_is_that_of_its_universe_and_a_unit_s_joins_name_nothing()
     assert_eq!((named, loaded), (Ok(OnUnits::Kept), Ok(OnUnits::NotShown)));
 }
 
-/// An import between two files of one unit makes every file of the unit name every file of it on the unit graph, so a forbid with `direct = true` that the graph keeps is not shown kept there.
+/// An import between two files of one unit makes every file of the unit name every file of it on the unit graph, so that the unit graph shows kept no forbid with `direct = true` that the graph breaks, nor one of a file of the unit that the import does not name.
 ///
-/// Scenario: the unit `v` holds `a`, `b` and `c`, and `a` names `b` by an import statement. A forbid with `direct = true` of `a` to `c` is judged on the graph and asked of the unit graph.
+/// Scenario: the unit `v` holds `a`, `b` and `c`, and `a` names `b` by an import statement. Forbids with `direct = true` of `a` to `b` and of `a` to `c` are judged on the graph and asked of the unit graph: read as the join alone, the import would name nothing there, and read as given, `a` would name `b` alone.
 ///
 /// Expected behavior:
-/// - the graph keeps it: `a` names `b` alone;
-/// - the unit graph does not show it kept, since there `a` names `c`.
+/// - the graph breaks the forbid of `a` to `b`, and the unit graph does not show it kept;
+/// - the graph keeps the forbid of `a` to `c`, and the unit graph does not show it kept, since there `a` names `c`.
 #[test]
 fn an_import_inside_a_unit_makes_each_of_its_files_name_each_on_the_unit_graph() {
     let given = Graph::new(
@@ -386,20 +386,26 @@ fn an_import_inside_a_unit_makes_each_of_its_files_name_each_on_the_unit_graph()
         vec![Unit::new("v", &["a", "b", "c"])],
     )
     .unwrap();
-    let rule = Rule {
+    let rule = |to: &[&str]| Rule {
         id: "rule".to_owned(),
         form: Form::Forbid {
             subject: of_files(&["a"]),
-            to: Selector::paths(&["c"]),
+            to: Selector::paths(to),
             forbids: Forbids::Naming,
         },
         followed: Followed::default(),
         universe: Universe::Sources,
     };
+    let asked = |to: &[&str]| {
+        (
+            judge(&rule(to), &given).map(|judgment| judgment.verdict),
+            on_units(&rule(to), &given),
+        )
+    };
 
-    let judged = judge(&rule, &given).map(|judgment| judgment.verdict);
-    let shown = on_units(&rule, &given);
+    let to_b = asked(&["b"]);
+    let to_c = asked(&["c"]);
 
-    assert_eq!(judged, Ok(Verdict::Kept));
-    assert_eq!(shown, Ok(OnUnits::NotShown));
+    assert_eq!(to_b, (Ok(Verdict::Broken), Ok(OnUnits::NotShown)));
+    assert_eq!(to_c, (Ok(Verdict::Kept), Ok(OnUnits::NotShown)));
 }

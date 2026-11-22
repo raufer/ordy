@@ -222,3 +222,24 @@ fn a_rule_s_tests_that_is_no_truth_is_refused_at_its_line() {
         ])
     );
 }
+
+/// A table of a selector that holds one operator and a key beside it is refused at its line, the key never read as nothing.
+///
+/// Scenario: the planted case's set is given the selector `kind:test` with the point `loaded` beside it, a key that a kind does not take.
+///
+/// Expected behavior:
+/// - it fails once, at the set's selector's line, 25, saying what a table of a selector holds.
+#[test]
+fn a_table_of_one_operator_and_a_key_beside_it_is_refused_at_its_line() {
+    let given = planted(
+        "selector = { reach = [\"a.py\"] }",
+        "selector = { kind = \"test\", when = \"loaded\" }",
+    );
+
+    let failures = checked("planted.md", &given, &Model, &pages()).map(|_| ());
+
+    assert_eq!(
+        failures,
+        Err(vec!["planted.md:25: A table of a selector holds one operator, and nothing else but the point and the mechanisms of a reach or of dependents, and the point of imports or of importers.".to_owned()])
+    );
+}

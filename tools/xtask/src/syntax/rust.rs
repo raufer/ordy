@@ -295,3 +295,54 @@ rule:
     kind: function_item
     pattern: $ITEM
 ";
+
+/// Matches each item of a crate's root that is not navigation: a part of a
+/// `lib.rs` or a `mod.rs` that stands directly in the file and is neither
+/// doc text, a comment, a `mod` line, a re-export nor an inner `doc`
+/// attribute.
+///
+/// A root is a file named `lib.rs` or `mod.rs`, which `files` states, and
+/// a file of any other name is never matched. What is matched is a kind of
+/// the grammar's items, each a part of a file of its own: a function, a
+/// struct, an enum, a union, an `impl`, a trait, a `const`, a `static`, a
+/// type, a macro and the call of one, a statement, an `extern` crate or
+/// block; a `mod` with a body, a test module among them; a `use` with no
+/// visibility, or with `pub(self)`, which is none; and an inner attribute
+/// whose path is not `doc`. An outer attribute and a doc comment stand
+/// beside the item they belong to, and are never matched themselves.
+pub const ROOT: &str = r"id: rust-root
+language: Rust
+files: ['**/lib.rs', '**/mod.rs']
+rule:
+  inside: { kind: source_file }
+  any:
+    - kind: function_item
+    - kind: function_signature_item
+    - kind: struct_item
+    - kind: enum_item
+    - kind: union_item
+    - kind: impl_item
+    - kind: trait_item
+    - kind: const_item
+    - kind: static_item
+    - kind: type_item
+    - kind: associated_type
+    - kind: macro_definition
+    - kind: macro_invocation
+    - kind: expression_statement
+    - kind: let_declaration
+    - kind: foreign_mod_item
+    - kind: extern_crate_declaration
+    - kind: mod_item
+      has: { field: body, kind: declaration_list }
+    - kind: use_declaration
+      not:
+        has:
+          kind: visibility_modifier
+          not: { regex: '^pub\s*\(\s*(r#)?self\s*\)$' }
+    - kind: inner_attribute_item
+      not:
+        has:
+          kind: attribute
+          has: { kind: identifier, regex: '^(r#)?doc$' }
+";

@@ -10,7 +10,9 @@ use crate::stages::guides::tree::{self, Tree};
 use crate::stages::python::MEMBER;
 use crate::stages::source::scenario::Language;
 use crate::stages::source::walk::Target;
-use crate::stages::source::{entry, followed, oracle, scenario, suppression, unsafe_code, walk};
+use crate::stages::source::{
+    entry, followed, oracle, root, scenario, suppression, unsafe_code, walk,
+};
 use crate::stages::{at_file, rust_decision};
 use crate::syntax::scan::{self, Asked, Text};
 use crate::syntax::{python, rust};
@@ -21,7 +23,7 @@ use crate::system::System;
 pub const FOLDER: &str = "xtask/source";
 
 /// The rules that ast-grep runs, in the order given to it.
-pub const RULES: [&str; 21] = [
+pub const RULES: [&str; 22] = [
     rust::FILE,
     rust::TEST,
     rust::SCOPE,
@@ -36,6 +38,7 @@ pub const RULES: [&str; 21] = [
     rust::RENAMED,
     rust::PATHED,
     rust::DOCLINE,
+    rust::ROOT,
     python::FILE,
     python::DEF,
     python::CLASS,
@@ -139,6 +142,9 @@ impl Stage for Source {
                 outcome.findings.extend(entry::findings(
                     &text.copy, own, target, &matches, &text.text,
                 ));
+                outcome
+                    .findings
+                    .extend(root::findings(&text.copy, &matches));
             }
             outcome
                 .findings

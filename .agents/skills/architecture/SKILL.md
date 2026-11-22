@@ -58,7 +58,7 @@ Two kinds of file state the facts, and this skill repeats neither. [`crates/map.
 
 | Rule | Held by |
 |---|---|
-| A crate's root is its `//!` text, its `mod` lines and what it publishes | nothing yet |
+| A crate's root is its `//!` text, its `mod` lines and what it publishes | `STRUCT-005` |
 | The concept is the folder, and the role is the file | nothing yet |
 | A part outside a family names each file for what it holds | nothing yet |
 | No file or folder gathers one role across concepts | `NAME-004`, for the six names that it refuses |

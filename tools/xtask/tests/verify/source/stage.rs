@@ -375,3 +375,28 @@ fn a_file_that_the_folders_of_two_affected_crates_hold_is_read_once() {
     assert_eq!(scans.len(), 1);
     assert!(scans[0].ends_with(&format!("--json=stream -- {} {}", copy(inner), copy(LIB))));
 }
+
+/// The stage judges a crate's root by the reader's matches of the rule of a
+/// root, as `STRUCT-005`.
+///
+/// Scenario: the change edits the tool's `lib.rs`; ast-grep answers that
+/// the file holds, at line 11, an item that the rule of a root matches.
+///
+/// Expected behavior:
+/// - the run prints one finding, `STRUCT-005` at that line of the file;
+/// - it exits 1.
+#[test]
+fn an_item_of_a_root_that_the_reader_matches_is_one_finding_of_the_stage() {
+    let answer = [
+        read_at(&copy(LIB), "rust"),
+        test_at(&copy(LIB), "rust-root", "a", 1),
+    ]
+    .join("\n");
+    let fake = machine("M\0tools/xtask/src/lib.rs\0")
+        .answering("/r/target/xtask/source/sgconfig.yml", exits(0, &answer));
+
+    let run = run("verify --fast", &fake);
+
+    assert_eq!(heads(&run.out), ["[STRUCT-005] tools/xtask/src/lib.rs:11"]);
+    assert_eq!(run.exit, Exit::Findings);
+}

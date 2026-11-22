@@ -10,6 +10,16 @@ use xtask::finding::Exit;
 use crate::fake::{MAP, heads, run};
 use crate::map::{manifest, planted, replayed};
 
+/// Returns the tree's map with the list of `[tool.replay]` as the recorded
+/// cases of the tools were recorded under: `formats` alone.
+pub(crate) fn as_recorded() -> String {
+    MAP.1.replacen(
+        "may_depend_on = [\"formats\", \"tools.model\"]",
+        "may_depend_on = [\"formats\"]",
+        1,
+    )
+}
+
 /// A crate of the workspace that another declares by its version alone is judged as the crate it is.
 ///
 /// Scenario: the face `cli` declares `importa-graph = "0.1.0"` on line 16, with no path, and the root manifest patches the registry's `importa-graph` to the workspace's own crate.
@@ -127,7 +137,7 @@ fn a_crate_s_own_release_is_not_the_crate() {
 
 /// A tool's list, and the exception of the parser, each name a crate at its place.
 ///
-/// Scenario: a stand-in in which `replay` depends on a crate named `formats` that sits in the row `utils`, and the face `cli` and `run` each depend in their tests on a crate named `parse-ruff` that sits in the session's infrastructure.
+/// Scenario: a stand-in in which `replay` depends on a crate named `formats` that sits in the row `utils`, and the face `cli` and `run` each depend in their tests on a crate named `parse-ruff` that sits in the session's infrastructure, judged by the tree's map with `[tool.replay]`'s list as the case was recorded under.
 ///
 /// Expected behavior:
 /// - the run prints what the real run printed, and exits with findings;
@@ -136,8 +146,9 @@ fn a_crate_s_own_release_is_not_the_crate() {
 #[test]
 fn a_tool_s_list_and_the_parser_s_exception_name_a_crate_at_its_place() {
     let case = include_str!("../cases/map/map-sections-places.txt");
+    let (fake, printed) = planted(case);
 
-    let (run, printed) = replayed(case);
+    let run = run("verify --fast", &fake.with_file(MAP.0, &as_recorded()));
 
     assert_eq!(run.out, printed);
     assert_eq!(run.exit, Exit::Findings);

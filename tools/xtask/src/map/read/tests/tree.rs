@@ -250,7 +250,11 @@ fn the_tree_s_map_holds_its_exceptions_its_tools_and_the_map_of_contexts() {
             .collect::<Vec<_>>(),
         [
             ("model", DependedOn::InTestsAlone, String::new()),
-            ("replay", DependedOn::Never, "formats tools.model".to_owned()),
+            (
+                "replay",
+                DependedOn::Never,
+                "formats tools.model".to_owned()
+            ),
             ("xtask", DependedOn::Never, String::new()),
         ]
     );

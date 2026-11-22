@@ -14,7 +14,7 @@ mod wrappers;
 
 use xtask::finding::Exit;
 
-use crate::fake::{Answer, Fake, Run, exits, heads, run};
+use crate::fake::{Answer, Fake, MAP, Run, exits, heads, run};
 
 /// The command line whose answer a case of the dependencies' policy records.
 const DENY: &str =
@@ -276,7 +276,7 @@ fn map_002_members_names_a_crate_twice_by_a_pattern_and_misses_one() {
 
 /// MAP-002: a tool depends only on what the map lists, and nothing depends on a tool outside tests.
 ///
-/// Scenario: `replay` depends on `fold`, which its list does not hold, and in its tests on `model`, which it does not hold either; the host depends on `replay`; `graph` depends on `model` outside its tests; and `measures` depends on `model` in its tests while it has an example.
+/// Scenario: `replay` depends on `fold`, which its list does not hold, and in its tests on `model`, which it does not hold either, by the tree's map with `[tool.replay]`'s list as the case was recorded under; the host depends on `replay`; `graph` depends on `model` outside its tests; and `measures` depends on `model` in its tests while it has an example.
 ///
 /// Expected behavior:
 /// - the run prints what the real run printed, and exits with findings;
@@ -285,8 +285,12 @@ fn map_002_members_names_a_crate_twice_by_a_pattern_and_misses_one() {
 #[test]
 fn map_002_the_tools_depend_only_on_what_the_map_lists_and_nothing_depends_on_them() {
     let case = include_str!("cases/map/map-002-tools.txt");
+    let (fake, printed) = planted(case);
 
-    let (run, printed) = replayed(case);
+    let run = run(
+        "verify --fast",
+        &fake.with_file(MAP.0, &places::as_recorded()),
+    );
 
     assert_eq!(run.out, printed);
     assert_eq!(run.exit, Exit::Findings);

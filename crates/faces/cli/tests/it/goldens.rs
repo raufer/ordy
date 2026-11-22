@@ -8,7 +8,7 @@
 
 use std::path::PathBuf;
 
-use importa_cli::{Form, Stream, answer, tree};
+use ordy_cli::{Form, Stream, answer, tree};
 
 /// The specification's page on the output, whose two example lines are goldens.
 const PAGE: &str = include_str!("../../../../../docs/spec/output.md");
@@ -127,7 +127,7 @@ fn every_answer_is_its_golden_in_both_forms() {
 
 /// The two example lines of the page are the goldens of their cases.
 ///
-/// Scenario: the page's example of a result and its example of a refusal are sought in the goldens of `importa describe` and of `importa describe nope`.
+/// Scenario: the page's example of a result and its example of a refusal are sought in the goldens of `ordy describe` and of `ordy describe nope`.
 ///
 /// Expected behavior:
 /// - the page holds the golden line of `tree`, whole;
@@ -147,7 +147,7 @@ fn the_two_example_lines_of_the_page_are_the_goldens_of_their_cases() {
 
 /// The bare program returns what `describe` returns.
 ///
-/// Scenario: the goldens of the bare program and of `importa describe` are compared, in both forms.
+/// Scenario: the goldens of the bare program and of `ordy describe` are compared, in both forms.
 ///
 /// Expected behavior:
 /// - the two lines are the same;

@@ -93,7 +93,7 @@ breaches = [
 
 ## Layer 2: the first minute
 
-The head's tree, with no rule file and no `[tool.importa]` table. `ledger.py` imports `report` at the top, and `report.py` imports `ledger` inside a function. The answers are sketches:
+The head's tree, with no rule file and no `[tool.ordy]` table. `ledger.py` imports `report` at the top, and `report.py` imports `ledger` inside a function. The answers are sketches:
 
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
@@ -116,13 +116,13 @@ version = "1.0.0"
 "shop/report.py" = "def monthly():\n    from shop import ledger\n    return ledger\n"
 
 [[commands]]
-line = "importa check"
+line = "ordy check"
 words = ["check"]
 exit = 4
 answer = "Sketch: one line, a refusal of the code `refused`, whose details name the one new pair, `shop/vouchers.py` and `shop/wallet.py`, with its cycle."
 
 [[commands]]
-line = "importa check --human"
+line = "ordy check --human"
 words = ["check", "--human"]
 exit = 4
 answer = "Sketch: the same answer rendered for a person: the new cycle of two files, and the import that this change added."

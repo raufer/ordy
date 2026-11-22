@@ -37,8 +37,8 @@ const HELD: [(&str, &str); 11] = [
         include_str!("../../../../../../crates/formats/Cargo.toml"),
     ),
     (
-        "crates/hosts/importa/Cargo.toml",
-        include_str!("../../../../../../crates/hosts/importa/Cargo.toml"),
+        "crates/hosts/ordy/Cargo.toml",
+        include_str!("../../../../../../crates/hosts/ordy/Cargo.toml"),
     ),
     (
         "crates/hosts/pymodule/Cargo.toml",
@@ -49,8 +49,8 @@ const HELD: [(&str, &str); 11] = [
         include_str!("../../../../../../python/pyproject.toml"),
     ),
     (
-        "python/src/importa/version.py",
-        include_str!("../../../../../../python/src/importa/version.py"),
+        "python/src/ordy/version.py",
+        include_str!("../../../../../../python/src/ordy/version.py"),
     ),
     (
         "tools/model/Cargo.toml",
@@ -115,14 +115,14 @@ fn manifests() -> Vec<String> {
 ///
 /// Expected behavior:
 /// - the manifests that this file embeds beside the root's are exactly those of the root's members;
-/// - the root lists the program, `crates/hosts/importa`, and three members outside `crates/`, the tool, then the reference model and the comparers, each numbered as a crate that is no host;
+/// - the root lists the program, `crates/hosts/ordy`, and three members outside `crates/`, the tool, then the reference model and the comparers, each numbered as a crate that is no host;
 /// - the numbers read, with no finding, which holds the Python package's three places to the program's version and every requirement of the workspace on a crate of its own to one N; that N is 1 or more;
 /// - the files that state a number are the root's manifest, the manifest of each crate that is no host and the Python package's two files, in the order of their paths;
 /// - a member takes the workspace's version when it lies under `crates/hosts/`, and in no other case;
 /// - each crate under `crates/` that is no host states that one `0.0.N`, and the tool states `0.0.0`.
 #[test]
 fn the_hosts_alone_take_the_workspace_s_version_and_every_other_crate_states_one_n() {
-    const PROGRAM: &str = "crates/hosts/importa/Cargo.toml";
+    const PROGRAM: &str = "crates/hosts/ordy/Cargo.toml";
     let manifests = manifests();
     let mut members: Vec<&str> = manifests.iter().map(String::as_str).collect();
     members.sort_unstable();
@@ -161,7 +161,7 @@ fn the_hosts_alone_take_the_workspace_s_version_and_every_other_crate_states_one
     assert!(numbers.internal.is_some_and(|number| number >= 1));
     let mut numbered = vec!["Cargo.toml"];
     numbered.extend(others.iter().filter(|path| !path.starts_with(HOSTS)));
-    numbered.extend(["python/pyproject.toml", "python/src/importa/version.py"]);
+    numbered.extend(["python/pyproject.toml", "python/src/ordy/version.py"]);
     numbered.sort_unstable();
     assert_eq!(numbers.paths(), numbered);
     for path in &manifests {

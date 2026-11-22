@@ -50,8 +50,8 @@ Synonyms to avoid: response and reply, for output; status, for exit class; error
 ## Commands
 
 ```sh
-cargo nextest run -p importa-formats  # the line, the reader, the registry and the committed files
-cargo test --doc -p importa-formats  # the examples in the documentation
+cargo nextest run -p ordy-formats  # the line, the reader, the registry and the committed files
+cargo test --doc -p ordy-formats  # the examples in the documentation
 cargo xtask gen  # writes the schemas and the registry from the code
 cargo xtask gen --check  # names a stale one, and writes nothing
 ```

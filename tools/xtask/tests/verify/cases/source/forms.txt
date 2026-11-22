@@ -377,7 +377,7 @@ import os  # noqa: F401
 from typing import Any  # pyright: ignore[reportUnusedImport]
 
 # The module is built into the wheel, and its stub stands for it in the tree.
-from importa import _native  # pyright: ignore[reportMissingModuleSource]
+from ordy import _native  # pyright: ignore[reportMissingModuleSource]
 
 # The name is kept for callers of the earlier release.
 import sys  # noqa: F401  (and words after the code)

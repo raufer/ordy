@@ -5,7 +5,7 @@
 === verify
 [release] changes:1: No file waits under `changes/`, so a release would record no change. — fix: Add the file of each change that the release holds; for a release that changes no surface, run the command with `--empty`.
 
-=== $ git status --porcelain --no-renames --untracked-files=all -z -- releases changes CHANGELOG.md Cargo.lock python/uv.lock Cargo.toml crates/faces/cli/Cargo.toml crates/formats/Cargo.toml python/pyproject.toml python/src/importa/version.py
+=== $ git status --porcelain --no-renames --untracked-files=all -z -- releases changes CHANGELOG.md Cargo.lock python/uv.lock Cargo.toml crates/faces/cli/Cargo.toml crates/formats/Cargo.toml python/pyproject.toml python/src/ordy/version.py
 exit 0
 
 === /r/releases/0.1.0.toml
@@ -17,15 +17,15 @@ day = "2026-11-21"
 name = "describe-command"
 kind = "added"
 breaks = false
-surfaces = ["importa describe"]
-text = "`importa describe` prints the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
+surfaces = ["ordy describe"]
+text = "`ordy describe` prints the command tree, or one leaf of it with its template, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
 
 [[change]]
 name = "description-shape"
 kind = "added"
 breaks = false
 surfaces = ["description.v1"]
-text = "What `importa describe` returns is one object whose one key names what it describes: `tree` or `leaf`."
+text = "What `ordy describe` returns is one object whose one key names what it describes: `tree` or `leaf`."
 
 [[change]]
 name = "output-line"
@@ -45,12 +45,12 @@ text = "The registry is published as data: the seven exit classes, the six codes
 name = "version-option"
 kind = "added"
 breaks = false
-surfaces = ["importa describe"]
+surfaces = ["ordy describe"]
 text = "Every command takes `--version`, which gives the program's version as one line of JSON or, with `--human`, as a rendering for a person, and runs no command."
 
 === /r/tools/xtask/surfaces.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# The surfaces of importa, as data: one row for each surface that the table of
+# The surfaces of ordy, as data: one row for each surface that the table of
 # `docs/versioning.md` lists, under the same name, the same tier and the same
 # files. A file of `changes/` names the surfaces that its change touches by
 # these names.
@@ -61,12 +61,12 @@ text = "Every command takes `--version`, which gives the program's version as on
 # that alters or removes one of these files, or alters a row's `files`, brings
 # a file under `changes/` that names the surface (`CHANGE-002`). Every file
 # with the same ending, directly in the folder of a stable surface's file, is
-# one that some row names (`[surfaces]`), and every command that `importa
+# one that some row names (`[surfaces]`), and every command that `ordy
 # describe` lists has a row. The goldens of the rendering for a person state
 # no surface, since the rendering is not covered.
 
 [[surface]]
-name = "importa describe"
+name = "ordy describe"
 tier = "stable"
 files = ["crates/faces/cli/tests/it/goldens/json/*.json"]
 
@@ -87,11 +87,11 @@ name = "registry.v1"
 tier = "stable"
 files = ["crates/formats/registry.v1.json"]
 
-=== /r/crates/hosts/importa/Cargo.toml
+=== /r/crates/hosts/ordy/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa"
-description = "The program `importa`: it composes the command tree with the process's command line and variables, writes the one output, and holds no logic."
+name = "ordy"
+description = "The program `ordy`: it composes the command tree with the process's command line and variables, writes the one output, and holds no logic."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -120,7 +120,7 @@ formats.workspace = true
 [workspace]
 resolver = "3"
 members = [
-    "crates/hosts/importa",
+    "crates/hosts/ordy",
     "crates/hosts/pymodule",
     "crates/faces/cli",
     "crates/formats",
@@ -137,13 +137,13 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/reveal-hub/importa"
+repository = "https://github.com/reveal-hub/ordy"
 
 # The crates of the workspace that another one depends on, each by the word of
-# its folder: the package is `importa-<word>`, at the `0.0.N` that it states.
+# its folder: the package is `ordy-<word>`, at the `0.0.N` that it states.
 [workspace.dependencies]
-cli = { package = "importa-cli", path = "crates/faces/cli", version = "0.0.1" }
-formats = { package = "importa-formats", path = "crates/formats", version = "0.0.1" }
+cli = { package = "ordy-cli", path = "crates/faces/cli", version = "0.0.1" }
+formats = { package = "ordy-formats", path = "crates/formats", version = "0.0.1" }
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
@@ -231,7 +231,7 @@ panic = "abort"
 === /r/crates/faces/cli/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-cli"
+name = "ordy-cli"
 description = "The command tree: its leaves, the reading of a command line, and the rendering for a person. It returns the output, and never prints."
 version = "0.0.1"
 edition.workspace = true
@@ -258,7 +258,7 @@ jsonschema = { version = "=0.61.2", default-features = false }
 === /r/crates/formats/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-formats"
+name = "ordy-formats"
 description = "The published language: the one output of a command, its refusals, the registry of codes and reasons, and the tree's description, with their schemas."
 version = "0.0.1"
 edition.workspace = true
@@ -285,7 +285,7 @@ jsonschema = { version = "=0.61.2", default-features = false }
 === /r/crates/hosts/pymodule/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-pymodule"
+name = "ordy-pymodule"
 description = "The extension module that the Python package loads: it composes what Python may call, and holds no logic."
 version.workspace = true
 edition.workspace = true
@@ -437,24 +437,24 @@ programs = ["gitleaks"]
 
 === /r/python/pyproject.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# The Python member: one typed package, `importa`, a project of its own.
+# The Python member: one typed package, `ordy`, a project of its own.
 # `cargo xtask verify` judges it with the tools of the `dev` group, each at
 # the version that `uv.lock` holds, which is its pin. Its wheel is the second
 # distribution: the package, with the extension module inside it.
 [project]
-name = "importa-api"
+name = "ordy-api"
 version = "0.1.0"
-description = "The Python package of importa."
+description = "The Python package of ordy."
 requires-python = ">=3.11"
 license = "MIT OR Apache-2.0"
 # Copies of the three files at the repository's top: a wheel takes its licence
 # files from its own project's folder alone.
 license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]
-# The program, at this same version: its distribution is `importa-cli`.
-dependencies = ["importa-cli==0.1.0"]
+# The program, at this same version: its distribution is `ordy`.
+dependencies = ["ordy==0.1.0"]
 
 # maturin builds the wheel: the package under `src/`, with the extension
-# module of `crates/hosts/pymodule` inside it as `importa._native`. The tool
+# module of `crates/hosts/pymodule` inside it as `ordy._native`. The tool
 # runs maturin at its pin in `tools/xtask/Cargo.toml`; the range below is for
 # any other program that builds this project. A test of the tool holds the pin
 # inside it, and reads one form alone: `maturin>=<lower>,<<upper>`.
@@ -464,7 +464,7 @@ build-backend = "maturin"
 
 [tool.maturin]
 manifest-path = "../crates/hosts/pymodule/Cargo.toml"
-module-name = "importa._native"
+module-name = "ordy._native"
 python-source = "src"
 
 # maturin's bill of materials names a crate of the workspace by the path of
@@ -490,7 +490,7 @@ required-version = "==0.13.6"
 # waits for a Rust build, and it never looks for the program's distribution,
 # so that nothing asks a package index for it.
 package = false
-exclude-dependencies = ["importa-cli"]
+exclude-dependencies = ["ordy"]
 
 [tool.ruff]
 line-length = 100
@@ -536,18 +536,18 @@ typeCheckingMode = "strict"
 pythonVersion = "3.11"
 reportUnnecessaryTypeIgnoreComment = "error"
 
-# The package's own layering: every module directly under `importa` has its
+# The package's own layering: every module directly under `ordy` has its
 # place in one order, top down, and imports only the modules below it. A
 # module with no place is refused, so that the order is whole. The extension
 # module is no Python file, and takes no place.
 [tool.importlinter]
-root_package = "importa"
+root_package = "ordy"
 
 [[tool.importlinter.contracts]]
 id = "layers"
 name = "A module of the package imports only the modules below it"
 type = "layers"
-containers = ["importa"]
+containers = ["ordy"]
 layers = ["native", "version"]
 exhaustive = true
 
@@ -569,7 +569,7 @@ timeout = 4
 xfail_strict = true
 filterwarnings = ["error"]
 
-=== /r/python/src/importa/version.py
+=== /r/python/src/ordy/version.py
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """The package's version, and its three numbers."""
 

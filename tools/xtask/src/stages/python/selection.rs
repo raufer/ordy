@@ -2,7 +2,7 @@
 //! What a change's tests are in the Python member: the test files that
 //! mirror the source files it touches.
 //!
-//! The source file `src/importa/<folders>/<name>.py` is mirrored by the test
+//! The source file `src/ordy/<folders>/<name>.py` is mirrored by the test
 //! file `tests/<folders>/test_<name>.py`. A change to a source file runs its
 //! mirror, and a change to a test file under `tests/` runs that file. Any
 //! other file under the member's folder runs every test: the project and
@@ -24,7 +24,7 @@ use crate::stages::python::MEMBER;
 use crate::stages::quoted;
 
 /// The folder of the package's source files, from the member's folder.
-pub const SOURCE: &str = "src/importa/";
+pub const SOURCE: &str = "src/ordy/";
 
 /// The folder of the test files, from the member's folder.
 pub const TESTS: &str = "tests/";

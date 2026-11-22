@@ -12,7 +12,7 @@
 //! | Exit | Meaning |
 //! |---|---|
 //! | `0` | nothing fires that the change brought, or the run only reports what the model found |
-//! | `1` | findings on standard output, one a line: the command's own, or, under `IMPORTA_SEMANTIC=enforce`, a rule's that gates |
+//! | `1` | findings on standard output, one a line: the command's own, or, under `ORDY_SEMANTIC=enforce`, a rule's that gates |
 //! | `2` | a tool failed, or the far side stopped answering after a rule fired |
 //! | `3` | the far side did not answer, and nothing had fired: the run fails open, and says so |
 //!

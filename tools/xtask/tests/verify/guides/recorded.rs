@@ -86,10 +86,10 @@ fn guide_002_a_hub_over_its_lines_is_a_finding() {
     assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
         heads(&run.out),
-        ["[GUIDE-002] crates/hosts/importa/AGENTS.md:61"]
+        ["[GUIDE-002] crates/hosts/ordy/AGENTS.md:61"]
     );
     assert_eq!(
-        said(&run.out, "[GUIDE-002] crates/hosts/importa/AGENTS.md:61"),
+        said(&run.out, "[GUIDE-002] crates/hosts/ordy/AGENTS.md:61"),
         "The hub holds 61 lines, and a hub holds 60 at most."
     );
 }
@@ -109,10 +109,10 @@ fn guide_002_a_hub_over_its_tokens_is_a_finding() {
     assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
         heads(&run.out),
-        ["[GUIDE-002] crates/hosts/importa/AGENTS.md:1"]
+        ["[GUIDE-002] crates/hosts/ordy/AGENTS.md:1"]
     );
     assert_eq!(
-        said(&run.out, "[GUIDE-002] crates/hosts/importa/AGENTS.md:1"),
+        said(&run.out, "[GUIDE-002] crates/hosts/ordy/AGENTS.md:1"),
         "The hub holds 608 tokens, four characters each, and a hub holds 600 at most."
     );
 }
@@ -241,7 +241,7 @@ fn guide_003_language_missing_where_the_class_requires_it_is_a_finding() {
         heads(&run.out),
         [
             "[GUIDE-003] crates/formats/AGENTS.md:1",
-            "[GUIDE-003] crates/hosts/importa/AGENTS.md:3",
+            "[GUIDE-003] crates/hosts/ordy/AGENTS.md:3",
         ]
     );
     assert_eq!(
@@ -249,7 +249,7 @@ fn guide_003_language_missing_where_the_class_requires_it_is_a_finding() {
         "The hub is a language hub and has no `## Language`."
     );
     assert_eq!(
-        said(&run.out, "[GUIDE-003] crates/hosts/importa/AGENTS.md:3"),
+        said(&run.out, "[GUIDE-003] crates/hosts/ordy/AGENTS.md:3"),
         "The hub is a hub and carries `## Language`, which only the workspace hub and a language hub carry."
     );
 }
@@ -417,11 +417,11 @@ fn guide_001_a_hub_that_no_link_reaches_is_a_finding() {
         heads(&run.out),
         [
             "[GUIDE-003] crates/hosts/AGENTS.md:1",
-            "[GUIDE-001] crates/hosts/importa/AGENTS.md:1",
+            "[GUIDE-001] crates/hosts/ordy/AGENTS.md:1",
         ]
     );
     assert_eq!(
-        said(&run.out, "[GUIDE-001] crates/hosts/importa/AGENTS.md:1"),
+        said(&run.out, "[GUIDE-001] crates/hosts/ordy/AGENTS.md:1"),
         "No chain of links from the root hub reaches this hub, so an agent reading down from the root never meets it."
     );
     assert_eq!(

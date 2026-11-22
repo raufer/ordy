@@ -56,10 +56,10 @@ fn the_stage_compiles_the_crate_builds_the_wheel_installs_it_and_runs_the_tests_
 
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::new()));
     let steps = [
-        "cargo check --package importa-pymodule --message-format json",
+        "cargo check --package ordy-pymodule --message-format json",
         "uvx --from maturin==1.16.0 maturin build --target-dir /r/target/xtask/maturin --out /r/target/xtask/wheels/python",
         "uv run --locked python --version",
-        "uv pip install --no-deps --no-index --reinstall --target /r/target/xtask/site/python /r/target/xtask/wheels/python/importa_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl",
+        "uv pip install --no-deps --no-index --reinstall --target /r/target/xtask/site/python /r/target/xtask/wheels/python/ordy_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl",
         "uv run --locked pytest -q -p no:cacheprovider -o junit_family=xunit1 --junitxml /r/target/xtask/pytest/python.xml -c pyproject.toml --rootdir . tests/test_one.py",
     ];
     let started = fake.lines("");
@@ -89,7 +89,7 @@ fn the_stage_compiles_the_crate_builds_the_wheel_installs_it_and_runs_the_tests_
     );
     assert_eq!(
         note(&run.err, "pytest"),
-        "note: `pytest` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It built `importa_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl` in 0.00 s, and ran the tests on it as installed. It ran `tests/test_one.py`: each is a test file that the change touches, or the mirror of a source file that it touches."
+        "note: `pytest` ran in 0.00 s, with 0 finding(s) and 0 failed tool(s). It built `ordy_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl` in 0.00 s, and ran the tests on it as installed. It ran `tests/test_one.py`: each is a test file that the change touches, or the mirror of a source file that it touches."
     );
 }
 
@@ -111,13 +111,12 @@ fn the_stage_compiles_the_crate_builds_the_wheel_installs_it_and_runs_the_tests_
 #[test]
 fn what_an_earlier_run_left_is_gone_before_this_run_builds_and_before_it_installs() {
     const EARLIER: &str =
-        "/r/target/xtask/wheels/python/importa_api-0.0.9-cp311-abi3-manylinux_2_34_x86_64.whl";
-    const METADATA: &str = "/r/target/xtask/site/python/importa_renamed-0.1.0.dist-info/METADATA";
-    const NOTICE: &str =
-        "/r/target/xtask/site/python/importa_renamed-0.1.0.dist-info/licenses/NOTICE";
+        "/r/target/xtask/wheels/python/ordy_api-0.0.9-cp311-abi3-manylinux_2_34_x86_64.whl";
+    const METADATA: &str = "/r/target/xtask/site/python/ordy_renamed-0.1.0.dist-info/METADATA";
+    const NOTICE: &str = "/r/target/xtask/site/python/ordy_renamed-0.1.0.dist-info/licenses/NOTICE";
     let fake = member()
         .with_file(EARLIER, "")
-        .with_file(METADATA, "Name: importa-renamed\n")
+        .with_file(METADATA, "Name: ordy-renamed\n")
         .with_file(NOTICE, "")
         .in_git("M\0python/tests/test_one.py\0", "");
     let context = Context::load(&fake).expect("the fake answers cargo metadata");
@@ -244,7 +243,7 @@ fn a_change_to_the_manifest_that_pins_the_wheel_s_builder_wakes_the_tests_and_ru
 #[test]
 fn a_file_beside_the_extension_module_s_crate_wakes_no_stage_of_the_member() {
     let fake = member().in_git(
-        "M\0crates/hosts/importa/src/main.rs\0M\0crates/hosts/pymodule.md\0M\0crates/hosts/pymodules/src/lib.rs\0",
+        "M\0crates/hosts/ordy/src/main.rs\0M\0crates/hosts/pymodule.md\0M\0crates/hosts/pymodules/src/lib.rs\0",
         "",
     );
 
@@ -286,7 +285,7 @@ fn stopped(fake: &Fake) -> (Exit, Vec<String>, bool, String) {
 ///   test because the wheel was not built.
 #[test]
 fn a_step_that_cannot_do_its_work_is_a_failed_tool_and_no_test_is_started() {
-    let changed = || member().in_git("M\0python/src/importa/version.py\0", "");
+    let changed = || member().in_git("M\0python/src/ordy/version.py\0", "");
     // A file that is no wheel lies where the wheel would be.
     let mut unbuilt = changed().with_file("/r/target/xtask/wheels/python/notes.txt", "");
     unbuilt.files.retain(|(path, _)| path != Path::new(WHEEL));
@@ -300,7 +299,7 @@ fn a_step_that_cannot_do_its_work_is_a_failed_tool_and_no_test_is_started() {
                     "error: failed to run custom build command for `pyo3-ffi v0.30.1`\n".to_owned(),
                 ),
             ),
-            "tool `cargo` failed: `cargo check` ended with code 101 and reported no finding. It printed: error: failed to run custom build command for `pyo3-ffi v0.30.1`. — fix: Run `cargo check --package importa-pymodule --message-format json` alone to read the whole of its output, and correct what stops it.",
+            "tool `cargo` failed: `cargo check` ended with code 101 and reported no finding. It printed: error: failed to run custom build command for `pyo3-ffi v0.30.1`. — fix: Run `cargo check --package ordy-pymodule --message-format json` alone to read the whole of its output, and correct what stops it.",
         ),
         (
             changed().answering(
@@ -330,7 +329,7 @@ fn a_step_that_cannot_do_its_work_is_a_failed_tool_and_no_test_is_started() {
                     "error: the wheel is for another Python\n".to_owned(),
                 ),
             ),
-            "tool `uv` failed: `uv pip install` ended with code 2 and reported no finding. It printed: error: the wheel is for another Python. — fix: Run `uv pip install --no-deps --no-index --reinstall --target /r/target/xtask/site/python /r/target/xtask/wheels/python/importa_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl` alone to read the whole of its output, and correct what stops it.",
+            "tool `uv` failed: `uv pip install` ended with code 2 and reported no finding. It printed: error: the wheel is for another Python. — fix: Run `uv pip install --no-deps --no-index --reinstall --target /r/target/xtask/site/python /r/target/xtask/wheels/python/ordy_api-0.1.0-cp311-abi3-manylinux_2_34_x86_64.whl` alone to read the whole of its output, and correct what stops it.",
         ),
     ];
 
@@ -358,7 +357,7 @@ fn with_no_pin_for_maturin_the_stage_builds_nothing_and_says_which_pin_to_add() 
     let unpinned = metadata("0.13.6").replace(r#","maturin":"1.16.0""#, "");
     let fake = member()
         .answering("cargo metadata", exits(0, &unpinned))
-        .in_git("M\0python/src/importa/version.py\0", "");
+        .in_git("M\0python/src/ordy/version.py\0", "");
 
     let (exit, failed, tested, _) = stopped(&fake);
 

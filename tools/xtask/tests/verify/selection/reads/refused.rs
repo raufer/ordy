@@ -212,7 +212,7 @@ fn a_read_through_a_link_is_a_read_of_where_the_link_leads() {
 /// lints.
 ///
 /// Expected behavior:
-/// - the change runs every test of `importa-cli`, and of no other crate;
+/// - the change runs every test of `ordy-cli`, and of no other crate;
 /// - the lints print exactly two findings of the stage `source`, the lines
 ///   below, at the manifest: the build script at line 3 and the target at
 ///   line 7, each with where its code comes from;
@@ -223,7 +223,7 @@ fn a_target_or_a_build_script_outside_its_crate_is_that_crate_s_file_and_the_sta
     let inside = r#"{"name":"it","kind":["test"]}"#;
     let built = r#"{"name":"it","kind":["test"],"src_path":"/r/crates/faces/cli/tests/it/main.rs"},{"name":"shared","kind":["test"],"src_path":"/r/crates/faces/cli/../shared.rs"},{"name":"build-script-build","kind":["custom-build"],"src_path":"/r/crates/faces/build.rs"}"#;
     let metadata = two_crates().replace(inside, built);
-    let manifest = "[package]\nname = \"importa-cli\"\nbuild = \"../build.rs\"\n\n[[test]]\nname = \"shared\"\npath = \"../shared.rs\"\n";
+    let manifest = "[package]\nname = \"ordy-cli\"\nbuild = \"../build.rs\"\n\n[[test]]\nname = \"shared\"\npath = \"../shared.rs\"\n";
     let machine = || {
         described(TREE, "crates/faces/shared.rs", &metadata)
             .with_file("/r/crates/faces/cli/Cargo.toml", manifest)
@@ -243,7 +243,7 @@ fn a_target_or_a_build_script_outside_its_crate_is_that_crate_s_file_and_the_sta
 
     assert!(metadata.contains("cli/../shared.rs"));
     assert_eq!(own(&of_the_tool), Vec::<String>::new());
-    assert_eq!(tests.lines("nextest run"), [nextest("-p importa-cli")]);
+    assert_eq!(tests.lines("nextest run"), [nextest("-p ordy-cli")]);
     assert_eq!(
         own(&judged),
         [

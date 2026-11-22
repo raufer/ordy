@@ -18,9 +18,9 @@
 //! # Examples
 //!
 //! ```
-//! use importa_formats::{Code, Outcome, Output, Reason};
+//! use ordy_formats::{Code, Outcome, Output, Reason};
 //!
-//! let line = r#"{"format_version":1,"ok":false,"command":"importa nope","error":{"code":"usage","reason":"unknown_command","message":"No command of the tree has this path.","details":{"command":"nope"}},"fix":"Call a command of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[]}"#;
+//! let line = r#"{"format_version":1,"ok":false,"command":"ordy nope","error":{"code":"usage","reason":"unknown_command","message":"No command of the tree has this path.","details":{"command":"nope"}},"fix":"Call a command of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[]}"#;
 //! let output = Output::read(line)?;
 //! let Outcome::Refusal { refusal, .. } = output.outcome() else {
 //!     return Err("the line is a refusal".into());

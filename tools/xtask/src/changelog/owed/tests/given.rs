@@ -12,7 +12,7 @@ use crate::changelog::surfaces::{self, Table};
 /// The schema that states `output.v1`.
 pub(super) const SCHEMA: &str = "crates/formats/schemas/output.v1.json";
 
-/// A golden that states `importa describe`.
+/// A golden that states `ordy describe`.
 pub(super) const TREE: &str = "crates/faces/cli/tests/it/goldens/json/tree.json";
 
 /// Reads a table of surfaces from its text.
@@ -21,10 +21,10 @@ pub(super) fn read(text: &str) -> Table {
 }
 
 /// The table of surfaces: `output.v1` at line 1, stated by a schema, and
-/// `importa describe` at line 6, stated by a folder's JSON goldens.
+/// `ordy describe` at line 6, stated by a folder's JSON goldens.
 pub(super) fn table() -> Table {
     read(
-        "[[surface]]\nname = \"output.v1\"\ntier = \"stable\"\nfiles = [\"crates/formats/schemas/output.v1.json\"]\n\n[[surface]]\nname = \"importa describe\"\ntier = \"stable\"\nfiles = [\"crates/faces/cli/tests/it/goldens/json/*.json\"]\n",
+        "[[surface]]\nname = \"output.v1\"\ntier = \"stable\"\nfiles = [\"crates/formats/schemas/output.v1.json\"]\n\n[[surface]]\nname = \"ordy describe\"\ntier = \"stable\"\nfiles = [\"crates/faces/cli/tests/it/goldens/json/*.json\"]\n",
     )
 }
 

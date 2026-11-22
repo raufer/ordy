@@ -10,7 +10,7 @@ use crate::changelog::owed::{Files, findings, released};
 /// A row that a change removes owes a file of the kind `removed` that names
 /// it.
 ///
-/// Scenario: the base's table holds `output.v1` and `importa describe`, and
+/// Scenario: the base's table holds `output.v1` and `ordy describe`, and
 /// the tree's holds `output.v1` alone. The change brings nothing; a file of
 /// the kind `changed` that names the surface that left; and a file of the
 /// kind `removed` that names it.
@@ -30,8 +30,8 @@ fn a_row_that_a_change_removes_owes_a_file_of_the_kind_removed_that_names_it() {
         ..Base::default()
     };
     let finding = format!(
-        "[CHANGE-002] tools/xtask/surfaces.toml:1: The change against `main` removes the surface `importa describe` from the table, and no file under `changes/` that it adds, or whose words it alters, is of the kind `removed` and names that surface. — fix: {}",
-        fix("importa describe", "`kind = \"removed\"`")
+        "[CHANGE-002] tools/xtask/surfaces.toml:1: The change against `main` removes the surface `ordy describe` from the table, and no file under `changes/` that it adds, or whose words it alters, is of the kind `removed` and names that surface. — fix: {}",
+        fix("ordy describe", "`kind = \"removed\"`")
     );
 
     assert_eq!(owed(&[], &now, &was, &[]), [finding.as_str()]);
@@ -40,7 +40,7 @@ fn a_row_that_a_change_removes_owes_a_file_of_the_kind_removed_that_names_it() {
             &[],
             &now,
             &was,
-            &[said("changed", "importa describe", "The tree.")]
+            &[said("changed", "ordy describe", "The tree.")]
         ),
         [finding.as_str()]
     );
@@ -49,7 +49,7 @@ fn a_row_that_a_change_removes_owes_a_file_of_the_kind_removed_that_names_it() {
             &[],
             &now,
             &was,
-            &[said("removed", "importa describe", "The tree.")]
+            &[said("removed", "ordy describe", "The tree.")]
         ),
         [""; 0]
     );
@@ -58,9 +58,9 @@ fn a_row_that_a_change_removes_owes_a_file_of_the_kind_removed_that_names_it() {
 /// A row removed under whose name nothing was released owes no file of the
 /// kind `removed`.
 ///
-/// Scenario: the base's table holds `output.v1` and `importa describe`, and
+/// Scenario: the base's table holds `output.v1` and `ordy describe`, and
 /// the tree's holds `output.v1` alone. The change brings no file. It is
-/// judged twice: where `importa describe` is a surface under whose name
+/// judged twice: where `ordy describe` is a surface under whose name
 /// nothing was released; and where no surface is.
 ///
 /// Expected behavior:
@@ -89,16 +89,16 @@ fn a_row_removed_under_whose_name_nothing_was_released_owes_no_file_of_the_kind_
             .collect::<Vec<String>>()
     };
 
-    assert_eq!(judged(vec!["importa describe"]), Vec::<String>::new());
+    assert_eq!(judged(vec!["ordy describe"]), Vec::<String>::new());
     assert_eq!(judged(Vec::new()), ["tools/xtask/surfaces.toml:1"]);
 }
 
 /// A row removed whose file of the kind `added` still waits is a finding at
 /// that file, which says to remove it or to rewrite it.
 ///
-/// Scenario: the base's table holds `output.v1` and `importa describe`, and
+/// Scenario: the base's table holds `output.v1` and `ordy describe`, and
 /// the tree's holds `output.v1` alone. `changes/describe-command.toml`, of
-/// the kind `added`, still names `importa describe`, and the change did not
+/// the kind `added`, still names `ordy describe`, and the change did not
 /// touch it. The change brings nothing; then it brings a file of the kind
 /// `removed` that names the surface.
 ///
@@ -117,20 +117,20 @@ fn a_row_removed_whose_file_of_the_kind_added_still_waits_is_a_finding_at_that_f
         rows: Some(table().rows),
         ..Base::default()
     };
-    let removal = said("removed", "importa describe", "The command is gone.");
+    let removal = said("removed", "ordy describe", "The command is gone.");
     let judged = |brought: Vec<(&str, &Said)>| {
         let done = Files {
             brought,
             removed: Vec::new(),
             unreleased: Vec::new(),
-            waiting: vec![("importa describe", "changes/describe-command.toml")],
+            waiting: vec![("ordy describe", "changes/describe-command.toml")],
         };
         findings("main", &[], &now, &was, &done)
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<String>>()
     };
-    let finding = "[CHANGE-002] changes/describe-command.toml:1: The change against `main` removes the surface `importa describe` from the table, and this file of the kind `added` still waits for it. — fix: Remove this file, or rewrite it to name only the surfaces that stay; nothing was released under the name, so no file of the kind `removed` is owed.";
+    let finding = "[CHANGE-002] changes/describe-command.toml:1: The change against `main` removes the surface `ordy describe` from the table, and this file of the kind `added` still waits for it. — fix: Remove this file, or rewrite it to name only the surfaces that stay; nothing was released under the name, so no file of the kind `removed` is owed.";
 
     assert_eq!(judged(Vec::new()), [finding]);
     assert_eq!(
@@ -142,14 +142,14 @@ fn a_row_removed_whose_file_of_the_kind_added_still_waits_is_a_finding_at_that_f
 /// Of two rows removed, the one whose file of the kind `added` waits is
 /// told of that file, and the other owes its file of the kind `removed`.
 ///
-/// Scenario: the base's table holds `output.v1`, `importa describe` and
+/// Scenario: the base's table holds `output.v1`, `ordy describe` and
 /// `registry.v1`, and the tree's holds `output.v1` alone. A file of the
-/// kind `added` still waits for `importa describe`, and none for
+/// kind `added` still waits for `ordy describe`, and none for
 /// `registry.v1`. The change brings nothing.
 ///
 /// Expected behavior:
 /// - two findings, in the order of the base's rows: one at line 1 of the
-///   waiting file, for `importa describe`; and one at line 1 of the table,
+///   waiting file, for `ordy describe`; and one at line 1 of the table,
 ///   which says that the change removes `registry.v1` and names the kind
 ///   `removed`.
 #[test]
@@ -172,7 +172,7 @@ fn of_two_rows_removed_the_one_whose_file_waits_is_told_of_it_and_the_other_owes
         brought: Vec::new(),
         removed: Vec::new(),
         unreleased: Vec::new(),
-        waiting: vec![("importa describe", "changes/describe-command.toml")],
+        waiting: vec![("ordy describe", "changes/describe-command.toml")],
     };
 
     let found: Vec<String> = findings("main", &[], &now, &was, &done)
@@ -183,7 +183,7 @@ fn of_two_rows_removed_the_one_whose_file_waits_is_told_of_it_and_the_other_owes
     assert_eq!(
         found,
         [
-            "[CHANGE-002] changes/describe-command.toml:1: The change against `main` removes the surface `importa describe` from the table, and this file of the kind `added` still waits for it. — fix: Remove this file, or rewrite it to name only the surfaces that stay; nothing was released under the name, so no file of the kind `removed` is owed.".to_owned(),
+            "[CHANGE-002] changes/describe-command.toml:1: The change against `main` removes the surface `ordy describe` from the table, and this file of the kind `added` still waits for it. — fix: Remove this file, or rewrite it to name only the surfaces that stay; nothing was released under the name, so no file of the kind `removed` is owed.".to_owned(),
             format!(
                 "[CHANGE-002] tools/xtask/surfaces.toml:1: The change against `main` removes the surface `registry.v1` from the table, and no file under `changes/` that it adds, or whose words it alters, is of the kind `removed` and names that surface. — fix: {}",
                 fix("registry.v1", "`kind = \"removed\"`")

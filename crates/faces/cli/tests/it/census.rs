@@ -5,11 +5,11 @@
 //! sentence a finding, so that the same check runs on the program's tree,
 //! where it must find nothing, and on a tree with a leaf made wrong, where
 //! it must find that leaf (`planted.rs`). The program's tree is
-//! `importa_cli::tree()`, the one list, so a leaf that is added is held from
+//! `ordy_cli::tree()`, the one list, so a leaf that is added is held from
 //! the change that adds it.
 
 use formats::{DEPTH, OUTPUT_SCHEMA, Outcome, Reason};
-use importa_cli::{Answered, OUTPUT, Tree, answer, tree};
+use ordy_cli::{Answered, OUTPUT, Tree, answer, tree};
 use serde_json::{Map, Value};
 
 /// Returns the words and the setting of `line`, a command as a leaf writes one: variables first, each `NAME=value`, then the program's name, then the words, one space apart. `None` when the line is not of that form or sets a variable that the program does not read.
@@ -18,7 +18,7 @@ fn stated(line: &str) -> Option<(Vec<String>, Option<String>)> {
     let mut tokens = line.split(' ');
     loop {
         let token = tokens.next()?;
-        if token == "importa" {
+        if token == "ordy" {
             return Some((tokens.map(str::to_owned).collect(), setting));
         }
         let (name, value) = token.split_once('=')?;
@@ -73,7 +73,7 @@ pub(crate) fn declarations(tree: &Tree) -> Vec<String> {
         if !leaf.description.ends_with('.') {
             found.push(format!("`{path}`: the description is not a sentence."));
         }
-        let call = format!("importa {path}");
+        let call = format!("ordy {path}");
         if !leaf.template.starts_with(&call) {
             found.push(format!(
                 "`{path}`: the template does not begin with `{call}`."
@@ -118,7 +118,7 @@ pub(crate) fn results(tree: &Tree) -> Vec<String> {
                 found.push(format!("`{example}`: the example is refused."));
                 continue;
             };
-            if answered.output().command() != format!("importa {}", leaf.path) {
+            if answered.output().command() != format!("ordy {}", leaf.path) {
                 found.push(format!(
                     "`{example}`: the example is not answered under the leaf's own command."
                 ));
@@ -171,7 +171,7 @@ pub(crate) fn refusals(tree: &Tree) -> Vec<String> {
                 ));
                 continue;
             };
-            if answered.output().command() != format!("importa {path}") {
+            if answered.output().command() != format!("ordy {path}") {
                 found.push(format!("`{line}`: the line does not call `{path}`."));
             }
             let keys: Vec<&str> = refusal.details().keys().map(String::as_str).collect();
@@ -198,7 +198,7 @@ pub(crate) fn refusals(tree: &Tree) -> Vec<String> {
 
 /// Returns every line that the leaves of `tree` state, examples and refused lines alike, with a line that names no leaf, the bare program, and each leaf's description and `--help`.
 fn every_stated_line(tree: &Tree) -> Vec<String> {
-    let mut lines = vec!["importa nope".to_owned(), "importa".to_owned()];
+    let mut lines = vec!["ordy nope".to_owned(), "ordy".to_owned()];
     for command in tree.commands() {
         let leaf = command.leaf();
         lines.extend(leaf.examples.iter().cloned());
@@ -208,8 +208,8 @@ fn every_stated_line(tree: &Tree) -> Vec<String> {
                 .iter()
                 .map(|(_, line)| (*line).to_owned()),
         );
-        lines.push(format!("importa describe {}", leaf.path));
-        lines.push(format!("importa {} --help", leaf.path));
+        lines.push(format!("ordy describe {}", leaf.path));
+        lines.push(format!("ordy {} --help", leaf.path));
     }
     lines
 }
@@ -248,8 +248,8 @@ pub(crate) fn met(tree: &Tree) -> Vec<String> {
         let leaf = command.leaf();
         let path = leaf.path.as_str();
         let lines = [
-            format!("importa {path} --nope"),
-            format!("{OUTPUT}=loud importa {path}"),
+            format!("ordy {path} --nope"),
+            format!("{OUTPUT}=loud ordy {path}"),
         ];
         for line in lines {
             let met = run(tree, &line).and_then(|answered| match answered.output().outcome() {
@@ -365,7 +365,7 @@ fn no_line_that_the_program_prints_nests_deeper_than_the_format_goes() {
 
     assert_eq!(depths(&tree), Vec::<String>::new());
     assert_eq!(DEPTH, 64);
-    let described = run(&tree, "importa describe describe").unwrap();
+    let described = run(&tree, "ordy describe describe").unwrap();
     assert_eq!(described.output().depth(), 12);
 }
 
@@ -382,8 +382,8 @@ fn a_path_with_help_returns_what_describe_returns_for_every_leaf() {
 
     for command in tree.commands() {
         let path = command.leaf().path.as_str();
-        let helped = run(&tree, &format!("importa {path} --help")).unwrap();
-        let described = run(&tree, &format!("importa describe {path}")).unwrap();
+        let helped = run(&tree, &format!("ordy {path} --help")).unwrap();
+        let described = run(&tree, &format!("ordy describe {path}")).unwrap();
 
         assert_eq!(helped.text(), described.text(), "{path}");
         assert_eq!(described.output().value()["result"]["leaf"]["path"], path);

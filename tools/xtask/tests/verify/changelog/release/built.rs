@@ -62,18 +62,18 @@ fn a_patch_writes_each_number_where_it_is_stated_and_brings_the_lock_files_in_li
             ),
             (
                 "/r/Cargo.toml".to_owned(),
-                "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"0.1.1\"\n\n[workspace.dependencies]\ncli = { package = \"importa-cli\", path = \"crates/faces/cli\", version = \"0.0.2\" }\n".to_owned()
+                "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"0.1.1\"\n\n[workspace.dependencies]\ncli = { package = \"ordy-cli\", path = \"crates/faces/cli\", version = \"0.0.2\" }\n".to_owned()
             ),
             (
                 "/r/crates/faces/cli/Cargo.toml".to_owned(),
-                "[package]\nname = \"importa-cli\"\nversion = \"0.0.2\"\n".to_owned()
+                "[package]\nname = \"ordy-cli\"\nversion = \"0.0.2\"\n".to_owned()
             ),
             (
                 "/r/python/pyproject.toml".to_owned(),
-                "[project]\nname = \"importa-api\"\nversion = \"0.1.1\"\ndependencies = [\"importa-cli==0.1.1\"]\n".to_owned()
+                "[project]\nname = \"ordy-api\"\nversion = \"0.1.1\"\ndependencies = [\"ordy==0.1.1\"]\n".to_owned()
             ),
             (
-                "/r/python/src/importa/version.py".to_owned(),
+                "/r/python/src/ordy/version.py".to_owned(),
                 "VERSION: Final = \"0.1.1\"\n".to_owned()
             ),
         ]
@@ -141,7 +141,7 @@ fn a_tree_with_no_python_member_starts_cargo_alone_and_a_minor_raises_n_by_one()
     );
     assert_eq!(
         wrote[2].1,
-        "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"0.2.0\"\n\n[workspace.dependencies]\ncli = { package = \"importa-cli\", path = \"crates/faces/cli\", version = \"0.0.2\" }\n"
+        "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"0.2.0\"\n\n[workspace.dependencies]\ncli = { package = \"ordy-cli\", path = \"crates/faces/cli\", version = \"0.0.2\" }\n"
     );
     assert!(fake.ran("cargo update --workspace"));
     assert!(fake.ran("cargo metadata --locked --format-version 1"));
@@ -160,8 +160,8 @@ fn a_tree_with_no_python_member_starts_cargo_alone_and_a_minor_raises_n_by_one()
 fn a_program_whose_own_manifest_states_its_version_is_raised_there() {
     let fake = tree()
         .with_file(
-            "/r/crates/hosts/importa/Cargo.toml",
-            "[package]\nname = \"importa\"\nversion = \"0.4.2\"\n",
+            "/r/crates/hosts/ordy/Cargo.toml",
+            "[package]\nname = \"ordy\"\nversion = \"0.4.2\"\n",
         )
         .with_file(
             "/r/releases/0.4.2.toml",
@@ -196,13 +196,13 @@ fn a_program_whose_own_manifest_states_its_version_is_raised_there() {
             .map(|(_, text)| text.as_str())
     };
     assert_eq!(
-        text("/r/crates/hosts/importa/Cargo.toml"),
-        Some("[package]\nname = \"importa\"\nversion = \"0.5.0\"\n")
+        text("/r/crates/hosts/ordy/Cargo.toml"),
+        Some("[package]\nname = \"ordy\"\nversion = \"0.5.0\"\n")
     );
     assert_eq!(
         text("/r/Cargo.toml"),
         Some(
-            "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"0.1.0\"\n\n[workspace.dependencies]\ncli = { package = \"importa-cli\", path = \"crates/faces/cli\", version = \"0.0.2\" }\n"
+            "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"0.1.0\"\n\n[workspace.dependencies]\ncli = { package = \"ordy-cli\", path = \"crates/faces/cli\", version = \"0.0.2\" }\n"
         )
     );
 }

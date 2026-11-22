@@ -7,7 +7,7 @@
 # folder with a `mod.rs` and a file of another kind.
 # Its hubs follow, each as `cargo xtask gen` left it, and the tool's source cut to its first doc line.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-text","manifest_path":"/r/crates/utils/text/Cargo.toml","dependencies":[],"targets":[{"name":"importa_text","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"ordy-text","manifest_path":"/r/crates/utils/text/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_text","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 === Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
@@ -31,7 +31,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/reveal-hub/importa"
+repository = "https://github.com/reveal-hub/ordy"
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
@@ -101,7 +101,7 @@ unused_dependencies = "deny"
 === crates/utils/text/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-text"
+name = "ordy-text"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true

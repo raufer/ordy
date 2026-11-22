@@ -31,7 +31,7 @@ use super::answers::{Answers, Owners, Review};
 use super::judge::held_by;
 
 /// The login of the project's bot, as GitHub's REST API spells it.
-pub const BOT: &str = "importa-bot[bot]";
+pub const BOT: &str = "ordy-bot[bot]";
 
 /// The states of a review that decide whether its author stops a change.
 const DECIDING: [&str; 2] = ["APPROVED", "CHANGES_REQUESTED"];

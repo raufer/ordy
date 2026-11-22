@@ -1,10 +1,10 @@
 # Versioning
 
-What a version of importa promises, and how each change is recorded.
+What a version of ordy promises, and how each change is recorded.
 
 ## What the number tracks
 
-The number is the program's, `importa`. importa judges an adopter's code by the rules that the adopter declares, and selects the tests that a change owes. So its findings can fail an adopter's CI, and its selection decides which of an adopter's tests run. The policy is therefore one sentence:
+The number is the program's, `ordy`. ordy judges an adopter's code by the rules that the adopter declares, and selects the tests that a change owes. So its findings can fail an adopter's CI, and its selection decides which of an adopter's tests run. The policy is therefore one sentence:
 
 **The minor number rises for any change that can turn a passing CI red, hide a test that would have run, or change what a script reads. The patch number rises for everything else.**
 
@@ -37,16 +37,16 @@ A minor may also hold:
 - a format's next version as the default;
 - the end of support for a version of Python that has reached its end of life.
 
-So a fix that makes importa stricter is never a patch: an adopter who admits patches alone never sees CI turn red, or a test go unrun, because of a fix.
+So a fix that makes ordy stricter is never a patch: an adopter who admits patches alone never sees CI turn red, or a test go unrun, because of a fix.
 
 ## The surfaces and their tiers
 
 The policy covers:
 
 - the commands, their options and their exit classes;
-- the JSON output, and each record that importa writes for a program to read;
+- the JSON output, and each record that ordy writes for a program to read;
 - the documents that an adopter writes, with their keys and their defaults;
-- the rules that importa holds with no configuration, what each stable form of rule means, and the default selection;
+- the rules that ordy holds with no configuration, what each stable form of rule means, and the default selection;
 - the documented interface of the Python package, and the hooks of its plugins.
 
 A surface is a part of what is covered that the tree holds and that a committed file states: a schema, the registry's data, the goldens of a command's JSON output, the file that gives a package's names. Each has a tier:
@@ -56,25 +56,25 @@ A surface is a part of what is covered that the tree holds and that a committed 
 
 | Surface | What it is | Files | Tier |
 |---|---|---|---|
-| `importa describe` | the command that describes the command tree, with its arguments and the options that every command takes | `crates/faces/cli/tests/it/goldens/json/*.json` | stable |
+| `ordy describe` | the command that describes the command tree, with its arguments and the options that every command takes | `crates/faces/cli/tests/it/goldens/json/*.json` | stable |
 | `output.v1` | the one line of JSON that every command prints | `crates/formats/schemas/output.v1.json` | stable |
-| `description.v1` | what `importa describe` returns | `crates/formats/schemas/description.v1.json` | stable |
+| `description.v1` | what `ordy describe` returns | `crates/formats/schemas/description.v1.json` | stable |
 | `registry.v1` | the registry as data: the exit classes, the codes with the exit class that each sets, and the reasons | `crates/formats/registry.v1.json`, `crates/formats/schemas/registry.v1.json` | stable |
 | `record.v0` | the record that a run leaves for a program to read: its rules, each with its verdict, and its findings | `crates/formats/schemas/record.v0.json` | preview |
-| `import importa` | the names that the Python package gives a caller | `python/src/importa/__init__.py` | preview |
+| `import ordy` | the names that the Python package gives a caller | `python/src/ordy/__init__.py` | preview |
 
-A change names the surfaces it touches by the names in the first column. A command's surface is named `importa` and the command's path, a format's by its name and its version, and the Python package's by the statement that brings it. Every command that `importa describe` lists has its row. `tools/xtask/surfaces.toml` holds this table as data.
+A change names the surfaces it touches by the names in the first column. A command's surface is named `ordy` and the command's path, a format's by its name and its version, and the Python package's by the statement that brings it. Every command that `ordy describe` lists has its row. `tools/xtask/surfaces.toml` holds this table as data.
 
 **The tools hold what a file states, and nothing else.** `cargo xtask verify` holds the files of the third column: a change to one of them is recorded, as the last section of this page says. A part of what is covered that no committed file states is held by the tests and by review: the class that a command exits with is one. "Not built yet" lists each.
 
-The options `--human`, `--help` and `--version`, and the variable `IMPORTA_OUTPUT` with its values `json` and `human`, belong to every command and are stable as names and values.
+The options `--human`, `--help` and `--version`, and the variable `ORDY_OUTPUT` with its values `json` and `human`, belong to every command and are stable as names and values.
 
 Not covered, in any release:
 
 - the rendering for a person, and the wording of any message, fix or description: a program reads the line, and branches on `code`, on `reason` and on the keys of `details`;
 - the notes and the logs on standard error, which a program never reads for a value;
 - speed;
-- what importa stores for its own use, such as a cache, which any release may invalidate;
+- what ordy stores for its own use, such as a cache, which any release may invalidate;
 - the Rust crates;
 - anything in preview.
 
@@ -110,13 +110,13 @@ A pre-release is `-alpha.N`, `-beta.N` or `-rc.N`, and nothing else. Python's in
 
 ## Pinning
 
-An adopter pins importa with the key `required-version` of its configuration: importa refuses to run at a version outside what the key admits. So findings and selections change only when the adopter chooses to upgrade.
+An adopter pins ordy with the key `required-version` of its configuration: ordy refuses to run at a version outside what the key admits. So findings and selections change only when the adopter chooses to upgrade.
 
 ## Support
 
 Only the latest release receives fixes. `SECURITY.md`, at the repository's root, says how to report a vulnerability.
 
-importa supports every version of CPython that has not reached its end of life. Building it from source needs the Rust compiler that `rust-version` names in the root `Cargo.toml`, or a later one.
+ordy supports every version of CPython that has not reached its end of life. Building it from source needs the Rust compiler that `rust-version` names in the root `Cargo.toml`, or a later one.
 
 Each release is built for these systems, none older than its floor: Linux on x86-64 and arm64, with glibc 2.17 or later (`manylinux_2_17`) or musl 1.2 or later (`musllinux_1_2`); macOS 11.0 or later on arm64, and 10.12 or later on x86-64; Windows 10 or later, on x64 and arm64. The program's archives for Linux are linked statically against musl, and run on either. Nothing is released yet, so no floor has moved: a floor that rises after the first release is a minor, as the end of support for a version of Python is, and whether these systems are a surface of the table above is settled then.
 
@@ -149,8 +149,8 @@ For example, `changes/describe-command.toml`:
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
 breaks = false
-surfaces = ["importa describe"]
-text = "`importa describe` prints the command tree, or one leaf of it with its template, its parameters, the schema of its result and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
+surfaces = ["ordy describe"]
+text = "`ordy describe` prints the command tree, or one leaf of it with its template, its parameters, the schema of its result and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
 ```
 
 A change of the kind `fixed` that makes a stable rule report more findings, or the default selection narrower, states `breaks = true`.
@@ -172,7 +172,7 @@ The file is owed whatever was altered, even wording that this page does not cove
 
 **A release is prepared by `cargo xtask release`,** which a maintainer runs with the day of the release, as `--day 2026-11-21`. It works out the version. The first release carries the version that the program's manifest states. Each later one is the next minor when a waiting file states `breaks = true`, and else the next patch, counted from the program's version. The option `--minor` makes any release the next minor, to batch what breaks, and nothing lowers a number. A release is numbered above every release before it, and is of no earlier day than the newest of them; the same day is allowed.
 
-The command then gathers the waiting files into the version's release entry, `releases/<version>.toml`: the version, the day, and each file's name with its four keys, in the order of the names. It removes the files and writes `CHANGELOG.md` from every release entry. A release whose version is not the one that the tree already states, which is every release but a first one made without `--minor`, raises the two numbers wherever each is stated: the product's version, in the manifest that states it and in the Python package's three places, `VERSION` of `python/src/importa/version.py` and, in `python/pyproject.toml`, the package's own version and the program's that it requires; and N, in each crate that is not run or loaded and in each requirement of the workspace on a crate of its own. It then brings both lock files in line, `Cargo.lock` and `python/uv.lock`, and ends by asking cargo and uv whether each is: a release that the command prepared leaves a tree that builds. A release must leave more than that, a tree on which the whole `cargo xtask verify` passes, every stage of it: so no test states the version as a literal, and each that needs it reads it from the workspace's manifest. It prints the release entry as one line of JSON. With no waiting file there is no release, unless `--empty` asks for one that gathers none: its release entry holds no change. A pre-release gathers nothing: its files wait for the release itself, and `CHANGELOG.md` shows no pre-release.
+The command then gathers the waiting files into the version's release entry, `releases/<version>.toml`: the version, the day, and each file's name with its four keys, in the order of the names. It removes the files and writes `CHANGELOG.md` from every release entry. A release whose version is not the one that the tree already states, which is every release but a first one made without `--minor`, raises the two numbers wherever each is stated: the product's version, in the manifest that states it and in the Python package's three places, `VERSION` of `python/src/ordy/version.py` and, in `python/pyproject.toml`, the package's own version and the program's that it requires; and N, in each crate that is not run or loaded and in each requirement of the workspace on a crate of its own. It then brings both lock files in line, `Cargo.lock` and `python/uv.lock`, and ends by asking cargo and uv whether each is: a release that the command prepared leaves a tree that builds. A release must leave more than that, a tree on which the whole `cargo xtask verify` passes, every stage of it: so no test states the version as a literal, and each that needs it reads it from the workspace's manifest. It prints the release entry as one line of JSON. With no waiting file there is no release, unless `--empty` asks for one that gathers none: its release entry holds no change. A pre-release gathers nothing: its files wait for the release itself, and `CHANGELOG.md` shows no pre-release.
 
 **A release is begun on a clean tree.** The command refuses to start when a waiting file, a release entry, `CHANGELOG.md`, a file that states a number or a lock file differs from the commit, so that no file is gathered twice. What it reads is held before it writes: a waiting file that has not its form, or that names a surface which neither the table nor a release holds, a release entry that does not read, and a program whose version is not the newest release entry's are each refused with nothing written. A step that fails names every path that the run wrote or removed before it, and the commands that restore the tree.
 
@@ -197,7 +197,7 @@ The command then gathers the waiting files into the version's release entry, `re
 | that a release entry is history | `CHANGE-004`: `tools/xtask/src/changelog/release/history/tests.rs`, and `tools/xtask/tests/verify/changelog/release/` for whole runs |
 | that the hosts alone take the workspace's version, that every other crate states one `0.0.N`, and that the Python package states the program's version | `tools/xtask/tests/verify/changelog/release/numbers.rs`, over the manifests of the members that the root's manifest lists; `python/tests/test_version.py`, which reads the version from the workspace's manifest |
 | that a release leaves a tree on which the whole `cargo xtask verify` passes | no stage: on a copy of the tree, a first release, a patch and a minor are each committed and followed by `cargo xtask verify --base` on the commit before, when the command or a test of the version changes |
-| that `importa --version` gives the version that the program's manifest states | `crates/hosts/importa/tests/it/process.rs`, which reads the manifest as cargo gives it to the build: a version written out in the host that equals today's passes it until a release raises the manifest's |
+| that `ordy --version` gives the version that the program's manifest states | `crates/hosts/ordy/tests/it/process.rs`, which reads the manifest as cargo gives it to the build: a version written out in the host that equals today's passes it until a release raises the manifest's |
 | the floor of each system | no test: each dry run of `.github/workflows/release.yml` holds every wheel to exactly the platform tags of its floor, and runs each wheel and archive on a runner of its system |
 | what a reader of the output owes | section 10 of [`spec/output.md`](spec/output.md) |
 | the example of a change's file | `tools/xtask/tests/verify/changelog/table.rs`, which holds it to the form |
@@ -207,12 +207,12 @@ The command then gathers the waiting files into the version's release entry, `re
 
 Parts of this page describe what the tools do not do yet:
 
-- importa holds no rule, with configuration or with none, reports no finding and selects no test; it reads no document that an adopter writes and writes no record: what this page says of them binds from the release that brings each;
+- ordy holds no rule, with configuration or with none, reports no finding and selects no test; it reads no document that an adopter writes and writes no record: what this page says of them binds from the release that brings each;
 - no committed file states the class that a command exits with: the registry's data states the seven classes, and the tests and review hold which one a command gives;
 - the Python package states its version and nothing else, and has no plugin: what this page says of its hooks binds from the release that brings them;
-- the program takes no `--preview`: no behaviour is in preview, and the one surface that is, `import importa`, is so as a whole;
+- the program takes no `--preview`: no behaviour is in preview, and the one surface that is, `import ordy`, is so as a whole;
 - nothing is deprecated, and no command writes a warning of removal;
-- importa reads no configuration, and so no `required-version`;
+- ordy reads no configuration, and so no `required-version`;
 - each format has one version, and no option offers another;
 - nothing yet holds that today's output still reads under the last release's schema, so a field removed with `breaks = false` passes; that check is planned, to fail a field that is removed or renamed, and this page promises nothing of it;
 - the Python package's tests run on one version of CPython, not on each that is supported;

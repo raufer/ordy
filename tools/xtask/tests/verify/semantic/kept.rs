@@ -119,7 +119,7 @@ fn each_thing_that_decides_an_answer_once_changed_asks_again() {
 #[test]
 fn a_changed_floor_asks_nothing_and_is_applied_to_the_kept_probability() {
     let far = Far::changed(RULE, HEAD)
-        .later(|fake| fake.with_var("IMPORTA_SEMANTIC", "enforce"))
+        .later(|fake| fake.with_var("ORDY_SEMANTIC", "enforce"))
         .scanning("The head.", planted(0.75));
 
     let first = ran("semantic", &far);

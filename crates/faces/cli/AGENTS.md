@@ -13,9 +13,9 @@ A crate of the row `faces`. It depends on `formats` alone of the workspace; its 
 ## Commands
 
 ```sh
-cargo nextest run -p importa-cli  # the unit tests, the census and the goldens
-cargo nextest run -p importa-cli -E 'binary(it)'  # the census and the goldens alone
-GOLDENS=overwrite cargo nextest run -p importa-cli -E 'test(every_answer_is_its_golden_in_both_forms)'  # writes the goldens again
+cargo nextest run -p ordy-cli  # the unit tests, the census and the goldens
+cargo nextest run -p ordy-cli -E 'binary(it)'  # the census and the goldens alone
+GOLDENS=overwrite cargo nextest run -p ordy-cli -E 'test(every_answer_is_its_golden_in_both_forms)'  # writes the goldens again
 ```
 
 ## Pointers

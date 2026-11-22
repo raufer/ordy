@@ -86,19 +86,19 @@ waits_for = ["output.md 6.1", "graph.md 1.4", "graph.md 5", "selector.md 5"]
 "uv.lock" = "version = 1\n"
 
 [[commands]]
-line = "importa impact"
+line = "ordy impact"
 words = ["impact"]
 exit = 0
 answer = "Sketch: the three tests that the change owes, each with its reason: the conftest that two reach, and the possible edge that the third may take."
 
 [[commands]]
-line = "importa impact --test tests/test_rates.py"
+line = "ordy impact --test tests/test_rates.py"
 words = ["impact", "--test", "tests/test_rates.py"]
 exit = 0
 answer = "Sketch: the chain from the test to `shop/rates.py`, one possible edge."
 
 [[commands]]
-line = "importa query 'dependents(changed:origin/main) intersect kind:test'"
+line = "ordy query 'dependents(changed:origin/main) intersect kind:test'"
 words = ["query", "dependents(changed:origin/main) intersect kind:test"]
 exit = 0
 answer = "Sketch: the first clause alone, in its canonical form, and the three tests."

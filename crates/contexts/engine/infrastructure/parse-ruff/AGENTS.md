@@ -21,10 +21,10 @@ Translates at: `src/syntax/read.rs`, where the parser's own errors become a `Syn
 ## Commands
 
 ```sh
-cargo nextest run -p importa-parse-ruff  # reading a file's syntax
-cargo test --doc -p importa-parse-ruff  # the example in the documentation
-cargo bench -p importa-parse-ruff --bench parse -- benches/sample  # the benchmark of a tree
-cargo bench -p importa-parse-ruff --bench parse -- --named benches/sample/grammar.py  # one run for the files named
+cargo nextest run -p ordy-parse-ruff  # reading a file's syntax
+cargo test --doc -p ordy-parse-ruff  # the example in the documentation
+cargo bench -p ordy-parse-ruff --bench parse -- benches/sample  # the benchmark of a tree
+cargo bench -p ordy-parse-ruff --bench parse -- --named benches/sample/grammar.py  # one run for the files named
 ```
 
 ## Pointers

@@ -115,7 +115,7 @@ mod tests {
 
     fn member(word: &str) -> Member {
         Member {
-            name: format!("importa-{word}"),
+            name: format!("ordy-{word}"),
             word: word.to_owned(),
             folder: String::new(),
             manifest: String::new(),

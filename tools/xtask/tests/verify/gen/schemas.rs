@@ -189,7 +189,7 @@ fn a_generator_that_does_not_build_is_a_failed_tool_of_the_stage() {
     assert_eq!(
         failures,
         [
-            "tool `importa-formats` failed: The generator `importa-formats` could not be built, so nothing under `crates/formats/schemas` was judged against the base. — fix: Mend what the compiler's findings name, and run `cargo xtask verify` again."
+            "tool `ordy-formats` failed: The generator `ordy-formats` could not be built, so nothing under `crates/formats/schemas` was judged against the base. — fix: Mend what the compiler's findings name, and run `cargo xtask verify` again."
         ]
     );
 }
@@ -219,7 +219,7 @@ fn a_waiting_file_that_removes_and_breaks_retires_its_surface() {
         fake.lines("--against")
     };
     let plain =
-        format!("cargo run --quiet --message-format json -p importa-formats {AGAINST_THE_COPY}");
+        format!("cargo run --quiet --message-format json -p ordy-formats {AGAINST_THE_COPY}");
     let held =
         "100644 blob 3333333333333333333333333333333333333333\tchanges/output-retired.toml\u{0}";
 

@@ -59,13 +59,13 @@ waits_for = ["output.md 6.1", "graph.md 5", "rules.md 9", "selector.md 5"]
 "shop/ledger.py" = "from kernel import util\n"
 
 [[commands]]
-line = "importa dependents kernel/util.py --only kind:test"
+line = "ordy dependents kernel/util.py --only kind:test"
 words = ["dependents", "kernel/util.py", "--only", "kind:test"]
 exit = 0
 answer = "Sketch: the three tests that reach the hub."
 
 [[commands]]
-line = "importa query 'dependents(kernel/util.py) intersect kind:test' --cut shop/cart.py kernel/util.py"
+line = "ordy query 'dependents(kernel/util.py) intersect kind:test' --cut shop/cart.py kernel/util.py"
 words = ["query", "dependents(kernel/util.py) intersect kind:test", "--cut", "shop/cart.py", "kernel/util.py"]
 exit = 0
 answer = "Sketch: one test, `tests/test_ledger.py`, with the import cut."

@@ -5,7 +5,7 @@
 # `[lints.clippy]` of its own, and `kept` inherits the workspace's lints.
 # Its hubs follow, each as `cargo xtask gen` left it, and the tool's source cut to its first doc line.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-kept","manifest_path":"/r/crates/mechanisms/kept/Cargo.toml","dependencies":[],"targets":[{"name":"importa_kept","kind":["lib"]}]},{"name":"importa-loose","manifest_path":"/r/crates/mechanisms/loose/Cargo.toml","dependencies":[],"targets":[{"name":"importa_loose","kind":["lib"]}]},{"name":"importa-stray","manifest_path":"/r/crates/mechanisms/stray/Cargo.toml","dependencies":[],"targets":[{"name":"importa_stray","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"ordy-kept","manifest_path":"/r/crates/mechanisms/kept/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_kept","kind":["lib"]}]},{"name":"ordy-loose","manifest_path":"/r/crates/mechanisms/loose/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_loose","kind":["lib"]}]},{"name":"ordy-stray","manifest_path":"/r/crates/mechanisms/stray/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_stray","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [LINTS-001] crates/mechanisms/loose/Cargo.toml:12: The crate's `[lints]` do not inherit the workspace's, so no lint of the workspace reaches its code. — fix: Make the crate's `[lints]` table hold `workspace = true` and nothing else.
 [LINTS-001] crates/mechanisms/stray/Cargo.toml:12: The crate's `[lints]` do not inherit the workspace's, so no lint of the workspace reaches its code. — fix: Make the crate's `[lints]` table hold `workspace = true` and nothing else.
@@ -33,7 +33,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/reveal-hub/importa"
+repository = "https://github.com/reveal-hub/ordy"
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
@@ -103,7 +103,7 @@ unused_dependencies = "deny"
 === crates/mechanisms/kept/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-kept"
+name = "ordy-kept"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -120,7 +120,7 @@ workspace = true
 === crates/mechanisms/loose/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-loose"
+name = "ordy-loose"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -137,7 +137,7 @@ pedantic = "warn"
 === crates/mechanisms/stray/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-stray"
+name = "ordy-stray"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -166,14 +166,14 @@ A stand-in.
 ## Map
 
 <!-- begin generated map -->
-- [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of importa.
+- [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of ordy.
 <!-- end generated map -->
 
 ## Language
 
 Owns: no word.
 === crates/mechanisms/AGENTS.md
-Closed formal machinery that knows no word of importa.
+Closed formal machinery that knows no word of ordy.
 
 ## Map
 

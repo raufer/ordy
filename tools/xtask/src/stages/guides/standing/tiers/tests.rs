@@ -112,12 +112,12 @@ fn a_run_of_tests_that_names_no_crate_is_refused_as_a_run_of_every_test() {
 fn a_run_that_names_a_crate_is_passed_and_one_with_workspace_is_not() {
     for line in [
         "cargo nextest run -p xtask",
-        "cargo test --package importa-cli",
-        "cargo test --package=importa-cli",
+        "cargo test --package ordy-cli",
+        "cargo test --package=ordy-cli",
         "cargo test -pxtask",
         "cargo test --manifest-path crates/formats/Cargo.toml",
-        "cargo test --doc -p importa-formats",
-        "GOLDENS=overwrite cargo nextest run -p importa-cli -E 'test(every_answer)'",
+        "cargo test --doc -p ordy-formats",
+        "GOLDENS=overwrite cargo nextest run -p ordy-cli -E 'test(every_answer)'",
         "cargo nextest run -p xtask --all-features",
     ] {
         assert_eq!(refused(line), None, "{line}");

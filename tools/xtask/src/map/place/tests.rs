@@ -34,22 +34,22 @@ fn a_folder_of_the_map_s_form_gives_a_place_and_any_other_gives_none() {
     };
     let placed = [
         (
-            "importa-cli",
+            "ordy-cli",
             "crates/faces/cli",
             Place::Row("faces".to_owned()),
         ),
         (
-            "importa-formats",
+            "ordy-formats",
             "crates/formats",
             Place::Row("formats".to_owned()),
         ),
         (
-            "importa-graph",
+            "ordy-graph",
             "crates/contexts/engine/domain/graph",
             layer("engine", "domain"),
         ),
         (
-            "importa-transcripts",
+            "ordy-transcripts",
             "crates/contexts/session/infrastructure/transcripts",
             layer("session", "infrastructure"),
         ),
@@ -64,18 +64,18 @@ fn a_folder_of_the_map_s_form_gives_a_place_and_any_other_gives_none() {
     }
 
     let nowhere = [
-        ("importa-utils", "crates/utils"),
-        ("importa-output", "crates/formats/output"),
-        ("importa-store", "crates/contexts/engine/store"),
-        ("importa-ledger", "crates/contexts/billing/domain/ledger"),
-        ("importa-http", "crates/contexts/engine/api/http"),
-        ("importa-deep", "crates/hosts/programs/deep"),
-        ("importa-deeper", "crates/hosts/a/b/deeper"),
-        ("importa-contexts", "crates/contexts"),
-        ("importa-engine", "crates/contexts/engine"),
+        ("ordy-utils", "crates/utils"),
+        ("ordy-output", "crates/formats/output"),
+        ("ordy-store", "crates/contexts/engine/store"),
+        ("ordy-ledger", "crates/contexts/billing/domain/ledger"),
+        ("ordy-http", "crates/contexts/engine/api/http"),
+        ("ordy-deep", "crates/hosts/programs/deep"),
+        ("ordy-deeper", "crates/hosts/a/b/deeper"),
+        ("ordy-contexts", "crates/contexts"),
+        ("ordy-engine", "crates/contexts/engine"),
         ("helper", "tools/helper"),
         ("inner", "tools/replay/inner"),
-        ("importa-stray", "stray"),
+        ("ordy-stray", "stray"),
     ];
     for (name, folder) in nowhere {
         let (place, finding) = locate(&table, &member(name, folder));
@@ -90,18 +90,18 @@ fn a_folder_of_the_map_s_form_gives_a_place_and_any_other_gives_none() {
 
 /// A crate keeps its place when its name is not its folder's, and the finding says the name it is due.
 ///
-/// Scenario: by the tree's own map, `importa-path` sits in `crates/utils/paths`, the program's crate in `crates/hosts/importa` is named `importa-importa`, and a tool in `tools/replay` is named `importa-replay`; then each is given the name its folder states.
+/// Scenario: by the tree's own map, `ordy-path` sits in `crates/utils/paths`, the program's crate in `crates/hosts/ordy` is named `ordy-ordy`, and a tool in `tools/replay` is named `ordy-replay`; then each is given the name its folder states.
 ///
 /// Expected behavior:
-/// - each misnamed crate keeps its place and earns one `MAP-002` finding, whose fix names `importa-paths`, `importa` alone for the program, and `replay` for the tool;
+/// - each misnamed crate keeps its place and earns one `MAP-002` finding, whose fix names `ordy-paths`, `ordy` alone for the program, and `replay` for the tool;
 /// - under the due name, none earns a finding.
 #[test]
 fn a_crate_is_named_for_its_folder_the_program_and_a_tool_by_the_folder_s_name_alone() {
     let table = read(include_str!("../../../../../crates/map.toml")).expect("the tree's map reads");
     let cases = [
-        ("importa-path", "crates/utils/paths", "importa-paths"),
-        ("importa-importa", "crates/hosts/importa", "importa"),
-        ("importa-replay", "tools/replay", "replay"),
+        ("ordy-path", "crates/utils/paths", "ordy-paths"),
+        ("ordy-ordy", "crates/hosts/ordy", "ordy"),
+        ("ordy-replay", "tools/replay", "replay"),
     ];
     for (wrong, folder, due) in cases {
         let (place, finding) = locate(&table, &member(wrong, folder));

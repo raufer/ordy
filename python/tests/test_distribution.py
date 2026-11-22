@@ -12,7 +12,7 @@ TOP: Final = Path(__file__).resolve().parents[2]
 def test_the_wheel_carries_both_licence_texts_and_the_notice_of_the_repository() -> None:
     """The wheel carries both licence texts and the notice, each as the repository holds it.
 
-    Scenario: the files of the distribution `importa-api` are read, as the
+    Scenario: the files of the distribution `ordy-api` are read, as the
     wheel that holds the package installed them, and the three files of the
     same names at the repository's top.
 
@@ -22,7 +22,7 @@ def test_the_wheel_carries_both_licence_texts_and_the_notice_of_the_repository()
       folder, and no other file;
     - each equals the repository's file of that name, byte for byte.
     """
-    files = metadata.files("importa-api") or []
+    files = metadata.files("ordy-api") or []
     carried = {
         "/".join(file.parts[2:]): file.read_binary()
         for file in files

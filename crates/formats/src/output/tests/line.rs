@@ -8,29 +8,29 @@ use crate::{ExitClass, NextAction, OUTPUT_SCHEMA, Outcome, Output, Refusal};
 /// Returns the result of a `describe` that was given no argument and returns an empty tree.
 fn result() -> Output {
     Output::new(
-        "importa describe",
+        "ordy describe",
         Outcome::Result {
             args: Map::new(),
             result: json!({ "tree": { "leaves": [], "options": [] } }),
         },
         vec![NextAction::new(
-            "importa describe describe",
+            "ordy describe describe",
             "Describe `describe`.",
         )],
     )
 }
 
-/// Returns the refusal of `importa describe nope`, with the arguments that the leaf read.
+/// Returns the refusal of `ordy describe nope`, with the arguments that the leaf read.
 fn refusal() -> Output {
     let mut args = Map::new();
     args.insert("name".to_owned(), json!("nope"));
     Output::new(
-        "importa describe",
+        "ordy describe",
         Outcome::Refusal {
             args: Some(args),
             refusal: Refusal::unknown_name("nope"),
         },
-        vec![NextAction::new("importa describe", "List every leaf.")],
+        vec![NextAction::new("ordy describe", "List every leaf.")],
     )
 }
 
@@ -54,13 +54,13 @@ fn meets_the_schema(line: &str) -> bool {
 fn a_result_s_line_holds_the_fields_of_the_page_in_order() {
     assert_eq!(
         result().line(),
-        r#"{"format_version":1,"ok":true,"command":"importa describe","args":{},"result":{"tree":{"leaves":[],"options":[]}},"next_actions":[{"command":"importa describe describe","description":"Describe `describe`."}]}"#
+        r#"{"format_version":1,"ok":true,"command":"ordy describe","args":{},"result":{"tree":{"leaves":[],"options":[]}},"next_actions":[{"command":"ordy describe describe","description":"Describe `describe`."}]}"#
     );
 }
 
 /// A refusal's line holds `error` and `fix`, and no `result`.
 ///
-/// Scenario: the refusal of `importa describe nope` is written as its line.
+/// Scenario: the refusal of `ordy describe nope` is written as its line.
 ///
 /// Expected behavior:
 /// - `ok` is `false`, and `error` holds `code`, `reason`, `message` and `details`, in that order;
@@ -70,13 +70,13 @@ fn a_result_s_line_holds_the_fields_of_the_page_in_order() {
 fn a_refusal_s_line_holds_error_and_fix_and_no_result() {
     assert_eq!(
         refusal().line(),
-        r#"{"format_version":1,"ok":false,"command":"importa describe","args":{"name":"nope"},"error":{"code":"not_found","reason":"unknown_name","message":"No leaf of the tree has the path that was asked about.","details":{"name":"nope"}},"fix":"Ask about a path of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"importa describe","description":"List every leaf."}]}"#
+        r#"{"format_version":1,"ok":false,"command":"ordy describe","args":{"name":"nope"},"error":{"code":"not_found","reason":"unknown_name","message":"No leaf of the tree has the path that was asked about.","details":{"name":"nope"}},"fix":"Ask about a path of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"ordy describe","description":"List every leaf."}]}"#
     );
 }
 
 /// A refusal made before a leaf read its words carries no `args`.
 ///
-/// Scenario: the refusal of `importa nope`, which names no leaf, is written with no arguments and no next action.
+/// Scenario: the refusal of `ordy nope`, which names no leaf, is written with no arguments and no next action.
 ///
 /// Expected behavior:
 /// - the line has no `args` field;
@@ -84,7 +84,7 @@ fn a_refusal_s_line_holds_error_and_fix_and_no_result() {
 #[test]
 fn a_refusal_made_before_a_leaf_read_its_words_carries_no_args() {
     let output = Output::new(
-        "importa nope",
+        "ordy nope",
         Outcome::Refusal {
             args: None,
             refusal: Refusal::unknown_command("nope"),
@@ -94,7 +94,7 @@ fn a_refusal_made_before_a_leaf_read_its_words_carries_no_args() {
 
     assert_eq!(
         output.line(),
-        r#"{"format_version":1,"ok":false,"command":"importa nope","error":{"code":"usage","reason":"unknown_command","message":"No command of the tree has this path.","details":{"command":"nope"}},"fix":"Call a command of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[]}"#
+        r#"{"format_version":1,"ok":false,"command":"ordy nope","error":{"code":"usage","reason":"unknown_command","message":"No command of the tree has this path.","details":{"command":"nope"}},"fix":"Call a command of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[]}"#
     );
 }
 
@@ -108,7 +108,7 @@ fn a_refusal_made_before_a_leaf_read_its_words_carries_no_args() {
 #[test]
 fn a_result_exits_with_success_and_a_refusal_with_the_class_of_its_code() {
     let usage = Output::new(
-        "importa describe",
+        "ordy describe",
         Outcome::Refusal {
             args: None,
             refusal: Refusal::unknown_option("--nope"),
@@ -139,7 +139,7 @@ const BESIDE: [u32; 10] = [
 /// Returns the line of a refusal that echoes `name`.
 fn echoing(name: &str) -> String {
     Output::new(
-        "importa describe",
+        "ordy describe",
         Outcome::Refusal {
             args: None,
             refusal: Refusal::unknown_name(name),
@@ -199,7 +199,7 @@ fn a_line_holds_no_control_character_raw_nor_a_quotation_mark_unescaped() {
     let controls: String = (0..0x20_u32).filter_map(char::from_u32).collect();
     let name = format!("{controls}\"\\");
     let output = Output::new(
-        "importa describe",
+        "ordy describe",
         Outcome::Refusal {
             args: None,
             refusal: Refusal::unknown_name(&name),
@@ -246,12 +246,12 @@ fn every_line_meets_the_committed_schema_which_admits_an_added_field() {
         1
     )));
     assert!(!meets_the_schema(&result.replacen(
-        r#""command":"importa describe""#,
+        r#""command":"ordy describe""#,
         r#""command":"""#,
         1
     )));
     assert!(!meets_the_schema(&result.replacen(
-        r#""command":"importa describe""#,
+        r#""command":"ordy describe""#,
         r#""command":"describe""#,
         1
     )));

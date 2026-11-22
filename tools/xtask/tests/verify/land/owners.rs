@@ -45,7 +45,7 @@ fn assert_judged(author: &str, reviews: &[(&str, &str)], owners: &[(&str, &str)]
 /// bot nor the code owner `@raufer`.
 fn opened_by(by: &str) -> String {
     format!(
-        "[land] pull/83:1: The pull request was opened by {by}, who is neither the project's bot `importa-bot[bot]` nor the code owner `@raufer`. — fix: Leave it to the maintainer, who reads it and merges it, as `GOVERNANCE.md` says: `land` lands a pull request that the project's bot or the code owner opened."
+        "[land] pull/83:1: The pull request was opened by {by}, who is neither the project's bot `ordy-bot[bot]` nor the code owner `@raufer`. — fix: Leave it to the maintainer, who reads it and merges it, as `GOVERNANCE.md` says: `land` lands a pull request that the project's bot or the code owner opened."
     )
 }
 
@@ -104,7 +104,7 @@ fn a_request_for_changes_by_the_code_owner_stops_a_change_until_an_approval_or_i
 /// opened it.
 ///
 /// Scenario: the pull request that may land, with no review, opened in turn
-/// by `importa-bot[bot]`, by `Raufer`, by `someone`, and by an account that
+/// by `ordy-bot[bot]`, by `Raufer`, by `someone`, and by an account that
 /// is gone, which GitHub answers as `null`.
 ///
 /// Expected behavior:
@@ -117,7 +117,7 @@ fn a_request_for_changes_by_the_code_owner_stops_a_change_until_an_approval_or_i
 fn a_pull_request_lands_only_when_the_bot_or_the_code_owner_opened_it() {
     let owners = [(".github/CODEOWNERS", CODEOWNERS)];
 
-    let bot = assert_judged("\"importa-bot[bot]\"", &[], &owners);
+    let bot = assert_judged("\"ordy-bot[bot]\"", &[], &owners);
     let owner = assert_judged("\"Raufer\"", &[], &owners);
     let someone = assert_judged("\"someone\"", &[], &owners);
     let gone = assert_judged("null", &[], &owners);
@@ -137,7 +137,7 @@ fn a_pull_request_lands_only_when_the_bot_or_the_code_owner_opened_it() {
 ///
 /// Scenario: the pull request that may land, with no review: opened by
 /// `raufer`, with no file of code owners at `main`'s tip; then opened by
-/// `importa-bot[bot]`, with none; then opened by `importa-bot[bot]`, with
+/// `ordy-bot[bot]`, with none; then opened by `ordy-bot[bot]`, with
 /// a `.github/CODEOWNERS` whose one line names two users.
 ///
 /// Expected behavior:
@@ -158,9 +158,9 @@ fn a_file_of_code_owners_that_cannot_be_read_holds_every_change() {
     };
 
     let by_owner = assert_judged("\"raufer\"", &[], &[]);
-    let by_bot = assert_judged("\"importa-bot[bot]\"", &[], &[]);
+    let by_bot = assert_judged("\"ordy-bot[bot]\"", &[], &[]);
     let two = assert_judged(
-        "\"importa-bot[bot]\"",
+        "\"ordy-bot[bot]\"",
         &[],
         &[(".github/CODEOWNERS", "* @raufer @other\n")],
     );
@@ -172,7 +172,7 @@ fn a_file_of_code_owners_that_cannot_be_read_holds_every_change() {
         by_owner.out,
         [
             format!(
-                "[land] pull/83:1: The pull request was opened by `raufer`, who is not the project's bot `importa-bot[bot]`, and the code owner cannot be read: {none}. — fix: {UNREAD}"
+                "[land] pull/83:1: The pull request was opened by `raufer`, who is not the project's bot `ordy-bot[bot]`, and the code owner cannot be read: {none}. — fix: {UNREAD}"
             ),
             unseen(none),
         ]
@@ -221,7 +221,7 @@ fn the_code_owner_is_read_from_the_first_file_that_the_tip_holds_in_github_s_ord
     assert_eq!(
         both.out,
         [
-            "[land] pull/83:1: The pull request was opened by `raufer`, who is neither the project's bot `importa-bot[bot]` nor the code owner `@first`. — fix: Leave it to the maintainer, who reads it and merges it, as `GOVERNANCE.md` says: `land` lands a pull request that the project's bot or the code owner opened."
+            "[land] pull/83:1: The pull request was opened by `raufer`, who is neither the project's bot `ordy-bot[bot]` nor the code owner `@first`. — fix: Leave it to the maintainer, who reads it and merges it, as `GOVERNANCE.md` says: `land` lands a pull request that the project's bot or the code owner opened."
         ]
     );
 }

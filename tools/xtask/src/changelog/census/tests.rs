@@ -157,8 +157,8 @@ fn a_path_of_a_row_that_names_no_file_of_the_tree_is_a_finding_at_its_line() {
 /// A file beside a file of a surface in preview is no finding, and a file
 /// that the surface in preview named at the base still is.
 ///
-/// Scenario: a table of one row in preview, `import importa`, stated by
-/// `python/src/importa/__init__.py`; the tree holds that file and
+/// Scenario: a table of one row in preview, `import ordy`, stated by
+/// `python/src/ordy/__init__.py`; the tree holds that file and
 /// `version.py` beside it. First the base's table is the tree's; then the
 /// base's row also named `version.py`.
 ///
@@ -169,17 +169,14 @@ fn a_path_of_a_row_that_names_no_file_of_the_tree_is_a_finding_at_its_line() {
 #[test]
 fn a_file_beside_a_file_of_a_surface_in_preview_is_no_finding() {
     let preview = read(
-        "[[surface]]\nname = \"import importa\"\ntier = \"preview\"\nfiles = [\"python/src/importa/__init__.py\"]\n",
+        "[[surface]]\nname = \"import ordy\"\ntier = \"preview\"\nfiles = [\"python/src/ordy/__init__.py\"]\n",
     );
-    let tree = listed(&[
-        "python/src/importa/__init__.py",
-        "python/src/importa/version.py",
-    ]);
+    let tree = listed(&["python/src/ordy/__init__.py", "python/src/ordy/version.py"]);
 
     assert_eq!(unnamed(&preview, &[], &tree), Vec::new());
 
     let before = read(
-        "[[surface]]\nname = \"import importa\"\ntier = \"preview\"\nfiles = [\"python/src/importa/__init__.py\", \"python/src/importa/version.py\"]\n",
+        "[[surface]]\nname = \"import ordy\"\ntier = \"preview\"\nfiles = [\"python/src/ordy/__init__.py\", \"python/src/ordy/version.py\"]\n",
     );
     let found: Vec<String> = unnamed(&preview, &before.rows, &tree)
         .iter()
@@ -189,7 +186,7 @@ fn a_file_beside_a_file_of_a_surface_in_preview_is_no_finding() {
     assert_eq!(
         found,
         [
-            "[surfaces] python/src/importa/version.py:1: The surface `import importa` named this file at the base of the change, and no row of `tools/xtask/surfaces.toml` names it now. — fix: Name the file in the `files` of a row of `tools/xtask/surfaces.toml`, or remove it in the change that removes its surface."
+            "[surfaces] python/src/ordy/version.py:1: The surface `import ordy` named this file at the base of the change, and no row of `tools/xtask/surfaces.toml` names it now. — fix: Name the file in the `files` of a row of `tools/xtask/surfaces.toml`, or remove it in the change that removes its surface."
         ]
     );
 }

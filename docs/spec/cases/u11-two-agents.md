@@ -52,7 +52,7 @@ waits_for = ["output.md 6.1", "selector.md 5"]
 "shop/ledger.py" = "from kernel import money\n"
 
 [[commands]]
-line = "importa query 'dependents(changed:agent-a) intersect dependents(changed:agent-b)'"
+line = "ordy query 'dependents(changed:agent-a) intersect dependents(changed:agent-b)'"
 words = ["query", "dependents(changed:agent-a) intersect dependents(changed:agent-b)"]
 exit = 0
 answer = "Sketch: the overlap, `shop/ledger.py` and `tests/test_ledger.py`, on the tree with both changes applied."

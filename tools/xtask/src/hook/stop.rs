@@ -92,7 +92,7 @@ pub fn lock_file(context: &Context, system: &dyn System) -> PathBuf {
         });
     cache.map_or_else(
         || context.scratch("hook").join("stop.lock"),
-        |cache| cache.join("importa").join("stop.lock"),
+        |cache| cache.join("ordy").join("stop.lock"),
     )
 }
 

@@ -15,7 +15,7 @@ pub(super) const GEN: &str = " — fix: Run `cargo xtask gen`, and commit what i
 /// tool.
 pub(super) fn clean() -> Tree {
     let mut tree = Tree {
-        crates: ["crates/hosts/importa", "tools/xtask"]
+        crates: ["crates/hosts/ordy", "tools/xtask"]
             .map(str::to_owned)
             .to_vec(),
         ..Tree::default()
@@ -31,10 +31,10 @@ pub(super) fn clean() -> Tree {
         ),
         (
             "crates/hosts",
-            "The programs.\n\n## Map\n\n<!-- begin generated map -->\n- [`importa/`](importa/AGENTS.md): the program.\n<!-- end generated map -->\n",
+            "The programs.\n\n## Map\n\n<!-- begin generated map -->\n- [`ordy/`](ordy/AGENTS.md): the program.\n<!-- end generated map -->\n",
         ),
         (
-            "crates/hosts/importa",
+            "crates/hosts/ordy",
             "The program.\n\n## Rules\n\n- A rule.\n",
         ),
         (
@@ -57,8 +57,8 @@ pub(super) fn clean() -> Tree {
     tree.rank.insert("crates/hosts".to_owned(), 0);
     for (folder, file, line) in [
         (
-            "crates/hosts/importa",
-            "crates/hosts/importa/src/main.rs",
+            "crates/hosts/ordy",
+            "crates/hosts/ordy/src/main.rs",
             "The program.",
         ),
         ("tools/xtask", "tools/xtask/src/lib.rs", "The tool."),

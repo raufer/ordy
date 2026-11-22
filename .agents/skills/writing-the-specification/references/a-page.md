@@ -10,7 +10,7 @@ The exemplar is [`docs/spec/output.md`](../../../../docs/spec/output.md), the fi
 
 - **What a caller can observe:** what is printed, field by field, with each field's type, when it is present and what it means; the status the process exits with; which refusal wins when two could be given; each bound.
 - **Not how it is made:** no type of the code, no function, no crate as the place of a behaviour. The exemplar says so of itself: the Rust crates that make the line are under what is not promised.
-- **In the present tense, as a fact:** "Every call of `importa` prints exactly one JSON object". A permission is written with "may": "A later release may add a field". A statement gives its reason in a clause where a reader needs it to apply the statement.
+- **In the present tense, as a fact:** "Every call of `ordy` prints exactly one JSON object". A permission is written with "may": "A later release may add a field". A statement gives its reason in a clause where a reader needs it to apply the statement.
 - **For one version:** the page's first paragraph says which version of the format it states.
 - **Marked where it holds for this version's tree alone:** "In this version the commands of the tree give `0`, `2` and `3`." So a reader knows which statements a later command may widen.
 

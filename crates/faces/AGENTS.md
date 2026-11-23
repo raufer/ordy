@@ -7,11 +7,11 @@ The row `faces`. A face depends on `formats` alone of the workspace, and never o
 - **A face reads nothing of the process:** the command line and each variable arrive as values from the host, so that a test gives its own.
 - **Every refusal is made by its reason's constructor in `formats`,** so that its message and its fix are the registry's text. A reason that a leaf needs and the registry lacks is added to `formats` first, never made here.
 - **The output of a command line that the reader refuses carries no `args`; every other output carries them as the leaf read them,** so that a reader sees what was asked.
-- **A next action is a command that the program takes, made from the tree and never from the caller's text:** it begins `importa `, holds no placeholder and sets no variable, and run back it is answered with a result. Held by the census of the leaves.
+- **A next action is a command that the program takes, made from the tree and never from the caller's text:** it begins `ordy `, holds no placeholder and sets no variable, and run back it is answered with a result. Held by the census of the leaves.
 - **A text that the caller gave is carried no longer than `ECHO`, 128 characters, cut with `…`,** so that no line is long at the caller's choice; a refusal's line holds at most 4,096 bytes. Held by the census of the leaves.
 - **`<path> --help` returns what `describe <path>` returns, and the bare program what `describe` returns,** so that help and description never differ.
 - **`--version` returns the version that the host gives, and runs no leaf,** so that a face states no version of its own.
-- **A person asks for the rendering with `--human`, or `IMPORTA_OUTPUT=human`; the option wins, and a value not understood is refused `invalid_setting`.** The rendering is made from the output alone and is no promise.
+- **A person asks for the rendering with `--human`, or `ORDY_OUTPUT=human`; the option wins, and a value not understood is refused `invalid_setting`.** The rendering is made from the output alone and is no promise.
 
 ## Map
 
@@ -42,7 +42,7 @@ Never says: a word of the engine's own as a thing it decides; snapshot, for a go
 ## Commands
 
 ```sh
-cargo nextest run -p importa-cli  # the unit tests, the census of the leaves and the goldens
+cargo nextest run -p ordy-cli  # the unit tests, the census of the leaves and the goldens
 ```
 
 ## Pointers

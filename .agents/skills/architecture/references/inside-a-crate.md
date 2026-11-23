@@ -36,7 +36,7 @@ Held by `STRUCT-009`, in the stage `sizes`: `a_folder_whose_one_entry_is_a_mod_r
 
 **The folders of a crate depend in one direction,** so that no two folders need each other, and each is read without the ones above it.
 
-Exemplar: in `importa-cli` the order is `tree`, then `line` and `describe`, then `answer`, and `human` reads `formats` alone; its hub states it. A folder that would need one above it holds a concept that belongs lower: move the concept, never add the `use`.
+Exemplar: in `ordy-cli` the order is `tree`, then `line` and `describe`, then `answer`, and `human` reads `formats` alone; its hub states it. A folder that would need one above it holds a concept that belongs lower: move the concept, never add the `use`.
 
 ## The first lines
 

@@ -4,7 +4,7 @@
 # under, which is the tree's less the licence that only the tree's own crates bring.
 # Its hubs follow, each as `cargo xtask gen` left it, and each crate's source cut to its first doc line.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[],"targets":[{"name":"importa_fold","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":"dev","rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"ordy-fold","manifest_path":"/r/crates/mechanisms/fold/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_fold","kind":["lib"]}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[{"name":"quick-xml","kind":null,"rename":null,"target":null},{"name":"serde_json","kind":null,"rename":null,"target":null},{"name":"toml","kind":null,"rename":null,"target":null},{"name":"serde-saphyr","kind":"dev","rename":null,"target":null}],"targets":[{"name":"xtask","kind":["lib"]},{"name":"xtask","kind":["bin"]},{"name":"verify","kind":["test"]}],"metadata":{"pins":{"cargo-nextest":"0.9.152","uv":"0.13.6","reuse":"6.3.0","cargo-deny":"0.21.0","ast-grep":"0.51.3"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === verify --fast
 [deny] deny.toml:54: `deny.toml` cannot be read as the policy, so cargo-deny judged nothing by it: expected a right bracket, found a newline. — fix: Restore `deny.toml` at the repository's root as a file of TOML that states the policy.
 === cargo deny --offline --format json --config deny.toml check licenses bans sources: exit 1
@@ -31,7 +31,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/reveal-hub/importa"
+repository = "https://github.com/reveal-hub/ordy"
 
 # The workspace's lints, set once. A crate inherits them with
 # `[lints] workspace = true`; `verify` denies cargo's own warnings, so that a
@@ -140,16 +140,16 @@ include-dev = false
 deny = [
     # The Python parser, which `parse-ruff` wraps. Its syntax tree is a crate
     # of its own, which the parser itself depends on.
-    { crate = "ruff_python_parser", wrappers = ["importa-parse-ruff"], reason = "MAP-006: the Python parser" },
-    { crate = "ruff_python_ast", wrappers = ["importa-parse-ruff", "ruff_python_parser"], reason = "MAP-006: the Python parser's syntax tree" },
+    { crate = "ruff_python_parser", wrappers = ["ordy-parse-ruff"], reason = "MAP-006: the Python parser" },
+    { crate = "ruff_python_ast", wrappers = ["ordy-parse-ruff", "ruff_python_parser"], reason = "MAP-006: the Python parser's syntax tree" },
     # The git library, which `tree-git` wraps: whichever of the two it is.
-    { crate = "gix", wrappers = ["importa-tree-git"], reason = "MAP-006: git's objects" },
-    { crate = "git2", wrappers = ["importa-tree-git"], reason = "MAP-006: git's objects" },
+    { crate = "gix", wrappers = ["ordy-tree-git"], reason = "MAP-006: git's objects" },
+    { crate = "git2", wrappers = ["ordy-tree-git"], reason = "MAP-006: git's objects" },
     # The memory-mapping crate, which `cache-disk` wraps.
-    { crate = "memmap2", wrappers = ["importa-cache-disk"], reason = "MAP-006: a file mapped into memory" },
+    { crate = "memmap2", wrappers = ["ordy-cache-disk"], reason = "MAP-006: a file mapped into memory" },
     # PyO3 enters through two: the face that wraps handles, and the host that
     # is the extension.
-    { crate = "pyo3", wrappers = ["importa-python", "importa-pymodule"], reason = "MAP-006: Python's objects" },
+    { crate = "pyo3", wrappers = ["ordy-python", "ordy-pymodule"], reason = "MAP-006: Python's objects" },
 ]
 
 [sources
@@ -161,7 +161,7 @@ allow-git = []
 === crates/mechanisms/fold/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-fold"
+name = "ordy-fold"
 description = "A stand-in."
 version.workspace = true
 edition.workspace = true
@@ -188,14 +188,14 @@ A stand-in.
 ## Map
 
 <!-- begin generated map -->
-- [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of importa.
+- [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of ordy.
 <!-- end generated map -->
 
 ## Language
 
 Owns: no word.
 === crates/mechanisms/AGENTS.md
-Closed formal machinery that knows no word of importa.
+Closed formal machinery that knows no word of ordy.
 
 ## Map
 

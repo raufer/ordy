@@ -34,15 +34,15 @@ impl fmt::Display for ReadError {
         match self {
             Self::NotJson(said) => write!(
                 formatter,
-                "The line is not JSON: {said}. Give the reader one line that `importa` printed."
+                "The line is not JSON: {said}. Give the reader one line that `ordy` printed."
             ),
             Self::NotAnObject => write!(
                 formatter,
-                "The line is JSON and not an object. Give the reader one line that `importa` printed."
+                "The line is JSON and not an object. Give the reader one line that `ordy` printed."
             ),
             Self::TooDeep => write!(
                 formatter,
-                "The line nests objects and lists deeper than {DEPTH} levels, and no line of version {FORMAT_VERSION} does. Give the reader one line that `importa` printed; a line of a later version needs a reader of that version."
+                "The line nests objects and lists deeper than {DEPTH} levels, and no line of version {FORMAT_VERSION} does. Give the reader one line that `ordy` printed; a line of a later version needs a reader of that version."
             ),
             Self::UnknownVersion(found) => write!(
                 formatter,
@@ -50,7 +50,7 @@ impl fmt::Display for ReadError {
             ),
             Self::Field { field, expected } => write!(
                 formatter,
-                "The line's `{field}` is not {expected}. Give the reader a line of version {FORMAT_VERSION}, as `importa` printed it."
+                "The line's `{field}` is not {expected}. Give the reader a line of version {FORMAT_VERSION}, as `ordy` printed it."
             ),
         }
     }

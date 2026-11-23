@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# The Python member: one typed package, `importa`, a project of its own.
+# The Python member: one typed package, `ordy`, a project of its own.
 # `cargo xtask verify` judges it with the tools of the `dev` group, each at
 # the version that `uv.lock` holds, which is its pin. Its wheel is the second
 # distribution: the package, with the extension module inside it.
 [project]
-name = "importa-api"
+name = "ordy-api"
 version = "0.1.0"
-description = "The Python package of importa."
+description = "The Python package of ordy."
 requires-python = ">=3.11"
 license = "MIT OR Apache-2.0"
 # Copies of the three files at the repository's top: a wheel takes its licence
@@ -14,11 +14,11 @@ license = "MIT OR Apache-2.0"
 # the extension module links are written here by the release's workflow, and
 # by no stage of `verify`, so the last pattern matches nothing there.
 license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE", "THIRD-PARTY-NOTICES*"]
-# The program, at this same version: its distribution is `importa-cli`.
-dependencies = ["importa-cli==0.1.0"]
+# The program, at this same version: its distribution is `ordy`.
+dependencies = ["ordy==0.1.0"]
 
 # maturin builds the wheel: the package under `src/`, with the extension
-# module of `crates/hosts/pymodule` inside it as `importa._native`. The tool
+# module of `crates/hosts/pymodule` inside it as `ordy._native`. The tool
 # runs maturin at its pin in `tools/xtask/Cargo.toml`; the range below is for
 # any other program that builds this project. A test of the tool holds the pin
 # inside it, and reads one form alone: `maturin>=<lower>,<<upper>`.
@@ -28,7 +28,7 @@ build-backend = "maturin"
 
 [tool.maturin]
 manifest-path = "../crates/hosts/pymodule/Cargo.toml"
-module-name = "importa._native"
+module-name = "ordy._native"
 python-source = "src"
 
 # maturin's bill of materials names a crate of the workspace by the path of
@@ -54,7 +54,7 @@ required-version = "==0.13.6"
 # waits for a Rust build, and it never looks for the program's distribution,
 # so that nothing asks a package index for it.
 package = false
-exclude-dependencies = ["importa-cli"]
+exclude-dependencies = ["ordy"]
 
 [tool.ruff]
 line-length = 100
@@ -100,18 +100,18 @@ typeCheckingMode = "strict"
 pythonVersion = "3.11"
 reportUnnecessaryTypeIgnoreComment = "error"
 
-# The package's own layering: every module directly under `importa` has its
+# The package's own layering: every module directly under `ordy` has its
 # place in one order, top down, and imports only the modules below it. A
 # module with no place is refused, so that the order is whole. The extension
 # module is no Python file, and takes no place.
 [tool.importlinter]
-root_package = "importa"
+root_package = "ordy"
 
 [[tool.importlinter.contracts]]
 id = "layers"
 name = "A module of the package imports only the modules below it"
 type = "layers"
-containers = ["importa"]
+containers = ["ordy"]
 layers = ["native", "version"]
 exhaustive = true
 

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Whether what the model found fails the run, as the variable
-//! `IMPORTA_SEMANTIC` sets it.
+//! `ORDY_SEMANTIC` sets it.
 
 use crate::finding::ToolFailure;
 use crate::system::System;
 
 /// The variable that sets whether a finding fails the run.
-pub const VARIABLE: &str = "IMPORTA_SEMANTIC";
+pub const VARIABLE: &str = "ORDY_SEMANTIC";
 
 /// Names whether what the model found fails the run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -67,7 +67,7 @@ fn the_view_that_the_tool_writes_is_the_view_that_the_recorded_run_was_given() {
     let far = Far::on(
         Fake::clean()
             .with_var("PERCH_BASE_URL", ENDPOINT)
-            .with_var("IMPORTA_SEMANTIC", "enforce")
+            .with_var("ORDY_SEMANTIC", "enforce")
             .in_git("", "sample/totals.rs\0")
             .with_file("/r/.perch/rules/sample.yaml", RULES)
             .with_file("/r/.perch/rules/cases.toml", MEASURED)

@@ -42,7 +42,7 @@ pub(super) struct Drawn {
 /// # Examples
 ///
 /// ```
-/// use importa_graph::{Builder, Certainty, Graph, Head, Kind, Loads};
+/// use ordy_graph::{Builder, Certainty, Graph, Head, Kind, Loads};
 ///
 /// let mut builder = Builder::default();
 /// builder.edge(
@@ -59,7 +59,7 @@ pub(super) struct Drawn {
 /// let graph: Graph<'_, Head> = Graph::of(&snapshot);
 /// let paths: Vec<_> = graph.files().filter_map(|file| graph.path(file)).collect();
 /// assert_eq!(paths, ["app.py", "billing/ledger.py"]);
-/// # Ok::<(), importa_graph::BuildError>(())
+/// # Ok::<(), ordy_graph::BuildError>(())
 /// ```
 #[derive(Clone, Debug, Default)]
 pub struct Builder {

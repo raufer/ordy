@@ -22,7 +22,7 @@ mod sealed {
 /// An id is given back to the graph of its own role:
 ///
 /// ```
-/// use importa_graph::{Base, Builder, Graph, Head, Kind};
+/// use ordy_graph::{Base, Builder, Graph, Head, Kind};
 ///
 /// let mut builder = Builder::default();
 /// builder.file("app.py", Kind::Source);
@@ -41,7 +41,7 @@ mod sealed {
 /// graph of the head:
 ///
 /// ```compile_fail
-/// use importa_graph::{Base, Builder, Graph, Head, Kind};
+/// use ordy_graph::{Base, Builder, Graph, Head, Kind};
 ///
 /// let mut builder = Builder::default();
 /// builder.file("app.py", Kind::Source);

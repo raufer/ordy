@@ -42,8 +42,8 @@ Never says: rule, breach, selection, contract; a parser's node; the name of a pa
 ## Commands
 
 ```sh
-cargo nextest run -p importa-graph  # the builder, the snapshot, the frozen graph, and the model held equal
-cargo test --doc -p importa-graph  # the examples in the documentation
+cargo nextest run -p ordy-graph  # the builder, the snapshot, the frozen graph, and the model held equal
+cargo test --doc -p ordy-graph  # the examples in the documentation
 ```
 
 ## Pointers

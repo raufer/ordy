@@ -26,7 +26,7 @@
 //!
 //! | Reason | Read |
 //! |---|---|
-//! | 1. it is not open, is a draft, is to merge into another branch than `main`, or was opened by neither the project's bot nor the code owner | `state`, `merged`, `draft`, `base.ref` and `user.login` of the pull request, and the code owner ([`owners`]); one that is not open is held by that alone |
+//! | 1. it is not open, is a draft, is to merge into another branch than `main`, or was opened by neither the project's bot nor the code owner | `state`, `merged`, `draft`, `base.ref`, `user.login` and `user.id` of the pull request, and the code owner ([`owners`]); one that is not open is held by that alone |
 //! | 2. its head is not the commit that was judged | `head.sha`; the list of its commits ends at that head, and holds as many as the pull request counts |
 //! | 3. the check of `.github/rules.toml` at `main`'s tip did not succeed on that head, by that file's app | the head's check suites of that app alone, filtered on GitHub's side so that no other app's suite is read, and among them the check run of that name with the highest `databaseId`: `COMPLETED` and `SUCCESS` |
 //! | 4. the branch does not hold `main`'s tip | `behindBy` of `main` compared with the head |

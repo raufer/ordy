@@ -32,7 +32,7 @@ use crate::system::{Invocation, System};
 pub const NAME: &str = "maturin";
 
 /// The extension module's crate, as cargo names it.
-pub const PACKAGE: &str = "importa-pymodule";
+pub const PACKAGE: &str = "ordy-pymodule";
 
 /// The variable that names `PyO3`'s configuration. The tree's cargo
 /// configuration sets it, and cargo gives it to a program that `cargo run`

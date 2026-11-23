@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Prints the words that it was given as one JSON array, a stand-in for `importa` that only the tests of the specification's cases start.
+//! Prints the words that it was given as one JSON array, a stand-in for `ordy` that only the tests of the specification's cases start.
 
 use std::io::Write as _;
 use std::process::ExitCode;

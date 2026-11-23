@@ -9,7 +9,7 @@ use toml::de::{DeTable, DeValue};
 use xtask::changelog::release::program::value_at;
 
 /// What every crate of ours is named, before its folder.
-const OURS: &str = "importa-";
+const OURS: &str = "ordy-";
 
 /// Returns the strings of the list at `keys` of the TOML `text`, or of
 /// `field` of each table of that list when `field` is given; a value of
@@ -76,7 +76,7 @@ fn sections(map: &str) -> Vec<String> {
 
 /// Every crate of ours that `deny.toml` names as a wrapper is a member of the workspace or has its section in the map.
 ///
-/// Scenario: the wrappers of every line of `[bans] deny` in `deny.toml` are read, and of them the crates of ours, named `importa-` and their folder; the members of the root manifest and the sections of the crates of `crates/map.toml` are read beside them, each file as the tree holds it.
+/// Scenario: the wrappers of every line of `[bans] deny` in `deny.toml` are read, and of them the crates of ours, named `ordy-` and their folder; the members of the root manifest and the sections of the crates of `crates/map.toml` are read beside them, each file as the tree holds it.
 ///
 /// Expected behavior:
 /// - the policy names crates of ours as wrappers, and the map holds sections of crates;

@@ -446,7 +446,7 @@ fn a_waiting_file_respaced_and_recased_and_a_copy_of_it_answer_nothing() {
 ///
 /// Scenario: the change moves the folder of the goldens of the JSON output
 /// to another name, and puts a link to it at the folder's own path, staged
-/// in git's index. It brings a file that names `importa describe`, whose
+/// in git's index. It brings a file that names `ordy describe`, whose
 /// files left their paths.
 ///
 /// Expected behavior:

@@ -4,8 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use fastrand::Rng;
-use importa_graph::{Certainty, Graph, Head, Kind, Loads};
 use model::{Followed, Point};
+use ordy_graph::{Certainty, Graph, Head, Kind, Loads};
 
 use crate::drawn::{Content, LABELS, content};
 

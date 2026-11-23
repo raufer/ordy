@@ -2,7 +2,7 @@
 //! A freeze held to refuse what the reference model refuses: drawn graphs with what makes no graph planted in them.
 
 use fastrand::Rng;
-use importa_graph::BuildError;
+use ordy_graph::BuildError;
 
 use crate::drawn::{Content, Drawn, LABELS, content};
 

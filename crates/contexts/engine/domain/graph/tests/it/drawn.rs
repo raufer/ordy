@@ -2,7 +2,7 @@
 //! The graphs that the tests draw from a seed, each given to the reference model as it was drawn and to a builder in a drawn order.
 
 use fastrand::Rng;
-use importa_graph::{BuildError, Builder, Certainty, Kind, Loads, Snapshot};
+use ordy_graph::{BuildError, Builder, Certainty, Kind, Loads, Snapshot};
 
 /// The paths that a drawn graph takes its files from: names that differ
 /// in case, in the characters around `.` in the order of bytes, in depth,

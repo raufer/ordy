@@ -164,7 +164,7 @@ The rule file and the answers below are sketches:
 waits_for = ["output.md 6.1", "rules.md 9", "selector.md 5", "graph.md 5"]
 
 [tree]
-"importa.toml" = '''
+"ordy.toml" = '''
 [[bound]]
 id = "one-host-per-router"
 each = "tag:router"
@@ -197,13 +197,13 @@ match = "hosts/*/main.py"
 "hosts/worker/main.py" = "from contexts.orders.api import router\n"
 
 [[commands]]
-line = "importa check"
+line = "ordy check"
 words = ["check"]
 exit = 4
 answer = "Sketch: `orders` mounted twice, on the upper side of `one-host-per-router`; `users` mounted by no host, on its lower side; two routers short of tests; and two files unused."
 
 [[commands]]
-line = "importa explain one-host-per-router"
+line = "ordy explain one-host-per-router"
 words = ["explain", "one-host-per-router"]
 exit = 0
 answer = "Sketch: the bound, its two sides as two rules with two ids, and the sign of each."

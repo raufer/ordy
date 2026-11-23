@@ -59,7 +59,7 @@ fn a_trailer_names_a_lost_test_by_a_file_of_its_crate_and_an_end_of_its_whole_na
         &[
             ("tools/xtask", "xtask::ci::plan::tests::a_job_is_due"),
             ("tools/xtask", "xtask::ci::plan::tests::a_job_is_never_due"),
-            ("crates/formats", "importa-formats::tests::a_job_is_due"),
+            ("crates/formats", "ordy-formats::tests::a_job_is_due"),
         ],
         &[FILE],
     );

@@ -38,8 +38,8 @@ fn the_tree_s_own_map_holds_its_own_crates() {
 #[test]
 fn a_map_that_cannot_be_judged_by_is_a_finding_and_no_crate_is_judged() {
     let map = MAP.1.replace(
-        "says = \"Closed formal machinery that knows no word of importa.\"\nholds = \"crates\"\nmay_depend_on = []",
-        "says = \"Closed formal machinery that knows no word of importa.\"\nholds = \"crates\"\nmay_depend_on = [\"faces\"]",
+        "says = \"Closed formal machinery that knows no word of ordy.\"\nholds = \"crates\"\nmay_depend_on = []",
+        "says = \"Closed formal machinery that knows no word of ordy.\"\nholds = \"crates\"\nmay_depend_on = [\"faces\"]",
     );
     let (fake, _) = planted(include_str!("../cases/map/map-001.txt"));
     let fake = fake.with_file(MAP.0, &map);
@@ -152,7 +152,7 @@ fn a_manifest_that_cannot_be_read_is_the_tool_s_failure_beside_what_was_found() 
         heads(&run.out),
         [
             "[MAP-001] crates/contexts/engine/application/runner/Cargo.toml:16",
-            "[MAP-001] crates/hosts/importa/Cargo.toml:16",
+            "[MAP-001] crates/hosts/ordy/Cargo.toml:16",
         ]
     );
     assert_eq!(

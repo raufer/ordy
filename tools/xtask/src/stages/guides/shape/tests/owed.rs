@@ -48,10 +48,10 @@ fn every_part_that_owes_a_hub_has_one() {
         )]
     );
     assert_eq!(
-        without("crates/hosts/importa"),
+        without("crates/hosts/ordy"),
         [format!(
-            "[GUIDE-003] crates/hosts/importa/AGENTS.md:1: The crate `crates/hosts/importa` has no hub, and every crate has one.{}",
-            write("crates/hosts/importa/AGENTS.md", "")
+            "[GUIDE-003] crates/hosts/ordy/AGENTS.md:1: The crate `crates/hosts/ordy` has no hub, and every crate has one.{}",
+            write("crates/hosts/ordy/AGENTS.md", "")
         )]
     );
     assert_eq!(
@@ -117,21 +117,21 @@ fn a_hub_stands_only_where_one_is_owed_or_admitted() {
 /// - nothing is found: neither at the file, whose missing documentation is the compiler's to report, nor at the hub's first line, which is judged against no line.
 #[test]
 fn a_part_whose_file_has_no_doc_paragraph_gives_its_hub_no_line() {
-    let mut tree = with("crates/hosts/importa", |text| {
+    let mut tree = with("crates/hosts/ordy", |text| {
         text.replace("The program.\n", "A program, said by hand.\n")
     });
     tree.sources.insert(
-        "crates/hosts/importa".to_owned(),
+        "crates/hosts/ordy".to_owned(),
         Source::Doc {
-            file: "crates/hosts/importa/src/main.rs".to_owned(),
+            file: "crates/hosts/ordy/src/main.rs".to_owned(),
             line: None,
         },
     );
-    let row = "- [`importa/`](importa/AGENTS.md): a program, said by hand.";
+    let row = "- [`ordy/`](ordy/AGENTS.md): a program, said by hand.";
     let hosts = tree
         .hubs
         .get("crates/hosts")
-        .map(|text| text.replace("- [`importa/`](importa/AGENTS.md): the program.", row));
+        .map(|text| text.replace("- [`ordy/`](ordy/AGENTS.md): the program.", row));
     if let Some(hosts) = hosts {
         tree.hubs.insert("crates/hosts".to_owned(), hosts);
     }

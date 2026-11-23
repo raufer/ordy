@@ -19,20 +19,20 @@ use crate::system::System;
 pub const CRATE_FOLDERS: [&str; 2] = ["crates", "tools"];
 
 /// What the name of a crate of the product opens with, as a manifest states it.
-pub const PUBLISHED: &str = "importa-";
+pub const PUBLISHED: &str = "ordy-";
 
 /// Returns a crate's word, the name its folder, the map and the code give it:
 /// the name its manifest states less [`PUBLISHED`], such as `formats` for
-/// `importa-formats`.
+/// `ordy-formats`.
 #[must_use]
 pub fn word(name: &str) -> &str {
     name.strip_prefix(PUBLISHED).unwrap_or(name)
 }
 
 /// Returns the name that the manifest of a crate of the product states, for
-/// a folder named `leaf`: `importa-<leaf>`, save the program, the one crate
-/// whose folder is the prefix's own word, `importa`, which is named by that
-/// word alone, so that `cargo install importa` builds it.
+/// a folder named `leaf`: `ordy-<leaf>`, save the program, the one crate
+/// whose folder is the prefix's own word, `ordy`, which is named by that
+/// word alone, so that `cargo install ordy` builds it.
 #[must_use]
 pub fn published(leaf: &str) -> String {
     if PUBLISHED.strip_suffix('-') == Some(leaf) {

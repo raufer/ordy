@@ -10,7 +10,7 @@ use crate::changelog::surfaces::{self, Table};
 fn table() -> Table {
     surfaces::read(
         "tools/xtask/surfaces.toml",
-        "[[surface]]\nname = \"importa describe\"\ntier = \"stable\"\nfiles = [\"a/*.json\"]\n\n[[surface]]\nname = \"output.v1\"\ntier = \"stable\"\nfiles = [\"b/output.v1.json\"]\n",
+        "[[surface]]\nname = \"ordy describe\"\ntier = \"stable\"\nfiles = [\"a/*.json\"]\n\n[[surface]]\nname = \"output.v1\"\ntier = \"stable\"\nfiles = [\"b/output.v1.json\"]\n",
     )
     .expect("the table reads")
 }
@@ -41,11 +41,11 @@ fn unheld(text: &str, table: &Table, left: Left<'_>) -> Vec<String> {
 /// - the third has no finding.
 #[test]
 fn a_surface_that_the_table_does_not_hold_is_a_finding_that_gives_the_nearest_row() {
-    let listed = "[\"importa describe\"]";
+    let listed = "[\"ordy describe\"]";
 
     assert_eq!(
         unheld(
-            &assert_planted(listed, "[\n  \"importa describe\",\n  \"output.v2\",\n]"),
+            &assert_planted(listed, "[\n  \"ordy describe\",\n  \"output.v2\",\n]"),
             &table(),
             Left::Unknown
         ),
@@ -91,8 +91,7 @@ fn a_surface_that_the_table_does_not_hold_is_a_finding_that_gives_the_nearest_ro
 fn a_file_of_the_kind_removed_may_name_a_surface_that_left_the_table() {
     let finding = "[CHANGE-001] changes/describe-command.toml:4: `surfaces` names `registry.v1`, which is no surface of `tools/xtask/surfaces.toml`. — fix: Name the surface as the table spells it; the nearest is `output.v1`.";
     let naming = |kind: &str| {
-        assert_planted("\"added\"", &format!("\"{kind}\""))
-            .replace("importa describe", "registry.v1")
+        assert_planted("\"added\"", &format!("\"{kind}\"")).replace("ordy describe", "registry.v1")
     };
     let registry = ["registry.v1".to_owned()];
     let other = ["description.v1".to_owned()];

@@ -17,7 +17,7 @@ use crate::stages::guides::shape::{findings, rising};
 /// - the third-level heading inside the section gives nothing: the two findings are all that is found.
 #[test]
 fn a_hub_s_header_holds_no_heading() {
-    let tree = with("crates/hosts/importa", |_| {
+    let tree = with("crates/hosts/ordy", |_| {
         "The program.\n\n# A title\n\n### More\n\n## Rules\n\n### A group\n\n- A rule.\n".to_owned()
     });
     let fix = " — fix: Remove the heading: the header opens with the one sentence that says what the part is.";
@@ -26,10 +26,10 @@ fn a_hub_s_header_holds_no_heading() {
         printed(&tree),
         [
             format!(
-                "[GUIDE-003] crates/hosts/importa/AGENTS.md:3: The header holds the heading `A title`, and a hub's header holds none.{fix}"
+                "[GUIDE-003] crates/hosts/ordy/AGENTS.md:3: The header holds the heading `A title`, and a hub's header holds none.{fix}"
             ),
             format!(
-                "[GUIDE-003] crates/hosts/importa/AGENTS.md:5: The header holds the heading `More`, and a hub's header holds none.{fix}"
+                "[GUIDE-003] crates/hosts/ordy/AGENTS.md:5: The header holds the heading `More`, and a hub's header holds none.{fix}"
             ),
         ]
     );
@@ -47,18 +47,18 @@ fn a_hub_s_header_holds_no_heading() {
 fn a_hub_opens_with_its_header_a_line_of_text() {
     let what = "The hub does not open with its header, the one sentence that says what the part is: its first line is blank, a heading, or no line of text.";
     let generated = " — fix: Run `cargo xtask gen`, which writes the part's own line above what the hub holds, and commit what it writes.";
-    let program = |text: &'static str| printed(&with("crates/hosts/importa", |_| text.to_owned()));
+    let program = |text: &'static str| printed(&with("crates/hosts/ordy", |_| text.to_owned()));
 
     assert_eq!(
         program("\nThe program.\n\n## Rules\n\n- A rule.\n"),
         [format!(
-            "[GUIDE-003] crates/hosts/importa/AGENTS.md:1: {what}{generated}"
+            "[GUIDE-003] crates/hosts/ordy/AGENTS.md:1: {what}{generated}"
         )]
     );
     assert_eq!(
         program("# The program\n\nThe program.\n\n## Rules\n\n- A rule.\n"),
         [format!(
-            "[GUIDE-003] crates/hosts/importa/AGENTS.md:1: {what}{generated}"
+            "[GUIDE-003] crates/hosts/ordy/AGENTS.md:1: {what}{generated}"
         )]
     );
     let root = with("", |text| text.replacen("The fake tree.\n\n", "", 1));
@@ -79,7 +79,7 @@ fn a_hub_opens_with_its_header_a_line_of_text() {
 /// - the third-level heading gives nothing.
 #[test]
 fn a_hub_holds_no_first_level_heading_after_its_first_section() {
-    let tree = with("crates/hosts/importa", |_| {
+    let tree = with("crates/hosts/ordy", |_| {
         "The program.\n\n## Rules\n\n- A rule.\n\n# Notes\n\n- A note.\n\nMore\n====\n\n### A group\n".to_owned()
     });
     let rest = ", and a hub holds none: its sections are `## Rules`, `## Map`, `## Language`, `## Commands`, `## Pointers` alone. — fix: Make its lines part of the section that owns them, or move them to the page that is their one home, and remove the heading.";
@@ -88,10 +88,10 @@ fn a_hub_holds_no_first_level_heading_after_its_first_section() {
         printed(&tree),
         [
             format!(
-                "[GUIDE-003] crates/hosts/importa/AGENTS.md:7: `# Notes` is a first-level heading{rest}"
+                "[GUIDE-003] crates/hosts/ordy/AGENTS.md:7: `# Notes` is a first-level heading{rest}"
             ),
             format!(
-                "[GUIDE-003] crates/hosts/importa/AGENTS.md:11: `# More` is a first-level heading{rest}"
+                "[GUIDE-003] crates/hosts/ordy/AGENTS.md:11: `# More` is a first-level heading{rest}"
             ),
         ]
     );
@@ -252,9 +252,9 @@ fn language_is_where_the_class_requires_it_and_nowhere_else() {
         )]
     );
     assert_eq!(
-        gained("crates/hosts/importa"),
+        gained("crates/hosts/ordy"),
         [format!(
-            "[GUIDE-003] crates/hosts/importa/AGENTS.md:7: The hub is a hub and carries `## Language`, which only the workspace hub and a language hub carry.{moved}"
+            "[GUIDE-003] crates/hosts/ordy/AGENTS.md:7: The hub is a hub and carries `## Language`, which only the workspace hub and a language hub carry.{moved}"
         )]
     );
     assert_eq!(
@@ -292,9 +292,9 @@ fn a_hub_s_first_line_is_its_part_s_own_line() {
         )]
     );
     assert_eq!(
-        reworded("crates/hosts/importa"),
+        reworded("crates/hosts/ordy"),
         [format!(
-            "[GUIDE-003] crates/hosts/importa/AGENTS.md:1: The hub's first line is not its part's own line, the first `//!` paragraph of `crates/hosts/importa/src/main.rs`, which reads: The program.{GEN}"
+            "[GUIDE-003] crates/hosts/ordy/AGENTS.md:1: The hub's first line is not its part's own line, the first `//!` paragraph of `crates/hosts/ordy/src/main.rs`, which reads: The program.{GEN}"
         )]
     );
     assert_eq!(reworded("crates"), Vec::<String>::new());
@@ -368,13 +368,13 @@ fn a_hub_s_map_is_generated_placed_closed_and_current() {
             "[GUIDE-003] tools/AGENTS.md:5: The generated map never closes before the next heading. — fix: Put `{end}` on a line of its own after its lines."
         )]
     );
-    let program = with("crates/hosts/importa", |text| {
+    let program = with("crates/hosts/ordy", |text| {
         format!("{text}\n## Map\n\n{begin}\n{end}\n")
     });
     assert_eq!(
         printed(&program),
         [
-            "[GUIDE-003] crates/hosts/importa/AGENTS.md:9: The hub has a generated map, and its folder holds no crate and no place that a map lists. — fix: Remove the markers and keep their lines as text written by hand, or remove `## Map` when nothing is left in it."
+            "[GUIDE-003] crates/hosts/ordy/AGENTS.md:9: The hub has a generated map, and its folder holds no crate and no place that a map lists. — fix: Remove the markers and keep their lines as text written by hand, or remove `## Map` when nothing is left in it."
         ]
     );
 }
@@ -397,7 +397,7 @@ fn a_hub_whose_lines_end_with_a_carriage_return_is_judged_as_the_hub_it_is() {
 
 /// A hub outside the scope of the run is not judged, and neither is a missing one.
 ///
-/// Scenario: the clean tree loses the program's hub and the tool's hub loses `## Language`; the run judges the hubs above a path of `crates/hosts/importa` alone.
+/// Scenario: the clean tree loses the program's hub and the tool's hub loses `## Language`; the run judges the hubs above a path of `crates/hosts/ordy` alone.
 ///
 /// Expected behavior:
 /// - the missing hub of the program is found, with the map of the row above it, which no longer links it;
@@ -407,9 +407,9 @@ fn a_hub_outside_the_scope_is_not_judged() {
     let mut tree = with("tools/xtask", |text| {
         text.replace("## Language\n\nOwns: no word.\n", "")
     });
-    tree.hubs.remove("crates/hosts/importa");
+    tree.hubs.remove("crates/hosts/ordy");
     let scope = Scope::Owners(BTreeSet::from(
-        ["", "crates", "crates/hosts", "crates/hosts/importa"].map(str::to_owned),
+        ["", "crates", "crates/hosts", "crates/hosts/ordy"].map(str::to_owned),
     ));
 
     let heads: Vec<String> = findings(&tree, &scope)
@@ -419,10 +419,7 @@ fn a_hub_outside_the_scope_is_not_judged() {
 
     assert_eq!(
         heads,
-        [
-            "crates/hosts/importa/AGENTS.md:1",
-            "crates/hosts/AGENTS.md:6"
-        ]
+        ["crates/hosts/ordy/AGENTS.md:1", "crates/hosts/AGENTS.md:6"]
     );
 }
 

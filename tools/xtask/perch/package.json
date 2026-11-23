@@ -1,5 +1,5 @@
 {
-  "name": "importa-perch",
+  "name": "ordy-perch",
   "private": true,
   "description": "The program that `cargo xtask semantic` asks a model through, and every package it runs on, each fixed by the lock beside this file.",
   "dependencies": {

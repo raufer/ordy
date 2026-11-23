@@ -27,7 +27,7 @@
 //! # Examples
 //!
 //! ```
-//! use importa_graph::{Builder, Certainty, Graph, Head, Kind, Loads};
+//! use ordy_graph::{Builder, Certainty, Graph, Head, Kind, Loads};
 //!
 //! let mut builder = Builder::default();
 //! builder.file("billing/ledger.py", Kind::Source);

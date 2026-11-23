@@ -318,7 +318,7 @@ fn a_lint_id_may_hold_digits_after_its_first_capital() {
 /// - on the second it finds nothing at `docs/README.md`, which is no file of the list at the top.
 #[test]
 fn a_file_of_the_project_at_the_top_is_read_for_what_it_names() {
-    let text = "# importa\n\nRead [this](gone.md).\n";
+    let text = "# ordy\n\nRead [this](gone.md).\n";
     let top = Fake::clean().with_file("/r/README.md", text);
     let below = Fake::clean().with_file("/r/docs/README.md", text);
 

@@ -92,7 +92,7 @@ fn the_rendering_of_a_refusal_goes_to_standard_error_and_the_exit_is_the_line_s(
 
 /// A value of the variable that is not understood is refused `invalid_setting`, with the option or without it.
 ///
-/// Scenario: `describe describe` is answered under `IMPORTA_OUTPUT=loud`, with `--human` and without it.
+/// Scenario: `describe describe` is answered under `ORDY_OUTPUT=loud`, with `--human` and without it.
 ///
 /// Expected behavior:
 /// - both are refused `invalid_setting` and exit `2`, the leaf does not run, and the line is exactly the one below: the arguments that the leaf read, the three declared keys, and no next action;
@@ -104,7 +104,7 @@ fn a_value_of_the_variable_that_is_not_understood_is_refused_invalid_setting() {
 
     assert_eq!(
         plain.output().line(),
-        r#"{"format_version":1,"ok":false,"command":"importa describe","args":{"name":"describe"},"error":{"code":"usage","reason":"invalid_setting","message":"A setting's value is not one that the setting takes.","details":{"setting":"IMPORTA_OUTPUT","value":"loud","expected":"`json` or `human`"}},"fix":"Set the setting to one of the values that `expected` gives, or unset it.","next_actions":[]}"#
+        r#"{"format_version":1,"ok":false,"command":"ordy describe","args":{"name":"describe"},"error":{"code":"usage","reason":"invalid_setting","message":"A setting's value is not one that the setting takes.","details":{"setting":"ORDY_OUTPUT","value":"loud","expected":"`json` or `human`"}},"fix":"Set the setting to one of the values that `expected` gives, or unset it.","next_actions":[]}"#
     );
     assert_eq!(human.output(), plain.output());
     assert_eq!((plain.form(), plain.exit()), (Form::Json, 2));
@@ -113,7 +113,7 @@ fn a_value_of_the_variable_that_is_not_understood_is_refused_invalid_setting() {
 
 /// A setting that is not understood is refused before the leaf's own refusal.
 ///
-/// Scenario: `describe nope`, which the leaf would refuse `unknown_name`, is answered under `IMPORTA_OUTPUT=loud`.
+/// Scenario: `describe nope`, which the leaf would refuse `unknown_name`, is answered under `ORDY_OUTPUT=loud`.
 ///
 /// Expected behavior:
 /// - the line is exactly the one below: the refusal `invalid_setting`, with the arguments that the leaf read and no next action;
@@ -124,14 +124,14 @@ fn a_setting_that_is_not_understood_is_refused_before_the_leaf_s_own_refusal() {
 
     assert_eq!(
         both.output().line(),
-        r#"{"format_version":1,"ok":false,"command":"importa describe","args":{"name":"nope"},"error":{"code":"usage","reason":"invalid_setting","message":"A setting's value is not one that the setting takes.","details":{"setting":"IMPORTA_OUTPUT","value":"loud","expected":"`json` or `human`"}},"fix":"Set the setting to one of the values that `expected` gives, or unset it.","next_actions":[]}"#
+        r#"{"format_version":1,"ok":false,"command":"ordy describe","args":{"name":"nope"},"error":{"code":"usage","reason":"invalid_setting","message":"A setting's value is not one that the setting takes.","details":{"setting":"ORDY_OUTPUT","value":"loud","expected":"`json` or `human`"}},"fix":"Set the setting to one of the values that `expected` gives, or unset it.","next_actions":[]}"#
     );
     assert_eq!(both.exit(), 2);
 }
 
 /// A long value of the variable is carried cut.
 ///
-/// Scenario: `describe` is answered under a value of `IMPORTA_OUTPUT` that holds 300 characters.
+/// Scenario: `describe` is answered under a value of `ORDY_OUTPUT` that holds 300 characters.
 ///
 /// Expected behavior:
 /// - the refusal is `invalid_setting`;
@@ -154,7 +154,7 @@ fn a_long_value_of_the_variable_is_carried_cut() {
 
 /// A command line that the reader refuses is refused for the command line first, whatever the variable holds.
 ///
-/// Scenario: `nope` and `describe --nope` are answered under `IMPORTA_OUTPUT=loud`, and `nope` under `IMPORTA_OUTPUT=human`.
+/// Scenario: `nope` and `describe --nope` are answered under `ORDY_OUTPUT=loud`, and `nope` under `ORDY_OUTPUT=human`.
 ///
 /// Expected behavior:
 /// - under `loud` the refusals are `unknown_command` and `unknown_option`, never `invalid_setting`, and each is answered with the line;
@@ -202,7 +202,7 @@ fn version_returns_the_program_s_version_and_no_leaf_runs() {
 
     assert_eq!(
         version.text(),
-        "{\"format_version\":1,\"ok\":true,\"command\":\"importa\",\"args\":{},\"result\":{\"version\":\"1.2.3\"},\"next_actions\":[{\"command\":\"importa describe\",\"description\":\"List every leaf of the tree, and the options that every command takes.\"}]}\n"
+        "{\"format_version\":1,\"ok\":true,\"command\":\"ordy\",\"args\":{},\"result\":{\"version\":\"1.2.3\"},\"next_actions\":[{\"command\":\"ordy describe\",\"description\":\"List every leaf of the tree, and the options that every command takes.\"}]}\n"
     );
     for line in [
         "--version",
@@ -244,7 +244,7 @@ fn the_version_returned_is_the_one_that_the_caller_gives() {
 
 /// A command line with `--version` that the reader or the setting refuses is refused first, and a person may ask for the version's rendering.
 ///
-/// Scenario: `nope --version` and `describe --nope --version` are answered; then `--version` under `IMPORTA_OUTPUT=loud`; then `--version --human`.
+/// Scenario: `nope --version` and `describe --nope --version` are answered; then `--version` under `ORDY_OUTPUT=loud`; then `--version --human`.
 ///
 /// Expected behavior:
 /// - the first is refused `unknown_command`, the second `unknown_option`, the third `invalid_setting`;

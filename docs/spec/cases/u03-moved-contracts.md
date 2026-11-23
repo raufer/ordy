@@ -177,13 +177,13 @@ allow_indirect_imports = True
 "tests/test_checkout.py" = "from contexts.orders.application import checkout\nfrom sdk.pay import client\n"
 
 [[commands]]
-line = "importa check"
+line = "ordy check"
 words = ["check"]
 exit = 0
 answer = "Sketch: the contract read in place, in a compatible reading, and kept, as import-linter keeps it."
 
 [[commands]]
-line = "importa rules migrate"
+line = "ordy rules migrate"
 words = ["rules", "migrate"]
 exit = 0
 answer = "Sketch: the rule file written from the contract: a forbid with `direct = true` up to `loaded`, and the universe that import-linter judged, so that the meaning is kept."

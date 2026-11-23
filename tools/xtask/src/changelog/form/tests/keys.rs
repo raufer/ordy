@@ -66,13 +66,13 @@ fn a_key_that_the_file_lacks_is_one_finding_at_the_file_s_first_line() {
         ]
     );
     assert_eq!(
-        lacking("surfaces = [\"importa describe\"]\n"),
+        lacking("surfaces = [\"ordy describe\"]\n"),
         [
             "[CHANGE-001] changes/describe-command.toml:1: The file states no `surfaces`. — fix: Give `surfaces` a list of the surfaces that the change touches, one at least, each by its name in the table of `docs/versioning.md`."
         ]
     );
     assert_eq!(
-        lacking("text = \"`importa describe` prints the command tree.\"\n"),
+        lacking("text = \"`ordy describe` prints the command tree.\"\n"),
         [
             "[CHANGE-001] changes/describe-command.toml:1: The file states no `text`. — fix: Give `text` one sentence for a person, as a text on one line that ends with a full stop."
         ]

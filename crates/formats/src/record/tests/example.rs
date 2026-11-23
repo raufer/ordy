@@ -4,12 +4,12 @@
 use crate::{Edge, Finding, Hop, Mode, Record, RuleRecord, Span, State, Verdict};
 
 /// The example record of section 1 of `docs/spec/record.md`, written out.
-pub(super) const EXAMPLE: &str = r#"{"format_version":0,"producer":"importa 0.1.0","commit":"c2","base":"c1","rules":[{"id":"billing/ledger-stays-pure","mode":"hold","verdict":"broken"},{"id":"billing/no-cycles","mode":"report","verdict":"kept"}],"findings":[{"code":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","state":"new","message":"billing/ledger can now load billing/client.","span":{"file":"billing/ledger/post.py","line":3},"chain":[{"file":"billing/ledger/post.py","line":3,"imports":"billing/client.py","edge":"certain"}],"why":"A ledger states its rules in its own words.","fix":"Call the client from the application through a port.","fingerprint":["billing/ledger","billing/client.py"]}]}"#;
+pub(super) const EXAMPLE: &str = r#"{"format_version":0,"producer":"ordy 0.1.0","commit":"c2","base":"c1","rules":[{"id":"billing/ledger-stays-pure","mode":"hold","verdict":"broken"},{"id":"billing/no-cycles","mode":"report","verdict":"kept"}],"findings":[{"code":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","state":"new","message":"billing/ledger can now load billing/client.","span":{"file":"billing/ledger/post.py","line":3},"chain":[{"file":"billing/ledger/post.py","line":3,"imports":"billing/client.py","edge":"certain"}],"why":"A ledger states its rules in its own words.","fix":"Call the client from the application through a port.","fingerprint":["billing/ledger","billing/client.py"]}]}"#;
 
 /// Returns the record that [`EXAMPLE`] states, field by field as the page gives each.
 pub(super) fn example() -> Record {
     Record {
-        producer: "importa 0.1.0".to_owned(),
+        producer: "ordy 0.1.0".to_owned(),
         commit: "c2".to_owned(),
         base: Some("c1".to_owned()),
         rules: vec![

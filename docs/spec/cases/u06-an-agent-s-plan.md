@@ -75,9 +75,10 @@ breaches = [
 The hook's line is one call that reads the harness's event on standard input. The answers are sketches:
 
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
+- **Sketch, [`output.md`](../output.md) 9:** the exit status of a check whose result holds a new breach of a rule in `hold` mode (3.1 of [`record.md`](../record.md)). Its line is a result: `ok` is true, since the command ran, and its findings are in the result, each with its state. Whether such a result exits `0` is what the output page does not promise, and here it is written as `4`.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "graph.md 5", "selector.md 5"]
+waits_for = ["output.md 6.1", "output.md 9", "graph.md 5", "selector.md 5"]
 
 [tree]
 "ordy.toml" = '''
@@ -99,7 +100,7 @@ answer = "Sketch: the plan holds: no new breach, with the file that does not exi
 line = "ordy check --add shop/domain/prices.py shop/web/session.py"
 words = ["check", "--add", "shop/domain/prices.py", "shop/web/session.py"]
 exit = 4
-answer = "Sketch: a refusal for the one new breach of `domain-loads-no-web`, the assumed import its chain."
+answer = "Sketch: a result whose findings hold the one new breach of `domain-loads-no-web`, the assumed import its chain."
 
 [[commands]]
 line = "ordy hook edit"

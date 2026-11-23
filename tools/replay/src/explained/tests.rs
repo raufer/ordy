@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The explanations, read; and a line that is no explanation, one that names a commit and no rule, or one given twice, refused at its line.
 
-use super::{Explanation, read};
+use super::Explanation;
 use crate::Unread;
+use crate::records::Roots;
+
+/// Reads `text` as the reader does for a codebase whose one root is its top.
+fn read(text: &str) -> Result<Vec<Explanation>, Unread> {
+    super::read(text, &Roots::top())
+}
 
 /// Each explanation is read with its rule, its fingerprint or none, its commit or none, and its reason.
 ///
@@ -99,4 +105,49 @@ fn a_line_that_is_no_explanation_or_explains_twice_is_refused_at_its_line() {
     for (text, refused) in faults {
         assert_eq!(read(&text), Err(refused.clone()), "{refused}");
     }
+}
+
+/// An explanation's fingerprint is read under the codebase's roots, as a record's names are, and a name that names no module is refused at its line.
+///
+/// Scenario: one explanation names `services/api/shop/web/views.py` and `services/api/shop/clients/http.py`, and is read under the roots `.` and `services/api`, and under the top alone; then a second line names `shop/../web/views.py`, read under the top alone.
+///
+/// Expected behavior:
+/// - under the two roots the fingerprint is `shop.web.views` and `shop.clients.http`, and under the top alone `services.api.shop.web.views` and `services.api.shop.clients.http`;
+/// - the line that names a path with a part `..` is refused at line 2, naming the name and why.
+#[test]
+fn an_explanation_s_fingerprint_is_read_under_the_roots_and_a_name_of_no_module_is_refused() {
+    let line = r#"{"rule": "no-clients", "fingerprint": ["services/api/shop/web/views.py", "services/api/shop/clients/http.py"], "reason": "Why."}"#;
+    let two = Roots::given(&[".".to_owned(), "services/api".to_owned()]).unwrap();
+    let fingerprint = |read: Result<Vec<Explanation>, Unread>| {
+        read.map(|given| {
+            given
+                .into_iter()
+                .map(|one| one.fingerprint)
+                .collect::<Vec<_>>()
+        })
+    };
+    let names = |one: &str, two: &str| vec![Some(vec![one.to_owned(), two.to_owned()])];
+    let faulty = format!(
+        "{line}\n{}",
+        r#"{"rule": "no-clients", "fingerprint": ["shop/../web/views.py", "shop/clients/http.py"], "reason": "Why."}"#
+    );
+
+    assert_eq!(
+        fingerprint(super::read(line, &two)),
+        Ok(names("shop.web.views", "shop.clients.http"))
+    );
+    assert_eq!(
+        fingerprint(read(line)),
+        Ok(names(
+            "services.api.shop.web.views",
+            "services.api.shop.clients.http"
+        ))
+    );
+    assert_eq!(
+        read(&faulty),
+        Err(Unread::at(
+            2,
+            "`fingerprint` names `shop/../web/views.py`, which is not read as a module: a path with a part `.` or `..` is not read from the codebase's top."
+        ))
+    );
 }

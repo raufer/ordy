@@ -6,6 +6,7 @@ use std::path::Path;
 
 use ordy_ports::{
     MemoryFolders, MemoryRevisions, MemoryTree, Revision, Revisions as _, Tree, TreeError,
+    WorkingTrees as _,
 };
 use ports_suite::tree::{
     Prepared, assert_follows_bytes, assert_gives, assert_holds, assert_is_cut, assert_knows_no,
@@ -223,5 +224,35 @@ fn a_disk_in_memory_gives_the_working_tree_at_a_folder_and_refuses_what_is_no_fo
         Path::new("/srv/absent"),
         Path::new("/srv/code/README.md"),
         Path::new("/srv/locked"),
+    );
+}
+
+/// A disk in memory names a folder that it refuses as the tree writes a path, a backslash as two and a byte that is no UTF-8 as `\x` and two hexadecimal digits, as the suite asks of every adapter.
+///
+/// Scenario: a disk in memory holds a file at `/srv/a\file` and a folder `/srv/a\locked` that cannot be read. The suite asks its refusals at `/srv/a\absent`, at the file and at the locked folder; then the working tree is asked at the bytes of `/srv/odd` and then `0xff`, where nothing stands.
+///
+/// Expected behavior:
+/// - the suite's checks of the refusals pass, each folder named with its backslash as two;
+/// - the folder of bytes is refused as no such folder, named `/srv/odd\xff`.
+#[cfg(unix)]
+#[test]
+fn a_disk_in_memory_names_a_folder_that_it_refuses_as_the_tree_writes_a_path() {
+    use std::os::unix::ffi::OsStrExt as _;
+    let disk = MemoryFolders::new()
+        .with_file("/srv/a\\file")
+        .with_unreadable("/srv/a\\locked");
+    let odd = Path::new(std::ffi::OsStr::from_bytes(b"/srv/odd\xff"));
+
+    assert_refuses_folders(
+        &disk,
+        Path::new("/srv/a\\absent"),
+        Path::new("/srv/a\\file"),
+        Path::new("/srv/a\\locked"),
+    );
+    assert_eq!(
+        disk.working_tree(odd).map(|tree| tree.revision()),
+        Err(TreeError::NoSuchFolder {
+            folder: "/srv/odd\\xff".to_owned()
+        })
     );
 }

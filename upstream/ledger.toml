@@ -322,20 +322,20 @@ test_modules_when_empty = { state = "not yet covered" }
 
 [grimp."tests/unit/application/test_scanning.py"]
 test_absolute_imports = { state = "not yet covered" }
-test_lazy_imports = { state = "not yet covered" }
-test_non_ascii = { state = "not yet covered" }
+test_lazy_imports = { state = "covered", path = "crates/contexts/engine/infrastructure/parse-ruff/tests/it/upstream.rs", test = "each_form_of_import_written_lazy_is_a_lazy_import_in_its_form" }
+test_non_ascii = { state = "covered", path = "crates/contexts/engine/infrastructure/parse-ruff/tests/it/imports.rs", test = "a_name_is_given_as_python_reads_it" }
 test_single_namespace_package_portion = { state = "not yet covered" }
 test_import_of_portion_not_in_graph = { state = "not yet covered" }
 test_absolute_from_imports = { state = "not yet covered" }
 test_relative_from_imports = { state = "not yet covered" }
 test_trims_to_known_modules = { state = "not yet covered" }
 test_trims_to_known_modules_within_init_file = { state = "not yet covered" }
-test_trims_whitespace_from_start_of_line_contents = { state = "not yet covered" }
+test_trims_whitespace_from_start_of_line_contents = { state = "does not apply", reason = "The facts of a file keep the line and the column at which a statement starts and no text of its line, so there is no leading whitespace to trim." }
 test_external_package_imports_for_namespace_packages = { state = "not yet covered" }
 test_scans_multiple_packages = { state = "not yet covered" }
 test_exclude_type_checking_imports = { state = "not yet covered" }
-test_exclude_type_checking_imports_only_excludes_type_checking_branches = { state = "not yet covered" }
-test_t_string_syntax = { state = "not yet covered" }
+test_exclude_type_checking_imports_only_excludes_type_checking_branches = { state = "covered", path = "crates/contexts/engine/infrastructure/parse-ruff/tests/it/upstream.rs", test = "only_the_branch_under_type_checking_is_for_types_only" }
+test_t_string_syntax = { state = "covered", path = "crates/contexts/engine/infrastructure/parse-ruff/tests/it/upstream.rs", test = "a_file_that_writes_a_t_string_is_valid_and_its_imports_are_read" }
 test_missing_module_in_dotted_root_package_is_ignored = { state = "not yet covered" }
 
 [grimp."tests/unit/application/test_usecases.py"]

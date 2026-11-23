@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Measures how fast the parser reads Python: a tree of files, or the files
-//! a caller names, under the grammar of Python 3.15.
+//! Measures how fast the extractor reads Python into facts, beside the bare
+//! parse: a tree of files, or the files a caller names, under the grammar
+//! of Python 3.15.
 //!
 //! `parse <folder> [--passes <n>] [--faults]` finds every `.py` and `.pyi`
 //! file under `folder`, leaving out each folder whose name opens with `.`
 //! and every `__pycache__`, and prints one line for each measure, a name
-//! and its value apart by a tab: what the files are and how many the
-//! grammar admits, then the times of each way of reading them ([`tree`]),
-//! then each distinct message with its count. `--faults` adds a line for
-//! each place that the grammar refuses, with its file and its line.
+//! and its value apart by a tab: what the files are, how many the grammar
+//! admits and what their facts hold, then the times of each way of reading
+//! them ([`tree`]), then each distinct message with its count. `--faults`
+//! adds a line for each place that the grammar refuses and for each cap,
+//! with its file and its line.
 //!
 //! `parse --named <file>...` reads each file named once and prints its
 //! answer, so that a run of the program, timed from outside, is the floor of
@@ -26,10 +28,8 @@ use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use ordy_parse_ruff::{Kind, Python, Syntax, read};
-
-/// The version whose grammar every file is read under.
-const PYTHON: Python = Python::new(3, 15);
+use facts::ParseStatus;
+use ordy_parse_ruff::extract;
 
 /// What the command line asks for.
 enum Asked {
@@ -97,15 +97,6 @@ fn asked(words: &[String]) -> Result<Asked, String> {
     })
 }
 
-/// Returns the name that the report gives a kind of place, in the words of
-/// the crate's hub.
-fn kind(kind: Kind) -> &'static str {
-    match kind {
-        Kind::Error => "syntax-error",
-        Kind::Unsupported => "unsupported-syntax",
-    }
-}
-
 /// Returns the report on the files named: one line for each, its path and
 /// its answer, and one more for each place that the grammar refuses.
 fn named(paths: &[PathBuf]) -> Result<String, String> {
@@ -113,22 +104,23 @@ fn named(paths: &[PathBuf]) -> Result<String, String> {
     for path in paths {
         let bytes = std::fs::read(path)
             .map_err(|error| format!("The file `{}` cannot be read: {error}.", path.display()))?;
-        let syntax = read(&bytes, PYTHON);
-        let answer = match &syntax {
-            Syntax::Valid => "valid".to_owned(),
-            Syntax::NotUtf8 { offset } => format!("not-utf8\t{offset}"),
-            Syntax::Invalid(errors) => format!("invalid\t{}", errors.len()),
+        let facts = extract(&bytes);
+        let answer = match &facts.header.parse {
+            ParseStatus::Valid => "valid".to_owned(),
+            ParseStatus::NotUtf8 { offset } => format!("not-utf8\t{offset}"),
+            ParseStatus::Invalid(places) => format!("invalid\t{}", places.len()),
+            ParseStatus::Encoded { encoding } => format!("encoded\t{encoding}"),
         };
-        let _ = writeln!(report, "{}\t{answer}", path.display());
-        if let Syntax::Invalid(errors) = syntax {
-            for error in errors {
-                let _ = writeln!(
-                    report,
-                    "\t{}\t{}\t{}",
-                    error.line,
-                    kind(error.kind),
-                    error.message
-                );
+        let _ = writeln!(
+            report,
+            "{}\t{answer}\t{} imports\t{} definitions",
+            path.display(),
+            facts.imports.len(),
+            facts.definitions.len()
+        );
+        if let ParseStatus::Invalid(places) = facts.header.parse {
+            for place in places {
+                let _ = writeln!(report, "\t{}\t{}", place.line, place.message);
             }
         }
     }

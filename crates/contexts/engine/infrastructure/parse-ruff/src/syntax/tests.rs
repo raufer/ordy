@@ -1,144 +1,135 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of reading a file's syntax. An expected place comes from the
-//! grammar of Python as its versions state it (PEP 810 for `lazy import`),
-//! and an expected message from the parser's own text for it.
+//! The tests of a file's parse status, through the extractor. An expected
+//! line comes from the grammar of Python as its reference states it (PEP
+//! 810 for `lazy import`, and the three sequences that end a physical
+//! line), and an expected message from the parser's own text for it.
 
-use super::{Kind, Python, Syntax, SyntaxError, read};
+use std::num::NonZeroU32;
+
+use facts::{ParseStatus, Unparsed};
+
+use super::{fits, too_long};
+use crate::extract;
 
 /// The public sample: a module in the grammar of Python 3.15.
 const SAMPLE: &[u8] = include_bytes!("../../benches/sample/grammar.py");
 
-/// What the parser says of a lazy import read under Python 3.14.
-const LAZY_ON_314: &str =
-    "Cannot use `lazy` import statement on Python 3.14 (syntax was added in Python 3.15)";
-
-/// Returns the line and the kind of each place that `syntax` refuses, and
+/// Returns the line of each place that the grammar refuses in `file`, and
 /// nothing for a valid file.
-fn places(syntax: &Syntax) -> Vec<(usize, Kind)> {
-    match syntax {
-        Syntax::Invalid(errors) => errors
-            .iter()
-            .map(|error| (error.line, error.kind))
-            .collect(),
-        Syntax::Valid | Syntax::NotUtf8 { .. } => Vec::new(),
+fn lines(file: &[u8]) -> Vec<u32> {
+    match extract(file).header.parse {
+        ParseStatus::Invalid(places) => places.iter().map(|place| place.line.get()).collect(),
+        ParseStatus::Valid | ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. } => {
+            Vec::new()
+        }
     }
 }
 
 /// A module in the grammar of Python 3.15 is valid under Python 3.15.
 ///
-/// Scenario: the public sample, which holds a form of each version's grammar from 3.8 to 3.15, two lazy imports among them, is read under Python 3.15.
+/// Scenario: the public sample, which holds a form of each version's grammar from 3.8 to 3.15, two lazy imports among them, is read.
 ///
 /// Expected behavior:
-/// - the answer is that the file is valid.
+/// - the parse status is that the file is valid.
 #[test]
 fn a_module_in_the_grammar_of_python_3_15_is_valid_under_it() {
-    let syntax = read(SAMPLE, Python::new(3, 15));
+    let facts = extract(SAMPLE);
 
-    assert_eq!(syntax, Syntax::Valid);
+    assert_eq!(facts.header.parse, ParseStatus::Valid);
 }
 
-/// A lazy import is unsupported syntax under Python 3.14, at its own line.
+/// A place that the grammar of an earlier version alone admits is refused, in the parser's words.
 ///
-/// Scenario: the public sample, whose lines 10 and 11 are `lazy import json` and `lazy from collections import OrderedDict`, is read under Python 3.14, which has every other form that it holds.
+/// Scenario: a file whose second line is `f((a)=1)`, a keyword argument whose name stands in parentheses, which Python admitted before 3.8 and no version since, is read.
 ///
 /// Expected behavior:
-/// - the answer is invalid, with two places of unsupported syntax, at lines 10 and 11 and nowhere else;
-/// - each says that a lazy import is syntax that Python 3.15 added, in the parser's own words.
+/// - the parse status is refused at one place, on line 2, in the parser's own words for syntax that a version removed.
 #[test]
-fn a_lazy_import_is_unsupported_syntax_under_python_3_14_at_its_own_line() {
-    let syntax = read(SAMPLE, Python::new(3, 14));
+fn a_place_that_an_earlier_grammar_alone_admits_is_refused_in_the_parser_s_words() {
+    let facts = extract(b"x = 1\nf((a)=1)\n");
 
-    let lazy = |line| SyntaxError {
-        line,
-        kind: Kind::Unsupported,
-        message: LAZY_ON_314.to_owned(),
-    };
     assert_eq!(
-        places(&syntax),
-        [(10, Kind::Unsupported), (11, Kind::Unsupported)]
+        facts.header.parse,
+        ParseStatus::Invalid(vec![Unparsed {
+            line: NonZeroU32::new(2).unwrap(),
+            message: "Cannot use parenthesized keyword argument name on Python 3.15 (syntax was removed in Python 3.8)".to_owned(),
+        }])
     );
-    assert_eq!(syntax, Syntax::Invalid(vec![lazy(10), lazy(11)]));
 }
 
 /// Text that no version's grammar admits is a syntax error at its line.
 ///
-/// Scenario: a file whose first line is an assignment and whose second is `def f(:`, a parameter list that opens on a colon, is read under Python 3.15.
+/// Scenario: a file whose first line is an assignment and whose second is `def f(:`, a parameter list that opens on a colon, is read.
 ///
 /// Expected behavior:
-/// - the answer is invalid, and its first place is a syntax error on line 2;
-/// - every place it gives is a syntax error, and none is unsupported syntax.
+/// - the parse status is refused, and its first place is on line 2;
+/// - no place that it gives is on line 1, which the grammar admits.
 #[test]
 fn text_that_no_version_s_grammar_admits_is_a_syntax_error_at_its_line() {
-    let syntax = read(b"x = 1\ndef f(:\n    pass\n", Python::new(3, 15));
+    let found = lines(b"x = 1\ndef f(:\n    pass\n");
 
-    let found = places(&syntax);
-    assert_eq!(found.first(), Some(&(2, Kind::Error)));
-    assert!(
-        found.iter().all(|(_, kind)| *kind == Kind::Error),
-        "{found:?}"
-    );
+    assert_eq!(found.first(), Some(&2));
+    assert!(found.iter().all(|line| *line >= 2), "{found:?}");
 }
 
 /// Every place that the grammar refuses is given, in the order of the file's lines.
 ///
-/// Scenario: a file holds a lazy import on line 1, an assignment on line 2 and `def f(:` on line 3, and is read under Python 3.14, so that the parser meets a place of unsupported syntax before a syntax error.
+/// Scenario: a file holds `x = = 1` on line 1, an assignment on line 2 and `def f(:` on line 3, so that the parser meets two places that it refuses, two lines apart. A second file holds `f((a)=1)` on line 1, which an earlier grammar alone admits, and `x = = 1` on line 2: the parser keeps the two kinds of place apart, and names the second line first.
 ///
 /// Expected behavior:
-/// - the first place is the unsupported lazy import, on line 1;
-/// - a syntax error on line 3 follows it;
-/// - every place after the first is a syntax error, at line 3 or later.
+/// - the first place of the first file is on line 1;
+/// - a place on line 3 follows it;
+/// - the lines of the places never go back;
+/// - the places of the second file are on lines 1 and 2, in that order.
 #[test]
 fn every_place_that_the_grammar_refuses_is_given_in_the_order_of_the_lines() {
-    let syntax = read(b"lazy import os\nx = 1\ndef f(:\n", Python::new(3, 14));
+    let found = lines(b"x = = 1\ny = 2\ndef f(:\n");
+    let kinds = lines(b"f((a)=1)\nx = = 1\n");
 
-    let found = places(&syntax);
-    assert_eq!(found.first(), Some(&(1, Kind::Unsupported)));
-    assert_eq!(found.get(1), Some(&(3, Kind::Error)));
-    assert!(
-        found
-            .iter()
-            .skip(1)
-            .all(|(line, kind)| *line >= 3 && *kind == Kind::Error),
-        "{found:?}"
-    );
+    assert_eq!(found.first(), Some(&1));
+    assert!(found.contains(&3), "{found:?}");
+    assert!(found.is_sorted(), "{found:?}");
+    assert_eq!((kinds.first(), kinds.last()), (Some(&1), Some(&2)));
 }
 
 /// Bytes that are not UTF-8 are not read, and the answer names the first such byte.
 ///
-/// Scenario: a file of six bytes of ASCII, `x = 1` and a line feed, then the byte `0xFF`, which no text in UTF-8 holds, is read under Python 3.15.
+/// Scenario: a file of six bytes of ASCII, `x = 1` and a line feed, then the byte `0xFF`, which no text in UTF-8 holds, is read.
 ///
 /// Expected behavior:
-/// - the answer is that the file is not UTF-8 from offset 6.
+/// - the parse status is that the file is not UTF-8 from offset 6;
+/// - the facts hold no definition, though the first line assigns a name.
 #[test]
 fn bytes_that_are_not_utf_8_are_not_read_and_the_first_such_byte_is_named() {
-    let syntax = read(b"x = 1\n\xff\n", Python::new(3, 15));
+    let facts = extract(b"x = 1\n\xff\n");
 
-    assert_eq!(syntax, Syntax::NotUtf8 { offset: 6 });
+    assert_eq!(facts.header.parse, ParseStatus::NotUtf8 { offset: 6 });
+    assert_eq!(facts.definitions, []);
 }
 
 /// The parser admits a lazy import inside a function, which Python refuses where it compiles.
 ///
-/// Scenario: a file whose function holds `lazy import json` is read under Python 3.15: PEP 810 permits a lazy import at a module's top alone, so Python 3.15 refuses the file, and a parser that reads how a statement is written and not where it stands admits it.
+/// Scenario: a file whose function holds `lazy import json` is read: PEP 810 permits a lazy import at a module's top alone, so Python 3.15 refuses the file, and a parser that reads how a statement is written and not where it stands admits it.
 ///
 /// Expected behavior:
-/// - the answer is that the file is valid, which is what the parser can see and no more.
+/// - the parse status is that the file is valid, which is what the parser can see and no more.
 #[test]
 fn the_parser_admits_a_lazy_import_inside_a_function() {
-    let syntax = read(b"def load():\n    lazy import json\n", Python::new(3, 15));
+    let facts = extract(b"def load():\n    lazy import json\n");
 
-    assert_eq!(syntax, Syntax::Valid);
+    assert_eq!(facts.header.parse, ParseStatus::Valid);
 }
 
 /// Each line end of Python ends one line, alone or mixed with the others.
 ///
-/// Scenario: the members are four files whose last line holds `= =`, which no grammar admits: three lines that each end in `\n`, three that each end in `\r\n`, three that each end in a bare `\r`, and four whose lines end in `\n`, `\r\n`, `\r` and `\n`; each is read under Python 3.15, whose language reference says that each of the three sequences ends one physical line.
+/// Scenario: the members are four files whose last line holds `= =`, which no grammar admits: three lines that each end in `\n`, three that each end in `\r\n`, three that each end in a bare `\r`, and four whose lines end in `\n`, `\r\n`, `\r` and `\n`; each is read, under a grammar whose reference says that each of the three sequences ends one physical line.
 ///
 /// Expected behavior:
-/// - the first place of each of the three-line files is a syntax error on line 3;
-/// - the first place of the mixed file is a syntax error on line 4.
+/// - the first place of each of the three-line files is on line 3;
+/// - the first place of the mixed file is on line 4.
 #[test]
 fn each_line_end_of_python_ends_one_line_alone_or_mixed() {
-    let files: [(&[u8], usize); 4] = [
+    let files: [(&[u8], u32); 4] = [
         (b"x = 1\ny = 2\nz = = 3\n", 3),
         (b"x = 1\r\ny = 2\r\nz = = 3\r\n", 3),
         (b"x = 1\ry = 2\rz = = 3\r", 3),
@@ -146,18 +137,18 @@ fn each_line_end_of_python_ends_one_line_alone_or_mixed() {
     ];
 
     for (file, line) in files {
-        let found = places(&read(file, Python::new(3, 15)));
-        assert_eq!(found.first(), Some(&(line, Kind::Error)), "{file:?}");
+        let found = lines(file);
+        assert_eq!(found.first(), Some(&line), "{file:?}");
     }
 }
 
 /// A place at the end of a file is on its last line, as Python reports it.
 ///
-/// Scenario: the members are three files of two lines whose second line, `y = (`, leaves a bracket open to the end of the file: one that ends in a line end, one that does not, and one that opens with the byte order mark of UTF-8 and ends in a line end; each is read under Python 3.15, which reports the open bracket on line 2.
+/// Scenario: the members are three files of two lines whose second line, `y = (`, leaves a bracket open to the end of the file: one that ends in a line end, one that does not, and one that opens with the byte order mark of UTF-8 and ends in a line end; each is read, where Python reports the open bracket on line 2.
 ///
 /// Expected behavior:
 /// - each file has at least one place;
-/// - every place of each file is a syntax error on line 2, and none is on a line that the file does not have.
+/// - every place of each file is on line 2, and none is on a line that the file does not have.
 #[test]
 fn a_place_at_the_end_of_a_file_is_on_its_last_line() {
     let files: [&[u8]; 3] = [
@@ -167,11 +158,32 @@ fn a_place_at_the_end_of_a_file_is_on_its_last_line() {
     ];
 
     for file in files {
-        let found = places(&read(file, Python::new(3, 15)));
+        let found = lines(file);
         assert!(!found.is_empty(), "{file:?}");
-        assert!(
-            found.iter().all(|place| *place == (2, Kind::Error)),
-            "{file:?}: {found:?}"
-        );
+        assert!(found.iter().all(|line| *line == 2), "{file:?}: {found:?}");
     }
+}
+
+/// The parser reads a text of 4,294,967,295 bytes, and none that is longer.
+///
+/// Scenario: the bound on a text's length is asked of the two lengths at its edge, on a machine whose sizes hold both, and the parse status of a text past it is taken. No text of that length is read here: it would fill 4 GiB of memory, so the extractor's own refusal of such bytes is the code alone.
+///
+/// Expected behavior:
+/// - a text of 4,294,967,295 bytes fits, and one of 4,294,967,296 does not;
+/// - the parse status of a text that does not fit is refused at one place, on line 1, in the parser's words for it.
+#[test]
+fn the_parser_reads_a_text_of_4294967295_bytes_and_none_that_is_longer() {
+    let edge = usize::try_from(u32::MAX).unwrap();
+
+    let fit = [fits(edge), edge.checked_add(1).is_some_and(fits)];
+    let refused = too_long();
+
+    assert_eq!(fit, [true, false]);
+    assert_eq!(
+        refused,
+        ParseStatus::Invalid(vec![Unparsed {
+            line: NonZeroU32::MIN,
+            message: "Lexer only supports files with a size up to 4GB".to_owned(),
+        }])
+    );
 }

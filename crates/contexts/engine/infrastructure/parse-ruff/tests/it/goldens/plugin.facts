@@ -1,0 +1,446 @@
+Facts {
+    header: Header {
+        extractor: Extractor(
+            1,
+        ),
+        content: ContentId(84f61713f5c3286966f35b755dc07026638b3e1769565e5d168bea43eb5d7c26),
+        parse: Valid,
+        caps: [],
+    },
+    enclosures: [
+        Enclosure {
+            within: Guard(
+                TypeChecking,
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                If,
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                Try(
+                    Try {
+                        finally: false,
+                    },
+                ),
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                Try(
+                    Except {
+                        finally: false,
+                    },
+                ),
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Body(
+                Class {
+                    name: "Plugin",
+                },
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Body(
+                Method {
+                    name: "entry",
+                },
+            ),
+            inside: Some(
+                4,
+            ),
+        },
+        Enclosure {
+            within: Body(
+                Function {
+                    name: "load",
+                },
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                For,
+            ),
+            inside: Some(
+                6,
+            ),
+        },
+        Enclosure {
+            within: Guard(
+                With,
+            ),
+            inside: Some(
+                7,
+            ),
+        },
+    ],
+    definitions: [
+        Definition {
+            defined: Assignment,
+            name: "Registry",
+            place: Place {
+                line: 19,
+                column: 5,
+            },
+            within: Some(
+                1,
+            ),
+        },
+        Definition {
+            defined: Assignment,
+            name: "__all__",
+            place: Place {
+                line: 26,
+                column: 1,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Assignment,
+            name: "GROUP",
+            place: Place {
+                line: 28,
+                column: 1,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Assignment,
+            name: "ORDER",
+            place: Place {
+                line: 29,
+                column: 1,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Class,
+            name: "Plugin",
+            place: Place {
+                line: 33,
+                column: 7,
+            },
+            within: None,
+        },
+        Definition {
+            defined: Assignment,
+            name: "options",
+            place: Place {
+                line: 35,
+                column: 5,
+            },
+            within: Some(
+                4,
+            ),
+        },
+        Definition {
+            defined: Function,
+            name: "dump",
+            place: Place {
+                line: 37,
+                column: 9,
+            },
+            within: Some(
+                4,
+            ),
+        },
+        Definition {
+            defined: Function,
+            name: "entry",
+            place: Place {
+                line: 40,
+                column: 9,
+            },
+            within: Some(
+                4,
+            ),
+        },
+        Definition {
+            defined: Function,
+            name: "load",
+            place: Place {
+                line: 46,
+                column: 5,
+            },
+            within: None,
+        },
+    ],
+    imports: [
+        Import {
+            imported: Name {
+                origin: Absolute {
+                    module: "__future__",
+                },
+                name: "annotations",
+                alias: None,
+            },
+            place: Place {
+                line: 4,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Module {
+                module: "importlib.metadata",
+                alias: Some(
+                    "metadata",
+                ),
+            },
+            place: Place {
+                line: 6,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Module {
+                module: "os.path",
+                alias: None,
+            },
+            place: Place {
+                line: 7,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 28,
+                    column: 9,
+                },
+            ),
+        },
+        Import {
+            imported: Name {
+                origin: Absolute {
+                    module: "dataclasses",
+                },
+                name: "dataclass",
+                alias: None,
+            },
+            place: Place {
+                line: 8,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 32,
+                    column: 2,
+                },
+            ),
+        },
+        Import {
+            imported: Name {
+                origin: Absolute {
+                    module: "dataclasses",
+                },
+                name: "field",
+                alias: None,
+            },
+            place: Place {
+                line: 8,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 35,
+                    column: 34,
+                },
+            ),
+        },
+        Import {
+            imported: Name {
+                origin: Absolute {
+                    module: "typing",
+                },
+                name: "TYPE_CHECKING",
+                alias: None,
+            },
+            place: Place {
+                line: 9,
+                column: 1,
+            },
+            within: None,
+            lazy: false,
+            used_while_loading: Some(
+                Place {
+                    line: 14,
+                    column: 4,
+                },
+            ),
+        },
+        Import {
+            imported: Module {
+                module: "json",
+                alias: None,
+            },
+            place: Place {
+                line: 11,
+                column: 1,
+            },
+            within: None,
+            lazy: true,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Name {
+                origin: Absolute {
+                    module: "collections",
+                },
+                name: "OrderedDict",
+                alias: None,
+            },
+            place: Place {
+                line: 12,
+                column: 1,
+            },
+            within: None,
+            lazy: true,
+            used_while_loading: Some(
+                Place {
+                    line: 29,
+                    column: 9,
+                },
+            ),
+        },
+        Import {
+            imported: Name {
+                origin: Absolute {
+                    module: "collections.abc",
+                },
+                name: "Iterator",
+                alias: None,
+            },
+            place: Place {
+                line: 15,
+                column: 5,
+            },
+            within: Some(
+                0,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 1,
+                    module: Some(
+                        "registry",
+                    ),
+                },
+                name: "Registry",
+                alias: None,
+            },
+            place: Place {
+                line: 17,
+                column: 5,
+            },
+            within: Some(
+                0,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Module {
+                module: "tomllib",
+                alias: None,
+            },
+            place: Place {
+                line: 22,
+                column: 5,
+            },
+            within: Some(
+                2,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Module {
+                module: "tomli",
+                alias: Some(
+                    "tomllib",
+                ),
+            },
+            place: Place {
+                line: 24,
+                column: 5,
+            },
+            within: Some(
+                3,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Name {
+                origin: Relative {
+                    level: 1,
+                    module: None,
+                },
+                name: "entries",
+                alias: None,
+            },
+            place: Place {
+                line: 41,
+                column: 9,
+            },
+            within: Some(
+                5,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+        Import {
+            imported: Module {
+                module: "pickle",
+                alias: None,
+            },
+            place: Place {
+                line: 49,
+                column: 13,
+            },
+            within: Some(
+                8,
+            ),
+            lazy: false,
+            used_while_loading: None,
+        },
+    ],
+    lazy_modules: [],
+    all: [
+        Names {
+            place: Place {
+                line: 26,
+                column: 1,
+            },
+            guards: [],
+            change: Sets,
+            names: [
+                "Plugin",
+                "load",
+            ],
+            extent: Whole,
+        },
+    ],
+}

@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a set of drawn facts holds, as one word for each thing seen: each
 //! alternative of each sum, by a match in full, each list that holds an
-//! item, each width of UTF-8, each number, a wide column on its own, and a
-//! file that is not UTF-8 both saying nothing and saying something. The
+//! item, each width of UTF-8, each number, a wide column on its own, a file
+//! whose text was not read both saying nothing and saying something, and
+//! an index past the enclosures. The
 //! fuzz holds it whole, so that a generator that stops drawing a shape is
 //! red.
 
 use std::collections::BTreeSet;
 
 use crate::{
-    Body, Cap, Change, Clause, Defined, Definition, Extent, Facts, Guard, Import, Imported, Names,
-    Origin, ParseStatus, Within,
+    Body, Cap, Change, Clause, Defined, Definition, Enclosure, Extent, Facts, Guard, Import,
+    Imported, Names, Origin, ParseStatus, Within,
 };
 
 /// The words seen so far.
@@ -84,11 +85,12 @@ impl Seen {
         word
     }
 
-    /// Adds each body and guard of `within`.
-    fn within(&mut self, within: &[Within]) {
-        self.list(within, "some within");
-        for each in within {
-            match each {
+    /// Adds each enclosure: its body or its guard, and whether it stands
+    /// at the top or inside another.
+    fn enclosures(&mut self, enclosures: &[Enclosure]) {
+        self.list(enclosures, "some enclosures");
+        for enclosure in enclosures {
+            match &enclosure.within {
                 Within::Body(body) => {
                     self.saw("within Body");
                     let (word, name) = match body {
@@ -105,7 +107,20 @@ impl Seen {
                     self.saw(&format!("within {word}"));
                 }
             }
+            self.saw(match enclosure.inside {
+                Some(_) => "an enclosure inside another",
+                None => "an enclosure at the top",
+            });
         }
+    }
+
+    /// Adds whether a definition or an import stands at the top or in an
+    /// enclosure.
+    fn stands(&mut self, within: Option<u32>) {
+        self.saw(match within {
+            Some(_) => "stands in an enclosure",
+            None => "stands at the top",
+        });
     }
 
     /// Adds an alias, or its absence.
@@ -165,7 +180,7 @@ impl Seen {
         }
         self.number(import.place.line.get());
         self.column(import.place.column.get());
-        self.within(&import.within);
+        self.stands(import.within);
         self.saw(if import.lazy { "lazy" } else { "not lazy" });
         match import.used_while_loading {
             Some(place) => {
@@ -187,7 +202,7 @@ impl Seen {
         self.text(&definition.name);
         self.number(definition.place.line.get());
         self.column(definition.place.column.get());
-        self.within(&definition.within);
+        self.stands(definition.within);
     }
 
     /// Adds a statement of a list of names.
@@ -222,10 +237,19 @@ impl Seen {
             ParseStatus::NotUtf8 { offset } => {
                 self.saw("parse NotUtf8");
                 self.saw(&format!("offset {offset}"));
-                self.saw(if says_what_cannot_be(facts) {
+                self.saw(if says_something(facts) {
                     "a file that is not UTF-8 and says something"
                 } else {
                     "a file that is not UTF-8 and says nothing"
+                });
+            }
+            ParseStatus::Encoded { encoding } => {
+                self.saw("parse Encoded");
+                self.text(encoding);
+                self.saw(if says_something(facts) {
+                    "a file of another encoding that says something"
+                } else {
+                    "a file of another encoding that says nothing"
                 });
             }
             ParseStatus::Invalid(places) => {
@@ -250,18 +274,46 @@ impl Seen {
     }
 }
 
-/// Returns whether `facts` are of a file that is not UTF-8 and yet hold a
-/// definition, an import, a name list or a cap, which the writer and the
-/// reader refuse: the tests' own reading, which calls nothing of the codec.
-pub(super) fn says_what_cannot_be(facts: &Facts) -> bool {
+/// Returns whether `facts` hold an enclosure, a definition, an import, a
+/// name list or a cap.
+fn says_something(facts: &Facts) -> bool {
     let held = [
+        facts.enclosures.len(),
         facts.definitions.len(),
         facts.imports.len(),
         facts.lazy_modules.len(),
         facts.all.len(),
         facts.header.caps.len(),
     ];
-    matches!(facts.header.parse, ParseStatus::NotUtf8 { .. }) && held.iter().any(|some| *some > 0)
+    held.iter().any(|some| *some > 0)
+}
+
+/// Returns whether a definition, an import or an enclosure of `facts` names
+/// an enclosure that the facts do not hold before it.
+fn stands_nowhere(facts: &Facts) -> bool {
+    let past = |within: Option<u32>, below: usize| {
+        within.is_some_and(|index| usize::try_from(index).map_or(true, |index| index >= below))
+    };
+    let all = facts.enclosures.len();
+    facts
+        .enclosures
+        .iter()
+        .enumerate()
+        .any(|(at, enclosure)| past(enclosure.inside, at))
+        || facts.definitions.iter().any(|each| past(each.within, all))
+        || facts.imports.iter().any(|each| past(each.within, all))
+}
+
+/// Returns whether `facts` say what cannot be, which the writer and the
+/// reader refuse: those of a file whose text was not read that say
+/// something, and those that name an enclosure that they do not hold. The
+/// tests' own reading, which calls nothing of the codec.
+pub(super) fn says_what_cannot_be(facts: &Facts) -> bool {
+    let not_read = matches!(
+        facts.header.parse,
+        ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. }
+    );
+    (not_read && says_something(facts)) || stands_nowhere(facts)
 }
 
 /// Returns the words for what `drawn` holds, in their order.
@@ -269,6 +321,10 @@ pub(super) fn census(drawn: &[Facts]) -> Vec<String> {
     let mut seen = Seen::default();
     for facts in drawn {
         seen.header(facts);
+        seen.enclosures(&facts.enclosures);
+        if stands_nowhere(facts) {
+            seen.saw("an index past the enclosures");
+        }
         seen.list(&facts.definitions, "some definitions");
         seen.list(&facts.imports, "some imports");
         seen.list(&facts.lazy_modules, "some lazy modules");

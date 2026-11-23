@@ -76,11 +76,12 @@ deny = [
     # of its own, which the parser itself depends on.
     { crate = "ruff_python_parser", wrappers = ["ordy-parse-ruff"], reason = "MAP-006: the Python parser" },
     { crate = "ruff_python_ast", wrappers = ["ordy-parse-ruff", "ruff_python_parser"], reason = "MAP-006: the Python parser's syntax tree" },
-    # The git library, which `tree-git` wraps: whichever of the two it is.
+    # The git library, which `tree-git` wraps.
     { crate = "gix", wrappers = ["ordy-tree-git"], reason = "MAP-006: git's objects" },
-    { crate = "git2", wrappers = ["ordy-tree-git"], reason = "MAP-006: git's objects" },
-    # The memory-mapping crate, which `cache-disk` wraps.
-    { crate = "memmap2", wrappers = ["ordy-cache-disk"], reason = "MAP-006: a file mapped into memory" },
+    # The memory-mapping crate, which `cache-disk` wraps. The git library
+    # maps a repository's own files itself, its packs and its index among
+    # them, through five of its crates.
+    { crate = "memmap2", wrappers = ["ordy-cache-disk", "gix-commitgraph", "gix-index", "gix-odb", "gix-pack", "gix-ref"], reason = "MAP-006: a file mapped into memory" },
     # PyO3 enters through two: the face that wraps handles, and the host that
     # is the extension. Each other crate of PyO3 that the lock file holds
     # enters through the same two, and through the crates of PyO3 that bring

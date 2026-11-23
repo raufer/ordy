@@ -55,6 +55,13 @@ impl Prepared {
         self
     }
 
+    /// Returns the tree without what was placed at `path`.
+    #[must_use]
+    pub fn without(mut self, path: impl AsRef<[u8]>) -> Self {
+        self.placed.remove(path.as_ref());
+        self
+    }
+
     /// Returns what was placed at each path, in the order of the paths.
     pub fn placed(&self) -> impl Iterator<Item = (&[u8], &Placed)> {
         self.placed

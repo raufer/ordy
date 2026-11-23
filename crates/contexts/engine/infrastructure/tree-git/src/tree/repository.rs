@@ -11,7 +11,7 @@ use ports::{TreeError, WorkingTrees};
 use super::failure::{said, unreadable};
 use super::fold::Fold;
 use super::handle::GitTree;
-use super::refused::refused;
+use super::refused::{canonical, refused};
 use super::user::User;
 
 /// The setting of git's that names an exclude file.
@@ -83,7 +83,7 @@ impl Repository {
         let top = match inner.workdir() {
             Some(stands) if same(stands, &folder) => Some(folder.clone()),
             Some(stands) => {
-                let top = stands.display().to_string();
+                let top = canonical(stands);
                 return Err(TreeError::InsideRepository { folder: named, top });
             }
             None => None,

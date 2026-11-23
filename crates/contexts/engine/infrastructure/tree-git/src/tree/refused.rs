@@ -127,13 +127,23 @@ fn above(folder: &Path, named: String) -> TreeError {
         Ok((found, _)) => match found.into_repository_and_work_tree_directories() {
             (_, Some(top)) => TreeError::InsideRepository {
                 folder: named,
-                top: top.display().to_string(),
+                top: canonical(&top),
             },
             (_, None) => TreeError::NoWorkingTree { folder: named },
         },
         Err(error) if error.is_not_found() => TreeError::NoRepository { folder: named },
         Err(error) => unreadable(&format!("The folders above `{named}`"), &said(&error)),
     }
+}
+
+/// Returns the top of a repository as the system gives it, its links
+/// resolved, so that it names the repository and none of the words by
+/// which a caller reached it; as found where the system cannot resolve it.
+pub(super) fn canonical(top: &Path) -> String {
+    std::fs::canonicalize(top)
+        .unwrap_or_else(|_| top.to_path_buf())
+        .display()
+        .to_string()
 }
 
 /// Returns the format by which the repository at `folder` names its

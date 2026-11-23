@@ -23,10 +23,10 @@ pub struct Facts {
     pub definitions: Vec<Definition>,
     /// Each name that the file's import statements import.
     pub imports: Vec<Import>,
-    /// Each statement at the module's top level that sets or extends its
-    /// `__lazy_modules__`.
+    /// Each statement at the module's top level that sets, extends, removes
+    /// from or deletes its `__lazy_modules__`.
     pub lazy_modules: Vec<Names>,
-    /// Each statement at the module's top level that sets or extends its
-    /// `__all__`.
+    /// Each statement at the module's top level that sets, extends, removes
+    /// from or deletes its `__all__`.
     pub all: Vec<Names>,
 }

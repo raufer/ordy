@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The user whose own exclude file a working tree honours.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gix::config::file::{Metadata, includes, init};
 use gix::config::path::interpolate::Context;
@@ -72,6 +72,12 @@ impl User {
     #[must_use]
     pub fn none() -> Self {
         Self::default()
+    }
+
+    /// Returns the user's home, where one is known: what a `~` at the
+    /// start of a path that a configuration states stands for.
+    pub(super) fn home(&self) -> Option<&Path> {
+        self.home.as_deref()
     }
 
     /// Returns the user's exclude file, whether or not it is there: the

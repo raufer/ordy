@@ -22,7 +22,8 @@ workspace = true
 gix = { version = "0.91.0", default-features = false, features = ["sha1", "index", "excludes", "dirwalk"] }
 ports.workspace = true
 
-# The suite of the tree, which prepares each repository with the `git`
-# program and asks it, the oracle, what it lists. No adapter starts it.
+# The suite of the tree, which every adapter passes. The tests make each
+# repository with the `git` program and ask it, the oracle, what it lists;
+# the adapter starts no program.
 [dev-dependencies]
 ports-suite.workspace = true

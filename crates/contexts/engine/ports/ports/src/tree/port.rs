@@ -90,6 +90,12 @@ pub trait Tree {
     /// compared with each other, which the tokens of two adapters, or of
     /// two places, never are.
     ///
+    /// A working tree reads the disk when it is asked, so two working
+    /// trees of one place give the same bytes for a path whenever they
+    /// were made, and an edit between the two is told by neither: what
+    /// changed in a folder since an earlier run is told by the tokens that
+    /// the run recorded, and not by this comparison.
+    ///
     /// A move is the adapter's best knowledge, and each says how it is
     /// known ([`Carried`](super::changes::Carried)): the same bytes at
     /// another path, or other bytes that the adapter takes for the same
@@ -123,10 +129,14 @@ pub trait WorkingTrees {
     ///
     /// [`TreeError::NoSuchFolder`], when nothing stands at `folder`;
     /// [`TreeError::NotAFolder`], when what stands there is no folder;
-    /// [`TreeError::NoRepository`], when the folder is there, the adapter
-    /// reads a repository's working tree, and the folder is the top of
-    /// none; [`TreeError::Unreadable`], when the folder is there and
-    /// cannot be read.
+    /// [`TreeError::Unreadable`], when the folder is there and cannot be
+    /// read. An adapter that reads a repository's working tree also
+    /// refuses a folder that it can read and that is no repository's top,
+    /// each in the way that says what to give:
+    /// [`TreeError::InsideRepository`], with the top, for a folder inside
+    /// a repository; [`TreeError::NoWorkingTree`], for a repository that
+    /// has none; and [`TreeError::NoRepository`], where no repository is
+    /// there or above.
     fn working_tree(&self, folder: &Path) -> Result<Self::Tree, TreeError>;
 }
 

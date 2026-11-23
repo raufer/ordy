@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Finds a path of a working tree on disk: by its exact names, through no
-//! link, and into no nested repository.
+//! Finds a path of a working tree on disk: by the names that its folders
+//! list, through no link, into no nested repository, and never into a
+//! repository's own folder.
 //!
 //! A part of a path is handed to the system only after the folder above it
 //! listed a name of exactly those bytes. So a spelling that the system
@@ -8,102 +9,340 @@
 //! does a part that the system would read otherwise than as one name, a
 //! climb, a drive, another root, a name with a dot or a space dropped from
 //! its end, or a stream of a file, since no folder lists such a name.
+//!
+//! A tree is one reading of the disk's names: which names a folder lists
+//! is remembered from the first look at it, and every path that the tree
+//! lists or reads is found through those names, so that a path which the
+//! tree lists is one that it reads. What stands at a name is looked at in
+//! each request, and so is each folder above it: a folder that became a
+//! link since the last request is passed no longer.
 
+use std::borrow::Cow;
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::Metadata;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use ports::TreePath;
+use gix::index::entry::Mode;
+use ports::{TreeError, TreePath};
+
+use super::failure;
+
+/// The name of a repository's own folder, which no path of a working tree
+/// holds as a part: by these bytes, and in any case of its letters where
+/// the repository ignores case, as git itself passes it over.
+const OWN: &[u8] = b".git";
+
+/// Says what stands at a path on disk: the thing itself, and not what a
+/// link there points at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum What {
+    /// A file.
+    File,
+    /// A symbolic link.
+    Link,
+    /// A folder that is the top of a nested repository.
+    Nested,
+    /// A folder of the working tree itself.
+    Folder,
+    /// Anything else, such as a socket or a pipe.
+    Other,
+}
+
+/// Is a path as it was found on disk.
+pub(super) struct Found {
+    /// The path by the bytes under which the folders list its parts.
+    pub(super) path: Vec<u8>,
+    /// Where it stands.
+    pub(super) place: PathBuf,
+    /// What stands there.
+    pub(super) what: What,
+}
+
+/// Says which spellings of a name the repository holds to be one name, as
+/// its `core.ignoreCase` and `core.precomposeUnicode` state.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Fold {
+    /// Whether two names that differ by the case of ASCII letters are one.
+    pub(super) case: bool,
+    /// Whether a name and its precomposed form are one.
+    pub(super) composed: bool,
+}
+
+impl Fold {
+    /// Returns whether no two spellings are held to be one name.
+    const fn none(self) -> bool {
+        !self.case && !self.composed
+    }
+
+    /// Returns what every spelling of the name `name` folds to.
+    fn key(self, name: &[u8]) -> Vec<u8> {
+        let mut key = name.to_vec();
+        if self.composed
+            && let Ok(text) = std::str::from_utf8(name)
+        {
+            key = gix::utils::str::precompose(text.into())
+                .into_owned()
+                .into_bytes();
+        }
+        if self.case {
+            key.make_ascii_lowercase();
+        }
+        key
+    }
+
+    /// Returns what every spelling of the path `path` folds to, part by
+    /// part.
+    fn path_key(self, path: &[u8]) -> Cow<'_, [u8]> {
+        if self.none() {
+            return Cow::Borrowed(path);
+        }
+        let parts: Vec<Vec<u8>> = path
+            .split(|byte| *byte == b'/')
+            .map(|part| self.key(part))
+            .collect();
+        Cow::Owned(parts.join(&b'/'))
+    }
+}
+
+/// Says by which spellings a part of a path is looked for in its folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Spelled {
+    /// By its exact bytes alone.
+    Exactly,
+    /// By its exact bytes, and else by another spelling that the
+    /// repository holds to be the same name.
+    AsTheRepositoryFolds,
+}
+
+/// Holds what one folder listed when the tree first looked at it.
+struct Listed {
+    /// The names that the folder lists.
+    names: BTreeSet<Vec<u8>>,
+    /// Whether one of them names a repository's own folder.
+    own: bool,
+}
 
 /// Remembers what the folders of a working tree hold, so that each is
-/// asked of the disk once in a tree's life: a caller that lists a tree and
-/// then reads its files one by one lists no folder twice.
+/// asked of the disk once in a tree's life, and finds each path through
+/// what they listed.
 pub(super) struct Disk {
-    /// The folder that the working tree stands in.
+    /// The folder that the working tree stands in, as an absolute path.
     top: PathBuf,
-    /// The names that each folder lists, by the folder's path from the
-    /// top, the top's own under no bytes.
-    listed: BTreeMap<Vec<u8>, BTreeSet<Vec<u8>>>,
-    /// Whether each folder, by its path, is one that a path may pass: a
-    /// plain folder that is no nested repository's.
-    passed: BTreeMap<Vec<u8>, bool>,
+    /// Which spellings of a name the repository holds to be one.
+    fold: Fold,
+    /// The folders that the index holds paths beneath, each by what its
+    /// path folds to: folders of the working tree itself, whatever they
+    /// hold.
+    tracked: BTreeSet<Vec<u8>>,
+    /// The paths that the index holds as nested repositories, each by what
+    /// it folds to.
+    pinned: BTreeSet<Vec<u8>>,
+    /// What each folder listed, by the folder's path from the top, the
+    /// top's own under no bytes.
+    listed: BTreeMap<Vec<u8>, Listed>,
+    /// The folders that the request in hand has passed.
+    passed: BTreeSet<Vec<u8>>,
 }
 
 impl Disk {
-    /// Returns the memory of no folder under `top`.
-    pub(super) const fn under(top: PathBuf) -> Self {
+    /// Returns the memory of no folder under `top`, for a repository that
+    /// folds names as `fold` says and whose index is `index`.
+    pub(super) fn under(top: PathBuf, fold: Fold, index: &gix::index::State) -> Self {
+        let mut tracked = BTreeSet::new();
+        let mut pinned = BTreeSet::new();
+        for entry in index.entries() {
+            let key = fold.path_key(entry.path(index)).into_owned();
+            let ends = key.iter().enumerate().filter(|(_, byte)| **byte == b'/');
+            for folder in ends.filter_map(|(at, _)| key.get(..at)) {
+                if !tracked.contains(folder) {
+                    tracked.insert(folder.to_vec());
+                }
+            }
+            if entry.mode == Mode::COMMIT {
+                pinned.insert(key);
+            }
+        }
         Self {
             top,
+            fold,
+            tracked,
+            pinned,
             listed: BTreeMap::new(),
-            passed: BTreeMap::new(),
+            passed: BTreeSet::new(),
         }
     }
 
-    /// Returns where `path` stands on disk and what stands there, itself
-    /// and not what a link there points at.
+    /// Forgets which folders the last request passed, so that the request
+    /// in hand looks once more at each folder above its paths.
+    pub(super) fn afresh(&mut self) {
+        self.passed.clear();
+    }
+
+    /// Returns the path `path` as it stands on disk, by its exact bytes.
     ///
     /// It returns nothing where no folder lists a part of the path by its
-    /// exact bytes, or where a folder above the path is no plain folder: a
-    /// link, a file, or a nested repository, beneath which the tree holds
-    /// nothing.
-    pub(super) fn stands(&mut self, path: &TreePath) -> Option<(PathBuf, Metadata)> {
-        let mut place = self.top.clone();
-        let mut folder: Vec<u8> = Vec::new();
-        let mut parts = path.as_bytes().split(|byte| *byte == b'/').peekable();
-        while let Some(part) = parts.next() {
-            if !self.lists(&folder, &place, part) {
-                return None;
-            }
-            place.push(gix::path::from_byte_slice(part).ok()?);
-            if parts.peek().is_none() {
-                let metadata = std::fs::symlink_metadata(&place).ok()?;
-                return Some((place, metadata));
-            }
-            if !folder.is_empty() {
-                folder.push(b'/');
-            }
-            folder.extend_from_slice(part);
-            if !self.passes(&folder, &place) {
-                return None;
-            }
-        }
-        None
+    /// exact bytes, where a part names a repository's own folder, or where
+    /// a folder above the path is no plain folder: a link, a file, or a
+    /// nested repository, beneath which the tree holds nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`TreeError::Unreadable`], when a folder cannot be listed or what
+    /// stands at a name cannot be looked at.
+    pub(super) fn stands(&mut self, path: &TreePath) -> Result<Option<Found>, TreeError> {
+        self.found(path.as_bytes(), Spelled::Exactly)
     }
 
-    /// Returns whether the folder at `place`, whose path is `folder`,
-    /// lists a name of exactly the bytes `name`.
-    fn lists(&mut self, folder: &[u8], place: &Path, name: &[u8]) -> bool {
-        if !self.listed.contains_key(folder) {
-            let names = std::fs::read_dir(place)
-                .into_iter()
-                .flatten()
-                .filter_map(Result::ok)
-                .filter_map(|entry| gix::path::os_string_into_bstring(entry.file_name()).ok())
-                .map(Vec::from)
-                .collect();
-            self.listed.insert(folder.to_vec(), names);
+    /// Returns the path `path` of the index as it stands on disk: by its
+    /// exact bytes, or, where a folder lists no such name, under the name
+    /// that the folder does list and that the repository holds to be
+    /// another spelling of it. Otherwise as [`Disk::stands`].
+    pub(super) fn tracked(&mut self, path: &TreePath) -> Result<Option<Found>, TreeError> {
+        self.found(path.as_bytes(), Spelled::AsTheRepositoryFolds)
+    }
+
+    /// Returns `path` as it stands on disk, each part looked for in its
+    /// folder as `spelled` says.
+    fn found(&mut self, path: &[u8], spelled: Spelled) -> Result<Option<Found>, TreeError> {
+        let mut place = self.top.clone();
+        let mut on_disk: Vec<u8> = Vec::new();
+        let mut parts = path.split(|byte| *byte == b'/').peekable();
+        while let Some(part) = parts.next() {
+            let Some(name) = self.name(&on_disk, &place, part, spelled)? else {
+                return Ok(None);
+            };
+            let Ok(named) = gix::path::from_byte_slice(&name) else {
+                return Ok(None);
+            };
+            place.push(named);
+            if !on_disk.is_empty() {
+                on_disk.push(b'/');
+            }
+            on_disk.extend_from_slice(&name);
+            if parts.peek().is_none() {
+                let Some(metadata) = looked(&place, &on_disk)? else {
+                    return Ok(None);
+                };
+                let what = if metadata.is_file() {
+                    What::File
+                } else if metadata.is_symlink() {
+                    What::Link
+                } else if !metadata.is_dir() {
+                    What::Other
+                } else if self.nested(&on_disk, &place)? {
+                    What::Nested
+                } else {
+                    What::Folder
+                };
+                let path = on_disk;
+                return Ok(Some(Found { path, place, what }));
+            }
+            if !self.passes(&on_disk, &place)? {
+                return Ok(None);
+            }
         }
-        self.listed
-            .get(folder)
-            .is_some_and(|names| names.contains(name))
+        Ok(None)
+    }
+
+    /// Returns the name under which the folder at `place`, whose path is
+    /// `folder`, lists `part`: `part` itself, where the folder lists a
+    /// name of exactly those bytes; else, where `spelled` allows another
+    /// spelling, the first name in the order of bytes that the repository
+    /// holds to be one. A part that names a repository's own folder is no
+    /// name of a working tree, in any case of its letters where the
+    /// repository ignores case.
+    fn name<'part>(
+        &mut self,
+        folder: &[u8],
+        place: &Path,
+        part: &'part [u8],
+        spelled: Spelled,
+    ) -> Result<Option<Cow<'part, [u8]>>, TreeError> {
+        let fold = self.fold;
+        if part == OWN || (fold.case && part.eq_ignore_ascii_case(OWN)) {
+            return Ok(None);
+        }
+        let names = &self.listing(folder, place)?.names;
+        if names.contains(part) {
+            return Ok(Some(Cow::Borrowed(part)));
+        }
+        if spelled == Spelled::Exactly || fold.none() {
+            return Ok(None);
+        }
+        let key = fold.key(part);
+        let other = names.iter().find(|name| fold.key(name) == key);
+        Ok(other.cloned().map(Cow::Owned))
+    }
+
+    /// Returns what the folder at `place`, whose path is `folder`, listed
+    /// when the tree first looked at it, looking now where it has not.
+    fn listing(&mut self, folder: &[u8], place: &Path) -> Result<&Listed, TreeError> {
+        match self.listed.entry(folder.to_vec()) {
+            Entry::Occupied(kept) => Ok(kept.into_mut()),
+            Entry::Vacant(room) => Ok(room.insert(listed(folder, place)?)),
+        }
     }
 
     /// Returns whether a path may pass the folder at `place`, whose path
     /// is `folder`: whether it is a folder itself, and no link to one, and
-    /// holds no `.git`, as a nested repository does.
-    fn passes(&mut self, folder: &[u8], place: &Path) -> bool {
-        if let Some(passed) = self.passed.get(folder) {
-            return *passed;
+    /// no nested repository's top. A folder is looked at once in a
+    /// request.
+    fn passes(&mut self, folder: &[u8], place: &Path) -> Result<bool, TreeError> {
+        if self.passed.contains(folder) {
+            return Ok(true);
         }
-        let plain = std::fs::symlink_metadata(place).is_ok_and(|metadata| metadata.is_dir());
-        let passed = plain && !nested(place);
-        self.passed.insert(folder.to_vec(), passed);
-        passed
+        let plain = looked(place, folder)?.is_some_and(|metadata| metadata.is_dir());
+        let passed = plain && !self.nested(folder, place)?;
+        if passed {
+            self.passed.insert(folder.to_vec());
+        }
+        Ok(passed)
+    }
+
+    /// Returns whether the folder at `place`, whose path is `folder`, is
+    /// the top of a nested repository, as git decides it. A path that the
+    /// index holds as a nested repository is one, whatever the folder
+    /// holds; a folder that the index holds paths beneath is none,
+    /// whatever it holds; and any other folder is one where it holds a
+    /// `.git` that is a repository's own folder, or a file that names one.
+    fn nested(&mut self, folder: &[u8], place: &Path) -> Result<bool, TreeError> {
+        let key = self.fold.path_key(folder);
+        if self.pinned.contains(key.as_ref()) {
+            return Ok(true);
+        }
+        if self.tracked.contains(key.as_ref()) {
+            return Ok(false);
+        }
+        let own = self.listing(folder, place)?.own;
+        Ok(own && gix::discover::is_git(&place.join(".git")).is_ok())
     }
 }
 
-/// Returns whether the folder at `place` holds a `.git`, as the top of a
-/// nested repository does.
-pub(super) fn nested(place: &Path) -> bool {
-    std::fs::symlink_metadata(place.join(".git")).is_ok()
+/// Returns what the folder at `place`, whose path is `folder`, lists.
+fn listed(folder: &[u8], place: &Path) -> Result<Listed, TreeError> {
+    let refused = |error: std::io::Error| failure::folder(folder, &error);
+    let mut names = BTreeSet::new();
+    for entry in std::fs::read_dir(place).map_err(refused)? {
+        let name = entry.map_err(refused)?.file_name();
+        if let Ok(name) = gix::path::os_string_into_bstring(name) {
+            names.insert(Vec::from(name));
+        }
+    }
+    let own = names.iter().any(|name| name.eq_ignore_ascii_case(OWN));
+    Ok(Listed { names, own })
+}
+
+/// Returns what the system says of what stands at `place`, whose path is
+/// `path`, itself and not what a link there points at, or nothing where
+/// nothing stands there.
+fn looked(place: &Path, path: &[u8]) -> Result<Option<Metadata>, TreeError> {
+    match std::fs::symlink_metadata(place) {
+        Ok(metadata) => Ok(Some(metadata)),
+        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+            Ok(None)
+        }
+        Err(error) => Err(failure::place(path, &error)),
+    }
 }

@@ -200,12 +200,13 @@ fn the_in_memory_form_holds_a_name_that_is_not_utf_8_by_its_bytes() {
 
 /// A disk in memory gives the working tree at a folder, and refuses what is no folder that it can read.
 ///
-/// Scenario: a disk in memory holds the suite's head, made as the fixed revision `r2`, at the folder `/srv/code`; a file at `/srv/code/README.md`; and a folder `/srv/locked` that cannot be read. The working trees at those three places and at `/srv/absent` are asked.
+/// Scenario: a disk in memory holds the suite's head, made as the fixed revision `r2`, at the folder `/srv/code`; a file at `/srv/code/README.md`; and a folder `/srv/locked` that cannot be read. The working trees at those three places, at `/srv/absent` and beneath the file are asked.
 ///
 /// Expected behavior:
 /// - the tree at `/srv/code` is given, says that it is the working tree, and holds what the suite's head holds;
 /// - `/srv/absent` is refused as no such folder, with the folder asked;
 /// - `/srv/code/README.md` is refused as not a folder, with the folder asked;
+/// - `/srv/code/README.md/beneath` is refused as no such folder, with the folder asked;
 /// - `/srv/locked` is refused as unreadable.
 #[test]
 fn a_disk_in_memory_gives_the_working_tree_at_a_folder_and_refuses_what_is_no_folder_that_it_can_read()

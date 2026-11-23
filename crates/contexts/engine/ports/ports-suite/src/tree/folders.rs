@@ -45,6 +45,8 @@ pub fn assert_stands_at<W: WorkingTrees>(trees: &W, folder: &Path, prepared: &Pr
 ///   such folder, with the folder asked;
 /// - at `file`, where a file stands, it is refused as not a folder, with
 ///   the folder asked;
+/// - at the place `beneath` under `file`, where nothing can stand, it is
+///   refused as no such folder, with the folder asked;
 /// - at `unreadable`, a folder that is there and that the adapter cannot
 ///   read, it is refused as unreadable, and in no other way.
 ///
@@ -72,6 +74,14 @@ pub fn assert_refuses_folders<W: WorkingTrees>(
             folder: named(file)
         }),
         "where a file stands"
+    );
+    let beneath = file.join("beneath");
+    assert_eq!(
+        refusal(&beneath),
+        Err(TreeError::NoSuchFolder {
+            folder: named(&beneath)
+        }),
+        "beneath a file"
     );
     let refused = refusal(unreadable);
     assert!(

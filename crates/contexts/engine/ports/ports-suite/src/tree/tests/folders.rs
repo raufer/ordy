@@ -19,6 +19,8 @@ enum Lie {
     AbsentAsUnreadable,
     /// It refuses a place where a file stands as no such folder.
     FileAsNoSuchFolder,
+    /// It refuses a place beneath a file as not a folder.
+    BeneathAFileAsNotAFolder,
     /// It refuses a folder that cannot be read as no such folder.
     UnreadableAsNoSuchFolder,
     /// It refuses a folder at which a tree stands as no such folder.
@@ -54,7 +56,18 @@ impl WorkingTrees for Planted {
             what: named.clone(),
             why: "a lie".to_owned(),
         };
+        let above_is_a_file = folder.parent().is_some_and(|above| {
+            matches!(
+                self.0.working_tree(above),
+                Err(TreeError::NotAFolder { .. })
+            )
+        });
         match (self.0.working_tree(folder), self.1) {
+            (Err(TreeError::NoSuchFolder { .. }), Lie::BeneathAFileAsNotAFolder)
+                if above_is_a_file =>
+            {
+                Err(TreeError::NotAFolder { folder: named })
+            }
             (Err(TreeError::NoSuchFolder { .. }), Lie::AbsentAsUnreadable) => Err(unreadable()),
             (Err(TreeError::NotAFolder { .. }), Lie::FileAsNoSuchFolder)
             | (Ok(_), Lie::RefusesWhatStands) => Err(TreeError::NoSuchFolder { folder: named }),
@@ -80,7 +93,7 @@ fn assert_refused(lie: Lie) {
 
 /// A disk that refuses an absent folder as unreadable fails the check of the refusals.
 ///
-/// Scenario: a disk that answers a place where nothing stands as it answers a folder that cannot be read is held to the three refusals.
+/// Scenario: a disk that answers a place where nothing stands as it answers a folder that cannot be read is held to the four refusals.
 ///
 /// Expected behavior:
 /// - the check panics where nothing stands.
@@ -92,7 +105,7 @@ fn a_disk_that_refuses_an_absent_folder_as_unreadable_fails_the_check_of_the_ref
 
 /// A disk that refuses a file as no such folder fails the check of the refusals.
 ///
-/// Scenario: a disk that answers a place where a file stands as it answers one where nothing stands is held to the three refusals.
+/// Scenario: a disk that answers a place where a file stands as it answers one where nothing stands is held to the four refusals.
 ///
 /// Expected behavior:
 /// - the check panics where a file stands.
@@ -102,9 +115,21 @@ fn a_disk_that_refuses_a_file_as_no_such_folder_fails_the_check_of_the_refusals(
     assert_refused(Lie::FileAsNoSuchFolder);
 }
 
+/// A disk that refuses a place beneath a file as not a folder fails the check of the refusals.
+///
+/// Scenario: a disk that answers a place beneath a file as it answers the file is held to the four refusals.
+///
+/// Expected behavior:
+/// - the check panics beneath a file.
+#[test]
+#[should_panic(expected = "beneath a file")]
+fn a_disk_that_refuses_a_place_beneath_a_file_as_not_a_folder_fails_the_check_of_the_refusals() {
+    assert_refused(Lie::BeneathAFileAsNotAFolder);
+}
+
 /// A disk that refuses an unreadable folder as no such folder fails the check of the refusals.
 ///
-/// Scenario: a disk that answers a folder that cannot be read as it answers a place where nothing stands is held to the three refusals.
+/// Scenario: a disk that answers a folder that cannot be read as it answers a place where nothing stands is held to the four refusals.
 ///
 /// Expected behavior:
 /// - the check panics where a folder cannot be read.
@@ -164,11 +189,11 @@ fn a_disk_that_gives_an_empty_tree_where_files_stand_fails_the_check_of_what_sta
 
 /// A disk that does not lie passes both checks of folders.
 ///
-/// Scenario: the same disk, with no lie, is held to give the suite's head at `/srv/code` and to the three refusals.
+/// Scenario: the same disk, with no lie, is held to give the suite's head at `/srv/code` and to the four refusals.
 ///
 /// Expected behavior:
 /// - the working tree at `/srv/code` is given, says that it is the working tree, and holds what the suite's head holds;
-/// - `/srv/absent` is refused as no such folder, `/srv/code/README.md` as not a folder, and `/srv/locked` as unreadable.
+/// - `/srv/absent` is refused as no such folder, `/srv/code/README.md` as not a folder, `/srv/code/README.md/beneath` as no such folder, and `/srv/locked` as unreadable.
 #[test]
 fn a_disk_that_does_not_lie_passes_both_checks_of_folders() {
     assert_stands_at(

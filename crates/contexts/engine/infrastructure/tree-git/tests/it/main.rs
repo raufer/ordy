@@ -3,10 +3,21 @@
 //! makes in a folder of its own, under cargo's folder for a test's files,
 //! with the `git` program: the oracle, which the tests alone run, as a
 //! user whose home the test made. `repository.rs` holds what is opened and
-//! what is refused, `working.rs` the working tree, and `user.rs` the user
-//! whose exclude file it honours; `room.rs` says where the folders are
-//! made. The prepared trees hold links, which the tests make on Unix.
+//! what is refused, `working.rs` the working tree, `names.rs` the names
+//! that it lists, `nested.rs` which folders are nested repositories,
+//! `reading.rs` what one tree remembers and what it looks at again, and
+//! `user.rs` the user whose exclude file it honours; `git.rs` runs the
+//! program, and `room.rs` says where the folders are made. The prepared
+//! trees hold links, which the tests make on Unix.
 
+#[cfg(unix)]
+mod git;
+#[cfg(unix)]
+mod names;
+#[cfg(unix)]
+mod nested;
+#[cfg(unix)]
+mod reading;
 #[cfg(unix)]
 mod repository;
 #[cfg(unix)]

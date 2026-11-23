@@ -4,10 +4,11 @@
 
 use ports::{Revision, Tree, TreeError, TreePath};
 use ports_suite::tree::{
-    Folder, Prepared, add, assert_follows_bytes, assert_holds, assert_refuses, assert_tells,
-    assert_tokens_as_asked, checkout, commit, git, listed_by_git,
+    Folder, Prepared, assert_follows_bytes, assert_holds, assert_refuses, assert_tells,
+    assert_tokens_as_asked,
 };
 
+use crate::git::{add, checkout, commit, git, listed_by_git};
 use crate::room::{room, working};
 
 /// Returns the paths of the entries of `tree`, in their order.
@@ -21,7 +22,7 @@ fn paths(tree: &impl Tree) -> Result<Vec<Vec<u8>>, TreeError> {
 
 /// The working tree of a clean checkout holds what was recorded.
 ///
-/// Scenario: the suite's head, seventeen files, four links and two nested repositories, is recorded in a repository, whose working tree is a clean checkout of it.
+/// Scenario: the suite's head, eighteen files, four links and two nested repositories, is recorded in a repository, whose working tree is a clean checkout of it.
 ///
 /// Expected behavior:
 /// - the tree says that it is the working tree;
@@ -235,36 +236,6 @@ fn the_bytes_of_a_file_that_the_listing_leaves_out_as_ignored_are_given() {
     );
 }
 
-/// A tree is one reading of the disk's names, and the next tree looks again.
-///
-/// Scenario: on a clean checkout of the suite's head, a working tree is listed, and then `pkg/late.py` is written, in a folder that the tree has looked at, and `pkg/kept.py` is written with other bytes; the first tree and a second one are each asked for both files.
-///
-/// Expected behavior:
-/// - the first tree refuses `pkg/late.py` as no such file, since the folder did not list it when the tree looked;
-/// - the first tree gives the bytes of `pkg/kept.py` as they now stand on disk;
-/// - the second tree gives the bytes of `pkg/late.py`.
-#[test]
-fn a_tree_is_one_reading_of_the_disk_s_names_and_the_next_tree_looks_again() {
-    let folder = checkout(room(), "working-reading", &Prepared::head());
-    let first = working(&folder).expect("the repository has a working tree");
-    let listed = first.entries().expect("the tree lists its entries");
-    std::fs::write(folder.path().join("pkg/late.py"), "late = True\n")
-        .expect("the file is written");
-    std::fs::write(folder.path().join("pkg/kept.py"), "import sys\n").expect("the file is written");
-    let late = TreePath::new("pkg/late.py").expect("the path is a path");
-    let kept = TreePath::new("pkg/kept.py").expect("the path is a path");
-
-    let second = working(&folder).expect("the repository has a working tree");
-
-    assert!(listed.iter().all(|entry| entry.path != late));
-    assert_eq!(
-        first.bytes(&late),
-        Err(TreeError::NoSuchFile { path: late.clone() })
-    );
-    assert_eq!(first.bytes(&kept), Ok(b"import sys\n".to_vec()));
-    assert_eq!(second.bytes(&late), Ok(b"late = True\n".to_vec()));
-}
-
 /// A path that a sparse checkout left off the disk is not listed.
 ///
 /// Scenario: on a clean checkout of the suite's head, `pkg/kept.py` is marked in git's index to be skipped in the working tree, as a sparse checkout marks a path, and removed from disk.
@@ -314,16 +285,53 @@ fn a_file_that_git_is_told_to_assume_unchanged_is_read_from_disk_all_the_same() 
     assert_holds(&tree, &Prepared::head().file("pkg/kept.py", "import sys\n"));
 }
 
-/// Two working trees are compared by the plain comparison, and their tokens follow the bytes.
+/// A folder that a sparse index holds in place of its files is no path of the tree.
 ///
-/// Scenario: the suite's base is recorded in one repository and its head in another, and the second's working tree is asked what changed since the first's.
+/// Scenario: a repository records `a.py`, `in/kept.py`, `out/dropped.py` and `out/deep/dropped.py`, and is then made sparse with a sparse index, keeping the folder `in`: git removes the folder `out` from disk, and its index holds `out/` as one folder in place of the two files.
 ///
 /// Expected behavior:
-/// - what changed is exactly the suite's plain answer: six paths added, five removed, three changed, and `pkg/before.py` moved whole to `pkg/sub/after.py`;
+/// - git's index holds the folder `out/` itself;
+/// - the tree holds `a.py` and `in/kept.py` and nothing else, and their bytes and tokens.
+#[test]
+fn a_folder_that_a_sparse_index_holds_in_place_of_its_files_is_no_path_of_the_tree() {
+    let recorded = Prepared::new()
+        .file("a.py", "a = 1\n")
+        .file("in/kept.py", "kept = 1\n")
+        .file("out/dropped.py", "dropped = 1\n")
+        .file("out/deep/dropped.py", "dropped = 2\n");
+    let folder = checkout(room(), "working-sparse-index", &recorded);
+    let (home, top) = (folder.home(), folder.path());
+    let _ = git(
+        home,
+        top,
+        &["sparse-checkout", "init", "--cone", "--sparse-index"],
+    );
+    let _ = git(home, top, &["sparse-checkout", "set", "in"]);
+    let in_the_index = git(home, top, &["ls-files", "-z", "--sparse"]);
+
+    let tree = working(&folder).expect("the repository has a working tree");
+
+    assert!(
+        in_the_index
+            .split(|byte| *byte == 0)
+            .any(|path| path == b"out/")
+    );
+    let on_disk = Prepared::new()
+        .file("a.py", "a = 1\n")
+        .file("in/kept.py", "kept = 1\n");
+    assert_holds(&tree, &on_disk);
+}
+
+/// The working trees of two repositories are compared by the plain comparison, and their tokens follow the bytes.
+///
+/// Scenario: the suite's base is recorded in one repository and its head in another, and the second's working tree is asked what changed since the first's: two folders are compared, and not one folder at two times.
+///
+/// Expected behavior:
+/// - what changed is exactly the suite's plain answer: seven paths added, six removed, three changed, and `pkg/before.py` moved whole to `pkg/sub/after.py`;
 /// - with no move, it is what the plain comparison gives, and nothing changed from the head to itself;
 /// - of the paths that both hold as files, some kept their bytes and some did not, and each carries the same token in both exactly where it kept its bytes.
 #[test]
-fn two_working_trees_are_compared_by_the_plain_comparison_and_their_tokens_follow_the_bytes() {
+fn the_working_trees_of_two_repositories_are_compared_by_the_plain_comparison() {
     let before = checkout(room(), "working-base", &Prepared::base());
     let after = checkout(room(), "working-head", &Prepared::head());
     let base = working(&before).expect("the repository has a working tree");

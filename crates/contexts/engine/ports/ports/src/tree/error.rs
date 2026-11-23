@@ -59,9 +59,24 @@ pub enum TreeError {
         /// The folder that was given.
         folder: String,
     },
-    /// The folder is there, and is the top of no repository, where a
-    /// repository's tree was asked for.
+    /// The folder is there and can be read, and neither it nor a folder
+    /// above it is a repository, where a repository's tree was asked for.
     NoRepository {
+        /// The folder that was given.
+        folder: String,
+    },
+    /// The folder is there, inside a repository, and is not its top, where
+    /// a repository's tree was asked for: a folder beneath the top, or the
+    /// repository's own folder.
+    InsideRepository {
+        /// The folder that was given.
+        folder: String,
+        /// The top folder of the repository that the folder is inside.
+        top: String,
+    },
+    /// The folder is a repository that has no working tree, or lies inside
+    /// one, where a working tree was asked for.
+    NoWorkingTree {
         /// The folder that was given.
         folder: String,
     },
@@ -115,7 +130,15 @@ impl fmt::Display for TreeError {
             ),
             Self::NoRepository { folder } => write!(
                 formatter,
-                "`{folder}` is a folder, and the top of no repository. Give the top folder of a repository."
+                "`{folder}` is a folder, and inside no repository. Give the top folder of a repository."
+            ),
+            Self::InsideRepository { folder, top } => write!(
+                formatter,
+                "`{folder}` is inside a repository, and is not its top. Give the repository's top folder, `{top}`."
+            ),
+            Self::NoWorkingTree { folder } => write!(
+                formatter,
+                "`{folder}` is a repository with no working tree, or lies inside one. Give the top folder of a repository that has a working tree."
             ),
             Self::Unreadable { what, why } => write!(
                 formatter,

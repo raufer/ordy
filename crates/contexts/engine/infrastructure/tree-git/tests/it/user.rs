@@ -4,12 +4,18 @@
 //! configuration stands.
 
 use std::path::Path;
+use std::process::Command;
 
 use ordy_tree_git::{Repositories, Repository, User};
 use ports::{Tree as _, TreeError, WorkingTrees as _};
-use ports_suite::tree::{Folder, Prepared, add, assert_holds, checkout, git, listed_by_git};
+use ports_suite::tree::{Folder, Prepared, assert_holds};
 
+use crate::git::{add, checkout, git, listed_by_git};
 use crate::room::room;
+
+/// The variable that hands the repository's folder to the second run of
+/// the test that runs itself.
+const SECOND_RUN: &str = "ORDY_TREE_GIT_SECOND_RUN";
 
 /// The file of a virtual environment that each test makes, unrecorded.
 const OF_THE_ENVIRONMENT: &str = "lib = 'of the environment'\n";
@@ -51,7 +57,7 @@ fn listed_as(folder: &Path, user: &User) -> Result<Vec<Vec<u8>>, TreeError> {
 
 /// The working tree ignores what the user's own exclude file names, as git does.
 ///
-/// Scenario: on a clean checkout of the suite's head, whose own files ignore nothing, `.venv/lib.py` and `notes.txt` are made, unrecorded. The members are four homes, in each of which the user's exclude file names `.venv/`. In the first, `.gitconfig` states `core.excludesFile` as `~/my-ignore`, and the default place, `git/ignore` under `.config`, names `notes.txt`. In the second, nothing states one, and the default place names `.venv/`. In the third, `git/config` under `.config` states a file that names `notes.txt`, and `.gitconfig`, which git reads after it, states one that names `.venv/`. In the fourth, `.gitconfig` includes `~/more`, which states `~/my-ignore`. The working tree at the folder is asked as each user, and the repository is opened once as no user.
+/// Scenario: on a clean checkout of the suite's head, whose own files ignore nothing, `.venv/lib.py` and `notes.txt` are made, unrecorded. The members are five homes, in each of which the user's exclude file names `.venv/`. In the first, `.gitconfig` states `core.excludesFile` as `~/my-ignore`, and the default place, `git/ignore` under `.config`, names `notes.txt`. In the second, nothing states one, and the default place names `.venv/`. In the third, `git/config` under `.config` states a file that names `notes.txt`, and `.gitconfig`, which git reads after it, states one that names `.venv/`. In the fourth, `.gitconfig` includes `~/more`, which states `~/my-ignore`. In the fifth, `.gitconfig` includes `~/missing`, which is not there, and states `~/my-ignore`, and the default place names `notes.txt`. The working tree at the folder is asked as each user, and the repository is opened once as no user.
 ///
 /// Expected behavior:
 /// - as each user, the tree holds the head's entries and `notes.txt`, and nothing under `.venv`;
@@ -60,7 +66,7 @@ fn listed_as(folder: &Path, user: &User) -> Result<Vec<Vec<u8>>, TreeError> {
 #[test]
 fn the_working_tree_ignores_what_the_user_s_own_exclude_file_names() {
     let stated = "[core]\n\texcludesFile = ~/my-ignore\n";
-    let homes: [(&str, &[(&str, &str)]); 4] = [
+    let homes: [(&str, &[(&str, &str)]); 5] = [
         (
             "stated",
             &[
@@ -85,6 +91,17 @@ fn the_working_tree_ignores_what_the_user_s_own_exclude_file_names() {
                 (".gitconfig", "[include]\n\tpath = ~/more\n"),
                 ("more", stated),
                 ("my-ignore", ".venv/\n"),
+            ],
+        ),
+        (
+            "a-missing-include",
+            &[
+                (
+                    ".gitconfig",
+                    "[include]\n\tpath = ~/missing\n[core]\n\texcludesFile = ~/my-ignore\n",
+                ),
+                ("my-ignore", ".venv/\n"),
+                (".config/git/ignore", "notes.txt\n"),
             ],
         ),
     ];
@@ -205,4 +222,101 @@ fn the_repository_s_own_exclude_file_comes_before_the_user_s() {
         listed_as(top, &User::at(home)),
         Ok(listed_by_git(home, top))
     );
+}
+
+/// The repository's own exclude file is read as git reads it, from the user's home or from the top.
+///
+/// Scenario: the members are two clean checkouts of the suite's head with `.venv/lib.py` and `notes.txt` made, unrecorded. The first's own configuration states `core.excludesFile` as `~/of-the-repository`, a file of the user's home that names `notes.txt`. The second's states it as `tools/ignore`, a path that is not absolute, and that file of the working tree names `notes.txt`. Each working tree is listed as the user, and each repository is opened as no user too.
+///
+/// Expected behavior:
+/// - as the user, each tree's paths hold `.venv/lib.py` and no `notes.txt`, and are the ones that git itself lists as the same user;
+/// - as no user, the first is refused as unreadable, and the refusal names the exclude file that the repository states;
+/// - as no user, the second holds `.venv/lib.py` and no `notes.txt` all the same.
+#[test]
+fn the_repository_s_own_exclude_file_is_read_from_the_user_s_home_or_from_the_top() {
+    let from_home = with_unrecorded_work("user-own-home");
+    let from_top = with_unrecorded_work("user-own-top");
+    at_home(from_home.home(), &[("of-the-repository", "notes.txt\n")])
+        .expect("the home's files are written");
+    let rules = Prepared::new().file("tools/ignore", "notes.txt\n");
+    add(from_top.home(), &rules, from_top.path());
+    let stated = [
+        (&from_home, "~/of-the-repository"),
+        (&from_top, "tools/ignore"),
+    ];
+    let held = |listed: &[Vec<u8>], path: &[u8]| listed.iter().any(|listed| listed == path);
+
+    for (folder, file) in stated {
+        let (home, top) = (folder.home(), folder.path());
+        let _ = git(home, top, &["config", "--local", "core.excludesFile", file]);
+
+        let listed = listed_as(top, &User::at(home)).expect("the working tree is listed");
+
+        assert_eq!(
+            (held(&listed, b".venv/lib.py"), held(&listed, b"notes.txt")),
+            (true, false),
+            "{file}"
+        );
+        assert_eq!(listed, listed_by_git(home, top), "{file}");
+    }
+    let as_no_user = Repository::open(from_home.path(), &User::none()).map(|_| ());
+    let named = format!(
+        "The exclude file that the repository `{}` states",
+        from_home.path().display()
+    );
+    assert!(
+        matches!(&as_no_user, Err(TreeError::Unreadable { what, .. }) if *what == named),
+        "{as_no_user:?}"
+    );
+    let listed = listed_as(from_top.path(), &User::none()).expect("the working tree is listed");
+    assert_eq!(
+        (held(&listed, b".venv/lib.py"), held(&listed, b"notes.txt")),
+        (true, false)
+    );
+}
+
+/// No variable of the process that reads a tree, and no configuration of the user that runs it, takes part.
+///
+/// Scenario: on a clean checkout of the suite's head, `.venv/lib.py` and `notes.txt` are made, unrecorded, and a home is made whose `.gitconfig` states an exclude file that names `notes.txt`. The test then starts its own program once more, to run this test alone, as a process whose `HOME` is that home and which is handed the repository's folder: that second run reads the working tree as no user.
+///
+/// Expected behavior:
+/// - the second run passes, and ran one test: its tree holds the head's entries, `.venv/lib.py` and `notes.txt`, which the home of its process names as ignored.
+#[test]
+fn no_variable_of_the_process_and_no_configuration_of_its_user_takes_part() {
+    if let Some(top) = std::env::var_os(SECOND_RUN) {
+        let tree = Repository::open(Path::new(&top), &User::none())
+            .expect("the folder is a repository")
+            .working_tree()
+            .expect("the repository has a working tree");
+        let held = Prepared::head()
+            .file("notes.txt", "notes\n")
+            .file(".venv/lib.py", OF_THE_ENVIRONMENT);
+        assert_holds(&tree, &held);
+        return;
+    }
+    let folder = with_unrecorded_work("user-of-the-process");
+    at_home(
+        folder.home(),
+        &[
+            (".gitconfig", "[core]\n\texcludesFile = ~/of-the-process\n"),
+            ("of-the-process", "notes.txt\n"),
+        ],
+    )
+    .expect("the home's files are written");
+    let itself = std::env::current_exe().expect("the test's program has a path");
+
+    let ran = Command::new(itself)
+        .args([
+            "--exact",
+            "user::no_variable_of_the_process_and_no_configuration_of_its_user_takes_part",
+        ])
+        .env("HOME", folder.home())
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("GIT_CONFIG_GLOBAL")
+        .env(SECOND_RUN, folder.path())
+        .output()
+        .expect("the test's program starts");
+
+    let told = String::from_utf8_lossy(&ran.stdout);
+    assert!(ran.status.success() && told.contains("1 passed"), "{told}");
 }

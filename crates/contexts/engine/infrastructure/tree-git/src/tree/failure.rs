@@ -12,8 +12,42 @@ pub(super) fn unreadable(what: &str, why: &dyn std::fmt::Display) -> TreeError {
     }
 }
 
+/// Returns the library's failure `error` as text, with each cause that it
+/// names after it, the system's own text among them.
+pub(super) fn said(error: &gix::Error) -> String {
+    format!("{error:#}")
+}
+
 /// Returns the refusal of a read of the file at `path` of the working tree
 /// that failed for `why`.
 pub(super) fn file(path: &TreePath, why: &dyn std::fmt::Display) -> TreeError {
     unreadable(&format!("The file `{path}` of the working tree"), why)
+}
+
+/// Returns the refusal of a listing of the folder at `path` of the working
+/// tree, its top where `path` is empty, that failed for `why`.
+pub(super) fn folder(path: &[u8], why: &dyn std::fmt::Display) -> TreeError {
+    if path.is_empty() {
+        return unreadable("The top folder of the working tree", why);
+    }
+    let named = written(path);
+    unreadable(&format!("The folder `{named}` of the working tree"), why)
+}
+
+/// Returns the refusal of a look at what stands at `path` of the working
+/// tree that failed for `why`.
+pub(super) fn place(path: &[u8], why: &dyn std::fmt::Display) -> TreeError {
+    let named = written(path);
+    unreadable(
+        &format!("What stands at `{named}` of the working tree"),
+        why,
+    )
+}
+
+/// Returns the bytes `path` as a refusal writes a path.
+fn written(path: &[u8]) -> String {
+    TreePath::new(path.to_vec()).map_or_else(
+        |_| String::from_utf8_lossy(path).into_owned(),
+        |path| path.to_string(),
+    )
 }

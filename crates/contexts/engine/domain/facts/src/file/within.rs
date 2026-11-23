@@ -60,7 +60,8 @@ pub enum Guard {
     /// imports it from `typing` or `typing_extensions` under that name; or
     /// that attribute of one of those two modules, where a statement
     /// written earlier imports the module under its own name; each where
-    /// no statement written between the two binds the name otherwise, an
+    /// the name, looked up from the test as Python looks it up, scope by
+    /// scope, is bound by that import and by nothing written after it, an
     /// assignment of the literal `False` to `TYPE_CHECKING` apart. The
     /// `else` of such an `if` is a [`Guard::If`], and so is a branch under
     /// any other test, `not TYPE_CHECKING` and an alias of either among

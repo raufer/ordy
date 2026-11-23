@@ -7,8 +7,8 @@ use std::num::NonZeroU32;
 use facts::{Import, Imported, Origin, Place};
 use ruff_python_ast::{Alias, StmtImport, StmtImportFrom};
 
+use super::spelled::Spelled;
 use super::statements::Walk;
-use super::within::Spelled;
 
 /// What a `from` statement writes for every name of its module.
 const STAR: &str = "*";

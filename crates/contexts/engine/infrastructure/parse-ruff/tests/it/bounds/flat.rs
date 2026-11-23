@@ -68,7 +68,7 @@ fn the_dots_of_an_import_that_starts_its_line_weigh_nothing() {
 
 /// A dot of an import that does not start its line weighs one, as a dot of an attribute does.
 ///
-/// Scenario: the members are six files that each hold, between `import before` and `import after`, one statement with a name of 5,000 dots, `a.a.….a`, where the parser may read the dots as attributes: `import` of it after the colon of `if x:` on the same line; `x.import` before it, where `import` is read as a name; `x = yield from` it, in the body of a function; and three that leave the grammar of an import before the dots: `import a as b` and then 5,000 times `.b`, `from a import` it, and `import a` before it with no comma.
+/// Scenario: the members are seven files that each hold, between `import before` and `import after`, one statement with a name of 5,000 dots, `a.a.….a`, or a line of dots, where the parser may read the dots as attributes: `import` of it after the colon of `if x:` on the same line; `x.import` before it, where `import` is read as a name; `x = yield from` it, in the body of a function; and three that leave the grammar of an import before the dots: `import a as b` and then 5,000 times `.b`, `from a import` it, and `import a` before it with no comma. The seventh holds `.a` 400,000 times on the line after `import before`, which the end of that import's line leaves outside it.
 ///
 /// Expected behavior:
 /// - each file has one cap, of bound 4,096, at line 2, where its statement starts;
@@ -83,6 +83,7 @@ fn a_dot_of_an_import_that_does_not_start_its_line_weighs_one() {
         format!("import a as b{}\n", ".b".repeat(5_000)),
         format!("from a import {name}\n"),
         format!("import a {name}\n"),
+        format!("{}\n", ".a".repeat(400_000)),
     ];
 
     for statement in &members {

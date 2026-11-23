@@ -32,15 +32,16 @@
 //! `yield`, whose value it belongs to, and between a `lambda` and its
 //! colon.
 //!
-//! Two forms that the parser reads in a loop weigh one each, since the
+//! Three forms that the parser reads in a loop weigh one each, since the
 //! same tokens nest where the parser reads a text with a syntax error, and
 //! the tokens alone do not tell the two readings apart: `|` between the
 //! alternatives of a `case` pattern, which outside a `match` block is an
-//! operator after the name `case`; and the `not` of `not in` and of `is
-//! not`, which is the operator `not` where what stands before it is no
-//! operand of a comparison, as a parameter of a `lambda` or the target of
-//! a `for` is not. So does a dot of an import statement that does not
-//! start its line.
+//! operator after the name `case`; the `not` of `not in` and of `is not`,
+//! which is the operator `not` where what stands before it is no operand
+//! of a comparison, as a parameter of a `lambda` or the target of a `for`
+//! is not; and a dot of an import statement that does not start its line,
+//! where `import` or `from` may be read as a name and the dots after it as
+//! attributes.
 //!
 //! **Where the text is not well formed,** the parser recovers in ways that
 //! no count of tokens follows: it may skip a closing bracket, read the

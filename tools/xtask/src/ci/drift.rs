@@ -23,9 +23,10 @@
 //!
 //! | Key | Held when |
 //! |---|---|
-//! | `merge` | a rule `pull_request` is there, and the ways of merging that every such rule allows are these and no other |
+//! | `merge` | a rule `pull_request` is there, and the ways of merging that every such rule allows are these and no other; `[]`: no rule `pull_request` is there |
 //! | `code-owners` | a rule `pull_request` asks the code owners' review, or none does, as the key says |
 //! | `check`, `check-app` | a rule `required_status_checks` requires that check, reported by that app |
+//! | `check-up-to-date` | `true`: a rule `required_status_checks` asks that a branch hold `main` before its checks count (`strict_required_status_checks_policy`); `false`: none does |
 //! | `force-push` | `false`: a rule `non_fast_forward` is there; `true`: it is not |
 //! | `deletion` | `false`: a rule `deletion` is there; `true`: it is not |
 //! | `linear-history` | `true`: a rule `required_linear_history` is there; `false`: it is not |
@@ -45,16 +46,17 @@
 //! declared, by who declares them. And a rule that asks the code owners'
 //! review asks no one while the tree holds no file of code owners.
 
-use std::path::{Path, PathBuf};
+mod run;
 
 use serde_json::Value;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use crate::finding::{Finding, Outcome, ToolFailure, sentence};
+use crate::finding::{Finding, sentence};
 use crate::json;
 use crate::stages::quoted;
-use crate::system::System;
+
+pub use self::run::{Files, judge};
 
 /// The id of every finding of the comparison.
 pub const OWN: &str = "drift";
@@ -63,11 +65,12 @@ pub const OWN: &str = "drift";
 const TOP: [&str; 2] = ["in-force", "held"];
 
 /// The keys that the expectation states under `[held]`, and no other.
-const HELD: [&str; 7] = [
+const HELD: [&str; 8] = [
     "merge",
     "code-owners",
     "check",
     "check-app",
+    "check-up-to-date",
     "force-push",
     "deletion",
     "linear-history",
@@ -93,17 +96,6 @@ const NAMED: [&str; 5] = [
     "required_linear_history",
 ];
 
-/// Holds where the comparison reads and writes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Files {
-    /// The expectation, a file of the repository.
-    pub expected: PathBuf,
-    /// GitHub's answer, as it was written to a file.
-    pub answer: PathBuf,
-    /// The run's summary, where the service gives one.
-    pub summary: Option<PathBuf>,
-}
-
 /// Holds what the expectation states.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Expected {
@@ -117,6 +109,8 @@ pub struct Expected {
     pub check: String,
     /// The app whose report of the check counts.
     pub check_app: u64,
+    /// Whether a branch must hold `main` before its checks count.
+    pub check_up_to_date: bool,
     /// The rules that must hold the branch by being there, by type: those
     /// of [`PRESENT`] whose key asks for the rule. Each other rule of that
     /// table must not be there.
@@ -212,6 +206,7 @@ pub fn expected(text: &str) -> Result<Expected, String> {
         code_owners: flag(held, "code-owners")?,
         check,
         check_app,
+        check_up_to_date: flag(held, "check-up-to-date")?,
         present,
         lines,
     })
@@ -331,34 +326,46 @@ fn ways(rule: &Value) -> Vec<&str> {
         )
 }
 
-/// What the rules `pull_request` do not hold of the expectation.
+/// What the rules `pull_request` do not hold of the expectation, which
+/// holds that none is there where it states no way of merging.
 fn merged(path: &str, expected: &Expected, rules: &[Value]) -> Vec<Finding> {
     let at = |key: &str, what: &str| Finding::new(OWN, path, expected.line(key), what, &fix(path));
     let stated = of(rules, "pull_request");
-    let Some(first) = stated.first() else {
-        return vec![at(
-            "merge",
-            &format!(
-                "GitHub holds no rule `pull_request` for `main`, and `{path}` holds that a change reaches it through one"
-            ),
-        )];
-    };
     let mut found = Vec::new();
-    let mut allowed = ways(first);
-    allowed.retain(|way| stated.iter().all(|rule| ways(rule).contains(way)));
-    allowed.sort_unstable();
-    allowed.dedup();
-    let mut wanted: Vec<&str> = expected.merge.iter().map(String::as_str).collect();
-    wanted.sort_unstable();
-    if allowed != wanted {
-        found.push(at(
+    match (stated.first(), expected.merge.is_empty()) {
+        (None, true) => {}
+        (None, false) => {
+            return vec![at(
+                "merge",
+                &format!(
+                    "GitHub holds no rule `pull_request` for `main`, and `{path}` holds that a change reaches it through one"
+                ),
+            )];
+        }
+        (Some(_), true) => found.push(at(
             "merge",
             &format!(
-                "A pull request into `main` may be merged by {}, and `merge` in `{path}` holds {}",
-                quoted(&allowed),
-                quoted(&wanted)
+                "GitHub holds a rule `pull_request` for `main`, and `merge` in `{path}` asks for none"
             ),
-        ));
+        )),
+        (Some(first), false) => {
+            let mut allowed = ways(first);
+            allowed.retain(|way| stated.iter().all(|rule| ways(rule).contains(way)));
+            allowed.sort_unstable();
+            allowed.dedup();
+            let mut wanted: Vec<&str> = expected.merge.iter().map(String::as_str).collect();
+            wanted.sort_unstable();
+            if allowed != wanted {
+                found.push(at(
+                    "merge",
+                    &format!(
+                        "A pull request into `main` may be merged by {}, and `merge` in `{path}` holds {}",
+                        quoted(&allowed),
+                        quoted(&wanted)
+                    ),
+                ));
+            }
+        }
     }
     let asked = stated.iter().any(|rule| {
         rule.pointer("/parameters/require_code_owner_review")
@@ -380,7 +387,8 @@ fn merged(path: &str, expected: &Expected, rules: &[Value]) -> Vec<Finding> {
 
 /// What the rules `required_status_checks` do not hold of the expectation.
 fn checked(path: &str, expected: &Expected, rules: &[Value]) -> Vec<Finding> {
-    let required = of(rules, "required_status_checks").iter().any(|rule| {
+    let stated = of(rules, "required_status_checks");
+    let required = stated.iter().any(|rule| {
         rule.pointer("/parameters/required_status_checks")
             .and_then(Value::as_array)
             .is_some_and(|checks| {
@@ -391,19 +399,38 @@ fn checked(path: &str, expected: &Expected, rules: &[Value]) -> Vec<Finding> {
                 })
             })
     });
-    if required {
-        return Vec::new();
+    let mut found = Vec::new();
+    if !required {
+        found.push(Finding::new(
+            OWN,
+            path,
+            expected.line("check"),
+            &format!(
+                "No rule for `main` requires the check `{}` as the app {} reports it, which `{path}` holds",
+                expected.check, expected.check_app
+            ),
+            &fix(path),
+        ));
     }
-    vec![Finding::new(
-        OWN,
-        path,
-        expected.line("check"),
-        &format!(
-            "No rule for `main` requires the check `{}` as the app {} reports it, which `{path}` holds",
-            expected.check, expected.check_app
-        ),
-        &fix(path),
-    )]
+    let strict = stated.iter().any(|rule| {
+        rule.pointer("/parameters/strict_required_status_checks_policy")
+            .and_then(Value::as_bool)
+            == Some(true)
+    });
+    if strict != expected.check_up_to_date {
+        let which = if strict { "A rule" } else { "No rule" };
+        found.push(Finding::new(
+            OWN,
+            path,
+            expected.line("check-up-to-date"),
+            &format!(
+                "{which} `required_status_checks` for `main` asks that a branch hold `main` before its checks count, and `check-up-to-date` in `{path}` is {}",
+                expected.check_up_to_date
+            ),
+            &fix(path),
+        ));
+    }
+    found
 }
 
 /// Returns what the run says of what it met, as one sentence.
@@ -421,65 +448,6 @@ pub fn said(path: &str, expected: &Expected, rules: usize, differences: usize) -
         format!(
             "The rules for `main` are not in force yet: GitHub holds none, as `{path}` says. Until they are, nothing but the reading of each change holds what reaches `main`."
         )
-    }
-}
-
-/// The failure of `xtask` for a file that the comparison cannot read.
-fn unread(path: &Path, whose: &str, why: &str) -> ToolFailure {
-    ToolFailure::new(
-        "xtask",
-        &format!(
-            "The file `{}`, {whose}, cannot be read. {why}",
-            path.display()
-        ),
-        "Give `--expected` the repository's expectation and `--answer` what GitHub answered for the branch's rules, unchanged.",
-    )
-}
-
-/// Compares the answer with the expectation, and returns what the run says
-/// when they agree. Where a summary is given, the sentence is written to it
-/// too, and under it each finding, with its fix.
-///
-/// # Errors
-///
-/// Returns the outcome to print instead: the findings, or the failure that
-/// stopped the comparison.
-pub fn judge(system: &dyn System, files: &Files) -> Result<String, Outcome> {
-    let read = |path: &Path, whose: &str| {
-        system
-            .read(path)
-            .map_err(|why| Outcome::failed(unread(path, whose, &format!("{why}."))))
-    };
-    let path = files.expected.to_string_lossy().replace('\\', "/");
-    let stated = read(&files.expected, "the expectation")?;
-    let stated = expected(&stated)
-        .map_err(|why| Outcome::failed(unread(&files.expected, "the expectation", &why)))?;
-    let answered = read(&files.answer, "GitHub's answer")?;
-    let answered = rules(&answered)
-        .map_err(|why| Outcome::failed(unread(&files.answer, "GitHub's answer", &why)))?;
-    let found = findings(&path, &stated, &answered);
-    let sentence = said(&path, &stated, answered.len(), found.len());
-    if let Some(summary) = &files.summary {
-        let already = system.read(summary).unwrap_or_default();
-        let mut lines = vec![sentence.clone()];
-        lines.extend(found.iter().map(|finding| format!("- {finding}")));
-        system
-            .write(summary, &format!("{already}{}\n", lines.join("\n")))
-            .map_err(|why| {
-                Outcome::failed(ToolFailure::new(
-                    "xtask",
-                    &format!(
-                        "The run's summary, `{}`, cannot be written: {why}",
-                        summary.display()
-                    ),
-                    "Give `--summary` the file that the service names for the step's summary, or leave it out.",
-                ))
-            })?;
-    }
-    if found.is_empty() {
-        Ok(sentence)
-    } else {
-        Err(Outcome::found(found))
     }
 }
 

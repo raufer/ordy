@@ -14,7 +14,7 @@ use crate::walk::{Read, read};
 /// to what is read, to the parser's pin, to the version of one of Unicode's
 /// tables that the parser reads names with, to the grammar that a file is
 /// read under, or to a bound.
-pub const EXTRACTOR: Extractor = Extractor::new(1);
+pub const EXTRACTOR: Extractor = Extractor::new(2);
 
 /// The crates of Unicode's tables that the parser reads names with, each at
 /// the version that [`EXTRACTOR`] was made with: which characters a name
@@ -116,7 +116,10 @@ pub fn extract(bytes: &[u8]) -> Facts {
 /// bytes, so that the depth of a text is spent there and never on the
 /// caller's stack; or, where `read` stops with a panic, the words that it
 /// stopped with. Where the system gives no thread, `read` runs on the
-/// caller's stack, which then must hold it.
+/// caller's stack, which then must hold it. A build that aborts on a panic,
+/// as the program's does under the workspace's profile `dist`, ends the
+/// process there, and this catch is idle: the bounds that the reading
+/// keeps are what stand between an input and the end of the process.
 pub(crate) fn on_a_stack_of_its_own<T: Send>(read: impl Fn() -> T + Sync) -> Result<T, String> {
     std::thread::scope(|scope| {
         let spawned = std::thread::Builder::new()

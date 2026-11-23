@@ -170,8 +170,10 @@ impl Walk<'_> {
 
     /// Keeps the statement being read as one that binds `name` otherwise
     /// than by an assignment that the text spells: where the name is a name
-    /// list's, the list is set to names that the text does not give.
+    /// list's, the list is set to names that the text does not give, and
+    /// where it is a spelling of `TYPE_CHECKING`, the spelling ends.
     pub(super) fn rebinds(&mut self, name: &str) {
+        self.spelled.ends(name);
         self.lists(name, self.statement, Change::Sets, unread());
     }
 
@@ -194,7 +196,7 @@ impl Walk<'_> {
         if let Shape::Item(item) = shape(target)
             && let Shape::Name(name) = shape(&item.value)
         {
-            self.rebinds(name.id.as_str());
+            self.lists(name.id.as_str(), self.statement, Change::Sets, unread());
         }
     }
 
@@ -203,6 +205,7 @@ impl Walk<'_> {
         let offset = assign.range.start().to_usize();
         for target in &assign.targets {
             if let Shape::Name(name) = shape(target) {
+                self.spelled.assigned(name.id.as_str(), &assign.value);
                 let given = literals(&assign.value);
                 self.lists(name.id.as_str(), offset, Change::Sets, given);
             } else {
@@ -219,6 +222,7 @@ impl Walk<'_> {
         };
         let offset = assign.range.start().to_usize();
         if let Shape::Name(name) = shape(&assign.target) {
+            self.spelled.assigned(name.id.as_str(), value);
             self.lists(name.id.as_str(), offset, Change::Sets, literals(value));
         } else {
             self.rebound(&assign.target);
@@ -233,6 +237,7 @@ impl Walk<'_> {
             self.reaches(&assign.target);
             return;
         };
+        self.spelled.ends(name.id.as_str());
         let (change, gives) = match assign.op {
             Operator::Add | Operator::BitOr => (Change::Extends, literals(&assign.value)),
             Operator::Sub => (Change::Removes, literals(&assign.value)),
@@ -257,6 +262,7 @@ impl Walk<'_> {
         while let Some(target) = targets.pop() {
             match shape(target) {
                 Shape::Name(name) => {
+                    self.spelled.ends(name.id.as_str());
                     let given = (Vec::new(), Extent::Whole);
                     self.lists(name.id.as_str(), offset, Change::Deletes, given);
                 }

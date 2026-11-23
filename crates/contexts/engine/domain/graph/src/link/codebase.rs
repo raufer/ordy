@@ -38,8 +38,9 @@ pub enum LazyMode {
 /// gives one under it, so a file added later is another codebase.
 #[derive(Clone, Debug, Default)]
 pub struct Codebase<'given> {
-    /// The files, in any order. A path given twice is one file, which
-    /// says what the first of the two says.
+    /// The files, in any order. A path given twice, of one kind and with
+    /// the same facts, is one file; given twice with two kinds or with
+    /// facts that differ, it is refused, as [`Twice`](crate::Twice).
     pub files: Vec<Written<'given>>,
     /// The roots, in the order in which Python searches them: each the
     /// path of a folder from the top, or [`TOP`] for the top itself.

@@ -10,49 +10,15 @@
 //! of the module is not followed, and neither is a name `TYPE_CHECKING`
 //! that the file takes from elsewhere: such a branch is read as any `if`,
 //! whose imports run.
+//!
+//! Where a spelling holds, scope by scope, is `spelled.rs`'s.
 
 use facts::{Body, Enclosure, Guard, Within};
 use ruff_python_ast::{Expr, Identifier};
 
 use super::shape::{Shape, shape};
+use super::spelled::TYPE_CHECKING;
 use super::statements::Walk;
-
-/// The name whose `if` guards what is read for types only.
-const TYPE_CHECKING: &str = "TYPE_CHECKING";
-
-/// The two modules that give that name.
-const TYPING: [&str; 2] = ["typing", "typing_extensions"];
-
-/// Which spellings of `TYPE_CHECKING` the statements read so far make the
-/// two modules' own.
-#[derive(Default)]
-pub(super) struct Spelled {
-    /// Whether a statement imports the name from one of the two modules,
-    /// under its own name.
-    name: bool,
-    /// Each of the two modules that a statement imports under its own name.
-    modules: Vec<&'static str>,
-}
-
-impl Spelled {
-    /// Takes `import module`, written with no `as`.
-    pub(super) fn module(&mut self, module: &str) {
-        let known = TYPING.into_iter().find(|known| *known == module);
-        if let Some(known) = known
-            && !self.modules.contains(&known)
-        {
-            self.modules.push(known);
-        }
-    }
-
-    /// Takes `from module import name`, from the top and written with no
-    /// `as`.
-    pub(super) fn name(&mut self, module: &str, name: &str) {
-        if name == TYPE_CHECKING && TYPING.contains(&module) {
-            self.name = true;
-        }
-    }
-}
 
 impl Walk<'_> {
     /// Returns the body of the `def` named `name`: a method's where the
@@ -104,14 +70,16 @@ impl Walk<'_> {
     /// imports the name from `typing` or `typing_extensions` under its own
     /// name; and `typing.TYPE_CHECKING` or
     /// `typing_extensions.TYPE_CHECKING`, where a statement before it
-    /// imports that module under its own name. No other test is read so:
+    /// imports that module under its own name; each where, read from the
+    /// test, the name is still bound by that import, as `spelled.rs` says.
+    /// No other test is read so:
     /// not `not TYPE_CHECKING`, whose `else` runs, nor a comparison, a
     /// call, `and` or `or` with it, an alias of the name or of the module,
     /// a name that an assignment gives its value, nor a constant such as
     /// `False`.
     pub(super) fn tested(&self, test: &Expr) -> Guard {
         let checking = match shape(test) {
-            Shape::Name(name) => self.spelled.name && name.id.as_str() == TYPE_CHECKING,
+            Shape::Name(name) => name.id.as_str() == TYPE_CHECKING && self.spelled.spells_name(),
             Shape::Attribute(attribute) => {
                 attribute.attr.id.as_str() == TYPE_CHECKING && self.typing(&attribute.value)
             }
@@ -135,7 +103,7 @@ impl Walk<'_> {
     /// statement read so far imports it.
     fn typing(&self, module: &Expr) -> bool {
         match shape(module) {
-            Shape::Name(name) => self.spelled.modules.contains(&name.id.as_str()),
+            Shape::Name(name) => self.spelled.spells_module(name.id.as_str()),
             Shape::Attribute(_)
             | Shape::Item(_)
             | Shape::Call(_)

@@ -263,7 +263,7 @@ fn no_other_test_is_read_as_type_checking_nor_is_its_else() {
 
 /// `TYPE_CHECKING` is read only as `typing` or `typing_extensions` gives it, by an import written before the test, and no alias is followed.
 ///
-/// Scenario: the members are ten files that each import `a` under a test that only looks like the name: `if TYPE_CHECKING:` with no import of the name; the same after `TYPE_CHECKING = False`; after `from compat import TYPE_CHECKING`; after `from .typing import TYPE_CHECKING`; `if ALIAS:` after `from typing import TYPE_CHECKING as ALIAS`; `if t.TYPE_CHECKING:` after `import typing as t`; `if typing.TYPE_CHECKING:` with no import of `typing`; `if TYPE_CHECKING:` with the import of the name from `typing` written after the branch; `if TYPE_CHECKING:` after `from typing import TYPE_CHECKING as ALIAS`, which binds the alias alone; and `if typing.TYPE_CHECKING:` after `import typing as t`, which binds `t` alone.
+/// Scenario: the members are fourteen files that each import `a` under a test that only looks like the name: `if TYPE_CHECKING:` with no import of the name; the same after `from typing import Any`, another name of the module, after `import TYPE_CHECKING`, a module of that name, and after `from TYPE_CHECKING import TYPE_CHECKING`; `if TYPE_CHECKING.TYPE_CHECKING:` after the name's import from `typing`; the same after `TYPE_CHECKING = False`; after `from compat import TYPE_CHECKING`; after `from .typing import TYPE_CHECKING`; `if ALIAS:` after `from typing import TYPE_CHECKING as ALIAS`; `if t.TYPE_CHECKING:` after `import typing as t`; `if typing.TYPE_CHECKING:` with no import of `typing`; `if TYPE_CHECKING:` with the import of the name from `typing` written after the branch; `if TYPE_CHECKING:` after `from typing import TYPE_CHECKING as ALIAS`, which binds the alias alone; and `if typing.TYPE_CHECKING:` after `import typing as t`, which binds `t` alone.
 ///
 /// Expected behavior:
 /// - in each file, the import of `a` stands in one guard, an `if`: its statement is read as one that runs.
@@ -271,6 +271,10 @@ fn no_other_test_is_read_as_type_checking_nor_is_its_else() {
 fn type_checking_is_read_only_as_typing_gives_it_by_an_import_written_before() {
     let members = [
         "if TYPE_CHECKING:\n    import a\n",
+        "from typing import Any\nif TYPE_CHECKING:\n    import a\n",
+        "import TYPE_CHECKING\nif TYPE_CHECKING:\n    import a\n",
+        "from TYPE_CHECKING import TYPE_CHECKING\nif TYPE_CHECKING:\n    import a\n",
+        "from typing import TYPE_CHECKING\nif TYPE_CHECKING.TYPE_CHECKING:\n    import a\n",
         "TYPE_CHECKING = False\nif TYPE_CHECKING:\n    import a\n",
         "from compat import TYPE_CHECKING\nif TYPE_CHECKING:\n    import a\n",
         "from .typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import a\n",
@@ -288,6 +292,149 @@ fn type_checking_is_read_only_as_typing_gives_it_by_an_import_written_before() {
             .filter(|(name, _)| name == "a")
             .collect();
         assert_eq!(stood, [within("a", vec![guard(Guard::If)])], "{source:?}");
+    }
+}
+
+/// A spelling of `TYPE_CHECKING` ends at the next statement that binds its name in the module's own scope.
+///
+/// Scenario: the members are twenty-eight files. Each of the first twenty-one imports `TYPE_CHECKING` from `typing`, binds the name otherwise in the module's scope, and then imports `a` under `if TYPE_CHECKING:`: by an assignment of `True`; an unpacking; an annotated assignment of `True`; `|=`; `del`; `import os as TYPE_CHECKING`; `from os import TYPE_CHECKING`; `from os import sep as TYPE_CHECKING`; a `def` and a `class` of that name; the target of a `for` and of a `with`; `:=`, alone and in a comprehension; the name of an `except` whose `try` raises; the three captures of a `case`; a `type` statement; an assignment of `True` in a function that declares the name `global`, which the module then calls; and the same in a class's body. Each of the last seven imports `typing`, or `typing_extensions`, binds that module's name otherwise, and then imports `a` under `if typing.TYPE_CHECKING:`, or under the other module's: by an assignment; `import os as typing`; `from os import typing`; a `def` of that name; an assignment of `False`; an assignment in a function that declares the name `global`, which the module then calls; and an assignment to `typing_extensions`.
+///
+/// Expected behavior:
+/// - in each file, the import of `a` stands in one guard, an `if`: its statement is read as one that runs.
+#[test]
+fn a_spelling_of_type_checking_ends_at_the_next_binding_of_its_name_in_the_module() {
+    let name = [
+        "TYPE_CHECKING = True\n",
+        "TYPE_CHECKING, x = False, 1\n",
+        "TYPE_CHECKING: bool = True\n",
+        "TYPE_CHECKING |= True\n",
+        "del TYPE_CHECKING\n",
+        "import os as TYPE_CHECKING\n",
+        "from os import TYPE_CHECKING\n",
+        "from os import sep as TYPE_CHECKING\n",
+        "def TYPE_CHECKING():\n    pass\n",
+        "class TYPE_CHECKING:\n    pass\n",
+        "for TYPE_CHECKING in z:\n    pass\n",
+        "with z as TYPE_CHECKING:\n    pass\n",
+        "(TYPE_CHECKING := True)\n",
+        "x = [(TYPE_CHECKING := True) for y in z]\n",
+        "try:\n    raise E\nexcept E as TYPE_CHECKING:\n    pass\n",
+        "match v:\n    case [*TYPE_CHECKING]:\n        pass\n",
+        "match v:\n    case {**TYPE_CHECKING}:\n        pass\n",
+        "match v:\n    case 1 as TYPE_CHECKING:\n        pass\n",
+        "type TYPE_CHECKING = int\n",
+        "def f():\n    global TYPE_CHECKING\n    TYPE_CHECKING = True\nf()\n",
+        "class C:\n    global TYPE_CHECKING\n    TYPE_CHECKING = True\n",
+    ]
+    .map(|binding| {
+        format!("from typing import TYPE_CHECKING\n{binding}if TYPE_CHECKING:\n    import a\n")
+    });
+    let module = [
+        "typing = other\n",
+        "import os as typing\n",
+        "from os import typing\n",
+        "def typing():\n    pass\n",
+        "typing = False\n",
+        "def f():\n    global typing\n    typing = 1\nf()\n",
+    ]
+    .map(|binding| format!("import typing\n{binding}if typing.TYPE_CHECKING:\n    import a\n"));
+    let extensions = "import typing_extensions\ntyping_extensions = 1\nif typing_extensions.TYPE_CHECKING:\n    import a\n";
+
+    for source in name
+        .iter()
+        .chain(&module)
+        .map(String::as_str)
+        .chain([extensions])
+    {
+        let stood: Vec<_> = stands(&read(source))
+            .into_iter()
+            .filter(|(name, _)| name == "a")
+            .collect();
+        assert_eq!(stood, [within("a", vec![guard(Guard::If)])], "{source:?}");
+    }
+}
+
+/// A spelling of `TYPE_CHECKING` holds through what binds no name of the module's own scope, an assignment of `False`, and the import written again.
+///
+/// Scenario: the members are eighteen files that each import `TYPE_CHECKING` from `typing`, or `typing` itself, write one or a few statements, and then import `a` under the test. After the name's import: an assignment of `False`; an annotated assignment of `False`; an annotation with no value; an assignment of `True` and then the import of the name again; a comprehension whose own variable has the name; a `lambda` whose parameter has it; a star import, which is not seen; an item and a slice of the name assigned, and the name as an item of another; a parameter of a `def`, and of a method; an assignment of `True` in a function's body, and in a class's; and a function that binds the name and holds a function that declares it `nonlocal` and assigns it. After the module's import: `import typing.re`, which binds the same name; an assignment to an attribute of the module; an assignment to `typing` and then `import typing` again; `import typing as t`, which binds `t` alone; and a function whose `if typing.TYPE_CHECKING:` holds `import os as typing`, which binds the function's own name.
+///
+/// Expected behavior:
+/// - in each file, the import of `a` stands in one guard, `TypeChecking`.
+#[test]
+fn a_spelling_of_type_checking_holds_through_what_binds_no_name_of_the_module() {
+    let name = [
+        "TYPE_CHECKING = False\n",
+        "TYPE_CHECKING: bool = False\n",
+        "TYPE_CHECKING: bool\n",
+        "TYPE_CHECKING = True\nfrom typing import TYPE_CHECKING\n",
+        "x = [TYPE_CHECKING for TYPE_CHECKING in z]\n",
+        "f = lambda TYPE_CHECKING: 1\n",
+        "from os import *\n",
+        "TYPE_CHECKING[0] = 1\nTYPE_CHECKING[1:2] = []\nx[TYPE_CHECKING] = 1\n",
+        "def f(TYPE_CHECKING):\n    pass\n",
+        "class C:\n    def m(self, TYPE_CHECKING):\n        pass\n",
+        "def f():\n    TYPE_CHECKING = True\n",
+        "class C:\n    TYPE_CHECKING = True\n",
+        "def f():\n    TYPE_CHECKING = 1\n    def g():\n        nonlocal TYPE_CHECKING\n        TYPE_CHECKING = True\n",
+    ]
+    .map(|between| {
+        format!("from typing import TYPE_CHECKING\n{between}if TYPE_CHECKING:\n    import a\n")
+    });
+    let module = [
+        "import typing.re\n",
+        "typing.x = 1\n",
+        "typing = 1\nimport typing\n",
+        "import typing as t\n",
+        "def f():\n    if typing.TYPE_CHECKING:\n        import os as typing\n",
+    ]
+    .map(|between| format!("import typing\n{between}if typing.TYPE_CHECKING:\n    import a\n"));
+
+    for source in name.iter().chain(&module) {
+        let stood: Vec<_> = stands(&read(source))
+            .into_iter()
+            .filter(|(name, _)| name == "a")
+            .collect();
+        assert_eq!(
+            stood,
+            [within("a", vec![guard(Guard::TypeChecking)])],
+            "{source:?}"
+        );
+    }
+}
+
+/// A test reads `TYPE_CHECKING` where Python looks the name up from it: its own function's or class's scope, each function around it, then the module's.
+///
+/// Scenario: the members are eleven files that each import `a` under a test in a function's or a class's body. Under `from typing import TYPE_CHECKING` at the top: a function whose parameter is `TYPE_CHECKING`; a function that assigns it `True` before the test; a class that assigns it `True` before the test in its own body; the same class with the test in a method; a function `f` that assigns it `True` and holds a function `g` with the test; and the same where `g` declares the name `global`. With no import at the top: a function that imports the name from `typing` before its test; a function `f` that imports `typing` and holds a function `g` with `typing.TYPE_CHECKING` as its test; and, at the top, `if typing.TYPE_CHECKING:` after a function that imports `typing` in its own body; and a function `f` that imports the name from `typing` and holds a function `g` that declares it `global`, with the test. And a function that declares the name `global` and imports it from `typing`, which the module calls before `if TYPE_CHECKING:` at the top. Each function that holds `g` calls it.
+///
+/// Expected behavior:
+/// - the parameter, the function's own assignment, the class's own assignment before a test in its body, and `f`'s own assignment around `g` make the test an `if`: `a` stands in the function or the class and an `if`;
+/// - in the method, which reads the module's name and not the class's, `a` stands in the class, the method and `TypeChecking`;
+/// - where `g` declares the name `global`, its test reads the module's name: `a` stands in `f`, `g` and `TypeChecking` under the import at the top, and in `f`, `g` and an `if` where only `f` imports it;
+/// - a function's own import makes its test, and a test in a function inside it, `TypeChecking`, and leaves the module's test an `if`;
+/// - an import in a function that declares the name `global` makes the module's test `TypeChecking`.
+#[test]
+fn a_test_reads_type_checking_where_python_looks_the_name_up() {
+    let spelled = "from typing import TYPE_CHECKING\n";
+    let members = [
+        (format!("{spelled}def f(TYPE_CHECKING):\n    if TYPE_CHECKING:\n        import a\n"), vec![function("f"), guard(Guard::If)]),
+        (format!("{spelled}def f():\n    TYPE_CHECKING = True\n    if TYPE_CHECKING:\n        import a\n"), vec![function("f"), guard(Guard::If)]),
+        (format!("{spelled}class C:\n    TYPE_CHECKING = True\n    if TYPE_CHECKING:\n        import a\n"), vec![class("C"), guard(Guard::If)]),
+        (format!("{spelled}class C:\n    TYPE_CHECKING = True\n    def m(self):\n        if TYPE_CHECKING:\n            import a\n"), vec![class("C"), method("m"), guard(Guard::TypeChecking)]),
+        (format!("{spelled}def f():\n    TYPE_CHECKING = True\n    def g():\n        if TYPE_CHECKING:\n            import a\n    g()\n"), vec![function("f"), function("g"), guard(Guard::If)]),
+        (format!("{spelled}def f():\n    TYPE_CHECKING = True\n    def g():\n        global TYPE_CHECKING\n        if TYPE_CHECKING:\n            import a\n    g()\n"), vec![function("f"), function("g"), guard(Guard::TypeChecking)]),
+        ("def f():\n    from typing import TYPE_CHECKING\n    if TYPE_CHECKING:\n        import a\n".to_owned(), vec![function("f"), guard(Guard::TypeChecking)]),
+        ("def f():\n    import typing\n    def g():\n        if typing.TYPE_CHECKING:\n            import a\n    g()\n".to_owned(), vec![function("f"), function("g"), guard(Guard::TypeChecking)]),
+        ("def f():\n    import typing\nif typing.TYPE_CHECKING:\n    import a\n".to_owned(), vec![guard(Guard::If)]),
+        ("def f():\n    from typing import TYPE_CHECKING\n    def g():\n        global TYPE_CHECKING\n        if TYPE_CHECKING:\n            import a\n    g()\n".to_owned(), vec![function("f"), function("g"), guard(Guard::If)]),
+        ("def f():\n    global TYPE_CHECKING\n    from typing import TYPE_CHECKING\nf()\nif TYPE_CHECKING:\n    import a\n".to_owned(), vec![guard(Guard::TypeChecking)]),
+    ];
+
+    for (source, expected) in members {
+        let stood: Vec<_> = stands(&read(&source))
+            .into_iter()
+            .filter(|(name, _)| name == "a")
+            .collect();
+        assert_eq!(stood, [within("a", expected)], "{source:?}");
     }
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The engine in memory, the engine that builds the graph asked over the in-memory forms of the ports, and what a question is asked of.
+//! The engine in memory, the engine that builds the graph asked over the in-memory forms of the ports, and what a question is asked of; `refused.rs`, each refusal of a working tree.
 
 use std::num::NonZeroU32;
 
@@ -8,12 +8,14 @@ use facts::{
     Origin, ParseStatus, Place, Unparsed, Within,
 };
 use graph::{Twice, Unfound};
-use ports::{MemoryFolders, MemoryParser, MemoryTree, Revision, TreeError, TreePath, WorkingTrees};
+use ports::{MemoryFolders, MemoryParser, MemoryTree, Revision, TreePath};
 
 use super::building::{answered, unrooted};
 use super::{Asked, Building, Engine, InMemory, Outside, Unanswered};
 use crate::build::AsRead;
 use crate::profile::{Cycle, Files, LeftOut, Profile, Unread};
+
+mod refused;
 
 /// Returns a profile of `source` source files and nothing else.
 fn of(source: u64) -> Profile {
@@ -343,92 +345,5 @@ fn a_codebase_as_read_that_names_a_project_or_a_file_twice_is_a_graph_that_could
     assert_eq!(
         answered("shop", &files, &[], Revision::Working),
         unbuilt(Twice { path: app() }.to_string())
-    );
-}
-
-/// Gives no working tree at any folder, refusing each as it holds.
-struct Refusing(TreeError);
-
-impl WorkingTrees for Refusing {
-    type Tree = MemoryTree;
-
-    fn working_tree(&self, _: &std::path::Path) -> Result<MemoryTree, TreeError> {
-        Err(self.0.clone())
-    }
-}
-
-/// The engine says why a folder has no working tree in its own words, with the folder as it was asked.
-///
-/// Scenario: the engine over the outside of a shop is asked of `nope`, where nothing stands, of `notes.txt`, a file, and of `locked`, which cannot be read. Engines whose working trees refuse every folder are asked of `here`: one as in no repository, one as inside the repository whose top is `/w`, one as a repository with no working tree, and one as no file at `a.py`.
-///
-/// Expected behavior:
-/// - `nope` and `notes.txt` are each no such folder;
-/// - `locked` could not be read, with what refused and why;
-/// - `here` is in no repository, inside the repository whose top is `/w`, and a repository with no working tree, each with the folder `here`;
-/// - a refusal of a tree that names no folder is read as a folder that could not be read, with the tree's own text.
-#[test]
-fn the_engine_says_why_a_folder_has_no_working_tree_in_its_own_words() {
-    let engine = Building::new(shop());
-    let refusing = |refused: TreeError| {
-        Building::new(Outside {
-            trees: Refusing(refused),
-            parser: MemoryParser::new(importing(&[])),
-        })
-        .profile(&Asked::at("here"))
-    };
-    let here = || "here".to_owned();
-    let elsewhere = || "/w/here".to_owned();
-    let missing = TreeError::NoSuchFile {
-        path: TreePath::new("a.py").unwrap(),
-    };
-    let missing_text = missing.to_string();
-
-    assert_eq!(
-        engine.profile(&Asked::at("nope")),
-        Err(Unanswered::NoSuchFolder {
-            folder: "nope".to_owned()
-        })
-    );
-    assert_eq!(
-        engine.profile(&Asked::at("notes.txt")),
-        Err(Unanswered::NoSuchFolder {
-            folder: "notes.txt".to_owned()
-        })
-    );
-    assert_eq!(
-        engine.profile(&Asked::at("locked")),
-        Err(Unanswered::Unreadable {
-            folder: "locked".to_owned(),
-            why: "The folder `locked`: the disk in memory holds it as unreadable".to_owned()
-        })
-    );
-    assert_eq!(
-        refusing(TreeError::NoRepository {
-            folder: elsewhere()
-        }),
-        Err(Unanswered::NoRepository { folder: here() })
-    );
-    assert_eq!(
-        refusing(TreeError::InsideRepository {
-            folder: elsewhere(),
-            top: "/w".to_owned()
-        }),
-        Err(Unanswered::InsideRepository {
-            folder: here(),
-            top: "/w".to_owned()
-        })
-    );
-    assert_eq!(
-        refusing(TreeError::NoWorkingTree {
-            folder: elsewhere()
-        }),
-        Err(Unanswered::BareRepository { folder: here() })
-    );
-    assert_eq!(
-        refusing(missing),
-        Err(Unanswered::Unreadable {
-            folder: here(),
-            why: missing_text
-        })
     );
 }

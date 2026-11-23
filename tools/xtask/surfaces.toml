@@ -50,3 +50,10 @@ files = ["crates/formats/schemas/record.v0.json"]
 name = "import ordy"
 tier = "preview"
 files = ["python/src/ordy/__init__.py"]
+
+# What `ordy profile` returns, at version 0 and in preview: the counts of a
+# codebase's graph, as `docs/spec/profile.md` states them.
+[[surface]]
+name = "profile.v0"
+tier = "preview"
+files = ["crates/formats/schemas/profile.v0.json"]

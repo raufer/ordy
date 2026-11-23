@@ -9,6 +9,10 @@
 //! reads the process or writes to it. The program's version is the host's
 //! to give: this crate states none.
 //!
+//! [`profile()`] gives the leaf `profile` as a command over an engine of
+//! the application `run`, which the caller gives. [`tree()`] does not list
+//! it: a test plants it on a tree of its own.
+//!
 //! # Examples
 //!
 //! ```
@@ -23,9 +27,11 @@ mod answer;
 mod describe;
 mod human;
 mod line;
+mod profile;
 mod tree;
 
 pub use answer::{Answered, Form, OUTPUT, Stream, answer, tree};
 pub use human::render;
 pub use line::ECHO;
+pub use profile::command as profile;
 pub use tree::{Command, DESCRIBE, HELP, HUMAN, OPTIONS, Ran, Resolve, Run, Tree, VERSION};

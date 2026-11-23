@@ -116,7 +116,7 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) ->
             let (outcome, next_actions) = if described {
                 describe::run(tree, args)
             } else {
-                line.command.run(tree, args)
+                line.command.run(tree, &line.words, args)
             };
             Answered {
                 output: Output::new(command, outcome, next_actions),

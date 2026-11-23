@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The published language: the one output of a command, its refusals, the registry of codes and reasons, the tree's description and a run's record, with their schemas.
+//! The published language: the one output of a command, its refusals, the registry of codes and reasons, the tree's description, a profile and a run's record, with their schemas.
 //!
 //! Every command prints one [`Output`], as one line of JSON that carries its
 //! [`FORMAT_VERSION`]. A command that is not answered with what was asked
@@ -12,6 +12,10 @@
 //! [`Record`] says which rules it judged, each with its [`Verdict`], and
 //! each [`Finding`]; it carries its own [`RECORD_VERSION`], and its schema
 //! is [`RECORD_SCHEMA`]. `docs/spec/record.md` states the record.
+//! `profile` returns a [`Profile`]: how many files of each kind a graph
+//! holds, its cycles at import and what was not read, each list of files
+//! as a [`Listed`]; it carries its own [`PROFILE_VERSION`], its schema is
+//! [`PROFILE_SCHEMA`], and `docs/spec/profile.md` states it.
 //! `docs/spec/output.md` states what a reader may rely on, and [`breaks`]
 //! names each change to a schema that an older reader could not read.
 //!
@@ -34,15 +38,20 @@
 
 mod depth;
 mod output;
+mod profile;
 mod record;
 mod version;
 
 pub use depth::DEPTH;
 pub use output::{
-    Code, DESCRIPTION_SCHEMA, Description, Effect, ExitClass, FORMAT_VERSION, Generated, Leaf,
-    NextAction, OUTPUT_SCHEMA, Outcome, Output, Owed, PROGRAM, REGISTRY, REGISTRY_SCHEMA,
-    ReadError, Reason, Refusal, Tree, TreeEntry, TreeOption, breaks, description_schema, generated,
-    output_schema, owed, plain, published, registry, registry_schema,
+    Code, DESCRIPTION_SCHEMA, Description, ECHO, Effect, ExitClass, FORMAT_VERSION, Generated,
+    Leaf, NextAction, OUTPUT_SCHEMA, Outcome, Output, Owed, PROGRAM, REGISTRY, REGISTRY_SCHEMA,
+    ReadError, Reason, Refusal, Tree, TreeEntry, TreeOption, breaks, description_schema, echo,
+    generated, output_schema, owed, plain, published, registry, registry_schema,
+};
+pub use profile::{
+    Cycles, Files, LISTED, Listed, PROFILE_SCHEMA, PROFILE_VERSION, Profile, ProfileError, Unread,
+    WHEN, profile_schema,
 };
 pub use record::{
     Edge, Finding, Hop, Mode, RECORD_SCHEMA, RECORD_VERSION, Record, RecordError, RuleRecord, Span,

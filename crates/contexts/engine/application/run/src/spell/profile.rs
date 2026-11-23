@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The question `profile`: an engine's answer, spelled as the published profile or as its refusal.
+
+use formats::{Cycles, Listed, Refusal, echo};
+
+use crate::engine::{Asked, Engine, Unanswered};
+use crate::profile::Profile;
+
+/// Returns `count` as the published language carries a count.
+fn counted(count: usize) -> u64 {
+    u64::try_from(count).unwrap_or(u64::MAX)
+}
+
+/// Returns `profile` in the published language: its counts as they are, how many cycles it holds with the files of the largest, and each list of files that were not read.
+fn spelled(profile: &Profile) -> formats::Profile {
+    let unread = profile.unread();
+    formats::Profile {
+        files: formats::Files {
+            source: profile.files().source,
+            test: profile.files().test,
+        },
+        cycles: Cycles {
+            count: counted(profile.cycles().len()),
+            largest: profile
+                .cycles()
+                .first()
+                .map(|largest| Listed::of(largest.files())),
+        },
+        unread: formats::Unread {
+            not_admitted: Listed::of(unread.not_admitted()),
+            capped: Listed::of(unread.capped()),
+            missing_imports: unread.missing_imports(),
+        },
+    }
+}
+
+/// Returns the profile of the graph that `asked` names, as `engine` answers it, in the published language.
+///
+/// # Errors
+///
+/// The refusal `unknown_folder`, when the engine finds no folder where
+/// `asked` names one; its `folder` is the path as it was given, carried as
+/// an output carries a caller's text. A refusal is handed in a box, since
+/// it is larger than an error is carried.
+pub fn profile(engine: &dyn Engine, asked: &Asked) -> Result<formats::Profile, Box<Refusal>> {
+    match engine.profile(asked) {
+        Ok(profile) => Ok(spelled(&profile)),
+        Err(Unanswered::NoSuchFolder { folder }) => {
+            Err(Box::new(Refusal::unknown_folder(&echo(&folder))))
+        }
+    }
+}

@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The spelling of the question `profile`: the published profile, the bound of each list, and the refusal.
+
+use formats::{Code, Reason};
+
+use super::profile;
+use crate::engine::{Asked, InMemory};
+use crate::profile::{Cycle, Files, Profile, Unread};
+
+/// Returns the paths `<stem>000.py` to the one numbered `count` less one, in order.
+fn numbered(stem: &str, count: usize) -> Vec<String> {
+    (0..count)
+        .map(|number| format!("{stem}{number:03}.py"))
+        .collect()
+}
+
+/// Returns the cycle of `files`, which a test gives two or more of.
+fn cycle(files: Vec<String>) -> Cycle {
+    Cycle::of(files).unwrap()
+}
+
+/// A profile is spelled with its counts, how many cycles it holds, the files of the largest, and what was not read.
+///
+/// Scenario: an engine in memory holds, for the current folder, a profile of 4 source files and 1 test file, a cycle of two files and a cycle of three, one file that the grammar does not admit and 2 missing imports; the profile of the current folder is asked.
+///
+/// Expected behavior:
+/// - the published profile is exactly the value below: version `0`, the counts of the files, the point `at-import`, 2 cycles, the largest of size 3 with its three files in the order of their paths, the file not admitted, no file at a cap, and 2 imports.
+#[test]
+fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_read() {
+    let cycles = vec![
+        cycle(vec!["x.py".to_owned(), "w.py".to_owned()]),
+        cycle(vec![
+            "billing/totals.py".to_owned(),
+            "billing/invoice.py".to_owned(),
+            "billing/ledger.py".to_owned(),
+        ]),
+    ];
+    let unread = Unread::new(vec!["legacy/old.py".to_owned()], Vec::new(), 2);
+    let held = Profile::new(Files { source: 4, test: 1 }, cycles, unread);
+    let engine = InMemory::new().with_profile(".", held);
+
+    let spelled = profile(&engine, &Asked::here()).unwrap();
+
+    assert_eq!(
+        spelled.value().to_string(),
+        r#"{"format_version":0,"files":{"source":4,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"size":3,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"],"truncated":false}},"unread":{"not_admitted":{"count":1,"files":["legacy/old.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":2}}"#
+    );
+}
+
+/// A profile with no cycle is spelled with a count of 0 and no largest.
+///
+/// Scenario: an engine in memory holds, for `src`, a profile of 2 source files with no cycle and nothing unread; the profile of `src` is asked.
+///
+/// Expected behavior:
+/// - the published profile is exactly the value below: 0 cycles, no `largest`, and each count of what was not read present as 0.
+#[test]
+fn a_profile_with_no_cycle_is_spelled_with_a_count_of_0_and_no_largest() {
+    let held = Profile::new(Files { source: 2, test: 0 }, Vec::new(), Unread::default());
+    let engine = InMemory::new().with_profile("src", held);
+
+    let spelled = profile(&engine, &Asked::at("src")).unwrap();
+
+    assert_eq!(
+        spelled.value().to_string(),
+        r#"{"format_version":0,"files":{"source":2,"test":0},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":0,"files":[],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":0}}"#
+    );
+}
+
+/// A list names its first 100 files and says that it is truncated only when it counts more.
+///
+/// Scenario: an engine in memory holds a profile whose one cycle has 101 files, with 100 files that the grammar does not admit and 150 files past a cap; its profile is asked.
+///
+/// Expected behavior:
+/// - the largest cycle states the size 101, names 100 files, the first `c000.py` and the last `c099.py`, and is truncated;
+/// - the files not admitted are counted 100, all 100 are named, and the list is not truncated;
+/// - the files past a cap are counted 150, 100 are named, the last `k099.py`, and the list is truncated.
+#[test]
+fn a_list_names_its_first_100_files_and_is_truncated_only_when_it_counts_more() {
+    let unread = Unread::new(numbered("n", 100), numbered("k", 150), 0);
+    let held = Profile::new(Files::default(), vec![cycle(numbered("c", 101))], unread);
+    let engine = InMemory::new().with_profile(".", held);
+
+    let spelled = profile(&engine, &Asked::here()).unwrap();
+
+    let largest = spelled.cycles.largest.unwrap();
+    assert_eq!((largest.total(), largest.files().len()), (101, 100));
+    assert_eq!(
+        (largest.files().first(), largest.files().last()),
+        (Some(&"c000.py".to_owned()), Some(&"c099.py".to_owned()))
+    );
+    assert!(largest.truncated());
+    let not_admitted = spelled.unread.not_admitted;
+    assert_eq!(
+        (not_admitted.total(), not_admitted.files().len()),
+        (100, 100)
+    );
+    assert!(!not_admitted.truncated());
+    let capped = spelled.unread.capped;
+    assert_eq!((capped.total(), capped.files().len()), (150, 100));
+    assert_eq!(capped.files().last(), Some(&"k099.py".to_owned()));
+    assert!(capped.truncated());
+}
+
+/// A folder that is not there is spelled as the refusal `unknown_folder`, with the folder as it was given.
+///
+/// Scenario: an engine in memory that holds no folder is asked the profile of `nope`.
+///
+/// Expected behavior:
+/// - the refusal's reason is `unknown_folder`, and its code `not_found`;
+/// - its details hold `folder` alone, with `nope`.
+#[test]
+fn a_folder_that_is_not_there_is_spelled_as_the_refusal_unknown_folder() {
+    let refusal = profile(&InMemory::new(), &Asked::at("nope")).unwrap_err();
+
+    assert_eq!(refusal.known(), Some(Reason::UnknownFolder));
+    assert_eq!(refusal.code(), Code::NotFound);
+    let keys: Vec<&str> = refusal.details().keys().map(String::as_str).collect();
+    assert_eq!(keys, ["folder"]);
+    assert_eq!(refusal.details()["folder"], "nope");
+}
+
+/// The folder of a refusal is carried no longer than its first 128 characters.
+///
+/// Scenario: an engine in memory that holds no folder is asked the profile of a folder whose path has 128 characters, and of one whose path has 129.
+///
+/// Expected behavior:
+/// - the refusal of the first holds the path whole;
+/// - the refusal of the second holds its first 128 characters and `…`.
+#[test]
+fn the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters() {
+    let folder_of = |length: usize| {
+        let refusal = profile(&InMemory::new(), &Asked::at("é".repeat(length))).unwrap_err();
+        refusal.details()["folder"].as_str().map(str::to_owned)
+    };
+
+    assert_eq!(folder_of(128), Some("é".repeat(128)));
+    assert_eq!(folder_of(129), Some(format!("{}…", "é".repeat(128))));
+}

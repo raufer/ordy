@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A leaf as a command, and the tree that holds every one.
 
+use std::fmt;
+use std::sync::Arc;
+
 use formats::{Leaf, NextAction, Outcome, Reason};
 use serde_json::{Map, Value};
 
@@ -38,23 +41,50 @@ pub type Resolve = fn(&[String]) -> Map<String, Value>;
 /// How a leaf runs on the tree, with its arguments.
 pub type Run = fn(&Tree, Map<String, Value>) -> Ran;
 
+/// How a leaf that asks runs: on the tree, with the words after its path as they were given, whole, and with its arguments.
+type Asks = dyn Fn(&Tree, &[String], Map<String, Value>) -> Ran + Send + Sync;
+
 /// A leaf of the tree as the program holds it: what it declares, how its words become arguments, how it runs, and a command line that provokes each refusal it lists.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Command {
     leaf: Leaf,
     resolve: Resolve,
-    run: Run,
+    run: Arc<Asks>,
     refusing: Vec<(Reason, &'static str)>,
+}
+
+impl fmt::Debug for Command {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Command")
+            .field("leaf", &self.leaf)
+            .field("refusing", &self.refusing)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Command {
     /// Returns the command of `leaf`, whose words `resolve` reads and which `run` runs.
     #[must_use]
-    pub const fn new(leaf: Leaf, resolve: Resolve, run: Run) -> Self {
+    pub fn new(leaf: Leaf, resolve: Resolve, run: Run) -> Self {
+        Self::asking(leaf, resolve, move |tree, _, args| run(tree, args))
+    }
+
+    /// Returns the command of `leaf`, whose words `resolve` reads into its arguments, and which `run` runs with those words as they were given, whole.
+    ///
+    /// It is the command of a leaf that asks an engine: `run` holds what it
+    /// asks, and reads from the words what an argument carries cut, as a
+    /// path longer than an output carries.
+    #[must_use]
+    pub fn asking(
+        leaf: Leaf,
+        resolve: Resolve,
+        run: impl Fn(&Tree, &[String], Map<String, Value>) -> Ran + Send + Sync + 'static,
+    ) -> Self {
         Self {
             leaf,
             resolve,
-            run,
+            run: Arc::new(run),
             refusing: Vec::new(),
         }
     }
@@ -84,10 +114,10 @@ impl Command {
         (self.resolve)(words)
     }
 
-    /// Runs the leaf on `tree` with `args`, and returns what it gives.
+    /// Runs the leaf on `tree` with `args`, the arguments that its own `words` gave, and returns what it gives.
     #[must_use]
-    pub fn run(&self, tree: &Tree, args: Map<String, Value>) -> Ran {
-        (self.run)(tree, args)
+    pub fn run(&self, tree: &Tree, words: &[String], args: Map<String, Value>) -> Ran {
+        (self.run)(tree, words, args)
     }
 }
 

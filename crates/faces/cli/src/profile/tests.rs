@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The leaf `profile`: what it declares, the graph that its words ask of, the line of its result and of its refusal, and its place in what `describe` returns.
+
+use std::sync::Arc;
+
+use ::run::{Cycle, Files, InMemory, Profile, Unread};
+use formats::{Effect, Reason};
+use serde_json::{Value, json};
+
+use crate::profile::command;
+use crate::{Answered, Form, Stream, Tree, answer, tree};
+
+/// The version of the program in these tests: a stand-in, since the host gives the real one.
+const AT: &str = "1.2.3";
+
+/// Returns `names` as owned paths.
+fn paths(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| (*name).to_owned()).collect()
+}
+
+/// Returns a profile of `source` source files and nothing else, so that the folder a line asked of is told by the count.
+fn of(source: u64) -> Profile {
+    Profile::new(Files { source, test: 0 }, Vec::new(), Unread::default())
+}
+
+/// Returns the profile that the stand-in holds for the current folder: 4 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, and 2 missing imports.
+fn counted() -> Profile {
+    let cycles = vec![
+        Cycle::of(paths(&["w.py", "x.py"])).unwrap(),
+        Cycle::of(paths(&[
+            "billing/totals.py",
+            "billing/invoice.py",
+            "billing/ledger.py",
+        ]))
+        .unwrap(),
+    ];
+    let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2);
+    Profile::new(Files { source: 4, test: 1 }, cycles, unread)
+}
+
+/// Returns the program's tree with the leaf `profile` after its own leaves, over a stand-in that holds the current folder, `src`, `my project` and a folder whose path is 300 times `d`.
+fn planted() -> Tree {
+    let engine = InMemory::new()
+        .with_profile(".", counted())
+        .with_profile("src", of(2))
+        .with_profile("my project", of(3))
+        .with_profile("d".repeat(300), of(4));
+    let mut commands = tree().commands().to_vec();
+    commands.push(command(Arc::new(engine)));
+    Tree::new(commands)
+}
+
+/// Returns the answer of the planted tree to `words`, under `setting`, for a program at [`AT`].
+fn answered(words: &[&str], setting: Option<&str>) -> Answered {
+    let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+    answer(&planted(), &words, setting, AT)
+}
+
+/// The leaf declares its template, its one parameter, its examples, its effect and its three refusals.
+///
+/// Scenario: the leaf `profile` is read as a command over a stand-in that holds nothing.
+///
+/// Expected behavior:
+/// - its path is `profile`, its template `ordy profile [<folder>]`, and its effect `read`;
+/// - its description is the order below;
+/// - its examples are `ordy profile` and `ordy profile src`;
+/// - its one parameter is `folder`, a text of 1 to 129 characters, and it takes no other;
+/// - its `result` is the committed schema of a profile, `schemas/profile.v0.json`;
+/// - it lists `unknown_folder`, `unknown_option` and `invalid_setting`, and states one command line for each.
+#[test]
+fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_refusals() {
+    let command = command(Arc::new(InMemory::new()));
+    let leaf = command.leaf();
+
+    assert_eq!(
+        (leaf.path.as_str(), leaf.template.as_str(), leaf.effect),
+        ("profile", "ordy profile [<folder>]", Effect::Read)
+    );
+    assert_eq!(
+        leaf.description,
+        "Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read."
+    );
+    assert_eq!(leaf.examples, ["ordy profile", "ordy profile src"]);
+    assert_eq!(
+        Value::Object(leaf.parameters.clone()),
+        json!({
+            "type": "object",
+            "properties": {
+                "folder": {
+                    "description": "The folder whose files are read; the current folder when none is given.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 129
+                }
+            },
+            "additionalProperties": false
+        })
+    );
+    let committed: Value = serde_json::from_str(formats::PROFILE_SCHEMA).unwrap();
+    assert_eq!(Value::Object(leaf.result.clone()), committed);
+    assert_eq!(
+        leaf.errors,
+        [
+            Reason::UnknownFolder,
+            Reason::UnknownOption,
+            Reason::InvalidSetting
+        ]
+    );
+    assert_eq!(
+        command.refusing_lines(),
+        [
+            (Reason::UnknownFolder, "ordy profile nope"),
+            (Reason::UnknownOption, "ordy profile --nope"),
+            (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy profile"),
+        ]
+    );
+}
+
+/// With no word the leaf asks of the current folder, and its line carries the profile with no argument.
+///
+/// Scenario: `profile` is answered on the planted tree, whose stand-in holds for the current folder a profile of 4 source files and 1 test file, two cycles, one file not admitted and 2 missing imports.
+///
+/// Expected behavior:
+/// - the line is exactly the one below: `args` is `{}`, `result` is the profile of the current folder, and the next actions describe `profile` and then list the tree;
+/// - the exit is `0`, and the line goes to standard output.
+#[test]
+fn with_no_word_the_leaf_asks_of_the_current_folder_and_its_line_carries_the_profile() {
+    let here = answered(&["profile"], None);
+
+    assert_eq!(
+        here.output().line(),
+        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"files":{"source":4,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"size":3,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"],"truncated":false}},"unread":{"not_admitted":{"count":1,"files":["legacy/old.py"],"truncated":false},"capped":{"count":0,"files":[],"truncated":false},"missing_imports":2}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
+    );
+    assert_eq!((here.exit(), here.stream()), (0, Stream::Output));
+}
+
+/// The words after the path, joined by one space, name the folder that is asked of.
+///
+/// Scenario: `profile src` and `profile my project` are answered on the planted tree, whose stand-in holds a profile of 2 source files for `src` and one of 3 for `my project`.
+///
+/// Expected behavior:
+/// - the first carries `folder` as `src`, and the profile of 2 source files;
+/// - the second carries `folder` as `my project`, and the profile of 3.
+#[test]
+fn the_words_after_the_path_joined_by_one_space_name_the_folder() {
+    let one = answered(&["profile", "src"], None).output().value();
+    let two = answered(&["profile", "my", "project"], None)
+        .output()
+        .value();
+
+    assert_eq!(one["args"], json!({ "folder": "src" }));
+    assert_eq!(one["result"]["files"]["source"], 2);
+    assert_eq!(two["args"], json!({ "folder": "my project" }));
+    assert_eq!(two["result"]["files"]["source"], 3);
+}
+
+/// A folder whose path is longer than an output carries is asked of whole, and carried cut.
+///
+/// Scenario: `profile` is answered with a path of 300 characters, for which the stand-in holds a profile of 4 source files, and then with a path of 301 characters, which it does not hold.
+///
+/// Expected behavior:
+/// - the first is a result, the profile of 4 source files, whose `folder` is the first 128 characters of the path and `…`;
+/// - the second is refused `unknown_folder`, and both `args.folder` and `details.folder` are the first 128 characters and `…`.
+#[test]
+fn a_folder_whose_path_is_longer_than_an_output_carries_is_asked_of_whole_and_carried_cut() {
+    let cut = format!("{}…", "d".repeat(128));
+
+    let held = answered(&["profile", &"d".repeat(300)], None)
+        .output()
+        .value();
+    let missing = answered(&["profile", &"d".repeat(301)], None)
+        .output()
+        .value();
+
+    assert_eq!(held["result"]["files"]["source"], 4);
+    assert_eq!(held["args"]["folder"], cut.as_str());
+    assert_eq!(missing["error"]["reason"], "unknown_folder");
+    assert_eq!(missing["args"]["folder"], cut.as_str());
+    assert_eq!(missing["error"]["details"]["folder"], cut.as_str());
+}
+
+/// A folder that is not there is refused `unknown_folder`, and the exit is `3`.
+///
+/// Scenario: `profile nope` is answered on the planted tree, whose stand-in holds no folder `nope`.
+///
+/// Expected behavior:
+/// - the line is exactly the one below: the refusal `unknown_folder` under the code `not_found`, with the folder in `args` and in `details`, and the next actions describe `profile` and then list the tree;
+/// - the exit is `3`, the class of `not_found`.
+#[test]
+fn a_folder_that_is_not_there_is_refused_unknown_folder_and_the_exit_is_3() {
+    let refused = answered(&["profile", "nope"], None);
+
+    assert_eq!(
+        refused.output().line(),
+        r#"{"format_version":1,"ok":false,"command":"ordy profile","args":{"folder":"nope"},"error":{"code":"not_found","reason":"unknown_folder","message":"The path that was asked about names no folder.","details":{"folder":"nope"}},"fix":"Give the path of a folder that is there, or give none to ask about the current folder.","next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
+    );
+    assert_eq!(refused.exit(), 3);
+}
+
+/// A setting that is not understood is refused before the leaf asks anything.
+///
+/// Scenario: `profile nope`, which the leaf would refuse `unknown_folder`, is answered under `ORDY_OUTPUT=loud`.
+///
+/// Expected behavior:
+/// - the refusal is `invalid_setting`, with the arguments that the leaf read and no next action;
+/// - the exit is `2`, the class of `usage`, and not the `3` of `unknown_folder`.
+#[test]
+fn a_setting_that_is_not_understood_is_refused_before_the_leaf_asks_anything() {
+    let both = answered(&["profile", "nope"], Some("loud"));
+    let line = both.output().value();
+
+    assert_eq!(line["error"]["reason"], "invalid_setting");
+    assert_eq!(line["args"], json!({ "folder": "nope" }));
+    assert_eq!(line["next_actions"], json!([]));
+    assert_eq!(both.exit(), 2);
+}
+
+/// With `--human` the result is rendered as the few lines of a profile on standard output, and the refusal field by field on standard error.
+///
+/// Scenario: `profile --human` and `profile nope --human` are answered on the planted tree.
+///
+/// Expected behavior:
+/// - the result's rendering is exactly the text below, on standard output, with exit `0`;
+/// - the refusal's rendering opens with the line's own fields, on standard error, with exit `3`.
+#[test]
+fn with_human_the_result_is_rendered_as_the_few_lines_of_a_profile() {
+    let result = answered(&["profile", "--human"], None);
+    let refusal = answered(&["profile", "nope", "--human"], None);
+
+    assert_eq!(
+        result.text(),
+        "5 files, 2 cycles at import, the largest of 3 files
+  4 source files, 1 test file
+  the largest cycle:
+    billing/invoice.py
+    billing/ledger.py
+    billing/totals.py
+  not read: 1 file that the grammar does not admit, 0 files read up to a cap, 2 missing imports
+  not admitted:
+    legacy/old.py
+try   ordy describe profile
+      ordy describe
+"
+    );
+    assert_eq!(
+        (result.form(), result.stream(), result.exit()),
+        (Form::Human, Stream::Output, 0)
+    );
+    assert!(refusal.text().starts_with(
+        "format_version: 1\nok: false\ncommand: ordy profile\nargs:\n  folder: nope\nerror:\n  code: not_found\n  reason: unknown_folder\n"
+    ));
+    assert_eq!((refusal.stream(), refusal.exit()), (Stream::Error, 3));
+}
+
+/// On a tree that holds the leaf, `describe` lists `profile`, and `profile --help` returns its description and does not run it.
+///
+/// Scenario: `describe`, `describe profile` and `profile nope --help` are answered on the planted tree.
+///
+/// Expected behavior:
+/// - the tree's leaves are `describe` and then `profile`, the second with the leaf's description;
+/// - `describe profile` returns the leaf under `leaf`, with the path `profile`;
+/// - `profile nope --help` returns the same leaf under the command `ordy describe`, a result with exit `0`: the folder is not asked of.
+#[test]
+fn on_a_tree_that_holds_the_leaf_describe_lists_profile_and_help_returns_its_description() {
+    let listed = answered(&["describe"], None).output().value();
+    let described = answered(&["describe", "profile"], None).output().value();
+    let helped = answered(&["profile", "nope", "--help"], None);
+
+    assert_eq!(
+        listed["result"]["tree"]["leaves"],
+        json!([
+            { "path": "describe", "description": "Describe the command tree, or one leaf of it." },
+            { "path": "profile", "description": "Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read." }
+        ])
+    );
+    assert_eq!(described["result"]["leaf"]["path"], "profile");
+    assert_eq!(helped.output().value()["command"], "ordy describe");
+    assert_eq!(helped.output().value()["result"], described["result"]);
+    assert_eq!(helped.exit(), 0);
+}

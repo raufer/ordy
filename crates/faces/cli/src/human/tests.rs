@@ -158,3 +158,234 @@ fn a_key_is_rendered_as_a_text_is() {
     assert!(rendering.contains(&expected), "{rendering}");
     assert!(!rendering.contains(['\u{1b}', '\u{202e}']));
 }
+
+/// Returns the output of `ordy profile` whose result is `profile`, with the two next actions that the leaf offers.
+fn profiled(profile: &formats::Profile) -> Output {
+    Output::new(
+        "ordy profile",
+        Outcome::Result {
+            args: Map::new(),
+            result: profile.value(),
+        },
+        vec![
+            NextAction::new("ordy describe profile", "Describe `profile`."),
+            NextAction::new("ordy describe", "List every leaf."),
+        ],
+    )
+}
+
+/// Returns a profile of `source` source files and `test` test files, with `cycles` cycles whose largest holds `largest`, and what is `unread`.
+fn profile(
+    (source, test): (u64, u64),
+    cycles: u64,
+    largest: &[String],
+    unread: formats::Unread,
+) -> formats::Profile {
+    formats::Profile {
+        files: formats::Files { source, test },
+        cycles: formats::Cycles {
+            count: cycles,
+            largest: (cycles > 0).then(|| formats::Listed::of(largest)),
+        },
+        unread,
+    }
+}
+
+/// Returns what was not read: the files at `not_admitted` and at `capped`, and `imports` missing imports.
+fn unread(not_admitted: &[String], capped: &[String], imports: u64) -> formats::Unread {
+    formats::Unread {
+        not_admitted: formats::Listed::of(not_admitted),
+        capped: formats::Listed::of(capped),
+        missing_imports: imports,
+    }
+}
+
+/// Returns the paths `<stem>00.py` to the one numbered `count` less one.
+fn numbered(stem: &str, count: usize) -> Vec<String> {
+    (0..count)
+        .map(|number| format!("{stem}{number:02}.py"))
+        .collect()
+}
+
+/// A profile is rendered as a few lines: the sizes first, then the files of the largest cycle, what was not read, and the commands that may follow.
+///
+/// Scenario: the result of `ordy profile` for a graph of 1,100 source files and 104 test files, with 3 cycles whose largest holds 41 files, 12 files that the grammar does not admit, one file read up to a cap and 2,057 missing imports, is rendered with its two next actions.
+///
+/// Expected behavior:
+/// - the rendering is exactly the text below;
+/// - its first line gives the files with a comma between each three digits, the cycles at import and the size of the largest;
+/// - the largest cycle shows its first 10 files and that 31 more are in it, and the files not admitted their first 10 and that 2 more are;
+/// - the next actions stand last, the first after `try`.
+#[test]
+fn a_profile_is_rendered_as_a_few_lines_with_the_sizes_first() {
+    let output = profiled(&profile(
+        (1_100, 104),
+        3,
+        &numbered("c", 41),
+        unread(&numbered("n", 12), &numbered("k", 1), 2_057),
+    ));
+
+    assert_eq!(
+        render(&output),
+        "1,204 files, 3 cycles at import, the largest of 41 files
+  1,100 source files, 104 test files
+  the largest cycle:
+    c00.py
+    c01.py
+    c02.py
+    c03.py
+    c04.py
+    c05.py
+    c06.py
+    c07.py
+    c08.py
+    c09.py
+    … and 31 more
+  not read: 12 files that the grammar does not admit, 1 file read up to a cap, 2,057 missing imports
+  not admitted:
+    n00.py
+    n01.py
+    n02.py
+    n03.py
+    n04.py
+    n05.py
+    n06.py
+    n07.py
+    n08.py
+    n09.py
+    … and 2 more
+  read up to a cap:
+    k00.py
+try   ordy describe profile
+      ordy describe
+"
+    );
+}
+
+/// A profile with no cycle, with one cycle and with one file of each kind says each in the singular, and names no list that is empty.
+///
+/// Scenario: two results of `ordy profile` are rendered with no next action: a graph of one source file and one test file with no cycle, nothing unread but one missing import; and a graph of 2 source files with one cycle of 2 files and nothing unread.
+///
+/// Expected behavior:
+/// - the first is exactly the text below it: `no cycle at import`, `1 source file, 1 test file`, `1 missing import`, and no list;
+/// - the second is exactly the text below it: `1 cycle at import, of 2 files`, with its two files.
+#[test]
+fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
+    let none = Output::new(
+        "ordy profile",
+        Outcome::Result {
+            args: Map::new(),
+            result: profile((1, 1), 0, &[], unread(&[], &[], 1)).value(),
+        },
+        Vec::new(),
+    );
+    let one = Output::new(
+        "ordy profile",
+        Outcome::Result {
+            args: Map::new(),
+            result: profile((2, 0), 1, &numbered("c", 2), unread(&[], &[], 0)).value(),
+        },
+        Vec::new(),
+    );
+
+    assert_eq!(
+        render(&none),
+        "2 files, no cycle at import
+  1 source file, 1 test file
+  not read: 0 files that the grammar does not admit, 0 files read up to a cap, 1 missing import
+"
+    );
+    assert_eq!(
+        render(&one),
+        "2 files, 1 cycle at import, of 2 files
+  2 source files, 0 test files
+  the largest cycle:
+    c00.py
+    c01.py
+  not read: 0 files that the grammar does not admit, 0 files read up to a cap, 0 missing imports
+"
+    );
+}
+
+/// The rendering of a profile writes a path's control characters as their escapes.
+///
+/// Scenario: the result of `ordy profile` whose one file not admitted has a path that holds an escape character and a bidirectional override is rendered.
+///
+/// Expected behavior:
+/// - the path is shown with each of the two characters as `\u` and four hexadecimal digits;
+/// - neither character stands raw in the rendering.
+#[test]
+fn the_rendering_of_a_profile_writes_a_path_s_control_characters_as_their_escapes() {
+    let hostile = ["a\u{1b}[2J\u{202e}b.py".to_owned()];
+    let output = profiled(&profile((1, 0), 0, &[], unread(&hostile, &[], 0)));
+
+    let rendering = render(&output);
+
+    let expected = ["    a", "u001b[2J", "u202eb.py\n"].join("\\");
+    assert!(rendering.contains(&expected), "{rendering}");
+    assert!(!rendering.contains(['\u{1b}', '\u{202e}']));
+}
+
+/// A result that does not read as a profile is rendered field by field, whatever command it is of.
+///
+/// Scenario: a result of `ordy profile` whose profile states the version `1`, and a refusal of `ordy profile`, are rendered.
+///
+/// Expected behavior:
+/// - the result is rendered as its fields, opening with the line's own `format_version` and `ok`, and showing the profile's `format_version: 1` under `result`;
+/// - the refusal is rendered as its fields too.
+#[test]
+fn a_result_that_does_not_read_as_a_profile_is_rendered_field_by_field() {
+    let mut later = profile((1, 0), 0, &[], unread(&[], &[], 0)).value();
+    later["format_version"] = json!(1);
+    let result = Output::new(
+        "ordy profile",
+        Outcome::Result {
+            args: Map::new(),
+            result: later,
+        },
+        Vec::new(),
+    );
+    let refusal = Output::new(
+        "ordy profile",
+        Outcome::Refusal {
+            args: None,
+            refusal: Refusal::unknown_folder("nope"),
+        },
+        Vec::new(),
+    );
+
+    assert!(render(&result).starts_with(
+        "format_version: 1\nok: true\ncommand: ordy profile\nargs: none\nresult:\n  format_version: 1\n"
+    ));
+    assert!(render(&refusal).starts_with(
+        "format_version: 1\nok: false\ncommand: ordy profile\nerror:\n  code: not_found\n  reason: unknown_folder\n"
+    ));
+}
+
+/// The files that the rendering leaves out are counted from the list's size, and not from the files that the line names.
+///
+/// Scenario: the result of `ordy profile` whose one cycle holds 1,150 files, of which the line names the first 100, is rendered.
+///
+/// Expected behavior:
+/// - the first line says `1 cycle at import, of 1,150 files`;
+/// - the rendering shows the cycle's first 10 files, the tenth `c09.py`, and then `… and 1,140 more`.
+#[test]
+fn the_files_that_the_rendering_leaves_out_are_counted_from_the_list_s_size() {
+    let output = profiled(&profile(
+        (1_150, 0),
+        1,
+        &numbered("c", 1_150),
+        unread(&[], &[], 0),
+    ));
+
+    let rendering = render(&output);
+
+    assert!(
+        rendering.starts_with("1,150 files, 1 cycle at import, of 1,150 files\n"),
+        "{rendering}"
+    );
+    assert!(
+        rendering.contains("    c09.py\n    … and 1,140 more\n  not read:"),
+        "{rendering}"
+    );
+}

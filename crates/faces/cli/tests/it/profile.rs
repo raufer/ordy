@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The leaf `profile` through the public surface: every check of the census on the program's tree with the leaf planted over a stand-in, its goldens in both forms, the page's example lines, and the bounds of its refusal.
+//!
+//! The program's tree does not list `profile`, so the census of `census.rs`
+//! does not reach it: these tests plant it. `goldens/profile/json/<case>.json`
+//! holds the one line and `goldens/profile/human/<case>.txt` the rendering,
+//! written again only on purpose, with `GOLDENS=overwrite`.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use formats::{OUTPUT_SCHEMA, Outcome};
+use ordy_cli::{Form, Stream, Tree, answer, profile};
+use run::{Cycle, Files, InMemory, Profile, Unread};
+use serde_json::Value;
+
+use crate::census::{declarations, depths, met, next_actions, refusals, results};
+use crate::reach::with;
+
+/// The specification's page on the profile, whose two example lines are goldens.
+const PAGE: &str = include_str!("../../../../../docs/spec/profile.md");
+
+/// The version of the program in these tests: a stand-in, since the host gives the real one.
+const AT: &str = "1.2.3";
+
+/// Returns `names` as owned paths.
+fn paths(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| (*name).to_owned()).collect()
+}
+
+/// Returns the program's tree with `profile` planted after its own leaves, over a stand-in that holds two folders: the current one, with 4 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit and 2 missing imports; and `src`, with 2 source files, 1 test file and nothing else.
+fn planted() -> Tree {
+    let cycles: Vec<Cycle> = [
+        Cycle::of(paths(&["w.py", "x.py"])),
+        Cycle::of(paths(&[
+            "billing/totals.py",
+            "billing/invoice.py",
+            "billing/ledger.py",
+        ])),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2);
+    let here = Profile::new(Files { source: 4, test: 1 }, cycles, unread);
+    let src = Profile::new(Files { source: 2, test: 1 }, Vec::new(), Unread::default());
+    let engine = InMemory::new()
+        .with_profile(".", here)
+        .with_profile("src", src);
+    with(profile(Arc::new(engine)))
+}
+
+/// Returns `line` as the words of a command line.
+fn words(line: &[&str]) -> Vec<String> {
+    line.iter().map(|word| (*word).to_owned()).collect()
+}
+
+/// Returns the golden of `case` in `form`: the line, or the rendering.
+fn golden(case: &str, form: Form) -> PathBuf {
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/it/goldens/profile");
+    match form {
+        Form::Json => folder.join("json").join(format!("{case}.json")),
+        Form::Human => folder.join("human").join(format!("{case}.txt")),
+    }
+}
+
+/// The leaf `profile`, planted on the program's tree, passes every check of the census.
+///
+/// Scenario: every check of the census runs on the program's tree with `profile` planted over a stand-in that holds the current folder and `src`, the two folders of the leaf's examples.
+///
+/// Expected behavior:
+/// - no check finds anything: the leaf's declarations are in the page's form, its two examples are answered with results that meet its schemas, each refusal that it lists is provoked by the command line that it states, it lists each reason that a command line to it can meet, each next action runs as it is written, and no line nests deeper than the format goes;
+/// - the tree's paths are `describe` and then `profile`.
+#[test]
+fn the_leaf_profile_planted_on_the_program_s_tree_passes_every_check_of_the_census() {
+    let tree = planted();
+
+    let found = [
+        declarations(&tree),
+        results(&tree),
+        refusals(&tree),
+        met(&tree),
+        next_actions(&tree),
+        depths(&tree),
+    ]
+    .concat();
+
+    assert_eq!(found, Vec::<String>::new());
+    let listed: Vec<&str> = tree
+        .commands()
+        .iter()
+        .map(|command| command.leaf().path.as_str())
+        .collect();
+    assert_eq!(listed, ["describe", "profile"]);
+}
+
+/// Every answer of the leaf is its golden, in the form of the line and in the rendering, with the exit and the stream that the page gives.
+///
+/// Scenario: on the planted tree, five cases are answered twice, as they are and with `--human`: `profile`, `profile src`, `profile nope`, `describe profile` and `describe`; each text is compared with its golden.
+///
+/// Expected behavior:
+/// - the line is the golden under `goldens/profile/json/`, and the rendering the golden under `goldens/profile/human/`, to the byte;
+/// - the exit is `0` for the four results and `3` for the folder that is not there, in both forms;
+/// - the line goes to standard output, and the rendering to standard output for a result and to standard error for the refusal.
+#[test]
+fn every_answer_of_the_leaf_is_its_golden_in_both_forms() {
+    let tree = planted();
+    let overwrite = std::env::var("GOLDENS").is_ok_and(|value| value == "overwrite");
+    let cases: [(&str, &[&str], u8, bool); 5] = [
+        ("counted", &["profile"], 0, false),
+        ("clean", &["profile", "src"], 0, false),
+        ("unknown-folder", &["profile", "nope"], 3, true),
+        ("described", &["describe", "profile"], 0, false),
+        ("tree", &["describe"], 0, false),
+    ];
+    let mut differ = Vec::new();
+
+    for (case, line, exit, refusal) in cases {
+        for form in [Form::Json, Form::Human] {
+            let mut line = words(line);
+            if form == Form::Human {
+                line.push("--human".to_owned());
+            }
+            let answered = answer(&tree, &line, None, AT);
+            let stream = if form == Form::Human && refusal {
+                Stream::Error
+            } else {
+                Stream::Output
+            };
+            assert_eq!(
+                (answered.exit(), answered.stream()),
+                (exit, stream),
+                "{case}"
+            );
+            let path = golden(case, form);
+            if overwrite {
+                std::fs::write(&path, answered.text()).unwrap();
+            } else if std::fs::read_to_string(&path).ok().as_deref()
+                != Some(answered.text().as_str())
+            {
+                differ.push(path.display().to_string());
+            }
+        }
+    }
+
+    assert!(
+        differ.is_empty(),
+        "These goldens differ from what the leaf answers: {differ:#?}. Read the change, then run with `GOLDENS=overwrite` to write them again."
+    );
+}
+
+/// The two example lines of the profile's page are the goldens of their cases.
+///
+/// Scenario: the page's example of a result and its example of a refusal are sought in the goldens of `ordy profile` and of `ordy profile nope`.
+///
+/// Expected behavior:
+/// - each golden is one line, ended by its line feed;
+/// - the page holds the golden line of `counted`, whole;
+/// - the page holds the golden line of `unknown-folder`, whole.
+#[test]
+fn the_two_example_lines_of_the_profile_s_page_are_the_goldens_of_their_cases() {
+    for case in ["counted", "unknown-folder"] {
+        let line = std::fs::read_to_string(golden(case, Form::Json)).unwrap();
+
+        assert_eq!(line.find('\n'), Some(line.len() - 1), "{case}");
+        assert!(
+            PAGE.contains(line.as_str()),
+            "the page does not hold the line of `{case}`"
+        );
+    }
+}
+
+/// The refusal of a folder holds at most 4,096 bytes whatever the caller gives, and no next action carries a word of the caller's.
+///
+/// Scenario: on the planted tree, `profile` is answered with a folder of 200,000 characters, with a folder of 5,000 words, and with a folder of 300 delete characters. Each word of the caller's holds the marker `zq`.
+///
+/// Expected behavior:
+/// - each is refused `unknown_folder`, with a line that holds at most 4,096 bytes with its line feed, which is its one line feed and its last byte;
+/// - the line meets the committed schema of an output;
+/// - no next action holds the marker.
+#[test]
+fn the_refusal_of_a_folder_holds_at_most_4096_bytes_whatever_the_caller_gives() {
+    let tree = planted();
+    let schema: Value = serde_json::from_str(OUTPUT_SCHEMA).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let leaf = || "profile".to_owned();
+    let hostile: [Vec<String>; 3] = [
+        vec![leaf(), "zq".repeat(100_000)],
+        std::iter::once(leaf())
+            .chain(vec!["zq".to_owned(); 5_000])
+            .collect(),
+        vec![leaf(), format!("zq{}", "\u{7f}".repeat(300))],
+    ];
+
+    for line in hostile {
+        let answered = answer(&tree, &line, None, AT);
+        let text = answered.text();
+
+        let Outcome::Refusal { refusal, .. } = answered.output().outcome() else {
+            panic!("the line is answered with a result");
+        };
+        assert_eq!(refusal.reason(), "unknown_folder");
+        assert!(text.len() <= 4_096, "{} bytes", text.len());
+        assert_eq!(text.find('\n'), Some(text.len() - 1));
+        assert!(validator.is_valid(&answered.output().value()));
+        for next in answered.output().next_actions() {
+            assert!(!next.command.contains("zq"), "{}", next.command);
+        }
+    }
+}

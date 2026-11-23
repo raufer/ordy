@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The command tree through its public surface: the census of every leaf against what it declares, the leaf made wrong, in every way that a check of the census must find, the goldens of every answer in both forms, and the line of the program's version.
+//! The command tree through its public surface: the census of every leaf against what it declares, the leaf made wrong, in every way that a check of the census must find, the goldens of every answer in both forms, the line of the program's version, and the leaf `profile` planted over a stand-in.
 
 mod census;
 mod goldens;
 mod planted;
+mod profile;
 mod reach;
 mod version;

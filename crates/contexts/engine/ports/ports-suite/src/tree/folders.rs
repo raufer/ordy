@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use ports::{Revision, Tree, TreeError, WorkingTrees};
+use written::Written;
 
 use super::listing::assert_holds;
 use super::prepared::Prepared;
@@ -60,7 +61,7 @@ pub fn assert_refuses_folders<W: WorkingTrees>(
     unreadable: &Path,
 ) {
     let refusal = |folder: &Path| trees.working_tree(folder).map(|tree| tree.revision());
-    let named = |folder: &Path| folder.display().to_string();
+    let named = |folder: &Path| Written(folder.as_os_str().as_encoded_bytes()).to_string();
     assert_eq!(
         refusal(absent),
         Err(TreeError::NoSuchFolder {

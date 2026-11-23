@@ -3,7 +3,9 @@
 
 use std::fmt;
 
-use super::path::{TreePath, Written};
+use written::Written;
+
+use super::path::TreePath;
 
 /// Names why a request of a tree, or for a tree, was not answered.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,6 +75,12 @@ pub enum TreeError {
         folder: String,
         /// The top folder of the repository that the folder is inside.
         top: String,
+        /// Whether `top` is the folder as the system gives it, every link
+        /// resolved, which names the repository and none of the words by
+        /// which a caller reached it. Where the system could not resolve
+        /// it, as where its resolved path passes the system's limit, `top`
+        /// is the folder as it was found, which may hold those words.
+        resolved: bool,
     },
     /// The folder is a repository that has no working tree, or lies inside
     /// one, where a working tree was asked for.
@@ -132,7 +140,7 @@ impl fmt::Display for TreeError {
                 formatter,
                 "`{folder}` is a folder, and inside no repository. Give the top folder of a repository."
             ),
-            Self::InsideRepository { folder, top } => write!(
+            Self::InsideRepository { folder, top, .. } => write!(
                 formatter,
                 "`{folder}` is inside a repository, and is not its top. Give the repository's top folder, `{top}`."
             ),

@@ -16,7 +16,6 @@
 //! to it as done.
 
 use std::io::Write as _;
-use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -28,16 +27,7 @@ use std::sync::Arc;
 fn main() -> ExitCode {
     let words: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let setting = std::env::var_os(cli::OUTPUT);
-    let variable = |name: &str| {
-        std::env::var_os(name)
-            .filter(|value| !value.is_empty())
-            .map(PathBuf::from)
-    };
-    let user = tree_git::User::found_by(
-        variable("HOME").or_else(|| variable("USERPROFILE")),
-        variable("XDG_CONFIG_HOME"),
-        variable("GIT_CONFIG_GLOBAL"),
-    );
+    let user = tree_git::User::found_by(|name| std::env::var_os(name));
     let engine = run::Building::new(run::Outside {
         trees: tree_git::Repositories::of(user),
         parser: parse_ruff::Ruff,

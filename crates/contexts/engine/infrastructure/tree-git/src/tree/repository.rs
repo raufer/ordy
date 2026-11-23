@@ -8,20 +8,23 @@ use gix::bstr::BString;
 use gix::config::path::interpolate::Context;
 use ports::{TreeError, WorkingTrees};
 
-use super::failure::{said, unreadable};
+use super::failure::{said, unreadable, written};
 use super::fold::Fold;
 use super::handle::GitTree;
-use super::refused::{canonical, refused};
+use super::refused::{inside, refused};
 use super::user::User;
 
 /// The setting of git's that names an exclude file.
 pub(super) const EXCLUDES: &str = "core.excludesFile";
 
-/// Returns whether the two places are one, whatever link or spelling
-/// leads to each.
+/// Returns whether the two places are one: spelled alike, or resolved to
+/// one by the system, whatever link or spelling leads to each. Two
+/// spellings that the system cannot resolve, as where a resolved path
+/// passes its limit, are one only where they are alike.
 fn same(one: &Path, other: &Path) -> bool {
-    std::fs::canonicalize(one)
-        .is_ok_and(|one| std::fs::canonicalize(other).is_ok_and(|other| one == other))
+    one == other
+        || std::fs::canonicalize(one)
+            .is_ok_and(|one| std::fs::canonicalize(other).is_ok_and(|other| one == other))
 }
 
 /// Holds one repository, which gives its working tree.
@@ -59,9 +62,11 @@ impl Repository {
     /// [`TreeError::NoSuchFolder`], when nothing stands at `folder`;
     /// [`TreeError::NotAFolder`], when what stands there is no folder;
     /// [`TreeError::InsideRepository`], with the top as the system gives it,
-    /// its links resolved, when it is a folder inside a repository and not
-    /// its top: a folder beneath the top, or the repository's own folder; [`TreeError::NoWorkingTree`], when it
-    /// lies inside a repository that has no working tree;
+    /// its links resolved, or as it was found where the system cannot
+    /// resolve it, when it is a folder inside a repository and not its top:
+    /// a folder beneath the top, or the repository's own folder;
+    /// [`TreeError::NoWorkingTree`], when it lies inside a repository that
+    /// has no working tree;
     /// [`TreeError::NoRepository`], when it can be read and neither it nor
     /// a folder above it is a repository. A `.git` that git takes for no
     /// repository, an empty folder or a file that names none, makes its
@@ -74,7 +79,7 @@ impl Repository {
     /// is read: such a repository is refused by the name of its format,
     /// and never read wrongly.
     pub fn open(folder: impl AsRef<Path>, user: &User) -> Result<Self, TreeError> {
-        let named = folder.as_ref().display().to_string();
+        let named = written(folder.as_ref());
         let Ok(folder) = std::path::absolute(folder.as_ref()) else {
             return Err(TreeError::NoSuchFolder { folder: named });
         };
@@ -82,10 +87,7 @@ impl Repository {
             .map_err(|error| refused(&folder, &named, &error))?;
         let top = match inner.workdir() {
             Some(stands) if same(stands, &folder) => Some(folder.clone()),
-            Some(stands) => {
-                let top = canonical(stands);
-                return Err(TreeError::InsideRepository { folder: named, top });
-            }
+            Some(stands) => return Err(inside(named, stands)),
             None => None,
         };
         let (fold, excludes) = {

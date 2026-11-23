@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The user whose own exclude file a working tree honours.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use gix::config::file::{Metadata, includes, init};
@@ -32,24 +33,58 @@ pub struct User {
     /// The user's configuration folder, where it is not `.config` under
     /// the home.
     config_home: Option<PathBuf>,
-    /// The one file that holds the user's configuration, where one is
-    /// named in place of git's two.
-    global: Option<PathBuf>,
+    /// Which files hold the user's configuration.
+    global: Global,
+}
+
+/// Says which files hold a user's configuration, as `GIT_CONFIG_GLOBAL`
+/// decides it for git.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+enum Global {
+    /// Git's two places, where the variable is unset: `git/config` under
+    /// the configuration folder, then `.gitconfig` under the home.
+    #[default]
+    Usual,
+    /// The one file that the variable names, in place of the two.
+    File(PathBuf),
+    /// No file, where the variable is set and empty.
+    Nothing,
 }
 
 impl User {
-    /// Returns the user that git finds by three variables of a process,
-    /// whose values the program reads and hands over: `home`, of `HOME`,
-    /// or of `USERPROFILE` where that is unset; `config_home`, of
-    /// `XDG_CONFIG_HOME`; and `global`, of `GIT_CONFIG_GLOBAL`, the one
-    /// file that holds the user's configuration in place of git's two. A
-    /// variable that is unset or empty is given as nothing.
+    /// Returns the user that git finds by the variables of a process, each
+    /// of which `variable` gives as the process holds it, or nothing where
+    /// it is unset: the program reads them and hands them over.
+    ///
+    /// They are read as git reads them. The home is `HOME`, and an empty
+    /// one is the root, since git writes a place under the home as the
+    /// home, `/` and the rest; where `HOME` is unset, on Windows alone,
+    /// it is `USERPROFILE`, as Git for Windows sets it then, and
+    /// elsewhere there is none. `HOMEDRIVE` and `HOMEPATH`, which Git for
+    /// Windows tries first, are not read. The configuration folder is
+    /// `XDG_CONFIG_HOME`, and an empty one is unset. `GIT_CONFIG_GLOBAL`
+    /// names the one file that holds the user's configuration in place of
+    /// git's two, and an empty one names none, so that no configuration
+    /// of the user is read; the default exclude file is read all the same.
     #[must_use]
-    pub const fn found_by(
-        home: Option<PathBuf>,
-        config_home: Option<PathBuf>,
-        global: Option<PathBuf>,
-    ) -> Self {
+    pub fn found_by(variable: impl Fn(&str) -> Option<OsString>) -> Self {
+        let home = variable("HOME")
+            .or_else(|| cfg!(windows).then(|| variable("USERPROFILE")).flatten())
+            .map(|home| {
+                if home.is_empty() {
+                    PathBuf::from("/")
+                } else {
+                    PathBuf::from(home)
+                }
+            });
+        let config_home = variable("XDG_CONFIG_HOME")
+            .filter(|folder| !folder.is_empty())
+            .map(PathBuf::from);
+        let global = match variable("GIT_CONFIG_GLOBAL") {
+            None => Global::Usual,
+            Some(file) if file.is_empty() => Global::Nothing,
+            Some(file) => Global::File(PathBuf::from(file)),
+        };
         Self {
             home,
             config_home,
@@ -64,7 +99,7 @@ impl User {
         Self {
             home: Some(home.into()),
             config_home: None,
-            global: None,
+            global: Global::Usual,
         }
     }
 
@@ -95,8 +130,9 @@ impl User {
             .clone()
             .or_else(|| self.home.as_ref().map(|home| home.join(".config")));
         let files: Vec<PathBuf> = match &self.global {
-            Some(global) => vec![global.clone()],
-            None => [
+            Global::File(file) => vec![file.clone()],
+            Global::Nothing => Vec::new(),
+            Global::Usual => [
                 folder
                     .as_ref()
                     .map(|folder| folder.join("git").join("config")),

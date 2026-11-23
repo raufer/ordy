@@ -73,6 +73,7 @@ fn of_a_folder() -> [(TreeError, &'static str); 6] {
             TreeError::InsideRepository {
                 folder: "/srv/code/src".to_owned(),
                 top: "/srv/code".to_owned(),
+                resolved: true,
             },
             "`/srv/code/src` is inside a repository, and is not its top. Give the repository's top folder, `/srv/code`.",
         ),

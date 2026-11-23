@@ -169,8 +169,9 @@ fn untold<W: AsRef<OsStr>>(
 /// The words and the setting are taken as the process hands them, and no
 /// byte of them is replaced: a command line with a word that is not text is
 /// refused `invalid_word` before any leaf reads a word, and a setting
-/// that is not text is refused `invalid_setting`, its bytes that are no
-/// UTF-8 written as `\x` and two hexadecimal digits.
+/// that the variable does not take is refused `invalid_setting`, written
+/// with each byte that is no UTF-8 as `\x` and two hexadecimal digits and
+/// each backslash as two.
 /// `version` is the program's, which its host gives: a command line that asks for
 /// the version is answered with it, and no leaf runs.
 ///

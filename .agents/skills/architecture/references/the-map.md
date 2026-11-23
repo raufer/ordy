@@ -28,7 +28,7 @@ Held by MAP-002.
 
 So a crate's place comes first: the domain's one order, a face on an application alone, only a host on `infrastructure`, a suite in tests alone, a supplier through the crates that its line of `deny.toml` names as its wrappers.
 
-Five rows hold a crate: `hosts`, `faces`, `contexts`, `formats` and `mechanisms`. No crate stands in `utils`; the map states its place, and the lint holds it from the change that brings the first.
+Every row holds a crate: `hosts`, `faces`, `contexts`, `formats`, `mechanisms` and `utils`.
 
 Held by the stage `map`. [`tools/xtask/src/map/mod.rs`](../../../../tools/xtask/src/map/mod.rs) states each id, `MAP-001` to `MAP-005`, `MAP-007` and `MAP-012`, and what it holds. Each id has a stand-in workspace that must fail, under [`tools/xtask/tests/verify/cases/map/`](../../../../tools/xtask/tests/verify/cases/map/map-001.txt). The tests of [`tools/xtask/tests/verify/map.rs`](../../../../tools/xtask/tests/verify/map.rs) replay them, each named for the id that it proves, and `the_clean_stand_in_with_every_exception_gives_no_finding` is their control.
 

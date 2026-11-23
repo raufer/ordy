@@ -2,7 +2,8 @@
 //! A run: it builds the graph asked, applies the domain's decisions, and spells the answers in the published language.
 //!
 //! A face asks through one function for each question, and is handed the
-//! answer in the published language of `formats`, or the refusal.
+//! answer in the published language of `formats`, or the refusal with the
+//! folder that a next action may name ([`Refused`]).
 //! [`profile()`] is the one question today: given an [`Engine`], the graph
 //! that is [`Asked`] and the program's version, it returns what
 //! `docs/spec/profile.md` states. An engine answers in the engine's own
@@ -27,14 +28,14 @@
 //! let held = Profile::working(Files { source: 3, test: 1 }, vec![cycle], Unread::default());
 //! let engine = InMemory::new().with_profile(Asked::HERE, held);
 //!
-//! let spelled = profile(&engine, &Asked::here(), "0.1.0").map_err(|refusal| refusal.reason().to_owned())?;
+//! let spelled = profile(&engine, &Asked::here(), "0.1.0").map_err(|refused| refused.refusal.reason().to_owned())?;
 //! assert_eq!(
 //!     spelled.value().to_string(),
 //!     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":3,"test":1},"cycles":{"when":"at-import","count":1,"largest":{"count":2,"total":2,"truncated":false,"files":["a.py","b.py"]}},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":0,"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"stated_roots":{"count":0,"total":0,"truncated":false,"files":[]}}}"#
 //! );
 //!
 //! let refused = profile(&engine, &Asked::at("nope"), "0.1.0").err().ok_or("no folder is there")?;
-//! assert_eq!(refused.reason(), "unknown_folder");
+//! assert_eq!(refused.refusal.reason(), "unknown_folder");
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
@@ -45,4 +46,4 @@ mod spell;
 
 pub use engine::{Asked, Building, Engine, InMemory, Outside, Unanswered};
 pub use profile::{Cycle, Files, LeftOut, Profile, Unread};
-pub use spell::profile;
+pub use spell::{Refused, profile};

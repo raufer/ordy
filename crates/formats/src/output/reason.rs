@@ -170,7 +170,7 @@ impl Reason {
                 ("setting", "The setting, as it is named."),
                 (
                     "value",
-                    "The value, as it was set; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits.",
+                    "The value, as it was set; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
                 ),
                 ("expected", "The values that the setting takes."),
             ],
@@ -185,7 +185,7 @@ impl Reason {
                 ("folder", "The path that was asked about, as it was given."),
                 (
                     "top",
-                    "The top folder of the repository that the folder lies inside.",
+                    "The top folder of the repository that the folder lies inside; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
                 ),
             ],
             Self::UnreadableFolder => &[

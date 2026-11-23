@@ -8,6 +8,8 @@ use ports::Revision;
 use crate::engine::{Asked, Engine, Unanswered};
 use crate::profile::{Profile, counted};
 
+use super::refused::Refused;
+
 /// Returns `profile` in the published language, as the program at `version` wrote it: the program's name and that version, the revision that was read, the counts as they are, how many cycles it holds with the files of the largest, each list of files that were not read, each list of what was left out, and the list of the projects' files whose statements of roots were not read.
 fn spelled(profile: &Profile, version: &str) -> formats::Profile {
     let unread = profile.unread();
@@ -54,24 +56,34 @@ fn spelled(profile: &Profile, version: &str) -> formats::Profile {
 /// the folder by another path, which the caller never gave. What the
 /// engine says beside it, a repository's top, why a folder could not be
 /// read, or why no graph was built, stands under a key of its own, cut the
-/// same way. A refusal is handed in a box, since it is larger than an error
-/// is carried.
+/// same way. With an `inside_repository`, the top is handed as the folder
+/// that a next action may name, where the engine gave it resolved, and
+/// with every other refusal none is ([`Refused`]). A refusal is handed in a
+/// box, since it is larger than an error is carried.
 pub fn profile(
     engine: &dyn Engine,
     asked: &Asked,
     version: &str,
-) -> Result<formats::Profile, Box<Refusal>> {
+) -> Result<formats::Profile, Box<Refused>> {
     let folder = echo(asked.folder());
-    let refusal = match engine.profile(asked) {
+    let (refusal, found) = match engine.profile(asked) {
         Ok(profile) => return Ok(spelled(&profile, version)),
-        Err(Unanswered::NoSuchFolder { .. }) => Refusal::unknown_folder(&folder),
-        Err(Unanswered::NoRepository { .. }) => Refusal::no_repository(&folder),
-        Err(Unanswered::InsideRepository { top, .. }) => {
-            Refusal::inside_repository(&folder, &echo(&top))
+        Err(Unanswered::NoSuchFolder { .. }) => (Refusal::unknown_folder(&folder), None),
+        Err(Unanswered::NoRepository { .. }) => (Refusal::no_repository(&folder), None),
+        Err(Unanswered::InsideRepository { top, resolved, .. }) => {
+            let top = echo(&top);
+            (
+                Refusal::inside_repository(&folder, &top),
+                resolved.then_some(top),
+            )
         }
-        Err(Unanswered::BareRepository { .. }) => Refusal::bare_repository(&folder),
-        Err(Unanswered::Unreadable { why, .. }) => Refusal::unreadable_folder(&folder, &echo(&why)),
-        Err(Unanswered::Unbuilt { why, .. }) => Refusal::unbuilt_graph(&folder, &echo(&why)),
+        Err(Unanswered::BareRepository { .. }) => (Refusal::bare_repository(&folder), None),
+        Err(Unanswered::Unreadable { why, .. }) => {
+            (Refusal::unreadable_folder(&folder, &echo(&why)), None)
+        }
+        Err(Unanswered::Unbuilt { why, .. }) => {
+            (Refusal::unbuilt_graph(&folder, &echo(&why)), None)
+        }
     };
-    Err(Box::new(refusal))
+    Err(Box::new(Refused { refusal, found }))
 }

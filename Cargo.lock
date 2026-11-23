@@ -1694,6 +1694,7 @@ dependencies = [
  "jsonschema",
  "ordy-formats",
  "ordy-run",
+ "ordy-written",
  "serde_json",
 ]
 
@@ -1750,6 +1751,7 @@ version = "0.0.1"
 dependencies = [
  "ordy-facts",
  "ordy-ports-suite",
+ "ordy-written",
 ]
 
 [[package]]
@@ -1758,6 +1760,7 @@ version = "0.0.1"
 dependencies = [
  "ordy-facts",
  "ordy-ports",
+ "ordy-written",
 ]
 
 [[package]]
@@ -1787,7 +1790,12 @@ dependencies = [
  "gix",
  "ordy-ports",
  "ordy-ports-suite",
+ "ordy-written",
 ]
+
+[[package]]
+name = "ordy-written"
+version = "0.0.1"
 
 [[package]]
 name = "outref"

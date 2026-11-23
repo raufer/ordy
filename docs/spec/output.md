@@ -99,7 +99,7 @@ The reasons:
 | `unknown_command` | `usage` | the first words of the **command line**, the words after the program's name, spell no path of the tree | `command` |
 | `unknown_option` | `usage` | a word of the command line that begins with `-`, and is longer than that one character, is not an option that the command takes | `option` |
 | `unknown_name` | `not_found` | `describe` is asked about a path that no leaf has | `name` |
-| `invalid_setting` | `usage` | the variable `ORDY_OUTPUT` holds a value that is neither `json` nor `human`; a value that is not text is carried with each byte that is no UTF-8 written as `\x` and its two hexadecimal digits | `setting`, `value`, `expected` |
+| `invalid_setting` | `usage` | the variable `ORDY_OUTPUT` holds a value that is neither `json` nor `human`; the value is carried with each byte that is no UTF-8 written as `\x` and its two hexadecimal digits, and each backslash as two, so that no two values read alike | `setting`, `value`, `expected` |
 | `invalid_word` | `usage` | a word of the command line is not text: its bytes are not UTF-8 (5.6) | `place` |
 | `unknown_folder` | `not_found` | `profile` is asked about a path that names no folder (1.5 of [`profile.md`](profile.md)) | `folder` |
 | `no_repository` | `not_found` | `profile` is asked about a folder that is in no repository (1.7 of [`profile.md`](profile.md)) | `folder` |
@@ -123,7 +123,7 @@ The next actions of each refusal:
 |---|---|
 | `unknown_command`, `unknown_name` | the description of each of the nearest leaves, at most three, the nearest first; then the list of every leaf |
 | `unknown_option`, `unknown_folder`, `no_repository`, `bare_repository`, `unreadable_folder`, `unbuilt_graph` | the description of the leaf that the command line named; then the list of every leaf |
-| `inside_repository` | the profile of the repository's top, `ordy profile` and `details.top`, where the top is written whole and holds only letters and digits of ASCII, `/`, `.`, `_` and `-`, with no part that opens with `-`; then the description of the leaf; then the list of every leaf |
+| `inside_repository` | the profile of the repository's top, `ordy profile` and `details.top`, where the system resolved the top (8.5) and it is written whole and holds only letters and digits of ASCII, `/`, `.`, `_` and `-`, with no part that opens with `-`; then the description of the leaf; then the list of every leaf |
 | `invalid_setting` | none: the mend is in the caller's environment, and `fix` says it |
 | `invalid_word` | the list of every leaf |
 
@@ -175,7 +175,7 @@ A **leaf**, under `leaf`:
 2. Inside a string, `"`, `\` and the characters U+0000 to U+001F are escaped as JSON asks. So are the characters that could end a line for some reader or steer a terminal, each written as `\u` and four lower-case hexadecimal digits: U+007F to U+009F, U+2028, U+2029, and the bidirectional controls U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069. Every other character is written as it is.
 3. A text that the caller gave is carried no longer than its first 128 characters, and a text that was cut is followed by `…`. This holds in `command`, in `args` and in `details`. A name longer than 128 characters is the path of no leaf.
 4. A refusal's line holds at most 4,096 bytes.
-5. No next action carries a word of the caller's. A folder that a next action names is one that the program found, as the system gives it: the top of a repository is its folder with every link resolved, and never the folder as the caller spelled it.
+5. No next action carries a word of the caller's. A folder that a next action names is one that the program found, as the system gives it: the top of a repository is its folder with every link resolved, and never the folder as the caller spelled it. Where the system cannot resolve the top, as where its resolved path passes the system's limit, no next action names it, as none names a top with a space; `details.top` still gives it, as it was found.
 6. A line's **depth**, the levels of objects and lists that it nests with its own object counted, is 64 at most, and a reader may refuse a deeper one.
 
 ## 9. What is not promised
@@ -221,5 +221,5 @@ A **leaf**, under `leaf`:
 | 8.1, 8.4 | `crates/faces/cli/tests/it/census.rs`; for `unknown_folder`, `crates/faces/cli/tests/it/profile.rs` |
 | 8.2 | `crates/formats/src/output/tests/line.rs` |
 | 8.3 | `crates/formats/src/output/tests/bound.rs`, for the cut; `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs`, `crates/faces/cli/src/answer/tests.rs` and `crates/faces/cli/src/profile/tests.rs`; for a refusal that the application makes, `crates/contexts/engine/application/run/src/spell/tests.rs` |
-| 8.5 | `crates/faces/cli/tests/it/census.rs` and `crates/faces/cli/src/tree/tests.rs`; for the top of a repository reached through a link, `crates/hosts/ordy/tests/it/profile.rs` |
+| 8.5 | `crates/faces/cli/tests/it/census.rs` and `crates/faces/cli/src/tree/tests.rs`; for the top of a repository reached through a link, and one whose resolved path passes the system's limit, `crates/hosts/ordy/tests/it/profile.rs`; for a top that the system could not resolve, `crates/contexts/engine/application/run/src/spell/tests.rs` and `crates/faces/cli/src/profile/tests.rs` |
 | 8.6 | `crates/formats/src/output/tests/read.rs`, for a reader; `crates/faces/cli/tests/it/census.rs`, for every line that the program prints |

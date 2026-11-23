@@ -8,7 +8,7 @@ use std::path::Path;
 use gix::discover::upwards::{Options, TrustPolicy};
 use ports::TreeError;
 
-use super::failure::{said, unreadable};
+use super::failure::{said, unreadable, written};
 
 /// Returns why `folder`, which was given as `named`, was not opened, where
 /// the library failed with `error`: nothing stands there; what stands
@@ -106,7 +106,7 @@ fn dot_git(place: &Path, said_as: &str) -> DotGit {
 /// process, and opens nothing that it finds.
 fn above(folder: &Path, named: String) -> TreeError {
     for place in folder.ancestors().skip(1) {
-        match dot_git(place, &place.display().to_string()) {
+        match dot_git(place, &written(place)) {
             DotGit::Closed(refusal) => return refusal,
             DotGit::Repository => break,
             DotGit::NoRepository => {
@@ -125,10 +125,7 @@ fn above(folder: &Path, named: String) -> TreeError {
     };
     match gix::discover::upwards_opts(folder, options) {
         Ok((found, _)) => match found.into_repository_and_work_tree_directories() {
-            (_, Some(top)) => TreeError::InsideRepository {
-                folder: named,
-                top: canonical(&top),
-            },
+            (_, Some(top)) => inside(named, &top),
             (_, None) => TreeError::NoWorkingTree { folder: named },
         },
         Err(error) if error.is_not_found() => TreeError::NoRepository { folder: named },
@@ -136,14 +133,20 @@ fn above(folder: &Path, named: String) -> TreeError {
     }
 }
 
-/// Returns the top of a repository as the system gives it, its links
-/// resolved, so that it names the repository and none of the words by
-/// which a caller reached it; as found where the system cannot resolve it.
-pub(super) fn canonical(top: &Path) -> String {
-    std::fs::canonicalize(top)
-        .unwrap_or_else(|_| top.to_path_buf())
-        .display()
-        .to_string()
+/// Returns the refusal of a folder, given as `named`, that lies inside the
+/// repository whose top is `top`, written as the tree writes a path: the
+/// top as the system gives it, every link resolved, so that it names the
+/// repository and none of the words by which a caller reached it; or,
+/// where the system cannot resolve it, as where its resolved path passes
+/// the system's limit, the top as it was found, and said to be unresolved.
+pub(super) fn inside(named: String, top: &Path) -> TreeError {
+    let (top, resolved) = std::fs::canonicalize(top)
+        .map_or_else(|_| (top.to_path_buf(), false), |resolved| (resolved, true));
+    TreeError::InsideRepository {
+        folder: named,
+        top: written(&top),
+        resolved,
+    }
 }
 
 /// Returns the format by which the repository at `folder` names its

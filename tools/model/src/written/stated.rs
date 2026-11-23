@@ -5,9 +5,10 @@
 //! the paths that the tree holds beside them.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use super::codebase::TOP;
-use super::roots::States;
+use super::roots::{States, joined, under};
 
 /// A value of a project's file, as its tables give it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,17 +54,30 @@ impl Reading {
 /// The backend of a file that names none, as pip and uv build it (1.23).
 const SETUPTOOLS: &str = "setuptools.build_meta";
 
-/// Returns the value at `keys` of `table`, one key a level down.
-fn at<'v>(table: &'v BTreeMap<String, Value>, keys: &[&str]) -> Option<&'v Value> {
-    let (last, above) = keys.split_last()?;
+/// A table of a project's file.
+type Table = BTreeMap<String, Value>;
+
+/// Marks a file that cannot be read (1.30).
+struct Unread;
+
+/// Returns the value at `keys` of `table`, one key a level down: none where a key is absent.
+///
+/// # Errors
+///
+/// Where a value on the way to the last key is no table (1.30).
+fn at<'v>(table: &'v Table, keys: &[&str]) -> Result<Option<&'v Value>, Unread> {
+    let Some((last, above)) = keys.split_last() else {
+        return Ok(None);
+    };
     let mut table = table;
     for key in above {
         match table.get(*key) {
             Some(Value::Table(inner)) => table = inner,
-            Some(_) | None => return None,
+            None => return Ok(None),
+            Some(Value::Text(_) | Value::List(_) | Value::Other) => return Err(Unread),
         }
     }
-    table.get(*last)
+    Ok(table.get(*last))
 }
 
 /// Returns the folder that `path` names from the project's `folder`, a path from the tree's top (1.24); none where `path` begins with `/` or climbs above the top.
@@ -92,109 +106,185 @@ fn placed(folder: &str, path: &str) -> Option<String> {
     })
 }
 
-/// Returns the path of `name` in `folder`.
-fn joined(folder: &str, name: &str) -> String {
-    if folder == TOP {
-        name.to_owned()
-    } else {
-        format!("{folder}/{name}")
+/// Returns the folder above `path`, a path from the tree's top: the top for a path of one part; none for the top itself.
+fn above(path: &str) -> Option<String> {
+    if path == TOP {
+        return None;
     }
+    Some(
+        path.rsplit_once('/')
+            .map_or_else(|| TOP.to_owned(), |(above, _)| above.to_owned()),
+    )
 }
 
-/// Returns the texts of `value`, a list of texts; none where it is anything else.
-fn texts(value: &Value) -> Option<Vec<&str>> {
+/// Returns the texts of `value`, a list of texts.
+///
+/// # Errors
+///
+/// Where it is anything else (1.30).
+fn texts(value: &Value) -> Result<Vec<&str>, Unread> {
     let Value::List(items) = value else {
-        return None;
+        return Err(Unread);
     };
     items
         .iter()
         .map(|item| match item {
-            Value::Text(text) => Some(text.as_str()),
-            Value::List(_) | Value::Table(_) | Value::Other => None,
+            Value::Text(text) => Ok(text.as_str()),
+            Value::List(_) | Value::Table(_) | Value::Other => Err(Unread),
         })
         .collect()
 }
 
-/// Returns the reading of `folders`, each the folder that a key named or none where it named one above the top: unread where any is none, not read where there is none, an empty list being a form that this version does not read, and else the folders, each once at its first place.
-fn stating(folders: Vec<Option<String>>) -> Reading {
-    let Some(folders) = folders.into_iter().collect::<Option<Vec<String>>>() else {
-        return Reading::Unread;
-    };
+/// Returns the texts of the list at `keys`, where it is given.
+///
+/// # Errors
+///
+/// Where a value on the way is no table, or the value is no list of texts (1.30).
+fn listed<'v>(table: &'v Table, keys: &[&str]) -> Result<Option<Vec<&'v str>>, Unread> {
+    at(table, keys)?.map(texts).transpose()
+}
+
+/// Returns the folders that `paths` name from the project's `folder` (1.24).
+///
+/// # Errors
+///
+/// Where one names a folder from the system's root or above the tree's top (1.30).
+fn all_placed(folder: &str, paths: &[&str]) -> Result<Vec<String>, Unread> {
+    paths
+        .iter()
+        .map(|path| placed(folder, path).ok_or(Unread))
+        .collect()
+}
+
+/// Returns the reading of `folders`: each once at its first place.
+fn stating(folders: Vec<String>) -> Reading {
     let mut kept: Vec<String> = Vec::new();
     for folder in folders {
         if !kept.contains(&folder) {
             kept.push(folder);
         }
     }
-    if kept.is_empty() {
-        Reading::NotRead
-    } else {
-        Reading::Roots(kept)
-    }
+    Reading::Roots(kept)
 }
 
-/// Returns the reading of `folders` in the order of their paths.
-fn sorted(mut folders: Vec<Option<String>>) -> Reading {
-    folders.sort();
-    stating(folders)
+/// Returns `folders` in the order of their paths as the system would write them from one folder above the tree: the top first, and a folder before what it holds (1.26, 1.28).
+fn by_path(mut folders: Vec<String>) -> Vec<String> {
+    folders.sort_by(|one, other| {
+        let key = |path: &str| {
+            if path == TOP {
+                String::new()
+            } else {
+                format!("/{path}")
+            }
+        };
+        key(one).cmp(&key(other))
+    });
+    folders
 }
 
 /// Returns what the one folder at `keys` states, read from the project's `folder` (1.28).
-fn one(folder: &str, file: &BTreeMap<String, Value>, keys: &[&str]) -> Reading {
-    match at(file, keys) {
-        None => Reading::Nothing,
-        Some(Value::Text(path)) => stating(vec![placed(folder, path)]),
-        Some(Value::List(_) | Value::Table(_) | Value::Other) => Reading::Unread,
+fn one(folder: &str, file: &Table, keys: &[&str]) -> Result<Reading, Unread> {
+    match at(file, keys)? {
+        None => Ok(Reading::Nothing),
+        Some(Value::Text(path)) => Ok(stating(vec![placed(folder, path).ok_or(Unread)?])),
+        Some(Value::List(_) | Value::Table(_) | Value::Other) => Err(Unread),
     }
 }
 
-/// Returns what setuptools' list of `names` states: the project's `folder`, where it lists a name; not read, where it is empty; unread, where it is no list of texts.
-fn listing(folder: &str, names: &Value) -> Reading {
-    texts(names).map_or(Reading::Unread, |names| {
-        if names.is_empty() {
-            Reading::NotRead
-        } else {
-            stating(vec![Some(folder.to_owned())])
-        }
-    })
+/// Names what a project of setuptools gives under `tool.setuptools.packages`.
+enum Packages {
+    /// Nothing.
+    None,
+    /// A list of names: whether it is empty.
+    Listed { empty: bool },
+    /// A table that gives `find`, with the folders of its `where`, read from the project's folder, where it gives one.
+    Found(Option<Vec<String>>),
+    /// A table that gives no `find`.
+    Bare,
 }
 
-/// Returns what a project of setuptools states (1.25, 1.31).
-fn setuptools(folder: &str, file: &BTreeMap<String, Value>, paths: &[String]) -> Reading {
-    let beside = |name: &str| paths.contains(&joined(folder, name));
-    if beside("setup.py") || beside("setup.cfg") {
-        return Reading::NotRead;
-    }
-    if let Some(dirs) = at(file, &["tool", "setuptools", "package-dir"]) {
-        let Value::Table(dirs) = dirs else {
-            return Reading::Unread;
-        };
-        if dirs.values().any(|dir| !matches!(dir, Value::Text(_))) {
-            return Reading::Unread;
-        }
-        if dirs.keys().any(|name| !name.is_empty()) {
-            return Reading::NotRead;
-        }
-        if let Some(Value::Text(root)) = dirs.get("") {
-            return stating(vec![placed(folder, root)]);
-        }
-    }
-    match at(file, &["tool", "setuptools", "packages"]) {
+/// Returns what `tool.setuptools.packages` of `file` gives, its folders read from the project's `folder`.
+///
+/// # Errors
+///
+/// Where it, its `find` or its `where` is of another kind than is read, or a folder of `where` is written from the system's root or is above the tree's top (1.30).
+fn packages(folder: &str, file: &Table) -> Result<Packages, Unread> {
+    match at(file, &["tool", "setuptools", "packages"])? {
+        None => Ok(Packages::None),
         Some(Value::Table(packages)) => match packages.get("find") {
-            Some(Value::Table(find)) => match find.get("where") {
-                None => stating(vec![Some(folder.to_owned())]),
-                Some(wheres) => texts(wheres).map_or(Reading::Unread, |wheres| {
-                    stating(wheres.iter().map(|path| placed(folder, path)).collect())
-                }),
-            },
-            Some(_) | None => Reading::Unread,
+            None => Ok(Packages::Bare),
+            Some(Value::Table(find)) => {
+                let wheres = find.get("where").map(texts).transpose()?;
+                Ok(Packages::Found(
+                    wheres
+                        .map(|wheres| all_placed(folder, &wheres))
+                        .transpose()?,
+                ))
+            }
+            Some(Value::Text(_) | Value::List(_) | Value::Other) => Err(Unread),
         },
-        Some(names) => listing(folder, names),
-        None => match at(file, &["tool", "setuptools", "py-modules"]) {
-            None => Reading::Nothing,
-            Some(names) => listing(folder, names),
-        },
+        Some(names) => Ok(Packages::Listed {
+            empty: texts(names)?.is_empty(),
+        }),
     }
+}
+
+/// Returns the folders that `tool.setuptools.package-dir` of `file` gives, each by its name and read from the project's `folder`, where it is given.
+///
+/// # Errors
+///
+/// Where it is no table of texts, or a folder is written from the system's root or is above the tree's top (1.30).
+fn package_dirs<'v>(
+    folder: &str,
+    file: &'v Table,
+) -> Result<Option<Vec<(&'v str, String)>>, Unread> {
+    let Some(dirs) = at(file, &["tool", "setuptools", "package-dir"])? else {
+        return Ok(None);
+    };
+    let Value::Table(dirs) = dirs else {
+        return Err(Unread);
+    };
+    dirs.iter()
+        .map(|(name, dir)| match dir {
+            Value::Text(dir) => Ok((name.as_str(), placed(folder, dir).ok_or(Unread)?)),
+            Value::List(_) | Value::Table(_) | Value::Other => Err(Unread),
+        })
+        .collect::<Result<_, _>>()
+        .map(Some)
+}
+
+/// Returns what a project of setuptools states (1.25, 1.30, 1.31): every key is judged before any is stated.
+fn setuptools(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Unread> {
+    let dirs = package_dirs(folder, file)?.unwrap_or_default();
+    let packages = packages(folder, file)?;
+    let modules = listed(file, &["tool", "setuptools", "py-modules"])?;
+    let root = dirs
+        .iter()
+        .find(|(name, _)| name.is_empty())
+        .map(|(_, dir)| dir.clone());
+    let beside = |name: &str| paths.contains(&joined(folder, name));
+    let not_read = beside("setup.py")
+        || beside("setup.cfg")
+        || dirs.iter().any(|(name, _)| !name.is_empty())
+        || modules.as_ref().is_some_and(Vec::is_empty)
+        || match &packages {
+            Packages::Listed { empty } => *empty,
+            Packages::Found(Some(wheres)) => wheres.is_empty(),
+            Packages::Found(None) => root.is_some(),
+            Packages::Bare => true,
+            Packages::None => false,
+        };
+    if not_read {
+        return Ok(Reading::NotRead);
+    }
+    let in_folder =
+        matches!(packages, Packages::Found(None) | Packages::Listed { .. }) || modules.is_some();
+    Ok(match (packages, root) {
+        (Packages::Found(Some(wheres)), _) => stating(wheres),
+        (_, Some(root)) => stating(vec![root]),
+        _ if in_folder => stating(vec![folder.to_owned()]),
+        _ => Reading::Nothing,
+    })
 }
 
 /// The keys of hatchling's tables that place files in a way that this version does not read (1.31).
@@ -214,46 +304,83 @@ const HATCH_NOT_READ: [&[&str]; 6] = [
     ],
 ];
 
-/// Returns what a project of hatchling states (1.26, 1.31).
-fn hatchling(folder: &str, file: &BTreeMap<String, Value>) -> Reading {
-    if HATCH_NOT_READ.iter().any(|keys| at(file, keys).is_some()) {
-        return Reading::NotRead;
+/// Returns the folders that hatchling's list at `keys` names, read from the project's `folder`, where it is given.
+///
+/// # Errors
+///
+/// As [`listed`] and [`all_placed`], and where a text is empty, which hatchling refuses (1.30).
+fn hatch_folders(folder: &str, file: &Table, keys: &[&str]) -> Result<Option<Vec<String>>, Unread> {
+    let Some(items) = listed(file, keys)? else {
+        return Ok(None);
+    };
+    if items.iter().any(|item| item.is_empty()) {
+        return Err(Unread);
     }
-    if let Some(dirs) = at(file, &["tool", "hatch", "build", "dev-mode-dirs"]) {
-        return texts(dirs).map_or(Reading::Unread, |dirs| {
-            sorted(dirs.iter().map(|path| placed(folder, path)).collect())
-        });
-    }
-    match at(
+    all_placed(folder, &items).map(Some)
+}
+
+/// Returns the folder above each of hatchling's `packages` that is a file ending in `.py` or under which such a file stands, of `paths`, the packages taken in the order of their paths, each folder once (1.26).
+///
+/// # Errors
+///
+/// Where such a package is the tree's top, whose folder above is outside the tree (1.30).
+fn above_packages(packages: Vec<String>, paths: &[String]) -> Result<Vec<String>, Unread> {
+    let holds_python = |package: &str| {
+        paths.iter().any(|path| {
+            let python = Path::new(path)
+                .extension()
+                .is_some_and(|ending| ending == "py");
+            python && (path == package || under(package, path))
+        })
+    };
+    by_path(packages)
+        .into_iter()
+        .filter(|package| holds_python(package))
+        .map(|package| above(&package).ok_or(Unread))
+        .collect()
+}
+
+/// Returns what a project of hatchling states (1.26, 1.30, 1.31): every key is judged before any is stated.
+fn hatchling(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Unread> {
+    let dirs = hatch_folders(folder, file, &["tool", "hatch", "build", "dev-mode-dirs"])?;
+    let wheel = hatch_folders(
+        folder,
         file,
         &["tool", "hatch", "build", "targets", "wheel", "packages"],
-    ) {
-        None => Reading::Nothing,
-        Some(packages) => texts(packages).map_or(Reading::Unread, |packages| {
-            if packages.is_empty() {
-                return stating(vec![Some(folder.to_owned())]);
-            }
-            let above = |package: &str| {
-                let package = package.trim_end_matches('/');
-                placed(
-                    folder,
-                    package.rsplit_once('/').map_or("", |(above, _)| above),
-                )
-            };
-            sorted(packages.iter().map(|package| above(package)).collect())
-        }),
+    )?;
+    let build = hatch_folders(folder, file, &["tool", "hatch", "build", "packages"])?;
+    let packages = wheel.or(build);
+    let folders = packages
+        .clone()
+        .map(|packages| above_packages(packages, paths))
+        .transpose()?;
+    let mut not_read = false;
+    for keys in HATCH_NOT_READ {
+        not_read |= at(file, keys)?.is_some();
     }
+    if not_read || dirs.as_ref().is_some_and(Vec::is_empty) {
+        return Ok(Reading::NotRead);
+    }
+    if let Some(dirs) = dirs {
+        return Ok(stating(by_path(dirs)));
+    }
+    Ok(match (packages, folders) {
+        (None, _) => Reading::Nothing,
+        (Some(packages), _) if packages.is_empty() => stating(vec![folder.to_owned()]),
+        (Some(_), Some(folders)) if !folders.is_empty() => stating(folders),
+        (Some(_), _) => Reading::NotRead,
+    })
 }
 
 /// Returns what a project of flit-core states (1.27, 1.31): the folder, `src` or the project's own, under which the module that it names stands, as a folder or as a file ending in `.py`.
-fn flit(folder: &str, file: &BTreeMap<String, Value>, paths: &[String]) -> Reading {
-    let name = match at(file, &["tool", "flit", "module", "name"]) {
-        None => return Reading::Nothing,
+fn flit(folder: &str, file: &Table, paths: &[String]) -> Result<Reading, Unread> {
+    let name = match at(file, &["tool", "flit", "module", "name"])? {
+        None => return Ok(Reading::Nothing),
         Some(Value::Text(name)) => name,
-        Some(Value::List(_) | Value::Table(_) | Value::Other) => return Reading::Unread,
+        Some(Value::List(_) | Value::Table(_) | Value::Other) => return Err(Unread),
     };
     if name.split('.').any(str::is_empty) {
-        return Reading::Unread;
+        return Err(Unread);
     }
     let module = name.replace('.', "/");
     let holds = |root: &str| {
@@ -266,66 +393,71 @@ fn flit(folder: &str, file: &BTreeMap<String, Value>, paths: &[String]) -> Readi
         })
     };
     let src = joined(folder, "src");
-    match (holds(&src), holds(folder)) {
-        (true, false) => stating(vec![Some(src)]),
-        (false, true) => stating(vec![Some(folder.to_owned())]),
+    Ok(match (holds(&src), holds(folder)) {
+        (true, false) => stating(vec![src]),
+        (false, true) => stating(vec![folder.to_owned()]),
         (true, true) | (false, false) => Reading::NotRead,
-    }
+    })
 }
 
-/// Returns what a project of poetry-core states (1.28): the folder that each table of its `packages` names under `from`, the project's own where it names none, in the order of their paths.
-fn poetry(folder: &str, file: &BTreeMap<String, Value>) -> Reading {
-    let Some(packages) = at(file, &["tool", "poetry", "packages"]) else {
-        return Reading::Nothing;
+/// Returns what a project of poetry-core states (1.28): the folder that each table of its `packages` names under `from`, the project's own where it names none, in the order of their paths; nothing where `packages` is empty.
+fn poetry(folder: &str, file: &Table) -> Result<Reading, Unread> {
+    let Some(packages) = at(file, &["tool", "poetry", "packages"])? else {
+        return Ok(Reading::Nothing);
     };
     let Value::List(items) = packages else {
-        return Reading::Unread;
+        return Err(Unread);
     };
     if items.is_empty() {
-        return Reading::Nothing;
+        return Ok(Reading::Nothing);
     }
     let mut folders = Vec::new();
     for item in items {
         let Value::Table(item) = item else {
-            return Reading::Unread;
+            return Err(Unread);
         };
         folders.push(match item.get("from") {
-            None => Some(folder.to_owned()),
-            Some(Value::Text(path)) => placed(folder, path),
-            Some(Value::List(_) | Value::Table(_) | Value::Other) => return Reading::Unread,
+            None => folder.to_owned(),
+            Some(Value::Text(path)) => placed(folder, path).ok_or(Unread)?,
+            Some(Value::List(_) | Value::Table(_) | Value::Other) => return Err(Unread),
         });
     }
-    sorted(folders)
+    Ok(stating(by_path(folders)))
 }
 
 /// Returns what the project at `folder` states of its roots, read from `file`, the table of its `pyproject.toml`, or none where the file is no TOML; `paths` are the paths of every file that the tree holds, from its top (1.23 to 1.31).
 ///
 /// The backend is the file's `build-system.build-backend`, setuptools'
 /// where it names none; the keys of that backend's own table are read and
-/// no others.
+/// no others. Every key that a backend reads is judged before any is
+/// stated: one that cannot be read makes the file unread, whatever else it
+/// states, and one of a form that is not read makes it not read.
 #[must_use]
 pub fn stated(folder: &str, file: Option<&Value>, paths: &[String]) -> Reading {
     let Some(Value::Table(file)) = file else {
         return Reading::Unread;
     };
-    let backend = match at(file, &["build-system", "build-backend"]) {
-        None => SETUPTOOLS,
-        Some(Value::Text(backend)) => backend.as_str(),
-        Some(Value::List(_) | Value::Table(_) | Value::Other) => return Reading::Unread,
-    };
-    match backend {
-        "setuptools.build_meta" | "setuptools.build_meta:__legacy__" => {
-            setuptools(folder, file, paths)
+    let reading = || -> Result<Reading, Unread> {
+        let backend = match at(file, &["build-system", "build-backend"])? {
+            None => SETUPTOOLS,
+            Some(Value::Text(backend)) => backend.as_str(),
+            Some(Value::List(_) | Value::Table(_) | Value::Other) => return Err(Unread),
+        };
+        match backend {
+            "setuptools.build_meta" | "setuptools.build_meta:__legacy__" => {
+                setuptools(folder, file, paths)
+            }
+            "hatchling.build" => hatchling(folder, file, paths),
+            "flit_core.buildapi" => flit(folder, file, paths),
+            "uv_build" => one(
+                folder,
+                file,
+                &["tool", "uv", "build-backend", "module-root"],
+            ),
+            "poetry.core.masonry.api" => poetry(folder, file),
+            "pdm.backend" => one(folder, file, &["tool", "pdm", "build", "package-dir"]),
+            _ => Ok(Reading::NotRead),
         }
-        "hatchling.build" => hatchling(folder, file),
-        "flit_core.buildapi" => flit(folder, file, paths),
-        "uv_build" => one(
-            folder,
-            file,
-            &["tool", "uv", "build-backend", "module-root"],
-        ),
-        "poetry.core.masonry.api" => poetry(folder, file),
-        "pdm.backend" => one(folder, file, &["tool", "pdm", "build", "package-dir"]),
-        _ => Reading::NotRead,
-    }
+    };
+    reading().unwrap_or(Reading::Unread)
 }

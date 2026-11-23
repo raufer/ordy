@@ -1,189 +1,116 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a project's file states where this version does not read its form (1.31), where the file cannot be read (1.30), and a folder read from a project's folder (1.24).
+//! What a project's file states where this version does not read its form (1.31): the root is inferred.
 
-use super::super::super::{Reading, TOP, Unfound, Value, stated};
-use super::{FLAT, LIB, SRC, each_rooted, file, found, list, nested, rooted, table, text};
+use super::super::super::{Reading, TOP, Value};
+use super::{
+    DEV_DIRS, FLAT, Held, Keyed, LIB, MODULE, MODULES, PACKAGE_DIR, PACKAGES, SRC, WHEEL, WHERE,
+    each_held, file, found, hatch, lib_dir, list, st, table, text,
+};
 
-/// A file that states its layout in a form that this version does not read is not read, and its project's root is inferred.
+/// Returns what a file of a form that is not read gives: the reading, and `inferred` as the root.
+fn not_read(inferred: &str) -> Held {
+    (Reading::NotRead, Ok(found(&[inferred])))
+}
+
+/// A project of setuptools whose file states its layout in a form that this version does not read is not read, and its root is inferred, whatever else the file states.
 ///
-/// Scenario: projects at the tree's top, each with its package in its folder: one of the backend `maturin`; one of setuptools with a `setup.py` beside its file, and one with a `setup.cfg`; one of setuptools whose `package-dir` gives `demo_pkg` the folder `code/inner`; one of hatchling whose wheel's `sources` are given, and one whose `only-include` is; two of flit-core, whose module `nowhere` stands in no folder, and whose module `demo_pkg` stands both under `src` and in its folder; and one of setuptools whose `where` is empty, its package under `src`.
+/// Scenario: projects of `setuptools.build_meta` at the tree's top, each with its package in its folder unless said: with a `setup.py` beside the file, and with a `setup.cfg`; whose `package-dir` gives `demo_pkg` the folder `code/inner`; whose `where` is empty, its package under `src`; whose `packages` is an empty list, and an empty table; whose `py-modules` is empty; whose `package-dir` gives the empty name `lib` beside a `find` with no `where`, its package under `lib`; whose `where` is `src`, its package there, beside a `setup.py`; whose `packages` lists the package beside an empty `py-modules`; and whose `package-dir` gives the empty name `lib`, its package there, beside an empty `packages`.
 ///
 /// Expected behavior:
-/// - each of the nine is read as not read;
-/// - the roots of the first seven are the top, inferred, and those of the last two `src`, inferred.
+/// - each of the eleven is read as not read;
+/// - the roots of the fourth and of the ninth are `src`, inferred, and those of the others the top, inferred.
 #[test]
-fn a_form_that_this_version_does_not_read_leaves_the_root_inferred() {
-    let wheel = |key: &str, value: Value| {
-        file(
-            Some("hatchling.build"),
-            Some(nested(&["hatch", "build", "targets", "wheel", key], value)),
-        )
-    };
-    let flit = |name: &str| {
-        file(
-            Some("flit_core.buildapi"),
-            Some(nested(&["flit", "module", "name"], text(name))),
-        )
-    };
-    let cases: [(Value, &[&str]); 9] = [
-        (file(Some("maturin"), None), FLAT),
+fn a_form_of_setuptools_that_this_version_does_not_read_leaves_the_root_inferred() {
+    let find = || table(vec![("find", table(Vec::new()))]);
+    let cases: [(Value, &[&str]); 11] = [
+        (st(Vec::new()), &["demo_pkg/__init__.py", "setup.py"]),
+        (st(Vec::new()), &["demo_pkg/__init__.py", "setup.cfg"]),
         (
-            file(Some("setuptools.build_meta"), None),
-            &["demo_pkg/__init__.py", "setup.py"],
-        ),
-        (
-            file(Some("setuptools.build_meta"), None),
-            &["demo_pkg/__init__.py", "setup.cfg"],
-        ),
-        (
-            file(
-                Some("setuptools.build_meta"),
-                Some(nested(
-                    &["setuptools", "package-dir"],
-                    table(vec![("demo_pkg", text("code/inner"))]),
-                )),
-            ),
+            st(vec![(
+                PACKAGE_DIR,
+                table(vec![("demo_pkg", text("code/inner"))]),
+            )]),
             &["code/inner/__init__.py"],
         ),
-        (wheel("sources", table(vec![("lib", text(""))])), LIB),
-        (wheel("only-include", list(&["lib/demo_pkg"])), LIB),
+        (st(vec![(WHERE, list(&[]))]), SRC),
+        (st(vec![(PACKAGES, list(&[]))]), FLAT),
+        (st(vec![(PACKAGES, table(Vec::new()))]), FLAT),
+        (st(vec![(MODULES, list(&[]))]), FLAT),
+        (st(vec![(PACKAGE_DIR, lib_dir()), (PACKAGES, find())]), LIB),
+        (
+            st(vec![(WHERE, list(&["src"]))]),
+            &["src/demo_pkg/__init__.py", "setup.py"],
+        ),
+        (
+            st(vec![(PACKAGES, list(&["demo_pkg"])), (MODULES, list(&[]))]),
+            FLAT,
+        ),
+        (
+            st(vec![(PACKAGE_DIR, lib_dir()), (PACKAGES, list(&[]))]),
+            LIB,
+        ),
+    ];
+
+    let got = each_held(&cases);
+
+    let mut inferred = vec![not_read(TOP); 11];
+    inferred[3] = not_read("src");
+    inferred[8] = not_read("src");
+    assert_eq!(got, inferred);
+}
+
+/// hatchling's keys that place files in a way that this version does not read.
+const HATCH_FORMS: [&[&str]; 6] = [
+    &["tool", "hatch", "build", "sources"],
+    &["tool", "hatch", "build", "only-include"],
+    &["tool", "hatch", "build", "dev-mode-exact"],
+    &["tool", "hatch", "build", "targets", "wheel", "sources"],
+    &["tool", "hatch", "build", "targets", "wheel", "only-include"],
+    &[
+        "tool",
+        "hatch",
+        "build",
+        "targets",
+        "wheel",
+        "dev-mode-dirs",
+    ],
+];
+
+/// A project of another backend whose file states its layout in a form that this version does not read is not read, and its root is inferred.
+///
+/// Scenario: projects at the tree's top, each with its package under `lib` unless said: of the backend `maturin`, its package in its folder; of hatchling, giving each of the build's `sources`, `only-include` and `dev-mode-exact` and the wheel's `sources`, `only-include` and `dev-mode-dirs`; giving an empty `dev-mode-dirs`; giving `dev-mode-dirs` of `lib` beside the wheel's `sources`; whose wheel's `packages` name `data/assets`, which holds a JSON file alone; and `lib/demo`, beside which `lib/demo_pkg` stands; and of flit-core, whose module `nowhere` stands in no folder, its package in its folder, and whose module `demo_pkg` stands both under `src` and in its folder.
+///
+/// Expected behavior:
+/// - each of the thirteen is read as not read;
+/// - each is rooted at the top, inferred, as no file of it stands under `src`, but the last, rooted at `src`, inferred.
+#[test]
+fn a_form_of_another_backend_that_this_version_does_not_read_leaves_the_root_inferred() {
+    let flit = |name: &str| file(Some("flit_core.buildapi"), vec![(MODULE, text(name))]);
+    let mut cases: Vec<(Value, &[&str])> = vec![(file(Some("maturin"), Vec::new()), FLAT)];
+    cases.extend(
+        HATCH_FORMS
+            .iter()
+            .map(|keys| (hatch(vec![(*keys, list(&["lib"]))]), LIB)),
+    );
+    let sources: Keyed<'_> = (HATCH_FORMS[3], table(vec![("lib", text(""))]));
+    cases.extend([
+        (hatch(vec![(DEV_DIRS, list(&[]))]), LIB),
+        (hatch(vec![(DEV_DIRS, list(&["lib"])), sources]), LIB),
+        (
+            hatch(vec![(WHEEL, list(&["data/assets"]))]),
+            &["lib/demo_pkg/__init__.py", "data/assets/x.json"],
+        ),
+        (hatch(vec![(WHEEL, list(&["lib/demo"]))]), LIB),
         (flit("nowhere"), FLAT),
         (
             flit("demo_pkg"),
             &["demo_pkg/__init__.py", "src/demo_pkg/__init__.py"],
         ),
-        (
-            file(
-                Some("setuptools.build_meta"),
-                Some(nested(
-                    &["setuptools", "packages", "find", "where"],
-                    list(&[]),
-                )),
-            ),
-            SRC,
-        ),
-    ];
+    ]);
 
-    let readings: Vec<Reading> = cases
-        .iter()
-        .map(|(file, files)| {
-            let paths: Vec<String> = files.iter().map(|path| (*path).to_owned()).collect();
-            stated(TOP, Some(file), &paths)
-        })
-        .collect();
-    assert_eq!(readings, vec![Reading::NotRead; 9]);
-    let mut inferred = vec![Ok(found(&[TOP])); 7];
-    inferred.extend([Ok(found(&["src"])), Ok(found(&["src"]))]);
-    assert_eq!(each_rooted(&cases), inferred);
-}
+    let got = each_held(&cases);
 
-/// A file that cannot be read leaves its project's roots unknown, and the codebase unread.
-///
-/// Scenario: projects at the tree's top, each with its package in its folder, whose file is no TOML; names a backend by a value that is no text; is of hatchling and names its `packages` by a text; of `uv_build` and names its `module-root` by a list; of poetry-core and lists a `packages` item that is no table; of setuptools and gives its `package-dir` a list; of `uv_build` and names the `module-root` `../x`, above the top, and `/x`, from the system's root; and of flit-core and names the module `a..b`.
-///
-/// Expected behavior:
-/// - each of the nine is read as unread;
-/// - the codebase of each has no roots, for the top's project, whose roots cannot be read.
-#[test]
-fn a_file_that_cannot_be_read_leaves_the_roots_unknown() {
-    let stating =
-        |backend: &str, keys: &[&str], value: Value| file(Some(backend), Some(nested(keys, value)));
-    let module_root = |root: &str| {
-        stating(
-            "uv_build",
-            &["uv", "build-backend", "module-root"],
-            text(root),
-        )
-    };
-    let files = vec![
-        Value::Other,
-        file(None, None),
-        stating(
-            "hatchling.build",
-            &["hatch", "build", "targets", "wheel", "packages"],
-            text("src"),
-        ),
-        stating(
-            "uv_build",
-            &["uv", "build-backend", "module-root"],
-            list(&["src"]),
-        ),
-        stating(
-            "poetry.core.masonry.api",
-            &["poetry", "packages"],
-            list(&["demo_pkg"]),
-        ),
-        stating(
-            "setuptools.build_meta",
-            &["setuptools", "package-dir"],
-            list(&["lib"]),
-        ),
-        module_root("../x"),
-        module_root("/x"),
-        stating(
-            "flit_core.buildapi",
-            &["flit", "module", "name"],
-            text("a..b"),
-        ),
-    ];
-    let mut files = files;
-    if let Value::Table(fields) = &mut files[1] {
-        fields.insert(
-            "build-system".to_owned(),
-            table(vec![("build-backend", Value::Other)]),
-        );
-    }
-    let paths = vec![
-        "demo_pkg/__init__.py".to_owned(),
-        "pyproject.toml".to_owned(),
-    ];
-
-    let readings: Vec<Reading> = files
-        .iter()
-        .enumerate()
-        .map(|(at, file)| stated(TOP, (at > 0).then_some(file), &paths))
-        .collect();
-    let roots: Vec<_> = files
-        .iter()
-        .skip(1)
-        .map(|file| rooted(file, FLAT))
-        .collect();
-
-    assert_eq!(readings, vec![Reading::Unread; 9]);
-    assert_eq!(roots, vec![Err(Unfound::Unread(TOP.to_owned())); 8]);
-}
-
-/// A folder that a key names is read from the project's folder.
-///
-/// Scenario: a project at `p`, of `uv_build`, names its `module-root` as `./src/`, `src/.`, `.`, the empty text and `../shared`; the tree holds `p/pyproject.toml` alone.
-///
-/// Expected behavior:
-/// - the first two state `p/src`, the next two `p`, and the last `shared`, the folder beside `p`.
-#[test]
-fn a_folder_that_a_key_names_is_read_from_the_project_s_folder() {
-    let paths = vec!["p/pyproject.toml".to_owned()];
-    let module_root = |root: &str| {
-        let file = file(
-            Some("uv_build"),
-            Some(nested(&["uv", "build-backend", "module-root"], text(root))),
-        );
-        stated("p", Some(&file), &paths)
-    };
-
-    let readings: Vec<Reading> = ["./src/", "src/.", ".", "", "../shared"]
-        .into_iter()
-        .map(module_root)
-        .collect();
-
-    let stating = |folder: &str| Reading::Roots(vec![folder.to_owned()]);
-    assert_eq!(
-        readings,
-        [
-            stating("p/src"),
-            stating("p/src"),
-            stating("p"),
-            stating("p"),
-            stating("shared"),
-        ]
-    );
+    let mut inferred = vec![not_read(TOP); 13];
+    inferred[12] = not_read("src");
+    assert_eq!(got, inferred);
 }

@@ -173,20 +173,6 @@ fn explained(extra: &Explained) -> String {
     )
 }
 
-/// Returns `text` on one line: a tab, a line feed and a carriage return written `\t`, `\n` and `\r`, and each other control character by its number, as `\u{1b}`, so that what a file or a side said never breaks the line that reports it. Every other character is written as itself, a backslash too: the line is for a person, and is not read back.
-#[must_use]
-pub fn one_line(text: &str) -> String {
-    let mut line = String::with_capacity(text.len());
-    for character in text.chars() {
-        if character.is_control() {
-            line.extend(character.escape_default());
-        } else {
-            line.push(character);
-        }
-    }
-    line
-}
-
 /// Returns the lines that the comparer prints of `comparison`, on standard output: each difference, each explained extra, then the outcome with what was compared: the commits, the rules, the oracle's breaches and the records' findings.
 #[must_use]
 pub fn lines(comparison: &Comparison) -> Vec<String> {

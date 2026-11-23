@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What an explanation covers of an acyclic rule: a pair in either order where the oracle says the rule is acyclic, as given elsewhere, and one pair explained twice refused.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use formats::Verdict;
 
@@ -22,6 +22,7 @@ fn an_explanation_of_an_acyclic_pair_covers_it_in_either_order() {
             verdict: Verdict::Broken,
             breaches: pairs.iter().map(|pair| print(*pair)).collect(),
             proofs: BTreeMap::new(),
+            units: BTreeSet::new(),
             acyclic,
         })
     };
@@ -59,6 +60,7 @@ fn r_at(c1: (&[[&str; 2]], bool), c2: (&[[&str; 2]], bool)) -> Answers {
             verdict,
             breaches: pairs.iter().map(|pair| print(*pair)).collect(),
             proofs: BTreeMap::new(),
+            units: BTreeSet::new(),
             acyclic,
         })
     };

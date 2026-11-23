@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The command end to end on made-up files whose oracle lists proofs: the direct imports held as a set both ways, a chain that is no chain, and the shortest proof of a pair as long on both sides.
+//! The command end to end on made-up files whose oracle lists proofs: the direct imports held as a set both ways where each member is a file, no outcome where a member is a unit, a chain that is no chain, and the shortest proof of a pair as long on both sides.
 
 use super::given::{Finding, compared, oracle, outcome, record};
 
@@ -32,25 +32,102 @@ fn explains(fingerprint: &str) -> String {
     format!(r#"{{"rule": "no-clients", "fingerprint": {fingerprint}, "reason": "Another route."}}"#)
 }
 
-/// The direct imports that the two sides list are the same set when each import of the oracle's is the one hop of a finding, whatever the member's grain.
+/// The direct imports that the two sides list are the same set when each import of the oracle's is the one hop of a finding whose member is that file.
 ///
-/// Scenario: the oracle proves the pair of `shop.domain` and `shop.clients` by two direct imports; the record finds each as a finding of one hop, the first named by its two files and the second by the unit `shop/domain` and the file reached, with the hop from the unit's file `shop/domain/prices.py`.
+/// Scenario: the oracle proves the pair of `shop.domain` and `shop.clients` by two direct imports; the record finds each as a finding of one hop, named by its two files.
 ///
 /// Expected behavior:
 /// - standard output holds one line, `equal`, with 1 breach of the oracle against 2 findings of the records;
 /// - the exit is `0`.
 #[test]
-fn the_direct_imports_are_the_same_when_each_is_the_one_hop_of_a_finding() {
-    let by_unit: Finding<'_> = (["shop/domain", "shop/clients/soap.py"], PRICES.1);
-
+fn the_direct_imports_are_the_same_when_each_is_the_one_hop_of_a_finding_of_its_file() {
     let ran = compared(
         &oracle("forbidden", &[TWO_IMPORTS]),
-        &record(&[ORDERS, by_unit]),
+        &record(&[ORDERS, PRICES]),
         None,
     );
 
     assert_eq!(ran.out, [outcome("equal", 1, 2)]);
     assert_eq!(ran.exit, 0);
+}
+
+/// A rule whose finding names its member by a unit's name gives no outcome where the oracle lists direct imports of the rule: one chain cannot carry every direct import of the unit's files.
+///
+/// Scenario: the oracle proves the pair of `shop.domain` and `shop.clients` by two direct imports, of `shop.clients.http` in `shop.domain.orders` and of `shop.clients.soap` in `shop.domain.prices`. The members are two records, each of one rule: one finding of the unit `shop/domain` and `shop/clients/http.py`, whose one hop goes from `shop/domain/orders.py`; and that finding beside a finding of the file `shop/domain/prices.py` and `shop/clients/soap.py`, proved by its one hop.
+///
+/// Expected behavior:
+/// - each prints nothing on standard output, and on standard error the one line that names the records at `c1` on `no-clients` and says that direct imports are compared only where each member is a file;
+/// - each exits `2`.
+#[test]
+fn a_rule_whose_member_is_a_unit_gives_no_outcome_where_the_oracle_lists_direct_imports() {
+    let by_unit: Finding<'_> = (["shop/domain", "shop/clients/http.py"], ORDERS.1);
+    let said = oracle("forbidden", &[TWO_IMPORTS]);
+
+    for found in [record(&[by_unit]), record(&[by_unit, PRICES])] {
+        let ran = compared(&said, &found, None);
+        assert_eq!(
+            (ran.out.len(), ran.err, ran.exit),
+            (
+                0,
+                vec!["error: the records failed at c1 on no-clients: a finding names its member by a unit's name, and the oracle lists direct imports of the rule: one chain for each breach cannot carry every direct import of a unit's files, so the direct imports are compared only where each member is a file, as 8.22 of `docs/spec/record.md` states".to_owned()],
+                2
+            ),
+            "{found}"
+        );
+    }
+}
+
+/// A direct import that the oracle does not list is an extra at its finding, whose names an explanation gives, and never at the import's own two modules.
+///
+/// Scenario: the oracle breaks `no-clients` by the pair of `shop.domain` and `shop.clients` and lists no proof; the record's one finding names the unit `shop/domain` and `shop/clients/soap.py`, and its one hop goes from the file `shop/domain/prices.py`; the command runs with an explanation of the finding's two names, and with an explanation of the import's two modules.
+///
+/// Expected behavior:
+/// - with the finding explained, standard output holds the explained extra under the finding's names, `shop.domain` and `shop.clients.soap`, then `explained superset`, and the exit is `0`;
+/// - with the import explained, it holds the finding as proved by one import that the oracle does not list, then the explanation as one that covers nothing, then `unexplained`, and the exit is `1`.
+#[test]
+fn an_unlisted_direct_import_is_an_extra_at_its_finding_and_not_at_the_import() {
+    let by_unit: Finding<'_> = (["shop/domain", "shop/clients/soap.py"], PRICES.1);
+    let said = oracle(
+        "forbidden",
+        &[r#"{"importer": "shop.domain", "imported": "shop.clients"}"#],
+    );
+    let found = record(&[by_unit]);
+
+    let (of_finding, of_import) = (
+        compared(
+            &said,
+            &found,
+            Some(&explains(r#"["shop/domain", "shop/clients/soap.py"]"#)),
+        ),
+        compared(
+            &said,
+            &found,
+            Some(&explains(r#"["shop.domain.prices", "shop.clients.soap"]"#)),
+        ),
+    );
+
+    assert_eq!(
+        (of_finding.out, of_finding.exit),
+        (
+            vec![
+                r#"explained: c1 no-clients ["shop.domain","shop.clients.soap"]: Another route."#
+                    .to_owned(),
+                outcome("explained superset", 1, 1),
+            ],
+            0
+        )
+    );
+    assert_eq!(
+        (of_import.out, of_import.exit),
+        (
+            vec![
+                r#"unexplained: c1 no-clients: the records' finding ["shop.domain","shop.clients.soap"] is proved by the one import ["shop.domain.prices","shop.clients.soap"], which the oracle does not list."#.to_owned(),
+                r#"unexplained: the explanation of no-clients ["shop.domain.prices","shop.clients.soap"] covers nothing that the records find beyond the oracle."#.to_owned(),
+                outcome("unexplained", 1, 1),
+            ],
+            1
+        )
+    );
 }
 
 /// A direct import of the oracle's that no finding has as its one hop is a proof that the records lack, which no explanation covers.
@@ -148,7 +225,7 @@ fn a_direct_import_that_the_oracle_does_not_list_is_an_extra_that_an_explanation
 
 /// A finding's chain that is no chain between its two names proves nothing, and the records say less there.
 ///
-/// Scenario: the members are three records, each of one finding of `shop/domain/orders.py` and `shop/clients/http.py` against the oracle's pair, which lists no proof: its two hops do not join, the first going to `shop/util.py` and the second from `shop/wire.py`; its one hop goes from `shop/web/views.py`, which is not the finding's first name or beneath it; its one hop goes to `shop/clients/soap.py`, which is not the finding's second name.
+/// Scenario: the members are three records, each of one finding of `shop/domain/orders.py` and `shop/clients/http.py` against the oracle's pair, which lists no proof: its two hops do not join, the first going to `shop/util.py` and the second from `shop/wire.py`; its one hop goes from `shop/web/views.py`, which is not the finding's first name; its one hop goes to `shop/clients/soap.py`, which is not the finding's second name.
 ///
 /// Expected behavior:
 /// - each prints the finding's chain as no chain between its two names, then `unexplained` with 1 breach against 1 finding, and exits `1`.

@@ -43,6 +43,7 @@ fn proved(verdict: Verdict, pairs: &[([&str; 2], Vec<Proof>)]) -> Answer {
             .filter(|(_, proofs)| !proofs.is_empty())
             .map(|(pair, proofs)| (print(*pair), proofs.iter().cloned().collect()))
             .collect(),
+        units: BTreeSet::new(),
         acyclic: false,
     })
 }
@@ -233,6 +234,7 @@ fn an_acyclic_contract_s_pair_is_read_in_the_order_of_its_names_and_another_s_as
                 verdict: Verdict::Broken,
                 breaches: pair("app.a", "app.b"),
                 proofs: BTreeMap::new(),
+                units: BTreeSet::new(),
                 acyclic: true,
             }),
         ),
@@ -242,6 +244,7 @@ fn an_acyclic_contract_s_pair_is_read_in_the_order_of_its_names_and_another_s_as
                 verdict: Verdict::Broken,
                 breaches: pair("app.b", "app.a"),
                 proofs: BTreeMap::new(),
+                units: BTreeSet::new(),
                 acyclic: false,
             }),
         ),
@@ -334,6 +337,7 @@ fn the_proofs_of_a_pair_are_read_as_direct_imports_and_chain_lengths_and_none_of
                 verdict: Verdict::Broken,
                 breaches: BTreeSet::from([print(["shop.a", "shop.b"])]),
                 proofs: BTreeMap::new(),
+                units: BTreeSet::new(),
                 acyclic: true,
             }),
         ),

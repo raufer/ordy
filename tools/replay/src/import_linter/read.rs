@@ -179,6 +179,7 @@ fn answer(fields: &Map<String, Value>, line: usize) -> Result<Answer, Unread> {
         verdict,
         breaches,
         proofs,
+        units: BTreeSet::new(),
         acyclic,
     }))
 }

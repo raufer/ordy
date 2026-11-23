@@ -2,7 +2,7 @@
 //! The command: the command line read, each file read through the reader that it is given, the comparison, and what it prints with its exit.
 
 use super::args::{Asked, USAGE, parse};
-use super::report::{failed, lines, one_line};
+use super::report::{failed, lines};
 use crate::compare::{Failure, compare};
 use crate::{Answers, Unread, explained, import_linter, records};
 
@@ -20,7 +20,7 @@ pub struct Ran {
 impl Ran {
     /// Returns a run that prints `out` and `err` and exits with `exit`, each text of the two on one line of its own, whatever it holds.
     fn of(out: &[String], err: &[String], exit: u8) -> Self {
-        let each = |texts: &[String]| texts.iter().map(|text| one_line(text)).collect();
+        let each = |texts: &[String]| texts.iter().map(|text| formats::plain(text)).collect();
         Self {
             out: each(out),
             err: each(err),
@@ -52,8 +52,9 @@ fn side<T>(
 /// file that cannot be read or that is not of its format, and a comparison
 /// that gives no outcome each exit `2`, with one line or more on standard
 /// error. Otherwise the lines of the comparison go to standard output, and
-/// the exit is the outcome's. Each line printed is one line: a control
-/// character of what a file or a side said is written as its escape.
+/// the exit is the outcome's. Each line printed is one line: a character
+/// of what a file or a side said that could end a line or steer a terminal
+/// is written as its escape, by `formats::plain`.
 #[must_use]
 pub fn run(words: &[String], read: &dyn Fn(&str) -> Result<String, String>) -> Ran {
     let asked = match parse(words) {

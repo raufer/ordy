@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A rule's breaches held at the oracle's own grain, as 8.11 to 8.18 of `docs/spec/record.md` state: a finding under each pair and each finding under a pair, the same direct imports, each chain valid, and the shortest proof of a pair as long on both sides; an acyclic rule's pairs exactly.
+//! A rule's breaches held at the oracle's own grain, as 8.11 to 8.18 of `docs/spec/record.md` state: a finding under each pair and each finding under a pair, the same direct imports, and the shortest proof of a pair as long on both sides; an acyclic rule's pairs exactly.
 
 use std::collections::BTreeSet;
 
@@ -118,26 +118,6 @@ impl Held<'_> {
         (lacking, added)
     }
 
-    /// Returns each finding whose chain is no chain between its two names.
-    fn broken(&self) -> Vec<Placed> {
-        let proofs = self.engine.proofs.iter();
-        proofs
-            .filter(|(_, proofs)| proofs.contains(&Proof::Broken))
-            .map(|(finding, _)| {
-                let (commit, rule) = self.place();
-                let fingerprint = finding.clone();
-                (
-                    finding.clone(),
-                    Difference::BrokenChain {
-                        commit,
-                        rule,
-                        fingerprint,
-                    },
-                )
-            })
-            .collect()
-    }
-
     /// Returns each pair that a finding stands under and whose shortest proof is not as long on both sides: longer in the engine's findings or absent there, and shorter there.
     fn lengths(&self) -> (Vec<Placed>, Vec<Placed>) {
         let (mut longer, mut shorter) = (Vec::new(), Vec::new());
@@ -177,7 +157,7 @@ impl Held<'_> {
 /// the same two members, and no proof is read. For any other rule a pair
 /// of the oracle's is answered by a finding that stands under it, and a
 /// finding by a pair that it stands under; the direct imports that the two
-/// sides list are the same; no finding's chain is broken; and the shortest
+/// sides list are the same; and the shortest
 /// proof under each pair that the oracle proves is as long on both sides.
 pub(super) fn apart((commit, rule): (&str, &str), oracle: &Judged, engine: &Judged) -> Apart {
     let held = Held {
@@ -227,7 +207,6 @@ pub(super) fn apart((commit, rule): (&str, &str), oracle: &Judged, engine: &Judg
     let (unlisted, unasked) = held.imports();
     let (longer, shorter) = held.lengths();
     less.extend(unlisted);
-    less.extend(held.broken());
     less.extend(longer);
     more.extend(unasked);
     more.extend(shorter);

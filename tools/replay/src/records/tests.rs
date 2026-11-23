@@ -24,18 +24,19 @@ const RECORDS: &str = concat!(
 ///
 /// Expected behavior:
 /// - `c1` answers `no-client` kept, with no breach;
-/// - `c2` answers `no-client` broken by the two fingerprints of its findings, and `custom` not judged.
+/// - `c2` answers `no-client` broken by the two fingerprints of its findings, each of which names its member by a dotted name and no file's path, and `custom` not judged.
 #[test]
 fn a_file_of_records_is_read_into_each_commit_s_answers() {
     let read = read(RECORDS);
 
     let judged = |verdict, pairs: &[[&str; 2]]| {
-        let breaches = pairs
+        let breaches: BTreeSet<Vec<String>> = pairs
             .iter()
             .map(|pair| pair.map(str::to_owned).to_vec())
             .collect();
         Answer::Judged(Judged {
             verdict,
+            units: breaches.clone(),
             breaches,
             proofs: BTreeMap::new(),
             acyclic: false,
@@ -110,12 +111,12 @@ fn a_line_that_is_no_record_and_a_second_record_of_a_commit_are_refused_at_their
 
 /// Each name of a fingerprint is read as the module that it names, as 4.4 of the record page states.
 ///
-/// Scenario: the members are nine names given to the mapping: a file, its stub, a package's `__init__.py` and its stub `__init__.pyi`, a unit's name, a file at the top, a name with no folder, a module's dotted name, and a dotted name that ends in `.py`; then a record whose finding names a unit and a file is read.
+/// Scenario: the members are eight names given to the mapping: a file, its stub, a package's `__init__.py` and its stub `__init__.pyi`, a unit's name, a file at the top, a name with no folder, and a module's dotted name; then a record whose finding names a unit and a file is read.
 ///
 /// Expected behavior:
 /// - `billing/client.py`, `billing/client.pyi`, `billing/client/__init__.py`, `billing/client/__init__.pyi` and `billing/client` each name `billing.client`, `ledger.py` names `ledger`, and `httpx` names itself;
-/// - the dotted name `billing.client` names itself, and `billing.client.py`, which has the ending, is read as a path and names `billing.client`;
-/// - the record's breach is read as the fingerprint `billing.ledger` and `billing.client`.
+/// - the dotted name `billing.client` names itself;
+/// - the record's breach is read as the fingerprint `billing.ledger` and `billing.client`, whose member is named by a unit's name.
 #[test]
 fn each_name_of_a_fingerprint_is_read_as_the_module_that_it_names() {
     let names = [
@@ -127,7 +128,6 @@ fn each_name_of_a_fingerprint_is_read_as_the_module_that_it_names() {
         ("ledger.py", "ledger"),
         ("httpx", "httpx"),
         ("billing.client", "billing.client"),
-        ("billing.client.py", "billing.client"),
     ];
     let record = KEPT_WITH_FINDING;
 
@@ -147,6 +147,7 @@ fn each_name_of_a_fingerprint_is_read_as_the_module_that_it_names() {
         rules.get("no-client"),
         Some(&Answer::Judged(Judged {
             verdict: Verdict::Broken,
+            units: expected.clone(),
             breaches: expected,
             proofs: BTreeMap::new(),
             acyclic: false
@@ -162,7 +163,7 @@ const KEPT_WITH_FINDING: &str = r#"{"format_version":0,"producer":"ordy 0.1.0","
 /// Scenario: a record whose broken rule has two findings, one naming `app/b` and `app/client.py`, the other `app/b` and `app/client.pyi`, each pair the modules `app.b` and `app.client`.
 ///
 /// Expected behavior:
-/// - the rule's answer at `c1` is broken by the one pair `app.b` and `app.client`.
+/// - the rule's answer at `c1` is broken by the one pair `app.b` and `app.client`, whose member is named by a unit's name.
 #[test]
 fn two_findings_that_name_one_pair_of_modules_are_read_as_one_breach() {
     let finding = |two: &str| {
@@ -181,6 +182,7 @@ fn two_findings_that_name_one_pair_of_modules_are_read_as_one_breach() {
     let one = BTreeSet::from([vec!["app.b".to_owned(), "app.client".to_owned()]]);
     let expected = Answer::Judged(Judged {
         verdict: Verdict::Broken,
+        units: one.clone(),
         breaches: one,
         proofs: BTreeMap::new(),
         acyclic: false,
@@ -214,7 +216,7 @@ fn chained(findings: &[([&str; 2], &[[&str; 2]])]) -> String {
     )
 }
 
-/// Returns the record of ten findings that the test of a finding's chain reads, one for each form of a chain, the last two of one pair of modules.
+/// Returns the record of eleven findings that the test of a finding's chain reads, one for each form of a chain, the last two of one pair of modules.
 fn every_form_of_a_chain() -> String {
     chained(&[
         (
@@ -252,6 +254,10 @@ fn every_form_of_a_chain() -> String {
             ["shop/domain/g.py", "shop/clients/g.py"],
             &[["shop/domain/g.py", "shop/clients/other.py"]],
         ),
+        (
+            ["shop/pkg/__init__.py", "shop/clients/j.py"],
+            &[["shop/pkg/j.py", "shop/clients/j.py"]],
+        ),
         (["shop/domain/h.py", "shop/clients/h.py"], &[]),
         (
             ["shop/domain/i.py", "shop/clients/i.py"],
@@ -269,14 +275,15 @@ fn every_form_of_a_chain() -> String {
 
 /// A finding's chain is read as the proof that it is: a direct import for one valid hop, a chain by its length for more, hops that are no chain, or no proof for no hop.
 ///
-/// Scenario: the members are nine findings of one record, each of another pair of names: one hop between the finding's two files; one hop from a file of the unit that the finding names first; three hops that join, the second going to a stub and the third from its file; two hops that do not join; one hop from a file outside the finding's first name; one hop from `shop/domain2/a.py` where the first name is `shop/domain`; one hop that does not end at the finding's second name; no hop; and two findings of one pair of modules, a file and its stub, the first with one hop and the second with two.
+/// Scenario: the members are ten findings of one record, each of another pair of names: one hop between the finding's two files; one hop from a file of the unit that the finding names first; three hops that join, the second going to a stub and the third from its file; two hops that do not join; one hop from a file outside the finding's first name; one hop from `shop/domain2/a.py` where the first name is the unit `shop/domain`; one hop that does not end at the finding's second name; one hop from `shop/pkg/j.py` where the first name is the file `shop/pkg/__init__.py`; no hop; and two findings of one pair of modules, a file and its stub, the first with one hop and the second with two.
 ///
 /// Expected behavior:
 /// - the first two are the direct imports of the hop's two modules, the second from the file `shop.domain.b` and not from the unit;
 /// - the third is a chain of 3 imports;
-/// - the next four are hops that are no chain;
+/// - the next five are hops that are no chain: a file is its own member alone, and a chain of it starts in it;
 /// - the finding with no hop has no proof;
-/// - the pair of modules that two findings name has both proofs, a direct import and a chain of 2.
+/// - the pair of modules that two findings name has both proofs, a direct import and a chain of 2;
+/// - the two findings whose first name is `shop/domain` name their member by a unit's name, and no other finding does.
 #[test]
 fn a_finding_s_chain_is_read_as_the_proof_that_it_is() {
     let record = every_form_of_a_chain();
@@ -309,6 +316,7 @@ fn a_finding_s_chain_is_read_as_the_proof_that_it_is() {
         ["shop.domain.e", "shop.clients.e"],
         ["shop.domain", "shop.clients.f"],
         ["shop.domain.g", "shop.clients.g"],
+        ["shop.pkg", "shop.clients.j"],
     ] {
         assert_eq!(
             proofs(broken),
@@ -324,4 +332,61 @@ fn a_finding_s_chain_is_read_as_the_proof_that_it_is() {
             Proof::Chain(2)
         ])
     );
+    assert_eq!(
+        judged.units,
+        BTreeSet::from([
+            print(["shop.domain", "shop.clients.b"]),
+            print(["shop.domain", "shop.clients.f"])
+        ])
+    );
+}
+
+/// A record that holds a name which is not read as one module is refused at its line, in a fingerprint and in a hop.
+///
+/// Scenario: the members are thirteen records, each of one finding with one hop and one name at fault. In the finding's first name: a part `..`, `shop/domain/../web/views.py`; a part `.`; an empty part, `shop//a.py`; a path from the root, `/shop/a.py`; a folder whose name holds a dot, `shop/v1.2/a.py`; a unit whose last part holds a dot, `shop/do.main`; a file whose name holds a dot beside its ending, `shop/a.b.py`; such a file at the top, `shop.a.py`; a file with no name, `shop/.py`; and a dotted name with an empty part, `shop..a`. Then `shop/../a.py` as the finding's second name, as its hop's `file`, and as its hop's `imports`.
+///
+/// Expected behavior:
+/// - each is refused at line 1, naming the name and why: a part `.` or `..`, an empty part, a part that holds a `.`, or a dotted name with an empty part.
+#[test]
+fn a_record_with_a_name_that_is_not_read_as_one_module_is_refused_at_its_line() {
+    let empty = "a path with an empty part names no file of the codebase from its top";
+    let relative = "a path with a part `.` or `..` is not read from the codebase's top";
+    let dotted =
+        "a part of a path that holds a `.` beside the path's ending is no part of a module's name";
+    let good = ["shop/a.py", "shop/b.py", "shop/a.py", "shop/b.py"];
+    let first: [(&str, &str); 10] = [
+        ("shop/domain/../web/views.py", relative),
+        ("shop/./a.py", relative),
+        ("shop//a.py", empty),
+        ("/shop/a.py", empty),
+        ("shop/v1.2/a.py", dotted),
+        ("shop/do.main", dotted),
+        ("shop/a.b.py", dotted),
+        ("shop.a.py", dotted),
+        ("shop/.py", empty),
+        (
+            "shop..a",
+            "a dotted name with an empty part names no module",
+        ),
+    ];
+    let mut faults: Vec<([&str; 4], &str, &str)> = first
+        .iter()
+        .map(|(name, why)| ([*name, good[1], good[2], good[3]], *name, *why))
+        .collect();
+    for place in 1..4 {
+        let mut names = good;
+        names[place] = "shop/../a.py";
+        faults.push((names, "shop/../a.py", relative));
+    }
+
+    assert_eq!(faults.len(), 13);
+    for ([member, reached, file, imports], name, why) in faults {
+        let record = chained(&[([member, reached], &[[file, imports]])]);
+        let refused = format!("The record names `{name}`, which is not read as a module: {why}.");
+        assert_eq!(
+            read(&record),
+            Err(Unread::at(1, refused.clone())),
+            "{refused}"
+        );
+    }
 }

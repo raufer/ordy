@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The command end to end on what it says of itself and of a file: the usage, each line on one line, an oracle's file cut short, and an oracle's own refusal of a rule.
 
-use super::super::report::one_line;
 use super::given::{KEPT, ORACLE, broken, ran, sides};
 
 /// `--help` and `-h` print the usage on standard output and exit `0`, wherever they stand on the command line.
@@ -33,47 +32,15 @@ fn help_prints_the_usage_on_standard_output_and_exits_0() {
     }
 }
 
-/// A control character is written as its escape, and every other character as itself.
+/// What a side or a file said is printed on one line, though it holds a line feed, a line separator, a paragraph separator or a control that turns the text's direction.
 ///
-/// Scenario: the members are the two ends of each range of control characters, U+0000 to U+001F and U+007F to U+009F, a line feed, a carriage return and a tab among the first, and the four characters that stand just outside them, a space, `~`, a no-break space and `é`, each given to the function between `a` and `b`.
-///
-/// Expected behavior:
-/// - a tab, a line feed and a carriage return are written `\t`, `\n` and `\r`, and each other control character by its number: `\u{0}`, `\u{1f}`, `\u{7f}` and `\u{9f}`;
-/// - a space, `~`, a no-break space and `é` are written as themselves.
-#[test]
-fn a_control_character_is_written_as_its_escape_and_every_other_character_as_itself() {
-    let members = [
-        ('\u{0}', r"a\u{0}b"),
-        ('\t', r"a\tb"),
-        ('\n', r"a\nb"),
-        ('\r', r"a\rb"),
-        ('\u{1f}', r"a\u{1f}b"),
-        ('\u{7f}', r"a\u{7f}b"),
-        ('\u{9f}', r"a\u{9f}b"),
-        (' ', "a b"),
-        ('~', "a~b"),
-        ('\u{a0}', "a\u{a0}b"),
-        ('é', "aéb"),
-    ];
-
-    for (character, written) in members {
-        assert_eq!(
-            one_line(&format!("a{character}b")),
-            written,
-            "{character:?}"
-        );
-    }
-}
-
-/// What a side or a file said is printed on one line, though it holds a line feed.
-///
-/// Scenario: the oracle's file says that the oracle failed at `c3` with an error of two lines; then, with a whole oracle, the records add a breach whose explanation's reason holds a line feed.
+/// Scenario: the oracle's file says that the oracle failed at `c3` with an error that holds a line feed, U+2028, U+2029 and U+202E; then, with a whole oracle, the records add a breach whose explanation's reason holds a line feed.
 ///
 /// Expected behavior:
-/// - the failure is one line on standard error, with the line feed written `\n`, and the exit is `2`;
-/// - the explained extra is one line on standard output, with the line feed written `\n`, before the outcome's line, and the exit is `0`.
+/// - the failure is one line on standard error, with the four characters written `\u000a`, `\u2028`, `\u2029` and `\u202e`, and the exit is `2`;
+/// - the explained extra is one line on standard output, with the line feed written `\u000a`, before the outcome's line, and the exit is `0`.
 #[test]
-fn what_a_side_or_a_file_said_is_printed_on_one_line_though_it_holds_a_line_feed() {
+fn what_a_side_or_a_file_said_is_printed_on_one_line_whatever_ends_a_line_or_turns_it() {
     let failed = format!(
         "{}{}\n",
         ORACLE.replacen(
@@ -81,7 +48,7 @@ fn what_a_side_or_a_file_said_is_printed_on_one_line_though_it_holds_a_line_feed
             r#""commits": 3, "lines": 5"#,
             1
         ),
-        r#"{"kind": "commit", "commit": "c3", "error": "ImportError: no root\n  in the second line"}"#
+        r#"{"kind": "commit", "commit": "c3", "error": "ImportError: no root\n  in a second\u2028a third\u2029and a fourth\u202e"}"#
     );
     let mut files = sides(&broken("broken", &[["app.a", "app.client"]]));
     files[0] = ("oracle.jsonl", failed);
@@ -103,7 +70,7 @@ fn what_a_side_or_a_file_said_is_printed_on_one_line_though_it_holds_a_line_feed
         (one.err, one.exit),
         (
             vec![
-                r"error: the oracle failed at c3: ImportError: no root\n  in the second line"
+                r"error: the oracle failed at c3: ImportError: no root\u000a  in a second\u2028a third\u2029and a fourth\u202e"
                     .to_owned()
             ],
             2
@@ -113,7 +80,7 @@ fn what_a_side_or_a_file_said_is_printed_on_one_line_though_it_holds_a_line_feed
         (two.out, two.exit),
         (
             vec![
-                r#"explained: c2 no-client ["app.b","app.client"]: One line.\nAnother."#.to_owned(),
+                r#"explained: c2 no-client ["app.b","app.client"]: One line.\u000aAnother."#.to_owned(),
                 "explained superset: 2 commits and 2 rules compared, 1 breaches of the oracle against 2 findings of the records; 0 commits of the oracle and 0 of the records stand in one side alone.".to_owned(),
             ],
             0

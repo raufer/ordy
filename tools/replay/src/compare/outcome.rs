@@ -210,7 +210,7 @@ pub enum Failure {
         /// The second of the two explanations.
         given: Explanation,
     },
-    /// A side failed at a commit, or on a rule of it, whether or not the other side answers that commit, or the engine gives one breach twice: each failure, the oracle's commits first, each side in the order of its commits.
+    /// A side failed at a commit, or on a rule of it, whether or not the other side answers that commit, or the engine gives one breach twice, or names a member by a unit's name where the oracle lists direct imports: each failure, the oracle's commits first, each side in the order of its commits.
     Failed(Vec<Failed>),
 }
 

@@ -8,9 +8,9 @@ use formats::Verdict;
 use super::explanations::{Explanations, Place};
 use super::grain::apart;
 use super::outcome::{Comparison, Difference, Explained, Failed, Failure, Outcome, Side};
-use super::sides::{explained_twice, failures, judged, twice};
+use super::sides::{explained_twice, failures, judged, unfit};
 use crate::explained::Explanation;
-use crate::{Answers, Commit, Judged};
+use crate::{Answers, Commit, Judged, Proof};
 
 /// How much a verdict says is broken: kept least, broken most.
 const fn strength(verdict: Verdict) -> u8 {
@@ -142,6 +142,23 @@ impl Found {
         apart.adds
     }
 
+    /// Puts in `self` each finding of `engine`, the engine's answer for the rule of `whole`, whose chain is no chain between its two names: it proves nothing, whatever the oracle says of the rule, and no explanation covers it.
+    fn chains(&mut self, whole: Place<'_>, engine: &Judged, explanations: &mut Explanations<'_>) {
+        let broken = engine.proofs.iter();
+        for (finding, _) in broken.filter(|(_, proofs)| proofs.contains(&Proof::Broken)) {
+            let at = Place {
+                fingerprint: Some(finding),
+                ..whole
+            };
+            let unproved = Difference::BrokenChain {
+                commit: whole.commit.to_owned(),
+                rule: whole.rule.to_owned(),
+                fingerprint: finding.clone(),
+            };
+            self.less(at, explanations, unproved);
+        }
+    }
+
     /// Puts in `self` what the engine's answers at `commit` differ from the oracle's by, rule by rule, and counts what was compared there: the rules, the oracle's breaches and the engine's findings.
     fn commit(
         &mut self,
@@ -168,7 +185,13 @@ impl Found {
                 fingerprint: None,
                 acyclic: false,
             };
-            match (by_oracle.get(*id), by_engine.get(*id)) {
+            let said = by_oracle.get(*id);
+            if let Some(found) = by_engine.get(*id)
+                && !said.is_some_and(|one| one.acyclic)
+            {
+                self.chains(whole, found, explanations);
+            }
+            match (said, by_engine.get(*id)) {
                 (Some(one), Some(two)) => {
                     self.rule((commit, id.as_str()), (one, two), explanations);
                 }
@@ -218,9 +241,10 @@ impl Found {
 /// changes no outcome. A rule's breaches are held at the oracle's own
 /// grain, as 8.11 to 8.18 of `docs/spec/record.md` state: a pair of the
 /// oracle's with no finding under it, a direct import of the oracle's
-/// that no finding has as its one hop, a chain that is not valid and a
-/// shortest proof that is longer or absent are where the engine says
-/// less; a finding that stands under no pair, a direct import that the
+/// that no finding has as its one hop and a shortest proof that is longer
+/// or absent are where the engine says less, and so is a chain that is
+/// not valid, of any rule that the engine judges and the oracle does not
+/// say is acyclic; a finding that stands under no pair, a direct import that the
 /// oracle does not list and a shortest proof that is shorter are where it
 /// says more; an acyclic rule's pairs are compared exactly.
 /// The outcome is unexplained when a difference is left, an explained
@@ -233,7 +257,9 @@ impl Found {
 /// is answered by both, or the oracle judges no rule at any of them; and
 /// [`Failure::Failed`] when either side failed at any commit, or on a rule
 /// of one, whether or not the other side answers it, or when the engine
-/// gives one breach of an acyclic rule twice, once in each order; and
+/// gives one breach of an acyclic rule twice, once in each order, or names
+/// a finding's member by a unit's name in a rule whose direct imports the
+/// oracle lists; and
 /// [`Failure::ExplainedTwice`] when two explanations explain one pair of a
 /// rule, each in one order, at a commit where the oracle says that the rule
 /// is acyclic. An explanation's pair is read in order only at such a commit.
@@ -266,12 +292,9 @@ pub fn compare(
     if !common.iter().any(|(_, said, _)| verdict(said)) {
         return Err(Failure::NothingCompared);
     }
-    let twice: Vec<Failed> = common
-        .iter()
-        .flat_map(|(commit, said, other)| twice(commit, said, other))
-        .collect();
-    if !twice.is_empty() {
-        return Err(Failure::Failed(twice));
+    let unfit = unfit(&common);
+    if !unfit.is_empty() {
+        return Err(Failure::Failed(unfit));
     }
     if let Some((commit, given)) = explained_twice(&common, explanations) {
         return Err(Failure::ExplainedTwice { commit, given });

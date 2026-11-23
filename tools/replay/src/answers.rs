@@ -38,6 +38,8 @@ pub struct Judged {
     pub breaches: BTreeSet<Vec<String>>,
     /// The proofs that the side lists, by the breach that they prove: an oracle's direct imports and chains of a pair, and the chain of each finding of the records. A breach with no proof listed has no entry.
     pub proofs: BTreeMap<Vec<String>, BTreeSet<Proof>>,
+    /// The breaches, among `breaches`, whose finding names its member otherwise than by a file's path, by a unit's name or a dotted name, so that its one chain cannot carry every direct import of the member's files. An oracle's are none.
+    pub units: BTreeSet<Vec<String>>,
     /// Whether the side says that the rule is acyclic, whose breach is a pair of two members in no direction: each pair is then compared with its two names in the order of 2.1 of `docs/spec/rules.md`.
     pub acyclic: bool,
 }

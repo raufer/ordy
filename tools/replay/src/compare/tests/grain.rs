@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use formats::Verdict;
 
 use super::super::{Difference, Outcome, compare};
-use super::given::{explanation, print};
+use super::given::{explained, explanation, print};
 use crate::{Answer, Answers, Commit, Judged, Proof, under};
 
 /// A fingerprint stands under a pair when it holds as many names and each is the pair's module at its place or one beneath it by dots.
@@ -51,6 +51,7 @@ fn broken(breaches: &[([&str; 2], Vec<Proof>)]) -> Answers {
                 )
             })
             .collect(),
+        units: BTreeSet::new(),
         acyclic: false,
     };
     let rules = BTreeMap::from([("no-clients".to_owned(), Answer::Judged(judged))]);
@@ -230,4 +231,64 @@ fn the_shortest_proof_under_a_pair_is_read_from_the_findings_under_that_pair_alo
     let compared = compare(&oracle, &engine, &[]).unwrap();
 
     assert_eq!(compared.outcome, Outcome::Equal);
+}
+
+/// A chain that is not valid proves nothing whatever the oracle says of its rule: where the oracle did not judge the rule, and where it does not answer it.
+///
+/// Scenario: at `c1` the oracle keeps `held`, says that it did not judge `refused`, and does not answer `own`; the engine keeps `held`, and breaks `refused` and `own`, each by one finding whose chain is no chain between its two names; the rules `refused` and `own` are each explained as a whole.
+///
+/// Expected behavior:
+/// - the outcome is unexplained, exit `1`, by the two chains and by nothing else;
+/// - the explanations cover the rule that the engine alone answers and the rule that the engine alone judges, and no chain.
+#[test]
+fn a_chain_that_is_not_valid_proves_nothing_where_the_oracle_did_not_judge_or_answer_the_rule() {
+    let finding = ["shop.domain.a", "shop.clients.http"];
+    let judged = |verdict, proofs: Option<Proof>| {
+        let breaches: BTreeSet<Vec<String>> = proofs.iter().map(|_| print(finding)).collect();
+        Answer::Judged(Judged {
+            verdict,
+            proofs: proofs
+                .into_iter()
+                .map(|proof| (print(finding), BTreeSet::from([proof])))
+                .collect(),
+            breaches,
+            units: BTreeSet::new(),
+            acyclic: false,
+        })
+    };
+    let at_c1 = |rules: Vec<(&str, Answer)>| -> Answers {
+        let rules = rules
+            .into_iter()
+            .map(|(rule, answer)| (rule.to_owned(), answer));
+        BTreeMap::from([("c1".to_owned(), Commit::Answered(rules.collect()))])
+    };
+    let oracle = at_c1(vec![
+        ("held", judged(Verdict::Kept, None)),
+        ("refused", judged(Verdict::NotJudged, None)),
+    ]);
+    let engine = at_c1(vec![
+        ("held", judged(Verdict::Kept, None)),
+        ("own", judged(Verdict::Broken, Some(Proof::Broken))),
+        ("refused", judged(Verdict::Broken, Some(Proof::Broken))),
+    ]);
+    let whole = [
+        explanation("own", None, None),
+        explanation("refused", None, None),
+    ];
+
+    let compared = compare(&oracle, &engine, &whole).unwrap();
+
+    let unproved = |rule: &str| Difference::BrokenChain {
+        commit: "c1".to_owned(),
+        rule: rule.to_owned(),
+        fingerprint: print(finding),
+    };
+    let expected = Outcome::Unexplained {
+        differences: vec![unproved("own"), unproved("refused")],
+        explained: vec![
+            explained("c1", "own", None),
+            explained("c1", "refused", None),
+        ],
+    };
+    assert_eq!((&compared.outcome, compared.outcome.exit()), (&expected, 1));
 }

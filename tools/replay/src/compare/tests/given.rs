@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What the comparer's tests start from: answers built from a short list, the oracle's answers, and explanations.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use formats::Verdict;
 
@@ -28,6 +28,7 @@ pub(super) fn answers(commits: &[(&str, &[Rule<'_>])]) -> Answers {
                         verdict: *verdict,
                         breaches,
                         proofs: BTreeMap::new(),
+                        units: BTreeSet::new(),
                         acyclic: false,
                     };
                     ((*id).to_owned(), Answer::Judged(judged))

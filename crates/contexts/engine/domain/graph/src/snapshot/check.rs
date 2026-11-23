@@ -3,8 +3,9 @@
 //!
 //! The checks run in one order, these and then those of `names.rs`, and
 //! each names the section and the fault that it found. A snapshot that
-//! passes them all is the bytes that a freeze of its own content writes. No check allocates: the one list that
-//! is kept, the labels in use, is a fixed array of bits on the stack.
+//! passes them all is the bytes that a freeze of its own content writes.
+//! No check allocates: the one list that is kept, the labels in use, is a
+//! fixed array of bits on the stack.
 
 use std::cmp::Ordering;
 

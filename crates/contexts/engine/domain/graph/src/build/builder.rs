@@ -143,9 +143,10 @@ impl Builder {
         }
     }
 
-    /// Gives a missing import of the file at `path`: a statement whose
-    /// name, `name`, the codebase holds in part and no further, with the
-    /// hop word `loads` of where it stands. The name is kept as it is
+    /// Gives a missing import of the file at `path`: a statement that
+    /// names something that does not exist, with the hop word `loads` of
+    /// where it stands. `name` is the dotted name that was looked up, or
+    /// the name as it is written where none was, and is kept as it is
     /// given. One given twice is one missing import.
     pub fn missing(&mut self, path: &str, name: &str, loads: Loads) {
         if let Some(path) = self.path(path) {

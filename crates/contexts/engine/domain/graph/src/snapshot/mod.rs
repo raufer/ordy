@@ -3,9 +3,9 @@
 //! header, the table and the sections, and the version that this crate
 //! writes; `write.rs` writes a graph's content as bytes;
 //! `open.rs` reads the header and the table, and `check.rs` and `names.rs`
-//! hold every section to what a reader will trust; `read.rs` reads a section in place;
-//! `owned.rs` holds the bytes that a freeze gives; `error.rs` says why bytes
-//! are no snapshot.
+//! hold every section to what a reader will trust; `read.rs` reads a
+//! section in place; `owned.rs` holds the bytes that a freeze gives;
+//! `error.rs` says why bytes are no snapshot.
 
 mod check;
 mod error;

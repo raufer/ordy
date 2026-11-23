@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A codebase as written: its files, its roots in their order, and each file's imports as their statements write them (1.7 and 2.18 of `docs/spec/graph.md`).
+
+use std::num::NonZeroU32;
+
+use crate::graph::{File, Loads};
+
+/// The root that is the codebase's top: every file stands under it.
+pub const TOP: &str = ".";
+
+/// A codebase as written: what the edges of its graph are read from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Codebase {
+    /// The files, each by its path from the top, in the order given.
+    pub files: Vec<File>,
+    /// The roots, in the order in which Python searches them: each the
+    /// path of a folder from the top, or [`TOP`] for the top itself (1.7).
+    pub roots: Vec<String>,
+    /// Each import, with the file whose statement writes it, in the order
+    /// given.
+    pub imports: Vec<(File, Import)>,
+    /// Each name that a file binds at its top level, with the file: by a
+    /// definition, by an assignment, or by an import other than one that
+    /// names the module of that name in the file's own package, and none
+    /// bound in the body of an `if TYPE_CHECKING:`. A function
+    /// `__getattr__` there is the name `__getattr__` (2.24).
+    pub binds: Vec<(File, String)>,
+}
+
+/// One import: one name that an import statement imports, as written, with
+/// the hop word of where its statement stands (2.6, 2.18). A statement that
+/// imports several names is one import for each.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Import {
+    /// What the import names.
+    pub imported: Imported,
+    /// The hop word that the order of 2.6 reads where its statement stands.
+    pub loads: Loads,
+}
+
+/// What an import names, in its statement's form (2.18).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Imported {
+    /// `import a.b.c`: a module, named from the top.
+    Module {
+        /// The module's dotted name as written, `a.b.c`.
+        module: String,
+    },
+    /// `from a import b`, or `from .a import b`: one name of a module.
+    Name {
+        /// The module that `from` names.
+        origin: Origin,
+        /// The name imported from it, `b`.
+        name: String,
+    },
+    /// `from a import *`: every public name of a module.
+    Star {
+        /// The module that `from` names.
+        origin: Origin,
+    },
+}
+
+/// The module that a `from` statement imports from, as written (2.18).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Origin {
+    /// `from a.b import …`: a module named from the top.
+    Absolute {
+        /// The module's dotted name as written, `a.b`.
+        module: String,
+    },
+    /// `from .a import …` or `from .. import …`: a module named from the
+    /// package of the file, by its dots.
+    Relative {
+        /// How many dots stand before the module: 1 for `.`, 2 for `..`.
+        level: NonZeroU32,
+        /// The dotted name written after the dots, if any: `a` for `.a`.
+        module: Option<String>,
+    },
+}
+
+impl Import {
+    /// Returns the import of the module `module`, `import a.b.c`, whose
+    /// statement stands where `loads` says.
+    #[must_use]
+    pub fn module(module: &str, loads: Loads) -> Self {
+        Self {
+            imported: Imported::Module {
+                module: module.to_owned(),
+            },
+            loads,
+        }
+    }
+
+    /// Returns the import of `name` from the module `module`, named from
+    /// the top: `from a.b import c`.
+    #[must_use]
+    pub fn name(module: &str, name: &str, loads: Loads) -> Self {
+        Self {
+            imported: Imported::Name {
+                origin: Origin::Absolute {
+                    module: module.to_owned(),
+                },
+                name: name.to_owned(),
+            },
+            loads,
+        }
+    }
+
+    /// Returns the import of `name` from the module that `level` dots and
+    /// then `module` name, where it is not empty: `from ..a import b`.
+    #[must_use]
+    pub fn relative(level: NonZeroU32, module: &str, name: &str, loads: Loads) -> Self {
+        Self {
+            imported: Imported::Name {
+                origin: Origin::Relative {
+                    level,
+                    module: (!module.is_empty()).then(|| module.to_owned()),
+                },
+                name: name.to_owned(),
+            },
+            loads,
+        }
+    }
+}

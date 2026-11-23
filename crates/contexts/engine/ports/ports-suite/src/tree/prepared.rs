@@ -89,7 +89,7 @@ impl Prepared {
         Ok(tree)
     }
 
-    /// Returns the base that every adapter is given: seventeen files, three
+    /// Returns the base that every adapter is given: eighteen files, three
     /// links and two nested trees, placed so that each check has what it
     /// asks.
     ///
@@ -110,6 +110,7 @@ impl Prepared {
             .file("pkg/before.py", "moved = 'whole'\n")
             .file("pkg/edited.py", "x = 1\n")
             .file("pkg/gone.py", "gone = True\n")
+            .file("pkg/old_empty.py", "")
             .file("pkg/old_name.py", OLD_NAME)
             .file("shape", "a file\n")
             .nested("vendor/old")
@@ -118,7 +119,9 @@ impl Prepared {
     /// Returns the head that every adapter is given, which is the base
     /// with these changes: `pkg/added.py` added; `pkg/gone.py` removed;
     /// `pkg/edited.py` changed; `pkg/before.py` moved whole to
-    /// `pkg/sub/after.py`; `pkg/old_name.py` moved to `pkg/new_name.py`
+    /// `pkg/sub/after.py`; the empty `pkg/old_empty.py` removed and an
+    /// empty `pkg/sub/new_empty.py` added, which is no move, since an
+    /// empty file never moves; `pkg/old_name.py` moved to `pkg/new_name.py`
     /// with its last line changed; `pkg/copy.py` added with the bytes of
     /// `pkg/kept.py`, which stays; the file `shape` become a folder that
     /// holds `inside.py`, and the folder `fold` become a file; the link
@@ -136,6 +139,7 @@ impl Prepared {
             .file("pkg/edited.py", "x = 2\n")
             .file("pkg/new_name.py", NEW_NAME)
             .file("pkg/sub/after.py", "moved = 'whole'\n")
+            .file("pkg/sub/new_empty.py", "")
             .file("shape/inside.py", "inside = 1\n")
             .nested("vendor/new")
     }
@@ -174,12 +178,14 @@ impl Prepared {
                 path("pkg/added.py")?,
                 path("pkg/copy.py")?,
                 path("pkg/new_name.py")?,
+                path("pkg/sub/new_empty.py")?,
                 path("shape/inside.py")?,
                 path("vendor/new")?,
             ],
             removed: vec![
                 path("fold/inner.py")?,
                 path("pkg/gone.py")?,
+                path("pkg/old_empty.py")?,
                 path("pkg/old_name.py")?,
                 path("shape")?,
                 path("vendor/old")?,

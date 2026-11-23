@@ -94,13 +94,29 @@ fn a_tree_whose_tokens_differ_for_the_same_bytes_fails_the_check_that_tokens_fol
 /// Scenario: the suite's base, in memory with no lie, is held with itself to tokens that follow the bytes.
 ///
 /// Expected behavior:
-/// - the check panics, saying that 17 files kept their bytes and 0 did not.
+/// - the check panics, saying that 18 files kept their bytes and 0 did not.
 #[test]
-#[should_panic(expected = "17 files kept their bytes and 0 did not")]
+#[should_panic(expected = "18 files kept their bytes and 0 did not")]
 fn two_trees_that_differ_in_no_file_fail_the_check_that_tokens_follow_bytes() {
     let base = Prepared::base()
         .in_memory(Revision::Fixed("r1".to_owned()))
         .expect("a prepared tree stands in memory");
 
     assert_follows_bytes(&base, &base);
+}
+
+/// A tree that moves an empty file fails the check of what it tells.
+///
+/// Scenario: the suite's base and head, in which the empty `pkg/old_empty.py` is removed and an empty `pkg/sub/new_empty.py` added, each behind a tree that tells the two as a move, are held to the suite's plain answer.
+///
+/// Expected behavior:
+/// - the check panics at what changed from the base to the head.
+#[test]
+#[should_panic(expected = "what changed from the base to the head")]
+fn a_tree_that_moves_an_empty_file_fails_the_check_of_what_it_tells() {
+    let base = planted(&Prepared::base(), "r1", Lie::MovesAnEmptyFile);
+    let head = planted(&Prepared::head(), "r2", Lie::MovesAnEmptyFile);
+    let expected = Prepared::plainly_changed().expect("the suite's paths are paths");
+
+    assert_tells(&base, &head, &expected);
 }

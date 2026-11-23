@@ -54,6 +54,18 @@ pub(super) enum Lie {
     /// Asked for several paths at once, it gives a token for a path
     /// beneath a link.
     TokenBeneathALinkAskedWithOthers,
+    /// It gives a token for a path beneath a link where that path is the
+    /// first of several asked.
+    TokenBeneathALinkAskedFirst,
+    /// It gives a token for a path beneath a link where that path is
+    /// neither the first nor the last of those asked.
+    TokenBeneathALinkAskedInTheMiddle,
+    /// It gives a token for a path beneath a link where that path is the
+    /// last of three or more asked.
+    TokenBeneathALinkAskedLast,
+    /// Asked for a link or a nested tree and then for a file, it refuses
+    /// the file as no such file.
+    LinkThenAFileRefusesTheFile,
     /// It gives bytes, none, for `no/such/file.py`.
     BytesWhereNothingStands,
     /// It gives a token for `no/such/file.py`, where that path is asked
@@ -74,10 +86,16 @@ pub(super) enum Lie {
     /// It answers a path spelled with a decomposed letter, as a disk that
     /// folds Unicode's two spellings does.
     FoldsMarks,
-    /// It reads a name as a system does that takes `\` for a separator,
-    /// follows a `..`, drops a `.` or a space at a name's end, and takes
-    /// `::$DATA` for the file's own stream.
-    ReadsNamesAsAnotherSystem,
+    /// It drops a `.` at a name's end.
+    DropsADotAtTheEnd,
+    /// It drops a space at a name's end.
+    DropsASpaceAtTheEnd,
+    /// It takes `::$DATA` after a name for the file's own stream.
+    ReadsAStreamAsItsFile,
+    /// It takes `\` for a separator after `x\..`, and follows the climb.
+    FollowsABackslashClimb,
+    /// It takes `\` for a separator.
+    ReadsABackslashAsASeparator,
     /// It reads through a link, and gives bytes for it.
     FollowsLinks,
     /// It gives a token for a link.
@@ -93,6 +111,14 @@ pub(super) enum Lie {
     /// It tells a file added with the bytes of one that stays as that
     /// file moved.
     CopyAsAMove,
+    /// It tells an empty file removed and an empty file added as a move.
+    MovesAnEmptyFile,
+}
+
+/// Returns `spelled` with each `\` as a `/`.
+fn slashed(spelled: &[u8]) -> Vec<u8> {
+    let slash = |byte: &u8| if *byte == b'\\' { b'/' } else { *byte };
+    spelled.iter().map(slash).collect()
 }
 
 /// A tree in memory that lies in one way.
@@ -183,37 +209,33 @@ impl Planted {
                 let text = path.text()?.replace("e\u{301}", "\u{e9}");
                 self.honest_bytes(text.as_bytes())
             }
-            (Lie::ReadsNamesAsAnotherSystem, None, _) => {
-                let text = path.text()?;
-                let text = text.strip_suffix("::$DATA").unwrap_or(text);
-                let mut parts: Vec<&str> = Vec::new();
-                for part in text.trim_end_matches(['.', ' ']).split(['/', '\\']) {
-                    if part == ".." {
-                        parts.pop()?;
-                    } else {
-                        parts.push(part);
-                    }
-                }
-                self.honest_bytes(parts.join("/").as_bytes())
+            (Lie::DropsADotAtTheEnd, None, _) => self.honest_bytes(asked.strip_suffix(b".")?),
+            (Lie::DropsASpaceAtTheEnd, None, _) => self.honest_bytes(asked.strip_suffix(b" ")?),
+            (Lie::ReadsAStreamAsItsFile, None, _) => {
+                self.honest_bytes(asked.strip_suffix(b"::$DATA")?)
             }
+            (Lie::FollowsABackslashClimb, None, _) => {
+                self.honest_bytes(&slashed(asked.strip_prefix(b"x\\..\\")?))
+            }
+            (Lie::ReadsABackslashAsASeparator, None, _) => self.honest_bytes(&slashed(asked)),
             (_, _, _) => None,
         }
     }
 
-    /// Returns whether this tree's lie gives a token for `path` where it is
-    /// asked with other paths: a path beneath a nested tree, or beneath a
-    /// link, as the lie says.
-    fn gives_beneath(&self, path: &TreePath) -> bool {
-        matches!(
-            (self.lie, self.above(path)),
-            (
-                Lie::TokenBeneathANestedTreeAskedWithOthers,
-                Some((_, Stands::Nested, _))
-            ) | (
-                Lie::TokenBeneathALinkAskedWithOthers,
-                Some((_, Stands::Link(_), _))
-            )
-        )
+    /// Returns whether this tree's lie gives a token for `path`, the path
+    /// at the place `at` among the `of` paths of one request: a path
+    /// beneath a nested tree, or beneath a link, where the lie says.
+    fn gives_beneath(&self, path: &TreePath, at: usize, of: usize) -> bool {
+        let above = self.above(path).map(|(_, stands, _)| stands);
+        let link = matches!(above, Some(Stands::Link(_)));
+        let nested = matches!(above, Some(Stands::Nested));
+        let (first, last) = (at == 0, at + 1 == of);
+        let lie = self.lie;
+        (lie == Lie::TokenBeneathANestedTreeAskedWithOthers && nested && of > 1)
+            || (lie == Lie::TokenBeneathALinkAskedWithOthers && link && of > 1)
+            || (lie == Lie::TokenBeneathALinkAskedFirst && link && of > 1 && first)
+            || (lie == Lie::TokenBeneathALinkAskedInTheMiddle && link && !first && !last)
+            || (lie == Lie::TokenBeneathALinkAskedLast && link && of > 2 && last)
     }
 
     /// Returns the token that this tree gives for the one path `path`.
@@ -314,11 +336,20 @@ impl Tree for Planted {
                 return Err(refusal);
             }
         }
-        let together = paths.len() > 1;
+        if let (Lie::LinkThenAFileRefusesTheFile, [first, second, ..]) = (self.lie, paths) {
+            let unfollowed = matches!(self.token(first), Err(TreeError::NotAFile { .. }));
+            if unfollowed && self.token(second).is_ok() {
+                return Err(TreeError::NoSuchFile {
+                    path: second.clone(),
+                });
+            }
+        }
+        let of = asked.len();
         let mut tokens = asked
             .iter()
-            .map(|path| match self.token(path) {
-                Err(_) if together && self.gives_beneath(path) => Ok(Token::new("made up")),
+            .enumerate()
+            .map(|(at, path)| match self.token(path) {
+                Err(_) if self.gives_beneath(path, at, of) => Ok(Token::new("made up")),
                 answer => answer,
             })
             .collect::<Result<Vec<Token>, TreeError>>()?;
@@ -379,6 +410,20 @@ impl Tree for Planted {
                 .added
                 .retain(|added| copies.iter().all(|copy| copy.to != *added));
             changes.moved.extend(copies);
+        }
+        if self.lie == Lie::MovesAnEmptyFile {
+            let empty = |tree: &Self, path: &TreePath| {
+                tree.honest.bytes(path).is_ok_and(|bytes| bytes.is_empty())
+            };
+            let from = changes.removed.iter().position(|path| empty(base, path));
+            let to = changes.added.iter().position(|path| empty(self, path));
+            if let (Some(from), Some(to)) = (from, to) {
+                changes.moved.push(Moved {
+                    from: changes.removed.remove(from),
+                    to: changes.added.remove(to),
+                    carried: Carried::Whole,
+                });
+            }
         }
         Ok(changes.sorted())
     }

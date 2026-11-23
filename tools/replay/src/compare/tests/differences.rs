@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The differences of two sides that no explanation is given for: two sides alike compare equal, each planted difference is red, and an acyclic rule's pair is compared in one order.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use formats::Verdict;
 
@@ -175,6 +175,8 @@ fn broken_by(pair: [&str; 2]) -> Judged {
     Judged {
         verdict: Verdict::Broken,
         breaches: [print(pair)].into(),
+        proofs: BTreeMap::new(),
+        units: BTreeSet::new(),
         acyclic: false,
     }
 }

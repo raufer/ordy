@@ -9,7 +9,10 @@
 //! under a [`Reading`] and with `self` bound. [`rules`] reads
 //! `docs/spec/rules.md`: the three forms, their breaches and proofs, the
 //! sign of each rule, the three verdicts, the files that a rule judges, the
-//! unit graph and the comparison of a base and a head. [`laws`] holds each law of those pages
+//! unit graph and the comparison of a base and a head. [`written`] reads
+//! a codebase as written, its files, its roots and each file's imports,
+//! into those edges, as `docs/spec/graph.md` states what an import
+//! statement names. [`laws`] holds each law of those pages
 //! as a property of any [`Implementation`], and the harness that runs a
 //! property over a range of seeds.
 //!
@@ -21,6 +24,7 @@ pub mod graph;
 pub mod laws;
 pub mod rules;
 pub mod selector;
+pub mod written;
 
 pub use graph::{
     Certainty, EVERY, Edge, Edges, File, Files, Followed, Graph, Kind, Loads, Malformed, Mechanism,
@@ -32,3 +36,4 @@ pub use rules::{
     State, Subject, Universe, Verdict,
 };
 pub use selector::{Binding, Own, Reading, Selector, Unbound};
+pub use written::{Codebase, Import, Imported, Origin};

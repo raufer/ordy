@@ -202,3 +202,32 @@ fn the_oracle_s_shortest_proof_of_a_pair_is_the_shortest_of_all_that_it_lists() 
 
     assert_eq!(compared.outcome, Outcome::Equal);
 }
+
+/// The shortest proof under a pair is read from the findings under that pair alone.
+///
+/// Scenario: the oracle proves the pair of `shop.domain` and `shop.clients` by a chain of 2 imports, and the pair of `shop.web` and `shop.clients` by one direct import; the engine finds one file's pair under the first, proved by a chain of 2, and one under the second, proved by that one import.
+///
+/// Expected behavior:
+/// - the outcome is equal: the finding under the second pair, proved by 1 import, is no shorter proof of the first.
+#[test]
+fn the_shortest_proof_under_a_pair_is_read_from_the_findings_under_that_pair_alone() {
+    let import = ["shop.web.views", "shop.clients.http"];
+    let oracle = broken(&[
+        (["shop.domain", "shop.clients"], vec![Proof::Chain(2)]),
+        (
+            ["shop.web", "shop.clients"],
+            vec![Proof::Direct(print(import))],
+        ),
+    ]);
+    let engine = broken(&[
+        (
+            ["shop.domain.a", "shop.clients.http"],
+            vec![Proof::Chain(2)],
+        ),
+        (import, vec![Proof::Direct(print(import))]),
+    ]);
+
+    let compared = compare(&oracle, &engine, &[]).unwrap();
+
+    assert_eq!(compared.outcome, Outcome::Equal);
+}

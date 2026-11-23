@@ -223,7 +223,7 @@ fn text(text: &str) -> String {
     text.to_owned()
 }
 
-/// Returns an engine in memory that answers `a` to `e` with no profile, each for its own reason, each folder named by the engine's own path under `/w`.
+/// Returns an engine in memory that answers `a` to `g` with no profile, each for its own reason, each folder named by the engine's own path under `/w`.
 fn refusing() -> InMemory {
     let answers = [
         (
@@ -260,6 +260,21 @@ fn refusing() -> InMemory {
                 why: text("two kinds"),
             },
         ),
+        (
+            "f",
+            Unanswered::UnknownRoot {
+                root: text("lib"),
+                source: text("pyproject.toml"),
+            },
+        ),
+        (
+            "g",
+            Unanswered::UnreadableProject {
+                folder: text("/w/g"),
+                project: text("lib/pyproject.toml"),
+                why: text("no TOML"),
+            },
+        ),
     ];
     answers
         .into_iter()
@@ -270,19 +285,21 @@ fn refusing() -> InMemory {
 
 /// Each reason that an engine gives no answer for is spelled as its refusal, the folder as it was asked and the engine's own words under keys of their own.
 ///
-/// Scenario: an engine in memory answers five folders with no profile: `a` is in no repository; `b` lies inside the repository whose top is `/w/top`; `c` is a repository with no working tree; `d` could not be read, `permission denied`; and `e` gives no graph, `two kinds`. Each answer names its folder by the engine's own path, under `/w`. The profile of each is asked, and each refusal is read as its reason, its code and its details.
+/// Scenario: an engine in memory answers seven folders with no profile: `a` is in no repository; `b` lies inside the repository whose top is `/w/top`; `c` is a repository with no working tree; `d` could not be read, `permission denied`; `e` gives no graph, `two kinds`; `f`'s `pyproject.toml` states the root `lib`, which holds no file; and `g`'s `lib/pyproject.toml` cannot be read, `no TOML`. Each answer names its folder by the engine's own path, under `/w`. The profile of each is asked, and each refusal is read as its reason, its code and its details.
 ///
 /// Expected behavior:
 /// - `a` is refused `no_repository`, code `not_found`, with `folder` `a`;
 /// - `b` is refused `inside_repository`, code `invalid_input`, with `folder` `b` and `top` `/w/top`;
 /// - `c` is refused `bare_repository`, code `invalid_input`, with `folder` `c`;
 /// - `d` is refused `unreadable_folder`, code `generic`, with `folder` `d` and `why` `permission denied`;
-/// - `e` is refused `unbuilt_graph`, code `generic`, with `folder` `e` and `why` `two kinds`.
+/// - `e` is refused `unbuilt_graph`, code `generic`, with `folder` `e` and `why` `two kinds`;
+/// - `f` is refused `unknown_root`, code `not_found`, with `root` `lib` and `source` `pyproject.toml`;
+/// - `g` is refused `unreadable_project`, code `invalid_input`, with `folder` `g`, `project` `lib/pyproject.toml` and `why` `no TOML`.
 #[test]
 fn each_reason_that_an_engine_gives_no_answer_for_is_spelled_as_its_refusal() {
     let engine = refusing();
 
-    let refused: Vec<Spelled> = ["a", "b", "c", "d", "e"]
+    let refused: Vec<Spelled> = ["a", "b", "c", "d", "e", "f", "g"]
         .into_iter()
         .map(|folder| {
             let refusal = profile(&engine, &Asked::at(folder), AT)
@@ -330,6 +347,20 @@ fn each_reason_that_an_engine_gives_no_answer_for_is_spelled_as_its_refusal() {
                 text("unbuilt_graph"),
                 Code::Generic,
                 pairs(&[("folder", "e"), ("why", "two kinds")])
+            ),
+            (
+                text("unknown_root"),
+                Code::NotFound,
+                pairs(&[("root", "lib"), ("source", "pyproject.toml")])
+            ),
+            (
+                text("unreadable_project"),
+                Code::InvalidInput,
+                pairs(&[
+                    ("folder", "g"),
+                    ("project", "lib/pyproject.toml"),
+                    ("why", "no TOML")
+                ])
             ),
         ]
     );

@@ -82,7 +82,7 @@ fn answered(words: &[&str], setting: Option<&str>) -> Answered {
 /// - its examples are `ordy profile` and `ordy profile src`;
 /// - its one parameter is `folder`, a text of 1 to 129 characters, and it takes no other;
 /// - its `result` is the committed schema of a profile, `schemas/profile.v0.json`;
-/// - it lists `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `unbuilt_graph`, `unknown_option`, `invalid_setting` and `invalid_word`, and states one command line for each, the last with the word `$'a\\xff'`.
+/// - it lists `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `unknown_root`, `unreadable_project`, `unbuilt_graph`, `unknown_option`, `invalid_setting` and `invalid_word`, and states one command line for each, the last with the word `$'a\\xff'`.
 #[test]
 fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_refusals() {
     let command = command(Arc::new(InMemory::new()));
@@ -122,6 +122,8 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
             Reason::InsideRepository,
             Reason::BareRepository,
             Reason::UnreadableFolder,
+            Reason::UnknownRoot,
+            Reason::UnreadableProject,
             Reason::UnbuiltGraph,
             Reason::UnknownOption,
             Reason::InvalidSetting,
@@ -136,6 +138,8 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
             (Reason::InsideRepository, "ordy profile shop/billing"),
             (Reason::BareRepository, "ordy profile shop.git"),
             (Reason::UnreadableFolder, "ordy profile locked"),
+            (Reason::UnknownRoot, "ordy profile rootless"),
+            (Reason::UnreadableProject, "ordy profile broken"),
             (Reason::UnbuiltGraph, "ordy profile odd"),
             (Reason::UnknownOption, "ordy profile --nope"),
             (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy profile"),

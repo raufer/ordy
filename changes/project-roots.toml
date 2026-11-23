@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["ordy profile", "registry.v1"]
+text = "`ordy profile` reads each project's `pyproject.toml` for the roots that it states, by the keys of its build backend, and lists under `unread.stated_roots` only the files of a form that it does not read; a root that a file states and that holds no file is refused `unknown_root`, under the code `not_found`, and a file that cannot be read `unreadable_project`, under `invalid_input`."

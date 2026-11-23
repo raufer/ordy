@@ -36,13 +36,17 @@ pub enum Reason {
     BareRepository,
     /// The folder that was asked about, or what it holds, could not be read.
     UnreadableFolder,
+    /// A root that a project's file states holds no file of the codebase.
+    UnknownRoot,
+    /// A project's file cannot be read, so its roots are not known.
+    UnreadableProject,
     /// The graph of the files that were read could not be built.
     UnbuiltGraph,
 }
 
 impl Reason {
     /// Every member of the registry, in the order of the sum.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::UnknownCommand,
         Self::UnknownOption,
         Self::UnknownName,
@@ -53,6 +57,8 @@ impl Reason {
         Self::InsideRepository,
         Self::BareRepository,
         Self::UnreadableFolder,
+        Self::UnknownRoot,
+        Self::UnreadableProject,
         Self::UnbuiltGraph,
     ];
 
@@ -70,6 +76,8 @@ impl Reason {
             Self::InsideRepository => "inside_repository",
             Self::BareRepository => "bare_repository",
             Self::UnreadableFolder => "unreadable_folder",
+            Self::UnknownRoot => "unknown_root",
+            Self::UnreadableProject => "unreadable_project",
             Self::UnbuiltGraph => "unbuilt_graph",
         }
     }
@@ -88,8 +96,12 @@ impl Reason {
             | Self::UnknownOption
             | Self::InvalidSetting
             | Self::InvalidWord => Code::Usage,
-            Self::UnknownName | Self::UnknownFolder | Self::NoRepository => Code::NotFound,
-            Self::InsideRepository | Self::BareRepository => Code::InvalidInput,
+            Self::UnknownName | Self::UnknownFolder | Self::NoRepository | Self::UnknownRoot => {
+                Code::NotFound
+            }
+            Self::InsideRepository | Self::BareRepository | Self::UnreadableProject => {
+                Code::InvalidInput
+            }
             Self::UnreadableFolder | Self::UnbuiltGraph => Code::Generic,
         }
     }
@@ -113,6 +125,12 @@ impl Reason {
             }
             Self::UnreadableFolder => {
                 "The folder that was asked about, or what it holds, could not be read."
+            }
+            Self::UnknownRoot => {
+                "A root that a project's file states holds no file of the codebase."
+            }
+            Self::UnreadableProject => {
+                "A project's file cannot be read, so its roots are not known."
             }
             Self::UnbuiltGraph => "The graph of the files that were read could not be built.",
         }
@@ -149,6 +167,12 @@ impl Reason {
             Self::BareRepository => "Give the top folder of a working tree of the repository.",
             Self::UnreadableFolder => {
                 "Make the folder and what it holds readable, as `why` says, and ask again."
+            }
+            Self::UnknownRoot => {
+                "Mend what the file that `source` names states of its roots, so that each root it states holds a file of the codebase."
+            }
+            Self::UnreadableProject => {
+                "Mend the file that `project` names, as `why` says, and ask again."
             }
             Self::UnbuiltGraph => {
                 "Report it to the program's maintainers with this line: the program failed, and the files are not at fault."
@@ -193,6 +217,24 @@ impl Reason {
                 (
                     "why",
                     "Why it could not be read, in the words of what refused.",
+                ),
+            ],
+            Self::UnknownRoot => &[
+                ("root", "The root, by its path from the codebase's top."),
+                (
+                    "source",
+                    "The path of the project's `pyproject.toml` that states it, from the codebase's top.",
+                ),
+            ],
+            Self::UnreadableProject => &[
+                ("folder", "The path that was asked about, as it was given."),
+                (
+                    "project",
+                    "The path of the project's `pyproject.toml`, from the codebase's top.",
+                ),
+                (
+                    "why",
+                    "Why it cannot be read, in the words of what read it.",
                 ),
             ],
             Self::UnbuiltGraph => &[

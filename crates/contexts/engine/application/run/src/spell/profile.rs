@@ -50,11 +50,13 @@ fn spelled(profile: &Profile, version: &str) -> formats::Profile {
 ///
 /// The refusal of the reason that the engine's answer names:
 /// `unknown_folder`, `no_repository`, `inside_repository`,
-/// `bare_repository`, `unreadable_folder` or `unbuilt_graph`. Its `folder`
-/// is the path as `asked` gives it, never one that the engine answers
-/// with, carried as an output carries a caller's text: an engine may know
-/// the folder by another path, which the caller never gave. What the
-/// engine says beside it, a repository's top, why a folder could not be
+/// `bare_repository`, `unreadable_folder`, `unknown_root`,
+/// `unreadable_project` or `unbuilt_graph`. Its `folder` is the path as
+/// `asked` gives it, never one that the engine answers with, carried as an
+/// output carries a caller's text: an engine may know the folder by another
+/// path, which the caller never gave. What the engine says beside it, a
+/// repository's top, why a folder could not be read, a root and the
+/// project's file that states it, a project's file and why it cannot be
 /// read, or why no graph was built, stands under a key of its own, cut the
 /// same way. With an `inside_repository`, the top is handed as the folder
 /// that a next action may name, where the engine gave it resolved, and
@@ -81,6 +83,13 @@ pub fn profile(
         Err(Unanswered::Unreadable { why, .. }) => {
             (Refusal::unreadable_folder(&folder, &echo(&why)), None)
         }
+        Err(Unanswered::UnknownRoot { root, source }) => {
+            (Refusal::unknown_root(&echo(&root), &echo(&source)), None)
+        }
+        Err(Unanswered::UnreadableProject { project, why, .. }) => (
+            Refusal::unreadable_project(&folder, &echo(&project), &echo(&why)),
+            None,
+        ),
         Err(Unanswered::Unbuilt { why, .. }) => {
             (Refusal::unbuilt_graph(&folder, &echo(&why)), None)
         }

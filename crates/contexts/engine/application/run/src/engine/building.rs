@@ -4,35 +4,37 @@
 use std::path::Path;
 
 use graph::Unfound;
-use ports::{Parser, Revision, Tree, TreeError, WorkingTrees};
+use ports::{Parser, Projects, Reading, Revision, Tree, TreeError, WorkingTrees};
 
 use super::asked::{Asked, Unanswered};
 use super::port::Engine;
-use crate::build::{self, AsRead};
+use crate::build::{self, AsRead, Stated};
 use crate::profile::Profile;
 
-/// Holds what the engine reads the outside through: `trees`, which give the working tree at a folder, and `parser`, which reads a file's bytes into its facts.
+/// Holds what the engine reads the outside through: `trees`, which give the working tree at a folder, `parser`, which reads a file's bytes into its facts, and `projects`, which reads a project's file into what it states of its roots.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Outside<W, P> {
+pub struct Outside<W, P, J> {
     /// What gives the working tree at a folder.
     pub trees: W,
     /// What reads a file's bytes into its facts.
     pub parser: P,
+    /// What reads a project's file into what it states of its roots.
+    pub projects: J,
 }
 
-/// Answers each question by building the graph asked from the outside: the working tree at the folder asked of, each file read by the parser, the codebase linked under the roots given, or under those inferred from its projects where none is given, and the frozen graph's profile.
+/// Answers each question by building the graph asked from the outside: the working tree at the folder asked of, each file read by the parser, each project's file read for what it states of its roots, the codebase linked under the roots given, or under those that its projects state or that are inferred from them where none is given, and the frozen graph's profile.
 ///
 /// The host composes it from the adapters it chooses; a face holds it as
 /// an [`Engine`] and never names it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Building<W, P> {
-    outside: Outside<W, P>,
+pub struct Building<W, P, J> {
+    outside: Outside<W, P, J>,
 }
 
-impl<W, P> Building<W, P> {
+impl<W, P, J> Building<W, P, J> {
     /// Returns the engine that reads the outside through `outside`.
     #[must_use]
-    pub const fn new(outside: Outside<W, P>) -> Self {
+    pub const fn new(outside: Outside<W, P, J>) -> Self {
         Self { outside }
     }
 }
@@ -67,18 +69,37 @@ fn unanswered(folder: &str, refused: TreeError) -> Unanswered {
     }
 }
 
-/// Returns why the question of the graph under `folder` has no answer, when the codebase as read has no roots for the reason `unfound`.
+/// Returns why the question of the graph under `folder` has no answer, when the codebase `read` has no roots for the reason `unfound`.
 ///
-/// Each is a fault of the engine's own, and none of the files: this
-/// version reads no project's statement of its roots, so none is stated or
-/// unread; a tree lists each project's folder once; and no option of a
-/// command line gives a root.
-pub(super) fn unrooted(folder: &str, unfound: &Unfound) -> Unanswered {
+/// A root that a project's file states and that holds no file, and a
+/// project's file that cannot be read, are the input's: each names the
+/// project's file. A root that was given and holds no file, and a project's
+/// folder found twice, are faults of the engine's own and none of the
+/// files: no option of a command line gives a root, and a tree lists each
+/// project's folder once.
+pub(super) fn unrooted(folder: &str, read: &AsRead, unfound: &Unfound) -> Unanswered {
+    let file_of = |project: &str| read.projects.iter().find(|stated| stated.folder == project);
     match unfound {
-        Unfound::Given { .. }
-        | Unfound::Stated { .. }
-        | Unfound::Unread { .. }
-        | Unfound::Twice { .. } => unbuilt(folder, unfound),
+        Unfound::Stated { project, root } => match file_of(project) {
+            Some(stated) => Unanswered::UnknownRoot {
+                root: root.clone(),
+                source: stated.file.clone(),
+            },
+            None => unbuilt(folder, unfound),
+        },
+        Unfound::Unread { project } => match file_of(project) {
+            Some(Stated {
+                file,
+                reading: Reading::Unread(why),
+                ..
+            }) => Unanswered::UnreadableProject {
+                folder: folder.to_owned(),
+                project: file.clone(),
+                why: why.clone(),
+            },
+            Some(_) | None => unbuilt(folder, unfound),
+        },
+        Unfound::Given { .. } | Unfound::Twice { .. } => unbuilt(folder, unfound),
     }
 }
 
@@ -102,7 +123,7 @@ pub(super) fn answered(
     given: &[String],
     revision: Revision,
 ) -> Result<Profile, Unanswered> {
-    let roots = build::rooted(read, given).map_err(|unfound| unrooted(folder, &unfound))?;
+    let roots = build::rooted(read, given).map_err(|unfound| unrooted(folder, read, &unfound))?;
     let snapshot = build::linked(read, &roots)
         .map_err(|twice| unbuilt(folder, &twice))?
         .freeze()
@@ -110,10 +131,11 @@ pub(super) fn answered(
     Ok(build::profiled(&snapshot, read, revision))
 }
 
-impl<W, P> Engine for Building<W, P>
+impl<W, P, J> Engine for Building<W, P, J>
 where
     W: WorkingTrees + Send + Sync,
     P: Parser + Send + Sync,
+    J: Projects + Send + Sync,
 {
     fn profile(&self, asked: &Asked) -> Result<Profile, Unanswered> {
         let folder = asked.folder();
@@ -122,7 +144,7 @@ where
             .trees
             .working_tree(Path::new(folder))
             .map_err(|refused| unanswered(folder, refused))?;
-        let read = build::read(&tree, &self.outside.parser)
+        let read = build::read(&tree, &self.outside.parser, &self.outside.projects)
             .map_err(|refused| unanswered(folder, refused))?;
         answered(folder, &read, asked.roots(), tree.revision())
     }

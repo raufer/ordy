@@ -27,7 +27,7 @@ fn paths(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
-/// Returns the program's tree over a stand-in that holds two folders: the current one, read as its files stand, with 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, 2 missing imports, the link `venv` left out and the statement of roots of `pyproject.toml` not read; and `src`, read at the revision `3f3e5f9`, with 2 source files, 1 test file and nothing else. It answers each folder that a refusal of `profile` names: `/tmp` is in no repository, `shop/billing` lies inside the repository whose top is `/work/shop`, which it holds with nothing in it, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph.
+/// Returns the program's tree over a stand-in that holds two folders: the current one, read as its files stand, with 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, 2 missing imports, the link `venv` left out and the statement of roots of `pyproject.toml` not read; and `src`, read at the revision `3f3e5f9`, with 2 source files, 1 test file and nothing else. It answers each folder that a refusal of `profile` names: `/tmp` is in no repository, `shop/billing` lies inside the repository whose top is `/work/shop`, which it holds with nothing in it, `shop.git` has no working tree, `locked` cannot be read, `rootless` states a root that holds no file, `broken` holds a project's file that cannot be read, and `odd` gives no graph.
 pub(crate) fn program() -> Tree {
     let cycles: Vec<Cycle> = [
         Cycle::of(paths(&["w.py", "x.py"])),
@@ -84,6 +84,21 @@ pub(crate) fn program() -> Tree {
             Unanswered::Unreadable {
                 folder: folder("/work/locked"),
                 why: folder("permission denied"),
+            },
+        )
+        .with_unanswered(
+            "rootless",
+            Unanswered::UnknownRoot {
+                root: folder("lib"),
+                source: folder("pyproject.toml"),
+            },
+        )
+        .with_unanswered(
+            "broken",
+            Unanswered::UnreadableProject {
+                folder: folder("/work/broken"),
+                project: folder("pyproject.toml"),
+                why: folder("the file is no TOML: unclosed table"),
             },
         )
         .with_unanswered(
@@ -197,16 +212,25 @@ fn every_answer_of_the_leaf_is_its_golden_in_both_forms() {
 
 /// Each refusal of the leaf that an engine gives for a working tree exits with its code's class.
 ///
-/// Scenario: on the program's tree, `profile` is answered for `/tmp`, in no repository; `shop/billing`, inside a repository; `shop.git`, with no working tree; `locked`, which cannot be read; and `odd`, which gives no graph.
+/// Scenario: on the program's tree, `profile` is answered for `/tmp`, in no repository; `shop/billing`, inside a repository; `shop.git`, with no working tree; `locked`, which cannot be read; `rootless`, whose project states a root that holds no file; `broken`, whose project's file cannot be read; and `odd`, which gives no graph.
 ///
 /// Expected behavior:
-/// - they are refused `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder` and `unbuilt_graph`, in that order;
-/// - they exit `3`, `6`, `6`, `1` and `1`: not found, invalid input twice, and generic twice.
+/// - they are refused `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `unknown_root`, `unreadable_project` and `unbuilt_graph`, in that order;
+/// - they exit `3`, `6`, `6`, `1`, `3`, `6` and `1`: each its code's class.
 #[test]
 fn each_refusal_of_the_leaf_for_a_working_tree_exits_with_its_code_s_class() {
     let tree = program();
 
-    let refused: Vec<(String, u8)> = ["/tmp", "shop/billing", "shop.git", "locked", "odd"]
+    let folders = [
+        "/tmp",
+        "shop/billing",
+        "shop.git",
+        "locked",
+        "rootless",
+        "broken",
+        "odd",
+    ];
+    let refused: Vec<(String, u8)> = folders
         .into_iter()
         .map(|folder| {
             let answered = answer(&tree, &words(&["profile", folder]), None, AT);
@@ -218,7 +242,7 @@ fn each_refusal_of_the_leaf_for_a_working_tree_exits_with_its_code_s_class() {
         })
         .collect();
 
-    let reasons = |pairs: [(&str, u8); 5]| pairs.map(|(reason, exit)| (reason.to_owned(), exit));
+    let reasons = |pairs: [(&str, u8); 7]| pairs.map(|(reason, exit)| (reason.to_owned(), exit));
     assert_eq!(
         refused,
         reasons([
@@ -226,6 +250,8 @@ fn each_refusal_of_the_leaf_for_a_working_tree_exits_with_its_code_s_class() {
             ("inside_repository", 6),
             ("bare_repository", 6),
             ("unreadable_folder", 1),
+            ("unknown_root", 3),
+            ("unreadable_project", 6),
             ("unbuilt_graph", 1),
         ])
     );

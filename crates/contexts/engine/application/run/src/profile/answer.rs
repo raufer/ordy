@@ -105,7 +105,7 @@ impl Unread {
         Self { left_out, ..self }
     }
 
-    /// Returns what was not read, with `stated_roots` as the paths of the projects' `pyproject.toml`, whose statements of their roots were not read, each once and in the order of the paths.
+    /// Returns what was not read, with `stated_roots` as the paths of the `pyproject.toml` of the projects whose files state their layout in a form that is not read, each once and in the order of the paths.
     #[must_use]
     pub fn with_stated_roots(self, stated_roots: impl IntoIterator<Item = String>) -> Self {
         Self {
@@ -138,7 +138,7 @@ impl Unread {
         &self.left_out
     }
 
-    /// Returns the paths of the projects' `pyproject.toml`, whose statements of their roots were not read, in their order.
+    /// Returns the paths of the `pyproject.toml` of the projects whose files state their layout in a form that is not read, in their order.
     #[must_use]
     pub fn stated_roots(&self) -> &[String] {
         &self.stated_roots

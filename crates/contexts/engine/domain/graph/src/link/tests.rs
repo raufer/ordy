@@ -1,0 +1,319 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Linking by hand: `hop.rs` holds the hop word of each place where a statement stands; `lazy.rs` a file's list of lazy modules and a run's lazy mode; `names.rs` the module names and what the dotted names give under several roots; `statements.rs` what each form of statement names; `possible.rs` the one edge that is possible. This file holds what they share: facts written out, and a codebase linked, frozen and read.
+
+use std::num::NonZeroU32;
+
+use facts::{
+    ContentId, Defined, Definition, Enclosure, Extractor, Facts, Header, Import, Imported, Origin,
+    ParseStatus, Place, Within,
+};
+
+use super::{Codebase, LazyMode, TOP, Twice, Written, link};
+use crate::{Certainty, Graph, Head, Kind, Loads, Snapshot};
+
+mod hop;
+mod lazy;
+mod names;
+mod possible;
+mod statements;
+
+/// The place of every statement written out here: nothing reads it.
+const PLACE: Place = Place {
+    line: NonZeroU32::MIN,
+    column: NonZeroU32::MIN,
+};
+
+/// An import or a definition as a test writes it out: the item, and the
+/// bodies and the guards that its statement stands in, from the outside
+/// in. `says` puts them among its file's enclosures.
+#[derive(Clone, Debug)]
+struct Placed<T> {
+    /// The import or the definition.
+    item: T,
+    /// What its statement stands in, from the outside in.
+    within: Vec<Within>,
+}
+
+/// Returns an import of `imported` that stands at the top level.
+fn imports(imported: Imported) -> Placed<Import> {
+    let item = Import {
+        imported,
+        place: PLACE,
+        within: None,
+        lazy: false,
+        used_while_loading: None,
+    };
+    Placed {
+        item,
+        within: Vec::new(),
+    }
+}
+
+/// Returns `import a.b.c`, for the module `module`.
+fn module(module: &str) -> Placed<Import> {
+    imports(Imported::Module {
+        module: module.to_owned(),
+        alias: None,
+    })
+}
+
+/// Returns the origin that `module` writes: a name from the top, or, where
+/// it opens with dots, that many dots and the name after them, if any.
+fn origin(module: &str) -> Origin {
+    let name = module.trim_start_matches('.');
+    let dots = u32::try_from(module.len() - name.len()).unwrap();
+    match NonZeroU32::new(dots) {
+        None => Origin::Absolute {
+            module: name.to_owned(),
+        },
+        Some(level) => Origin::Relative {
+            level,
+            module: (!name.is_empty()).then(|| name.to_owned()),
+        },
+    }
+}
+
+/// Returns `from a.b import c`, or `from ..a import c`, for `module` as
+/// it is written and the name `name`.
+fn from(module: &str, name: &str) -> Placed<Import> {
+    imports(Imported::Name {
+        origin: origin(module),
+        name: name.to_owned(),
+        alias: None,
+    })
+}
+
+/// Returns `from a.b import *`, for `module` as it is written.
+fn star(module: &str) -> Placed<Import> {
+    imports(Imported::Star {
+        origin: origin(module),
+    })
+}
+
+/// Returns `import` standing in `within`, from the outside in.
+fn standing(mut import: Placed<Import>, within: &[Within]) -> Placed<Import> {
+    import.within = within.to_vec();
+    import
+}
+
+/// Returns a definition of `name` by an assignment that stands in
+/// `within`, from the outside in.
+fn defines(name: &str, within: &[Within]) -> Placed<Definition> {
+    let item = Definition {
+        defined: Defined::Assignment,
+        name: name.to_owned(),
+        place: PLACE,
+        within: None,
+    };
+    Placed {
+        item,
+        within: within.to_vec(),
+    }
+}
+
+/// Returns the innermost of `chain` as its index among `enclosures`, to
+/// which each body and guard of the chain is added once, after the one
+/// that it stands in; none for a chain of nothing.
+fn enclosed(enclosures: &mut Vec<Enclosure>, chain: &[Within]) -> Option<u32> {
+    let mut inside = None;
+    for within in chain {
+        let enclosure = Enclosure {
+            within: within.clone(),
+            inside,
+        };
+        let held = enclosures.iter().position(|held| *held == enclosure);
+        let at = held.unwrap_or_else(|| {
+            enclosures.push(enclosure);
+            enclosures.len() - 1
+        });
+        inside = Some(u32::try_from(at).unwrap());
+    }
+    inside
+}
+
+/// Returns the facts of a file that holds `imports` and `definitions`,
+/// with one table of what they stand in.
+fn says(imports: Vec<Placed<Import>>, definitions: Vec<Placed<Definition>>) -> Facts {
+    let mut enclosures = Vec::new();
+    let imports = imports
+        .into_iter()
+        .map(|mut placed| {
+            placed.item.within = enclosed(&mut enclosures, &placed.within);
+            placed.item
+        })
+        .collect();
+    let definitions = definitions
+        .into_iter()
+        .map(|mut placed| {
+            placed.item.within = enclosed(&mut enclosures, &placed.within);
+            placed.item
+        })
+        .collect();
+    Facts {
+        header: Header {
+            extractor: Extractor::new(1),
+            content: ContentId::of(b""),
+            parse: ParseStatus::Valid,
+            caps: Vec::new(),
+        },
+        enclosures,
+        definitions,
+        imports,
+        lazy_modules: Vec::new(),
+        all: Vec::new(),
+    }
+}
+
+/// Returns the snapshot of the codebase of `files`, each a path and its
+/// facts, every one a source file, under `roots`.
+fn linked(files: &[(&str, Facts)], roots: &[&str]) -> Snapshot {
+    linked_under(files, roots, LazyMode::Normal)
+}
+
+/// Returns the snapshot of the codebase of `files` under `roots`, whose
+/// runs are of the lazy mode `lazy`.
+fn linked_under(files: &[(&str, Facts)], roots: &[&str], lazy: LazyMode) -> Snapshot {
+    let codebase = Codebase {
+        files: files
+            .iter()
+            .map(|(path, facts)| Written {
+                path,
+                kind: Kind::Source,
+                facts,
+            })
+            .collect(),
+        roots: roots.to_vec(),
+        lazy,
+    };
+    link(&codebase).unwrap().freeze().unwrap()
+}
+
+/// Returns the edges that go from the file at `path` in `graph`, each as
+/// the path that it goes to, its certainty, its hop word and its label,
+/// in the graph's order.
+fn loaded<'bytes>(
+    graph: &Graph<'bytes, Head>,
+    path: &str,
+) -> Vec<(&'bytes str, Certainty, Loads, &'bytes str)> {
+    let file = graph.file(path).unwrap();
+    graph
+        .edges_from(file)
+        .map(|edge| {
+            (
+                graph.path(edge.to).unwrap(),
+                edge.certainty,
+                edge.loads,
+                graph.label(edge.mechanism).unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// A path given twice, of one kind and with the same facts, is one file, and one given with another kind or other facts is refused.
+///
+/// Scenario: a codebase under the top holds `first.py`, `second.py` and `m.py`, and gives `app.py` twice. The members are 5 codebases: both `app.py` a source file that holds `import first`, the second from facts written out again, with a package `pkg` whose module `pkg/a.py`, given twice too, holds `from . import b`; the second `app.py` holding `import second`; the second a test file with the same facts; the first pair again with `m.py` given twice too, the second time holding an import; and both `app.py` and `m.py` given twice with facts that differ.
+///
+/// Expected behavior:
+/// - the first codebase is linked: its graph holds seven files, `app.py` loads `first.py` alone, and `pkg/a.py` loads `pkg/b.py` and, on the way, the package's file, with no missing import: the file given again is read once, as the module that it is;
+/// - the second and the third are refused as `Twice`, with `app.py`, whichever of the two comes first in the list;
+/// - the fourth is refused with `m.py`, and not with `app.py`, which is of one kind and says one thing;
+/// - the fifth is refused with `app.py`, the first of the two in the order of the paths.
+#[test]
+fn a_path_given_twice_is_one_file_where_both_say_the_same_and_is_refused_otherwise() {
+    let (first, again, second) = (
+        says(vec![module("first")], vec![]),
+        says(vec![module("first")], vec![]),
+        says(vec![module("second")], vec![]),
+    );
+    let empty = says(vec![], vec![]);
+    let file = |path, facts, kind| Written { path, kind, facts };
+    let given = |files: Vec<Written<'_>>, swapped: Option<()>| {
+        let mut files = files;
+        if swapped.is_some() {
+            files.swap(0, 1);
+        }
+        let rest = ["first.py", "second.py", "m.py"];
+        files.extend(rest.map(|path| file(path, &empty, Kind::Source)));
+        let codebase = Codebase {
+            files,
+            roots: vec![TOP],
+            lazy: LazyMode::Normal,
+        };
+        link(&codebase).map(|builder| builder.freeze().unwrap())
+    };
+    let app = |facts, kind| file("app.py", facts, kind);
+    let source = Kind::Source;
+
+    let relative = says(vec![from(".", "b")], vec![]);
+    let package = ["pkg/__init__.py", "pkg/b.py"].map(|path| file(path, &empty, source));
+    let module = [0, 1].map(|_| file("pkg/a.py", &relative, source));
+    let mut same = vec![app(&first, source), app(&again, source)];
+    same.extend(package);
+    same.extend(module);
+    let one = given(same, None);
+    let facts = |swapped| given(vec![app(&first, source), app(&second, source)], swapped);
+    let kinds = |swapped| given(vec![app(&first, source), app(&first, Kind::Test)], swapped);
+    let other = given(
+        vec![
+            app(&first, source),
+            app(&again, source),
+            file("m.py", &second, source),
+        ],
+        None,
+    );
+
+    let both = given(
+        vec![
+            file("m.py", &second, source),
+            app(&first, source),
+            app(&second, source),
+        ],
+        None,
+    );
+
+    let snapshot = one.unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    assert_eq!(graph.files().len(), 7);
+    let loaded_by_a: Vec<&str> = loaded(&graph, "pkg/a.py")
+        .into_iter()
+        .map(|edge| edge.0)
+        .collect();
+    assert_eq!(loaded_by_a, ["pkg/__init__.py", "pkg/b.py"]);
+    assert_eq!(graph.missing_count(), 0);
+    let statement = (
+        "first.py",
+        Certainty::Certain,
+        Loads::AtImport,
+        super::IMPORT_STATEMENT,
+    );
+    assert_eq!(loaded(&graph, "app.py"), [statement]);
+    let twice = |path: &str| {
+        Some(Twice {
+            path: path.to_owned(),
+        })
+    };
+    for swapped in [None, Some(())] {
+        assert_eq!(facts(swapped).err(), twice("app.py"));
+        assert_eq!(kinds(swapped).err(), twice("app.py"));
+    }
+    assert_eq!(other.err(), twice("m.py"));
+    assert_eq!(both.err(), twice("app.py"));
+}
+
+/// The refusal of a path given twice says what happened and what to do.
+///
+/// Scenario: the refusal of the path `pkg/app.py` is written as text.
+///
+/// Expected behavior:
+/// - the text is exactly the one below, with the path in its place, and its last sentence says to give each file once.
+#[test]
+fn the_refusal_of_a_path_given_twice_says_what_happened_and_what_to_do() {
+    let twice = Twice {
+        path: "pkg/app.py".to_owned(),
+    };
+
+    assert_eq!(
+        twice.to_string(),
+        "The file `pkg/app.py` is given twice, of two kinds or with facts that differ. Give each file of the codebase once."
+    );
+}

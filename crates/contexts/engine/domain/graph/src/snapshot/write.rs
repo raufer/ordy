@@ -36,9 +36,21 @@ pub(crate) struct Content<'given> {
     /// The units by their names, rising, none twice, each with its files,
     /// rising, none twice, and no file in two units.
     pub(crate) units: Vec<(&'given str, Vec<u32>)>,
-    /// The module names, rising, none twice, each with the file that it
-    /// names, and no file named twice.
-    pub(crate) modules: Vec<(&'given str, u32)>,
+    /// The dotted names that give something, rising, none twice, each with
+    /// the file that it gives, or none where it gives a package with no
+    /// file.
+    pub(crate) modules: Vec<(&'given str, Option<u32>)>,
+    /// For each file in the order of the paths, the place of its module
+    /// name among the dotted names, one that gives the file, or none.
+    pub(crate) own: Vec<Option<u32>>,
+    /// The external packages' import roots, rising, none twice.
+    pub(crate) externals: Vec<&'given str>,
+    /// The edges into external packages: the file, the package and the
+    /// byte of the hop word, rising, none twice.
+    pub(crate) entering: Vec<(u32, u32, u8)>,
+    /// The missing imports: the file, the name and the byte of the hop
+    /// word, rising, none twice.
+    pub(crate) missing: Vec<(u32, &'given str, u8)>,
 }
 
 /// Returns the snapshot of `content`; none where a list of it is longer
@@ -52,17 +64,16 @@ pub(crate) fn written(content: &Content<'_>) -> Option<Snapshot> {
             *file_units.get_mut(usize::try_from(*member).ok()?)? = numbered(unit)?;
         }
     }
-    let mut file_modules = vec![NONE; files];
-    for (module, (_, file)) in content.modules.iter().enumerate() {
-        *file_modules.get_mut(usize::try_from(*file).ok()?)? = numbered(module)?;
-    }
     let unit_names: Vec<&str> = content.units.iter().map(|(name, _)| *name).collect();
-    let module_names: Vec<&str> = content.modules.iter().map(|(name, _)| *name).collect();
     let unit_sizes = content.units.iter().map(|(_, members)| members.len());
+    let module_names: Vec<&str> = content.modules.iter().map(|(name, _)| *name).collect();
+    let missing_names: Vec<&str> = content.missing.iter().map(|(_, name, _)| *name).collect();
+    let entering = content.entering.iter();
+    let missing = content.missing.iter();
 
     let mut writer = Writer::default();
     writer.offsets(content.paths.iter().map(|path| path.len()))?;
-    writer.offsets(degrees(content, files).into_iter())?;
+    writer.offsets(degrees(files, content.edges.iter().map(|edge| edge.from)).into_iter())?;
     writer.numbers(content.edges.iter().map(|edge| edge.to));
     writer.numbers(content.edges.iter().map(|edge| edge.manner));
     writer.numbers(in_offsets.into_iter());
@@ -79,29 +90,39 @@ pub(crate) fn written(content: &Content<'_>) -> Option<Snapshot> {
     );
     writer.numbers(file_units.into_iter());
     writer.offsets(module_names.iter().map(|name| name.len()))?;
-    writer.numbers(content.modules.iter().map(|(_, file)| *file));
-    writer.numbers(file_modules.into_iter());
+    writer.numbers(content.modules.iter().map(|(_, file)| file.unwrap_or(NONE)));
+    writer.numbers(content.own.iter().map(|module| module.unwrap_or(NONE)));
+    writer.offsets(content.externals.iter().map(|name| name.len()))?;
+    writer.offsets(degrees(files, entering.clone().map(|(file, _, _)| *file)).into_iter())?;
+    writer.numbers(entering.clone().map(|(_, package, _)| *package));
+    writer.offsets(degrees(files, missing.clone().map(|(file, _, _)| *file)).into_iter())?;
+    writer.offsets(missing_names.iter().map(|name| name.len()))?;
     writer.bytes(content.kinds.iter().map(|kind| kind.byte()));
+    writer.bytes(entering.map(|(_, _, loads)| *loads));
+    writer.bytes(missing.map(|(_, _, loads)| *loads));
     writer.texts(&content.paths);
     writer.texts(&content.labels);
     writer.texts(&unit_names);
     writer.texts(&module_names);
+    writer.texts(&content.externals);
+    writer.texts(&missing_names);
     writer.sealed()
 }
 
-/// Returns `place` as the number of a unit or of a module name; none where
-/// it is past the numbers of 4 bytes, or is the one that stands for "none".
+/// Returns `place` as the number of a unit; none where it is past the
+/// numbers of 4 bytes, or is the one that stands for "none".
 fn numbered(place: usize) -> Option<u32> {
     u32::try_from(place).ok().filter(|number| *number != NONE)
 }
 
-/// Returns how many edges go from each of `files` files of `content`.
-fn degrees(content: &Content<'_>, files: usize) -> Vec<usize> {
+/// Returns how many items each of `files` files has, where `of` gives the
+/// file of each item.
+fn degrees(files: usize, of: impl Iterator<Item = u32>) -> Vec<usize> {
     let mut degrees = vec![0_usize; files];
-    for edge in &content.edges {
-        if let Some(degree) = usize::try_from(edge.from)
+    for file in of {
+        if let Some(degree) = usize::try_from(file)
             .ok()
-            .and_then(|from| degrees.get_mut(from))
+            .and_then(|file| degrees.get_mut(file))
         {
             *degree += 1;
         }

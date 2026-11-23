@@ -67,8 +67,8 @@ fn modules_of_strangers(builder: &mut Builder) {
     builder.module("a.py", "a");
 }
 
-/// Gives `builder` four files, the empty module name for `z.py`, and a
-/// module name of two dots in a row for `a.py`.
+/// Gives `builder` four files, a module name of two dots in a row for
+/// `a.py`, and the empty module name for `z.py`.
 fn hollow_modules(builder: &mut Builder) {
     four_files(builder);
     builder.module("z.py", "");
@@ -84,69 +84,100 @@ fn two_modules_each(builder: &mut Builder) {
     }
 }
 
-/// Gives `builder` four files, two named `z` and two named `a`.
-fn one_module_twice(builder: &mut Builder) {
+/// Says to `builder` that `z` gives `a.py` and that `a` gives `z.py`, no
+/// files.
+fn names_that_give_strangers(builder: &mut Builder) {
+    builder.gives("z", "a.py");
+    builder.gives("a", "z.py");
+}
+
+/// Gives `builder` four files, and says twice what each of `z`, `m` and
+/// `a` gives: two files for `z`; one module name, `m`, for two files; and
+/// a file and a package with no file for `a`.
+fn names_given_twice(builder: &mut Builder) {
     four_files(builder);
-    for (path, module) in [("m.py", "z"), ("q.py", "z"), ("a.py", "a"), ("z.py", "a")] {
-        builder.module(path, module);
-    }
+    builder.gives("z", "a.py");
+    builder.gives("z", "m.py");
+    builder.module("q.py", "m");
+    builder.module("z.py", "m");
+    builder.gives("a", "a.py");
+    builder.package("a");
+}
+
+/// Gives `builder` edges into an external package from `z.py` and from
+/// `a.py`, no files.
+fn external_edges_of_strangers(builder: &mut Builder) {
+    builder.external("z.py", "requests", Loads::AtImport);
+    builder.external("a.py", "requests", Loads::AtImport);
+}
+
+/// Gives `builder` missing imports of `z.py` and of `a.py`, no files.
+fn missing_imports_of_strangers(builder: &mut Builder) {
+    builder.missing("z.py", "gone", Loads::AtImport);
+    builder.missing("a.py", "gone", Loads::AtImport);
 }
 
 /// Each thing that makes no graph is refused with its own error, which names what comes first in order.
 ///
-/// Scenario: the members are 9 contents, each with one kind of fault planted twice, the later one in order given first: two files of both kinds; an edge from and an edge to paths that are no files; two pairs of units of one name; a unit that holds two paths that are no files; two files in two units, one of them in a third; module names given to two paths that are no files; two files given a module name with an empty part; two files given two module names each; and two module names given to two files each.
+/// Scenario: the members are 12 contents, each with one kind of fault planted twice, the later one in order given first: two files of both kinds; an edge from and an edge to paths that are no files; two pairs of units of one name; a unit that holds two paths that are no files; two files in two units, one of them in a third; module names given to two paths that are no files; two files given a module name with an empty part; two files given two module names each; two dotted names said to give paths that are no files; three dotted names said to give two things each, one of them a module name given to two files; edges into an external package from two paths that are no files; and missing imports of two paths that are no files.
 ///
 /// Expected behavior:
-/// - a graph with none of these, whose one file, one edge and one unit's file are each given twice, freezes;
-/// - each content is refused with the error of its fault, which names the path, the unit or the module name that comes first in order: `a.py` and not `z.py`, the units `m` and `n` and not `o`, the module name `a` and not `z`.
+/// - a graph with none of these, whose one file, one edge, one unit's file, one edge into an external package, one missing import and what one name gives are each given twice, and whose module name is also said to give its file, freezes;
+/// - each content is refused with the error of its fault, which names the path, the unit or the dotted name that comes first in order: `a.py` and not `z.py`, the units `m` and `n` and not `o`, the empty name and not `a..b`, the name `a` and not `m` or `z`.
 #[test]
 fn each_thing_that_makes_no_graph_is_refused_with_what_comes_first_in_order() {
     let text = |text: &str| text.to_owned();
     let path = text("a.py");
-    let cases: [Refused; 9] = [
+    let unit = BuildError::Unit {
+        unit: text("u"),
+        path: path.clone(),
+    };
+    let shared = BuildError::Shared {
+        path: path.clone(),
+        unit: text("m"),
+        other: text("n"),
+    };
+    let gives = BuildError::Gives {
+        module: text("a"),
+        path: text("z.py"),
+    };
+    let cases: [Refused; 12] = [
         (both_kinds, BuildError::Kinds { path: path.clone() }),
         (edges_of_strangers, BuildError::Edge { path: path.clone() }),
         (units_twice, BuildError::Named { unit: text("a") }),
-        (
-            unit_of_strangers,
-            BuildError::Unit {
-                unit: text("u"),
-                path: path.clone(),
-            },
-        ),
-        (
-            files_in_three_units,
-            BuildError::Shared {
-                path: path.clone(),
-                unit: text("m"),
-                other: text("n"),
-            },
-        ),
+        (unit_of_strangers, unit),
+        (files_in_three_units, shared),
         (
             modules_of_strangers,
             BuildError::Module { path: path.clone() },
         ),
+        (hollow_modules, BuildError::EmptyPart { module: text("") }),
+        (two_modules_each, BuildError::Modules { path: path.clone() }),
+        (names_that_give_strangers, gives),
         (
-            hollow_modules,
-            BuildError::EmptyPart {
-                path: path.clone(),
-                module: text("a..b"),
-            },
+            names_given_twice,
+            BuildError::TwiceGiven { module: text("a") },
         ),
-        (two_modules_each, BuildError::Modules { path }),
         (
-            one_module_twice,
-            BuildError::Ambiguous { module: text("a") },
+            external_edges_of_strangers,
+            BuildError::External { path: path.clone() },
         ),
+        (missing_imports_of_strangers, BuildError::Missing { path }),
     ];
 
     let control = refused(|builder| {
         builder.file("a.py", Kind::Source);
         builder.file("a.py", Kind::Source);
+        builder.file("b.py", Kind::Source);
         builder.unit("u", &["a.py", "a.py"]);
         builder.module("a.py", "a");
-        edge(builder, "a.py", "a.py");
-        edge(builder, "a.py", "a.py");
+        for _ in 0..2 {
+            edge(builder, "a.py", "a.py");
+            builder.external("a.py", "requests", Loads::AtImport);
+            builder.missing("a.py", "gone", Loads::AtImport);
+            builder.gives("a", "a.py");
+            builder.package("ns");
+        }
     });
 
     assert_eq!(control, None);
@@ -158,7 +189,7 @@ fn each_thing_that_makes_no_graph_is_refused_with_what_comes_first_in_order() {
 /// Gives `builder` three files, and each fault from the one at `first` to
 /// the one at `last`, in the order in which a freeze looks for them.
 fn faults(builder: &mut Builder, first: usize, last: usize) {
-    let faults: [fn(&mut Builder); 10] = [
+    let faults: [fn(&mut Builder); 13] = [
         |builder| {
             builder.file("k.py", Kind::Source);
             builder.file("k.py", Kind::Test);
@@ -179,10 +210,13 @@ fn faults(builder: &mut Builder, first: usize, last: usize) {
             builder.module("a.py", "a");
             builder.module("a.py", "also");
         },
+        |builder| builder.gives("lost", "nowhere.py"),
         |builder| {
-            builder.module("b.py", "same");
-            builder.module("c.py", "same");
+            builder.gives("same", "b.py");
+            builder.gives("same", "c.py");
         },
+        |builder| builder.external("nowhere.py", "requests", Loads::AtImport),
+        |builder| builder.missing("nowhere.py", "gone", Loads::AtImport),
         |builder| {
             for label in 0..=65_536 {
                 let label = label.to_string();
@@ -200,11 +234,11 @@ fn faults(builder: &mut Builder, first: usize, last: usize) {
 
 /// A freeze looks for what makes no graph in one order, through its last step.
 ///
-/// Scenario: the members are 10 contents of three files. The first holds one fault of each of the first 9 kinds, and each of the next 8 holds one kind fewer, the kind that the one before it was refused for; the tenth holds the ninth kind, a module name of two files, and the last kind, 65,537 labels.
+/// Scenario: the members are 13 contents of three files. The first holds one fault of each of the first 12 kinds, and each of the next 11 holds one kind fewer, the kind that the one before it was refused for; the thirteenth holds the twelfth kind, a missing import of a path that is no file, and the last kind, 65,537 labels.
 ///
 /// Expected behavior:
-/// - the first 9 contents are refused, in turn, as `Kinds`, `Edge`, `Named`, `Unit`, `Shared`, `Module`, `EmptyPart`, `Modules` and `Ambiguous`;
-/// - the tenth is refused as `Ambiguous` too, and not as `TooLarge`.
+/// - the first 12 contents are refused, in turn, as `Kinds`, `Edge`, `Named`, `Unit`, `Shared`, `Module`, `EmptyPart`, `Modules`, `Gives`, `TwiceGiven`, `External` and `Missing`;
+/// - the thirteenth is refused as `Missing` too, and not as `TooLarge`.
 #[test]
 fn a_freeze_looks_for_what_makes_no_graph_in_one_order_through_its_last_step() {
     let text = |text: &str| text.to_owned();
@@ -218,30 +252,37 @@ fn a_freeze_looks_for_what_makes_no_graph_in_one_order_through_its_last_step() {
         unit: text("one"),
         other: text("two"),
     };
-    let hollow = BuildError::EmptyPart {
-        path: text("c.py"),
-        module: text("c."),
+    let gives = BuildError::Gives {
+        module: text("lost"),
+        path: path.clone(),
     };
-    let ambiguous = BuildError::Ambiguous {
-        module: text("same"),
-    };
+    let missing = BuildError::Missing { path: path.clone() };
     let expected = [
-        (0, 8, BuildError::Kinds { path: text("k.py") }),
-        (1, 8, BuildError::Edge { path: path.clone() }),
+        (0, 11, BuildError::Kinds { path: text("k.py") }),
+        (1, 11, BuildError::Edge { path: path.clone() }),
         (
             2,
-            8,
+            11,
             BuildError::Named {
                 unit: text("twice"),
             },
         ),
-        (3, 8, unit),
-        (4, 8, shared),
-        (5, 8, BuildError::Module { path }),
-        (6, 8, hollow),
-        (7, 8, BuildError::Modules { path: text("a.py") }),
-        (8, 8, ambiguous.clone()),
-        (8, 9, ambiguous),
+        (3, 11, unit),
+        (4, 11, shared),
+        (5, 11, BuildError::Module { path: path.clone() }),
+        (6, 11, BuildError::EmptyPart { module: text("c.") }),
+        (7, 11, BuildError::Modules { path: text("a.py") }),
+        (8, 11, gives),
+        (
+            9,
+            11,
+            BuildError::TwiceGiven {
+                module: text("same"),
+            },
+        ),
+        (10, 11, BuildError::External { path }),
+        (11, 11, missing.clone()),
+        (11, 12, missing),
     ];
 
     for (first, last, expected) in expected {
@@ -288,7 +329,7 @@ fn a_graph_of_65_536_labels_freezes_and_one_of_65_537_is_refused_as_too_large() 
 /// Scenario: the members are 7 module names, each given to the one file of a graph of its own: the empty name, `.`, `.a`, `a.` and `a..b`; then `a` and `a.b`.
 ///
 /// Expected behavior:
-/// - each of the first five is refused as `EmptyPart`, with the file's path and the name;
+/// - each of the first five is refused as `EmptyPart`, with the name;
 /// - `a` and `a.b` freeze.
 #[test]
 fn a_module_name_that_is_empty_or_has_an_empty_part_is_refused_and_a_name_of_whole_parts_is_not() {
@@ -301,13 +342,38 @@ fn a_module_name_that_is_empty_or_has_an_empty_part_is_refused_and_a_name_of_who
 
     for module in ["", ".", ".a", "a.", "a..b"] {
         let refused = BuildError::EmptyPart {
-            path: "a.py".to_owned(),
             module: module.to_owned(),
         };
         assert_eq!(named(module), Some(refused), "{module}");
     }
     for module in ["a", "a.b"] {
         assert_eq!(named(module), None, "{module}");
+    }
+}
+
+/// A dotted name said to give something that is empty or has an empty part is refused.
+///
+/// Scenario: the members are 3 graphs of one file: in the first the name `a..b` is said to give the file; in the second the empty name is said to give a package with no file; in the third `.a` is said to give a package with no file.
+///
+/// Expected behavior:
+/// - each is refused as `EmptyPart`, with the name.
+#[test]
+fn a_dotted_name_said_to_give_something_that_has_an_empty_part_is_refused() {
+    let said = |name: &str, gives_the_file: Option<()>| {
+        let mut builder = Builder::default();
+        builder.file("a.py", Kind::Source);
+        match gives_the_file {
+            Some(()) => builder.gives(name, "a.py"),
+            None => builder.package(name),
+        }
+        builder.freeze().err()
+    };
+
+    for (name, gives_the_file) in [("a..b", Some(())), ("", None), (".a", None)] {
+        let refused = BuildError::EmptyPart {
+            module: name.to_owned(),
+        };
+        assert_eq!(said(name, gives_the_file), Some(refused), "{name}");
     }
 }
 
@@ -336,5 +402,30 @@ fn a_builder_that_keeps_as_many_paths_as_it_can_is_refused_as_too_large_at_one_m
 
     let fits = fits.unwrap();
     assert_eq!(Graph::<Head>::of(&fits).files().len(), 2);
+    assert_eq!(one_more.err(), Some(BuildError::TooLarge));
+}
+
+/// A graph of 65,536 external packages freezes, and one of 65,537 is refused as too large.
+///
+/// Scenario: two graphs of one file are given edges from the file into external packages, each of an import root of its own: 65,536 of them, and one more.
+///
+/// Expected behavior:
+/// - the graph of 65,536 external packages freezes, and holds 65,536 of them;
+/// - the graph of 65,537 is refused as `TooLarge`.
+#[test]
+fn a_graph_of_65_536_external_packages_freezes_and_one_of_65_537_is_refused_as_too_large() {
+    let entering = |packages: u32| {
+        let mut builder = Builder::default();
+        builder.file("a.py", Kind::Source);
+        for package in 0..packages {
+            builder.external("a.py", &package.to_string(), Loads::AtImport);
+        }
+        builder.freeze()
+    };
+
+    let (fits, one_more) = (entering(65_536), entering(65_537));
+
+    let fits = fits.unwrap();
+    assert_eq!(Graph::<Head>::of(&fits).externals().len(), 65_536);
     assert_eq!(one_more.err(), Some(BuildError::TooLarge));
 }

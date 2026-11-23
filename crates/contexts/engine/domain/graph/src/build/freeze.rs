@@ -7,22 +7,21 @@
 //! order, so the same content freezes to the same bytes, or is refused in
 //! the same way, whatever order it was given in.
 
-use super::builder::{Builder, Given};
+use super::builder::{Builder, Stated};
 use super::error::BuildError;
 use crate::edge::{Manner, identity};
 use crate::kind::Kind;
-use crate::name::is_dotted;
 use crate::snapshot::{Arc, Content, Snapshot, written};
 
 /// Returns the place of the text at `number` among the texts that `ranks`
 /// counts; none where it counts no such text.
-fn rank(ranks: &[Option<u32>], number: u32) -> Option<u32> {
+pub(super) fn rank(ranks: &[Option<u32>], number: u32) -> Option<u32> {
     let at = usize::try_from(number).ok()?;
     ranks.get(at).copied().flatten()
 }
 
 /// Returns the first two neighbours of `sorted` that `same` holds to be one.
-fn twice<T: Copy>(sorted: &[T], same: impl Fn(T, T) -> bool) -> Option<(T, T)> {
+pub(super) fn twice<T: Copy>(sorted: &[T], same: impl Fn(T, T) -> bool) -> Option<(T, T)> {
     sorted.windows(2).find_map(|pair| match pair {
         [first, second] if same(*first, *second) => Some((*first, *second)),
         _ => None,
@@ -43,10 +42,14 @@ impl Builder {
     /// [`BuildError::Named`], two units of one name; [`BuildError::Unit`],
     /// a unit that holds a path that is no file; [`BuildError::Shared`], a
     /// file in two units; [`BuildError::Module`], a module name given to a
-    /// path that is no file; [`BuildError::EmptyPart`], a module name that
+    /// path that is no file; [`BuildError::EmptyPart`], a dotted name that
     /// is empty or has an empty part; [`BuildError::Modules`], a file
-    /// given two module names; [`BuildError::Ambiguous`], two files given one module
-    /// name; and [`BuildError::TooLarge`], more than a snapshot counts.
+    /// given two module names; [`BuildError::Gives`], a dotted name said
+    /// to give a path that is no file; [`BuildError::TwiceGiven`], a
+    /// dotted name said to give two things; [`BuildError::External`], an
+    /// edge into an external package from a path that is no file;
+    /// [`BuildError::Missing`], a missing import of a path that is no
+    /// file; and [`BuildError::TooLarge`], more than a snapshot counts.
     pub fn freeze(self) -> Result<Snapshot, BuildError> {
         if self.full {
             return Err(BuildError::TooLarge);
@@ -55,7 +58,10 @@ impl Builder {
         let (paths, kinds) = self.ordered(&files);
         let (labels, edges) = self.arcs(&files)?;
         let units = self.listed(&files, &paths)?;
-        let modules = self.named(&files, &paths)?;
+        let (modules, own) = self.names(&files, &paths)?;
+        let outside = self.entering(&files)?;
+        let missing = self.missed(&files)?;
+        let (externals, entering) = outside.ok_or(BuildError::TooLarge)?;
         let content = Content {
             paths,
             kinds,
@@ -63,17 +69,21 @@ impl Builder {
             edges: edges.ok_or(BuildError::TooLarge)?,
             units,
             modules,
+            own,
+            externals,
+            entering,
+            missing,
         };
         written(&content).ok_or(BuildError::TooLarge)
     }
 
     /// Returns what was given of the kind of the path at `number`.
-    fn given(&self, number: u32) -> Given {
+    fn stated(&self, number: u32) -> Stated {
         usize::try_from(number)
             .ok()
             .and_then(|at| self.kinds.get(at))
             .copied()
-            .unwrap_or(Given::Nothing)
+            .unwrap_or(Stated::Nothing)
     }
 
     /// Returns, for each path given, its place among the files in the
@@ -81,7 +91,7 @@ impl Builder {
     fn files(&self) -> Result<Vec<Option<u32>>, BuildError> {
         let numbers = 0..u32::try_from(self.paths.len()).unwrap_or(u32::MAX);
         let both = numbers
-            .filter(|number| self.given(*number) == Given::Both)
+            .filter(|number| self.stated(*number) == Stated::Both)
             .map(|number| self.paths.text(number))
             .min();
         if let Some(path) = both {
@@ -89,9 +99,9 @@ impl Builder {
                 path: path.to_owned(),
             });
         }
-        let is_file = |number| match self.given(number) {
-            Given::One(_) => true,
-            Given::Nothing | Given::Both => false,
+        let is_file = |number| match self.stated(number) {
+            Stated::One(_) => true,
+            Stated::Nothing | Stated::Both => false,
         };
         Ok(self.paths.ranks(is_file))
     }
@@ -102,7 +112,7 @@ impl Builder {
         let mut paths = vec![""; count];
         let mut kinds = vec![Kind::Source; count];
         for number in 0..u32::try_from(self.paths.len()).unwrap_or(u32::MAX) {
-            let (Some(at), Given::One(kind)) = (rank(files, number), self.given(number)) else {
+            let (Some(at), Stated::One(kind)) = (rank(files, number), self.stated(number)) else {
                 continue;
             };
             let at = usize::try_from(at).unwrap_or(usize::MAX);
@@ -215,60 +225,5 @@ impl Builder {
             });
         }
         Ok(listed)
-    }
-
-    /// Returns the module names in order, each with the file that it names.
-    fn named<'given>(
-        &'given self,
-        files: &[Option<u32>],
-        paths: &[&str],
-    ) -> Result<Vec<(&'given str, u32)>, BuildError> {
-        let stranger = self
-            .modules
-            .iter()
-            .filter(|(path, _)| rank(files, *path).is_none())
-            .map(|(path, _)| self.paths.text(*path))
-            .min();
-        if let Some(path) = stranger {
-            return Err(BuildError::Module {
-                path: path.to_owned(),
-            });
-        }
-        let hollow = self
-            .modules
-            .iter()
-            .filter(|(_, name)| !is_dotted(name))
-            .map(|(path, name)| (self.paths.text(*path), &**name))
-            .min();
-        if let Some((path, module)) = hollow {
-            return Err(BuildError::EmptyPart {
-                path: path.to_owned(),
-                module: module.to_owned(),
-            });
-        }
-        let mut by_file: Vec<(u32, &str)> = self
-            .modules
-            .iter()
-            .filter_map(|(path, name)| Some((rank(files, *path)?, &**name)))
-            .collect();
-        by_file.sort_unstable();
-        by_file.dedup();
-        if let Some(((file, _), _)) = twice(&by_file, |first, second| first.0 == second.0) {
-            let path = usize::try_from(file).ok().and_then(|at| paths.get(at));
-            return Err(BuildError::Modules {
-                path: path.copied().unwrap_or_default().to_owned(),
-            });
-        }
-        let mut by_name: Vec<(&str, u32)> = by_file
-            .into_iter()
-            .map(|(file, name)| (name, file))
-            .collect();
-        by_name.sort_unstable();
-        if let Some(((module, _), _)) = twice(&by_name, |first, second| first.0 == second.0) {
-            return Err(BuildError::Ambiguous {
-                module: module.to_owned(),
-            });
-        }
-        Ok(by_name)
     }
 }

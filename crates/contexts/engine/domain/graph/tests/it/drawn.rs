@@ -78,8 +78,36 @@ pub(crate) struct Content {
     pub(crate) edges: Vec<Drawn>,
     /// The units: each name, and its paths.
     pub(crate) units: Vec<(String, Vec<String>)>,
-    /// The module names: each path, and its name; no path and no name twice.
+    /// The files' module names: each path, and its name; no path and no
+    /// name twice.
     pub(crate) modules: Vec<(String, String)>,
+    /// What further dotted names give, none of them a module name: each
+    /// name once, with the path of the file that it gives, or none for a
+    /// package with no file.
+    pub(crate) given: Vec<(String, Option<String>)>,
+    /// The edges into external packages, some of them twice: each path,
+    /// the package's import root and the hop word.
+    pub(crate) externals: Vec<(String, &'static str, usize)>,
+    /// The missing imports, some of them twice: each path, the name and
+    /// the hop word.
+    pub(crate) missing: Vec<(String, &'static str, usize)>,
+}
+
+/// The import roots that a drawn edge into an external package takes.
+const ROOTS: [&str; 3] = ["attrs", "httpx", "requests"];
+
+/// The names that a drawn missing import takes: dotted names, and one as
+/// a relative name is written.
+const MISSING: [&str; 3] = ["..rel", "a.b.gone", "pkg.gone"];
+
+/// Returns the hop word that `loads` stands for: 0 at import, 1 later, 2
+/// for types only.
+pub(crate) const fn hop_word(loads: usize) -> Loads {
+    match loads {
+        0 => Loads::AtImport,
+        1 => Loads::Later,
+        _ => Loads::ForTypes,
+    }
 }
 
 /// Returns a text drawn from `texts`; the empty text where there is none.
@@ -90,8 +118,10 @@ fn one(rng: &mut Rng, texts: &[&'static str]) -> &'static str {
 /// Returns a graph drawn from `rng`: 1 to 10 files of both kinds; up to 24
 /// edges of every hop word and of four labels, a third of them a second
 /// giving of an earlier edge with a drawn certainty; up to 3 units, each
-/// file in one of them or in none; and a module name for about half the
-/// files.
+/// file in one of them or in none; a module name for about half the files;
+/// up to 2 further dotted names that each give a file or a package with no
+/// file; up to 6 edges into three external packages; and up
+/// to 5 missing imports.
 pub(crate) fn content(rng: &mut Rng) -> Content {
     let mut paths = PATHS.to_vec();
     rng.shuffle(&mut paths);
@@ -124,14 +154,35 @@ pub(crate) fn content(rng: &mut Rng) -> Content {
             files.push((*path).to_owned());
         }
     }
-    let mut modules = MODULES.to_vec();
-    rng.shuffle(&mut modules);
-    for (path, module) in paths.iter().zip(modules) {
+    let mut names = MODULES.to_vec();
+    rng.shuffle(&mut names);
+    let mut names = names.into_iter();
+    for (path, module) in paths.iter().zip(names.by_ref()) {
         if rng.bool() {
             content
                 .modules
                 .push(((*path).to_owned(), module.to_owned()));
         }
+    }
+    for name in names.take(rng.usize(0..=2)) {
+        let file = rng.bool().then(|| one(rng, &paths).to_owned());
+        content.given.push((name.to_owned(), file));
+    }
+    for _ in 0..rng.usize(0..=6) {
+        let entering = (
+            one(rng, &paths).to_owned(),
+            one(rng, &ROOTS),
+            rng.usize(0..3),
+        );
+        content.externals.push(entering);
+    }
+    for _ in 0..rng.usize(0..=5) {
+        let missing = (
+            one(rng, &paths).to_owned(),
+            one(rng, &MISSING),
+            rng.usize(0..3),
+        );
+        content.missing.push(missing);
     }
     content
 }
@@ -147,6 +198,12 @@ pub(crate) enum Given {
     Unit(usize),
     /// The module name at this place.
     Module(usize),
+    /// What the dotted name at this place gives.
+    Gives(usize),
+    /// The edge into an external package at this place.
+    External(usize),
+    /// The missing import at this place.
+    Missing(usize),
 }
 
 impl Content {
@@ -186,21 +243,27 @@ impl Content {
     }
 
     /// Returns the order in which `rng` gives the content to a builder:
-    /// every file, edge, unit and module name once, about a third of the
-    /// files and of the edges a second time, all shuffled.
+    /// everything once, and about a third of the files, of the edges, of
+    /// the edges into external packages and of the missing imports a
+    /// second time, all shuffled.
     pub(crate) fn order(&self, rng: &mut Rng) -> Vec<Given> {
         let mut order: Vec<Given> = (0..self.files.len())
             .map(Given::File)
             .chain((0..self.edges.len()).map(Given::Edge))
             .chain((0..self.units.len()).map(Given::Unit))
             .chain((0..self.modules.len()).map(Given::Module))
+            .chain((0..self.given.len()).map(Given::Gives))
+            .chain((0..self.externals.len()).map(Given::External))
+            .chain((0..self.missing.len()).map(Given::Missing))
             .collect();
         let twice: Vec<Given> = order
             .iter()
             .copied()
             .filter(|given| match given {
-                Given::File(_) | Given::Edge(_) => rng.usize(0..3) == 0,
-                Given::Unit(_) | Given::Module(_) => false,
+                Given::File(_) | Given::Edge(_) | Given::External(_) | Given::Missing(_) => {
+                    rng.usize(0..3) == 0
+                }
+                Given::Unit(_) | Given::Module(_) | Given::Gives(_) => false,
             })
             .collect();
         order.extend(twice);
@@ -227,11 +290,7 @@ impl Content {
                         } else {
                             Certainty::Possible
                         };
-                        let loads = match edge.loads {
-                            0 => Loads::AtImport,
-                            1 => Loads::Later,
-                            _ => Loads::ForTypes,
-                        };
+                        let loads = hop_word(edge.loads);
                         builder.edge(&edge.from, &edge.to, certainty, loads, edge.label);
                     }
                 }
@@ -245,6 +304,21 @@ impl Content {
                 Given::Module(at) => {
                     if let Some((path, module)) = self.modules.get(at) {
                         builder.module(path, module);
+                    }
+                }
+                Given::Gives(at) => match self.given.get(at) {
+                    Some((name, Some(path))) => builder.gives(name, path),
+                    Some((name, None)) => builder.package(name),
+                    None => {}
+                },
+                Given::External(at) => {
+                    if let Some((path, root, loads)) = self.externals.get(at) {
+                        builder.external(path, root, hop_word(*loads));
+                    }
+                }
+                Given::Missing(at) => {
+                    if let Some((path, name, loads)) = self.missing.get(at) {
+                        builder.missing(path, name, hop_word(*loads));
                     }
                 }
             }

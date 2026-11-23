@@ -4,35 +4,31 @@
 use super::planted::Change::{self, Byte, Pop, Set};
 use super::planted::opened;
 use crate::Section::{
-    FileModules, FileUnits, InManners, InSources, Kinds, LabelOffsets, ModuleNameOffsets,
-    ModuleNameText, OutManners, OutTargets,
+    ExternalLoads, ExternalNameOffsets, ExternalTargets, FileModules, FileUnits, InManners,
+    InSources, Kinds, LabelOffsets, MissingLoads, ModuleFiles, ModuleNameText, OutManners,
+    OutTargets, UnitNameOffsets, UnitNameText,
 };
 use crate::{Fault, OpenError, Section};
 
 /// The sections are held in one order, through its last step.
 ///
-/// Scenario: the members are 11 snapshots of the small graph, each sealed again. The first holds one fault for each of the 11 steps of the order: a count, offsets, a text out of its order, a module name with an empty part, a kind, an edge from a file, an edge to a file, the two directions, a label of no edge, a file's unit, and a file's module name. Each next one holds one fault fewer, the fault that the one before it was refused for.
+/// Scenario: the members are 14 snapshots of the small graph, each sealed again. The first holds one fault for each of the 14 steps of the order: a count, offsets, a text out of its order, a kind, an edge from a file, an edge to a file, the two directions, a label of no edge, a file's unit, a dotted name with an empty part, what a dotted name gives, a file's module name, an external package of no edge, and a missing import's hop word. Each next one holds one fault fewer, the fault that the one before it was refused for.
 ///
 /// Expected behavior:
-/// - the 11 snapshots are refused, in turn, as `Miscounted` at the files' module names, `Offsets` at the module names' offsets, `Unsorted` at the module names, `EmptyPart` at the module names, `Unknown` at the kinds, `OutOfRange` at the targets, `OutOfRange` at the sources, `Unmirrored` at the sources, `Unused` at the labels' offsets, `Unpaired` at the files' units, and `Unpaired` at the files' module names.
+/// - the 14 snapshots are refused, in turn, as `Miscounted` at the files' units, `Offsets` at the units' names' offsets, `Unsorted` at the units' names, `Unknown` at the kinds, `OutOfRange` at the targets, `OutOfRange` at the sources, `Unmirrored` at the sources, `Unused` at the labels' offsets, `Unpaired` at the files' units, `EmptyPart` at the dotted names, `OutOfRange` at what the dotted names give, `Unpaired` at the files' module names, `Unused` at the import roots' offsets, and `Unknown` at the missing imports' hop words.
 #[test]
 fn the_sections_are_held_in_one_order_through_its_last_step() {
-    let steps: [(&[Change], Section, Fault); 11] = [
-        (&[Pop(FileModules)], FileModules, Fault::Miscounted),
+    let steps: [(&[Change], Section, Fault); 14] = [
+        (&[Pop(FileUnits)], FileUnits, Fault::Miscounted),
         (
-            &[Set(ModuleNameOffsets, 2, 5)],
-            ModuleNameOffsets,
+            &[Set(UnitNameOffsets, 2, 5)],
+            UnitNameOffsets,
             Fault::Offsets,
         ),
         (
-            &[Byte(ModuleNameText, 0, b'q')],
-            ModuleNameText,
+            &[Byte(UnitNameText, 0, b'p')],
+            UnitNameText,
             Fault::Unsorted,
-        ),
-        (
-            &[Byte(ModuleNameText, 5, b'.')],
-            ModuleNameText,
-            Fault::EmptyPart,
         ),
         (&[Byte(Kinds, 0, 2)], Kinds, Fault::Unknown),
         (&[Set(OutTargets, 0, 3)], OutTargets, Fault::OutOfRange),
@@ -51,7 +47,19 @@ fn the_sections_are_held_in_one_order_through_its_last_step() {
             Fault::Unused,
         ),
         (&[Set(FileUnits, 0, 1)], FileUnits, Fault::Unpaired),
-        (&[Set(FileModules, 0, 1)], FileModules, Fault::Unpaired),
+        (
+            &[Byte(ModuleNameText, 8, b'.')],
+            ModuleNameText,
+            Fault::EmptyPart,
+        ),
+        (&[Set(ModuleFiles, 0, 3)], ModuleFiles, Fault::OutOfRange),
+        (&[Set(FileModules, 2, 0)], FileModules, Fault::Unpaired),
+        (
+            &[Set(ExternalTargets, 2, 0), Byte(ExternalLoads, 2, 2)],
+            ExternalNameOffsets,
+            Fault::Unused,
+        ),
+        (&[Byte(MissingLoads, 0, 3)], MissingLoads, Fault::Unknown),
     ];
 
     for (first, (_, section, fault)) in steps.iter().enumerate() {

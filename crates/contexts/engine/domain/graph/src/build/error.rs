@@ -47,12 +47,11 @@ pub enum BuildError {
         /// The path.
         path: String,
     },
-    /// A file is given a module name that is empty, or that has an empty
-    /// part: one that opens or ends with a dot, or holds two dots in a row.
+    /// A dotted name, given as a file's module name or as a name that
+    /// gives something, is empty or has an empty part: it opens or ends
+    /// with a dot, or holds two dots in a row.
     EmptyPart {
-        /// The file's path.
-        path: String,
-        /// The module name.
+        /// The dotted name.
         module: String,
     },
     /// A file is given two module names.
@@ -60,12 +59,33 @@ pub enum BuildError {
         /// The file's path.
         path: String,
     },
-    /// Two files are given one module name.
-    Ambiguous {
-        /// The module name.
+    /// A dotted name is said to give a path that is no file of the graph.
+    Gives {
+        /// The dotted name.
+        module: String,
+        /// The path.
+        path: String,
+    },
+    /// A dotted name is said to give two things: two files, as where two
+    /// files are given one module name, or a file and a package with no
+    /// file.
+    TwiceGiven {
+        /// The dotted name.
         module: String,
     },
-    /// More was given than a snapshot counts: more labels than 65,536, or
+    /// An edge into an external package goes from a path that is no file
+    /// of the graph.
+    External {
+        /// The path.
+        path: String,
+    },
+    /// A missing import is given for a path that is no file of the graph.
+    Missing {
+        /// The path.
+        path: String,
+    },
+    /// More was given than a snapshot counts: more labels, or more
+    /// external packages, than 65,536, or
     /// files, edges or texts past what a number of 4 bytes counts. Where
     /// the paths or the labels given are themselves past that count, what
     /// came after was not kept, and this is found before every other.
@@ -99,21 +119,33 @@ impl fmt::Display for BuildError {
                 formatter,
                 "A module name is given to `{path}`, which is no file of the graph. Give the file, or leave its module name out."
             ),
-            Self::EmptyPart { path, module } => write!(
+            Self::EmptyPart { module } => write!(
                 formatter,
-                "The file `{path}` is given the module name `{module}`, which is empty or has an empty part. Give it a name of one or more parts joined by dots, none of them empty."
+                "The dotted name `{module}` is empty or has an empty part. Give a name of one or more parts joined by dots, none of them empty."
             ),
             Self::Modules { path } => write!(
                 formatter,
                 "The file `{path}` is given two module names. Give each file one module name at most."
             ),
-            Self::Ambiguous { module } => write!(
+            Self::Gives { module, path } => write!(
                 formatter,
-                "Two files are given the module name `{module}`. Give each module name to one file."
+                "The dotted name `{module}` is said to give `{path}`, which is no file of the graph. Give the file, or leave out what the name gives."
+            ),
+            Self::TwiceGiven { module } => write!(
+                formatter,
+                "The dotted name `{module}` is said to give two things. Say once what each dotted name gives: one file, or a package with no file."
+            ),
+            Self::External { path } => write!(
+                formatter,
+                "An edge into an external package goes from `{path}`, which is no file of the graph. Give the file, or leave the edge out."
+            ),
+            Self::Missing { path } => write!(
+                formatter,
+                "A missing import is given for `{path}`, which is no file of the graph. Give the file, or leave the missing import out."
             ),
             Self::TooLarge => write!(
                 formatter,
-                "The graph holds more files, edges, labels or text than a snapshot counts. Freeze a part of the codebase."
+                "The graph holds more files, edges, labels, external packages or text than a snapshot counts. Freeze a part of the codebase."
             ),
         }
     }

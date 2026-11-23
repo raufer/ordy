@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The graphs of a first layer, each by its name: its files, its test files, its certain and its possible edges, each with its hop word and its mechanism, the edges read from its statements where it is given as written, and its units.
+//! The graphs of a first layer, each by its name: its files, its test files, held to what its paths give where it says so, its certain and its possible edges, each with its hop word and its mechanism, the edges read from its statements where it is given as written, and its units.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use model::graph::IMPORT_STATEMENT;
-use model::{Certainty, Edge, Graph, Loads, Unit};
+use model::written::kind;
+use model::{Certainty, Edge, Graph, Kind, Loads, Unit};
 
-use super::fields::{At, Fields, Value, list, table, texts};
+use super::fields::{At, Fields, Value, list, table, texts, word};
 use super::written::written;
 
 /// The graphs of a first layer, by their names.
@@ -43,6 +44,38 @@ pub(crate) fn graphs(at: At<'_>, value: &Value<'_>) -> Result<Graphs, String> {
     Ok(graphs)
 }
 
+/// Returns the test files that the graph of `files` states, the list at
+/// `tests`, or none where it gives none; or a fault where it says `kinds =
+/// "read"` and its paths give other test files than it states (1.21 of the
+/// graph page).
+fn test_files(
+    at: At<'_>,
+    fields: &mut Fields<'_, '_>,
+    files: &[String],
+) -> Result<Vec<String>, String> {
+    let stated = fields
+        .optional("tests")
+        .map(|given| texts(at, given))
+        .transpose()?
+        .unwrap_or_default();
+    let Some(kinds) = fields.optional("kinds") else {
+        return Ok(stated);
+    };
+    word(at, kinds, &["read"])?;
+    let read: BTreeSet<&String> = files
+        .iter()
+        .filter(|file| kind(file) == Kind::Test)
+        .collect();
+    let listed: BTreeSet<&String> = stated.iter().collect();
+    if read != listed {
+        return Err(at.fault(
+            kinds.span().start,
+            &format!("The paths give the test files {read:?}, and the graph states {listed:?}."),
+        ));
+    }
+    Ok(stated)
+}
+
 /// Returns the graph of the table `value`: `files`, `tests`, the files of
 /// them that are test files, every other a source file, the lists of edges
 /// `certain` and `possible`, and `units`, each of its keys a unit's name; or
@@ -51,7 +84,9 @@ pub(crate) fn graphs(at: At<'_>, value: &Value<'_>) -> Result<Graphs, String> {
 /// label; one given no hop word loads at import, and one given no label is
 /// known by an import statement. A graph given as its codebase is written
 /// gives `roots` and `written` too, as `written.rs` reads them, and its
-/// edges are those read from its statements beside any that it lists.
+/// edges are those read from its statements beside any that it lists. A
+/// graph that says `kinds = "read"` states the test files that its paths
+/// give, and no other.
 fn graph(at: At<'_>, value: &Value<'_>) -> Result<Graph, String> {
     let mut fields = Fields::new(at, table(at, value)?, value.span().start);
     let listed = fields.required("files")?;
@@ -101,11 +136,7 @@ fn graph(at: At<'_>, value: &Value<'_>) -> Result<Graph, String> {
             });
         }
     }
-    let tests = fields
-        .optional("tests")
-        .map(|given| texts(at, given))
-        .transpose()?
-        .unwrap_or_default();
+    let tests = test_files(at, &mut fields, &files)?;
     fields.done()?;
     Graph::new(files, edges, units)
         .and_then(|graph| graph.with_tests(tests))

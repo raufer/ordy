@@ -4,6 +4,7 @@ Its layers stand from `application` down to `domain`, and what each may depend o
 ## Map
 
 <!-- begin generated map -->
+- [`application/`](application/AGENTS.md): what applies the domain's decisions, talks to ports and spells the answers.
 - [`infrastructure/`](infrastructure/AGENTS.md): the driven side: what implements a trait of ports, one adapter for each supplier's crate or thing outside the process, and its only way in.
 - [`ports/`](ports/AGENTS.md): the traits that application calls and infrastructure implements, with an in-memory form of each.
 - [`domain/`](domain/AGENTS.md): the pure core: no file, no clock, no thread, no environment.
@@ -23,5 +24,6 @@ Owns:
 - **changed**: said of a path that two trees of files both hold, where what stands there differs, `Changes`.
 - **move**: a file of one tree of files that stands at another path of a later one, with how that is known, `Moved`.
 - **in-memory form**: the implementation of a trait of `ports` that holds in memory what a test states, `MemoryTree`.
+- **parser**: what the engine asks for a file's facts: it reads one file's bytes into them, under one extractor, `Parser`.
 
 Never says: commit, blob or rename, which are git's and stay inside its adapter.

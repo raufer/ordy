@@ -13,7 +13,7 @@ A member outside the workspace. It holds Markdown alone, and no code depends on 
 
 ## Map
 
-- `spec/`: the specification, a page for each area. [`spec/output.md`](spec/output.md) states the one line that every command prints; [`spec/graph.md`](spec/graph.md) the tree that a codebase is read from, a graph's files and their kinds, its roots and how they are found, each file's module name, edges, each edge's hop word and mechanism, what an import statement names, the edges that a rule or a question follows, what a file names, reach, components and units; [`spec/selector.md`](spec/selector.md) the sets and each operator's law; [`spec/rules.md`](spec/rules.md) the three forms, the files that a rule judges, their breaches, signs and verdicts; [`spec/record.md`](spec/record.md) a run's record, its rules and its findings.
+- `spec/`: the specification, a page for each area. [`spec/output.md`](spec/output.md) states the one line that every command prints; [`spec/graph.md`](spec/graph.md) the tree that a codebase is read from, a graph's files and their kinds, its roots and how they are found, each file's module name, edges, each edge's hop word and mechanism, what an import statement names, the edges that a rule or a question follows, what a file names, reach, components and units; [`spec/selector.md`](spec/selector.md) the sets and each operator's law; [`spec/rules.md`](spec/rules.md) the three forms, the files that a rule judges, their breaches, signs and verdicts; [`spec/record.md`](spec/record.md) a run's record, its rules and its findings; [`spec/profile.md`](spec/profile.md) what `profile` answers: a graph's files of each kind, its cycles at import and what was not read.
 - `spec/cases/`: the specification's cases, one for each canonical use of the product, read by the tests of `tools/replay`.
 - [`versioning.md`](versioning.md): the versioning page: what a version promises, and how each change is recorded.
 
@@ -30,7 +30,7 @@ Owns:
 - **case**: one file of `spec/cases/`: who it is for and what they want; its first layer, a graph, its rules and the verdicts and breaches expected; and its second, a tree, its command lines, the words each hands to the program and the answers expected, with the sections of the pages that the answers wait for.
 - **sketch**: a part of a case that no page states yet, marked in bold, `**Sketch, <page> <number>:**`, with the section of the page that is silent on it.
 
-Reads from below: the words of the area that a page states, each defined in that page: of the graph page, the hop words, a point and what follows the edges, for which the model's `Followed` is named, a file's kind, source or test, what a file names (2.12), the verb keeping its plain sense elsewhere, a tree, a nested tree and an entry left out, a project, a root and its source, given, stated or inferred, a component, a file's module name and its package, a package with no file, an external package with its import root, and a missing import; of the rules page, a bound's count (1.7), the set it counts, the verb keeping its plain sense, and a rule's universe.
+Reads from below: the words of the area that a page states, each defined in that page: of the graph page, the hop words, a point and what follows the edges, for which the model's `Followed` is named, a file's kind, source or test, what a file names (2.12), the verb keeping its plain sense elsewhere, a tree, a nested tree and an entry left out, a project, a root and its source, given, stated or inferred, a component, a file's module name and its package, a package with no file, an external package with its import root, and a missing import; of the rules page, a bound's count (1.7), the set it counts, the verb keeping its plain sense, and a rule's universe; of the profile page, a cycle, which is a set of files where the cycle of the rules page is a route, its size, and a cap.
 
 Never says: a name, a path or a title that is not in this repository.
 
@@ -45,4 +45,5 @@ cargo nextest run -p replay -E 'binary(it)'  # each case's first layer on the mo
 
 - [`spec/output.md`](spec/output.md), the output
 - [`spec/record.md`](spec/record.md), the record
+- [`spec/profile.md`](spec/profile.md), the profile
 - [`../crates/formats/AGENTS.md`](../crates/formats/AGENTS.md), the crate that holds them

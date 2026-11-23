@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The in-memory form of what reads a project's file: what stands for one in tests.
+
+use std::collections::BTreeMap;
+
+use facts::ContentId;
+
+use super::port::Projects;
+use super::reading::Reading;
+
+/// Holds, in memory, what each project's file states: the reading that a test gave for its bytes.
+///
+/// A file that the test gave nothing for states nothing. Whether a file is
+/// UTF-8 is read from its bytes, whatever was given: bytes that are not
+/// cannot be read, as no adapter could read them. Which TOML and which
+/// keys a file holds is the test's to give.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MemoryProjects {
+    /// The reading given for each file, by the content id of its bytes.
+    given: BTreeMap<ContentId, Reading>,
+}
+
+impl MemoryProjects {
+    /// Returns a form that reads every file as stating nothing.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            given: BTreeMap::new(),
+        }
+    }
+
+    /// Returns the form with `reading` as what the file of `bytes` states.
+    #[must_use]
+    pub fn with(mut self, bytes: &[u8], reading: Reading) -> Self {
+        self.given.insert(ContentId::of(bytes), reading);
+        self
+    }
+}
+
+impl Projects for MemoryProjects {
+    fn reading(&self, _: &str, file: &[u8], _: &[String]) -> Reading {
+        if let Err(refused) = std::str::from_utf8(file) {
+            return Reading::Unread(format!(
+                "the file is not UTF-8 from its byte at offset {}",
+                refused.valid_up_to()
+            ));
+        }
+        self.given
+            .get(&ContentId::of(file))
+            .cloned()
+            .unwrap_or(Reading::Nothing)
+    }
+}

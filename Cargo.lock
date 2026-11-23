@@ -1764,6 +1764,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordy-project-files"
+version = "0.0.1"
+dependencies = [
+ "model",
+ "ordy-ports",
+ "ordy-ports-suite",
+ "toml",
+]
+
+[[package]]
 name = "ordy-pymodule"
 version = "0.1.0"
 dependencies = [

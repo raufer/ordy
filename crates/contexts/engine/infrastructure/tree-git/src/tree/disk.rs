@@ -11,11 +11,14 @@
 //! its end, or a stream of a file, since no folder lists such a name.
 //!
 //! A tree is one reading of the disk's names: which names a folder lists
-//! is remembered from the first look at it, and every path that the tree
-//! lists or reads is found through those names, so that a path which the
-//! tree lists is one that it reads. What stands at a name is looked at in
-//! each request, and so is each folder above it: a folder that became a
-//! link since the last request is passed no longer.
+//! is remembered from the first look at it, with whether the folder was
+//! then the top of a nested repository, and every path that the tree
+//! lists or reads is found through those names, the untracked ones and
+//! each folder's own exclude rules too. So a path which the tree lists is
+//! one that it reads, and a folder that cannot be listed is a refusal.
+//! What stands at a name is looked at in each request, and so is each
+//! folder above it: a folder that became a link since the last request is
+//! passed no longer.
 
 use std::borrow::Cow;
 use std::collections::btree_map::Entry;
@@ -28,11 +31,7 @@ use gix::index::entry::Mode;
 use ports::{TreeError, TreePath};
 
 use super::failure;
-
-/// The name of a repository's own folder, which no path of a working tree
-/// holds as a part: by these bytes, and in any case of its letters where
-/// the repository ignores case, as git itself passes it over.
-const OWN: &[u8] = b".git";
+use super::fold::{Fold, OWN};
 
 /// Says what stands at a path on disk: the thing itself, and not what a
 /// link there points at.
@@ -60,52 +59,6 @@ pub(super) struct Found {
     pub(super) what: What,
 }
 
-/// Says which spellings of a name the repository holds to be one name, as
-/// its `core.ignoreCase` and `core.precomposeUnicode` state.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Fold {
-    /// Whether two names that differ by the case of ASCII letters are one.
-    pub(super) case: bool,
-    /// Whether a name and its precomposed form are one.
-    pub(super) composed: bool,
-}
-
-impl Fold {
-    /// Returns whether no two spellings are held to be one name.
-    const fn none(self) -> bool {
-        !self.case && !self.composed
-    }
-
-    /// Returns what every spelling of the name `name` folds to.
-    fn key(self, name: &[u8]) -> Vec<u8> {
-        let mut key = name.to_vec();
-        if self.composed
-            && let Ok(text) = std::str::from_utf8(name)
-        {
-            key = gix::utils::str::precompose(text.into())
-                .into_owned()
-                .into_bytes();
-        }
-        if self.case {
-            key.make_ascii_lowercase();
-        }
-        key
-    }
-
-    /// Returns what every spelling of the path `path` folds to, part by
-    /// part.
-    fn path_key(self, path: &[u8]) -> Cow<'_, [u8]> {
-        if self.none() {
-            return Cow::Borrowed(path);
-        }
-        let parts: Vec<Vec<u8>> = path
-            .split(|byte| *byte == b'/')
-            .map(|part| self.key(part))
-            .collect();
-        Cow::Owned(parts.join(&b'/'))
-    }
-}
-
 /// Says by which spellings a part of a path is looked for in its folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Spelled {
@@ -117,11 +70,12 @@ enum Spelled {
 }
 
 /// Holds what one folder listed when the tree first looked at it.
-struct Listed {
+pub(super) struct Listed {
     /// The names that the folder lists.
-    names: BTreeSet<Vec<u8>>,
-    /// Whether one of them names a repository's own folder.
-    own: bool,
+    pub(super) names: BTreeSet<Vec<u8>>,
+    /// Whether the folder held, at that look, a `.git` that git takes for
+    /// a repository: its own folder, or a file that names one.
+    repository: bool,
 }
 
 /// Remembers what the folders of a working tree hold, so that each is
@@ -129,9 +83,9 @@ struct Listed {
 /// what they listed.
 pub(super) struct Disk {
     /// The folder that the working tree stands in, as an absolute path.
-    top: PathBuf,
+    pub(super) top: PathBuf,
     /// Which spellings of a name the repository holds to be one.
-    fold: Fold,
+    pub(super) fold: Fold,
     /// The folders that the index holds paths beneath, each by what its
     /// path folds to: folders of the working tree itself, whatever they
     /// hold.
@@ -139,6 +93,10 @@ pub(super) struct Disk {
     /// The paths that the index holds as nested repositories, each by what
     /// it folds to.
     pinned: BTreeSet<Vec<u8>>,
+    /// The paths that the index holds, each by what it folds to, a nested
+    /// repository's among them: what the walk of the untracked paths
+    /// leaves to the index, as git does.
+    pub(super) files: BTreeSet<Vec<u8>>,
     /// What each folder listed, by the folder's path from the top, the
     /// top's own under no bytes.
     listed: BTreeMap<Vec<u8>, Listed>,
@@ -152,6 +110,7 @@ impl Disk {
     pub(super) fn under(top: PathBuf, fold: Fold, index: &gix::index::State) -> Self {
         let mut tracked = BTreeSet::new();
         let mut pinned = BTreeSet::new();
+        let mut files = BTreeSet::new();
         for entry in index.entries() {
             let key = fold.path_key(entry.path(index)).into_owned();
             let ends = key.iter().enumerate().filter(|(_, byte)| **byte == b'/');
@@ -161,14 +120,16 @@ impl Disk {
                 }
             }
             if entry.mode == Mode::COMMIT {
-                pinned.insert(key);
+                pinned.insert(key.clone());
             }
+            files.insert(key);
         }
         Self {
             top,
             fold,
             tracked,
             pinned,
+            files,
             listed: BTreeMap::new(),
             passed: BTreeSet::new(),
         }
@@ -261,7 +222,7 @@ impl Disk {
         spelled: Spelled,
     ) -> Result<Option<Cow<'part, [u8]>>, TreeError> {
         let fold = self.fold;
-        if part == OWN || (fold.case && part.eq_ignore_ascii_case(OWN)) {
+        if fold.own(part) {
             return Ok(None);
         }
         let names = &self.listing(folder, place)?.names;
@@ -278,7 +239,7 @@ impl Disk {
 
     /// Returns what the folder at `place`, whose path is `folder`, listed
     /// when the tree first looked at it, looking now where it has not.
-    fn listing(&mut self, folder: &[u8], place: &Path) -> Result<&Listed, TreeError> {
+    pub(super) fn listing(&mut self, folder: &[u8], place: &Path) -> Result<&Listed, TreeError> {
         match self.listed.entry(folder.to_vec()) {
             Entry::Occupied(kept) => Ok(kept.into_mut()),
             Entry::Vacant(room) => Ok(room.insert(listed(folder, place)?)),
@@ -305,9 +266,11 @@ impl Disk {
     /// the top of a nested repository, as git decides it. A path that the
     /// index holds as a nested repository is one, whatever the folder
     /// holds; a folder that the index holds paths beneath is none,
-    /// whatever it holds; and any other folder is one where it holds a
-    /// `.git` that is a repository's own folder, or a file that names one.
-    fn nested(&mut self, folder: &[u8], place: &Path) -> Result<bool, TreeError> {
+    /// whatever it holds; and any other folder is one where it held, when
+    /// the tree first looked at it, a `.git` that is a repository's own
+    /// folder, or a file that names one. So one tree gives one answer for
+    /// a folder, whatever is made or emptied in it later.
+    pub(super) fn nested(&mut self, folder: &[u8], place: &Path) -> Result<bool, TreeError> {
         let key = self.fold.path_key(folder);
         if self.pinned.contains(key.as_ref()) {
             return Ok(true);
@@ -315,8 +278,7 @@ impl Disk {
         if self.tracked.contains(key.as_ref()) {
             return Ok(false);
         }
-        let own = self.listing(folder, place)?.own;
-        Ok(own && gix::discover::is_git(&place.join(".git")).is_ok())
+        Ok(self.listing(folder, place)?.repository)
     }
 }
 
@@ -331,13 +293,14 @@ fn listed(folder: &[u8], place: &Path) -> Result<Listed, TreeError> {
         }
     }
     let own = names.iter().any(|name| name.eq_ignore_ascii_case(OWN));
-    Ok(Listed { names, own })
+    let repository = own && gix::discover::is_git(&place.join(".git")).is_ok();
+    Ok(Listed { names, repository })
 }
 
 /// Returns what the system says of what stands at `place`, whose path is
 /// `path`, itself and not what a link there points at, or nothing where
 /// nothing stands there.
-fn looked(place: &Path, path: &[u8]) -> Result<Option<Metadata>, TreeError> {
+pub(super) fn looked(place: &Path, path: &[u8]) -> Result<Option<Metadata>, TreeError> {
     match std::fs::symlink_metadata(place) {
         Ok(metadata) => Ok(Some(metadata)),
         Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The two roles of a graph in a comparison, and the ids that name a file, a mechanism and a unit inside the graph of one role.
+//! The two roles of a graph in a comparison, and the ids that name a file, a mechanism, a unit and an external package inside the graph of one role.
 
 use std::fmt;
 use std::hash::Hash;
@@ -122,4 +122,10 @@ id! {
     /// Names one unit of the graph of the role `R`: the place of its name
     /// among the graph's unit names in their order.
     UnitId
+}
+
+id! {
+    /// Names one external package of the graph of the role `R`: the place
+    /// of its import root among the graph's import roots in their order.
+    ExternalId
 }

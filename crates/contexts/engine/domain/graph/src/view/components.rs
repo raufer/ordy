@@ -156,8 +156,11 @@ impl<'bytes, R: Role> View<'bytes, R> {
     }
 
     /// Returns `files` in the order in which a walk along the followed
-    /// edges, started at each file in turn, is finished with them: a file
-    /// after every file that it reaches and that does not reach it.
+    /// edges, started at each file in turn, is finished with them. Of two
+    /// components the first of which reaches the second, the file of the
+    /// first that is finished last comes after every file of the second,
+    /// which is all that the second walk needs. Each file's edges are read
+    /// once: a walk that comes back to a file goes on from where it left.
     fn finished(&self, files: &[FileId<R>]) -> Vec<FileId<R>> {
         let mut seen = vec![false; files.len()];
         let mut finished = Vec::with_capacity(files.len());

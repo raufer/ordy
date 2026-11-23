@@ -7,8 +7,9 @@
 //! [`Definition`]; each [`Import`], with what it names ([`Imported`]), the
 //! [`Place`] of its statement, the bodies and the guards that the statement
 //! stands in ([`Within`]), whether it is lazy, and where its bound name is
-//! first used while its module loads; and each statement that sets or
-//! extends the module's `__lazy_modules__` or its `__all__` ([`Names`]).
+//! first used while its module loads; and each statement that sets,
+//! extends, removes from or deletes the module's `__lazy_modules__` or its
+//! `__all__` ([`Names`]).
 //! They are a function of the file's bytes and of the extractor alone, so a
 //! store keys them by the content id, the SHA-256 of the bytes, and by
 //! nothing else.
@@ -18,7 +19,10 @@
 //! byte, then the facts, in postcard's wire format. [`Facts::decode`]
 //! reads them back: it refuses a major that it does not read before it
 //! reads anything else, refuses bytes that do not hold their seal, and
-//! ignores what a newer minor appends.
+//! ignores what a newer minor appends. Every facts that the writer accepts
+//! reads back as written: facts that do not hold together, which the
+//! reader would refuse, the writer refuses by the same check
+//! ([`EncodeError::Incoherent`]).
 //!
 //! # Examples
 //!

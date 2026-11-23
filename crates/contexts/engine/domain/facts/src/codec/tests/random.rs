@@ -29,6 +29,11 @@ pub(super) const NUMBERS: [u32; 7] = [0, 1, 127, 128, 16_383, 16_384, u32::MAX];
 /// Offsets at each end of a varint's widths, of 64 bits.
 pub(super) const OFFSETS: [u64; 5] = [0, 1, 127, 128, u64::MAX];
 
+/// Small bytes, 0 more often than not: drawn from them, the bytes after a
+/// content id often read as facts, a length as 0 and an index as one that
+/// its sum has.
+pub(super) const LOW: [u8; 8] = [0, 0, 0, 0, 0, 1, 2, 3];
+
 /// A source of random draws, fixed by its seed.
 pub(super) struct Random(fastrand::Rng);
 
@@ -50,7 +55,7 @@ impl Random {
     }
 
     /// Returns one of `items`.
-    fn pick<T: Clone>(&mut self, items: &[T]) -> T {
+    pub(super) fn pick<T: Clone>(&mut self, items: &[T]) -> T {
         items[self.below(items.len())].clone()
     }
 
@@ -199,12 +204,11 @@ impl Random {
         }
     }
 
-    /// Returns facts of any shape that holds together, of the bytes of a
-    /// text drawn from [`TEXTS`]: those of a file that is not UTF-8 hold
-    /// nothing but their header.
-    pub(super) fn facts(&mut self) -> Facts {
+    /// Returns facts of any shape, of the bytes of a text drawn from
+    /// [`TEXTS`], whether or not they hold together.
+    fn shaped(&mut self) -> Facts {
         let bytes = self.text();
-        let mut facts = Facts {
+        Facts {
             header: Header {
                 extractor: Extractor::new(self.number()),
                 content: ContentId::of(bytes.as_bytes()),
@@ -218,14 +222,38 @@ impl Random {
             imports: self.some(Self::import),
             lazy_modules: self.some(Self::names),
             all: self.some(Self::names),
-        };
+        }
+    }
+
+    /// Returns facts of any shape that holds together: those of a file that
+    /// is not UTF-8 hold nothing but their header.
+    pub(super) fn holding_together(&mut self) -> Facts {
+        let mut facts = self.shaped();
         if matches!(facts.header.parse, ParseStatus::NotUtf8 { .. }) {
-            facts.header.caps.clear();
-            facts.definitions.clear();
-            facts.imports.clear();
-            facts.lazy_modules.clear();
-            facts.all.clear();
+            silence(&mut facts);
         }
         facts
     }
+
+    /// Returns facts of any shape, those that do not hold together among
+    /// them: of the facts of a file that is not UTF-8, half hold nothing
+    /// but their header, and half whatever was drawn, which the writer
+    /// refuses where it is a definition, an import, a name list or a cap.
+    pub(super) fn facts(&mut self) -> Facts {
+        let mut facts = self.shaped();
+        if matches!(facts.header.parse, ParseStatus::NotUtf8 { .. }) && self.below(2) == 0 {
+            silence(&mut facts);
+        }
+        facts
+    }
+}
+
+/// Leaves `facts` nothing but their header's extractor, content id and
+/// parse status.
+fn silence(facts: &mut Facts) {
+    facts.header.caps.clear();
+    facts.definitions.clear();
+    facts.imports.clear();
+    facts.lazy_modules.clear();
+    facts.all.clear();
 }

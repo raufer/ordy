@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The codec: the bytes that facts are kept in, and back. `version.rs`
 //! states the codec's version and what a minor may change, `seal.rs` the
-//! seal that the bytes carry of themselves, `encode.rs` writes the bytes
-//! and `decode.rs` reads them.
+//! seal that the bytes carry of themselves, `coherent.rs` the one check of
+//! whether facts hold together, `encode.rs` writes the bytes and
+//! `decode.rs` reads them.
 
+mod coherent;
 mod decode;
 mod encode;
 mod seal;

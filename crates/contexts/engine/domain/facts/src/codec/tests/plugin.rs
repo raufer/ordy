@@ -78,7 +78,7 @@ pub(super) fn hex(digits: &str) -> Vec<u8> {
         .collect()
 }
 
-/// Returns `version`, the seal that the codec's rule gives the bytes, then
+/// Returns `version`, the seal that the codec gives the bytes, then
 /// `after`: the bytes of facts as a writer of that version seals them.
 pub(super) fn sealed(version: &[u8], after: &[u8]) -> Vec<u8> {
     [version, &seal(version, after), after].concat()

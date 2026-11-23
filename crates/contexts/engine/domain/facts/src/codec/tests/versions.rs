@@ -2,15 +2,23 @@
 //! The codec's versions and its seal: a reader judges the major as soon as
 //! it reads it, reads its own major alone, refuses bytes that do not hold
 //! their seal, ignores what a later minor appends, and refuses facts that do
-//! not hold together. The facts after the seal are those of
-//! [`super::plugin::latin`]'s, which hold nothing but their header, each
-//! sealed by the codec's rule unless the test damages it.
+//! not hold together, which the writer refuses too. The facts after the
+//! seal are those of [`super::plugin::latin`]'s, which hold nothing but
+//! their header, each sealed as the codec seals it unless the test damages
+//! it.
 
 use std::num::NonZeroU32;
 
 use super::super::encode::refused;
 use super::plugin::{at, latin, sealed};
-use crate::{Cap, DecodeError, Facts, Import, Imported, VERSION, Version};
+use crate::{
+    Cap, Change, DecodeError, Defined, Definition, EncodeError, Extent, Facts, Import, Imported,
+    Names, VERSION, Version,
+};
+
+/// What the writer and the reader say of facts of a file that is not UTF-8
+/// that say anything.
+const SAYS_NOTHING: &str = "a file that is not UTF-8 says nothing, and these facts hold a definition, an import, a name list or a cap";
 
 /// Returns the bytes of [`latin`]'s facts after their version and their seal.
 fn body() -> Vec<u8> {
@@ -154,16 +162,31 @@ fn sealed_bytes_that_are_no_facts_are_refused_as_malformed() {
     );
 }
 
-/// Facts of a file that is not UTF-8 and that say something are refused as incoherent.
-///
-/// Scenario: the facts of a file that is not UTF-8 are given one import, then one cap, and each is encoded as the crate writes it.
-///
-/// Expected behavior:
-/// - each is refused as `Incoherent`, saying that a file that is not UTF-8 says nothing.
-#[test]
-fn facts_of_a_file_that_is_not_utf_8_and_say_something_are_refused_as_incoherent() {
-    let mut importing = latin();
-    importing.imports.push(Import {
+/// Returns one statement that sets a list of names to no name, at the top
+/// of its file.
+fn names() -> Names {
+    Names {
+        place: at(1, 1),
+        guards: Vec::new(),
+        change: Change::Sets,
+        names: Vec::new(),
+        extent: Extent::Whole,
+    }
+}
+
+/// Returns the facts of a file that is not UTF-8, [`latin`]'s, five times,
+/// each given one thing alone that such facts cannot hold: a definition, an
+/// import, a statement of `__lazy_modules__`, a statement of `__all__`, and
+/// a cap.
+fn saying_one_thing_each() -> [Facts; 5] {
+    let mut saying = [latin(), latin(), latin(), latin(), latin()];
+    saying[0].definitions.push(Definition {
+        defined: Defined::Assignment,
+        name: "x".to_owned(),
+        place: at(1, 1),
+        within: Vec::new(),
+    });
+    saying[1].imports.push(Import {
         imported: Imported::Module {
             module: "json".to_owned(),
             alias: None,
@@ -173,26 +196,71 @@ fn facts_of_a_file_that_is_not_utf_8_and_say_something_are_refused_as_incoherent
         lazy: false,
         used_while_loading: None,
     });
-    let mut capped = latin();
-    capped.header.caps.push(Cap::Depth {
+    saying[2].lazy_modules.push(names());
+    saying[3].all.push(names());
+    saying[4].header.caps.push(Cap::Depth {
         bound: 1,
         line: NonZeroU32::MIN,
     });
+    saying
+}
 
-    let read = [importing, capped].map(|facts| Facts::decode(&facts.encode().unwrap()));
+/// Facts of a file that is not UTF-8 and that say something are refused as incoherent.
+///
+/// Scenario: the members are the facts of a file that is not UTF-8, each given one thing alone: a definition, an import, a statement of `__lazy_modules__`, a statement of `__all__`, and a cap; each is written in postcard's wire format with no check and sealed, as the crate's own writer writes none of them, and read. The same facts with nothing added are read beside them.
+///
+/// Expected behavior:
+/// - each of the five is refused as `Incoherent`, saying that a file that is not UTF-8 says nothing;
+/// - the facts with nothing added are read.
+#[test]
+fn facts_of_a_file_that_is_not_utf_8_and_say_something_are_refused_as_incoherent() {
+    let unchecked = |facts: &Facts| sealed(&[0x01, 0x00], &postcard::to_allocvec(facts).unwrap());
+    let saying = saying_one_thing_each().map(|facts| unchecked(&facts));
+    let silent = unchecked(&latin());
 
-    let said = "a file that is not UTF-8 says nothing, and these facts hold a definition, an import, a name list or a cap";
-    let refused = Err(DecodeError::Incoherent(said));
-    assert_eq!(read, [refused.clone(), refused]);
+    let read = saying.map(|bytes| Facts::decode(&bytes));
+
+    for (member, read) in read.iter().enumerate() {
+        assert_eq!(
+            read,
+            &Err(DecodeError::Incoherent(SAYS_NOTHING)),
+            "member {member}"
+        );
+    }
+    assert_eq!(Facts::decode(&silent), Ok(latin()));
+}
+
+/// The writer refuses facts of a file that is not UTF-8 that say something, as the reader would.
+///
+/// Scenario: the members are the facts of a file that is not UTF-8, each given one thing alone: a definition, an import, a statement of `__lazy_modules__`, a statement of `__all__`, and a cap; each is encoded. The same facts with nothing added are encoded beside them.
+///
+/// Expected behavior:
+/// - each of the five is refused as `Incoherent`, in the words that the reader's refusal of the same facts carries;
+/// - the facts with nothing added are written, and read back.
+#[test]
+fn the_writer_refuses_facts_of_a_file_that_is_not_utf_8_and_say_something() {
+    let saying = saying_one_thing_each();
+
+    let written = saying.map(|facts| facts.encode());
+    let silent = latin().encode();
+
+    for (member, written) in written.iter().enumerate() {
+        assert_eq!(
+            written,
+            &Err(EncodeError::Incoherent(SAYS_NOTHING)),
+            "member {member}"
+        );
+    }
+    assert_eq!(silent.map(|bytes| Facts::decode(&bytes)), Ok(Ok(latin())));
 }
 
 /// Each refusal says what happened and what to do, in two sentences.
 ///
-/// Scenario: each of the six ways that bytes are not read as facts is written as text; then the refusal of the writer, made from postcard's error for a sequence whose length it is not told.
+/// Scenario: each of the six ways that bytes are not read as facts is written as text; then the two refusals of the writer: the one made from postcard's error for a sequence whose length it is not told, and the one for facts that do not hold together.
 ///
 /// Expected behavior:
 /// - each of the reader's texts is exactly the one below, the last sentence of each saying to read the facts from the file's bytes again;
-/// - the writer's text is exactly the one below, with postcard's words in it.
+/// - each of the writer's texts is exactly the one below, the first with postcard's words in it, the last sentence of each saying to keep no facts for the file.
 #[test]
 fn each_refusal_says_what_happened_and_what_to_do() {
     let refusals = [
@@ -203,9 +271,13 @@ fn each_refusal_says_what_happened_and_what_to_do() {
         DecodeError::Trailing { minor: 0, bytes: 4 },
         DecodeError::Incoherent("a file that is not UTF-8 says nothing"),
     ];
+    let writers = [
+        refused(&postcard::Error::SerializeSeqLengthUnknown),
+        EncodeError::Incoherent("a file that is not UTF-8 says nothing"),
+    ];
 
     let texts = refusals.map(|refusal| refusal.to_string());
-    let writer = refused(&postcard::Error::SerializeSeqLengthUnknown).to_string();
+    let written = writers.map(|refusal| refusal.to_string());
 
     assert_eq!(
         texts,
@@ -219,7 +291,10 @@ fn each_refusal_says_what_happened_and_what_to_do() {
         ]
     );
     assert_eq!(
-        writer,
-        "The codec could not write the facts: The length of a sequence must be known. Keep no facts for the file, and read them from its bytes when they are asked."
+        written,
+        [
+            "The codec could not write the facts: The length of a sequence must be known. Keep no facts for the file, and read them from its bytes when they are asked.",
+            "The facts do not hold together: a file that is not UTF-8 says nothing. Keep no facts for the file, and read them from its bytes when they are asked.",
+        ]
     );
 }

@@ -19,9 +19,9 @@ in-force = true
 # and a required review would hold each pull request of the project's bot.
 # A pull request is squashed by the repository's own settings, which allow
 # no merge commit and no rebase, not by a rule. What keeps a change to a
-# pull request is the required check below, which GitHub asks strict (the
-# comparison does not read that): a commit reaches `main` only once `ci-ok`
-# passed on it, and `ci-ok` runs on a pull request.
+# pull request is the required check below: a commit reaches `main` only
+# once `ci-ok` passed on it, on a branch that holds `main`, and `ci-ok` runs
+# on a pull request.
 merge = []
 # No code owners' review is asked, since no rule asks a review.
 # `.github/CODEOWNERS` names who owns each held path.
@@ -29,6 +29,9 @@ code-owners = false
 # `ci-ok` is required, and only the report of the Actions app counts.
 check = "ci-ok"
 check-app = 15368
+# A branch must hold `main` before `ci-ok` counts, so that the check ran on
+# what lands.
+check-up-to-date = true
 # No force push, no deletion, and a linear history.
 force-push = false
 deletion = false

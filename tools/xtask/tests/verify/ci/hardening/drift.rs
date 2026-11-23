@@ -3,10 +3,12 @@
 //! expectation through `cargo xtask drift` on the fake machine. Each test
 //! here takes its expectation from the committed one, with `in-force` and
 //! `merge` set as it needs, so that the committed file may state either;
-//! `drift/today.rs` holds the committed file as it stands.
+//! `drift/today.rs` holds the committed file as it stands, and
+//! `drift/up_to_date.rs` whether a branch must hold `main`.
 
 mod case;
 mod today;
+mod up_to_date;
 
 use xtask::finding::Exit;
 

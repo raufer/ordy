@@ -5,7 +5,8 @@
 //! endpoint answered for this repository before its rules were switched
 //! on, and `switched-on.txt` what it answered once they were;
 //! `in-force.txt` is in the endpoint's own form for five rules, a rule
-//! `pull_request` among them.
+//! `pull_request` among them, which the committed expectation with a squash
+//! holds.
 
 use crate::ci::ask;
 use crate::fake::{Fake, Run};
@@ -21,7 +22,8 @@ pub(super) const EXPECTED: (&str, &str) = (
 pub(super) const NONE: &str = include_str!("../../../cases/drift/none.txt");
 
 /// An answer with five rules in force, whose rule `pull_request` allows a
-/// squash alone.
+/// squash alone and whose rule `required_status_checks` asks that a branch
+/// hold `main`.
 pub(super) const IN_FORCE: &str = include_str!("../../../cases/drift/in-force.txt");
 
 /// What `merge` states for the rules of [`IN_FORCE`].

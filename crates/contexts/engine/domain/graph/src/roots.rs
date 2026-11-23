@@ -8,8 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-/// The root that is the tree's top: every file stands under it.
-const TOP: &str = ".";
+use crate::link::TOP;
 
 /// The file that makes a folder a project, and that states its roots.
 const PYPROJECT: &str = "pyproject.toml";
@@ -28,7 +27,8 @@ pub enum Source {
 /// A root, with its source.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Root {
-    /// The root: the path of a folder from the top, or `.` for the top.
+    /// The root: the path of a folder from the top, or [`TOP`] for the
+    /// top itself.
     pub folder: String,
     /// How it was found.
     pub source: Source,
@@ -52,7 +52,8 @@ pub enum States<'given> {
 /// tree's top is a project whether it is given as one or not.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Project<'given> {
-    /// The project's folder: a path from the top, or `.` for the top.
+    /// The project's folder: a path from the top, or [`TOP`] for the top
+    /// itself.
     pub folder: &'given str,
     /// What its file says of where its modules are.
     pub states: States<'given>,

@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What is opened as a repository, and what is refused, each in the way
+//! that says what to give.
+
+use std::ffi::OsStr;
+use std::path::{Component, Path, PathBuf};
+
+use ordy_tree_git::{Repositories, Repository, User};
+use ports::{Tree as _, TreeError, WorkingTrees as _};
+use ports_suite::tree::{Folder, Prepared, assert_holds, assert_refuses_folders, assert_stands_at};
+
+use crate::git::{SETTINGS, checkout, commit, git, states};
+use crate::room::{Locked, opened, room};
+
+/// Returns how the working tree at `folder` is refused, as `user`.
+fn refusal(folder: &Path, user: &User) -> Result<(), TreeError> {
+    Repositories::of(user.clone())
+        .working_tree(folder)
+        .map(|_| ())
+}
+
+/// The working tree at a folder is given, and what is no folder that can be read is refused, each in its own way.
+///
+/// Scenario: the suite's head is recorded in a repository; beside it stands a folder at the mode `000`. The working trees at the repository's folder, at a place where nothing stands, at the repository's file `README.md`, beneath that file, and at the folder at the mode `000` are asked, as the user whose home the test made.
+///
+/// Expected behavior:
+/// - the folder at the mode `000` is one that the test's user cannot list;
+/// - the working tree at the repository's folder is given, says that it is the working tree, and holds what the suite's head holds;
+/// - the place where nothing stands is refused as no such folder, with the folder asked;
+/// - the file is refused as not a folder, with the folder asked;
+/// - the place beneath the file is refused as no such folder, with the folder asked;
+/// - the folder at the mode `000` is refused as unreadable.
+#[test]
+fn the_working_tree_at_a_folder_is_given_and_what_is_no_readable_folder_is_refused() {
+    let folder = checkout(room(), "folders-held", &Prepared::head());
+    let other = Folder::fresh(room(), "folders-locked");
+    let _locked = Locked::at(other.path(), 0o000).expect("the folder's mode is set");
+    let trees = Repositories::of(User::at(folder.home()));
+
+    assert!(std::fs::read_dir(other.path()).is_err());
+    assert_stands_at(&trees, folder.path(), &Prepared::head());
+    assert_refuses_folders(
+        &trees,
+        &room().join("folders-absent"),
+        &folder.path().join("README.md"),
+        other.path(),
+    );
+}
+
+/// A folder inside no repository is refused as such.
+///
+/// Scenario: the root folder of the disk, which holds no repository and has no folder above it, is asked for its working tree.
+///
+/// Expected behavior:
+/// - it is refused as a folder inside no repository, with the folder that was given.
+#[test]
+fn a_folder_inside_no_repository_is_refused_as_such() {
+    let refused = refusal(Path::new("/"), &User::none());
+
+    assert_eq!(
+        refused,
+        Err(TreeError::NoRepository {
+            folder: "/".to_owned()
+        })
+    );
+}
+
+/// A folder inside a repository that is not its top is refused with the top.
+///
+/// Scenario: the suite's head is recorded in a repository. The members are three folders inside it: `pkg/sub`, two folders beneath the top; `.git`, the repository's own folder; and `.git/objects`, a folder inside that one.
+///
+/// Expected behavior:
+/// - each is refused as inside a repository, with the folder that was given and the repository's top folder.
+#[test]
+fn a_folder_inside_a_repository_that_is_not_its_top_is_refused_with_the_top() {
+    let folder = checkout(room(), "repository-inside", &Prepared::head());
+    let user = User::at(folder.home());
+
+    for inside in ["pkg/sub", ".git", ".git/objects"] {
+        let given = folder.path().join(inside);
+
+        let refused = refusal(&given, &user);
+
+        assert_eq!(
+            refused,
+            Err(TreeError::InsideRepository {
+                folder: given.display().to_string(),
+                top: folder.path().display().to_string(),
+            }),
+            "{inside}"
+        );
+    }
+}
+
+/// A repository with no working tree gives none, and says so.
+///
+/// Scenario: a repository in which the suite's head is recorded is cloned bare. The clone is opened and asked for its working tree, and the working trees at the clone's folder and at its folder `objects` are asked.
+///
+/// Expected behavior:
+/// - the clone opens, and its working tree is refused as a repository with no working tree, with the clone's folder;
+/// - the working tree at the clone's folder is refused in the same way;
+/// - the working tree at its folder `objects` is refused in the same way, with that folder.
+#[test]
+fn a_repository_with_no_working_tree_gives_none_and_says_so() {
+    let folder = checkout(room(), "repository-bare-origin", &Prepared::head());
+    let clone = Folder::fresh(room(), "repository-bare-clone");
+    let origin = format!("file://{}", folder.path().display());
+    let _ = git(
+        folder.home(),
+        room(),
+        &[
+            "clone",
+            "--quiet",
+            "--bare",
+            &origin,
+            "repository-bare-clone",
+        ],
+    );
+    let none = |given: &Path| TreeError::NoWorkingTree {
+        folder: given.display().to_string(),
+    };
+
+    let of_the_clone = opened(&clone)
+        .expect("the clone is a repository")
+        .working_tree()
+        .map(|tree| tree.revision());
+
+    assert_eq!(of_the_clone, Err(none(clone.path())));
+    assert_eq!(
+        refusal(clone.path(), &User::none()),
+        Err(none(clone.path()))
+    );
+    let objects = clone.path().join("objects");
+    assert_eq!(refusal(&objects, &User::none()), Err(none(&objects)));
+}
+
+/// A repository that cannot be read is refused as unreadable, and never as no repository.
+///
+/// Scenario: the members are two repositories in which one file is recorded. The first's own folder, `.git`, is set to the mode `000`. The second's own configuration is overwritten with text that is no configuration.
+///
+/// Expected behavior:
+/// - the first's own folder is one that the test's user cannot list;
+/// - each is refused as unreadable, and the refusal names the repository by the folder that was given.
+#[test]
+fn a_repository_that_cannot_be_read_is_refused_as_unreadable() {
+    let one_file = Prepared::new().file("a.py", "a = 1\n");
+    let closed = checkout(room(), "repository-closed", &one_file);
+    let own = closed.path().join(".git");
+    let _locked = Locked::at(&own, 0o000).expect("the folder's mode is set");
+    let garbled = checkout(room(), "repository-garbled", &one_file);
+    std::fs::write(garbled.path().join(".git/config"), "[core\nbare = = =\n")
+        .expect("the configuration is overwritten");
+
+    assert!(std::fs::read_dir(&own).is_err());
+    for folder in [&closed, &garbled] {
+        let refused = refusal(folder.path(), &User::none());
+
+        let named = format!("The repository `{}`", folder.path().display());
+        assert!(
+            matches!(&refused, Err(TreeError::Unreadable { what, .. }) if *what == named),
+            "{refused:?}"
+        );
+    }
+}
+
+/// A repository of another object format is refused by the name of its format, from a linked working tree too.
+///
+/// Scenario: a repository that git made to name its objects by SHA-256 holds one empty revision, and a second working tree of it is linked in another folder, whose `.git` is a file that names a folder inside the first's. Both folders are opened.
+///
+/// Expected behavior:
+/// - each is refused as unreadable, and the refusal names the repository by the folder that was given, and says `sha256`, and that `sha1` alone is read.
+#[test]
+fn a_repository_of_another_object_format_is_refused_by_the_name_of_its_format() {
+    let folder = Folder::fresh(room(), "repository-sha256");
+    let linked = Folder::fresh(room(), "repository-sha256-linked");
+    let home = folder.home();
+    let _ = git(
+        home,
+        folder.path(),
+        &["init", "--quiet", "--object-format=sha256"],
+    );
+    states(folder.path(), SETTINGS);
+    let _ = commit(home, folder.path(), "one revision");
+    let words = [
+        OsStr::new("worktree"),
+        OsStr::new("add"),
+        OsStr::new("--quiet"),
+        linked.path().as_os_str(),
+    ];
+    let _ = git(home, folder.path(), &words);
+
+    for given in [folder.path(), linked.path()] {
+        let refused = refusal(given, &User::none());
+
+        assert_eq!(
+            refused,
+            Err(TreeError::Unreadable {
+                what: format!("The repository `{}`", given.display()),
+                why: "its objects are named by `sha256`, and a repository of `sha1` alone is read"
+                    .to_owned(),
+            })
+        );
+    }
+}
+
+/// A folder that is not absolute is read from where the process stood when it was opened.
+///
+/// Scenario: the suite's head is recorded in a repository, which is opened by a path that is not absolute: as many climbs as the folder in which the test's process stands has folders above it, and then the repository's path from the root. Its working tree is made, and then the process moves to a folder that lies deeper than the one it stood in, from which the same path names no folder.
+///
+/// Expected behavior:
+/// - the tree holds what the suite's head holds, read after the process moved.
+#[test]
+fn a_folder_that_is_not_absolute_is_read_from_where_the_process_stood_when_it_was_opened() {
+    let folder = checkout(room(), "repository-relative", &Prepared::head());
+    let stood = std::env::current_dir().expect("the process stands in a folder");
+    let depth = stood
+        .components()
+        .filter(|part| matches!(part, Component::Normal(_)))
+        .count();
+    let climb: PathBuf = std::iter::repeat_n("..", depth).collect();
+    let deeper: PathBuf = std::iter::repeat_n("deeper", depth).collect();
+    let elsewhere = folder.home().join(deeper);
+    std::fs::create_dir_all(&elsewhere).expect("the deeper folder is made");
+    let from_the_root = folder
+        .path()
+        .strip_prefix("/")
+        .expect("the room's path is absolute");
+    let tree = Repository::open(climb.join(from_the_root), &User::at(folder.home()))
+        .expect("the folder is a repository")
+        .working_tree()
+        .expect("the repository has a working tree");
+
+    std::env::set_current_dir(&elsewhere).expect("the process moves");
+
+    assert_holds(&tree, &Prepared::head());
+    std::env::set_current_dir(stood).expect("the process moves back");
+}

@@ -223,10 +223,10 @@ fn the_codebase_is_linked_under_the_roots_given_or_inferred() {
 
 /// A folder that holds a `pyproject.toml` is a project, and its root is its `src` where a file of it stands there.
 ///
-/// Scenario: a tree holds `lib/pyproject.toml`, and `lib/src/kit/a.py` and `lib/src/kit/b.py`, which import `kit.b` and `kit.a`; it is linked with no root given. Then the same tree with no `pyproject.toml` is linked so.
+/// Scenario: a tree holds `pyproject.toml` at its top, `lib/pyproject.toml`, and `lib/src/kit/a.py` and `lib/src/kit/b.py`, which import `kit.b` and `kit.a`; it is linked with no root given. Then the same tree with no `pyproject.toml` is linked so.
 ///
 /// Expected behavior:
-/// - the project's folder is `lib`;
+/// - the projects' folders are `lib` and `.`, the top, in the order of their files' paths;
 /// - with the project, its root is `lib/src`, and the one cycle holds `lib/src/kit/a.py` and `lib/src/kit/b.py`;
 /// - with no project, the top's root is the top, `kit` names an external package, and there is no cycle.
 #[test]
@@ -235,10 +235,15 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_root_is_its_src() {
         (b"lib/src/kit/a.py", "import kit.b\n"),
         (b"lib/src/kit/b.py", "import kit.a\n"),
     ];
-    let project = reading(&[kit[0], kit[1], (b"lib/pyproject.toml", "[project]\n")]);
+    let project = reading(&[
+        kit[0],
+        kit[1],
+        (b"lib/pyproject.toml", "[project]\n"),
+        (b"pyproject.toml", "[tool]\n"),
+    ]);
     let none = reading(&kit);
 
-    assert_eq!(project.projects, ["lib"]);
+    assert_eq!(project.projects, ["lib", "."]);
     assert_eq!(
         cycles(&project, &[]),
         Ok(vec![vec![

@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::graph::{Certainty, Graph, IMPORT_STATEMENT};
+use crate::graph::{Certainty, Graph, IMPORT_STATEMENT, Loads};
 use crate::laws::{Mix, Random, graph, rule};
 use crate::rules::{Forbids, Form, Grain, Rule, Side, Sign, Universe};
 use crate::selector::Selector;
@@ -281,6 +281,71 @@ fn the_strategies_draw_test_files_named_edges_universes_and_direct_forbids_in_th
             (drawn.forbids / 5..=drawn.forbids / 2).contains(&drawn.direct),
             "{seeds:?}: {drawn:?}"
         );
+    }
+}
+
+/// The edges drawn, and those of them of each hop word.
+#[derive(Clone, Copy, Debug, Default)]
+struct Words {
+    /// The edges drawn.
+    edges: u64,
+    /// Those that load at import.
+    at_import: u64,
+    /// Those that load later.
+    later: u64,
+    /// Those for types only.
+    for_types: u64,
+}
+
+/// Returns the hop words that `strategy::graph` draws over `seeds`: those
+/// of all its edges, then those of its edges by an import statement alone.
+fn hop_words(seeds: Range<u64>) -> [Words; 2] {
+    let mut count = [Words::default(); 2];
+    for seed in seeds {
+        let given = graph(&mut Random::new(seed), Mix::Mixed);
+        for edge in given.edges() {
+            let named = usize::from(edge.mechanism == IMPORT_STATEMENT);
+            for words in count.iter_mut().take(1 + named) {
+                words.edges += 1;
+                match edge.loads {
+                    Loads::AtImport => words.at_import += 1,
+                    Loads::Later => words.later += 1,
+                    Loads::ForTypes => words.for_types += 1,
+                }
+            }
+        }
+    }
+    count
+}
+
+/// The strategies draw each of the three hop words in its stated share, of all the edges and of the edges by an import statement alike, at every seed range that the tests use.
+///
+/// Scenario: over the seeds 0 to 299, 0 to 999 and 0 to 1999, a graph with certain and possible edges is drawn from `strategy::graph`, and its edges are counted by their hop word, at import, later and for types only: all of them, and then those by an import statement alone, which files name.
+///
+/// Expected behavior:
+/// - at each range, of all the edges and of the edges by an import statement, between 45 and 55 in a hundred load at import, the once in two of `strategy::edge`;
+/// - at each range, of both, between 20 and 30 in a hundred load later, its once in four;
+/// - at each range, of both, between 20 and 30 in a hundred are for types only, its once in four.
+#[test]
+fn the_strategies_draw_each_hop_word_in_its_share_of_all_edges_and_of_those_by_an_import_statement()
+{
+    let shares = RANGES.map(hop_words);
+
+    for (seeds, drawn) in RANGES.iter().zip(shares) {
+        for words in drawn {
+            assert!(
+                (words.edges * 45 / 100..=words.edges * 55 / 100).contains(&words.at_import),
+                "{seeds:?}: {words:?}"
+            );
+            assert!(
+                (words.edges * 20 / 100..=words.edges * 30 / 100).contains(&words.later),
+                "{seeds:?}: {words:?}"
+            );
+            assert!(
+                (words.edges * 20 / 100..=words.edges * 30 / 100).contains(&words.for_types),
+                "{seeds:?}: {words:?}"
+            );
+        }
     }
 }
 

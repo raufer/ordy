@@ -32,7 +32,7 @@ pub(crate) enum Fault {
     /// module by an import statement.
     NamesAParentPackage,
     /// What a file names ignores the point of a rule or of an imports, as
-    /// though every name were followed up to `mentioned`.
+    /// though every file named up to `mentioned`.
     NamesIgnoreThePoint,
 }
 

@@ -2,10 +2,11 @@
 //! A repository, opened by its folder, and the working tree that it gives.
 
 use std::borrow::Cow;
+use std::io::ErrorKind;
 use std::path::Path;
 
 use gix::bstr::BString;
-use ports::TreeError;
+use ports::{TreeError, WorkingTrees};
 
 use super::failure::unreadable;
 use super::handle::GitTree;
@@ -14,19 +15,33 @@ use super::user::User;
 /// The setting of git's that names an exclude file.
 pub(super) const EXCLUDES: &str = "core.excludesFile";
 
-/// Returns why `folder` was not opened: its repository names its objects
-/// by a format that is not read, or it is no repository.
+/// Returns why `folder` was not opened: nothing stands there; what stands
+/// there is no folder; it cannot be read; its repository names its objects
+/// by a format that is not read; or it is the top of no repository.
 fn refused(folder: &Path) -> TreeError {
+    let named = folder.display().to_string();
+    let metadata = match std::fs::metadata(folder) {
+        Ok(metadata) => metadata,
+        Err(error) => {
+            let absent = matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory);
+            return if absent {
+                TreeError::NoSuchFolder { folder: named }
+            } else {
+                unreadable(&format!("The folder `{named}`"), &error)
+            };
+        }
+    };
+    if !metadata.is_dir() {
+        return TreeError::NotAFolder { folder: named };
+    }
     match other_format(folder) {
         Some(format) => unreadable(
-            &format!("The repository `{}`", folder.display()),
+            &format!("The repository `{named}`"),
             &format!(
                 "its objects are named by `{format}`, and a repository of `sha1` alone is read"
             ),
         ),
-        None => TreeError::NoRepository {
-            folder: folder.display().to_string(),
-        },
+        None => TreeError::NoRepository { folder: named },
     }
 }
 
@@ -60,8 +75,11 @@ impl Repository {
     ///
     /// # Errors
     ///
-    /// [`TreeError::NoRepository`], when the folder is neither, or is not
-    /// there; [`TreeError::Unreadable`], when the repository names its
+    /// [`TreeError::NoSuchFolder`], when nothing stands at `folder`;
+    /// [`TreeError::NotAFolder`], when what stands there is no folder;
+    /// [`TreeError::NoRepository`], when it is a folder and neither a
+    /// repository's top nor its own folder; [`TreeError::Unreadable`],
+    /// when the folder cannot be read, and when the repository names its
     /// objects otherwise than by SHA-1, which alone is read: such a
     /// repository is refused by the name of its format, and never read
     /// wrongly.
@@ -102,5 +120,31 @@ impl Repository {
             Some(top) => Ok(GitTree::working(self.inner.clone(), top.to_owned())),
             None => Err(unreadable("The working tree", &"the repository is bare")),
         }
+    }
+}
+
+/// Gives the working tree of the repository whose top a folder is, as one
+/// user sees it: the folder that a command names is asked here.
+///
+/// A folder inside a repository that is not its top is the top of no
+/// repository, and is refused as such.
+pub struct Repositories {
+    /// The user whose own exclude file each working tree honours.
+    user: User,
+}
+
+impl Repositories {
+    /// Returns the repositories as `user` sees them.
+    #[must_use]
+    pub const fn of(user: User) -> Self {
+        Self { user }
+    }
+}
+
+impl WorkingTrees for Repositories {
+    type Tree = GitTree;
+
+    fn working_tree(&self, folder: &Path) -> Result<GitTree, TreeError> {
+        Repository::open(folder, &self.user)?.working_tree()
     }
 }

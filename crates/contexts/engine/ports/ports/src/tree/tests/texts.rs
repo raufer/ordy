@@ -6,7 +6,7 @@ use crate::tree::{Revision, Token, TreeError};
 
 /// Each refusal says what happened and what to do, with the name or the path that it is about.
 ///
-/// Scenario: the members are the eight alternatives of the tree's error, each made with `r1`, `pkg/mod.py`, `pkg`, the bytes `../x` or `/srv/code` as its alternative takes, and written as text.
+/// Scenario: the members are the ten alternatives of the tree's error, each made with `r1`, `pkg/mod.py`, `pkg`, the bytes `../x` or `/srv/code` as its alternative takes, and written as text.
 ///
 /// Expected behavior:
 /// - each text is exactly the one written beside it here.
@@ -52,10 +52,22 @@ fn each_refusal_says_what_happened_and_what_to_do() {
             "`pkg/mod.py` cannot stand beneath `pkg`, which is a file, a link or a nested tree, and no folder. Put one of the two at another path.",
         ),
         (
+            TreeError::NoSuchFolder {
+                folder: "/srv/code".to_owned(),
+            },
+            "No folder `/srv/code` is there. Give a folder that is there.",
+        ),
+        (
+            TreeError::NotAFolder {
+                folder: "/srv/code".to_owned(),
+            },
+            "`/srv/code` is there, and is no folder. Give a folder.",
+        ),
+        (
             TreeError::NoRepository {
                 folder: "/srv/code".to_owned(),
             },
-            "`/srv/code` is in no repository, or is not there. Give a folder that is there, in a repository.",
+            "`/srv/code` is a folder, and the top of no repository. Give the top folder of a repository.",
         ),
         (
             TreeError::Unreadable {

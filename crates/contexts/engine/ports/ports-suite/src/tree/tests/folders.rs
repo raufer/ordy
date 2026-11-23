@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The disk that lies, a disk in memory behind one lie at a time, and the
+//! lies that the checks of folders must find. Each disk holds the suite's
+//! head at `/srv/code`, a file at `/srv/code/README.md`, and a folder
+//! `/srv/locked` that cannot be read.
+
+use std::path::Path;
+
+use ports::{MemoryFolders, MemoryTree, Revision, TreeError, WorkingTrees};
+
+use crate::tree::{Prepared, assert_refuses_folders, assert_stands_at};
+
+/// Names the one way in which a planted disk lies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Lie {
+    /// It lies in no way.
+    None,
+    /// It refuses a place where nothing stands as unreadable.
+    AbsentAsUnreadable,
+    /// It refuses a place where a file stands as no such folder.
+    FileAsNoSuchFolder,
+    /// It refuses a folder that cannot be read as no such folder.
+    UnreadableAsNoSuchFolder,
+    /// It refuses a folder at which a tree stands as no such folder.
+    RefusesWhatStands,
+    /// Its trees say that they are a fixed revision.
+    SaysAFixedRevision,
+    /// It gives a tree that holds nothing, where one stands that holds
+    /// files.
+    AnEmptyTree,
+}
+
+/// A disk in memory that lies in one way.
+struct Planted(MemoryFolders, Lie);
+
+/// Returns the disk that every test here is given, lying as `lie` says.
+fn planted(lie: Lie) -> Planted {
+    let head = Prepared::head()
+        .in_memory(Revision::Working)
+        .expect("a prepared tree stands in memory");
+    let honest = MemoryFolders::new()
+        .with("/srv/code", head)
+        .with_file("/srv/code/README.md")
+        .with_unreadable("/srv/locked");
+    Planted(honest, lie)
+}
+
+impl WorkingTrees for Planted {
+    type Tree = MemoryTree;
+
+    fn working_tree(&self, folder: &Path) -> Result<MemoryTree, TreeError> {
+        let named = folder.display().to_string();
+        let unreadable = || TreeError::Unreadable {
+            what: named.clone(),
+            why: "a lie".to_owned(),
+        };
+        match (self.0.working_tree(folder), self.1) {
+            (Err(TreeError::NoSuchFolder { .. }), Lie::AbsentAsUnreadable) => Err(unreadable()),
+            (Err(TreeError::NotAFolder { .. }), Lie::FileAsNoSuchFolder)
+            | (Ok(_), Lie::RefusesWhatStands) => Err(TreeError::NoSuchFolder { folder: named }),
+            (Err(TreeError::Unreadable { .. }), Lie::UnreadableAsNoSuchFolder) => {
+                Err(TreeError::NoSuchFolder { folder: named })
+            }
+            (Ok(tree), Lie::SaysAFixedRevision) => Ok(tree.at(Revision::Fixed("r2".to_owned()))),
+            (Ok(_), Lie::AnEmptyTree) => Ok(MemoryTree::new(Revision::Working)),
+            (answer, _) => answer,
+        }
+    }
+}
+
+/// Holds the planted disk to the refusals of what is no readable folder.
+fn assert_refused(lie: Lie) {
+    assert_refuses_folders(
+        &planted(lie),
+        Path::new("/srv/absent"),
+        Path::new("/srv/code/README.md"),
+        Path::new("/srv/locked"),
+    );
+}
+
+/// A disk that refuses an absent folder as unreadable fails the check of the refusals.
+///
+/// Scenario: a disk that answers a place where nothing stands as it answers a folder that cannot be read is held to the three refusals.
+///
+/// Expected behavior:
+/// - the check panics where nothing stands.
+#[test]
+#[should_panic(expected = "where nothing stands")]
+fn a_disk_that_refuses_an_absent_folder_as_unreadable_fails_the_check_of_the_refusals() {
+    assert_refused(Lie::AbsentAsUnreadable);
+}
+
+/// A disk that refuses a file as no such folder fails the check of the refusals.
+///
+/// Scenario: a disk that answers a place where a file stands as it answers one where nothing stands is held to the three refusals.
+///
+/// Expected behavior:
+/// - the check panics where a file stands.
+#[test]
+#[should_panic(expected = "where a file stands")]
+fn a_disk_that_refuses_a_file_as_no_such_folder_fails_the_check_of_the_refusals() {
+    assert_refused(Lie::FileAsNoSuchFolder);
+}
+
+/// A disk that refuses an unreadable folder as no such folder fails the check of the refusals.
+///
+/// Scenario: a disk that answers a folder that cannot be read as it answers a place where nothing stands is held to the three refusals.
+///
+/// Expected behavior:
+/// - the check panics where a folder cannot be read.
+#[test]
+#[should_panic(expected = "where a folder cannot be read")]
+fn a_disk_that_refuses_an_unreadable_folder_as_no_such_folder_fails_the_check_of_the_refusals() {
+    assert_refused(Lie::UnreadableAsNoSuchFolder);
+}
+
+/// A disk that refuses a folder at which a tree stands fails the check of what stands there.
+///
+/// Scenario: a disk that refuses `/srv/code`, at which the suite's head stands, is held to give it.
+///
+/// Expected behavior:
+/// - the check panics, saying that the working tree at `/srv/code` is given.
+#[test]
+#[should_panic(expected = "the working tree at /srv/code is given")]
+fn a_disk_that_refuses_a_folder_at_which_a_tree_stands_fails_the_check_of_what_stands_there() {
+    assert_stands_at(
+        &planted(Lie::RefusesWhatStands),
+        Path::new("/srv/code"),
+        &Prepared::head(),
+    );
+}
+
+/// A disk whose trees say a fixed revision fails the check of what stands at a folder.
+///
+/// Scenario: a disk whose tree at `/srv/code` says that it is the fixed revision `r2` is held to give the working tree there.
+///
+/// Expected behavior:
+/// - the check panics, saying that the tree says that it is the working tree.
+#[test]
+#[should_panic(expected = "the tree says that it is the working tree")]
+fn a_disk_whose_trees_say_a_fixed_revision_fails_the_check_of_what_stands_at_a_folder() {
+    assert_stands_at(
+        &planted(Lie::SaysAFixedRevision),
+        Path::new("/srv/code"),
+        &Prepared::head(),
+    );
+}
+
+/// A disk that gives an empty tree where files stand fails the check of what stands at a folder.
+///
+/// Scenario: a disk that gives, at `/srv/code`, a working tree that holds nothing is held to give the suite's head there.
+///
+/// Expected behavior:
+/// - the check panics, saying that the entries are the prepared ones.
+#[test]
+#[should_panic(expected = "the entries are the prepared ones")]
+fn a_disk_that_gives_an_empty_tree_where_files_stand_fails_the_check_of_what_stands_at_a_folder() {
+    assert_stands_at(
+        &planted(Lie::AnEmptyTree),
+        Path::new("/srv/code"),
+        &Prepared::head(),
+    );
+}
+
+/// A disk that does not lie passes both checks of folders.
+///
+/// Scenario: the same disk, with no lie, is held to give the suite's head at `/srv/code` and to the three refusals.
+///
+/// Expected behavior:
+/// - the working tree at `/srv/code` is given, says that it is the working tree, and holds what the suite's head holds;
+/// - `/srv/absent` is refused as no such folder, `/srv/code/README.md` as not a folder, and `/srv/locked` as unreadable.
+#[test]
+fn a_disk_that_does_not_lie_passes_both_checks_of_folders() {
+    assert_stands_at(
+        &planted(Lie::None),
+        Path::new("/srv/code"),
+        &Prepared::head(),
+    );
+    assert_refused(Lie::None);
+}

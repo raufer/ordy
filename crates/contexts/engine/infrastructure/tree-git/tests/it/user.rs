@@ -5,8 +5,8 @@
 
 use std::path::Path;
 
-use ordy_tree_git::{Repository, User};
-use ports::{Tree as _, TreeError};
+use ordy_tree_git::{Repositories, Repository, User};
+use ports::{Tree as _, TreeError, WorkingTrees as _};
 use ports_suite::tree::{Folder, Prepared, add, assert_holds, checkout, git, listed_by_git};
 
 use crate::room::room;
@@ -51,7 +51,7 @@ fn listed_as(folder: &Path, user: &User) -> Result<Vec<Vec<u8>>, TreeError> {
 
 /// The working tree ignores what the user's own exclude file names, as git does.
 ///
-/// Scenario: on a clean checkout of the suite's head, whose own files ignore nothing, `.venv/lib.py` and `notes.txt` are made, unrecorded. The members are four homes, in each of which the user's exclude file names `.venv/`. In the first, `.gitconfig` states `core.excludesFile` as `~/my-ignore`, and the default place, `git/ignore` under `.config`, names `notes.txt`. In the second, nothing states one, and the default place names `.venv/`. In the third, `git/config` under `.config` states a file that names `notes.txt`, and `.gitconfig`, which git reads after it, states one that names `.venv/`. In the fourth, `.gitconfig` includes `~/more`, which states `~/my-ignore`. The working tree is read as each user, and once as no user.
+/// Scenario: on a clean checkout of the suite's head, whose own files ignore nothing, `.venv/lib.py` and `notes.txt` are made, unrecorded. The members are four homes, in each of which the user's exclude file names `.venv/`. In the first, `.gitconfig` states `core.excludesFile` as `~/my-ignore`, and the default place, `git/ignore` under `.config`, names `notes.txt`. In the second, nothing states one, and the default place names `.venv/`. In the third, `git/config` under `.config` states a file that names `notes.txt`, and `.gitconfig`, which git reads after it, states one that names `.venv/`. In the fourth, `.gitconfig` includes `~/more`, which states `~/my-ignore`. The working tree at the folder is asked as each user, and the repository is opened once as no user.
 ///
 /// Expected behavior:
 /// - as each user, the tree holds the head's entries and `notes.txt`, and nothing under `.venv`;
@@ -95,10 +95,9 @@ fn the_working_tree_ignores_what_the_user_s_own_exclude_file_names() {
         let home = folder.home().join(name);
         at_home(&home, files).expect("the home's files are written");
 
-        let as_the_user = Repository::open(folder.path(), &User::at(&home))
-            .expect("the folder is a repository")
-            .working_tree()
-            .expect("the repository has a working tree");
+        let as_the_user = Repositories::of(User::at(&home))
+            .working_tree(folder.path())
+            .expect("the folder holds a working tree");
 
         assert_holds(&as_the_user, &listed);
         assert_eq!(

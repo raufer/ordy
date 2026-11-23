@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The two traits of a tree: [`Tree`], a tree of files at a revision, and
-//! [`Revisions`], which gives the tree at a revision that a caller names.
+//! The traits of a tree: [`Tree`], a tree of files at a revision;
+//! [`WorkingTrees`], which gives the working tree that stands at a folder;
+//! and [`Revisions`], which gives the tree at a revision that a caller
+//! names.
+
+use std::path::Path;
 
 use super::changes::Changes;
 use super::entry::{Entry, Token};
@@ -33,6 +37,12 @@ pub trait Tree {
 
     /// Returns every entry of the tree, in the order of their paths, byte
     /// by byte, each path once.
+    ///
+    /// A tree read from a disk lists what its place's own ignore rules
+    /// leave, and its adapter says which rules those are: what they name,
+    /// a virtual environment or a build's output beneath the folder, is no
+    /// entry. Which of the entries are the codebase's files is no
+    /// adapter's to say: an adapter only lists.
     ///
     /// # Errors
     ///
@@ -98,6 +108,26 @@ pub trait Tree {
     {
         Changes::between(base, self)
     }
+}
+
+/// Gives the working tree that stands at a folder.
+pub trait WorkingTrees {
+    /// The tree that a working tree is given as.
+    type Tree: Tree;
+
+    /// Returns the working tree that stands at `folder`: the files as they
+    /// stand there, with work that no history holds. The tree says that it
+    /// is the working tree, and its paths are from the folder down.
+    ///
+    /// # Errors
+    ///
+    /// [`TreeError::NoSuchFolder`], when nothing stands at `folder`;
+    /// [`TreeError::NotAFolder`], when what stands there is no folder;
+    /// [`TreeError::NoRepository`], when the folder is there, the adapter
+    /// reads a repository's working tree, and the folder is the top of
+    /// none; [`TreeError::Unreadable`], when the folder is there and
+    /// cannot be read.
+    fn working_tree(&self, folder: &Path) -> Result<Self::Tree, TreeError>;
 }
 
 /// Gives the tree at a revision that a caller names.

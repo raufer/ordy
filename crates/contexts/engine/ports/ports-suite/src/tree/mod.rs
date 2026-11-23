@@ -4,14 +4,15 @@
 //! `prepared.rs` holds what a test says that its tree holds, and the two
 //! trees that every adapter is given; `listing.rs` the checks of what a
 //! tree lists and gives, `refusals.rs` of what it refuses, `changes.rs` of
-//! what it tells of two trees, and `revisions.rs` of the trees that a
-//! history gives; `asked.rs` holds what the checks ask a tree with; and
+//! what it tells of two trees, `revisions.rs` of the trees that a history
+//! gives, and `folders.rs` of the working trees that stand at folders; `asked.rs` holds what the checks ask a tree with; and
 //! `disk.rs` what prepares a folder and a repository on disk, and asks
 //! git, the oracle, what it lists there.
 
 mod asked;
 mod changes;
 mod disk;
+mod folders;
 mod listing;
 mod prepared;
 mod refusals;
@@ -24,6 +25,7 @@ pub use changes::{assert_follows_bytes, assert_tells};
 pub use disk::{
     Folder, add, checkout, commit, git, listed_by_git, on_disk, recorded, repository, write,
 };
+pub use folders::{assert_refuses_folders, assert_stands_at};
 pub use listing::{assert_holds, assert_tokens_as_asked};
 pub use prepared::{Placed, Prepared};
 pub use refusals::assert_refuses;

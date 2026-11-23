@@ -15,5 +15,5 @@ mod user;
 mod working;
 
 pub use handle::GitTree;
-pub use repository::Repository;
+pub use repository::{Repositories, Repository};
 pub use user::User;

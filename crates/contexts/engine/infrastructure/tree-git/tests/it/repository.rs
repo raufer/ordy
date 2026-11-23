@@ -1,10 +1,42 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What is opened as a repository, and what is refused.
 
+use ordy_tree_git::{Repositories, User};
 use ports::{Tree as _, TreeError};
-use ports_suite::tree::{Folder, Prepared, add, checkout, git};
+use ports_suite::tree::{
+    Folder, Prepared, add, assert_refuses_folders, assert_stands_at, checkout, git,
+};
 
 use crate::room::{opened, room};
+
+/// The working tree at a folder is given, and what is no folder that can be read is refused, each in its own way.
+///
+/// Scenario: the suite's head is recorded in a repository; beside it stands a repository that git made to name its objects by SHA-256, which the adapter does not read. The working trees at the first repository's folder, at a place where nothing stands, at the first repository's file `README.md`, and at the second repository's folder are asked, as the user whose home the test made.
+///
+/// Expected behavior:
+/// - the working tree at the repository's folder is given, says that it is the working tree, and holds what the suite's head holds;
+/// - the place where nothing stands is refused as no such folder, with the folder asked;
+/// - the file is refused as not a folder, with the folder asked;
+/// - the repository of SHA-256 is refused as unreadable.
+#[test]
+fn the_working_tree_at_a_folder_is_given_and_what_is_no_readable_folder_is_refused() {
+    let folder = checkout(room(), "folders-held", &Prepared::head());
+    let other = Folder::fresh(room(), "folders-sha256");
+    let _ = git(
+        other.home(),
+        other.path(),
+        &["init", "--quiet", "--object-format=sha256"],
+    );
+    let trees = Repositories::of(User::at(folder.home()));
+
+    assert_stands_at(&trees, folder.path(), &Prepared::head());
+    assert_refuses_folders(
+        &trees,
+        &room().join("folders-absent"),
+        &folder.path().join("README.md"),
+        other.path(),
+    );
+}
 
 /// A folder that is no repository is refused as none.
 ///

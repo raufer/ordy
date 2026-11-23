@@ -52,7 +52,7 @@ files = ["tests/test_ledger.py"]
 
 The answers are sketches:
 
-- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
+- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds two leaves, `describe` and `profile`, and neither is a command below.
 - **Sketch, [`selector.md`](../selector.md) 5:** how a selector is spelled on a command line, in `query` and in `--only`; the first layer writes each set in the pages' words.
 
 ```toml layer-2

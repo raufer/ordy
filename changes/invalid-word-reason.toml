@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["registry.v1"]
+text = "The registry holds the reason `invalid_word`, under the code `usage`: a command line with a word that is not text is refused by the word's place, before any word is read, and no byte of a word or of `ORDY_OUTPUT` is replaced."

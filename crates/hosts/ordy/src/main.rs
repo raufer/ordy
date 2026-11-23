@@ -5,8 +5,9 @@
 //! (OUT-001). It composes the engine from its adapters, the working trees
 //! of git's repositories as the user that the process's variables name and
 //! Ruff's parser, and hands the command tree over that engine the words
-//! after the program's name, the value of the variable that asks for a form
-//! and its own version, the one that its manifest states. It writes the text
+//! after the program's name and the value of the variable that asks for a
+//! form, each as the process gives it with no byte replaced, and its own
+//! version, the one that its manifest states. It writes the text
 //! that comes back to the stream that the answer names, and exits with the
 //! answer's status. A write that the system refuses, as to a pipe whose
 //! reader has gone, is one note on standard error when that can be written,
@@ -25,11 +26,8 @@ use std::sync::Arc;
     reason = "OUT-001: this is the one writer of the one output, and of the one note of a write that failed"
 )]
 fn main() -> ExitCode {
-    let words: Vec<String> = std::env::args_os()
-        .skip(1)
-        .map(|word| word.to_string_lossy().into_owned())
-        .collect();
-    let setting = std::env::var_os(cli::OUTPUT).map(|value| value.to_string_lossy().into_owned());
+    let words: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    let setting = std::env::var_os(cli::OUTPUT);
     let variable = |name: &str| {
         std::env::var_os(name)
             .filter(|value| !value.is_empty())

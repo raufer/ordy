@@ -103,8 +103,17 @@
       "fix": "Set the setting to one of the values that `expected` gives, or unset it.",
       "details": {
         "setting": "The setting, as it is named.",
-        "value": "The value, as it was set.",
+        "value": "The value, as it was set; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits.",
         "expected": "The values that the setting takes."
+      }
+    },
+    {
+      "name": "invalid_word",
+      "code": "usage",
+      "message": "A word of the command line is not text.",
+      "fix": "Give each word of the command line as text, in UTF-8: the word at `place` is not.",
+      "details": {
+        "place": "The word's place on the command line, counted from 1 after the program's name."
       }
     },
     {

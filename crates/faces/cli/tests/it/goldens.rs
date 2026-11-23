@@ -6,6 +6,7 @@
 //! tests with `GOLDENS=overwrite`, after its change has been read; it is
 //! never edited by hand.
 
+use std::ffi::OsStr;
 use std::path::PathBuf;
 
 use ordy_cli::{Form, Stream, answer};
@@ -97,7 +98,7 @@ fn every_answer_is_its_golden_in_both_forms() {
             if form == Form::Human {
                 line.push("--human".to_owned());
             }
-            let answered = answer(&tree, &line, setting, AT);
+            let answered = answer(&tree, &line, setting.map(OsStr::new), AT);
             let stream = if form == Form::Human && refusal {
                 Stream::Error
             } else {

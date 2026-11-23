@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The answer to a command line: its form, its stream, its exit, `--help`, and the setting that is not understood.
 
-use formats::{Outcome, Reason};
+use std::ffi::OsStr;
+
+use formats::{Code, Outcome, Reason};
 
 use crate::{Answered, Form, Stream, answer};
 
@@ -16,7 +18,7 @@ const AT: &str = "1.2.3";
 /// Returns the answer of the program's tree to `line`, split at each space, under `setting`, for a program at [`AT`].
 fn answered(line: &str, setting: Option<&str>) -> Answered {
     let words: Vec<String> = line.split(' ').map(str::to_owned).collect();
-    answer(&program(), &words, setting, AT)
+    answer(&program(), &words, setting.map(OsStr::new), AT)
 }
 
 /// Returns the reason of `answered`, when it is a refusal of a reason that the registry holds.
@@ -173,6 +175,81 @@ fn a_line_that_the_reader_refuses_is_refused_for_the_line_first() {
     assert_eq!(reason(&option), Some(Reason::UnknownOption));
     assert_eq!((command.form(), option.form()), (Form::Json, Form::Json));
     assert_eq!(answered("nope", Some("human")).form(), Form::Human);
+}
+
+/// A word of the command line that is not text is refused `invalid_word` by its place, before any word is read as a path.
+///
+/// Scenario: on the program's tree, three command lines are answered, each with the word whose bytes are `odd` and `0xff`, which is no UTF-8: `profile` and that word; that word alone; and `describe`, `--nope`, that word and `--human`.
+///
+/// Expected behavior:
+/// - each is refused `invalid_word`, with the code `usage` and the exit `2`, and none `unknown_command` or `unknown_option`, which its text alone would meet;
+/// - its `details.place` is `2`, `1` and `3`: the word's place, counted from 1;
+/// - its line's `command` is `ordy`, and it carries no `args`;
+/// - its one next action lists the tree;
+/// - the first two are answered with the line, and the third, whose `--human` is text, with the rendering.
+#[cfg(unix)]
+#[test]
+fn a_word_that_is_not_text_is_refused_invalid_word_by_its_place_before_any_path() {
+    use std::os::unix::ffi::OsStrExt as _;
+    let odd = OsStr::from_bytes(b"odd\xff");
+    let lines: [Vec<&OsStr>; 3] = [
+        vec![OsStr::new("profile"), odd],
+        vec![odd],
+        vec![
+            OsStr::new("describe"),
+            OsStr::new("--nope"),
+            odd,
+            OsStr::new("--human"),
+        ],
+    ];
+
+    let refused: Vec<Answered> = lines
+        .iter()
+        .map(|line| answer(&program(), line, None, AT))
+        .collect();
+
+    let mut places = Vec::new();
+    for answered in &refused {
+        let Outcome::Refusal { refusal, args } = answered.output().outcome() else {
+            panic!("a word that is not text is refused");
+        };
+        assert_eq!(refusal.known(), Some(Reason::InvalidWord));
+        assert_eq!((refusal.code(), answered.exit()), (Code::Usage, 2));
+        places.push(refusal.details()["place"].clone());
+        assert_eq!((answered.output().command(), args), ("ordy", &None));
+        let next: Vec<&str> = answered
+            .output()
+            .next_actions()
+            .iter()
+            .map(|next| next.command.as_str())
+            .collect();
+        assert_eq!(next, ["ordy describe"]);
+    }
+    assert_eq!(places, ["2", "1", "3"]);
+    let forms: Vec<Form> = refused.iter().map(Answered::form).collect();
+    assert_eq!(forms, [Form::Json, Form::Json, Form::Human]);
+}
+
+/// A value of the variable that is not text is refused `invalid_setting`, its bytes that are no UTF-8 written as `\x` and two hexadecimal digits.
+///
+/// Scenario: `describe` is answered under `ORDY_OUTPUT` set to the bytes of `lo`, then `0xff`, then `ud`.
+///
+/// Expected behavior:
+/// - the refusal is `invalid_setting`;
+/// - its `details.value` is `lo\xffud`.
+#[cfg(unix)]
+#[test]
+fn a_value_of_the_variable_that_is_not_text_is_refused_with_its_bytes_written() {
+    use std::os::unix::ffi::OsStrExt as _;
+    let words = ["describe"];
+
+    let refused = answer(&program(), &words, Some(OsStr::from_bytes(b"lo\xffud")), AT);
+
+    let Outcome::Refusal { refusal, .. } = refused.output().outcome() else {
+        panic!("a value that is not text is refused");
+    };
+    assert_eq!(refusal.known(), Some(Reason::InvalidSetting));
+    assert_eq!(refusal.details()["value"], "lo\\xffud");
 }
 
 /// `--help` returns the description of the command that the command line names, and does not run it.

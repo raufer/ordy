@@ -68,6 +68,11 @@ impl LeftOut {
     }
 }
 
+/// Returns `count` as a profile counts and the published language carries a count: a whole number of 64 bits, the greatest one where `count` is past it.
+pub(crate) fn counted(count: usize) -> u64 {
+    u64::try_from(count).unwrap_or(u64::MAX)
+}
+
 /// Returns `paths`, each once and in the order of the paths.
 fn ordered(paths: impl IntoIterator<Item = String>) -> Vec<String> {
     paths

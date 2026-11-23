@@ -34,19 +34,20 @@ fn blank() -> Facts {
 
 /// The codebase's files are the tree's files whose name ends in `.py` and whose path is text, and a link, a nested tree and such a file whose path is no text are left out, each by its written path.
 ///
-/// Scenario: a tree holds the files `pkg/core.py`, `app.py`, `README.md`, `odd\xff.py` and `odd\xfe.txt`, the last two named by a byte that is no UTF-8; the links `venv`, `alias.py` and `back\slash`, whose name holds a backslash; and the nested tree `vendor/lib`. It is read with a parser that reads every file as saying nothing.
+/// Scenario: a tree holds the files `pkg/core.py`, `app.py`, `README.md`, `bin/mypy`, whose name ends in `py` with no dot, `odd\xff.py` and `odd\xfe.txt`, the last two named by a byte that is no UTF-8; the links `venv`, `alias.py` and `back\slash`, whose name holds a backslash; and the nested tree `vendor/lib`. It is read with a parser that reads every file as saying nothing.
 ///
 /// Expected behavior:
 /// - the codebase's files are `app.py` and `pkg/core.py`, in that order, each with the facts that the parser gives for its bytes;
 /// - the links left out are `alias.py`, `back\\slash` and `venv`, the backslash written as two;
 /// - the nested tree left out is `vendor/lib`;
-/// - the file left out for its path is `odd\xff.py`, its byte written as `\xff`, and `odd\xfe.txt` is neither read nor left out.
+/// - the file left out for its path is `odd\xff.py`, its byte written as `\xff`, and `odd\xfe.txt` and `bin/mypy` are neither read nor left out.
 #[test]
 fn the_codebase_s_files_are_the_tree_s_files_ending_in_py_whose_path_is_text() {
     let tree = MemoryTree::new(Revision::Working)
         .with_file(at(b"pkg/core.py"), "import app\n")
         .and_then(|tree| tree.with_file(at(b"app.py"), "x = 1\n"))
         .and_then(|tree| tree.with_file(at(b"README.md"), "# app\n"))
+        .and_then(|tree| tree.with_file(at(b"bin/mypy"), "import sys\n"))
         .and_then(|tree| tree.with_file(at(b"odd\xff.py"), "y = 2\n"))
         .and_then(|tree| tree.with_file(at(b"odd\xfe.txt"), "z\n"))
         .and_then(|tree| tree.with_link(at(b"venv"), "/opt/env"))
@@ -244,4 +245,26 @@ fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_root_is_its_src() {
     );
     assert_eq!(cycles(&none, &[]), Ok(Vec::new()));
     assert_eq!(stated(&none), Vec::<String>::new());
+}
+
+/// The codebase is linked under the roots given in their order, which decides the file that a name gives.
+///
+/// Scenario: a tree holds `a/m.py`, which imports `n`, `a/n.py`, which imports `m`, and `b/m.py`, which imports nothing. It is linked under the roots `a` and `b`, given in that order, and then under `b` and `a`.
+///
+/// Expected behavior:
+/// - under `a` and `b`, `m` gives `a/m.py`, and the one cycle holds `a/m.py` and `a/n.py`;
+/// - under `b` and `a`, `m` gives `b/m.py`, and there is no cycle.
+#[test]
+fn the_codebase_is_linked_under_the_roots_given_in_their_order() {
+    let read = reading(&[
+        (b"a/m.py", "import n\n"),
+        (b"a/n.py", "import m\n"),
+        (b"b/m.py", "x = 1\n"),
+    ]);
+
+    assert_eq!(
+        cycles(&read, &["a", "b"]),
+        Ok(vec![vec!["a/m.py".to_owned(), "a/n.py".to_owned()]])
+    );
+    assert_eq!(cycles(&read, &["b", "a"]), Ok(Vec::new()));
 }

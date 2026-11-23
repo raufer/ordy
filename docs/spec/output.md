@@ -99,7 +99,8 @@ The reasons:
 | `unknown_command` | `usage` | the first words of the **command line**, the words after the program's name, spell no path of the tree | `command` |
 | `unknown_option` | `usage` | a word of the command line that begins with `-`, and is longer than that one character, is not an option that the command takes | `option` |
 | `unknown_name` | `not_found` | `describe` is asked about a path that no leaf has | `name` |
-| `invalid_setting` | `usage` | the variable `ORDY_OUTPUT` holds a value that is neither `json` nor `human` | `setting`, `value`, `expected` |
+| `invalid_setting` | `usage` | the variable `ORDY_OUTPUT` holds a value that is neither `json` nor `human`; a value that is not text is carried with each byte that is no UTF-8 written as `\x` and its two hexadecimal digits | `setting`, `value`, `expected` |
+| `invalid_word` | `usage` | a word of the command line is not text: its bytes are not UTF-8 (5.6) | `place` |
 | `unknown_folder` | `not_found` | `profile` is asked about a path that names no folder (1.5 of [`profile.md`](profile.md)) | `folder` |
 | `no_repository` | `not_found` | `profile` is asked about a folder that is in no repository (1.7 of [`profile.md`](profile.md)) | `folder` |
 | `inside_repository` | `invalid_input` | `profile` is asked about a folder that lies inside a repository and is not its top | `folder`, `top` |
@@ -111,9 +112,10 @@ How a command line's words are read, which decides the reason:
 
 1. A word that begins with `-` and is longer than that one character is an **option**. Every command takes `--human`, `--help` and `--version`, anywhere on the command line. Every other word is positional, and an empty word is ignored.
 2. The longest path of the tree that the first positional words spell names the leaf, and the words after it are the leaf's own. With no positional word the leaf is `describe`.
-3. A command line is refused for the first of these that holds: `unknown_command`, then `unknown_option`, then `invalid_setting`, then the leaf's own refusals.
+3. A command line is refused for the first of these that holds: `invalid_word`, then `unknown_command`, then `unknown_option`, then `invalid_setting`, then the leaf's own refusals.
 4. `details.command` of `unknown_command` holds the first positional words, as many as the longest path of the tree has: one, in this tree.
 5. A command line that gives `--version`, and that none of the first three of 5.3 refuses, runs no leaf and returns the program's version: the line's `command` is `ordy`, its `args` are `{}`, and its `result` is one object whose `version` holds the version as text, such as `0.1.0`. The version is the one that the program's own manifest states. `--version` is read before `--help`, and the one next action lists the tree.
+6. The words and the value of `ORDY_OUTPUT` are read as the process gives them, and no byte of them is replaced. A command line with a word that is not text, its bytes not UTF-8, is refused `invalid_word` before any of its words is read, so that no word names another folder or leaf than its bytes do: `details.place` is the first such word's place, counted from 1 after the program's name, the line's `command` is `ordy`, and it carries no `args`.
 
 The next actions of each refusal:
 
@@ -123,6 +125,7 @@ The next actions of each refusal:
 | `unknown_option`, `unknown_folder`, `no_repository`, `bare_repository`, `unreadable_folder`, `unbuilt_graph` | the description of the leaf that the command line named; then the list of every leaf |
 | `inside_repository` | the profile of the repository's top, `ordy profile` and `details.top`, where the top is written whole and holds only letters and digits of ASCII, `/`, `.`, `_` and `-`, with no part that opens with `-`; then the description of the leaf; then the list of every leaf |
 | `invalid_setting` | none: the mend is in the caller's environment, and `fix` says it |
+| `invalid_word` | the list of every leaf |
 
 The nearest leaf is the one whose path is the fewest single-character insertions, removals and replacements from what was asked; leaves equally near keep the order of the tree.
 
@@ -203,7 +206,7 @@ A **leaf**, under `leaf`:
 | the exit `1` of a write that the system refuses, and the two streams that are not detected (section 4) | `crates/hosts/ordy/tests/it/process.rs` |
 | that the registry's file and its schema are what the code states, and that the registry meets its schema (section 5) | `crates/formats/src/output/tests/schema.rs` |
 | the program's version (5.5) | `crates/faces/cli/src/answer/tests.rs`, for the line; `crates/faces/cli/src/line/tests.rs`, for the option anywhere on the command line; `crates/hosts/ordy/tests/it/process.rs`, for the version that the program's manifest states |
-| when each reason is given, and how a command line's words are read (5.1, 5.2, 5.4) | `crates/faces/cli/src/line/tests.rs`; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs`; for `unknown_folder` and the reasons after it, `crates/faces/cli/src/profile/tests.rs` and `crates/contexts/engine/application/run/src/spell/tests.rs`; for which refusal of a tree each is, `crates/contexts/engine/application/run/src/engine/tests/refused.rs` |
+| when each reason is given, and how a command line's words are read (5.1, 5.2, 5.4, 5.6) | `crates/faces/cli/src/line/tests.rs`; for `invalid_word` and a value of `ORDY_OUTPUT` that is not text, `crates/faces/cli/src/answer/tests.rs`, and `crates/hosts/ordy/tests/it/profile.rs` for the program's own process; for `unknown_name`, `crates/faces/cli/src/describe/tests.rs`; for `invalid_setting`, `crates/faces/cli/src/answer/tests.rs`; for `unknown_folder` and the reasons after it, `crates/faces/cli/src/profile/tests.rs` and `crates/contexts/engine/application/run/src/spell/tests.rs`; for which refusal of a tree each is, `crates/contexts/engine/application/run/src/engine/tests/refused.rs` |
 | the order of the refusals (5.3) | `crates/faces/cli/src/line/tests.rs`, for the path before the option; `crates/faces/cli/src/answer/tests.rs`, for the command line before the setting and the setting before the leaf |
 | the next actions of each refusal (section 5) | `crates/faces/cli/src/line/tests.rs`, `crates/faces/cli/src/describe/tests.rs`, `crates/faces/cli/src/answer/tests.rs` and `crates/faces/cli/src/profile/tests.rs`, the last for the profile of a repository's top |
 | the nearest leaf (section 5) | `crates/faces/cli/src/tree/tests.rs` |

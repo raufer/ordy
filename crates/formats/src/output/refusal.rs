@@ -116,6 +116,12 @@ impl Refusal {
         Self::of(Reason::InvalidSetting, &[setting, value, expected])
     }
 
+    /// Returns the refusal of a command line whose word at `place`, counted from 1 after the program's name, is not text.
+    #[must_use]
+    pub fn invalid_word(place: &str) -> Self {
+        Self::of(Reason::InvalidWord, &[place])
+    }
+
     /// Returns the refusal of a command that is asked about a path that names no folder.
     #[must_use]
     pub fn unknown_folder(folder: &str) -> Self {

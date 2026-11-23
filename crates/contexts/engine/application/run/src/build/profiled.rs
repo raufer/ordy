@@ -5,7 +5,7 @@ use graph::{Certainty, Followed, Graph, Head, IMPORT_STATEMENT, Kind, Point, Sna
 use ports::Revision;
 
 use super::read::AsRead;
-use crate::profile::{Cycle, Files, Profile, Unread};
+use crate::profile::{Cycle, Files, Profile, Unread, counted};
 
 /// Returns the profile of the graph that `snapshot` holds, read at `revision` from the codebase `read`.
 ///
@@ -44,9 +44,4 @@ pub(crate) fn profiled(snapshot: &Snapshot, read: &AsRead, revision: Revision) -
     .with_left_out(read.left_out.clone())
     .with_stated_roots(read.statements());
     Profile::of(revision, files, cycles, unread)
-}
-
-/// Returns `count` as a profile counts.
-fn counted(count: usize) -> u64 {
-    u64::try_from(count).unwrap_or(u64::MAX)
 }

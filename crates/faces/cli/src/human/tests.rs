@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rendering for a person: the fields it shows, and the characters it never sends.
+//! The rendering for a person: the fields it shows, and the characters it never sends; `stated.rs`, the line of the statements of roots that were not read.
 
 use formats::{NextAction, Outcome, Output, Refusal};
 use serde_json::{Map, json};
 
 use crate::render;
+
+mod stated;
 
 /// The rendering shows each field of the line under its own name, in the line's order, and nothing else.
 ///

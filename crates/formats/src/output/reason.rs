@@ -24,6 +24,8 @@ pub enum Reason {
     UnknownName,
     /// A setting's value is not one that the setting takes.
     InvalidSetting,
+    /// A word of the command line is not text.
+    InvalidWord,
     /// The path that was asked about names no folder.
     UnknownFolder,
     /// The folder that was asked about is in no repository.
@@ -40,11 +42,12 @@ pub enum Reason {
 
 impl Reason {
     /// Every member of the registry, in the order of the sum.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::UnknownCommand,
         Self::UnknownOption,
         Self::UnknownName,
         Self::InvalidSetting,
+        Self::InvalidWord,
         Self::UnknownFolder,
         Self::NoRepository,
         Self::InsideRepository,
@@ -61,6 +64,7 @@ impl Reason {
             Self::UnknownOption => "unknown_option",
             Self::UnknownName => "unknown_name",
             Self::InvalidSetting => "invalid_setting",
+            Self::InvalidWord => "invalid_word",
             Self::UnknownFolder => "unknown_folder",
             Self::NoRepository => "no_repository",
             Self::InsideRepository => "inside_repository",
@@ -80,7 +84,10 @@ impl Reason {
     #[must_use]
     pub const fn code(self) -> Code {
         match self {
-            Self::UnknownCommand | Self::UnknownOption | Self::InvalidSetting => Code::Usage,
+            Self::UnknownCommand
+            | Self::UnknownOption
+            | Self::InvalidSetting
+            | Self::InvalidWord => Code::Usage,
             Self::UnknownName | Self::UnknownFolder | Self::NoRepository => Code::NotFound,
             Self::InsideRepository | Self::BareRepository => Code::InvalidInput,
             Self::UnreadableFolder | Self::UnbuiltGraph => Code::Generic,
@@ -95,6 +102,7 @@ impl Reason {
             Self::UnknownOption => "The command takes no option of this name.",
             Self::UnknownName => "No leaf of the tree has the path that was asked about.",
             Self::InvalidSetting => "A setting's value is not one that the setting takes.",
+            Self::InvalidWord => "A word of the command line is not text.",
             Self::UnknownFolder => "The path that was asked about names no folder.",
             Self::NoRepository => "The folder that was asked about is in no repository.",
             Self::InsideRepository => {
@@ -125,6 +133,9 @@ impl Reason {
             }
             Self::InvalidSetting => {
                 "Set the setting to one of the values that `expected` gives, or unset it."
+            }
+            Self::InvalidWord => {
+                "Give each word of the command line as text, in UTF-8: the word at `place` is not."
             }
             Self::UnknownFolder => {
                 "Give the path of a folder that is there, or give none to ask about the current folder."
@@ -157,9 +168,16 @@ impl Reason {
             Self::UnknownName => &[("name", "The path that was asked about, as it was given.")],
             Self::InvalidSetting => &[
                 ("setting", "The setting, as it is named."),
-                ("value", "The value, as it was set."),
+                (
+                    "value",
+                    "The value, as it was set; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits.",
+                ),
                 ("expected", "The values that the setting takes."),
             ],
+            Self::InvalidWord => &[(
+                "place",
+                "The word's place on the command line, counted from 1 after the program's name.",
+            )],
             Self::UnknownFolder | Self::NoRepository | Self::BareRepository => {
                 &[("folder", "The path that was asked about, as it was given.")]
             }

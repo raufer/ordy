@@ -6,12 +6,7 @@ use formats::{Cycles, Listed, PROGRAM, Refusal, echo};
 use ports::Revision;
 
 use crate::engine::{Asked, Engine, Unanswered};
-use crate::profile::Profile;
-
-/// Returns `count` as the published language carries a count.
-fn counted(count: usize) -> u64 {
-    u64::try_from(count).unwrap_or(u64::MAX)
-}
+use crate::profile::{Profile, counted};
 
 /// Returns `profile` in the published language, as the program at `version` wrote it: the program's name and that version, the revision that was read, the counts as they are, how many cycles it holds with the files of the largest, each list of files that were not read, each list of what was left out, and the list of the projects' files whose statements of roots were not read.
 fn spelled(profile: &Profile, version: &str) -> formats::Profile {

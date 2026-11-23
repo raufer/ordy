@@ -119,8 +119,8 @@ fn the_six_codes_are_spelt_as_the_page_spells_them_and_each_sets_its_own_exit_cl
 /// Scenario: every reason of the registry is asked for its name, its code and the keys of its details.
 ///
 /// Expected behavior:
-/// - the reasons are `unknown_command`, `unknown_option`, `unknown_name`, `invalid_setting`, `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder` and `unbuilt_graph`, in that order;
-/// - `unknown_command`, `unknown_option` and `invalid_setting` have the code `usage`; `unknown_name`, `unknown_folder` and `no_repository` the code `not_found`; `inside_repository` and `bare_repository` the code `invalid_input`; and `unreadable_folder` and `unbuilt_graph` the code `generic`;
+/// - the reasons are `unknown_command`, `unknown_option`, `unknown_name`, `invalid_setting`, `invalid_word`, `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder` and `unbuilt_graph`, in that order;
+/// - `unknown_command`, `unknown_option`, `invalid_setting` and `invalid_word` have the code `usage`; `unknown_name`, `unknown_folder` and `no_repository` the code `not_found`; `inside_repository` and `bare_repository` the code `invalid_input`; and `unreadable_folder` and `unbuilt_graph` the code `generic`;
 /// - each declares the keys that the page's table gives it.
 #[test]
 fn every_reason_has_the_page_s_code_and_declared_keys() {
@@ -143,6 +143,7 @@ fn every_reason_has_the_page_s_code_and_declared_keys() {
                 Code::Usage,
                 vec!["setting", "value", "expected"]
             ),
+            ("invalid_word", Code::Usage, vec!["place"]),
             ("unknown_folder", Code::NotFound, vec!["folder"]),
             ("no_repository", Code::NotFound, vec!["folder"]),
             (
@@ -176,6 +177,7 @@ fn each_constructor_gives_its_reason_s_code_texts_and_declared_keys() {
             Reason::UnknownOption => Refusal::unknown_option("a"),
             Reason::UnknownName => Refusal::unknown_name("a"),
             Reason::InvalidSetting => Refusal::invalid_setting("a", "b", "c"),
+            Reason::InvalidWord => Refusal::invalid_word("a"),
             Reason::UnknownFolder => Refusal::unknown_folder("a"),
             Reason::NoRepository => Refusal::no_repository("a"),
             Reason::InsideRepository => Refusal::inside_repository("a", "b"),

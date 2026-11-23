@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The leaf `profile`: what it declares, the graph that its words ask of, the line of its result and of its refusal, and its place in what `describe` returns.
 
+use std::ffi::OsStr;
 use std::sync::Arc;
 
 use ::run::{Cycle, Files, InMemory, Profile, Unanswered, Unread};
@@ -59,7 +60,7 @@ fn planted() -> Tree {
 /// Returns the answer of the planted tree to `words`, under `setting`, for a program at [`AT`].
 fn answered(words: &[&str], setting: Option<&str>) -> Answered {
     let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
-    answer(&planted(), &words, setting, AT)
+    answer(&planted(), &words, setting.map(OsStr::new), AT)
 }
 
 /// The leaf declares its template, its one parameter, its examples, its effect and its refusals.

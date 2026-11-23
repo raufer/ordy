@@ -5,7 +5,7 @@ What `ordy profile` answers of the graph of a codebase, as [`graph.md`](graph.md
 ## 1. The command
 
 1. `ordy profile [<folder>]` answers with the **profile** of the graph of the files under a folder: the result of section 2. Its effect is `read`.
-2. The words after the command's path, joined by one space, name the folder by its path. With no word the folder is `.`, the folder that the program runs in.
+2. The words after the command's path, joined by one space, name the folder by its path. Each word is read as the process gives it: a word that is not text is refused `invalid_word` before any folder is asked (5.6 of [`output.md`](output.md)). With no word the folder is `.`, the folder that the program runs in.
 3. The line's `args` carry `folder` as it was given, cut as 8.3 of [`output.md`](output.md) says, and are `{}` when no folder was given. A folder whose path is longer than a line carries is asked of by its whole path all the same.
 4. A profile judges nothing: it reads no rule and no configuration, and compares the files with no other state of them. So a result exits `0`, whatever it counts.
 5. A path that names no folder, because nothing is there or because what is there is no folder, is refused `unknown_folder`, with the code `not_found` and the exit `3` (section 5 of [`output.md`](output.md)).
@@ -146,6 +146,7 @@ A list of files, in `largest`, in `not_admitted`, in `capped`, in each part of `
 |---|---|
 | 1.1, 1.2, 1.3, 1.5, 1.6, for the leaf | `crates/faces/cli/src/profile/tests.rs`, on the program's tree over an engine in memory; for a folder that an engine knows by another path, which the refusal never names, `crates/contexts/engine/application/run/src/spell/tests.rs` |
 | that the program's tree lists the command | `crates/faces/cli/tests/it/census.rs` |
+| that a word that is not text is refused before any folder is asked (1.2) | `crates/hosts/ordy/tests/it/profile.rs`, for the program's own process; `crates/faces/cli/src/answer/tests.rs`, for the face |
 | that `.` is the folder that the program runs in (1.2) | `crates/hosts/ordy/tests/it/profile.rs`, where the program asked of no folder, in a repository's top, answers as when it is asked of that top by its path |
 | 1.7 | `crates/contexts/engine/application/run/src/engine/tests/refused.rs`, for each refusal of a working tree in the engine's own words, and a working tree whose entries or a file's bytes cannot be read; `crates/contexts/engine/application/run/src/spell/tests.rs`, for each as it is spelled; `crates/faces/cli/src/profile/tests.rs`, for the next action of `inside_repository`; `crates/faces/cli/tests/it/profile.rs`, for the exit of each; `crates/contexts/engine/application/run/src/engine/tests.rs` too, for a given root that holds no file, each reason why a codebase has no roots, and a project or a file given twice, each a graph that could not be built; that the files are read as a git repository's working tree, `crates/hosts/ordy/tests/it/profile.rs`, on a repository that `git` made, none of whose files is recorded |
 | 1.4 | `crates/faces/cli/src/profile/tests.rs` and `crates/faces/cli/tests/it/profile.rs`, for the exit; that a profile reads no rule and no configuration, the code alone: the leaf is given a folder and nothing else |

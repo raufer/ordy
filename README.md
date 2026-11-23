@@ -6,7 +6,7 @@ ordy makes a Python codebase's dependency graph a fact that tools and agents can
 
 ## State
 
-ordy is at its bootstrap. The repository holds its own tool, [`tools/xtask`](tools/xtask), which judges every change, and the three crates that make the program `ordy`. The program has one command, `ordy describe`, which prints its own command tree, and [`docs/spec/output.md`](docs/spec/output.md) says what every command prints. Nothing of the engine exists yet.
+ordy is at its bootstrap. The repository holds its own tool, [`tools/xtask`](tools/xtask), which judges every change, and the crates that make the program `ordy`. The program has two commands: `ordy describe`, which prints its own command tree, and `ordy profile`, which counts what the import graph of a repository's working tree holds. [`docs/spec/output.md`](docs/spec/output.md) says what every command prints. The engine builds the graph; it judges no rule yet.
 
 ## Verify a change
 

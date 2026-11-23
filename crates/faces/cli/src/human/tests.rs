@@ -319,7 +319,7 @@ fn a_profile_with_no_cycle_or_with_one_says_each_in_the_singular() {
 
 /// The rendering of a profile writes the control characters of a path, of a revision's id and of the producer as their escapes.
 ///
-/// Scenario: the result of `ordy profile` whose one file not admitted has a path that holds an escape character and a bidirectional override, whose revision's id holds an escape character, and whose producer holds one too, is rendered.
+/// Scenario: the result of `ordy profile` whose one file not admitted has a path that holds an escape character and a bidirectional override, whose revision's id holds an escape character, and whose producer's version holds one too, is rendered.
 ///
 /// Expected behavior:
 /// - the path is shown with each of the two characters as `\u` and four hexadecimal digits;
@@ -332,7 +332,7 @@ fn the_rendering_of_a_profile_writes_a_path_s_control_characters_as_their_escape
     steering.revision = formats::Revision::Fixed {
         id: "r\u{1b}1".to_owned(),
     };
-    steering.producer = "ordy\u{1b} 1.2.3".to_owned();
+    steering.producer = "ordy 1.2\u{1b}3".to_owned();
     let output = profiled(&steering);
 
     let rendering = render(&output);
@@ -341,8 +341,8 @@ fn the_rendering_of_a_profile_writes_a_path_s_control_characters_as_their_escape
     assert!(rendering.contains(&expected), "{rendering}");
     let read = [
         "  read from the revision r",
-        "u001b1, by ordy",
-        "u001b 1.2.3\n",
+        "u001b1, by ordy 1.2",
+        "u001b3\n",
     ]
     .join("\\");
     assert!(rendering.contains(&read), "{rendering}");

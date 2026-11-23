@@ -6,9 +6,10 @@
 //! [`profile()`] is the one question today: given an [`Engine`], the graph
 //! that is [`Asked`] and the program's version, it returns what
 //! `docs/spec/profile.md` states. An engine answers in the engine's own
-//! words, a [`Profile`] with the [`Revision`] that it read, its [`Files`],
-//! each [`Cycle`] and what is [`Unread`], or says why it has no answer
-//! ([`Unanswered`]); the spelling of either is this crate's alone.
+//! words, a [`Profile`] of the files as they stand or of a fixed revision,
+//! with its [`Files`], each [`Cycle`] and what is [`Unread`], or says why
+//! it has no answer ([`Unanswered`]); the spelling of either is this
+//! crate's alone.
 //!
 //! The crate holds one engine, [`InMemory`], which answers what it was
 //! given and stands for the engine in a face's tests. It composes nothing:
@@ -17,15 +18,10 @@
 //! # Examples
 //!
 //! ```
-//! use ordy_run::{Asked, Cycle, Files, InMemory, Profile, Revision, Unread, profile};
+//! use ordy_run::{Asked, Cycle, Files, InMemory, Profile, Unread, profile};
 //!
 //! let cycle = Cycle::of(["b.py".to_owned(), "a.py".to_owned()]).ok_or("two files make a cycle")?;
-//! let held = Profile::new(
-//!     Revision::Working,
-//!     Files { source: 3, test: 1 },
-//!     vec![cycle],
-//!     Unread::default(),
-//! );
+//! let held = Profile::working(Files { source: 3, test: 1 }, vec![cycle], Unread::default());
 //! let engine = InMemory::new().with_profile(Asked::HERE, held);
 //!
 //! let spelled = profile(&engine, &Asked::here(), "0.1.0").map_err(|refusal| refusal.reason().to_owned())?;
@@ -44,5 +40,5 @@ mod profile;
 mod spell;
 
 pub use engine::{Asked, Engine, InMemory, Unanswered};
-pub use profile::{Cycle, Files, Profile, Revision, Unread};
+pub use profile::{Cycle, Files, Profile, Unread};
 pub use spell::profile;

@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use super::listed::LISTED;
 use super::result::{PROFILE_VERSION, Revision, WHEN};
+use crate::PROGRAM;
 
 /// The committed JSON Schema of a profile, version 0, as its file holds it.
 pub const PROFILE_SCHEMA: &str = include_str!("../../schemas/profile.v0.json");
@@ -70,7 +71,7 @@ pub fn profile_schema() -> Value {
         "type": "object",
         "properties": {
             "format_version": { "const": PROFILE_VERSION },
-            "producer": { "type": "string", "minLength": 1 },
+            "producer": { "type": "string", "pattern": format!("^{PROGRAM} [^ ]+$") },
             "revision": { "$ref": "#/$defs/Revision" },
             "files": { "$ref": "#/$defs/Files" },
             "cycles": { "$ref": "#/$defs/Cycles" },
@@ -80,7 +81,8 @@ pub fn profile_schema() -> Value {
         "$defs": {
             "Revision": {
                 "description": "Which state of the files was read, under the one key that names it: a revision that a history holds, by its id, or the files as they stand in a folder.",
-                "oneOf": [keyed(Revision::FIXED, &["id"]), keyed(Revision::WORKING, &[])]
+                "oneOf": [keyed(Revision::FIXED, &["id"]), keyed(Revision::WORKING, &[])],
+                "not": { "required": [Revision::FIXED, Revision::WORKING] }
             },
             "Files": {
                 "description": "How many files of each kind the graph holds.",

@@ -793,6 +793,7 @@ name = "ordy-run"
 version = "0.0.1"
 dependencies = [
  "ordy-formats",
+ "ordy-ports",
 ]
 
 [[package]]

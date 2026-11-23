@@ -58,10 +58,11 @@ breaches = [
 `--human` is an option of every command (5.1 of [`output.md`](../output.md)). The answers are sketches:
 
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
+- **Sketch, [`output.md`](../output.md) 9:** the exit status of a check that finds a breach. Its line is a result: `ok` is true, since the command ran, and the verdict is in the result. Whether such a result exits `0` is what the output page does not promise, and here it is written as `4`.
 - **Sketch, [`output.md`](../output.md) 7.5:** the rendering for a person, which is not covered.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "output.md 7.5", "graph.md 1.4", "rules.md 9"]
+waits_for = ["output.md 6.1", "output.md 9", "output.md 7.5", "graph.md 1.4", "rules.md 9"]
 
 [tree]
 "pyproject.toml" = '''

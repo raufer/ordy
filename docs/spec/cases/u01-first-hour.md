@@ -96,9 +96,10 @@ breaches = [
 The head's tree, with no rule file and no `[tool.ordy]` table. `ledger.py` imports `report` at the top, and `report.py` imports `ledger` inside a function. The answers are sketches:
 
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
+- **Sketch, [`output.md`](../output.md) 9:** the exit status of a check that finds a breach. Its line is a result: `ok` is true, since the command ran, and the verdict is in the result. Whether such a result exits `0` is what the output page does not promise, and here it is written as `4`.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "graph.md 1.4", "graph.md 5", "rules.md 9"]
+waits_for = ["output.md 6.1", "output.md 9", "graph.md 1.4", "graph.md 5", "rules.md 9"]
 
 [tree]
 "pyproject.toml" = '''
@@ -119,7 +120,7 @@ version = "1.0.0"
 line = "ordy check"
 words = ["check"]
 exit = 4
-answer = "Sketch: one line, a refusal of the code `refused`, whose details name the one new pair, `shop/vouchers.py` and `shop/wallet.py`, with its cycle."
+answer = "Sketch: one line, a result whose verdict is broken and whose one finding names the new pair, `shop/vouchers.py` and `shop/wallet.py`, with its cycle."
 
 [[commands]]
 line = "ordy check --human"

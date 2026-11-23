@@ -55,14 +55,14 @@ exit 0
 exit 0
 {"file":"/r/target/xtask/source/crates/formats/src/output/tests/mod.rs","range":{"byteOffset":{"end":229,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
 {"file":"/r/target/xtask/source/crates/formats/src/output/code.rs","range":{"byteOffset":{"end":5462,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
-{"file":"/r/target/xtask/source/crates/formats/src/lib.rs","range":{"byteOffset":{"end":1959,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/source/crates/formats/src/lib.rs","range":{"byteOffset":{"end":1965,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
 {"file":"/r/target/xtask/source/crates/formats/src/output/refusal.rs","range":{"byteOffset":{"end":3644,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
-{"file":"/r/target/xtask/source/crates/formats/examples/schemas.rs","range":{"byteOffset":{"end":3666,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
-{"file":"/r/target/xtask/source/crates/formats/src/output/line.rs","range":{"byteOffset":{"end":7660,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/source/crates/formats/examples/schemas.rs","range":{"byteOffset":{"end":3669,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/source/crates/formats/src/output/line.rs","range":{"byteOffset":{"end":7678,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
 {"file":"/r/target/xtask/source/crates/formats/src/output/describe.rs","range":{"byteOffset":{"end":5196,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
-{"file":"/r/target/xtask/source/crates/formats/src/output/schema.rs","range":{"byteOffset":{"end":9432,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/source/crates/formats/src/output/schema.rs","range":{"byteOffset":{"end":9435,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
 {"file":"/r/target/xtask/source/crates/formats/src/output/reason.rs","range":{"byteOffset":{"end":4458,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
-{"file":"/r/target/xtask/source/crates/formats/src/output/tests/line.rs","range":{"byteOffset":{"end":11394,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/source/crates/formats/src/output/tests/line.rs","range":{"byteOffset":{"end":11448,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
 {"file":"/r/target/xtask/source/crates/formats/src/output/mod.rs","range":{"byteOffset":{"end":1043,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
 {"file":"/r/target/xtask/source/crates/formats/src/planted.rs","range":{"byteOffset":{"end":206,"start":146},"start":{"line":3}},"ruleId":"rust-silenced"}
 {"file":"/r/target/xtask/source/crates/formats/src/planted.rs","range":{"byteOffset":{"end":391,"start":355},"start":{"line":12}},"ruleId":"rust-silenced"}
@@ -96,11 +96,11 @@ exit 0
 {"file":"/r/target/xtask/source/crates/formats/src/planted.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":789,"start":774}}}}},"range":{"byteOffset":{"end":722,"start":714},"start":{"line":36}},"ruleId":"rust-doc"}
 {"file":"/r/target/xtask/source/crates/formats/src/planted.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":789,"start":774}}}}},"range":{"byteOffset":{"end":766,"start":722},"start":{"line":37}},"ruleId":"rust-doc"}
 {"file":"/r/target/xtask/source/crates/formats/src/planted.rs","metaVariables":{"single":{"ITEM":{"range":{"byteOffset":{"end":789,"start":774}}}}},"range":{"byteOffset":{"end":774,"start":766},"start":{"line":38}},"ruleId":"rust-doc"}
-{"file":"/r/target/xtask/source/crates/formats/src/output/tests/schema.rs","range":{"byteOffset":{"end":8258,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
-{"file":"/r/target/xtask/source/crates/formats/src/output/read.rs","range":{"byteOffset":{"end":8143,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
-{"file":"/r/target/xtask/source/crates/formats/src/output/text.rs","range":{"byteOffset":{"end":1937,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/source/crates/formats/src/output/tests/schema.rs","range":{"byteOffset":{"end":8270,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/source/crates/formats/src/output/read.rs","range":{"byteOffset":{"end":8155,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/source/crates/formats/src/output/text.rs","range":{"byteOffset":{"end":1940,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
 {"file":"/r/target/xtask/source/crates/formats/src/output/tests/registry.rs","range":{"byteOffset":{"end":7893,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
-{"file":"/r/target/xtask/source/crates/formats/src/output/tests/read.rs","range":{"byteOffset":{"end":12580,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
+{"file":"/r/target/xtask/source/crates/formats/src/output/tests/read.rs","range":{"byteOffset":{"end":12646,"start":0},"start":{"line":0}},"ruleId":"rust-file"}
 
 === $ git ls-tree -z --name-only 52ba73a6b14b -- upstream/ledger.toml upstream/grimp/PIN.toml upstream/import-linter/PIN.toml
 exit 0

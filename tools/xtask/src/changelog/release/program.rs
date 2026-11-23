@@ -22,8 +22,8 @@ use crate::system::System;
 pub const PROGRAM: &str = "ordy";
 
 /// The program's distribution on Python's package index, which the Python
-/// package requires at the program's version: it carries the program's own
-/// name.
+/// package requires at the program's version: the index refuses the crate's
+/// own name, as too like another project's.
 pub const DISTRIBUTION: &str = "ordy";
 
 /// The id of a finding that refuses to prepare a release.

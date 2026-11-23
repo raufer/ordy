@@ -366,7 +366,7 @@ mod tests {
     /// allowed that no crate carries and a wrapper that no crate is; cut to
     /// the fields that are read.
     const PRINTED: &str = concat!(
-        r#"{"fields":{"code":"unmatched-wrapper","graphs":[{"Krate":{"name":"memmap2","version":"0.9.12"},"parents":[{"Krate":{"name":"ordy-cache-disk","version":"0.1.0"}},{"Krate":{"name":"ordy-run","version":"0.1.0"}}]}],"labels":[{"column":16,"line":48,"message":"banned here","span":"memmap2"},{"column":68,"line":48,"message":"reason","span":"MAP-006: a file mapped into memory"}],"message":"direct parent 'ordy-run = 0.1.0' of banned crate 'memmap2 = 0.9.12' was not marked as a wrapper","severity":"warning"},"type":"diagnostic"}"#,
+        r#"{"fields":{"code":"unmatched-wrapper","graphs":[{"Krate":{"name":"memmap2","version":"0.9.12"},"parents":[{"Krate":{"name":"ordy-cache-disk","version":"0.1.0"}},{"Krate":{"name":"ordy-run","version":"0.1.0"}}]}],"labels":[{"column":16,"line":48,"message":"banned here","span":"memmap2"},{"column":71,"line":48,"message":"reason","span":"MAP-006: a file mapped into memory"}],"message":"direct parent 'ordy-run = 0.1.0' of banned crate 'memmap2 = 0.9.12' was not marked as a wrapper","severity":"warning"},"type":"diagnostic"}"#,
         "\n",
         r#"{"fields":{"code":"banned","graphs":[{"Krate":{"name":"memmap2","version":"0.9.12"}}],"labels":[],"message":"crate 'memmap2 = 0.9.12' is explicitly banned","severity":"error"},"type":"diagnostic"}"#,
         "\n",

@@ -165,11 +165,11 @@ fn guide_002_a_chain_whose_hubs_pass_32_kib_of_real_bytes_is_a_finding() {
 
 /// GUIDE-002: a hub that the change grew ends at least 2% under its allowance.
 ///
-/// Scenario: the stand-in in a git repository whose one commit is the base; after it, the hub of the row `hosts`, a hub of 600 tokens, grew from 42 tokens to 591, with nothing committed. The case holds what git printed, the hub's text at the base among it.
+/// Scenario: the stand-in in a git repository whose one commit is the base; after it, the hub of the row `hosts`, a hub of 600 tokens, grew from 45 tokens to 593, with nothing committed. The case holds what git printed, the hub's text at the base among it.
 ///
 /// Expected behavior:
 /// - the run prints what the real run printed, and exits with findings;
-/// - one finding at line 1: 591 tokens are inside the 600 of a hub, and past the 588 that a hub grown by the change keeps to.
+/// - one finding at line 1: 593 tokens are inside the 600 of a hub, and past the 588 that a hub grown by the change keeps to.
 #[test]
 fn guide_002_a_hub_that_the_change_grew_ends_two_percent_under_its_allowance() {
     let (run, printed) = replayed(include_str!("../cases/guides/grown.txt"));
@@ -179,7 +179,7 @@ fn guide_002_a_hub_that_the_change_grew_ends_two_percent_under_its_allowance() {
     assert_eq!(heads(&run.out), ["[GUIDE-002] crates/hosts/AGENTS.md:1"]);
     assert_eq!(
         said(&run.out, "[GUIDE-002] crates/hosts/AGENTS.md:1"),
-        "The change grew the hub to 591 tokens, four characters each, and a hub that a change grows ends 2% under its allowance of 600: 588 at most."
+        "The change grew the hub to 593 tokens, four characters each, and a hub that a change grows ends 2% under its allowance of 600: 588 at most."
     );
 }
 

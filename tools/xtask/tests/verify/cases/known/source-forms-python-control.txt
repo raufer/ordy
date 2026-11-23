@@ -56,12 +56,12 @@ exit 0
 {"file":"/r/target/xtask/source/python/tests/test_planted.py","range":{"byteOffset":{"end":431,"start":0},"start":{"line":0}},"ruleId":"python-file"}
 {"file":"/r/target/xtask/source/python/tests/conftest.py","range":{"byteOffset":{"end":633,"start":0},"start":{"line":0}},"ruleId":"python-file"}
 {"file":"/r/target/xtask/source/python/src/ordy/version.py","range":{"byteOffset":{"end":1278,"start":0},"start":{"line":0}},"ruleId":"python-file"}
-{"file":"/r/target/xtask/source/python/tests/test_distribution.py","range":{"byteOffset":{"end":1380,"start":0},"start":{"line":0}},"ruleId":"python-file"}
-{"file":"/r/target/xtask/source/python/src/ordy/__init__.py","range":{"byteOffset":{"end":463,"start":0},"start":{"line":0}},"ruleId":"python-file"}
-{"file":"/r/target/xtask/source/python/tests/test_native.py","range":{"byteOffset":{"end":4321,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"/r/target/xtask/source/python/tests/test_distribution.py","range":{"byteOffset":{"end":1386,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"/r/target/xtask/source/python/src/ordy/__init__.py","range":{"byteOffset":{"end":472,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"/r/target/xtask/source/python/tests/test_native.py","range":{"byteOffset":{"end":4342,"start":0},"start":{"line":0}},"ruleId":"python-file"}
 {"file":"/r/target/xtask/source/python/src/ordy/_native.pyi","range":{"byteOffset":{"end":266,"start":0},"start":{"line":0}},"ruleId":"python-file"}
-{"file":"/r/target/xtask/source/python/src/ordy/native.py","range":{"byteOffset":{"end":1013,"start":0},"start":{"line":0}},"ruleId":"python-file"}
-{"file":"/r/target/xtask/source/python/tests/test_version.py","range":{"byteOffset":{"end":3899,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"/r/target/xtask/source/python/src/ordy/native.py","range":{"byteOffset":{"end":1019,"start":0},"start":{"line":0}},"ruleId":"python-file"}
+{"file":"/r/target/xtask/source/python/tests/test_version.py","range":{"byteOffset":{"end":3926,"start":0},"start":{"line":0}},"ruleId":"python-file"}
 
 === $ uv run --locked ruff check --config pyproject.toml --cache-dir /r/target/xtask/ruff --output-format json
 exit 0

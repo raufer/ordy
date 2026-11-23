@@ -21,8 +21,7 @@ Sketches:
 
 - **Sketch, [`rules.md`](../rules.md) 9:** the import of a contract into a rule that keeps its meaning, by writing the contract's universe, the files of its root packages, into the rule as a universe that it names; and how `direct`, a point and the tests are spelled in a rule file. Here each rule is written in the pages' words.
 - **Sketch, [`selector.md`](../selector.md) 5:** `except` with a pattern of paths; here each set is written out.
-- **Sketch, [`graph.md`](../graph.md) 1.4:** the edges to the contexts' packages' `__init__.py`, which the graph below leaves out, and that the package `sdk/pay` holds its two files. The first layer relies on 2.17: `from sdk.pay import client` names `sdk/pay/client.py`, which the codebase holds, and loads `sdk/pay/__init__.py` on the way, by a parent package; here the library's edges are written out.
-- **Sketch, [`graph.md`](../graph.md) 5:** how a file's text is read into its edges; here each is written out, with the hop word that the order of 2.6 gives where its statement stands.
+- **Sketch, [`graph.md`](../graph.md) 5:** how a file's text is read into its statements; here each edge is written out as 2.21 and 2.22 give it for the second layer's statements, `from sdk.pay import client` naming `sdk/pay/client.py` and loading `sdk/pay/__init__.py` on the way, with the hop word that the order of 2.6 gives where its statement stands, and less what the graph leaves out: the contexts' own `__init__.py` files and `sdk/__init__.py`, with the edges by a parent package to them, and the edge by a parent package, for types only, from `charge.py` to `sdk/pay/__init__.py`.
 
 ```toml layer-1
 [graphs.tree]
@@ -142,7 +141,7 @@ The contract file is import-linter's own form, and import-linter keeps it on thi
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "graph.md 1.4", "graph.md 5", "rules.md 9", "selector.md 5"]
+waits_for = ["output.md 6.1", "graph.md 5", "rules.md 9", "selector.md 5"]
 
 [tree]
 ".importlinter" = '''

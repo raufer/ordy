@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Three bases that hold at `releases` a dot file, `.gitkeep`, beside another
+# name: a note, `README.md`; a folder, `old`, which holds an entry; and an
+# entry, `0.1.0.toml`. Each was made in a repository of its own and committed
+# on `main`.
+# Recorded from the real git there: what it printed for three listings of the
+# base, the stage's own, of the name and of every name under it, a folder's
+# too; the same without the folders' names; and of the one name alone. git's
+# NUL is written `\0`.
+=== a dot file beside a note
+--- git ls-tree -z -r -t --name-only main -- releases: exit 0
+releases\0releases/.gitkeep\0releases/README.md\0
+--- git ls-tree -z -r --name-only main -- releases: exit 0
+releases/.gitkeep\0releases/README.md\0
+--- git ls-tree -z --name-only main -- releases: exit 0
+releases\0
+=== a dot file beside a folder
+--- git ls-tree -z -r -t --name-only main -- releases: exit 0
+releases\0releases/.gitkeep\0releases/old\0releases/old/0.1.0.toml\0
+--- git ls-tree -z -r --name-only main -- releases: exit 0
+releases/.gitkeep\0releases/old/0.1.0.toml\0
+--- git ls-tree -z --name-only main -- releases: exit 0
+releases\0
+=== a dot file beside an entry
+--- git ls-tree -z -r -t --name-only main -- releases: exit 0
+releases\0releases/.gitkeep\0releases/0.1.0.toml\0
+--- git ls-tree -z -r --name-only main -- releases: exit 0
+releases/.gitkeep\0releases/0.1.0.toml\0
+--- git ls-tree -z --name-only main -- releases: exit 0
+releases\0

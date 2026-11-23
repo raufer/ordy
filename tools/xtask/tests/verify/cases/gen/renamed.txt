@@ -13,18 +13,18 @@
 # its last line feed; and what `verify` printed. The copies that the stage
 # wrote were the base's texts to the byte.
 === from
-9ee54bcd222a
+6923634019a2
 === changed
 A\0crates/formats/schemas/line.v1.json\0D\0crates/formats/schemas/output.v1.json\0M\0crates/formats/src/output/schema.rs\0M\0tools/xtask/surfaces.toml\0
 === untracked
 changes/line-schema.toml\0
-=== git ls-tree -z --name-only HEAD -- releases: exit 0
-releases\0
-=== git ls-tree -z 9ee54bcd222a -- crates/formats/schemas/: exit 0
+=== git ls-tree -z -r -t --name-only HEAD -- releases: exit 0
+releases\0releases/0.1.0.toml\0
+=== git ls-tree -z 6923634019a2 -- crates/formats/schemas/: exit 0
 100644 blob 6b24b1c4190d942e140c234797a89ae3570b6b52	crates/formats/schemas/description.v1.json\0100644 blob 82cb0f6c41531c47eefcc0896f82a4a09150af99	crates/formats/schemas/output.v1.json\0100644 blob 9f86e47e3b57fe5aae15612dd4b637e4295e776c	crates/formats/schemas/record.v0.json\0100644 blob 524fe4b768e883e41de2d7bab5ea0e6a014752d9	crates/formats/schemas/registry.v1.json\0
-=== git ls-tree -z --name-only 9ee54bcd222a -- crates/formats/schemas/description.v1.json crates/formats/schemas/output.v1.json crates/formats/schemas/record.v0.json crates/formats/schemas/registry.v1.json: exit 0
+=== git ls-tree -z --name-only 6923634019a2 -- crates/formats/schemas/description.v1.json crates/formats/schemas/output.v1.json crates/formats/schemas/record.v0.json crates/formats/schemas/registry.v1.json: exit 0
 crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.json\0crates/formats/schemas/record.v0.json\0crates/formats/schemas/registry.v1.json\0
-=== git show 9ee54bcd222a:./crates/formats/schemas/description.v1.json: exit 0
+=== git show 6923634019a2:./crates/formats/schemas/description.v1.json: exit 0
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "description.v1",
@@ -204,7 +204,7 @@ crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.jso
     }
   }
 }
-=== git show 9ee54bcd222a:./crates/formats/schemas/output.v1.json: exit 0
+=== git show 6923634019a2:./crates/formats/schemas/output.v1.json: exit 0
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "output.v1",
@@ -346,7 +346,7 @@ crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.jso
     }
   }
 }
-=== git show 9ee54bcd222a:./crates/formats/schemas/record.v0.json: exit 0
+=== git show 6923634019a2:./crates/formats/schemas/record.v0.json: exit 0
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "record.v0",
@@ -537,7 +537,7 @@ crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.jso
     }
   }
 }
-=== git show 9ee54bcd222a:./crates/formats/schemas/registry.v1.json: exit 0
+=== git show 6923634019a2:./crates/formats/schemas/registry.v1.json: exit 0
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "registry.v1",

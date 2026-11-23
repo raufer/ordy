@@ -11,14 +11,14 @@
 # `\0`; what `verify` printed on standard output; and, under `noted`, the
 # stage's line among the notes that `verify` printed on standard error.
 === from
-25f486e1246b
+880e0fca0be9
 === changed
 M\0crates/formats/schemas/output.v1.json\0M\0crates/formats/src/output/schema.rs\0
 === untracked
 
-=== git ls-tree -z --name-only HEAD -- releases: exit 0
+=== git ls-tree -z -r -t --name-only HEAD -- releases: exit 0
 
 === verify --fast --base HEAD: exit 1
 [CHANGE-002] crates/formats/schemas/output.v1.json:1: The change against `HEAD` alters this file, which states the surface `output.v1`, and no file under `changes/` that it adds, or whose words it alters, names that surface. — fix: Add a file to `changes/`, named for the change in lower-case words joined by `-` and ended with `.toml`, with the licence line first and then `kind`, `breaks`, `surfaces = ["output.v1"]` and `text`; `docs/versioning.md` gives the form.
 === noted
-note: `schemas` ran in 0.02 s, with 0 finding(s) and 0 failed tool(s). It compared no schema with the one before the change: the base `HEAD` holds nothing at `releases`, and before the first release no reader of a format exists.
+note: `schemas` ran in 0.03 s, with 0 finding(s) and 0 failed tool(s). It compared no schema with the one before the change: the base `HEAD` holds nothing at `releases`, and before the first release no reader of a format exists.

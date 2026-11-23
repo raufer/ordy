@@ -24,14 +24,25 @@
 //!
 //! The crate that holds the schemas is run as any program of the workspace
 //! is, so that the tool depends on nothing of it. Where no base is known,
-//! as outside a git repository, and where the base holds no file in the
-//! folder, the stage judges nothing.
+//! as outside a git repository, where the base holds no release entry, and
+//! where the base holds no file in the folder, the stage judges nothing.
+//!
+//! A format is promised from the first release on: before it no reader of a
+//! format exists, so no change to a committed schema breaks one. So the
+//! stage asks the base for a release entry before it judges a folder, and
+//! where the base holds none its note says so. A release entry is a file
+//! under `releases/` that reads as one, and no other file of that folder. A
+//! base that git cannot list or read is a failed tool, and never a base
+//! with no release.
+
+use std::sync::OnceLock;
 
 use serde_json::Value;
 
 use crate::base;
 use crate::changed::{Change, Changed};
 use crate::changelog::form;
+use crate::changelog::release::entry;
 use crate::context::Context;
 use crate::finding::{Finding, Outcome, ToolFailure};
 use crate::r#gen::report;
@@ -45,9 +56,17 @@ pub const OWN: &str = "schemas";
 /// What this stage reads from git, as a failure of git names it.
 const READING: &str = "the base's committed schemas";
 
+/// What this stage reads from git to learn whether a release was made, as
+/// a failure of git names it.
+const RELEASES: &str = "the base's folder of release entries";
+
 /// The stage that judges a change to a committed schema against its base.
-#[derive(Clone, Copy, Debug)]
-pub struct Schemas;
+#[derive(Debug, Default)]
+pub struct Schemas {
+    /// Why nothing was judged, once a run has found that the base holds no
+    /// release entry.
+    unjudged: OnceLock<String>,
+}
 
 impl Stage for Schemas {
     fn name(&self) -> &'static str {
@@ -67,7 +86,16 @@ impl Stage for Schemas {
     }
 
     fn run(&self, context: &Context, system: &dyn System) -> Outcome {
-        run(GENERATORS, context, system)
+        run(GENERATORS, context, system).unwrap_or_else(|why| {
+            self.unjudged.get_or_init(|| why);
+            Outcome::default()
+        })
+    }
+
+    fn detail(&self, _context: &Context) -> Option<String> {
+        self.unjudged
+            .get()
+            .map(|why| format!("It judged nothing: {why}"))
     }
 }
 
@@ -79,19 +107,41 @@ fn judged(generators: &[Generator]) -> impl Iterator<Item = (&Generator, &'stati
 }
 
 /// Judges each folder of each generator of `generators` that judges one,
-/// where the change touches it, against the base's folder.
-#[must_use]
-pub fn run(generators: &[Generator], context: &Context, system: &dyn System) -> Outcome {
-    let Change::Known { from, paths, .. } = context.against() else {
-        return Outcome::default();
+/// where the change touches it, against the base's folder. A change that
+/// touches such a folder asks the base for a release entry first.
+///
+/// # Errors
+///
+/// Returns the sentence that says why nothing was judged, where the change
+/// touches such a folder and the base holds no release entry.
+pub fn run(
+    generators: &[Generator],
+    context: &Context,
+    system: &dyn System,
+) -> Result<Outcome, String> {
+    let Change::Known { base, from, paths } = context.against() else {
+        return Ok(Outcome::default());
     };
+    let touched = |folder: &str| paths.iter().any(|changed| changed.path.starts_with(folder));
+    if judged(generators).any(|(_, folder)| touched(folder)) {
+        match released(from, context, system) {
+            Ok(true) => {}
+            Ok(false) => {
+                return Err(format!(
+                    "the base `{base}` holds no release entry under `{}/`, and before the first release no reader of a format exists.",
+                    entry::FOLDER
+                ));
+            }
+            Err(failed) => return Ok(Outcome::failed(failed)),
+        }
+    }
     let retired = match retired(paths, from, context, system) {
         Ok(retired) => retired,
-        Err(failed) => return Outcome::failed(failed),
+        Err(failed) => return Ok(Outcome::failed(failed)),
     };
     let mut outcome = Outcome::default();
     for (generator, folder) in judged(generators) {
-        if paths.iter().any(|changed| changed.path.starts_with(folder)) {
+        if touched(folder) {
             outcome.absorb(judge(
                 generator,
                 generators,
@@ -103,7 +153,35 @@ pub fn run(generators: &[Generator], context: &Context, system: &dyn System) -> 
         }
     }
     outcome.settle();
-    outcome
+    Ok(outcome)
+}
+
+/// Returns whether the commit `from` holds a release entry: a file directly
+/// under `releases/` whose text reads as the entry of the version that its
+/// name carries, by the reader of the release's own part ([`entry::read`]).
+/// Any other file of the folder is none, so a folder that holds a note
+/// alone is no release. The files are read one at a time, and the first
+/// that reads answers.
+///
+/// # Errors
+///
+/// Returns a failure of git when it cannot list the base's folder or show
+/// a file of it.
+fn released(from: &str, context: &Context, system: &dyn System) -> Result<bool, ToolFailure> {
+    let folder = format!("{}/", entry::FOLDER);
+    let held = base::files(system, &context.root, from, &[folder.as_str()], RELEASES)?;
+    for path in &held {
+        let texts = base::texts(system, &context.root, from, &[path.as_str()], RELEASES)?;
+        let reads = texts.iter().any(|(path, text)| {
+            path.rsplit('/')
+                .next()
+                .is_some_and(|name| entry::read(name, text).is_ok())
+        });
+        if reads {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Returns the surfaces that a waiting file which the change adds declares

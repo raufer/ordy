@@ -3,7 +3,8 @@
 # `properties` in crates/formats/src/output/schema.rs, and `args` deleted by
 # hand from the refusal's properties in crates/formats/schemas/output.v1.json,
 # so that the committed schema is what the code states: `cargo xtask gen
-# --check` exited 0.
+# --check` exited 0. The commit that the change is measured from holds the
+# release entry of `0.1.0`, as `cargo xtask release --day 2026-11-22` wrote it.
 # Recorded from a real run of `cargo xtask verify --fast --base HEAD` on this
 # tree, the clone's folder written /r: the commit it measured from, the change
 # as git listed it, each command of the stage `schemas` run again as the stage
@@ -12,16 +13,73 @@
 # its last line feed; and what `verify` printed. The copies that the stage
 # wrote were the base's texts to the byte.
 === from
-9beeefd70d0d
+779bc6f2ae55
 === changed
 M\0crates/formats/schemas/output.v1.json\0M\0crates/formats/src/output/schema.rs\0
 === untracked
 
-=== git ls-tree -z 9beeefd70d0d -- crates/formats/schemas/: exit 0
-100644 blob 6b24b1c4190d942e140c234797a89ae3570b6b52	crates/formats/schemas/description.v1.json\0100644 blob 82cb0f6c41531c47eefcc0896f82a4a09150af99	crates/formats/schemas/output.v1.json\0100644 blob 524fe4b768e883e41de2d7bab5ea0e6a014752d9	crates/formats/schemas/registry.v1.json\0
-=== git ls-tree -z --name-only 9beeefd70d0d -- crates/formats/schemas/description.v1.json crates/formats/schemas/output.v1.json crates/formats/schemas/registry.v1.json: exit 0
-crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.json\0crates/formats/schemas/registry.v1.json\0
-=== git show 9beeefd70d0d:./crates/formats/schemas/description.v1.json: exit 0
+=== git ls-tree -z 779bc6f2ae55 -- releases/: exit 0
+100644 blob 6392c1abc1fe1943d4209d4abd74aae18bdcc5d5	releases/0.1.0.toml\0
+=== git ls-tree -z --name-only 779bc6f2ae55 -- releases/0.1.0.toml: exit 0
+releases/0.1.0.toml\0
+=== git show 779bc6f2ae55:./releases/0.1.0.toml: exit 0
+# SPDX-License-Identifier: MIT OR Apache-2.0
+version = "0.1.0"
+day = "2026-11-22"
+
+[[change]]
+name = "describe-command"
+kind = "added"
+breaks = false
+surfaces = ["importa describe"]
+text = "`importa describe` prints the command tree, or one leaf of it with its template, its parameters, the schema of its result and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
+
+[[change]]
+name = "description-shape"
+kind = "added"
+breaks = false
+surfaces = ["description.v1"]
+text = "What `importa describe` returns, of the format `description.v1`, is one object whose one key names what it describes: `tree` or `leaf`."
+
+[[change]]
+name = "output-line"
+kind = "added"
+breaks = false
+surfaces = ["output.v1"]
+text = "Every command prints one line of JSON, at version 1 of the format, `output.v1`, which says whether the command ran and holds its result or its refusal, with the commands that may follow."
+
+[[change]]
+name = "python-package"
+kind = "added"
+breaks = false
+surfaces = ["import importa"]
+text = "The Python package `importa` gives its version, as `importa.__version__`, and refuses to load beside an extension module that was built from another version."
+
+[[change]]
+name = "record-format"
+kind = "added"
+breaks = false
+surfaces = ["record.v0"]
+text = "A run's record is published at version 0 of its format, `record.v0`, in preview: the rules that a run judged, each with its mode and verdict, and each finding with its code, state, span, chain and fingerprint."
+
+[[change]]
+name = "registry-data"
+kind = "added"
+breaks = false
+surfaces = ["registry.v1"]
+text = "The registry is published as data, with its schema: the seven exit classes, the six codes with the exit class that each sets, and the reasons, each with its code and the keys of its details."
+
+[[change]]
+name = "version-option"
+kind = "added"
+breaks = false
+surfaces = ["importa describe"]
+text = "Every command takes `--version`, which gives the program's version as one line of JSON or, with `--human`, as a rendering for a person, and runs no command."
+=== git ls-tree -z 779bc6f2ae55 -- crates/formats/schemas/: exit 0
+100644 blob 6b24b1c4190d942e140c234797a89ae3570b6b52	crates/formats/schemas/description.v1.json\0100644 blob 82cb0f6c41531c47eefcc0896f82a4a09150af99	crates/formats/schemas/output.v1.json\0100644 blob 9f86e47e3b57fe5aae15612dd4b637e4295e776c	crates/formats/schemas/record.v0.json\0100644 blob 524fe4b768e883e41de2d7bab5ea0e6a014752d9	crates/formats/schemas/registry.v1.json\0
+=== git ls-tree -z --name-only 779bc6f2ae55 -- crates/formats/schemas/description.v1.json crates/formats/schemas/output.v1.json crates/formats/schemas/record.v0.json crates/formats/schemas/registry.v1.json: exit 0
+crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.json\0crates/formats/schemas/record.v0.json\0crates/formats/schemas/registry.v1.json\0
+=== git show 779bc6f2ae55:./crates/formats/schemas/description.v1.json: exit 0
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "description.v1",
@@ -201,7 +259,7 @@ crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.jso
     }
   }
 }
-=== git show 9beeefd70d0d:./crates/formats/schemas/output.v1.json: exit 0
+=== git show 779bc6f2ae55:./crates/formats/schemas/output.v1.json: exit 0
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "output.v1",
@@ -343,7 +401,198 @@ crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.jso
     }
   }
 }
-=== git show 9beeefd70d0d:./crates/formats/schemas/registry.v1.json: exit 0
+=== git show 779bc6f2ae55:./crates/formats/schemas/record.v0.json: exit 0
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "record.v0",
+  "title": "Record",
+  "description": "What a run judged and what it found: its rules, each with its verdict, and its findings. Version 0.",
+  "type": "object",
+  "properties": {
+    "format_version": {
+      "const": 0
+    },
+    "producer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "commit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Rule"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Finding"
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "producer",
+    "commit",
+    "rules",
+    "findings"
+  ],
+  "$defs": {
+    "Rule": {
+      "description": "A rule that the run was asked to judge, with its mode and its verdict.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "enum": [
+            "report",
+            "hold"
+          ]
+        },
+        "verdict": {
+          "enum": [
+            "kept",
+            "possibly_broken",
+            "broken",
+            "not_judged"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "mode",
+        "verdict"
+      ]
+    },
+    "Finding": {
+      "description": "A breach that the run found, as one diagnostic.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "enum": [
+            "report",
+            "hold"
+          ]
+        },
+        "verdict": {
+          "enum": [
+            "broken",
+            "possibly_broken"
+          ]
+        },
+        "state": {
+          "enum": [
+            "new",
+            "owed",
+            "accepted",
+            "design"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "span": {
+          "$ref": "#/$defs/Span"
+        },
+        "chain": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Hop"
+          }
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fix": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fingerprint": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "code",
+        "mode",
+        "verdict",
+        "state",
+        "message",
+        "span",
+        "chain",
+        "fingerprint"
+      ]
+    },
+    "Span": {
+      "description": "Where the author acts: a file and a line of it.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "file",
+        "line"
+      ]
+    },
+    "Hop": {
+      "description": "One edge of a chain.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "imports": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edge": {
+          "enum": [
+            "certain",
+            "possible"
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "line",
+        "imports",
+        "edge"
+      ]
+    }
+  }
+}
+=== git show 779bc6f2ae55:./crates/formats/schemas/registry.v1.json: exit 0
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "registry.v1",

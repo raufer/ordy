@@ -2,27 +2,27 @@
 //! The stage `schemas`, on the fake machine: its place among the stages,
 //! when it runs, what it reads of the base and how it runs the generator, a
 //! generator that does not build, a machine outside git, and changes that
-//! real runs of `verify` judged, replayed.
+//! real runs of `verify` judged, replayed. A base before its first release
+//! is in `schemas/released.rs`.
 
 use xtask::changed::Base;
 use xtask::context::Context;
 use xtask::finding::{Exit, Outcome, ToolFailure};
-use xtask::r#gen::GENERATORS;
-use xtask::r#gen::stage::{self, Schemas};
+use xtask::r#gen::stage::Schemas;
 use xtask::stage::{Decision, Stage};
 
 use crate::changes::stage_names;
 use crate::fake::{Answer, Fake, NOT_A_REPOSITORY, exits};
 
+mod released;
+
 /// Returns what the stage decides and finds on `fake`, measured against its base.
 fn judged(fake: &Fake) -> Result<(Decision, Outcome), ToolFailure> {
     let mut context = Context::load(fake)?;
     context.measure(fake, &Base::Default)?;
+    let stage = Schemas::default();
 
-    Ok((
-        Schemas.decide(&context),
-        stage::run(GENERATORS, &context, fake),
-    ))
+    Ok((stage.decide(&context), stage.run(&context, fake)))
 }
 
 /// The stage `schemas` is in the list once, after the changelog and before the tests.
@@ -76,10 +76,12 @@ fn a_change_that_touches_no_committed_schema_does_not_run_the_stage_which_says_w
 /// The base's folder of schemas, as git lists it at the fake's commit.
 const LISTED: &str = "100644 blob 1111111111111111111111111111111111111111\tcrates/formats/schemas/description.v1.json\u{0}100644 blob 2222222222222222222222222222222222222222\tcrates/formats/schemas/output.v1.json\u{0}";
 
-/// The fake's answer for the base's folder of schemas: its listing, and the
-/// text of each of its two files.
+/// The fake's answers for a base that holds one release entry and the
+/// folder of schemas: the folder's listing, and the text of each of its two
+/// files.
 fn with_the_base_s_folder(fake: Fake) -> Fake {
-    fake.answering("git ls-tree -z 0123456789ab -- crates/formats/schemas/", exits(0, LISTED))
+    released::holding(fake, &[("0.1.0.toml", &released::entry())])
+        .answering("git ls-tree -z 0123456789ab -- crates/formats/schemas/", exits(0, LISTED))
         .answering(
             "git ls-tree -z --name-only 0123456789ab -- crates/formats/schemas/description.v1.json crates/formats/schemas/output.v1.json",
             exits(0, "crates/formats/schemas/description.v1.json\0crates/formats/schemas/output.v1.json\0"),
@@ -99,7 +101,7 @@ const AGAINST_THE_COPY: &str = "--example schemas -- --against /r/target/xtask/s
 
 /// A change under the folder runs the generator once, with the base's whole folder and the folder as the change leaves it.
 ///
-/// Scenario: in turn, the change adds `crates/formats/schemas/output.v2.json` beside the first version, and removes `output.v1.json`; the base holds the folder's two files, and the generator answers with no break.
+/// Scenario: in turn, the change adds `crates/formats/schemas/output.v2.json` beside the first version, and removes `output.v1.json`; the base holds a release entry and the folder's two files, and the generator answers with no break.
 ///
 /// Expected behavior:
 /// - the stage runs for each, since each touches the folder;
@@ -140,31 +142,33 @@ fn a_change_under_the_folder_runs_the_generator_once_with_the_base_s_folder_and_
 
 /// A base that holds no file in the folder is held to nothing.
 ///
-/// Scenario: the change adds `crates/formats/schemas/output.v1.json`, and git's listing of the base's folder is empty.
+/// Scenario: the change adds `crates/formats/schemas/output.v1.json`; the base holds a release entry, and git's listing of the base's folder is empty.
 ///
 /// Expected behavior:
 /// - the stage runs, since the change touches the folder;
-/// - it reads no file of the base, and runs no generator;
+/// - it reads no file of the base's folder, and runs no generator;
 /// - it finds nothing.
 #[test]
 fn a_base_that_holds_no_file_in_the_folder_is_held_to_nothing() {
-    let fake = Fake::clean()
-        .in_git("A\0crates/formats/schemas/output.v1.json\0", "")
-        .answering(
-            "git ls-tree -z 0123456789ab -- crates/formats/schemas/",
-            exits(0, ""),
-        );
+    let fake = released::holding(
+        Fake::clean().in_git("A\0crates/formats/schemas/output.v1.json\0", ""),
+        &[("0.1.0.toml", &released::entry())],
+    )
+    .answering(
+        "git ls-tree -z 0123456789ab -- crates/formats/schemas/",
+        exits(0, ""),
+    );
 
     let (decided, found) = judged(&fake).expect("the fake answers cargo and git");
 
     assert_eq!(decided, Decision::Run);
-    assert!(!fake.ran("git show") && !fake.ran("--against"));
+    assert!(!fake.ran(":./crates/formats/schemas/") && !fake.ran("--against"));
     assert_eq!(found, Outcome::default());
 }
 
 /// A generator that does not build is a failed tool of the stage, beside the compiler's finding.
 ///
-/// Scenario: the change alters `crates/formats/schemas/output.v1.json`; cargo exits 101 for the generator's run, with an error at line 9 of the generator and a build that did not finish.
+/// Scenario: the change alters `crates/formats/schemas/output.v1.json`, on a base that holds a release entry; cargo exits 101 for the generator's run, with an error at line 9 of the generator and a build that did not finish.
 ///
 /// Expected behavior:
 /// - the one finding is the compiler's, `[E0425]`;
@@ -196,7 +200,7 @@ fn a_generator_that_does_not_build_is_a_failed_tool_of_the_stage() {
 
 /// A waiting file that the change adds, of the kind `removed` that breaks, gives the generator its surface as a format retired; one that does not break, or that the base holds already, gives none.
 ///
-/// Scenario: the change removes `output.v1.json`, adds `output.v2.json` and adds `changes/output-retired.toml`, which the base does not hold; the file says, in turn, `kind = "removed"` with `breaks = true` and with `breaks = false`, naming `output.v1`; then the base holds the file that breaks already.
+/// Scenario: on a base that holds a release entry, the change removes `output.v1.json`, adds `output.v2.json` and adds `changes/output-retired.toml`, which the base does not hold; the file says, in turn, `kind = "removed"` with `breaks = true` and with `breaks = false`, naming `output.v1`; then the base holds the file that breaks already.
 ///
 /// Expected behavior:
 /// - the file that breaks gives the generator's run `--retired output.v1`;
@@ -230,7 +234,7 @@ fn a_waiting_file_that_removes_and_breaks_retires_its_surface() {
 
 /// Two files of the folder that state one format are the stage's own finding, at the second.
 ///
-/// Scenario: the change alters the folder, which holds `output.v1.json` and `zz.v1.json`, each stating `output.v1` as its `$id`, and `description.v1.json`, which states its own.
+/// Scenario: on a base that holds a release entry, the change alters the folder, which holds `output.v1.json` and `zz.v1.json`, each stating `output.v1` as its `$id`, and `description.v1.json`, which states its own.
 ///
 /// Expected behavior:
 /// - the one finding is exactly the line below, at `zz.v1.json`, which names the format and the file that states it first.
@@ -298,23 +302,26 @@ const RENAMED_WHOLE: &str = include_str!("../cases/gen/renamed-whole.txt");
 struct Recorded {
     /// The machine in git with the change, measured from the recorded commit, answering each command of the stage as it was answered.
     fake: Fake,
-    /// The text of each file of the base's folder, by its path, as git printed it.
+    /// The text of each file of the base's folder of schemas, by its path, as git printed it.
     shown: Vec<(String, String)>,
     /// What the real `verify` printed on standard output.
     printed: Vec<String>,
+    /// The stage's line among the notes of the real `verify`, where the case holds it.
+    noted: Vec<String>,
     /// How the real `verify` ended.
     exit: u8,
 }
 
 /// Reads a case of the stage: `=== from` gives the commit measured from,
 /// `=== changed` and `=== untracked` the change as git listed it, a `===
-/// <command>: exit <code>` section a command's answer, and the section of
-/// `verify` what it printed. A case that holds no `verify` is read with an
-/// exit that no program gives, so that its replay fails.
+/// <command>: exit <code>` section a command's answer, the section of
+/// `verify` what it printed, and `=== noted` the stage's line among its
+/// notes. A case that holds no `verify` is read with an exit that no
+/// program gives, so that its replay fails.
 fn recorded(case: &str) -> Recorded {
     let (mut from, mut changed, mut untracked) = (String::new(), String::new(), String::new());
     let mut answers: Vec<(String, i32, String)> = Vec::new();
-    let (mut printed, mut exit) = (Vec::new(), u8::MAX);
+    let (mut printed, mut noted, mut exit) = (Vec::new(), Vec::new(), u8::MAX);
     for section in case.split("\n=== ").skip(1) {
         let (title, body) = section.split_once('\n').unwrap_or((section, ""));
         let body = body.trim_end_matches('\n');
@@ -323,6 +330,7 @@ fn recorded(case: &str) -> Recorded {
             "from" => body.clone_into(&mut from),
             "changed" => changed = body.replace("\\0", "\0"),
             "untracked" => untracked = body.replace("\\0", "\0"),
+            "noted" => noted = body.lines().map(str::to_owned).collect(),
             _ if command.starts_with("verify") => {
                 printed = body.lines().map(str::to_owned).collect();
                 exit = code.parse().unwrap_or(u8::MAX);
@@ -339,7 +347,9 @@ fn recorded(case: &str) -> Recorded {
         .answering("git merge-base", exits(0, &format!("{from}\n")));
     let mut shown = Vec::new();
     for (command, code, printed) in answers {
-        if let Some((_, path)) = command.split_once(":./") {
+        if let Some((_, path)) = command.split_once(":./")
+            && path.starts_with("crates/formats/schemas/")
+        {
             shown.push((path.to_owned(), printed.clone()));
         }
         fake = fake.answering(&command, exits(code, &printed));
@@ -348,6 +358,7 @@ fn recorded(case: &str) -> Recorded {
         fake,
         shown,
         printed,
+        noted,
         exit,
     }
 }
@@ -394,12 +405,12 @@ fn shown(case: &Recorded) -> Vec<(String, Option<String>)> {
 
 /// A break written into the source and into the committed schema alike is `OUT-003`, judged against the base's folder.
 ///
-/// Scenario: a real `verify` judged a change that drops the refusal's `args` from the source of the schemas and, by hand, from the committed schema of an output, which `gen --check` passed; the stage runs on a machine that answers git and the generator as they answered it.
+/// Scenario: a real `verify` judged, against a base that holds a release entry, a change that drops the refusal's `args` from the source of the schemas and, by hand, from the committed schema of an output, which `gen --check` passed; the stage runs on a machine that answers git and the generator as they answered it.
 ///
 /// Expected behavior:
 /// - the stage gives the one `OUT-003` line that the real `verify` printed, at `crates/formats/schemas/output.v1.json`;
 /// - it ends with findings, as the real run did;
-/// - it wrote each of the base's three schemas, as git printed it, to its copy of the folder;
+/// - it wrote each of the base's four schemas, as git printed it, to its copy of the folder;
 /// - it ran the generator once, with `--against` the copy and the folder.
 #[test]
 fn a_break_written_into_the_source_and_the_committed_schema_is_out_003_against_the_base() {
@@ -413,18 +424,18 @@ fn a_break_written_into_the_source_and_the_committed_schema_is_out_003_against_t
         )
     );
     assert_eq!((exit, exit.code()), (Exit::Findings, case.exit));
-    assert_eq!((case.shown.len(), copies(&case)), (3, shown(&case)));
+    assert_eq!((case.shown.len(), copies(&case)), (4, shown(&case)));
     assert_eq!(case.fake.lines(AGAINST_THE_COPY).len(), 1);
 }
 
 /// A schema moved to another file is judged by the format that it states, so that a break that the move carries is `OUT-003` at the moved file.
 ///
-/// Scenario: a real `verify` judged a change that moves the schema of an output to `line.v1.json`, names the new file in the generator and in the table of surfaces, and drops the refusal's `args` from the source and from the moved file alike; the stage runs on a machine that answers git and the generator as they answered it.
+/// Scenario: a real `verify` judged, against a base that holds a release entry, a change that moves the schema of an output to `line.v1.json`, names the new file in the generator and in the table of surfaces, and drops the refusal's `args` from the source and from the moved file alike; the stage runs on a machine that answers git and the generator as they answered it.
 ///
 /// Expected behavior:
 /// - the stage gives the one `OUT-003` line that the real `verify` printed, at `crates/formats/schemas/line.v1.json`;
 /// - it ends with findings, as the real run did;
-/// - it wrote each of the base's three schemas to its copy of the folder, and ran the generator once against it.
+/// - it wrote each of the base's four schemas to its copy of the folder, and ran the generator once against it.
 #[test]
 fn a_schema_moved_to_another_file_is_judged_by_its_format_and_its_break_is_out_003() {
     let (lines, exit, case) = replayed(RENAMED).expect("the fake answers cargo and git");
@@ -445,7 +456,7 @@ fn a_schema_moved_to_another_file_is_judged_by_its_format_and_its_break_is_out_0
 
 /// A schema moved to another file, and changed in nothing else, breaks no reader of its format.
 ///
-/// Scenario: a real `verify` judged a change that moves the schema of an output to `line.v1.json`, and names the new file in the generator and in the table of surfaces, and nothing else; the stage runs on a machine that answers git and the generator as they answered it.
+/// Scenario: a real `verify` judged, against a base that holds a release entry, a change that moves the schema of an output to `line.v1.json`, and names the new file in the generator and in the table of surfaces, and nothing else; the stage runs on a machine that answers git and the generator as they answered it.
 ///
 /// Expected behavior:
 /// - the stage gives no line, and the real `verify` printed no `OUT-003`;

@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::example::{Plant, example, planted, refused_at};
+use super::example::{Plant, example, planted, refused_at, refused_in};
 use crate::{Cycles, Listed, Profile, ProfileError, Revision};
 
 /// Returns the paths `<stem>000.py` to the one numbered `count` less one, in order.
@@ -360,12 +360,8 @@ fn a_reader_refuses_a_list_of_unread_files_that_counts_more_than_the_graph_holds
         profile["unread"]["capped"] = listing(7);
     });
 
-    let field = |value: &Value| match Profile::read(value) {
-        Err(ProfileError::Field { field, .. }) => Some(field),
-        Ok(_) | Err(ProfileError::NotAnObject | ProfileError::UnknownVersion(_)) => None,
-    };
-    assert_eq!(field(&not_admitted), Some("unread.not_admitted"));
-    assert_eq!(field(&capped), Some("unread.capped"));
+    assert_eq!(refused_in(&not_admitted), Some("unread.not_admitted"));
+    assert_eq!(refused_in(&capped), Some("unread.capped"));
     assert!(Profile::read(&whole).is_ok());
     assert!(Profile::read(&whole_capped).is_ok());
 }
@@ -406,26 +402,22 @@ fn a_reader_refuses_lists_that_name_more_paths_than_the_graph_holds_files() {
         });
     });
 
-    let field = |value: &Value| match Profile::read(value) {
-        Err(ProfileError::Field { field, .. }) => Some(field),
-        Ok(_) | Err(ProfileError::NotAnObject | ProfileError::UnknownVersion(_)) => None,
-    };
-    assert_eq!(field(&others), Some("files"));
+    assert_eq!(refused_in(&others), Some("files"));
     assert!(Profile::read(&same).is_ok());
-    assert_eq!(field(&past), Some("cycles"));
-    assert_eq!(field(&largest), Some("cycles"));
+    assert_eq!(refused_in(&past), Some("cycles"));
+    assert_eq!(refused_in(&largest), Some("cycles"));
 }
 
 /// A reader refuses the first of two fields that do not hold what the page gives them, in the page's order, and a field before what does not hold across fields.
 ///
-/// Scenario: the example's profile is read with two things broken at once: `producer` empty and `revision` naming no state; `revision` naming no state and `files` a number; `files.source` negative and `unread` a list; `files.test` missing and `cycles.count` text; `cycles.when` another point and `unread` a list; `unread.not_admitted` a number and `unread.missing_imports` a fraction; and 4 source files, which the cycles do not fit, with `unread.missing_imports` a fraction.
+/// Scenario: the example's profile is read with two things broken at once: `producer` empty and `revision` naming no state; `revision` naming no state and `files` a number; `files.source` negative and `unread` a list; `files.test` missing and `cycles.count` text; `cycles.when` another point and `unread` a list; `unread.not_admitted` a number and `unread.missing_imports` a fraction; `unread.not_admitted` and `unread.capped` each a number; and 4 source files, which the cycles do not fit, with `unread.missing_imports` a fraction.
 ///
 /// Expected behavior:
-/// - each is refused at the first of its two in the page's order: `producer`, `revision`, `files.source`, `files.test`, `cycles.when` and `unread.not_admitted`;
+/// - each is refused at the first of its two in the page's order: `producer`, `revision`, `files.source`, `files.test`, `cycles.when`, `unread.not_admitted` and `unread.not_admitted`;
 /// - the profile whose cycles do not fit is refused at `unread.missing_imports`.
 #[test]
 fn a_reader_refuses_the_first_of_two_broken_fields_in_the_pages_order() {
-    let plants: [(Plant, &str); 7] = [
+    let plants: [(Plant, &str); 8] = [
         (
             |profile| {
                 profile["producer"] = json!("");
@@ -465,6 +457,13 @@ fn a_reader_refuses_the_first_of_two_broken_fields_in_the_pages_order() {
             |profile| {
                 profile["unread"]["not_admitted"] = json!(7);
                 profile["unread"]["missing_imports"] = json!(2.5);
+            },
+            "unread.not_admitted",
+        ),
+        (
+            |profile| {
+                profile["unread"]["not_admitted"] = json!(7);
+                profile["unread"]["capped"] = json!(7);
             },
             "unread.not_admitted",
         ),

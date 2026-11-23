@@ -196,7 +196,7 @@ fn a_later_release_whose_files_do_not_break_is_the_next_patch_and_raises_each_nu
             "/r/crates/faces/cli/Cargo.toml",
             "/r/crates/formats/Cargo.toml",
             "/r/python/pyproject.toml",
-            "/r/python/src/importa/version.py"
+            "/r/python/src/ordy/version.py"
         ]
     );
     assert_eq!(
@@ -208,12 +208,12 @@ fn a_later_release_whose_files_do_not_break_is_the_next_patch_and_raises_each_nu
         [
             pair("version = \"0.1.0\"", "version = \"0.1.1\""),
             pair(
-                "cli = { package = \"importa-cli\", path = \"crates/faces/cli\", version = \"0.0.1\" }",
-                "cli = { package = \"importa-cli\", path = \"crates/faces/cli\", version = \"0.0.2\" }"
+                "cli = { package = \"ordy-cli\", path = \"crates/faces/cli\", version = \"0.0.1\" }",
+                "cli = { package = \"ordy-cli\", path = \"crates/faces/cli\", version = \"0.0.2\" }"
             ),
             pair(
-                "formats = { package = \"importa-formats\", path = \"crates/formats\", version = \"0.0.1\" }",
-                "formats = { package = \"importa-formats\", path = \"crates/formats\", version = \"0.0.2\" }"
+                "formats = { package = \"ordy-formats\", path = \"crates/formats\", version = \"0.0.1\" }",
+                "formats = { package = \"ordy-formats\", path = \"crates/formats\", version = \"0.0.2\" }"
             ),
         ]
     );
@@ -232,13 +232,13 @@ fn a_later_release_whose_files_do_not_break_is_the_next_patch_and_raises_each_nu
         [
             pair("version = \"0.1.0\"", "version = \"0.1.1\""),
             pair(
-                "dependencies = [\"importa-cli==0.1.0\"]",
-                "dependencies = [\"importa-cli==0.1.1\"]"
+                "dependencies = [\"ordy==0.1.0\"]",
+                "dependencies = [\"ordy==0.1.1\"]"
             ),
         ]
     );
     assert_eq!(
-        rewritten(&released, "/r/python/src/importa/version.py"),
+        rewritten(&released, "/r/python/src/ordy/version.py"),
         [pair(
             "VERSION: Final = \"0.1.0\"",
             "VERSION: Final = \"0.1.1\""
@@ -294,7 +294,7 @@ fn a_later_release_one_of_whose_files_breaks_is_the_next_minor() {
     assert_eq!(opening(page, "### ")[..2], ["### Changed", "### Removed"]);
     assert_eq!(
         opening(page, "- **Breaks.**"),
-        ["- **Breaks.** The line no longer carries `fix`. [`output.v1`, `importa describe`]"]
+        ["- **Breaks.** The line no longer carries `fix`. [`output.v1`, `ordy describe`]"]
     );
     assert_eq!(
         rewritten(&released, "/r/Cargo.toml")[0],
@@ -343,7 +343,7 @@ fn a_release_is_refused_on_a_tree_that_differs_for_an_earlier_day_and_below_the_
                 "[CHANGE-003] Cargo.toml:24",
                 "[release] python/pyproject.toml:8",
                 "[release] python/pyproject.toml:16",
-                "[release] python/src/importa/version.py:7",
+                "[release] python/src/ordy/version.py:7",
             ],
         ),
     ] {

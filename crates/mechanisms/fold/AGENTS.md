@@ -46,6 +46,6 @@ Never says: cap, nor bound for how much a value keeps, which is its width: both 
 ## Commands
 
 ```sh
-cargo nextest run -p importa-fold  # the operations, the differential, the laws and the wrong domains
-cargo test --doc -p importa-fold  # the example in the documentation
+cargo nextest run -p ordy-fold  # the operations, the differential, the laws and the wrong domains
+cargo test --doc -p ordy-fold  # the example in the documentation
 ```

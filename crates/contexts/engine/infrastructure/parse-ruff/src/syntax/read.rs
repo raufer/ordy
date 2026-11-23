@@ -20,7 +20,7 @@ use super::python::Python;
 /// # Examples
 ///
 /// ```
-/// use importa_parse_ruff::{Kind, Python, Syntax, read};
+/// use ordy_parse_ruff::{Kind, Python, Syntax, read};
 ///
 /// let file = b"lazy import json\n";
 ///

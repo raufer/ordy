@@ -21,7 +21,7 @@ fn marked(line: &str) -> String {
 
 /// The machine whose change leaves `head`, enforcing.
 fn enforcing(rules: &str, head: &str) -> Far {
-    Far::changed(rules, head).later(|fake| fake.with_var("IMPORTA_SEMANTIC", "enforce"))
+    Far::changed(rules, head).later(|fake| fake.with_var("ORDY_SEMANTIC", "enforce"))
 }
 
 /// A unit that also fires on the base's text is inherited, and never fails
@@ -313,7 +313,7 @@ fn a_rule_file_with_an_unknown_key_is_a_finding_and_its_rule_is_put_to_nothing()
     let rules = format!("{RULE}  severity: high\n");
     for mode in ["enforce", "report"] {
         let far = Far::changed(&rules, HEAD)
-            .later(|fake| fake.with_var("IMPORTA_SEMANTIC", mode))
+            .later(|fake| fake.with_var("ORDY_SEMANTIC", mode))
             .scanning("The head.", planted(0.86));
 
         let run = ran("semantic", &far);

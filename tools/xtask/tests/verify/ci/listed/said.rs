@@ -5,20 +5,20 @@
 
 use crate::known::recorded;
 
-/// The findings' place for a test of the crate `importa-formats`.
+/// The findings' place for a test of the crate `ordy-formats`.
 pub(super) const FORMATS: &str = "[TEST-016] crates/formats/Cargo.toml:1";
 
 /// The eight tests of `crates/formats/src/output/tests/line.rs`, as the
-/// runner names them in the binary `importa-formats`, by name.
+/// runner names them in the binary `ordy-formats`, by name.
 pub(super) const OF_THE_LINE: [&str; 8] = [
-    "importa-formats output::tests::line::a_line_escapes_every_character_that_the_page_names_and_no_character_beside_them",
-    "importa-formats output::tests::line::a_line_holds_no_control_character_raw_nor_a_quotation_mark_unescaped",
-    "importa-formats output::tests::line::a_refusal_made_before_a_leaf_read_its_words_carries_no_args",
-    "importa-formats output::tests::line::a_refusal_s_line_holds_error_and_fix_and_no_result",
-    "importa-formats output::tests::line::a_result_exits_with_success_and_a_refusal_with_the_class_of_its_code",
-    "importa-formats output::tests::line::a_result_s_line_holds_the_fields_of_the_page_in_order",
-    "importa-formats output::tests::line::every_line_meets_the_committed_schema_which_admits_an_added_field",
-    "importa-formats output::tests::line::no_object_of_a_line_is_closed_in_the_schema",
+    "ordy-formats output::tests::line::a_line_escapes_every_character_that_the_page_names_and_no_character_beside_them",
+    "ordy-formats output::tests::line::a_line_holds_no_control_character_raw_nor_a_quotation_mark_unescaped",
+    "ordy-formats output::tests::line::a_refusal_made_before_a_leaf_read_its_words_carries_no_args",
+    "ordy-formats output::tests::line::a_refusal_s_line_holds_error_and_fix_and_no_result",
+    "ordy-formats output::tests::line::a_result_exits_with_success_and_a_refusal_with_the_class_of_its_code",
+    "ordy-formats output::tests::line::a_result_s_line_holds_the_fields_of_the_page_in_order",
+    "ordy-formats output::tests::line::every_line_meets_the_committed_schema_which_admits_an_added_field",
+    "ordy-formats output::tests::line::no_object_of_a_line_is_closed_in_the_schema",
 ];
 
 /// The note of a run in which `went` of the `ran` tests that the base runs

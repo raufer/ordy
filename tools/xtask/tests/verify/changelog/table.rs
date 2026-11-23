@@ -22,7 +22,7 @@ const PAGE: &str = include_str!("../../../../../docs/versioning.md");
 /// The committed table of surfaces.
 const SURFACES: &str = include_str!("../../../surfaces.toml");
 
-/// The committed golden of `importa describe`: the one line that describes
+/// The committed golden of `ordy describe`: the one line that describes
 /// the tree, with every command that the program takes.
 const TREE: &str = include_str!("../../../../../crates/faces/cli/tests/it/goldens/json/tree.json");
 
@@ -90,7 +90,7 @@ fn the_page_s_table_and_the_committed_table_hold_the_same_surfaces_files_and_tie
 /// Scenario: the committed table of surfaces is read.
 ///
 /// Expected behavior:
-/// - it holds six rows, in this order: the command `importa describe`,
+/// - it holds six rows, in this order: the command `ordy describe`,
 ///   stated by the goldens of the JSON output; the line, and what
 ///   `describe` returns, each stated by its schema; the registry, stated by
 ///   its data and the data's schema; the record, stated by its schema; and
@@ -122,7 +122,7 @@ fn the_committed_table_holds_the_six_surfaces_of_the_tree_each_with_its_tier_and
         rows,
         [
             row(
-                "importa describe",
+                "ordy describe",
                 Tier::Stable,
                 "crates/faces/cli/tests/it/goldens/json/*.json"
             ),
@@ -142,11 +142,7 @@ fn the_committed_table_holds_the_six_surfaces_of_the_tree_each_with_its_tier_and
                 Tier::Preview,
                 "crates/formats/schemas/record.v0.json"
             ),
-            row(
-                "import importa",
-                Tier::Preview,
-                "python/src/importa/__init__.py"
-            ),
+            row("import ordy", Tier::Preview, "python/src/ordy/__init__.py"),
         ]
     );
 }
@@ -155,9 +151,9 @@ fn the_committed_table_holds_the_six_surfaces_of_the_tree_each_with_its_tier_and
 /// the table, and every row of a command names a command of the tree.
 ///
 /// Scenario: the paths of the leaves are read from the committed golden of
-/// `importa describe`, under `result.tree.leaves`, and each is spelled as a
-/// command, `importa` and the path. The rows of the committed table whose
-/// names open with `importa ` are set beside them.
+/// `ordy describe`, under `result.tree.leaves`, and each is spelled as a
+/// command, `ordy` and the path. The rows of the committed table whose
+/// names open with `ordy ` are set beside them.
 ///
 /// Expected behavior:
 /// - the golden lists one leaf at least, so that two empty lists do not
@@ -171,7 +167,7 @@ fn every_command_of_the_tree_s_committed_description_has_a_row_and_every_row_a_c
         .as_array()
         .expect("the golden lists the leaves of the tree")
         .iter()
-        .map(|leaf| format!("importa {}", leaf["path"].as_str().unwrap_or_default()))
+        .map(|leaf| format!("ordy {}", leaf["path"].as_str().unwrap_or_default()))
         .collect();
     commands.sort_unstable();
 
@@ -180,7 +176,7 @@ fn every_command_of_the_tree_s_committed_description_has_a_row_and_every_row_a_c
     let mut rows: Vec<&str> = table
         .names()
         .into_iter()
-        .filter(|name| name.starts_with("importa "))
+        .filter(|name| name.starts_with("ordy "))
         .collect();
     rows.sort_unstable();
     assert_ne!(commands, Vec::<String>::new());
@@ -226,7 +222,7 @@ fn the_page_s_table_of_keys_names_the_four_keys_and_the_six_kinds() {
 /// Expected behavior:
 /// - the page names that file just above the block;
 /// - the example has no fault of its form;
-/// - it names `importa describe`, which the committed table holds.
+/// - it names `ordy describe`, which the committed table holds.
 #[test]
 fn the_page_s_example_of_a_change_s_file_has_the_form_that_the_page_gives() {
     let (before, rest) = PAGE
@@ -239,7 +235,7 @@ fn the_page_s_example_of_a_change_s_file_has_the_form_that_the_page_gives() {
 
     assert!(before.ends_with("For example, `changes/describe-command.toml`:\n\n"));
     assert_eq!(read.faults, Vec::new());
-    assert_eq!(read.said.surfaces, ["importa describe"]);
+    assert_eq!(read.said.surfaces, ["ordy describe"]);
     assert_eq!(
         form::held(
             "changes/describe-command.toml",

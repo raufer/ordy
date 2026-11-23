@@ -3,7 +3,7 @@
 
 use std::num::NonZeroUsize;
 
-use importa_fold::{Absent, At, Keep, Mark, Part, Value, Width};
+use ordy_fold::{Absent, At, Keep, Mark, Part, Value, Width};
 
 /// Returns the width of `strings` known strings, of `length` characters
 /// each; of 1 string where `strings` is 0, since a width holds one or more.

@@ -5,7 +5,7 @@
 //! `concat`, so the one wrong domain that replaces `concat` keeps the
 //! crate's own `fill` and `joined`: what it breaks is its `concat` alone.
 
-use importa_fold::{Kind, Value, Width};
+use ordy_fold::{Kind, Value, Width};
 
 use crate::census::open;
 use crate::domain::{Domain, width};

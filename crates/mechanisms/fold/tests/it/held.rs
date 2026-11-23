@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The laws held by the crate's own domain, each at every width of the list.
 
-use importa_fold::Width;
+use ordy_fold::Width;
 
 use crate::domain::{Kept, width};
 use crate::laws;

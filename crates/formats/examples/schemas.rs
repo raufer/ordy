@@ -2,7 +2,7 @@
 //! Writes each file that the crate generates, `schemas/<shape>.v1.json` and `registry.v1.json`, from the code: the generator that `cargo xtask gen` runs.
 //!
 //! It first judges each schema that the code states against the committed
-//! file, as [`importa_formats::owed`] decides: a change that an older reader
+//! file, as [`ordy_formats::owed`] decides: a change that an older reader
 //! could not read is a break. With no argument it then writes each file that
 //! is not yet what the code states, or, when a schema breaks, writes nothing.
 //! With `--check` it writes nothing, and names each file that it would
@@ -22,7 +22,7 @@ use std::io::Write as _;
 use std::path::Path;
 use std::process::ExitCode;
 
-use importa_formats::Owed;
+use ordy_formats::Owed;
 
 /// What the command line asks for.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -64,7 +64,7 @@ fn against(
     retired: &[String],
     lines: &mut Vec<String>,
 ) -> Result<ExitCode, Box<dyn std::error::Error>> {
-    let breaks = importa_formats::published(&schemas(committed)?, &schemas(changed)?, retired);
+    let breaks = ordy_formats::published(&schemas(committed)?, &schemas(changed)?, retired);
     lines.extend(
         breaks
             .iter()
@@ -150,7 +150,7 @@ fn run(lines: &mut Vec<String>) -> Result<ExitCode, Box<dyn std::error::Error>> 
     let here = std::env::current_dir()?.canonicalize()?;
     let shown_folder = crate_folder.strip_prefix(&here).unwrap_or(&crate_folder);
     let mut files = Vec::new();
-    for file in importa_formats::generated() {
+    for file in ordy_formats::generated() {
         let committed = match std::fs::read_to_string(crate_folder.join(&file.path)) {
             Ok(text) => Some(text),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
@@ -160,7 +160,7 @@ fn run(lines: &mut Vec<String>) -> Result<ExitCode, Box<dyn std::error::Error>> 
     }
     let shown = |path: &str| shown_folder.join(path).to_string_lossy().replace('\\', "/");
     let mut found = false;
-    for owed in importa_formats::owed(files)? {
+    for owed in ordy_formats::owed(files)? {
         match (owed, mode) {
             (Owed::Break { path, how }, _) => {
                 found = true;

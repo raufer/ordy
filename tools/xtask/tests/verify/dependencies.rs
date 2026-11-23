@@ -138,7 +138,7 @@ fn a_licence_is_never_traced_through_a_test_s_dependency() {
         heads(&run.out),
         ["[rejected] crates/utils/text/Cargo.toml:16"]
     );
-    assert!(case.contains("=== crates/hosts/importa/Cargo.toml\n"));
+    assert!(case.contains("=== crates/hosts/ordy/Cargo.toml\n"));
     assert!(case.contains("\nproc-macro2 = \"1.0.100\"\n"));
 }
 
@@ -273,19 +273,17 @@ fn a_crate_from_another_source_gets_the_fix_that_names_the_registry() {
 /// - a crate that the manifest does not declare falls on line 1.
 #[test]
 fn a_dependency_declared_in_two_sections_is_placed_in_the_one_asked_for() {
-    let description = r#"{"packages":[{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[],"targets":[],"metadata":{"pins":{}}},{"name":"importa-run","manifest_path":"/r/crates/contexts/engine/application/run/Cargo.toml","dependencies":[{"name":"memmap2","kind":null,"rename":null},{"name":"memmap2","kind":"dev","rename":null}],"targets":[]}],"workspace_root":"/r","target_directory":"/r/target","version":1}"#;
+    let description = r#"{"packages":[{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[],"targets":[],"metadata":{"pins":{}}},{"name":"ordy-run","manifest_path":"/r/crates/contexts/engine/application/run/Cargo.toml","dependencies":[{"name":"memmap2","kind":null,"rename":null},{"name":"memmap2","kind":"dev","rename":null}],"targets":[]}],"workspace_root":"/r","target_directory":"/r/target","version":1}"#;
     let fake = Fake::clean()
         .answering("cargo metadata", exits(0, description))
         .with_file(
             "/r/crates/contexts/engine/application/run/Cargo.toml",
-            "[package]\nname = \"importa-run\"\n\n[dependencies]\nmemmap2 = \"0.9.12\"\n\n[dev-dependencies]\nmemmap2 = \"0.9.12\"\n",
+            "[package]\nname = \"ordy-run\"\n\n[dependencies]\nmemmap2 = \"0.9.12\"\n\n[dev-dependencies]\nmemmap2 = \"0.9.12\"\n",
         );
     let context = Context::load(&fake).expect("the fake answers cargo metadata");
 
     let members = Members::read(&context, &fake).unwrap_or_else(|_| panic!("the manifests read"));
-    let run = members
-        .named("importa-run")
-        .expect("the member is described");
+    let run = members.named("ordy-run").expect("the member is described");
 
     assert_eq!(members.line(run, "memmap2", Section::Tests), 8);
     assert_eq!(members.line(run, "memmap2", Section::Normal), 5);

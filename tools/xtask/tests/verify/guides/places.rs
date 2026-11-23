@@ -78,10 +78,10 @@ fn guide_003_a_hub_that_is_a_symbolic_link_is_a_finding() {
     assert_eq!(run.exit, Exit::Findings);
     assert_eq!(
         heads(&run.out),
-        ["[GUIDE-003] crates/hosts/importa/AGENTS.md:1"]
+        ["[GUIDE-003] crates/hosts/ordy/AGENTS.md:1"]
     );
     assert_eq!(
-        said(&run.out, "[GUIDE-003] crates/hosts/importa/AGENTS.md:1"),
+        said(&run.out, "[GUIDE-003] crates/hosts/ordy/AGENTS.md:1"),
         "The hub is a symbolic link, and a hub is a file of its own: what a link leads to may lie outside the repository, and `cargo xtask gen` writes through no link."
     );
 }

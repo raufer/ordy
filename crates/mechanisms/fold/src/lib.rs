@@ -31,7 +31,7 @@
 //! # Examples
 //!
 //! ```
-//! use importa_fold::{Kind, Part, Value, Width};
+//! use ordy_fold::{Kind, Part, Value, Width};
 //!
 //! let width = Width::DEFAULT;
 //! let start = Value::literal("plugins", width);

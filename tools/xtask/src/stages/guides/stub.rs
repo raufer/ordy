@@ -42,7 +42,7 @@ pub(crate) fn context_with(folders: &[&str]) -> Context {
         .iter()
         .map(|folder| {
             let word = folder.rsplit('/').next().unwrap_or(folder);
-            format!(r#",{{"name":"importa-{word}","manifest_path":"/r/{folder}/Cargo.toml"}}"#)
+            format!(r#",{{"name":"ordy-{word}","manifest_path":"/r/{folder}/Cargo.toml"}}"#)
         })
         .collect::<Vec<String>>()
         .concat();

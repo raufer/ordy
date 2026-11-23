@@ -62,9 +62,9 @@ fn trailer(key: &str, value: &str) -> Trailer {
 #[test]
 fn a_list_is_read_as_each_test_of_each_binary_with_why_it_is_kept_out() {
     let text = r#"{"rust-suites":{
-        "importa-facts::reads":{"cwd":"/r/crates/facts","testcases":{
+        "ordy-facts::reads":{"cwd":"/r/crates/facts","testcases":{
             "four_reads":{"ignored":false,"filter-match":{"status":"matches"}}}},
-        "importa-facts":{"cwd":"/r/crates/facts","testcases":{
+        "ordy-facts":{"cwd":"/r/crates/facts","testcases":{
             "tests::two_is_ignored":{"ignored":true,"filter-match":{"status":"mismatch","reason":"ignored"}},
             "tests::three_is_filtered":{"ignored":false,"filter-match":{"status":"mismatch"}},
             "tests::one_holds":{"ignored":false,"filter-match":{"status":"matches"}}}}}}"#;
@@ -75,14 +75,10 @@ fn a_list_is_read_as_each_test_of_each_binary_with_why_it_is_kept_out() {
     assert_eq!(
         tests,
         Ok(vec![
-            facts("importa-facts", "tests::one_holds", None),
-            facts(
-                "importa-facts",
-                "tests::three_is_filtered",
-                Some("mismatch")
-            ),
-            facts("importa-facts", "tests::two_is_ignored", Some("ignored")),
-            facts("importa-facts::reads", "four_reads", None),
+            facts("ordy-facts", "tests::one_holds", None),
+            facts("ordy-facts", "tests::three_is_filtered", Some("mismatch")),
+            facts("ordy-facts", "tests::two_is_ignored", Some("ignored")),
+            facts("ordy-facts::reads", "four_reads", None),
         ])
     );
     assert_eq!(tests.as_deref().map(run), Ok(2));

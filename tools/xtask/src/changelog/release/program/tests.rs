@@ -7,11 +7,11 @@ use crate::changelog::release::version::Version;
 
 /// A manifest that states its own version, with the same number in its
 /// description above and in a dependency below.
-const OWN: &str = "[package]\nname = \"importa\"\ndescription = \"The program at 0.1.0.\"\nversion = \"0.1.0\"\n\n[dependencies]\ncli = { path = \"../cli\", version = \"0.1.0\" }\n";
+const OWN: &str = "[package]\nname = \"ordy\"\ndescription = \"The program at 0.1.0.\"\nversion = \"0.1.0\"\n\n[dependencies]\ncli = { path = \"../cli\", version = \"0.1.0\" }\n";
 
 /// The manifest of a workspace's root, which states the version that its
 /// members take.
-const ROOT: &str = "[workspace]\nmembers = [\"crates/hosts/importa\"]\n\n[workspace.package]\nversion = \"0.3.7\"\nedition = \"2024\"\n";
+const ROOT: &str = "[workspace]\nmembers = [\"crates/hosts/ordy\"]\n\n[workspace.package]\nversion = \"0.3.7\"\nedition = \"2024\"\n";
 
 /// Returns the version of three numbers.
 const fn version(major: u64, minor: u64, patch: u64) -> Version {
@@ -32,27 +32,23 @@ const fn version(major: u64, minor: u64, patch: u64) -> Version {
 /// - the second reads as `0.3.7`, and raised its text is the same but for `version = "0.3.8"`.
 #[test]
 fn the_version_of_a_manifest_reads_at_its_keys_and_raising_it_alters_that_one_text() {
-    let own = read(
-        "crates/hosts/importa/Cargo.toml",
-        OWN,
-        &["package", "version"],
-    )
-    .expect("the manifest states its version");
+    let own = read("crates/hosts/ordy/Cargo.toml", OWN, &["package", "version"])
+        .expect("the manifest states its version");
     let root = read("Cargo.toml", ROOT, &["workspace", "package", "version"])
         .expect("the root states the version");
 
     assert_eq!(
         (own.path.as_str(), own.version),
-        ("crates/hosts/importa/Cargo.toml", version(0, 1, 0))
+        ("crates/hosts/ordy/Cargo.toml", version(0, 1, 0))
     );
     assert_eq!(
         raised(&own, version(0, 2, 0)),
-        "[package]\nname = \"importa\"\ndescription = \"The program at 0.1.0.\"\nversion = \"0.2.0\"\n\n[dependencies]\ncli = { path = \"../cli\", version = \"0.1.0\" }\n"
+        "[package]\nname = \"ordy\"\ndescription = \"The program at 0.1.0.\"\nversion = \"0.2.0\"\n\n[dependencies]\ncli = { path = \"../cli\", version = \"0.1.0\" }\n"
     );
     assert_eq!(root.version, version(0, 3, 7));
     assert_eq!(
         raised(&root, version(0, 3, 8)),
-        "[workspace]\nmembers = [\"crates/hosts/importa\"]\n\n[workspace.package]\nversion = \"0.3.8\"\nedition = \"2024\"\n"
+        "[workspace]\nmembers = [\"crates/hosts/ordy\"]\n\n[workspace.package]\nversion = \"0.3.8\"\nedition = \"2024\"\n"
     );
 }
 
@@ -66,7 +62,7 @@ fn the_version_of_a_manifest_reads_at_its_keys_and_raising_it_alters_that_one_te
 /// - the third and the fourth say that `package.version` is not a version of three numbers, at line 3.
 #[test]
 fn a_manifest_that_states_no_version_of_three_numbers_is_a_finding() {
-    let fix = "State the program's version as `version = \"MAJOR.MINOR.PATCH\"`, three numbers with no pre-release, under `[package]` of the manifest of `importa`, or under `[workspace.package]` of the root's when that manifest says `version.workspace = true`.";
+    let fix = "State the program's version as `version = \"MAJOR.MINOR.PATCH\"`, three numbers with no pre-release, under `[package]` of the manifest of `ordy`, or under `[workspace.package]` of the root's when that manifest says `version.workspace = true`.";
     let found = |text: &str| {
         read("m/Cargo.toml", text, &["package", "version"])
             .err()
@@ -80,14 +76,14 @@ fn a_manifest_that_states_no_version_of_three_numbers_is_a_finding() {
         ))
     );
     assert_eq!(
-        found("[package]\nname = \"importa\"\n"),
+        found("[package]\nname = \"ordy\"\n"),
         Some(format!(
             "[release] m/Cargo.toml:1: `m/Cargo.toml` states no `package.version`. — fix: {fix}"
         ))
     );
     for text in [
-        "[package]\nname = \"importa\"\nversion = \"0.2.0-rc.1\"\n",
-        "[package]\nname = \"importa\"\nversion = 2\n",
+        "[package]\nname = \"ordy\"\nversion = \"0.2.0-rc.1\"\n",
+        "[package]\nname = \"ordy\"\nversion = 2\n",
     ] {
         assert_eq!(
             found(text),
@@ -108,13 +104,13 @@ fn a_manifest_that_states_no_version_of_three_numbers_is_a_finding() {
 #[test]
 fn a_manifest_takes_its_version_from_the_workspace_only_when_it_says_so() {
     assert!(inherits(
-        "[package]\nname = \"importa\"\nversion.workspace = true\n"
+        "[package]\nname = \"ordy\"\nversion.workspace = true\n"
     ));
     assert!(!inherits(
-        "[package]\nname = \"importa\"\nversion.workspace = false\n"
+        "[package]\nname = \"ordy\"\nversion.workspace = false\n"
     ));
     assert!(!inherits(
-        "[package]\nname = \"importa\"\nversion = \"0.1.0\"\n"
+        "[package]\nname = \"ordy\"\nversion = \"0.1.0\"\n"
     ));
     assert!(!inherits("= = ="));
 }

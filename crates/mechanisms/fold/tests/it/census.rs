@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use importa_fold::{Absent, At, Keep, Kind, Mark, Value, Width};
+use ordy_fold::{Absent, At, Keep, Kind, Mark, Value, Width};
 
 /// A result that holds exactly as many known strings as the width.
 pub(crate) const AT_THE_WIDTH: &str = "a result of exactly the width's strings";

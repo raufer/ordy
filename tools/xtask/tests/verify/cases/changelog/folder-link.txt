@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# A folder on a surface's path made a link: the folder of the goldens of the JSON output is moved to another name, and a link to it is put at the folder's own path and staged in git's index. A file is added that names `importa describe`, whose files left their paths.
+# A folder on a surface's path made a link: the folder of the goldens of the JSON output is moved to another name, and a link to it is put at the folder's own path and staged in git's index. A file is added that names `ordy describe`, whose files left their paths.
 === case folder-link: `cargo xtask verify --fast --base main` exited 1
 
 === verify
-[surfaces] crates/faces/cli/tests/it/goldens/json:1: This folder, which lies on the path of the files of the surface `importa describe`, is a link to another path. — fix: Put the folder itself at this path; no part of the path of a surface's file is a link, so that a change to what the file states is a change to its own path.
+[surfaces] crates/faces/cli/tests/it/goldens/json:1: This folder, which lies on the path of the files of the surface `ordy describe`, is a link to another path. — fix: Put the folder itself at this path; no part of the path of a surface's file is a link, so that a change to what the file states is a change to its own path.
 
 === $ git rev-parse --show-toplevel
 exit 0
@@ -39,7 +39,7 @@ exit 0
 100644 134345aef540daa4adddd217c10f163b91e1d6b2 0	crates/faces/cli/tests/it/goldens.rs\0120000 bcae1cb03f8d892ca818a78fc8f0d77be63159b5 0	crates/faces/cli/tests/it/goldens/json\0100644 c8e19a6dc88313468ab89daac36d332764f7c565 0	crates/formats/registry.v1.json\0100644 b58dcf8d71f1f2b5da121ae450c671e36a46a861 0	crates/formats/schemas/description.v1.json\0100644 fa1813b42f4679e32931b0b986814cc435eb6ec2 0	crates/formats/schemas/output.v1.json\0
 === /r/tools/xtask/surfaces.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# The surfaces of importa, as data: one row for each surface that the table of
+# The surfaces of ordy, as data: one row for each surface that the table of
 # `docs/versioning.md` lists, under the same name, the same tier and the same
 # files. A file of `changes/` names the surfaces that its change touches by
 # these names.
@@ -50,12 +50,12 @@ exit 0
 # that alters or removes one of these files, or alters a row's `files`, brings
 # a file under `changes/` that names the surface (`CHANGE-002`). Every file
 # with the same ending, directly in the folder of a stable surface's file, is
-# one that some row names (`[surfaces]`), and every command that `importa
+# one that some row names (`[surfaces]`), and every command that `ordy
 # describe` lists has a row. The goldens of the rendering for a person state
 # no surface, since the rendering is not covered.
 
 [[surface]]
-name = "importa describe"
+name = "ordy describe"
 tier = "stable"
 files = ["crates/faces/cli/tests/it/goldens/json/*.json"]
 
@@ -80,21 +80,21 @@ files = ["crates/formats/registry.v1.json"]
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
 breaks = false
-surfaces = ["importa describe"]
-text = "`importa describe` prints the command tree, or one leaf of it with its form, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
+surfaces = ["ordy describe"]
+text = "`ordy describe` prints the command tree, or one leaf of it with its form, its parameters and its refusals, as one line of JSON or, with `--human`, as a rendering for a person."
 
 === /r/changes/description-shape.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "added"
 breaks = false
 surfaces = ["description.v1"]
-text = "What `importa describe` returns is one object whose one key names what it describes: `tree` or `leaf`."
+text = "What `ordy describe` returns is one object whose one key names what it describes: `tree` or `leaf`."
 
 === /r/changes/goldens-moved.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 kind = "changed"
 breaks = false
-surfaces = ["importa describe"]
+surfaces = ["ordy describe"]
 text = "The goldens of the JSON output moved."
 
 === /r/changes/output-line.toml

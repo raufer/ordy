@@ -1,4 +1,4 @@
-Closed formal machinery that knows no word of importa.
+Closed formal machinery that knows no word of ordy.
 
 ## Map
 

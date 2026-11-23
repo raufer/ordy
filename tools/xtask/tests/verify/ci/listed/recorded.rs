@@ -23,7 +23,7 @@ use crate::known::{NONE, replayed};
 /// A test deleted without a trailer is `TEST-016`.
 ///
 /// Scenario: a branch deletes one test function of the crate
-/// `importa-formats`, and its commit carries no trailer.
+/// `ordy-formats`, and its commit carries no trailer.
 ///
 /// Expected behavior:
 /// - the run prints and exits as the real run did: with findings;
@@ -95,7 +95,7 @@ fn a_trailer_by_a_path_that_names_no_file_of_the_base_admits_nothing() {
 
 /// One trailer for two tests of one ending admits neither.
 ///
-/// Scenario: at a base where the crate `importa-formats` holds two tests
+/// Scenario: at a base where the crate `ordy-formats` holds two tests
 /// of one function's name, under `line` and under `read`, a branch deletes
 /// both, and its commit carries one `Test-Change` trailer that gives the
 /// name they share.
@@ -119,7 +119,7 @@ fn one_trailer_for_two_tests_of_one_ending_admits_neither() {
         named(case),
         [
             OF_THE_LINE[3],
-            "importa-formats output::tests::read::a_refusal_s_line_holds_error_and_fix_and_no_result"
+            "ordy-formats output::tests::read::a_refusal_s_line_holds_error_and_fix_and_no_result"
         ]
     );
     for finding in run.out {
@@ -159,7 +159,7 @@ fn two_trailers_that_tell_two_tests_of_one_ending_apart_admit_both() {
 /// A test renamed without a trailer is `TEST-016` for the name that went.
 ///
 /// Scenario: a branch renames one test function of the crate
-/// `importa-formats`, and its commit carries no trailer.
+/// `ordy-formats`, and its commit carries no trailer.
 ///
 /// Expected behavior:
 /// - the run prints and exits as the real run did: with findings;
@@ -201,7 +201,7 @@ fn a_trailer_that_names_a_renamed_test_by_its_old_name_admits_it() {
 /// its file.
 ///
 /// Scenario: a branch removes the line `mod line;` that declares a file of
-/// eight tests of the crate `importa-formats`, and leaves the file; its
+/// eight tests of the crate `ordy-formats`, and leaves the file; its
 /// commit carries no trailer.
 ///
 /// Expected behavior:
@@ -249,7 +249,7 @@ fn a_trailer_for_each_test_of_a_file_whose_mod_line_is_dropped_admits_them() {
 /// and no build compiles it.
 ///
 /// Scenario: a branch moves the line that declares a file of eight tests of
-/// the crate `importa-formats` into an example of the crate, under
+/// the crate `ordy-formats` into an example of the crate, under
 /// `cfg(test)`, which no build of an example sets; its commit carries no
 /// trailer.
 ///
@@ -294,7 +294,7 @@ fn a_trailer_for_each_test_declared_from_an_example_admits_them() {
 /// reason.
 ///
 /// Scenario: a branch puts `#[ignore]` on one test of the crate
-/// `importa-formats`, and its commit carries no trailer.
+/// `ordy-formats`, and its commit carries no trailer.
 ///
 /// Expected behavior:
 /// - the run prints and exits as the real run did: with findings;
@@ -338,7 +338,7 @@ fn a_trailer_that_names_a_newly_ignored_test_admits_it() {
 ///
 /// Scenario: a branch adds a `default-filter` to the profile that `verify`
 /// runs the tests under, which keeps one test of the crate
-/// `importa-formats` out of every run; no Rust file changes, and the commit
+/// `ordy-formats` out of every run; no Rust file changes, and the commit
 /// carries no trailer.
 ///
 /// Expected behavior:
@@ -383,7 +383,7 @@ fn a_trailer_that_names_a_test_that_a_filter_keeps_out_admits_it() {
 /// A root of a test binary moved out of where Rust looks is `TEST-016` for
 /// each test of the binary.
 ///
-/// Scenario: a branch renames `tests/it/main.rs` of the crate `importa`, the
+/// Scenario: a branch renames `tests/it/main.rs` of the crate `ordy`, the
 /// root of its one integration test binary, to `tests/it/all.rs`, which
 /// cargo takes for no binary; every `mod` line stands as it was, and the
 /// commit carries no trailer.
@@ -391,7 +391,7 @@ fn a_trailer_that_names_a_test_that_a_filter_keeps_out_admits_it() {
 /// Expected behavior:
 /// - the run prints and exits as the real run did: with findings;
 /// - five `TEST-016` findings at the crate's manifest;
-/// - they name the five tests of the binary `importa::it`, by name.
+/// - they name the five tests of the binary `ordy::it`, by name.
 #[test]
 fn a_root_moved_out_of_where_rust_looks_is_test_016_for_each_test_of_its_binary() {
     let case = include_str!("../../cases/listed/root-moved.txt");
@@ -403,16 +403,16 @@ fn a_root_moved_out_of_where_rust_looks_is_test_016_for_each_test_of_its_binary(
     assert_eq!(run.exit.code(), exited);
     assert_eq!(
         heads(&run.out),
-        ["[TEST-016] crates/hosts/importa/Cargo.toml:1"; 5]
+        ["[TEST-016] crates/hosts/ordy/Cargo.toml:1"; 5]
     );
     assert_eq!(
         named(case),
         [
-            "importa::it process::a_standard_output_closed_or_not_writable_when_the_program_started_is_not_detected",
-            "importa::it process::the_program_exits_1_with_one_note_when_it_cannot_write_its_output",
-            "importa::it process::the_program_prints_its_one_line_and_exits_with_the_line_s_class",
-            "importa::it process::the_variable_asks_for_the_rendering_and_a_value_not_understood_is_refused",
-            "importa::it process::with_human_a_result_is_rendered_on_standard_output_and_a_refusal_on_standard_error",
+            "ordy::it process::a_standard_output_closed_or_not_writable_when_the_program_started_is_not_detected",
+            "ordy::it process::the_program_exits_1_with_one_note_when_it_cannot_write_its_output",
+            "ordy::it process::the_program_prints_its_one_line_and_exits_with_the_line_s_class",
+            "ordy::it process::the_variable_asks_for_the_rendering_and_a_value_not_understood_is_refused",
+            "ordy::it process::with_human_a_result_is_rendered_on_standard_output_and_a_refusal_on_standard_error",
         ]
     );
 }
@@ -444,7 +444,7 @@ fn a_trailer_for_each_test_of_a_binary_whose_root_is_moved_admits_them() {
 /// keeps the runner's name.
 ///
 /// Scenario: the control. A branch moves a file of eight tests of the crate
-/// `importa-formats`, `tests/line.rs`, to `tests/line/mod.rs`, so that each
+/// `ordy-formats`, `tests/line.rs`, to `tests/line/mod.rs`, so that each
 /// test keeps its `mod` path; its commit carries no trailer.
 ///
 /// Expected behavior:

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use importa_fold::{Absent, At, Keep, Mark, Part, Value};
+use ordy_fold::{Absent, At, Keep, Mark, Part, Value};
 
 use crate::census::Census;
 use crate::domain::Domain;

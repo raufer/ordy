@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a cut gives of one string, read from the crate's statements and written apart from its code: every count is an index into the string's characters.
 
-use importa_fold::{Absent, At, Keep, Mark};
+use ordy_fold::{Absent, At, Keep, Mark};
 
 /// Returns `text` cut at an occurrence of `separator`: every index at
 /// which the separator stands is listed, the first or the last is taken,

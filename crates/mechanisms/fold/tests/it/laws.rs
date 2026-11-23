@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use fastrand::Rng;
-use importa_fold::{Absent, At, Keep, Kind, Mark, Part, Value, Width};
+use ordy_fold::{Absent, At, Keep, Kind, Mark, Part, Value, Width};
 
 use crate::census::Census;
 use crate::domain::Domain;

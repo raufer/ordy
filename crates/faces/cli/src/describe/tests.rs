@@ -19,9 +19,9 @@ fn asked(name: &str) -> Map<String, Value> {
 /// Scenario: the leaf `describe` is read as the tree holds it.
 ///
 /// Expected behavior:
-/// - its path is `describe`, its template `importa describe [<name>]`, and its effect `read`;
+/// - its path is `describe`, its template `ordy describe [<name>]`, and its effect `read`;
 /// - its description is the order `Describe the command tree, or one leaf of it.`;
-/// - its examples are `importa describe` and `importa describe describe`;
+/// - its examples are `ordy describe` and `ordy describe describe`;
 /// - its one parameter is `name`, a text of 1 to 129 characters, and it takes no other;
 /// - its `result` is the committed schema of a description, `schemas/description.v1.json`;
 /// - it lists `unknown_name`, `unknown_option` and `invalid_setting`, and states one command line for each.
@@ -32,16 +32,13 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
 
     assert_eq!(
         (leaf.path.as_str(), leaf.template.as_str(), leaf.effect),
-        ("describe", "importa describe [<name>]", Effect::Read)
+        ("describe", "ordy describe [<name>]", Effect::Read)
     );
     assert_eq!(
         leaf.description,
         "Describe the command tree, or one leaf of it."
     );
-    assert_eq!(
-        leaf.examples,
-        ["importa describe", "importa describe describe"]
-    );
+    assert_eq!(leaf.examples, ["ordy describe", "ordy describe describe"]);
     assert_eq!(
         Value::Object(leaf.parameters.clone()),
         json!({
@@ -70,12 +67,9 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
     assert_eq!(
         command.refusing_lines(),
         [
-            (Reason::UnknownName, "importa describe nope"),
-            (Reason::UnknownOption, "importa describe --nope"),
-            (
-                Reason::InvalidSetting,
-                "IMPORTA_OUTPUT=loud importa describe"
-            ),
+            (Reason::UnknownName, "ordy describe nope"),
+            (Reason::UnknownOption, "ordy describe --nope"),
+            (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy describe"),
         ]
     );
 }
@@ -147,7 +141,7 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
     assert_eq!(
         next_actions,
         [NextAction::new(
-            "importa describe describe",
+            "ordy describe describe",
             "Describe `describe`: its template, its parameters and its refusals."
         )]
     );
@@ -172,10 +166,10 @@ fn with_the_path_of_a_leaf_describe_returns_that_leaf_and_the_next_action_lists_
     let leaf = &result["leaf"];
     assert_eq!(result.as_object().unwrap().len(), 1);
     assert_eq!(leaf["path"], "describe");
-    assert_eq!(leaf["template"], "importa describe [<name>]");
+    assert_eq!(leaf["template"], "ordy describe [<name>]");
     assert_eq!(
         leaf["examples"],
-        json!(["importa describe", "importa describe describe"])
+        json!(["ordy describe", "ordy describe describe"])
     );
     assert_eq!(leaf["effect"], "read");
     let errors: Vec<(&str, &str, u64)> = leaf["errors"]
@@ -225,11 +219,11 @@ fn a_name_that_is_the_path_of_no_leaf_is_refused_unknown_name_with_the_nearest_l
         next_actions,
         [
             NextAction::new(
-                "importa describe describe",
+                "ordy describe describe",
                 "Describe `describe`, the leaf nearest to what was asked."
             ),
             NextAction::new(
-                "importa describe",
+                "ordy describe",
                 "List every leaf of the tree, and the options that every command takes."
             ),
         ]

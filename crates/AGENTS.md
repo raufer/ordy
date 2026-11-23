@@ -2,7 +2,7 @@ The Rust workspace: every crate of the product, in the folder of its row.
 
 ## Rules
 
-- **A crate's folder is its row, and its last folder is its word,** so that a path says where a crate stands: its package is `importa-<word>`, the program's is `importa`, and `members` of the root `Cargo.toml` names it once, by its folder. Held by MAP-002.
+- **A crate's folder is its row, and its last folder is its word,** so that a path says where a crate stands: its package is `ordy-<word>`, the program's is `ordy`, and `members` of the root `Cargo.toml` names it once, by its folder. Held by MAP-002.
 - **Dependencies run downward only: `hosts`, then `faces`, then `formats`,** which depends on nothing of the workspace, so that the published language stays free of what prints it. Cargo refuses a cycle. Held by MAP-001 and MAP-005.
 - **A crate is laid out as [`inside-a-crate.md`](../.agents/skills/architecture/references/inside-a-crate.md) says:** its root, its folders and the names of its files.
 - **A test sits where [`kinds-and-places.md`](../.agents/skills/writing-tests/references/kinds-and-places.md) says its kind does.**
@@ -17,7 +17,7 @@ The Rust workspace: every crate of the product, in the folder of its row.
 - [`faces/`](faces/AGENTS.md): what a caller meets: a face adapts, and never decides.
 - [`contexts/`](contexts/AGENTS.md): the two bounded contexts, the engine and the session.
 - [`formats/`](formats/AGENTS.md): the published language: the one output of a command, its refusals, the registry of codes and reasons, the tree's description and a run's record, with their schemas.
-- [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of importa.
+- [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of ordy.
 <!-- end generated map -->
 
 ## Language
@@ -40,5 +40,5 @@ Never says: module, package, import or file, for our own Rust: those are Python'
 
 ```sh
 cargo metadata --format-version 1 --no-deps  # the workspace's members
-cargo nextest run -p importa-cli  # one crate's tests
+cargo nextest run -p ordy-cli  # one crate's tests
 ```

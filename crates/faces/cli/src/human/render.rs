@@ -54,9 +54,9 @@ fn put(text: &mut String, label: &str, value: &Value, depth: usize) {
 /// # Examples
 ///
 /// ```
-/// let answered = importa_cli::answer(&importa_cli::tree(), &["nope".to_owned()], None, "1.2.3");
-/// let rendering = importa_cli::render(answered.output());
-/// assert!(rendering.starts_with("format_version: 1\nok: false\ncommand: importa nope\nerror:\n  code: usage\n"));
+/// let answered = ordy_cli::answer(&ordy_cli::tree(), &["nope".to_owned()], None, "1.2.3");
+/// let rendering = ordy_cli::render(answered.output());
+/// assert!(rendering.starts_with("format_version: 1\nok: false\ncommand: ordy nope\nerror:\n  code: usage\n"));
 /// ```
 #[must_use]
 pub fn render(output: &Output) -> String {

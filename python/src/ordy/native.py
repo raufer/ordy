@@ -3,8 +3,8 @@
 
 # The one import of the extension module. Its binary is built into the wheel
 # and is never in the tree, where its stub, `_native.pyi`, stands for it.
-from importa import _native  # pyright: ignore[reportMissingModuleSource]
-from importa.version import VERSION
+from ordy import _native  # pyright: ignore[reportMissingModuleSource]
+from ordy.version import VERSION
 
 
 def built() -> str:

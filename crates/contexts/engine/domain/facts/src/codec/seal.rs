@@ -24,7 +24,7 @@ pub(super) const SEAL: usize = 8;
 /// # Examples
 ///
 /// ```
-/// use importa_facts::seal;
+/// use ordy_facts::seal;
 ///
 /// let whole = seal(&[b"abc"]);
 ///

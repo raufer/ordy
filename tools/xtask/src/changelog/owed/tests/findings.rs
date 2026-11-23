@@ -15,7 +15,7 @@ use crate::changelog::surfaces::Surface;
 /// Scenario: the base holds the schema that states `output.v1`. The change
 /// alters it and brings nothing; removes it and brings nothing; alters it
 /// and brings a file that names `output.v1`; and alters it and brings a
-/// file that names `importa describe` alone.
+/// file that names `ordy describe` alone.
 ///
 /// Expected behavior:
 /// - altered with nothing brought: one `CHANGE-002` finding at line 1 of
@@ -57,7 +57,7 @@ fn a_surface_s_file_altered_or_removed_with_no_file_that_names_it_is_a_finding_a
             &[kept(SCHEMA)],
             &table(),
             &was,
-            &[said("changed", "importa describe", "The tree.")]
+            &[said("changed", "ordy describe", "The tree.")]
         ),
         [altered.as_str()]
     );
@@ -67,7 +67,7 @@ fn a_surface_s_file_altered_or_removed_with_no_file_that_names_it_is_a_finding_a
 /// nothing.
 ///
 /// Scenario: the change adds a golden under the folder whose JSON files
-/// state `importa describe`: the base does not hold it. It brings no file.
+/// state `ordy describe`: the base does not hold it. It brings no file.
 ///
 /// Expected behavior:
 /// - no finding: nothing that was stated changed.
@@ -115,7 +115,7 @@ fn a_surface_several_of_whose_files_a_change_alters_is_one_finding_at_the_first(
 /// and nothing for its own files.
 ///
 /// Scenario: the base's table holds `output.v1` alone, and the tree's also
-/// holds `importa describe`, at line 6; the change alters a golden of that
+/// holds `ordy describe`, at line 6; the change alters a golden of that
 /// surface, which the base holds. It brings nothing; a file of the kind
 /// `changed` that names the surface; and a file of the kind `added` that
 /// names it.
@@ -134,8 +134,8 @@ fn a_row_that_a_change_adds_owes_a_file_of_the_kind_added_that_names_it() {
         ..Base::default()
     };
     let finding = format!(
-        "[CHANGE-002] tools/xtask/surfaces.toml:6: The change against `main` adds the surface `importa describe` to the table, and no file under `changes/` that it adds, or whose words it alters, is of the kind `added` and names that surface. — fix: {}",
-        fix("importa describe", "`kind = \"added\"`")
+        "[CHANGE-002] tools/xtask/surfaces.toml:6: The change against `main` adds the surface `ordy describe` to the table, and no file under `changes/` that it adds, or whose words it alters, is of the kind `added` and names that surface. — fix: {}",
+        fix("ordy describe", "`kind = \"added\"`")
     );
 
     assert_eq!(owed(&[kept(TREE)], &table(), &was, &[]), [finding.as_str()]);
@@ -144,7 +144,7 @@ fn a_row_that_a_change_adds_owes_a_file_of_the_kind_added_that_names_it() {
             &[kept(TREE)],
             &table(),
             &was,
-            &[said("changed", "importa describe", "The tree.")]
+            &[said("changed", "ordy describe", "The tree.")]
         ),
         [finding.as_str()]
     );
@@ -153,7 +153,7 @@ fn a_row_that_a_change_adds_owes_a_file_of_the_kind_added_that_names_it() {
             &[kept(TREE)],
             &table(),
             &was,
-            &[said("added", "importa describe", "The tree.")]
+            &[said("added", "ordy describe", "The tree.")]
         ),
         [""; 0]
     );

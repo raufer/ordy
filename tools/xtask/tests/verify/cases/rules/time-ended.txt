@@ -9,11 +9,11 @@
 # may take, and exited 100; no `sleep` outlived the run. The report is whole, as
 # nextest wrote it.
 === cargo metadata --format-version 1 --no-deps
-{"packages":[{"name":"importa-hang","manifest_path":"/r/crates/mechanisms/hang/Cargo.toml","dependencies":[],"targets":[{"name":"importa_hang","kind":["lib"],"src_path":"/r/crates/mechanisms/hang/src/lib.rs"}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[],"targets":[{"name":"xtask","kind":["lib"],"src_path":"/r/tools/xtask/src/lib.rs"}],"metadata":{"pins":{"cargo-nextest":"0.9.152"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
+{"packages":[{"name":"ordy-hang","manifest_path":"/r/crates/mechanisms/hang/Cargo.toml","dependencies":[],"targets":[{"name":"ordy_hang","kind":["lib"],"src_path":"/r/crates/mechanisms/hang/src/lib.rs"}]},{"name":"xtask","manifest_path":"/r/tools/xtask/Cargo.toml","dependencies":[],"targets":[{"name":"xtask","kind":["lib"],"src_path":"/r/tools/xtask/src/lib.rs"}],"metadata":{"pins":{"cargo-nextest":"0.9.152"}}}],"workspace_root":"/r","target_directory":"/r/target","version":1}
 === crates/mechanisms/hang/Cargo.toml
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
-name = "importa-hang"
+name = "ordy-hang"
 description = "A stand-in."
 version = "0.0.1"
 edition.workspace = true
@@ -53,16 +53,16 @@ mod tests {
 === target/nextest/verify/junit.xml
 <?xml version="1.0" encoding="UTF-8"?>
 <testsuites name="nextest-run" tests="3" skipped="0" failures="2" errors="0" uuid="4e0f8226-84d7-4346-bbde-da745930023f" timestamp="2026-11-22T02:44:48.860+00:00" time="6.009">
-    <testsuite name="importa-hang" tests="3" skipped="0" errors="0" failures="2">
-        <testcase name="tests::a_sum_is_made" classname="importa-hang" timestamp="2026-11-22T02:44:48.860+00:00" time="0.006"/>
-        <testcase name="tests::a_sleep_never_ends" classname="importa-hang" timestamp="2026-11-22T02:44:48.860+00:00" time="6.004">
+    <testsuite name="ordy-hang" tests="3" skipped="0" errors="0" failures="2">
+        <testcase name="tests::a_sum_is_made" classname="ordy-hang" timestamp="2026-11-22T02:44:48.860+00:00" time="0.006"/>
+        <testcase name="tests::a_sleep_never_ends" classname="ordy-hang" timestamp="2026-11-22T02:44:48.860+00:00" time="6.004">
             <failure type="test timeout"/>
             <system-out>
 running 1 test
 </system-out>
             <system-err></system-err>
         </testcase>
-        <testcase name="tests::a_wait_on_a_program_never_ends" classname="importa-hang" timestamp="2026-11-22T02:44:48.860+00:00" time="6.004">
+        <testcase name="tests::a_wait_on_a_program_never_ends" classname="ordy-hang" timestamp="2026-11-22T02:44:48.860+00:00" time="6.004">
             <failure type="test timeout"/>
             <system-out>
 running 1 test

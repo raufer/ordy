@@ -109,7 +109,7 @@ The rule file and the answers below are sketches:
 waits_for = ["output.md 6.1", "rules.md 9", "selector.md 5", "graph.md 5"]
 
 [tree]
-"importa.toml" = '''
+"ordy.toml" = '''
 [templates.context]
 layers = ["api", "application", "infrastructure", "domain"]
 publishes = ["application", "domain"]
@@ -136,7 +136,7 @@ id = "vendors-are-peers"
 from = "unit:vendors/*"
 to = "siblings(self)"
 '''
-"contexts/billing/importa.toml" = '''
+"contexts/billing/ordy.toml" = '''
 [[doors]]
 foreign = "//vendors/post"
 at = "infrastructure/mail.py"
@@ -146,25 +146,25 @@ at = "infrastructure/mail.py"
 "vendors/pay/api.py" = "from vendors.post import api\n"
 
 [[commands]]
-line = "importa check"
+line = "ordy check"
 words = ["check"]
 exit = 4
 answer = "Sketch: a refusal of the code `refused` for the new breach of `vendors-are-peers`, and `billing/domain-loads-no-client` possibly broken, by two possible breaches."
 
 [[commands]]
-line = "importa why contexts/billing/domain/invoice.py --to clients/http.py"
+line = "ordy why contexts/billing/domain/invoice.py --to clients/http.py"
 words = ["why", "contexts/billing/domain/invoice.py", "--to", "clients/http.py"]
 exit = 0
 answer = "Sketch: the chain that `why` follows, up to a point that no page states for it: up to `loaded`, `invoice.py`, `rates.py`, `clients/http.py`, its last edge possible and loading later; up to `mentioned`, `invoice.py`, `clients/http.py`, by the import for types only."
 
 [[commands]]
-line = "importa scope contexts/billing/domain/invoice.py"
+line = "ordy scope contexts/billing/domain/invoice.py"
 words = ["scope", "contexts/billing/domain/invoice.py"]
 exit = 0
 answer = "Sketch: the rules that govern the file, what it may name, and the door through which `billing` reaches `post`."
 
 [[commands]]
-line = "importa explain billing/domain-loads-no-client"
+line = "ordy explain billing/domain-loads-no-client"
 words = ["explain", "billing/domain-loads-no-client"]
 exit = 0
 answer = "Sketch: the rule, its why and its fix."

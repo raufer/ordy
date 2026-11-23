@@ -2,7 +2,7 @@
 //! The seeded strategies: a text, an expression, a value within a width, and a value that is at most another.
 
 use fastrand::Rng;
-use importa_fold::{Absent, At, Keep, Kind, Mark, Part, Value, Width};
+use ordy_fold::{Absent, At, Keep, Kind, Mark, Part, Value, Width};
 
 use crate::census::{
     A_DRAWN_TEXT_PAST_ASCII, A_GRID, A_LEAF_S_KIN, A_POOL_TEXT_PAST_ASCII, A_TREE_S_KIN, Census,

@@ -6,7 +6,7 @@ use std::hint::black_box;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use importa_parse_ruff::read;
+use ordy_parse_ruff::read;
 
 use crate::PYTHON;
 

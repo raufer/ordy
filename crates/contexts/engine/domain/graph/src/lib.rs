@@ -2,8 +2,9 @@
 //! How code loads: files, module names and the edges between them, how a name resolves, the frozen graph and its layout, two graphs aligned, and the sets and chains asked of a graph.
 //!
 //! Of what that line names, the crate holds today the builder, the
-//! snapshot, the frozen graph and what a dotted name resolves to. It holds
-//! no alignment of two graphs, and no set or chain asked of a graph.
+//! snapshot, the frozen graph, what a dotted name resolves to, the view of
+//! a graph as it is followed, and the components of a view. It holds no
+//! alignment of two graphs, and no reach, dependents or chain.
 //!
 //! A [`Builder`] takes a graph's content in any order: each file with its
 //! path and its [`Kind`]; each edge from a file to a file with its manner,
@@ -19,6 +20,11 @@
 //! everything that reading relies on; bytes that are no snapshot are an
 //! [`OpenError`]. A snapshot states the [`Version`] of its layout: a reader
 //! reads its own major alone, and every minor of it.
+//!
+//! A [`View`] reads a graph as the certain graph or the possible one, and
+//! follows its edges up to a [`Point`] and of the mechanisms that a
+//! [`Followed`] names. Its [`Components`] are the largest sets of files
+//! each of which reaches every other, in the order of their paths.
 //!
 //! A graph is of one [`Role`], [`Base`] or [`Head`], and so is each
 //! [`FileId`], [`MechanismId`] and [`UnitId`] that it gives, so that an id
@@ -66,6 +72,7 @@ mod id;
 mod kind;
 mod name;
 mod snapshot;
+mod view;
 
 pub use build::{BuildError, Builder};
 pub use edge::{Certainty, Edge, Loads};
@@ -73,3 +80,4 @@ pub use graph::{Edges, Graph, Resolved};
 pub use id::{Base, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::Kind;
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
+pub use view::{Components, Followed, Point, View};

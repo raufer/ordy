@@ -60,7 +60,7 @@ fn each_refusal_of_a_freeze_says_what_happened_and_what_to_do() {
 
 /// Two builders of one content print the same.
 ///
-/// Scenario: two builders are each given the same 20 files, the same 19 edges between them by 19 labels, and one unit, in the same order, and each is printed with `Debug`.
+/// Scenario: two builders are each given the same 20 files, the same 20 edges between them by 20 labels, one from each file to the next by a label of its own and one from the first file to the last by an import statement, and one unit, in the same order, and each is printed with `Debug`.
 ///
 /// Expected behavior:
 /// - the two print the same text;

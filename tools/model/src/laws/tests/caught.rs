@@ -9,7 +9,7 @@ use crate::laws::{
 };
 
 use super::brute::lists_the_breaches_that_the_pages_define;
-use super::planted::{Kind, Planted};
+use super::planted::{Plant, Planted};
 
 /// A law: a property of an implementation, on one case.
 type Law = fn(&dyn Implementation, &mut Random) -> Result<Case, String>;
@@ -31,9 +31,9 @@ fn broken_at(outcome: &Outcome) -> Option<&str> {
     }
 }
 
-/// Returns the outcome of `law` on the planted implementation of `kind`.
-fn on(law: Law, kind: Kind) -> Outcome {
-    check(SEEDS, |random| law(&Planted(kind), random))
+/// Returns the outcome of `law` on the planted implementation of `plant`.
+fn on(law: Law, plant: Plant) -> Outcome {
+    check(SEEDS, |random| law(&Planted(plant), random))
 }
 
 /// Each planted implementation is caught by the law named for it, at the statement it breaks.
@@ -52,29 +52,29 @@ fn on(law: Law, kind: Kind) -> Outcome {
 /// - each of the ten runs exits `1`.
 #[test]
 fn each_planted_implementation_is_caught_by_a_law_at_the_statement_it_breaks() {
-    let members: [(Kind, Law, &[&str]); 10] = [
+    let members: [(Plant, Law, &[&str]); 10] = [
         (
-            Kind::SwapsAcyclicMembers,
+            Plant::SwapsAcyclicMembers,
             names_each_breach_in_its_canonical_form,
             &["rules 2.1, the acyclic pair in the order of its names"],
         ),
         (
-            Kind::SwapsAcyclicMembersOnSixFiles,
+            Plant::SwapsAcyclicMembersOnSixFiles,
             names_each_breach_in_its_canonical_form,
             &["rules 2.1, the acyclic pair in the order of its names"],
         ),
         (
-            Kind::SelfUnflipped,
+            Plant::SelfUnflipped,
             verdicts_are_three_valued,
             &["rules 5.4, kept", "rules 5.4, broken"],
         ),
         (
-            Kind::SignIgnoresSelf,
+            Plant::SignIgnoresSelf,
             the_unit_graph_proves_kept_alone,
             &["rules 6.1", "rules 6.3"],
         ),
         (
-            Kind::SignOnlyIgnoresSelf,
+            Plant::SignOnlyIgnoresSelf,
             a_rule_holds_where_its_sign_says,
             &[
                 "rules 4.5, on smaller graphs",
@@ -82,27 +82,27 @@ fn each_planted_implementation_is_caught_by_a_law_at_the_statement_it_breaks() {
             ],
         ),
         (
-            Kind::HoleyUnitGraph,
+            Plant::HoleyUnitGraph,
             the_unit_graph_proves_kept_alone,
             &["rules 6.1"],
         ),
         (
-            Kind::ViewBlindProofs,
+            Plant::ViewBlindProofs,
             lists_every_breach_as_the_model_does,
             &["rules 3.2"],
         ),
         (
-            Kind::BoundProofStrict,
+            Plant::BoundProofStrict,
             lists_every_breach_as_the_model_does,
             &["rules 3.2"],
         ),
         (
-            Kind::CertaintyBlindOwing,
+            Plant::CertaintyBlindOwing,
             a_head_is_compared_with_its_base_by_identity,
             &["rules 7.2"],
         ),
         (
-            Kind::DropsPossibleWhenBroken,
+            Plant::DropsPossibleWhenBroken,
             lists_every_breach_as_the_model_does,
             &["rules 5.6"],
         ),
@@ -110,15 +110,15 @@ fn each_planted_implementation_is_caught_by_a_law_at_the_statement_it_breaks() {
 
     let outcomes: Vec<Outcome> = members
         .iter()
-        .map(|(kind, law, _)| on(*law, *kind))
+        .map(|(plant, law, _)| on(*law, *plant))
         .collect();
 
-    for ((kind, _, statements), outcome) in members.iter().zip(&outcomes) {
+    for ((plant, _, statements), outcome) in members.iter().zip(&outcomes) {
         assert!(
             broken_at(outcome).is_some_and(|statement| statements.contains(&statement)),
-            "{kind:?}: {outcome:?}"
+            "{plant:?}: {outcome:?}"
         );
-        assert_eq!(outcome.exit(), 1, "{kind:?}");
+        assert_eq!(outcome.exit(), 1, "{plant:?}");
     }
 }
 
@@ -130,7 +130,7 @@ fn each_planted_implementation_is_caught_by_a_law_at_the_statement_it_breaks() {
 /// - it is broken at 3.2, 5.3 or 5.6 of the rules page, and exits `1`.
 #[test]
 fn self_never_flipped_is_caught_against_the_model_s_lists() {
-    let outcome = on(lists_every_breach_as_the_model_does, Kind::SelfUnflipped);
+    let outcome = on(lists_every_breach_as_the_model_does, Plant::SelfUnflipped);
 
     assert!(
         matches!(
@@ -169,9 +169,9 @@ fn the_model_lists_the_breaches_that_the_pages_define() {
 /// - each run is broken at the judgment's statements, 3.2, 5.2, 5.3 and 5.6, and exits `1`.
 #[test]
 fn the_brute_force_reading_sees_a_dropped_breach_and_a_proof_of_the_wrong_reading() {
-    let outcomes = [Kind::DropsPossibleWhenBroken, Kind::ViewBlindProofs].map(|kind| {
+    let outcomes = [Plant::DropsPossibleWhenBroken, Plant::ViewBlindProofs].map(|plant| {
         check(SEEDS, |random| {
-            lists_the_breaches_that_the_pages_define(&Planted(kind), random)
+            lists_the_breaches_that_the_pages_define(&Planted(plant), random)
         })
     });
 

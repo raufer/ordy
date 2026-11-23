@@ -6,6 +6,8 @@ use crate::laws::{Implementation, Model};
 
 use super::{Binding, Own, Reading, Selector, Unbound, evaluate};
 
+mod naming;
+
 /// Returns the graph of the files `a` to `e`: certain edges from `a` to `b`
 /// and from `b` to `c`, a possible edge from `d` to `a`, and the unit `u`
 /// holding `a` and `b`.

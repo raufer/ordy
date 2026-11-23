@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A selector: its atoms, its operators, the point of reach and dependents, and the two names of a member in hand (1.2 to 1.4 and 3.7 of `docs/spec/selector.md`).
+//! A selector: its atoms, its operators, the point of reach and dependents, and the two names of a member in hand (1.2 to 1.4, 1.6, 3.7 and 3.10 of `docs/spec/selector.md`).
 
 use std::collections::BTreeSet;
 
-use crate::graph::{File, Followed, Mechanism, Point};
+use crate::graph::{File, Followed, Kind, Mechanism, Point};
 
 /// A selector: an atom, an operator over selectors, or a name of the member
 /// in hand. Nothing else builds one (1.4).
@@ -13,6 +13,8 @@ pub enum Selector {
     Paths(Vec<File>),
     /// The files of the unit of this name, and none where no unit has it (1.3).
     Unit(String),
+    /// The files of this kind, and none where the graph has none (1.6).
+    Kind(Kind),
     /// The union of two sets (2.1).
     Union(Box<Self>, Box<Self>),
     /// The intersection of two sets (2.2).
@@ -24,6 +26,12 @@ pub enum Selector {
     Reach(Box<Self>, Own),
     /// The dependents of a set (3.1), following the edges as reach does.
     Dependents(Box<Self>, Own),
+    /// The imports of a set: the files that its files name, by one hop, up
+    /// to its own point where it is given one (3.10, 3.11).
+    Imports(Box<Self>, Option<Point>),
+    /// The importers of a set: the files that name its files, by one hop,
+    /// up to its own point where it is given one (3.10, 3.11).
+    Importers(Box<Self>, Option<Point>),
     /// `self`: the files of the member in hand (4.1).
     Member,
     /// `siblings(self)`: the files of every other member of the subject (4.2).
@@ -41,6 +49,12 @@ impl Selector {
     #[must_use]
     pub fn unit(name: &str) -> Self {
         Self::Unit(name.to_owned())
+    }
+
+    /// Returns the selector of the files of `kind`.
+    #[must_use]
+    pub const fn kind(kind: Kind) -> Self {
+        Self::Kind(kind)
     }
 
     /// Returns the union of `first` and `second`.
@@ -73,6 +87,30 @@ impl Selector {
         Self::Dependents(Box::new(set), Own::default())
     }
 
+    /// Returns the imports of `set`, given no point.
+    #[must_use]
+    pub fn imports(set: Self) -> Self {
+        Self::Imports(Box::new(set), None)
+    }
+
+    /// Returns the importers of `set`, given no point.
+    #[must_use]
+    pub fn importers(set: Self) -> Self {
+        Self::Importers(Box::new(set), None)
+    }
+
+    /// Returns the imports of `set` given the point `point`.
+    #[must_use]
+    pub fn imports_up_to(set: Self, point: Point) -> Self {
+        Self::Imports(Box::new(set), Some(point))
+    }
+
+    /// Returns the importers of `set` given the point `point`.
+    #[must_use]
+    pub fn importers_up_to(set: Self, point: Point) -> Self {
+        Self::Importers(Box::new(set), Some(point))
+    }
+
     /// Returns the reach of `set` given the point of `followed`, and its
     /// mechanisms where it names any.
     #[must_use]
@@ -91,12 +129,15 @@ impl Selector {
     #[must_use]
     pub fn names_a_member(&self) -> bool {
         match self {
-            Self::Paths(_) | Self::Unit(_) => false,
+            Self::Paths(_) | Self::Unit(_) | Self::Kind(_) => false,
             Self::Member | Self::Siblings => true,
             Self::Union(first, second)
             | Self::Intersection(first, second)
             | Self::Difference(first, second) => first.names_a_member() || second.names_a_member(),
-            Self::Reach(set, _) | Self::Dependents(set, _) => set.names_a_member(),
+            Self::Reach(set, _)
+            | Self::Dependents(set, _)
+            | Self::Imports(set, _)
+            | Self::Importers(set, _) => set.names_a_member(),
         }
     }
 }

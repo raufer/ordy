@@ -45,11 +45,6 @@ impl Point {
         #[cfg(test)]
         {
             use crate::rules::fault::{Fault, carries};
-            if carries(Fault::FollowsLaterAtImport)
-                && (self, loads) == (Self::AtImport, Loads::Later)
-            {
-                return true;
-            }
             if carries(Fault::PointIsASet) {
                 return matches!(
                     (self, loads),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The edges that a rule or a question follows, and routes and chains on them, read a second time by brute force from the graph page's definitions alone (2.8 to 2.11 and section 3 of `docs/spec/graph.md`).
+//! The edges that a rule or a question follows, the edges that files name, and routes and chains on them, read a second time by brute force from the graph page's definitions alone (2.8 to 2.15 and section 3 of `docs/spec/graph.md`).
 //!
 //! Nothing here calls `rules`, `selector`, the routes of `graph` or the
 //! edges it follows: an edge is followed by the page's list of what each
@@ -22,20 +22,43 @@ fn includes(point: Point, loads: Loads) -> bool {
     }
 }
 
-/// Returns the edges of `graph` that `followed` follows, read at
-/// `certainty`: each certain edge, or each edge, whose hop word the point
-/// includes and whose mechanism is named, or of any mechanism where none is
-/// named, a set of none naming none.
-pub(super) fn edges(graph: &Graph, certainty: Certainty, followed: &Followed) -> Edges {
+/// Returns the edges of `graph` between files of `universe` that `followed`
+/// follows, read at `certainty`: each certain edge, or each edge, whose hop
+/// word the point includes and whose mechanism is named, or of any
+/// mechanism where none is named, a set of none naming none.
+pub(super) fn edges(
+    graph: &Graph,
+    certainty: Certainty,
+    followed: &Followed,
+    universe: &Files,
+) -> Edges {
     graph
         .edges()
         .iter()
+        .filter(|edge| universe.contains(&edge.from) && universe.contains(&edge.to))
         .filter(|edge| certainty == Certainty::Possible || edge.certainty == Certainty::Certain)
         .filter(|edge| includes(followed.up_to, edge.loads))
         .filter(|edge| match &followed.mechanisms {
             Some(named) if !named.is_empty() => named.contains(&edge.mechanism),
             Some(_) | None => true,
         })
+        .map(|edge| (edge.from.clone(), edge.to.clone()))
+        .collect()
+}
+
+/// Returns the edges of `graph` between files of `universe` that a file
+/// names up to `point`, read at `certainty`: each certain edge, or each
+/// edge, known by an import statement, the label that the strategies give
+/// it, whose hop word the page lists for the point; an edge by a parent
+/// package or by any other label is never named.
+pub(super) fn named(graph: &Graph, certainty: Certainty, universe: &Files, point: Point) -> Edges {
+    graph
+        .edges()
+        .iter()
+        .filter(|edge| universe.contains(&edge.from) && universe.contains(&edge.to))
+        .filter(|edge| certainty == Certainty::Possible || edge.certainty == Certainty::Certain)
+        .filter(|edge| includes(point, edge.loads))
+        .filter(|edge| edge.mechanism == "import statement")
         .map(|edge| (edge.from.clone(), edge.to.clone()))
         .collect()
 }

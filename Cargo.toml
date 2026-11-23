@@ -12,6 +12,7 @@ members = [
     "crates/hosts/pymodule",
     "crates/faces/cli",
     "crates/contexts/engine/infrastructure/parse-ruff",
+    "crates/contexts/engine/domain/facts",
     "crates/formats",
     "tools/xtask",
     "tools/model",
@@ -122,6 +123,11 @@ panic = "abort"
 # The model's laws run thousands of seeds; overflow checks and debug assertions stay on.
 [profile.test.package.model]
 opt-level = 1
+
+# The facts' fuzz seals and reads tens of thousands of inputs, each hashed
+# with SHA-256, which unoptimised code hashes a hundred times slower.
+[profile.test.package.sha2]
+opt-level = 3
 
 # What `dist` builds for a release, which `.github/workflows/release.yml`
 # runs: the program alone, as an archive for each target, with the shell and

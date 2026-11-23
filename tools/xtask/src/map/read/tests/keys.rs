@@ -120,7 +120,7 @@ const KEY_FAULTS: [(&str, &str, (&str, &str)); 15] = [
         ),
     ),
     (
-        "says = \"What one file says, from its bytes alone: it sees no root and no other file.\"\n",
+        "says = \"What one file says, from its bytes alone, and nothing of where the file stands or of any other file.\"\n",
         "",
         (
             "[crate.\"engine.domain.facts\"]",
@@ -128,10 +128,10 @@ const KEY_FAULTS: [(&str, &str, (&str, &str)); 15] = [
         ),
     ),
     (
-        "says = \"What one file says, from its bytes alone: it sees no root and no other file.\"",
+        "says = \"What one file says, from its bytes alone, and nothing of where the file stands or of any other file.\"",
         "says = 1",
         (
-            "says = \"What one file says, from its bytes alone: it sees no root and no other file.\"",
+            "says = \"What one file says, from its bytes alone, and nothing of where the file stands or of any other file.\"",
             "`says` is not a string.",
         ),
     ),

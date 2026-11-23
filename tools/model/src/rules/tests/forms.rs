@@ -4,7 +4,8 @@
 use crate::graph::Certainty::Certain;
 use crate::graph::{Edge, Followed, IMPORT_STATEMENT, Loads, Point};
 use crate::rules::{
-    Breach, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, Subject, Verdict, judge,
+    Breach, Forbids, Form, Grain, Identity, Judgment, Member, Proof, Rule, Side, Subject, Universe,
+    Verdict, judge,
 };
 use crate::selector::{Selector, Unbound};
 
@@ -34,6 +35,7 @@ fn rule(form: Form) -> Rule {
         id: "rule".to_owned(),
         form,
         followed: Followed::default(),
+        universe: Universe::Sources,
     }
 }
 
@@ -57,6 +59,7 @@ fn a_forbid_breaches_each_member_and_file_it_reaches_with_the_chain() {
     let forbid = rule(Form::Forbid {
         subject: of_files(&["a", "x"]),
         to: Selector::paths(&["c", "a"]),
+        forbids: Forbids::Reaching,
     });
 
     let judged = judge(&forbid, &graph);
@@ -98,6 +101,7 @@ fn a_forbid_from_each_unit_to_its_siblings_breaches_each_unit_that_reaches_anoth
         rule(Form::Forbid {
             subject: of_units(paths),
             to: Selector::Siblings,
+            forbids: Forbids::Reaching,
         })
     };
 
@@ -300,6 +304,7 @@ fn a_rule_that_names_a_member_where_none_is_in_hand_is_an_error() {
             grain: Grain::Files,
         },
         to: Selector::paths(&["a"]),
+        forbids: Forbids::Reaching,
     });
     let in_acyclic = rule(Form::Acyclic {
         subject: Subject {
@@ -316,6 +321,7 @@ fn a_rule_that_names_a_member_where_none_is_in_hand_is_an_error() {
     let in_second_set = rule(Form::Forbid {
         subject: of_files(&["a"]),
         to: Selector::Member,
+        forbids: Forbids::Reaching,
     });
 
     let unbound = [&in_subject, &in_acyclic, &in_bound].map(|rule| judge(rule, &graph));
@@ -365,6 +371,7 @@ fn a_rule_follows_the_edges_up_to_its_point() {
     let forbid = Form::Forbid {
         subject: of_files(&["a"]),
         to: Selector::paths(&["c"]),
+        forbids: Forbids::Reaching,
     };
     let acyclic = Form::Acyclic {
         subject: of_files(&["a", "b"]),
@@ -440,6 +447,7 @@ fn a_rule_follows_the_mechanisms_that_it_names_and_a_bound_declared_with_them_gi
         ..rule(Form::Forbid {
             subject: of_files(&["a"]),
             to: Selector::paths(&["c"]),
+            forbids: Forbids::Reaching,
         })
     };
     let parent_alone = Followed::naming(Point::AtImport, &["parent package"]);

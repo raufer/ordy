@@ -128,6 +128,18 @@ pub(crate) fn number(at: At<'_>, value: &Value<'_>) -> Result<usize, String> {
         .ok_or_else(|| at.fault(value.span().start, "The value is no whole number."))
 }
 
+/// Returns the truth that `value` holds, or a fault where it holds none.
+pub(crate) fn truth(at: At<'_>, value: &Value<'_>) -> Result<bool, String> {
+    if let DeValue::Boolean(truth) = value.get_ref() {
+        Ok(*truth)
+    } else {
+        Err(at.fault(
+            value.span().start,
+            "The value is neither `true` nor `false`.",
+        ))
+    }
+}
+
 /// Returns the text of `value` if it is one of `known`, or a fault that names them.
 pub(crate) fn word(at: At<'_>, value: &Value<'_>, known: &[&str]) -> Result<String, String> {
     let word = text(at, value)?;

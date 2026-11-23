@@ -299,6 +299,52 @@ fn a_hop_word_or_a_point_that_is_none_of_its_words_is_a_failure_at_its_line() {
     );
 }
 
+/// A kind that is none of the two, a test file that is no file of the graph, `direct` on a rule that is no forbid, and a `direct` that is no truth are each a failure at their line.
+///
+/// Scenario: the planted case's set is given the selector `kind:fixture`; its graph is given the test file `d.py`, which it lacks; its rule is made acyclic and given `direct = true` in place of its `to`; and its forbid is given `direct = "yes"` after its `to`.
+///
+/// Expected behavior:
+/// - the kind fails at the set's selector's line, 25, naming the two kinds;
+/// - the test file fails at the graph's files, line 5, as making no graph, and names `d.py`;
+/// - `direct` on the acyclic rule fails at its line, 13, as a key of a forbid alone;
+/// - `direct = "yes"` fails at its line, 14, as neither `true` nor `false`.
+#[test]
+fn a_kind_a_test_file_or_a_direct_that_cannot_be_read_is_a_failure_at_its_line() {
+    let kind = planted(
+        "selector = { reach = [\"a.py\"] }",
+        "selector = { kind = \"fixture\" }",
+    );
+    let stray = planted(
+        "certain = [[\"a.py\", \"b.py\"]",
+        "tests = [\"d.py\"]\ncertain = [[\"a.py\", \"b.py\"]",
+    );
+    let acyclic = planted("form = \"forbid\"", "form = \"acyclic\"").replacen(
+        "to = [\"c.py\"]",
+        "direct = true",
+        1,
+    );
+    let untrue = planted("to = [\"c.py\"]", "to = [\"c.py\"]\ndirect = \"yes\"");
+
+    assert_eq!(
+        failures(&kind),
+        ["planted.md:25: `fixture` is none of `source`, `test`."]
+    );
+    assert_eq!(
+        failures(&stray),
+        ["planted.md:5: The files, test files, edges and units make no graph: Test(\"d.py\")."]
+    );
+    assert_eq!(
+        failures(&acyclic),
+        [
+            "planted.md:13: `direct` is a key of a forbid alone: an acyclic rule and a bound judge what their members reach."
+        ]
+    );
+    assert_eq!(
+        failures(&untrue),
+        ["planted.md:14: The value is neither `true` nor `false`."]
+    );
+}
+
 /// A list of mechanisms of no label is refused at its line, in a rule and in a reach's table alike.
 ///
 /// Scenario: the planted case's rule is given `mechanisms = []` after its `to`; then its set's reach is given `mechanisms = []`.

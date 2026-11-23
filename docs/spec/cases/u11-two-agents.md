@@ -6,13 +6,14 @@ The question is the overlap of the dependents of what each change touches, asked
 
 ## Layer 1: the overlap, before and with both changes
 
-Agent A touches `shop/cart.py` and `kernel/money.py`. Agent B touches `shop/ledger.py`, and adds its import of `kernel/money.py`. On the tree before either change the overlap is empty; with both applied, `ledger` depends on `money`, which A touched, so the overlap is `shop/ledger.py` and the test that reaches it.
+Agent A touches `shop/cart.py` and `kernel/money.py`. Agent B touches `shop/ledger.py`, and adds its import of `kernel/money.py`. On the tree before either change the overlap is empty; with both applied, `ledger` depends on `money`, which A touched, so the overlap is `shop/ledger.py` and the test that reaches it, and of the overlap the test files, `kind:test` (1.6 of [`selector.md`](../selector.md)), are that test alone.
 
 - **Sketch, [`selector.md`](../selector.md) 5:** `changed:` given two change sets, one for each agent, and a graph with both changes applied, made from the tree. Here what each touches is written out, and so is the graph.
 
 ```toml layer-1
 [graphs.tree]
 files = ["kernel/money.py", "shop/cart.py", "shop/ledger.py", "tests/test_cart.py", "tests/test_ledger.py"]
+tests = ["tests/test_cart.py", "tests/test_ledger.py"]
 certain = [
   ["shop/cart.py", "kernel/money.py"],
   ["tests/test_cart.py", "shop/cart.py"],
@@ -21,6 +22,7 @@ certain = [
 
 [graphs.both]
 files = ["kernel/money.py", "shop/cart.py", "shop/ledger.py", "tests/test_cart.py", "tests/test_ledger.py"]
+tests = ["tests/test_cart.py", "tests/test_ledger.py"]
 certain = [
   ["shop/cart.py", "kernel/money.py"],
   ["shop/ledger.py", "kernel/money.py"],
@@ -37,6 +39,12 @@ files = []
 on = "both"
 selector = { intersection = [{ dependents = ["shop/cart.py", "kernel/money.py"] }, { dependents = ["shop/ledger.py"] }] }
 files = ["shop/ledger.py", "tests/test_ledger.py"]
+
+# The tests that both changes owe: the test files of the overlap.
+[[selected]]
+on = "both"
+selector = { intersection = [{ dependents = ["shop/cart.py", "kernel/money.py"] }, { dependents = ["shop/ledger.py"] }, { kind = "test" }] }
+files = ["tests/test_ledger.py"]
 ```
 
 ## Layer 2: the overlap, asked

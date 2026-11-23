@@ -3,7 +3,10 @@
 
 use std::num::NonZeroU32;
 
-use facts::{ContentId, Extractor, Facts, Header, Import, Imported, ParseStatus, Place, Unparsed};
+use facts::{
+    Body, ContentId, Defined, Definition, Extractor, Facts, Header, Import, Imported, Origin,
+    ParseStatus, Place, Unparsed, Within,
+};
 use ports::{MemoryFolders, MemoryParser, MemoryTree, Revision, TreeError, TreePath, WorkingTrees};
 
 use super::{Asked, Building, Engine, InMemory, Outside, Unanswered};
@@ -113,30 +116,81 @@ fn importing(modules: &[&str]) -> Facts {
     }
 }
 
-/// Returns the outside of a shop: at `shop`, a working tree of a package `billing` whose `invoice.py` and `ledger.py` import each other, `totals.py` and its `__init__.py` alone; `app.py`, which imports `billing.missing`; `tests/test_app.py`, which imports `app`; `broken.py`, which the grammar refuses; and a link `venv`. Each file's bytes are its own, and the parser reads each as its facts say.
-fn shop() -> Outside<MemoryFolders, MemoryParser> {
+/// Returns the facts of the shop's four files that say more than their imports at the top level: the package's `__init__.py`, which imports `billing.invoice` and binds `rates`; `tax.py`, which takes `rates` from `billing`; `totals.py`, which imports `billing.invoice` in the body of its function `total`; and `broken.py`, which the grammar refuses.
+fn said() -> [Facts; 4] {
+    let place = Place {
+        line: NonZeroU32::MIN,
+        column: NonZeroU32::MIN,
+    };
+    let mut package = importing(&["billing.invoice"]);
+    package.definitions = vec![Definition {
+        defined: Defined::Assignment,
+        name: "rates".to_owned(),
+        place,
+        within: Vec::new(),
+    }];
+    let mut tax = importing(&[]);
+    tax.imports = vec![Import {
+        imported: Imported::Name {
+            origin: Origin::Absolute {
+                module: "billing".to_owned(),
+            },
+            name: "rates".to_owned(),
+            alias: None,
+        },
+        place,
+        within: Vec::new(),
+        lazy: false,
+        used_while_loading: None,
+    }];
+    let mut later = importing(&["billing.invoice"]);
+    if let Some(import) = later.imports.first_mut() {
+        import.within = vec![Within::Body(Body::Function {
+            name: "total".to_owned(),
+        })];
+    }
     let mut refused = importing(&[]);
     refused.header.parse = ParseStatus::Invalid(vec![Unparsed {
         line: NonZeroU32::MIN,
         message: "expected an expression".to_owned(),
     }]);
-    let files: [(&str, &str, Facts); 7] = [
-        ("billing/__init__.py", "", importing(&[])),
+    [package, tax, later, refused]
+}
+
+/// Returns the outside of a shop: at `shop`, a working tree of a package `billing` whose `invoice.py` and `ledger.py` import each other; whose `invoice.py` also imports `billing.totals`, and whose `totals.py` imports `billing.invoice` in the body of its function `total`, which loads later; and whose `__init__.py` imports `billing.invoice`, which loads the package on the way, and binds the name `rates`, so that `tax.py`'s `from billing import rates` may take the name and never load `rates.py`, which imports `billing.tax`. Beside it, `app.py` imports `billing.missing` and `tests.test_app`; `tests/test_app.py` imports `app`; `broken.py` is refused by the grammar; and a link `venv`. Each file's bytes are its own, and the parser reads each as its facts say.
+fn shop() -> Outside<MemoryFolders, MemoryParser> {
+    let [package, tax, later, refused] = said();
+    let files: [(&str, &str, Facts); 9] = [
+        (
+            "billing/__init__.py",
+            "import billing.invoice\nrates = 1\n",
+            package,
+        ),
+        ("billing/tax.py", "from billing import rates\n", tax),
+        (
+            "billing/rates.py",
+            "import billing.tax\n",
+            importing(&["billing.tax"]),
+        ),
         (
             "billing/invoice.py",
-            "import billing.ledger\n",
-            importing(&["billing.ledger"]),
+            "import billing.ledger, billing.totals\n",
+            importing(&["billing.ledger", "billing.totals"]),
         ),
         (
             "billing/ledger.py",
             "import billing.invoice\n",
             importing(&["billing.invoice"]),
         ),
-        ("billing/totals.py", "total = 0\n", importing(&[])),
+        (
+            "billing/totals.py",
+            "def total():\n    import billing.invoice\n",
+            later,
+        ),
         (
             "app.py",
-            "import billing.missing\n",
-            importing(&["billing.missing"]),
+            "import billing.missing, tests.test_app\n",
+            importing(&["billing.missing", "tests.test_app"]),
         ),
         ("tests/test_app.py", "import app\n", importing(&["app"])),
         ("broken.py", "def (\n", refused),
@@ -164,8 +218,8 @@ fn shop() -> Outside<MemoryFolders, MemoryParser> {
 ///
 /// Expected behavior:
 /// - the profile is of the files as they stand;
-/// - it holds 6 source files and 1 test file, `tests/test_app.py`;
-/// - its one cycle holds `billing/invoice.py` and `billing/ledger.py`;
+/// - it holds 8 source files and 1 test file, `tests/test_app.py`;
+/// - its one cycle holds `billing/invoice.py` and `billing/ledger.py`, and neither the package's `__init__.py`, joined by the package that loads on the way, nor `totals.py`, joined by an import that loads later, nor `app.py`, joined to a test file, nor `tax.py` and `rates.py`, joined only on the possible graph;
 /// - the file not admitted is `broken.py`, no file is capped, and the one missing import is `app.py`'s `billing.missing`;
 /// - the one link left out is `venv`, and nothing else is left out.
 #[test]
@@ -175,7 +229,7 @@ fn the_engine_builds_the_profile_of_the_working_tree_at_the_folder_asked() {
     let profile = engine.profile(&Asked::at("shop")).unwrap();
 
     assert_eq!(profile.revision(), &Revision::Working);
-    assert_eq!(profile.files(), Files { source: 6, test: 1 });
+    assert_eq!(profile.files(), Files { source: 8, test: 1 });
     let cycles: Vec<&[String]> = profile.cycles().iter().map(Cycle::files).collect();
     assert_eq!(cycles, [["billing/invoice.py", "billing/ledger.py"]]);
     assert_eq!(profile.unread().not_admitted(), ["broken.py"]);
@@ -193,7 +247,7 @@ fn the_engine_builds_the_profile_of_the_working_tree_at_the_folder_asked() {
 ///
 /// Expected behavior:
 /// - the first is unanswered for the root `lib`, which was given;
-/// - the second is answered, with the same 7 files.
+/// - the second is answered, with the same 9 files.
 #[test]
 fn the_engine_refuses_a_given_root_under_which_no_file_stands() {
     let engine = Building::new(shop());
@@ -210,7 +264,7 @@ fn the_engine_refuses_a_given_root_under_which_no_file_stands() {
             source: "given".to_owned()
         })
     );
-    assert_eq!(billing.files(), Files { source: 6, test: 1 });
+    assert_eq!(billing.files(), Files { source: 8, test: 1 });
 }
 
 /// Gives no working tree at any folder, refusing each as it holds.

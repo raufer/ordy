@@ -334,3 +334,38 @@ fn each_reason_that_an_engine_gives_no_answer_for_is_spelled_as_its_refusal() {
         ]
     );
 }
+
+/// What an engine says beside the folder in a refusal is carried no longer than its first 128 characters, as a caller's text is.
+///
+/// Scenario: an engine in memory says that `b` lies inside a repository whose top is `/` and 200 times `t`, and that `d` could not be read for a reason of 200 times `w`; the profile of each is asked.
+///
+/// Expected behavior:
+/// - the refusal of `b` holds `top` as its first 128 characters and `…`;
+/// - the refusal of `d` holds `why` as its first 128 characters and `…`.
+#[test]
+fn what_an_engine_says_beside_the_folder_is_carried_no_longer_than_128_characters() {
+    let top = format!("/{}", "t".repeat(200));
+    let engine = InMemory::new()
+        .with_unanswered(
+            "b",
+            Unanswered::InsideRepository {
+                folder: text("/w/b"),
+                top: top.clone(),
+            },
+        )
+        .with_unanswered(
+            "d",
+            Unanswered::Unreadable {
+                folder: text("/w/d"),
+                why: "w".repeat(200),
+            },
+        );
+    let said = |folder: &str, key: &str| {
+        let refusal = profile(&engine, &Asked::at(folder), AT).unwrap_err();
+        refusal.details()[key].as_str().map(str::to_owned)
+    };
+
+    let cut = top.chars().take(128).collect::<String>();
+    assert_eq!(said("b", "top"), Some(format!("{cut}…")));
+    assert_eq!(said("d", "why"), Some(format!("{}…", "w".repeat(128))));
+}

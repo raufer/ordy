@@ -2,18 +2,17 @@
 //! What `profile` returns: the profile that the application hands it, or the refusal.
 
 use ::run::Engine;
-use formats::{NextAction, Outcome, PROGRAM, Reason, Refusal, echo};
+use formats::{NextAction, Outcome, PROGRAM, Reason, Refusal};
 use serde_json::{Map, Value};
 
 use crate::profile::args::asked;
 use crate::profile::leaf::PATH;
 use crate::{Asking, Ran, Tree};
 
-/// Returns the next action that asks the profile of the repository's top that `refusal` names, when it is an `inside_repository` whose `top` a command line can carry as it is written: whole, of letters, digits, `/`, `.`, `_` and `-` alone, with no part that opens with `-`.
+/// Returns the next action that asks the profile of the repository's top that `refusal` names, when it is an `inside_repository` whose `top` a command line can carry as it is written: of letters and digits of ASCII, `/`, `.`, `_` and `-` alone, with no part that opens with `-`; so a top cut short, which ends with `…`, is never offered.
 fn at_the_top(refusal: &Refusal) -> Option<NextAction> {
     let top = refusal.details().get("top")?.as_str()?;
     let plain = !top.is_empty()
-        && echo(top) == top
         && top
             .chars()
             .all(|letter| letter.is_ascii_alphanumeric() || "/._-".contains(letter))

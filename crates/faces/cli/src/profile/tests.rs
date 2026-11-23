@@ -38,7 +38,7 @@ fn counted() -> Profile {
     Profile::working(Files { source: 6, test: 1 }, cycles, unread)
 }
 
-/// Returns the program's tree over a stand-in that holds the current folder, `src`, `my project`, ` src ` with a space before and after, and a folder whose path is 300 times `d`; and that says that `inside` lies inside the repository whose top is `/work/shop`, and `spaced` inside the one whose top is `/work/my shop`.
+/// Returns the program's tree over a stand-in that holds the current folder, `src`, `my project`, ` src ` with a space before and after, and a folder whose path is 300 times `d`; and that says that `inside` lies inside the repository whose top is `/work/shop`, `spaced` inside the one whose top is `/work/my shop`, and `long` inside one whose top is `/` and 200 times `a`.
 fn planted() -> Tree {
     let inside = |top: &str| Unanswered::InsideRepository {
         folder: "/work".to_owned(),
@@ -51,7 +51,8 @@ fn planted() -> Tree {
         .with_profile(" src ", of(5))
         .with_profile("d".repeat(300), of(4))
         .with_unanswered("inside", inside("/work/shop"))
-        .with_unanswered("spaced", inside("/work/my shop"));
+        .with_unanswered("spaced", inside("/work/my shop"))
+        .with_unanswered("long", inside(&format!("/{}", "a".repeat(200))));
     tree(Arc::new(engine))
 }
 
@@ -316,11 +317,11 @@ fn on_a_tree_that_holds_the_leaf_describe_lists_profile_and_help_returns_its_des
 
 /// After a folder inside a repository, the next actions ask the profile of the repository's top first, where a command line can carry it as it is written.
 ///
-/// Scenario: `profile` is answered for `inside`, which the stand-in says lies inside the repository whose top is `/work/shop`, and for `spaced`, inside the one whose top is `/work/my shop`.
+/// Scenario: `profile` is answered for `inside`, which the stand-in says lies inside the repository whose top is `/work/shop`; for `spaced`, inside the one whose top is `/work/my shop`; and for `long`, inside one whose top is longer than a line carries whole.
 ///
 /// Expected behavior:
 /// - the first is refused `inside_repository`, and its next actions are `ordy profile /work/shop`, the description of `profile`, and the list of every leaf;
-/// - the second is refused `inside_repository`, and its next actions are the description of `profile` and the list of every leaf alone, since a space in the top cannot be carried as it is written.
+/// - the second and the third are refused `inside_repository`, and their next actions are the description of `profile` and the list of every leaf alone, since neither a space in the top nor a top cut short can be carried as it is written.
 #[test]
 fn after_a_folder_inside_a_repository_the_next_actions_ask_the_profile_of_its_top_first() {
     let commands = |answered: &Answered| -> Vec<String> {
@@ -334,8 +335,9 @@ fn after_a_folder_inside_a_repository_the_next_actions_ask_the_profile_of_its_to
 
     let inside = answered(&["profile", "inside"], None);
     let spaced = answered(&["profile", "spaced"], None);
+    let long = answered(&["profile", "long"], None);
 
-    for refused in [&inside, &spaced] {
+    for refused in [&inside, &spaced, &long] {
         assert!(refused.text().contains(r#""reason":"inside_repository""#));
     }
     assert_eq!(
@@ -346,8 +348,10 @@ fn after_a_folder_inside_a_repository_the_next_actions_ask_the_profile_of_its_to
             "ordy describe"
         ]
     );
-    assert_eq!(
-        commands(&spaced),
-        ["ordy describe profile", "ordy describe"]
-    );
+    for refused in [&spaced, &long] {
+        assert_eq!(
+            commands(refused),
+            ["ordy describe profile", "ordy describe"]
+        );
+    }
 }

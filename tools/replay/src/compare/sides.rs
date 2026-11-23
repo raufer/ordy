@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::grain::ordered;
 use super::outcome::{Failed, Side};
 use crate::explained::Explanation;
-use crate::{Answer, Commit, Judged, Proof};
+use crate::{Answer, Answers, Commit, Judged, Proof};
 
 /// Returns each failure of `side` at `commit`: at the commit itself, or on a rule of it.
 pub(super) fn failures(side: Side, commit: &str, answered: &Commit) -> Vec<Failed> {
@@ -65,6 +65,15 @@ fn by_units(commit: &str, said: &Commit, other: &Commit) -> Vec<Failed> {
                 said: "a finding names its member by a unit's name, and the oracle lists direct imports of the rule: one chain for each breach cannot carry every direct import of a unit's files, so the direct imports are compared only where each member is a file, as 8.22 of `docs/spec/record.md` states".to_owned(),
             })
         })
+        .collect()
+}
+
+/// Returns the id of each rule that `oracle` says is acyclic at some commit, as 8.18 of `docs/spec/record.md` reads a rule that the oracle does not answer at a commit.
+pub(super) fn acyclic(oracle: &Answers) -> BTreeSet<String> {
+    let rules = oracle.values().flat_map(judged);
+    rules
+        .filter(|(_, said)| said.acyclic)
+        .map(|(rule, _)| rule.clone())
         .collect()
 }
 

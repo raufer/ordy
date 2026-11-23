@@ -32,18 +32,20 @@ fn explains(fingerprint: &str) -> String {
     format!(r#"{{"rule": "no-clients", "fingerprint": {fingerprint}, "reason": "Another route."}}"#)
 }
 
-/// The direct imports that the two sides list are the same set when each import of the oracle's is the one hop of a finding whose member is that file.
+/// The direct imports that the two sides list are the same set when each import of the oracle's is the one hop of a finding whose member is that file, or its stub.
 ///
-/// Scenario: the oracle proves the pair of `shop.domain` and `shop.clients` by two direct imports; the record finds each as a finding of one hop, named by its two files.
+/// Scenario: the oracle proves the pair of `shop.domain` and `shop.clients` by two direct imports; the record finds each as a finding of one hop, the first named by its two files, and the second by the stub `shop/domain/prices.pyi` and the file reached, with the hop from `shop/domain/prices.py`.
 ///
 /// Expected behavior:
-/// - standard output holds one line, `equal`, with 1 breach of the oracle against 2 findings of the records;
+/// - standard output holds one line, `equal`, with 1 breach of the oracle against 2 findings of the records: a stub's path is a file's;
 /// - the exit is `0`.
 #[test]
 fn the_direct_imports_are_the_same_when_each_is_the_one_hop_of_a_finding_of_its_file() {
+    let by_stub: Finding<'_> = (["shop/domain/prices.pyi", "shop/clients/soap.py"], PRICES.1);
+
     let ran = compared(
         &oracle("forbidden", &[TWO_IMPORTS]),
-        &record(&[ORDERS, PRICES]),
+        &record(&[ORDERS, by_stub]),
         None,
     );
 
@@ -75,6 +77,52 @@ fn a_rule_whose_member_is_a_unit_gives_no_outcome_where_the_oracle_lists_direct_
             "{found}"
         );
     }
+}
+
+/// A unit's finding gives no outcome at whichever commit the oracle lists a direct import of its rule, and under whichever pair of the rule.
+///
+/// Scenario: at `c1` the oracle breaks `no-clients` by the pair of `shop.domain` and `shop.clients` and lists no proof, and the record's one finding is a file's, with no chain. At `c2` it breaks the rule by that pair, proved by a chain of three imports, and by the pair of `shop.web` and `shop.clients`, proved by one direct import; the record there finds the unit `shop/web` and `shop/clients/http.py`, by one hop from `shop/web/views.py`.
+///
+/// Expected behavior:
+/// - standard output holds nothing, and standard error the one line that names the records at `c2` on `no-clients`;
+/// - the exit is `2`.
+#[test]
+fn a_unit_s_finding_gives_no_outcome_at_a_later_commit_and_for_a_direct_import_of_another_pair() {
+    let web = r#"{"importer": "shop.web", "imported": "shop.clients", "direct": [["shop.web.views", "shop.clients.http", [2]]]}"#;
+    let bare = r#"{"importer": "shop.domain", "imported": "shop.clients"}"#;
+    let later = |text: String| text.replace("c1", "c2");
+    let said = format!(
+        "{}{}",
+        oracle("forbidden", &[bare]).replacen(
+            r#""commits": 1, "lines": 2"#,
+            r#""commits": 2, "lines": 4"#,
+            1
+        ),
+        later(oracle("forbidden", &[ONE_CHAIN, web]))
+            .split_once('\n')
+            .unwrap()
+            .1
+    );
+    let by_unit: Finding<'_> = (
+        ["shop/web", "shop/clients/http.py"],
+        &[["shop/web/views.py", "shop/clients/http.py"]],
+    );
+    let found = format!(
+        "{}\n{}",
+        record(&[(ORDERS.0, &[])]),
+        later(record(&[by_unit]))
+    );
+
+    let ran = compared(&said, &found, None);
+
+    assert_eq!(
+        (ran.out.len(), ran.err, ran.exit),
+        (
+            0,
+            vec!["error: the records failed at c2 on no-clients: a finding names its member by a unit's name, and the oracle lists direct imports of the rule: one chain for each breach cannot carry every direct import of a unit's files, so the direct imports are compared only where each member is a file, as 8.22 of `docs/spec/record.md` states".to_owned()],
+            2
+        )
+    );
 }
 
 /// A direct import that the oracle does not list is an extra at its finding, whose names an explanation gives, and never at the import's own two modules.

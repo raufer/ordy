@@ -245,6 +245,72 @@ fn an_acyclic_rule_s_pair_is_compared_exactly_and_no_proof_of_it_is_read() {
     );
 }
 
+/// A rule that the oracle says is acyclic at one commit is acyclic at a commit where the oracle does not answer it: the chain of its finding there is a cycle's, and is not held to a forbid's.
+///
+/// Scenario: at `c1` the oracle breaks `cycles`, of the type `acyclic_siblings`, by `shop.b` and `shop.a`; at `c2` it keeps `other` and has no line for `cycles`. The records break `cycles` at both commits by the units `shop/a` and `shop/b`, with the chain from `shop/a/x.py` to `shop/b/y.py`, and keep `other` at `c2`. The command runs with no explanation, and with an explanation of `cycles` as a whole at `c2`.
+///
+/// Expected behavior:
+/// - with none, standard output holds `cycles` at `c2` as a rule that the records alone answer, and nothing of its chain, then `unexplained`, and the exit is `1`;
+/// - with the explanation, it holds the explained extra, then `explained superset`, and the exit is `0`.
+#[test]
+fn a_rule_that_is_acyclic_at_one_commit_is_acyclic_where_the_oracle_does_not_answer_it() {
+    let said = concat!(
+        r#"{"format": "import-linter.verdicts", "version": 1, "commits": 2, "lines": 4}"#,
+        "\n",
+        r#"{"kind": "commit", "commit": "c1", "error": null, "verdicts": {"broken": 1}}"#,
+        "\n",
+        r#"{"kind": "contract", "commit": "c1", "id": "cycles", "type": "acyclic_siblings", "verdict": "broken", "breaches": [{"importer": "shop.b", "imported": "shop.a"}]}"#,
+        "\n",
+        r#"{"kind": "commit", "commit": "c2", "error": null, "verdicts": {"kept": 1}}"#,
+        "\n",
+        r#"{"kind": "contract", "commit": "c2", "id": "other", "type": "forbidden", "verdict": "kept", "breaches": []}"#,
+        "\n",
+    );
+    let cycle = r#"{"code":"cycles","mode":"hold","verdict":"broken","state":"new","message":"m.","span":{"file":"shop/a/x.py","line":1},"chain":[{"file":"shop/a/x.py","line":1,"imports":"shop/b/y.py","edge":"certain"}],"fingerprint":["shop/a","shop/b"]}"#;
+    let found = format!(
+        concat!(
+            r#"{{"format_version":0,"producer":"ordy 0.1.0","commit":"c1","rules":[{{"id":"cycles","mode":"hold","verdict":"broken"}}],"findings":[{cycle}]}}"#,
+            "\n",
+            r#"{{"format_version":0,"producer":"ordy 0.1.0","commit":"c2","rules":[{{"id":"cycles","mode":"hold","verdict":"broken"}},{{"id":"other","mode":"hold","verdict":"kept"}}],"findings":[{cycle}]}}"#,
+        ),
+        cycle = cycle
+    );
+    let counted = "2 commits and 3 rules compared, 1 breaches of the oracle against 2 findings of the records; 0 commits of the oracle and 0 of the records stand in one side alone.";
+
+    let (bare, explained) = (
+        compared(said, &found, None),
+        compared(
+            said,
+            &found,
+            Some(
+                r#"{"rule": "cycles", "commit": "c2", "reason": "The rule is the engine's alone there."}"#,
+            ),
+        ),
+    );
+
+    assert_eq!(
+        (bare.out, bare.exit),
+        (
+            vec![
+                "unexplained: c2 cycles: the records answer the rule, and the oracle does not."
+                    .to_owned(),
+                format!("unexplained: {counted}"),
+            ],
+            1
+        )
+    );
+    assert_eq!(
+        (explained.out, explained.exit),
+        (
+            vec![
+                "explained: c2 cycles as a whole: The rule is the engine's alone there.".to_owned(),
+                format!("explained superset: {counted}"),
+            ],
+            0
+        )
+    );
+}
+
 /// A comparison reads no field of a record beyond its commit, its rules' ids and verdicts, and its findings' codes, fingerprints and hops' two files.
 ///
 /// Scenario: the oracle breaks `no-clients` by `shop.domain` to `shop.clients`, proved by one direct import; a first record answers it with two findings, each proved by one hop; a second record names the same commit, rule, verdict, fingerprints and hops, and gives another `producer`, a `base`, the mode `report`, the second finding as `possibly_broken`, the state `owed`, other messages, other spans, another line and `possible` in a hop, and a `why` and a `fix`.

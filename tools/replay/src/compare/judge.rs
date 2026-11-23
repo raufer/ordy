@@ -8,7 +8,7 @@ use formats::Verdict;
 use super::explanations::{Explanations, Place};
 use super::grain::apart;
 use super::outcome::{Comparison, Difference, Explained, Failed, Failure, Outcome, Side};
-use super::sides::{explained_twice, failures, judged, unfit};
+use super::sides::{acyclic, explained_twice, failures, judged, unfit};
 use crate::explained::Explanation;
 use crate::{Answers, Commit, Judged, Proof};
 
@@ -34,6 +34,8 @@ struct Found {
     of_oracle: usize,
     /// How many findings the engine holds at the commits compared.
     of_engine: usize,
+    /// The id of each rule that the oracle says is acyclic at some commit: at a commit where the oracle does not answer such a rule, it is still acyclic.
+    acyclic: BTreeSet<String>,
 }
 
 impl Found {
@@ -186,8 +188,10 @@ impl Found {
                 acyclic: false,
             };
             let said = by_oracle.get(*id);
+            let acyclic =
+                said.map_or_else(|| self.acyclic.contains(id.as_str()), |one| one.acyclic);
             if let Some(found) = by_engine.get(*id)
-                && !said.is_some_and(|one| one.acyclic)
+                && !acyclic
             {
                 self.chains(whole, found, explanations);
             }
@@ -244,7 +248,8 @@ impl Found {
 /// that no finding has as its one hop and a shortest proof that is longer
 /// or absent are where the engine says less, and so is a chain that is
 /// not valid, of any rule that the engine judges and the oracle does not
-/// say is acyclic; a finding that stands under no pair, a direct import that the
+/// say is acyclic, there or, where it does not answer the rule, at any
+/// commit; a finding that stands under no pair, a direct import that the
 /// oracle does not list and a shortest proof that is shorter are where it
 /// says more; an acyclic rule's pairs are compared exactly.
 /// The outcome is unexplained when a difference is left, an explained
@@ -300,7 +305,10 @@ pub fn compare(
         return Err(Failure::ExplainedTwice { commit, given });
     }
     let mut explained = Explanations::of(explanations);
-    let mut found = Found::default();
+    let mut found = Found {
+        acyclic: acyclic(oracle),
+        ..Found::default()
+    };
     let mut commits = 0;
     for (commit, said) in oracle {
         let Some(other) = engine.get(commit) else {

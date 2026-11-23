@@ -292,3 +292,56 @@ fn a_chain_that_is_not_valid_proves_nothing_where_the_oracle_did_not_judge_or_an
     };
     assert_eq!((&compared.outcome, compared.outcome.exit()), (&expected, 1));
 }
+
+/// A rule whose type the oracle states at the commit in hand is read by that type: a chain that is not valid is told where the oracle says there that the rule is not acyclic, though it says at another commit that it is.
+///
+/// Scenario: the oracle keeps `r` at `c1`, where it says that `r` is acyclic, and at `c2`, where it says that it is not; the engine keeps `r` at `c1`, and breaks it at `c2` by one finding whose chain is no chain between its two names.
+///
+/// Expected behavior:
+/// - the outcome is unexplained, exit `1`, by the chain at `c2`, and by the finding, which the oracle lacks.
+#[test]
+fn a_rule_is_read_by_the_type_that_the_oracle_states_at_the_commit_in_hand() {
+    let finding = ["shop.domain.a", "shop.clients.http"];
+    let r = |verdict, proof: Option<Proof>, acyclic| {
+        let breaches: BTreeSet<Vec<String>> = proof.iter().map(|_| print(finding)).collect();
+        let judged = Judged {
+            verdict,
+            proofs: proof
+                .into_iter()
+                .map(|proof| (print(finding), BTreeSet::from([proof])))
+                .collect(),
+            breaches,
+            units: BTreeSet::new(),
+            acyclic,
+        };
+        Commit::Answered(BTreeMap::from([("r".to_owned(), Answer::Judged(judged))]))
+    };
+    let at = |c1: Commit, c2: Commit| -> Answers {
+        BTreeMap::from([("c1".to_owned(), c1), ("c2".to_owned(), c2)])
+    };
+    let oracle = at(r(Verdict::Kept, None, true), r(Verdict::Kept, None, false));
+    let engine = at(
+        r(Verdict::Kept, None, false),
+        r(Verdict::Broken, Some(Proof::Broken), false),
+    );
+
+    let compared = compare(&oracle, &engine, &[]).unwrap();
+
+    let (commit, rule) = ("c2".to_owned(), "r".to_owned());
+    let expected = Outcome::Unexplained {
+        differences: vec![
+            Difference::BrokenChain {
+                commit: commit.clone(),
+                rule: rule.clone(),
+                fingerprint: print(finding),
+            },
+            Difference::ExtraBreach {
+                commit,
+                rule,
+                fingerprint: print(finding),
+            },
+        ],
+        explained: Vec::new(),
+    };
+    assert_eq!((&compared.outcome, compared.outcome.exit()), (&expected, 1));
+}

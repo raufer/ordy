@@ -124,7 +124,7 @@ fn an_empty_side_or_sides_that_share_no_commit_compare_nothing_and_are_a_failed_
 
 /// A command line that the comparer does not take is a failed comparer, with its usage.
 ///
-/// Scenario: the members are five command lines: none; `verdicts` with one file; another command with two files; `--explained` with no file; and another word where `--explained` stands.
+/// Scenario: the members are eight command lines: none; `verdicts` with one file; another command with two files; `--explained` with no file; another word where `--explained` stands; `--root` with no folder; `--explained` given twice; and a word with no option before it.
 ///
 /// Expected behavior:
 /// - each prints on standard error the one line that says so and gives the usage, and exits `2`.
@@ -136,13 +136,16 @@ fn a_command_line_that_the_comparer_does_not_take_is_a_failed_comparer_with_its_
         "selections a b",
         "verdicts a b --explained",
         "verdicts a b --other c",
+        "verdicts a b --root",
+        "verdicts a b --explained c --explained d",
+        "verdicts a b c",
     ];
 
     for words in lines {
         let ran = ran(words, &sides(KEPT));
         assert_eq!(
             (ran.err, ran.exit),
-            (vec!["error: the command line is not one that the comparer takes; usage: replay verdicts <import-linter's verdicts> <records> [--explained <explanations>]".to_owned()], 2),
+            (vec!["error: the command line is not one that the comparer takes; usage: replay verdicts <import-linter's verdicts> <records> [--explained <explanations>] [--root <folder>]...".to_owned()], 2),
             "{words}"
         );
     }

@@ -6,9 +6,10 @@
 //! tests with `GOLDENS=overwrite`, after its change has been read; it is
 //! never edited by hand.
 
+use std::ffi::OsStr;
 use std::path::PathBuf;
 
-use ordy_cli::{Form, Stream, answer, tree};
+use ordy_cli::{Form, Stream, answer};
 
 /// The specification's page on the output, whose two example lines are goldens.
 const PAGE: &str = include_str!("../../../../../docs/spec/output.md");
@@ -87,7 +88,7 @@ fn golden(case: &str, form: Form) -> PathBuf {
 /// - the line goes to standard output, and the rendering to standard output for a result and to standard error for a refusal.
 #[test]
 fn every_answer_is_its_golden_in_both_forms() {
-    let tree = tree();
+    let tree = crate::profile::program();
     let overwrite = std::env::var("GOLDENS").is_ok_and(|value| value == "overwrite");
     let mut differ = Vec::new();
 
@@ -97,7 +98,7 @@ fn every_answer_is_its_golden_in_both_forms() {
             if form == Form::Human {
                 line.push("--human".to_owned());
             }
-            let answered = answer(&tree, &line, setting, AT);
+            let answered = answer(&tree, &line, setting.map(OsStr::new), AT);
             let stream = if form == Form::Human && refusal {
                 Stream::Error
             } else {

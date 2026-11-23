@@ -1,21 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The leaf `profile` through the public surface: every check of the census on the program's tree with the leaf planted over a stand-in, its goldens in both forms, the page's example lines, and the bounds of its refusal.
+//! The leaf `profile` through the public surface: every check of the census on the program's tree over a stand-in, its goldens in both forms, the page's example lines, and the bounds of its refusal.
 //!
-//! The program's tree does not list `profile`, so the census of `census.rs`
-//! does not reach it: these tests plant it. `goldens/profile/json/<case>.json`
-//! holds the one line and `goldens/profile/human/<case>.txt` the rendering,
-//! written again only on purpose, with `GOLDENS=overwrite`.
+//! [`program`] is the program's tree over the stand-in that every test of
+//! the tree uses. `goldens/profile/json/<case>.json` holds the one line and
+//! `goldens/profile/human/<case>.txt` the rendering, written again only on
+//! purpose, with `GOLDENS=overwrite`.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use formats::{OUTPUT_SCHEMA, Outcome};
-use ordy_cli::{Form, Stream, Tree, answer, profile};
-use run::{Cycle, Files, InMemory, Profile, Unread};
+use ordy_cli::{Form, Stream, Tree, answer, tree};
+use run::{Cycle, Files, InMemory, LeftOut, Profile, Unanswered, Unread};
 use serde_json::Value;
 
 use crate::census::{declarations, depths, met, next_actions, refusals, results};
-use crate::reach::with;
 
 /// The specification's page on the profile, whose two example lines are goldens.
 const PAGE: &str = include_str!("../../../../../docs/spec/profile.md");
@@ -28,8 +27,8 @@ fn paths(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
-/// Returns the program's tree with `profile` planted after its own leaves, over a stand-in that holds two folders: the current one, read as its files stand, with 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit and 2 missing imports; and `src`, read at the revision `3f3e5f9`, with 2 source files, 1 test file and nothing else.
-fn planted() -> Tree {
+/// Returns the program's tree over a stand-in that holds two folders: the current one, read as its files stand, with 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, 2 missing imports, the link `venv` left out and the statement of roots of `pyproject.toml` not read; and `src`, read at the revision `3f3e5f9`, with 2 source files, 1 test file and nothing else. It answers each folder that a refusal of `profile` names: `/tmp` is in no repository, `shop/billing` lies inside the repository whose top is `/work/shop`, which it holds with nothing in it, `shop.git` has no working tree, `locked` cannot be read, and `odd` gives no graph.
+pub(crate) fn program() -> Tree {
     let cycles: Vec<Cycle> = [
         Cycle::of(paths(&["w.py", "x.py"])),
         Cycle::of(paths(&[
@@ -41,7 +40,10 @@ fn planted() -> Tree {
     .into_iter()
     .flatten()
     .collect();
-    let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2);
+    let left_out = LeftOut::new(paths(&["venv"]), Vec::new(), Vec::new());
+    let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2)
+        .with_left_out(left_out)
+        .with_stated_roots(paths(&["pyproject.toml"]));
     let here = Profile::working(Files { source: 6, test: 1 }, cycles, unread);
     let src = Profile::fixed(
         "3f3e5f9",
@@ -49,10 +51,48 @@ fn planted() -> Tree {
         Vec::new(),
         Unread::default(),
     );
+    let folder = |folder: &str| folder.to_owned();
     let engine = InMemory::new()
         .with_profile(".", here)
-        .with_profile("src", src);
-    with(profile(Arc::new(engine)))
+        .with_profile("src", src)
+        .with_profile(
+            "/work/shop",
+            Profile::working(Files::default(), Vec::new(), Unread::default()),
+        )
+        .with_unanswered(
+            "/tmp",
+            Unanswered::NoRepository {
+                folder: folder("/tmp"),
+            },
+        )
+        .with_unanswered(
+            "shop/billing",
+            Unanswered::InsideRepository {
+                folder: folder("/work/shop/billing"),
+                top: folder("/work/shop"),
+            },
+        )
+        .with_unanswered(
+            "shop.git",
+            Unanswered::BareRepository {
+                folder: folder("/work/shop.git"),
+            },
+        )
+        .with_unanswered(
+            "locked",
+            Unanswered::Unreadable {
+                folder: folder("/work/locked"),
+                why: folder("permission denied"),
+            },
+        )
+        .with_unanswered(
+            "odd",
+            Unanswered::Unbuilt {
+                folder: folder("/work/odd"),
+                why: folder("a file is given as a source file and as a test file"),
+            },
+        );
+    tree(Arc::new(engine))
 }
 
 /// Returns `line` as the words of a command line.
@@ -69,16 +109,16 @@ fn golden(case: &str, form: Form) -> PathBuf {
     }
 }
 
-/// The leaf `profile`, planted on the program's tree, passes every check of the census.
+/// The leaf `profile`, on the program's tree, passes every check of the census.
 ///
-/// Scenario: every check of the census runs on the program's tree with `profile` planted over a stand-in that holds the current folder and `src`, the two folders of the leaf's examples.
+/// Scenario: every check of the census runs on the program's tree over a stand-in that holds the current folder and `src`, the two folders of the leaf's examples, and answers each folder that a refusal of the leaf names.
 ///
 /// Expected behavior:
 /// - no check finds anything: the leaf's declarations are in the page's form, its two examples are answered with results that meet its schemas, each refusal that it lists is provoked by the command line that it states, it lists each reason that a command line to it can meet, each next action runs as it is written, and no line nests deeper than the format goes;
 /// - the tree's paths are `describe` and then `profile`.
 #[test]
 fn the_leaf_profile_planted_on_the_program_s_tree_passes_every_check_of_the_census() {
-    let tree = planted();
+    let tree = program();
 
     let found = [
         declarations(&tree),
@@ -101,7 +141,7 @@ fn the_leaf_profile_planted_on_the_program_s_tree_passes_every_check_of_the_cens
 
 /// Every answer of the leaf is its golden, in the form of the line and in the rendering, with the exit and the stream that the page gives.
 ///
-/// Scenario: on the planted tree, five cases are answered twice, as they are and with `--human`: `profile`, `profile src`, `profile nope`, `describe profile` and `describe`; each text is compared with its golden.
+/// Scenario: on the program's tree, five cases are answered twice, as they are and with `--human`: `profile`, `profile src`, `profile nope`, `describe profile` and `describe`; each text is compared with its golden.
 ///
 /// Expected behavior:
 /// - the line is the golden under `goldens/profile/json/`, and the rendering the golden under `goldens/profile/human/`, to the byte;
@@ -109,7 +149,7 @@ fn the_leaf_profile_planted_on_the_program_s_tree_passes_every_check_of_the_cens
 /// - the line goes to standard output, and the rendering to standard output for a result and to standard error for the refusal.
 #[test]
 fn every_answer_of_the_leaf_is_its_golden_in_both_forms() {
-    let tree = planted();
+    let tree = program();
     let overwrite = std::env::var("GOLDENS").is_ok_and(|value| value == "overwrite");
     let cases: [(&str, &[&str], u8, bool); 5] = [
         ("counted", &["profile"], 0, false),
@@ -154,6 +194,42 @@ fn every_answer_of_the_leaf_is_its_golden_in_both_forms() {
     );
 }
 
+/// Each refusal of the leaf that an engine gives for a working tree exits with its code's class.
+///
+/// Scenario: on the program's tree, `profile` is answered for `/tmp`, in no repository; `shop/billing`, inside a repository; `shop.git`, with no working tree; `locked`, which cannot be read; and `odd`, which gives no graph.
+///
+/// Expected behavior:
+/// - they are refused `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder` and `unbuilt_graph`, in that order;
+/// - they exit `3`, `6`, `6`, `1` and `1`: not found, invalid input twice, and generic twice.
+#[test]
+fn each_refusal_of_the_leaf_for_a_working_tree_exits_with_its_code_s_class() {
+    let tree = program();
+
+    let refused: Vec<(String, u8)> = ["/tmp", "shop/billing", "shop.git", "locked", "odd"]
+        .into_iter()
+        .map(|folder| {
+            let answered = answer(&tree, &words(&["profile", folder]), None, AT);
+            let reason = match answered.output().outcome() {
+                Outcome::Refusal { refusal, .. } => refusal.reason().to_owned(),
+                Outcome::Result { .. } => String::new(),
+            };
+            (reason, answered.exit())
+        })
+        .collect();
+
+    let reasons = |pairs: [(&str, u8); 5]| pairs.map(|(reason, exit)| (reason.to_owned(), exit));
+    assert_eq!(
+        refused,
+        reasons([
+            ("no_repository", 3),
+            ("inside_repository", 6),
+            ("bare_repository", 6),
+            ("unreadable_folder", 1),
+            ("unbuilt_graph", 1),
+        ])
+    );
+}
+
 /// The two example lines of the profile's page are the goldens of their cases.
 ///
 /// Scenario: the page's example of a result and its example of a refusal are sought in the goldens of `ordy profile` and of `ordy profile nope`.
@@ -177,7 +253,7 @@ fn the_two_example_lines_of_the_profile_s_page_are_the_goldens_of_their_cases() 
 
 /// The refusal of a folder holds at most 4,096 bytes whatever the caller gives, and no next action carries a word of the caller's.
 ///
-/// Scenario: on the planted tree, `profile` is answered with a folder of 200,000 characters, with a folder of 5,000 words, and with a folder of 300 delete characters. Each word of the caller's holds the marker `zq`.
+/// Scenario: on the program's tree, `profile` is answered with a folder of 200,000 characters, with a folder of 5,000 words, and with a folder of 300 delete characters. Each word of the caller's holds the marker `zq`.
 ///
 /// Expected behavior:
 /// - each is refused `unknown_folder`, with a line that holds at most 4,096 bytes with its line feed, which is its one line feed and its last byte;
@@ -185,7 +261,7 @@ fn the_two_example_lines_of_the_profile_s_page_are_the_goldens_of_their_cases() 
 /// - no next action holds the marker.
 #[test]
 fn the_refusal_of_a_folder_holds_at_most_4096_bytes_whatever_the_caller_gives() {
-    let tree = planted();
+    let tree = program();
     let schema: Value = serde_json::from_str(OUTPUT_SCHEMA).unwrap();
     let validator = jsonschema::validator_for(&schema).unwrap();
     let leaf = || "profile".to_owned();

@@ -3,10 +3,11 @@
 
 use std::fmt;
 
-/// Names the graph that a question is asked of: the one of the files under a folder.
+/// Names the graph that a question is asked of: the one of the files under a folder, with the roots that were given for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Asked {
     folder: String,
+    roots: Vec<String>,
 }
 
 impl Asked {
@@ -24,6 +25,16 @@ impl Asked {
     pub fn at(folder: impl Into<String>) -> Self {
         Self {
             folder: folder.into(),
+            roots: Vec::new(),
+        }
+    }
+
+    /// Returns the same question, with `roots` as the roots given for its graph, in the order in which Python searches them, each the path of a folder from the folder's top.
+    #[must_use]
+    pub fn with_roots(self, roots: impl IntoIterator<Item = String>) -> Self {
+        Self {
+            roots: roots.into_iter().collect(),
+            ..self
         }
     }
 
@@ -31,6 +42,12 @@ impl Asked {
     #[must_use]
     pub fn folder(&self) -> &str {
         &self.folder
+    }
+
+    /// Returns the roots given for the graph, in their order; none when none was given.
+    #[must_use]
+    pub fn roots(&self) -> &[String] {
+        &self.roots
     }
 }
 
@@ -42,6 +59,37 @@ pub enum Unanswered {
         /// The folder that was asked of, as it was given.
         folder: String,
     },
+    /// The folder asked of is in no repository.
+    NoRepository {
+        /// The folder that was asked of, as it was given.
+        folder: String,
+    },
+    /// The folder asked of lies inside a repository and is not its top.
+    InsideRepository {
+        /// The folder that was asked of, as it was given.
+        folder: String,
+        /// The top folder of the repository.
+        top: String,
+    },
+    /// The folder asked of is a repository with no working tree, or lies inside one.
+    BareRepository {
+        /// The folder that was asked of, as it was given.
+        folder: String,
+    },
+    /// The folder asked of, or what it holds, could not be read.
+    Unreadable {
+        /// The folder that was asked of, as it was given.
+        folder: String,
+        /// Why it could not be read, in the words of what refused.
+        why: String,
+    },
+    /// The graph of the files that were read could not be built, or their roots could not be found: a fault of the engine's own, and none of the files.
+    Unbuilt {
+        /// The folder that was asked of, as it was given.
+        folder: String,
+        /// What made no graph.
+        why: String,
+    },
 }
 
 impl fmt::Display for Unanswered {
@@ -50,6 +98,26 @@ impl fmt::Display for Unanswered {
             Self::NoSuchFolder { folder } => write!(
                 formatter,
                 "`{folder}` names no folder. Ask of a folder that is there."
+            ),
+            Self::NoRepository { folder } => write!(
+                formatter,
+                "`{folder}` is in no repository. Ask of the top of a repository's working tree."
+            ),
+            Self::InsideRepository { folder, top } => write!(
+                formatter,
+                "`{folder}` lies inside the repository whose top is `{top}`. Ask of that top."
+            ),
+            Self::BareRepository { folder } => write!(
+                formatter,
+                "`{folder}` is a repository with no working tree, or lies inside one. Ask of the top of a working tree."
+            ),
+            Self::Unreadable { folder, why } => write!(
+                formatter,
+                "`{folder}`, or what it holds, could not be read: {why}. Mend what refused, and ask again."
+            ),
+            Self::Unbuilt { folder, why } => write!(
+                formatter,
+                "The graph of `{folder}` could not be built. {why} Report it with what was asked."
             ),
         }
     }

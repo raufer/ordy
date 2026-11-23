@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The program's tree: every leaf, in the one list that the census reads.
 
-use crate::{Tree, describe};
+use std::sync::Arc;
 
-/// Returns the program's command tree. A leaf is added by one entry here.
+use ::run::Engine;
+
+use crate::{Tree, describe, profile};
+
+/// Returns the program's command tree, whose leaves that ask the engine ask `engine`. A leaf is added by one entry here.
 #[must_use]
-pub fn tree() -> Tree {
-    Tree::new(vec![describe::command()])
+pub fn tree(engine: Arc<dyn Engine>) -> Tree {
+    Tree::new(vec![describe::command(), profile::command(engine)])
 }

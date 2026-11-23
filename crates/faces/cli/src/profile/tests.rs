@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The leaf `profile`: what it declares, the graph that its words ask of, the line of its result and of its refusal, and its place in what `describe` returns.
 
+use std::ffi::OsStr;
 use std::sync::Arc;
 
-use ::run::{Cycle, Files, InMemory, Profile, Unread};
+use ::run::{Cycle, Files, InMemory, Profile, Unanswered, Unread};
 use formats::{Effect, Reason};
 use serde_json::{Value, json};
 
@@ -38,26 +39,31 @@ fn counted() -> Profile {
     Profile::working(Files { source: 6, test: 1 }, cycles, unread)
 }
 
-/// Returns the program's tree with the leaf `profile` after its own leaves, over a stand-in that holds the current folder, `src`, `my project`, ` src ` with a space before and after, and a folder whose path is 300 times `d`.
+/// Returns the program's tree over a stand-in that holds the current folder, `src`, `my project`, ` src ` with a space before and after, and a folder whose path is 300 times `d`; and that says that `inside` lies inside the repository whose top is `/work/shop`, `spaced` inside the one whose top is `/work/my shop`, and `long` inside one whose top is `/` and 200 times `a`.
 fn planted() -> Tree {
+    let inside = |top: &str| Unanswered::InsideRepository {
+        folder: "/work".to_owned(),
+        top: top.to_owned(),
+    };
     let engine = InMemory::new()
         .with_profile(".", counted())
         .with_profile("src", of(2))
         .with_profile("my project", of(3))
         .with_profile(" src ", of(5))
-        .with_profile("d".repeat(300), of(4));
-    let mut commands = tree().commands().to_vec();
-    commands.push(command(Arc::new(engine)));
-    Tree::new(commands)
+        .with_profile("d".repeat(300), of(4))
+        .with_unanswered("inside", inside("/work/shop"))
+        .with_unanswered("spaced", inside("/work/my shop"))
+        .with_unanswered("long", inside(&format!("/{}", "a".repeat(200))));
+    tree(Arc::new(engine))
 }
 
 /// Returns the answer of the planted tree to `words`, under `setting`, for a program at [`AT`].
 fn answered(words: &[&str], setting: Option<&str>) -> Answered {
     let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
-    answer(&planted(), &words, setting, AT)
+    answer(&planted(), &words, setting.map(OsStr::new), AT)
 }
 
-/// The leaf declares its template, its one parameter, its examples, its effect and its three refusals.
+/// The leaf declares its template, its one parameter, its examples, its effect and its refusals.
 ///
 /// Scenario: the leaf `profile` is read as a command over a stand-in that holds nothing.
 ///
@@ -67,7 +73,7 @@ fn answered(words: &[&str], setting: Option<&str>) -> Answered {
 /// - its examples are `ordy profile` and `ordy profile src`;
 /// - its one parameter is `folder`, a text of 1 to 129 characters, and it takes no other;
 /// - its `result` is the committed schema of a profile, `schemas/profile.v0.json`;
-/// - it lists `unknown_folder`, `unknown_option` and `invalid_setting`, and states one command line for each.
+/// - it lists `unknown_folder`, `no_repository`, `inside_repository`, `bare_repository`, `unreadable_folder`, `unbuilt_graph`, `unknown_option`, `invalid_setting` and `invalid_word`, and states one command line for each, the last with the word `$'a\\xff'`.
 #[test]
 fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_refusals() {
     let command = command(Arc::new(InMemory::new()));
@@ -103,16 +109,28 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
         leaf.errors,
         [
             Reason::UnknownFolder,
+            Reason::NoRepository,
+            Reason::InsideRepository,
+            Reason::BareRepository,
+            Reason::UnreadableFolder,
+            Reason::UnbuiltGraph,
             Reason::UnknownOption,
-            Reason::InvalidSetting
+            Reason::InvalidSetting,
+            Reason::InvalidWord
         ]
     );
     assert_eq!(
         command.refusing_lines(),
         [
             (Reason::UnknownFolder, "ordy profile nope"),
+            (Reason::NoRepository, "ordy profile /tmp"),
+            (Reason::InsideRepository, "ordy profile shop/billing"),
+            (Reason::BareRepository, "ordy profile shop.git"),
+            (Reason::UnreadableFolder, "ordy profile locked"),
+            (Reason::UnbuiltGraph, "ordy profile odd"),
             (Reason::UnknownOption, "ordy profile --nope"),
             (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy profile"),
+            (Reason::InvalidWord, "ordy profile $'a\\xff'"),
         ]
     );
 }
@@ -130,7 +148,7 @@ fn with_no_word_the_leaf_asks_of_the_current_folder_and_its_line_carries_the_pro
 
     assert_eq!(
         here.output().line(),
-        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
+        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2,"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"stated_roots":{"count":0,"total":0,"truncated":false,"files":[]}}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
     );
     assert_eq!((here.exit(), here.stream()), (0, Stream::Output));
 }
@@ -257,6 +275,8 @@ fn with_human_the_result_is_rendered_as_the_few_lines_of_a_profile() {
   not read: 1 file that the grammar does not admit, 0 files read up to a cap, 2 missing imports
   not admitted:
     legacy/old.py
+  left out: 0 links, 0 nested trees, 0 files whose path is no text
+  stated roots not read, in 0 files
   read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile
       ordy describe
@@ -297,4 +317,45 @@ fn on_a_tree_that_holds_the_leaf_describe_lists_profile_and_help_returns_its_des
     assert_eq!(helped.output().value()["command"], "ordy describe");
     assert_eq!(helped.output().value()["result"], described["result"]);
     assert_eq!(helped.exit(), 0);
+}
+
+/// After a folder inside a repository, the next actions ask the profile of the repository's top first, where a command line can carry it as it is written.
+///
+/// Scenario: `profile` is answered for `inside`, which the stand-in says lies inside the repository whose top is `/work/shop`; for `spaced`, inside the one whose top is `/work/my shop`; and for `long`, inside one whose top is longer than a line carries whole.
+///
+/// Expected behavior:
+/// - the first is refused `inside_repository`, and its next actions are `ordy profile /work/shop`, the description of `profile`, and the list of every leaf;
+/// - the second and the third are refused `inside_repository`, and their next actions are the description of `profile` and the list of every leaf alone, since neither a space in the top nor a top cut short can be carried as it is written.
+#[test]
+fn after_a_folder_inside_a_repository_the_next_actions_ask_the_profile_of_its_top_first() {
+    let commands = |answered: &Answered| -> Vec<String> {
+        answered
+            .output()
+            .next_actions()
+            .iter()
+            .map(|next| next.command.clone())
+            .collect()
+    };
+
+    let inside = answered(&["profile", "inside"], None);
+    let spaced = answered(&["profile", "spaced"], None);
+    let long = answered(&["profile", "long"], None);
+
+    for refused in [&inside, &spaced, &long] {
+        assert!(refused.text().contains(r#""reason":"inside_repository""#));
+    }
+    assert_eq!(
+        commands(&inside),
+        [
+            "ordy profile /work/shop",
+            "ordy describe profile",
+            "ordy describe"
+        ]
+    );
+    for refused in [&spaced, &long] {
+        assert_eq!(
+            commands(refused),
+            ["ordy describe profile", "ordy describe"]
+        );
+    }
 }

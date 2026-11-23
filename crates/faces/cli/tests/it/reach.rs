@@ -2,13 +2,14 @@
 //! The planted leaf `reach`: made well, and each way of running it that one case of `planted.rs` needs.
 
 use formats::{Effect, Leaf, NextAction, Outcome, Output, Reason, Refusal};
-use ordy_cli::{Command, Ran, Resolve, Run, Tree, tree};
+use ordy_cli::{Command, Ran, Resolve, Run, Tree};
 use serde_json::{Map, Value, json};
 
-/// The two lines that every leaf states, since a line to any leaf can meet their reasons.
-const SHARED: [(Reason, &str); 2] = [
+/// The three lines that every leaf states, since a line to any leaf can meet their reasons: the last holds a word whose bytes are `a` and `0xff`, which is no UTF-8.
+const SHARED: [(Reason, &str); 3] = [
     (Reason::UnknownOption, "ordy reach --nope"),
     (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy reach"),
+    (Reason::InvalidWord, "ordy reach $'a\\xff'"),
 ];
 
 /// The command that lists the tree, which a well-made answer offers next.
@@ -66,7 +67,7 @@ pub(crate) fn refusing(run: Run) -> Command {
 
 /// Returns the program's tree with `planted` added after its own leaves.
 pub(crate) fn with(planted: Command) -> Tree {
-    let mut commands = tree().commands().to_vec();
+    let mut commands = crate::profile::program().commands().to_vec();
     commands.push(planted);
     Tree::new(commands)
 }

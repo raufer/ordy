@@ -7,6 +7,9 @@
   not read: 1 file that the grammar does not admit, 0 files read up to a cap, 2 missing imports
   not admitted:
     legacy/old.py
+  left out: 1 link, 0 nested trees, 0 files whose path is no text
+  stated roots not read, in 1 file:
+    pyproject.toml
   read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile
       ordy describe

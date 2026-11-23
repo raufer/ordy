@@ -15,5 +15,8 @@ next_actions:
     command: ordy describe describe
     description: Describe `describe`, the leaf nearest to what was asked.
   -
+    command: ordy describe profile
+    description: Describe `profile`, the leaf nearest to what was asked.
+  -
     command: ordy describe
     description: List every leaf of the tree, and the options that every command takes.

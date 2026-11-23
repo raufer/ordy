@@ -8,6 +8,9 @@ result:
       -
         path: describe
         description: Describe the command tree, or one leaf of it.
+      -
+        path: profile
+        description: Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read.
     options:
       -
         name: --human
@@ -22,3 +25,6 @@ next_actions:
   -
     command: ordy describe describe
     description: Describe `describe`: its template, its parameters and its refusals.
+  -
+    command: ordy describe profile
+    description: Describe `profile`: its template, its parameters and its refusals.

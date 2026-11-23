@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["registry.v1"]
+text = "The registry holds five reasons that `ordy profile` gives: `no_repository` under the code `not_found`, `inside_repository` and `bare_repository` under `invalid_input`, and `unreadable_folder` and `unbuilt_graph` under `generic`."

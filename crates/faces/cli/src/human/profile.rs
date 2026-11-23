@@ -65,7 +65,8 @@ fn cycles(profile: &Profile) -> String {
 ///
 /// The first line says how many files the graph holds, how many cycles at
 /// import and the size of the largest. The lines under it give the files
-/// of each kind, the files of the largest cycle, what was not read, which
+/// of each kind, the files of the largest cycle, what was not read, what
+/// was left out, the files whose statements of roots were not read, which
 /// state of the files was read and what wrote the profile, and the
 /// commands that may follow. Each path is written as the rendering
 /// writes a text: no control character raw.
@@ -111,6 +112,26 @@ pub(crate) fn rendering(output: &Output) -> Option<String> {
             let _ = writeln!(text, "  {label}:");
             list(&mut text, "    ", listed);
         }
+    }
+    let left_out = &unread.left_out;
+    let _ = writeln!(
+        text,
+        "  left out: {}, {}, {}",
+        counted(left_out.links.total(), "link", "links"),
+        counted(left_out.nested.total(), "nested tree", "nested trees"),
+        counted(
+            left_out.not_text.total(),
+            "file whose path is no text",
+            "files whose path is no text"
+        ),
+    );
+    let stated = &unread.stated_roots;
+    let in_files = counted(stated.total(), "file", "files");
+    if stated.total() > 0 {
+        let _ = writeln!(text, "  stated roots not read, in {in_files}:");
+        list(&mut text, "    ", stated);
+    } else {
+        let _ = writeln!(text, "  stated roots not read, in {in_files}");
     }
     let read = match &profile.revision {
         Revision::Fixed { id } => format!("the revision {}", plain(id)),

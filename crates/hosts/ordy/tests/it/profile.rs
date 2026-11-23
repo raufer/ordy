@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The program over a working tree: `ordy profile` of a repository that `git` made, read by the engine that the program composes as the user whom its variables name, and a folder word that is not text.
+//!
+//! Each test makes its repository in a folder of its own under cargo's
+//! folder for a test's files, as a user whose home the test made beside
+//! it; `git` and the program run with no variable of the caller's but
+//! `PATH`.
+
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+use formats::{Listed, Outcome, Profile};
+
+/// The files of the shop, each with its text: a project's `pyproject.toml`; a package whose `invoice.py` and `ledger.py` import each other; `app.py`, which imports a module that the package does not hold; a test, which imports `app`; and a file that the grammar refuses.
+const SHOP: [(&str, &str); 7] = [
+    ("pyproject.toml", "[project]\nname = \"shop\"\n"),
+    ("billing/__init__.py", ""),
+    ("billing/invoice.py", "import billing.ledger\n"),
+    ("billing/ledger.py", "import billing.invoice\n"),
+    ("app.py", "import billing.missing\n"),
+    ("tests/test_app.py", "import app\n"),
+    ("broken.py", "def (\n"),
+];
+
+/// Returns a folder named `name` under cargo's folder for this crate's test files, and a home beside it, each made empty.
+fn fresh(name: &str) -> std::io::Result<(PathBuf, PathBuf)> {
+    let room = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let (folder, home) = (room.join(name), room.join(format!("{name}.home")));
+    for made in [&folder, &home] {
+        if made.exists() {
+            std::fs::remove_dir_all(made)?;
+        }
+        std::fs::create_dir_all(made)?;
+    }
+    Ok((folder, home))
+}
+
+/// Runs `program` with `words` in `folder`, with `variables` and no other variable but the caller's `PATH` and the one that keeps the machine's configuration of `git` unread.
+fn ran<W: AsRef<OsStr>>(
+    program: &str,
+    words: &[W],
+    folder: &Path,
+    variables: &[(&str, &Path)],
+) -> std::io::Result<Output> {
+    Command::new(program)
+        .args(words)
+        .current_dir(folder)
+        .env_clear()
+        .envs(variables.iter().copied())
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .stdin(Stdio::null())
+        .output()
+}
+
+/// Returns the profile that `printed` carries as its one line, or what it printed when it carries none.
+fn profiled(printed: &Output) -> Result<Profile, String> {
+    let line = String::from_utf8_lossy(&printed.stdout).into_owned();
+    let output = formats::Output::read(&line).map_err(|_| line.clone())?;
+    match output.outcome() {
+        Outcome::Result { result, .. } => Profile::read(result).map_err(|_| line),
+        Outcome::Refusal { .. } => Err(line),
+    }
+}
+
+/// The program profiles the working tree of a repository, asked of its top by its path or as the folder that the program runs in.
+///
+/// Scenario: in a folder of its own, `git init` makes a repository that holds the shop's seven files, none of them recorded, and a link `venv` to a folder that is not there. The program is run as the user whose home the test made: in the home, and asked `profile` of the shop's folder by its whole path; then in the shop's folder, and asked `profile` with no folder.
+///
+/// Expected behavior:
+/// - the repository is made;
+/// - each run exits `0` and prints one line, ended by its line feed, that carries a profile;
+/// - the two profiles are the same;
+/// - the profile is of the files as they stand, and holds 5 source files and 1 test file;
+/// - its one cycle holds `billing/invoice.py` and `billing/ledger.py`;
+/// - the file not admitted is `broken.py`, no file is capped, and one import is missing;
+/// - the link `venv` is left out, and nothing else;
+/// - the one statement of roots that was not read is `pyproject.toml`.
+#[test]
+fn the_program_profiles_the_working_tree_of_a_repository() {
+    let (shop, home) = fresh("profile-shop").unwrap();
+    for (path, text) in SHOP {
+        let file = shop.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    }
+    std::os::unix::fs::symlink("/nowhere/env", shop.join("venv")).unwrap();
+    let made = ran(
+        "git",
+        &["init", "--quiet"],
+        &shop,
+        &[("HOME", home.as_path())],
+    )
+    .unwrap();
+    let program = env!("CARGO_BIN_EXE_ordy");
+
+    let by_path = ran(
+        program,
+        &["profile", shop.to_str().unwrap()],
+        &home,
+        &[("HOME", home.as_path())],
+    )
+    .unwrap();
+    let here = ran(program, &["profile"], &shop, &[("HOME", home.as_path())]).unwrap();
+
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    for printed in [&by_path, &here] {
+        assert_eq!(printed.status.code(), Some(0));
+        let line = String::from_utf8_lossy(&printed.stdout);
+        assert_eq!(line.find('\n'), Some(line.len() - 1), "{line}");
+    }
+    let profile = profiled(&by_path).unwrap();
+    assert_eq!(profiled(&here), Ok(profile.clone()));
+    assert_eq!(profile.revision, formats::Revision::Working);
+    assert_eq!((profile.files.source, profile.files.test), (5, 1));
+    let largest = profile.cycles.largest.as_ref().map(Listed::files);
+    let cycle = [
+        "billing/invoice.py".to_owned(),
+        "billing/ledger.py".to_owned(),
+    ];
+    assert_eq!((profile.cycles.count, largest), (1, Some(&cycle[..])));
+    assert_eq!(profile.unread.not_admitted.files(), ["broken.py"]);
+    assert_eq!(profile.unread.capped.total(), 0);
+    assert_eq!(profile.unread.missing_imports, 1);
+    let left_out = &profile.unread.left_out;
+    assert_eq!(left_out.links.files(), ["venv"]);
+    assert_eq!((left_out.nested.total(), left_out.not_text.total()), (0, 0));
+    assert_eq!(profile.unread.stated_roots.files(), ["pyproject.toml"]);
+}
+
+/// Writes `text` to the file at `name` under `folder`, with the folders above it, and returns its path.
+fn placed(folder: &Path, name: &str, text: &str) -> std::io::Result<PathBuf> {
+    let file = folder.join(name);
+    if let Some(above) = file.parent() {
+        std::fs::create_dir_all(above)?;
+    }
+    std::fs::write(&file, text)?;
+    Ok(file)
+}
+
+/// The program reads the user's own exclude file where git finds it, by the home, by the configuration folder, and by the one file of global configuration that the process names.
+///
+/// Scenario: a repository that `git init` made holds `app.py` and `skipped.py`, none recorded. Its profile is asked by its path four times, each as another user: one whose home holds `.config/git/ignore`, which names `skipped.py`; one whose home is empty and whose `XDG_CONFIG_HOME` holds `git/ignore`, which names it; one whose home is empty and whose `GIT_CONFIG_GLOBAL` names a file whose `core.excludesFile` is a file that names it; and one whose home is empty and who sets nothing else.
+///
+/// Expected behavior:
+/// - the repository is made;
+/// - the first three profiles each hold 1 source file, `skipped.py` being ignored;
+/// - the last holds 2.
+#[test]
+fn the_program_reads_the_user_s_own_exclude_file_where_git_finds_it() {
+    let (repo, home) = fresh("excluded").unwrap();
+    for (name, text) in [("app.py", "x = 1\n"), ("skipped.py", "y = 2\n")] {
+        placed(&repo, name, text).unwrap();
+    }
+    let ignore = "skipped.py\n";
+    placed(&home, "a/.config/git/ignore", ignore).unwrap();
+    placed(&home, "xdg/git/ignore", ignore).unwrap();
+    let list = placed(&home, "list", ignore).unwrap();
+    let excludes = format!("[core]\n\texcludesFile = {}\n", list.display());
+    let global = placed(&home, "global", &excludes).unwrap();
+    std::fs::create_dir_all(home.join("empty")).unwrap();
+    let (a, empty, xdg) = (home.join("a"), home.join("empty"), home.join("xdg"));
+    let made = ran(
+        "git",
+        &["init", "--quiet"],
+        &repo,
+        &[("HOME", empty.as_path())],
+    )
+    .unwrap();
+    let source = |variables: &[(&str, &Path)]| {
+        let words = ["profile", repo.to_str().unwrap()];
+        let printed = ran(env!("CARGO_BIN_EXE_ordy"), &words, &home, variables).unwrap();
+        profiled(&printed).map(|profile| profile.files.source)
+    };
+
+    let by_home = source(&[("HOME", a.as_path())]);
+    let by_folder = source(&[
+        ("HOME", empty.as_path()),
+        ("XDG_CONFIG_HOME", xdg.as_path()),
+    ]);
+    let by_global = source(&[
+        ("HOME", empty.as_path()),
+        ("GIT_CONFIG_GLOBAL", global.as_path()),
+    ]);
+    let by_none = source(&[("HOME", empty.as_path())]);
+
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    assert_eq!((by_home, by_folder, by_global), (Ok(1), Ok(1), Ok(1)));
+    assert_eq!(by_none, Ok(2));
+}
+
+/// A folder word that is not text is refused before any folder is asked.
+///
+/// Scenario: the program is run in a folder of its own, as a user whose home the test made, and asked `profile` and the word whose bytes are `odd` and then `0xff`, which is no UTF-8.
+///
+/// Expected behavior:
+/// - it exits `2` and prints one line, ended by its line feed;
+/// - the line is the refusal `invalid_word`, at the place `2`;
+/// - it writes nothing to standard error.
+#[test]
+fn a_folder_word_that_is_not_text_is_refused_before_any_folder_is_asked() {
+    use std::os::unix::ffi::OsStrExt as _;
+    let (folder, home) = fresh("not-text").unwrap();
+    let words = [OsStr::new("profile"), OsStr::from_bytes(b"odd\xff")];
+
+    let printed = ran(
+        env!("CARGO_BIN_EXE_ordy"),
+        &words,
+        &folder,
+        &[("HOME", home.as_path())],
+    )
+    .unwrap();
+
+    let line = String::from_utf8(printed.stdout).unwrap();
+    assert_eq!(printed.status.code(), Some(2));
+    assert_eq!(line.find('\n'), Some(line.len() - 1), "{line}");
+    let output = formats::Output::read(&line).unwrap();
+    let Outcome::Refusal { refusal, .. } = output.outcome() else {
+        panic!("a word that is not text is refused: {line}");
+    };
+    assert_eq!(refusal.reason(), "invalid_word");
+    assert_eq!(refusal.details()["place"], "2");
+    assert_eq!(printed.stderr, Vec::<u8>::new());
+}
+
+/// The next action after `inside_repository` asks the profile of the repository's top as the system gives it, its links resolved, and carries no word of the caller's.
+///
+/// Scenario: a repository that `git init` made holds `billing/ledger.py`; beside it stands a link `zq-link` to the repository's folder. The program is run in the home and asked `profile` through the link, by a path that holds the marker `zq`: of the folder `billing`, and of the repository's own folder, `.git`.
+///
+/// Expected behavior:
+/// - the repository is made;
+/// - each is refused `inside_repository`, whose `top` is the repository's folder as the system gives it;
+/// - the first next action of each is `ordy profile` and that top;
+/// - no next action holds the marker.
+#[test]
+fn the_next_action_after_inside_repository_names_the_top_as_the_system_gives_it() {
+    let (shop, home) = fresh("linked-shop").unwrap();
+    placed(&shop, "billing/ledger.py", "x = 1\n").unwrap();
+    let through = home.join("zq-link");
+    std::os::unix::fs::symlink(&shop, &through).unwrap();
+    let made = ran(
+        "git",
+        &["init", "--quiet"],
+        &shop,
+        &[("HOME", home.as_path())],
+    )
+    .unwrap();
+    let top = std::fs::canonicalize(&shop).unwrap().display().to_string();
+    let first = format!("ordy profile {top}");
+
+    let printed: Vec<Output> = [through.join("billing"), through.join(".git")]
+        .iter()
+        .map(|asked| {
+            let words = ["profile", asked.to_str().unwrap()];
+            ran(
+                env!("CARGO_BIN_EXE_ordy"),
+                &words,
+                &home,
+                &[("HOME", home.as_path())],
+            )
+            .unwrap()
+        })
+        .collect();
+
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    for answer in printed {
+        let line = String::from_utf8(answer.stdout).unwrap();
+        let output = formats::Output::read(&line).unwrap();
+        let Outcome::Refusal { refusal, .. } = output.outcome() else {
+            panic!("a folder inside a repository is refused: {line}");
+        };
+        assert_eq!(refusal.reason(), "inside_repository");
+        assert_eq!(refusal.details()["top"], top.as_str());
+        let next: Vec<&str> = output
+            .next_actions()
+            .iter()
+            .map(|next| next.command.as_str())
+            .collect();
+        assert_eq!(next.first(), Some(&first.as_str()));
+        assert!(
+            next.iter().all(|command| !command.contains("zq")),
+            "{next:?}"
+        );
+    }
+}

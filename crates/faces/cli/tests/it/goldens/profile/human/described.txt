@@ -137,7 +137,7 @@ result:
             - truncated
             - files
         Unread:
-          description: What was not read: the files that the grammar does not admit, the files whose reading stopped at a cap, and how many imports are missing.
+          description: What was not read: the files that the grammar does not admit, the files whose reading stopped at a cap, how many imports are missing, what the tree holds and the codebase leaves out, and the file of each project whose statement of the project's roots was not read.
           type: object
           properties:
             not_admitted:
@@ -147,10 +147,78 @@ result:
             missing_imports:
               type: integer
               minimum: 0
+            left_out:
+              $ref: #/$defs/LeftOut
+            stated_roots:
+              $ref: #/$defs/Statements
           required:
             - not_admitted
             - capped
             - missing_imports
+            - left_out
+            - stated_roots
+        LeftOut:
+          description: What the tree holds and the codebase leaves out: its links, its nested trees, and its files whose name ends in `.py` and whose path is no text.
+          type: object
+          properties:
+            links:
+              $ref: #/$defs/Entries
+            nested:
+              $ref: #/$defs/Entries
+            not_text:
+              $ref: #/$defs/Entries
+          required:
+            - links
+            - nested
+            - not_text
+        Entries:
+          description: Entries of the tree that the codebase leaves out: how many are named, how many there are, and the first of them in the order of their written paths.
+          type: object
+          properties:
+            count:
+              type: integer
+              minimum: 0
+              maximum: 100
+            total:
+              type: integer
+              minimum: 0
+            truncated:
+              type: boolean
+            files:
+              type: array
+              items:
+                type: string
+                minLength: 1
+              maxItems: 100
+          required:
+            - count
+            - total
+            - truncated
+            - files
+        Statements:
+          description: The `pyproject.toml` of each project, whose statement of the project's roots was not read: how many are named, how many there are, and the first of them in the order of their paths.
+          type: object
+          properties:
+            count:
+              type: integer
+              minimum: 0
+              maximum: 100
+            total:
+              type: integer
+              minimum: 0
+            truncated:
+              type: boolean
+            files:
+              type: array
+              items:
+                type: string
+                minLength: 1
+              maxItems: 100
+          required:
+            - count
+            - total
+            - truncated
+            - files
         Listed:
           description: Files that were not read whole: how many are named, how many there are, and the first of them in the order of their paths.
           type: object
@@ -186,6 +254,31 @@ result:
         exit_class: 3
         fix: Give the path of a folder that is there, or give none to ask about the current folder.
       -
+        reason: no_repository
+        code: not_found
+        exit_class: 3
+        fix: Give the top folder of a repository's working tree, or make the folder one.
+      -
+        reason: inside_repository
+        code: invalid_input
+        exit_class: 6
+        fix: Ask about the repository's top, the folder that `top` gives, whose files hold this folder's.
+      -
+        reason: bare_repository
+        code: invalid_input
+        exit_class: 6
+        fix: Give the top folder of a working tree of the repository.
+      -
+        reason: unreadable_folder
+        code: generic
+        exit_class: 1
+        fix: Make the folder and what it holds readable, as `why` says, and ask again.
+      -
+        reason: unbuilt_graph
+        code: generic
+        exit_class: 1
+        fix: Report it to the program's maintainers with this line: the program failed, and the files are not at fault.
+      -
         reason: unknown_option
         code: usage
         exit_class: 2
@@ -195,6 +288,11 @@ result:
         code: usage
         exit_class: 2
         fix: Set the setting to one of the values that `expected` gives, or unset it.
+      -
+        reason: invalid_word
+        code: usage
+        exit_class: 2
+        fix: Give each word of the command line as text, in UTF-8: the word at `place` is not.
 next_actions:
   -
     command: ordy describe

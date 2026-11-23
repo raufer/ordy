@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The answer to one command line: what to write, where, and the status to exit with.
 
+use std::ffi::OsStr;
+
 use formats::{Outcome, Output, PROGRAM, Refusal};
 use serde_json::{Map, Value, json};
 
 use crate::answer::form::{EXPECTED, asked};
-use crate::line::{Asks, Line, Read, echo, read};
-use crate::{Asking, DESCRIBE, Form, OUTPUT, Tree, describe, render};
+use crate::line::{Asks, Line, Read, echo, named_path, read, texts, written};
+use crate::{Asking, DESCRIBE, Form, HUMAN, OUTPUT, Tree, describe, render};
 
 /// The stream that an answer is written to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,23 +133,69 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) ->
     }
 }
 
+/// Returns the answer to `words`, whose word at `place` is the first that is not text: the refusal `invalid_word`, under the program's name and the path of the leaf that the words before it name, or the name alone where they name none, with no argument, and the list of the tree as the one command that may follow; in the rendering for a person where a word that is text asks for it, and else in the form that `setting` asks for.
+fn untold<W: AsRef<OsStr>>(
+    tree: &Tree,
+    words: &[W],
+    place: usize,
+    setting: Option<&str>,
+) -> Answered {
+    let before = words
+        .get(..place.saturating_sub(1))
+        .and_then(|before| texts(before).ok())
+        .unwrap_or_default();
+    let command = named_path(tree, &before)
+        .map_or_else(|| PROGRAM.to_owned(), |path| format!("{PROGRAM} {path}"));
+    let human = words.iter().any(|word| word.as_ref() == HUMAN);
+    let form = if human {
+        Form::Human
+    } else {
+        asked(setting).ok().flatten().unwrap_or(Form::Json)
+    };
+    let outcome = Outcome::Refusal {
+        args: None,
+        refusal: Refusal::invalid_word(&place.to_string()),
+    };
+    Answered {
+        output: Output::new(command, outcome, vec![Tree::listing()]),
+        form,
+    }
+}
+
 /// Answers `words`, the command line after the program's name, on `tree`, under `setting`, the value of the variable [`OUTPUT`] when it is set, for the program at `version`.
 ///
 /// The answer is always an output: a command line that is refused is answered with
 /// its refusal. Nothing is read from the process and nothing is written.
+/// The words and the setting are taken as the process hands them, and no
+/// byte of them is replaced: a command line with a word that is not text is
+/// refused `invalid_word` before any leaf reads a word, and a setting
+/// that is not text is refused `invalid_setting`, its bytes that are no
+/// UTF-8 written as `\x` and two hexadecimal digits.
 /// `version` is the program's, which its host gives: a command line that asks for
 /// the version is answered with it, and no leaf runs.
 ///
 /// # Examples
 ///
 /// ```
-/// let answered = ordy_cli::answer(&ordy_cli::tree(), &["--human".to_owned()], None, "1.2.3");
+/// let tree = ordy_cli::tree(std::sync::Arc::new(run::InMemory::new()));
+/// let answered = ordy_cli::answer(&tree, &["--human"], None, "1.2.3");
 /// assert_eq!(answered.form(), ordy_cli::Form::Human);
 /// assert_eq!(answered.exit(), 0);
 /// ```
 #[must_use]
-pub fn answer(tree: &Tree, words: &[String], setting: Option<&str>, version: &str) -> Answered {
-    match read(tree, words) {
+pub fn answer<W: AsRef<OsStr>>(
+    tree: &Tree,
+    words: &[W],
+    setting: Option<&OsStr>,
+    version: &str,
+) -> Answered {
+    let setting = setting.map(written);
+    let setting = setting.as_deref();
+    let words = match texts(words) {
+        Ok(words) => words,
+        Err(place) => return untold(tree, words, place, setting),
+    };
+    match read(tree, &words) {
         Read::Call(line) => called(tree, &line, setting, version),
         Read::Refused {
             command,

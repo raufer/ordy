@@ -176,3 +176,34 @@ fn with_version_the_program_prints_the_version_that_its_manifest_states() {
     assert_eq!(String::from_utf8_lossy(&printed.stderr), "");
     assert_eq!(printed.status.code(), Some(0));
 }
+
+/// A value of the variable that is not text reaches the program as its bytes, and is refused with them written.
+///
+/// Scenario: the program is run with `describe` alone and `ORDY_OUTPUT` set to the bytes of `lo`, then `0xff`, then `ud`.
+///
+/// Expected behavior:
+/// - it exits `2` and prints one line, the refusal `invalid_setting`;
+/// - the line's `details.value` is `lo\xffud`, its byte that is no UTF-8 written as `\x` and two hexadecimal digits.
+#[cfg(unix)]
+#[test]
+fn a_value_of_the_variable_that_is_not_text_reaches_the_program_as_its_bytes() {
+    use std::os::unix::ffi::OsStrExt as _;
+
+    let printed = Command::new(env!("CARGO_BIN_EXE_ordy"))
+        .arg("describe")
+        .env_clear()
+        .env("ORDY_OUTPUT", std::ffi::OsStr::from_bytes(b"lo\xffud"))
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+
+    let line = String::from_utf8(printed.stdout).unwrap();
+    assert_eq!(printed.status.code(), Some(2));
+    assert_eq!(line.find('\n'), Some(line.len() - 1), "{line}");
+    let output = formats::Output::read(&line).unwrap();
+    let formats::Outcome::Refusal { refusal, .. } = output.outcome() else {
+        panic!("a value that is not text is refused: {line}");
+    };
+    assert_eq!(refusal.reason(), "invalid_setting");
+    assert_eq!(refusal.details()["value"], "lo\\xffud");
+}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The reader of a profile across its lists: lists that cannot all be lists of the graph's files, each path that a list lacks counted beside what it counts.
+//! The reader of a profile across its lists: lists that cannot all be lists of the graph's files, each path that a list lacks counted beside what it counts, and what was left out and the projects' files whose statements of roots were not read, which are no files of the graph.
 
 use serde_json::json;
 
@@ -44,4 +44,45 @@ fn a_reader_refuses_lists_that_cannot_all_be_lists_of_the_graphs_files() {
     assert!(Profile::read(&capped("p050.py")).is_ok());
     assert!(Profile::read(&capped("q.py")).is_ok());
     assert_eq!(refused_in(&cycle), Some("files"));
+}
+
+/// A reader holds no list of what was left out to the graph's files, and reads back a path that is no text in its written form.
+///
+/// Scenario: the example's profile, of 7 files, is read with 150 links, the first 100 named, `l000.py` to `l099.py`; and with one file whose path is no text, written `odd\xff.py`, its byte `0xff` as `\xff`.
+///
+/// Expected behavior:
+/// - the profile of 150 links among 7 files is read, its links counting 150;
+/// - the profile whose file has no text for a path is read, and written again to the same line.
+#[test]
+fn a_reader_holds_no_list_of_what_was_left_out_to_the_files() {
+    let links = planted(|profile| {
+        profile["unread"]["left_out"]["links"] =
+            json!({ "count": 100, "total": 150, "truncated": true, "files": hundred("l") });
+    });
+    let odd = planted(|profile| {
+        profile["unread"]["left_out"]["not_text"] =
+            json!({ "count": 1, "total": 1, "truncated": false, "files": ["odd\\xff.py"] });
+    });
+
+    let read = Profile::read(&links).map(|profile| profile.unread.left_out.links.total());
+    assert_eq!(read, Ok(150));
+    let again = Profile::read(&odd).map(|profile| profile.value());
+    assert_eq!(again, Ok(odd));
+}
+
+/// A reader holds no list of the projects' files whose statements of roots were not read to the graph's files.
+///
+/// Scenario: the example's profile, of 7 files, is read with 150 projects' `pyproject.toml` whose statements of roots were not read, the first 100 named, `s000.py` to `s099.py`.
+///
+/// Expected behavior:
+/// - the profile is read, its list counting 150.
+#[test]
+fn a_reader_holds_no_list_of_statements_of_roots_to_the_files() {
+    let statements = planted(|profile| {
+        profile["unread"]["stated_roots"] =
+            json!({ "count": 100, "total": 150, "truncated": true, "files": hundred("s") });
+    });
+
+    let read = Profile::read(&statements).map(|profile| profile.unread.stated_roots.total());
+    assert_eq!(read, Ok(150));
 }

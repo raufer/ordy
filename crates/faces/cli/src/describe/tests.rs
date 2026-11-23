@@ -4,8 +4,13 @@
 use formats::{Effect, NextAction, Outcome, Reason};
 use serde_json::{Map, Value, json};
 
+use crate::Tree;
 use crate::describe::{args, command, run};
-use crate::{Tree, tree};
+
+/// Returns the program's tree over an engine in memory that holds no folder.
+fn program() -> crate::Tree {
+    crate::tree(std::sync::Arc::new(::run::InMemory::new()))
+}
 
 /// Returns the arguments of a `describe` that is asked about `name`.
 fn asked(name: &str) -> Map<String, Value> {
@@ -14,7 +19,7 @@ fn asked(name: &str) -> Map<String, Value> {
     args
 }
 
-/// The leaf declares its template, its one parameter, its examples, its effect and its three refusals.
+/// The leaf declares its template, its one parameter, its examples, its effect and its four refusals.
 ///
 /// Scenario: the leaf `describe` is read as the tree holds it.
 ///
@@ -24,7 +29,7 @@ fn asked(name: &str) -> Map<String, Value> {
 /// - its examples are `ordy describe` and `ordy describe describe`;
 /// - its one parameter is `name`, a text of 1 to 129 characters, and it takes no other;
 /// - its `result` is the committed schema of a description, `schemas/description.v1.json`;
-/// - it lists `unknown_name`, `unknown_option` and `invalid_setting`, and states one command line for each.
+/// - it lists `unknown_name`, `unknown_option`, `invalid_setting` and `invalid_word`, and states one command line for each, the last with the word `$'a\\xff'`.
 #[test]
 fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_refusals() {
     let command = command();
@@ -61,7 +66,8 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
         [
             Reason::UnknownName,
             Reason::UnknownOption,
-            Reason::InvalidSetting
+            Reason::InvalidSetting,
+            Reason::InvalidWord
         ]
     );
     assert_eq!(
@@ -70,6 +76,7 @@ fn the_leaf_declares_its_template_its_parameter_its_examples_its_effect_and_its_
             (Reason::UnknownName, "ordy describe nope"),
             (Reason::UnknownOption, "ordy describe --nope"),
             (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy describe"),
+            (Reason::InvalidWord, "ordy describe $'a\\xff'"),
         ]
     );
 }
@@ -103,12 +110,12 @@ fn the_words_of_a_path_may_be_given_apart_and_a_long_name_is_carried_cut() {
 /// Scenario: `describe` runs on the program's tree with no argument.
 ///
 /// Expected behavior:
-/// - the result is the tree: its one leaf, `describe`, with its description, and the three options that every command takes, `--human`, `--help` and `--version`;
+/// - the result is the tree: its two leaves, `describe` and `profile`, each with its description, and the three options that every command takes, `--human`, `--help` and `--version`;
 /// - the arguments are returned as they were given: none;
-/// - the one next action describes `describe`.
+/// - the next actions describe `describe` and then `profile`.
 #[test]
 fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_leaf() {
-    let (outcome, next_actions) = run(&tree(), Map::new());
+    let (outcome, next_actions) = run(&program(), Map::new());
 
     assert_eq!(
         outcome,
@@ -116,10 +123,16 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
             args: Map::new(),
             result: json!({
                 "tree": {
-                    "leaves": [{
-                        "path": "describe",
-                        "description": "Describe the command tree, or one leaf of it."
-                    }],
+                    "leaves": [
+                        {
+                            "path": "describe",
+                            "description": "Describe the command tree, or one leaf of it."
+                        },
+                        {
+                            "path": "profile",
+                            "description": "Count what the graph of a folder's files holds: its files of each kind, its cycles at import, and what was not read."
+                        }
+                    ],
                     "options": [
                         {
                             "name": "--human",
@@ -140,10 +153,16 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
     );
     assert_eq!(
         next_actions,
-        [NextAction::new(
-            "ordy describe describe",
-            "Describe `describe`: its template, its parameters and its refusals."
-        )]
+        [
+            NextAction::new(
+                "ordy describe describe",
+                "Describe `describe`: its template, its parameters and its refusals."
+            ),
+            NextAction::new(
+                "ordy describe profile",
+                "Describe `profile`: its template, its parameters and its refusals."
+            ),
+        ]
     );
 }
 
@@ -153,11 +172,11 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
 ///
 /// Expected behavior:
 /// - the result is one object whose one key is `leaf`, and it holds the leaf's own path, template, examples and effect;
-/// - its `errors` are the three refusals, each with the registry's code and exit class: `not_found` and `3`, then `usage` and `2` twice;
+/// - its `errors` are the four refusals, each with the registry's code and exit class: `not_found` and `3`, then `usage` and `2` three times;
 /// - the arguments are returned as they were given, and the one next action lists the tree.
 #[test]
 fn with_the_path_of_a_leaf_describe_returns_that_leaf_and_the_next_action_lists_the_tree() {
-    let (outcome, next_actions) = run(&tree(), asked("describe"));
+    let (outcome, next_actions) = run(&program(), asked("describe"));
 
     let Outcome::Result { args, result } = outcome else {
         panic!("a leaf's path is answered with a result");
@@ -190,6 +209,7 @@ fn with_the_path_of_a_leaf_describe_returns_that_leaf_and_the_next_action_lists_
             ("unknown_name", "not_found", 3),
             ("unknown_option", "usage", 2),
             ("invalid_setting", "usage", 2),
+            ("invalid_word", "usage", 2),
         ]
     );
     assert_eq!(next_actions, [Tree::listing()]);
@@ -201,10 +221,10 @@ fn with_the_path_of_a_leaf_describe_returns_that_leaf_and_the_next_action_lists_
 ///
 /// Expected behavior:
 /// - the outcome is a refusal whose reason is `unknown_name`, with the name in its details, and the arguments as they were given;
-/// - the next actions describe `describe`, the nearest leaf, and then list the tree.
+/// - the next actions describe `profile`, the nearest leaf, then `describe`, the next nearest, and then list the tree.
 #[test]
 fn a_name_that_is_the_path_of_no_leaf_is_refused_unknown_name_with_the_nearest_leaf_next() {
-    let (outcome, next_actions) = run(&tree(), asked("nope"));
+    let (outcome, next_actions) = run(&program(), asked("nope"));
 
     let Outcome::Refusal { args, refusal } = outcome else {
         panic!("a name that no leaf has is answered with a refusal");
@@ -218,6 +238,10 @@ fn a_name_that_is_the_path_of_no_leaf_is_refused_unknown_name_with_the_nearest_l
     assert_eq!(
         next_actions,
         [
+            NextAction::new(
+                "ordy describe profile",
+                "Describe `profile`, the leaf nearest to what was asked."
+            ),
             NextAction::new(
                 "ordy describe describe",
                 "Describe `describe`, the leaf nearest to what was asked."

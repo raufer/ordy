@@ -20,6 +20,9 @@ dist = true
 
 [dependencies]
 cli.workspace = true
+parse-ruff.workspace = true
+run.workspace = true
+tree-git.workspace = true
 
 [dev-dependencies]
 formats.workspace = true

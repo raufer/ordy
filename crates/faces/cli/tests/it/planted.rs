@@ -224,8 +224,8 @@ fn a_leaf_whose_stated_line_is_not_refused_as_it_states_is_found() {
 /// Scenario: `reach` is planted listing no reason and stating no line, so that it agrees with itself; then listing and stating the setting alone.
 ///
 /// Expected behavior:
-/// - the first is found twice: a line to it meets `unknown_option` and `invalid_setting`, and it lists neither;
-/// - the second is found once, for `unknown_option`;
+/// - the first is found three times: a line to it meets `unknown_option`, `invalid_setting` and `invalid_word`, and it lists none of them;
+/// - the second is found twice, for `unknown_option` and `invalid_word`;
 /// - the check of refusals, which compares a leaf with itself, finds neither.
 #[test]
 fn a_leaf_that_does_not_list_a_reason_which_a_line_to_it_meets_is_found() {
@@ -244,12 +244,14 @@ fn a_leaf_that_does_not_list_a_reason_which_a_line_to_it_meets_is_found() {
         [
             "`reach`: the line `ordy reach --nope` meets `unknown_option`, which the leaf does not list.",
             "`reach`: the line `ORDY_OUTPUT=loud ordy reach` meets `invalid_setting`, which the leaf does not list.",
+            "`reach`: the line `ordy reach $'a\\xff'` meets `invalid_word`, which the leaf does not list.",
         ]
     );
     assert_eq!(
         met(&one),
         [
-            "`reach`: the line `ordy reach --nope` meets `unknown_option`, which the leaf does not list."
+            "`reach`: the line `ordy reach --nope` meets `unknown_option`, which the leaf does not list.",
+            "`reach`: the line `ordy reach $'a\\xff'` meets `invalid_word`, which the leaf does not list.",
         ]
     );
     assert_eq!(refusals(&nothing), Vec::<String>::new());

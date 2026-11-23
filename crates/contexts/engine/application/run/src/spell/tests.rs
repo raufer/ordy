@@ -5,7 +5,7 @@ use formats::{Code, Reason};
 
 use super::profile;
 use crate::engine::{Asked, Engine, InMemory, Unanswered};
-use crate::profile::{Cycle, Files, Profile, Unread};
+use crate::profile::{Cycle, Files, LeftOut, Profile, Unread};
 
 /// The version of the program in these tests: a stand-in, since the host gives the real one.
 const AT: &str = "1.2.3";
@@ -22,12 +22,12 @@ fn cycle(files: Vec<String>) -> Cycle {
     Cycle::of(files).unwrap()
 }
 
-/// A profile is spelled with what wrote it, the revision that it read, its counts, how many cycles it holds, the files of the largest, and what was not read.
+/// A profile is spelled with what wrote it, the revision that it read, its counts, how many cycles it holds, the files of the largest, what was not read, what was left out and the statements of roots that were not read.
 ///
-/// Scenario: an engine in memory holds, for the current folder, a profile of the files as they stand, of 6 source files and 1 test file, a cycle of two files and a cycle of three, one file that the grammar does not admit and 2 missing imports; the profile of the current folder is asked for a program at `1.2.3`.
+/// Scenario: an engine in memory holds, for the current folder, a profile of the files as they stand, of 6 source files and 1 test file, a cycle of two files and a cycle of three, one file that the grammar does not admit, 2 missing imports, left out the link `venv`, the nested tree `vendor/lib` and the file whose path is no text written `odd\xff.py`, and the statements of roots in `pyproject.toml` and `lib/pyproject.toml` not read; the profile of the current folder is asked for a program at `1.2.3`.
 ///
 /// Expected behavior:
-/// - the published profile is exactly the value below: version `0`, the producer `ordy 1.2.3`, the revision `working`, the counts of the files, the point `at-import`, 2 cycles, the largest holding 3 files, all three named in the order of their paths, the file not admitted, no file at a cap, and 2 imports.
+/// - the published profile is exactly the value below: version `0`, the producer `ordy 1.2.3`, the revision `working`, the counts of the files, the point `at-import`, 2 cycles, the largest holding 3 files, all three named in the order of their paths, the file not admitted, no file at a cap, 2 imports, the three lists of what was left out, each of one path, written as given, and the two `pyproject.toml` in the order of their paths.
 #[test]
 fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_read() {
     let cycles = vec![
@@ -38,7 +38,17 @@ fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_
             "billing/ledger.py".to_owned(),
         ]),
     ];
-    let unread = Unread::new(vec!["legacy/old.py".to_owned()], Vec::new(), 2);
+    let left_out = LeftOut::new(
+        vec!["venv".to_owned()],
+        vec!["vendor/lib".to_owned()],
+        vec!["odd\\xff.py".to_owned()],
+    );
+    let unread = Unread::new(vec!["legacy/old.py".to_owned()], Vec::new(), 2)
+        .with_left_out(left_out)
+        .with_stated_roots(vec![
+            "pyproject.toml".to_owned(),
+            "lib/pyproject.toml".to_owned(),
+        ]);
     let held = Profile::working(Files { source: 6, test: 1 }, cycles, unread);
     let engine = InMemory::new().with_profile(".", held);
 
@@ -46,7 +56,7 @@ fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_
 
     assert_eq!(
         spelled.value().to_string(),
-        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2}}"#
+        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":2,"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":1,"total":1,"truncated":false,"files":["vendor/lib"]},"not_text":{"count":1,"total":1,"truncated":false,"files":["odd\\xff.py"]}},"stated_roots":{"count":2,"total":2,"truncated":false,"files":["lib/pyproject.toml","pyproject.toml"]}}}"#
     );
 }
 
@@ -55,7 +65,7 @@ fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_
 /// Scenario: an engine in memory holds, for `src`, a profile of 2 source files with no cycle and nothing unread; the profile of `src` is asked.
 ///
 /// Expected behavior:
-/// - the published profile is exactly the value below: 0 cycles, no `largest`, and each count of what was not read present as 0.
+/// - the published profile is exactly the value below: 0 cycles, no `largest`, each count of what was not read present as 0, each list of what was left out present and empty, and the list of statements of roots not read present and empty.
 #[test]
 fn a_profile_with_no_cycle_is_spelled_with_a_count_of_0_and_no_largest() {
     let held = Profile::working(Files { source: 2, test: 0 }, Vec::new(), Unread::default());
@@ -65,7 +75,7 @@ fn a_profile_with_no_cycle_is_spelled_with_a_count_of_0_and_no_largest() {
 
     assert_eq!(
         spelled.value().to_string(),
-        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":2,"test":0},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":0}}"#
+        r#"{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":2,"test":0},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":0,"total":0,"truncated":false,"files":[]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":0,"left_out":{"links":{"count":0,"total":0,"truncated":false,"files":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"stated_roots":{"count":0,"total":0,"truncated":false,"files":[]}}}"#
     );
 }
 
@@ -197,4 +207,156 @@ fn the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s()
 
     assert_eq!(refusal.details()["folder"], "nope");
     assert!(!format!("{:?}", refusal.details()).contains("checkouts"));
+}
+
+/// A refusal as a test reads it: its reason, its code, and each key of its details with its text.
+type Spelled = (String, Code, Vec<(String, String)>);
+
+/// Returns `text`, owned.
+fn text(text: &str) -> String {
+    text.to_owned()
+}
+
+/// Returns an engine in memory that answers `a` to `e` with no profile, each for its own reason, each folder named by the engine's own path under `/w`.
+fn refusing() -> InMemory {
+    let answers = [
+        (
+            "a",
+            Unanswered::NoRepository {
+                folder: text("/w/a"),
+            },
+        ),
+        (
+            "b",
+            Unanswered::InsideRepository {
+                folder: text("/w/top/b"),
+                top: text("/w/top"),
+            },
+        ),
+        (
+            "c",
+            Unanswered::BareRepository {
+                folder: text("/w/c"),
+            },
+        ),
+        (
+            "d",
+            Unanswered::Unreadable {
+                folder: text("/w/d"),
+                why: text("permission denied"),
+            },
+        ),
+        (
+            "e",
+            Unanswered::Unbuilt {
+                folder: text("/w/e"),
+                why: text("two kinds"),
+            },
+        ),
+    ];
+    answers
+        .into_iter()
+        .fold(InMemory::new(), |engine, (folder, unanswered)| {
+            engine.with_unanswered(folder, unanswered)
+        })
+}
+
+/// Each reason that an engine gives no answer for is spelled as its refusal, the folder as it was asked and the engine's own words under keys of their own.
+///
+/// Scenario: an engine in memory answers five folders with no profile: `a` is in no repository; `b` lies inside the repository whose top is `/w/top`; `c` is a repository with no working tree; `d` could not be read, `permission denied`; and `e` gives no graph, `two kinds`. Each answer names its folder by the engine's own path, under `/w`. The profile of each is asked, and each refusal is read as its reason, its code and its details.
+///
+/// Expected behavior:
+/// - `a` is refused `no_repository`, code `not_found`, with `folder` `a`;
+/// - `b` is refused `inside_repository`, code `invalid_input`, with `folder` `b` and `top` `/w/top`;
+/// - `c` is refused `bare_repository`, code `invalid_input`, with `folder` `c`;
+/// - `d` is refused `unreadable_folder`, code `generic`, with `folder` `d` and `why` `permission denied`;
+/// - `e` is refused `unbuilt_graph`, code `generic`, with `folder` `e` and `why` `two kinds`.
+#[test]
+fn each_reason_that_an_engine_gives_no_answer_for_is_spelled_as_its_refusal() {
+    let engine = refusing();
+
+    let refused: Vec<Spelled> = ["a", "b", "c", "d", "e"]
+        .into_iter()
+        .map(|folder| {
+            let refusal = profile(&engine, &Asked::at(folder), AT).unwrap_err();
+            let details = refusal
+                .details()
+                .iter()
+                .map(|(key, value)| (key.clone(), value.as_str().unwrap_or_default().to_owned()))
+                .collect();
+            (refusal.reason().to_owned(), refusal.code(), details)
+        })
+        .collect();
+
+    let pairs = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
+        pairs
+            .iter()
+            .map(|(key, value)| (text(key), text(value)))
+            .collect()
+    };
+    assert_eq!(
+        refused,
+        [
+            (
+                text("no_repository"),
+                Code::NotFound,
+                pairs(&[("folder", "a")])
+            ),
+            (
+                text("inside_repository"),
+                Code::InvalidInput,
+                pairs(&[("folder", "b"), ("top", "/w/top")])
+            ),
+            (
+                text("bare_repository"),
+                Code::InvalidInput,
+                pairs(&[("folder", "c")])
+            ),
+            (
+                text("unreadable_folder"),
+                Code::Generic,
+                pairs(&[("folder", "d"), ("why", "permission denied")])
+            ),
+            (
+                text("unbuilt_graph"),
+                Code::Generic,
+                pairs(&[("folder", "e"), ("why", "two kinds")])
+            ),
+        ]
+    );
+}
+
+/// What an engine says beside the folder in a refusal is carried no longer than its first 128 characters, as a caller's text is.
+///
+/// Scenario: an engine in memory says that `b` lies inside a repository whose top is `/` and 200 times `t`, and that `d` could not be read for a reason of 200 times `w`; the profile of each is asked.
+///
+/// Expected behavior:
+/// - the refusal of `b` holds `top` as its first 128 characters and `…`;
+/// - the refusal of `d` holds `why` as its first 128 characters and `…`.
+#[test]
+fn what_an_engine_says_beside_the_folder_is_carried_no_longer_than_128_characters() {
+    let top = format!("/{}", "t".repeat(200));
+    let engine = InMemory::new()
+        .with_unanswered(
+            "b",
+            Unanswered::InsideRepository {
+                folder: text("/w/b"),
+                top: top.clone(),
+            },
+        )
+        .with_unanswered(
+            "d",
+            Unanswered::Unreadable {
+                folder: text("/w/d"),
+                why: "w".repeat(200),
+            },
+        );
+    let said = |folder: &str, key: &str| {
+        let refusal = profile(&engine, &Asked::at(folder), AT).unwrap_err();
+        refusal.details()[key].as_str().map(str::to_owned)
+    };
+
+    let cut = top.chars().take(128).collect::<String>();
+    assert_eq!(said("b", "top"), Some(format!("{cut}…")));
+    assert_eq!(said("d", "why"), Some(format!("{}…", "w".repeat(128))));
 }

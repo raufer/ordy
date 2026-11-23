@@ -47,7 +47,7 @@ impl Revision {
 /// # Examples
 ///
 /// ```
-/// use ordy_formats::{Cycles, Files, Listed, Profile, Revision, Unread};
+/// use ordy_formats::{Cycles, Files, LeftOut, Listed, Profile, Revision, Unread};
 ///
 /// let profile = Profile {
 ///     producer: "ordy 0.1.0".to_owned(),
@@ -58,12 +58,18 @@ impl Revision {
 ///         not_admitted: Listed::of(&["legacy.py".to_owned()]),
 ///         capped: Listed::of(&[]),
 ///         missing_imports: 4,
+///         left_out: LeftOut {
+///             links: Listed::of(&["venv".to_owned()]),
+///             nested: Listed::of(&[]),
+///             not_text: Listed::of(&[]),
+///         },
+///         stated_roots: Listed::of(&["pyproject.toml".to_owned()]),
 ///     },
 /// };
 ///
 /// assert_eq!(
 ///     profile.value().to_string(),
-///     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":2,"test":1},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":4}}"#
+///     r#"{"format_version":0,"producer":"ordy 0.1.0","revision":{"working":{}},"files":{"source":2,"test":1},"cycles":{"when":"at-import","count":0},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"missing_imports":4,"left_out":{"links":{"count":1,"total":1,"truncated":false,"files":["venv"]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"stated_roots":{"count":1,"total":1,"truncated":false,"files":["pyproject.toml"]}}}"#
 /// );
 /// assert_eq!(Profile::read(&profile.value()), Ok(profile));
 /// ```
@@ -108,6 +114,32 @@ pub struct Unread {
     pub capped: Listed,
     /// How many missing imports the codebase as read keeps, one for each file, name and hop word (5.4 of `docs/spec/profile.md`).
     pub missing_imports: u64,
+    /// What the tree holds and the codebase leaves out.
+    pub left_out: LeftOut,
+    /// The `pyproject.toml` of each project, whose statement of the project's roots was not read, so that each project's root was inferred.
+    pub stated_roots: Listed,
+}
+
+/// What a tree holds and its codebase leaves out, each entry by its written path: its links, its nested trees, and its files whose name ends in `.py` and whose path is no text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LeftOut {
+    /// The links, which are not read through.
+    pub links: Listed,
+    /// The nested trees, which are not entered.
+    pub nested: Listed,
+    /// The files whose name ends in `.py` and whose path is no text.
+    pub not_text: Listed,
+}
+
+impl LeftOut {
+    /// Returns what was left out as a JSON value: `links`, `nested` and `not_text`, each a list.
+    pub(crate) fn value(&self) -> Value {
+        let mut fields = Map::new();
+        fields.insert("links".to_owned(), self.links.value());
+        fields.insert("nested".to_owned(), self.nested.value());
+        fields.insert("not_text".to_owned(), self.not_text.value());
+        Value::Object(fields)
+    }
 }
 
 impl Profile {
@@ -127,6 +159,8 @@ impl Profile {
             "missing_imports".to_owned(),
             json!(self.unread.missing_imports),
         );
+        unread.insert("left_out".to_owned(), self.unread.left_out.value());
+        unread.insert("stated_roots".to_owned(), self.unread.stated_roots.value());
         let mut fields = Map::new();
         fields.insert("format_version".to_owned(), json!(PROFILE_VERSION));
         fields.insert("producer".to_owned(), json!(self.producer));

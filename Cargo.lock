@@ -1682,6 +1682,9 @@ version = "0.1.0"
 dependencies = [
  "ordy-cli",
  "ordy-formats",
+ "ordy-parse-ruff",
+ "ordy-run",
+ "ordy-tree-git",
 ]
 
 [[package]]
@@ -1769,8 +1772,12 @@ dependencies = [
 name = "ordy-run"
 version = "0.0.1"
 dependencies = [
+ "ordy-facts",
  "ordy-formats",
+ "ordy-graph",
+ "ordy-parse-ruff",
  "ordy-ports",
+ "ordy-ports-suite",
 ]
 
 [[package]]

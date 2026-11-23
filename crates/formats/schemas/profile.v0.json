@@ -168,7 +168,7 @@
       ]
     },
     "Unread": {
-      "description": "What was not read: the files that the grammar does not admit, the files whose reading stopped at a cap, and how many imports are missing.",
+      "description": "What was not read: the files that the grammar does not admit, the files whose reading stopped at a cap, how many imports are missing, what the tree holds and the codebase leaves out, and the file of each project whose statement of the project's roots was not read.",
       "type": "object",
       "properties": {
         "not_admitted": {
@@ -180,12 +180,104 @@
         "missing_imports": {
           "type": "integer",
           "minimum": 0
+        },
+        "left_out": {
+          "$ref": "#/$defs/LeftOut"
+        },
+        "stated_roots": {
+          "$ref": "#/$defs/Statements"
         }
       },
       "required": [
         "not_admitted",
         "capped",
-        "missing_imports"
+        "missing_imports",
+        "left_out",
+        "stated_roots"
+      ]
+    },
+    "LeftOut": {
+      "description": "What the tree holds and the codebase leaves out: its links, its nested trees, and its files whose name ends in `.py` and whose path is no text.",
+      "type": "object",
+      "properties": {
+        "links": {
+          "$ref": "#/$defs/Entries"
+        },
+        "nested": {
+          "$ref": "#/$defs/Entries"
+        },
+        "not_text": {
+          "$ref": "#/$defs/Entries"
+        }
+      },
+      "required": [
+        "links",
+        "nested",
+        "not_text"
+      ]
+    },
+    "Entries": {
+      "description": "Entries of the tree that the codebase leaves out: how many are named, how many there are, and the first of them in the order of their written paths.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "count",
+        "total",
+        "truncated",
+        "files"
+      ]
+    },
+    "Statements": {
+      "description": "The `pyproject.toml` of each project, whose statement of the project's roots was not read: how many are named, how many there are, and the first of them in the order of their paths.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "count",
+        "total",
+        "truncated",
+        "files"
       ]
     },
     "Listed": {

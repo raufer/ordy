@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a file names, it reaches (3.15 of `docs/spec/selector.md`, 1.15 of `docs/spec/rules.md`).
+//! What a file names, it reaches (2.14 of `docs/spec/graph.md`, 3.15 of `docs/spec/selector.md`, 1.15 of `docs/spec/rules.md`).
 
 use crate::graph::{Followed, IMPORT_STATEMENT, Point};
 use crate::rules::{Forbids, Form, Rule, Universe};

@@ -7,9 +7,9 @@ use super::given::{File, Graph};
 /// Returns the unit graph of `graph`: the same files, kinds and units, each file
 /// joined by a certain edge to every file of its own unit, followed at every
 /// point and with every set of mechanisms, and each file of one unit, or a
-/// file in none, joined to every file of another wherever an edge of `graph`
-/// goes from the first to the second, by an edge of that edge's certainty,
-/// hop word and mechanism (4.3, 4.6).
+/// file in none, joined to every file of a unit, the same unit included,
+/// wherever an edge of `graph` goes from the first to the second, by an edge
+/// of that edge's certainty, hop word and mechanism (4.3, 4.6).
 #[must_use]
 pub fn unit_graph(graph: &Graph) -> Graph {
     let mut edges = Vec::new();

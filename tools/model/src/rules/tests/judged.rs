@@ -180,14 +180,18 @@ fn a_forbid_with_direct_judges_what_its_members_name_by_one_hop_up_to_its_point(
 
 /// A rule with no member in its universe, or a forbid whose second set holds none of its files, is kept on nothing, and a bound with no subject counts once.
 ///
-/// Scenario: on the files `a` and the test file `t`, `t` loading `a`, five rules saying nothing of tests are judged: a forbid of `t` to `a`; a forbid of `kind:test` to `a`; a forbid of `a` to `kind:test`; a lower side of at least five, for each member of `kind:test`, counting `a`; and a lower side of at least one, with no subject, counting `kind:test`.
+/// Scenario: on the files `a` and the test file `t`, `t` loading `a` and `a` loading `t`, so that each forbid below would be broken were `t` judged, five rules saying nothing of tests are judged: a forbid of `t` to `a`; a forbid of `kind:test` to `a`; a forbid of `a` to `kind:test`; a lower side of at least five, for each member of `kind:test`, counting `a`; and a lower side of at least one, with no subject, counting `kind:test`.
 ///
 /// Expected behavior:
-/// - the three forbids and the bound for each member are kept, and list no breach;
+/// - the three forbids and the bound for each member are each kept, and list no breach;
 /// - the bound with no subject is broken by its one breach, a count of no file that lacks one.
 #[test]
 fn a_rule_with_no_member_in_its_universe_is_kept_and_a_bound_with_no_subject_counts_once() {
-    let given = graph(&["a", "t"], &[Edge::new("t", "a", Certain)], &[]);
+    let given = graph(
+        &["a", "t"],
+        &[Edge::new("t", "a", Certain), Edge::new("a", "t", Certain)],
+        &[],
+    );
     let of = |set| crate::rules::Subject {
         set,
         grain: crate::rules::Grain::Files,
@@ -219,10 +223,11 @@ fn a_rule_with_no_member_in_its_universe_is_kept_and_a_bound_with_no_subject_cou
     let judgments = kept.map(judged);
     let counted = judged(once);
 
-    assert!(
+    assert_eq!(
         judgments
-            .iter()
-            .all(|judgment| (judgment.verdict, judgment.breaches.len()) == (Verdict::Kept, 0)),
+            .each_ref()
+            .map(|judgment| (judgment.verdict, judgment.breaches.len())),
+        [(Verdict::Kept, 0); 4],
         "{judgments:?}"
     );
     assert_eq!(

@@ -6,7 +6,9 @@
 
 use facts::{Imported, ParseStatus};
 
-use crate::given::{absolute, at, from, from_as, import, module, module_as, read, relative};
+use crate::given::{
+    absolute, at, from, from_as, import, imports, module, module_as, read, relative,
+};
 
 /// Each form of import statement is read as one import for each name, in its statement's form.
 ///
@@ -22,11 +24,11 @@ fn each_form_of_import_statement_is_read_in_its_form() {
     let facts = read(source);
 
     assert_eq!(
-        (facts.header.parse, facts.definitions),
-        (ParseStatus::Valid, vec![])
+        (&facts.header.parse, &facts.definitions),
+        (&ParseStatus::Valid, &vec![])
     );
     assert_eq!(
-        facts.imports,
+        imports(&facts),
         [
             import(module("a"), 1, 1, vec![]),
             import(module("a.b.c"), 2, 1, vec![]),
@@ -122,7 +124,7 @@ fn a_statement_over_several_lines_is_placed_where_it_starts() {
         read("from a import (\n    b,\n    c as d,\n)\nimport e . f\nimport g \\\n    , h\n");
 
     assert_eq!(
-        facts.imports,
+        imports(&facts),
         [
             import(from(absolute("a"), "b"), 1, 1, vec![]),
             import(from_as(absolute("a"), "c", "d"), 1, 1, vec![]),
@@ -146,7 +148,7 @@ fn a_name_is_given_as_python_reads_it() {
     );
 
     assert_eq!(
-        facts.imports,
+        imports(&facts),
         [
             import(
                 Imported::Star {

@@ -93,8 +93,8 @@ struct Census {
     valid: usize,
     /// The answers whose file the grammar refuses somewhere.
     invalid: usize,
-    /// The answers whose file is not UTF-8.
-    not_utf8: usize,
+    /// The answers whose file is not UTF-8, or declares another encoding.
+    not_read: usize,
     /// The imports of all the answers.
     imports: usize,
     /// The definitions of all the answers.
@@ -107,7 +107,7 @@ impl Census {
         match facts.header.parse {
             ParseStatus::Valid => self.valid += 1,
             ParseStatus::Invalid(_) => self.invalid += 1,
-            ParseStatus::NotUtf8 { .. } => self.not_utf8 += 1,
+            ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. } => self.not_read += 1,
         }
         self.imports += facts.imports.len();
         self.definitions += facts.definitions.len();
@@ -190,9 +190,9 @@ fn no_bytes_make_the_extractor_panic_and_what_it_answers_reads_back() {
     }
 
     assert!(
-        census.not_utf8 > 0 && census.invalid > 0 && census.valid > 0,
+        census.not_read > 0 && census.invalid > 0 && census.valid > 0,
         "{} {} {}",
-        census.not_utf8,
+        census.not_read,
         census.invalid,
         census.valid
     );
@@ -263,4 +263,75 @@ fn no_mutation_of_a_real_source_makes_the_extractor_panic() {
         census.invalid
     );
     assert!(census.imports > 400, "{}", census.imports);
+}
+
+/// The pieces that a text which is not well formed is made of: openings
+/// that nothing closes, closings of another kind, fields left open, a
+/// `lambda` with no colon, and lines made deeper in each way.
+const BROKEN: [&str; 24] = [
+    "[),",
+    "{),",
+    "f(],",
+    "[},",
+    "[)\n",
+    "(lambda ) : ",
+    "[lambda ] : ",
+    "lambda\n: (",
+    "x = f'''{a'''\n",
+    "x = t\"\"\"{a!r\"\"\"\n",
+    "f\"{",
+    "(",
+    "[",
+    "{0: ",
+    "-",
+    "not ",
+    "lambda: ",
+    "a + ",
+    ".b",
+    "async ",
+    "yield a, ",
+    "x = f(\n",
+    ")\n",
+    "'''",
+];
+
+/// No text made of pieces that are not well formed ends the process, at any depth.
+///
+/// Scenario: the extractor is given 40 texts drawn from seed 4, each made of one to four runs, a run being one piece that is not well formed repeated up to 3,000 times: brackets that nothing closes or that another kind closes, fields of an f-string left open, a `lambda` whose parameters hold a closing bracket, operators, `async`, `yield` and a string left open. A third of the runs end each repetition with a line end and one space more of indentation, after a form feed, after a backslash or after neither.
+///
+/// Expected behavior:
+/// - the extractor answers every input, the same twice, with facts that encode and read back as written, and the process ends at none of them;
+/// - some of the texts hit a cap and some hit none.
+#[test]
+fn no_text_made_of_pieces_that_are_not_well_formed_ends_the_process() {
+    let mut random = fastrand::Rng::with_seed(4);
+    let (mut capped, mut whole) = (0, 0);
+
+    for _ in 0..40 {
+        let mut text = String::new();
+        for _ in 0..random.usize(1..5) {
+            let piece = random.choice(BROKEN).unwrap_or_default();
+            let deeper = random.u8(..9);
+            for level in 0..random.usize(..3_000) {
+                text.push_str(piece);
+                let spaces = " ".repeat(level + 1);
+                let before = match deeper {
+                    0 => "\n",
+                    1 => "\n\x0c",
+                    2 => "\n\\\n",
+                    _ => continue,
+                };
+                text.push_str(before);
+                text.push_str(&spaces);
+            }
+        }
+        let facts = assert_answered(text.as_bytes());
+        if facts.header.caps.is_empty() {
+            whole += 1;
+        } else {
+            capped += 1;
+        }
+    }
+
+    assert!(capped > 0 && whole > 0, "{capped} {whole}");
 }

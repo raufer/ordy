@@ -7,8 +7,8 @@ use std::num::NonZeroU32;
 
 use super::super::seal::seal;
 use crate::{
-    Body, Cap, Change, Clause, ContentId, Defined, Definition, Extent, Extractor, Facts, Guard,
-    Header, Import, Imported, Names, Origin, ParseStatus, Place, Unparsed, Within,
+    Body, Cap, Change, Clause, ContentId, Defined, Definition, Enclosure, Extent, Extractor, Facts,
+    Guard, Header, Import, Imported, Names, Origin, ParseStatus, Place, Unparsed, Within,
 };
 
 /// A module that writes every form of import, every body and every guard,
@@ -58,6 +58,14 @@ pub(super) const LATIN: &[u8] = b"import caf\xe9\n";
 pub(super) const LATIN_ID: &str =
     "f5afa7dafcb408a55a732192385f8dc60fb1965290bb9b7f5db1e2f1eccb2d40";
 
+/// A file that declares the encoding Latin-1 on its first line, and is not
+/// UTF-8 on its second.
+pub(super) const DECLARED: &[u8] = b"# coding: latin-1\nimport caf\xe9\n";
+
+/// The SHA-256 of [`DECLARED`].
+pub(super) const DECLARED_ID: &str =
+    "cde4bbd0954fdfd26bdb03e46f84bf079baa3afb422e7e90b326d40cd44d05b1";
+
 /// A file that the grammar refuses on its first line.
 pub(super) const OPEN: &str = "import (\n";
 
@@ -106,6 +114,7 @@ fn header(bytes: &[u8], parse: ParseStatus, caps: Vec<Cap>) -> Header {
 fn bare(header: Header) -> Facts {
     Facts {
         header,
+        enclosures: Vec::new(),
         definitions: Vec::new(),
         imports: Vec::new(),
         lazy_modules: Vec::new(),
@@ -118,24 +127,55 @@ fn owned(text: &str) -> String {
     text.to_owned()
 }
 
-/// Returns the guards that `def check` stands in, from the outside in: the
-/// `else` of a `try` statement that has a `finally`, then the rest.
-fn around_check() -> Vec<Within> {
-    [
-        Guard::Try(Clause::Else { finally: true }),
-        Guard::With,
-        Guard::For,
-        Guard::While,
-        Guard::Match,
-        Guard::If,
+/// Returns [`PLUGIN`]'s thirteen enclosures, in the order that the file
+/// first needs each: the class `Plugin` and its method `load`; the branch
+/// under `TYPE_CHECKING`; the `try` and the `except` of the statement, which
+/// has a `finally`; its `else`, then the `with`, the `for`, the `while`, the
+/// `match` and the `if`, each inside the one before, and the body of
+/// `check` inside the `if`; and the `finally`.
+fn enclosures() -> Vec<Enclosure> {
+    let guard = |guard, inside| Enclosure {
+        within: Within::Guard(guard),
+        inside,
+    };
+    let body = |body, inside| Enclosure {
+        within: Within::Body(body),
+        inside,
+    };
+    vec![
+        body(
+            Body::Class {
+                name: owned("Plugin"),
+            },
+            None,
+        ),
+        body(
+            Body::Method {
+                name: owned("load"),
+            },
+            Some(0),
+        ),
+        guard(Guard::TypeChecking, None),
+        guard(Guard::Try(Clause::Try { finally: true }), None),
+        guard(Guard::Try(Clause::Except { finally: true }), None),
+        guard(Guard::Try(Clause::Else { finally: true }), None),
+        guard(Guard::With, Some(5)),
+        guard(Guard::For, Some(6)),
+        guard(Guard::While, Some(7)),
+        guard(Guard::Match, Some(8)),
+        guard(Guard::If, Some(9)),
+        body(
+            Body::Function {
+                name: owned("check"),
+            },
+            Some(10),
+        ),
+        guard(Guard::Try(Clause::Finally), None),
     ]
-    .into_iter()
-    .map(Within::Guard)
-    .collect()
 }
 
-/// Returns an import of `imported` at `place` in `within`, not lazy, whose bound name is not used while its module loads.
-fn import(imported: Imported, place: Place, within: Vec<Within>) -> Import {
+/// Returns an import of `imported` at `place`, whose innermost enclosure is `within`, not lazy, whose bound name is not used while its module loads.
+fn import(imported: Imported, place: Place, within: Option<u32>) -> Import {
     Import {
         imported,
         place,
@@ -147,52 +187,20 @@ fn import(imported: Imported, place: Place, within: Vec<Within>) -> Import {
 
 /// Returns what [`PLUGIN`]'s definitions say.
 fn definitions() -> Vec<Definition> {
-    let plugin = Within::Body(Body::Class {
-        name: owned("Plugin"),
-    });
+    let definition = |defined, name, place, within| Definition {
+        defined,
+        name: owned(name),
+        place,
+        within,
+    };
     vec![
-        Definition {
-            defined: Defined::Assignment,
-            name: owned("SEP"),
-            place: at(7, 1),
-            within: Vec::new(),
-        },
-        Definition {
-            defined: Defined::Class,
-            name: owned("Plugin"),
-            place: at(9, 7),
-            within: Vec::new(),
-        },
-        Definition {
-            defined: Defined::Function,
-            name: owned("load"),
-            place: at(10, 9),
-            within: vec![plugin],
-        },
-        Definition {
-            defined: Defined::Function,
-            name: owned("check"),
-            place: at(27, 33),
-            within: around_check(),
-        },
-        Definition {
-            defined: Defined::Assignment,
-            name: owned("__all__"),
-            place: at(30, 5),
-            within: vec![Within::Guard(Guard::Try(Clause::Finally))],
-        },
-        Definition {
-            defined: Defined::Assignment,
-            name: owned("__all__"),
-            place: at(31, 1),
-            within: Vec::new(),
-        },
-        Definition {
-            defined: Defined::Assignment,
-            name: owned("__lazy_modules__"),
-            place: at(32, 1),
-            within: Vec::new(),
-        },
+        definition(Defined::Assignment, "SEP", at(7, 1), None),
+        definition(Defined::Class, "Plugin", at(9, 7), None),
+        definition(Defined::Function, "load", at(10, 9), Some(0)),
+        definition(Defined::Function, "check", at(27, 33), Some(10)),
+        definition(Defined::Assignment, "__all__", at(30, 5), Some(12)),
+        definition(Defined::Assignment, "__all__", at(31, 1), None),
+        definition(Defined::Assignment, "__lazy_modules__", at(32, 1), None),
     ]
 }
 
@@ -233,62 +241,35 @@ fn imports_at_the_top() -> Vec<Import> {
     vec![
         Import {
             used_while_loading: Some(at(7, 7)),
-            ..import(module("os.path", Some("p")), at(2, 1), Vec::new())
+            ..import(module("os.path", Some("p")), at(2, 1), None)
         },
         Import {
             used_while_loading: Some(at(30, 27)),
-            ..import(name(relative(2, None), "sibling"), at(3, 1), Vec::new())
+            ..import(name(relative(2, None), "sibling"), at(3, 1), None)
         },
         import(
             Imported::Star {
                 origin: relative(1, Some("pkg")),
             },
             at(4, 1),
-            Vec::new(),
+            None,
         ),
         Import {
             lazy: true,
-            ..import(name(absolute("json"), "loads"), at(5, 1), Vec::new())
+            ..import(name(absolute("json"), "loads"), at(5, 1), None)
         },
     ]
 }
 
 /// Returns what [`PLUGIN`]'s imports say, in the order written.
 fn imports() -> Vec<Import> {
-    let mut in_check = around_check();
-    in_check.push(Within::Body(Body::Function {
-        name: owned("check"),
-    }));
     let mut imports = imports_at_the_top();
     imports.extend([
-        import(
-            module("pickle", None),
-            at(11, 9),
-            vec![
-                Within::Body(Body::Class {
-                    name: owned("Plugin"),
-                }),
-                Within::Body(Body::Method {
-                    name: owned("load"),
-                }),
-            ],
-        ),
-        import(
-            name(absolute("typing"), "Any"),
-            at(14, 5),
-            vec![Within::Guard(Guard::TypeChecking)],
-        ),
-        import(
-            module("tomllib", None),
-            at(17, 5),
-            vec![Within::Guard(Guard::Try(Clause::Try { finally: true }))],
-        ),
-        import(
-            module("tomli", Some("tomllib")),
-            at(19, 5),
-            vec![Within::Guard(Guard::Try(Clause::Except { finally: true }))],
-        ),
-        import(module("re", None), at(28, 33), in_check),
+        import(module("pickle", None), at(11, 9), Some(1)),
+        import(name(absolute("typing"), "Any"), at(14, 5), Some(2)),
+        import(module("tomllib", None), at(17, 5), Some(3)),
+        import(module("tomli", Some("tomllib")), at(19, 5), Some(4)),
+        import(module("re", None), at(28, 33), Some(11)),
     ]);
     imports
 }
@@ -296,6 +277,7 @@ fn imports() -> Vec<Import> {
 /// Returns what [`PLUGIN`] says, as extractor 7 reads it.
 pub(super) fn plugin() -> Facts {
     Facts {
+        enclosures: enclosures(),
         definitions: definitions(),
         imports: imports(),
         lazy_modules: vec![Names {
@@ -330,6 +312,17 @@ pub(super) fn latin() -> Facts {
     bare(header(
         LATIN,
         ParseStatus::NotUtf8 { offset: 10 },
+        Vec::new(),
+    ))
+}
+
+/// Returns what [`DECLARED`] says: nothing, since it declares Latin-1.
+pub(super) fn declared() -> Facts {
+    bare(header(
+        DECLARED,
+        ParseStatus::Encoded {
+            encoding: owned("latin-1"),
+        },
         Vec::new(),
     ))
 }

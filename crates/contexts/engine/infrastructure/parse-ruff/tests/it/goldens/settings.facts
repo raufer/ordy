@@ -7,6 +7,62 @@ Facts {
         parse: Valid,
         caps: [],
     },
+    enclosures: [
+        Enclosure {
+            within: Guard(
+                If,
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                If,
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                If,
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                If,
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Body(
+                Class {
+                    name: "Level",
+                },
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Body(
+                Function {
+                    name: "read",
+                },
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                Match,
+            ),
+            inside: Some(
+                5,
+            ),
+        },
+        Enclosure {
+            within: Guard(
+                While,
+            ),
+            inside: None,
+        },
+    ],
     definitions: [
         Definition {
             defined: Assignment,
@@ -15,7 +71,7 @@ Facts {
                 line: 8,
                 column: 1,
             },
-            within: [],
+            within: None,
         },
         Definition {
             defined: Assignment,
@@ -24,11 +80,9 @@ Facts {
                 line: 19,
                 column: 5,
             },
-            within: [
-                Guard(
-                    If,
-                ),
-            ],
+            within: Some(
+                2,
+            ),
         },
         Definition {
             defined: Assignment,
@@ -37,7 +91,7 @@ Facts {
                 line: 24,
                 column: 1,
             },
-            within: [],
+            within: None,
         },
         Definition {
             defined: Assignment,
@@ -46,7 +100,7 @@ Facts {
                 line: 25,
                 column: 1,
             },
-            within: [],
+            within: None,
         },
         Definition {
             defined: Class,
@@ -55,7 +109,7 @@ Facts {
                 line: 29,
                 column: 7,
             },
-            within: [],
+            within: None,
         },
         Definition {
             defined: Assignment,
@@ -64,13 +118,9 @@ Facts {
                 line: 30,
                 column: 5,
             },
-            within: [
-                Body(
-                    Class {
-                        name: "Level",
-                    },
-                ),
-            ],
+            within: Some(
+                4,
+            ),
         },
         Definition {
             defined: Assignment,
@@ -79,13 +129,9 @@ Facts {
                 line: 31,
                 column: 5,
             },
-            within: [
-                Body(
-                    Class {
-                        name: "Level",
-                    },
-                ),
-            ],
+            within: Some(
+                4,
+            ),
         },
         Definition {
             defined: Assignment,
@@ -94,13 +140,9 @@ Facts {
                 line: 35,
                 column: 5,
             },
-            within: [
-                Body(
-                    Class {
-                        name: "Level",
-                    },
-                ),
-            ],
+            within: Some(
+                4,
+            ),
         },
         Definition {
             defined: Function,
@@ -109,7 +151,7 @@ Facts {
                 line: 38,
                 column: 5,
             },
-            within: [],
+            within: None,
         },
     ],
     imports: [
@@ -122,7 +164,7 @@ Facts {
                 line: 4,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: Some(
                 Place {
@@ -142,7 +184,7 @@ Facts {
                 line: 5,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: Some(
                 Place {
@@ -163,7 +205,7 @@ Facts {
                 line: 6,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: Some(
                 Place {
@@ -181,7 +223,7 @@ Facts {
                 line: 10,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: Some(
                 Place {
@@ -199,7 +241,7 @@ Facts {
                 line: 11,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: None,
         },
@@ -217,7 +259,7 @@ Facts {
                 line: 12,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: None,
         },
@@ -233,11 +275,9 @@ Facts {
                 line: 15,
                 column: 5,
             },
-            within: [
-                Guard(
-                    If,
-                ),
-            ],
+            within: Some(
+                0,
+            ),
             lazy: false,
             used_while_loading: Some(
                 Place {
@@ -261,11 +301,9 @@ Facts {
                 line: 17,
                 column: 5,
             },
-            within: [
-                Guard(
-                    If,
-                ),
-            ],
+            within: Some(
+                1,
+            ),
             lazy: false,
             used_while_loading: Some(
                 Place {
@@ -289,11 +327,9 @@ Facts {
                 line: 22,
                 column: 5,
             },
-            within: [
-                Guard(
-                    TypeChecking,
-                ),
-            ],
+            within: Some(
+                3,
+            ),
             lazy: false,
             used_while_loading: None,
         },
@@ -314,11 +350,9 @@ Facts {
                 line: 22,
                 column: 5,
             },
-            within: [
-                Guard(
-                    TypeChecking,
-                ),
-            ],
+            within: Some(
+                3,
+            ),
             lazy: false,
             used_while_loading: None,
         },
@@ -331,13 +365,9 @@ Facts {
                 line: 33,
                 column: 5,
             },
-            within: [
-                Body(
-                    Class {
-                        name: "Level",
-                    },
-                ),
-            ],
+            within: Some(
+                4,
+            ),
             lazy: false,
             used_while_loading: Some(
                 Place {
@@ -355,16 +385,9 @@ Facts {
                 line: 43,
                 column: 13,
             },
-            within: [
-                Body(
-                    Function {
-                        name: "read",
-                    },
-                ),
-                Guard(
-                    Match,
-                ),
-            ],
+            within: Some(
+                6,
+            ),
             lazy: false,
             used_while_loading: None,
         },
@@ -383,13 +406,16 @@ Facts {
                 line: 50,
                 column: 5,
             },
-            within: [
-                Guard(
-                    While,
-                ),
-            ],
+            within: Some(
+                7,
+            ),
             lazy: false,
-            used_while_loading: None,
+            used_while_loading: Some(
+                Place {
+                    line: 49,
+                    column: 11,
+                },
+            ),
         },
     ],
     lazy_modules: [

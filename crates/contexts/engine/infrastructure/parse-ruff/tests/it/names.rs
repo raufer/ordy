@@ -130,3 +130,72 @@ fn a_statement_of_a_name_list_is_read_at_the_top_level_alone_with_its_guards() {
         ]
     );
 }
+
+/// A method that takes several arguments is read with every one of them, and a change that the text does not spell is read as setting the list in part.
+///
+/// Scenario: a file of nine statements on `__lazy_modules__`, one to a line: `.update(["a"], ["b"])`; `.update(["c"], more)`; `.update(["d"], *rest)`; `.difference_update({"e"}, {"f"})`; `.intersection_update({"g"})`; `.symmetric_difference_update({"h"})`; `.replace("i")`, a method that this reading does not know; `.sort()`, which leaves what a list holds; and `.append("j", "k")`, which gives `append` one argument too many.
+///
+/// Expected behavior:
+/// - the two literal arguments of `update` are both read, whole;
+/// - an argument that is a name, and one that is starred, leave the literals of the others, in part;
+/// - `difference_update` removes the literals of both its arguments, whole;
+/// - `intersection_update`, `symmetric_difference_update` and the method that is not known each set the list to no literal, in part: a change of unknown effect;
+/// - `.sort()` on line 8 is not read;
+/// - `append` with two arguments extends by no literal, in part.
+#[test]
+fn a_method_is_read_with_every_argument_and_an_unknown_change_sets_in_part() {
+    let source = "__lazy_modules__.update([\"a\"], [\"b\"])\n__lazy_modules__.update([\"c\"], more)\n__lazy_modules__.update([\"d\"], *rest)\n__lazy_modules__.difference_update({\"e\"}, {\"f\"})\n__lazy_modules__.intersection_update({\"g\"})\n__lazy_modules__.symmetric_difference_update({\"h\"})\n__lazy_modules__.replace(\"i\")\n__lazy_modules__.sort()\n__lazy_modules__.append(\"j\", \"k\")\n";
+
+    let facts = read(source);
+
+    assert_eq!(
+        facts.lazy_modules,
+        [
+            names(1, Change::Extends, &["a", "b"], Extent::Whole),
+            names(2, Change::Extends, &["c"], Extent::Partial),
+            names(3, Change::Extends, &["d"], Extent::Partial),
+            names(4, Change::Removes, &["e", "f"], Extent::Whole),
+            names(5, Change::Sets, &[], Extent::Partial),
+            names(6, Change::Sets, &[], Extent::Partial),
+            names(7, Change::Sets, &[], Extent::Partial),
+            names(9, Change::Extends, &[], Extent::Partial),
+        ]
+    );
+}
+
+/// Whatever binds `__all__` at the top level otherwise than an assignment that is read sets it in part.
+///
+/// Scenario: a file sets `__all__` to a list on line 1 and then binds the name twelve other ways, one to a statement: `from io import (__all__, open)`; `import io as __all__`; `from io import a as __all__`; `for __all__ in z:`; `with z as __all__:`; `(__all__ := [])`; `def __all__():`; `class __all__:`; a `try` whose handler is `except E as __all__:`; a `match` whose pattern is `case [*__all__]:`; one whose pattern is `case {**__all__}:` and one `case 1 as __all__:`; and `type __all__ = int`.
+///
+/// Expected behavior:
+/// - the first statement sets the list to its one literal, whole, at line 1;
+/// - each of the thirteen others sets it to no literal, in part, at the line where its statement, its handler or its `match` starts: lines 2, 3, 4, 5, 7, 9, 10, 12, 16, 18, 21, 24 and 27;
+/// - the `for`, the `with`, the `except` and the three `case` blocks hold nothing that changes the list again.
+#[test]
+fn whatever_binds_all_otherwise_than_a_read_assignment_sets_it_in_part() {
+    let source = "__all__ = [\"a\"]\nfrom io import (__all__, open)\nimport io as __all__\nfrom io import a as __all__\nfor __all__ in z:\n    pass\nwith z as __all__:\n    pass\n(__all__ := [])\ndef __all__():\n    pass\nclass __all__:\n    pass\ntry:\n    pass\nexcept E as __all__:\n    pass\nmatch v:\n    case [*__all__]:\n        pass\nmatch v:\n    case {**__all__}:\n        pass\nmatch v:\n    case 1 as __all__:\n        pass\ntype __all__ = int\n";
+
+    let facts = read(source);
+
+    let lines: Vec<u32> = facts
+        .all
+        .iter()
+        .map(|names| names.place.line.get())
+        .collect();
+    let unknown: Vec<bool> = facts
+        .all
+        .iter()
+        .skip(1)
+        .map(|names| {
+            names.change == Change::Sets
+                && names.names.is_empty()
+                && names.extent == Extent::Partial
+        })
+        .collect();
+    assert_eq!(
+        facts.all.first(),
+        Some(&names(1, Change::Sets, &["a"], Extent::Whole))
+    );
+    assert_eq!(lines, [1, 2, 3, 4, 5, 7, 9, 10, 12, 16, 18, 21, 24, 27]);
+    assert_eq!(unknown, [true; 13]);
+}

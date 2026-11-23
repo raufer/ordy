@@ -109,6 +109,7 @@ fn named(paths: &[PathBuf]) -> Result<String, String> {
             ParseStatus::Valid => "valid".to_owned(),
             ParseStatus::NotUtf8 { offset } => format!("not-utf8\t{offset}"),
             ParseStatus::Invalid(places) => format!("invalid\t{}", places.len()),
+            ParseStatus::Encoded { encoding } => format!("encoded\t{encoding}"),
         };
         let _ = writeln!(
             report,

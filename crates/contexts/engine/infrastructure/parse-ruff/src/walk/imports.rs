@@ -8,7 +8,6 @@ use facts::{Import, Imported, Origin, Place};
 use ruff_python_ast::{Alias, StmtImport, StmtImportFrom};
 
 use super::statements::Walk;
-use super::within::TYPE_CHECKING;
 
 /// What a `from` statement writes for every name of its module.
 const STAR: &str = "*";
@@ -34,9 +33,11 @@ impl<'a> Walk<'a> {
             if module.is_empty() {
                 continue;
             }
-            let binds = match &alias.asname {
-                Some(given) => given.id.as_str(),
-                None => module.split('.').next().unwrap_or(module),
+            let binds = if let Some(given) = &alias.asname {
+                given.id.as_str()
+            } else {
+                self.spelled.module(module);
+                module.split('.').next().unwrap_or(module)
             };
             let imported = Imported::Module {
                 module: module.to_owned(),
@@ -74,14 +75,13 @@ impl<'a> Walk<'a> {
                 self.imported(Imported::Star { origin }, None, written);
                 continue;
             }
-            let binds = match &alias.asname {
-                Some(given) => {
-                    if name == TYPE_CHECKING {
-                        self.checking.push(given.id.as_str());
-                    }
-                    given.id.as_str()
+            let binds = if let Some(given) = &alias.asname {
+                given.id.as_str()
+            } else {
+                if let Origin::Absolute { module } = &origin {
+                    self.spelled.name(module, name);
                 }
-                None => name,
+                name
             };
             let imported = Imported::Name {
                 origin,
@@ -92,23 +92,31 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// Keeps one import of the statement `written`, in the bodies and
-    /// guards around it. Where the statement stands in no function, the
-    /// name that it binds is looked for in what runs after it while the
-    /// module loads.
+    /// Keeps one import of the statement `written`, with what the statement
+    /// stands in. Where the statement runs while the module loads, the name
+    /// that it binds waits for its first use; in a loop, a use that the
+    /// loop's body already wrote is that use, since the loop runs it again.
+    /// A name of a name list that the import binds is a change of that list
+    /// that the text does not spell.
     fn imported(&mut self, imported: Imported, binds: Option<&'a str>, written: Written) {
-        if self.deferred == 0
-            && let Some(name) = binds
-        {
-            let at = self.found.imports.len();
-            self.bound.entry(name).or_default().push(at);
+        let mut used = None;
+        if let Some(name) = binds {
+            self.rebinds(name);
+            if self.idle == 0 {
+                used = self.early.get(name).copied().filter(|_| self.loops > 0);
+                if used.is_none() {
+                    let at = self.found.imports.len();
+                    self.waiting.entry(name).or_default().push(at);
+                }
+            }
         }
+        let within = self.stands();
         self.found.imports.push(Import {
             imported,
             place: written.place,
-            within: self.within.clone(),
+            within,
             lazy: written.lazy,
-            used_while_loading: None,
+            used_while_loading: used,
         });
     }
 }

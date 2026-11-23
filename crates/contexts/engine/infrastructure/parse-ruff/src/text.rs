@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A file's text as places: where each line starts, as Python counts lines,
-//! and the line and the column of an offset.
+//! and the line and the column of an offset, each found in a time that does
+//! not grow with the length of the line.
 
 use std::num::NonZeroU32;
 
@@ -10,7 +11,8 @@ use facts::Place;
 /// file: it is no character of the first line.
 const MARK: char = '\u{feff}';
 
-/// Holds where each line of a text starts, so that an offset is a place.
+/// Holds where each line of a text starts, and where each of its bytes that
+/// continues a character stands, so that an offset is a place.
 pub(crate) struct Lines<'a> {
     /// The text.
     text: &'a str,
@@ -18,6 +20,10 @@ pub(crate) struct Lines<'a> {
     /// first line starts after a byte order mark, and each other line after
     /// a `\n`, a `\r\n` or a bare `\r`.
     starts: Vec<usize>,
+    /// The offset of each byte that continues a character of more than one
+    /// byte, in their order: the characters before an offset are the bytes
+    /// before it less those of them that stand here.
+    continuations: Vec<usize>,
 }
 
 impl<'a> Lines<'a> {
@@ -30,13 +36,20 @@ impl<'a> Lines<'a> {
             0
         };
         let mut starts = vec![first];
+        let mut continuations = Vec::new();
         for (offset, byte) in bytes.iter().enumerate() {
             let ends = *byte == b'\n' || (*byte == b'\r' && bytes.get(offset + 1) != Some(&b'\n'));
             if ends {
                 starts.push(offset + 1);
+            } else if *byte & 0b1100_0000 == 0b1000_0000 {
+                continuations.push(offset);
             }
         }
-        Self { text, starts }
+        Self {
+            text,
+            starts,
+            continuations,
+        }
     }
 
     /// Returns the index, counted from 0, of the line that holds `offset`.
@@ -46,15 +59,23 @@ impl<'a> Lines<'a> {
             .saturating_sub(1)
     }
 
+    /// Returns how many characters stand before `offset`, less the bytes
+    /// that only continue one.
+    fn continued(&self, offset: usize) -> usize {
+        self.continuations.partition_point(|at| *at < offset)
+    }
+
     /// Returns the place of the character at `offset`: its line, and its
-    /// column, counted in characters from the start of the line.
+    /// column, the Unicode code points from the start of the line up to it,
+    /// plus 1.
     pub(crate) fn place(&self, offset: usize) -> Place {
         let index = self.index(offset);
         let start = self.starts.get(index).copied().unwrap_or_default();
-        let before = self.text.get(start..offset).unwrap_or_default();
+        let bytes = offset.saturating_sub(start);
+        let continuing = self.continued(offset) - self.continued(start.min(offset));
         Place {
             line: counted(index + 1),
-            column: counted(before.chars().count() + 1),
+            column: counted(bytes.saturating_sub(continuing) + 1),
         }
     }
 

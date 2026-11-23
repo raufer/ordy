@@ -7,6 +7,90 @@ Facts {
         parse: Valid,
         caps: [],
     },
+    enclosures: [
+        Enclosure {
+            within: Body(
+                Function {
+                    name: "__getattr__",
+                },
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Guard(
+                If,
+            ),
+            inside: Some(
+                0,
+            ),
+        },
+        Enclosure {
+            within: Guard(
+                Try(
+                    Try {
+                        finally: true,
+                    },
+                ),
+            ),
+            inside: Some(
+                1,
+            ),
+        },
+        Enclosure {
+            within: Guard(
+                Try(
+                    Else {
+                        finally: true,
+                    },
+                ),
+            ),
+            inside: Some(
+                1,
+            ),
+        },
+        Enclosure {
+            within: Guard(
+                Try(
+                    Finally,
+                ),
+            ),
+            inside: Some(
+                1,
+            ),
+        },
+        Enclosure {
+            within: Body(
+                Class {
+                    name: "_Lazy",
+                },
+            ),
+            inside: None,
+        },
+        Enclosure {
+            within: Body(
+                Method {
+                    name: "load",
+                },
+            ),
+            inside: Some(
+                5,
+            ),
+        },
+        Enclosure {
+            within: Guard(
+                With,
+            ),
+            inside: Some(
+                6,
+            ),
+        },
+        Enclosure {
+            within: Guard(
+                If,
+            ),
+            inside: None,
+        },
+    ],
     definitions: [
         Definition {
             defined: Assignment,
@@ -15,7 +99,7 @@ Facts {
                 line: 11,
                 column: 1,
             },
-            within: [],
+            within: None,
         },
         Definition {
             defined: Assignment,
@@ -24,7 +108,7 @@ Facts {
                 line: 12,
                 column: 1,
             },
-            within: [],
+            within: None,
         },
         Definition {
             defined: Assignment,
@@ -33,7 +117,7 @@ Facts {
                 line: 15,
                 column: 1,
             },
-            within: [],
+            within: None,
         },
         Definition {
             defined: Assignment,
@@ -42,7 +126,7 @@ Facts {
                 line: 16,
                 column: 1,
             },
-            within: [],
+            within: None,
         },
         Definition {
             defined: Assignment,
@@ -51,7 +135,7 @@ Facts {
                 line: 16,
                 column: 9,
             },
-            within: [],
+            within: None,
         },
         Definition {
             defined: Function,
@@ -60,32 +144,7 @@ Facts {
                 line: 19,
                 column: 5,
             },
-            within: [],
-        },
-        Definition {
-            defined: Assignment,
-            name: "legacy",
-            place: Place {
-                line: 24,
-                column: 13,
-            },
-            within: [
-                Body(
-                    Function {
-                        name: "__getattr__",
-                    },
-                ),
-                Guard(
-                    If,
-                ),
-                Guard(
-                    Try(
-                        Except {
-                            finally: true,
-                        },
-                    ),
-                ),
-            ],
+            within: None,
         },
         Definition {
             defined: Class,
@@ -94,7 +153,7 @@ Facts {
                 line: 35,
                 column: 7,
             },
-            within: [],
+            within: None,
         },
         Definition {
             defined: Function,
@@ -103,13 +162,9 @@ Facts {
                 line: 36,
                 column: 9,
             },
-            within: [
-                Body(
-                    Class {
-                        name: "_Lazy",
-                    },
-                ),
-            ],
+            within: Some(
+                5,
+            ),
         },
         Definition {
             defined: Function,
@@ -118,13 +173,9 @@ Facts {
                 line: 39,
                 column: 15,
             },
-            within: [
-                Body(
-                    Class {
-                        name: "_Lazy",
-                    },
-                ),
-            ],
+            within: Some(
+                5,
+            ),
         },
     ],
     imports: [
@@ -141,7 +192,7 @@ Facts {
                 line: 4,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: Some(
                 Place {
@@ -163,7 +214,7 @@ Facts {
                 line: 4,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: Some(
                 Place {
@@ -185,7 +236,7 @@ Facts {
                 line: 5,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: None,
         },
@@ -204,7 +255,7 @@ Facts {
                 line: 6,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: None,
         },
@@ -225,7 +276,7 @@ Facts {
                 line: 6,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: None,
         },
@@ -242,7 +293,7 @@ Facts {
                 line: 7,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: None,
         },
@@ -263,7 +314,7 @@ Facts {
                 line: 8,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: Some(
                 Place {
@@ -281,7 +332,7 @@ Facts {
                 line: 9,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: None,
         },
@@ -296,7 +347,7 @@ Facts {
                 line: 9,
                 column: 1,
             },
-            within: [],
+            within: None,
             lazy: false,
             used_while_loading: None,
         },
@@ -313,23 +364,9 @@ Facts {
                 line: 22,
                 column: 13,
             },
-            within: [
-                Body(
-                    Function {
-                        name: "__getattr__",
-                    },
-                ),
-                Guard(
-                    If,
-                ),
-                Guard(
-                    Try(
-                        Try {
-                            finally: true,
-                        },
-                    ),
-                ),
-            ],
+            within: Some(
+                2,
+            ),
             lazy: false,
             used_while_loading: None,
         },
@@ -348,23 +385,9 @@ Facts {
                 line: 26,
                 column: 13,
             },
-            within: [
-                Body(
-                    Function {
-                        name: "__getattr__",
-                    },
-                ),
-                Guard(
-                    If,
-                ),
-                Guard(
-                    Try(
-                        Else {
-                            finally: true,
-                        },
-                    ),
-                ),
-            ],
+            within: Some(
+                3,
+            ),
             lazy: false,
             used_while_loading: None,
         },
@@ -377,21 +400,9 @@ Facts {
                 line: 28,
                 column: 13,
             },
-            within: [
-                Body(
-                    Function {
-                        name: "__getattr__",
-                    },
-                ),
-                Guard(
-                    If,
-                ),
-                Guard(
-                    Try(
-                        Finally,
-                    ),
-                ),
-            ],
+            within: Some(
+                4,
+            ),
             lazy: false,
             used_while_loading: None,
         },
@@ -404,21 +415,9 @@ Facts {
                 line: 41,
                 column: 13,
             },
-            within: [
-                Body(
-                    Class {
-                        name: "_Lazy",
-                    },
-                ),
-                Body(
-                    Method {
-                        name: "load",
-                    },
-                ),
-                Guard(
-                    With,
-                ),
-            ],
+            within: Some(
+                7,
+            ),
             lazy: false,
             used_while_loading: None,
         },
@@ -431,11 +430,9 @@ Facts {
                 line: 47,
                 column: 5,
             },
-            within: [
-                Guard(
-                    If,
-                ),
-            ],
+            within: Some(
+                8,
+            ),
             lazy: false,
             used_while_loading: None,
         },

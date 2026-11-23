@@ -4,10 +4,11 @@
 use serde::{Deserialize, Serialize};
 
 use super::place::Place;
-use super::within::Within;
 
 /// Holds one definition: a name that a `class` statement, a `def` statement
-/// or an assignment binds, wherever it stands.
+/// or an assignment binds at the top level of its module or in a class
+/// body, under any guards. A name that the body of a function or a method
+/// binds is no definition: it is the function's own.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Definition {
     /// The statement that defines the name.
@@ -17,9 +18,10 @@ pub struct Definition {
     /// Where the name is written: after `class` or `def`, or as the
     /// assignment's target.
     pub place: Place,
-    /// The bodies and the guards that the statement stands in, from the
-    /// outside in; none at the top level of its module.
-    pub within: Vec<Within>,
+    /// The innermost body or guard that the statement stands in, by its
+    /// index among the facts' enclosures; none at the top level of its
+    /// module.
+    pub within: Option<u32>,
 }
 
 /// Names the statement that makes a definition.

@@ -200,16 +200,17 @@ fn hash(paths: &[PathBuf]) -> Result<Duration, String> {
 }
 
 /// Returns the lines of how many files are valid, are not UTF-8, hold a
-/// place that the grammar refuses and hit a cap, and of how many imports
-/// and definitions their facts hold.
+/// place that the grammar refuses, declare another encoding and hit a cap,
+/// and of how many imports and definitions their facts hold.
 fn counts(answers: &[Facts]) -> String {
-    let (mut valid, mut not_utf8, mut invalid) = (0, 0, 0);
+    let (mut valid, mut not_utf8, mut invalid, mut encoded) = (0, 0, 0, 0);
     let (mut capped, mut imports, mut definitions) = (0, 0, 0);
     for answer in answers {
         match answer.header.parse {
             ParseStatus::Valid => valid += 1,
             ParseStatus::NotUtf8 { .. } => not_utf8 += 1,
             ParseStatus::Invalid(_) => invalid += 1,
+            ParseStatus::Encoded { .. } => encoded += 1,
         }
         capped += usize::from(!answer.header.caps.is_empty());
         imports += answer.imports.len();
@@ -218,6 +219,7 @@ fn counts(answers: &[Facts]) -> String {
     line("valid", valid)
         + &line("not-utf8", not_utf8)
         + &line("invalid", invalid)
+        + &line("encoded", encoded)
         + &line("capped", capped)
         + &line("imports", imports)
         + &line("definitions", definitions)
@@ -245,7 +247,8 @@ fn messages(answers: &[Facts]) -> String {
 }
 
 /// Returns a line for each place that the grammar refuses and for each cap,
-/// with its file and its line, and one for each file that is not UTF-8.
+/// with its file and its line, and one for each file that is not UTF-8 or
+/// that declares another encoding.
 fn listed(paths: &[PathBuf], answers: &[Facts]) -> String {
     let mut text = String::new();
     for (path, answer) in paths.iter().zip(answers) {
@@ -253,6 +256,9 @@ fn listed(paths: &[PathBuf], answers: &[Facts]) -> String {
             ParseStatus::Valid => {}
             ParseStatus::NotUtf8 { offset } => {
                 let _ = writeln!(text, "fault\t{}\tbyte {offset}\tnot-utf8", path.display());
+            }
+            ParseStatus::Encoded { encoding } => {
+                let _ = writeln!(text, "fault\t{}\t{encoding}\tencoded", path.display());
             }
             ParseStatus::Invalid(places) => {
                 for place in places {

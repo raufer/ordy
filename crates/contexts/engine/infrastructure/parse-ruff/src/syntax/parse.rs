@@ -70,6 +70,15 @@ pub(crate) fn too_long() -> ParseStatus {
     }])
 }
 
+/// Returns the parse status of a text whose reading stopped with a panic
+/// that said `said`: refused on its first line, in those words.
+pub(crate) fn stopped(said: String) -> ParseStatus {
+    ParseStatus::Invalid(vec![Unparsed {
+        line: std::num::NonZeroU32::MIN,
+        message: said,
+    }])
+}
+
 /// Returns what the parser reads of `text`, a module's, whatever it meets:
 /// the parser reads a file whole, so every place that the grammar refuses is
 /// in its answer, and not only the first.

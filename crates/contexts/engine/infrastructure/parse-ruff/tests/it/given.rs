@@ -4,7 +4,7 @@
 
 use std::num::NonZeroU32;
 
-use facts::{Body, Clause, Facts, Guard, Import, Imported, Origin, Place, Within};
+use facts::{Body, Clause, Facts, Guard, Imported, Origin, Place, Within};
 use ordy_parse_ruff::extract;
 
 /// Returns the facts of the file whose text is `source`.
@@ -75,17 +75,55 @@ pub(crate) fn relative(level: u32, name: Option<&str>) -> Origin {
     }
 }
 
+/// One import as a test states it: an import of the facts, with the bodies
+/// and the guards that its statement stands in written out, from the
+/// outside in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Stated {
+    /// What the import names.
+    pub(crate) imported: Imported,
+    /// Where its statement starts.
+    pub(crate) place: Place,
+    /// What its statement stands in, from the outside in.
+    pub(crate) within: Vec<Within>,
+    /// Whether its statement is written `lazy`.
+    pub(crate) lazy: bool,
+    /// Where its bound name is first used while its module loads.
+    pub(crate) used_while_loading: Option<Place>,
+}
+
 /// Returns an import of `imported` whose statement starts at `line` and
 /// `column`, in `within`, not lazy, whose bound name is not used while its
 /// module loads.
-pub(crate) fn import(imported: Imported, line: u32, column: u32, within: Vec<Within>) -> Import {
-    Import {
+pub(crate) fn import(imported: Imported, line: u32, column: u32, within: Vec<Within>) -> Stated {
+    Stated {
         imported,
         place: at(line, column),
         within,
         lazy: false,
         used_while_loading: None,
     }
+}
+
+/// Returns what `facts` hold around a statement whose innermost enclosure
+/// is `innermost`, from the outside in.
+pub(crate) fn around(facts: &Facts, innermost: Option<u32>) -> Vec<Within> {
+    facts.within(innermost).into_iter().cloned().collect()
+}
+
+/// Returns each import of `facts`, as a test states one.
+pub(crate) fn imports(facts: &Facts) -> Vec<Stated> {
+    facts
+        .imports
+        .iter()
+        .map(|import| Stated {
+            imported: import.imported.clone(),
+            place: import.place,
+            within: around(facts, import.within),
+            lazy: import.lazy,
+            used_while_loading: import.used_while_loading,
+        })
+        .collect()
 }
 
 /// Returns the body of the class `name`.
@@ -131,7 +169,7 @@ pub(crate) fn stands(facts: &Facts) -> Vec<(String, Vec<Within>)> {
                 Imported::Name { name, .. } => name.clone(),
                 Imported::Star { .. } => "*".to_owned(),
             };
-            (named, import.within.clone())
+            (named, around(facts, import.within))
         })
         .collect()
 }

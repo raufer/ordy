@@ -19,12 +19,13 @@ use std::slice::from_ref;
 use facts::{Change, Clause, Extent, Guard, Import, Imported, Names, ParseStatus, Within};
 
 use crate::given::{
-    absolute, at, class, from, function, guard, import, module, module_as, read, relative, tried,
+    Stated, absolute, at, class, from, function, guard, import, imports, module, module_as, read,
+    relative, tried,
 };
 
 /// Returns `import`, written `lazy`.
-fn lazy(import: Import) -> Import {
-    Import {
+fn lazy(import: Stated) -> Stated {
+    Stated {
         lazy: true,
         ..import
     }
@@ -32,8 +33,8 @@ fn lazy(import: Import) -> Import {
 
 /// Returns `import`, its name first used while its module loads at `line`
 /// and `column`.
-fn used(import: Import, line: u32, column: u32) -> Import {
-    Import {
+fn used(import: Stated, line: u32, column: u32) -> Stated {
+    Stated {
         used_while_loading: Some(at(line, column)),
         ..import
     }
@@ -41,7 +42,7 @@ fn used(import: Import, line: u32, column: u32) -> Import {
 
 /// Returns the import of the module `name`, at `line` and `column`, in
 /// `within`, not lazy, its name not used.
-fn of(name: &str, line: u32, column: u32, within: Vec<Within>) -> Import {
+fn of(name: &str, line: u32, column: u32, within: Vec<Within>) -> Stated {
     import(module(name), line, column, within)
 }
 
@@ -52,7 +53,7 @@ fn attempt(clause: Clause) -> Vec<Within> {
 
 /// Each form of import that is not written `lazy` is read where it stands, with its first use.
 ///
-/// Scenario: the members are thirteen files, one for each form of a plain run: an import at the top; in a function that is never called; under `if TYPE_CHECKING:` at the top; under `if TYPE_CHECKING:` in a function; in the `else` of `if TYPE_CHECKING:`; in a class body at the top; in a class body inside a function; beside a call of `importlib.import_module` with a string; in a `try` and in its `except`; under a test of the version; `import a.b.c`; in a function that the file calls at its top; and used in annotations alone, after `from __future__ import annotations`.
+/// Scenario: the members are thirteen files, one for each form of a plain run: an import at the top; in a function that is never called; under `if TYPE_CHECKING:` at the top, in a function, and in its `else`, each after `from typing import TYPE_CHECKING`; in a class body at the top; in a class body inside a function; beside a call of `importlib.import_module` with a string; in a `try` and in its `except`; under a test of the version; `import a.b.c`; in a function that the file calls at its top; and used in annotations alone, after `from __future__ import annotations`.
 ///
 /// Expected behavior:
 /// - each file's imports are exactly those listed beside it: what each names, the line and the column of its statement, the bodies and guards that it stands in from the outside in, not lazy, and where its name is first used while the module loads;
@@ -65,23 +66,30 @@ fn each_form_of_import_that_is_not_lazy_is_read_where_it_stands() {
     let plain = Clause::Try { finally: false };
     let handler = Clause::Except { finally: false };
     let future = import(from(absolute("__future__"), "annotations"), 1, 1, vec![]);
-    let members: [(&str, Vec<Import>); 13] = [
+    let typing = || import(from(absolute("typing"), "TYPE_CHECKING"), 1, 1, vec![]);
+    let members: [(&str, Vec<Stated>); 13] = [
         ("import shop.plain\n", vec![of("shop.plain", 1, 1, vec![])]),
         (
             "def f():\n    import shop.fn\n",
             vec![of("shop.fn", 2, 5, vec![function("f")])],
         ),
         (
-            "if TYPE_CHECKING:\n    import shop.tc\n",
-            vec![of("shop.tc", 2, 5, vec![checking()])],
+            "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import shop.tc\n",
+            vec![used(typing(), 2, 4), of("shop.tc", 3, 5, vec![checking()])],
         ),
         (
-            "def f():\n    if TYPE_CHECKING:\n        import shop.tc\n",
-            vec![of("shop.tc", 3, 9, vec![function("f"), checking()])],
+            "from typing import TYPE_CHECKING\ndef f():\n    if TYPE_CHECKING:\n        import shop.tc\n",
+            vec![
+                typing(),
+                of("shop.tc", 4, 9, vec![function("f"), checking()]),
+            ],
         ),
         (
-            "if TYPE_CHECKING:\n    pass\nelse:\n    import shop.rt\n",
-            vec![of("shop.rt", 4, 5, vec![guard(Guard::If)])],
+            "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    pass\nelse:\n    import shop.rt\n",
+            vec![
+                used(typing(), 2, 4),
+                of("shop.rt", 5, 5, vec![guard(Guard::If)]),
+            ],
         ),
         (
             "class C:\n    import shop.cls\n",
@@ -121,7 +129,7 @@ fn each_form_of_import_that_is_not_lazy_is_read_where_it_stands() {
     ];
 
     for (source, expected) in &members {
-        assert_eq!(&read(source).imports, expected, "{source:?}");
+        assert_eq!(&imports(&read(source)), expected, "{source:?}");
     }
 }
 
@@ -140,7 +148,7 @@ fn a_lazy_import_is_read_with_its_lazy_and_its_first_use() {
     let star = Imported::Star {
         origin: absolute("x"),
     };
-    let members: [(&str, Import); 6] = [
+    let members: [(&str, Stated); 6] = [
         (
             "class C:\n    lazy import x\n",
             lazy(of("x", 2, 5, vec![class("C")])),
@@ -162,7 +170,7 @@ fn a_lazy_import_is_read_with_its_lazy_and_its_first_use() {
     ];
 
     for (source, expected) in &members {
-        assert_eq!(read(source).imports, from_ref(expected), "{source:?}");
+        assert_eq!(imports(&read(source)), from_ref(expected), "{source:?}");
     }
     assert_eq!(read(in_try).header.parse, ParseStatus::Valid);
 }
@@ -181,7 +189,7 @@ fn each_position_in_a_try_that_the_mode_all_reads_apart_is_told_apart() {
     let plain = Clause::Try { finally: false };
     let handler = Clause::Except { finally: false };
     let otherwise = Clause::Else { finally: false };
-    let members: [(&str, Import); 10] = [
+    let members: [(&str, Stated); 10] = [
         ("import shop.a\n", of("shop.a", 1, 1, vec![])),
         (
             "import shop.a\nshop.a.f()\n",
@@ -222,7 +230,7 @@ fn each_position_in_a_try_that_the_mode_all_reads_apart_is_told_apart() {
     ];
 
     for (source, expected) in &members {
-        assert_eq!(read(source).imports, from_ref(expected), "{source:?}");
+        assert_eq!(imports(&read(source)), from_ref(expected), "{source:?}");
     }
 }
 
@@ -239,7 +247,7 @@ fn a_star_a_class_body_and_each_other_block_are_each_named_as_written() {
     let star = Imported::Star {
         origin: absolute("shop.e_star"),
     };
-    let members: [(&str, Import); 7] = [
+    let members: [(&str, Stated); 7] = [
         (
             "if x:\n    import shop.a\n",
             of("shop.a", 2, 5, vec![guard(Guard::If)]),
@@ -268,7 +276,7 @@ fn a_star_a_class_body_and_each_other_block_are_each_named_as_written() {
     ];
 
     for (source, expected) in &members {
-        assert_eq!(read(source).imports, from_ref(expected), "{source:?}");
+        assert_eq!(imports(&read(source)), from_ref(expected), "{source:?}");
     }
 }
 
@@ -305,7 +313,7 @@ fn a_file_s_lazy_modules_and_its_imports_are_each_read_as_written() {
         [listed(1, Change::Sets, &["tpkg.one", "tpkg"])]
     );
     assert_eq!(
-        matching.imports,
+        imports(&matching),
         [
             import(module("tpkg.one"), 2, 1, vec![]),
             import(from(absolute("tpkg"), "one"), 3, 1, vec![]),
@@ -313,7 +321,7 @@ fn a_file_s_lazy_modules_and_its_imports_are_each_read_as_written() {
             import(module_as("tpkg.three", "alias"), 5, 1, vec![]),
         ]
     );
-    assert_eq!(above.imports, [import(module("shop.a"), 1, 1, vec![])]);
+    assert_eq!(imports(&above), [import(module("shop.a"), 1, 1, vec![])]);
     assert_eq!(above.lazy_modules, [listed(2, Change::Sets, &["shop.a"])]);
     assert_eq!(
         changed.lazy_modules,
@@ -324,7 +332,7 @@ fn a_file_s_lazy_modules_and_its_imports_are_each_read_as_written() {
         ]
     );
     assert_eq!(
-        changed.imports,
+        imports(&changed),
         [
             import(module("x"), 3, 1, vec![]),
             import(module("y"), 5, 1, vec![])
@@ -332,7 +340,7 @@ fn a_file_s_lazy_modules_and_its_imports_are_each_read_as_written() {
     );
     assert_eq!(dotted.imports.first().and_then(Import::binds), Some("a"));
     assert_eq!(
-        dotted.imports,
+        imports(&dotted),
         [used(lazy(import(module("a.b"), 1, 1, vec![])), 2, 1)]
     );
 }
@@ -347,7 +355,7 @@ fn a_file_s_lazy_modules_and_its_imports_are_each_read_as_written() {
 #[test]
 fn a_name_of_lazy_modules_is_read_in_the_position_that_its_import_stands_in() {
     let set = "__lazy_modules__ = [\"shop.a\"]\n";
-    let members: [(&str, Import); 5] = [
+    let members: [(&str, Stated); 5] = [
         ("import shop.a\n", import(module("shop.a"), 2, 1, vec![])),
         (
             "import shop.a\nshop.a.f()\n",
@@ -392,6 +400,6 @@ fn a_name_of_lazy_modules_is_read_in_the_position_that_its_import_stands_in() {
             }],
             "{rest:?}"
         );
-        assert_eq!(facts.imports, from_ref(expected), "{rest:?}");
+        assert_eq!(imports(&facts), from_ref(expected), "{rest:?}");
     }
 }

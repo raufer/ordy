@@ -186,49 +186,56 @@ fn guards_are_listed_from_the_outside_in() {
     );
 }
 
-/// The body of an `if` whose test is one of three spellings of `TYPE_CHECKING` is read for types only.
+/// The body of an `if` whose test is one of two spellings of `TYPE_CHECKING` is read for types only.
 ///
-/// Scenario: a file imports a name under each of these tests, in this order: `if TYPE_CHECKING:`; `if typing.TYPE_CHECKING:`; `if t.TYPE_CHECKING:`; `if ANY_NAME.TYPE_CHECKING:`; `if (TYPE_CHECKING):`; `if a.b.TYPE_CHECKING:`; then, after `from typing import TYPE_CHECKING as TC` at the top, `if TC:`; then the `elif TYPE_CHECKING:` of an `if x:`; and last `if TYPE_CHECKING:` inside a function `f`.
+/// Scenario: a file imports `TYPE_CHECKING` from `typing`, then `typing` and `typing_extensions` themselves, each under its own name, and then imports a name under each of these tests, in this order: `if TYPE_CHECKING:`; `if typing.TYPE_CHECKING:`; `if typing_extensions.TYPE_CHECKING:`; `if (TYPE_CHECKING):`; then the `elif TYPE_CHECKING:` of an `if x:`; and last `if TYPE_CHECKING:` inside a function `f`. A second file imports `TYPE_CHECKING` from `typing_extensions`, written `lazy`, and imports a name under `if TYPE_CHECKING:`.
 ///
 /// Expected behavior:
-/// - the import of `TYPE_CHECKING` itself stands in nothing;
-/// - each of the eight imports at the top stands in one guard, `TypeChecking`;
-/// - the import in the function stands in `f` and then `TypeChecking`.
+/// - the three imports that the first file opens with stand in nothing;
+/// - each of its five imports at the top after them stands in one guard, `TypeChecking`: the name, and that attribute of either module;
+/// - the import in the function stands in `f` and then `TypeChecking`;
+/// - in the second file, the import under the test stands in `TypeChecking` too.
 #[test]
 fn the_body_of_an_if_on_a_spelling_of_type_checking_is_for_types_only() {
-    let source = "if TYPE_CHECKING:\n    import a\nif typing.TYPE_CHECKING:\n    import b\nif t.TYPE_CHECKING:\n    import c\nif ANY_NAME.TYPE_CHECKING:\n    import d\nif (TYPE_CHECKING):\n    import e\nif a.b.TYPE_CHECKING:\n    import f\nfrom typing import TYPE_CHECKING as TC\nif TC:\n    import g\nif x:\n    pass\nelif TYPE_CHECKING:\n    import h\ndef f():\n    if TYPE_CHECKING:\n        import i\n";
+    let source = "from typing import TYPE_CHECKING\nimport typing\nimport typing_extensions\nif TYPE_CHECKING:\n    import a\nif typing.TYPE_CHECKING:\n    import b\nif typing_extensions.TYPE_CHECKING:\n    import c\nif (TYPE_CHECKING):\n    import e\nif x:\n    pass\nelif TYPE_CHECKING:\n    import h\ndef f():\n    if TYPE_CHECKING:\n        import i\n";
+    let other =
+        "lazy from typing_extensions import TYPE_CHECKING\nif TYPE_CHECKING:\n    import a\n";
 
     let facts = read(source);
+    let second = read(other);
 
     let checking = || vec![guard(Guard::TypeChecking)];
     assert_eq!(
         stands(&facts),
         [
+            within("TYPE_CHECKING", vec![]),
+            within("typing", vec![]),
+            within("typing_extensions", vec![]),
             within("a", checking()),
             within("b", checking()),
             within("c", checking()),
-            within("d", checking()),
             within("e", checking()),
-            within("f", checking()),
-            within("TYPE_CHECKING", vec![]),
-            within("g", checking()),
             within("h", checking()),
             within("i", vec![function("f"), guard(Guard::TypeChecking)]),
         ]
+    );
+    assert_eq!(
+        stands(&second),
+        [within("TYPE_CHECKING", vec![]), within("a", checking())]
     );
 }
 
 /// No other test is read as `TYPE_CHECKING`, and neither is the `else` of one that is.
 ///
-/// Scenario: a file imports a name under each of these, in this order: `if not TYPE_CHECKING:` and its `else`; the `else` of `if TYPE_CHECKING:`; `if TYPE_CHECKING is True:`; `if TYPE_CHECKING and x:`; `if TYPE_CHECKING or x:`; `if type_checking:`; `while TYPE_CHECKING:`; `if False:`; `if TC:` after `TC = TYPE_CHECKING`; `if LATER:` written before `from typing import TYPE_CHECKING as LATER`; and `if typing.TYPE_CHECKING():`.
+/// Scenario: a file imports `TYPE_CHECKING` from `typing` and `typing` itself, and then imports a name under each of these, in this order: `if not TYPE_CHECKING:` and its `else`; the `else` of `if TYPE_CHECKING:`; `if TYPE_CHECKING is True:`; `if TYPE_CHECKING and x:`; `if TYPE_CHECKING or x:`; `if type_checking:`; `while TYPE_CHECKING:`; `if False:`; `if TC:` after `TC = TYPE_CHECKING`; `if typing.TYPE_CHECKING():`; and `if typing.other.TYPE_CHECKING:`.
 ///
 /// Expected behavior:
-/// - each import but the one under `while` stands in one guard, an `if`;
-/// - the import under `while TYPE_CHECKING:` stands in a `while`;
-/// - the import of `TYPE_CHECKING` as `LATER` stands in nothing.
+/// - the two imports that the file opens with stand in nothing;
+/// - each import after them but the one under `while` stands in one guard, an `if`: a name that an assignment gives the value is not read, nor a call, nor an attribute of anything but the module's own name;
+/// - the import under `while TYPE_CHECKING:` stands in a `while`.
 #[test]
 fn no_other_test_is_read_as_type_checking_nor_is_its_else() {
-    let source = "if not TYPE_CHECKING:\n    import a\nelse:\n    import b\nif TYPE_CHECKING:\n    pass\nelse:\n    import c\nif TYPE_CHECKING is True:\n    import d\nif TYPE_CHECKING and x:\n    import e\nif TYPE_CHECKING or x:\n    import f\nif type_checking:\n    import g\nwhile TYPE_CHECKING:\n    import h\nif False:\n    import i\nTC = TYPE_CHECKING\nif TC:\n    import j\nif LATER:\n    import k\nfrom typing import TYPE_CHECKING as LATER\nif typing.TYPE_CHECKING():\n    import l\n";
+    let source = "from typing import TYPE_CHECKING\nimport typing\nif not TYPE_CHECKING:\n    import a\nelse:\n    import b\nif TYPE_CHECKING:\n    pass\nelse:\n    import c\nif TYPE_CHECKING is True:\n    import d\nif TYPE_CHECKING and x:\n    import e\nif TYPE_CHECKING or x:\n    import f\nif type_checking:\n    import g\nwhile TYPE_CHECKING:\n    import h\nif False:\n    import i\nTC = TYPE_CHECKING\nif TC:\n    import j\nif typing.TYPE_CHECKING():\n    import l\nif typing.other.TYPE_CHECKING:\n    import m\n";
 
     let facts = read(source);
 
@@ -236,6 +243,8 @@ fn no_other_test_is_read_as_type_checking_nor_is_its_else() {
     assert_eq!(
         stands(&facts),
         [
+            within("TYPE_CHECKING", vec![]),
+            within("typing", vec![]),
             within("a", plain()),
             within("b", plain()),
             within("c", plain()),
@@ -246,24 +255,54 @@ fn no_other_test_is_read_as_type_checking_nor_is_its_else() {
             within("h", vec![guard(Guard::While)]),
             within("i", plain()),
             within("j", plain()),
-            within("k", plain()),
-            within("TYPE_CHECKING", vec![]),
             within("l", plain()),
+            within("m", plain()),
         ]
     );
 }
 
-/// Inside the body of `if TYPE_CHECKING:`, each inner branch keeps the outer guard before its own.
+/// `TYPE_CHECKING` is read only as `typing` or `typing_extensions` gives it, by an import written before the test, and no alias is followed.
 ///
-/// Scenario: the body of `if TYPE_CHECKING:` holds an `if` on the version that imports `a`, with an `else` that imports `b`; then a second `if TYPE_CHECKING:` that imports `c`; then an import of `d`.
+/// Scenario: the members are ten files that each import `a` under a test that only looks like the name: `if TYPE_CHECKING:` with no import of the name; the same after `TYPE_CHECKING = False`; after `from compat import TYPE_CHECKING`; after `from .typing import TYPE_CHECKING`; `if ALIAS:` after `from typing import TYPE_CHECKING as ALIAS`; `if t.TYPE_CHECKING:` after `import typing as t`; `if typing.TYPE_CHECKING:` with no import of `typing`; `if TYPE_CHECKING:` with the import of the name from `typing` written after the branch; `if TYPE_CHECKING:` after `from typing import TYPE_CHECKING as ALIAS`, which binds the alias alone; and `if typing.TYPE_CHECKING:` after `import typing as t`, which binds `t` alone.
 ///
 /// Expected behavior:
+/// - in each file, the import of `a` stands in one guard, an `if`: its statement is read as one that runs.
+#[test]
+fn type_checking_is_read_only_as_typing_gives_it_by_an_import_written_before() {
+    let members = [
+        "if TYPE_CHECKING:\n    import a\n",
+        "TYPE_CHECKING = False\nif TYPE_CHECKING:\n    import a\n",
+        "from compat import TYPE_CHECKING\nif TYPE_CHECKING:\n    import a\n",
+        "from .typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import a\n",
+        "from typing import TYPE_CHECKING as ALIAS\nif ALIAS:\n    import a\n",
+        "import typing as t\nif t.TYPE_CHECKING:\n    import a\n",
+        "if typing.TYPE_CHECKING:\n    import a\n",
+        "if TYPE_CHECKING:\n    import a\nfrom typing import TYPE_CHECKING\n",
+        "from typing import TYPE_CHECKING as ALIAS\nif TYPE_CHECKING:\n    import a\n",
+        "import typing as t\nif typing.TYPE_CHECKING:\n    import a\n",
+    ];
+
+    for source in members {
+        let stood: Vec<_> = stands(&read(source))
+            .into_iter()
+            .filter(|(name, _)| name == "a")
+            .collect();
+        assert_eq!(stood, [within("a", vec![guard(Guard::If)])], "{source:?}");
+    }
+}
+
+/// Inside the body of `if TYPE_CHECKING:`, each inner branch keeps the outer guard before its own.
+///
+/// Scenario: a file imports `TYPE_CHECKING` from `typing`; the body of its `if TYPE_CHECKING:` holds an `if` on the version that imports `a`, with an `else` that imports `b`; then a second `if TYPE_CHECKING:` that imports `c`; then an import of `d`.
+///
+/// Expected behavior:
+/// - the import of `TYPE_CHECKING` stands in nothing;
 /// - `a` and `b` each stand in `TypeChecking` and then an `if`;
 /// - `c` stands in `TypeChecking` twice;
 /// - `d` stands in `TypeChecking` once.
 #[test]
 fn inside_type_checking_each_inner_branch_keeps_the_outer_guard() {
-    let source = "if TYPE_CHECKING:\n    if sys.version_info >= (3, 12):\n        import a\n    else:\n        import b\n    if TYPE_CHECKING:\n        import c\n    import d\n";
+    let source = "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    if sys.version_info >= (3, 12):\n        import a\n    else:\n        import b\n    if TYPE_CHECKING:\n        import c\n    import d\n";
 
     let facts = read(source);
 
@@ -271,6 +310,7 @@ fn inside_type_checking_each_inner_branch_keeps_the_outer_guard() {
     assert_eq!(
         stands(&facts),
         [
+            within("TYPE_CHECKING", vec![]),
             within("a", vec![checking.clone(), guard(Guard::If)]),
             within("b", vec![checking.clone(), guard(Guard::If)]),
             within("c", vec![checking.clone(), checking.clone()]),

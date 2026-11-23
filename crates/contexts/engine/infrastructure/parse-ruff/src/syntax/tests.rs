@@ -19,7 +19,9 @@ const SAMPLE: &[u8] = include_bytes!("../../benches/sample/grammar.py");
 fn lines(file: &[u8]) -> Vec<u32> {
     match extract(file).header.parse {
         ParseStatus::Invalid(places) => places.iter().map(|place| place.line.get()).collect(),
-        ParseStatus::Valid | ParseStatus::NotUtf8 { .. } => Vec::new(),
+        ParseStatus::Valid | ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. } => {
+            Vec::new()
+        }
     }
 }
 

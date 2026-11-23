@@ -5,8 +5,8 @@
 //! `goldens/<name>.py` is a source, and `goldens/<name>.facts` its facts as
 //! Rust writes them for debugging, one field to a line. A golden is written
 //! again only on purpose, by running this test with `GOLDENS=overwrite`,
-//! after its change has been read against the source; it is never edited by
-//! hand.
+//! which writes them and fails, so that no run that wrote a golden passes;
+//! each is then read against its source. It is never edited by hand.
 
 use std::path::PathBuf;
 
@@ -18,7 +18,7 @@ use ordy_parse_ruff::extract;
 const SOURCES: [(&str, &str, usize, usize); 3] = [
     ("plugin", include_str!("goldens/plugin.py"), 14, 9),
     ("settings", include_str!("goldens/settings.py"), 13, 9),
-    ("package", include_str!("goldens/package.py"), 14, 10),
+    ("package", include_str!("goldens/package.py"), 14, 9),
 ];
 
 /// Returns the golden of the source named `name`.
@@ -33,7 +33,8 @@ fn golden(name: &str) -> PathBuf {
 ///
 /// Expected behavior:
 /// - each source is valid and hits no cap;
-/// - each holds the imports and the definitions that a reading by hand counts: 14 and 9, 13 and 9, and 14 and 10;
+/// - each holds the imports and the definitions that a reading by hand counts: 14 and 9, 13 and 9, and 14 and 9;
+/// - no golden was written by this run: a run that writes them fails, so that no setting lets the test pass;
 /// - the facts of each source are the golden beside it, to the byte.
 #[test]
 fn the_facts_of_each_real_looking_source_are_its_golden() {
@@ -61,6 +62,10 @@ fn the_facts_of_each_real_looking_source_are_its_golden() {
         }
     }
 
+    assert!(
+        !overwrite,
+        "The goldens were written again. Read each against its source, and run the test without `GOLDENS`."
+    );
     assert!(
         differ.is_empty(),
         "These goldens differ from the facts that the extractor reads: {differ:#?}. Read the change against the source, then run with `GOLDENS=overwrite` to write them again."

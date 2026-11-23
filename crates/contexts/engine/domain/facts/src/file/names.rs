@@ -27,24 +27,35 @@ pub struct Names {
 }
 
 /// Names how a statement changes a list of names. Every statement at the
-/// top level that changes the list is one of these, and none is left out.
+/// top level that binds the list's name, or that changes the list through
+/// that name, is one of these, and none is left out: a statement whose
+/// effect the text does not spell is [`Change::Sets`] with
+/// [`Extent::Partial`], a change of unknown effect, which a reader takes
+/// as one that may put any name in the list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Change {
     /// `= [...]`, or an annotated assignment with a value: the list is what
-    /// the statement gives. `.clear()` is written as setting it to no name;
-    /// and a statement that changes the list in a way that the text does
-    /// not spell, as setting it to no literal, [`Extent::Partial`]: an
-    /// augmented operator other than `+=`, `|=` and `-=`, the name among
-    /// the targets of an unpacking, and an item or a slice of the list
-    /// assigned or deleted.
+    /// the statement gives. `.clear()` is written as setting it to no name.
+    /// A statement whose effect the text does not spell is written as
+    /// setting the list to no literal, [`Extent::Partial`]: an augmented
+    /// operator other than `+=`, `|=` and `-=`; a method that may change a
+    /// list or a set and is none of those named here,
+    /// `intersection_update` and `symmetric_difference_update` among them;
+    /// an item or a slice of the list assigned or deleted; and the name
+    /// bound otherwise than by an assignment to it alone, which is among
+    /// the targets of an unpacking, of a `for` or of a `with`, or by an
+    /// import, a `def`, a `class`, `:=`, an `except`, a `case` or a `type`
+    /// statement.
     Sets,
     /// `+= [...]`, `|= {...}`, `.extend([...])`, `.update({...})`,
     /// `.append("…")`, `.add("…")` or `.insert(…, "…")`: what the statement
-    /// gives joins the list.
+    /// gives joins the list. `update` is read with every one of its
+    /// arguments.
     Extends,
     /// `.remove("…")`, `.discard("…")`, `.difference_update({...})`,
-    /// `.pop(…)` or `-= {...}`: what the statement gives leaves the list; a
-    /// `pop` gives no literal, and is [`Extent::Partial`].
+    /// `.pop(…)` or `-= {...}`: what the statement gives leaves the list.
+    /// `difference_update` is read with every one of its arguments; a `pop`
+    /// gives no literal, and is [`Extent::Partial`].
     Removes,
     /// `del __all__`: the list is gone, and the statement gives no name.
     Deletes,

@@ -13,6 +13,7 @@ members = [
     "crates/faces/cli",
     "crates/contexts/engine/application/run",
     "crates/contexts/engine/infrastructure/parse-ruff",
+    "crates/contexts/engine/infrastructure/tree-git",
     "crates/contexts/engine/ports/ports",
     "crates/contexts/engine/ports/ports-suite",
     "crates/contexts/engine/domain/facts",

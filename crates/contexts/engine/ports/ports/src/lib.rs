@@ -6,8 +6,9 @@
 //! `infrastructure` answers. Each trait is a folder: `port.rs` holds the
 //! trait, `memory.rs` its in-memory form, which stands for the outside world
 //! in tests, and the other files what the trait says in. The crate holds the
-//! trait of a tree today ([`Tree`], with [`Revisions`], which gives the tree
-//! at a revision that a caller names); the cache, a project's own facts,
+//! trait of a tree today ([`Tree`], with [`WorkingTrees`], which gives the
+//! working tree at a folder, and [`Revisions`], which gives the tree at a
+//! revision that a caller names); the cache, a project's own facts,
 //! recordings and the worker each arrive as a folder beside it. It holds
 //! the trait of a parser too ([`Parser`]), which reads one file's bytes
 //! into its facts.
@@ -40,6 +41,6 @@ mod tree;
 pub use parser::{MemoryParser, Parser};
 
 pub use tree::{
-    Carried, Changes, Entry, MemoryRevisions, MemoryTree, Moved, Revision, Revisions, Stands,
-    Token, Tree, TreeError, TreePath,
+    Carried, Changes, Entry, MemoryFolders, MemoryRevisions, MemoryTree, Moved, Revision,
+    Revisions, Stands, Token, Tree, TreeError, TreePath, WorkingTrees,
 };

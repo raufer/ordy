@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The codec's fuzz target, seeded: facts of every shape read back as
+//! written, and no bytes make the reader panic. The seeds are fixed, so a
+//! failure repeats, and `cargo xtask verify` runs it as it runs every test.
+//! Each test also counts what it drew, so that a generator that stops
+//! drawing a shape, or a mutation that never reaches the facts, is red;
+//! damaged bytes are sealed again in half the cases, so that the reader's
+//! checks after the seal are reached.
+
+use super::super::seal::seal;
+use super::census::census;
+use super::random::Random;
+use crate::{DecodeError, Facts};
+
+/// How many facts the round trip draws.
+const FACTS: u64 = 2_000;
+
+/// How many byte strings the reader is given.
+const BYTES: u64 = 20_000;
+
+/// How many damaged encodings the reader is given.
+const DAMAGED: u64 = 5_000;
+
+/// How many encodings the reader is given cut at each of their lengths.
+const CUT: u64 = 50;
+
+/// Every word that the census gives the drawn facts: each alternative of
+/// each sum, each guard both in a list of bodies and guards and in a name
+/// list, each list holding an item, each width of UTF-8, the empty and
+/// the long text, and each number of [`super::random::NUMBERS`] and
+/// [`super::random::OFFSETS`], in the order of their bytes.
+const DRAWN: [&str; 86] = [
+    "a character of width 1",
+    "a character of width 2",
+    "a character of width 3",
+    "a character of width 4",
+    "a relative origin with a module",
+    "a relative origin with no module",
+    "a text of more than 127 bytes",
+    "a text with no character",
+    "an alias",
+    "body Class",
+    "body Function",
+    "body Method",
+    "cap Depth",
+    "change Deletes",
+    "change Extends",
+    "change Removes",
+    "change Sets",
+    "clause Else with a finally",
+    "clause Else with no finally",
+    "clause Except with a finally",
+    "clause Except with no finally",
+    "clause Finally",
+    "clause Try with a finally",
+    "clause Try with no finally",
+    "defined Assignment",
+    "defined Class",
+    "defined Function",
+    "extent Partial",
+    "extent Whole",
+    "guard For",
+    "guard If",
+    "guard Match",
+    "guard Try",
+    "guard TypeChecking",
+    "guard While",
+    "guard With",
+    "imported Module",
+    "imported Name",
+    "imported Star",
+    "lazy",
+    "name list guard For",
+    "name list guard If",
+    "name list guard Match",
+    "name list guard Try",
+    "name list guard TypeChecking",
+    "name list guard While",
+    "name list guard With",
+    "no alias",
+    "not lazy",
+    "not used while loading",
+    "number 0",
+    "number 1",
+    "number 127",
+    "number 128",
+    "number 16383",
+    "number 16384",
+    "number 4294967295",
+    "offset 0",
+    "offset 1",
+    "offset 127",
+    "offset 128",
+    "offset 18446744073709551615",
+    "origin Absolute",
+    "origin Relative",
+    "parse Invalid",
+    "parse NotUtf8",
+    "parse Valid",
+    "some caps",
+    "some definitions",
+    "some guards of a name list",
+    "some imports",
+    "some lazy modules",
+    "some names of a name list",
+    "some places refused",
+    "some public names",
+    "some within",
+    "used while loading",
+    "within Body",
+    "within Guard",
+    "within guard For",
+    "within guard If",
+    "within guard Match",
+    "within guard Try",
+    "within guard TypeChecking",
+    "within guard While",
+    "within guard With",
+];
+
+/// Returns what the reader makes of the bytes of `read`'s facts, encoded
+/// again; none where `read` is a refusal.
+fn again(read: &Result<Facts, DecodeError>) -> Option<Result<Facts, DecodeError>> {
+    let facts = read.as_ref().ok()?;
+    Some(Facts::decode(&facts.encode().unwrap()))
+}
+
+/// Returns whether `read` got past the version and the seal to the facts.
+const fn reached(read: &Result<Facts, DecodeError>) -> bool {
+    !matches!(
+        read,
+        Err(DecodeError::Unversioned | DecodeError::UnknownMajor { .. } | DecodeError::Corrupt)
+    )
+}
+
+/// Seals `bytes` again as the codec's rule seals them, where they hold a
+/// version of two bytes and a place for the seal, so that the reader's
+/// checks after the seal are reached.
+fn resealed(bytes: &mut [u8]) {
+    if bytes.len() >= 10 {
+        let fresh = seal(&bytes[..2], &bytes[10..]);
+        bytes[2..10].copy_from_slice(&fresh);
+    }
+}
+
+/// Facts are pure: every drawn facts encodes to one set of bytes and reads back as written.
+///
+/// Scenario: 2,000 facts are drawn from seeds 0 to 1,999, each holding up to three of every list, of every alternative of every sum, with texts of each UTF-8 width and numbers at each end of a varint's widths; each is encoded twice and read back.
+///
+/// Expected behavior:
+/// - the census of what was drawn is exactly `DRAWN`: every alternative of every sum, each list holding an item, a lazy import, a name used while loading, each width of UTF-8 and each number;
+/// - each facts' two encodings are one;
+/// - each encoding reads back as the facts that wrote it.
+#[test]
+fn facts_are_pure_every_drawn_facts_reads_back_as_written() {
+    let drawn: Vec<Facts> = (0..FACTS).map(|seed| Random::new(seed).facts()).collect();
+
+    let encoded: Vec<(Vec<u8>, Vec<u8>)> = drawn
+        .iter()
+        .map(|facts| (facts.encode().unwrap(), facts.encode().unwrap()))
+        .collect();
+
+    assert_eq!(census(&drawn), DRAWN);
+    for (facts, (once, twice)) in drawn.iter().zip(&encoded) {
+        assert_eq!(once, twice, "{facts:?}");
+        assert_eq!(Facts::decode(once).as_ref(), Ok(facts), "{facts:?}");
+    }
+}
+
+/// Facts are pure: facts cut short are refused, at every length.
+///
+/// Scenario: the encodings of 50 facts drawn from seeds 0 to 49 are each read cut at every length shorter than their own.
+///
+/// Expected behavior:
+/// - the drawn encodings are each longer than their version and seal, 10 bytes;
+/// - each proper prefix of each is refused.
+#[test]
+fn facts_are_pure_facts_cut_short_are_refused() {
+    let encoded: Vec<Vec<u8>> = (0..CUT)
+        .map(|seed| Random::new(seed).facts().encode().unwrap())
+        .collect();
+
+    let read: Vec<(usize, bool)> = encoded
+        .iter()
+        .flat_map(|once| (0..once.len()).map(|end| (end, Facts::decode(&once[..end]).is_err())))
+        .collect();
+
+    assert!(encoded.iter().all(|once| once.len() > 10));
+    for (end, refused) in read {
+        assert!(refused, "cut at {end}");
+    }
+}
+
+/// Facts are pure: no bytes make the reader panic, and what it reads reads back the same.
+///
+/// Scenario: the reader is given 20,000 byte strings of up to 47 bytes drawn from a seed; half of them open with major 1 and a minor of 0 or 1, and are sealed, so that they reach the facts.
+///
+/// Expected behavior:
+/// - the reader returns for every input, and every facts that it reads is read back the same once encoded again;
+/// - some are refused before the seal, some at the seal, as `Corrupt`, and some after it, as `Malformed`;
+/// - a third of them or more reach the facts.
+#[test]
+fn facts_are_pure_no_bytes_make_the_reader_panic() {
+    let mut random = Random::new(u64::MAX);
+    let (mut read_as_facts, mut read_back) = (0_u64, 0_u64);
+    let (mut before, mut corrupt, mut malformed, mut reaching) = (0_u64, 0_u64, 0_u64, 0_u64);
+
+    for _ in 0..BYTES {
+        let length = random.below(48);
+        let mut bytes: Vec<u8> = (0..length).map(|_| random.byte()).collect();
+        if random.below(2) == 0 && bytes.len() >= 2 {
+            bytes[0] = 1;
+            bytes[1] = u8::try_from(random.below(2)).unwrap();
+            resealed(&mut bytes);
+        }
+        let read = Facts::decode(&bytes);
+        if let Some(again) = again(&read) {
+            assert_eq!(again, read, "{bytes:?}");
+            read_back += 1;
+        }
+        read_as_facts += u64::from(read.is_ok());
+        reaching += u64::from(reached(&read));
+        match read {
+            Err(DecodeError::Unversioned | DecodeError::UnknownMajor { .. }) => before += 1,
+            Err(DecodeError::Corrupt) => corrupt += 1,
+            Err(DecodeError::Malformed(_)) => malformed += 1,
+            Ok(_) | Err(DecodeError::Trailing { .. } | DecodeError::Incoherent(_)) => {}
+        }
+    }
+
+    assert_eq!(read_back, read_as_facts);
+    assert!(
+        before > 0 && corrupt > 0 && malformed > 0,
+        "{before} {corrupt} {malformed}"
+    );
+    assert!(reaching * 3 >= BYTES, "{reaching}");
+}
+
+/// Facts are pure: no damaged facts make the reader panic, and damage that keeps no seal is refused.
+///
+/// Scenario: 5,000 encodings of facts drawn from seeds 0 to 4,999, each with one byte set to a drawn value, one byte inserted, or a drawn byte appended; half of them are then sealed again, so that they reach the facts.
+///
+/// Expected behavior:
+/// - the reader returns for every input, and every facts that it reads is read back the same once encoded again;
+/// - each of the three mutations is made;
+/// - of the damaged bytes left unsealed, none that differ from what was written reads as facts, and nearly all are refused as `Corrupt`;
+/// - of those sealed again, nine in ten or more reach the facts, and some read as facts and some are refused.
+#[test]
+fn facts_are_pure_no_damaged_facts_make_the_reader_panic() {
+    let mut random = Random::new(u64::MAX - 1);
+    let (mut read_as_facts, mut read_back) = (0_u64, 0_u64);
+    let (mut kinds, mut unsealed, mut unsealed_read, mut unsealed_corrupt) =
+        ([0_u64; 3], 0_u64, 0_u64, 0_u64);
+    let (mut sealed, mut sealed_reaching, mut sealed_read) = (0_u64, 0_u64, 0_u64);
+
+    for seed in 0..DAMAGED {
+        let written = Random::new(seed).facts().encode().unwrap();
+        let mut bytes = written.clone();
+        let at = random.below(bytes.len());
+        let value = random.byte();
+        let kind = random.below(3);
+        match kind {
+            0 => bytes[at] = value,
+            1 => bytes.insert(at, value),
+            _ => bytes.push(value),
+        }
+        kinds[kind] += 1;
+        let seal_again = random.below(2) == 0;
+        if seal_again {
+            resealed(&mut bytes);
+        }
+        let read = Facts::decode(&bytes);
+        if let Some(again) = again(&read) {
+            assert_eq!(again, read, "{bytes:?}");
+            read_back += 1;
+        }
+        read_as_facts += u64::from(read.is_ok());
+        if seal_again {
+            sealed += 1;
+            sealed_reaching += u64::from(reached(&read));
+            sealed_read += u64::from(read.is_ok());
+        } else if bytes != written {
+            unsealed += 1;
+            unsealed_read += u64::from(read.is_ok());
+            unsealed_corrupt += u64::from(read == Err(DecodeError::Corrupt));
+        }
+    }
+
+    assert_eq!(read_back, read_as_facts);
+    assert!(kinds.iter().all(|made| *made > 0), "{kinds:?}");
+    assert_eq!(unsealed_read, 0);
+    assert!(
+        unsealed_corrupt * 10 >= unsealed * 9,
+        "{unsealed_corrupt} of {unsealed}"
+    );
+    assert!(
+        sealed_reaching * 10 >= sealed * 9,
+        "{sealed_reaching} of {sealed}"
+    );
+    assert!(
+        sealed_read > 0 && sealed_read < sealed,
+        "{sealed_read} of {sealed}"
+    );
+}

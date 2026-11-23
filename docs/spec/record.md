@@ -75,7 +75,7 @@ A hop:
 2. **A reader ignores a field that it does not know.** A later release may add a field to a record, to a rule's record, to a finding's, to a span or to a hop, and adding one never raises the number.
 3. **A reader refuses a record whose `format_version` it does not know,** and reads no other field of it.
 4. **A reader refuses a record that gives a field a value outside those that sections 3 and 4 list for it.**
-5. The number is raised for a change that a reader of version 0 would misread, of each kind that 3.3 of [`output.md`](output.md) lists for the output.
+5. The number is raised for a change that a reader of version 0 would misread, of each kind that 3.3 of [`output.md`](output.md) lists for the output. Before the first release no reader exists, and no change raises it.
 6. A record's **depth**, the levels of objects and lists that it nests with its own object counted, is 64 at most. **A reader refuses a deeper record for its depth,** before it reads its version.
 
 ## 6. What a record holds together

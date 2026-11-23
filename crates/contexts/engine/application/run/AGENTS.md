@@ -22,6 +22,8 @@ Owns:
 - **asked**: the graph that a question is asked of, `Asked`: the one of the files under a folder, the current folder where none is named.
 - **engine**: what answers a question in the engine's own words, `Engine`.
 - **unanswered**: why a question has no answer, `Unanswered`.
+- **refused**: a question that is not answered, as a face is handed it, `Refused`: the refusal, and the folder that a next action may name.
+- **found**: the folder that a next action may name, `found` of `Refused`: a repository's top that the engine gave as the system gives it, every link resolved, and so no word of the caller's.
 - **building**: the engine that builds the graph asked from the outside, `Building`.
 - **outside**: what the engine reads through, the working trees and the parser, `Outside`.
 - **engine in memory**: the engine that answers what a test gave it, `InMemory`: a second implementation of `Engine`, and no in-memory form, which is a trait of `ports` held in memory.

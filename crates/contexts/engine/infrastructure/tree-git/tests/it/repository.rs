@@ -311,6 +311,35 @@ fn a_folder_and_its_repository_s_top_are_written_as_the_tree_writes_a_path() {
     }
 }
 
+/// A folder above whose `.git` cannot be read is named as the tree writes a path, a backslash of its name as two.
+///
+/// Scenario: in a folder named `back\slash`, one file is recorded in a repository, whose own folder, `.git`, is then set to the mode `000`. The working tree at its folder `pkg`, beneath the top, is asked as no user.
+///
+/// Expected behavior:
+/// - the repository's own folder is one that the test's user cannot list;
+/// - the folder is refused as unreadable, and the refusal names the repository by its top, the name written `back\\slash`.
+#[test]
+fn a_folder_above_whose_git_cannot_be_read_is_named_as_the_tree_writes_a_path() {
+    let room = Folder::fresh(room(), "repository-written-above");
+    let home = room.home();
+    let top = room.path().join("back\\slash");
+    std::fs::create_dir_all(top.join("pkg")).expect("the folders are made");
+    std::fs::write(top.join("pkg/a.py"), "a = 1\n").expect("the file is written");
+    repository(home, &top);
+    let _ = commit(home, &top, "one file");
+    let own = top.join(".git");
+    let _locked = Locked::at(&own, 0o000).expect("the folder's mode is set");
+
+    let refused = refusal(&top.join("pkg"), &User::none());
+
+    assert!(std::fs::read_dir(&own).is_err());
+    let named = format!("The repository `{}/back\\\\slash`", room.path().display());
+    assert!(
+        matches!(&refused, Err(TreeError::Unreadable { what, .. }) if *what == named),
+        "{refused:?}"
+    );
+}
+
 /// A repository of another object format is refused by the name of its format, from a linked working tree too.
 ///
 /// Scenario: a repository that git made to name its objects by SHA-256 holds one empty revision, and a second working tree of it is linked in another folder, whose `.git` is a file that names a folder inside the first's. Both folders are opened.

@@ -5,11 +5,10 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
-use ordy_tree_git::{Repository, User};
-use ports::{Tree as _, TreeError};
 use ports_suite::tree::{Folder, Prepared};
 
 use crate::git::{add, checkout, git, listed_by_git_as};
+use crate::home::{at_home, listed_as, user_of};
 use crate::room::room;
 
 /// The files that each test makes unrecorded: `kept.py`, which nothing
@@ -22,27 +21,6 @@ const MADE: [&str; 5] = [
     "by-global.py",
 ];
 
-/// Returns the user that `variables` name, as a process that holds them
-/// and no other variable gives them.
-fn user_of(variables: &[(&str, &OsStr)]) -> User {
-    User::found_by(|name| {
-        variables
-            .iter()
-            .find(|(named, _)| *named == name)
-            .map(|(_, value)| value.to_os_string())
-    })
-}
-
-/// Returns the paths of the working tree of the repository at `folder`,
-/// read as `user`.
-fn listed_as(folder: &Path, user: &User) -> Result<Vec<Vec<u8>>, TreeError> {
-    let entries = Repository::open(folder, user)?.working_tree()?.entries()?;
-    Ok(entries
-        .into_iter()
-        .map(|entry| entry.path.as_bytes().to_vec())
-        .collect())
-}
-
 /// Returns a clean checkout of the suite's head, named `name`, with each
 /// file of [`MADE`] made in its working tree, recorded in no revision.
 fn with_the_files_made(name: &str) -> Folder {
@@ -54,21 +32,26 @@ fn with_the_files_made(name: &str) -> Folder {
     folder
 }
 
-/// Writes `text` to the file `name` under `folder`, with the folders above it.
-///
-/// # Panics
-///
-/// Where a folder or the file cannot be written.
-#[expect(
-    clippy::expect_used,
-    reason = "what prepares a test fails as an assertion does, by a panic: only tests call it"
-)]
-fn placed(folder: &Path, name: &str, text: &str) {
-    let file = folder.join(name);
-    if let Some(above) = file.parent() {
-        std::fs::create_dir_all(above).expect("the folders are made");
-    }
-    std::fs::write(file, text).expect("the file is written");
+/// Writes the home `home`, in which each place of a user's names one file
+/// of [`MADE`] as ignored: `.gitconfig` states an exclude file that names
+/// `by-gitconfig.py`; the default place, `.config/git/ignore`, names
+/// `by-default.py`; the configuration folder `xdg` names `by-xdg.py` in its
+/// `git/ignore`; and the file of configuration `global` states an exclude
+/// file that names `by-global.py`.
+fn with_each_place_of_a_user(home: &Path) -> std::io::Result<()> {
+    let excluding =
+        |list: &str| format!("[core]\n\texcludesFile = {}\n", home.join(list).display());
+    at_home(
+        home,
+        &[
+            (".gitconfig", &excluding("listed")),
+            ("listed", "by-gitconfig.py\n"),
+            (".config/git/ignore", "by-default.py\n"),
+            ("xdg/git/ignore", "by-xdg.py\n"),
+            ("global", &excluding("global-list")),
+            ("global-list", "by-global.py\n"),
+        ],
+    )
 }
 
 /// The working tree lists, under each setting of git's variables, what git itself lists under the same variables, an empty value of each read as git reads it.
@@ -88,14 +71,8 @@ fn the_working_tree_lists_what_git_lists_under_each_setting_of_its_variables() {
         &["config", "--local", "core.excludesFile", "~/listed"],
     );
     let home = folder.home().join("home");
-    let excluding = |list: &Path| format!("[core]\n\texcludesFile = {}\n", list.display());
-    placed(&home, ".gitconfig", &excluding(&home.join("listed")));
-    placed(&home, "listed", "by-gitconfig.py\n");
-    placed(&home, ".config/git/ignore", "by-default.py\n");
+    with_each_place_of_a_user(&home).expect("the home's files are written");
     let (xdg, global) = (home.join("xdg"), home.join("global"));
-    placed(&xdg, "git/ignore", "by-xdg.py\n");
-    placed(&home, "global", &excluding(&home.join("global-list")));
-    placed(&home, "global-list", "by-global.py\n");
     let (home, xdg, global) = (home.as_os_str(), xdg.as_os_str(), global.as_os_str());
     let empty = OsStr::new("");
     let settings: [(&Path, &[(&str, &OsStr)]); 8] = [

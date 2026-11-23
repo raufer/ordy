@@ -3,14 +3,15 @@
 //! git itself lists as the same user, and to git's rule of where a user's
 //! configuration stands.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use ordy_tree_git::{Repositories, Repository, User};
-use ports::{Tree as _, TreeError, WorkingTrees as _};
+use ports::{TreeError, WorkingTrees as _};
 use ports_suite::tree::{Folder, Prepared, assert_holds};
 
 use crate::git::{add, checkout, git, listed_by_git};
+use crate::home::{at_home, listed_as, user_of};
 use crate::room::{Locked, room};
 
 /// The variable that hands the repository's folder to the second run of
@@ -19,19 +20,6 @@ const SECOND_RUN: &str = "ORDY_TREE_GIT_SECOND_RUN";
 
 /// The file of a virtual environment that each test makes, unrecorded.
 const OF_THE_ENVIRONMENT: &str = "lib = 'of the environment'\n";
-
-/// Writes each of `files`, a path under the home `home` and its text.
-fn at_home(home: &Path, files: &[(&str, &str)]) -> std::io::Result<()> {
-    std::fs::create_dir_all(home)?;
-    for (file, text) in files {
-        let place = home.join(file);
-        if let Some(above) = place.parent() {
-            std::fs::create_dir_all(above)?;
-        }
-        std::fs::write(place, text)?;
-    }
-    Ok(())
-}
 
 /// Returns a clean checkout of the suite's head, named `name`, with
 /// `.venv/lib.py` and `notes.txt` made in its working tree, recorded in no
@@ -43,16 +31,6 @@ fn with_unrecorded_work(name: &str) -> Folder {
         .file("notes.txt", "notes\n");
     add(folder.home(), &files, folder.path());
     folder
-}
-
-/// Returns the paths of the working tree of the repository at `folder`,
-/// read as `user`.
-fn listed_as(folder: &Path, user: &User) -> Result<Vec<Vec<u8>>, TreeError> {
-    let entries = Repository::open(folder, user)?.working_tree()?.entries()?;
-    Ok(entries
-        .into_iter()
-        .map(|entry| entry.path.as_bytes().to_vec())
-        .collect())
 }
 
 /// The working tree ignores what the user's own exclude file names, as git does.
@@ -207,27 +185,20 @@ fn a_user_is_found_by_the_values_of_git_s_three_variables() {
         ],
     )
     .expect("the home's files are written");
-    let found = |variables: [(&str, PathBuf); 2]| {
-        User::found_by(|name| {
-            variables
-                .iter()
-                .find(|(named, _)| *named == name)
-                .map(|(_, value)| value.clone().into_os_string())
-        })
-    };
+    let (xdg, one_config) = (first.join("xdg"), second.join("one-config"));
     let users = [
         (
             "a configuration folder",
-            found([
-                ("HOME", first.clone()),
-                ("XDG_CONFIG_HOME", first.join("xdg")),
+            user_of(&[
+                ("HOME", first.as_os_str()),
+                ("XDG_CONFIG_HOME", xdg.as_os_str()),
             ]),
         ),
         (
             "one configuration file",
-            found([
-                ("HOME", second.clone()),
-                ("GIT_CONFIG_GLOBAL", second.join("one-config")),
+            user_of(&[
+                ("HOME", second.as_os_str()),
+                ("GIT_CONFIG_GLOBAL", one_config.as_os_str()),
             ]),
         ),
     ];

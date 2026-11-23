@@ -1,5 +1,5 @@
 What a caller meets: a face adapts, and never decides.
-The row `faces`. A face depends on `formats` and on a context's `application` alone of the workspace, and never on a host.
+The row `faces`. A face depends on `formats`, on a context's `application` and on `utils` alone of the workspace, and never on a host.
 
 ## Rules
 
@@ -35,7 +35,7 @@ Owns:
 - **rendering**: the output laid out for a reader who is no program, as a person at a terminal (`--human`), made from the output alone.
 - **golden**: the committed text of one answer, in one form.
 
-Reads from below: output, line, refusal, reason, setting, code, exit class, next action, description and leaf, from `formats`; engine and asked, from `run`.
+Reads from below: output, line, refusal, reason, setting, code, exit class, next action, description and leaf, from `formats`; engine, asked, refused and found, from `run`.
 
 Translates at: `cli/src/line/`, which reads the command line, where a caller's words become a call; `cli/src/human/`, where an output becomes a rendering.
 

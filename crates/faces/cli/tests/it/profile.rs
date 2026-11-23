@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use formats::{OUTPUT_SCHEMA, Outcome};
 use ordy_cli::{Form, Stream, Tree, answer, profile};
-use run::{Cycle, Files, InMemory, Profile, Revision, Unread};
+use run::{Cycle, Files, InMemory, Profile, Unread};
 use serde_json::Value;
 
 use crate::census::{declarations, depths, met, next_actions, refusals, results};
@@ -42,14 +42,9 @@ fn planted() -> Tree {
     .flatten()
     .collect();
     let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2);
-    let here = Profile::new(
-        Revision::Working,
-        Files { source: 6, test: 1 },
-        cycles,
-        unread,
-    );
-    let src = Profile::new(
-        Revision::Fixed("3f3e5f9".to_owned()),
+    let here = Profile::working(Files { source: 6, test: 1 }, cycles, unread);
+    let src = Profile::fixed(
+        "3f3e5f9",
         Files { source: 2, test: 1 },
         Vec::new(),
         Unread::default(),

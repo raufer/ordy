@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The reader of a profile: it ignores a field that it does not know, and refuses a version that it does not know and a profile that does not hold together.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use serde_json::{Map, Value};
 
 use super::listed::Listed;
 use super::result::{Cycles, Files, PROFILE_VERSION, Profile, Revision, Unread, WHEN};
+use crate::PROGRAM;
 use crate::version::reads_as;
 
 /// Why a value was not read as a profile.
@@ -93,6 +95,22 @@ fn listed(part: &Map<String, Value>, field: &'static str) -> Result<Listed, Prof
         .ok_or_else(refused)
 }
 
+/// Returns what `fields` say wrote the profile: the program's name, one space, and a version that is not empty and holds no space.
+fn producer(fields: &Map<String, Value>) -> Result<String, ProfileError> {
+    let expected = "the program's name, one space, and a version that is not empty and holds no space, as `ordy 0.1.0`";
+    fields
+        .get("producer")
+        .and_then(Value::as_str)
+        .filter(|stated| {
+            stated
+                .strip_prefix(PROGRAM)
+                .and_then(|rest| rest.strip_prefix(' '))
+                .is_some_and(|version| !version.is_empty() && !version.contains(' '))
+        })
+        .map(str::to_owned)
+        .ok_or(refuse("producer", expected))
+}
+
 /// Returns which state of the files `fields` say was read: the one whose key the object under `revision` holds, and it alone.
 fn revision(fields: &Map<String, Value>) -> Result<Revision, ProfileError> {
     let expected = "one object whose one key is `working`, with an object, or `fixed`, with an object whose `id` is a text that is not empty";
@@ -136,15 +154,49 @@ fn cycles(fields: &Map<String, Value>) -> Result<Cycles, ProfileError> {
     Ok(Cycles { count, largest })
 }
 
-/// Returns `profile` when its parts hold together with its files: its cycles fit its source files, and it counts no more files unread than the graph holds.
+/// Returns whether `list` provably lacks `path`: it does not name it, and either names every file that it counts or names a later path, since it names its first paths in their order.
+fn lacks(list: &Listed, path: &str) -> bool {
+    let named = list.files();
+    named
+        .binary_search_by(|named| named.as_str().cmp(path))
+        .is_err()
+        && (!list.truncated() || named.last().is_some_and(|last| path < last.as_str()))
+}
+
+/// Returns whether `lists` can all be lists of the files of a graph of `files` files: none whose `total`, with the paths that the others name and that it provably lacks, is more than `files`.
+fn stand_among(lists: &[&Listed], files: u128) -> bool {
+    lists.iter().enumerate().all(|(place, list)| {
+        let others: BTreeSet<&str> = lists
+            .iter()
+            .enumerate()
+            .filter(|(other, _)| *other != place)
+            .flat_map(|(_, other)| other.files())
+            .map(String::as_str)
+            .collect();
+        let lacked = others.into_iter().filter(|path| lacks(list, path)).count();
+        u64::try_from(lacked)
+            .is_ok_and(|lacked| u128::from(list.total()) + u128::from(lacked) <= files)
+    })
+}
+
+/// Returns `profile` when its parts hold together with its files: its cycles fit its source files, it counts no more files unread than the graph holds, and its lists can all be lists of the graph's files.
 ///
 /// Cycles share no file and each holds two at least, so the largest's
 /// `total` and two files for each other cycle are no more than the source
-/// files; and a file that was not read whole is a file of the graph.
+/// files, a sum that is refused where it is past what a whole number
+/// holds. A file that was not read whole is a file of the graph, as each
+/// file that a list counts is: so a list's `total`, with the paths that
+/// the other lists name and that it provably lacks, is no more than the
+/// graph's files, which are added up with room to spare.
 fn coherent(profile: Profile) -> Result<Profile, ProfileError> {
     let fitted = profile.cycles.largest.as_ref().is_none_or(|largest| {
-        let others = profile.cycles.count.saturating_sub(1).saturating_mul(2);
-        largest.total().saturating_add(others) <= profile.files.source
+        profile
+            .cycles
+            .count
+            .checked_sub(1)
+            .and_then(|others| others.checked_mul(2))
+            .and_then(|others| largest.total().checked_add(others))
+            .is_some_and(|needed| needed <= profile.files.source)
     });
     if !fitted {
         return Err(refuse(
@@ -152,13 +204,25 @@ fn coherent(profile: Profile) -> Result<Profile, ProfileError> {
             "cycles that fit the source files: the largest's `total`, and two files for each other cycle, no more than `files.source`",
         ));
     }
-    let files = profile.files.source.saturating_add(profile.files.test);
+    let files = u128::from(profile.files.source) + u128::from(profile.files.test);
     let expected = "a list that counts no more files than `files` holds";
-    if profile.unread.not_admitted.total() > files {
+    if u128::from(profile.unread.not_admitted.total()) > files {
         return Err(refuse("unread.not_admitted", expected));
     }
-    if profile.unread.capped.total() > files {
+    if u128::from(profile.unread.capped.total()) > files {
         return Err(refuse("unread.capped", expected));
+    }
+    let lists: Vec<&Listed> = profile
+        .cycles
+        .largest
+        .iter()
+        .chain([&profile.unread.not_admitted, &profile.unread.capped])
+        .collect();
+    if !stand_among(&lists, files) {
+        return Err(refuse(
+            "files",
+            "as many files as each list counts with the paths that the other lists name and that it lacks, or more",
+        ));
     }
     Ok(profile)
 }
@@ -174,11 +238,15 @@ impl Profile {
     /// [`ProfileError::NotAnObject`] for a value that is no object;
     /// [`ProfileError::UnknownVersion`], before any other field is read,
     /// when `format_version` is not [`PROFILE_VERSION`] in its plain
-    /// spelling; [`ProfileError::Field`] for the first field that is
-    /// missing or does not hold what the page gives it, a count that is
-    /// not written in its plain spelling among them, and then for cycles
-    /// that do not fit the source files and a list that counts more files
-    /// unread than the graph holds.
+    /// spelling. Then [`ProfileError::Field`], for the first field, in the
+    /// page's order, that is missing or does not hold what the page gives
+    /// it: a count that is not written in its plain spelling, a list that
+    /// does not hold together by itself, a largest cycle that does not fit
+    /// the count of the cycles. And last, once each field is read, for
+    /// what does not hold across them: cycles that do not fit the source
+    /// files, a list that counts more files unread than the graph holds,
+    /// and a list whose `total`, with the paths that the other lists name
+    /// and that it provably lacks, is more than the graph holds files.
     pub fn read(result: &Value) -> Result<Self, ProfileError> {
         let fields = result.as_object().ok_or(ProfileError::NotAnObject)?;
         let version = fields.get("format_version");
@@ -187,30 +255,29 @@ impl Profile {
                 version.map_or_else(|| "nothing".to_owned(), Value::to_string),
             ));
         }
-        let producer = fields
-            .get("producer")
-            .and_then(Value::as_str)
-            .filter(|producer| !producer.is_empty())
-            .ok_or(refuse("producer", "a text that is not empty"))?;
+        let producer = producer(fields)?;
         let revision = revision(fields)?;
         let files = object(fields, "files", "files")?;
+        let files = Files {
+            source: count(files, "source", "files.source")?,
+            test: count(files, "test", "files.test")?,
+        };
+        let cycles = cycles(object(fields, "cycles", "cycles")?)?;
         let unread = object(fields, "unread", "unread")?;
+        let unread = Unread {
+            not_admitted: listed(
+                object(unread, "not_admitted", "unread.not_admitted")?,
+                "unread.not_admitted",
+            )?,
+            capped: listed(object(unread, "capped", "unread.capped")?, "unread.capped")?,
+            missing_imports: count(unread, "missing_imports", "unread.missing_imports")?,
+        };
         coherent(Self {
-            producer: producer.to_owned(),
+            producer,
             revision,
-            files: Files {
-                source: count(files, "source", "files.source")?,
-                test: count(files, "test", "files.test")?,
-            },
-            cycles: cycles(object(fields, "cycles", "cycles")?)?,
-            unread: Unread {
-                not_admitted: listed(
-                    object(unread, "not_admitted", "unread.not_admitted")?,
-                    "unread.not_admitted",
-                )?,
-                capped: listed(object(unread, "capped", "unread.capped")?, "unread.capped")?,
-                missing_imports: count(unread, "missing_imports", "unread.missing_imports")?,
-            },
+            files,
+            cycles,
+            unread,
         })
     }
 }

@@ -10,7 +10,7 @@
     },
     "producer": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^ordy [^ ]+$"
     },
     "revision": {
       "$ref": "#/$defs/Revision"
@@ -70,7 +70,13 @@
             "working"
           ]
         }
-      ]
+      ],
+      "not": {
+        "required": [
+          "fixed",
+          "working"
+        ]
+      }
     },
     "Files": {
       "description": "How many files of each kind the graph holds.",

@@ -106,7 +106,7 @@ pub struct Unread {
     pub not_admitted: Listed,
     /// The files whose reading stopped at a cap.
     pub capped: Listed,
-    /// How many import statements name something that does not exist.
+    /// How many missing imports the codebase as read keeps, one for each file, name and hop word (5.4 of `docs/spec/profile.md`).
     pub missing_imports: u64,
 }
 

@@ -2,4 +2,4 @@
 kind = "added"
 breaks = false
 surfaces = ["profile.v0"]
-text = "The result of `ordy profile` is published at version 0 of its format, `profile.v0`, in preview: what wrote it and which state of the files it read, how many files of each kind a codebase's graph holds, its cycles at import with the files of the largest, and what was not read."
+text = "The result of `ordy profile` is published at version 0 of its format, `profile.v0`, in preview: what wrote it, as the program's name and its version, and which state of the files it read, how many files of each kind a codebase's graph holds, its cycles at import with the files of the largest as a bounded page, and what was not read."

@@ -1,0 +1,14 @@
+The laws of the three pages, each a property of any `Implementation` on random graphs and rules, and the harness that runs one.
+A folder of `model`: every fast path is held to the model by these properties.
+
+## Rules
+
+- **A law is a property of an `Implementation`, and holds its lists against the model's, never its own,** so that a fault in its answers is seen: the model's own lists are held to the pages read by brute force, which faults the model is made to carry turn red, in `tests/caught.rs` and `tests/apart.rs`. Each law fails on an implementation wrong for it, in `tests/wrong.rs` and `tests/planted.rs`.
+- **Only a law that held on enough cases that could have failed passes,** so that an empty or reversed range of seeds, a run that met no premise or fewer than one in `SHARE` met cases able to fail, a case able to fail that met none, or a crash never reads as a pass. Held by `tests/harness.rs`.
+- **Each law is one property, named for what it says,** so that a statement and its property are found from either: `verdicts_are_three_valued`, rules section 5; `a_rule_holds_where_its_sign_says`, rules 4.5; `selectors_are_an_algebra`, selector sections 2 and 3; `the_unit_graph_proves_kept_alone`, rules section 6; `no_answer_depends_on_order`, rules 8.1, graph 3.5 to 3.7; `a_head_is_compared_with_its_base_by_identity`, rules section 7; `lists_every_breach_as_the_model_does`, rules 3.2, 5.6 and section 7; `names_each_breach_in_its_canonical_form`, rules 2.1; `a_later_point_never_follows_fewer_edges`, graph 2.10, selector 3.8 and 3.16, rules 4.8; `what_a_file_names_it_reaches`, graph 2.14, selector 3.15, rules 1.15; `a_rule_that_says_nothing_never_judges_a_test`, rules 1.12 and 6.5; `a_rule_judges_no_file_outside_the_universe_that_it_names`, rules 1.21 and 6.5; `a_larger_universe_is_stricter_or_looser_as_the_form_says`, rules 4.11 and 4.12.
+
+## Commands
+
+```sh
+cargo nextest run -p model -E 'test(/^laws::/)'  # each law on the model and on the implementations wrong for it
+```

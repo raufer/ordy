@@ -29,10 +29,9 @@ const REFUSING: [(Reason, &str); 3] = [
 /// use std::sync::Arc;
 ///
 /// use ordy_cli::{Tree, answer, profile};
-/// use run::{Asked, Files, InMemory, Profile, Revision, Unread};
+/// use run::{Asked, Files, InMemory, Profile, Unread};
 ///
-/// let held = Profile::new(
-///     Revision::Working,
+/// let held = Profile::working(
 ///     Files { source: 2, test: 1 },
 ///     Vec::new(),
 ///     Unread::default(),

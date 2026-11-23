@@ -80,14 +80,14 @@ fn a_reader_refuses_a_format_version_that_it_does_not_know_before_any_other_fiel
 
 /// A reader refuses a profile whose producer or whose revision does not hold what the page gives it.
 ///
-/// Scenario: the example's profile is read with one field changed at a time: `producer` missing; `producer` empty; `revision` missing; `revision` naming no state; `revision` naming both states; and a fixed revision whose `id` is empty.
+/// Scenario: the example's profile is read with one field changed at a time: `producer` missing; empty; the program's name alone; the name and its space; another program's name; two spaces after the name; a version that holds a space; `revision` missing; `revision` naming no state; `revision` naming both states; `revision` naming the working state beside a `fixed` that is null; and a fixed revision whose `id` is empty.
 ///
 /// Expected behavior:
-/// - the two profiles whose producer is missing or empty are refused at `producer`;
-/// - the four whose revision names no state, both, or a fixed one with no id are refused at `revision`.
+/// - the seven profiles whose producer is not the program's name, one space and a version with no space are refused at `producer`;
+/// - the five whose revision names no state, both, or a fixed one with no id are refused at `revision`.
 #[test]
 fn a_reader_refuses_a_profile_whose_producer_or_revision_does_not_hold_what_the_page_gives_it() {
-    let plants: [(Plant, &str); 6] = [
+    let plants: [(Plant, &str); 12] = [
         (
             |profile| {
                 profile.as_object_mut().unwrap().remove("producer");
@@ -95,6 +95,20 @@ fn a_reader_refuses_a_profile_whose_producer_or_revision_does_not_hold_what_the_
             "producer",
         ),
         (|profile| profile["producer"] = json!(""), "producer"),
+        (|profile| profile["producer"] = json!("ordy"), "producer"),
+        (|profile| profile["producer"] = json!("ordy "), "producer"),
+        (
+            |profile| profile["producer"] = json!("other 0.1.0"),
+            "producer",
+        ),
+        (
+            |profile| profile["producer"] = json!("ordy  0.1.0"),
+            "producer",
+        ),
+        (
+            |profile| profile["producer"] = json!("ordy 0.1.0 dirty"),
+            "producer",
+        ),
         (
             |profile| {
                 profile.as_object_mut().unwrap().remove("revision");
@@ -104,6 +118,10 @@ fn a_reader_refuses_a_profile_whose_producer_or_revision_does_not_hold_what_the_
         (|profile| profile["revision"] = json!({}), "revision"),
         (
             |profile| profile["revision"] = json!({ "working": {}, "fixed": { "id": "r1" } }),
+            "revision",
+        ),
+        (
+            |profile| profile["revision"] = json!({ "working": {}, "fixed": null }),
             "revision",
         ),
         (
@@ -190,13 +208,13 @@ fn a_reader_refuses_a_profile_at_the_first_field_that_does_not_hold_what_the_pag
 
 /// A reader refuses a list that does not name exactly its first paths, or that says otherwise of itself.
 ///
-/// Scenario: the list of the files not admitted, which counts and names `legacy/old.py`, is read changed one way at a time: it says that it is truncated; its `total` is 2, with one path named; its `total` is 2 and it says that it is truncated; its `count` is 0, with one path named; it names two paths, with a `count` and a `total` of 1; its `total` is 0; and it names 101 paths, with a `count` and a `total` of 101.
+/// Scenario: the list of the files not admitted, which counts and names `legacy/old.py`, is read changed one way at a time: it says that it is truncated; its `total` is 2, with one path named; its `total` is 2 and it says that it is truncated; its `count` is 0, with one path named; it names two paths, with a `count` and a `total` of 1; its `total` is 0; it says nothing of `truncated`; and it names 101 paths, with a `count` and a `total` of 101.
 ///
 /// Expected behavior:
-/// - each of the seven is refused at `unread.not_admitted`: a list names exactly its first paths, as many as the lesser of its `total` and 100, `count` is how many it names, and `truncated` says whether `total` is more.
+/// - each of the eight is refused at `unread.not_admitted`: a list names exactly its first paths, as many as the lesser of its `total` and 100, `count` is how many it names, and `truncated` says whether `total` is more.
 #[test]
 fn a_reader_refuses_a_list_that_does_not_name_exactly_its_first_paths() {
-    let plants: [Plant; 7] = [
+    let plants: [Plant; 8] = [
         |profile| profile["unread"]["not_admitted"]["truncated"] = json!(true),
         |profile| profile["unread"]["not_admitted"]["total"] = json!(2),
         |profile| {
@@ -206,6 +224,10 @@ fn a_reader_refuses_a_list_that_does_not_name_exactly_its_first_paths() {
         |profile| profile["unread"]["not_admitted"]["count"] = json!(0),
         |profile| profile["unread"]["not_admitted"]["files"] = json!(["a.py", "legacy/old.py"]),
         |profile| profile["unread"]["not_admitted"]["total"] = json!(0),
+        |profile| {
+            let list = profile["unread"]["not_admitted"].as_object_mut().unwrap();
+            list.remove("truncated");
+        },
         |profile| {
             profile["files"]["source"] = json!(200);
             profile["unread"]["not_admitted"] = json!({
@@ -309,18 +331,26 @@ fn a_reader_refuses_a_largest_cycle_that_does_not_fit_the_count_or_the_source_fi
 
 /// A reader refuses a list of unread files that counts more files than the graph holds.
 ///
-/// Scenario: the example's profile, of 6 source files and 1 test file, is read with the files not admitted counted as 8, then the capped files counted as 8, each naming 8 paths; and then with the files not admitted counted as 7.
+/// Scenario: the example's profile, of 6 source files and 1 test file, is read with the files not admitted counted as 8, then the capped files counted as 8, each naming 8 paths; and then, with no cycle, with the files not admitted counted as 7, and with the capped files counted as 7 and none not admitted.
 ///
 /// Expected behavior:
 /// - the list of 8 files not admitted is refused at `unread.not_admitted`, and the list of 8 capped files at `unread.capped`;
-/// - the list of 7, as many as the graph holds, is read.
+/// - each list of 7, as many as the graph holds, is read.
 #[test]
 fn a_reader_refuses_a_list_of_unread_files_that_counts_more_than_the_graph_holds() {
     let listing = |count: usize| json!({ "count": count, "total": count, "truncated": false, "files": numbered("u", count) });
 
     let not_admitted = planted(|profile| profile["unread"]["not_admitted"] = listing(8));
     let capped = planted(|profile| profile["unread"]["capped"] = listing(8));
-    let whole = planted(|profile| profile["unread"]["not_admitted"] = listing(7));
+    let whole = planted(|profile| {
+        profile["cycles"] = json!({ "when": "at-import", "count": 0 });
+        profile["unread"]["not_admitted"] = listing(7);
+    });
+    let whole_capped = planted(|profile| {
+        profile["cycles"] = json!({ "when": "at-import", "count": 0 });
+        profile["unread"]["not_admitted"] = listing(0);
+        profile["unread"]["capped"] = listing(7);
+    });
 
     let field = |value: &Value| match Profile::read(value) {
         Err(ProfileError::Field { field, .. }) => Some(field),
@@ -329,4 +359,43 @@ fn a_reader_refuses_a_list_of_unread_files_that_counts_more_than_the_graph_holds
     assert_eq!(field(&not_admitted), Some("unread.not_admitted"));
     assert_eq!(field(&capped), Some("unread.capped"));
     assert!(Profile::read(&whole).is_ok());
+    assert!(Profile::read(&whole_capped).is_ok());
+}
+
+/// A reader refuses lists that name more different paths than the graph holds files, and cycles whose count is past what can be added up.
+///
+/// Scenario: the example's profile is read with 5 source files and no test file, where its largest cycle names three paths and its files not admitted one: once with two capped files of other paths, six different paths in all; and once with two capped files that the largest cycle names too, four in all. It is then read with as many cycles as a whole number holds, among as many source files.
+///
+/// Expected behavior:
+/// - the profile whose lists name six different paths among five files is refused at `files`;
+/// - the profile whose lists name four is read;
+/// - the profile whose cycles cannot be added up is refused at `cycles`.
+#[test]
+fn a_reader_refuses_lists_that_name_more_paths_than_the_graph_holds_files() {
+    let five: Plant = |profile| profile["files"] = json!({ "source": 5, "test": 0 });
+    let others = planted(|profile| {
+        five(profile);
+        profile["unread"]["capped"] = json!({
+            "count": 2, "total": 2, "truncated": false, "files": ["deep.py", "nest.py"]
+        });
+    });
+    let same = planted(|profile| {
+        five(profile);
+        profile["unread"]["capped"] = json!({
+            "count": 2, "total": 2, "truncated": false,
+            "files": ["billing/invoice.py", "billing/ledger.py"]
+        });
+    });
+    let past = planted(|profile| {
+        profile["files"]["source"] = json!(u64::MAX);
+        profile["cycles"]["count"] = json!(u64::MAX);
+    });
+
+    let field = |value: &Value| match Profile::read(value) {
+        Err(ProfileError::Field { field, .. }) => Some(field),
+        Ok(_) | Err(ProfileError::NotAnObject | ProfileError::UnknownVersion(_)) => None,
+    };
+    assert_eq!(field(&others), Some("files"));
+    assert!(Profile::read(&same).is_ok());
+    assert_eq!(field(&past), Some("cycles"));
 }

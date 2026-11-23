@@ -5,7 +5,7 @@ use formats::{Code, Reason};
 
 use super::profile;
 use crate::engine::{Asked, Engine, InMemory, Unanswered};
-use crate::profile::{Cycle, Files, Profile, Revision, Unread};
+use crate::profile::{Cycle, Files, Profile, Unread};
 
 /// The version of the program in these tests: a stand-in, since the host gives the real one.
 const AT: &str = "1.2.3";
@@ -39,12 +39,7 @@ fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_
         ]),
     ];
     let unread = Unread::new(vec!["legacy/old.py".to_owned()], Vec::new(), 2);
-    let held = Profile::new(
-        Revision::Working,
-        Files { source: 6, test: 1 },
-        cycles,
-        unread,
-    );
+    let held = Profile::working(Files { source: 6, test: 1 }, cycles, unread);
     let engine = InMemory::new().with_profile(".", held);
 
     let spelled = profile(&engine, &Asked::here(), AT).unwrap();
@@ -63,12 +58,7 @@ fn a_profile_is_spelled_with_its_counts_its_cycles_the_largest_and_what_was_not_
 /// - the published profile is exactly the value below: 0 cycles, no `largest`, and each count of what was not read present as 0.
 #[test]
 fn a_profile_with_no_cycle_is_spelled_with_a_count_of_0_and_no_largest() {
-    let held = Profile::new(
-        Revision::Working,
-        Files { source: 2, test: 0 },
-        Vec::new(),
-        Unread::default(),
-    );
+    let held = Profile::working(Files { source: 2, test: 0 }, Vec::new(), Unread::default());
     let engine = InMemory::new().with_profile("src", held);
 
     let spelled = profile(&engine, &Asked::at("src"), AT).unwrap();
@@ -90,8 +80,7 @@ fn a_profile_with_no_cycle_is_spelled_with_a_count_of_0_and_no_largest() {
 #[test]
 fn a_list_names_its_first_100_files_and_is_truncated_only_when_it_counts_more() {
     let unread = Unread::new(numbered("n", 100), numbered("k", 150), 0);
-    let held = Profile::new(
-        Revision::Working,
+    let held = Profile::working(
         Files {
             source: 400,
             test: 0,
@@ -164,12 +153,7 @@ fn the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters() 
 /// - the producer is `ordy 0.9.0` the first time, and `ordy 1.2.3` the second.
 #[test]
 fn a_profile_of_a_fixed_revision_is_spelled_with_its_id_and_the_producer_with_the_version_given() {
-    let held = Profile::new(
-        Revision::Fixed("3f3e5f9".to_owned()),
-        Files::default(),
-        Vec::new(),
-        Unread::default(),
-    );
+    let held = Profile::fixed("3f3e5f9", Files::default(), Vec::new(), Unread::default());
     let engine = InMemory::new().with_profile(".", held);
 
     let earlier = profile(&engine, &Asked::here(), "0.9.0").unwrap();

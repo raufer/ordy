@@ -3,8 +3,9 @@
 
 use std::collections::BTreeSet;
 
+use ports::Revision;
+
 use super::cycle::Cycle;
-use super::revision::Revision;
 
 /// Holds how many files of each kind a graph holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -76,13 +77,29 @@ pub struct Profile {
 }
 
 impl Profile {
+    /// Returns the profile of a graph read from the files as they stand in a folder, which holds `files`, with `cycles` and what is `unread`.
+    #[must_use]
+    pub fn working(files: Files, cycles: Vec<Cycle>, unread: Unread) -> Self {
+        Self::of(Revision::Working, files, cycles, unread)
+    }
+
+    /// Returns the profile of a graph read from the files of the revision that a history holds under `id`, which holds `files`, with `cycles` and what is `unread`.
+    #[must_use]
+    pub fn fixed(id: impl Into<String>, files: Files, cycles: Vec<Cycle>, unread: Unread) -> Self {
+        Self::of(Revision::Fixed(id.into()), files, cycles, unread)
+    }
+
     /// Returns the profile of a graph read from the files at `revision`, which holds `files`, with `cycles` and what is `unread`.
     ///
     /// The cycles are kept each once, the largest first, and cycles of one
     /// size in the order of their files' paths, whatever order they are
     /// given in.
-    #[must_use]
-    pub fn new(revision: Revision, files: Files, mut cycles: Vec<Cycle>, unread: Unread) -> Self {
+    pub(crate) fn of(
+        revision: Revision,
+        files: Files,
+        mut cycles: Vec<Cycle>,
+        unread: Unread,
+    ) -> Self {
         cycles.sort_by(|left, right| {
             right
                 .size()
@@ -98,9 +115,8 @@ impl Profile {
         }
     }
 
-    /// Returns which state of the files the graph was read from.
-    #[must_use]
-    pub const fn revision(&self) -> &Revision {
+    /// Returns which state of the files the graph was read from, in the context's own word for it.
+    pub(crate) const fn revision(&self) -> &Revision {
         &self.revision
     }
 

@@ -1,35 +1,41 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The committed expectation as it stands, against what the endpoint
-//! answered for this repository once its rules were switched on; and an
-//! expectation that holds no rule `pull_request`, against answers that hold
-//! one or that ask no review.
+//! answered for this repository once both its sets of rules were switched
+//! on; and an expectation that holds no rule `pull_request`, against answers
+//! that hold one or that ask no review.
 
 use xtask::finding::Exit;
 
 use super::case::{EXPECTED, FIX, IN_FORCE, answer, assert_stating, compared, line};
 
-/// What the endpoint answered for this repository once its rules were
-/// switched on.
+/// What the endpoint answered for this repository once its first set of
+/// rules was switched on.
 const SWITCHED_ON: &str = include_str!("../../../cases/drift/switched-on.txt");
+
+/// What the endpoint answered for this repository once its second set of
+/// rules was switched on too.
+const BOTH_SETS: &str = include_str!("../../../cases/drift/both-sets.txt");
 
 /// The committed expectation holds the rules that GitHub answered for this
 /// repository once they were switched on, and the run says so.
 ///
 /// Scenario: the committed expectation as it stands, and what the endpoint
-/// answered for this repository once its rules were switched on: four
-/// rules, against a deletion, against a force push, of a linear history,
-/// and the check `ci-ok` of the app 15368 required, strict; no rule
-/// `pull_request`.
+/// answered for this repository once both its sets of rules were switched
+/// on: five rules; of one set, against a deletion, against a force push, of
+/// a linear history, and the check `ci-ok` of the app 15368 required,
+/// strict; of the other, a rule `pull_request` that allows a squash alone,
+/// asks no code owners' review and no approval, and asks that each thread
+/// of a review be resolved.
 ///
 /// Expected behavior:
 /// - it exits clean and prints no finding;
 /// - its one note says that the rules are in force as the expectation
-///   states them, and counts four, and the summary holds the same sentence.
+///   states them, and counts five, and the summary holds the same sentence.
 #[test]
 fn the_committed_expectation_holds_the_rules_that_github_answered_once_they_were_switched_on() {
-    let said = "The rules for `main` are in force as `.github/rules.toml` states them: GitHub holds 4 rule(s).";
+    let said = "The rules for `main` are in force as `.github/rules.toml` states them: GitHub holds 5 rule(s).";
 
-    let (run, fake) = compared(EXPECTED.1, answer(SWITCHED_ON));
+    let (run, fake) = compared(EXPECTED.1, answer(BOTH_SETS));
 
     assert_eq!((run.exit, run.out), (Exit::Clean, Vec::new()));
     assert_eq!(run.err, [format!("note: {said}")]);
@@ -44,8 +50,8 @@ fn the_committed_expectation_holds_the_rules_that_github_answered_once_they_were
 /// `pull_request` allows a squash alone; then against that answer with a
 /// second rule `pull_request` that allows a rebase alone, so that no way of
 /// merging is allowed by both; then that expectation asking the code
-/// owners' review, against what the endpoint answered once the rules were
-/// switched on, which holds no rule `pull_request`.
+/// owners' review, against what the endpoint answered once the first set of
+/// rules was switched on, which holds no rule `pull_request`.
 ///
 /// Expected behavior:
 /// - the committed expectation states `in-force` and `merge` once each, and

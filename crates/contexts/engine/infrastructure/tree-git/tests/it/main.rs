@@ -7,7 +7,8 @@
 //! `working.rs` the working tree, `rules.rs` its exclude rules, `names.rs`
 //! the names that it lists, `nested.rs` which folders are nested
 //! repositories, `reading.rs` what one tree remembers and what it looks at
-//! again, and `user.rs` the user whose exclude file it honours; `git.rs`
+//! again, `user.rs` the user whose exclude file it honours, and
+//! `variables.rs` the user that the variables of a process name; `git.rs`
 //! runs the program, and `room.rs` says where the folders are made. The
 //! prepared trees hold links, which the tests make on Unix.
 
@@ -29,5 +30,7 @@ mod room;
 mod rules;
 #[cfg(unix)]
 mod user;
+#[cfg(unix)]
+mod variables;
 #[cfg(unix)]
 mod working;

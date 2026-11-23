@@ -3,7 +3,7 @@
 //! git itself lists as the same user, and to git's rule of where a user's
 //! configuration stands.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use ordy_tree_git::{Repositories, Repository, User};
@@ -207,14 +207,25 @@ fn a_user_is_found_by_the_values_of_git_s_three_variables() {
         ],
     )
     .expect("the home's files are written");
+    let found = |variables: [(&str, PathBuf); 2]| {
+        User::found_by(|name| {
+            variables
+                .iter()
+                .find(|(named, _)| *named == name)
+                .map(|(_, value)| value.clone().into_os_string())
+        })
+    };
     let users = [
         (
             "a configuration folder",
-            User::found_by(Some(first.clone()), Some(first.join("xdg")), None),
+            found([("HOME", first.clone()), ("XDG_CONFIG_HOME", first.join("xdg"))]),
         ),
         (
             "one configuration file",
-            User::found_by(Some(second.clone()), None, Some(second.join("one-config"))),
+            found([
+                ("HOME", second.clone()),
+                ("GIT_CONFIG_GLOBAL", second.join("one-config")),
+            ]),
         ),
     ];
 

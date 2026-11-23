@@ -70,6 +70,7 @@ pub(crate) fn program() -> Tree {
             Unanswered::InsideRepository {
                 folder: folder("/work/shop/billing"),
                 top: folder("/work/shop"),
+                resolved: true,
             },
         )
         .with_unanswered(

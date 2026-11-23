@@ -3,9 +3,10 @@
 //! what stands in it, and says what git itself lists there.
 //!
 //! The program is run with an environment of its own: no variable of the
-//! caller but `PATH`, a home that the test made, so that the only global
-//! configuration is what the test put there, no system configuration, a
-//! fixed identity and fixed dates. A repository made here states its
+//! caller but `PATH`, a home that the test made, or the variables of a user
+//! that the test names, so that the only global configuration is what the
+//! test put there, no system configuration, a fixed identity and fixed
+//! dates. A repository made here states its
 //! identity itself, and switches hooks and signing off. Only tests run
 //! it: the adapter starts no program.
 
@@ -26,18 +27,33 @@ const WHY: &str = "what prepares a test fails as an assertion does";
 ///
 /// Where `git` cannot be started or exits with a failure, with what it
 /// wrote to standard error.
+pub(crate) fn git<W: AsRef<OsStr>>(home: &Path, folder: &Path, words: &[W]) -> Vec<u8> {
+    git_as(&[("HOME", home.as_os_str())], folder, words)
+}
+
+/// Runs `git` with `words` in `folder`, in an environment of its own that
+/// holds `variables` and, of the user's, nothing else, and returns what it
+/// wrote to standard output.
+///
+/// # Panics
+///
+/// As [`git`].
 #[expect(
     clippy::expect_used,
     reason = "what prepares a test fails as an assertion does, by a panic: only tests call it"
 )]
-pub(crate) fn git<W: AsRef<OsStr>>(home: &Path, folder: &Path, words: &[W]) -> Vec<u8> {
+pub(crate) fn git_as<W: AsRef<OsStr>>(
+    variables: &[(&str, &OsStr)],
+    folder: &Path,
+    words: &[W],
+) -> Vec<u8> {
     let mut command = Command::new("git");
     command.current_dir(folder).args(words).env_clear();
     if let Some(path) = std::env::var_os("PATH") {
         command.env("PATH", path);
     }
     let ran = command
-        .env("HOME", home)
+        .envs(variables.iter().copied())
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_AUTHOR_NAME", "A Test")
@@ -146,25 +162,36 @@ pub(crate) fn add(home: &Path, prepared: &Prepared, folder: &Path) {
 }
 
 /// Returns the paths that git itself lists in the working tree of
-/// `folder`, in their order: the paths of its index together with the
-/// untracked paths that its excludes do not ignore, the user's own exclude
-/// file among them, less the tracked files that stand on disk no longer.
-/// A nested repository that git lists as a folder, with a `/` at its end,
-/// is given without it.
+/// `folder`, as the user whose home is `home`, as [`listed_by_git_as`]
+/// gives them.
 ///
 /// # Panics
 ///
 /// As [`git`].
 pub(crate) fn listed_by_git(home: &Path, folder: &Path) -> Vec<Vec<u8>> {
+    listed_by_git_as(&[("HOME", home.as_os_str())], folder)
+}
+
+/// Returns the paths that git itself lists in the working tree of
+/// `folder`, in their order, as the user that `variables` name: the paths
+/// of its index together with the untracked paths that its excludes do not
+/// ignore, the user's own exclude file among them, less the tracked files
+/// that stand on disk no longer. A nested repository that git lists as a
+/// folder, with a `/` at its end, is given without it.
+///
+/// # Panics
+///
+/// As [`git`].
+pub(crate) fn listed_by_git_as(variables: &[(&str, &OsStr)], folder: &Path) -> Vec<Vec<u8>> {
     let split = |out: Vec<u8>| -> Vec<Vec<u8>> {
         out.split(|byte| *byte == 0)
             .filter(|path| !path.is_empty())
             .map(|path| path.strip_suffix(b"/").unwrap_or(path).to_vec())
             .collect()
     };
-    let gone = split(git(home, folder, &["ls-files", "-z", "--deleted"]));
-    let mut listed = split(git(
-        home,
+    let gone = split(git_as(variables, folder, &["ls-files", "-z", "--deleted"]));
+    let mut listed = split(git_as(
+        variables,
         folder,
         &[
             "ls-files",

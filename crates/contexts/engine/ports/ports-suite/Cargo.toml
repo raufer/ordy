@@ -16,3 +16,4 @@ workspace = true
 [dependencies]
 facts.workspace = true
 ports.workspace = true
+written.workspace = true

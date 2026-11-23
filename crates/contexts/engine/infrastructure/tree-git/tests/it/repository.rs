@@ -9,7 +9,7 @@ use ordy_tree_git::{Repositories, Repository, User};
 use ports::{Tree as _, TreeError, WorkingTrees as _};
 use ports_suite::tree::{Folder, Prepared, assert_holds, assert_refuses_folders, assert_stands_at};
 
-use crate::git::{SETTINGS, checkout, commit, git, states};
+use crate::git::{SETTINGS, checkout, commit, git, repository, states};
 use crate::room::{Locked, opened, room};
 
 /// Returns how the working tree at `folder` is refused, as `user`.
@@ -86,6 +86,7 @@ fn a_folder_inside_a_repository_that_is_not_its_top_is_refused_with_the_top() {
             Err(TreeError::InsideRepository {
                 folder: given.display().to_string(),
                 top: folder.path().display().to_string(),
+                resolved: true,
             }),
             "{inside}"
         );
@@ -225,6 +226,7 @@ fn a_git_that_cannot_be_read_above_a_repository_does_not_refuse_what_lies_inside
         Err(TreeError::InsideRepository {
             folder: in_the_tree.display().to_string(),
             top: inner.path().display().to_string(),
+            resolved: true,
         })
     );
     assert_eq!(
@@ -261,8 +263,50 @@ fn a_folder_whose_git_is_no_repository_is_refused_by_what_stands_above_it() {
             Err(TreeError::InsideRepository {
                 folder: given.display().to_string(),
                 top: top.display().to_string(),
+                resolved: true,
             }),
             "{inside}"
+        );
+    }
+}
+
+/// A folder and the top of the repository that it lies in are written as the tree writes a path: a backslash of a name as two, and a byte that is no UTF-8 as `\x` and its two hexadecimal digits.
+///
+/// Scenario: the members are two repositories, each with one file recorded in its folder `pkg`: one whose folder is named `back\slash`, and one whose folder's name is the bytes of `odd` and then `0xff`, which no UTF-8 reads, made only where the disk takes such a name (macOS's refuses it). The folder `pkg` of each is opened as no user.
+///
+/// Expected behavior:
+/// - each is refused as inside a repository, with the folder that was given and the top as the system gives it, the name written `back\\slash` and `odd\xff` in each.
+#[test]
+fn a_folder_and_its_repository_s_top_are_written_as_the_tree_writes_a_path() {
+    use std::os::unix::ffi::OsStrExt as _;
+    let room = Folder::fresh(room(), "repository-written");
+    let home = room.home();
+    let resolved = std::fs::canonicalize(room.path()).expect("the room resolves");
+    let members: [(&[u8], &str); 2] = [(b"back\\slash", "back\\\\slash"), (b"odd\xff", "odd\\xff")];
+
+    for (name, written) in members {
+        let top = room.path().join(OsStr::from_bytes(name));
+        match std::fs::create_dir(&top) {
+            Ok(()) => {}
+            // A disk whose names are text, as macOS's, refuses a name that is no UTF-8.
+            Err(_) if std::str::from_utf8(name).is_err() => continue,
+            Err(error) => panic!("the folder is made: {error}"),
+        }
+        std::fs::create_dir(top.join("pkg")).expect("the folder is made");
+        std::fs::write(top.join("pkg/a.py"), "a = 1\n").expect("the file is written");
+        repository(home, &top);
+        let _ = commit(home, &top, "one file");
+
+        let refused = refusal(&top.join("pkg"), &User::none());
+
+        assert_eq!(
+            refused,
+            Err(TreeError::InsideRepository {
+                folder: format!("{}/{written}/pkg", room.path().display()),
+                top: format!("{}/{written}", resolved.display()),
+                resolved: true,
+            }),
+            "{written}"
         );
     }
 }

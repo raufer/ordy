@@ -143,13 +143,14 @@ fn placed(folder: &Path, name: &str, text: &str) -> std::io::Result<PathBuf> {
     Ok(file)
 }
 
-/// The program reads the user's own exclude file where git finds it, by the home, by the configuration folder, and by the one file of global configuration that the process names.
+/// The program reads the user's own exclude file where git finds it, by the home, by the configuration folder, and by the one file of global configuration that the process names, and reads none where that variable is set and empty.
 ///
-/// Scenario: a repository that `git init` made holds `app.py` and `skipped.py`, none recorded. Its profile is asked by its path four times, each as another user: one whose home holds `.config/git/ignore`, which names `skipped.py`; one whose home is empty and whose `XDG_CONFIG_HOME` holds `git/ignore`, which names it; one whose home is empty and whose `GIT_CONFIG_GLOBAL` names a file whose `core.excludesFile` is a file that names it; and one whose home is empty and who sets nothing else.
+/// Scenario: a repository that `git init` made holds `app.py` and `skipped.py`, none recorded. Its profile is asked by its path six times, each as another user: one whose home holds `.config/git/ignore`, which names `skipped.py`; one whose home is empty and whose `XDG_CONFIG_HOME` holds `git/ignore`, which names it; one whose home is empty and whose `GIT_CONFIG_GLOBAL` names a file whose `core.excludesFile` is a file that names it; one whose home's `.gitconfig` states that same file; the same user with `GIT_CONFIG_GLOBAL` set and empty; and one whose home is empty and who sets nothing else.
 ///
 /// Expected behavior:
 /// - the repository is made;
-/// - the first three profiles each hold 1 source file, `skipped.py` being ignored;
+/// - the first four profiles each hold 1 source file, `skipped.py` being ignored;
+/// - the fifth holds 2: git reads no global configuration where the variable is set and empty;
 /// - the last holds 2.
 #[test]
 fn the_program_reads_the_user_s_own_exclude_file_where_git_finds_it() {
@@ -163,6 +164,7 @@ fn the_program_reads_the_user_s_own_exclude_file_where_git_finds_it() {
     let list = placed(&home, "list", ignore).unwrap();
     let excludes = format!("[core]\n\texcludesFile = {}\n", list.display());
     let global = placed(&home, "global", &excludes).unwrap();
+    placed(&home, "b/.gitconfig", &excludes).unwrap();
     std::fs::create_dir_all(home.join("empty")).unwrap();
     let (a, empty, xdg) = (home.join("a"), home.join("empty"), home.join("xdg"));
     let made = ran(
@@ -187,6 +189,9 @@ fn the_program_reads_the_user_s_own_exclude_file_where_git_finds_it() {
         ("HOME", empty.as_path()),
         ("GIT_CONFIG_GLOBAL", global.as_path()),
     ]);
+    let b = home.join("b");
+    let by_gitconfig = source(&[("HOME", b.as_path())]);
+    let by_empty_global = source(&[("HOME", b.as_path()), ("GIT_CONFIG_GLOBAL", Path::new(""))]);
     let by_none = source(&[("HOME", empty.as_path())]);
 
     assert!(
@@ -194,7 +199,11 @@ fn the_program_reads_the_user_s_own_exclude_file_where_git_finds_it() {
         "{}",
         String::from_utf8_lossy(&made.stderr)
     );
-    assert_eq!((by_home, by_folder, by_global), (Ok(1), Ok(1), Ok(1)));
+    assert_eq!(
+        (by_home, by_folder, by_global, by_gitconfig),
+        (Ok(1), Ok(1), Ok(1), Ok(1))
+    );
+    assert_eq!(by_empty_global, Ok(2));
     assert_eq!(by_none, Ok(2));
 }
 
@@ -295,4 +304,80 @@ fn the_next_action_after_inside_repository_names_the_top_as_the_system_gives_it(
             "{next:?}"
         );
     }
+}
+
+/// Moves the folder `shop` to the end of a chain of folders under `folder`, each named with 250 letters and standing in the one before, until the path that the system resolves passes its limit, 1,024 bytes on macOS and 4,096 elsewhere, and returns the short path that reaches it through links: in `folder` and in each folder of the chain, a link named with the marker `zq` leads into the next folder's own, and the last is the moved folder.
+///
+/// The chain is made from the folder that the process stands in, which moves down it and then back, since a path from the top of the chain to its end passes the limit.
+fn past_the_limit(folder: &Path, shop: &Path) -> std::io::Result<PathBuf> {
+    let limit = if cfg!(target_os = "macos") { 1024 } else { 4096 };
+    let stood = std::env::current_dir()?;
+    let mut resolved = std::fs::canonicalize(folder)?.as_os_str().len();
+    let letters = "a".repeat(250);
+    std::env::set_current_dir(folder)?;
+    while resolved <= limit {
+        std::fs::create_dir(&letters)?;
+        std::os::unix::fs::symlink(Path::new(&letters).join("zq"), "zq")?;
+        std::env::set_current_dir(&letters)?;
+        resolved += letters.len() + 1;
+    }
+    std::fs::rename(shop, "zq")?;
+    std::env::set_current_dir(stood)?;
+    Ok(folder.join("zq"))
+}
+
+/// Where the system cannot resolve the repository's top, as when its resolved path passes the system's limit, the refusal says the top as it was found and no next action names it, and the top itself is profiled.
+///
+/// Scenario: a repository that `git init` made holds the shop's seven files, none of them recorded. It is moved to the end of a chain of folders, each named with 250 letters, until its path as the system resolves it passes the system's limit, and is reached by a short path through a link named with the marker `zq` in each folder of the chain. The program is run in the home and asked `profile`, by that short path, of the repository's own folder, `.git`, and of its top.
+///
+/// Expected behavior:
+/// - the repository is made, and the system cannot resolve its top's path through the links;
+/// - `.git` is refused `inside_repository`, whose `top` is the top's short path, as it was found;
+/// - its next actions are the description of `profile` and the list of every leaf alone: none names the top;
+/// - the top is profiled, and holds 5 source files and 1 test file.
+#[test]
+fn where_the_system_cannot_resolve_the_top_no_next_action_names_it() {
+    let (room, home) = fresh("unresolved").unwrap();
+    let shop = room.join("shop");
+    for (path, text) in SHOP {
+        placed(&shop, path, text).unwrap();
+    }
+    let made = ran(
+        "git",
+        &["init", "--quiet"],
+        &shop,
+        &[("HOME", home.as_path())],
+    )
+    .unwrap();
+    let top = past_the_limit(&room, &shop).unwrap();
+    let asked = |folder: &Path| {
+        let words = ["profile", folder.to_str().unwrap()];
+        let variables = [("HOME", home.as_path())];
+        ran(env!("CARGO_BIN_EXE_ordy"), &words, &home, &variables).unwrap()
+    };
+
+    let inside = asked(&top.join(".git"));
+    let at_the_top = asked(&top);
+
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    assert!(std::fs::canonicalize(&top).is_err());
+    let line = String::from_utf8(inside.stdout).unwrap();
+    let output = formats::Output::read(&line).unwrap();
+    let Outcome::Refusal { refusal, .. } = output.outcome() else {
+        panic!("a repository's own folder is refused: {line}");
+    };
+    assert_eq!(refusal.reason(), "inside_repository");
+    assert_eq!(refusal.details()["top"], top.to_str().unwrap());
+    let next: Vec<&str> = output
+        .next_actions()
+        .iter()
+        .map(|next| next.command.as_str())
+        .collect();
+    assert_eq!(next, ["ordy describe profile", "ordy describe"]);
+    let files = profiled(&at_the_top).map(|profile| (profile.files.source, profile.files.test));
+    assert_eq!(files, Ok((5, 1)));
 }

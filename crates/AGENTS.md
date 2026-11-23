@@ -18,6 +18,7 @@ The Rust workspace: every crate of the product, in the folder of its row.
 - [`contexts/`](contexts/AGENTS.md): the two bounded contexts, the engine and the session.
 - [`formats/`](formats/AGENTS.md): the published language: the one output of a command, its refusals, the registry of codes and reasons, the tree's description, a profile and a run's record, with their schemas.
 - [`mechanisms/`](mechanisms/AGENTS.md): closed formal machinery that knows no word of ordy.
+- [`utils/`](utils/AGENTS.md): plumbing with no policy that two crates use.
 <!-- end generated map -->
 
 ## Language

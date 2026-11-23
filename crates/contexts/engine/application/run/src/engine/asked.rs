@@ -70,6 +70,11 @@ pub enum Unanswered {
         folder: String,
         /// The top folder of the repository.
         top: String,
+        /// Whether `top` is the folder as the system gives it, every link
+        /// resolved; where the system could not resolve it, it is the
+        /// folder as it was found, which may hold the words by which the
+        /// caller reached it.
+        resolved: bool,
     },
     /// The folder asked of is a repository with no working tree, or lies inside one.
     BareRepository {
@@ -103,7 +108,7 @@ impl fmt::Display for Unanswered {
                 formatter,
                 "`{folder}` is in no repository. Ask of the top of a repository's working tree."
             ),
-            Self::InsideRepository { folder, top } => write!(
+            Self::InsideRepository { folder, top, .. } => write!(
                 formatter,
                 "`{folder}` lies inside the repository whose top is `{top}`. Ask of that top."
             ),

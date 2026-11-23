@@ -22,6 +22,7 @@ workspace = true
 [dependencies]
 gix = { version = "0.91.0", default-features = false, features = ["sha1", "index", "excludes"] }
 ports.workspace = true
+written.workspace = true
 
 # The suite of the tree, which every adapter passes. The tests make each
 # repository with the `git` program and ask it, the oracle, what it lists;

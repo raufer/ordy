@@ -22,12 +22,12 @@ impl WorkingTrees for Refusing {
 
 /// The engine says why a folder has no working tree in its own words, with the folder as it was asked.
 ///
-/// Scenario: the engine over the outside of a shop is asked of `nope`, where nothing stands, of `notes.txt`, a file, and of `locked`, which cannot be read. Engines whose working trees refuse every folder are asked of `here`: one as in no repository, one as inside the repository whose top is `/w`, one as a repository with no working tree, and one as no file at `a.py`.
+/// Scenario: the engine over the outside of a shop is asked of `nope`, where nothing stands, of `notes.txt`, a file, and of `locked`, which cannot be read. Engines whose working trees refuse every folder are asked of `here`: one as in no repository, one as inside the repository whose top is `/w`, which the system resolved, one as inside the one whose top is `/link`, which it could not resolve, one as a repository with no working tree, and one as no file at `a.py`.
 ///
 /// Expected behavior:
 /// - `nope` and `notes.txt` are each no such folder;
 /// - `locked` could not be read, with what refused and why;
-/// - `here` is in no repository, inside the repository whose top is `/w`, and a repository with no working tree, each with the folder `here`;
+/// - `here` is in no repository, inside the repository whose top is `/w`, resolved, inside the one whose top is `/link`, not resolved, and a repository with no working tree, each with the folder `here`;
 /// - a refusal of a tree that names no folder is read as a folder that could not be read, with the tree's own text.
 #[test]
 fn the_engine_says_why_a_folder_has_no_working_tree_in_its_own_words() {
@@ -74,11 +74,25 @@ fn the_engine_says_why_a_folder_has_no_working_tree_in_its_own_words() {
     assert_eq!(
         refusing(TreeError::InsideRepository {
             folder: elsewhere(),
-            top: "/w".to_owned()
+            top: "/w".to_owned(),
+            resolved: true,
         }),
         Err(Unanswered::InsideRepository {
             folder: here(),
-            top: "/w".to_owned()
+            top: "/w".to_owned(),
+            resolved: true,
+        })
+    );
+    assert_eq!(
+        refusing(TreeError::InsideRepository {
+            folder: elsewhere(),
+            top: "/link".to_owned(),
+            resolved: false,
+        }),
+        Err(Unanswered::InsideRepository {
+            folder: here(),
+            top: "/link".to_owned(),
+            resolved: false,
         })
     );
     assert_eq!(

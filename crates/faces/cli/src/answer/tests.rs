@@ -257,6 +257,33 @@ fn a_value_of_the_variable_that_is_not_text_is_refused_with_its_bytes_written() 
     assert_eq!(refusal.details()["value"], "lo\\xffud");
 }
 
+/// Two values of the variable that differ are written apart: a backslash of the text as two, and a byte that is no UTF-8 as `\x` and two hexadecimal digits.
+///
+/// Scenario: `describe` is answered under `ORDY_OUTPUT` set to the text `lo\xffud`, which holds a backslash, and then to the bytes of `lo`, then `0xff`, then `ud`.
+///
+/// Expected behavior:
+/// - each is refused `invalid_setting`;
+/// - the first's `details.value` is `lo\\xffud`, and the second's `lo\xffud`.
+#[cfg(unix)]
+#[test]
+fn two_values_of_the_variable_that_differ_are_written_apart() {
+    use std::os::unix::ffi::OsStrExt as _;
+    let words = ["describe"];
+
+    let text = answer(&program(), &words, Some(OsStr::new("lo\\xffud")), AT);
+    let bytes = answer(&program(), &words, Some(OsStr::from_bytes(b"lo\xffud")), AT);
+
+    let mut values = Vec::new();
+    for refused in [&text, &bytes] {
+        let Outcome::Refusal { refusal, .. } = refused.output().outcome() else {
+            panic!("a value that the variable does not take is refused");
+        };
+        assert_eq!(refusal.known(), Some(Reason::InvalidSetting));
+        values.push(refusal.details()["value"].clone());
+    }
+    assert_eq!(values, ["lo\\\\xffud", "lo\\xffud"]);
+}
+
 /// `--help` returns the description of the command that the command line names, and does not run it.
 ///
 /// Scenario: `describe --help`, `describe nope --help` and `--help` are answered.

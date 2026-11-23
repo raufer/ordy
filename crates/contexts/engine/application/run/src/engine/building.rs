@@ -45,7 +45,11 @@ fn unanswered(folder: &str, refused: TreeError) -> Unanswered {
             Unanswered::NoSuchFolder { folder }
         }
         TreeError::NoRepository { .. } => Unanswered::NoRepository { folder },
-        TreeError::InsideRepository { top, .. } => Unanswered::InsideRepository { folder, top },
+        TreeError::InsideRepository { top, resolved, .. } => Unanswered::InsideRepository {
+            folder,
+            top,
+            resolved,
+        },
         TreeError::NoWorkingTree { .. } => Unanswered::BareRepository { folder },
         TreeError::Unreadable { what, why } => Unanswered::Unreadable {
             folder,

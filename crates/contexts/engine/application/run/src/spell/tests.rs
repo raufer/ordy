@@ -127,7 +127,7 @@ fn a_list_names_its_first_100_files_and_is_truncated_only_when_it_counts_more() 
 /// - its details hold `folder` alone, with `nope`.
 #[test]
 fn a_folder_that_is_not_there_is_spelled_as_the_refusal_unknown_folder() {
-    let refusal = profile(&InMemory::new(), &Asked::at("nope"), AT).unwrap_err();
+    let refusal = profile(&InMemory::new(), &Asked::at("nope"), AT).unwrap_err().refusal;
 
     assert_eq!(refusal.known(), Some(Reason::UnknownFolder));
     assert_eq!(refusal.code(), Code::NotFound);
@@ -146,7 +146,7 @@ fn a_folder_that_is_not_there_is_spelled_as_the_refusal_unknown_folder() {
 #[test]
 fn the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters() {
     let folder_of = |length: usize| {
-        let refusal = profile(&InMemory::new(), &Asked::at("é".repeat(length)), AT).unwrap_err();
+        let refusal = profile(&InMemory::new(), &Asked::at("é".repeat(length)), AT).unwrap_err().refusal;
         refusal.details()["folder"].as_str().map(str::to_owned)
     };
 
@@ -203,7 +203,7 @@ impl Engine for Elsewhere {
 /// - the refusal's details hold nothing of the engine's own path.
 #[test]
 fn the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s() {
-    let refusal = profile(&Elsewhere, &Asked::at("nope"), AT).unwrap_err();
+    let refusal = profile(&Elsewhere, &Asked::at("nope"), AT).unwrap_err().refusal;
 
     assert_eq!(refusal.details()["folder"], "nope");
     assert!(!format!("{:?}", refusal.details()).contains("checkouts"));
@@ -231,6 +231,7 @@ fn refusing() -> InMemory {
             Unanswered::InsideRepository {
                 folder: text("/w/top/b"),
                 top: text("/w/top"),
+                resolved: true,
             },
         ),
         (
@@ -278,7 +279,7 @@ fn each_reason_that_an_engine_gives_no_answer_for_is_spelled_as_its_refusal() {
     let refused: Vec<Spelled> = ["a", "b", "c", "d", "e"]
         .into_iter()
         .map(|folder| {
-            let refusal = profile(&engine, &Asked::at(folder), AT).unwrap_err();
+            let refusal = profile(&engine, &Asked::at(folder), AT).unwrap_err().refusal;
             let details = refusal
                 .details()
                 .iter()
@@ -342,6 +343,7 @@ fn what_an_engine_says_beside_the_folder_is_carried_no_longer_than_128_character
             Unanswered::InsideRepository {
                 folder: text("/w/b"),
                 top: top.clone(),
+                resolved: true,
             },
         )
         .with_unanswered(
@@ -352,11 +354,46 @@ fn what_an_engine_says_beside_the_folder_is_carried_no_longer_than_128_character
             },
         );
     let said = |folder: &str, key: &str| {
-        let refusal = profile(&engine, &Asked::at(folder), AT).unwrap_err();
+        let refusal = profile(&engine, &Asked::at(folder), AT).unwrap_err().refusal;
         refusal.details()[key].as_str().map(str::to_owned)
     };
 
     let cut = top.chars().take(128).collect::<String>();
     assert_eq!(said("b", "top"), Some(format!("{cut}…")));
     assert_eq!(said("d", "why"), Some(format!("{}…", "w".repeat(128))));
+}
+
+/// A refusal `inside_repository` hands its top as the folder that a next action may name where the engine gave the top resolved, and no other refusal hands one.
+///
+/// Scenario: an engine in memory says that `b` lies inside the repository whose top is `/w/top`, which it gave resolved; that `u` lies inside the one whose top is `/w/link`, which the system could not resolve; and that `a` is in no repository. The profile of each is asked.
+///
+/// Expected behavior:
+/// - the refusal of `b` hands `/w/top` as found;
+/// - the refusal of `u` hands nothing, and is `inside_repository` all the same, with `top` `/w/link`;
+/// - the refusal of `a` hands nothing.
+#[test]
+fn an_inside_repository_hands_its_top_as_found_only_where_the_engine_resolved_it() {
+    let inside = |top: &str, resolved: bool| Unanswered::InsideRepository {
+        folder: text("/w/x"),
+        top: text(top),
+        resolved,
+    };
+    let engine = InMemory::new()
+        .with_unanswered("b", inside("/w/top", true))
+        .with_unanswered("u", inside("/w/link", false))
+        .with_unanswered(
+            "a",
+            Unanswered::NoRepository {
+                folder: text("/w/a"),
+            },
+        );
+    let refused = |folder: &str| *profile(&engine, &Asked::at(folder), AT).unwrap_err();
+
+    let (b, u, a) = (refused("b"), refused("u"), refused("a"));
+
+    assert_eq!(b.found.as_deref(), Some("/w/top"));
+    assert_eq!(u.found, None);
+    assert_eq!(u.refusal.known(), Some(Reason::InsideRepository));
+    assert_eq!(u.refusal.details()["top"], "/w/link");
+    assert_eq!(a.found, None);
 }

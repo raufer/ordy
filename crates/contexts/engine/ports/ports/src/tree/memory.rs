@@ -5,6 +5,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use written::Written;
+
 use super::entry::{Entry, Stands, Token};
 use super::error::TreeError;
 use super::path::TreePath;
@@ -253,7 +255,7 @@ impl WorkingTrees for MemoryFolders {
     type Tree = MemoryTree;
 
     fn working_tree(&self, folder: &Path) -> Result<MemoryTree, TreeError> {
-        let named = folder.display().to_string();
+        let named = Written(folder.as_os_str().as_encoded_bytes()).to_string();
         if let Some(tree) = self.trees.get(folder) {
             Ok(tree.clone().at(Revision::Working))
         } else if self.files.contains(folder) {

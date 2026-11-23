@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The stage `schemas` before and after the first release: a base that
-//! holds nothing at `releases` is compared with nothing, and the stage's
-//! note says so; anything there is taken for a release; the base as named
-//! is asked, and not the commit that the change is measured from; the
-//! folder's own files are judged either way; and a base that git cannot
-//! list.
+//! holds nothing at `releases`, or only names that open with a dot, is
+//! compared with nothing, and the stage's note says which; anything else
+//! there is taken for a release; the base as named is asked, and not the
+//! commit that the change is measured from; the folder's own files are
+//! judged either way; and a base that git cannot list.
 
 use xtask::changed::Base;
 use xtask::finding::Outcome;
@@ -12,38 +12,30 @@ use xtask::finding::Outcome;
 use super::noted;
 use crate::fake::{Answer, Fake, exits};
 
-/// A file, as git lists one with its kind: its mode, its kind and its object.
-pub(super) const FILE: &str = "100644 blob 4444444444444444444444444444444444444444";
-
 /// What the generator prints for the refusal's `args` removed, as a real run printed it.
 const BREAK: &str = "{\"reason\":\"build-finished\",\"success\":true}\nbreak crates/formats/schemas/output.v1.json: the property `args` of `#/$defs/Refusal` is removed\n";
 
 /// The one finding that the generator's break is.
 const REFUSED: &str = "[OUT-003] crates/formats/schemas/output.v1.json:1: The sources now give a file that breaks a reader written against the committed one: the property `args` of `#/$defs/Refusal` is removed. — fix: Undo the change under `crates/formats/src/` that an older reader cannot read, one of the kinds that 3.3 of `docs/spec/output.md` lists, then run `cargo xtask gen`.";
 
-/// The same machine, on which the commit that git knows as `at` holds each of `entries` directly under `releases/`, a name with its kind, and nothing at `releases` when there is none: git's three listings of it there, the one name, the names under the folder, and the entries under it with their kinds.
-pub(super) fn holding(fake: Fake, at: &str, entries: &[(&str, &str)]) -> Fake {
-    let named: Vec<String> = entries
+/// The same machine, on which the commit that git knows as `at` holds each of `names` as a file directly under `releases/`, and nothing at `releases` when there is none: git's three listings of it there, as it gives them for such a folder: the name and every name under it, the same without the folder's own name, and the one name alone.
+pub(super) fn holding(fake: Fake, at: &str, names: &[&str]) -> Fake {
+    let under: Vec<String> = names
         .iter()
-        .map(|(name, _)| format!("releases/{name}\0"))
+        .map(|name| format!("releases/{name}\0"))
         .collect();
-    let kinds: Vec<String> = entries
-        .iter()
-        .map(|(name, kind)| format!("{kind}\treleases/{name}\0"))
-        .collect();
-    let folder = if entries.is_empty() { "" } else { "releases\0" };
-    // The one name's listing is the start of the folder's, so it is given first: the fake takes the answer given last that the command line holds.
+    let folder = if names.is_empty() { "" } else { "releases\0" };
     fake.answering(
+        &format!("git ls-tree -z -r -t --name-only {at} -- releases"),
+        exits(0, &format!("{folder}{}", under.concat())),
+    )
+    .answering(
+        &format!("git ls-tree -z -r --name-only {at} -- releases"),
+        exits(0, &under.concat()),
+    )
+    .answering(
         &format!("git ls-tree -z --name-only {at} -- releases"),
         exits(0, folder),
-    )
-    .answering(
-        &format!("git ls-tree -z --name-only {at} -- releases/"),
-        exits(0, &named.concat()),
-    )
-    .answering(
-        &format!("git ls-tree -z {at} -- releases/"),
-        exits(0, &kinds.concat()),
     )
 }
 
@@ -93,7 +85,7 @@ fn before_the_first_release_a_break_in_the_source_and_the_committed_schema_is_no
     );
     assert_eq!(
         case.fake.lines("git ls-tree"),
-        ["git ls-tree -z --name-only HEAD -- releases"]
+        ["git ls-tree -z -r -t --name-only HEAD -- releases"]
     );
     assert!(!case.fake.ran("git show") && !case.fake.ran("--against"));
 }
@@ -136,10 +128,15 @@ fn before_the_first_release_two_files_that_state_one_format_are_the_stage_s_own_
 /// The case of nine bases that hold something at `releases` and no release entry that reads, as the real git listed each.
 const BASES: &str = include_str!("../../cases/gen/bases.txt");
 
-/// Returns each base of the case, by its name: the machine of [`broken`], answering git's three listings of `releases` at `main` as the real git answered them for that base.
-fn bases() -> Vec<(&'static str, Fake)> {
-    BASES
-        .split("\n=== ")
+/// The case of two bases that hold at `releases` only names that open with a dot, as the real git listed each.
+const DOT_ALONE: &str = include_str!("../../cases/gen/dot-alone.txt");
+
+/// The case of three bases that hold at `releases` a dot file beside another name, as the real git listed each.
+const DOT_BESIDE: &str = include_str!("../../cases/gen/dot-beside.txt");
+
+/// Returns each base of `case`, by its name: the machine of [`broken`], answering git's three listings of `releases` at `main` as the real git answered them for that base.
+fn bases(case: &'static str) -> Vec<(&'static str, Fake)> {
+    case.split("\n=== ")
         .skip(1)
         .map(|section| {
             let (name, listings) = section.split_once('\n').unwrap_or((section, ""));
@@ -157,7 +154,7 @@ fn bases() -> Vec<(&'static str, Fake)> {
         .collect()
 }
 
-/// Anything at the base's `releases` is taken for a release, whatever it is, and nothing there is read.
+/// Whatever stands at the base's `releases`, but names that open with a dot alone, is taken for a release, and nothing there is read.
 ///
 /// Scenario: the change alters the committed schema of an output, and the generator answers with the break of the refusal's `args` removed; the members are the nine bases of the case, each answering as the real git listed it: a note alone, an empty entry, a malformed entry, an entry under another version's name, an entry under another ending, an entry one folder down, a link, a file named `releases`, and an entry named for a pre-release.
 ///
@@ -167,8 +164,8 @@ fn bases() -> Vec<(&'static str, Fake)> {
 /// - for each, the stage's note adds nothing;
 /// - for each, it runs the generator once, and shows no file of `releases`.
 #[test]
-fn anything_at_the_base_s_releases_is_taken_for_a_release_and_is_not_read() {
-    let bases = bases();
+fn whatever_stands_at_the_base_s_releases_but_names_that_open_with_a_dot_is_taken_for_a_release() {
+    let bases = bases(BASES);
     let names: Vec<&str> = bases.iter().map(|(name, _)| *name).collect();
     assert_eq!(
         names,
@@ -195,6 +192,64 @@ fn anything_at_the_base_s_releases_is_taken_for_a_release_and_is_not_read() {
     }
 }
 
+/// What the stage's note adds where the base, `main`, holds at `releases` only names that open with a dot.
+const NO_ENTRY: &str = "It compared no schema with the one before the change: the base `main` holds at `releases` only names that open with `.`, none of them a release entry, and before the first release no reader of a format exists.";
+
+/// A base that holds at `releases` only names that open with a dot is before its first release, and the stage's note says so.
+///
+/// Scenario: the change alters the committed schema of an output, and the generator would answer with a break; the members are the two bases of the case, each answering as the real git listed it: a dot file alone, `.gitkeep`, and a dot folder alone, `.drafts`, which holds an entry.
+///
+/// Expected behavior:
+/// - the case holds those two bases, by their names in that order;
+/// - for each, the stage finds nothing;
+/// - for each, its note adds exactly the sentence below: that it compared no schema, since the base `main` holds at `releases` only names that open with `.`, none of them a release entry;
+/// - for each, it starts no generator, and shows no file.
+#[test]
+fn a_base_that_holds_at_releases_only_names_that_open_with_a_dot_is_before_its_first_release() {
+    let bases = bases(DOT_ALONE);
+    let names: Vec<&str> = bases.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, ["a dot file alone", "a dot folder alone"]);
+
+    for (name, fake) in &bases {
+        let (found, note) = noted(fake, &Base::Default).expect("the fake answers cargo and git");
+
+        assert_eq!(found, Outcome::default(), "{name}");
+        assert_eq!(note.as_deref(), Some(NO_ENTRY), "{name}");
+        assert!(!fake.ran("--against") && !fake.ran("git show"), "{name}");
+    }
+}
+
+/// A name that opens with a dot beside another at the base's `releases` is a release.
+///
+/// Scenario: the change alters the committed schema of an output, and the generator answers with the break of the refusal's `args` removed; the members are the three bases of the case, each answering as the real git listed it: a dot file, `.gitkeep`, beside a note, beside a folder, and beside an entry.
+///
+/// Expected behavior:
+/// - the case holds those three bases, by their names in that order;
+/// - for each, the one finding is exactly the line of `OUT-003` at the committed schema;
+/// - for each, the stage's note adds nothing;
+/// - for each, it runs the generator once.
+#[test]
+fn a_name_that_opens_with_a_dot_beside_another_at_the_base_s_releases_is_a_release() {
+    let bases = bases(DOT_BESIDE);
+    let names: Vec<&str> = bases.iter().map(|(name, _)| *name).collect();
+    assert_eq!(
+        names,
+        [
+            "a dot file beside a note",
+            "a dot file beside a folder",
+            "a dot file beside an entry",
+        ]
+    );
+
+    for (name, fake) in &bases {
+        let (found, note) = noted(fake, &Base::Default).expect("the fake answers cargo and git");
+
+        assert_eq!(lines(&found), [REFUSED], "{name}");
+        assert_eq!(note, None, "{name}");
+        assert_eq!(fake.lines("--against").len(), 1, "{name}");
+    }
+}
+
 /// A branch that parted before the first release is judged once its base holds a release.
 ///
 /// Scenario: the base, `main`, holds a release entry at its tip, and the commit that the change is measured from, `0123456789ab`, holds nothing at `releases`: git answers each of the two as it holds; the change alters the committed schema of an output, and the generator answers with the break of the refusal's `args` removed.
@@ -213,7 +268,7 @@ fn a_branch_that_parted_before_the_first_release_is_judged_once_its_base_holds_a
     assert_eq!(note, None);
     assert_eq!(
         fake.lines("-- releases"),
-        ["git ls-tree -z --name-only main -- releases"]
+        ["git ls-tree -z -r -t --name-only main -- releases"]
     );
 }
 
@@ -230,7 +285,7 @@ fn the_base_is_asked_and_not_the_commit_measured_from_where_the_base_holds_nothi
     let fake = holding(
         holding(broken(), "main", &[]),
         "0123456789ab",
-        &[("0.1.0.toml", FILE)],
+        &["0.1.0.toml"],
     );
 
     let (found, note) = noted(&fake, &Base::Default).expect("the fake answers cargo and git");
@@ -239,7 +294,7 @@ fn the_base_is_asked_and_not_the_commit_measured_from_where_the_base_holds_nothi
     assert_eq!(note.as_deref(), Some(UNRELEASED));
     assert_eq!(
         fake.lines("-- releases"),
-        ["git ls-tree -z --name-only main -- releases"]
+        ["git ls-tree -z -r -t --name-only main -- releases"]
     );
     assert!(!fake.ran("--against"));
 }
@@ -255,7 +310,7 @@ fn the_base_is_asked_and_not_the_commit_measured_from_where_the_base_holds_nothi
 #[test]
 fn a_base_that_git_cannot_list_is_a_failed_tool_and_no_base_without_a_release() {
     let fake = broken().answering(
-        "git ls-tree -z --name-only main -- releases",
+        "git ls-tree -z -r -t --name-only main -- releases",
         Answer::Exits(
             128,
             String::new(),

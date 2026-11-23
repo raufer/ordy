@@ -182,3 +182,19 @@ fn a_history_whose_names_of_one_revision_give_other_files_fails_the_check_of_the
         "next",
     );
 }
+
+/// A history whose names of one revision give other bytes fails the check of the ids.
+///
+/// Scenario: a history that gives, under `v1`, the entries of its own revision with other bytes in `README.md` is held to the ids of `main` and `v1`, two names of one revision, and of `next`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the names of one revision give the same bytes.
+#[test]
+#[should_panic(expected = "the names of one revision give the same bytes")]
+fn a_history_whose_names_of_one_revision_give_other_bytes_fails_the_check_of_the_ids() {
+    assert_names_one_revision(
+        &planted(Kept::Whole, Lie::OneNameGivesOtherBytes),
+        &["main", "v1"],
+        "next",
+    );
+}

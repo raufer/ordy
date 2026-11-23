@@ -37,7 +37,8 @@ pub fn assert_knows_no<R: Revisions>(revisions: &R, name: &str) {
 /// - the tree at each of `names`, and at `other`, is a fixed revision;
 /// - the trees at all of `names` say one id, the revision's own,
 ///   whichever name was asked;
-/// - the trees at all of `names` list the same entries;
+/// - the trees at all of `names` list the same entries, and give the
+///   same bytes for each file;
 /// - the tree at `other` says another id.
 ///
 /// A test that can move a name to another revision calls this once more
@@ -75,6 +76,21 @@ pub fn assert_names_one_revision<R: Revisions>(revisions: &R, names: &[&str], ot
             .windows(2)
             .all(|pair| matches!(pair, [one, next] if one == next)),
         "the names of one revision list the same entries"
+    );
+    let read: Vec<Result<Vec<Vec<u8>>, TreeError>> = names
+        .iter()
+        .map(|name| {
+            let tree = revisions.tree(name)?;
+            let files = tree.entries()?.into_iter();
+            Ok(files
+                .filter_map(|entry| tree.bytes(&entry.path).ok())
+                .collect())
+        })
+        .collect();
+    assert!(
+        read.windows(2)
+            .all(|pair| matches!(pair, [one, next] if one == next)),
+        "the names of one revision give the same bytes"
     );
     assert!(
         said.iter().all(|id| *id != another),

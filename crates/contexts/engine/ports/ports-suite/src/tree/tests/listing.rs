@@ -92,15 +92,15 @@ fn a_tree_that_gives_every_file_one_token_fails_the_check_of_what_it_holds() {
     assert_holds(&planted(&prepared, "r1", Lie::OneToken), &prepared);
 }
 
-/// A tree whose tokens hold the path fails the check of what it holds, at its two files of the same bytes.
+/// A tree whose tokens hold the path fails the check of what it holds, at its first two files of the same bytes.
 ///
-/// Scenario: the suite's base, which holds `pkg/twin_a.py` and `pkg/twin_b.py` with the same bytes, behind a tree whose token is the file's path and its bytes, is held to what was prepared.
+/// Scenario: the suite's base, which holds two empty files, `pkg/__init__.py` and `pkg/old_empty.py`, and two files of one line, `pkg/twin_a.py` and `pkg/twin_b.py`, behind a tree whose token is the file's path and its bytes, is held to what was prepared.
 ///
 /// Expected behavior:
-/// - the check panics at the two twins, whose tokens differ.
+/// - the check panics at the two empty files, the first two of the same bytes, whose tokens differ.
 #[test]
 #[should_panic(
-    expected = "the tokens of `pkg/twin_a.py` and `pkg/twin_b.py` are equal exactly where their bytes are"
+    expected = "the tokens of `pkg/__init__.py` and `pkg/old_empty.py` are equal exactly where their bytes are"
 )]
 fn a_tree_whose_tokens_hold_the_path_fails_the_check_of_what_it_holds() {
     let prepared = Prepared::base();
@@ -250,6 +250,23 @@ fn a_tree_that_looks_for_presence_before_kind_fails_the_check_of_tokens_as_asked
 
     assert_tokens_as_asked(
         &planted(&prepared, "r1", Lie::PresenceBeforeKind),
+        &prepared,
+    );
+}
+
+/// A tree that refuses the file asked after a link fails the check of tokens as asked.
+///
+/// Scenario: the suite's base, behind a tree that, asked for a link and then for a file, refuses the file as no such file, is asked for `links/escape` and then for `README.md`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the refusal is for what is no file, asked before a file.
+#[test]
+#[should_panic(expected = "the refusal is for what is no file, asked before a file")]
+fn a_tree_that_refuses_the_file_asked_after_a_link_fails_the_check_of_tokens_as_asked() {
+    let prepared = Prepared::base();
+
+    assert_tokens_as_asked(
+        &planted(&prepared, "r1", Lie::LinkThenAFileRefusesTheFile),
         &prepared,
     );
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The history that lies: revisions in memory behind one lie at a time.
 
-use ports::{MemoryRevisions, MemoryTree, Revision, Revisions, Tree as _, TreeError};
+use ports::{MemoryRevisions, MemoryTree, Revision, Revisions, Tree as _, TreeError, TreePath};
 
 use crate::tree::prepared::Prepared;
 
@@ -34,6 +34,9 @@ pub(super) enum Lie {
     /// Under `v1` it gives the files of `next`, under the id of `v1`'s
     /// own revision.
     OneNameGivesOtherFiles,
+    /// Under `v1` it gives the entries of `v1`'s own revision, with other
+    /// bytes in `README.md`.
+    OneNameGivesOtherBytes,
 }
 
 /// A history in memory that lies in one way.
@@ -90,6 +93,9 @@ impl Revisions for Planted {
             (Ok(tree), Lie::FilesOfMain) => Ok(self.honest.tree("main")?.at(tree.revision())),
             (Ok(tree), Lie::OneNameGivesOtherFiles) if name == "v1" => {
                 Ok(self.honest.tree("next")?.at(tree.revision()))
+            }
+            (Ok(tree), Lie::OneNameGivesOtherBytes) if name == "v1" => {
+                tree.with_file(TreePath::new("README.md")?, "other bytes\n")
             }
             (Err(TreeError::NoSuchRevision { .. }), Lie::GivesATree) => self.honest.tree("main"),
             (Err(TreeError::NoSuchRevision { .. }), Lie::CutThoughWhole) => {

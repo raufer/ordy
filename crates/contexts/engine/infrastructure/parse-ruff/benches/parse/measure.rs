@@ -1,14 +1,30 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The clock, and the ways of reading a set of files that the tree's report
-//! times: on one thread, keeping each file's time, and on every thread.
+//! times: on one thread, keeping each file's time, and on every thread; and
+//! the two readings that it times, the extractor's and the bare parse.
 
 use std::hint::black_box;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use importa_parse_ruff::read;
+use importa_parse_ruff::extract;
+use ruff_python_ast::PythonVersion;
+use ruff_python_parser::{Mode, ParseOptions, parse_unchecked};
 
-use crate::PYTHON;
+/// Reads `bytes` into their facts, as the extractor does.
+pub(crate) fn whole(bytes: &[u8]) {
+    black_box(extract(black_box(bytes)));
+}
+
+/// Reads `bytes` with the parser alone, under the extractor's grammar, and
+/// lets the tree go: what the extractor adds is the difference. Bytes that
+/// are not UTF-8 are not read.
+pub(crate) fn bare(bytes: &[u8]) {
+    if let Ok(text) = std::str::from_utf8(black_box(bytes)) {
+        let options = ParseOptions::from(Mode::Module).with_target_version(PythonVersion::PY315);
+        black_box(parse_unchecked(text, options));
+    }
+}
 
 /// Returns the clock's present reading.
 #[expect(
@@ -19,14 +35,14 @@ pub(crate) fn now() -> Instant {
     Instant::now()
 }
 
-/// Reads each of `files` once on this thread, and returns how long each took,
-/// in the order of the files.
-pub(crate) fn each(files: &[Vec<u8>]) -> Vec<Duration> {
+/// Reads each of `files` once on this thread with `read`, and returns how
+/// long each took, in the order of the files.
+pub(crate) fn each(files: &[Vec<u8>], read: fn(&[u8])) -> Vec<Duration> {
     files
         .iter()
         .map(|bytes| {
             let start = now();
-            black_box(read(black_box(bytes), PYTHON));
+            read(bytes);
             start.elapsed()
         })
         .collect()
@@ -48,7 +64,7 @@ pub(crate) fn all(files: &[Vec<u8>], copies: usize, threads: usize) -> Duration 
                         break;
                     }
                     if let Some(bytes) = files.get(taken % files.len().max(1)) {
-                        black_box(read(black_box(bytes), PYTHON));
+                        whole(bytes);
                     }
                 }
             });

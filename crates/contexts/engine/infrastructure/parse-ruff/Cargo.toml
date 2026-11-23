@@ -18,8 +18,14 @@ workspace = true
 # exact, and the two move together. The supplier's crates enter here and
 # nowhere else (MAP-006, `deny.toml`).
 [dependencies]
+facts.workspace = true
 ruff_python_ast = "0.0.22"
 ruff_python_parser = "0.0.22"
+
+# The seeded tests' draws: `fastrand`'s generator, fixed by the seed that
+# each test states, as the tests of `facts` draw theirs.
+[dev-dependencies]
+fastrand = { version = "2.5.0", default-features = false }
 
 # The benchmark is a program of its own, and not a test: `AGENTS.md` says
 # what it measures and how it is run.

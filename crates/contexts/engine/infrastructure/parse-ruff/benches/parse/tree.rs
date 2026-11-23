@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The report on a tree: what its files are and how many the grammar admits,
-//! and the time of each way of reading them.
+//! The report on a tree: what its files are, how many the grammar admits
+//! and what their facts hold, and the time of each way of reading them.
 //!
 //! - `cold-all`: in a fresh process, each file read from the file system
-//!   and then its syntax read, on every thread, once. The file system's own
-//!   cache holds what it holds: nothing here empties it.
-//! - `warm`: each file's syntax read from bytes already in memory, on one
-//!   thread, the best of the passes; `file-*` are the times of one file in
-//!   that pass, the floor of an answer for the files a caller names.
-//! - `warm-all`: the same on every thread, the best of the passes.
+//!   and then read into its facts, on every thread, once. The file system's
+//!   own cache holds what it holds: nothing here empties it.
+//! - `warm`: each file read into its facts from bytes already in memory, on
+//!   one thread, the best of the passes; `file-*` are the times of one file
+//!   in that pass, the floor of an answer for the files a caller names.
+//! - `parse`: each file read by the parser alone, on one thread, the best
+//!   of the passes: what the extractor adds is `warm` less `parse`.
+//! - `warm-all`: `warm` on every thread, the best of the passes.
 //! - `ten-times-all`: ten copies of the tree's bytes, on every thread, once:
 //!   the tree at ten times its size.
 //! - `stat` and `hash`: the metadata of every file, and every file read and
@@ -22,10 +24,11 @@ use std::hash::{DefaultHasher, Hasher as _};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use importa_parse_ruff::{Kind, Syntax, read};
+use facts::{Cap, Facts, ParseStatus};
+use importa_parse_ruff::extract;
 
-use crate::measure::{all, best, each, now, rate, share, spread};
-use crate::{Faults, PYTHON, kind};
+use crate::Faults;
+use crate::measure::{all, bare, best, each, now, rate, share, spread, whole};
 
 /// Returns every `.py` and `.pyi` file under `folder`, in the order of their
 /// paths, leaving out each folder whose name opens with `.` and every
@@ -73,6 +76,15 @@ fn timed(name: &str, files: usize, took: Duration) -> String {
     )
 }
 
+/// Returns the line of the megabytes, of 1,000,000 bytes, read in a second
+/// where `bytes` took `took`.
+fn megabytes(name: &str, bytes: usize, took: Duration) -> String {
+    line(
+        &format!("{name}-megabytes-per-second"),
+        format!("{:.1}", rate(bytes, took) / 1_000_000.0),
+    )
+}
+
 /// Returns the report on the tree under `folder`, with each warm way of
 /// reading run `passes` times, and each place that the grammar refuses on
 /// its own line where `faults` lists them.
@@ -83,10 +95,10 @@ pub(crate) fn report(folder: &Path, passes: usize, faults: Faults) -> Result<Str
     let threads = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
     let (cold, read_files) = spread(paths.len(), threads, |at| {
         let bytes = std::fs::read(paths.get(at)?).ok()?;
-        let syntax = read(&bytes, PYTHON);
-        Some((bytes, syntax))
+        let facts = extract(&bytes);
+        Some((bytes, facts))
     });
-    let (files, answers): (Vec<Vec<u8>>, Vec<Syntax>) = read_files.into_iter().flatten().unzip();
+    let (files, answers): (Vec<Vec<u8>>, Vec<Facts>) = read_files.into_iter().flatten().unzip();
     if files.len() != paths.len() {
         return Err(format!(
             "{} of the {} files under `{}` could not be read.",
@@ -97,10 +109,13 @@ pub(crate) fn report(folder: &Path, passes: usize, faults: Faults) -> Result<Str
     }
     let count = files.len();
     let (warm, mut times) = best(passes, || {
-        let times = each(&files);
+        let times = each(&files, whole);
         (times.iter().sum(), times)
     })
     .unwrap_or_default();
+    let parsed = best(passes, || (each(&files, bare).iter().sum(), ()))
+        .map_or(Duration::ZERO, |(took, ())| took);
+    let size = files.iter().map(Vec::len).sum::<usize>();
     let slowest = paths
         .iter()
         .zip(&times)
@@ -113,25 +128,18 @@ pub(crate) fn report(folder: &Path, passes: usize, faults: Faults) -> Result<Str
     let mut text = line("folder", folder.display());
     text += &line("python", "3.15");
     text += &line("files", count);
-    text += &line("bytes", files.iter().map(Vec::len).sum::<usize>());
+    text += &line("bytes", size);
     text += &line("threads", threads);
     text += &counts(&answers);
     text += &line("walk-seconds", format!("{:.3}", walked.as_secs_f64()));
     text += &timed("cold-all", count, cold);
     text += &timed("warm", count, warm);
+    text += &megabytes("warm", size, warm);
+    text += &timed("parse", count, parsed);
+    text += &megabytes("parse", size, parsed);
     text += &timed("warm-all", count, warm_all);
     text += &timed("ten-times-all", count * 10, ten);
-    for (name, at) in [
-        ("file-p50-ms", 50),
-        ("file-p90-ms", 90),
-        ("file-p99-ms", 99),
-        ("file-max-ms", 100),
-    ] {
-        text += &line(
-            name,
-            format!("{:.3}", share(&times, at).as_secs_f64() * 1000.0),
-        );
-    }
+    text += &shares(&times);
     text += &line("file-max-path", slowest.unwrap_or_default());
     text += &timed("stat", count, stat(&paths)?);
     text += &timed("hash", count, hash(&paths)?);
@@ -147,6 +155,25 @@ pub(crate) fn report(folder: &Path, passes: usize, faults: Faults) -> Result<Str
         text += &listed(&paths, &answers);
     }
     Ok(text)
+}
+
+/// Returns the lines of the times below which half, nine in ten, ninety-nine
+/// in a hundred and all of `times` fall, `times` sorted from the shortest.
+fn shares(times: &[Duration]) -> String {
+    [
+        ("file-p50-ms", 50),
+        ("file-p90-ms", 90),
+        ("file-p99-ms", 99),
+        ("file-max-ms", 100),
+    ]
+    .into_iter()
+    .map(|(name, at)| {
+        line(
+            name,
+            format!("{:.3}", share(times, at).as_secs_f64() * 1000.0),
+        )
+    })
+    .collect()
 }
 
 /// Returns how long it takes to ask the metadata of every file of `paths`.
@@ -172,36 +199,38 @@ fn hash(paths: &[PathBuf]) -> Result<Duration, String> {
     Ok(start.elapsed())
 }
 
-/// Returns the lines that count the files by their answer: valid, not
-/// UTF-8, holding a syntax error, and holding unsupported syntax alone.
-fn counts(answers: &[Syntax]) -> String {
-    let (mut valid, mut not_utf8, mut error, mut unsupported) = (0, 0, 0, 0);
+/// Returns the lines of how many files are valid, are not UTF-8, hold a
+/// place that the grammar refuses and hit a cap, and of how many imports
+/// and definitions their facts hold.
+fn counts(answers: &[Facts]) -> String {
+    let (mut valid, mut not_utf8, mut invalid) = (0, 0, 0);
+    let (mut capped, mut imports, mut definitions) = (0, 0, 0);
     for answer in answers {
-        match answer {
-            Syntax::Valid => valid += 1,
-            Syntax::NotUtf8 { .. } => not_utf8 += 1,
-            Syntax::Invalid(errors) if errors.iter().any(|place| place.kind == Kind::Error) => {
-                error += 1;
-            }
-            Syntax::Invalid(_) => unsupported += 1,
+        match answer.header.parse {
+            ParseStatus::Valid => valid += 1,
+            ParseStatus::NotUtf8 { .. } => not_utf8 += 1,
+            ParseStatus::Invalid(_) => invalid += 1,
         }
+        capped += usize::from(!answer.header.caps.is_empty());
+        imports += answer.imports.len();
+        definitions += answer.definitions.len();
     }
     line("valid", valid)
         + &line("not-utf8", not_utf8)
-        + &line("with-syntax-error", error)
-        + &line("with-unsupported-syntax-alone", unsupported)
+        + &line("invalid", invalid)
+        + &line("capped", capped)
+        + &line("imports", imports)
+        + &line("definitions", definitions)
 }
 
 /// Returns a line for each distinct message of the places that the grammar
 /// refuses, with how many places say it, the most said first.
-fn messages(answers: &[Syntax]) -> String {
-    let mut said: BTreeMap<(&'static str, &str), usize> = BTreeMap::new();
+fn messages(answers: &[Facts]) -> String {
+    let mut said: BTreeMap<&str, usize> = BTreeMap::new();
     for answer in answers {
-        if let Syntax::Invalid(errors) = answer {
-            for place in errors {
-                *said
-                    .entry((kind(place.kind), place.message.as_str()))
-                    .or_default() += 1;
+        if let ParseStatus::Invalid(places) = &answer.header.parse {
+            for place in places {
+                *said.entry(place.message.as_str()).or_default() += 1;
             }
         }
     }
@@ -209,31 +238,41 @@ fn messages(answers: &[Syntax]) -> String {
     ranked.sort_by(|(one, many), (other, more)| more.cmp(many).then(one.cmp(other)));
     ranked
         .into_iter()
-        .fold(String::new(), |mut text, ((kind, message), many)| {
-            let _ = writeln!(text, "message\t{many}\t{kind}\t{message}");
+        .fold(String::new(), |mut text, (message, many)| {
+            let _ = writeln!(text, "message\t{many}\t{message}");
             text
         })
 }
 
-/// Returns a line for each place that the grammar refuses, with its file and
-/// its line, and one for each file that is not UTF-8.
-fn listed(paths: &[PathBuf], answers: &[Syntax]) -> String {
+/// Returns a line for each place that the grammar refuses and for each cap,
+/// with its file and its line, and one for each file that is not UTF-8.
+fn listed(paths: &[PathBuf], answers: &[Facts]) -> String {
     let mut text = String::new();
     for (path, answer) in paths.iter().zip(answers) {
-        match answer {
-            Syntax::Valid => {}
-            Syntax::NotUtf8 { offset } => {
+        match &answer.header.parse {
+            ParseStatus::Valid => {}
+            ParseStatus::NotUtf8 { offset } => {
                 let _ = writeln!(text, "fault\t{}\tbyte {offset}\tnot-utf8", path.display());
             }
-            Syntax::Invalid(errors) => {
-                for place in errors {
+            ParseStatus::Invalid(places) => {
+                for place in places {
                     let _ = writeln!(
                         text,
-                        "fault\t{}:{}\t{}\t{}",
+                        "fault\t{}:{}\t{}",
                         path.display(),
                         place.line,
-                        kind(place.kind),
                         place.message
+                    );
+                }
+            }
+        }
+        for cap in &answer.header.caps {
+            match cap {
+                Cap::Depth { bound, line } => {
+                    let _ = writeln!(
+                        text,
+                        "fault\t{}:{line}\tnested deeper than {bound}",
+                        path.display()
                     );
                 }
             }

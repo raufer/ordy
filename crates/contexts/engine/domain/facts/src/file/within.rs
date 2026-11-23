@@ -43,9 +43,12 @@ pub enum Body {
 /// a condition, or that a `try` statement or a `with` statement holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Guard {
-    /// A branch of an `if` or an `elif` whose test is written as the name
-    /// `TYPE_CHECKING`, or as an attribute of that name such as
-    /// `typing.TYPE_CHECKING`. The `else` of such an `if` is a [`Guard::If`].
+    /// A branch of an `if` or an `elif` whose test is, whole, the name
+    /// `TYPE_CHECKING`; an attribute of that name of any expression, such
+    /// as `typing.TYPE_CHECKING`; or a name that an import statement
+    /// written earlier in the file binds to `TYPE_CHECKING` with `as`. The
+    /// `else` of such an `if` is a [`Guard::If`], and so is a branch under
+    /// any other test, `not TYPE_CHECKING` among them.
     TypeChecking,
     /// A clause of a `try` statement, `try` with `except*` among them.
     Try(Clause),

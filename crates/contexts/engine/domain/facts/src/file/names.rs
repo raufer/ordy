@@ -30,15 +30,21 @@ pub struct Names {
 /// top level that changes the list is one of these, and none is left out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Change {
-    /// `= [...]`, or an annotated assignment: the list is what the statement
-    /// gives. `.clear()` is written as setting it to no name.
+    /// `= [...]`, or an annotated assignment with a value: the list is what
+    /// the statement gives. `.clear()` is written as setting it to no name;
+    /// and a statement that changes the list in a way that the text does
+    /// not spell, as setting it to no literal, [`Extent::Partial`]: an
+    /// augmented operator other than `+=`, `|=` and `-=`, the name among
+    /// the targets of an unpacking, and an item or a slice of the list
+    /// assigned or deleted.
     Sets,
-    /// `+= [...]`, `.extend([...])`, `.append("…")` or `.insert(…, "…")`:
-    /// what the statement gives joins the list.
+    /// `+= [...]`, `|= {...}`, `.extend([...])`, `.update({...})`,
+    /// `.append("…")`, `.add("…")` or `.insert(…, "…")`: what the statement
+    /// gives joins the list.
     Extends,
-    /// `.remove("…")`, `.discard("…")`, `.pop(…)` or `-= {...}`: what the
-    /// statement gives leaves the list; a `pop` gives no literal, and is
-    /// [`Extent::Partial`].
+    /// `.remove("…")`, `.discard("…")`, `.difference_update({...})`,
+    /// `.pop(…)` or `-= {...}`: what the statement gives leaves the list; a
+    /// `pop` gives no literal, and is [`Extent::Partial`].
     Removes,
     /// `del __all__`: the list is gone, and the statement gives no name.
     Deletes,
@@ -51,5 +57,7 @@ pub enum Extent {
     Whole,
     /// A part of what it gives is no string literal, such as another
     /// module's list or a name: the literals are here, and the rest is not.
+    /// The literals are those of a list, a tuple or a set written out, of
+    /// two such joined by `+`, and of a method's one argument.
     Partial,
 }

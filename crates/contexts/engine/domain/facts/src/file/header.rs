@@ -78,11 +78,14 @@ pub struct Unparsed {
 /// in the facts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Cap {
-    /// The extractor read no statement that stands in more than `bound`
-    /// bodies and guards, so that no nesting outruns its stack; Python
-    /// itself refuses far less nesting than any bound an extractor sets.
+    /// The extractor read no statement that nests deeper than `bound`, so
+    /// that no nesting outruns its stack; Python itself refuses far less
+    /// nesting than any bound an extractor sets. How depth is counted, and
+    /// how much a statement past the bound takes out of the facts with it,
+    /// are the extractor's own, which its version names.
     Depth {
-        /// The most bodies and guards that a statement read stands in.
+        /// The deepest that a statement read nests, as the extractor counts
+        /// depth.
         bound: u32,
         /// The line of the first statement that the bound left out,
         /// counted from 1.

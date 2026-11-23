@@ -29,8 +29,10 @@ pub enum Defined {
     Class,
     /// A `def` or an `async def` statement, a method's among them.
     Function,
-    /// An assignment statement: `=`, an annotated one or an augmented one,
-    /// for each name that it binds, `__all__` and `__lazy_modules__` among
-    /// them.
+    /// An assignment statement: `=`, an annotated one with a value or an
+    /// augmented one, for each name that it binds, a name of a tuple, a
+    /// list or a starred target too, `__all__` and `__lazy_modules__` among
+    /// them. An annotation with no value binds no name, and neither does a
+    /// target that is an attribute or a subscript.
     Assignment,
 }

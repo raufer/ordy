@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The text of each refusal of a freeze, and what a builder prints of itself.
+
+use super::given::edge;
+use crate::{BuildError, Builder, Certainty, Kind, Loads};
+
+/// Each refusal of a freeze says what happened and what to do, in two sentences.
+///
+/// Scenario: each of the ten things that make no graph is written as text, with a path, a unit and a module name that differ from one another.
+///
+/// Expected behavior:
+/// - each text is exactly the one below: what was given, with each path, unit and module name in its own place, and then what to give in its stead.
+#[test]
+fn each_refusal_of_a_freeze_says_what_happened_and_what_to_do() {
+    let text = |text: &str| text.to_owned();
+    let (path, unit, module) = (text("a/b.py"), text("core"), text("a..b"));
+    let refusals = [
+        BuildError::Kinds { path: path.clone() },
+        BuildError::Edge { path: path.clone() },
+        BuildError::Named { unit: unit.clone() },
+        BuildError::Unit {
+            unit: unit.clone(),
+            path: path.clone(),
+        },
+        BuildError::Shared {
+            path: path.clone(),
+            unit,
+            other: text("lib"),
+        },
+        BuildError::Module { path: path.clone() },
+        BuildError::EmptyPart {
+            path: path.clone(),
+            module,
+        },
+        BuildError::Modules { path },
+        BuildError::Ambiguous {
+            module: text("a.b"),
+        },
+        BuildError::TooLarge,
+    ];
+
+    let texts = refusals.map(|refusal| refusal.to_string());
+
+    assert_eq!(
+        texts,
+        [
+            "The file `a/b.py` is given as a source file and as a test file. Give each file one kind.",
+            "An edge goes from or to `a/b.py`, which is no file of the graph. Give the file, or leave the edge out.",
+            "Two units are named `core`. Give each unit a name of its own.",
+            "The unit `core` holds `a/b.py`, which is no file of the graph. Give the file, or leave it out of the unit.",
+            "The file `a/b.py` is in the units `core` and `lib`. Keep each file in one unit at most.",
+            "A module name is given to `a/b.py`, which is no file of the graph. Give the file, or leave its module name out.",
+            "The file `a/b.py` is given the module name `a..b`, which is empty or has an empty part. Give it a name of one or more parts joined by dots, none of them empty.",
+            "The file `a/b.py` is given two module names. Give each file one module name at most.",
+            "Two files are given the module name `a.b`. Give each module name to one file.",
+            "The graph holds more files, edges, labels or text than a snapshot counts. Freeze a part of the codebase.",
+        ]
+    );
+}
+
+/// Two builders of one content print the same.
+///
+/// Scenario: two builders are each given the same 20 files, the same 19 edges between them by 19 labels, and one unit, in the same order, and each is printed with `Debug`.
+///
+/// Expected behavior:
+/// - the two print the same text;
+/// - the text holds the first path given before the last.
+#[test]
+fn two_builders_of_one_content_print_the_same() {
+    let given = || {
+        let mut builder = Builder::default();
+        let paths: Vec<String> = (0..20).map(|file| format!("p{file:02}.py")).collect();
+        for path in &paths {
+            builder.file(path, Kind::Source);
+        }
+        for (from, pair) in paths.windows(2).enumerate() {
+            let label = format!("label {from}");
+            builder.edge(&pair[0], &pair[1], Certainty::Certain, Loads::Later, &label);
+        }
+        edge(&mut builder, "p00.py", "p19.py");
+        builder.unit("all", &["p00.py", "p19.py"]);
+        format!("{builder:?}")
+    };
+
+    let (first, second) = (given(), given());
+
+    assert_eq!(first, second);
+    let (start, end) = (first.find("p00.py").unwrap(), first.find("p19.py").unwrap());
+    assert!(start < end, "{first}");
+}

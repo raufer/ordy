@@ -1783,11 +1783,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordy-fold"
+version = "0.0.1"
+dependencies = [
+ "fastrand",
+]
+
+[[package]]
 name = "ordy-formats"
 version = "0.0.1"
 dependencies = [
  "jsonschema",
  "serde_json",
+]
+
+[[package]]
+name = "ordy-graph"
+version = "0.0.1"
+dependencies = [
+ "fastrand",
+ "model",
+ "ordy-facts",
+ "zerocopy",
 ]
 
 [[package]]

@@ -4,8 +4,13 @@
 //! Of what that line names, the crate holds today the builder, the
 //! snapshot, the frozen graph, what the dotted names give, the external
 //! packages and the missing imports, the view of a graph as it is
-//! followed, and the components of a view. It holds no
-//! alignment of two graphs, and no reach, dependents or chain.
+//! followed, the components of a view, and the roots of a codebase. It
+//! holds no alignment of two graphs, and no reach, dependents or chain.
+//!
+//! [`roots`] gives a codebase's roots in their order, each a [`Root`]
+//! with its [`Source`]: those given, or else each [`Project`]'s own,
+//! stated or inferred from its files; or why the codebase has none, an
+//! [`Unfound`]. It reads no file: what a project [`States`] is given.
 //!
 //! A [`Builder`] takes a graph's content in any order: each file with its
 //! path and its [`Kind`]; each edge from a file to a file with its manner,
@@ -82,6 +87,7 @@ mod graph;
 mod id;
 mod kind;
 mod name;
+mod roots;
 mod snapshot;
 mod view;
 
@@ -90,5 +96,6 @@ pub use edge::{Certainty, Edge, Loads};
 pub use graph::{Edges, External, Given, Graph, Missing, Resolved};
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::Kind;
+pub use roots::{Project, Root, Source, States, Unfound, roots};
 pub use snapshot::{Fault, OpenError, Section, Snapshot, VERSION, Version};
 pub use view::{Components, Followed, Point, View};

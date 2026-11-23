@@ -70,7 +70,7 @@ fn inputs_given_the_wrong_way_round_are_a_failed_comparer() {
 
 /// An empty side, or two sides that share no commit, compare nothing, and are a failed comparer, never a pass.
 ///
-/// Scenario: the members are three runs: the records' file is empty; the oracle's file holds its header alone; the records answer `c9` alone, with an explanation of the rule at `c2`.
+/// Scenario: the members are three runs: the records' file is empty; the oracle's file holds its header alone, which counts no commit and no line; the records answer `c9` alone, with an explanation of the rule at `c2`.
 ///
 /// Expected behavior:
 /// - each prints on standard error that the oracle judges no rule at a commit that both sides answer, nothing on standard output, and exits `2`.
@@ -87,7 +87,11 @@ fn an_empty_side_or_sides_that_share_no_commit_compare_nothing_and_are_a_failed_
         ran(
             "verdicts oracle.jsonl records.jsonl",
             &[
-                ("oracle.jsonl", ORACLE.lines().next().unwrap().to_owned()),
+                (
+                    "oracle.jsonl",
+                    r#"{"format": "import-linter.verdicts", "version": 1, "commits": 0, "lines": 0}"#
+                        .to_owned(),
+                ),
                 ("records.jsonl", format!("{KEPT}\n")),
             ],
         ),
@@ -146,7 +150,7 @@ fn a_command_line_that_the_comparer_does_not_take_is_a_failed_comparer_with_its_
 
 /// An oracle that failed at a commit makes the comparer fail: its failure on standard error, and exit `2`.
 ///
-/// Scenario: the oracle's file says that the oracle failed at `c3`, beside its two commits that the records answer as it does.
+/// Scenario: the oracle's file says that the oracle failed at `c3`, beside its two commits that the records answer as it does, and its header counts the three commits and their five lines.
 ///
 /// Expected behavior:
 /// - standard error holds one line, which names the oracle's failure at `c3` with what it said, and standard output nothing;
@@ -154,7 +158,12 @@ fn a_command_line_that_the_comparer_does_not_take_is_a_failed_comparer_with_its_
 #[test]
 fn an_oracle_that_failed_at_a_commit_makes_the_comparer_fail_with_its_line() {
     let failed = format!(
-        "{ORACLE}{}\n",
+        "{}{}\n",
+        ORACLE.replacen(
+            r#""commits": 2, "lines": 4"#,
+            r#""commits": 3, "lines": 5"#,
+            1
+        ),
         r#"{"kind": "commit", "commit": "c3", "error": "ImportError: no root"}"#
     );
     let mut files = sides(&broken("broken", &[["app.a", "app.client"]]));

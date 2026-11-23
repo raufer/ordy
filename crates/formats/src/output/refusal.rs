@@ -115,4 +115,10 @@ impl Refusal {
     pub fn invalid_setting(setting: &str, value: &str, expected: &str) -> Self {
         Self::of(Reason::InvalidSetting, &[setting, value, expected])
     }
+
+    /// Returns the refusal of a command that is asked about a path that names no folder.
+    #[must_use]
+    pub fn unknown_folder(folder: &str) -> Self {
+        Self::of(Reason::UnknownFolder, &[folder])
+    }
 }

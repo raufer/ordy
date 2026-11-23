@@ -4,6 +4,7 @@ Its layers stand from `application` down to `domain`, and what each may depend o
 ## Map
 
 <!-- begin generated map -->
+- [`application/`](application/AGENTS.md): what applies the domain's decisions, talks to ports and spells the answers.
 - [`infrastructure/`](infrastructure/AGENTS.md): the driven side: what implements a trait of ports, one adapter for each supplier's crate or thing outside the process, and its only way in.
 - [`ports/`](ports/AGENTS.md): the traits that application calls and infrastructure implements, with an in-memory form of each.
 - [`domain/`](domain/AGENTS.md): the pure core: no file, no clock, no thread, no environment.

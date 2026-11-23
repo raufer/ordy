@@ -24,3 +24,10 @@ facts.workspace = true
 formats.workspace = true
 graph.workspace = true
 ports.workspace = true
+
+# The parser that the host composes, held from these tests to the suite
+# of a parser, since its own tests may not take the suite while it holds
+# a bench.
+[dev-dependencies]
+parse-ruff.workspace = true
+ports-suite.workspace = true

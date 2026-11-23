@@ -1,5 +1,5 @@
 A run: it builds the graph asked, applies the domain's decisions, and spells the answers in the published language.
-A crate of the engine's `application`. It depends on `facts`, `formats`, `graph` and `ports` alone of the workspace, and holds one question, `profile`, with the engine that builds the graph asked from the outside and the engine in memory that answers it in tests.
+A crate of the engine's `application`. It depends on `facts`, `formats`, `graph` and `ports` alone of the workspace, and in its tests on `parse-ruff` and `ports-suite`, and holds one question, `profile`, with the engine that builds the graph asked from the outside and the engine in memory that answers it in tests.
 
 ## Rules
 
@@ -10,6 +10,7 @@ A crate of the engine's `application`. It depends on `facts`, `formats`, `graph`
 - **A face meets `run`'s own types alone, and never one of `ports` or of the domain:** a profile holds the context's `Revision`, and is made by `Profile::working` or `Profile::fixed`, which name it not. Held by MAP-003, for what a face may depend on; nothing yet for a signature.
 - **`Building` reads the outside through `Outside` alone, the working trees and the parser that its host gives, and links the codebase under the roots asked, or under those that the graph infers from its projects where none is given; a codebase with no roots, or one that links into no graph, is `Unbuilt`, a fault of its own,** so that the engine's tests run it over the in-memory forms of `ports`, the host chooses the adapters, and no input of this version is refused for what only the engine can get wrong. Held by `src/engine/tests.rs` and `src/engine/tests/refused.rs`.
 - **The build reads of a tree the files whose name ends in `.py` and whose path is text, each with its facts, and leaves out each link, each nested tree and each such file whose path is no text, by the path as the tree writes it,** so that what was not read is named in an answer and never counted as nothing. Held by `src/build/tests.rs`.
+- **The parser that the host composes, `parse_ruff::Ruff`, is held to the suite of a parser from these tests,** since `parse-ruff`'s own tests may not take `ports-suite` while it holds a bench (MAP-012). Held by `tests/it/parser.rs`.
 - **`InMemory` answers what a test gave it and composes nothing,** so that a face's tests state what the engine answers: a folder that it was given no answer for is not there. Held by `src/engine/tests.rs`.
 - **The folders depend in one direction: `profile`, then `build`, then `engine`, then `spell`.** Held by nothing yet.
 
@@ -38,7 +39,7 @@ Never says: a supplier's name; a word of a face, such as command line, option or
 ## Commands
 
 ```sh
-cargo nextest run -p ordy-run  # the profile's order, the build, the engines and the spelling
+cargo nextest run -p ordy-run  # the profile's order, the build, the engines, the spelling, and the parser held to its suite
 cargo test --doc -p ordy-run  # the example in the documentation
 ```
 

@@ -8,13 +8,22 @@ use ordy_graph::{Kind, kind};
 
 /// The folders that a drawn path passes: the one that makes a test file,
 /// and near misses of it.
-const FOLDERS: [&str; 8] = [
-    "tests", "tests", "test", "testing", "Tests", "tests2", "src", "pkg",
+const FOLDERS: [&str; 10] = [
+    "tests",
+    "tests",
+    "test",
+    "testing",
+    "Tests",
+    "tests2",
+    "mytests",
+    "unittests",
+    "src",
+    "pkg",
 ];
 
 /// The names that a drawn path ends with: each shape of a test's name,
 /// and near misses of each.
-const NAMES: [&str; 19] = [
+const NAMES: [&str; 21] = [
     "conftest.py",
     "test_a.py",
     "a_test.py",
@@ -26,6 +35,8 @@ const NAMES: [&str; 19] = [
     "a_Test.py",
     "Conftest.py",
     "conftest.pyi",
+    "myconftest.py",
+    ".conftest.py",
     "a_test.pyi",
     "conftest_utils.py",
     "core_testing.py",
@@ -48,7 +59,7 @@ fn path(rng: &mut Rng) -> String {
 
 /// The kind read from a path is the reference model's.
 ///
-/// Scenario: 4,000 paths are drawn from the seeds 0 to 3,999 by `path`: up to 3 folders, of which `tests` and five near misses of it, and one of 19 names, of which each shape of a test's name and near misses of each. Each is given to the model and to `kind`.
+/// Scenario: 4,000 paths are drawn from the seeds 0 to 3,999 by `path`: up to 3 folders, of which `tests`, six near misses of it and two other folders, and one of 21 names, of which each shape of a test's name and near misses of each. Each is given to the model and to `kind`.
 ///
 /// Expected behavior:
 /// - the kind is the model's, for each path;

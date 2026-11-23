@@ -105,7 +105,7 @@ The reasons:
 | `inside_repository` | `invalid_input` | `profile` is asked about a folder that lies inside a repository and is not its top | `folder`, `top` |
 | `bare_repository` | `invalid_input` | `profile` is asked about a repository with no working tree, or a folder inside one | `folder` |
 | `unreadable_folder` | `generic` | the folder that `profile` is asked about, or what it holds, cannot be read | `folder`, `why` |
-| `unknown_root` | `not_found` | a root given for the graph holds no file of the codebase (1.19 of [`graph.md`](graph.md)) | `root`, `source` |
+| `unknown_root` | `not_found` | a root given for the graph holds no file of the codebase (1.19 of [`graph.md`](graph.md)); no option of this version gives a root, so no command line meets it | `root`, `source` |
 | `unbuilt_graph` | `generic` | the graph of the files that `profile` read cannot be built, a fault of the program and none of the files | `folder`, `why` |
 
 How a command line's words are read, which decides the reason:

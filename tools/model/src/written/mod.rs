@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written, read into its edges: each file's module name, the file that a dotted name gives, and what each import names (1.7 to 1.11 and 2.18 to 2.27 of `docs/spec/graph.md`).
+//! A codebase as written, read into its edges: which of a tree's entries are its files, how its roots are found, each file's module name, the file that a dotted name gives, and what each import names (1.7 to 1.20 and 2.18 to 2.28 of `docs/spec/graph.md`).
 //!
+//! `tree.rs` reads a tree's entries into the codebase's files and what is
+//! left out; `roots.rs` finds its roots, given, stated or inferred;
 //! `codebase.rs` holds a [`Codebase`]: its files, its roots in their order,
 //! and each [`Import`] as its statement writes it; `names.rs` a file's
 //! module name and its package; `lookup.rs` what a dotted name gives, part
@@ -13,11 +15,15 @@ mod codebase;
 mod lookup;
 mod names;
 mod read;
+mod roots;
+mod tree;
 
 #[cfg(test)]
 mod tests;
 
 pub use codebase::{Codebase, Import, Imported, Origin, TOP};
 pub use lookup::{Given, Looked, look_up};
-pub use names::{module_name, package, writable};
+pub use names::{KEYWORDS, module_name, package, writable};
 pub use read::{AsRead, External, Missing, PARENT_PACKAGE, read};
+pub use roots::{Project, Root, Source, States, Unfound, roots};
+pub use tree::{Entry, Held, Left, Stands, held};

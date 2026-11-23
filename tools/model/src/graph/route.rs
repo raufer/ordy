@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Reach, dependents and the chain, on one set of edges, and imports and importers, one hop on the edges that files name (3.1 to 3.7 and 2.12 to 2.14 of `docs/spec/graph.md`).
+//! Reach, dependents, the chain and the components, on one set of edges, and imports and importers, one hop on the edges that files name (3.1 to 3.7 and 2.12 to 2.14 of `docs/spec/graph.md`).
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
@@ -19,6 +19,22 @@ pub fn reach(from: &Files, edges: &Edges) -> Files {
 #[must_use]
 pub fn dependents(to: &Files, edges: &Edges) -> Files {
     walk(to, edges, |(before, after)| (after, before))
+}
+
+/// Returns the components of `files` on `edges`: each a set of the files
+/// each of which reaches every other, part of no larger such set, so that
+/// every file is in exactly one, and a file that reaches back to none is
+/// one alone; in the order of their first paths (3.10).
+#[must_use]
+pub fn components(files: &Files, edges: &Edges) -> Vec<Files> {
+    let mut found: std::collections::BTreeSet<Files> = std::collections::BTreeSet::new();
+    for file in files {
+        let alone = Files::from([file.clone()]);
+        let there = reach(&alone, edges);
+        let back = dependents(&alone, edges);
+        found.insert(there.intersection(&back).cloned().collect());
+    }
+    found.into_iter().collect()
 }
 
 /// Returns the imports of `from` on `named`: every file that a file of

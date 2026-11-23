@@ -4,8 +4,10 @@ An adapter of the engine's `infrastructure`, and the one crate that depends on t
 ## Rules
 
 - **Nothing of the library's own types leaves the crate,** so that a new version of the library changes this crate alone. Held by MAP-006, for a dependency on the library from another crate; nothing yet for a type of it in a signature.
-- **No program is started, and no variable of the process is read:** the library reads a repository's index and its exclude rules with the repository's own configuration alone, so that the engine runs where `git` is not installed and gives one answer whoever runs it. The `git` program is the tests' oracle alone, run as a user whose home the test made. Held by `no_variable_of_the_process_and_no_configuration_of_its_user_takes_part`, for the variables; nothing yet for a program.
+- **No program is started, and no variable of the process is read:** the library reads a repository's index and matches its exclude rules, with the repository's own configuration alone, so that the engine runs where `git` is not installed and gives one answer whoever runs it. The `git` program is the tests' oracle alone, run as a user whose home the test made. Held by `no_variable_of_the_process_and_no_configuration_of_its_user_takes_part`, for the variables; nothing yet for a program.
 - **The library's pin is the one line of `Cargo.toml`, its defaults off and three features, each said there with what it is for.** A repository whose objects are not named by SHA-1 is refused by the name of its format, and never read wrongly. Held by `a_repository_of_another_object_format_is_refused_by_the_name_of_its_format`.
+- **A repository that states `core.precomposeUnicode = true` is refused as unreadable where its own path holds a decomposed letter and the disk keeps the two spellings apart:** the library looks for it under the precomposed path. Held by nothing yet.
+- **A nested `.git` spelled in another case makes a nested repository only where the disk folds case,** and [`tests/it/nested.rs`](tests/it/nested.rs) proves it only there: CI's Linux does not run that branch.
 
 ## Map
 

@@ -17,12 +17,6 @@ use super::user::User;
 /// The setting of git's that names an exclude file.
 pub(super) const EXCLUDES: &str = "core.excludesFile";
 
-/// Returns how every repository is opened: with its own configuration
-/// alone, and no variable of the process.
-fn alone() -> gix::open::Options {
-    gix::open::Options::isolated()
-}
-
 /// Returns whether the two places are one, whatever link or spelling
 /// leads to each.
 fn same(one: &Path, other: &Path) -> bool {
@@ -47,6 +41,9 @@ pub struct Repository {
     top: Option<PathBuf>,
     /// Which spellings of a name the repository holds to be one.
     fold: Fold,
+    /// The exclude file that its working tree honours beside the
+    /// repository's own files: the one that it states, or the user's.
+    excludes: Option<PathBuf>,
 }
 
 impl Repository {
@@ -81,9 +78,9 @@ impl Repository {
         let Ok(folder) = std::path::absolute(folder.as_ref()) else {
             return Err(TreeError::NoSuchFolder { folder: named });
         };
-        let first = gix::open_opts(folder.clone(), alone())
+        let inner = gix::open_opts(folder.clone(), gix::open::Options::isolated())
             .map_err(|error| refused(&folder, &named, &error))?;
-        let top = match first.workdir() {
+        let top = match inner.workdir() {
             Some(stands) if same(stands, &folder) => Some(folder.clone()),
             Some(stands) => {
                 let top = stands.display().to_string();
@@ -92,7 +89,7 @@ impl Repository {
             None => None,
         };
         let (fold, excludes) = {
-            let stated = first.config_snapshot();
+            let stated = inner.config_snapshot();
             let fold = Fold {
                 case: stated.boolean("core.ignoreCase").unwrap_or(false),
                 composed: stated.boolean("core.precomposeUnicode").unwrap_or(false),
@@ -100,25 +97,12 @@ impl Repository {
             let own = stated.string(EXCLUDES);
             (fold, exclude_file(own, user, top.as_deref(), &named)?)
         };
-        let Some(file) = excludes.and_then(|file| gix::path::into_bstr(file).ok()) else {
-            return Ok(Self {
-                inner: first,
-                named,
-                top,
-                fold,
-            });
-        };
-        // The exclude file is handed over as the repository's own word,
-        // which is where the library reads one.
-        let mut setting = BString::from(format!("{EXCLUDES}="));
-        setting.extend_from_slice(&file);
-        let inner = gix::open_opts(folder, alone().config_overrides([setting]))
-            .map_err(|error| unreadable(&format!("The repository `{named}`"), &said(&error)))?;
         Ok(Self {
             inner,
             named,
             top,
             fold,
+            excludes,
         })
     }
 
@@ -128,10 +112,16 @@ impl Repository {
     /// # Errors
     ///
     /// [`TreeError::NoWorkingTree`], when the repository has none, as a
-    /// bare one; [`TreeError::Unreadable`], when its index cannot be read.
+    /// bare one; [`TreeError::Unreadable`], when its index, its own
+    /// `info/exclude` or the exclude file cannot be read.
     pub fn working_tree(&self) -> Result<GitTree, TreeError> {
         match &self.top {
-            Some(top) => GitTree::working(self.inner.clone(), top.clone(), self.fold),
+            Some(top) => GitTree::working(
+                self.inner.clone(),
+                top.clone(),
+                self.fold,
+                self.excludes.clone(),
+            ),
             None => Err(TreeError::NoWorkingTree {
                 folder: self.named.clone(),
             }),

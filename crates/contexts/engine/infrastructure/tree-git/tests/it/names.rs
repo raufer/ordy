@@ -128,3 +128,57 @@ fn a_rule_by_a_composed_name_ignores_the_file_under_its_decomposed_name() {
 
     assert_holds(&tree, &recorded.file("plain.log", "kept\n"));
 }
+
+/// A tracked file renamed only by case stays the index's own, whatever rule names its new spelling.
+///
+/// Scenario: a repository that states that it ignores case records `README.md`; then the file is renamed on disk to `readme.md`, and a `.gitignore` that names `readme.md` is made, unrecorded.
+///
+/// Expected behavior:
+/// - the tree holds `.gitignore` and `readme.md`, with the recorded bytes: the file is the tracked one under its name on disk, and no rule hides a tracked file.
+#[test]
+fn a_tracked_file_renamed_only_by_case_stays_the_index_s_own_whatever_rule_names_it() {
+    let recorded = Prepared::new().file("README.md", "read me\n");
+    let folder = checkout(room(), "names-case-rule", &recorded);
+    let top = folder.path();
+    states(top, "[core]\n\tignorecase = true\n");
+    std::fs::rename(top.join("README.md"), top.join("readme.md")).expect("the file is renamed");
+    add(
+        folder.home(),
+        &Prepared::new().file(".gitignore", "readme.md\n"),
+        top,
+    );
+
+    let tree = working(&folder).expect("the repository has a working tree");
+
+    let on_disk = Prepared::new()
+        .file(".gitignore", "readme.md\n")
+        .file("readme.md", "read me\n");
+    assert_holds(&tree, &on_disk);
+}
+
+/// A tracked file with capital letters that became a folder is gone, and what stands beneath it is listed, where the repository ignores case.
+///
+/// Scenario: a repository that states that it ignores case records `Pkg/Kept.py` and `a.py`; then `Pkg/Kept.py` is removed, and a folder is made in its place that holds `inner.py`, unrecorded.
+///
+/// Expected behavior:
+/// - the tree holds `a.py` and `Pkg/Kept.py/inner.py`, and nothing else.
+#[test]
+fn a_tracked_file_with_capital_letters_that_became_a_folder_is_gone_and_what_is_beneath_is_listed()
+{
+    let recorded = Prepared::new()
+        .file("Pkg/Kept.py", "kept = 1\n")
+        .file("a.py", "a = 1\n");
+    let folder = checkout(room(), "names-case-folder", &recorded);
+    let top = folder.path();
+    states(top, "[core]\n\tignorecase = true\n");
+    std::fs::remove_file(top.join("Pkg/Kept.py")).expect("the file is removed");
+    let beneath = Prepared::new().file("Pkg/Kept.py/inner.py", "inner = 1\n");
+    add(folder.home(), &beneath, top);
+
+    let tree = working(&folder).expect("the repository has a working tree");
+
+    let on_disk = Prepared::new()
+        .file("a.py", "a = 1\n")
+        .file("Pkg/Kept.py/inner.py", "inner = 1\n");
+    assert_holds(&tree, &on_disk);
+}

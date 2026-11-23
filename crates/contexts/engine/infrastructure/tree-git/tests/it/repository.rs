@@ -193,28 +193,44 @@ fn a_folder_beneath_a_repository_that_cannot_be_read_is_refused_as_unreadable() 
 
 /// A `.git` that cannot be read above a repository does not refuse what lies inside the repository.
 ///
-/// Scenario: a folder holds a `.git` at the mode `000`, and beneath it stands a repository in which the suite's head is recorded. The working tree at the repository's folder `pkg/sub` is asked.
+/// Scenario: a folder holds a `.git` at the mode `000`, and beneath it stand a repository in which the suite's head is recorded, and a bare clone of it. The working trees at the repository's folder `pkg/sub` and at the bare clone's folder `objects` are asked.
 ///
 /// Expected behavior:
 /// - the outer `.git` is one that the test's user cannot list;
-/// - the folder is refused as inside a repository, with the folder that was given and the top of the repository that it lies in: the search for a `.git` that cannot be read ends at the nearest repository.
+/// - the first folder is refused as inside a repository, with the folder that was given and the top of the repository that it lies in;
+/// - the second is refused as a repository with no working tree, with the folder that was given: the search for a `.git` that cannot be read ends at the nearest repository, whichever kind it is.
 #[test]
 fn a_git_that_cannot_be_read_above_a_repository_does_not_refuse_what_lies_inside_it() {
     let outer = Folder::fresh(room(), "repository-closed-outer");
     let own = outer.path().join(".git");
     std::fs::create_dir(&own).expect("the folder is made");
     let inner = checkout(outer.path(), "inner", &Prepared::head());
+    let origin = format!("file://{}", inner.path().display());
+    let words = ["clone", "--quiet", "--bare", &origin, "bare"];
+    let _ = git(inner.home(), outer.path(), &words);
     let _locked = Locked::at(&own, 0o000).expect("the folder's mode is set");
-    let given = inner.path().join("pkg/sub");
+    let (in_the_tree, in_the_bare) = (
+        inner.path().join("pkg/sub"),
+        outer.path().join("bare/objects"),
+    );
 
-    let refused = refusal(&given, &User::none());
+    let (first, second) = (
+        refusal(&in_the_tree, &User::none()),
+        refusal(&in_the_bare, &User::none()),
+    );
 
     assert!(std::fs::read_dir(&own).is_err());
     assert_eq!(
-        refused,
+        first,
         Err(TreeError::InsideRepository {
-            folder: given.display().to_string(),
+            folder: in_the_tree.display().to_string(),
             top: inner.path().display().to_string(),
+        })
+    );
+    assert_eq!(
+        second,
+        Err(TreeError::NoWorkingTree {
+            folder: in_the_bare.display().to_string(),
         })
     );
 }

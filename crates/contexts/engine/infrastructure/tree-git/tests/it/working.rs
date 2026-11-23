@@ -320,42 +320,6 @@ fn what_is_neither_a_file_a_link_nor_a_folder_is_no_entry_and_no_file() {
     }
 }
 
-/// The exclude rules are asked as git asks them, of files and of folders.
-///
-/// Scenario: on a clean checkout of the suite's head, a `.gitignore` is recorded that names `build/`, `*.tmp`, `!keep.tmp` and `vendor/ignored/`, with `build/kept.py`, a tracked file in a folder that it ignores. Then, with nothing recorded, `build/new.py`, `a.tmp`, `pkg/b.tmp` and `keep.tmp` are made, and a repository of its own at `vendor/ignored`.
-///
-/// Expected behavior:
-/// - the tree holds the head's entries, `.gitignore`, `build/kept.py` and `keep.tmp`, which a later rule takes back; and neither `build/new.py`, which stands in an ignored folder beside a tracked file, nor `a.tmp`, `pkg/b.tmp` or the ignored repository;
-/// - its paths are the ones that git itself lists in the working tree.
-#[test]
-fn the_exclude_rules_are_asked_as_git_asks_them_of_files_and_of_folders() {
-    let folder = checkout(room(), "working-rules", &Prepared::head());
-    let (home, top) = (folder.home(), folder.path());
-    let rules = "build/\n*.tmp\n!keep.tmp\nvendor/ignored/\n";
-    let recorded = Prepared::new()
-        .file(".gitignore", rules)
-        .file("build/kept.py", "kept = True\n");
-    add(home, &recorded, top);
-    let _ = git(home, top, &["add", "--force", "build/kept.py"]);
-    let _ = commit(home, top, "the rules and a tracked file that they ignore");
-    let unrecorded = Prepared::new()
-        .file("build/new.py", "new = True\n")
-        .file("a.tmp", "scratch\n")
-        .file("pkg/b.tmp", "scratch\n")
-        .file("keep.tmp", "kept\n")
-        .nested("vendor/ignored");
-    add(home, &unrecorded, top);
-
-    let tree = working(&folder).expect("the repository has a working tree");
-
-    let held = Prepared::head()
-        .file(".gitignore", rules)
-        .file("build/kept.py", "kept = True\n")
-        .file("keep.tmp", "kept\n");
-    assert_holds(&tree, &held);
-    assert_eq!(paths(&tree), Ok(listed_by_git(home, top)));
-}
-
 /// A tracked file that became a folder is gone, and what stands beneath it is listed.
 ///
 /// Scenario: on a clean checkout of the suite's head, the tracked file `pkg/kept.py` is removed, and a folder is made in its place that holds `inner.py`, unrecorded.

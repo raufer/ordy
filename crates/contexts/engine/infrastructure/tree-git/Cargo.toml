@@ -17,7 +17,8 @@ workspace = true
 # It enters here and nowhere else (MAP-006, `deny.toml`), with its defaults
 # off and three features: `sha1`, the one hash of the repositories that
 # are read; and `index` and `excludes`, which read a working tree's index
-# and its exclude rules. The folders are this crate's own to walk.
+# and match its exclude rules. The folders are this crate's own to walk,
+# and each folder's rules its own to read.
 [dependencies]
 gix = { version = "0.91.0", default-features = false, features = ["sha1", "index", "excludes"] }
 ports.workspace = true

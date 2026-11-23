@@ -9,20 +9,26 @@ use ports::{Entry, Revision, Token, Tree, TreeError, TreePath};
 use super::disk::Disk;
 use super::failure::{said, unreadable};
 use super::fold::Fold;
+use super::rules::{self, Excludes};
 use super::working;
 
 /// Is the working tree of a repository, read from its index and the disk.
 ///
-/// A tree is one reading. The index is read when the tree is made, and
+/// A tree is one reading. The index is read when the tree is made, with
+/// the exclude rules that stand outside the working tree's folders, and
 /// which names a folder lists is remembered from the tree's first look at
-/// that folder, so that a caller that lists the tree and then reads its
-/// files one by one lists no folder twice. Every path that the tree lists
+/// that folder, with whether it was then a nested repository, so that a
+/// caller that lists the tree and then reads its files one by one lists
+/// no folder twice. Every path that the tree lists
 /// or reads is found through those names: a path that the tree lists is
 /// one that it reads, and a name that reached a folder after the tree
 /// looked there is no path of it, in a second listing as in a read. The
 /// next tree, which
 /// [`Repository::working_tree`](super::Repository::working_tree) gives,
-/// finds it. What stands at a name is looked at when it is asked for, and
+/// finds it. A folder's own exclude rules are read at each listing from
+/// the file that the folder listed as its `.gitignore` when the tree
+/// first looked: rules written to a folder after that are the next
+/// tree's. What stands at a name is looked at when it is asked for, and
 /// so are the folders above it and a file's bytes: a file that changed
 /// since the tree was made is read as it stands, one that is gone is
 /// listed no longer, and a folder that became a link is passed no longer.
@@ -45,25 +51,35 @@ pub struct GitTree {
     repository: gix::Repository,
     /// The repository's index, as it stood when the tree was made.
     index: gix::worktree::Index,
+    /// The exclude rules that stand outside the working tree's folders,
+    /// as they stood when the tree was made.
+    rules: gix::ignore::Search,
+    /// Which spellings of a name the repository holds to be one.
+    fold: Fold,
     /// What the tree remembers of the disk's folders.
     disk: RefCell<Disk>,
 }
 
 impl GitTree {
     /// Returns the working tree of `repository`, which stands in the
-    /// folder `top` and folds names as `fold` says.
+    /// folder `top`, folds names as `fold` says, and ignores what the file
+    /// `excludes` names beside what its own files name.
     pub(super) fn working(
         repository: gix::Repository,
         top: PathBuf,
         fold: Fold,
+        excludes: Option<PathBuf>,
     ) -> Result<Self, TreeError> {
         let index = repository
             .index_or_empty()
             .map_err(|error| unreadable("The repository's index", &said(&error)))?;
+        let rules = rules::outside(&repository, excludes)?;
         let disk = RefCell::new(Disk::under(top, fold, &index));
         Ok(Self {
             repository,
             index,
+            rules,
+            fold,
             disk,
         })
     }
@@ -85,7 +101,9 @@ impl Tree for GitTree {
     }
 
     fn entries(&self) -> Result<Vec<Entry>, TreeError> {
-        working::entries(&self.repository, &self.index, &mut *self.disk()?)
+        let left_off = |file: &[u8]| rules::left_off(&self.repository, &self.index, file);
+        let mut rules = Excludes::over(&left_off, &self.rules, self.fold);
+        working::entries(&self.index, &mut rules, &mut *self.disk()?)
     }
 
     fn tokens(&self, paths: &[TreePath]) -> Result<Vec<Token>, TreeError> {

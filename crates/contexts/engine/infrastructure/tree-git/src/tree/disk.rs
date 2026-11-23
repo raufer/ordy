@@ -11,12 +11,14 @@
 //! its end, or a stream of a file, since no folder lists such a name.
 //!
 //! A tree is one reading of the disk's names: which names a folder lists
-//! is remembered from the first look at it, and every path that the tree
-//! lists or reads is found through those names, the untracked ones too,
-//! so that a path which the tree lists is one that it reads, and a folder
-//! that cannot be listed is a refusal. What stands at a name is looked at
-//! in each request, and so is each folder above it: a folder that became
-//! a link since the last request is passed no longer.
+//! is remembered from the first look at it, with whether the folder was
+//! then the top of a nested repository, and every path that the tree
+//! lists or reads is found through those names, the untracked ones and
+//! each folder's own exclude rules too. So a path which the tree lists is
+//! one that it reads, and a folder that cannot be listed is a refusal.
+//! What stands at a name is looked at in each request, and so is each
+//! folder above it: a folder that became a link since the last request is
+//! passed no longer.
 
 use std::borrow::Cow;
 use std::collections::btree_map::Entry;
@@ -67,39 +69,13 @@ enum Spelled {
     AsTheRepositoryFolds,
 }
 
-/// Says whether an exclude rule ignores a path, which is given as the
-/// repository holds its name, with whether it is a folder.
-pub(super) type Ignored<'rules> = dyn FnMut(&[u8], bool) -> Result<bool, TreeError> + 'rules;
-
-/// Is a folder or a name that the walk of the untracked paths is at.
-struct Walked {
-    /// Its path from the top, by the bytes under which the folders list
-    /// its parts, the top's own under no bytes.
-    path: Vec<u8>,
-    /// What its path folds to.
-    key: Vec<u8>,
-    /// Where it stands.
-    place: PathBuf,
-}
-
-/// Returns the path of `name` in the folder whose path is `folder`, the
-/// top's own being no bytes.
-fn joined(folder: &[u8], name: &[u8]) -> Vec<u8> {
-    let mut path = Vec::with_capacity(folder.len() + 1 + name.len());
-    if !folder.is_empty() {
-        path.extend_from_slice(folder);
-        path.push(b'/');
-    }
-    path.extend_from_slice(name);
-    path
-}
-
 /// Holds what one folder listed when the tree first looked at it.
-struct Listed {
+pub(super) struct Listed {
     /// The names that the folder lists.
-    names: BTreeSet<Vec<u8>>,
-    /// Whether one of them names a repository's own folder.
-    own: bool,
+    pub(super) names: BTreeSet<Vec<u8>>,
+    /// Whether the folder held, at that look, a `.git` that git takes for
+    /// a repository: its own folder, or a file that names one.
+    repository: bool,
 }
 
 /// Remembers what the folders of a working tree hold, so that each is
@@ -107,9 +83,9 @@ struct Listed {
 /// what they listed.
 pub(super) struct Disk {
     /// The folder that the working tree stands in, as an absolute path.
-    top: PathBuf,
+    pub(super) top: PathBuf,
     /// Which spellings of a name the repository holds to be one.
-    fold: Fold,
+    pub(super) fold: Fold,
     /// The folders that the index holds paths beneath, each by what its
     /// path folds to: folders of the working tree itself, whatever they
     /// hold.
@@ -120,7 +96,7 @@ pub(super) struct Disk {
     /// The paths that the index holds, each by what it folds to, a nested
     /// repository's among them: what the walk of the untracked paths
     /// leaves to the index, as git does.
-    files: BTreeSet<Vec<u8>>,
+    pub(super) files: BTreeSet<Vec<u8>>,
     /// What each folder listed, by the folder's path from the top, the
     /// top's own under no bytes.
     listed: BTreeMap<Vec<u8>, Listed>,
@@ -261,96 +237,9 @@ impl Disk {
         Ok(other.cloned().map(Cow::Owned))
     }
 
-    /// Returns each untracked path of the working tree that no exclude
-    /// rule ignores, as it stands on disk: a file, a link or a nested
-    /// repository, found folder by folder through the names that each
-    /// folder listed when the tree first looked at it.
-    ///
-    /// As git walks a working tree: a repository's own folder is passed
-    /// over; a path that the index holds is the index's to list, a nested
-    /// repository's among them, unless it is one of `replaced`, the
-    /// index's paths at which a folder stands now; a folder that a rule
-    /// ignores is not gone down into, whatever it holds; and a nested
-    /// repository is named, and not entered.
-    /// `ignored` says whether a rule ignores a path, which is given as
-    /// the repository holds its name, and whether it is a folder.
-    ///
-    /// # Errors
-    ///
-    /// As [`Disk::stands`], for each folder that the walk goes down into,
-    /// and as `ignored` fails.
-    pub(super) fn untracked(
-        &mut self,
-        replaced: &BTreeSet<Vec<u8>>,
-        ignored: &mut Ignored<'_>,
-    ) -> Result<Vec<Found>, TreeError> {
-        let mut found = Vec::new();
-        let mut folders = vec![Walked {
-            path: Vec::new(),
-            key: Vec::new(),
-            place: self.top.clone(),
-        }];
-        while let Some(folder) = folders.pop() {
-            let listed = self.listing(&folder.path, &folder.place)?;
-            let held: Vec<Vec<u8>> = listed.names.iter().cloned().collect();
-            for name in held {
-                let Ok(on_disk) = gix::path::from_byte_slice(&name) else {
-                    continue;
-                };
-                if self.fold.own(&name) {
-                    continue;
-                }
-                let below = Walked {
-                    path: joined(&folder.path, &name),
-                    key: joined(&folder.key, &self.fold.key(&name)),
-                    place: folder.place.join(on_disk),
-                };
-                match self.met(&below, replaced, ignored)? {
-                    Some(What::Folder) => folders.push(below),
-                    Some(what) => found.push(Found {
-                        path: below.path,
-                        place: below.place,
-                        what,
-                    }),
-                    None => {}
-                }
-            }
-        }
-        Ok(found)
-    }
-
-    /// Returns what the walk of the untracked paths met at `at`, where it
-    /// is the walk's to hold or to go down into: a file, a link or a
-    /// nested repository, or a folder; and nothing where the index holds
-    /// the path, a rule ignores it, or neither of those stands there.
-    fn met(
-        &mut self,
-        at: &Walked,
-        replaced: &BTreeSet<Vec<u8>>,
-        ignored: &mut Ignored<'_>,
-    ) -> Result<Option<What>, TreeError> {
-        if self.files.contains(&at.key) && !replaced.contains(&at.path) {
-            return Ok(None);
-        }
-        let what = match looked(&at.place, &at.path)? {
-            Some(metadata) if metadata.is_file() => What::File,
-            Some(metadata) if metadata.is_symlink() => What::Link,
-            Some(metadata) if metadata.is_dir() => What::Folder,
-            Some(_) | None => return Ok(None),
-        };
-        let folder = what == What::Folder;
-        if ignored(&self.fold.path_held(&at.path), folder)? {
-            return Ok(None);
-        }
-        if folder && self.nested(&at.path, &at.place)? {
-            return Ok(Some(What::Nested));
-        }
-        Ok(Some(what))
-    }
-
     /// Returns what the folder at `place`, whose path is `folder`, listed
     /// when the tree first looked at it, looking now where it has not.
-    fn listing(&mut self, folder: &[u8], place: &Path) -> Result<&Listed, TreeError> {
+    pub(super) fn listing(&mut self, folder: &[u8], place: &Path) -> Result<&Listed, TreeError> {
         match self.listed.entry(folder.to_vec()) {
             Entry::Occupied(kept) => Ok(kept.into_mut()),
             Entry::Vacant(room) => Ok(room.insert(listed(folder, place)?)),
@@ -377,9 +266,11 @@ impl Disk {
     /// the top of a nested repository, as git decides it. A path that the
     /// index holds as a nested repository is one, whatever the folder
     /// holds; a folder that the index holds paths beneath is none,
-    /// whatever it holds; and any other folder is one where it holds a
-    /// `.git` that is a repository's own folder, or a file that names one.
-    fn nested(&mut self, folder: &[u8], place: &Path) -> Result<bool, TreeError> {
+    /// whatever it holds; and any other folder is one where it held, when
+    /// the tree first looked at it, a `.git` that is a repository's own
+    /// folder, or a file that names one. So one tree gives one answer for
+    /// a folder, whatever is made or emptied in it later.
+    pub(super) fn nested(&mut self, folder: &[u8], place: &Path) -> Result<bool, TreeError> {
         let key = self.fold.path_key(folder);
         if self.pinned.contains(key.as_ref()) {
             return Ok(true);
@@ -387,8 +278,7 @@ impl Disk {
         if self.tracked.contains(key.as_ref()) {
             return Ok(false);
         }
-        let own = self.listing(folder, place)?.own;
-        Ok(own && gix::discover::is_git(&place.join(".git")).is_ok())
+        Ok(self.listing(folder, place)?.repository)
     }
 }
 
@@ -403,13 +293,14 @@ fn listed(folder: &[u8], place: &Path) -> Result<Listed, TreeError> {
         }
     }
     let own = names.iter().any(|name| name.eq_ignore_ascii_case(OWN));
-    Ok(Listed { names, own })
+    let repository = own && gix::discover::is_git(&place.join(".git")).is_ok();
+    Ok(Listed { names, repository })
 }
 
 /// Returns what the system says of what stands at `place`, whose path is
 /// `path`, itself and not what a link there points at, or nothing where
 /// nothing stands there.
-fn looked(place: &Path, path: &[u8]) -> Result<Option<Metadata>, TreeError> {
+pub(super) fn looked(place: &Path, path: &[u8]) -> Result<Option<Metadata>, TreeError> {
     match std::fs::symlink_metadata(place) {
         Ok(metadata) => Ok(Some(metadata)),
         Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {

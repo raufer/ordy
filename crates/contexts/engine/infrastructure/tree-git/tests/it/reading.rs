@@ -203,6 +203,81 @@ fn a_folder_that_becomes_a_repository_between_two_listings_of_one_tree_stays_a_f
     );
 }
 
+/// A nested repository whose own folder is emptied between two listings of one tree stays a nested tree of it.
+///
+/// Scenario: on a clean checkout of the suite's head, a repository of its own is made at `vendor/untracked`, unrecorded, which holds `inside.py`; a tree is listed, and then the nested repository's `.git` is replaced by an empty folder, which git takes for no repository. The same tree is listed once more and asked for the file, and a second tree is made after that.
+///
+/// Expected behavior:
+/// - the first tree's second listing is its first, which holds `vendor/untracked` as a nested tree, and it refuses `vendor/untracked/inside.py` as no such file, as its first listing said;
+/// - the second tree holds the head's entries and `vendor/untracked/inside.py` as a file, with its bytes.
+#[test]
+fn a_nested_repository_whose_own_folder_is_emptied_between_two_listings_stays_a_nested_tree() {
+    let folder = checkout(room(), "reading-emptied-repository", &Prepared::head());
+    let (home, top) = (folder.home(), folder.path());
+    add(home, &Prepared::new().nested("vendor/untracked"), top);
+    let inside = TreePath::new("vendor/untracked/inside.py").expect("the path is a path");
+    let first = working(&folder).expect("the repository has a working tree");
+    let listed = first.entries().expect("the tree lists its entries");
+    let own = top.join("vendor/untracked/.git");
+    std::fs::remove_dir_all(&own).expect("the folder is removed");
+    std::fs::create_dir(&own).expect("the empty folder is made");
+
+    let again = first.entries();
+    let second = working(&folder).expect("the repository has a working tree");
+
+    let nested = TreePath::new("vendor/untracked").expect("the path is a path");
+    assert!(
+        listed
+            .iter()
+            .any(|entry| entry.path == nested && entry.stands == Stands::Nested)
+    );
+    assert_eq!(again, Ok(listed));
+    assert_eq!(
+        first.bytes(&inside),
+        Err(TreeError::NoSuchFile {
+            path: inside.clone()
+        })
+    );
+    let held = Prepared::head().file("vendor/untracked/inside.py", "inside = 'the nested tree'\n");
+    assert_holds(&second, &held);
+}
+
+/// A folder's rules that are written after a tree first listed the folder change nothing in its next listing.
+///
+/// Scenario: on a clean checkout of the suite's head, `scratch/x.log` and `scratch/y.py` are made, unrecorded, and a tree is listed; then `scratch/.gitignore`, which names `*.log`, is written, and the same tree is listed once more. A second tree is made after that.
+///
+/// Expected behavior:
+/// - the first listing holds `scratch/x.log`;
+/// - the first tree's second listing is its first: the folder listed no rules when the tree looked;
+/// - the second tree holds the head's entries, `scratch/.gitignore` and `scratch/y.py`, and no `scratch/x.log`.
+#[test]
+fn a_folder_s_rules_written_after_a_tree_first_listed_it_change_nothing_in_its_next_listing() {
+    let folder = checkout(room(), "reading-late-rules", &Prepared::head());
+    let (home, top) = (folder.home(), folder.path());
+    let unrecorded = Prepared::new()
+        .file("scratch/x.log", "noise\n")
+        .file("scratch/y.py", "y = 1\n");
+    add(home, &unrecorded, top);
+    let first = working(&folder).expect("the repository has a working tree");
+    let listed = first.entries().expect("the tree lists its entries");
+    add(
+        home,
+        &Prepared::new().file("scratch/.gitignore", "*.log\n"),
+        top,
+    );
+
+    let again = first.entries();
+    let second = working(&folder).expect("the repository has a working tree");
+
+    let noise = TreePath::new("scratch/x.log").expect("the path is a path");
+    assert!(listed.iter().any(|entry| entry.path == noise));
+    assert_eq!(again, Ok(listed));
+    let held = Prepared::head()
+        .file("scratch/.gitignore", "*.log\n")
+        .file("scratch/y.py", "y = 1\n");
+    assert_holds(&second, &held);
+}
+
 /// Two working trees of one repository tell no edit that was made between them.
 ///
 /// Scenario: on a clean checkout of the suite's head, a working tree is made and listed; then `pkg/kept.py` is written with other bytes and `pkg/late.py` is made, and a second working tree of the same repository is made and asked what changed since the first.

@@ -90,7 +90,7 @@ A list of files, in `largest`, in `not_admitted`, in `capped` and in each part o
 1. The graph is the one of the files under the folder, which is the codebase's top: a path names a file from there (1.1 of [`graph.md`](graph.md)).
 2. `files.source` and `files.test` are how many files of each kind the graph holds (1.5 of [`graph.md`](graph.md)), each file's kind read from its path alone as 1.21 and 1.22 of [`graph.md`](graph.md) say. Every file of the graph is counted once, so their sum is the graph's size.
 3. A file that is not admitted or that is capped (section 5) is a file of the graph, and is counted.
-4. The graph's files are the codebase's files, read from the folder's tree: the files whose name ends in `.py` and whose path is text (1.12 to 1.14 of [`graph.md`](graph.md)). What else the tree holds is left out (5.7), or is no file of the codebase.
+4. The graph's files are the codebase's files, read from the folder's tree: the files whose name ends in `.py` and whose path is text (1.12 to 1.14 of [`graph.md`](graph.md)). What else the tree holds is left out (5.7), or is no file of the codebase. Its roots are found as 1.15 to 1.20 of [`graph.md`](graph.md) say: this version gives none, and reads no project's `pyproject.toml` for the roots that it states, so each project's root is inferred (1.18).
 5. The command reads the files as they stand in the folder, so the `revision` of its profile is `working`. A profile of a revision that a history holds states `fixed`, and no command of this version asks for one.
 
 ## 4. Cycles

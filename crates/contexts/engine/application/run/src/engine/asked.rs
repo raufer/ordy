@@ -87,7 +87,7 @@ pub enum Unanswered {
     UnknownRoot {
         /// The root, by its path from the folder's top.
         root: String,
-        /// Where the root comes from: `given`.
+        /// Where the root comes from: `given`, or the path of the `pyproject.toml` that states it.
         source: String,
     },
     /// The graph of the files that were read could not be built.

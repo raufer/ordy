@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The build: which entries of a tree are the codebase's files and which are left out, what their facts say was not read, a file's kind, and the roots that the codebase is linked under.
+//! The build: which entries of a tree are the codebase's files and which are left out, what their facts say was not read, a file's kind, its projects, and the roots that the codebase is linked under.
 
 use std::num::NonZeroU32;
 
@@ -10,7 +10,7 @@ use graph::Kind;
 use ports::{MemoryParser, MemoryTree, Parser, Revision, TreePath};
 
 use super::kind::kind;
-use super::{empty_root, linked, profiled, read};
+use super::{linked, profiled, read, rooted};
 
 /// Returns the path that `bytes` spell, which a test gives as a place inside a tree.
 fn at(bytes: &[u8]) -> TreePath {
@@ -163,42 +163,88 @@ fn importing(module: &str) -> Facts {
     facts
 }
 
-/// The codebase is linked under the top where no root is given, and a given root under which no file stands is named.
+/// Returns the codebase read from a tree of `files`, each with its text, each of whose facts import the modules that a line `import <module>` of its text names.
+fn reading(files: &[(&[u8], &str)]) -> super::read::AsRead {
+    let mut tree = MemoryTree::new(Revision::Working);
+    let mut parser = MemoryParser::new(blank());
+    for (path, text) in files {
+        tree = tree.with_file(at(path), *text).unwrap();
+        let mut facts = blank();
+        for line in text.lines() {
+            if let Some(module) = line.strip_prefix("import ") {
+                facts.imports.extend(importing(module).imports);
+            }
+        }
+        parser = parser.with(text.as_bytes(), facts);
+    }
+    read(&tree, &parser).unwrap()
+}
+
+/// Returns the cycles of `read` linked under the roots that `given` gives, or the reason it has none.
+fn cycles(read: &super::read::AsRead, given: &[&str]) -> Result<Vec<Vec<String>>, graph::Unfound> {
+    let given: Vec<String> = given.iter().map(|root| (*root).to_owned()).collect();
+    let roots = rooted(read, &given)?;
+    let snapshot = linked(read, &roots).unwrap();
+    let profile = profiled(&snapshot, read, Revision::Working);
+    Ok(profile
+        .cycles()
+        .iter()
+        .map(|cycle| cycle.files().to_vec())
+        .collect())
+}
+
+/// The codebase is linked under the roots given, or under those inferred from its projects, and a given root under which no file stands is named.
 ///
-/// Scenario: a tree holds `pkg/a.py`, which imports `pkg.b`, and `pkg/b.py`, which imports `pkg.a`. It is linked with no root given, and with the root `pkg`, and its profile is read each time; the roots `pkg` and `lib`, the roots `.`, and the root `pk` are held to its files.
+/// Scenario: a tree holds `pkg/a.py`, which imports `pkg.b`, and `pkg/b.py`, which imports `pkg.a`. It is linked with no root given, then with the root `pkg`, then with the roots `pkg` and `lib`, the root `.`, and the root `pk`.
 ///
 /// Expected behavior:
-/// - linked under the top, its one cycle holds `pkg/a.py` and `pkg/b.py`;
-/// - linked under `pkg`, where `pkg.a` and `pkg.b` name an external package, it holds no cycle;
-/// - of `pkg` and `lib`, `lib` holds no file; the top holds every file; and `pk`, the start of a folder's name and no folder, holds none.
+/// - with no root given, its root is the top, and its one cycle holds `pkg/a.py` and `pkg/b.py`;
+/// - under `pkg`, where `pkg.a` and `pkg.b` name an external package, it holds no cycle;
+/// - under `pkg` and `lib`, the root `lib`, which holds no file, is named as given;
+/// - under `.`, its one cycle is the same;
+/// - under `pk`, the start of a folder's name and no folder, `pk` is named as given.
 #[test]
-fn the_codebase_is_linked_under_the_top_where_no_root_is_given() {
-    let tree = MemoryTree::new(Revision::Working)
-        .with_file(at(b"pkg/a.py"), "import pkg.b\n")
-        .and_then(|tree| tree.with_file(at(b"pkg/b.py"), "import pkg.a\n"))
-        .unwrap();
-    let parser = MemoryParser::new(blank())
-        .with(b"import pkg.b\n", importing("pkg.b"))
-        .with(b"import pkg.a\n", importing("pkg.a"));
-    let read = read(&tree, &parser).unwrap();
-    let roots =
-        |roots: &[&str]| -> Vec<String> { roots.iter().map(|root| (*root).to_owned()).collect() };
-    let cycles = |roots: &[String]| {
-        let snapshot = linked(&read, roots).unwrap();
-        let profile = profiled(&snapshot, &read, Revision::Working);
-        profile
-            .cycles()
-            .iter()
-            .map(|cycle| cycle.files().to_vec())
-            .collect::<Vec<_>>()
+fn the_codebase_is_linked_under_the_roots_given_or_inferred() {
+    let read = reading(&[
+        (b"pkg/a.py", "import pkg.b\n"),
+        (b"pkg/b.py", "import pkg.a\n"),
+    ]);
+    let both = vec![vec!["pkg/a.py".to_owned(), "pkg/b.py".to_owned()]];
+    let given = |root: &str| graph::Unfound::Given {
+        root: root.to_owned(),
     };
 
+    assert_eq!(cycles(&read, &[]), Ok(both.clone()));
+    assert_eq!(cycles(&read, &["pkg"]), Ok(Vec::new()));
+    assert_eq!(cycles(&read, &["pkg", "lib"]), Err(given("lib")));
+    assert_eq!(cycles(&read, &["."]), Ok(both));
+    assert_eq!(cycles(&read, &["pk"]), Err(given("pk")));
+}
+
+/// A folder that holds a `pyproject.toml` is a project, and its root is its `src` where a file of it stands there.
+///
+/// Scenario: a tree holds `lib/pyproject.toml`, and `lib/src/kit/a.py` and `lib/src/kit/b.py`, which import `kit.b` and `kit.a`; it is linked with no root given. Then the same tree with no `pyproject.toml` is linked so.
+///
+/// Expected behavior:
+/// - the project's folder is `lib`;
+/// - with the project, its root is `lib/src`, and the one cycle holds `lib/src/kit/a.py` and `lib/src/kit/b.py`;
+/// - with no project, the top's root is the top, `kit` names an external package, and there is no cycle.
+#[test]
+fn a_folder_that_holds_a_pyproject_toml_is_a_project_whose_root_is_its_src() {
+    let kit: [(&[u8], &str); 2] = [
+        (b"lib/src/kit/a.py", "import kit.b\n"),
+        (b"lib/src/kit/b.py", "import kit.a\n"),
+    ];
+    let project = reading(&[kit[0], kit[1], (b"lib/pyproject.toml", "[project]\n")]);
+    let none = reading(&kit);
+
+    assert_eq!(project.projects, ["lib"]);
     assert_eq!(
-        cycles(&[]),
-        [["pkg/a.py".to_owned(), "pkg/b.py".to_owned()]]
+        cycles(&project, &[]),
+        Ok(vec![vec![
+            "lib/src/kit/a.py".to_owned(),
+            "lib/src/kit/b.py".to_owned()
+        ]])
     );
-    assert_eq!(cycles(&roots(&["pkg"])), Vec::<Vec<String>>::new());
-    assert_eq!(empty_root(&read, &roots(&["pkg", "lib"])), Some("lib"));
-    assert_eq!(empty_root(&read, &roots(&["."])), None);
-    assert_eq!(empty_root(&read, &roots(&["pk"])), Some("pk"));
+    assert_eq!(cycles(&none, &[]), Ok(Vec::new()));
 }

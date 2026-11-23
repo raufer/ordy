@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use graph::Unfound;
 use ports::{Parser, Tree, TreeError, WorkingTrees};
 
 use super::asked::{Asked, Unanswered};
@@ -19,7 +20,7 @@ pub struct Outside<W, P> {
     pub parser: P,
 }
 
-/// Answers each question by building the graph asked from the outside: the working tree at the folder asked of, each file read by the parser, the codebase linked under the roots given, or under its top where none is given, and the frozen graph's profile.
+/// Answers each question by building the graph asked from the outside: the working tree at the folder asked of, each file read by the parser, the codebase linked under the roots given, or under those inferred from its projects where none is given, and the frozen graph's profile.
 ///
 /// The host composes it from the adapters it chooses; a face holds it as
 /// an [`Engine`] and never names it.
@@ -76,17 +77,27 @@ where
             .map_err(|refused| unanswered(folder, refused))?;
         let read = build::read(&tree, &self.outside.parser)
             .map_err(|refused| unanswered(folder, refused))?;
-        if let Some(root) = build::empty_root(&read, asked.roots()) {
-            return Err(Unanswered::UnknownRoot {
-                root: root.to_owned(),
+        let unbuilt = |why: String| Unanswered::Unbuilt {
+            folder: folder.to_owned(),
+            why,
+        };
+        let roots = build::rooted(&read, asked.roots()).map_err(|unfound| match unfound {
+            Unfound::Given { root } => Unanswered::UnknownRoot {
+                root,
                 source: "given".to_owned(),
-            });
-        }
+            },
+            Unfound::Stated { project, root } => Unanswered::UnknownRoot {
+                root,
+                source: if project == "." {
+                    "pyproject.toml".to_owned()
+                } else {
+                    format!("{project}/pyproject.toml")
+                },
+            },
+            unread @ Unfound::Unread { .. } => unbuilt(unread.to_string()),
+        })?;
         let snapshot =
-            build::linked(&read, asked.roots()).map_err(|unbuilt| Unanswered::Unbuilt {
-                folder: folder.to_owned(),
-                why: unbuilt.to_string(),
-            })?;
+            build::linked(&read, &roots).map_err(|refused| unbuilt(refused.to_string()))?;
         Ok(build::profiled(&snapshot, &read, tree.revision()))
     }
 }

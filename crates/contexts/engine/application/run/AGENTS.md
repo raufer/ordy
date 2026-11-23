@@ -8,7 +8,7 @@ A crate of the engine's `application`. It depends on `facts`, `formats`, `graph`
 - **An answer in the engine's own words holds its own order: a cycle's files each once and by path, a profile's cycles the largest first and then by their files' paths, and each list of what was not read by path,** so that no answer depends on the order that it was made in. Held by `src/profile/tests.rs`.
 - **A refusal names the folder as it was asked, cut by `echo` of `formats`, and never a path that an engine answers with; what the engine says beside it, a repository's top, why a folder could not be read, a root, stands under a key of its own, cut the same way,** so that the line of a refusal stays bounded whichever face asked, and `folder` holds no path that the caller did not give. Held by `the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters` and `the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s`, in `src/spell/tests.rs`.
 - **A face meets `run`'s own types alone, and never one of `ports` or of the domain:** a profile holds the context's `Revision`, and is made by `Profile::working` or `Profile::fixed`, which name it not. Held by MAP-003, for what a face may depend on; nothing yet for a signature.
-- **`Building` reads the outside through `Outside` alone, the working trees and the parser that its host gives, and links the codebase under the roots asked, or under its top where none is given,** so that the engine's tests run it over the in-memory forms of `ports` and the host chooses the adapters. Held by `src/engine/tests.rs`.
+- **`Building` reads the outside through `Outside` alone, the working trees and the parser that its host gives, and links the codebase under the roots asked, or under those that the graph infers from its projects where none is given,** so that the engine's tests run it over the in-memory forms of `ports` and the host chooses the adapters. Held by `src/engine/tests.rs`.
 - **The build reads of a tree the files whose name ends in `.py` and whose path is text, each with its facts, and leaves out each link, each nested tree and each such file whose path is no text, by the path as the tree writes it,** so that what was not read is named in an answer and never counted as nothing. Held by `src/build/tests.rs`.
 - **`InMemory` answers what a test gave it and composes nothing,** so that a face's tests state what the engine answers: a folder that it was given no answer for is not there. Held by `src/engine/tests.rs`.
 - **The folders depend in one direction: `profile`, then `build`, then `engine`, then `spell`.** Held by nothing yet.
@@ -28,7 +28,7 @@ Owns:
 - **spelling**: an answer in the engine's own words written in the published language.
 - **build**: the reading of a tree of files into what its codebase says, `read`, the codebase as read, `AsRead`.
 
-Reads from below: refusal, reason and the published profile, from `formats`; tree, working tree, entry and parser, from `ports`; parse status and cap, from `facts`; linking, kind, root, view and component, from `graph`.
+Reads from below: refusal, reason and the published profile, from `formats`; tree, working tree, entry and parser, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, view and component, from `graph`.
 
 Reads from the specification: profile, cycle, size, not admitted, cap and capped, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree and left out, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
 

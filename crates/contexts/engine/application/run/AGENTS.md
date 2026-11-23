@@ -1,5 +1,5 @@
 A run: it builds the graph asked, applies the domain's decisions, and spells the answers in the published language.
-A crate of the engine's `application`. It depends on `formats` alone of the workspace, and holds one question, `profile`, with the engine in memory that answers it in tests; it reads no tree of files.
+A crate of the engine's `application`. It depends on `formats` and on `ports` alone of the workspace, and holds one question, `profile`, with the engine in memory that answers it in tests; it reads no tree of files.
 
 ## Rules
 
@@ -7,6 +7,7 @@ A crate of the engine's `application`. It depends on `formats` alone of the work
 - **The engine's own words meet the published language in `src/spell/` alone,** so that one place changes when either does: an `Engine` answers a `Profile` or says why it is `Unanswered`, and the spelling makes the `formats` value or the refusal by its reason's constructor. Held by nothing yet.
 - **An answer in the engine's own words holds its own order: a cycle's files each once and by path, a profile's cycles the largest first and then by their files' paths, and each list of what was not read by path,** so that no answer depends on the order that it was made in. Held by `src/profile/tests.rs`.
 - **A refusal names the folder as it was asked, cut by `echo` of `formats`, and never a path that an engine answers with,** so that the line of a refusal stays bounded whichever face asked, and holds no path that the caller did not give. Held by `the_folder_of_a_refusal_is_carried_no_longer_than_its_first_128_characters` and `the_folder_of_a_refusal_is_the_one_that_was_asked_of_and_never_the_engine_s`, in `src/spell/tests.rs`.
+- **A face meets `run`'s own types alone, and never one of `ports` or of the domain:** a profile holds the context's `Revision`, and is made by `Profile::working` or `Profile::fixed`, which name it not. Held by MAP-003, for what a face may depend on; nothing yet for a signature.
 - **`InMemory` answers what a test gave it and composes nothing,** so that a face's tests state what the engine answers: a folder that it was given no answer for is not there. Held by `src/engine/tests.rs`.
 - **The folders depend in one direction: `profile`, then `engine`, then `spell`.** Held by nothing yet.
 

@@ -53,7 +53,12 @@ pub(super) fn meets(value: &Value) -> bool {
 
 /// Returns the field at which the reader refuses the example's profile changed by `plant`, or `None` when it reads it or refuses it otherwise.
 pub(super) fn refused_at(plant: impl FnOnce(&mut Value)) -> Option<&'static str> {
-    match Profile::read(&planted(plant)) {
+    refused_in(&planted(plant))
+}
+
+/// Returns the field at which the reader refuses `value`, or `None` when it reads it or refuses it otherwise.
+pub(super) fn refused_in(value: &Value) -> Option<&'static str> {
+    match Profile::read(value) {
         Err(crate::ProfileError::Field { field, .. }) => Some(field),
         Ok(_) | Err(crate::ProfileError::NotAnObject | crate::ProfileError::UnknownVersion(_)) => {
             None

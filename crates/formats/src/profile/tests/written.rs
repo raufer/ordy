@@ -113,14 +113,14 @@ fn the_committed_schema_refuses_a_profile_that_lacks_a_field_of_the_page() {
 
 /// The committed schema refuses a profile that gives a field a value that the page does not.
 ///
-/// Scenario: the example's profile is changed one way at a time: another version; a count that is negative; a count that is text; another point; a largest cycle of one file; 101 paths in a list; a list that says it names 101; a path that is empty; a producer that is empty; a revision that names no state; a revision that names both; and a fixed revision with no `id`.
+/// Scenario: the example's profile is changed one way at a time: another version; a count that is negative; a count that is text; another point; a largest cycle of one file; 101 paths in a list; a list that says it names 101; a path that is empty; a producer that is empty, that is the program's name alone, that ends at its space, that names another program, and whose version holds a space; a revision that names no state; a revision that names both; a revision that names the working state beside a `fixed` that is null; and a fixed revision with no `id`.
 ///
 /// Expected behavior:
-/// - each of the twelve changed profiles does not meet the schema.
+/// - each of the seventeen changed profiles does not meet the schema.
 #[test]
 fn the_committed_schema_refuses_a_profile_that_misstates_a_field() {
     let long: Vec<String> = (0..101).map(|number| format!("f{number:03}.py")).collect();
-    let plants: [fn(&mut Value, &[String]); 12] = [
+    let plants: [fn(&mut Value, &[String]); 17] = [
         |profile, _| profile["format_version"] = json!(1),
         |profile, _| profile["files"]["source"] = json!(-1),
         |profile, _| profile["files"]["test"] = json!("1"),
@@ -130,8 +130,13 @@ fn the_committed_schema_refuses_a_profile_that_misstates_a_field() {
         |profile, _| profile["unread"]["capped"]["count"] = json!(101),
         |profile, _| profile["unread"]["not_admitted"]["files"] = json!([""]),
         |profile, _| profile["producer"] = json!(""),
+        |profile, _| profile["producer"] = json!("ordy"),
+        |profile, _| profile["producer"] = json!("ordy "),
+        |profile, _| profile["producer"] = json!("other 0.1.0"),
+        |profile, _| profile["producer"] = json!("ordy 0.1.0 dirty"),
         |profile, _| profile["revision"] = json!({}),
         |profile, _| profile["revision"] = json!({ "working": {}, "fixed": { "id": "r1" } }),
+        |profile, _| profile["revision"] = json!({ "working": {}, "fixed": null }),
         |profile, _| profile["revision"] = json!({ "fixed": {} }),
     ];
 

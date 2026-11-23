@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A tree of files at a revision, as the engine asks for one.
+//!
+//! `port.rs` holds the two traits, `path.rs` how a place inside a tree is
+//! named, `entry.rs` what stands at a place, `revision.rs` which state of
+//! the files a tree is, `changes.rs` what changed between two trees,
+//! `error.rs` each request that cannot be answered, and `memory.rs` the
+//! in-memory form.
+
+mod changes;
+mod entry;
+mod error;
+mod memory;
+mod path;
+mod port;
+mod revision;
+
+#[cfg(test)]
+mod tests;
+
+pub use changes::{Carried, Changes, Moved};
+pub use entry::{Entry, Stands, Token};
+pub use error::TreeError;
+pub use memory::{MemoryRevisions, MemoryTree};
+pub use path::TreePath;
+pub use port::{Revisions, Tree};
+pub use revision::Revision;

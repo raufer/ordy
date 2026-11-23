@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Each request of a tree that cannot be answered, named for its condition.
+
+use std::fmt;
+
+use super::path::{TreePath, Written};
+
+/// Names why a request of a tree, or for a tree, was not answered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TreeError {
+    /// No revision of this name is there, in a history that is whole.
+    NoSuchRevision {
+        /// The name that was asked for.
+        revision: String,
+    },
+    /// The history is cut, as a shallow clone's is, and holds no revision
+    /// of this name: the revision may stand before the cut, or the name
+    /// may be wrong, and the two cannot be told apart.
+    Shallow {
+        /// The name that was asked for.
+        revision: String,
+    },
+    /// The bytes name no place inside a tree: they are empty, hold a NUL
+    /// byte, or hold a part that is empty, `.` or `..`.
+    Outside {
+        /// The bytes that were given as a path.
+        path: Vec<u8>,
+    },
+    /// The tree holds no file at the path: nothing stands there, or a
+    /// folder does, or a part above the path's last is a file, a link or a
+    /// nested tree, beneath which a tree holds nothing. A path names an
+    /// entry by its exact bytes, so another spelling of an entry's name,
+    /// by case or by Unicode normalisation, is no such file.
+    NoSuchFile {
+        /// The path that was asked for.
+        path: TreePath,
+    },
+    /// The path names a link or a nested tree, which have no bytes to give:
+    /// neither is followed.
+    NotAFile {
+        /// The path that was asked for.
+        path: TreePath,
+    },
+    /// Two paths cannot both stand in one tree: the second is a file, a
+    /// link or a nested tree, and the first lies beneath it.
+    Beneath {
+        /// The path that lies beneath the other.
+        path: TreePath,
+        /// The path that is no folder.
+        above: TreePath,
+    },
+    /// The folder is in no repository, or is not there.
+    NoRepository {
+        /// The folder that was given.
+        folder: String,
+    },
+    /// The store or the folder behind the tree could not be read.
+    Unreadable {
+        /// What was being read, as the words that open the refusal's
+        /// sentence: a noun phrase with its capital and no full stop, such
+        /// as ``The folder `/srv/code` ``.
+        what: String,
+        /// Why it was not read, in the words of whatever refused, with no
+        /// full stop.
+        why: String,
+    },
+}
+
+impl fmt::Display for TreeError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoSuchRevision { revision } => write!(
+                formatter,
+                "No revision `{revision}` is there. Name a revision that the repository holds."
+            ),
+            Self::Shallow { revision } => write!(
+                formatter,
+                "The history is cut and holds no revision `{revision}`: the revision may stand before the cut, or the name may be wrong. Fetch more of the history, or check the name."
+            ),
+            Self::Outside { path } => write!(
+                formatter,
+                "`{}` names no place inside a tree: it is empty, holds a NUL byte, or holds a part that is empty, `.` or `..`. Give a path from the tree's top, with `/` between its parts.",
+                Written(path)
+            ),
+            Self::NoSuchFile { path } => write!(
+                formatter,
+                "The tree holds no file at `{path}`. Ask for a path that the tree lists as a file, spelled as the tree spells it."
+            ),
+            Self::NotAFile { path } => write!(
+                formatter,
+                "`{path}` is a link or a nested tree, and neither is followed. Ask for a path that the tree lists as a file."
+            ),
+            Self::Beneath { path, above } => write!(
+                formatter,
+                "`{path}` cannot stand beneath `{above}`, which is a file, a link or a nested tree, and no folder. Put one of the two at another path."
+            ),
+            Self::NoRepository { folder } => write!(
+                formatter,
+                "`{folder}` is in no repository, or is not there. Give a folder that is there, in a repository."
+            ),
+            Self::Unreadable { what, why } => write!(
+                formatter,
+                "{what} could not be read: {why}. Mend what refused, and ask again."
+            ),
+        }
+    }
+}
+
+impl std::error::Error for TreeError {}

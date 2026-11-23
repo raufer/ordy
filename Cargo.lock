@@ -754,6 +754,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordy-ports"
+version = "0.0.1"
+dependencies = [
+ "ordy-ports-suite",
+]
+
+[[package]]
+name = "ordy-ports-suite"
+version = "0.0.1"
+dependencies = [
+ "ordy-ports",
+]
+
+[[package]]
 name = "ordy-pymodule"
 version = "0.1.0"
 dependencies = [

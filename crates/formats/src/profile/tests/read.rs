@@ -362,14 +362,15 @@ fn a_reader_refuses_a_list_of_unread_files_that_counts_more_than_the_graph_holds
     assert!(Profile::read(&whole_capped).is_ok());
 }
 
-/// A reader refuses lists that name more different paths than the graph holds files, and cycles whose count is past what can be added up.
+/// A reader refuses lists that name more different paths than the graph holds files, and cycles past what can be added up.
 ///
-/// Scenario: the example's profile is read with 5 source files and no test file, where its largest cycle names three paths and its files not admitted one: once with two capped files of other paths, six different paths in all; and once with two capped files that the largest cycle names too, four in all. It is then read with as many cycles as a whole number holds, among as many source files.
+/// Scenario: the example's profile is read with 5 source files and no test file, where its largest cycle names three paths and its files not admitted one: once with two capped files of other paths, six different paths in all; and once with two capped files that the largest cycle names too, four in all. It is then read with as many cycles as a whole number holds, among as many source files; and with its two cycles, the largest of them counting as many files as a whole number holds, among as many source files.
 ///
 /// Expected behavior:
 /// - the profile whose lists name six different paths among five files is refused at `files`;
 /// - the profile whose lists name four is read;
-/// - the profile whose cycles cannot be added up is refused at `cycles`.
+/// - the profile whose count of cycles cannot be added up is refused at `cycles`;
+/// - the profile whose largest cycle cannot be added up with the other is refused at `cycles`.
 #[test]
 fn a_reader_refuses_lists_that_name_more_paths_than_the_graph_holds_files() {
     let five: Plant = |profile| profile["files"] = json!({ "source": 5, "test": 0 });
@@ -390,6 +391,12 @@ fn a_reader_refuses_lists_that_name_more_paths_than_the_graph_holds_files() {
         profile["files"]["source"] = json!(u64::MAX);
         profile["cycles"]["count"] = json!(u64::MAX);
     });
+    let largest = planted(|profile| {
+        profile["files"]["source"] = json!(u64::MAX);
+        profile["cycles"]["largest"] = json!({
+            "count": 100, "total": u64::MAX, "truncated": true, "files": numbered("c", 100)
+        });
+    });
 
     let field = |value: &Value| match Profile::read(value) {
         Err(ProfileError::Field { field, .. }) => Some(field),
@@ -398,4 +405,71 @@ fn a_reader_refuses_lists_that_name_more_paths_than_the_graph_holds_files() {
     assert_eq!(field(&others), Some("files"));
     assert!(Profile::read(&same).is_ok());
     assert_eq!(field(&past), Some("cycles"));
+    assert_eq!(field(&largest), Some("cycles"));
+}
+
+/// A reader refuses the first of two fields that do not hold what the page gives them, in the page's order, and a field before what does not hold across fields.
+///
+/// Scenario: the example's profile is read with two things broken at once: `producer` empty and `revision` naming no state; `revision` naming no state and `files` a number; `files.source` negative and `unread` a list; `files.test` missing and `cycles.count` text; `cycles.when` another point and `unread` a list; `unread.not_admitted` a number and `unread.missing_imports` a fraction; and 4 source files, which the cycles do not fit, with `unread.missing_imports` a fraction.
+///
+/// Expected behavior:
+/// - each is refused at the first of its two in the page's order: `producer`, `revision`, `files.source`, `files.test`, `cycles.when` and `unread.not_admitted`;
+/// - the profile whose cycles do not fit is refused at `unread.missing_imports`.
+#[test]
+fn a_reader_refuses_the_first_of_two_broken_fields_in_the_pages_order() {
+    let plants: [(Plant, &str); 7] = [
+        (
+            |profile| {
+                profile["producer"] = json!("");
+                profile["revision"] = json!({});
+            },
+            "producer",
+        ),
+        (
+            |profile| {
+                profile["revision"] = json!({});
+                profile["files"] = json!(7);
+            },
+            "revision",
+        ),
+        (
+            |profile| {
+                profile["files"]["source"] = json!(-1);
+                profile["unread"] = json!([]);
+            },
+            "files.source",
+        ),
+        (
+            |profile| {
+                profile["files"].as_object_mut().unwrap().remove("test");
+                profile["cycles"]["count"] = json!("2");
+            },
+            "files.test",
+        ),
+        (
+            |profile| {
+                profile["cycles"]["when"] = json!("loaded");
+                profile["unread"] = json!([]);
+            },
+            "cycles.when",
+        ),
+        (
+            |profile| {
+                profile["unread"]["not_admitted"] = json!(7);
+                profile["unread"]["missing_imports"] = json!(2.5);
+            },
+            "unread.not_admitted",
+        ),
+        (
+            |profile| {
+                profile["files"]["source"] = json!(4);
+                profile["unread"]["missing_imports"] = json!(2.5);
+            },
+            "unread.missing_imports",
+        ),
+    ];
+
+    for (place, (plant, at)) in plants.into_iter().enumerate() {
+        assert_eq!(refused_at(plant), Some(at), "{place}");
+    }
 }

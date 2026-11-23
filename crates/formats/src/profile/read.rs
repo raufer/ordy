@@ -154,13 +154,40 @@ fn cycles(fields: &Map<String, Value>) -> Result<Cycles, ProfileError> {
     Ok(Cycles { count, largest })
 }
 
-/// Returns `profile` when its parts hold together with its files: its cycles fit its source files, it counts no more files unread than the graph holds, and its lists name no more different paths than the graph holds files.
+/// Returns whether `list` provably lacks `path`: it does not name it, and either names every file that it counts or names a later path, since it names its first paths in their order.
+fn lacks(list: &Listed, path: &str) -> bool {
+    let named = list.files();
+    named
+        .binary_search_by(|named| named.as_str().cmp(path))
+        .is_err()
+        && (!list.truncated() || named.last().is_some_and(|last| path < last.as_str()))
+}
+
+/// Returns whether `lists` can all be lists of the files of a graph of `files` files: none whose `total`, with the paths that the others name and that it provably lacks, is more than `files`.
+fn stand_among(lists: &[&Listed], files: u128) -> bool {
+    lists.iter().enumerate().all(|(place, list)| {
+        let others: BTreeSet<&str> = lists
+            .iter()
+            .enumerate()
+            .filter(|(other, _)| *other != place)
+            .flat_map(|(_, other)| other.files())
+            .map(String::as_str)
+            .collect();
+        let lacked = others.into_iter().filter(|path| lacks(list, path)).count();
+        u64::try_from(lacked)
+            .is_ok_and(|lacked| u128::from(list.total()) + u128::from(lacked) <= files)
+    })
+}
+
+/// Returns `profile` when its parts hold together with its files: its cycles fit its source files, it counts no more files unread than the graph holds, and its lists can all be lists of the graph's files.
 ///
 /// Cycles share no file and each holds two at least, so the largest's
 /// `total` and two files for each other cycle are no more than the source
 /// files, a sum that is refused where it is past what a whole number
-/// holds; and a file that was not read whole is a file of the graph, as
-/// each path that a list names is.
+/// holds. A file that was not read whole is a file of the graph, as each
+/// file that a list counts is: so a list's `total`, with the paths that
+/// the other lists name and that it provably lacks, is no more than the
+/// graph's files, which are added up with room to spare.
 fn coherent(profile: Profile) -> Result<Profile, ProfileError> {
     let fitted = profile.cycles.largest.as_ref().is_none_or(|largest| {
         profile
@@ -177,26 +204,24 @@ fn coherent(profile: Profile) -> Result<Profile, ProfileError> {
             "cycles that fit the source files: the largest's `total`, and two files for each other cycle, no more than `files.source`",
         ));
     }
-    let files = profile.files.source.saturating_add(profile.files.test);
+    let files = u128::from(profile.files.source) + u128::from(profile.files.test);
     let expected = "a list that counts no more files than `files` holds";
-    if profile.unread.not_admitted.total() > files {
+    if u128::from(profile.unread.not_admitted.total()) > files {
         return Err(refuse("unread.not_admitted", expected));
     }
-    if profile.unread.capped.total() > files {
+    if u128::from(profile.unread.capped.total()) > files {
         return Err(refuse("unread.capped", expected));
     }
-    let named: BTreeSet<&String> = profile
+    let lists: Vec<&Listed> = profile
         .cycles
         .largest
         .iter()
-        .flat_map(Listed::files)
-        .chain(profile.unread.not_admitted.files())
-        .chain(profile.unread.capped.files())
+        .chain([&profile.unread.not_admitted, &profile.unread.capped])
         .collect();
-    if u64::try_from(named.len()).is_ok_and(|named| named > files) {
+    if !stand_among(&lists, files) {
         return Err(refuse(
             "files",
-            "as many files as the lists name different paths, or more",
+            "as many files as each list counts with the paths that the other lists name and that it lacks, or more",
         ));
     }
     Ok(profile)
@@ -220,7 +245,8 @@ impl Profile {
     /// the count of the cycles. And last, once each field is read, for
     /// what does not hold across them: cycles that do not fit the source
     /// files, a list that counts more files unread than the graph holds,
-    /// and lists that name more different paths than it holds files.
+    /// and a list whose `total`, with the paths that the other lists name
+    /// and that it provably lacks, is more than the graph holds files.
     pub fn read(result: &Value) -> Result<Self, ProfileError> {
         let fields = result.as_object().ok_or(ProfileError::NotAnObject)?;
         let version = fields.get("format_version");
@@ -232,23 +258,26 @@ impl Profile {
         let producer = producer(fields)?;
         let revision = revision(fields)?;
         let files = object(fields, "files", "files")?;
+        let files = Files {
+            source: count(files, "source", "files.source")?,
+            test: count(files, "test", "files.test")?,
+        };
+        let cycles = cycles(object(fields, "cycles", "cycles")?)?;
         let unread = object(fields, "unread", "unread")?;
+        let unread = Unread {
+            not_admitted: listed(
+                object(unread, "not_admitted", "unread.not_admitted")?,
+                "unread.not_admitted",
+            )?,
+            capped: listed(object(unread, "capped", "unread.capped")?, "unread.capped")?,
+            missing_imports: count(unread, "missing_imports", "unread.missing_imports")?,
+        };
         coherent(Self {
             producer,
             revision,
-            files: Files {
-                source: count(files, "source", "files.source")?,
-                test: count(files, "test", "files.test")?,
-            },
-            cycles: cycles(object(fields, "cycles", "cycles")?)?,
-            unread: Unread {
-                not_admitted: listed(
-                    object(unread, "not_admitted", "unread.not_admitted")?,
-                    "unread.not_admitted",
-                )?,
-                capped: listed(object(unread, "capped", "unread.capped")?, "unread.capped")?,
-                missing_imports: count(unread, "missing_imports", "unread.missing_imports")?,
-            },
+            files,
+            cycles,
+            unread,
         })
     }
 }

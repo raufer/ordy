@@ -60,7 +60,7 @@ impl Unread {
         &self.capped
     }
 
-    /// Returns how many import statements name something that does not exist.
+    /// Returns how many missing imports the codebase as read keeps, one for each file, name and hop word (5.4 of `docs/spec/profile.md`).
     #[must_use]
     pub const fn missing_imports(&self) -> u64 {
         self.missing_imports

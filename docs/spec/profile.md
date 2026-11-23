@@ -55,7 +55,7 @@ The parts of `unread`:
 |---|---|---|---|
 | `not_admitted` | object | always | The files that are not admitted, as a list of files, below. |
 | `capped` | object | always | The files that are capped, as a list of files, below. |
-| `missing_imports` | whole number | always | How many import statements whose name's first part names a module of the codebase name something that does not exist (5.4). |
+| `missing_imports` | whole number | always | How many missing imports the codebase as read keeps, one for each file, name and hop word (5.4). |
 
 A list of files, in `largest`, in `not_admitted` and in `capped`:
 
@@ -73,7 +73,7 @@ A list of files, in `largest`, in `not_admitted` and in `capped`:
 5. `revision` is one object whose one key names which state of the files was read, `working` or `fixed`, and never both.
 6. A count is a whole number in its plain spelling, digits with no sign, fraction or exponent. A profile that writes one as `4.0` meets the schema, which compares numbers by their value, and a reader refuses it: meeting the schema is necessary and not sufficient.
 7. A list names exactly its first paths: `count` is the lesser of `total` and 100, `files` holds that many paths, none of them empty, and `truncated` is `true` exactly when `total` is more than `count`.
-8. A reader refuses a profile that does not hold together: a list that 2.7 does not hold, or whose paths do not stand each once in the order of 4.7; a `largest` that is absent where `cycles.count` is 1 or more, present where it is 0, or of fewer than two files; cycles that cannot fit the source files (4.9), a count of them too large to add up among them; a list of `unread` that counts more files than the graph holds (5.6); and lists that together name more different paths than the graph holds files. It refuses the first of these in the order of the fields, each list as it is read, and what holds across fields once each is read.
+8. A reader refuses a profile that does not hold together: a list that 2.7 does not hold, or whose paths do not stand each once in the order of 4.7; a `largest` that is absent where `cycles.count` is 1 or more, present where it is 0, or of fewer than two files; cycles that cannot fit the source files (4.9), a count of them too large to add up among them; a list of `unread` that counts more files than the graph holds (5.6); and a list whose `total`, with the paths that the other lists name and that it lacks, is more than `files.source` and `files.test` together, since every file that a list counts is a file of the graph. A list lacks each path that it does not name when it is not truncated, and, since it names its first paths (2.7), each path that it does not name and that comes before its last when it is. It refuses the first of these in the order of the fields, each list as it is read, and what holds across fields once each is read.
 
 ## 3. Files
 
@@ -138,7 +138,7 @@ A list of files, in `largest`, in `not_admitted` and in `capped`:
 | 2.5 | `crates/formats/src/profile/tests/written.rs` and `crates/formats/src/profile/tests/read.rs`, for a revision that names no state or both, which the committed schema refuses and the reader refuses; `crates/contexts/engine/application/run/src/spell/tests.rs`, for each of the two as it is written |
 | 2.6 | `crates/formats/src/profile/tests/written.rs`, for five counts written with a fraction, each of which meets the committed schema and the reader refuses |
 | 2.7 | `crates/formats/src/profile/tests/listed.rs`, for a list as it is made; `crates/formats/src/profile/tests/read.rs`, for each list that does not hold it, which the reader refuses; `crates/contexts/engine/application/run/src/spell/tests.rs`, for lists of 100, 101 and 150 files as they are spelled |
-| 2.8 | `crates/formats/src/profile/tests/read.rs`; for a `largest` that does not fit the count, `crates/formats/src/profile/tests/written.rs` too, where the committed schema refuses it |
+| 2.8 | `crates/formats/src/profile/tests/read.rs`; for a list that lacks paths that other lists name, `crates/formats/src/profile/tests/across.rs`; for a `largest` that does not fit the count, `crates/formats/src/profile/tests/written.rs` too, where the committed schema refuses it |
 | 3.1 to 3.4, 4.1 to 4.5, 5.1, 5.2, 5.4, and what 5.3 counts | no test: no code of this version reads a codebase's files, and the tests of the leaf give an engine in memory the counts; that no edge goes from a file to itself (4.3), and what a missing import and an external package are (5.4), section 6 of [`graph.md`](graph.md) |
 | 4.6, 4.7, and the order of 5.3 | `crates/contexts/engine/application/run/src/profile/tests.rs`, for the order that a profile holds, and for a file given twice in a list of `unread`; `crates/formats/src/profile/tests/listed.rs`, for the order that a list holds whatever it is given; `crates/contexts/engine/application/run/src/spell/tests.rs`, for the largest as the one spelled |
 | 4.8, and the bound of 5.3 | `crates/formats/src/profile/tests/listed.rs`; `crates/contexts/engine/application/run/src/spell/tests.rs` |

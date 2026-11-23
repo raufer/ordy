@@ -21,6 +21,7 @@ fn an_explanation_of_an_acyclic_pair_covers_it_in_either_order() {
         Answer::Judged(Judged {
             verdict: Verdict::Broken,
             breaches: pairs.iter().map(|pair| print(*pair)).collect(),
+            proofs: BTreeMap::new(),
             acyclic,
         })
     };
@@ -57,6 +58,7 @@ fn r_at(c1: (&[[&str; 2]], bool), c2: (&[[&str; 2]], bool)) -> Answers {
         Answer::Judged(Judged {
             verdict,
             breaches: pairs.iter().map(|pair| print(*pair)).collect(),
+            proofs: BTreeMap::new(),
             acyclic,
         })
     };

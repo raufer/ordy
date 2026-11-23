@@ -175,6 +175,7 @@ fn broken_by(pair: [&str; 2]) -> Judged {
     Judged {
         verdict: Verdict::Broken,
         breaches: [print(pair)].into(),
+        proofs: BTreeMap::new(),
         acyclic: false,
     }
 }

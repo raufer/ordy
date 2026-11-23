@@ -1,105 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The comparison: the engine's answers against the oracle's, commit by commit over the oracle's commits, and rule by rule.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use formats::Verdict;
 
+use super::explanations::{Explanations, Place};
+use super::grain::apart;
 use super::outcome::{Comparison, Difference, Explained, Failed, Failure, Outcome, Side};
+use super::sides::{explained_twice, failures, judged, twice};
 use crate::explained::Explanation;
-use crate::{Answer, Answers, Commit, Judged};
-
-/// A place of the comparison: a commit, a rule's id, a fingerprint or none for the rule as a whole, and whether the oracle says at that commit that the rule is acyclic.
-#[derive(Clone, Copy)]
-struct Place<'a> {
-    /// The commit.
-    commit: &'a str,
-    /// The rule's id.
-    rule: &'a str,
-    /// The breach's fingerprint, or none for the rule as a whole; an acyclic rule's pair in order.
-    fingerprint: Option<&'a Vec<String>>,
-    /// Whether the oracle says at the commit that the rule is acyclic, so that an explanation's pair is read in order there.
-    acyclic: bool,
-}
-
-/// The explanations, with which of them the comparison has used, and which have named a place that no explanation covers.
-struct Explanations<'a> {
-    /// Each explanation, in the order given.
-    given: &'a [Explanation],
-    /// Whether each has covered something.
-    used: Vec<bool>,
-    /// Whether each has named a place that no explanation covers.
-    overreached: Vec<bool>,
-}
-
-impl<'a> Explanations<'a> {
-    /// Returns the explanations of `given`, none of them used.
-    fn of(given: &'a [Explanation]) -> Self {
-        Self {
-            given,
-            used: vec![false; given.len()],
-            overreached: vec![false; given.len()],
-        }
-    }
-
-    /// Returns whether `given` names `place`, at its commit for `at` given and at every commit for none; its pair is read in order where the oracle says the rule is acyclic at that commit, and as given elsewhere.
-    fn names(given: &Explanation, place: Place<'_>, at: Option<&str>) -> bool {
-        let pair = given.fingerprint.as_ref().map(|names| {
-            let mut names = names.clone();
-            if place.acyclic {
-                names.sort();
-            }
-            names
-        });
-        given.rule == place.rule
-            && pair.as_ref() == place.fingerprint
-            && given.commit.as_deref() == at
-            && at.is_none_or(|at| at == place.commit)
-    }
-
-    /// Returns the reason of the explanation that covers `place`, and marks it used: one of that commit before one of every commit.
-    fn cover(&mut self, place: Place<'_>) -> Option<String> {
-        let found = self
-            .given
-            .iter()
-            .position(|given| Self::names(given, place, Some(place.commit)))
-            .or_else(|| {
-                self.given
-                    .iter()
-                    .position(|given| Self::names(given, place, None))
-            })?;
-        if let Some(used) = self.used.get_mut(found) {
-            *used = true;
-        }
-        self.given.get(found).map(|given| given.reason.clone())
-    }
-
-    /// Marks each explanation that names `place`, where no explanation covers anything.
-    fn refuse(&mut self, place: Place<'_>) {
-        for (given, overreached) in self.given.iter().zip(&mut self.overreached) {
-            if Self::names(given, place, Some(place.commit)) || Self::names(given, place, None) {
-                *overreached = true;
-            }
-        }
-    }
-
-    /// Returns the difference that each explanation is: one that named a place that no explanation covers, and one that covered nothing.
-    fn differences(&self) -> Vec<Difference> {
-        self.given
-            .iter()
-            .zip(self.used.iter().zip(&self.overreached))
-            .filter_map(|(given, (used, overreached))| {
-                if *overreached {
-                    Some(Difference::Overreach(given.clone()))
-                } else if *used {
-                    None
-                } else {
-                    Some(Difference::Unused(given.clone()))
-                }
-            })
-            .collect()
-    }
-}
+use crate::{Answers, Commit, Judged};
 
 /// How much a verdict says is broken: kept least, broken most.
 const fn strength(verdict: Verdict) -> u8 {
@@ -110,20 +21,6 @@ const fn strength(verdict: Verdict) -> u8 {
     }
 }
 
-/// Returns `breaches`, each pair in the order of its names when `oracle`, the oracle's answer for the rule, says that the rule is acyclic.
-fn ordered(breaches: &BTreeSet<Vec<String>>, oracle: &Judged) -> BTreeSet<Vec<String>> {
-    breaches
-        .iter()
-        .map(|names| {
-            let mut names = names.clone();
-            if oracle.acyclic {
-                names.sort();
-            }
-            names
-        })
-        .collect()
-}
-
 /// What the comparison has found so far.
 #[derive(Default)]
 struct Found {
@@ -131,6 +28,12 @@ struct Found {
     differences: Vec<Difference>,
     /// Each extra that an explanation covers.
     explained: Vec<Explained>,
+    /// How many rules were compared, counted once at each commit.
+    rules: usize,
+    /// How many breaches the oracle finds at the commits compared.
+    of_oracle: usize,
+    /// How many findings the engine holds at the commits compared.
+    of_engine: usize,
 }
 
 impl Found {
@@ -198,32 +101,7 @@ impl Found {
             }
             (false, false) => {}
         }
-        let engine_breaches = ordered(&engine.breaches, oracle);
-        for fingerprint in oracle.breaches.difference(&engine_breaches) {
-            let missing = Difference::MissingBreach {
-                commit: owned_commit.clone(),
-                rule: owned_rule.clone(),
-                fingerprint: fingerprint.clone(),
-            };
-            let at = Place {
-                fingerprint: Some(fingerprint),
-                ..whole
-            };
-            self.less(at, explanations, missing);
-        }
-        let extras: Vec<&Vec<String>> = engine_breaches.difference(&oracle.breaches).collect();
-        for fingerprint in &extras {
-            let unexplained = Difference::ExtraBreach {
-                commit: owned_commit.clone(),
-                rule: owned_rule.clone(),
-                fingerprint: (*fingerprint).clone(),
-            };
-            let at = Place {
-                fingerprint: Some(fingerprint),
-                ..whole
-            };
-            self.extra(at, explanations, unexplained);
-        }
+        let adds = self.breaches(whole, (oracle, engine), explanations);
         let differs = Difference::Verdict {
             commit: owned_commit,
             rule: owned_rule,
@@ -232,22 +110,56 @@ impl Found {
         };
         match strength(engine.verdict).cmp(&strength(oracle.verdict)) {
             std::cmp::Ordering::Less => self.less(whole, explanations, differs),
-            std::cmp::Ordering::Greater if extras.is_empty() => {
+            std::cmp::Ordering::Greater if !adds => {
                 self.extra(whole, explanations, differs);
             }
             std::cmp::Ordering::Greater | std::cmp::Ordering::Equal => {}
         }
     }
 
-    /// Puts in `self` what the engine's answers at `commit` differ from the oracle's by, rule by rule, and returns how many rules were compared.
+    /// Puts in `self` what the breaches of the two answers for the rule of `whole` differ by, at the oracle's own grain, and returns whether the engine adds a breach that the oracle lacks.
+    fn breaches(
+        &mut self,
+        whole: Place<'_>,
+        (oracle, engine): (&Judged, &Judged),
+        explanations: &mut Explanations<'_>,
+    ) -> bool {
+        let apart = apart((whole.commit, whole.rule), oracle, engine);
+        for (fingerprint, difference) in apart.less {
+            let at = Place {
+                fingerprint: Some(&fingerprint),
+                ..whole
+            };
+            self.less(at, explanations, difference);
+        }
+        for (fingerprint, difference) in apart.more {
+            let at = Place {
+                fingerprint: Some(&fingerprint),
+                ..whole
+            };
+            self.extra(at, explanations, difference);
+        }
+        apart.adds
+    }
+
+    /// Puts in `self` what the engine's answers at `commit` differ from the oracle's by, rule by rule, and counts what was compared there: the rules, the oracle's breaches and the engine's findings.
     fn commit(
         &mut self,
         commit: &str,
         (said, other): (&Commit, &Commit),
         explanations: &mut Explanations<'_>,
-    ) -> usize {
+    ) {
         let (by_oracle, by_engine) = (judged(said), judged(other));
         let ids: BTreeSet<&&String> = by_oracle.keys().chain(by_engine.keys()).collect();
+        self.rules += ids.len();
+        self.of_oracle += by_oracle
+            .values()
+            .map(|rule| rule.breaches.len())
+            .sum::<usize>();
+        self.of_engine += by_engine
+            .values()
+            .map(|rule| rule.breaches.len())
+            .sum::<usize>();
         for id in &ids {
             let (owned_commit, owned_rule) = (commit.to_owned(), (**id).clone());
             let whole = Place {
@@ -288,92 +200,6 @@ impl Found {
                 ),
             }
         }
-        ids.len()
-    }
-}
-
-/// Returns each failure of `side` at `commit`: at the commit itself, or on a rule of it.
-fn failures(side: Side, commit: &str, answered: &Commit) -> Vec<Failed> {
-    let failed = |rule: Option<&String>, said: &String| Failed {
-        side,
-        commit: commit.to_owned(),
-        rule: rule.cloned(),
-        said: said.clone(),
-    };
-    match answered {
-        Commit::Failed(said) => vec![failed(None, said)],
-        Commit::Answered(rules) => rules
-            .iter()
-            .filter_map(|(rule, answer)| match answer {
-                Answer::Failed(said) => Some(failed(Some(rule), said)),
-                Answer::Judged(_) => None,
-            })
-            .collect(),
-    }
-}
-
-/// Returns a failure of the engine for each rule that the oracle says is acyclic at `commit` and for which the engine gives one pair twice, once in each order, which are one breach by 2.1 of `docs/spec/rules.md`.
-fn twice(commit: &str, said: &Commit, other: &Commit) -> Vec<Failed> {
-    let by_engine = judged(other);
-    judged(said)
-        .into_iter()
-        .filter(|(_, oracle)| oracle.acyclic)
-        .filter_map(|(rule, oracle)| {
-            let engine = by_engine.get(rule)?;
-            (ordered(&engine.breaches, oracle).len() < engine.breaches.len()).then(|| Failed {
-                side: Side::Engine,
-                commit: commit.to_owned(),
-                rule: Some(rule.clone()),
-                said: "two findings are one breach once each pair's members are in the order of 2.1 of `docs/spec/rules.md`".to_owned(),
-            })
-        })
-        .collect()
-}
-
-/// Returns the first explanation that explains, at a commit of `common` where the oracle says that its rule is acyclic, the pair that an explanation before it explains in the other order, with that commit: one breach explained twice, by 2.1 of `docs/spec/rules.md`.
-fn explained_twice(
-    common: &[(&String, &Commit, &Commit)],
-    explanations: &[Explanation],
-) -> Option<(String, Explanation)> {
-    for (commit, said, _) in common {
-        for (rule, _) in judged(said)
-            .into_iter()
-            .filter(|(_, oracle)| oracle.acyclic)
-        {
-            let mut seen = BTreeSet::new();
-            let pairs = explanations.iter().filter(|given| {
-                given.rule == **rule
-                    && given
-                        .commit
-                        .as_deref()
-                        .is_none_or(|at| at == commit.as_str())
-            });
-            for given in pairs {
-                let Some(names) = &given.fingerprint else {
-                    continue;
-                };
-                let mut names = names.clone();
-                names.sort();
-                if !seen.insert((names, given.commit.clone())) {
-                    return Some(((*commit).clone(), given.clone()));
-                }
-            }
-        }
-    }
-    None
-}
-
-/// Returns the rules' answers at a commit that the side did not fail at.
-fn judged(answered: &Commit) -> BTreeMap<&String, &Judged> {
-    match answered {
-        Commit::Failed(_) => BTreeMap::new(),
-        Commit::Answered(rules) => rules
-            .iter()
-            .filter_map(|(rule, answer)| match answer {
-                Answer::Judged(judged) => Some((rule, judged)),
-                Answer::Failed(_) => None,
-            })
-            .collect(),
     }
 }
 
@@ -389,7 +215,14 @@ fn judged(answered: &Commit) -> BTreeMap<&String, &Judged> {
 /// no verdict where the oracle has one, the difference is unexplained, and
 /// an explanation that names it is a difference too. An explanation that
 /// covers nothing is a difference. A commit that the engine alone answers
-/// changes no outcome.
+/// changes no outcome. A rule's breaches are held at the oracle's own
+/// grain, as 8.11 to 8.18 of `docs/spec/record.md` state: a pair of the
+/// oracle's with no finding under it, a direct import of the oracle's
+/// that no finding has as its one hop, a chain that is not valid and a
+/// shortest proof that is longer or absent are where the engine says
+/// less; a finding that stands under no pair, a direct import that the
+/// oracle does not list and a shortest proof that is shorter are where it
+/// says more; an acyclic rule's pairs are compared exactly.
 /// The outcome is unexplained when a difference is left, an explained
 /// superset when an explanation covered something, and equal otherwise.
 ///
@@ -445,7 +278,7 @@ pub fn compare(
     }
     let mut explained = Explanations::of(explanations);
     let mut found = Found::default();
-    let (mut commits, mut rules) = (0, 0);
+    let mut commits = 0;
     for (commit, said) in oracle {
         let Some(other) = engine.get(commit) else {
             let missing = Difference::MissingCommit {
@@ -455,9 +288,10 @@ pub fn compare(
             continue;
         };
         commits += 1;
-        rules += found.commit(commit, (said, other), &mut explained);
+        found.commit(commit, (said, other), &mut explained);
     }
     found.differences.extend(explained.differences());
+    let (rules, breaches, findings) = (found.rules, found.of_oracle, found.of_engine);
     let outcome = if !found.differences.is_empty() {
         Outcome::Unexplained {
             differences: found.differences,
@@ -479,6 +313,8 @@ pub fn compare(
         outcome,
         commits,
         rules,
+        breaches,
+        findings,
         oracle_alone: alone(oracle, engine),
         engine_alone: alone(engine, oracle),
     })

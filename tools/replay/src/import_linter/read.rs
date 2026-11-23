@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use formats::Verdict;
 use serde_json::{Map, Value};
 
+use super::proofs;
 use crate::answers::lines;
 use crate::{Answer, Answers, Commit, Judged, Unread};
 
@@ -29,20 +30,35 @@ fn text<'a>(fields: &'a Map<String, Value>, key: &str, line: usize) -> Result<&'
     }
 }
 
-/// Reads the header at `line` of `fields`, which names [`FORMAT`] at [`VERSION`].
-fn header(fields: &Map<String, Value>, line: usize) -> Result<(), Unread> {
+/// How much a file holds after its header: its commits, and its lines that hold something.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Held {
+    /// How many commits' lines.
+    commits: u64,
+    /// How many lines, the commits' and the contracts' together.
+    lines: u64,
+}
+
+/// Reads the header at `line` of `fields`, which names [`FORMAT`] at [`VERSION`], and returns how much it says the file holds after it: `commits` and `lines`, each a whole number.
+fn header(fields: &Map<String, Value>, line: usize) -> Result<Held, Unread> {
     let format = fields.get("format").and_then(Value::as_str);
     let version = fields.get("version").and_then(Value::as_u64);
-    if format == Some(FORMAT) && version == Some(VERSION) {
-        Ok(())
-    } else {
-        Err(Unread::at(
+    if format != Some(FORMAT) || version != Some(VERSION) {
+        return Err(Unread::at(
             line,
             format!(
                 "The first line is not the header of `{FORMAT}` at version {VERSION}, so the file is not a file of import-linter's verdicts that this reader reads."
             ),
-        ))
+        ));
     }
+    let count = |key: &str| fields.get(key).and_then(Value::as_u64);
+    let (Some(commits), Some(lines)) = (count("commits"), count("lines")) else {
+        return Err(Unread::at(
+            line,
+            "The header does not say how much the file holds: `commits` and `lines` are each a whole number.",
+        ));
+    };
+    Ok(Held { commits, lines })
 }
 
 /// What the reader holds of one commit while it reads its contracts.
@@ -133,22 +149,26 @@ fn answer(fields: &Map<String, Value>, line: usize) -> Result<Answer, Unread> {
         return Err(Unread::at(line, "`breaches` is not a list."));
     };
     let acyclic = text(fields, "type", line)? == ACYCLIC;
-    let breaches = items
-        .iter()
-        .map(|item| {
-            let pair = item
-                .as_object()
-                .ok_or(Unread::at(line, "A breach is not an object."))?;
-            let mut names = vec![
-                text(pair, "importer", line)?.to_owned(),
-                text(pair, "imported", line)?.to_owned(),
-            ];
-            if acyclic {
-                names.sort();
+    let mut breaches = BTreeSet::new();
+    let mut proofs: BTreeMap<Vec<String>, BTreeSet<_>> = BTreeMap::new();
+    for item in items {
+        let breach = item
+            .as_object()
+            .ok_or(Unread::at(line, "A breach is not an object."))?;
+        let mut names = vec![
+            text(breach, "importer", line)?.to_owned(),
+            text(breach, "imported", line)?.to_owned(),
+        ];
+        if acyclic {
+            names.sort();
+        } else {
+            let listed = proofs::proofs(breach, &names, line)?;
+            if !listed.is_empty() {
+                proofs.entry(names.clone()).or_default().extend(listed);
             }
-            Ok(names)
-        })
-        .collect::<Result<BTreeSet<_>, Unread>>()?;
+        }
+        breaches.insert(names);
+    }
     if verdict == Verdict::Kept && !breaches.is_empty() {
         return Err(Unread::at(
             line,
@@ -158,6 +178,7 @@ fn answer(fields: &Map<String, Value>, line: usize) -> Result<Answer, Unread> {
     Ok(Answer::Judged(Judged {
         verdict,
         breaches,
+        proofs,
         acyclic,
     }))
 }
@@ -206,32 +227,47 @@ fn contract(
 /// Reads `text`, a file of import-linter's verdicts, into the answers of each commit.
 ///
 /// The first line that holds something is the header, which names
-/// [`FORMAT`] at [`VERSION`]. Each line after it is a commit's, which says
-/// how many contracts it judged or that the oracle failed there, or a
-/// contract's, which follows its commit's line. A contract's verdict is
-/// read as the record's: `kept` and `broken` as themselves, `not_judged`
-/// and `invalid` as not judged, and `error` as a failure. Each breaching
-/// pair is a fingerprint of two module names, as 2.1 of `docs/spec/rules.md`
-/// orders a breach's identity: the importer and then the imported for every
-/// type but [`ACYCLIC`], whose two members are in the order of their names by
-/// code point. A field that the reader does not use is ignored.
+/// [`FORMAT`] at [`VERSION`] and says how much the file holds after it:
+/// `commits`, how many commits' lines, and `lines`, how many lines that
+/// hold something, the commits' and the contracts' together. Each line
+/// after it is a commit's, which says how many contracts it judged or that
+/// the oracle failed there, or a contract's, which follows its commit's
+/// line. A contract's verdict is read as the record's: `kept` and `broken`
+/// as themselves, `not_judged` and `invalid`, import-linter's own refusal
+/// of a contract as declared, as not judged, and `error` as a failure. Each
+/// breaching pair is a fingerprint of two module names, the importer and
+/// then the imported, as the contract names them (8.9 of
+/// `docs/spec/record.md`), for every type but [`ACYCLIC`], whose two
+/// members are in the order of their names by code point, as 2.1 of
+/// `docs/spec/rules.md` orders them. The proofs that a pair lists are read
+/// as 8.13 to 8.17 of the page compare them: each import of `direct` by
+/// its two modules, and each chain of `chains` by how many imports it
+/// holds; none is read of an acyclic pair. A field that the reader does
+/// not use is ignored.
 ///
 /// # Errors
 ///
 /// An [`Unread`] at the first line that is not of the format: no header, a
-/// line that is not a JSON object, a kind that the format has not, a field
-/// missing, the type of a contract among them, counts of a commit that add
-/// up past the largest whole number, a commit given twice, a contract given twice or before its
-/// commit, a kept contract with a breach, or a commit whose count of
-/// contracts is not the number of lines that follow it.
+/// header that does not say how much the file holds, a line that is not a
+/// JSON object, a kind that the format has not, a field missing, the type
+/// of a contract among them, counts of a commit that add up past the
+/// largest whole number, a commit given twice, a contract given twice or
+/// before its commit, a kept contract with a breach, a proof that is not
+/// in the format's form, whose imports do not join or whose ends do not
+/// stand under its pair; then at
+/// the header, for a file that does not hold the commits and the lines that
+/// the header counts; then at a commit whose count of contracts is not the
+/// number of lines that follow it.
 pub fn read(text: &str) -> Result<Answers, Unread> {
     let mut found = lines(text);
     let Some((first, line)) = found.next() else {
         return Err(Unread::at(1, "The file holds no line, and so no header."));
     };
-    header(&object(line, first)?, first)?;
+    let counted = header(&object(line, first)?, first)?;
     let mut read = BTreeMap::new();
+    let mut held = 0_u64;
     for (number, line) in found {
+        held += 1;
         let fields = object(line, number)?;
         match fields.get("kind").and_then(Value::as_str) {
             Some("commit") => commit(&fields, number, &mut read)?,
@@ -243,6 +279,19 @@ pub fn read(text: &str) -> Result<Answers, Unread> {
                 ));
             }
         }
+    }
+    let holds = Held {
+        commits: u64::try_from(read.len()).unwrap_or(u64::MAX),
+        lines: held,
+    };
+    if holds != counted {
+        return Err(Unread::at(
+            first,
+            format!(
+                "The header counts {} commits and {} lines after it, and the file holds {} commits and {} lines after it, so the file is not whole.",
+                counted.commits, counted.lines, holds.commits, holds.lines
+            ),
+        ));
     }
     let mut answers = Answers::new();
     for (

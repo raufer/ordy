@@ -8,7 +8,7 @@ use super::given::{KEPT, ORACLE, broken, ran, sides};
 /// Scenario: `replay verdicts oracle.jsonl records.jsonl`, the records answering `c1` and `c2` as the oracle does.
 ///
 /// Expected behavior:
-/// - standard output holds one line: `equal`, 2 commits and 2 rules compared, none in one side alone;
+/// - standard output holds one line: `equal`, 2 commits and 2 rules compared, 1 breach of the oracle against 1 finding of the records, none in one side alone;
 /// - standard error holds nothing, and the exit is `0`.
 #[test]
 fn records_that_answer_as_the_oracle_does_print_equal_and_exit_0() {
@@ -20,7 +20,7 @@ fn records_that_answer_as_the_oracle_does_print_equal_and_exit_0() {
     assert_eq!(
         ran.out,
         [
-            "equal: 2 commits and 2 rules compared; 0 commits of the oracle and 0 of the records stand in one side alone."
+            "equal: 2 commits and 2 rules compared, 1 breaches of the oracle against 1 findings of the records; 0 commits of the oracle and 0 of the records stand in one side alone."
         ]
     );
     assert_eq!((ran.err.len(), ran.exit), (0, 0));
@@ -45,7 +45,7 @@ fn a_planted_difference_is_printed_and_the_comparison_exits_1() {
         [
             r#"unexplained: c2 no-client: the oracle finds the breach ["app.a","app.client"], and the records do not."#,
             "unexplained: c2 no-client: the oracle's verdict is `broken` and the records' `kept`, and no breach that the records add accounts for it.",
-            "unexplained: 2 commits and 2 rules compared; 0 commits of the oracle and 0 of the records stand in one side alone.",
+            "unexplained: 2 commits and 2 rules compared, 1 breaches of the oracle against 0 findings of the records; 0 commits of the oracle and 0 of the records stand in one side alone.",
         ]
     );
     assert_eq!(ran.exit, 1);
@@ -79,7 +79,7 @@ fn an_added_breach_is_unexplained_alone_and_an_explained_superset_with_its_expla
         (
             vec![
                 r#"unexplained: c2 no-client: the records find the breach ["app.b","app.client"], and the oracle does not."#.to_owned(),
-                "unexplained: 2 commits and 2 rules compared; 0 commits of the oracle and 0 of the records stand in one side alone.".to_owned(),
+                "unexplained: 2 commits and 2 rules compared, 1 breaches of the oracle against 2 findings of the records; 0 commits of the oracle and 0 of the records stand in one side alone.".to_owned(),
             ],
             1
         )
@@ -89,7 +89,7 @@ fn an_added_breach_is_unexplained_alone_and_an_explained_superset_with_its_expla
         (
             vec![
                 r#"explained: c2 no-client ["app.b","app.client"]: The engine counts the parent package."#.to_owned(),
-                "explained superset: 2 commits and 2 rules compared; 0 commits of the oracle and 0 of the records stand in one side alone.".to_owned(),
+                "explained superset: 2 commits and 2 rules compared, 1 breaches of the oracle against 2 findings of the records; 0 commits of the oracle and 0 of the records stand in one side alone.".to_owned(),
             ],
             0
         )
@@ -101,12 +101,12 @@ fn an_added_breach_is_unexplained_alone_and_an_explained_superset_with_its_expla
 /// Scenario: the oracle breaks `no-client`, of the type `forbidden`, by `billing.ledger` and `billing.client`, and `cycles`, of the type `acyclic_siblings`, by `app.b` and `app.a`; the record names the first breach `billing/ledger` and `billing/client.py`, and the second `app/a` and `app/b`.
 ///
 /// Expected behavior:
-/// - standard output holds one line, `equal`, with 1 commit and 2 rules compared;
+/// - standard output holds one line, `equal`, with 1 commit and 2 rules compared, 2 breaches of the oracle against 2 findings;
 /// - the exit is `0`.
 #[test]
 fn a_breach_spelled_by_paths_and_an_acyclic_pair_in_the_other_order_compare_equal() {
     let oracle = concat!(
-        r#"{"format": "import-linter.verdicts", "version": 1}"#,
+        r#"{"format": "import-linter.verdicts", "version": 1, "commits": 1, "lines": 3}"#,
         "\n",
         r#"{"kind": "commit", "commit": "c1", "error": null, "verdicts": {"broken": 2}}"#,
         "\n",
@@ -137,7 +137,7 @@ fn a_breach_spelled_by_paths_and_an_acyclic_pair_in_the_other_order_compare_equa
     assert_eq!(
         ran.out,
         [
-            "equal: 1 commits and 2 rules compared; 0 commits of the oracle and 0 of the records stand in one side alone."
+            "equal: 1 commits and 2 rules compared, 2 breaches of the oracle against 2 findings of the records; 0 commits of the oracle and 0 of the records stand in one side alone."
         ]
     );
     assert_eq!(ran.exit, 0);
@@ -148,7 +148,7 @@ fn a_breach_spelled_by_paths_and_an_acyclic_pair_in_the_other_order_compare_equa
 /// Scenario: the records answer `c1` alone of the oracle's two commits.
 ///
 /// Expected behavior:
-/// - standard output names `c2` as answered by the oracle alone, then the outcome `unexplained`, with 1 commit compared and 1 of the oracle's alone;
+/// - standard output names `c2` as answered by the oracle alone, then the outcome `unexplained`, with 1 commit compared, no breach and no finding at it, and 1 commit of the oracle's alone;
 /// - the exit is `1`.
 #[test]
 fn a_commit_that_the_records_do_not_answer_is_printed_and_the_comparison_exits_1() {
@@ -163,7 +163,7 @@ fn a_commit_that_the_records_do_not_answer_is_printed_and_the_comparison_exits_1
         ran.out,
         [
             "unexplained: c2: the oracle answers the commit, and the records do not.",
-            "unexplained: 1 commits and 1 rules compared; 1 commits of the oracle and 0 of the records stand in one side alone.",
+            "unexplained: 1 commits and 1 rules compared, 0 breaches of the oracle against 0 findings of the records; 1 commits of the oracle and 0 of the records stand in one side alone.",
         ]
     );
     assert_eq!(ran.exit, 1);
@@ -195,7 +195,7 @@ fn an_explanation_of_records_that_say_less_is_printed_as_a_difference_and_exits_
             r#"unexplained: c2 no-client: the oracle finds the breach ["app.a","app.client"], and the records do not."#,
             "unexplained: c2 no-client: the oracle's verdict is `broken` and the records' `kept`, and no breach that the records add accounts for it.",
             "unexplained: the explanation of no-client as a whole names where the records say less than the oracle, which no explanation covers.",
-            "unexplained: 2 commits and 2 rules compared; 0 commits of the oracle and 0 of the records stand in one side alone.",
+            "unexplained: 2 commits and 2 rules compared, 1 breaches of the oracle against 0 findings of the records; 0 commits of the oracle and 0 of the records stand in one side alone.",
         ]
     );
     assert_eq!(ran.exit, 1);
@@ -206,7 +206,7 @@ fn an_explanation_of_records_that_say_less_is_printed_as_a_difference_and_exits_
 /// Scenario: the records of `c2` break `no-client` by `app/a.py` to `app/client.py` and by `app/a.py` to `app/client.pyi`, where the oracle breaks it by `app.a` to `app.client`; the records also answer `c9`, which the oracle does not, with the same two findings.
 ///
 /// Expected behavior:
-/// - standard output holds one line, `equal`, with 2 commits and 2 rules compared and 1 commit of the records alone;
+/// - standard output holds one line, `equal`, with 2 commits and 2 rules compared, 1 breach of the oracle against the 1 finding that the two are, and 1 commit of the records alone;
 /// - the exit is `0`.
 #[test]
 fn a_file_and_its_stub_compare_equal_with_one_pair_of_modules() {
@@ -235,7 +235,7 @@ fn a_file_and_its_stub_compare_equal_with_one_pair_of_modules() {
     assert_eq!(
         ran.out,
         [
-            "equal: 2 commits and 2 rules compared; 0 commits of the oracle and 1 of the records stand in one side alone."
+            "equal: 2 commits and 2 rules compared, 1 breaches of the oracle against 1 findings of the records; 0 commits of the oracle and 1 of the records stand in one side alone."
         ]
     );
     assert_eq!(ran.exit, 0);
@@ -251,7 +251,7 @@ fn a_file_and_its_stub_compare_equal_with_one_pair_of_modules() {
 #[test]
 fn a_pair_explained_the_other_way_round_covers_nothing_where_the_rule_is_not_acyclic() {
     let oracle = concat!(
-        r#"{"format": "import-linter.verdicts", "version": 1}"#,
+        r#"{"format": "import-linter.verdicts", "version": 1, "commits": 2, "lines": 4}"#,
         "\n",
         r#"{"kind": "commit", "commit": "c1", "error": null, "verdicts": {"kept": 1}}"#,
         "\n",
@@ -284,7 +284,7 @@ fn a_pair_explained_the_other_way_round_covers_nothing_where_the_rule_is_not_acy
         [
             r#"unexplained: c2 r: the records find the breach ["app.a","app.b"], and the oracle does not."#,
             r#"unexplained: the explanation of r ["app.b","app.a"] at c2 covers nothing that the records find beyond the oracle."#,
-            "unexplained: 2 commits and 2 rules compared; 0 commits of the oracle and 0 of the records stand in one side alone.",
+            "unexplained: 2 commits and 2 rules compared, 0 breaches of the oracle against 1 findings of the records; 0 commits of the oracle and 0 of the records stand in one side alone.",
         ]
     );
     assert_eq!(ran.exit, 1);

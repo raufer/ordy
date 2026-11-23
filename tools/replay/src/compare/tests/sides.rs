@@ -178,6 +178,7 @@ fn an_engine_that_gives_one_acyclic_breach_twice_fails_the_comparison_at_a_share
         Answer::Judged(Judged {
             verdict: Verdict::Broken,
             breaches: breaches.into_iter().collect(),
+            proofs: BTreeMap::new(),
             acyclic,
         })
     };

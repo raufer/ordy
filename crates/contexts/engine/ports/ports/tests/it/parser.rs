@@ -25,6 +25,7 @@ fn the_parser_in_memory_reads_each_file_by_its_content_alone() {
             parse,
             caps: Vec::new(),
         },
+        enclosures: Vec::new(),
         definitions: Vec::new(),
         imports: Vec::new(),
         lazy_modules: Vec::new(),

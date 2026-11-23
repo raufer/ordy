@@ -12,7 +12,9 @@ pub struct Place {
     /// The line, counted from 1 as Python counts lines: `\n`, `\r\n` and a
     /// bare `\r` each end one.
     pub line: NonZeroU32,
-    /// The column of the thing's first character, counted from 1 in
-    /// characters, and not in bytes, from the start of its line.
+    /// The column of the thing's first character: the Unicode code points
+    /// from the start of its line up to it, plus 1, a byte order mark at
+    /// the start of the file not counted. Python's own `ast` gives a column
+    /// in bytes of UTF-8, counted from 0.
     pub column: NonZeroU32,
 }

@@ -19,6 +19,7 @@ fn saying(extractor: u32, parse: ParseStatus) -> Facts {
             parse,
             caps: Vec::new(),
         },
+        enclosures: Vec::new(),
         definitions: Vec::new(),
         imports: Vec::new(),
         lazy_modules: Vec::new(),

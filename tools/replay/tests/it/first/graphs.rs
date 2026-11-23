@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The graphs of a first layer, each by its name: its files, its test files, its certain and its possible edges, each with its hop word and its mechanism, and its units.
+//! The graphs of a first layer, each by its name: its files, its test files, its certain and its possible edges, each with its hop word and its mechanism, the edges read from its statements where it is given as written, and its units.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -7,6 +7,7 @@ use model::graph::IMPORT_STATEMENT;
 use model::{Certainty, Edge, Graph, Loads, Unit};
 
 use super::fields::{At, Fields, Value, list, table, texts};
+use super::written::written;
 
 /// The graphs of a first layer, by their names.
 pub(crate) type Graphs = BTreeMap<String, Graph>;
@@ -48,7 +49,9 @@ pub(crate) fn graphs(at: At<'_>, value: &Value<'_>) -> Result<Graphs, String> {
 /// a fault where they make no graph. An edge is two paths, then its hop
 /// word (`at import`, `later` or `for types only`), then its mechanism's
 /// label; one given no hop word loads at import, and one given no label is
-/// known by an import statement.
+/// known by an import statement. A graph given as its codebase is written
+/// gives `roots` and `written` too, as `written.rs` reads them, and its
+/// edges are those read from its statements beside any that it lists.
 fn graph(at: At<'_>, value: &Value<'_>) -> Result<Graph, String> {
     let mut fields = Fields::new(at, table(at, value)?, value.span().start);
     let listed = fields.required("files")?;
@@ -88,6 +91,7 @@ fn graph(at: At<'_>, value: &Value<'_>) -> Result<Graph, String> {
             edges.push(Edge::known(from, to, certainty, when, mechanism));
         }
     }
+    edges.extend(written(at, &mut fields, &files)?);
     let mut units = Vec::new();
     if let Some(given) = fields.optional("units") {
         for (name, held) in table(at, given)? {

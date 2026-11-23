@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The in-memory form of a tree and of the revisions that give one: what
+//! stands for the outside world in tests.
+
+use std::collections::BTreeMap;
+
+use super::entry::{Entry, Stands, Token};
+use super::error::TreeError;
+use super::path::TreePath;
+use super::port::{Revisions, Tree};
+use super::revision::Revision;
+
+/// Holds a tree in memory: what a test states that the outside holds.
+///
+/// It holds only what a tree can hold: nothing stands beneath a file, a
+/// link or a nested tree, and what would is refused. A file's token is its
+/// bytes themselves, so two files carry equal tokens exactly where their
+/// bytes are equal.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MemoryTree {
+    /// Which revision the tree is.
+    revision: Revision,
+    /// What stands at each path.
+    held: BTreeMap<TreePath, Held>,
+}
+
+/// What stands at a path of a tree in memory.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Held {
+    /// A file's bytes.
+    File(Vec<u8>),
+    /// A link's target.
+    Link(Vec<u8>),
+    /// A nested tree.
+    Nested,
+}
+
+impl MemoryTree {
+    /// Returns a tree at `revision` that holds nothing.
+    #[must_use]
+    pub const fn new(revision: Revision) -> Self {
+        Self {
+            revision,
+            held: BTreeMap::new(),
+        }
+    }
+
+    /// Returns the same tree, as the revision `revision`.
+    #[must_use]
+    pub fn at(mut self, revision: Revision) -> Self {
+        self.revision = revision;
+        self
+    }
+
+    /// Returns the tree with a file of `bytes` at `path`, in place of what
+    /// stood at that path.
+    ///
+    /// # Errors
+    ///
+    /// [`TreeError::Beneath`], when the path lies beneath a file, a link
+    /// or a nested tree of the tree, or one of its paths lies beneath it.
+    pub fn with_file(self, path: TreePath, bytes: impl Into<Vec<u8>>) -> Result<Self, TreeError> {
+        self.with(path, Held::File(bytes.into()))
+    }
+
+    /// Returns the tree with a link to `target` at `path`, in place of what
+    /// stood at that path.
+    ///
+    /// # Errors
+    ///
+    /// As [`MemoryTree::with_file`].
+    pub fn with_link(self, path: TreePath, target: impl Into<Vec<u8>>) -> Result<Self, TreeError> {
+        self.with(path, Held::Link(target.into()))
+    }
+
+    /// Returns the tree with a nested tree at `path`, in place of what
+    /// stood at that path.
+    ///
+    /// # Errors
+    ///
+    /// As [`MemoryTree::with_file`].
+    pub fn with_nested(self, path: TreePath) -> Result<Self, TreeError> {
+        self.with(path, Held::Nested)
+    }
+
+    /// Returns the tree with `held` at `path`, or the refusal of a path
+    /// that would stand beneath what is no folder.
+    fn with(mut self, path: TreePath, held: Held) -> Result<Self, TreeError> {
+        let bytes = path.as_bytes();
+        let folders = bytes
+            .iter()
+            .enumerate()
+            .filter(|(_, byte)| **byte == b'/')
+            .filter_map(|(at, _)| bytes.get(..at));
+        for folder in folders {
+            let above = TreePath::new(folder)?;
+            if self.held.contains_key(&above) {
+                return Err(TreeError::Beneath { path, above });
+            }
+        }
+        let below = self.held.keys().find(|other| {
+            other
+                .as_bytes()
+                .strip_prefix(bytes)
+                .is_some_and(|rest| rest.starts_with(b"/"))
+        });
+        if let Some(below) = below {
+            return Err(TreeError::Beneath {
+                path: below.clone(),
+                above: path,
+            });
+        }
+        self.held.insert(path, held);
+        Ok(self)
+    }
+
+    /// Returns the bytes of the file at `path`, or why there is none.
+    fn file(&self, path: &TreePath) -> Result<&Vec<u8>, TreeError> {
+        match self.held.get(path) {
+            Some(Held::File(bytes)) => Ok(bytes),
+            Some(Held::Link(_) | Held::Nested) => Err(TreeError::NotAFile { path: path.clone() }),
+            None => Err(TreeError::NoSuchFile { path: path.clone() }),
+        }
+    }
+}
+
+impl Tree for MemoryTree {
+    fn revision(&self) -> Revision {
+        self.revision.clone()
+    }
+
+    fn entries(&self) -> Result<Vec<Entry>, TreeError> {
+        Ok(self
+            .held
+            .iter()
+            .map(|(path, held)| Entry {
+                path: path.clone(),
+                stands: match held {
+                    Held::File(_) => Stands::File,
+                    Held::Link(target) => Stands::Link(target.clone()),
+                    Held::Nested => Stands::Nested,
+                },
+            })
+            .collect())
+    }
+
+    fn tokens(&self, paths: &[TreePath]) -> Result<Vec<Token>, TreeError> {
+        paths
+            .iter()
+            .map(|path| self.file(path).map(|bytes| Token::new(bytes.clone())))
+            .collect()
+    }
+
+    fn bytes(&self, path: &TreePath) -> Result<Vec<u8>, TreeError> {
+        self.file(path).cloned()
+    }
+}
+
+/// Holds trees in memory, each under a name of its revision: what a test
+/// states that a history holds.
+///
+/// A tree keeps the revision that it was made as, so two names that are
+/// given one tree name one revision. A history that is cut gives each
+/// tree that it holds, as a whole one does, and differs only in what it
+/// answers for a name that it does not hold.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MemoryRevisions {
+    /// The tree that each name gives.
+    trees: BTreeMap<String, MemoryTree>,
+    /// Whether the history is cut, as a shallow clone's is.
+    cut: bool,
+}
+
+impl MemoryRevisions {
+    /// Returns a whole history that holds no tree.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Returns the history with `tree` under `name`.
+    #[must_use]
+    pub fn with(mut self, name: &str, tree: MemoryTree) -> Self {
+        self.trees.insert(name.to_owned(), tree);
+        self
+    }
+
+    /// Returns the history as a cut one: a name that it does not hold is
+    /// then refused as a shallow clone refuses.
+    #[must_use]
+    pub fn cut(mut self) -> Self {
+        self.cut = true;
+        self
+    }
+}
+
+impl Revisions for MemoryRevisions {
+    type Tree = MemoryTree;
+
+    fn tree(&self, name: &str) -> Result<MemoryTree, TreeError> {
+        let revision = name.to_owned();
+        match self.trees.get(name) {
+            Some(tree) => Ok(tree.clone()),
+            None if self.cut => Err(TreeError::Shallow { revision }),
+            None => Err(TreeError::NoSuchRevision { revision }),
+        }
+    }
+}

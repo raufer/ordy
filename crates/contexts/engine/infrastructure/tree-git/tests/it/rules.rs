@@ -101,9 +101,9 @@ fn a_folder_s_rules_are_read_under_the_name_that_the_folder_lists() {
     assert!(by_git.iter().all(|path| !path.ends_with(b"x.log")));
 }
 
-/// The rules of a folder that a sparse checkout left off the disk are read from the index, as git reads them.
+/// The rules of a folder that a sparse checkout left off the disk are read from the index, as git reads them there with a full index.
 ///
-/// Scenario: a repository records `a.py`, `in/kept.py`, `out/dropped.py` and an `out/.gitignore` that names `*.log`, and is then made sparse, keeping the folder `in`: git removes the folder `out` from disk, and its index holds the folder's files as skipped. Then `out/x.log` and `out/y.py` are made, unrecorded.
+/// Scenario: a repository records `a.py`, `in/kept.py`, `out/dropped.py` and an `out/.gitignore` that names `*.log`, and is then made sparse with a full index, keeping the folder `in`: git removes the folder `out` from disk, and its index holds the folder's files as skipped. Then `out/x.log` and `out/y.py` are made, unrecorded.
 ///
 /// Expected behavior:
 /// - the tree holds `a.py`, `in/kept.py` and `out/y.py`, and nothing else;
@@ -139,39 +139,39 @@ fn the_rules_of_a_folder_that_a_sparse_checkout_left_off_the_disk_are_read_from_
     assert_eq!(others, b"out/y.py\0");
 }
 
-/// A folder's rules in a file named in another case are read exactly where the repository ignores case.
+/// A folder's rules in a file named in another case are read exactly where the disk folds case, whatever the repository states.
 ///
-/// Scenario: the members are two repositories that record `a.py`, in each of which `.GITIGNORE`, which names `*.log`, and `x.log` are made, unrecorded. The first states that it ignores case, as git sets one up on a disk that folds case, where the disk gives that file to git under the name `.gitignore`; the second states that it does not.
+/// Scenario: the members are two repositories that record `a.py`, in each of which `.GITIGNORE`, which names `*.log`, and `x.log` are made, unrecorded: the first states that it ignores case, and the second that it does not. Git opens a folder's rules by the name `.gitignore`: a disk that folds case gives the file under that name too, and a disk that keeps case apart gives nothing there.
 ///
 /// Expected behavior:
-/// - the first tree holds `a.py` and `.GITIGNORE`, and no `x.log`;
-/// - the second holds `x.log` too: there the file is one like another.
+/// - each tree's paths are the ones that git itself lists in the working tree, on either disk;
+/// - where the test's disk gives the file under the name `.gitignore`, each tree holds `a.py` and `.GITIGNORE`, and no `x.log`; where it does not, each holds `x.log` too.
 #[test]
-fn a_folder_s_rules_in_a_file_named_in_another_case_are_read_where_the_repository_ignores_case() {
+fn a_folder_s_rules_in_a_file_named_in_another_case_are_read_where_the_disk_folds_case() {
     let recorded = Prepared::new().file("a.py", "a = 1\n");
     let listed = recorded.clone().file(".GITIGNORE", "*.log\n");
-    let members = [
-        ("rules-other-case", "true", listed.clone()),
-        (
-            "rules-other-case-kept",
-            "false",
-            listed.file("x.log", "noise\n"),
-        ),
-    ];
 
-    for (name, ignores, held) in members {
+    for (name, ignores) in [
+        ("rules-other-case", "true"),
+        ("rules-other-case-kept", "false"),
+    ] {
         let folder = checkout(room(), name, &recorded);
-        states(
-            folder.path(),
-            &format!("[core]\n\tignorecase = {ignores}\n"),
-        );
+        let (home, top) = (folder.home(), folder.path());
+        states(top, &format!("[core]\n\tignorecase = {ignores}\n"));
         let unrecorded = Prepared::new()
             .file(".GITIGNORE", "*.log\n")
             .file("x.log", "noise\n");
-        add(folder.home(), &unrecorded, folder.path());
+        add(home, &unrecorded, top);
+        let folds = top.join(".gitignore").exists();
 
         let tree = working(&folder).expect("the repository has a working tree");
 
+        assert_eq!(paths(&tree), Ok(listed_by_git(home, top)), "{name}");
+        let held = if folds {
+            listed.clone()
+        } else {
+            listed.clone().file("x.log", "noise\n")
+        };
         assert_holds(&tree, &held);
     }
 }

@@ -72,8 +72,9 @@ impl Disk {
     /// index's paths at which a folder stands now; a folder that a rule
     /// ignores is not gone down into, whatever it holds; and a nested
     /// repository is named, and not entered. Each folder's own rules, the
-    /// `.gitignore` that it lists, are read under the bytes of that name
-    /// and handed to `rules` before anything beneath the folder is asked.
+    /// one of its names that git opens as its `.gitignore`, are read under
+    /// the bytes of that name and handed to `rules` before anything
+    /// beneath the folder is asked.
     ///
     /// # Errors
     ///
@@ -94,7 +95,8 @@ impl Disk {
         while let Some(folder) = folders.pop() {
             let listed = self.listing(&folder.path, &folder.place)?;
             let held: Vec<Vec<u8>> = listed.names.iter().cloned().collect();
-            let stated = self.stated(&folder, &held)?;
+            let named = listed.rules.clone();
+            let stated = Self::stated(&folder, named.as_deref())?;
             let as_held = self.fold.path_held(&folder.path);
             rules.enter(folder.depth, &as_held, stated.as_deref())?;
             for name in held {
@@ -125,11 +127,11 @@ impl Disk {
     }
 
     /// Returns the bytes of the rules that `folder` states of itself: of
-    /// the file among `names`, the names that it listed, that is its
-    /// `.gitignore`. A link or a folder of that name states nothing, as
-    /// git reads none.
-    fn stated(&self, folder: &Walked, names: &[Vec<u8>]) -> Result<Option<Vec<u8>>, TreeError> {
-        let Some(name) = self.fold.rules_among(names) else {
+    /// the file `named`, the one of the names that it listed that git
+    /// opens as its `.gitignore`. A link or a folder of that name states
+    /// nothing, as git reads none.
+    fn stated(folder: &Walked, named: Option<&[u8]>) -> Result<Option<Vec<u8>>, TreeError> {
+        let Some(name) = named else {
             return Ok(None);
         };
         let Ok(on_disk) = gix::path::from_byte_slice(name) else {

@@ -5,8 +5,11 @@
 //! superset, and unexplained; [`Failure`] says why a comparison gives none,
 //! and [`compare`] compares two sides.
 
+mod explanations;
+mod grain;
 mod judge;
 mod outcome;
+mod sides;
 
 #[cfg(test)]
 mod tests;

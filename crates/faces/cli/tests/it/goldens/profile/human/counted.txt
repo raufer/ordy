@@ -1,0 +1,12 @@
+7 files, 2 cycles at import, the largest of 3 files
+  6 source files, 1 test file
+  the largest cycle:
+    billing/invoice.py
+    billing/ledger.py
+    billing/totals.py
+  not read: 1 file that the grammar does not admit, 0 files read up to a cap, 2 missing imports
+  not admitted:
+    legacy/old.py
+  read from the files as they stand, by ordy 1.2.3
+try   ordy describe profile
+      ordy describe

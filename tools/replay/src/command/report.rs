@@ -21,21 +21,17 @@ fn named(given: &Explanation) -> String {
     format!("{} {}{at}", given.rule, shown(given.fingerprint.as_ref()))
 }
 
-/// Returns the line of one difference that no explanation covers.
-fn difference(found: &Difference) -> String {
-    match found {
+/// Returns what is said of `found` when it is a difference of two sides' commits, rules, breaches or verdicts, or an explanation, and none for a difference of the proofs of a rule's breaches.
+fn of_sides(found: &Difference) -> Option<String> {
+    Some(match found {
         Difference::MissingCommit { commit } => {
-            format!("unexplained: {commit}: the oracle answers the commit, and the records do not.")
+            format!("{commit}: the oracle answers the commit, and the records do not.")
         }
         Difference::MissingRule { commit, rule } => {
-            format!(
-                "unexplained: {commit} {rule}: the oracle judges the rule, and the records do not."
-            )
+            format!("{commit} {rule}: the oracle judges the rule, and the records do not.")
         }
         Difference::ExtraRule { commit, rule } => {
-            format!(
-                "unexplained: {commit} {rule}: the records answer the rule, and the oracle does not."
-            )
+            format!("{commit} {rule}: the records answer the rule, and the oracle does not.")
         }
         Difference::NotJudged {
             commit,
@@ -43,25 +39,9 @@ fn difference(found: &Difference) -> String {
             oracle,
             engine,
         } => format!(
-            "unexplained: {commit} {rule}: the oracle's verdict is `{}` and the records' `{}`, and one side judged the rule where the other did not.",
+            "{commit} {rule}: the oracle's verdict is `{}` and the records' `{}`, and one side judged the rule where the other did not.",
             oracle.name(),
             engine.name()
-        ),
-        Difference::MissingBreach {
-            commit,
-            rule,
-            fingerprint,
-        } => format!(
-            "unexplained: {commit} {rule}: the oracle finds the breach {}, and the records do not.",
-            shown(Some(fingerprint))
-        ),
-        Difference::ExtraBreach {
-            commit,
-            rule,
-            fingerprint,
-        } => format!(
-            "unexplained: {commit} {rule}: the records find the breach {}, and the oracle does not.",
-            shown(Some(fingerprint))
         ),
         Difference::Verdict {
             commit,
@@ -69,19 +49,117 @@ fn difference(found: &Difference) -> String {
             oracle,
             engine,
         } => format!(
-            "unexplained: {commit} {rule}: the oracle's verdict is `{}` and the records' `{}`, and no breach that the records add accounts for it.",
+            "{commit} {rule}: the oracle's verdict is `{}` and the records' `{}`, and no breach that the records add accounts for it.",
             oracle.name(),
             engine.name()
         ),
         Difference::Unused(given) => format!(
-            "unexplained: the explanation of {} covers nothing that the records find beyond the oracle.",
+            "the explanation of {} covers nothing that the records find beyond the oracle.",
             named(given)
         ),
         Difference::Overreach(given) => format!(
-            "unexplained: the explanation of {} names where the records say less than the oracle, which no explanation covers.",
+            "the explanation of {} names where the records say less than the oracle, which no explanation covers.",
             named(given)
         ),
-    }
+        Difference::MissingBreach {
+            commit,
+            rule,
+            fingerprint,
+        } => format!(
+            "{commit} {rule}: the oracle finds the breach {}, and the records do not.",
+            shown(Some(fingerprint))
+        ),
+        Difference::ExtraBreach {
+            commit,
+            rule,
+            fingerprint,
+        } => format!(
+            "{commit} {rule}: the records find the breach {}, and the oracle does not.",
+            shown(Some(fingerprint))
+        ),
+        Difference::MissingImport { .. }
+        | Difference::BrokenChain { .. }
+        | Difference::Length { .. }
+        | Difference::ExtraImport { .. } => return None,
+    })
+}
+
+/// Returns what is said of `found` when it is a difference of the proofs of a rule's breaches, after its commit and its rule, and none for any other difference.
+fn of_proofs(found: &Difference) -> Option<String> {
+    let (at, said) = match found {
+        Difference::MissingImport {
+            commit,
+            rule,
+            pair,
+            import,
+        } => (
+            (commit, rule),
+            format!(
+                "the oracle proves the breach {} by the import {}, and no finding of the records has that one import as its chain.",
+                shown(Some(pair)),
+                shown(Some(import))
+            ),
+        ),
+        Difference::BrokenChain {
+            commit,
+            rule,
+            fingerprint,
+        } => (
+            (commit, rule),
+            format!(
+                "the chain of the records' finding {} is no chain between its two names, and proves nothing.",
+                shown(Some(fingerprint))
+            ),
+        ),
+        Difference::Length {
+            commit,
+            rule,
+            pair,
+            oracle,
+            engine,
+        } => {
+            let found = engine.map_or_else(
+                || "the findings of the records under it carry no valid chain".to_owned(),
+                |hops| format!("the records' shortest holds {hops}"),
+            );
+            (
+                (commit, rule),
+                format!(
+                    "the oracle's shortest proof of the breach {} holds {oracle} imports, and {found}.",
+                    shown(Some(pair))
+                ),
+            )
+        }
+        Difference::ExtraImport {
+            commit,
+            rule,
+            fingerprint,
+            import,
+        } => (
+            (commit, rule),
+            format!(
+                "the records' finding {} is proved by the one import {}, which the oracle does not list.",
+                shown(Some(fingerprint)),
+                shown(Some(import))
+            ),
+        ),
+        Difference::MissingCommit { .. }
+        | Difference::MissingRule { .. }
+        | Difference::ExtraRule { .. }
+        | Difference::NotJudged { .. }
+        | Difference::MissingBreach { .. }
+        | Difference::ExtraBreach { .. }
+        | Difference::Verdict { .. }
+        | Difference::Unused(_)
+        | Difference::Overreach(_) => return None,
+    };
+    Some(format!("{} {}: {said}", at.0, at.1))
+}
+
+/// Returns the line of one difference that no explanation covers.
+fn difference(found: &Difference) -> String {
+    let said = of_sides(found).or_else(|| of_proofs(found));
+    format!("unexplained: {}", said.unwrap_or_default())
 }
 
 /// Returns the line of one extra that an explanation covers.
@@ -95,7 +173,7 @@ fn explained(extra: &Explained) -> String {
     )
 }
 
-/// Returns the lines that the comparer prints of `comparison`, on standard output: each difference, each explained extra, then the outcome with what was compared.
+/// Returns the lines that the comparer prints of `comparison`, on standard output: each difference, each explained extra, then the outcome with what was compared: the commits, the rules, the oracle's breaches and the records' findings.
 #[must_use]
 pub fn lines(comparison: &Comparison) -> Vec<String> {
     let mut lines = Vec::new();
@@ -113,10 +191,12 @@ pub fn lines(comparison: &Comparison) -> Vec<String> {
         }
     }
     lines.push(format!(
-        "{}: {} commits and {} rules compared; {} commits of the oracle and {} of the records stand in one side alone.",
+        "{}: {} commits and {} rules compared, {} breaches of the oracle against {} findings of the records; {} commits of the oracle and {} of the records stand in one side alone.",
         comparison.outcome.name(),
         comparison.commits,
         comparison.rules,
+        comparison.breaches,
+        comparison.findings,
         comparison.oracle_alone,
         comparison.engine_alone
     ));

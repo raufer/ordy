@@ -84,21 +84,22 @@ fn the_page_s_table_and_the_committed_table_hold_the_same_surfaces_files_and_tie
     assert_eq!(page, committed);
 }
 
-/// The committed table holds the six surfaces of the tree, four stable and
-/// two in preview, each with its files.
+/// The committed table holds the seven surfaces of the tree, four stable and
+/// three in preview, each with its files.
 ///
 /// Scenario: the committed table of surfaces is read.
 ///
 /// Expected behavior:
-/// - it holds six rows, in this order: the command `ordy describe`,
+/// - it holds seven rows, in this order: the command `ordy describe`,
 ///   stated by the goldens of the JSON output; the line, and what
 ///   `describe` returns, each stated by its schema; the registry, stated by
-///   its data and the data's schema; the record, stated by its schema; and
-///   the Python package, stated by the file that gives its names;
-/// - the first four are stable, and the record and the Python package are in
-///   preview.
+///   its data and the data's schema; the record, stated by its schema; the
+///   Python package, stated by the file that gives its names; and what
+///   `profile` returns, stated by its schema;
+/// - the first four are stable, and the record, the Python package and the
+///   profile are in preview.
 #[test]
-fn the_committed_table_holds_the_six_surfaces_of_the_tree_each_with_its_tier_and_its_files() {
+fn the_committed_table_holds_the_seven_surfaces_of_the_tree_each_with_its_tier_and_its_files() {
     let rows: Vec<(String, Tier, Vec<String>)> = table()
         .expect("the committed table reads")
         .rows
@@ -143,6 +144,11 @@ fn the_committed_table_holds_the_six_surfaces_of_the_tree_each_with_its_tier_and
                 "crates/formats/schemas/record.v0.json"
             ),
             row("import ordy", Tier::Preview, "python/src/ordy/__init__.py"),
+            row(
+                "profile.v0",
+                Tier::Preview,
+                "crates/formats/schemas/profile.v0.json"
+            ),
         ]
     );
 }

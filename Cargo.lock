@@ -714,6 +714,7 @@ version = "0.0.1"
 dependencies = [
  "jsonschema",
  "ordy-formats",
+ "ordy-run",
  "serde_json",
 ]
 
@@ -782,6 +783,13 @@ version = "0.1.0"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
+]
+
+[[package]]
+name = "ordy-run"
+version = "0.0.1"
+dependencies = [
+ "ordy-formats",
 ]
 
 [[package]]

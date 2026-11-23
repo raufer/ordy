@@ -7,5 +7,5 @@ mod read;
 #[cfg(test)]
 mod tests;
 
-pub use module::module;
+pub use module::{is_file, module, refused};
 pub use read::read;

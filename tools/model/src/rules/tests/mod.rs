@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of the rules, each against a statement of `docs/spec/rules.md`: `forms.rs` the three forms, their breaches and proofs; `judged.rs` the files that a rule judges, and a forbid with `direct = true`; `signs.rs` the sign of a rule; `verdicts.rs` the readings, the verdicts and the unit graph; `states.rs` two graphs compared; `given.rs` the graphs and rules they share.
+//! The tests of the rules, each against a statement of `docs/spec/rules.md`: `forms.rs` the three forms, their breaches and proofs; `judged.rs` the files that a rule judges, and a forbid with `direct = true`; `universes.rs` a universe that a rule names; `signs.rs` the sign of a rule; `verdicts.rs` the readings, the verdicts and the unit graph; `states.rs` two graphs compared; `given.rs` the graphs and rules they share.
 
 mod forms;
 mod given;
 mod judged;
 mod signs;
 mod states;
+mod universes;
 mod verdicts;

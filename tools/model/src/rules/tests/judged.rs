@@ -85,10 +85,10 @@ fn a_rule_that_says_nothing_of_tests_judges_its_source_files_alone() {
             limit: 0,
         },
     ];
-    let judged = |universe| {
+    let judged = |universe: Universe| {
         forms
             .clone()
-            .map(|form| judge(&rule(form, EVERY.clone(), universe), &given).unwrap())
+            .map(|form| judge(&rule(form, EVERY.clone(), universe.clone()), &given).unwrap())
     };
 
     let [forbid, acyclic, bound] = judged(Universe::Sources);

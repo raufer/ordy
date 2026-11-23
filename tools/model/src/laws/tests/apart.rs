@@ -156,17 +156,26 @@ a_test_for_each_fault! {
     /// - the brute-force reading does not pass: the fault is seen;
     /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
     the_brute_force_reading_is_red_where_the_model_s_names_ignore_the_point => NamesIgnoreThePoint;
+
+    /// The brute-force reading is red where the model ignores a universe that a rule names, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` that judges a rule that names its universe on the source files alone, as one that says nothing of tests, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_ignores_a_named_universe => IgnoresANamedUniverse;
 }
 
 /// Each test of a fault carries the fault that it names, through the helper alone: the list that the tests are written from pairs each test with its own fault, and through the helper each fault gives the brute-force reading its own outcome.
 ///
-/// Scenario: the members are the pairs of `FAULTS`, the list that the nine tests above are written from, each a test's name and the fault that it carries; they are compared with the nine pairs written out here, and each fault is given to `named`, the match on every fault. For each fault, both readings run through `read_under` with `BOTH`, as the tests above run them, and the brute-force reading runs again over the seeds 0 to 999 with no helper, while `carrying` makes the model carry that fault.
+/// Scenario: the members are the pairs of `FAULTS`, the list that the ten tests above are written from, each a test's name and the fault that it carries; they are compared with the ten pairs written out here, and each fault is given to `named`, the match on every fault. For each fault, both readings run through `read_under` with `BOTH`, as the tests above run them, and the brute-force reading runs again over the seeds 0 to 999 with no helper, while `carrying` makes the model carry that fault.
 ///
 /// Expected behavior:
-/// - the list holds exactly the nine pairs written out here, each test with the fault that its name says;
+/// - the list holds exactly the ten pairs written out here, each test with the fault that its name says;
 /// - the match gives each fault of the list its own test, so that no two tests carry one fault;
 /// - through the helper, each fault gives the brute-force reading the outcome that it gives with no helper;
-/// - the nine outcomes are each a broken law, and no two are equal, so that a helper that carried one fault for another is seen;
+/// - the ten outcomes are each a broken law, and no two are equal, so that a helper that carried one fault for another is seen;
 /// - through the helper, the planted reading holds on 1000 cases, the seeds 0 to 999 that the brute-force reading runs on.
 #[test]
 fn each_fault_s_test_carries_the_fault_that_it_names() {
@@ -207,6 +216,10 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
             "the_brute_force_reading_is_red_where_the_model_s_names_ignore_the_point",
             Fault::NamesIgnoreThePoint,
         ),
+        (
+            "the_brute_force_reading_is_red_where_the_model_ignores_a_named_universe",
+            Fault::IgnoresANamedUniverse,
+        ),
     ];
     let alone = |fault| {
         carrying(fault, || {
@@ -238,7 +251,7 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
             | Outcome::Crashed { .. } => None,
         })
         .collect();
-    assert_eq!(broken.len(), 9, "{outcomes:?}");
+    assert_eq!(broken.len(), 10, "{outcomes:?}");
     assert!(
         helped
             .iter()

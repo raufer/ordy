@@ -3,13 +3,16 @@
 
 use crate::laws::{
     Implementation, Model, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
+    a_larger_universe_is_stricter_or_looser_as_the_form_says,
     a_later_point_never_follows_fewer_edges, a_rule_holds_where_its_sign_says,
+    a_rule_judges_no_file_outside_the_universe_that_it_names,
     a_rule_that_says_nothing_never_judges_a_test, check, lists_every_breach_as_the_model_does,
     names_each_breach_in_its_canonical_form, no_answer_depends_on_order, selectors_are_an_algebra,
     the_unit_graph_proves_kept_alone, verdicts_are_three_valued, what_a_file_names_it_reaches,
 };
 
 use super::points::{Check, WrongFor};
+use super::wrong::larger::{Row, WrongLarger};
 use super::wrong::names::{Hop, WrongHop};
 use super::wrong::universe::{Judged, WrongUniverse};
 use super::wrong::{
@@ -356,16 +359,81 @@ fn a_rule_that_says_nothing_never_judges_a_test_on_the_model_and_each_check_fail
     assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1]);
 }
 
+/// The law that a rule judges no file outside the universe that it names, 1.21 and 6.5 of the rules page, holds on the model, and each of its three checks fails on the implementation wrong for it alone.
+///
+/// Scenario: `a_rule_judges_no_file_outside_the_universe_that_it_names` runs over the seeds 0 to 1999, its strategy `strategy::rule` made to name its universe by a set of `strategy::named`, on `strategy::graph` with test files and on the same graph with the edges of the files that the set leaves out changed by `strategy::rewired`; on the model, and on each implementation of `wrong/universe.rs`: one that judges every rule on every file of the graph, one whose graph joins two files wherever a file outside the rule's universe stands between them, and one that makes a rule's unit graph from every file of the graph.
+///
+/// Expected behavior:
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
+/// - the implementation that judges every file is broken at rules 1.21, no file outside the universe, and exits `1`;
+/// - the one that joins files across a file outside the universe is broken at rules 1.21, the edges of a file outside the universe, and exits `1`;
+/// - the one whose unit graph holds every file is broken at rules 6.5, of a universe that the rule names, and exits `1`.
+#[test]
+fn a_rule_judges_no_file_outside_the_universe_that_it_names_on_the_model_and_each_check_fails_where_it_alone_is_wrong()
+ {
+    let model = check(SEEDS, |random| {
+        a_rule_judges_no_file_outside_the_universe_that_it_names(&Model, random)
+    });
+    let wrong = [Judged::Tests, Judged::Bridged, Judged::Units].map(|judged| {
+        check(SEEDS, |random| {
+            a_rule_judges_no_file_outside_the_universe_that_it_names(&WrongUniverse(judged), random)
+        })
+    });
+
+    assert!(met(&model), "{model:?}");
+    assert_eq!(model.exit(), 0);
+    assert_eq!(
+        wrong.each_ref().map(broken_statement),
+        [
+            Some("rules 1.21, no file outside the universe"),
+            Some("rules 1.21, the edges of a file outside the universe"),
+            Some("rules 6.5, of a universe that the rule names"),
+        ],
+        "{wrong:?}"
+    );
+    assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1]);
+}
+
+/// The law that a larger universe is stricter or looser as the rule's form says, 4.11 and 4.12 of the rules page, holds on the model, and each of its two checks fails on the implementation wrong for it alone.
+///
+/// Scenario: `a_larger_universe_is_stricter_or_looser_as_the_form_says` runs over the seeds 0 to 1999, its strategy `strategy::rule` judged with each of two universes of `strategy::nested`, the second holding every file of the first, on `strategy::graph` with test files and certain and possible edges; on the model, and on each implementation of `wrong/larger.rs`: one whose forbids, acyclic rules and upper sides that name their universe judge the files that the set leaves out, and one whose lower sides with no subject do.
+///
+/// Expected behavior:
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
+/// - the first implementation is broken at rules 4.11, stricter, and exits `1`;
+/// - the second is broken at rules 4.11, looser, and exits `1`.
+#[test]
+fn a_larger_universe_is_stricter_or_looser_as_the_form_says_on_the_model_and_each_check_fails_where_it_alone_is_wrong()
+ {
+    let model = check(SEEDS, |random| {
+        a_larger_universe_is_stricter_or_looser_as_the_form_says(&Model, random)
+    });
+    let wrong = [Row::Stricter, Row::Looser].map(|row| {
+        check(SEEDS, |random| {
+            a_larger_universe_is_stricter_or_looser_as_the_form_says(&WrongLarger(row), random)
+        })
+    });
+
+    assert!(met(&model), "{model:?}");
+    assert_eq!(model.exit(), 0);
+    assert_eq!(
+        wrong.each_ref().map(broken_statement),
+        [Some("rules 4.11, stricter"), Some("rules 4.11, looser")],
+        "{wrong:?}"
+    );
+    assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1]);
+}
+
 /// Each law tells the cases that could fail from those that could not: on the model, some of its met cases could fail and some could not, and enough could.
 ///
-/// Scenario: the members are the eleven laws of `crate::laws`, each run on the model over the seeds 0 to 299.
+/// Scenario: the members are the thirteen laws of `crate::laws`, each run on the model over the seeds 0 to 299.
 ///
 /// Expected behavior:
 /// - each holds with exit `0`, at least one in ten of its met cases able to fail;
 /// - for each, fewer cases could fail than met its premise, so that a law that called every case telling would be seen.
 #[test]
 fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
-    let members: [Law; 11] = [
+    let members: [Law; 13] = [
         verdicts_are_three_valued,
         a_rule_holds_where_its_sign_says,
         selectors_are_an_algebra,
@@ -377,6 +445,8 @@ fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
         a_later_point_never_follows_fewer_edges,
         what_a_file_names_it_reaches,
         a_rule_that_says_nothing_never_judges_a_test,
+        a_rule_judges_no_file_outside_the_universe_that_it_names,
+        a_larger_universe_is_stricter_or_looser_as_the_form_says,
     ];
 
     let outcomes: Vec<Outcome> = members

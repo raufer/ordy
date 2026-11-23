@@ -6,6 +6,7 @@
 //! `hops.rs`, read by brute force from the graph page.
 
 use crate::graph::{Certainty, Edges, File, Files, Followed, Graph, Kind};
+use crate::rules::Plain;
 use crate::selector::Selector;
 
 use super::hops::{edges, named, routed};
@@ -52,6 +53,23 @@ pub(super) fn kind_of(graph: &Graph, file: &File) -> Kind {
         Kind::Test
     } else {
         Kind::Source
+    }
+}
+
+/// Returns whether `file` is in the set that `plain`, the selector that
+/// names a universe, names on `graph`: by each operator's definition, of
+/// the graph's files of either kind (1.18 and 1.19 of the rules page).
+pub(super) fn names(plain: &Plain, graph: &Graph, file: &File) -> bool {
+    match plain {
+        Plain::Paths(paths) => paths.contains(file),
+        Plain::Unit(name) => graph
+            .units()
+            .iter()
+            .any(|unit| unit.name == *name && unit.files.contains(file)),
+        Plain::Kind(kind) => kind_of(graph, file) == *kind,
+        Plain::Union(one, other) => names(one, graph, file) || names(other, graph, file),
+        Plain::Intersection(one, other) => names(one, graph, file) && names(other, graph, file),
+        Plain::Difference(one, other) => names(one, graph, file) && !names(other, graph, file),
     }
 }
 

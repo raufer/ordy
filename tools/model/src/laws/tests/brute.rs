@@ -17,7 +17,7 @@ use crate::rules::{
 use crate::selector::Selector;
 
 use super::hops::{chain, edges, named};
-use super::sets::{Hand, Reading, flip, flipped, kind_of, set};
+use super::sets::{Hand, Reading, flip, flipped, kind_of, names, set};
 
 /// What a reading finds of a rule: each breach by its identity, with its proof.
 type Found = BTreeMap<Identity, Proof>;
@@ -239,13 +239,19 @@ fn bounded(
 
 /// Returns what `reading` of `graph` finds of `rule`, from the page's table
 /// of breaches and proofs, on the files of the rule's universe, its source
-/// files alone where it says nothing of tests, and the edges that the rule
-/// follows; `None` where a member is named with none in hand.
+/// files alone where it says nothing of tests, every file where it judges
+/// the tests too, and the files that its set names where it names its
+/// universe, and the edges that the rule follows; `None` where a member is
+/// named with none in hand.
 fn read(rule: &Rule, graph: &Graph, (positive, negative): (Certainty, Certainty)) -> Option<Found> {
     let universe: Files = graph
         .files()
         .iter()
-        .filter(|file| rule.universe == Universe::WithTests || kind_of(graph, file) == Kind::Source)
+        .filter(|file| match &rule.universe {
+            Universe::Sources => kind_of(graph, file) == Kind::Source,
+            Universe::WithTests => true,
+            Universe::Named(set) => names(set, graph, file),
+        })
         .cloned()
         .collect();
     let reading = (positive, negative, &rule.followed, &universe);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Implementations of the pages wrong in the edges that they follow or the files that they judge: one follows the edges that load later at import, one lets a hop be as strong as the strongest hop of a route through it, one takes a parent package for a name, each the model given another graph, one judges the tests of every rule, and one names at every point.
+//! Implementations of the pages wrong in the edges that they follow or the files that they judge: one follows the edges that load later at import, one lets a hop be as strong as the strongest hop of a route through it, one takes a parent package for a name, each the model given another graph, one judges the tests of every rule, one names at every point, and one ignores a universe that a rule names.
 
 use model::graph::{IMPORT_STATEMENT, dependents, reach};
 use model::{
@@ -29,6 +29,11 @@ pub(crate) struct TestsByDefault;
 /// Wrong for 1.14 of the rules page: the model, asked each forbid with
 /// `direct = true` up to `mentioned`, so that it names at every point.
 pub(crate) struct NamesAtEveryPoint;
+
+/// Wrong for 1.18 of the rules page: the model, asked each rule that names
+/// its universe as saying nothing of tests, so that it judges the source
+/// files alone.
+pub(crate) struct NamedUniverseIgnored;
 
 /// Returns `graph` with `edges` in place of its own, its test files kept.
 fn with(graph: &Graph, edges: Vec<Edge>) -> Graph {
@@ -122,6 +127,41 @@ fn at_every_point(rule: &Rule) -> Rule {
             ..rule.clone()
         },
         Form::Forbid { .. } | Form::Acyclic { .. } | Form::Bound { .. } => rule.clone(),
+    }
+}
+
+/// Returns `rule` saying nothing of tests where it names its universe, and
+/// as it is otherwise.
+fn unnamed(rule: &Rule) -> Rule {
+    match &rule.universe {
+        Universe::Named(_) => Rule {
+            universe: Universe::Sources,
+            ..rule.clone()
+        },
+        Universe::Sources | Universe::WithTests => rule.clone(),
+    }
+}
+
+impl Implementation for NamedUniverseIgnored {
+    fn select(&self, graph: &Graph, selector: &Selector) -> Result<Files, Unbound> {
+        Model.select(graph, selector)
+    }
+    fn judge(&self, graph: &Graph, rule: &Rule) -> Result<Judgment, Unbound> {
+        Model.judge(graph, &unnamed(rule))
+    }
+    fn holds(&self, rule: &Rule) -> Holds {
+        Model.holds(rule)
+    }
+    fn on_units(&self, graph: &Graph, rule: &Rule) -> Result<OnUnits, Unbound> {
+        Model.on_units(graph, &unnamed(rule))
+    }
+    fn compare(
+        &self,
+        rule: &Rule,
+        base: &Graph,
+        head: &Graph,
+    ) -> Result<Vec<(Breach, State)>, Unbound> {
+        Model.compare(&unnamed(rule), base, head)
     }
 }
 

@@ -34,6 +34,9 @@ pub(crate) enum Fault {
     /// What a file names ignores the point of a rule or of an imports, as
     /// though every file named up to `mentioned`.
     NamesIgnoreThePoint,
+    /// A rule that names its universe is judged as one that says nothing of
+    /// tests, on the source files alone.
+    IgnoresANamedUniverse,
 }
 
 thread_local! {

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The rules of `docs/spec/rules.md`: the three forms, their breaches and proofs, the sign of each rule, the three verdicts, the unit graph and two graphs compared.
 //!
-//! `rule.rs` holds a [`Rule`] and its [`Universe`]; `breach.rs` a [`Breach`] with its
+//! `rule.rs` holds a [`Rule`]; `universe.rs` its [`Universe`], and the
+//! [`Plain`] selector that names one; `breach.rs` a [`Breach`] with its
 //! [`Identity`] and [`Proof`]; `read.rs` what one reading of a graph finds;
 //! `sign.rs` the sign of a rule; `verdict.rs` the two readings and the
 //! [`Judgment`]; `units.rs` what the unit graph shows; `compare.rs` a head's
@@ -16,6 +17,7 @@ mod read;
 mod rule;
 mod sign;
 mod units;
+mod universe;
 mod verdict;
 
 #[cfg(test)]
@@ -24,7 +26,8 @@ mod tests;
 pub use breach::{Breach, Identity, Member, Proof};
 pub use compare::{State, compare, state};
 pub use read::read;
-pub use rule::{Forbids, Form, Grain, Rule, Side, Subject, Universe};
+pub use rule::{Forbids, Form, Grain, Rule, Side, Subject};
 pub use sign::{Holds, Sign, holds};
 pub use units::{OnUnits, on_units};
+pub use universe::{Plain, Universe};
 pub use verdict::{Judgment, Verdict, judge, judgment, lenient, strict};

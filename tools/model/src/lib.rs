@@ -28,7 +28,7 @@ pub use graph::{
 };
 pub use laws::{Implementation, Model};
 pub use rules::{
-    Breach, Forbids, Form, Grain, Holds, Identity, Judgment, Member, OnUnits, Proof, Rule, Side,
-    State, Subject, Universe, Verdict,
+    Breach, Forbids, Form, Grain, Holds, Identity, Judgment, Member, OnUnits, Plain, Proof, Rule,
+    Side, State, Subject, Universe, Verdict,
 };
 pub use selector::{Binding, Own, Reading, Selector, Unbound};

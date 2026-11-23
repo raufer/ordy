@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Implementations each wrong for one check of the law that a rule that says nothing of tests never judges one, so that each check of `a_rule_that_says_nothing_never_judges_a_test` is seen to fail at its own statement.
+//! Implementations each wrong for one check of the laws that a rule never judges a file outside its universe, so that each check of `a_rule_that_says_nothing_never_judges_a_test` and of `a_rule_judges_no_file_outside_the_universe_that_it_names` is seen to fail at its own statement.
 
 use crate::graph::{Edge, Files, Graph, unit_graph};
 use crate::laws::{Implementation, Model};
@@ -9,11 +9,12 @@ use crate::selector::{Selector, Unbound};
 /// The one check that each implementation is wrong for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Judged {
-    /// Every rule is judged with the tests too: rules 1.12, no test file.
+    /// Every rule is judged on every file of the graph, the tests too:
+    /// rules 1.12, no test file, and 1.21, no file outside the universe.
     Tests,
-    /// A rule's graph joins two files wherever a test file stands between
-    /// them, as though it were no file, and names no test file: rules 1.12,
-    /// the edges of a test file.
+    /// A rule's graph joins two files wherever a file outside its universe
+    /// stands between them, as though it were no file, and names no such
+    /// file: rules 1.12 and 1.21, the edges of a file outside the universe.
     Bridged,
     /// A rule's unit graph is made from every file of the graph, and read
     /// on the rule's universe: rules 6.5.
@@ -24,12 +25,14 @@ pub(crate) enum Judged {
 pub(crate) struct WrongUniverse(pub(crate) Judged);
 
 /// Returns `graph` with an edge from each file to each other file that it
-/// reaches through one test file by two edges, possible where either is.
-fn bridged(graph: &Graph) -> Graph {
+/// reaches by two edges through one file that the universe of `rule` leaves
+/// out, possible where either is.
+fn bridged(graph: &Graph, rule: &Rule) -> Graph {
+    let judged = rule.universe.of(graph).file_set();
     let mut edges = graph.edges().to_vec();
     for into in graph.edges() {
         for out in graph.edges() {
-            if into.to == out.from && graph.tests().contains(&into.to) && into.from != out.to {
+            if into.to == out.from && !judged.contains(&into.to) && into.from != out.to {
                 let certainty = into.certainty.max(out.certainty);
                 edges.push(Edge::new(&into.from, &out.to, certainty));
             }
@@ -51,7 +54,7 @@ impl Implementation for WrongUniverse {
                     ..rule.clone()
                 },
             ),
-            Judged::Bridged => Model.judge(&bridged(graph), rule),
+            Judged::Bridged => Model.judge(&bridged(graph, rule), rule),
             Judged::Units => Model.judge(graph, rule),
         }
     }

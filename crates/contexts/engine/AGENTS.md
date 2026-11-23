@@ -24,5 +24,6 @@ Owns:
 - **changed**: said of a path that two trees of files both hold, where what stands there differs, `Changes`.
 - **move**: a file of one tree of files that stands at another path of a later one, with how that is known, `Moved`.
 - **in-memory form**: the implementation of a trait of `ports` that holds in memory what a test states, `MemoryTree`.
+- **parser**: what the engine asks for a file's facts: it reads one file's bytes into them, under one extractor, `Parser`.
 
 Never says: commit, blob or rename, which are git's and stay inside its adapter.

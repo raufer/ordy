@@ -765,6 +765,7 @@ dependencies = [
 name = "ordy-ports"
 version = "0.0.1"
 dependencies = [
+ "ordy-facts",
  "ordy-ports-suite",
 ]
 
@@ -772,6 +773,7 @@ dependencies = [
 name = "ordy-ports-suite"
 version = "0.0.1"
 dependencies = [
+ "ordy-facts",
  "ordy-ports",
 ]
 

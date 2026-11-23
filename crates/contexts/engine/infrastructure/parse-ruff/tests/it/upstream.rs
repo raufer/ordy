@@ -62,9 +62,9 @@ fn a_file_that_writes_a_t_string_is_valid_and_its_imports_are_read() {
 
 /// Only the branch under `TYPE_CHECKING` is for types only: its `elif` and its `else` are not, and neither is a branch before it.
 ///
-/// Scenario: the members are four files, each of which first imports `TYPE_CHECKING` from `typing`, or `typing` itself where it writes the attribute. The first imports `two` under `if TYPE_CHECKING:` and `three` in its `else`. The second imports `two` under `if typing.TYPE_CHECKING:`, `three` under an `elif` on the version, and `four` in the `else`. The third imports `two` under an `if` on the version, `three` under `elif TYPE_CHECKING:`, and `four` in the `else`. The fourth, under `if TYPE_CHECKING:`, imports `two` and `three` in the two branches of an `if` on the version, `four` under a second `if TYPE_CHECKING:`, and `five` after it.
+/// Scenario: the members are four files, each of which first imports `TYPE_CHECKING` from `typing`, or `typing` itself where it writes the attribute. The first imports `two` under `if TYPE_CHECKING:` and `three` in its `else`. The second imports `two` under `if typing.TYPE_CHECKING:`, `three` under an `elif` on the version, and `four` in the `else`. The third imports `two` under an `if` on the version, `three` under `elif TYPE_CHECKING:`, and `four` in the `else`. The fourth, under `if TYPE_CHECKING:`, imports `two` and `three` in the two branches of an `if` on the version, `four` under a second `if TYPE_CHECKING:`, and `five` after it. What each file's imports after its first stand in is asked.
 ///
-/// Expected behavior, of the imports after each file's first:
+/// Expected behavior:
 /// - in the first, `two` is under `TypeChecking` and `three` under an `if`;
 /// - in the second, `two` is under `TypeChecking`, and `three` and `four` each under an `if`;
 /// - in the third, `three` alone is under `TypeChecking`;

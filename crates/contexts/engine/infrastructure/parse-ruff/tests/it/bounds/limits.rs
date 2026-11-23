@@ -16,8 +16,12 @@ use ordy_parse_ruff::{DEPTH, extract};
 
 use crate::given::{guard, import, imports, module, read};
 
+/// One text that a test writes with so many levels, and the most levels
+/// that the bound admits.
+type Member = (fn(usize) -> String, usize);
+
 /// Returns the cap of a file whose statement on `line` nests past the bound.
-fn capped(line: u32) -> Vec<Cap> {
+pub(super) fn capped(line: u32) -> Vec<Cap> {
     vec![Cap::Depth {
         bound: 4_096,
         line: NonZeroU32::new(line).unwrap_or(NonZeroU32::MIN),
@@ -26,7 +30,7 @@ fn capped(line: u32) -> Vec<Cap> {
 
 /// Returns a file of three statements: `import before` on line 1, then
 /// `statement`, which ends in a line end, then `import after`.
-fn between(statement: &str) -> String {
+pub(super) fn between(statement: &str) -> String {
     format!("import before\n{statement}import after\n")
 }
 
@@ -46,7 +50,7 @@ fn blocks(levels: usize) -> String {
 }
 
 /// Returns the caps of `facts`, and the modules that its imports name.
-fn found(facts: &Facts) -> (Vec<Cap>, Vec<String>) {
+pub(super) fn found(facts: &Facts) -> (Vec<Cap>, Vec<String>) {
     let modules = facts
         .imports
         .iter()
@@ -59,7 +63,7 @@ fn found(facts: &Facts) -> (Vec<Cap>, Vec<String>) {
 }
 
 /// Returns `names` as owned texts.
-fn modules(names: &[&str]) -> Vec<String> {
+pub(super) fn modules(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
@@ -379,6 +383,53 @@ fn a_text_that_is_not_well_formed_is_weighed_from_the_statement_that_holds_the_p
 
     for facts in &read_files {
         assert_eq!(found(facts), (capped(2), modules(&["before"])));
+    }
+}
+
+/// The indentation of a file's own first line counts two, as any other line's does, in a text well formed and in one that is not.
+///
+/// Scenario: the members are five texts whose first line is indented, then `import after`, each with the most levels that the bound admits beside the indentation and with one more: `x = ` and parentheses around `0`, indented one space, 1,023 and 1,024 of them, each four; the same after a byte order mark; and three that are not well formed, whose first line is ` )`, which closes nothing, and whose next line is `x = ` and `not` before `a`, 4,094 and 4,095 of them, each one: as it is, after a byte order mark, and with a backslash and a line end before the space, which continue the first line's indentation, so that the line end inside it starts no line.
+///
+/// Expected behavior:
+/// - with the most levels, the file hits no cap, and `after` is read;
+/// - with one more, the file has one cap, of bound 4,096, at line 1, and nothing is read.
+#[test]
+fn the_indentation_of_a_file_s_own_first_line_counts_two() {
+    let members: [Member; 5] = [
+        (
+            |levels| format!(" x = {}0{}\n", "(".repeat(levels), ")".repeat(levels)),
+            1_023,
+        ),
+        (
+            |levels| {
+                format!(
+                    "\u{feff} x = {}0{}\n",
+                    "(".repeat(levels),
+                    ")".repeat(levels)
+                )
+            },
+            1_023,
+        ),
+        (
+            |levels| format!(" )\nx = {}a\n", "not ".repeat(levels)),
+            4_094,
+        ),
+        (
+            |levels| format!("\u{feff} )\nx = {}a\n", "not ".repeat(levels)),
+            4_094,
+        ),
+        (
+            |levels| format!("\\\n )\nx = {}a\n", "not ".repeat(levels)),
+            4_094,
+        ),
+    ];
+
+    for (first, most) in members {
+        let at_bound = read(&format!("{}import after\n", first(most)));
+        let past = read(&format!("{}import after\n", first(most + 1)));
+
+        assert_eq!(found(&at_bound), (vec![], modules(&["after"])), "{most}");
+        assert_eq!(found(&past), (capped(1), modules(&[])), "{most}");
     }
 }
 

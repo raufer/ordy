@@ -2,7 +2,8 @@
 //! The encoding that a file declares for itself, as Python reads the
 //! declaration: a comment on the first line, or on the second where the
 //! first holds a comment or nothing, in which `coding` is followed by `:`
-//! or `=`, then spaces or tabs, then the encoding's name.
+//! or `=`, then spaces or tabs, then the encoding's name. A line ends at
+//! `\r\n`, at a bare `\r` and at `\n`, as Python's tokenizer reads lines.
 
 /// The names under which a file declares UTF-8, once the name is written in
 /// small letters with `-` for each `_`: Python's own names for the codec,
@@ -25,12 +26,11 @@ const UTF_8: [&str; 9] = [
 /// what its bytes read as UTF-8.
 pub(crate) fn declared(bytes: &[u8]) -> Option<String> {
     let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    let mut lines = text.split(|byte| *byte == b'\n').take(2);
-    let first = lines.next()?;
+    let (first, rest) = line(text);
     let name = match named(first) {
         Line::Names(name) => name,
         Line::Code => return None,
-        Line::Silent => match named(lines.next()?) {
+        Line::Silent => match named(line(rest).0) {
             Line::Names(name) => name,
             Line::Code | Line::Silent => return None,
         },
@@ -39,6 +39,22 @@ pub(crate) fn declared(bytes: &[u8]) -> Option<String> {
     let normal = written.to_ascii_lowercase().replace('_', "-");
     let utf_8 = UTF_8.contains(&normal.as_str()) || normal.starts_with("utf-8-");
     (!utf_8).then_some(written)
+}
+
+/// Returns the first line of `text`, without its end, and what stands after
+/// that end: `\r\n`, a bare `\r` or `\n`.
+fn line(text: &[u8]) -> (&[u8], &[u8]) {
+    let Some(end) = text.iter().position(|byte| matches!(byte, b'\n' | b'\r')) else {
+        return (text, &[]);
+    };
+    let after = match (text.get(end), text.get(end + 1)) {
+        (Some(b'\r'), Some(b'\n')) => end + 2,
+        _ => end + 1,
+    };
+    (
+        text.get(..end).unwrap_or_default(),
+        text.get(after..).unwrap_or_default(),
+    )
 }
 
 /// What one of a file's first two lines says of its encoding.
@@ -63,7 +79,7 @@ fn named(line: &[u8]) -> Line<'_> {
     let comment = line.get(start..).unwrap_or_default();
     match comment.first() {
         Some(b'#') => {}
-        Some(b'\r') | None => return Line::Silent,
+        None => return Line::Silent,
         Some(_) => return Line::Code,
     }
     let mut rest = comment;

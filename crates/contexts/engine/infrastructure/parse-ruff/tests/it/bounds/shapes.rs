@@ -160,7 +160,7 @@ fn a_bracket_closed_by_another_kind_never_ends_the_process() {
 
 /// Lines inside a bracket that nothing closes, which the parser reads as blocks, never end the process.
 ///
-/// Scenario: the members are seven texts that open with `x = f(`, which nothing closes, and then hold lines of `for x in a,:`, each a block deeper than the one before in the parser's reading: by one space more; by a form feed before its spaces; by a backslash and a line end before its spaces; by one space more where each line ends with a bare carriage return, and where each ends with a carriage return and a line feed; and by a backslash before its spaces with a bare carriage return after it, and with a carriage return and a line feed after it. The parenthesis weighs 4; a line weighs 3, its indentation and its colon, so 1,364 are read (4 + 3 × 1,364 = 4,096); a line after a backslash weighs 5, since what stands before the backslash and what stands after it are each an indentation, so 818 are read (4 + 5 × 818 = 4,094). Each is read from a thread of 1 MiB at 10,000 repetitions, at none, at the most that are read, and at one more.
+/// Scenario: the members are seven texts that open with `x = f(`, which nothing closes, and then hold lines of `for x in a,:`, each a block deeper than the one before in the parser's reading: by one space more; by a form feed before its spaces; by a backslash and a line end before its spaces; by one space more where each line ends with a bare carriage return, and where each ends with a carriage return and a line feed; and by a backslash before its spaces with a bare carriage return after it, and with a carriage return and a line feed after it. The parenthesis weighs 4; a line weighs 3, its indentation and its colon, a line after a backslash too, since the backslash continues the line and what stands on either side of it is one indentation: so 1,364 of each are read (4 + 3 × 1,364 = 4,096). Each is read from a thread of 1 MiB at 10,000 repetitions, at none, at the most that are read, and at one more.
 ///
 /// Expected behavior:
 /// - at 10,000 repetitions each is a cap, and at none each is read with no cap;
@@ -175,7 +175,7 @@ fn lines_inside_a_bracket_that_nothing_closes_never_end_the_process() {
         ("a form feed before the spaces", 1_364, |n| {
             format!("x = f(\n{}", deeper("\x0c", "for x in a,:", "\n", n))
         }),
-        ("a backslash before the spaces", 818, |n| {
+        ("a backslash before the spaces", 1_364, |n| {
             format!("x = f(\n{}", deeper("\\\n", "for x in a,:", "\n", n))
         }),
         ("lines ended by a bare carriage return", 1_364, |n| {
@@ -186,12 +186,14 @@ fn lines_inside_a_bracket_that_nothing_closes_never_end_the_process() {
             1_364,
             |n| format!("x = f(\r\n{}", deeper("", "for x in a,:", "\r\n", n)),
         ),
-        ("a backslash and a bare carriage return", 818, |n| {
+        ("a backslash and a bare carriage return", 1_364, |n| {
             format!("x = f(\n{}", deeper("\\\r", "for x in a,:", "\n", n))
         }),
-        ("a backslash, a carriage return and a line feed", 818, |n| {
-            format!("x = f(\n{}", deeper("\\\r\n", "for x in a,:", "\n", n))
-        }),
+        (
+            "a backslash, a carriage return and a line feed",
+            1_364,
+            |n| format!("x = f(\n{}", deeper("\\\r\n", "for x in a,:", "\n", n)),
+        ),
     ];
 
     assert_capped_and_never_ended(&shapes);

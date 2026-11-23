@@ -12,8 +12,8 @@ use ruff_python_ast::{
 
 use super::own::Own;
 use super::shape::{Shape, shape};
+use super::spelled::{Scope, Spelled};
 use super::uses::Step;
-use super::within::Spelled;
 use crate::text::Lines;
 
 /// Holds what a module's statements say: what `facts::Facts` holds after
@@ -62,7 +62,8 @@ pub(super) struct Walk<'a> {
     pub(super) early: BTreeMap<&'a str, Place>,
     /// The names that the comprehensions being read bind for themselves.
     pub(super) own: Own<'a>,
-    /// The spellings of `TYPE_CHECKING` that the imports read so far give.
+    /// The spellings of `TYPE_CHECKING` that the imports read so far give,
+    /// scope by scope.
     pub(super) spelled: Spelled,
     /// The steps that wait, of the expression being read.
     pub(super) steps: Vec<Step<'a>>,
@@ -198,8 +199,14 @@ impl<'a> Walk<'a> {
             // The value of a `type` alias is read when it is asked for, and
             // not while the module loads; its name is bound where it stands.
             Stmt::TypeAlias(alias) => self.rebound(&alias.name),
-            Stmt::Global(_)
-            | Stmt::Nonlocal(_)
+            Stmt::Global(global) => {
+                for name in &global.names {
+                    self.spelled.global(name.id.as_str());
+                }
+            }
+            // A name declared `nonlocal` is bound in an enclosing function,
+            // which a lookup reaches from here as it is.
+            Stmt::Nonlocal(_)
             | Stmt::Pass(_)
             | Stmt::Break(_)
             | Stmt::Continue(_)
@@ -219,6 +226,11 @@ impl<'a> Walk<'a> {
         self.defaults(&function.parameters);
         self.within
             .push((Within::Body(self.body_of(&function.name)), None));
+        self.spelled.enter(Scope::Function);
+        // A parameter binds its name in the function's own scope.
+        for parameter in &function.parameters {
+            self.spelled.ends(parameter.name().as_str());
+        }
         self.bodies += 1;
         self.functions += 1;
         self.idle += 1;
@@ -226,6 +238,7 @@ impl<'a> Walk<'a> {
         self.idle -= 1;
         self.functions -= 1;
         self.bodies -= 1;
+        self.spelled.leave();
         self.within.pop();
     }
 
@@ -242,17 +255,21 @@ impl<'a> Walk<'a> {
         }
         let name = class.name.id.to_string();
         self.within.push((Within::Body(Body::Class { name }), None));
+        self.spelled.enter(Scope::Class);
         self.bodies += 1;
         self.body(&class.body);
         self.bodies -= 1;
+        self.spelled.leave();
         self.within.pop();
     }
 
-    /// Reads an `if` statement: each branch in its own guard.
+    /// Reads an `if` statement: each branch in its own guard, and each
+    /// `elif` from its own start, which is the place of what its test binds.
     fn branches(&mut self, branches: &'a StmtIf) {
         self.loaded(&branches.test);
         self.guarded(self.tested(&branches.test), &branches.body);
         for clause in &branches.elif_else_clauses {
+            self.statement = clause.range.start().to_usize();
             let guard = match &clause.test {
                 Some(test) => {
                     self.loaded(test);
@@ -329,10 +346,12 @@ impl<'a> Walk<'a> {
         self.guarded(Guard::While, &during.orelse);
     }
 
-    /// Reads a `match` statement: each `case` block in its own guard.
+    /// Reads a `match` statement: each `case` block in its own guard, and
+    /// from its own start, which is the place of what its pattern binds.
     fn cases(&mut self, matched: &'a StmtMatch) {
         self.loaded(&matched.subject);
         for case in &matched.cases {
+            self.statement = case.range.start().to_usize();
             self.patterned(&case.pattern);
             self.loaded_if(case.guard.as_deref());
             self.guarded(Guard::Match, &case.body);

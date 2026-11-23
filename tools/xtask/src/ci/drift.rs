@@ -23,7 +23,7 @@
 //!
 //! | Key | Held when |
 //! |---|---|
-//! | `merge` | a rule `pull_request` is there, and the ways of merging that every such rule allows are these and no other |
+//! | `merge` | a rule `pull_request` is there, and the ways of merging that every such rule allows are these and no other; `[]`: no rule `pull_request` is there |
 //! | `code-owners` | a rule `pull_request` asks the code owners' review, or none does, as the key says |
 //! | `check`, `check-app` | a rule `required_status_checks` requires that check, reported by that app |
 //! | `force-push` | `false`: a rule `non_fast_forward` is there; `true`: it is not |
@@ -331,34 +331,46 @@ fn ways(rule: &Value) -> Vec<&str> {
         )
 }
 
-/// What the rules `pull_request` do not hold of the expectation.
+/// What the rules `pull_request` do not hold of the expectation, which
+/// holds that none is there where it states no way of merging.
 fn merged(path: &str, expected: &Expected, rules: &[Value]) -> Vec<Finding> {
     let at = |key: &str, what: &str| Finding::new(OWN, path, expected.line(key), what, &fix(path));
     let stated = of(rules, "pull_request");
-    let Some(first) = stated.first() else {
-        return vec![at(
-            "merge",
-            &format!(
-                "GitHub holds no rule `pull_request` for `main`, and `{path}` holds that a change reaches it through one"
-            ),
-        )];
-    };
     let mut found = Vec::new();
-    let mut allowed = ways(first);
-    allowed.retain(|way| stated.iter().all(|rule| ways(rule).contains(way)));
-    allowed.sort_unstable();
-    allowed.dedup();
-    let mut wanted: Vec<&str> = expected.merge.iter().map(String::as_str).collect();
-    wanted.sort_unstable();
-    if allowed != wanted {
-        found.push(at(
+    match (stated.first(), expected.merge.is_empty()) {
+        (None, true) => {}
+        (None, false) => {
+            return vec![at(
+                "merge",
+                &format!(
+                    "GitHub holds no rule `pull_request` for `main`, and `{path}` holds that a change reaches it through one"
+                ),
+            )];
+        }
+        (Some(_), true) => found.push(at(
             "merge",
             &format!(
-                "A pull request into `main` may be merged by {}, and `merge` in `{path}` holds {}",
-                quoted(&allowed),
-                quoted(&wanted)
+                "GitHub holds a rule `pull_request` for `main`, and `merge` in `{path}` asks for none"
             ),
-        ));
+        )),
+        (Some(first), false) => {
+            let mut allowed = ways(first);
+            allowed.retain(|way| stated.iter().all(|rule| ways(rule).contains(way)));
+            allowed.sort_unstable();
+            allowed.dedup();
+            let mut wanted: Vec<&str> = expected.merge.iter().map(String::as_str).collect();
+            wanted.sort_unstable();
+            if allowed != wanted {
+                found.push(at(
+                    "merge",
+                    &format!(
+                        "A pull request into `main` may be merged by {}, and `merge` in `{path}` holds {}",
+                        quoted(&allowed),
+                        quoted(&wanted)
+                    ),
+                ));
+            }
+        }
     }
     let asked = stated.iter().any(|rule| {
         rule.pointer("/parameters/require_code_owner_review")

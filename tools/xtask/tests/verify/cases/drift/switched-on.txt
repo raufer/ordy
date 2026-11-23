@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[
+  {
+    "ruleset_id": 27881315,
+    "ruleset_source": "reveal-hub",
+    "ruleset_source_type": "Organization",
+    "type": "deletion"
+  },
+  {
+    "ruleset_id": 27881315,
+    "ruleset_source": "reveal-hub",
+    "ruleset_source_type": "Organization",
+    "type": "non_fast_forward"
+  },
+  {
+    "ruleset_id": 27881315,
+    "ruleset_source": "reveal-hub",
+    "ruleset_source_type": "Organization",
+    "type": "required_linear_history"
+  },
+  {
+    "parameters": {
+      "do_not_enforce_on_create": false,
+      "required_status_checks": [
+        {
+          "context": "ci-ok",
+          "integration_id": 15368
+        }
+      ],
+      "strict_required_status_checks_policy": true
+    },
+    "ruleset_id": 27881315,
+    "ruleset_source": "reveal-hub",
+    "ruleset_source_type": "Organization",
+    "type": "required_status_checks"
+  }
+]

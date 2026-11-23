@@ -12,15 +12,21 @@
 //! [`Value::join`] for alternatives, [`Value::concat`], [`Value::fill`] for a
 //! template with values in its holes ([`Part`]), [`Value::joined`] for a
 //! sequence with a separator, [`Value::cut`] at a separator ([`At`],
-//! [`Keep`], [`Absent`]) and [`Value::slice`] between two places ([`Edge`]).
+//! [`Keep`], [`Absent`]) and [`Value::slice`] between two marks ([`Mark`]).
 //! [`Value::at_most`] is the order of approximation, [`Value::join`] gives
 //! the least value of a width that two values are at most, and every
-//! operation is monotone.
+//! operation is monotone. **An expression that no operation here computes
+//! is [`Value::anything`], never an approximation made by hand:** only
+//! these operations are held to the one direction.
 //!
 //! An open value is one prefix and one suffix, and no more. Several
 //! prefixes side by side, or known text between two unknown parts, cannot
 //! be kept within a width by any monotone rule: a set of strings past the
 //! width then has two least covers, neither at most the other.
+//!
+//! Every count is of characters, each a Unicode scalar value: never of
+//! bytes, and never of what a reader sees as one letter, so that a
+//! combining mark is a character of its own.
 //!
 //! # Examples
 //!
@@ -28,17 +34,17 @@
 //! use importa_fold::{Kind, Part, Value, Width};
 //!
 //! let width = Width::DEFAULT;
-//! let package = Value::literal("plugins", width);
-//! let names = Value::literal("csv", width).join(&Value::literal("json", width), width);
+//! let start = Value::literal("plugins", width);
+//! let ends = Value::literal("csv", width).join(&Value::literal("json", width), width);
 //!
-//! let known = Value::fill(&[Part::Hole(&package), Part::Text("."), Part::Hole(&names)], width);
+//! let known = Value::fill(&[Part::Hole(&start), Part::Text("."), Part::Hole(&ends)], width);
 //! let open = Value::fill(
-//!     &[Part::Hole(&package), Part::Text("."), Part::Hole(&Value::anything())],
+//!     &[Part::Hole(&start), Part::Text("."), Part::Hole(&Value::anything())],
 //!     width,
 //! );
 //!
 //! assert_eq!(known.strings().collect::<Vec<_>>(), ["plugins.csv", "plugins.json"]);
-//! assert_eq!(open.kind(), Kind::Prefix { prefix: "plugins.", suffix: "" });
+//! assert_eq!(open.kind(), Kind::Open { prefix: "plugins.", suffix: "" });
 //! assert!(known.at_most(&open));
 //! assert!(open.admits("plugins.xml") && !open.admits("hooks.xml"));
 //! ```
@@ -48,5 +54,5 @@ mod cut;
 mod value;
 
 pub use combine::Part;
-pub use cut::{Absent, At, Edge, Keep};
+pub use cut::{Absent, At, Keep, Mark};
 pub use value::{Kind, Value, Width};

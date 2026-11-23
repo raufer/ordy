@@ -29,7 +29,7 @@ impl Value {
 
     /// Returns the value of `items` in a row with `separator` between each
     /// two, within `width`. A sequence of no item is the empty text, and
-    /// one of a single item is that item.
+    /// one of a single item is that item, fitted to `width`.
     #[must_use]
     pub fn joined(separator: &Self, items: &[Self], width: Width) -> Self {
         let mut items = items.iter();

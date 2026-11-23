@@ -4,11 +4,11 @@
 use std::ops::Range;
 
 use fastrand::Rng;
-use importa_fold::{Absent, At, Edge, Keep, Kind, Part, Value, Width};
+use importa_fold::{Absent, At, Keep, Kind, Mark, Part, Value, Width};
 
 use crate::census::Census;
 use crate::domain::Domain;
-use crate::random::{below, drawn, edge, separator, sides, text, value};
+use crate::random::{below, drawn, mark, separator, sides, text, value};
 
 /// What a law gives: nothing where it held on every case, and else the
 /// first case that broke it.
@@ -24,7 +24,7 @@ pub(crate) fn a_value_admits_every_string_of_its_expression(
 ) -> Result<Census, String> {
     let mut census = Census::default();
     for seed in seeds {
-        let tree = drawn(&mut Rng::with_seed(seed), domain.width());
+        let tree = drawn(&mut Rng::with_seed(seed), domain.width(), &mut census);
         let value = tree.folded(domain, &mut census);
         if let Some(missed) = tree.exact().iter().find(|text| !value.admits(text)) {
             return Err(format!(
@@ -41,7 +41,7 @@ pub(crate) fn a_join_is_at_least_each_side(domain: &impl Domain, seeds: Range<u6
         let rng = &mut Rng::with_seed(seed);
         let (one, other) = (value(rng, domain.width()), value(rng, domain.width()));
         let join = domain.join(&one, &other);
-        if !one.at_most(&join) || !other.at_most(&join) {
+        if !domain.at_most(&one, &join) || !domain.at_most(&other, &join) {
             return Err(format!(
                 "seed {seed}: the join of {one:?} and {other:?} is {join:?}"
             ));
@@ -70,7 +70,7 @@ pub(crate) fn a_join_is_at_most_every_value_above_both(
             ));
         }
         let join = domain.join(&one, &other);
-        if !join.at_most(&above) {
+        if !domain.at_most(&join, &above) {
             return Err(format!(
                 "seed {seed}: the join of {one:?} and {other:?} is {join:?}, past {above:?}"
             ));
@@ -87,8 +87,8 @@ struct With {
     text: String,
     /// A cut's separator and its three choices.
     cut: (String, At, Keep, Absent),
-    /// The two places of a cut between places.
-    places: (Edge, Edge),
+    /// The two marks of a cut between marks.
+    marks: (Mark, Mark),
 }
 
 /// Returns what an operation is applied with, drawn for `width`.
@@ -96,41 +96,37 @@ fn with(rng: &mut Rng, width: Width) -> With {
     let (at, keep, absent) = sides(rng);
     With {
         other: value(rng, width),
-        text: text(rng),
+        text: text(rng, &mut Census::default()),
         cut: (separator(rng), at, keep, absent),
-        places: (edge(rng), edge(rng)),
+        marks: (mark(rng), mark(rng)),
     }
 }
 
-/// Returns each operation of the domain applied to `value`, in each place
-/// that the operation takes a value, under the operation's name.
+/// Returns each operation of the domain applied to `value`, as each of
+/// the operation's operands in turn, under the operation's name.
 fn applied(domain: &impl Domain, value: &Value, with: &With) -> [(&'static str, Value); 9] {
     let (other, text) = (&with.other, with.text.as_str());
     let (separator, at, keep, absent) = &with.cut;
+    let template = [
+        Part::Text(text),
+        Part::Hole(value),
+        Part::Hole(other),
+        Part::Text(text),
+    ];
+    let items = [value.clone(), other.clone(), value.clone()];
     [
         ("join, on the left", domain.join(value, other)),
         ("join, on the right", domain.join(other, value)),
         ("concat, on the left", domain.concat(value, other)),
         ("concat, on the right", domain.concat(other, value)),
-        (
-            "fill",
-            domain.fill(&[
-                Part::Text(text),
-                Part::Hole(value),
-                Part::Hole(other),
-                Part::Text(text),
-            ]),
-        ),
-        (
-            "joined, as an item",
-            domain.joined(other, &[value.clone(), other.clone(), value.clone()]),
-        ),
+        ("fill", domain.fill(&template)),
+        ("joined, as an item", domain.joined(other, &items)),
         (
             "joined, as the separator",
             domain.joined(value, &[other.clone(), other.clone()]),
         ),
         ("cut", domain.cut(value, separator, *at, *keep, *absent)),
-        ("slice", domain.slice(value, with.places.0, with.places.1)),
+        ("slice", domain.slice(value, with.marks.0, with.marks.1)),
     ]
 }
 
@@ -151,7 +147,7 @@ pub(crate) fn every_operation_is_monotone(domain: &impl Domain, seeds: Range<u64
             .into_iter()
             .zip(applied(domain, &above, &with));
         for ((name, less), (_, more)) in pairs {
-            if !less.at_most(&more) {
+            if !domain.at_most(&less, &more) {
                 return Err(format!(
                     "seed {seed}: {name} of {under:?} is {less:?}, and of {above:?} is {more:?}"
                 ));
@@ -166,9 +162,8 @@ pub(crate) fn every_operation_is_monotone(domain: &impl Domain, seeds: Range<u64
 pub(crate) fn fits(value: &Value, width: Width) -> bool {
     let short = |text: &str| text.chars().count() <= width.length();
     let ends = match value.kind() {
-        Kind::Prefix { prefix, suffix } => short(prefix) && short(suffix),
-        Kind::Anything { suffix } => short(suffix),
-        Kind::Nothing | Kind::Exact(_) | Kind::Several(_) => true,
+        Kind::Open { prefix, suffix } => short(prefix) && short(suffix),
+        Kind::Nothing | Kind::Exact(_) | Kind::Several(_) | Kind::Anything => true,
     };
     ends && value.strings().count() <= width.strings() && value.strings().all(short)
 }
@@ -188,38 +183,44 @@ pub(crate) fn every_result_fits_the_width(domain: &impl Domain, seeds: Range<u64
     Ok(())
 }
 
-/// Returns every text of up to `length` characters of `a`, `b` and `.`.
+/// Returns every text of up to `length` characters of `a`, `b`, `.` and
+/// `é`, the shorter first.
 pub(crate) fn texts(length: usize) -> Vec<String> {
     let mut all = vec![String::new()];
     let mut last = all.clone();
     for _ in 0..length {
         last = last
             .iter()
-            .flat_map(|text| ['a', 'b', '.'].map(|next| format!("{text}{next}")))
+            .flat_map(|text| ['a', 'b', '.', 'é'].map(|next| format!("{text}{next}")))
             .collect();
         all.extend(last.iter().cloned());
     }
     all
 }
 
-/// The order of approximation is an order, and says what the values admit:
-/// a value is at most itself; two values that are each at most the other
-/// are one value; a value at most a second that is at most a third is at
-/// most the third; and a value that is at most another admits no text that
-/// the other does not, of the texts of up to four characters.
-pub(crate) fn the_order_is_an_order_of_what_values_admit(width: Width, seeds: Range<u64>) -> Held {
+/// The domain's order is an order, and says what the values admit: a value
+/// is at most itself; two values that are each at most the other are one
+/// value; a value at most a second that is at most a third is at most the
+/// third; and a value that is at most another admits no text that the
+/// other does not, of the texts of up to four characters of `a`, `b`, `.`
+/// and `é`.
+pub(crate) fn the_order_is_an_order_of_what_values_admit(
+    domain: &impl Domain,
+    seeds: Range<u64>,
+) -> Held {
     let texts = texts(4);
+    let width = domain.width();
     for seed in seeds {
         let rng = &mut Rng::with_seed(seed);
         let (top, apart) = (value(rng, width), value(rng, width));
         let middle = below(rng, &top, width);
         let bottom = below(rng, &middle, width);
-        if !(top.at_most(&top) && apart.at_most(&apart)) {
+        if !(domain.at_most(&top, &top) && domain.at_most(&apart, &apart)) {
             return Err(format!(
                 "seed {seed}: {top:?} or {apart:?} is not at most itself"
             ));
         }
-        if top.at_most(&apart) && apart.at_most(&top) && top != apart {
+        if domain.at_most(&top, &apart) && domain.at_most(&apart, &top) && top != apart {
             return Err(format!(
                 "seed {seed}: {top:?} and {apart:?} are each at most the other"
             ));
@@ -229,7 +230,7 @@ pub(crate) fn the_order_is_an_order_of_what_values_admit(width: Width, seeds: Ra
                 "seed {seed}: the strategy gave {bottom:?}, {middle:?} for {top:?}"
             ));
         }
-        if !bottom.at_most(&top) {
+        if !domain.at_most(&bottom, &top) {
             return Err(format!(
                 "seed {seed}: {bottom:?} is not at most {top:?}, through {middle:?}"
             ));
@@ -243,7 +244,7 @@ pub(crate) fn the_order_is_an_order_of_what_values_admit(width: Width, seeds: Ra
             let missed = texts
                 .iter()
                 .find(|text| less.admits(text) && !more.admits(text));
-            if let (true, Some(text)) = (less.at_most(more), missed) {
+            if let (true, Some(text)) = (domain.at_most(less, more), missed) {
                 return Err(format!(
                     "seed {seed}: {less:?} is at most {more:?}, which does not admit {text:?}"
                 ));

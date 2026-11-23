@@ -51,9 +51,10 @@ impl Value {
     /// and last after its last. A known string is cut exactly. An open
     /// value is cut exactly where the separator stands in the end that the
     /// cut starts from, its prefix for the first occurrence and its suffix
-    /// for the last; where it does not, the side towards that end keeps
-    /// what of the end no occurrence can reach, and the other side is any
-    /// string.
+    /// for the last. Where it does not, the side towards that end keeps
+    /// what of the end no occurrence can reach; and the other side keeps
+    /// what stands past the separator in the far end, where that end holds
+    /// it, and is any string where it does not.
     #[must_use]
     pub fn cut(&self, separator: &str, at: At, keep: Keep, absent: Absent) -> Self {
         match at {
@@ -105,17 +106,28 @@ fn open_cut(prefix: &str, suffix: &str, separator: &str, keep: Keep, absent: Abs
             Keep::After => {
                 // A string holds at least the longer of its two ends, so
                 // this much of the suffix is left after the cut.
-                let cut = length(prefix) - length(after);
+                let cut = length(before) + length(separator);
                 let least = length(prefix).max(length(suffix));
-                Value::opened(
-                    after.to_owned(),
-                    last(suffix, least.saturating_sub(cut)).to_owned(),
-                )
+                let left = last(suffix, least.saturating_sub(cut));
+                // And what follows the separator in the suffix, where the
+                // suffix holds it, is left too: the cut stands before it.
+                let past = suffix.split_once(separator).map_or("", |(_, past)| past);
+                let end = if length(past) > length(left) {
+                    past
+                } else {
+                    left
+                };
+                Value::opened(after.to_owned(), end.to_owned())
             }
         };
     }
     match keep {
-        Keep::After => Value::anything(),
+        // The first occurrence stands at or before the first one in the
+        // suffix, so what follows that one ends every string's other side.
+        Keep::After => match suffix.split_once(separator) {
+            Some((_, after)) => Value::opened(String::new(), after.to_owned()),
+            None => Value::anything(),
+        },
         Keep::Before => {
             // An occurrence that is not whole in the prefix starts within
             // its last characters, one fewer than the separator holds, or

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use importa_fold::{Absent, At, Edge, Keep, Part, Value};
+use importa_fold::{Absent, At, Keep, Mark, Part, Value};
 
 use crate::census::Census;
 use crate::domain::Domain;
@@ -28,8 +28,8 @@ pub(crate) enum Expr {
     Joined(Box<Expr>, Vec<Expr>),
     /// An expression cut at a separator.
     Cut(Box<Expr>, String, At, Keep, Absent),
-    /// An expression cut between two places.
-    Slice(Box<Expr>, Edge, Edge),
+    /// An expression cut between two marks.
+    Slice(Box<Expr>, Mark, Mark),
 }
 
 /// One part of a template.
@@ -135,12 +135,14 @@ impl Expr {
                 let inner = inner.folded(domain, census);
                 let value = domain.cut(&inner, separator, *at, *keep, *absent);
                 census.operation("cut", &[&inner], &value, width);
+                census.cut(&inner, separator, (*at, *keep, *absent));
                 value
             }
             Self::Slice(inner, from, to) => {
                 let inner = inner.folded(domain, census);
                 let value = domain.slice(&inner, *from, *to);
                 census.operation("slice", &[&inner], &value, width);
+                census.slice(&inner, *from, *to);
                 value
             }
         }

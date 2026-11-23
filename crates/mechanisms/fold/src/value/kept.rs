@@ -9,7 +9,9 @@ use std::collections::BTreeSet;
 /// A value admits every string that its expression can be, and may admit
 /// more: it never admits fewer. It is made by the operations of this crate
 /// alone, each within a [`Width`](crate::Width), so its known strings are in
-/// order, none stands twice, and two equal values hold the same.
+/// order and none stands twice. Two values are equal exactly when they
+/// admit the same strings, so a caller may tell values apart, or keep one
+/// of each, by `==` alone.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Value {
     /// What the value holds.
@@ -40,19 +42,17 @@ pub enum Kind<'a> {
     Exact(&'a str),
     /// More than one string, each known whole, in order.
     Several(&'a BTreeSet<String>),
-    /// Any string that starts with `prefix`, which holds a character, and
-    /// ends with `suffix`.
-    Prefix {
-        /// What every string starts with.
+    /// Any string that starts with `prefix` and ends with `suffix`: one of
+    /// the two holds a character, and the other may be the empty text.
+    Open {
+        /// What every string starts with: the empty text where no start is
+        /// known.
         prefix: &'a str,
         /// What every string ends with: the empty text where no end is known.
         suffix: &'a str,
     },
-    /// Any string that ends with `suffix`: no start of it is known.
-    Anything {
-        /// What every string ends with: the empty text where no end is known.
-        suffix: &'a str,
-    },
+    /// Any string: neither a start nor an end of it is known.
+    Anything,
 }
 
 impl Value {
@@ -68,8 +68,10 @@ impl Value {
                     (Some(_), Some(_)) => Kind::Several(strings),
                 }
             }
-            Shape::Open { prefix, suffix } if prefix.is_empty() => Kind::Anything { suffix },
-            Shape::Open { prefix, suffix } => Kind::Prefix { prefix, suffix },
+            Shape::Open { prefix, suffix } if prefix.is_empty() && suffix.is_empty() => {
+                Kind::Anything
+            }
+            Shape::Open { prefix, suffix } => Kind::Open { prefix, suffix },
         }
     }
 

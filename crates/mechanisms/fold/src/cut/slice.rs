@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The cut between two places: the characters of a text from one place to another.
+//! The cut between two marks: the characters of a text from one mark to another.
 
 use std::collections::BTreeSet;
 
 use crate::value::{Shape, Value, first, last, length, skip};
 
-/// Names a place in a text, counted in characters: a place past either end
+/// Names a mark in a text, counted in characters: a mark past either end
 /// of the text is that end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Edge {
+pub enum Mark {
     /// So many characters after the text's start.
     Start(usize),
     /// So many characters before the text's end.
@@ -16,25 +16,25 @@ pub enum Edge {
 }
 
 impl Value {
-    /// Returns the value of each string's characters from the place `from`
-    /// to the place `to`: the empty text where `to` does not stand after
+    /// Returns the value of each string's characters from the mark `from`
+    /// to the mark `to`: the empty text where `to` does not stand after
     /// `from`.
     ///
     /// A known string is cut exactly. An open value keeps what of its
     /// prefix and of its suffix the cut is sure to leave, and gives one
-    /// known string where the cut lies within one of them; from a place
+    /// known string where the cut lies within one of them; from a mark
     /// counted from the end to one counted from the start, it is any string.
     #[must_use]
-    pub fn slice(&self, from: Edge, to: Edge) -> Self {
+    pub fn slice(&self, from: Mark, to: Mark) -> Self {
         match (from, to) {
-            (Edge::Start(skipped), Edge::Start(end)) => self.starting(end).without_start(skipped),
-            (Edge::Start(skipped), Edge::End(dropped)) => {
+            (Mark::Start(skipped), Mark::Start(end)) => self.starting(end).without_start(skipped),
+            (Mark::Start(skipped), Mark::End(dropped)) => {
                 self.without_end(dropped).without_start(skipped)
             }
-            (Edge::End(kept), Edge::End(dropped)) => self
+            (Mark::End(kept), Mark::End(dropped)) => self
                 .without_end(dropped)
                 .ending(kept.saturating_sub(dropped)),
-            (Edge::End(kept), Edge::Start(end)) => match &self.shape {
+            (Mark::End(kept), Mark::Start(end)) => match &self.shape {
                 Shape::Known(strings) => Self::known(
                     strings
                         .iter()

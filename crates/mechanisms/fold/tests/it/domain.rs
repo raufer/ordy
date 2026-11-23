@@ -1,14 +1,32 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a domain answers: each operation within the domain's width, as the crate gives it unless a domain says otherwise.
+//! What a domain answers: each operation within the domain's width and the order, as the crate gives them unless a domain says otherwise.
 
-use importa_fold::{Absent, At, Edge, Keep, Part, Value, Width};
+use std::num::NonZeroUsize;
 
-/// Answers each operation within one width. Every method is the crate's
-/// own unless a domain replaces it, which the wrong domains do, one method
-/// each.
+use importa_fold::{Absent, At, Keep, Mark, Part, Value, Width};
+
+/// Returns the width of `strings` known strings, of `length` characters
+/// each; of 1 string where `strings` is 0, since a width holds one or more.
+pub(crate) const fn width(strings: usize, length: usize) -> Width {
+    match NonZeroUsize::new(strings) {
+        Some(strings) => Width::new(strings, length),
+        None => Width::new(NonZeroUsize::MIN, length),
+    }
+}
+
+/// Answers each operation within one width, and the order. Every method is
+/// the crate's own unless a domain replaces it, which the wrong domains do,
+/// one method each. The crate's template and its sequence do not pass
+/// through a domain's `concat`, so a domain that replaces `concat` keeps
+/// the crate's own `fill` and `joined`.
 pub(crate) trait Domain {
     /// Returns the width that the domain keeps its values within.
     fn width(&self) -> Width;
+
+    /// Returns whether one value is at most another.
+    fn at_most(&self, one: &Value, other: &Value) -> bool {
+        one.at_most(other)
+    }
 
     /// Returns the value of one string.
     fn literal(&self, text: &str) -> Value {
@@ -40,8 +58,8 @@ pub(crate) trait Domain {
         value.cut(separator, at, keep, absent)
     }
 
-    /// Returns a value cut between two places.
-    fn slice(&self, value: &Value, from: Edge, to: Edge) -> Value {
+    /// Returns a value cut between two marks.
+    fn slice(&self, value: &Value, from: Mark, to: Mark) -> Value {
         value.slice(from, to)
     }
 }

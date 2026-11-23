@@ -736,6 +736,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordy-graph"
+version = "0.0.1"
+dependencies = [
+ "fastrand",
+ "model",
+ "ordy-facts",
+ "zerocopy",
+]
+
+[[package]]
 name = "ordy-parse-ruff"
 version = "0.0.1"
 dependencies = [

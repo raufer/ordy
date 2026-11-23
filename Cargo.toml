@@ -15,6 +15,7 @@ members = [
     "crates/contexts/engine/ports/ports",
     "crates/contexts/engine/ports/ports-suite",
     "crates/contexts/engine/domain/facts",
+    "crates/contexts/engine/domain/graph",
     "crates/formats",
     "tools/xtask",
     "tools/model",
@@ -37,6 +38,7 @@ repository = "https://github.com/reveal-hub/ordy"
 # its folder: the package is `ordy-<word>`, at the `0.0.N` that it states.
 [workspace.dependencies]
 cli = { package = "ordy-cli", path = "crates/faces/cli", version = "0.0.1" }
+facts = { package = "ordy-facts", path = "crates/contexts/engine/domain/facts", version = "0.0.1" }
 formats = { package = "ordy-formats", path = "crates/formats", version = "0.0.1" }
 ports = { package = "ordy-ports", path = "crates/contexts/engine/ports/ports", version = "0.0.1" }
 ports-suite = { package = "ordy-ports-suite", path = "crates/contexts/engine/ports/ports-suite", version = "0.0.1" }

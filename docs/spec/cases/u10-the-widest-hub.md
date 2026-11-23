@@ -6,14 +6,16 @@ The first half stands outside the core: which hub widens selections most is a ra
 
 ## Layer 1: the selection, with an import and without it
 
-`kernel/util.py` is the hub: `shop/cart.py` and `shop/ledger.py` import it, and `shop/views.py` imports `cart`. The dependents of the hub intersected with the tests name every test that reaches it (3.4 of [`graph.md`](../graph.md), 2.2 of [`selector.md`](../selector.md)): on the tree, all three. With `shop/cart.py`'s import of the hub cut, they name `tests/test_ledger.py` alone.
+`kernel/util.py` is the hub: `shop/cart.py` and `shop/ledger.py` import it, and `shop/views.py` imports `cart`. The dependents of the hub intersected with the test files, `kind:test`, name every test that reaches it (3.4 of [`graph.md`](../graph.md), 1.6 and 2.2 of [`selector.md`](../selector.md)): on the tree, all three. With `shop/cart.py`'s import of the hub cut, they name `tests/test_ledger.py` alone.
 
 - **Sketch, [`graph.md`](../graph.md) 5:** `--cut`, which makes the second graph from the tree; here it is written out.
+- **Sketch, [`graph.md`](../graph.md) 5:** how a file's kind is read from its path; here each test file is written out.
 - **Sketch, [`rules.md`](../rules.md) 9:** the ranking of hubs by how much each widened the selections of past runs, read from their records.
 
 ```toml layer-1
 [graphs.tree]
 files = ["kernel/util.py", "shop/cart.py", "shop/ledger.py", "shop/views.py", "tests/test_cart.py", "tests/test_ledger.py", "tests/test_views.py"]
+tests = ["tests/test_cart.py", "tests/test_ledger.py", "tests/test_views.py"]
 certain = [
   ["shop/cart.py", "kernel/util.py"],
   ["shop/ledger.py", "kernel/util.py"],
@@ -25,6 +27,7 @@ certain = [
 
 [graphs.cut]
 files = ["kernel/util.py", "shop/cart.py", "shop/ledger.py", "shop/views.py", "tests/test_cart.py", "tests/test_ledger.py", "tests/test_views.py"]
+tests = ["tests/test_cart.py", "tests/test_ledger.py", "tests/test_views.py"]
 certain = [
   ["shop/ledger.py", "kernel/util.py"],
   ["shop/views.py", "shop/cart.py"],
@@ -35,12 +38,12 @@ certain = [
 
 [[selected]]
 on = "tree"
-selector = { intersection = [{ dependents = ["kernel/util.py"] }, ["tests/test_cart.py", "tests/test_ledger.py", "tests/test_views.py"]] }
+selector = { intersection = [{ dependents = ["kernel/util.py"] }, { kind = "test" }] }
 files = ["tests/test_cart.py", "tests/test_ledger.py", "tests/test_views.py"]
 
 [[selected]]
 on = "cut"
-selector = { intersection = [{ dependents = ["kernel/util.py"] }, ["tests/test_cart.py", "tests/test_ledger.py", "tests/test_views.py"]] }
+selector = { intersection = [{ dependents = ["kernel/util.py"] }, { kind = "test" }] }
 files = ["tests/test_ledger.py"]
 ```
 
@@ -49,7 +52,7 @@ files = ["tests/test_ledger.py"]
 The answers are sketches:
 
 - **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since the output page's tree holds one leaf, `describe`.
-- **Sketch, [`selector.md`](../selector.md) 5:** `kind:test`, which `--only` and `query` name; the first layer writes the tests out.
+- **Sketch, [`selector.md`](../selector.md) 5:** how a selector is spelled on a command line, in `query` and in `--only`; the first layer writes each set in the pages' words.
 
 ```toml layer-2
 waits_for = ["output.md 6.1", "graph.md 5", "rules.md 9", "selector.md 5"]

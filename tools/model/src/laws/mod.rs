@@ -3,7 +3,9 @@
 //!
 //! `implementation.rs` holds what an implementation answers, and the
 //! [`Model`]'s answers; `harness.rs` runs a property over a range of seeds
-//! and gives an [`Outcome`]; `random.rs` and `strategy.rs` make the cases;
+//! and gives an [`Outcome`]; `random.rs` and `strategy.rs` make the cases,
+//! and `strategy/derived.rs` the graphs that a law compares with a case's
+//! own;
 //! `held.rs` says what broke a law, and what a case that held met.
 //! Each other file is one law, named for what it says, and holds statements
 //! of the pages: `verdicts.rs` the three verdicts (section 5 of the rules
@@ -15,9 +17,14 @@
 //! rules page), `identity.rs` that each breach is named in its canonical
 //! form (2.1 of the rules page), `listing.rs` that an implementation lists every breach,
 //! its certainty, its proof and each state as the model does (3.2, 5.2,
-//! 5.3, 5.6 and section 7 of the rules page), and `points.rs` that a later
-//! point never follows fewer edges (2.10 of the graph page, 3.8 of the
-//! selector page, 4.8 of the rules page).
+//! 5.3, 5.6 and section 7 of the rules page), `points.rs` that a later
+//! point never follows fewer edges (2.10 of the graph page, 3.8 and 3.16 of
+//! the selector page, 4.8 of the rules page); and the folder `judged/` holds
+//! the two laws of what a rule judges: `names.rs`, that what a file names it
+//! reaches (2.14 of the graph page, 3.15 of the selector page, 1.15 of the
+//! rules page), and
+//! `universe.rs`, that a rule that says nothing of tests never judges a test
+//! file (1.12 and 6.5 of the rules page).
 
 mod algebra;
 mod comparison;
@@ -25,6 +32,7 @@ mod harness;
 mod held;
 mod identity;
 mod implementation;
+mod judged;
 mod listing;
 mod order;
 mod points;
@@ -42,6 +50,7 @@ pub use comparison::a_head_is_compared_with_its_base_by_identity;
 pub use harness::{Case, Outcome, SHARE, check};
 pub use identity::names_each_breach_in_its_canonical_form;
 pub use implementation::{Implementation, Model};
+pub use judged::{a_rule_that_says_nothing_never_judges_a_test, what_a_file_names_it_reaches};
 pub use listing::lists_every_breach_as_the_model_does;
 pub use order::{no_answer_depends_on_order, shuffled_rule};
 pub use points::a_later_point_never_follows_fewer_edges;
@@ -49,7 +58,7 @@ pub use random::Random;
 pub use signs::a_rule_holds_where_its_sign_says;
 pub use strategy::{
     Hand, MECHANISMS, Mix, at_a_negative_place, between, changed, edge, followed, graph, larger,
-    later, learnt, rule, selector, shuffled, smaller, subject,
+    later, learnt, rewired, rule, selector, shuffled, smaller, subject,
 };
 pub use units::the_unit_graph_proves_kept_alone;
 pub use verdicts::verdicts_are_three_valued;

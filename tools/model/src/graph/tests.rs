@@ -8,6 +8,8 @@ use super::{
 
 use Certainty::{Certain, Possible};
 
+mod kinds;
+
 /// Returns the graph of `files`, the edges `edges` and `units`, which the
 /// test knows to make one.
 fn given(files: &[&str], edges: &[(&str, &str, Certainty)], units: &[(&str, &[&str])]) -> Graph {

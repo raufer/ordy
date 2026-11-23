@@ -10,6 +10,9 @@ use crate::rules::{
 };
 use crate::selector::{Reading, Selector, Unbound};
 
+pub(super) mod names;
+pub(super) mod universe;
+
 /// Wrong for `selectors_are_an_algebra`: its dependents follow each edge forwards, as reach does.
 pub(super) struct ForwardDependents;
 
@@ -39,9 +42,11 @@ pub(super) struct Crashing;
 /// Returns `selector` with each dependents made a reach.
 fn forwards(selector: &Selector) -> Selector {
     match selector {
-        Selector::Paths(_) | Selector::Unit(_) | Selector::Member | Selector::Siblings => {
-            selector.clone()
-        }
+        Selector::Paths(_)
+        | Selector::Unit(_)
+        | Selector::Kind(_)
+        | Selector::Member
+        | Selector::Siblings => selector.clone(),
         Selector::Union(first, second) => Selector::union(forwards(first), forwards(second)),
         Selector::Intersection(first, second) => {
             Selector::intersection(forwards(first), forwards(second))
@@ -52,6 +57,8 @@ fn forwards(selector: &Selector) -> Selector {
         Selector::Reach(set, own) | Selector::Dependents(set, own) => {
             Selector::Reach(Box::new(forwards(set)), own.clone())
         }
+        Selector::Imports(set, own) => Selector::Imports(Box::new(forwards(set)), *own),
+        Selector::Importers(set, own) => Selector::Importers(Box::new(forwards(set)), *own),
     }
 }
 

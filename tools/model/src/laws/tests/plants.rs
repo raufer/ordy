@@ -57,6 +57,7 @@ pub(super) fn rule_with_the_member_at_a_positive_place(random: &mut Random, grap
     if let Form::Forbid {
         subject,
         to: Selector::Difference(other, named),
+        ..
     }
     | Form::Bound {
         subject: Some(subject),

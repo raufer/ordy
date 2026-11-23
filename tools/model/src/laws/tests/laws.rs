@@ -3,13 +3,15 @@
 
 use crate::laws::{
     Implementation, Model, Outcome, Random, a_head_is_compared_with_its_base_by_identity,
-    a_later_point_never_follows_fewer_edges, a_rule_holds_where_its_sign_says, check,
-    lists_every_breach_as_the_model_does, names_each_breach_in_its_canonical_form,
-    no_answer_depends_on_order, selectors_are_an_algebra, the_unit_graph_proves_kept_alone,
-    verdicts_are_three_valued,
+    a_later_point_never_follows_fewer_edges, a_rule_holds_where_its_sign_says,
+    a_rule_that_says_nothing_never_judges_a_test, check, lists_every_breach_as_the_model_does,
+    names_each_breach_in_its_canonical_form, no_answer_depends_on_order, selectors_are_an_algebra,
+    the_unit_graph_proves_kept_alone, verdicts_are_three_valued, what_a_file_names_it_reaches,
 };
 
 use super::points::{Check, WrongFor};
+use super::wrong::names::{Hop, WrongHop};
+use super::wrong::universe::{Judged, WrongUniverse};
 use super::wrong::{
     EveryRuleOnSmaller, EveryRuleOnUnits, ForwardDependents, GivenOrder, SignBlind, WholeBreach,
 };
@@ -106,6 +108,22 @@ fn the_algebra_of_selectors_holds_on_the_model_and_fails_on_dependents_that_foll
     assert_eq!(wrong.exit(), 1);
 }
 
+/// The algebra's mirror pair of imports and importers, 3.14 of the selector page, fails on an implementation whose importers are the imports.
+///
+/// Scenario: `selectors_are_an_algebra` runs over the seeds 0 to 1999, its strategy two of `strategy::selector` on `strategy::graph` with certain edges alone, on the implementation of `names.rs` whose importers of a set are its imports.
+///
+/// Expected behavior:
+/// - it is broken at 3.14 of the selector page, the mirror pair of imports and importers, and exits `1`.
+#[test]
+fn the_algebra_of_selectors_fails_on_importers_that_are_the_imports() {
+    let wrong = check(SEEDS, |random| {
+        selectors_are_an_algebra(&WrongHop(Hop::Importers), random)
+    });
+
+    assert_eq!(broken_statement(&wrong), Some("selector 3.14"), "{wrong:?}");
+    assert_eq!(wrong.exit(), 1);
+}
+
 /// The law of what the unit graph proves, section 6 of the rules page, holds on the model, and fails on an implementation that judges every rule on the unit graph.
 ///
 /// Scenario: `the_unit_graph_proves_kept_alone` runs over the seeds 0 to 1999, its strategy `strategy::rule` on `strategy::graph` with units and certain and possible edges, on the model, and on `EveryRuleOnUnits`.
@@ -187,14 +205,16 @@ fn listing_as_the_model_does_holds_on_the_model_and_fails_on_a_reading_blind_to_
     assert_eq!(wrong.exit(), 1);
 }
 
-/// The law that a later point never follows fewer edges, 2.10 of the graph page, 3.8 of the selector page and 4.8 of the rules page, holds on the model, and each of its four checks fails on the implementation wrong for it alone.
+/// The law that a later point never follows fewer edges, 2.10 of the graph page, 3.8 and 3.16 of the selector page and 4.8 of the rules page, holds on the model, and each of its six checks fails on the implementation wrong for it alone.
 ///
-/// Scenario: `a_later_point_never_follows_fewer_edges` runs over the seeds 0 to 1999, its strategy `strategy::rule` and `strategy::later`, and a selector of `strategy::selector` given whole to reach and to dependents up to a point of `strategy::followed` and up to `mentioned`, on `strategy::graph` with edges of each certainty, hop word and mechanism; on the model, and on each implementation of `points.rs`: one that swaps `at-import` and `mentioned` in the reaches it is asked, one that does so in the dependents, one that reads each point as a set of hop words in the rules that hold on smaller graphs, and one that does so in the rules that hold on larger graphs.
+/// Scenario: `a_later_point_never_follows_fewer_edges` runs over the seeds 0 to 1999, its strategy `strategy::rule` and `strategy::later`, and a selector of `strategy::selector` given whole to reach, to dependents, to imports and to importers up to a point of `strategy::followed` and up to `mentioned`, on `strategy::graph` with edges of each certainty, hop word and mechanism; on the model, and on each implementation of `points.rs`: one that swaps `at-import` and `mentioned` in the reaches it is asked, one that does so in the dependents, one in the imports, one in the importers, one that reads each point as a set of hop words in the rules that hold on smaller graphs, and one that does so in the rules that hold on larger graphs.
 ///
 /// Expected behavior:
 /// - on the model it holds, enough of its met cases able to fail, and exits `0`;
 /// - the reaches' implementation is broken at selector 3.8, reach, and exits `1`;
 /// - the dependents' implementation is broken at selector 3.8, dependents, and exits `1`;
+/// - the imports' implementation is broken at selector 3.16, imports, and exits `1`;
+/// - the importers' implementation is broken at selector 3.16, importers, and exits `1`;
 /// - the smaller graphs' implementation is broken at rules 4.8, on smaller graphs, and exits `1`;
 /// - the larger graphs' implementation is broken at rules 4.8, on larger graphs, and exits `1`.
 #[test]
@@ -206,6 +226,8 @@ fn a_later_point_follows_no_fewer_edges_on_the_model_and_each_check_fails_where_
     let wrong = [
         Check::Reach,
         Check::Dependents,
+        Check::Imports,
+        Check::Importers,
         Check::Smaller,
         Check::Larger,
     ]
@@ -223,24 +245,127 @@ fn a_later_point_follows_no_fewer_edges_on_the_model_and_each_check_fails_where_
         [
             Some("selector 3.8, reach"),
             Some("selector 3.8, dependents"),
+            Some("selector 3.16, imports"),
+            Some("selector 3.16, importers"),
             Some("rules 4.8, on smaller graphs"),
             Some("rules 4.8, on larger graphs"),
         ],
         "{wrong:?}"
     );
-    assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1, 1]);
+    assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1, 1, 1, 1]);
+}
+
+/// The law that what a file names it reaches, 3.15 of the selector page and 1.15 of the rules page, holds on the model, and each of its three checks fails on the implementation wrong for it alone.
+///
+/// Scenario: `what_a_file_names_it_reaches` runs over the seeds 0 to 1999, its strategy a selector of `strategy::selector` given whole to imports, importers, reach and dependents, and a forbid with `direct = true` of `strategy::subject` and `strategy::selector`, on `strategy::graph` with test files and edges of each certainty, hop word and mechanism; on the model, and on each implementation of `names.rs`: one whose imports are the importers, one whose importers are the imports, and one whose forbids with `direct = true` breach where a file of the second set names a file of the member.
+///
+/// Expected behavior:
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
+/// - the imports' implementation is broken at selector 3.15, imports, and exits `1`;
+/// - the importers' implementation is broken at selector 3.15, importers, and exits `1`;
+/// - the forbid's implementation is broken at rules 1.15, and exits `1`.
+#[test]
+fn what_a_file_names_it_reaches_on_the_model_and_each_check_fails_where_it_alone_is_wrong() {
+    let model = check(SEEDS, |random| what_a_file_names_it_reaches(&Model, random));
+    let wrong = [Hop::Imports, Hop::Importers, Hop::Direct].map(|hop| {
+        check(SEEDS, |random| {
+            what_a_file_names_it_reaches(&WrongHop(hop), random)
+        })
+    });
+
+    assert!(met(&model), "{model:?}");
+    assert_eq!(model.exit(), 0);
+    assert_eq!(
+        wrong.each_ref().map(broken_statement),
+        [
+            Some("selector 3.15, imports"),
+            Some("selector 3.15, importers"),
+            Some("rules 1.15"),
+        ],
+        "{wrong:?}"
+    );
+    assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1]);
+}
+
+/// The law that what a file names it reaches compares up to one point: each of its three checks fails on the implementation that is right up to `mentioned` and wrong before it.
+///
+/// Scenario: `what_a_file_names_it_reaches` runs over the seeds 0 to 1999, on `strategy::graph` with test files and edges of each certainty, hop word and mechanism, on each implementation of `names.rs` whose names ignore their point: one whose imports name up to `mentioned` whatever point they are given, one whose importers do, and one whose forbids with `direct = true` judge what their members name up to `mentioned` whatever their rule's point, their sets read as the model reads them. A law that compared what a set names up to a point with what it reaches up to `mentioned`, or that drew its forbid up to `mentioned` alone, would hold on each.
+///
+/// Expected behavior:
+/// - the imports' implementation is broken at selector 3.15, imports, and exits `1`;
+/// - the importers' implementation is broken at selector 3.15, importers, and exits `1`;
+/// - the forbid's implementation is broken at rules 1.15, and exits `1`.
+#[test]
+fn what_a_file_names_it_reaches_up_to_one_point_and_each_check_fails_on_names_that_ignore_their_point()
+ {
+    let wrong = [
+        Hop::ImportsAtEveryPoint,
+        Hop::ImportersAtEveryPoint,
+        Hop::DirectAtEveryPoint,
+    ]
+    .map(|hop| {
+        check(SEEDS, |random| {
+            what_a_file_names_it_reaches(&WrongHop(hop), random)
+        })
+    });
+
+    assert_eq!(
+        wrong.each_ref().map(broken_statement),
+        [
+            Some("selector 3.15, imports"),
+            Some("selector 3.15, importers"),
+            Some("rules 1.15"),
+        ],
+        "{wrong:?}"
+    );
+    assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1]);
+}
+
+/// The law that a rule that says nothing of tests never judges one, 1.12 and 6.5 of the rules page, holds on the model, and each of its two checks fails on the implementation wrong for it alone.
+///
+/// Scenario: `a_rule_that_says_nothing_never_judges_a_test` runs over the seeds 0 to 1999, its strategy `strategy::rule` made to say nothing of tests, on `strategy::graph` with test files and on the same graph with the edges of its test files changed by `strategy::rewired`; on the model, and on each implementation of `wrong/universe.rs`: one that judges every rule with the tests too, one whose graph joins two files wherever a test file stands between them, and one that makes a rule's unit graph from every file of the graph.
+///
+/// Expected behavior:
+/// - on the model it holds, enough of its met cases able to fail, and exits `0`;
+/// - the implementation that judges the tests is broken at rules 1.12, no test file, and exits `1`;
+/// - the one that joins files across a test file is broken at rules 1.12, the edges of a test file, and exits `1`;
+/// - the one whose unit graph holds every file is broken at rules 6.5, and exits `1`.
+#[test]
+fn a_rule_that_says_nothing_never_judges_a_test_on_the_model_and_each_check_fails_where_it_alone_is_wrong()
+ {
+    let model = check(SEEDS, |random| {
+        a_rule_that_says_nothing_never_judges_a_test(&Model, random)
+    });
+    let wrong = [Judged::Tests, Judged::Bridged, Judged::Units].map(|judged| {
+        check(SEEDS, |random| {
+            a_rule_that_says_nothing_never_judges_a_test(&WrongUniverse(judged), random)
+        })
+    });
+
+    assert!(met(&model), "{model:?}");
+    assert_eq!(model.exit(), 0);
+    assert_eq!(
+        wrong.each_ref().map(broken_statement),
+        [
+            Some("rules 1.12, no test file"),
+            Some("rules 1.12, the edges of a test file"),
+            Some("rules 6.5"),
+        ],
+        "{wrong:?}"
+    );
+    assert_eq!(wrong.each_ref().map(Outcome::exit), [1, 1, 1]);
 }
 
 /// Each law tells the cases that could fail from those that could not: on the model, some of its met cases could fail and some could not, and enough could.
 ///
-/// Scenario: the members are the nine laws of `crate::laws`, each run on the model over the seeds 0 to 299.
+/// Scenario: the members are the eleven laws of `crate::laws`, each run on the model over the seeds 0 to 299.
 ///
 /// Expected behavior:
 /// - each holds with exit `0`, at least one in ten of its met cases able to fail;
 /// - for each, fewer cases could fail than met its premise, so that a law that called every case telling would be seen.
 #[test]
 fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
-    let members: [Law; 9] = [
+    let members: [Law; 11] = [
         verdicts_are_three_valued,
         a_rule_holds_where_its_sign_says,
         selectors_are_an_algebra,
@@ -250,6 +375,8 @@ fn every_law_tells_the_cases_that_could_fail_from_those_that_could_not() {
         lists_every_breach_as_the_model_does,
         names_each_breach_in_its_canonical_form,
         a_later_point_never_follows_fewer_edges,
+        what_a_file_names_it_reaches,
+        a_rule_that_says_nothing_never_judges_a_test,
     ];
 
     let outcomes: Vec<Outcome> = members

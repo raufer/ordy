@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A later point never follows fewer edges (2.10 of `docs/spec/graph.md`, 3.8 of `docs/spec/selector.md`, 4.8 of `docs/spec/rules.md`).
+//! A later point never follows fewer edges (2.10 of `docs/spec/graph.md`, 3.8 and 3.16 of `docs/spec/selector.md`, 4.8 of `docs/spec/rules.md`).
 
 use std::collections::BTreeSet;
 
@@ -13,12 +13,13 @@ use super::implementation::Implementation;
 use super::random::Random;
 use super::strategy::{self, Hand, Mix};
 
-/// Holds, on one case, 3.8 of the selector page and 4.8 of the rules page:
-/// on a graph of [`strategy::graph`] whose edges are of each certainty, when
-/// and mechanism, a selector of [`strategy::selector`] given whole to reach
-/// and to dependents, each up to a point of [`strategy::followed`] and up to
-/// `mentioned` with the same mechanisms, names at the later point every file
-/// that it names at the earlier (3.8). A rule of [`strategy::rule`], and
+/// Holds, on one case, 3.8 and 3.16 of the selector page and 4.8 of the
+/// rules page: on a graph of [`strategy::graph`] whose edges are of each
+/// certainty, hop word and mechanism, a selector of [`strategy::selector`] given
+/// whole to reach, to dependents, to imports and to importers, each up to a
+/// point of [`strategy::followed`] and up to `mentioned`, a reach and a
+/// dependents with the same mechanisms, names at the later point every file
+/// that it names at the earlier (3.8, 3.16). A rule of [`strategy::rule`], and
 /// the same rule with a later point of [`strategy::later`], find on each
 /// reading: where the rule holds on smaller graphs, every breach of the
 /// earlier at the later, each certain one certain there; where it holds on
@@ -48,18 +49,24 @@ pub fn a_later_point_never_follows_fewer_edges(
             .select(&graph, selector)
             .map_err(|_| refused(selector))
     };
-    for (name, operator) in [
+    for (statement, operator) in [
         (
-            "reach",
+            "3.8, reach",
             Selector::reach_following as fn(Selector, Followed) -> Selector,
         ),
-        ("dependents", Selector::dependents_following),
+        ("3.8, dependents", Selector::dependents_following),
+        ("3.16, imports", |set, followed: Followed| {
+            Selector::imports_up_to(set, followed.up_to)
+        }),
+        ("3.16, importers", |set, followed: Followed| {
+            Selector::importers_up_to(set, followed.up_to)
+        }),
     ] {
         let at_earlier = select(&operator(set.clone(), earlier.clone()))?;
         let at_further = select(&operator(set.clone(), further.clone()))?;
         law(
             at_further.is_superset(&at_earlier),
-            &format!("selector 3.8, {name}"),
+            &format!("selector {statement}"),
             &case,
         )?;
     }
@@ -87,7 +94,7 @@ pub fn a_later_point_never_follows_fewer_edges(
 
 /// Returns whether every breach of `fewer` is a breach of `more`, each
 /// certain one of `fewer` certain in `more`.
-fn grows(fewer: &Judgment, more: &Judgment) -> bool {
+pub(super) fn grows(fewer: &Judgment, more: &Judgment) -> bool {
     identities(fewer, None).is_subset(&identities(more, None))
         && identities(fewer, Some(Certainty::Certain))
             .is_subset(&identities(more, Some(Certainty::Certain)))

@@ -1,6 +1,6 @@
 # The rules
 
-What a rule says of a graph, what breaks it and what proves each breach, the sign of each rule, its three verdicts, and how the breaches of two graphs are compared. A rule is written with the selectors of [`selector.md`](selector.md), over a graph as [`graph.md`](graph.md) states it. This page states what a rule means, and not how a rule is declared in a file: no command of this version judges a rule. Section 10 names what holds each statement.
+What a rule says of a graph, the files that it judges, what breaks it and what proves each breach, the sign of each rule, its three verdicts, and how the breaches of two graphs are compared. A rule is written with the selectors of [`selector.md`](selector.md), over a graph as [`graph.md`](graph.md) states it. This page states what a rule means, and not how a rule is declared in a file: no command of this version judges a rule. Section 10 names what holds each statement.
 
 ## 1. Rules, their subjects and their members
 
@@ -12,15 +12,24 @@ What a rule says of a graph, what breaks it and what proves each breach, the sig
 6. An **acyclic** rule has a subject, and says that no two members reach each other.
 7. A **bound** has a **count**, a set, and a **limit**, a whole number, on one **side**: its **upper side** says that the count holds at most as many files as the limit, and its **lower side** at least as many. A bound that has a subject says it of each member, and its count may hold `self` and `siblings(self)`; a bound with none says it once.
 8. A bound with both sides is two rules, one for each side, and each has its own breaches, its own verdict and its own sign (section 4). The id of each is the bound's id with its side.
-9. A rule follows the edges up to a point, which its key `when` names, and of the mechanisms that it names, or of every mechanism where it names none (2.9 of [`graph.md`](graph.md)). A forbid's and an acyclic rule's routes follow those edges, and so does each reach and each dependents of its sets, for the point and the mechanisms that it is not given itself (3.7 of [`selector.md`](selector.md)); a bound reads the graph through its sets alone.
+9. A rule follows the edges up to a point, which its key `when` names, and of the mechanisms that it names, or of every mechanism where it names none (2.9 of [`graph.md`](graph.md)). A forbid's and an acyclic rule's routes follow those edges, and so does each reach and each dependents of its sets, for the point and the mechanisms that it is not given itself (3.7 of [`selector.md`](selector.md)), and each imports and importers for the point that it is not given itself (3.11); a bound reads the graph through its sets alone.
+10. A rule judges the files of its **universe**: it is judged on the graph that holds those files alone, the edges between them, and its units' files among them, so that each of its sets, routes, members and counts holds files of its universe alone.
+11. A rule's universe is the graph's source files where the rule says nothing of tests, and its files of both kinds where it says that it judges the tests too (1.5 of [`graph.md`](graph.md)).
+12. So no breach of a rule that says nothing of tests names a test file, as a member, a file reached, a file of its proof or a file counted, and its judgment is the same whatever edges go from or to a test file: a rule that only some files may reach is never broken by those files' own tests.
+13. A forbid may say **`direct = true`**: it then says that no member names a file of the second set (2.12 of [`graph.md`](graph.md)), by one hop and never by a route. A forbid that does not say it says what 1.5 says, of what its members reach.
+14. What a forbid with `direct = true` judges follows its rule's point and no mechanism (2.16 of [`graph.md`](graph.md)): the edges by an import statement of a member's files whose hop word the point includes. Its sets follow the edges as 1.9 says.
+15. So a forbid with `direct = true` finds no breach that the same forbid without it does not find, following the same edges: up to the same point, where the rule follows the edges by an import statement, naming no mechanism or naming that one. What a member names up to the rule's point, it reaches by one hop up to that point, and each certain breach of the first is a certain breach of the second; at another point the sets of the two may differ, and so may their breaches.
+16. A rule with no member in its universe, such as a forbid or a bound for each member of `kind:test` in a rule that says nothing of tests, is kept, on nothing; so is a forbid whose second set holds no file of its universe.
+17. A bound with no subject counts once, whatever its universe, so that its lower side is broken by a count that holds no file of the universe, such as `kind:test` in a rule that says nothing of tests.
 
 ## 2. Breaches and their identities
 
-1. A **breach** is what breaks a rule, of one kind for each form and side, as the table says.
+1. A **breach** is what breaks a rule: for each form and side, what the table says.
 
 | Form | A breach is | Its identity |
 |---|---|---|
 | forbid | a pair: a member, and a file of the second set that the member reaches | the rule's id, the member and the file |
+| forbid with `direct = true` | a pair: a member, and a file of the second set that a file of the member names | the rule's id, the member and the file |
 | acyclic | a pair of two members, each of which reaches the other | the rule's id and the two members, the one whose name comes first by code point first |
 | bound, upper side | a member whose count holds more files than the limit, or for a bound with no subject the count itself | the rule's id, the side, and the member, or no member |
 | bound, lower side | a member whose count holds fewer files than the limit, or for a bound with no subject the count itself | the rule's id, the side, and the member, or no member |
@@ -35,6 +44,7 @@ What a rule says of a graph, what breaks it and what proves each breach, the sig
 | Form | Its proof |
 |---|---|
 | forbid | the chain from the member's files to the file (3.6 of [`graph.md`](graph.md)) |
+| forbid with `direct = true` | the one edge by which a file of the member names the file: of the member's files that name it, the one whose path comes first, then the file |
 | acyclic | the cycle: the chain from the first member's files to the second's, and the chain from the second's back to the first's |
 | bound, upper side | how many files the count holds, and those files |
 | bound, lower side | how many files the count holds, and how many it lacks: the limit less that number |
@@ -45,12 +55,13 @@ What a rule says of a graph, what breaks it and what proves each breach, the sig
 
 1. Each **position** of a rule, a place where it names a set or reads the graph, has a **sign**: it is **positive** where a larger set, or a graph with more edges, makes the rule stricter, and **negative** where either makes it looser.
 2. The subject of each form is positive, and so are the second set of a forbid and the count of a bound's upper side. The count of a bound's lower side is negative.
-3. A forbid and an acyclic rule read the graph at a positive position, where they ask what their members reach.
-4. Inside a set, each part of a union and of an intersection, the argument of reach and of dependents, and the first part of a difference keep the sign of their place; the second part of a difference takes the other sign. Reach and dependents read the graph at the sign of their place.
+3. A forbid and an acyclic rule read the graph at a positive position, where they ask what their members reach, or, for a forbid with `direct = true`, what they name.
+4. Inside a set, each part of a union and of an intersection, the argument of reach, of dependents, of imports and of importers, and the first part of a difference keep the sign of their place; the second part of a difference takes the other sign. Reach, dependents, imports and importers read the graph at the sign of their place.
 5. A rule's **sign** follows from where it reads the graph. A rule that reads it at positive positions alone **holds on smaller graphs**: kept on a graph, it is kept on every graph of the same files with fewer edges. A rule that reads it at negative positions alone **holds on larger graphs**: kept on a graph, it is kept on every graph of the same files with more edges. A rule that never reads it holds on both, and of a rule that reads it at both signs neither is known.
 6. So the lower side of a bound whose count reads the graph at positive places alone, and whose subject reads no graph, holds on larger graphs, the reverse of a forbid and of an acyclic rule; where its count reads the graph at both signs, or its subject reads the graph too, neither is known. Each side of a bound with both sides has its own sign (1.8).
 7. `self` and `siblings(self)` read the graph where the subject's set reads it, at the sign of the place where they stand: on one reading of the rule (section 5), a name that stands at a negative place names the member in hand as the other reading gives the subject.
 8. A rule's point gives it no sign of its own: a later point follows more edges (2.10 of [`graph.md`](graph.md)), as a graph with more edges does. So the same rule with a later point finds, on each reading, every breach that it finds with an earlier one where it holds on smaller graphs, and no breach that it does not find with the earlier one where it holds on larger graphs.
+9. A rule's universe gives it no sign of its own: a file's kind is no edge, so a graph of the same files with more edges or fewer has the same universe, and a rule's sign is the same whatever its universe.
 
 ## 5. Verdicts
 
@@ -67,6 +78,7 @@ What a rule says of a graph, what breaks it and what proves each breach, the sig
 2. A breach on the unit graph proves nothing of the graph.
 3. A rule that holds on larger graphs alone, or of which neither is known (4.5), is judged on the graph alone.
 4. The unit graph is followed as the graph is, up to the rule's point and with its mechanisms (4.6 of [`graph.md`](graph.md)), so 6.1 to 6.3 hold whatever edges a rule follows.
+5. The unit graph of a rule is that of the graph of its universe (1.10), on which a file names what 4.7 of [`graph.md`](graph.md) says, so 6.1 to 6.3 hold of the files that a rule judges, and of a forbid with `direct = true`.
 
 ## 7. Two graphs
 
@@ -82,7 +94,9 @@ What a rule says of a graph, what breaks it and what proves each breach, the sig
 ## 9. What is not promised
 
 - How a rule is declared: its file, its keys and their spelling, and how the id of each side of a bound is spelled.
-- A forbid that judges what an import statement names, as against what a file loads; a set that a route must avoid.
+- A set that a route must avoid.
+- How a rule says that it judges the tests too; and a universe that a rule names as a set of files, such as the files of a contract's root packages.
+- A declaration whose subject names no file, which is a finding of the declarations.
 - How a rule's point and mechanisms are declared, and the point of a rule whose declaration names none; the hop word and the mechanism of each hop of a chain, as a proof would show them.
 - A bound on a measure, as against the size of a set; and, in the proof of an upper side, which part of the count adds most to it.
 - Doors, grants, exceptions, a rule's mode, a state other than new and owed, and the verdict of a rule that could not be judged.
@@ -97,14 +111,19 @@ What a rule says of a graph, what breaks it and what proves each breach, the sig
 | 1.1, 1.2 | the code alone: an id is text, and a form one of the closed sum of `tools/model/src/rules/rule.rs`; that an id stays when files move, no test |
 | 1.3 to 1.8, section 2's table, 3.1 | `tools/model/src/rules/tests/forms.rs`; the property `names_each_breach_in_its_canonical_form`, in `tools/model/src/laws/tests/caught.rs`, for each identity's form on every size the strategies draw; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
 | 1.9 | `tools/model/src/rules/tests/forms.rs`, for a forbid, an acyclic rule and a bound that follow the edges up to a point, a forbid whose mechanisms leave an edge out, and a bound declared with its mechanisms; `tools/model/src/laws/tests/caught.rs` and `tools/model/src/laws/tests/apart.rs`, as for 1.3 to 1.8, on rules that follow the edges up to each point and of each set of mechanisms; the cases `docs/spec/cases/u01-first-hour.md`, `docs/spec/cases/u02-layered-monorepo.md` and `docs/spec/cases/u09-import-time-budget.md`, judged by `tools/replay/tests/it/canonical.rs` |
+| 1.10 to 1.12, 1.16, 1.17 | `tools/model/src/rules/tests/judged.rs`, for a forbid, an acyclic rule and a bound on a graph with a test file, each also said to judge the tests too, rules with no member, a forbid whose second set holds no file, and a bound with no subject, in their universe; `tools/model/src/selector/tests/naming.rs`, for a test file named by no selector of a rule that says nothing of tests; the property `a_rule_that_says_nothing_never_judges_a_test`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for each of its checks; `tools/model/src/laws/tests/caught.rs` and `tools/model/src/laws/tests/apart.rs`, as for 1.3 to 1.8, on graphs with test files and rules of each universe, the reading red where the model judges the tests of a rule that says nothing of them; the cases `docs/spec/cases/u03-moved-contracts.md` and `docs/spec/cases/u08-bounds-for-each-member.md`, judged by `tools/replay/tests/it/canonical.rs`, which also catches an implementation that judges tests by default |
+| 1.13, 1.14, the tables' rows of a forbid with `direct = true` | `tools/model/src/rules/tests/judged.rs`, for a forbid with `direct = true` on a graph whose edges are of each hop word and mechanism, up to two points, and one at the grain of units proved by its first file that names; `tools/model/src/laws/tests/caught.rs` and `tools/model/src/laws/tests/apart.rs`, as for 1.3 to 1.8, the reading red where the model takes a parent package for a name or its names ignore a rule's point; the case `docs/spec/cases/u03-moved-contracts.md`, judged by `tools/replay/tests/it/canonical.rs` |
+| 1.15 | the property `what_a_file_names_it_reaches`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation whose forbids with `direct = true` breach where a file of the second set names the member |
 | 2.2 | the code alone: breaches are kept by their identity |
 | 2.3 | `tools/model/src/rules/tests/states.rs`; the property `a_head_is_compared_with_its_base_by_identity`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
 | 3.2 | `tools/model/src/rules/tests/verdicts.rs`; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry, for every form and grain, a bound's count included; the property `lists_every_breach_as_the_model_does`, in `tools/model/src/laws/tests/laws.rs` and `tools/model/src/laws/tests/caught.rs`, for an implementation against the model |
-| 4.1 to 4.7 | `tools/model/src/rules/tests/signs.rs`, which also holds 4.6's two conditions, on the count and on the subject; `tools/model/src/rules/tests/verdicts.rs`, for the strict reading of a difference's second part and for `self` there (4.7); `tools/model/src/selector/tests.rs`, for the binding flipped with it; the property `a_rule_holds_where_its_sign_says`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
+| 4.1 to 4.7 | `tools/model/src/rules/tests/signs.rs`, which also holds 4.6's two conditions, on the count and on the subject, and imports, importers, a kind and a forbid with `direct = true` at their signs; `tools/model/src/rules/tests/verdicts.rs`, for the strict reading of a difference's second part and for `self` there (4.7); `tools/model/src/selector/tests.rs`, for the binding flipped with it; the property `a_rule_holds_where_its_sign_says`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
 | 4.8 | the property `a_later_point_never_follows_fewer_edges`, in `tools/model/src/laws/tests/laws.rs`, on the model, on an implementation wrong for the rules that hold on smaller graphs alone, and on one wrong for those that hold on larger graphs alone |
+| 4.9 | the code alone: the sign of `tools/model/src/rules/sign.rs` reads no universe; the property `a_rule_holds_where_its_sign_says`, in `tools/model/src/laws/tests/laws.rs`, on graphs with test files and rules of each universe |
 | 5.1 to 5.3 | `tools/model/src/rules/tests/verdicts.rs`; the property `verdicts_are_three_valued`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
 | 5.4, 5.5 | the property `verdicts_are_three_valued`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
 | 5.6 | `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry; the property `lists_every_breach_as_the_model_does`, in `tools/model/src/laws/tests/laws.rs` and `tools/model/src/laws/tests/caught.rs`, for an implementation against the model |
 | 6.1 to 6.4 | `tools/model/src/rules/tests/verdicts.rs`, which also holds that a lower side may be asked of the unit graph, and, for 6.4, a rule shown kept on the unit graph up to its point that every edge would not show; the property `the_unit_graph_proves_kept_alone`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |
+| 6.5 | `tools/model/src/rules/tests/verdicts.rs`, for a rule kept on the unit graph of its sources that the unit graph of every file would not show, and a forbid with `direct = true` asked of the unit graph; the property `a_rule_that_says_nothing_never_judges_a_test`, in `tools/model/src/laws/tests/laws.rs`, on an implementation that makes a rule's unit graph from every file |
 | 7.1 to 7.4 | `tools/model/src/rules/tests/states.rs`, which also holds 7.3's reading; the property `a_head_is_compared_with_its_base_by_identity`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it, against the model's readings of the base; `tools/model/src/laws/tests/caught.rs`, where the model's lists are held equal to the pages' definitions read by brute force on graphs of two to six files, every size the strategies draw, and `tools/model/src/laws/tests/apart.rs`, where that reading is red on each fault the model is made to carry |
 | 8.1 | the property `no_answer_depends_on_order`, in `tools/model/src/laws/tests/laws.rs`, on the model and on an implementation wrong for it |

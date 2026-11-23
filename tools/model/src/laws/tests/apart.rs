@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The brute-force reading stands apart from the model: it is red on every fault that the model is made to carry, and its source reaches nothing that the model decides with.
+//! The brute-force reading stands apart from the model: it is red on every fault that the model is made to carry, and its source reaches nothing that the model decides with: no path of the model but its types, here, and no method of a graph but its plain accessors, in `apart/methods.rs`.
 
 use std::collections::BTreeSet;
 
@@ -9,21 +9,28 @@ use crate::rules::fault::{Fault, carrying};
 use super::brute::lists_the_breaches_that_the_pages_define;
 use super::plants::listed_by_the_model_itself;
 
+mod methods;
+
 /// A property that holds an implementation's lists to a second reading.
 type Reading = fn(&dyn Implementation, &mut Random) -> Result<Case, String>;
 
 /// The text of the brute-force reading, as the crate is built from it.
 const BRUTE: &str = include_str!("brute.rs");
 
-/// The text of the brute-force reading of the edges followed and the routes,
-/// as the crate is built from it.
+/// The text of the brute-force reading of the edges followed and named and
+/// the routes, as the crate is built from it.
 const HOPS: &str = include_str!("hops.rs");
 
-/// The two files of the brute-force reading, each with its module as a path
-/// from the crate's root.
-const READING: [(&str, [&str; 3]); 2] = [
+/// The text of the brute-force reading of the sets, as the crate is built
+/// from it.
+const SETS: &str = include_str!("sets.rs");
+
+/// The three files of the brute-force reading, each with its module as a
+/// path from the crate's root.
+const READING: [(&str, [&str; 3]); 3] = [
     (BRUTE, ["laws", "tests", "brute"]),
     (HOPS, ["laws", "tests", "hops"]),
+    (SETS, ["laws", "tests", "sets"]),
 ];
 
 /// The two readings that each fault's test runs: the brute-force reading,
@@ -107,7 +114,7 @@ a_test_for_each_fault! {
 
     /// The brute-force reading is red where the model follows the edges that load later at `at-import`, and one that takes its lists from the model passes.
     ///
-    /// Scenario: the model carries the fault of `crate::rules::fault` whose point `at-import` includes the edges that load later, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    /// Scenario: the model carries the fault of `crate::rules::fault` whose routes followed up to `at-import` follow the edges that load later too, what a file names up to `at-import` left as it is, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
     ///
     /// Expected behavior:
     /// - the brute-force reading does not pass: the fault is seen;
@@ -116,23 +123,50 @@ a_test_for_each_fault! {
 
     /// The brute-force reading is red where the model reads a point as a set of hop words, and one that takes its lists from the model passes.
     ///
-    /// Scenario: the model carries the fault of `crate::rules::fault` whose points each include the one when of their name alone, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    /// Scenario: the model carries the fault of `crate::rules::fault` whose points each include the one hop word of their name alone, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
     ///
     /// Expected behavior:
     /// - the brute-force reading does not pass: the fault is seen;
     /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
     the_brute_force_reading_is_red_where_the_model_reads_a_point_as_a_set => PointIsASet;
+
+    /// The brute-force reading is red where the model judges the tests of a rule that says nothing of them, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` that judges every rule on the graph of its files of both kinds, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_judges_tests_by_default => JudgesTestsByDefault;
+
+    /// The brute-force reading is red where the model takes a parent package for a name, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` whose files name the parent packages loaded on the way, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_names_a_parent_package => NamesAParentPackage;
+
+    /// The brute-force reading is red where what the model's files name ignores a rule's point, and one that takes its lists from the model passes.
+    ///
+    /// Scenario: the model carries the fault of `crate::rules::fault` whose files name by every edge by an import statement, whatever hop word the point of a rule or of an imports includes, while the brute-force reading runs on it over the seeds 0 to 999; then the same for the planted reading that takes its lists from the model's own code.
+    ///
+    /// Expected behavior:
+    /// - the brute-force reading does not pass: the fault is seen;
+    /// - the planted reading passes, so that a reading that reaches the model is told from one that stands apart.
+    the_brute_force_reading_is_red_where_the_model_s_names_ignore_the_point => NamesIgnoreThePoint;
 }
 
 /// Each test of a fault carries the fault that it names, through the helper alone: the list that the tests are written from pairs each test with its own fault, and through the helper each fault gives the brute-force reading its own outcome.
 ///
-/// Scenario: the members are the pairs of `FAULTS`, the list that the six tests above are written from, each a test's name and the fault that it carries; they are compared with the six pairs written out here, and each fault is given to `named`, the match on every fault. For each fault, both readings run through `read_under` with `BOTH`, as the tests above run them, and the brute-force reading runs again over the seeds 0 to 999 with no helper, while `carrying` makes the model carry that fault.
+/// Scenario: the members are the pairs of `FAULTS`, the list that the nine tests above are written from, each a test's name and the fault that it carries; they are compared with the nine pairs written out here, and each fault is given to `named`, the match on every fault. For each fault, both readings run through `read_under` with `BOTH`, as the tests above run them, and the brute-force reading runs again over the seeds 0 to 999 with no helper, while `carrying` makes the model carry that fault.
 ///
 /// Expected behavior:
-/// - the list holds exactly the six pairs written out here, each test with the fault that its name says;
+/// - the list holds exactly the nine pairs written out here, each test with the fault that its name says;
 /// - the match gives each fault of the list its own test, so that no two tests carry one fault;
 /// - through the helper, each fault gives the brute-force reading the outcome that it gives with no helper;
-/// - the six outcomes are each a broken law, and no two are equal, so that a helper that carried one fault for another is seen;
+/// - the nine outcomes are each a broken law, and no two are equal, so that a helper that carried one fault for another is seen;
 /// - through the helper, the planted reading holds on 1000 cases, the seeds 0 to 999 that the brute-force reading runs on.
 #[test]
 fn each_fault_s_test_carries_the_fault_that_it_names() {
@@ -160,6 +194,18 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
         (
             "the_brute_force_reading_is_red_where_the_model_reads_a_point_as_a_set",
             Fault::PointIsASet,
+        ),
+        (
+            "the_brute_force_reading_is_red_where_the_model_judges_tests_by_default",
+            Fault::JudgesTestsByDefault,
+        ),
+        (
+            "the_brute_force_reading_is_red_where_the_model_names_a_parent_package",
+            Fault::NamesAParentPackage,
+        ),
+        (
+            "the_brute_force_reading_is_red_where_the_model_s_names_ignore_the_point",
+            Fault::NamesIgnoreThePoint,
         ),
     ];
     let alone = |fault| {
@@ -192,7 +238,7 @@ fn each_fault_s_test_carries_the_fault_that_it_names() {
             | Outcome::Crashed { .. } => None,
         })
         .collect();
-    assert_eq!(broken.len(), 6, "{outcomes:?}");
+    assert_eq!(broken.len(), 9, "{outcomes:?}");
     assert!(
         helped
             .iter()
@@ -337,12 +383,12 @@ fn reaches_into_the_model(text: &str, here: [&str; 3]) -> Vec<String> {
     faults
 }
 
-/// The brute-force reading's source reaches nothing of the model but types: every `use` into `rules`, `selector` or `graph`, in any spelling, takes one type by its name, and no other path into them stands in either of its two files.
+/// The brute-force reading's source reaches nothing of the model but types: every `use` into `rules`, `selector` or `graph`, in any spelling, takes one type by its name, and no other path into them stands in any of its three files.
 ///
-/// Scenario: the texts of `brute.rs` and `hops.rs`, as the crate is built from them, are read: each `use` is written out into its paths, its groups expanded, its aliases kept, and `crate`, `super` and `self` resolved from each file's own module; then the reading of `brute.rs` is given four lines planted one at a time: the module `rules` taken under another name, a function of it taken inside a group at the crate's root, one taken by a path through `super`, and one called by its whole path.
+/// Scenario: the texts of `brute.rs`, `hops.rs` and `sets.rs`, as the crate is built from them, are read: each `use` is written out into its paths, its groups expanded, its aliases kept, and `crate`, `super` and `self` resolved from each file's own module; then the reading of `brute.rs` is given four lines planted one at a time: the module `rules` taken under another name, a function of it taken inside a group at the crate's root, one taken by a path through `super`, and one called by its whole path.
 ///
 /// Expected behavior:
-/// - the two files take types from each of the three, and neither has a fault: no alias of a module, no function and no path into them outside a `use`;
+/// - the three files take types from each of the three modules, and none has a fault: no alias of a module, no function and no path into them outside a `use`;
 /// - each of the four planted lines is a fault.
 #[test]
 fn the_brute_force_reading_reaches_nothing_of_the_model_but_types() {

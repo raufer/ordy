@@ -113,9 +113,39 @@ fn absent(prepared: &Prepared) -> Vec<TreePath> {
     absent
 }
 
+/// Asserts that `tree` refuses `place` as `refusal` says, however it is
+/// asked: its bytes; its token, asked alone; and its token asked in one
+/// request after `file`, a file of the tree, where the tree has one.
+fn assert_refused<T: Tree>(
+    tree: &T,
+    file: Option<&TreePath>,
+    place: &TreePath,
+    refusal: &TreeError,
+) {
+    assert_eq!(
+        tree.bytes(place).as_ref(),
+        Err(refusal),
+        "the bytes of {place:?}"
+    );
+    assert_eq!(
+        tree.tokens(std::slice::from_ref(place)).as_ref(),
+        Err(refusal),
+        "the token of {place:?}, asked alone"
+    );
+    if let Some(file) = file {
+        let together = [file.clone(), place.clone()];
+        assert_eq!(
+            tree.tokens(&together).as_ref(),
+            Err(refusal),
+            "the token of {place:?}, asked after a file"
+        );
+    }
+}
+
 /// Asserts that `tree`, which holds what `prepared` says, refuses what is
-/// no file of it. It checks that the bytes and the token of each of these
-/// are refused as no such file:
+/// no file of it. It checks that the bytes of each of these, its token
+/// asked alone, and its token asked in one request after the first
+/// prepared file, are refused as no such file:
 ///
 /// - `no/such/file.py`, which no prepared tree holds;
 /// - each folder that stands above a prepared path;
@@ -132,8 +162,8 @@ fn absent(prepared: &Prepared) -> Vec<TreePath> {
 ///   it has parts; after `x\..\`; with a `.` or a space after it; and
 ///   with `::$DATA` after it;
 ///
-/// and that the bytes and the token of each of these are refused as not a
-/// file:
+/// and that, asked in the same three ways, each of these is refused as
+/// not a file:
 ///
 /// - each prepared link, and each prepared nested tree.
 ///
@@ -141,35 +171,22 @@ fn absent(prepared: &Prepared) -> Vec<TreePath> {
 ///
 /// Where the tree fails one of these.
 pub fn assert_refuses<T: Tree>(tree: &T, prepared: &Prepared) {
+    let file = prepared
+        .placed()
+        .find_map(|(spelled, placed)| matches!(placed, Placed::File(_)).then(|| path(spelled)));
     for place in absent(prepared) {
-        let refusal = Err(TreeError::NoSuchFile {
+        let refusal = TreeError::NoSuchFile {
             path: place.clone(),
-        });
-        assert_eq!(tree.bytes(&place), refusal, "the bytes of {place:?}");
-        let refusal = Err(TreeError::NoSuchFile {
-            path: place.clone(),
-        });
-        assert_eq!(
-            tree.tokens(std::slice::from_ref(&place)),
-            refusal,
-            "the token of {place:?}"
-        );
+        };
+        assert_refused(tree, file.as_ref(), &place, &refusal);
     }
     for (spelled, placed) in prepared.placed() {
         if matches!(placed, Placed::Link(_) | Placed::Nested) {
             let place = path(spelled);
-            let refusal = Err(TreeError::NotAFile {
+            let refusal = TreeError::NotAFile {
                 path: place.clone(),
-            });
-            assert_eq!(tree.bytes(&place), refusal, "the bytes of {place:?}");
-            let refusal = Err(TreeError::NotAFile {
-                path: place.clone(),
-            });
-            assert_eq!(
-                tree.tokens(std::slice::from_ref(&place)),
-                refusal,
-                "the token of {place:?}"
-            );
+            };
+            assert_refused(tree, file.as_ref(), &place, &refusal);
         }
     }
 }

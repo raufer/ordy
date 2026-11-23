@@ -82,14 +82,16 @@ impl Prepared {
         Ok(tree)
     }
 
-    /// Returns the base that every adapter is given: sixteen files, three
+    /// Returns the base that every adapter is given: seventeen files, three
     /// links and two nested trees, placed so that each check has what it
     /// asks.
     ///
     /// `a-b.py`, `a.py` and `a/x.py` stand in that order byte by byte, and
     /// in another folder by folder. `pkg/twin_a.py` and `pkg/twin_b.py`
     /// hold the same bytes, and `pkg/__init__.py` none. `pkg/café.py` is
-    /// named with a composed letter. `links/escape` points out of the
+    /// named with a composed letter, and `pkg/cafz.py` stands before it
+    /// byte by byte, and after it by a signed byte or by the letter
+    /// decomposed. `links/escape` points out of the
     /// tree, `links/folder` at the folder `pkg`, and `links/moving` at a
     /// file. `vendor/kept` and `vendor/old` are nested trees.
     #[must_use]
@@ -131,7 +133,7 @@ impl Prepared {
             .nested("vendor/new")
     }
 
-    /// Returns what the base and the head both hold, unchanged: nine
+    /// Returns what the base and the head both hold, unchanged: ten
     /// files, two links and one nested tree.
     fn unchanged() -> Self {
         Self::new()
@@ -143,6 +145,7 @@ impl Prepared {
             .link("links/folder", "../pkg")
             .file("pkg/__init__.py", "")
             .file("pkg/caf\u{e9}.py", "accent = True\n")
+            .file("pkg/cafz.py", "sibling = 'z'\n")
             .file("pkg/kept.py", "import os\n")
             .file("pkg/twin_a.py", "twin = True\n")
             .file("pkg/twin_b.py", "twin = True\n")

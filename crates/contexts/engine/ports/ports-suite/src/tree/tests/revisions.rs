@@ -4,7 +4,9 @@
 //! `v1`, and its head as `r2` under `next`.
 
 use super::history::{Kept, Lie, planted};
-use crate::tree::{assert_is_cut, assert_knows_no, assert_names_one_revision};
+use crate::tree::{
+    Prepared, assert_gives, assert_is_cut, assert_knows_no, assert_names_one_revision,
+};
 
 /// A history that gives a tree for a name that it does not hold fails the check of a name that is not there.
 ///
@@ -133,5 +135,50 @@ fn a_cut_history_that_refuses_a_name_that_it_holds_fails_the_check_of_a_cut_hist
         &planted(Kept::Cut, Lie::RefusesWhatItHolds),
         "main",
         "main~5",
+    );
+}
+
+/// A history that gives one revision's files under every name fails the check of what a name gives.
+///
+/// Scenario: a history that gives the files of `main` under every name, each under the id of the name's own revision, is held to give the suite's head under `next`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the entries are the prepared ones.
+#[test]
+#[should_panic(expected = "the entries are the prepared ones")]
+fn a_history_that_gives_one_revision_s_files_under_every_name_fails_the_check_of_what_a_name_gives()
+{
+    assert_gives(
+        &planted(Kept::Whole, Lie::FilesOfMain),
+        "next",
+        &Prepared::head(),
+    );
+}
+
+/// A name that is not there fails the check of what a name gives.
+///
+/// Scenario: a history with no lie is held to give the suite's head under `nope`, which it does not hold.
+///
+/// Expected behavior:
+/// - the check panics, saying that the tree at `nope` is given.
+#[test]
+#[should_panic(expected = "the tree at nope is given")]
+fn a_name_that_is_not_there_fails_the_check_of_what_a_name_gives() {
+    assert_gives(&planted(Kept::Whole, Lie::None), "nope", &Prepared::head());
+}
+
+/// A history whose names of one revision give other files fails the check of the ids.
+///
+/// Scenario: a history that gives the files of `next` under `v1`, under the id of `v1`'s own revision, is held to the ids of `main` and `v1`, two names of one revision, and of `next`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the names of one revision list the same entries.
+#[test]
+#[should_panic(expected = "the names of one revision list the same entries")]
+fn a_history_whose_names_of_one_revision_give_other_files_fails_the_check_of_the_ids() {
+    assert_names_one_revision(
+        &planted(Kept::Whole, Lie::OneNameGivesOtherFiles),
+        &["main", "v1"],
+        "next",
     );
 }

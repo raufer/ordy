@@ -15,8 +15,17 @@ pub(super) enum Lie {
     /// It lists its entries folder by folder, each folder's names in
     /// order, as a walk of a disk that sorts within each folder does.
     FolderByFolder,
+    /// It lists its entries in the order of their bytes read as signed.
+    SortsBySignedBytes,
+    /// It lists its entries in the order of their paths with each letter
+    /// decomposed.
+    SortsByTheDecomposedSpelling,
     /// It lists every entry but its last.
     DropsAnEntry,
+    /// It lists each link as a file.
+    LinkAsAFile,
+    /// It lists each link with one byte more in its target.
+    LinkToAnotherTarget,
     /// It gives a file's bytes with one byte more.
     OtherBytes,
     /// It gives one token fewer than the paths asked.
@@ -36,9 +45,19 @@ pub(super) enum Lie {
     TokensOncePerPath,
     /// It refuses for the last path asked that is no file, not the first.
     RefusesTheLastPath,
+    /// Asked for several paths, it looks first for one that is not there,
+    /// and refuses that one, though a link was asked before it.
+    PresenceBeforeKind,
+    /// Asked for several paths at once, it gives a token for a path
+    /// beneath a nested tree.
+    TokenBeneathANestedTreeAskedWithOthers,
+    /// Asked for several paths at once, it gives a token for a path
+    /// beneath a link.
+    TokenBeneathALinkAskedWithOthers,
     /// It gives bytes, none, for `no/such/file.py`.
     BytesWhereNothingStands,
-    /// It gives a token for `no/such/file.py`.
+    /// It gives a token for `no/such/file.py`, where that path is asked
+    /// alone.
     TokenWhereNothingStands,
     /// It gives bytes, none, for a folder.
     BytesForAFolder,
@@ -181,6 +200,22 @@ impl Planted {
         }
     }
 
+    /// Returns whether this tree's lie gives a token for `path` where it is
+    /// asked with other paths: a path beneath a nested tree, or beneath a
+    /// link, as the lie says.
+    fn gives_beneath(&self, path: &TreePath) -> bool {
+        matches!(
+            (self.lie, self.above(path)),
+            (
+                Lie::TokenBeneathANestedTreeAskedWithOthers,
+                Some((_, Stands::Nested, _))
+            ) | (
+                Lie::TokenBeneathALinkAskedWithOthers,
+                Some((_, Stands::Link(_), _))
+            )
+        )
+    }
+
     /// Returns the token that this tree gives for the one path `path`.
     fn token(&self, path: &TreePath) -> Result<Token, TreeError> {
         let honest = self
@@ -227,8 +262,28 @@ impl Tree for Planted {
             };
             entries.sort_by_key(parts);
         }
+        if self.lie == Lie::SortsBySignedBytes {
+            let signed = |entry: &Entry| -> Vec<i8> {
+                let bytes = entry.path.as_bytes().iter();
+                bytes.map(|byte| byte.cast_signed()).collect()
+            };
+            entries.sort_by_key(signed);
+        }
+        if self.lie == Lie::SortsByTheDecomposedSpelling {
+            let decomposed = |entry: &Entry| {
+                String::from_utf8_lossy(entry.path.as_bytes()).replace('\u{e9}', "e\u{301}")
+            };
+            entries.sort_by_key(decomposed);
+        }
         if self.lie == Lie::DropsAnEntry {
             entries.pop();
+        }
+        for entry in &mut entries {
+            match (&mut entry.stands, self.lie) {
+                (Stands::Link(_), Lie::LinkAsAFile) => entry.stands = Stands::File,
+                (Stands::Link(target), Lie::LinkToAnotherTarget) => target.push(b'!'),
+                (_, _) => {}
+            }
         }
         Ok(entries)
     }
@@ -247,9 +302,25 @@ impl Tree for Planted {
                 return Err(refusal);
             }
         }
+        if self.lie == Lie::TokenWhereNothingStands && paths.len() > 1 {
+            return self.honest.tokens(paths);
+        }
+        if self.lie == Lie::PresenceBeforeKind {
+            let absent = |path: &TreePath| {
+                let refusal = self.token(path).err()?;
+                matches!(refusal, TreeError::NoSuchFile { .. }).then_some(refusal)
+            };
+            if let Some(refusal) = paths.iter().find_map(absent) {
+                return Err(refusal);
+            }
+        }
+        let together = paths.len() > 1;
         let mut tokens = asked
             .iter()
-            .map(|path| self.token(path))
+            .map(|path| match self.token(path) {
+                Err(_) if together && self.gives_beneath(path) => Ok(Token::new("made up")),
+                answer => answer,
+            })
             .collect::<Result<Vec<Token>, TreeError>>()?;
         if self.lie == Lie::OneTokenFewer {
             tokens.pop();

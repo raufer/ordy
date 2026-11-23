@@ -23,12 +23,12 @@ fn a_tree_that_gives_bytes_where_nothing_stands_fails_the_check_of_what_it_refus
 
 /// A tree that gives a token where nothing stands fails the check of what it refuses.
 ///
-/// Scenario: the suite's base, behind a tree that gives a token, and no refusal, for `no/such/file.py`, is held to its refusals.
+/// Scenario: the suite's base, behind a tree that gives a token, and no refusal, for `no/such/file.py` asked alone, and refuses it asked with another path, is held to its refusals.
 ///
 /// Expected behavior:
-/// - the check panics at the token of `no/such/file.py`.
+/// - the check panics at the token of `no/such/file.py`, asked alone.
 #[test]
-#[should_panic(expected = "the token of `no/such/file.py`")]
+#[should_panic(expected = "the token of `no/such/file.py`, asked alone")]
 fn a_tree_that_gives_a_token_where_nothing_stands_fails_the_check_of_what_it_refuses() {
     let prepared = Prepared::base();
 
@@ -183,6 +183,40 @@ fn a_tree_that_reads_names_as_another_system_does_fails_the_check_of_what_it_ref
 
     assert_refuses(
         &planted(&prepared, "r1", Lie::ReadsNamesAsAnotherSystem),
+        &prepared,
+    );
+}
+
+/// A tree that gives a token beneath a nested tree when asked with other paths fails the check of what it refuses.
+///
+/// Scenario: the suite's base, behind a tree that refuses a path beneath a nested tree asked alone, and gives a token for it asked with another path, is held to its refusals.
+///
+/// Expected behavior:
+/// - the check panics at the token of `vendor/kept/inside.py`, asked after a file.
+#[test]
+#[should_panic(expected = "the token of `vendor/kept/inside.py`, asked after a file")]
+fn a_tree_that_gives_a_token_beneath_a_nested_tree_when_asked_with_other_paths_fails_the_check() {
+    let prepared = Prepared::base();
+
+    assert_refuses(
+        &planted(&prepared, "r1", Lie::TokenBeneathANestedTreeAskedWithOthers),
+        &prepared,
+    );
+}
+
+/// A tree that gives a token beneath a link when asked with other paths fails the check of what it refuses.
+///
+/// Scenario: the suite's base, behind a tree that refuses a path beneath a link asked alone, and gives a token for it asked with another path, is held to its refusals.
+///
+/// Expected behavior:
+/// - the check panics at the token of `links/folder/__init__.py`, the first path beneath a link, asked after a file.
+#[test]
+#[should_panic(expected = "the token of `links/folder/__init__.py`, asked after a file")]
+fn a_tree_that_gives_a_token_beneath_a_link_when_asked_with_other_paths_fails_the_check() {
+    let prepared = Prepared::base();
+
+    assert_refuses(
+        &planted(&prepared, "r1", Lie::TokenBeneathALinkAskedWithOthers),
         &prepared,
     );
 }

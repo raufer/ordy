@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The history that lies: revisions in memory behind one lie at a time.
 
-use ports::{MemoryRevisions, MemoryTree, Revision, Revisions, TreeError};
+use ports::{MemoryRevisions, MemoryTree, Revision, Revisions, Tree as _, TreeError};
 
 use crate::tree::prepared::Prepared;
 
@@ -28,6 +28,12 @@ pub(super) enum Lie {
     OtherSaysWorking,
     /// Its trees say one id, whatever their revision.
     OneIdForAll,
+    /// Under every name it gives the files of `main`, each under the id
+    /// of the name's own revision.
+    FilesOfMain,
+    /// Under `v1` it gives the files of `next`, under the id of `v1`'s
+    /// own revision.
+    OneNameGivesOtherFiles,
 }
 
 /// A history in memory that lies in one way.
@@ -81,6 +87,10 @@ impl Revisions for Planted {
             (Ok(tree), Lie::NamesSayWorking) if name != "next" => Ok(tree.at(Revision::Working)),
             (Ok(tree), Lie::OtherSaysWorking) if name == "next" => Ok(tree.at(Revision::Working)),
             (Ok(tree), Lie::OneIdForAll) => Ok(tree.at(Revision::Fixed("one".to_owned()))),
+            (Ok(tree), Lie::FilesOfMain) => Ok(self.honest.tree("main")?.at(tree.revision())),
+            (Ok(tree), Lie::OneNameGivesOtherFiles) if name == "v1" => {
+                Ok(self.honest.tree("next")?.at(tree.revision()))
+            }
             (Err(TreeError::NoSuchRevision { .. }), Lie::GivesATree) => self.honest.tree("main"),
             (Err(TreeError::NoSuchRevision { .. }), Lie::CutThoughWhole) => {
                 Err(TreeError::Shallow { revision })

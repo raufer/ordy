@@ -169,3 +169,87 @@ fn a_tree_of_one_file_is_not_held_to_an_order_of_tokens() {
 
     assert_tokens_as_asked(&tree, &prepared);
 }
+
+/// A tree that lists its entries by signed bytes fails the check of what it holds.
+///
+/// Scenario: the suite's base, which holds `pkg/cafz.py` beside `pkg/café.py`, whose letter's first byte is above 127, behind a tree that sorts its paths with each byte read as signed, is held to what was prepared.
+///
+/// Expected behavior:
+/// - the check panics, saying that the entries stand in the order of their paths.
+#[test]
+#[should_panic(expected = "the entries stand in the order of their paths")]
+fn a_tree_that_lists_its_entries_by_signed_bytes_fails_the_check_of_what_it_holds() {
+    let prepared = Prepared::base();
+
+    assert_holds(
+        &planted(&prepared, "r1", Lie::SortsBySignedBytes),
+        &prepared,
+    );
+}
+
+/// A tree that lists its entries by their decomposed spelling fails the check of what it holds.
+///
+/// Scenario: the suite's base, which holds `pkg/cafz.py` beside `pkg/café.py`, behind a tree that sorts its paths with each composed letter decomposed, so that `café` comes before `cafz`, is held to what was prepared.
+///
+/// Expected behavior:
+/// - the check panics, saying that the entries stand in the order of their paths.
+#[test]
+#[should_panic(expected = "the entries stand in the order of their paths")]
+fn a_tree_that_lists_its_entries_by_their_decomposed_spelling_fails_the_check_of_what_it_holds() {
+    let prepared = Prepared::base();
+
+    assert_holds(
+        &planted(&prepared, "r1", Lie::SortsByTheDecomposedSpelling),
+        &prepared,
+    );
+}
+
+/// A tree that lists a link as a file fails the check of what it holds.
+///
+/// Scenario: the suite's base, behind a tree that lists each of its three links as a file, at the link's own path, is held to what was prepared.
+///
+/// Expected behavior:
+/// - the check panics, saying that the entries are the prepared ones.
+#[test]
+#[should_panic(expected = "the entries are the prepared ones")]
+fn a_tree_that_lists_a_link_as_a_file_fails_the_check_of_what_it_holds() {
+    let prepared = Prepared::base();
+
+    assert_holds(&planted(&prepared, "r1", Lie::LinkAsAFile), &prepared);
+}
+
+/// A tree that lists a link with another target fails the check of what it holds.
+///
+/// Scenario: the suite's base, behind a tree that lists each link with one byte more in its target, is held to what was prepared.
+///
+/// Expected behavior:
+/// - the check panics, saying that the entries are the prepared ones.
+#[test]
+#[should_panic(expected = "the entries are the prepared ones")]
+fn a_tree_that_lists_a_link_with_another_target_fails_the_check_of_what_it_holds() {
+    let prepared = Prepared::base();
+
+    assert_holds(
+        &planted(&prepared, "r1", Lie::LinkToAnotherTarget),
+        &prepared,
+    );
+}
+
+/// A tree that looks for presence before kind fails the check of tokens as asked.
+///
+/// Scenario: the suite's base, behind a tree that, asked for several paths, refuses first for one that is not there, is asked for the link `links/escape` and then for `no/such/file.py`.
+///
+/// Expected behavior:
+/// - the check panics, saying that the refusal is for what is no file, asked before a path that is not there.
+#[test]
+#[should_panic(
+    expected = "the refusal is for what is no file, asked before a path that is not there"
+)]
+fn a_tree_that_looks_for_presence_before_kind_fails_the_check_of_tokens_as_asked() {
+    let prepared = Prepared::base();
+
+    assert_tokens_as_asked(
+        &planted(&prepared, "r1", Lie::PresenceBeforeKind),
+        &prepared,
+    );
+}

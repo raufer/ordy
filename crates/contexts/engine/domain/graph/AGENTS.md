@@ -13,8 +13,8 @@ A crate of the engine's `domain`. Of what its line names, it holds today the bui
 - **The seal is `facts`' own, and bytes that do not hold it are refused before the table is read.** It finds damage, not forgery. Held by `src/snapshot/tests/hostile.rs`.
 - **Opening holds everything that reading relies on, as `src/snapshot/open.rs`, `check.rs` and `names.rs` list it, and allocates nothing,** so that no bytes make a reader panic or read outside them, and what opens is, byte for byte, what a freeze of its own content writes. Held by the planted cases of `src/snapshot/tests/`; nothing holds the allocations but those three files, which name no type that owns memory.
 - **The bytes are read where they lie, through `zerocopy`'s checked casts, as numbers of no alignment,** so that a file mapped into memory is read as any other bytes; the crate holds no file. Held by `unsafe_code` and UNSAFE-001.
-- **What a dotted name gives is taken as given, and so are a file's kind and its module name:** nothing here looks a name up in roots or reads a path. A name gives one thing, a file or a package with no file; a file's module name is one of the names that give it; `resolve` finds the longest prefix of a name that gives something, and says how many parts it dropped. Held by `src/graph/tests/names.rs`.
-- **An external package is a node that is no file: edges go into it, none leaves it, and no view follows one; a missing import is kept by its file, its name and its hop word.** Held by `src/graph/tests/names.rs` and `tests/it/outside.rs`.
+- **What a dotted name gives is taken as given, and so are a file's kind and its module name:** nothing here looks a name up in roots or reads a path. A name gives one thing, a file or a package with no file, and its parent gives something too; a file's module name is one of the names that give it; `resolve` finds the longest prefix of a name that gives something, and says how many parts it dropped. Held by `src/graph/tests/names.rs` and `src/build/tests/wellmade.rs`.
+- **An external package is a node that is no file: edges go into it, none leaves it, and no view follows one; a missing import is kept by its file, its name and its hop word.** An import root is one part that gives nothing; a missing import's name from the top gives nothing, under a first part that gives something. Held by `src/graph/tests/names.rs`, `src/build/tests/wellmade.rs` and `tests/it/outside.rs`.
 - **A view reads the certain graph or the possible one and follows its edges up to a point, of the mechanisms named, or of every one where none is named; its components are the largest sets of files each of which reaches every other, a file alone among them,** listed by their first paths, each in the order of its paths, so that the answer is the same on every run. What a page counts of them is that page's. Held by `a_view_s_components_are_the_sets_that_the_model_s_reach_gives_on_drawn_graphs`, in `tests/it/components.rs`, and by the tests of `src/view/tests.rs`.
 
 ## Language
@@ -27,6 +27,7 @@ Owns:
 - **frozen graph**: a snapshot's bytes read in place, `Graph`.
 - **role**: which of two compared graphs a graph and its ids are of, `Role`: the base, `Base`, or the head, `Head`.
 - **id**: the place of a file, a mechanism, a unit or an external package in its graph's order, `FileId`, `MechanismId`, `UnitId`, `ExternalId`.
+- **edge into an external package**: a file's statement that names one, with its hop word, `External`.
 - **manner**: an edge's certainty, its hop word and its mechanism together, which a snapshot keeps in one number of 4 bytes.
 - **view**: a graph as it is followed: the certain graph or the possible one, up to a point and of a set of mechanisms, `View`.
 - **component**: a largest set of files each of which reaches every other on a view, `Components`.
@@ -39,7 +40,7 @@ Owns:
 
 Reads from below: seal, major and minor, as [`facts`](../facts/AGENTS.md) defines them; the seal is its `seal`, and a version its `Version`.
 
-Reads from the specification: file, path, kind, module name, gives (`Given`), package with no file, external package (`External`), import root, missing import (`Missing`), edge, certain, possible, hop word, mechanism, label, point, follows, reaches and unit, each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base and head, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does.
+Reads from the specification: file, path, kind, module name, gives (`Given`), package with no file, external package (`ExternalId`), import root, missing import (`Missing`), edge, certain, possible, hop word, mechanism, label, point, follows, reaches and unit, each as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) defines it; base and head, as [`docs/spec/rules.md`](../../../../../docs/spec/rules.md) does.
 
 Never says: rule, breach, selection, contract; a parser's node; the name of a packaging tool.
 

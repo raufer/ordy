@@ -4,7 +4,7 @@
 use super::builder::Builder;
 use super::error::BuildError;
 use super::freeze::{rank, twice};
-use crate::name::is_dotted;
+use crate::name::{is_dotted, parent};
 
 /// The dotted names that give something, in order, each with the file that
 /// it gives, or none for a package with no file; and for each file, in the
@@ -43,6 +43,16 @@ impl Builder {
         given.dedup();
         if let Some(((module, _), _)) = twice(&given, |first, second| first.0 == second.0) {
             return Err(BuildError::TwiceGiven {
+                module: module.to_owned(),
+            });
+        }
+        let held = |name: &str| given.binary_search_by(|(held, _)| (*held).cmp(name));
+        let orphan = given
+            .iter()
+            .map(|(name, _)| *name)
+            .find(|name| parent(name).is_some_and(|parent| held(parent).is_err()));
+        if let Some(module) = orphan {
+            return Err(BuildError::Unparented {
                 module: module.to_owned(),
             });
         }

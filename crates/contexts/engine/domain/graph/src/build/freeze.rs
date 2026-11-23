@@ -46,10 +46,13 @@ impl Builder {
     /// is empty or has an empty part; [`BuildError::Modules`], a file
     /// given two module names; [`BuildError::Gives`], a dotted name said
     /// to give a path that is no file; [`BuildError::TwiceGiven`], a
-    /// dotted name said to give two things; [`BuildError::External`], an
-    /// edge into an external package from a path that is no file;
-    /// [`BuildError::Missing`], a missing import of a path that is no
-    /// file; and [`BuildError::TooLarge`], more than a snapshot counts.
+    /// dotted name said to give two things; [`BuildError::Unparented`], a
+    /// dotted name whose parent gives nothing; [`BuildError::External`],
+    /// an edge into an external package from a path that is no file;
+    /// [`BuildError::ImportRoot`], an external package that is no import
+    /// root; [`BuildError::Missing`], a missing import of a path that is
+    /// no file; [`BuildError::MissingName`], a missing import whose name
+    /// is none; and [`BuildError::TooLarge`], more than a snapshot counts.
     pub fn freeze(self) -> Result<Snapshot, BuildError> {
         if self.full {
             return Err(BuildError::TooLarge);
@@ -59,8 +62,8 @@ impl Builder {
         let (labels, edges) = self.arcs(&files)?;
         let units = self.listed(&files, &paths)?;
         let (modules, own) = self.names(&files, &paths)?;
-        let outside = self.entering(&files)?;
-        let missing = self.missed(&files)?;
+        let outside = self.entering(&files, &modules)?;
+        let missing = self.missed(&files, &paths, &modules)?;
         let (externals, entering) = outside.ok_or(BuildError::TooLarge)?;
         let content = Content {
             paths,

@@ -64,13 +64,13 @@ fn a_dotted_name_resolves_to_the_longest_of_its_prefixes_that_gives_something() 
 
 /// A file's module name is one of the names that give it, and a file that no name gives has none.
 ///
-/// Scenario: a package `a/__init__.py` is given the module name `a`; `a.py`, a module beside it that the package hides, and `late/a/b.py`, under a root that the package hides, are given none. `kit/tool.py` is given the module name `tool`, its name under the deepest root, and the graph is told that `kit.tool`, its name under the top, gives it too. The bytes are opened.
+/// Scenario: a package `a/__init__.py` is given the module name `a`; `a.py`, a module beside it that the package hides, and `late/a/b.py`, under a root that the package hides, are given none. `kit/tool.py` is given the module name `tool`, its name under the deepest root, and the graph is told that `kit` is a package with no file and that `kit.tool`, the file's name under the top, gives it too. The bytes are opened.
 ///
 /// Expected behavior:
 /// - each file gives its module name: `a` for `a/__init__.py`, `tool` for `kit/tool.py`, and none for `a.py` and `late/a/b.py`;
 /// - `a` gives `a/__init__.py`, and `a.b` gives nothing: it resolves to `a`, with 1 part dropped;
 /// - `tool` and `kit.tool` both give `kit/tool.py`;
-/// - the dotted names that give something are listed as `a`, `kit.tool` and `tool`, in that order.
+/// - the dotted names that give something are listed as `a`, `kit`, `kit.tool` and `tool`, in that order, and `kit` gives a package with no file.
 #[test]
 fn a_file_s_module_name_is_one_of_the_names_that_give_it_and_a_file_that_no_name_gives_has_none() {
     let mut builder = Builder::default();
@@ -78,6 +78,7 @@ fn a_file_s_module_name_is_one_of_the_names_that_give_it_and_a_file_that_no_name
         builder.file(path, Kind::Source);
     }
     builder.gives("kit.tool", "kit/tool.py");
+    builder.package("kit");
     builder.module("a/__init__.py", "a");
     builder.module("kit/tool.py", "tool");
     let snapshot = builder.freeze().unwrap();
@@ -104,12 +105,13 @@ fn a_file_s_module_name_is_one_of_the_names_that_give_it_and_a_file_that_no_name
     let tool = Given::File(file("kit/tool.py"));
     assert_eq!((graph.gives("tool"), graph.gives("kit.tool")), (tool, tool));
     let listed: Vec<_> = graph.given().map(|(name, _)| name).collect();
-    assert_eq!(listed, ["a", "kit.tool", "tool"]);
+    assert_eq!(listed, ["a", "kit", "kit.tool", "tool"]);
+    assert_eq!(graph.gives("kit"), Given::Package);
 }
 
 /// The edges into external packages and the missing imports stand in their order, each once, and no view follows an edge into a package.
 ///
-/// Scenario: two source files are given, out of their order and some twice: edges from `a.py` into `requests` at import and later and into `attrs` for types only, and from `b.py` into `requests` later; and four missing imports of `a.py`: `pkg.zzz` later, `pkg.aaa` at import and later, and `..rel`, a name as it is written, at import. The bytes are opened.
+/// Scenario: two source files are given, out of their order and some twice: edges from `a.py` into `requests` at import and later and into `attrs` for types only, and from `b.py` into `requests` later; and four missing imports of `a.py`: `pkg.zzz` later, `pkg.aaa` at import and later, and `..rel`, a name as it is written, at import; `pkg` is given as a package with no file. The bytes are opened.
 ///
 /// Expected behavior:
 /// - the external packages are `attrs` and `requests`, each found by its import root, and `django` by none;
@@ -121,6 +123,7 @@ fn the_edges_into_external_packages_and_the_missing_imports_stand_in_their_order
     let mut builder = Builder::default();
     builder.external("b.py", "requests", Loads::Later);
     builder.missing("a.py", "pkg.zzz", Loads::Later);
+    builder.package("pkg");
     builder.external("a.py", "requests", Loads::Later);
     builder.file("b.py", Kind::Source);
     builder.missing("a.py", "pkg.aaa", Loads::Later);
@@ -203,7 +206,7 @@ fn a_file_and_an_external_package_of_a_larger_graph_have_nothing_of_the_outside_
         let mut builder = Builder::default();
         for path in paths {
             builder.file(path, Kind::Source);
-            builder.missing(path, "gone", Loads::AtImport);
+            builder.missing(path, ".gone", Loads::AtImport);
             for root in roots {
                 builder.external(path, root, Loads::AtImport);
             }

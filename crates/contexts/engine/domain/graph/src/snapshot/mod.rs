@@ -24,7 +24,7 @@ pub use facts::Version;
 pub use layout::{Section, VERSION};
 pub use owned::Snapshot;
 
-pub(crate) use layout::NONE;
+pub(crate) use layout::{EXTERNALS, NONE};
 pub(crate) use open::opened;
 pub(crate) use read::{Sections, between, place};
 pub(crate) use write::{Arc, Content, written};

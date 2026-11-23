@@ -118,7 +118,8 @@ impl Builder {
 
     /// Says that the dotted name `name` gives the file at `path`: the file
     /// that an import statement of that name names. A name gives one thing
-    /// at most, and several names may give one file, as its names under
+    /// at most, its parent, the name less its last part, gives something
+    /// too, and several names may give one file, as its names under
     /// several roots do. Nothing is looked up here: whoever knows the
     /// codebase's roots and their order says what each name gives.
     pub fn gives(&mut self, name: &str, path: &str) {
@@ -135,8 +136,9 @@ impl Builder {
 
     /// Gives an edge from the file at `path` into the external package
     /// whose import root is `package`, a node that is no file, with the hop
-    /// word `loads` of where its statement stands. An edge given twice is
-    /// one edge.
+    /// word `loads` of where its statement stands. An import root is one
+    /// part, and no dotted name that gives something. An edge given twice
+    /// is one edge.
     pub fn external(&mut self, path: &str, package: &str, loads: Loads) {
         if let Some(path) = self.path(path) {
             self.entering.push((path, package.into(), loads));
@@ -146,8 +148,11 @@ impl Builder {
     /// Gives a missing import of the file at `path`: a statement that
     /// names something that does not exist, with the hop word `loads` of
     /// where it stands. `name` is the dotted name that was looked up, or
-    /// the name as it is written where none was, and is kept as it is
-    /// given. One given twice is one missing import.
+    /// the name as it is written, with its dots, where none was, and is
+    /// kept as it is given. A name from the top gives nothing, and its
+    /// first part gives something: where that part gives nothing, the
+    /// statement names an external package. One given twice is one
+    /// missing import.
     pub fn missing(&mut self, path: &str, name: &str, loads: Loads) {
         if let Some(path) = self.path(path) {
             self.missing.push((path, name.into(), loads));

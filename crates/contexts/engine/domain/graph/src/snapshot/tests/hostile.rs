@@ -216,10 +216,12 @@ fn drawn(rng: &mut Rng) -> Vec<u8> {
     let hop_words = [Loads::AtImport, Loads::Later, Loads::ForTypes];
     let files = &paths[..rng.usize(1..=paths.len())];
     let mut builder = Builder::default();
+    builder.package("g");
     for (at, path) in files.iter().enumerate() {
         builder.file(path, if rng.bool() { Kind::Source } else { Kind::Test });
         if rng.bool() {
             builder.module(path, &format!("m{at}.n"));
+            builder.package(&format!("m{at}"));
         }
         if rng.bool() {
             builder.gives(&format!("g{at}.n"), path);
@@ -238,7 +240,7 @@ fn drawn(rng: &mut Rng) -> Vec<u8> {
         if rng.bool() {
             builder.missing(
                 path,
-                &format!("m{}.gone", at % 2),
+                ["g.gone", "g.lost.x", ".rel", ".."][rng.usize(0..4)],
                 hop_words[rng.usize(0..3)],
             );
         }

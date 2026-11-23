@@ -51,6 +51,10 @@ pub(crate) const ENTRY: usize = 16;
 /// How many sections a snapshot holds.
 pub(crate) const SECTIONS: usize = 29;
 
+/// How many external packages a snapshot holds at most: 65,536, so that
+/// opening keeps the list of the packages in use on the stack.
+pub(crate) const EXTERNALS: usize = 1 << 16;
+
 /// Where the table ends and the first section starts.
 pub(crate) const TABLE_END: usize = HEADER + SECTIONS * ENTRY;
 

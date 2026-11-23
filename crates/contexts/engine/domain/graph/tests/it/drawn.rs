@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The graphs that the tests draw from a seed, each given to the reference model as it was drawn and to a builder in a drawn order.
 
+use std::collections::BTreeSet;
+
 use fastrand::Rng;
 use ordy_graph::{BuildError, Builder, Certainty, Kind, Loads, Snapshot};
 
@@ -96,9 +98,10 @@ pub(crate) struct Content {
 /// The import roots that a drawn edge into an external package takes.
 const ROOTS: [&str; 3] = ["attrs", "httpx", "requests"];
 
-/// The names that a drawn missing import takes: dotted names, and one as
-/// a relative name is written.
-const MISSING: [&str; 3] = ["..rel", "a.b.gone", "pkg.gone"];
+/// The names that a drawn missing import takes: names as a relative name
+/// is written, dots alone among them, and dotted names from the top, each
+/// taken only where it gives nothing and its first part gives something.
+const MISSING: [&str; 6] = ["..rel", ".", "a.gone", "a.b.gone", "pkg.gone", "pkg.mod.x"];
 
 /// Returns the hop word that `loads` stands for: 0 at import, 1 later, 2
 /// for types only.
@@ -168,6 +171,21 @@ pub(crate) fn content(rng: &mut Rng) -> Content {
         let file = rng.bool().then(|| one(rng, &paths).to_owned());
         content.given.push((name.to_owned(), file));
     }
+    let mut held: BTreeSet<String> = content
+        .modules
+        .iter()
+        .map(|(_, name)| name.clone())
+        .chain(content.given.iter().map(|(name, _)| name.clone()))
+        .collect();
+    for name in held.clone() {
+        let mut parent = name.as_str();
+        while let Some((shorter, _)) = parent.rsplit_once('.') {
+            if held.insert(shorter.to_owned()) {
+                content.given.push((shorter.to_owned(), None));
+            }
+            parent = shorter;
+        }
+    }
     for _ in 0..rng.usize(0..=6) {
         let entering = (
             one(rng, &paths).to_owned(),
@@ -177,9 +195,12 @@ pub(crate) fn content(rng: &mut Rng) -> Content {
         content.externals.push(entering);
     }
     for _ in 0..rng.usize(0..=5) {
+        let name = one(rng, &MISSING);
+        let first = name.split('.').next().unwrap_or_default();
+        let fits = name.starts_with('.') || (!held.contains(name) && held.contains(first));
         let missing = (
             one(rng, &paths).to_owned(),
-            one(rng, &MISSING),
+            if fits { name } else { "..rel" },
             rng.usize(0..3),
         );
         content.missing.push(missing);

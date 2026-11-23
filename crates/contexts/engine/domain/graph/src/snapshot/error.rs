@@ -28,8 +28,22 @@ pub enum Fault {
     /// Two neighbouring items of the section are not in their order, or
     /// are one item twice.
     Unsorted,
-    /// A dotted name of the section is empty, or has an empty part.
+    /// A dotted name of the section is empty, or has an empty part: an
+    /// import root that is empty, and a missing import's name after its
+    /// leading dots, among them.
     EmptyPart,
+    /// A dotted name of the section has more than one part, and the
+    /// section does not hold its parent, the name less its last part.
+    Unparented,
+    /// An import root of the section holds a dot: it is more than one
+    /// part.
+    Dotted,
+    /// An import root of the section, or a missing import's name written
+    /// from the top, is a dotted name that gives something.
+    Given,
+    /// The first part of a missing import's name, written from the top,
+    /// gives nothing: the name is an external package's.
+    Rootless,
     /// A byte of the section stands for no kind, no certainty or no hop
     /// word.
     Unknown,

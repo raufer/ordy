@@ -10,7 +10,7 @@ use crate::drawn::{content, hop_word};
 
 /// What a frozen graph keeps of names and of the outside is what was drawn, each once and in its order.
 ///
-/// Scenario: 300 graphs are drawn from the seeds 0 to 299 by `content`, each with a module name for some files, up to 2 further dotted names that give a file or a package with no file, up to 6 edges into three external packages and up to 5 missing imports, some given twice; each is given to a builder in a shuffled order, and the snapshot's bytes are copied and opened.
+/// Scenario: 300 graphs are drawn from the seeds 0 to 299 by `content`, each with a module name for some files, up to 2 further dotted names that give a file or a package with no file, the parent of each name as a package with no file where nothing else gives it, up to 6 edges into three external packages and up to 5 missing imports, each a name as it is written or a name from the top that gives nothing under a first part that gives something, some given twice; each is given to a builder in a shuffled order, and the snapshot's bytes are copied and opened.
 ///
 /// Expected behavior:
 /// - the dotted names that give something are the module names and the further names drawn, in their order, each with the file drawn for it or a package with no file, and each asked alone gives the same;

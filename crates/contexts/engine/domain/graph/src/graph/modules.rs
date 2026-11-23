@@ -115,6 +115,12 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
     /// So `billing.ledger.Entry` resolves to `billing.ledger` with one
     /// part dropped where that name gives something, else to `billing`
     /// with two, and `billing.ledgers` never resolves to `billing.ledger`.
+    ///
+    /// The graph does not tell a module from a package, and a part asked
+    /// of a module gives nothing: whoever builds the graph gives it only
+    /// what the lookup of names gives. The names that give something are
+    /// closed under their parents, so the longest prefix found here is
+    /// the last part of the name that the lookup gives something for.
     #[must_use]
     pub fn resolve(&self, name: &str) -> Option<Resolved<'bytes, R>> {
         if !is_dotted(name) {

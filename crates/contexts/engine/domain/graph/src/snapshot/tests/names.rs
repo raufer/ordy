@@ -134,14 +134,15 @@ fn an_import_root_or_a_missing_name_that_is_not_utf_8_is_refused() {
 
 /// What stands in an order among the names and the outside, out of it or there twice, is refused.
 ///
-/// Scenario: the members are 6 changes of the small graph, each sealed again: the first dotted name, `a`, made `q`, after the second; the first import root, `httpx`, made `zttpx`, after the second; the two edges of `t.py` into external packages swapped, and the second made the first again; and the two missing imports of `a.py`, of one name at import and later, swapped, and the second made the first again.
+/// Scenario: the members are 8 changes of the small graph, each sealed again: the first dotted name, `a`, made `q`, after the second; the first import root, `httpx`, made `zttpx`, after the second; the two edges of `t.py` into external packages swapped, and the second made the first again; the two missing imports of `a.py`, of one name at import and later, swapped, and the second made the first again; and the same two changes once the two missing imports are those of `t.py`, the last file.
 ///
 /// Expected behavior:
 /// - the small graph opens as it is;
+/// - the snapshot whose two missing imports are the last file's, in their order, opens;
 /// - each change is refused as `Unsorted`: at the dotted names, at the import roots, at the packages of the edges, or at the missing imports' names' offsets.
 #[test]
 fn what_stands_in_an_order_among_the_names_and_the_outside_is_refused_out_of_it() {
-    let planted: [Planted; 6] = [
+    let planted: [Planted; 8] = [
         (
             "the names `q`, `pkg`",
             &[Byte(ModuleNameText, 0, b'q')],
@@ -172,8 +173,29 @@ fn what_stands_in_an_order_among_the_names_and_the_outside_is_refused_out_of_it(
             &[Byte(MissingLoads, 1, 0)],
             MissingNameOffsets,
         ),
+        (
+            "the last file's missing imports falling",
+            &[
+                Set(MissingOffsets, 1, 0),
+                Set(MissingOffsets, 2, 0),
+                Byte(MissingLoads, 0, 1),
+                Byte(MissingLoads, 1, 0),
+            ],
+            MissingNameOffsets,
+        ),
+        (
+            "a missing import of the last file twice",
+            &[
+                Set(MissingOffsets, 1, 0),
+                Set(MissingOffsets, 2, 0),
+                Byte(MissingLoads, 1, 0),
+            ],
+            MissingNameOffsets,
+        ),
     ];
 
+    let last_file = [Set(MissingOffsets, 1, 0), Set(MissingOffsets, 2, 0)];
+    assert_eq!(opened(&last_file), Ok(()));
     assert_each_is_refused(Fault::Unsorted, &planted);
 }
 
@@ -284,4 +306,96 @@ fn a_snapshot_of_65_536_external_packages_opens_and_one_of_65_537_is_refused() {
         fault: Fault::Miscounted,
     };
     assert_eq!(one_more, Err(refused));
+}
+
+/// A name of the names or of the outside that is not well made is refused, and a missing import kept as it is written is not.
+///
+/// Scenario: the members are 9 changes of the small graph, whose dotted names are `a`, `pkg` and `pkg.b`, whose import roots are `httpx` and `pytest`, and whose two missing imports are both `pkg.gone`, each sealed again. The dotted name `pkg.b` is made `pkh.b`. The first import root is made empty; the second is made `py.est`; and the first is made `a`. The first missing import is made empty, `pkg..one`, and `.kg..one`; it is made `a`; and the second is made `pxg.gone`. Two more changes make a missing import one as it is written: the first made `.kg.gone`; and the two made `.` and `.g.gonepkg.gone`.
+///
+/// Expected behavior:
+/// - the small graph opens as it is;
+/// - `pkh.b`, whose parent is not held, is refused as `Unparented`, at the dotted names;
+/// - the empty import root is refused as `EmptyPart`, `py.est` as `Dotted` and `a` as `Given`, each at the import roots;
+/// - the empty missing import, `pkg..one` and `.kg..one` are refused as `EmptyPart`, `a` as `Given` and `pxg.gone` as `Rootless`, each at the missing imports' names;
+/// - each of the two snapshots whose missing import is kept as it is written opens.
+#[test]
+fn a_name_of_the_names_or_of_the_outside_that_is_not_well_made_is_refused() {
+    let refused = |fault, planted: &[Planted]| assert_each_is_refused(fault, planted);
+
+    refused(
+        Fault::Unparented,
+        &[("`pkh.b`", &[Byte(ModuleNameText, 6, b'h')], ModuleNameText)],
+    );
+    refused(
+        Fault::EmptyPart,
+        &[
+            (
+                "an empty import root",
+                &[Set(ExternalNameOffsets, 1, 0)],
+                ExternalNameText,
+            ),
+            (
+                "an empty missing import",
+                &[Set(MissingNameOffsets, 1, 0)],
+                MissingNameText,
+            ),
+            (
+                "`pkg..one`",
+                &[Byte(MissingNameText, 4, b'.')],
+                MissingNameText,
+            ),
+            (
+                "`.kg..one`",
+                &[
+                    Byte(MissingNameText, 0, b'.'),
+                    Byte(MissingNameText, 4, b'.'),
+                ],
+                MissingNameText,
+            ),
+        ],
+    );
+    refused(
+        Fault::Dotted,
+        &[(
+            "`py.est`",
+            &[Byte(ExternalNameText, 7, b'.')],
+            ExternalNameText,
+        )],
+    );
+    refused(
+        Fault::Given,
+        &[
+            (
+                "the import root `a`",
+                &[
+                    Byte(ExternalNameText, 0, b'a'),
+                    Set(ExternalNameOffsets, 1, 1),
+                ],
+                ExternalNameText,
+            ),
+            (
+                "the missing import `a`",
+                &[
+                    Byte(MissingNameText, 0, b'a'),
+                    Set(MissingNameOffsets, 1, 1),
+                ],
+                MissingNameText,
+            ),
+        ],
+    );
+    refused(
+        Fault::Rootless,
+        &[(
+            "`pxg.gone`",
+            &[Byte(MissingNameText, 9, b'x')],
+            MissingNameText,
+        )],
+    );
+    assert_eq!(opened(&[Byte(MissingNameText, 0, b'.')]), Ok(()));
+    let dots_alone = [
+        Byte(MissingNameText, 0, b'.'),
+        Byte(MissingNameText, 1, b'.'),
+        Set(MissingNameOffsets, 1, 1),
+    ];
+    assert_eq!(opened(&dots_alone), Ok(()));
 }

@@ -3,7 +3,8 @@
 //! of it, the answers of the endpoint under `cases/drift/`, and a run of
 //! `drift` on the fake machine. Of those answers, `none.txt` is what the
 //! endpoint answered for this repository before its rules were switched
-//! on, and `switched-on.txt` what it answered once they were;
+//! on, `switched-on.txt` what it answered once its first set of rules was,
+//! and `both-sets.txt` once its second set was too;
 //! `in-force.txt` is in the endpoint's own form for five rules, a rule
 //! `pull_request` among them, which the committed expectation with a squash
 //! holds.

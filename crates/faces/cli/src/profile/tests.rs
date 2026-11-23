@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use ::run::{Cycle, Files, InMemory, Profile, Revision, Unread};
+use ::run::{Cycle, Files, InMemory, Profile, Unread};
 use formats::{Effect, Reason};
 use serde_json::{Value, json};
 
@@ -20,12 +20,7 @@ fn paths(names: &[&str]) -> Vec<String> {
 
 /// Returns a profile of `source` source files and nothing else, so that the folder a line asked of is told by the count.
 fn of(source: u64) -> Profile {
-    Profile::new(
-        Revision::Working,
-        Files { source, test: 0 },
-        Vec::new(),
-        Unread::default(),
-    )
+    Profile::working(Files { source, test: 0 }, Vec::new(), Unread::default())
 }
 
 /// Returns the profile that the stand-in holds for the current folder: 6 source files and 1 test file, a cycle of three files and one of two, one file that the grammar does not admit, and 2 missing imports.
@@ -40,12 +35,7 @@ fn counted() -> Profile {
         .unwrap(),
     ];
     let unread = Unread::new(paths(&["legacy/old.py"]), Vec::new(), 2);
-    Profile::new(
-        Revision::Working,
-        Files { source: 6, test: 1 },
-        cycles,
-        unread,
-    )
+    Profile::working(Files { source: 6, test: 1 }, cycles, unread)
 }
 
 /// Returns the program's tree with the leaf `profile` after its own leaves, over a stand-in that holds the current folder, `src`, `my project`, ` src ` with a space before and after, and a folder whose path is 300 times `d`.

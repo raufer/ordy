@@ -23,7 +23,7 @@ fn help_prints_the_usage_on_standard_output_and_exits_0() {
         assert_eq!(
             (ran.out, ran.err.len(), ran.exit),
             (
-                vec!["usage: replay verdicts <import-linter's verdicts> <records> [--explained <explanations>]".to_owned()],
+                vec!["usage: replay verdicts <import-linter's verdicts> <records> [--explained <explanations>] [--root <folder>]...".to_owned()],
                 0,
                 0
             ),

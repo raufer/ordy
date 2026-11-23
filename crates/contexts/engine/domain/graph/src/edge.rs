@@ -23,6 +23,28 @@ pub enum Loads {
     ForTypes,
 }
 
+impl Loads {
+    /// Returns the byte that a snapshot keeps the hop word in: 0 for at
+    /// import, 1 for later, 2 for types only.
+    pub(crate) const fn byte(self) -> u8 {
+        match self {
+            Self::AtImport => 0,
+            Self::Later => 1,
+            Self::ForTypes => 2,
+        }
+    }
+
+    /// Returns the hop word that `byte` keeps; none for any other byte.
+    pub(crate) const fn of(byte: u8) -> Option<Self> {
+        match byte {
+            0 => Some(Self::AtImport),
+            1 => Some(Self::Later),
+            2 => Some(Self::ForTypes),
+            _ => None,
+        }
+    }
+}
+
 /// An edge of the graph of the role `R`: the file `from` can load the file
 /// `to`.
 ///
@@ -70,13 +92,8 @@ impl Manner {
             Certainty::Certain => 0,
             Certainty::Possible => 1,
         };
-        let loads = match self.loads {
-            Loads::AtImport => 0,
-            Loads::Later => 1,
-            Loads::ForTypes => 2,
-        };
         let [low, high] = self.mechanism.to_le_bytes();
-        u32::from_le_bytes([certainty, loads, low, high])
+        u32::from_le_bytes([certainty, self.loads.byte(), low, high])
     }
 
     /// Returns the manner that `word` keeps; none where its certainty or its
@@ -88,11 +105,8 @@ impl Manner {
             1 => Certainty::Possible,
             _ => return None,
         };
-        let loads = match loads {
-            0 => Loads::AtImport,
-            1 => Loads::Later,
-            2 => Loads::ForTypes,
-            _ => return None,
+        let Some(loads) = Loads::of(loads) else {
+            return None;
         };
         Some(Self {
             certainty,

@@ -2,16 +2,11 @@
 //! The engine in memory, and what a question is asked of.
 
 use super::{Asked, Engine, InMemory, Unanswered};
-use crate::profile::{Files, Profile, Revision, Unread};
+use crate::profile::{Files, Profile, Unread};
 
 /// Returns a profile of `source` source files and nothing else.
 fn of(source: u64) -> Profile {
-    Profile::new(
-        Revision::Working,
-        Files { source, test: 0 },
-        Vec::new(),
-        Unread::default(),
-    )
+    Profile::working(Files { source, test: 0 }, Vec::new(), Unread::default())
 }
 
 /// The engine in memory answers the profile that it was given for a folder, and the last one given.

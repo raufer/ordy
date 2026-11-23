@@ -9,5 +9,10 @@ license.workspace = true
 # The repository's own tool: a crate's tests depend on it, and it is never published.
 publish = false
 
+# Unicode's tables of the characters that start and continue an identifier,
+# by which the model says what a part of a dotted name may hold.
+[dependencies]
+unicode-ident = { version = "1.0.27", default-features = false }
+
 [lints]
 workspace = true

@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A tree as one reading: what it remembers of the disk, what it looks
+//! at in each request, and what two trees of one repository tell of each
+//! other.
+
+use ports::{Changes, Stands, Tree, TreeError, TreePath};
+use ports_suite::tree::{Folder, Prepared, assert_holds};
+
+use crate::git::{add, checkout};
+use crate::room::{Locked, room, working};
+
+/// A tree is one reading of the disk's names, and the next tree looks again.
+///
+/// Scenario: on a clean checkout of the suite's head, a working tree is listed, and then `pkg/late.py` is written, in a folder that the tree has looked at, and `pkg/kept.py` is written with other bytes; the first tree is listed once more, and it and a second tree are each asked for both files.
+///
+/// Expected behavior:
+/// - the first tree's second listing is its first, with no `pkg/late.py`;
+/// - the first tree refuses `pkg/late.py` as no such file, since the folder did not list it when the tree looked;
+/// - the first tree gives the bytes of `pkg/kept.py` as they now stand on disk;
+/// - the second tree lists `pkg/late.py`, and gives its bytes.
+#[test]
+fn a_tree_is_one_reading_of_the_disk_s_names_and_the_next_tree_looks_again() {
+    let folder = checkout(room(), "reading-names", &Prepared::head());
+    let first = working(&folder).expect("the repository has a working tree");
+    let listed = first.entries().expect("the tree lists its entries");
+    std::fs::write(folder.path().join("pkg/late.py"), "late = True\n")
+        .expect("the file is written");
+    std::fs::write(folder.path().join("pkg/kept.py"), "import sys\n").expect("the file is written");
+    let late = TreePath::new("pkg/late.py").expect("the path is a path");
+    let kept = TreePath::new("pkg/kept.py").expect("the path is a path");
+
+    let again = first.entries();
+    let second = working(&folder).expect("the repository has a working tree");
+
+    assert!(listed.iter().all(|entry| entry.path != late));
+    assert_eq!(again, Ok(listed));
+    assert_eq!(
+        first.bytes(&late),
+        Err(TreeError::NoSuchFile { path: late.clone() })
+    );
+    assert_eq!(first.bytes(&kept), Ok(b"import sys\n".to_vec()));
+    let held = Prepared::head()
+        .file("pkg/late.py", "late = True\n")
+        .file("pkg/kept.py", "import sys\n");
+    assert_holds(&second, &held);
+}
+
+/// A folder that became a link after a tree read beneath it is passed no longer.
+///
+/// Scenario: on a clean checkout of the suite's head, a working tree is listed and gives the bytes of `pkg/kept.py`; then the folder `pkg` is replaced by a link to a folder outside the repository that holds `kept.py` with other bytes, and the same tree is asked for the file and listed once more.
+///
+/// Expected behavior:
+/// - before, the bytes of `pkg/kept.py` are the head's;
+/// - after, they are refused as no such file, and never given from outside;
+/// - after, the tree lists `pkg` as a link with its target, and no path beneath it.
+#[test]
+fn a_folder_that_became_a_link_after_a_tree_read_beneath_it_is_passed_no_longer() {
+    let folder = checkout(room(), "reading-linked", &Prepared::head());
+    let outside = Folder::fresh(room(), "reading-linked-outside");
+    add(
+        outside.home(),
+        &Prepared::new().file("kept.py", "from outside\n"),
+        outside.path(),
+    );
+    let tree = working(&folder).expect("the repository has a working tree");
+    let kept = TreePath::new("pkg/kept.py").expect("the path is a path");
+    let pkg = TreePath::new("pkg").expect("the path is a path");
+    let _ = tree.entries().expect("the tree lists its entries");
+    let before = tree.bytes(&kept);
+    std::fs::remove_dir_all(folder.path().join("pkg")).expect("the folder is removed");
+    std::os::unix::fs::symlink(outside.path(), folder.path().join("pkg"))
+        .expect("the link is made");
+
+    let after = tree.bytes(&kept);
+    let listed = tree.entries().expect("the tree lists its entries");
+
+    assert_eq!(before, Ok(b"import os\n".to_vec()));
+    assert_eq!(after, Err(TreeError::NoSuchFile { path: kept.clone() }));
+    let target = outside.path().as_os_str().as_encoded_bytes().to_vec();
+    let beneath: Vec<&TreePath> = listed
+        .iter()
+        .map(|entry| &entry.path)
+        .filter(|listed| listed.as_bytes().starts_with(b"pkg"))
+        .collect();
+    assert_eq!(beneath, [&pkg]);
+    assert!(
+        listed
+            .iter()
+            .any(|entry| entry.path == pkg && entry.stands == Stands::Link(target.clone()))
+    );
+}
+
+/// A folder of the tree that cannot be read fails the request, and hides no file.
+///
+/// Scenario: the members are two clean checkouts of the suite's head, in each of which the folder `pkg/sub`, which holds two tracked files, is set to a mode that refuses its owner: `000` in the first, at which it cannot be listed, and `400` in the second, at which it is listed and what stands in it cannot be looked at. Each tree is listed, and asked for the bytes of `pkg/sub/after.py`.
+///
+/// Expected behavior:
+/// - the first's folder is one that the test's user cannot list;
+/// - in the first, the listing and the bytes are each refused as unreadable, and the refusal names the folder `pkg/sub` of the working tree;
+/// - in the second, each is refused as unreadable, and the refusal names what stands at `pkg/sub/after.py`.
+#[test]
+fn a_folder_of_the_tree_that_cannot_be_read_fails_the_request_and_hides_no_file() {
+    let members = [
+        (
+            "reading-unlisted",
+            0o000,
+            "The folder `pkg/sub` of the working tree",
+        ),
+        (
+            "reading-unentered",
+            0o400,
+            "What stands at `pkg/sub/after.py` of the working tree",
+        ),
+    ];
+    let asked = TreePath::new("pkg/sub/after.py").expect("the path is a path");
+
+    for (name, mode, named) in members {
+        let folder = checkout(room(), name, &Prepared::head());
+        let sub = folder.path().join("pkg/sub");
+        let tree = working(&folder).expect("the repository has a working tree");
+        let _locked = Locked::at(&sub, mode).expect("the folder's mode is set");
+
+        let listed = tree.entries().map(|_| ());
+        let read = tree.bytes(&asked).map(|_| ());
+
+        assert_eq!(std::fs::read_dir(&sub).is_err(), mode == 0o000, "{name}");
+        for refused in [listed, read] {
+            assert!(
+                matches!(&refused, Err(TreeError::Unreadable { what, .. }) if what == named),
+                "{name}: {refused:?}"
+            );
+        }
+    }
+}
+
+/// Two working trees of one repository tell no edit that was made between them.
+///
+/// Scenario: on a clean checkout of the suite's head, a working tree is made and listed; then `pkg/kept.py` is written with other bytes and `pkg/late.py` is made, and a second working tree of the same repository is made and asked what changed since the first.
+///
+/// Expected behavior:
+/// - `pkg/kept.py` is not told as changed: both trees read the bytes that stand on disk now;
+/// - `pkg/late.py` is told as added, since the first tree had looked at its folder before the file was made, and nothing else is told.
+#[test]
+fn two_working_trees_of_one_repository_tell_no_edit_that_was_made_between_them() {
+    let folder = checkout(room(), "reading-two-trees", &Prepared::head());
+    let first = working(&folder).expect("the repository has a working tree");
+    let _ = first.entries().expect("the tree lists its entries");
+    std::fs::write(folder.path().join("pkg/kept.py"), "import sys\n").expect("the file is written");
+    std::fs::write(folder.path().join("pkg/late.py"), "late = True\n")
+        .expect("the file is written");
+    let second = working(&folder).expect("the repository has a working tree");
+
+    let changed = second.changed_since(&first);
+
+    let late = TreePath::new("pkg/late.py").expect("the path is a path");
+    assert_eq!(
+        changed,
+        Ok(Changes {
+            added: vec![late],
+            ..Changes::default()
+        })
+    );
+}

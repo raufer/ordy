@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Holds every section of a snapshot to what a reader will trust: its counts, its offsets, its orders, each index in range, and the two directions of each pairing.
+//! Holds the sections of a snapshot's files, edges, labels and units to what a reader will trust: their counts, their offsets, their orders, each index in range, and the two directions of each pairing; `names.rs` holds the rest.
 //!
-//! The checks run in one order, and each names the section and the fault
-//! that it found. A snapshot that passes them all is the bytes that a
-//! freeze of its own content writes. No check allocates: the one list that
-//! is kept, the labels in use, is a fixed array of bits on the stack.
+//! The checks run in one order, these and then those of `names.rs`, and
+//! each names the section and the fault that it found. A snapshot that
+//! passes them all is the bytes that a freeze of its own content writes.
+//! No check allocates: the one list that is kept, the labels in use, is a
+//! fixed array of bits on the stack.
 
 use std::cmp::Ordering;
 
@@ -12,17 +13,17 @@ use zerocopy::byteorder::little_endian::U32;
 
 use super::error::{Fault, OpenError};
 use super::layout::{NONE, Section};
+use super::names;
 use super::read::{Sections, Texts, between, place};
 use crate::edge::{Manner, identity};
 use crate::kind::Kind;
-use crate::name::is_dotted;
 
 /// How many labels a snapshot can hold: as many as the two bytes of an
 /// edge's mechanism tell apart.
 const LABELS: usize = 1 << 16;
 
 /// Returns the refusal of `section` for `fault`.
-const fn refused(section: Section, fault: Fault) -> OpenError {
+pub(super) const fn refused(section: Section, fault: Fault) -> OpenError {
     OpenError::Malformed { section, fault }
 }
 
@@ -34,28 +35,16 @@ const fn refused(section: Section, fault: Fault) -> OpenError {
 /// of the checks, that holds what the layout does not admit.
 pub(super) fn checked(sections: &Sections<'_>) -> Result<(), OpenError> {
     let counts = counted(sections)?;
+    let bytes = |section| sections.bytes(section).len();
     for (offsets, bound) in [
-        (
-            Section::PathOffsets,
-            sections.bytes(Section::PathText).len(),
-        ),
+        (Section::PathOffsets, bytes(Section::PathText)),
         (Section::OutOffsets, counts.edges),
         (Section::InOffsets, counts.edges),
-        (
-            Section::LabelOffsets,
-            sections.bytes(Section::LabelText).len(),
-        ),
-        (
-            Section::UnitNameOffsets,
-            sections.bytes(Section::UnitNameText).len(),
-        ),
+        (Section::LabelOffsets, bytes(Section::LabelText)),
+        (Section::UnitNameOffsets, bytes(Section::UnitNameText)),
         (
             Section::UnitFileOffsets,
             sections.numbers(Section::UnitFiles).len(),
-        ),
-        (
-            Section::ModuleNameOffsets,
-            sections.bytes(Section::ModuleNameText).len(),
         ),
     ] {
         rising(offsets, sections.numbers(offsets), bound)?;
@@ -64,13 +53,8 @@ pub(super) fn checked(sections: &Sections<'_>) -> Result<(), OpenError> {
         (Section::PathOffsets, Section::PathText),
         (Section::LabelOffsets, Section::LabelText),
         (Section::UnitNameOffsets, Section::UnitNameText),
-        (Section::ModuleNameOffsets, Section::ModuleNameText),
     ] {
         ordered(text, sections.texts(offsets, text))?;
-    }
-    let names = sections.texts(Section::ModuleNameOffsets, Section::ModuleNameText);
-    if (0..names.len()).any(|at| !names.text(at).is_some_and(is_dotted)) {
-        return Err(refused(Section::ModuleNameText, Fault::EmptyPart));
     }
     if sections
         .bytes(Section::Kinds)
@@ -90,10 +74,10 @@ pub(super) fn checked(sections: &Sections<'_>) -> Result<(), OpenError> {
     mirrored(sections, &counts)?;
     used(sections, &counts)?;
     listed(sections, &counts)?;
-    named(sections, &counts)
+    names::checked(sections, counts.files)
 }
 
-/// How many files, edges, labels, units and module names a snapshot holds.
+/// How many files, edges, labels and units a snapshot holds.
 struct Counts {
     /// The files.
     files: usize,
@@ -103,8 +87,16 @@ struct Counts {
     labels: usize,
     /// The units.
     units: usize,
-    /// The module names.
-    modules: usize,
+}
+
+/// Returns how many items the offsets of `section` bound: one fewer than
+/// its numbers.
+pub(super) fn bounded(sections: &Sections<'_>, section: Section) -> Result<usize, OpenError> {
+    let offsets: &[U32] = sections.numbers(section);
+    offsets
+        .len()
+        .checked_sub(1)
+        .ok_or(refused(section, Fault::Miscounted))
 }
 
 /// Returns the counts that the sections' lengths state, each section held
@@ -112,19 +104,11 @@ struct Counts {
 fn counted(sections: &Sections<'_>) -> Result<Counts, OpenError> {
     let files = sections.bytes(Section::Kinds).len();
     let edges = sections.numbers(Section::OutTargets).len();
-    let one_less = |section| {
-        let offsets: &[U32] = sections.numbers(section);
-        offsets
-            .len()
-            .checked_sub(1)
-            .ok_or(refused(section, Fault::Miscounted))
-    };
     let counts = Counts {
         files,
         edges,
-        labels: one_less(Section::LabelOffsets)?,
-        units: one_less(Section::UnitNameOffsets)?,
-        modules: one_less(Section::ModuleNameOffsets)?,
+        labels: bounded(sections, Section::LabelOffsets)?,
+        units: bounded(sections, Section::UnitNameOffsets)?,
     };
     for (section, count) in [
         (Section::PathOffsets, files.saturating_add(1)),
@@ -135,8 +119,9 @@ fn counted(sections: &Sections<'_>) -> Result<Counts, OpenError> {
         (Section::InManners, edges),
         (Section::UnitFileOffsets, counts.units.saturating_add(1)),
         (Section::FileUnits, files),
-        (Section::ModuleFiles, counts.modules),
         (Section::FileModules, files),
+        (Section::ExternalOffsets, files.saturating_add(1)),
+        (Section::MissingOffsets, files.saturating_add(1)),
     ] {
         if sections.numbers(section).len() != count {
             return Err(refused(section, Fault::Miscounted));
@@ -147,7 +132,7 @@ fn counted(sections: &Sections<'_>) -> Result<Counts, OpenError> {
 
 /// Holds the offsets of `section`: they start at 0, never fall, and end at
 /// `bound`, where the items that they bound end.
-fn rising(section: Section, offsets: &[U32], bound: usize) -> Result<(), OpenError> {
+pub(super) fn rising(section: Section, offsets: &[U32], bound: usize) -> Result<(), OpenError> {
     let starts_at_zero = offsets.first().is_some_and(|first| first.get() == 0);
     let ends_at_bound = offsets
         .last()
@@ -165,7 +150,7 @@ fn rising(section: Section, offsets: &[U32], bound: usize) -> Result<(), OpenErr
 
 /// Holds the texts of `section`: each is UTF-8, and each comes after the
 /// one before it in the order of their bytes, so that none is there twice.
-fn ordered(section: Section, texts: Texts<'_>) -> Result<(), OpenError> {
+pub(super) fn ordered(section: Section, texts: Texts<'_>) -> Result<(), OpenError> {
     let mut before: Option<&[u8]> = None;
     for at in 0..texts.len() {
         let text = texts.bytes(at).ok_or(refused(section, Fault::Offsets))?;
@@ -305,26 +290,6 @@ fn listed(sections: &Sections<'_>, counts: &Counts) -> Result<(), OpenError> {
     }
     if units.iter().filter(|unit| unit.get() != NONE).count() != files.len() {
         return Err(refused(Section::FileUnits, Fault::Unpaired));
-    }
-    Ok(())
-}
-
-/// Holds the module names: each names a file of the snapshot, and a file's
-/// module name is the one name that names it.
-fn named(sections: &Sections<'_>, counts: &Counts) -> Result<(), OpenError> {
-    let files = sections.numbers(Section::ModuleFiles);
-    let modules = sections.numbers(Section::FileModules);
-    for (module, file) in files.iter().enumerate() {
-        if place(file.get()) >= counts.files {
-            return Err(refused(Section::ModuleFiles, Fault::OutOfRange));
-        }
-        let held = modules.get(place(file.get())).map(|held| place(held.get()));
-        if held != Some(module) {
-            return Err(refused(Section::FileModules, Fault::Unpaired));
-        }
-    }
-    if modules.iter().filter(|module| module.get() != NONE).count() != counts.modules {
-        return Err(refused(Section::FileModules, Fault::Unpaired));
     }
     Ok(())
 }

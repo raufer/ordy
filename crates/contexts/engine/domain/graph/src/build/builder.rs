@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The content of a graph as it is given: files, module names, edges and units, in any order.
+//! The content of a graph as it is given: files, edges, units, module names, what dotted names give, edges into external packages and missing imports, in any order.
 
 use super::intern::Interner;
 use crate::edge::{Certainty, Loads};
@@ -7,7 +7,7 @@ use crate::kind::Kind;
 
 /// What was given of the kind of a path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Given {
+pub(super) enum Stated {
     /// Nothing: the path is named by an edge, a unit or a module name
     /// alone, and is no file.
     Nothing,
@@ -34,7 +34,7 @@ pub(super) struct Drawn {
 
 /// Takes the content of a graph in any order, and freezes it.
 ///
-/// The files, the module names, the edges and the units may arrive in any
+/// The files, the edges, the units and everything else may arrive in any
 /// order, an edge before its files and a file twice: only what was given
 /// counts, never when. [`Builder::freeze`] gives the snapshot, the same
 /// bytes for the same content.
@@ -63,18 +63,28 @@ pub(super) struct Drawn {
 /// ```
 #[derive(Clone, Debug, Default)]
 pub struct Builder {
-    /// Every path that a file, an edge, a unit or a module name gave.
+    /// Every path that was given: by a file, an edge, a unit, a module
+    /// name, a name that gives a file, an edge into an external package or
+    /// a missing import.
     pub(super) paths: Interner,
     /// What was given of the kind of each path, at the path's number.
-    pub(super) kinds: Vec<Given>,
+    pub(super) kinds: Vec<Stated>,
     /// Every label that an edge gave.
     pub(super) labels: Interner,
     /// The edges.
     pub(super) edges: Vec<Drawn>,
     /// The units: each name, and its paths.
     pub(super) units: Vec<(Box<str>, Vec<u32>)>,
-    /// The module names: each path, and the name given to it.
+    /// The files' module names: each path, and the name given to it.
     pub(super) modules: Vec<(u32, Box<str>)>,
+    /// What dotted names give: each name, with the path of the file that
+    /// it gives, or none for a package with no file.
+    pub(super) given: Vec<(Box<str>, Option<u32>)>,
+    /// The edges into external packages: each path, the package's import
+    /// root and the hop word.
+    pub(super) entering: Vec<(u32, Box<str>, Loads)>,
+    /// The missing imports: each path, the name and the hop word.
+    pub(super) missing: Vec<(u32, Box<str>, Loads)>,
     /// Whether more texts were given than a number of 4 bytes counts.
     pub(super) full: bool,
 }
@@ -87,20 +97,65 @@ impl Builder {
         };
         if let Some(given) = self.kinds.get_mut(at) {
             *given = match *given {
-                Given::Nothing => Given::One(kind),
-                Given::One(before) if before == kind => Given::One(kind),
-                Given::One(_) | Given::Both => Given::Both,
+                Stated::Nothing => Stated::One(kind),
+                Stated::One(before) if before == kind => Stated::One(kind),
+                Stated::One(_) | Stated::Both => Stated::Both,
             };
         }
     }
 
-    /// Gives the file at `path` its module name, `name`: the dotted name by
-    /// which an import statement names the file, one or more parts joined
-    /// by dots, none of them empty. The name is kept as it is given, and
-    /// nothing is read from the path.
+    /// Gives the file at `path` its module name, `name`: one or more parts
+    /// joined by dots, none of them empty; and says with it that the name
+    /// gives the file, since a file's module name is one of the names that
+    /// give it. A file has one module name at most, and a module name is
+    /// one file's. The name is kept as it is given, and nothing is read
+    /// from the path.
     pub fn module(&mut self, path: &str, name: &str) {
         if let Some(path) = self.path(path) {
             self.modules.push((path, name.into()));
+        }
+    }
+
+    /// Says that the dotted name `name` gives the file at `path`: the file
+    /// that an import statement of that name names. A name gives one thing
+    /// at most, its parent, the name less its last part, gives something
+    /// too, and several names may give one file, as its names under
+    /// several roots do. Nothing is looked up here: whoever knows the
+    /// codebase's roots and their order says what each name gives.
+    pub fn gives(&mut self, name: &str, path: &str) {
+        if let Some(path) = self.path(path) {
+            self.given.push((name.into(), Some(path)));
+        }
+    }
+
+    /// Says that the dotted name `name` gives a package with no file:
+    /// folders through which modules are named, and to which no edge goes.
+    pub fn package(&mut self, name: &str) {
+        self.given.push((name.into(), None));
+    }
+
+    /// Gives an edge from the file at `path` into the external package
+    /// whose import root is `package`, a node that is no file, with the hop
+    /// word `loads` of where its statement stands. An import root is one
+    /// part, and no dotted name that gives something. An edge given twice
+    /// is one edge.
+    pub fn external(&mut self, path: &str, package: &str, loads: Loads) {
+        if let Some(path) = self.path(path) {
+            self.entering.push((path, package.into(), loads));
+        }
+    }
+
+    /// Gives a missing import of the file at `path`: a statement that
+    /// names something that does not exist, with the hop word `loads` of
+    /// where it stands. `name` is the dotted name that was looked up, or
+    /// the name as it is written, with its dots, where none was, and is
+    /// kept as it is given. A name from the top gives nothing, and its
+    /// first part gives something: where that part gives nothing, the
+    /// statement names an external package. One given twice is one
+    /// missing import.
+    pub fn missing(&mut self, path: &str, name: &str, loads: Loads) {
+        if let Some(path) = self.path(path) {
+            self.missing.push((path, name.into(), loads));
         }
     }
 
@@ -143,7 +198,7 @@ impl Builder {
             self.full = true;
         }
         if self.kinds.len() < self.paths.len() {
-            self.kinds.push(Given::Nothing);
+            self.kinds.push(Stated::Nothing);
         }
         number
     }

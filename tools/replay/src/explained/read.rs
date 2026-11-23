@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use super::fields::repeated;
 use crate::Unread;
 use crate::answers::lines;
-use crate::records::module;
+use crate::records::{Roots, module};
 
 /// What a person says of something that the engine says beyond the oracle.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -38,8 +38,32 @@ fn optional(fields: &Map<String, Value>, key: &str, line: usize) -> Result<Optio
     }
 }
 
-/// Returns the explanation that the line at `line`, `text`, holds.
-fn explanation(text: &str, line: usize) -> Result<Explanation, Unread> {
+/// Returns the fingerprint that `fields` give, each name read as the module that it names under `roots`, or none where they give none.
+fn fingerprint(
+    fields: &Map<String, Value>,
+    roots: &Roots,
+    line: usize,
+) -> Result<Option<Vec<String>>, Unread> {
+    let names = match fields.get("fingerprint") {
+        None => return Ok(None),
+        Some(Value::Array(names)) => names,
+        Some(_) => return Err(Unread::at(line, "`fingerprint` is not a list of texts.")),
+    };
+    let read = |name: &Value| {
+        let name = name.as_str().filter(|name| !name.is_empty());
+        let name = name.ok_or(Unread::at(line, "`fingerprint` is not a list of texts."))?;
+        module(name, roots).map_err(|why| {
+            Unread::at(
+                line,
+                format!("`fingerprint` names `{name}`, which is not read as a module: {why}."),
+            )
+        })
+    };
+    names.iter().map(read).collect::<Result<_, _>>().map(Some)
+}
+
+/// Returns the explanation that the line at `line`, `text`, holds, each name of its fingerprint read under `roots`.
+fn explanation(text: &str, roots: &Roots, line: usize) -> Result<Explanation, Unread> {
     let fields = match serde_json::from_str(text) {
         Ok(Value::Object(fields)) => fields,
         Ok(_) => return Err(Unread::at(line, "The line is not a JSON object.")),
@@ -61,21 +85,7 @@ fn explanation(text: &str, line: usize) -> Result<Explanation, Unread> {
             ),
         ));
     }
-    let fingerprint = match fields.get("fingerprint") {
-        None => None,
-        Some(Value::Array(names)) => Some(
-            names
-                .iter()
-                .map(|name| {
-                    name.as_str()
-                        .filter(|name| !name.is_empty())
-                        .map(module)
-                        .ok_or(Unread::at(line, "`fingerprint` is not a list of texts."))
-                })
-                .collect::<Result<Vec<_>, _>>()?,
-        ),
-        Some(_) => return Err(Unread::at(line, "`fingerprint` is not a list of texts.")),
-    };
+    let fingerprint = fingerprint(&fields, roots, line)?;
     let commit = optional(&fields, "commit", line)?;
     let rule = match (optional(&fields, "rule", line)?, &commit) {
         (Some(rule), _) => rule,
@@ -106,20 +116,22 @@ fn explanation(text: &str, line: usize) -> Result<Explanation, Unread> {
 /// Each names a `rule` and a `reason`, and may name a `fingerprint`, for
 /// one breach of the rule, and a `commit`, for one commit alone, and no
 /// other field. Each name of a fingerprint is read as the module that it
-/// names, as the records' are ([`module`]).
+/// names under `roots`, the codebase's roots, as the records' are
+/// ([`module`]).
 ///
 /// # Errors
 ///
 /// An [`Unread`] at the first line that is not an explanation, that gives a
-/// field twice, that holds a field that the reader does not know, that names a
+/// field twice, that holds a field that the reader does not know, that names
+/// in its fingerprint what is not read as one module, that names a
 /// commit and no rule, since a commit that the records do not answer is a
 /// difference that no explanation covers, or that explains what a line
 /// above already explains.
-pub fn read(text: &str) -> Result<Vec<Explanation>, Unread> {
+pub fn read(text: &str, roots: &Roots) -> Result<Vec<Explanation>, Unread> {
     let mut seen = BTreeSet::new();
     let mut explained = Vec::new();
     for (number, line) in lines(text) {
-        let given = explanation(line, number)?;
+        let given = explanation(line, roots, number)?;
         let key = (
             given.rule.clone(),
             given.fingerprint.clone(),

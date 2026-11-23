@@ -4,6 +4,7 @@
 use super::args::{Asked, USAGE, parse};
 use super::report::{failed, lines};
 use crate::compare::{Failure, compare};
+use crate::records::Roots;
 use crate::{Answers, Unread, explained, import_linter, records};
 
 /// What the command gives: the lines for standard output, the lines for standard error, and the exit.
@@ -38,7 +39,7 @@ impl Ran {
 fn side<T>(
     path: &str,
     read: &dyn Fn(&str) -> Result<String, String>,
-    reader: fn(&str) -> Result<T, Unread>,
+    reader: impl Fn(&str) -> Result<T, Unread>,
 ) -> Result<T, String> {
     let text =
         read(path).map_err(|said| format!("error: the file `{path}` cannot be read: {said}"))?;
@@ -48,9 +49,12 @@ fn side<T>(
 /// Answers `words`, the words after the program's name, reading each file that they name through `read`.
 ///
 /// A command line that holds `--help` or `-h` prints the usage on standard
-/// output and exits `0`. A command line that the comparer does not take, a
-/// file that cannot be read or that is not of its format, and a comparison
-/// that gives no outcome each exit `2`, with one line or more on standard
+/// output and exits `0`. Each name of the records and of the explanations
+/// is read under the roots that `--root` gives, the codebase's top alone
+/// where it gives none. A command line that the comparer does not take, a
+/// root that is no folder's path or is given twice, a file that cannot be
+/// read or that is not of its format, and a comparison that gives no
+/// outcome each exit `2`, with one line or more on standard
 /// error. Otherwise the lines of the comparison go to standard output, and
 /// the exit is the outcome's. Each line printed is one line: a character
 /// of what a file or a side said that could end a line or steer a terminal
@@ -66,13 +70,18 @@ pub fn run(words: &[String], read: &dyn Fn(&str) -> Result<String, String>) -> R
             ));
         }
     };
+    let roots = match Roots::given(&asked.roots) {
+        Ok(roots) => roots,
+        Err(said) => return Ran::failed(format!("error: {said}")),
+    };
     let sides: Result<(Answers, Answers), String> = side(&asked.oracle, read, import_linter::read)
         .and_then(|oracle| {
-            side(&asked.records, read, records::read).map(|engine| (oracle, engine))
+            let engine = side(&asked.records, read, |text| records::read(text, &roots));
+            engine.map(|engine| (oracle, engine))
         });
     let explanations = match &asked.explained {
         None => Ok(Vec::new()),
-        Some(path) => side(path, read, explained::read),
+        Some(path) => side(path, read, |text| explained::read(text, &roots)),
     };
     let ((oracle, engine), explanations) = match (sides, explanations) {
         (Ok(sides), Ok(explanations)) => (sides, explanations),

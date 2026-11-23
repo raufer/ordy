@@ -28,7 +28,7 @@ result:
           const: 0
         producer:
           type: string
-          minLength: 1
+          pattern: ^ordy [^ ]+$
         revision:
           $ref: #/$defs/Revision
         files:
@@ -70,6 +70,10 @@ result:
                   required: none
               required:
                 - working
+          not:
+            required:
+              - fixed
+              - working
         Files:
           description: How many files of each kind the graph holds.
           type: object

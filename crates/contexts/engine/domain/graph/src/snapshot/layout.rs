@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The layout of a snapshot: a header of 28 bytes, a table of 20 entries, then the 20 sections, one after the other in the table's order.
+//! The layout of a snapshot: a header of 28 bytes, a table of 29 entries, then the 29 sections, one after the other in the table's order.
 //!
 //! The header is the signature, 12 bytes; the version, its major and then
 //! its minor, a number of 4 bytes each; and the seal, 8 bytes: the seal of
@@ -24,10 +24,12 @@ pub(crate) const SIGNATURE: [u8; 12] = *b"frozen graph";
 /// A minor appends bytes after the last section of the minor before it,
 /// and changes nothing that an earlier minor wrote, so that a reader of an
 /// earlier minor reads a later one whole and ignores what it appends. Any
-/// other change, a section added among the 20 or a number of another
+/// other change, a section added among the 29 or a number of another
 /// width among them, is a new major, which a reader of another major
 /// refuses. A snapshot is kept to save a freeze, so a new major costs one
-/// freeze of each graph.
+/// freeze of each graph. Before the first release no snapshot has a
+/// reader, and no change raises either number, as `docs/versioning.md`
+/// says of a format's.
 pub const VERSION: Version = Version { major: 1, minor: 0 };
 
 /// Where the major stands: after the signature.
@@ -47,14 +49,18 @@ pub(crate) const HEADER: usize = 28;
 pub(crate) const ENTRY: usize = 16;
 
 /// How many sections a snapshot holds.
-pub(crate) const SECTIONS: usize = 20;
+pub(crate) const SECTIONS: usize = 29;
+
+/// How many external packages a snapshot holds at most: 65,536, so that
+/// opening keeps the list of the packages in use on the stack.
+pub(crate) const EXTERNALS: usize = 1 << 16;
 
 /// Where the table ends and the first section starts.
 pub(crate) const TABLE_END: usize = HEADER + SECTIONS * ENTRY;
 
 /// The number that stands for "none" where a section keeps a unit or a
-/// module for each file: no list of a snapshot is long enough to hold an
-/// item at it.
+/// module name for each file, or a file for each dotted name: no list of
+/// a snapshot is long enough to hold an item at it.
 pub(crate) const NONE: u32 = u32::MAX;
 
 /// Names a section of a snapshot, in the order of the table.
@@ -96,23 +102,56 @@ pub enum Section {
     UnitFiles,
     /// For each file, its unit, or the number that stands for none.
     FileUnits,
-    /// For each module name in order, where it starts in
-    /// [`Section::ModuleNameText`], and where the last one ends.
+    /// For each dotted name that gives something, in order, where it
+    /// starts in [`Section::ModuleNameText`], and where the last one ends.
     ModuleNameOffsets,
-    /// For each module name in order, the file that it names.
+    /// For each dotted name in order, the file that it gives, or the
+    /// number that stands for none where it gives a package with no file.
     ModuleFiles,
-    /// For each file, its module name, or the number that stands for none.
+    /// For each file, its module name, one of the dotted names that give
+    /// it, or the number that stands for none.
     FileModules,
+    /// For each external package in the order of the import roots, where
+    /// its import root starts in [`Section::ExternalNameText`], and where
+    /// the last one ends.
+    ExternalNameOffsets,
+    /// For each file, where its edges into external packages start in
+    /// [`Section::ExternalTargets`] and [`Section::ExternalLoads`], and
+    /// where the last file's end.
+    ExternalOffsets,
+    /// For each edge into an external package, by its file, its package
+    /// and its hop word in order, the package that it goes into.
+    ExternalTargets,
+    /// For each file, where its missing imports start in
+    /// [`Section::MissingNameOffsets`] and [`Section::MissingLoads`], and
+    /// where the last file's end.
+    MissingOffsets,
+    /// For each missing import, by its file, its name and its hop word in
+    /// order, where its name starts in [`Section::MissingNameText`], and
+    /// where the last one ends.
+    MissingNameOffsets,
     /// For each file, a byte for its kind.
     Kinds,
+    /// For each edge in the order of [`Section::ExternalTargets`], a byte
+    /// for its hop word.
+    ExternalLoads,
+    /// For each missing import, a byte for its hop word.
+    MissingLoads,
     /// The paths, one after the other in order, in UTF-8.
     PathText,
     /// The labels of the mechanisms, one after the other in order, in UTF-8.
     LabelText,
     /// The units' names, one after the other in order, in UTF-8.
     UnitNameText,
-    /// The module names, one after the other in order, in UTF-8.
+    /// The dotted names that give something, one after the other in
+    /// order, in UTF-8.
     ModuleNameText,
+    /// The external packages' import roots, one after the other in order,
+    /// in UTF-8.
+    ExternalNameText,
+    /// The missing imports' names, one after the other in their order, in
+    /// UTF-8.
+    MissingNameText,
 }
 
 impl Section {
@@ -133,11 +172,20 @@ impl Section {
         Self::ModuleNameOffsets,
         Self::ModuleFiles,
         Self::FileModules,
+        Self::ExternalNameOffsets,
+        Self::ExternalOffsets,
+        Self::ExternalTargets,
+        Self::MissingOffsets,
+        Self::MissingNameOffsets,
         Self::Kinds,
+        Self::ExternalLoads,
+        Self::MissingLoads,
         Self::PathText,
         Self::LabelText,
         Self::UnitNameText,
         Self::ModuleNameText,
+        Self::ExternalNameText,
+        Self::MissingNameText,
     ];
 
     /// Returns whether the section holds numbers of 4 bytes, and not bytes.
@@ -157,12 +205,21 @@ impl Section {
             | Self::FileUnits
             | Self::ModuleNameOffsets
             | Self::ModuleFiles
-            | Self::FileModules => true,
+            | Self::FileModules
+            | Self::ExternalNameOffsets
+            | Self::ExternalOffsets
+            | Self::ExternalTargets
+            | Self::MissingOffsets
+            | Self::MissingNameOffsets => true,
             Self::Kinds
+            | Self::ExternalLoads
+            | Self::MissingLoads
             | Self::PathText
             | Self::LabelText
             | Self::UnitNameText
-            | Self::ModuleNameText => false,
+            | Self::ModuleNameText
+            | Self::ExternalNameText
+            | Self::MissingNameText => false,
         }
     }
 }
@@ -178,7 +235,7 @@ pub(crate) struct Span {
 }
 
 /// Where each section of one snapshot lies: the sections stand one after
-/// the other in the order of the table, so 21 places bound the 20 of them.
+/// the other in the order of the table, so 30 places bound the 29 of them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Layout {
     /// Where the first section starts, then where each section ends.

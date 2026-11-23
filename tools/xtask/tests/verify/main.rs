@@ -125,8 +125,10 @@
 //!   schema moved to another file with that break and without it, in
 //!   `cases/gen/against.txt`, `renamed.txt` and `renamed-whole.txt`,
 //!   replayed in `gen/schemas.rs`, each against a base that holds a release
-//!   entry; and of the first break against a base that holds none, in
-//!   `cases/gen/unreleased.txt`, replayed in `gen/schemas/released.rs`.
+//!   entry; of the first break against a base that holds none, in
+//!   `cases/gen/unreleased.txt`; and what the real git listed for nine
+//!   bases that hold something at `releases`, in `cases/gen/bases.txt`,
+//!   both read in `gen/schemas/released.rs`.
 
 mod changelog;
 mod changes;

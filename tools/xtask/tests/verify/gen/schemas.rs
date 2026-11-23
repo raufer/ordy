@@ -25,6 +25,16 @@ fn judged(fake: &Fake) -> Result<(Decision, Outcome), ToolFailure> {
     Ok((stage.decide(&context), stage.run(&context, fake)))
 }
 
+/// Returns what the stage finds on `fake`, measured against `base`, and what its note adds.
+fn noted(fake: &Fake, base: &Base) -> Result<(Outcome, Option<String>), ToolFailure> {
+    let mut context = Context::load(fake)?;
+    context.measure(fake, base)?;
+    let stage = Schemas::default();
+    let found = stage.run(&context, fake);
+
+    Ok((found, stage.detail(&context)))
+}
+
 /// The stage `schemas` is in the list once, after the changelog and before the tests.
 ///
 /// Scenario: the names of the stages of `verify` are read from the list, in its order.
@@ -80,7 +90,7 @@ const LISTED: &str = "100644 blob 1111111111111111111111111111111111111111\tcrat
 /// folder of schemas: the folder's listing, and the text of each of its two
 /// files.
 fn with_the_base_s_folder(fake: Fake) -> Fake {
-    released::holding(fake, &[("0.1.0.toml", &released::entry())])
+    released::holding(fake, "main", &[("0.1.0.toml", released::FILE)])
         .answering("git ls-tree -z 0123456789ab -- crates/formats/schemas/", exits(0, LISTED))
         .answering(
             "git ls-tree -z --name-only 0123456789ab -- crates/formats/schemas/description.v1.json crates/formats/schemas/output.v1.json",
@@ -146,13 +156,14 @@ fn a_change_under_the_folder_runs_the_generator_once_with_the_base_s_folder_and_
 ///
 /// Expected behavior:
 /// - the stage runs, since the change touches the folder;
-/// - it reads no file of the base's folder, and runs no generator;
+/// - it reads no file of the base, and runs no generator;
 /// - it finds nothing.
 #[test]
 fn a_base_that_holds_no_file_in_the_folder_is_held_to_nothing() {
     let fake = released::holding(
         Fake::clean().in_git("A\0crates/formats/schemas/output.v1.json\0", ""),
-        &[("0.1.0.toml", &released::entry())],
+        "main",
+        &[("0.1.0.toml", released::FILE)],
     )
     .answering(
         "git ls-tree -z 0123456789ab -- crates/formats/schemas/",
@@ -162,7 +173,7 @@ fn a_base_that_holds_no_file_in_the_folder_is_held_to_nothing() {
     let (decided, found) = judged(&fake).expect("the fake answers cargo and git");
 
     assert_eq!(decided, Decision::Run);
-    assert!(!fake.ran(":./crates/formats/schemas/") && !fake.ran("--against"));
+    assert!(!fake.ran("git show") && !fake.ran("--against"));
     assert_eq!(found, Outcome::default());
 }
 
@@ -363,11 +374,11 @@ fn recorded(case: &str) -> Recorded {
     }
 }
 
-/// Replays a case through the stage; returns the lines that it found, how it ended, and the recording.
+/// Replays a case through the stage, measured against `HEAD` as the real run was; returns the lines that it found, how it ended, and the recording.
 fn replayed(case: &str) -> Result<(Vec<String>, Exit, Recorded), ToolFailure> {
     let case = recorded(case);
 
-    let (_, found) = judged(&case.fake)?;
+    let (found, _) = noted(&case.fake, &Base::Given("HEAD".to_owned()))?;
 
     let lines = found.findings.iter().map(ToString::to_string).collect();
     Ok((lines, found.exit(), case))

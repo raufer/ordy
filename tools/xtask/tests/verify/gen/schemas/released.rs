@@ -1,58 +1,53 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The stage `schemas` before and after the first release: a base that
-//! holds no release entry is held to nothing, and the stage's note says so;
-//! which file of the base's `releases/` is a release entry; and a base that
-//! git cannot list or show.
+//! holds nothing at `releases` is compared with nothing, and the stage's
+//! note says so; anything there is taken for a release; the base as named
+//! is asked, and not the commit that the change is measured from; the
+//! folder's own files are judged either way; and a base that git cannot
+//! list.
 
 use xtask::changed::Base;
-use xtask::context::Context;
-use xtask::finding::{Outcome, ToolFailure};
-use xtask::r#gen::stage::Schemas;
-use xtask::stage::Stage;
+use xtask::finding::Outcome;
 
+use super::noted;
 use crate::fake::{Answer, Fake, exits};
 
-/// The licence's line, as a release entry opens.
-const LICENCE: &str = concat!("# SPDX-", "License-Identifier: MIT OR Apache-2.0\n");
+/// A file, as git lists one with its kind: its mode, its kind and its object.
+pub(super) const FILE: &str = "100644 blob 4444444444444444444444444444444444444444";
 
 /// What the generator prints for the refusal's `args` removed, as a real run printed it.
 const BREAK: &str = "{\"reason\":\"build-finished\",\"success\":true}\nbreak crates/formats/schemas/output.v1.json: the property `args` of `#/$defs/Refusal` is removed\n";
 
-/// Returns the release entry of `0.1.0`, of 21 November 2026, in the form that the release's command writes: it gathered one waiting file.
-pub(super) fn entry() -> String {
-    format!(
-        "{LICENCE}version = \"0.1.0\"\nday = \"2026-11-21\"\n\n[[change]]\nname = \"describe-command\"\nkind = \"added\"\nbreaks = false\nsurfaces = [\"importa describe\"]\ntext = \"`importa describe` prints the command tree.\"\n"
-    )
-}
+/// The one finding that the generator's break is.
+const REFUSED: &str = "[OUT-003] crates/formats/schemas/output.v1.json:1: The sources now give a file that breaks a reader written against the committed one: the property `args` of `#/$defs/Refusal` is removed. — fix: Undo the change under `crates/formats/src/` that an older reader cannot read, one of the kinds that 3.3 of `docs/spec/output.md` lists, then run `cargo xtask gen`.";
 
-/// The same machine, whose base holds each of `files` directly under `releases/`, a name with its text, as git lists and shows them at the fake's commit.
-pub(super) fn holding(fake: Fake, files: &[(&str, &str)]) -> Fake {
-    let listed = files
+/// The same machine, on which the commit that git knows as `at` holds each of `entries` directly under `releases/`, a name with its kind, and nothing at `releases` when there is none: git's three listings of it there, the one name, the names under the folder, and the entries under it with their kinds.
+pub(super) fn holding(fake: Fake, at: &str, entries: &[(&str, &str)]) -> Fake {
+    let named: Vec<String> = entries
         .iter()
-        .map(|(name, _)| {
-            format!("100644 blob 4444444444444444444444444444444444444444\treleases/{name}\0")
-        })
-        .collect::<Vec<_>>()
-        .concat();
-    files.iter().fold(
-        fake.answering(
-            "git ls-tree -z 0123456789ab -- releases/",
-            exits(0, &listed),
-        ),
-        |fake, (name, text)| {
-            fake.answering(
-                &format!("git ls-tree -z --name-only 0123456789ab -- releases/{name}"),
-                exits(0, &format!("releases/{name}\0")),
-            )
-            .answering(
-                &format!("git show 0123456789ab:./releases/{name}"),
-                exits(0, text),
-            )
-        },
+        .map(|(name, _)| format!("releases/{name}\0"))
+        .collect();
+    let kinds: Vec<String> = entries
+        .iter()
+        .map(|(name, kind)| format!("{kind}\treleases/{name}\0"))
+        .collect();
+    let folder = if entries.is_empty() { "" } else { "releases\0" };
+    // The one name's listing is the start of the folder's, so it is given first: the fake takes the answer given last that the command line holds.
+    fake.answering(
+        &format!("git ls-tree -z --name-only {at} -- releases"),
+        exits(0, folder),
+    )
+    .answering(
+        &format!("git ls-tree -z --name-only {at} -- releases/"),
+        exits(0, &named.concat()),
+    )
+    .answering(
+        &format!("git ls-tree -z {at} -- releases/"),
+        exits(0, &kinds.concat()),
     )
 }
 
-/// A machine in git whose change alters the committed schema of an output and its source, whose base holds a release entry and the folder's two files, and whose generator answers with the break of the refusal's `args` removed.
+/// A machine in git whose change alters the committed schema of an output and its source, whose base, `main`, holds a release entry, whose commit measured from holds the folder's two files, and whose generator answers with the break of the refusal's `args` removed.
 fn broken() -> Fake {
     super::with_the_base_s_folder(Fake::clean().in_git(
         "M\0crates/formats/schemas/output.v1.json\0M\0crates/formats/src/output/schema.rs\0",
@@ -61,171 +56,222 @@ fn broken() -> Fake {
     .answering("--against", exits(1, BREAK))
 }
 
-/// Returns what the stage finds on `fake`, measured against `HEAD` as the recorded runs were, and what its note adds.
-fn noted(fake: &Fake) -> Result<(Outcome, Option<String>), ToolFailure> {
-    let mut context = Context::load(fake)?;
-    context.measure(fake, &Base::Given("HEAD".to_owned()))?;
-    let stage = Schemas::default();
-    let found = stage.run(&context, fake);
-
-    Ok((found, stage.detail(&context)))
+/// Returns the lines of what the stage found.
+fn lines(found: &Outcome) -> Vec<String> {
+    found.findings.iter().map(ToString::to_string).collect()
 }
 
-/// What the stage's note adds where the base, `HEAD`, holds no release entry.
-const UNRELEASED: &str = "It judged nothing: the base `HEAD` holds no release entry under `releases/`, and before the first release no reader of a format exists.";
-
-/// The case of the refusal's `args` removed from the source and from the committed schema alike, against a base that holds no release entry.
+/// The case of the refusal's `args` removed from the source and from the committed schema alike, against a base that holds nothing at `releases`.
 const BEFORE: &str = include_str!("../../cases/gen/unreleased.txt");
 
 /// Before the first release, a break written into the source and into the committed schema alike is no finding, and the stage's note says why.
 ///
-/// Scenario: a real `verify` judged, against a base that holds no release entry, a change that drops the refusal's `args` from the source of the schemas and, by hand, from the committed schema of an output, which `gen --check` passed; the stage runs on a machine that answers git as it answered it.
+/// Scenario: a real `verify` judged, against the base `HEAD`, which holds nothing at `releases`, a change that drops the refusal's `args` from the source of the schemas and, by hand, from the committed schema of an output, which `gen --check` passed; the stage runs on a machine that answers git as it answered it.
 ///
 /// Expected behavior:
 /// - the stage finds nothing, and the real `verify` printed no `OUT-003`;
-/// - its note adds exactly the sentence that the base `HEAD` holds no release entry under `releases/`, and that before the first release no reader of a format exists;
+/// - its note adds exactly the sentence below: that it compared no schema, that the base `HEAD` holds nothing at `releases`, and that before the first release no reader of a format exists;
 /// - the real run's one note of the stage ends with that sentence;
-/// - the stage listed the base's `releases/` and asked git for nothing else of the base, and started no generator.
+/// - the one tree that the stage listed is `releases` at the base, it showed no file, and it started no generator.
 #[test]
 fn before_the_first_release_a_break_in_the_source_and_the_committed_schema_is_no_finding() {
     let case = super::recorded(BEFORE);
 
-    let (found, note) = noted(&case.fake).expect("the fake answers cargo and git");
+    let (found, note) =
+        noted(&case.fake, &Base::Given("HEAD".to_owned())).expect("the fake answers cargo and git");
 
+    let said = "It compared no schema with the one before the change: the base `HEAD` holds nothing at `releases`, and before the first release no reader of a format exists.";
     assert_eq!(
         (found, super::refused(&case.printed)),
         (Outcome::default(), Vec::new())
     );
-    assert_eq!(note.as_deref(), Some(UNRELEASED));
+    assert_eq!(note.as_deref(), Some(said));
     assert!(
-        matches!(case.noted.as_slice(), [line] if line.ends_with(&format!(" {UNRELEASED}"))),
+        matches!(case.noted.as_slice(), [line] if line.ends_with(&format!(" {said}"))),
         "{:?}",
         case.noted
     );
     assert_eq!(
-        (
-            case.fake.lines("git ls-tree").len(),
-            case.fake.lines("-- releases/").len()
-        ),
-        (1, 1)
+        case.fake.lines("git ls-tree"),
+        ["git ls-tree -z --name-only HEAD -- releases"]
     );
     assert!(!case.fake.ran("git show") && !case.fake.ran("--against"));
 }
 
-/// A file of the base's `releases/` that does not read as a release entry is no release.
-///
-/// Scenario: the change alters the committed schema of an output, and the generator would answer with a break; the members are four bases, whose `releases/` holds in turn a note, `README.md`; the entry of `0.1.0` under the name `0.2.0.toml`; a file `0.1.0.toml` that is the entry without its licence's line; and a folder, `drafts`, alone.
-///
-/// Expected behavior:
-/// - for each member, the stage finds nothing;
-/// - for each member, its note adds exactly the sentence that the base `HEAD` holds no release entry;
-/// - for each member, it starts no generator.
-#[test]
-fn a_file_under_releases_that_does_not_read_as_a_release_entry_is_no_release() {
-    let entry = entry();
-    let unlicensed = entry.replacen(LICENCE, "", 1);
-    let members = [
-        (
-            "a note",
-            holding(
-                broken(),
-                &[("README.md", "Each file here is one release.\n")],
-            ),
-        ),
-        (
-            "another version's name",
-            holding(broken(), &[("0.2.0.toml", &entry)]),
-        ),
-        (
-            "no licence's line",
-            holding(broken(), &[("0.1.0.toml", &unlicensed)]),
-        ),
-        (
-            "a folder",
-            broken().answering(
-                "git ls-tree -z 0123456789ab -- releases/",
-                exits(
-                    0,
-                    "040000 tree 5555555555555555555555555555555555555555\treleases/drafts\0",
-                ),
-            ),
-        ),
-    ];
+/// What the stage's note adds where the base, `main`, holds nothing at `releases`.
+const UNRELEASED: &str = "It compared no schema with the one before the change: the base `main` holds nothing at `releases`, and before the first release no reader of a format exists.";
 
-    for (member, fake) in &members {
-        let (found, note) = noted(fake).expect("the fake answers cargo and git");
-
-        assert_eq!(found, Outcome::default(), "{member}");
-        assert_eq!(note.as_deref(), Some(UNRELEASED), "{member}");
-        assert!(!fake.ran("--against"), "{member}");
-    }
-}
-
-/// A release entry that stands beside another file of the base's `releases/` is a release, and a break is `OUT-003` from it on.
+/// Before the first release, two files of the folder that state one format are still the stage's own finding, and no schema is compared.
 ///
-/// Scenario: the change alters the committed schema of an output, and the generator answers with the break of the refusal's `args` removed; the base's `releases/` holds a note, `README.md`, and then the entry of `0.1.0`, which reads.
+/// Scenario: the base holds nothing at `releases`; the change alters the folder, which holds `output.v1.json` and `zz.v1.json`, each stating `output.v1` as its `$id`, and the generator would answer with a break.
 ///
 /// Expected behavior:
-/// - the one finding is exactly the line below, `OUT-003` at the committed schema, with the generator's sentence and its mend;
-/// - the stage's note adds nothing;
-/// - it ran the generator once.
+/// - the one finding is exactly the line below, `[schemas]` at `zz.v1.json`, and no `OUT-003`;
+/// - the stage's note adds exactly the sentence that it compared no schema, since the base `main` holds nothing at `releases`;
+/// - it reads no file of the commit measured from, and starts no generator.
 #[test]
-fn a_release_entry_beside_another_file_is_a_release_and_a_break_is_out_003() {
-    let fake = holding(
-        broken(),
-        &[
-            ("README.md", "Each file here is one release.\n"),
-            ("0.1.0.toml", &entry()),
-        ],
-    );
+fn before_the_first_release_two_files_that_state_one_format_are_the_stage_s_own_finding() {
+    let fake = holding(broken(), "main", &[])
+        .with_file(
+            "/r/crates/formats/schemas/output.v1.json",
+            "{\"$id\":\"output.v1\"}",
+        )
+        .with_file(
+            "/r/crates/formats/schemas/zz.v1.json",
+            "{\"$id\":\"output.v1\"}",
+        );
 
-    let (found, note) = noted(&fake).expect("the fake answers cargo and git");
+    let (found, note) = noted(&fake, &Base::Default).expect("the fake answers cargo and git");
 
-    let lines: Vec<String> = found.findings.iter().map(ToString::to_string).collect();
     assert_eq!(
-        lines,
+        lines(&found),
         [
-            "[OUT-003] crates/formats/schemas/output.v1.json:1: The sources now give a file that breaks a reader written against the committed one: the property `args` of `#/$defs/Refusal` is removed. — fix: Undo the change under `crates/formats/src/` that an older reader cannot read, one of the kinds that 3.3 of `docs/spec/output.md` lists, then run `cargo xtask gen`."
+            "[schemas] crates/formats/schemas/zz.v1.json:1: The file states the format `output.v1`, which `crates/formats/schemas/output.v1.json` states too, and a format has one schema. — fix: Give the file the `$id` of the format that it states, or remove one of the two."
         ]
     );
-    assert_eq!(note, None);
-    assert_eq!(fake.lines("--against").len(), 1);
+    assert_eq!(note.as_deref(), Some(UNRELEASED));
+    assert!(!fake.ran("git show") && !fake.ran("--against"));
 }
 
-/// A base that git cannot list or show is a failed tool, and never a base without a release.
+/// The case of nine bases that hold something at `releases` and no release entry that reads, as the real git listed each.
+const BASES: &str = include_str!("../../cases/gen/bases.txt");
+
+/// Returns each base of the case, by its name: the machine of [`broken`], answering git's three listings of `releases` at `main` as the real git answered them for that base.
+fn bases() -> Vec<(&'static str, Fake)> {
+    BASES
+        .split("\n=== ")
+        .skip(1)
+        .map(|section| {
+            let (name, listings) = section.split_once('\n').unwrap_or((section, ""));
+            let fake = listings
+                .split("--- ")
+                .skip(1)
+                .fold(broken(), |fake, listing| {
+                    let (title, printed) = listing.split_once('\n').unwrap_or((listing, ""));
+                    let (command, code) = title.rsplit_once(": exit ").unwrap_or((title, ""));
+                    let printed = printed.trim_end_matches('\n').replace("\\0", "\0");
+                    fake.answering(command, exits(code.parse().unwrap_or(i32::MIN), &printed))
+                });
+            (name, fake)
+        })
+        .collect()
+}
+
+/// Anything at the base's `releases` is taken for a release, whatever it is, and nothing there is read.
 ///
-/// Scenario: the change alters the committed schema of an output, and the generator would answer with a break; the members are two bases: git exits 128 for the listing of the first's `releases/`, as in a shallow history that does not reach the commit; and it lists the second's entry of `0.1.0` and exits 128 for its text, as where the store lost the file.
+/// Scenario: the change alters the committed schema of an output, and the generator answers with the break of the refusal's `args` removed; the members are the nine bases of the case, each answering as the real git listed it: a note alone, an empty entry, a malformed entry, an entry under another version's name, an entry under another ending, an entry one folder down, a link, a file named `releases`, and an entry named for a pre-release.
 ///
 /// Expected behavior:
-/// - for each member, the one failed tool is exactly the line beside it: git's, with what was being read, git's own words and the fix;
-/// - for each member, the stage finds nothing, and its note adds nothing, so none says that the base holds no release entry;
-/// - for each member, it starts no generator.
+/// - the case holds those nine bases, by their names in that order;
+/// - for each, the one finding is exactly the line of `OUT-003` at the committed schema, with the generator's sentence and its mend;
+/// - for each, the stage's note adds nothing;
+/// - for each, it runs the generator once, and shows no file of `releases`.
 #[test]
-fn a_base_that_git_cannot_list_or_show_is_a_failed_tool_and_no_base_without_a_release() {
-    let refuses = |said: &str| Answer::Exits(128, String::new(), format!("{said}\n"));
-    let members = [
-        (
-            broken().answering(
-                "git ls-tree -z 0123456789ab -- releases/",
-                refuses("fatal: Not a valid object name 0123456789ab"),
-            ),
-            "tool `git` failed: `git ls-tree` failed while the base's folder of release entries was read. It printed: fatal: Not a valid object name 0123456789ab. — fix: Run `git ls-tree` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`.",
-        ),
-        (
-            holding(broken(), &[("0.1.0.toml", &entry())]).answering(
-                "git show 0123456789ab:./releases/0.1.0.toml",
-                refuses("fatal: bad object 0123456789ab:./releases/0.1.0.toml"),
-            ),
-            "tool `git` failed: `git show` failed while the base's folder of release entries was read. It printed: fatal: bad object 0123456789ab:./releases/0.1.0.toml. — fix: Run `git show` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`.",
-        ),
-    ];
+fn anything_at_the_base_s_releases_is_taken_for_a_release_and_is_not_read() {
+    let bases = bases();
+    let names: Vec<&str> = bases.iter().map(|(name, _)| *name).collect();
+    assert_eq!(
+        names,
+        [
+            "a note alone",
+            "an empty entry",
+            "a malformed entry",
+            "an entry under another version's name",
+            "an entry under another ending",
+            "an entry one folder down",
+            "a link",
+            "a file named releases",
+            "an entry named for a pre-release",
+        ]
+    );
 
-    for (fake, failed) in &members {
-        let (found, note) = noted(fake).expect("the fake answers cargo and git");
+    for (name, fake) in &bases {
+        let (found, note) = noted(fake, &Base::Default).expect("the fake answers cargo and git");
 
-        let failures: Vec<String> = found.failures.iter().map(ToString::to_string).collect();
-        assert_eq!(failures, [*failed]);
-        assert_eq!((found.findings.len(), note), (0, None), "{failed}");
-        assert!(!fake.ran("--against"), "{failed}");
+        assert_eq!(lines(&found), [REFUSED], "{name}");
+        assert_eq!(note, None, "{name}");
+        assert_eq!(fake.lines("--against").len(), 1, "{name}");
+        assert!(!fake.ran(":./releases"), "{name}");
     }
+}
+
+/// A branch that parted before the first release is judged once its base holds a release.
+///
+/// Scenario: the base, `main`, holds a release entry at its tip, and the commit that the change is measured from, `0123456789ab`, holds nothing at `releases`: git answers each of the two as it holds; the change alters the committed schema of an output, and the generator answers with the break of the refusal's `args` removed.
+///
+/// Expected behavior:
+/// - the one finding is exactly the line of `OUT-003` at the committed schema;
+/// - the stage's note adds nothing;
+/// - it listed `releases` at `main`, and not at the commit measured from.
+#[test]
+fn a_branch_that_parted_before_the_first_release_is_judged_once_its_base_holds_a_release() {
+    let fake = holding(broken(), "0123456789ab", &[]);
+
+    let (found, note) = noted(&fake, &Base::Default).expect("the fake answers cargo and git");
+
+    assert_eq!(lines(&found), [REFUSED]);
+    assert_eq!(note, None);
+    assert_eq!(
+        fake.lines("-- releases"),
+        ["git ls-tree -z --name-only main -- releases"]
+    );
+}
+
+/// Where the base holds nothing at `releases`, no schema is compared, whatever the commit that the change is measured from holds there.
+///
+/// Scenario: the base, `main`, holds nothing at `releases` at its tip, and the commit that the change is measured from, `0123456789ab`, holds a release entry there: git answers each of the two as it holds; the change alters the committed schema of an output, and the generator would answer with a break.
+///
+/// Expected behavior:
+/// - the stage finds nothing;
+/// - its note adds exactly the sentence that it compared no schema, since the base `main` holds nothing at `releases`;
+/// - it listed `releases` at `main`, and not at the commit measured from, and started no generator.
+#[test]
+fn the_base_is_asked_and_not_the_commit_measured_from_where_the_base_holds_nothing() {
+    let fake = holding(
+        holding(broken(), "main", &[]),
+        "0123456789ab",
+        &[("0.1.0.toml", FILE)],
+    );
+
+    let (found, note) = noted(&fake, &Base::Default).expect("the fake answers cargo and git");
+
+    assert_eq!(found, Outcome::default());
+    assert_eq!(note.as_deref(), Some(UNRELEASED));
+    assert_eq!(
+        fake.lines("-- releases"),
+        ["git ls-tree -z --name-only main -- releases"]
+    );
+    assert!(!fake.ran("--against"));
+}
+
+/// A base that git cannot list is a failed tool, and never a base without a release.
+///
+/// Scenario: the change alters the committed schema of an output, and the generator would answer with a break; git exits 128 for the listing of `releases` at the base, as where the base names a commit that the history does not hold.
+///
+/// Expected behavior:
+/// - the one failed tool is exactly the line below: git's, with what was being read, git's own words and the fix;
+/// - the stage finds nothing, and its note adds nothing, so it does not say that the base holds nothing at `releases`;
+/// - it starts no generator.
+#[test]
+fn a_base_that_git_cannot_list_is_a_failed_tool_and_no_base_without_a_release() {
+    let fake = broken().answering(
+        "git ls-tree -z --name-only main -- releases",
+        Answer::Exits(
+            128,
+            String::new(),
+            "fatal: Not a valid object name main\n".to_owned(),
+        ),
+    );
+
+    let (found, note) = noted(&fake, &Base::Default).expect("the fake answers cargo and git");
+
+    let failures: Vec<String> = found.failures.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        failures,
+        [
+            "tool `git` failed: `git ls-tree` failed while what the base holds at `releases` was read. It printed: fatal: Not a valid object name main. — fix: Run `git ls-tree` in the repository to read its error, and correct what stops it; a shallow history needs `git fetch --deepen`."
+        ]
+    );
+    assert_eq!((found.findings.len(), note), (0, None));
+    assert!(!fake.ran("--against"));
 }

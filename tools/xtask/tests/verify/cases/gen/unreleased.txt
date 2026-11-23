@@ -3,8 +3,7 @@
 # `properties` in crates/formats/src/output/schema.rs, and `args` deleted by
 # hand from the refusal's properties in crates/formats/schemas/output.v1.json,
 # so that the committed schema is what the code states: `cargo xtask gen
-# --check` exited 0. The commit that the change is measured from holds no
-# `releases/`, and so no release entry.
+# --check` exited 0. The base, `HEAD`, holds nothing at `releases`.
 # Recorded from a real run of `cargo xtask verify --fast --base HEAD` on this
 # tree, the clone's folder written /r: the commit it measured from, the change
 # as git listed it, the one command of the stage `schemas` run again as the
@@ -12,14 +11,14 @@
 # `\0`; what `verify` printed on standard output; and, under `noted`, the
 # stage's line among the notes that `verify` printed on standard error.
 === from
-9b21f6c8ff20
+25f486e1246b
 === changed
 M\0crates/formats/schemas/output.v1.json\0M\0crates/formats/src/output/schema.rs\0
 === untracked
 
-=== git ls-tree -z 9b21f6c8ff20 -- releases/: exit 0
+=== git ls-tree -z --name-only HEAD -- releases: exit 0
 
 === verify --fast --base HEAD: exit 1
 [CHANGE-002] crates/formats/schemas/output.v1.json:1: The change against `HEAD` alters this file, which states the surface `output.v1`, and no file under `changes/` that it adds, or whose words it alters, names that surface. — fix: Add a file to `changes/`, named for the change in lower-case words joined by `-` and ended with `.toml`, with the licence line first and then `kind`, `breaks`, `surfaces = ["output.v1"]` and `text`; `docs/versioning.md` gives the form.
 === noted
-note: `schemas` ran in 0.03 s, with 0 finding(s) and 0 failed tool(s). It judged nothing: the base `HEAD` holds no release entry under `releases/`, and before the first release no reader of a format exists.
+note: `schemas` ran in 0.02 s, with 0 finding(s) and 0 failed tool(s). It compared no schema with the one before the change: the base `HEAD` holds nothing at `releases`, and before the first release no reader of a format exists.
